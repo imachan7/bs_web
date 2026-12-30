@@ -92,6 +92,7 @@ export const FIELD_EVENTS = [
     "ownKeywordActivated",
     "anyFuuin", // 自分か相手の《封印》で[ソウルコア]がライフに置かれた後、両者のバースト判定へ渡す（PX16-01〜06。発火は keywords/fuuin.ts）
     "ownKeywordResolved", // 自分の【フレンド】【増食】のエントリの解決が終わったとき（残りの行き先まで済んだ後。1回目の「オープンできる」を断ったときは起こさない。#1567）。keywordActivatedFilter でキーワードを絞り、summonedOnly で「召喚したとき」だけに絞る。オープンした札・トラッシュに置かれた札は eventInfo で運ぶ。**self には発揮したスピリットが渡る**ので「このスピリットの【フレンド】で」は selfOnly で書く。その解決の途中で場に出た個体は発生源にならない（Q5952）
+    "ownEffectOpenedDeck", // 自分の効果（発生源＝self のスピリット・合体中のブレイヴはその効果）でデッキから1枚以上オープンしたとき（自分／相手どちらのデッキでも。バーストは除く）。出口まで遅らせる（derivedSettle の HELD_EVENTS）。eventInfo で発生源（sourceInstanceId）とオープンしたカードのコスト合計（openedCostTotal）を運ぶ。BS51-081 の効果
     "ownBunshinPlaced", // 自分の【分身】で分身スピリットが場に置かれたとき（召喚ではないので ownSpiritSummoned は起きない。Q789）。**self には置かれた分身スピリットが渡る**。BS23-019
     "opponentSpiritCoresToReserve", // 自分の効果（sourceTypes で種別を指定。省略時はスピリット/ブレイヴ）で、相手のスピリットのコアがリザーブに置かれたとき。**self にはコアを取られたスピリットが渡る**。取られた体ごとに発火する（BS22-058）
     "opponentSpiritCoresEmptied", // 自分のスピリット/ブレイヴの効果の解決で、相手のスピリットのコアが0個になったとき（効果1回の解決につき1回。2体同時に0個でも1回）。removeCores が、効果の持ち主のフィールドへ発火。**self にはコアが0個になったスピリットが渡る**（この時点で消滅済みのこともある）。BS20-017

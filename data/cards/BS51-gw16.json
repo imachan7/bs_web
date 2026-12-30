@@ -1,0 +1,239 @@
+[
+  {
+    "cardId": "BS51-081",
+    "name": "神変形ハンマー・アームズ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカード/ブレイヴは、自分の青1色のカード名：「創界神ヘファイストス」の合体可能なブレイヴ数に数えない。\n合体条件：造兵＆コスト4以上\n【スピリット合体中】『自分のアタックステップ』\nこのスピリットの効果でデッキからカードをオープンしたとき、そのカードのコスト合計以下の相手のスピリット1体を破壊できる。\n合体条件：「創界神ヘファイストス」\n【ネクサス合体中】【神技：2】\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア2個をボイドに置く〕『このスピリットの召喚時』効果を持つ相手のスピリット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "造兵＆コスト4以上",
+    "nexusBraveConditionText": "「創界神ヘファイストス」",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4,
+      "family": "造兵"
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "name": "創界神ヘファイストス"
+    },
+    "effects": [
+      {
+        "id": "BS51-081-e1",
+        "kind": "braveExtraCombine",
+        "hostName": "創界神ヘファイストス",
+        "hostOnlyColor": "blue"
+      },
+      {
+        "id": "BS51-081-e2",
+        "kind": "fieldEvent",
+        "event": "ownEffectOpenedDeck",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "bySelfEffectOnly": true,
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxCostAsOpenedTotal": true
+          }
+        },
+        "phase": "attack",
+        "turn": "own"
+      },
+      {
+        "id": "BS51-081-e3",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "hasTrigger": "onSummon"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-X06",
+    "name": "蒼白造兵アゼツライト・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n系統：「造兵」を持つ自分のスピリットがアタックしたとき、相手のデッキを上から2枚オープンできる。\nその中にスピリットカード/アルティメットカードがあれば、相手のライフのコア1個を相手のリザーブに置く。\nオープンしたカードは好きな順番でデッキの下に戻す。\nこの効果は重複しない。\nLv2･Lv3『自分のアタックステップ』\n系統：「造兵」を持つ自分のスピリットの効果で、相手のデッキからオープンされてデッキに戻るカードすべてを破棄する。",
+    "effects": [
+      {
+        "id": "BS51-X06-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "family": "造兵",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "uniqueByName": true,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "from": "opponentDeck",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "revealed": {
+                    "anyOf": [
+                      {
+                        "cardType": "spirit"
+                      },
+                      {
+                        "cardType": "ultimate"
+                      }
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 1,
+                "dest": "reserve"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        },
+        "selfMode": "source"
+      },
+      {
+        "id": "BS51-X06-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "openedReturnToDeckToTrash",
+          "sourceFamily": "造兵"
+        }
+      }
+    ]
+  }
+]

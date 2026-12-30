@@ -3396,6 +3396,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `markOncePerBattleUsed`（fn）
 - `revertOncePerBattleUsed`（fn）
 
+## server/src/logic/openedReturnToTrash.ts
+
+- `openedReturnsToTrash`（fn）：owner（効果の使用者）の発生源のスピリットの効果で、deckPid（オープンされたデッキの持ち主）のカードをデッキに戻すとき、トラッシュへ置くか
+
 ## server/src/logic/ownHandDiscardToTegamoto.ts
 
 - `findOwnHandDiscardToTegamoto`（fn）

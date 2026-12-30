@@ -583,7 +583,11 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest, ...(action.orderBy !== undefined ? { orderBy: action.orderBy } : {}), ...("openedBurstDiscard" in action && action.openedBurstDiscard ? { openedBurstDiscard: true as const } : {}), ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
         return
     }
-    if (dest === "deckTop" || dest === "deckTopOrBottom") return
+    if (dest === "deckTop" && action.pick === undefined && typeof action.count === "number" && action.upTo !== true) {
+        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: "deckTop", count: action.count })
+        return
+    }
+    if (dest === "deckTop" || dest === "deckTopOrBottom") throw new Error(`オープンしたカードを ${dest} へ戻す未対応の書き方: ${JSON.stringify(action)}`)
     // G47-4（BS47-030/032・Q7575）：創界神【神技】のオープン召喚と openedBy(withSkillSummon) の同時宣言・同時召喚
     if (isSummonMove(action) && tryGrandwalkerSkillOpenSummon(ctx, action, zone)) return
     // 【フレンド】/【増食】の召喚の選択（#1563）：条件の判定はオープン中のコストの扱い
