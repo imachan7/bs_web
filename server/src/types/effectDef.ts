@@ -296,7 +296,17 @@ type EffectDefBase =
               | { phase: "main"; turn: "own"; timing: "main" } // timing はフラッシュ／ステップ開始時（BS43-010）／メイン（P17-06）。phase:"any"＝ステップを問わない（『自分のターン』BS43-X01）。省略しない（#2007 u08）
           from: ("hand" | "tegamoto" | "trash")[] // どの領域から《煌臨》できるか（必須。通常 ["hand"]、手元可 ["hand", "tegamoto"]、トラッシュ可 ["hand", "trash"]）
           fromCondition?: Partial<Record<"hand" | "tegamoto" | "trash", { ownLifeAtMost: number }>> // F51-32（BS51-028）：置き場所ごとの《煌臨》条件（例：{ trash: { ownLifeAtMost: 3 } }）
-          soulWhen?: { onto: ResolvedTargetFilter; soul: "keep" } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]をトラッシュに置かずに重ねられる（SD41-007-2）
+          soulWhen?: {
+              onto: ResolvedTargetFilter
+              soul: "keep" | "treatAsPlaced"
+              ignoreCondition?: true
+              ownLifeAtMost?: number
+              from?: "hand"
+          } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]を置かずに（keep：SD41-007-2）／置いたものとして（treatAsPlaced：F0911-29 CB11-X01・X02）重ねられる。ignoreCondition＝この重ね方だけ条件（色・コスト）を無視、ownLifeAtMost＝自分のライフN以下のときだけ、from＝指定領域からのときだけ
+          extraOrigins?: {
+              zones: ("field" | "trash" | "hand" | "tegamoto")[]
+              slots: { nameContains: string }[]
+          } // F0911-7（CB09-030）：《煌臨》するとき、指定領域から各枠1枚ずつ（重複なし・重ね先と自身を除く）を下に重ねなければ《煌臨》できない
           ignoreConditionOnto?: TargetFilter // F47-1（BS47-012）：対象がこの絞り込みに合うとき、条件（filter）を無視して《煌臨》できる（種類・[ソウルコア]・タイミング・制限は残る。KOURIN.md §4.3）
           requireSummonCondition?: true // 【召喚/煌臨条件】：カードの summonCondition を《煌臨》の条件にも使う。召喚条件を無視する効果は煌臨には効かない（CB04-XX01）
           altPayLifeToVoid?: { from: "hand"; noOwnBurst: boolean } // F1012-16（CB10-048）：手札にあるとき、[ソウルコア]をトラッシュに置くかわりに自分のライフのコア1個をボイドに置くことで《煌臨》できる（Q13911：[ソウルコア]がトラッシュに置ける状態でなければ不可。noOwnBurst＝この効果で自分のバーストは発動できない）

@@ -2,7 +2,7 @@
 import { allBraveHosts } from "./sagaBrave"
 import { nexusInstances } from "./grandwalker"
 import { noteCoverage } from "../coverage"
-import type { CardInstance, CardType, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
+import type { CardInstance, CardType, Keyword, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { hostsForWhileCombined } from "./imajin"
@@ -135,17 +135,26 @@ export function hasTimedEffectBounceImmunity(
     )
 }
 
-// hasMagicImmunity / hasBounceImmunity / hasDestroyImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）
+// 指定キーワード（【ソロパート】/【デュエットパート】等）の immunityGrant を今受けているか（B35-5・BSC35-035）。
+// 個体に印は書かず、与え側の immunityGrant が今その個体に掛かっているかで見る（与え側の[ソウルコア]が
+// 無くなれば condition が外れて受けていない扱いになる）。against の種類は問わない
+export function receivingKeywordImmunity(board: Board, ownerPid: PlayerId, inst: CardInstance, keywords: Keyword[]): boolean {
+    return hasImmunityAgainst(board, ownerPid, inst, undefined, undefined, undefined, undefined, undefined, undefined, keywords)
+}
+
+// hasMagicImmunity / hasBounceImmunity / hasDestroyImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）。
+// against が undefined のときは receivingKeywordImmunity 用に keywords の一致で見る
 function hasImmunityAgainst(
     board: Board,
     ownerPid: PlayerId,
     inst: CardInstance,
-    against: "magic" | "bounce" | "destroy",
+    against: "magic" | "bounce" | "destroy" | undefined,
     sourceType?: CardType,
     to?: "hand" | "deck",
     actorPid?: PlayerId,
     battleOnly?: true,
     sourceCosts?: number[],
+    keywords?: Keyword[],
 ): boolean {
     const player = board.players[ownerPid]
     // 合体中のブレイヴも発生源に含める（whileCombined でないエントリは entryActive の
@@ -155,7 +164,8 @@ function hasImmunityAgainst(
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "immunityGrant") continue
-            if (effect.against !== against) continue
+            if (against !== undefined && effect.against !== against) continue
+            if (keywords !== undefined && (effect.keyword === undefined || !keywords.includes(effect.keyword))) continue
             if (effect.against === "destroy" && effect.by === "opponent" && actorPid === ownerPid) continue
             if (battleOnly === true && !(effect.against === "destroy" && effect.alsoBattle === true)) continue
             if (effect.against === "destroy" && effect.sourceMaxCost !== undefined) {

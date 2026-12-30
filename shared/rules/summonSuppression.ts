@@ -18,11 +18,15 @@ export type SummonSuppressionStage = "beforeDeclaration" | "duringSummon" | "aft
 export type SummonSuppressionContext = {
     summonedBy?: string
     // 自分の系統Xスピリットの効果による無償スピリット召喚（BSC33-CP02-e3【神域】Q23684〜Q23687）
-    freeSpiritByOwnSpirit?: {
-        sourceCardId?: string
-        sourceInstanceId?: string
-        sourceFamilies?: readonly string[]
-    }
+    freeSpiritByOwnSpirit?: EffectSummonSource
+    // 自分の系統Xスピリットの効果によるスピリット召喚全般（コストを支払う効果召喚を含む。B35-6・BSC35-036 Q23689〜Q23691）
+    effectSummonByOwnSpirit?: EffectSummonSource
+}
+
+type EffectSummonSource = {
+    sourceCardId?: string
+    sourceInstanceId?: string
+    sourceFamilies?: readonly string[]
 }
 
 export function suppressionContextFromEffect(
@@ -32,24 +36,25 @@ export function suppressionContextFromEffect(
     summonedBy?: string,
     effectSource?: EffectSourceContext,
 ): SummonSuppressionContext | undefined {
-    const isFreeOwnSpirit =
-        !paid &&
+    // 効果召喚の発生源が自分のスピリットか（paid の有無で free／全般を分ける。通常の召喚は
+    // 呼び出し側が effectSource を渡さない／cause:"normal" でここへ来ないので含めない）
+    const isOwnSpiritEffectSummon =
         cardData.type === "spirit" &&
         effectSource !== undefined &&
         effectSource.pid === summonerPid &&
         effectSource.type === "spirit"
-    if (summonedBy === undefined && !isFreeOwnSpirit) return undefined
+    if (summonedBy === undefined && !isOwnSpiritEffectSummon) return undefined
+    const sourceInfo = isOwnSpiritEffectSummon
+        ? {
+              ...(effectSource.cardId !== undefined ? { sourceCardId: effectSource.cardId } : {}),
+              ...(effectSource.instanceId !== undefined ? { sourceInstanceId: effectSource.instanceId } : {}),
+              ...(effectSource.families !== undefined ? { sourceFamilies: effectSource.families } : {}),
+          }
+        : undefined
     return {
         ...(summonedBy !== undefined ? { summonedBy } : {}),
-        ...(isFreeOwnSpirit
-            ? {
-                  freeSpiritByOwnSpirit: {
-                      ...(effectSource.cardId !== undefined ? { sourceCardId: effectSource.cardId } : {}),
-                      ...(effectSource.instanceId !== undefined ? { sourceInstanceId: effectSource.instanceId } : {}),
-                      ...(effectSource.families !== undefined ? { sourceFamilies: effectSource.families } : {}),
-                  },
-              }
-            : {}),
+        ...(sourceInfo !== undefined && !paid ? { freeSpiritByOwnSpirit: sourceInfo } : {}),
+        ...(sourceInfo !== undefined ? { effectSummonByOwnSpirit: sourceInfo } : {}),
     }
 }
 
@@ -63,7 +68,7 @@ export function suppressesOpponentSpiritsDuringSummon(cardData: CardData): boole
 function sourceHasFamilyForSuppression(
     board: Board,
     summonerPid: PlayerId,
-    info: NonNullable<SummonSuppressionContext["freeSpiritByOwnSpirit"]>,
+    info: EffectSummonSource,
     family: string,
 ): boolean {
     if (info.sourceInstanceId !== undefined) {
@@ -89,13 +94,18 @@ export function fieldSuppressesOpponentSpirits(
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "suppressOpponentSpiritsDuringSummon" || effect.levels === null) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (summonerPid === board.turnPlayer)) continue
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (!entryActive(board, summonerPid, inst, effect, level)) continue
             const matched =
                 "byKeywords" in effect.scope
                     ? ctx.summonedBy !== undefined && effect.scope.byKeywords.includes(ctx.summonedBy as Keyword)
-                    : cardData.type === "spirit" &&
-                      ctx.freeSpiritByOwnSpirit !== undefined &&
-                      sourceHasFamilyForSuppression(board, summonerPid, ctx.freeSpiritByOwnSpirit, effect.scope.byOwnSpiritFamilyFree)
+                    : "byOwnSpiritFamilyFree" in effect.scope
+                      ? cardData.type === "spirit" &&
+                        ctx.freeSpiritByOwnSpirit !== undefined &&
+                        sourceHasFamilyForSuppression(board, summonerPid, ctx.freeSpiritByOwnSpirit, effect.scope.byOwnSpiritFamilyFree)
+                      : cardData.type === "spirit" &&
+                        ctx.effectSummonByOwnSpirit !== undefined &&
+                        sourceHasFamilyForSuppression(board, summonerPid, ctx.effectSummonByOwnSpirit, effect.scope.byOwnSpiritFamilyEffectSummon)
             if (!matched) continue
             noteCoverage(effect, "suppressOpponentSpiritsDuringSummon")
             return true
@@ -112,6 +122,7 @@ export function hasFieldHandBanForKeyword(board: Board, summonerPid: PlayerId, k
             if (effect.kind !== "suppressOpponentSpiritsDuringSummon" || effect.levels === null) continue
             if (effect.banOpponentHandUntilEffectEnd !== true) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (summonerPid === board.turnPlayer)) continue
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (!entryActive(board, summonerPid, inst, effect, level)) continue
             if (!("byKeywords" in effect.scope) || !effect.scope.byKeywords.includes(keyword)) continue
             noteCoverage(effect, "suppressOpponentSpiritsDuringSummon")
