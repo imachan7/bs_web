@@ -45,7 +45,7 @@ import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { separateBravesCantCombine } from "./brave"
 import type { EffectAttempt, KeywordInfo, Resistance } from "../../../shared/rules"
-import { activeConstraints, auraAmount, boardResistanceAgainst, auraAppliesTo, checkAuraCondition, costCantAct, countAuraCounter, countSpiritsWeighted, countedSpirits, countSymbols, effectActiveAtLevel, effectActiveOn, effectiveBp, effectSources, hasArmorAgainst, hasContinuousKeywordGrant, continuousKeywordGrantCount, handSizeOf, hasFullEffectImmunity, hasGlobalConstraint, hasMagicImmunity, hasBounceImmunity, hasKeyword, instanceSymbolCount, instColors, instHasColor, instHasCost, isUntargetableByOpponent, isVirtualSource, cardNameContains, matchesTarget, KEYWORDS, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, tenshinExtraSourceTypes } from "../../../shared/rules"
+import { activeConstraints, auraAmount, boardResistanceAgainst, auraAppliesTo, checkAuraCondition, costCantAct, countAuraCounter, countSpiritsWeighted, countedSpirits, countSymbols, effectActiveAtLevel, effectActiveOn, effectiveBp, effectSources, effectSourcesWithTrash, hasArmorAgainst, hasContinuousKeywordGrant, continuousKeywordGrantCount, handSizeOf, hasFullEffectImmunity, hasGlobalConstraint, hasMagicImmunity, hasBounceImmunity, hasKeyword, instanceSymbolCount, instColors, instHasColor, instHasCost, isUntargetableByOpponent, isVirtualSource, cardNameContains, matchesTarget, KEYWORDS, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, tenshinExtraSourceTypes } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
 import { currentRecordScope } from "./record"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "./state/exhaust"
@@ -445,7 +445,7 @@ export function destroyBpThresholdBonusFor(
     activationLevel?: number,
 ): number {
     let total = 0
-    for (const source of effectSources(state, ownerPid)) {
+    for (const source of effectSourcesWithTrash(state, ownerPid)) {
         // 支払い前にLv2だった【神技】がコア支払い後にLv1へ下がっても、発動時点のLv2の【神域】を適用する（Q24230）
         const curLv = currentLevel(source).level
         const level = source.instanceId === sourceInst?.instanceId && activationLevel !== undefined ? Math.max(curLv, activationLevel) : curLv
@@ -469,7 +469,7 @@ export function destroyCostThresholdBonusFor(
     sourceInst?: CardInstance | null,
 ): number {
     let total = 0
-    for (const source of effectSources(state, ownerPid)) {
+    for (const source of effectSourcesWithTrash(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
@@ -491,7 +491,7 @@ export function destroyBpIgnoresSuperArmor(
     sourceInst?: CardInstance | null,
 ): Pierce | undefined {
     let result: Pierce | undefined
-    for (const source of effectSources(state, ownerPid)) {
+    for (const source of effectSourcesWithTrash(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus" || effect.pierce === undefined) continue
@@ -935,7 +935,7 @@ export function sweepLevelCostDepletion(state: GameState): void {
 // コスト充当分はトラッシュへ、置くコアに回った分はトラッシュを経由せずカードの上へ。不足分はリザーブから支払う。
 // 戻り値は「置くコアのうちフィールドから賄えた数」で、呼び出し側はリザーブから引く数を maintain - placedFromField にする。
 // 支払い後、維持コア（Lv1）を下回った支払い元スピリットは消滅する。
-export { payCost, payCostWithSoul, payAutoPlan } from "./payCost"
+export { payCost, fieldSoulToPlacedWhenFree, payCostWithSoul, payAutoPlan } from "./payCost"
 import { payCostWithSoul } from "./payCost"
 
 export function findSpiritAny(

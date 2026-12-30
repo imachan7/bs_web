@@ -46,7 +46,7 @@ import { kourinOriginFlashMagicCandidates } from "./kourinOriginMagic"
 import { costPayPlan, normalCoresOn } from "./coreGate"
 import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
-import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instColors, instEffectsSuppressed, instHasColor, isTrashCardProtected, keywordMatches, matchesBraveCondition } from "./level"
+import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, effectSourcesWithTrash, hasKeyword, instColors, instEffectsSuppressed, instHasColor, isTrashCardProtected, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
 
@@ -609,6 +609,21 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     if (action.type === "refresh" && action.target === undefined && typeof action.count === "number" && !action.all && action.filter === undefined && action.anySide !== true && action.countCounter === undefined && !action.eventTargetOnly) {
         return board.players[pid].field.spirits.filter((s) => !isWaiting(s) && s.instanceId !== excludedId).length >= action.count
     }
+    // トラッシュのカードを条件に合う自分のスピリットの下に裏向きで置く起動効果（F51-13・BS51-030-2）：
+    // 置くカードか置き先スピリットが1つも無ければ起動できない
+    if (action.type === "placeUnderSelf" && action.from === "trash") {
+        const player = board.players[pid]
+        const hasTrash = (player.trashCards ?? []).some(
+            (cardId) =>
+                !isTrashCardProtected(cardId, board, pid, pid) &&
+                (action.pick === undefined || matchesPick(cardId, action.pick, undefined, source.cardId, board, pid, "other")),
+        )
+        if (!hasTrash) return false
+        if (action.hostFilter !== undefined) {
+            return player.field.spirits.some((s) => !isWaiting(s) && matchesTarget(board, pid, s, action.hostFilter, source.instanceId))
+        }
+        return true
+    }
     // 発生源自身を条件に合う自分のスピリットの下に煌臨元カードとして足す起動効果（BS41-X04-3）：足す先がいなければ起動できない
     if (action.type === "moveKourinOrigin" && action.source.from === "self" && action.dest.to === "kourinOrigin" && typeof action.dest.host === "object" && "choose" in action.dest.host) {
         const hostFilter = action.dest.host.choose
@@ -630,7 +645,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         // forUltimate の欄はアルティメットの効果で数値の上限のときだけ。destroyBpThresholdBonusFor と同じ条件
         const numeric = typeof action.filter?.maxBp === "number"
         const srcName = card(source.cardId).name
-        for (const s of effectSources(board, pid)) {
+        for (const s of effectSourcesWithTrash(board, pid)) {
             const lv = currentLevel(s).level
             for (const e of card(s.cardId).effects) {
                 if (e.kind !== "destroyBpThresholdBonus" || (e.metric ?? "bp") !== "bp" || !entryActive(board, pid, s, e, lv)) continue
@@ -661,7 +676,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     if ((hasNumericMaxCost || hasNumericMaxCostIgBrave) && (srcKind === "spirit" || srcKind === "ultimate")) {
         const srcName = card(source.cardId).name
         let costBonus = 0
-        for (const s of effectSources(board, pid)) {
+        for (const s of effectSourcesWithTrash(board, pid)) {
             const lv = currentLevel(s).level
             for (const e of card(s.cardId).effects) {
                 if (e.kind !== "destroyBpThresholdBonus" || e.metric !== "cost" || !entryActive(board, pid, s, e, lv)) continue

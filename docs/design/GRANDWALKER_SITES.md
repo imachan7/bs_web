@@ -92,7 +92,7 @@
 | `server/src/logic/handSwap.ts` | 2 |
 | `server/src/logic/keywords/change.ts` | 1 |
 | `server/src/logic/keywords/fuuinGate.ts` | 1 |
-| `server/src/logic/keywords/kourin.ts` | 3 |
+| `server/src/logic/keywords/kourin.ts` | 5 |
 | `server/src/logic/keywords/kourinAdd.ts` | 7 |
 | `server/src/logic/keywords/shorai.ts` | 1 |
 | `server/src/logic/magic/cast.ts` | 1 |
@@ -119,7 +119,7 @@
 | `shared/rules/grandwalker.ts` | 2 |
 | `shared/rules/handSwap.ts` | 2 |
 | `shared/rules/handUsage.ts` | 4 |
-| `shared/rules/kourin.ts` | 1 |
+| `shared/rules/kourin.ts` | 2 |
 | `shared/rules/level.ts` | 3 |
 | `shared/rules/payMoveSoulCore.ts` | 1 |
 | `shared/rules/payResolve.ts` | 13 |
@@ -253,6 +253,7 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `kourinCandidatePool` | `return [...battlers(player), ...player.field.nexuses]` | 対象にする | 足さない |
+| `kourinExtraOriginCandidatesForSlot` | `{ kind: "nexus", list: player.field.nexuses },` | 対象にする | 足さない（F0911-7 追加煌臨元の候補。創界神は対象外：Q599） |
 
 ### shared/rules/level.ts
 
@@ -1046,6 +1047,8 @@
 | `stackKourin` | `? (findBattler(player, soulBefore.instanceId) ?? player.field.nexuses.find((n) => n.instanceId === soulBefore.instanceId))` | コア | 足さない |
 | `relocateKourinTarget` | `const pools = [field.spirits, field.ultimates, field.nexuses]` | 対象にする | 足さない |
 | `relocateKourinTarget` | `const dest = type === "ultimate" ? field.ultimates : type === "nexus" ? field.nexuses : field.spirits` | 対象にする | 足さない |
+| `takeExtraOriginCards` | `const idx = player.field.nexuses.findIndex((n) => n.instanceId === p.instanceId)` | 対象にする | 足さない（F0911-7 追加煌臨元の取り出し。創界神は対象外） |
+| `takeExtraOriginCards` | `const inst = player.field.nexuses.splice(idx, 1)[0]!` | 対象にする | 足さない（F0911-7 追加煌臨元の取り出し。創界神は対象外） |
 
 ### server/src/logic/keywords/kourinAdd.ts
 

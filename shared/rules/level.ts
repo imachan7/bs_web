@@ -22,7 +22,7 @@ import { deckCountOf, type Board, type BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
-import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
+import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "./constraints"
 import { tegamotoEffectsBanned } from "./tegamotoBan"
 import { resolveSourceCosts } from "./immunity"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolCount, instanceSymbolUnits } from "./symbols"
@@ -421,6 +421,42 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         // 手元にある間だけ働く継続効果（whileInTegamoto:true。BS38-RV012 等）。entryActive が inTegamoto と排他に判定するため場の効果とは混ざらない
         ...tegamotoSources,
     ]
+}
+
+const whileInTrashCache = new Map<string, boolean>()
+
+function hasWhileInTrashEffect(cardId: string): boolean {
+    const cached = whileInTrashCache.get(cardId)
+    if (cached !== undefined) return cached
+    const hit = card(cardId).effects.some((e) => "whileInTrash" in e && e.whileInTrash === true)
+    whileInTrashCache.set(cardId, hit)
+    return hit
+}
+
+// effectSources に、トラッシュにある間だけ働く継続効果（whileInTrash:true。G50-1・BS50-001等）の仮想発生源を足す。
+// effectSources 自体は重くしないため変えず、whileInTrash を読む箇所（destroyBpThresholdBonus の読み口）だけがここを通る
+export function effectSourcesWithTrash(board: Board, pid: PlayerId): CardInstance[] {
+    const player = board.players[pid]
+    const trashSources: CardInstance[] = []
+    for (let idx = 0; idx < player.trashCards.length; idx++) {
+        const cardId = player.trashCards[idx]!
+        if (!hasWhileInTrashEffect(cardId)) continue
+        if (trashCardEffectsDisabled(board, cardId, pid)) continue
+        trashSources.push({
+            instanceId: `trash:${pid}:${idx}:${cardId}`,
+            cardId,
+            cores: 0,
+            isRested: false,
+            summonedTurn: 0,
+            tempBpBuff: 0,
+            immuneToOpponentThisTurn: false,
+            blockConstraintNegatedThisTurn: false,
+            tempAlsoCosts: [],
+            timedColors: [],
+            inTrash: true,
+        })
+    }
+    return trashSources.length === 0 ? effectSources(board, pid) : [...effectSources(board, pid), ...trashSources]
 }
 
 // 場のネクサス1つの効果が止められているか。常在効果は effectSources が外すが、誘発・ステップ効果は

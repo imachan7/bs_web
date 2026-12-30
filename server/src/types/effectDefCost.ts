@@ -44,11 +44,12 @@ export type EffectDefCost =
       ))
     | {
           id: string
-          kind: "symbolWhenSummoningSelf" // このカード自身が召喚されるとき（領域を問わない）、条件に合う自分の場のカードすべてに指定色のシンボルを追加する（BS45-X02 魔界七将デストロードRV）
+          kind: "symbolWhenSummoningSelf" // このカード自身が召喚されるとき、条件に合う自分の場のカードすべてに指定色のシンボルを追加する（BS45-X02・BS50-036）
           levels: null
+          fromHandOnly?: true // 手札から召喚するときだけ有効（BS50-036）
           color: Color
           count: number
-          target: { cardType: "spirit"; nameContains: string }
+          target: { cardType: "spirit"; nameContains: string } | { cardType: "spirit"; family: FamilyFilter }
       }
     | {
           id: string
@@ -695,6 +696,10 @@ export type EffectDefCost =
           kind: "suppressOpponentSpiritsDuringSummon" // 場の発生源による召喚時相手スピリット効果封じ（宣言時〜召喚完了まで。召喚完了後の召喚時効果封じ等は止めない：CB05-056-e2 Q23758〜Q23760・BSC33-CP02-e3 Q23684〜Q23687）
           levels: number[]
           turn?: "own" | "opponent" | "both"
-          scope: { byKeywords: Keyword[] } | { byOwnSpiritFamilyFree: string }
+          phase?: Phase // 指定時はこのステップ中だけ（B35-6・BSC35-036『自分のアタックステップ』は phase:"attack"＋turn:"own"）
+          // byOwnSpiritFamilyEffectSummon＝系統を持つ自分のスピリットが効果でスピリットカードを召喚するとき全般
+          // （コストを支払う効果召喚を含む。B35-6・BSC35-036 Q23689〜Q23691。《煌臨》は召喚ではないので含めず、
+          // 通常の召喚にも働かない。すでに発揮している効果は止めず、召喚完了後は相手効果が働く）
+          scope: { byKeywords: Keyword[] } | { byOwnSpiritFamilyFree: string } | { byOwnSpiritFamilyEffectSummon: string }
           banOpponentHandUntilEffectEnd?: true // Q23760：その効果発揮後まで、相手は手札のカードを使用できない（CB05-056-e2）
       }

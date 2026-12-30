@@ -47,6 +47,7 @@ export interface TargetFilter {
     excludeSelf?: boolean // 発生源自身を対象から外す
     kinds?: ("spirit" | "ultimate")[] // 対象にする場の個体の種別。省略時は ["spirit"]（「スピリット」と書いた効果はアルティメットに当たらない。ULTIMATE_PLAN B1）。印刷が「スピリット/アルティメット」「アルティメット」のときだけ書く
     hasSoulCore?: boolean // [ソウルコア]が置かれている(true)/置かれていない(false)（部品 B。対象選択・fieldEvent の主語・数の条件は同じ filter を通るので1か所で効く）
+    receivingKeywordImmunity?: Keyword[] // 指定キーワード（【ソロパート】/【デュエットパート】等）の immunityGrant が今この個体に掛かっているものだけ（B35-5・BSC35-035）。判定は与え側の掛かり具合で見る（shared/rules/immunity.ts の receivingKeywordImmunity。個体に印は書かないので、与え側の[ソウルコア]が無くなれば外れる）。配列＝いずれかでOR
     kourin?: boolean // 【煌臨中】(true)/【煌臨中】ではない(false)（F2。判定は shared/rules/kourin.ts の instIsKourin。裏向き underCards は数えない Q1041・Q1042）
     onKourinFiredThisTurn?: boolean // このターン『このスピリットの煌臨時』効果を発揮した(true)/発揮していない(false)個体（CardInstance.onKourinFiredTurn === board.turn。LM17-02 等）
     shinkaiho?: boolean // 真界放状態/真界放していない（26系《真界放》。true=《真界放》のLv（常にLv2）に現在いる個体、false=いない個体。《真界放》マーカー自体が無いカードは常にfalse側。instInShinkaihoStateで判定。コアの内訳は問わない 2026-10-07 ユーザー裁定）

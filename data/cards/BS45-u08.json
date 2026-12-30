@@ -380,6 +380,7 @@
                       },
                       {
                         "type": "destroy",
+                        "bpZeroDestroy": true,
                         "all": true,
                         "filter": {
                           "lastTarget": true,
@@ -426,6 +427,7 @@
                       },
                       {
                         "type": "destroy",
+                        "bpZeroDestroy": true,
                         "all": true,
                         "filter": {
                           "lastTarget": true,
@@ -1276,6 +1278,7 @@
             },
             {
               "type": "destroy",
+              "bpZeroDestroy": true,
               "all": true,
               "filter": {
                 "lastTarget": true,
@@ -1313,6 +1316,7 @@
             },
             {
               "type": "destroy",
+              "bpZeroDestroy": true,
               "all": true,
               "filter": {
                 "lastTarget": true,

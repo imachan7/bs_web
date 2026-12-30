@@ -234,6 +234,7 @@ export interface CardInstance {
     asSpiritContinuousSource?: true // kind:"nexusAsSpiritDuringAttackStep" で変換された個体。発生源がLv低下や離脱で効果を失った瞬間にネクサスへ戻す（Q28703）
     asSpiritCantCombine?: true // 上の変換で合体不可（Q5974：青の起源龍パンゲア）。activeConstraints が cantCombine を返す
     inTegamoto?: true // 手元にある間だけ働く継続効果の仮想発生源（effectSources が player.tegamoto から生成。entryActive が whileInTegamoto と突合）
+    inTrash?: true // トラッシュにある間だけ働く継続効果の仮想発生源（effectSourcesWithTrash が player.trash から生成。entryActive が whileInTrash と突合）
     // （kind:"nexusAsSpiritDuringAttackStep"。BS13-048古代戦艦アルゴ・ゴレムLv2）。中身はasSpiritThisTurnと同型の
     // 上書きをそのまま流用する（instBaseCost/instFamilies/instLevels/instEffectsSuppressed/instIsVanillaは
     // asSpiritThisTurnの有無だけを見るのでそのまま効く）。戻すタイミングだけがこのフラグの有無で分岐する:
@@ -273,6 +274,14 @@ export interface CardInstance {
     // 戦う処理（shared/rules/tenshin.ts）だけから読む。ターンの終わり・バトルの終わり（until:"battle"）・離脱で消す
 }
 
+export type BounceRedirectThen = {
+    pid: PlayerId
+    sourceInstanceId: string
+    sourceCardId: string
+    effectId: string
+    action: EffectAction
+}
+
 // kind は「何を待っているか」。destroy・vanish（維持コア割れ）はトラッシュ、return は to の場所へ移る。
 // byOpponent：vanish は相手の効果で消滅した（byOpponentVanishOnly が読む）、return は相手の効果で戻される
 export type WaitingState =
@@ -284,7 +293,7 @@ export type WaitingState =
     | { kind: "vanish"; event: string; byOpponent?: true; vanishTo?: "excluded"; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; usedVia?: string; sourceInstanceId?: string; sourceCardId?: string; sourceFamilies?: string[] }; ownerAction?: true; byAwaken?: true; levelAtVanish?: number; soulCoreAtLeave?: true; burstTrackId?: string; byOpponentBurst?: true; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true; leaveCause?: LeaveCause; redirectToHand?: { sourceCardId: string }; burstEffectDeniedFor?: PlayerId | "both" } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）。firedOpponentLeaveTrigger＝待機中に相手起因の消滅時効果を発揮した（SD34-011 Lv2）。burstEffectDeniedFor＝denyBurstEffect で消滅待機に入った印（CB12-018）
     // resolving＝誘発の列を始めた（flushBounces が付ける）。列が選択待ちで止まっている間に flushBounces がもう一度呼ばれても、列を始め直さない
     // rank：効果の中で控えた「移す順番」（好きな順にデッキへ戻す）。出口で流すときに order へ戻す
-    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; byOpponentBurst?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string; sourceCardId?: string; sourceEffectDefId?: string; braveCantRemain?: true; suppressLeaveEffects?: true; negatedDuringMark?: true; coresToTrash?: true | number; coresToTrashSoul?: boolean; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId; skipDeckOrderPick?: true; kourinLeaveDone?: true; depleted?: true } // bounceRedirect＝手札行きがデッキの上/下/除外へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。skipDeckOrderPick＝戻す順を既にまとめて決定済みなので煌臨元込みの個別順番選択を挟まない（BS43-X04）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）。depleted＝戻す待機中に維持コア割れで消滅した印（Q1120・Q1123・CB02_PARTS 決まったこと #1）。suppressLeaveEffects＝この戻しで戻るスピリット自身の効果を発揮させない（F49-16・BS49-RV004）。negatedDuringMark＝negateOpponentEffectsDuringResolve 中に待機へ入った印（解除後の flushBounces で非任意の残る効果を再判定する。Q17164）
+    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; byOpponentBurst?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string; sourceCardId?: string; sourceEffectDefId?: string; braveCantRemain?: true; suppressLeaveEffects?: true; negatedDuringMark?: true; coresToTrash?: true | number; coresToTrashSoul?: boolean; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; redirectThen?: BounceRedirectThen; orderAfterTriggers?: true; orderChooser?: PlayerId; skipDeckOrderPick?: true; kourinLeaveDone?: true; depleted?: true } // bounceRedirect＝手札行きがデッキの上/下/除外へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。redirectThen＝reviveOnReturnRedirect が行き先を変えた後に実行する付随効果（F51-24・BS51-063-1）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。skipDeckOrderPick＝戻す順を既にまとめて決定済みなので煌臨元込みの個別順番選択を挟まない（BS43-X04）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）。depleted＝戻す待機中に維持コア割れで消滅した印（Q1120・Q1123・CB02_PARTS 決まったこと #1）。suppressLeaveEffects＝この戻しで戻るスピリット自身の効果を発揮させない（F49-16・BS49-RV004）。negatedDuringMark＝negateOpponentEffectsDuringResolve 中に待機へ入った印（解除後の flushBounces で非任意の残る効果を再判定する。Q17164）
 
 // 効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
 export type DerivedDestroy = {

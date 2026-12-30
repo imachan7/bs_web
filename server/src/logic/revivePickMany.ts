@@ -1,15 +1,18 @@
 // 復活（reviveOnDestroy.pickMany）の複数選択：同時破壊グループの先頭で、戻す体と破棄する手札を持ち主に選ばせる。
 // 選んだ結果は state.destroyGroup.pickMany に控え、各体の復活判定（revive.ts の tryReviveOnDestroy）が読む。
-import { cardHasColor, cardIsType, canDiscardHand, coreZoneChoiceId } from "../../../shared/rules"
+import { canDiscardHand, cardHasColor, cardIsType, coreZoneChoiceId, instColors } from "../../../shared/rules"
+import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import type { CardInstance, DestroyContext, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { coreRemovalAllowed } from "./coreGate"
 import { findInstanceAnywhere, getCard, log, pushResumeFrames, suspend, findBattler } from "./GameState"
+import { resolveAction } from "./EffectModules"
+import { unpayableReason } from "./actions/pay"
 import { checkNexusDeplete } from "./removal"
 import { canPayOpponentMillCount, collectPickManyEntries, payOpponentMillCount } from "./revive"
 import { canPaySourceCoresToTrash, maxPayableReviveAction, paySourceCoresToTrash, startRevivePickManyPayAction } from "./reviveCostHelpers"
 import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
-import { normalCoresOn, normalReserveOf } from "./soulCore"
+import { normalCoresOn, normalReserveOf, payCoresToTrash } from "./soulCore"
 
 type Target = { pid: PlayerId; instanceId: string; context?: DestroyContext }
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
@@ -40,15 +43,14 @@ function fieldOrReserveCoreCandidates(state: GameState, pid: PlayerId, keepingId
 function payFieldOrReserveOneToTrash(state: GameState, pid: PlayerId, pick: string): boolean {
     const player = state.players[pid]
     if (pick === coreZoneChoiceId("reserve", pid)) {
-        if ((soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve) < 1) return false
-        player.reserve -= 1
+        if (reservePayableToTrash(state, pid) < 1) return false
+        payCoresToTrash(player, 1)
     } else {
         const from = [...player.field.spirits, ...player.field.ultimates, ...player.field.nexuses].find((i) => i.instanceId === pick)
         if (!from || (soulCoreToTrashBlocked(state, pid) ? normalCoresOn(player, from) : from.cores) < 1) return false
-        from.cores -= 1
+        payCoresToTrash(player, 1, from)
         checkNexusDeplete(state, pid, from, pid)
     }
-    player.trashCores += 1
     return true
 }
 
@@ -129,6 +131,10 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
                 continue
             }
             if (effect.cost?.sourceCoresToTrash !== undefined && canPaySourceCoresToTrash(state, row.pid, source, effect, candidates.includes(source.instanceId)) !== null) {
+                group.pickMany[key] = []
+                continue
+            }
+            if (effect.cost?.action !== undefined && unpayableReason(state, row.pid, source, effect.cost.action, instColors(source), getCard(source.cardId).type) !== null) {
                 group.pickMany[key] = []
                 continue
             }
@@ -286,6 +292,11 @@ export function askNextPickMany(state: GameState, targets: Target[], context?: D
             if (ok && offer.effect.cost?.sourceCoresToTrash !== undefined) {
                 ok = paySourceCoresToTrash(state, offer.pid, offer.source, offer.effect, offer.candidates.includes(offer.source.instanceId))
             }
+            if (ok && offer.effect.cost?.action !== undefined) {
+                record(state, offer, offer.candidates, needsChoice)
+                resolveAction(state, offer.pid, offer.source, offer.effect.cost.action)
+                continue
+            }
             record(state, offer, ok ? offer.candidates : [], needsChoice)
             continue
         }
@@ -366,6 +377,12 @@ export function resolveRevivePickMany(
                 selfInstanceId: source.instanceId,
             })
             return null
+        }
+        if (option === "残す" && effect.cost?.action !== undefined) {
+            record(state, offer, pending.candidates)
+            resolveAction(state, info.pid, source, effect.cost.action)
+            if (state.pendingChoice) return null
+            return proceed(state)
         }
         if (option === "残す") {
             const n = effect.cost?.opponentMillCount

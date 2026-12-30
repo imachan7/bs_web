@@ -844,9 +844,16 @@ function checkFilterAxes(
         if (obj["kind"] === "kourinOntoGrant") {
             const grant = obj["grant"] as Record<string, unknown> | undefined
             const phaseTurn = grant?.["phaseTurn"] as Record<string, unknown> | string | undefined
+            const allowTiming = grant?.["allowTiming"]
+            const phaseTurnOk =
+                phaseTurn === "any" ||
+                (typeof phaseTurn === "object" &&
+                    phaseTurn !== null &&
+                    typeof phaseTurn["phase"] === "string" &&
+                    ["own", "opponent", "both"].includes(String(phaseTurn["turn"])))
             const bad =
                 !grant ||
-                !["nexus", "self", "restrictCard", "ignoreCondition", "fieldMagic"].includes(String(grant["onto"])) ||
+                !["nexus", "self", "restrictCard", "ignoreCondition", "fieldMagic", "ownAllNormalCorePay"].includes(String(grant["onto"])) ||
                 // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。
                 // fieldMagic（F3435-11）は requireReserveCore: true 必須で filter/cardFilter は書かない。他は filter 必須
                 (grant["onto"] === "ignoreCondition"
@@ -854,17 +861,28 @@ function checkFilterAxes(
                     : grant["onto"] === "fieldMagic"
                       ? grant["requireReserveCore"] !== true || grant["filter"] !== undefined || grant["cardFilter"] !== undefined
                       : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
-                // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須
-                // （制限なしも "any" / 0 / null。他の onto には書かない。#2007 u08）
+                // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須（制限なしも "any" / 0 / null）。
+                // allowTiming は onto:"self" かつ phaseTurn !== "any" のときだけ "main" | "flash" 可（F0911-10）。
+                // onto:"ownAllNormalCorePay" は phaseTurn 必須で minCores/conditionIgnoreWhen/allowTiming 不可（F0911-2）
                 (grant["onto"] === "self"
-                    ? !(phaseTurn === "any" || (typeof phaseTurn === "object" && phaseTurn !== null &&
-                          typeof phaseTurn["phase"] === "string" &&
-                          ["own", "opponent", "both"].includes(String(phaseTurn["turn"])))) ||
-                      typeof grant["minCores"] !== "number" || (grant["minCores"] as number) < 0 ||
-                      !(grant["conditionIgnoreWhen"] === null ||
-                          (typeof grant["conditionIgnoreWhen"] === "object" && grant["conditionIgnoreWhen"] !== null))
-                    : grant["phaseTurn"] !== undefined || grant["minCores"] !== undefined ||
-                      grant["conditionIgnoreWhen"] !== undefined)
+                    ? !phaseTurnOk ||
+                      typeof grant["minCores"] !== "number" ||
+                      (grant["minCores"] as number) < 0 ||
+                      !(
+                          grant["conditionIgnoreWhen"] === null ||
+                          (typeof grant["conditionIgnoreWhen"] === "object" && grant["conditionIgnoreWhen"] !== null)
+                      ) ||
+                      (allowTiming !== undefined &&
+                          (phaseTurn === "any" || (allowTiming !== "main" && allowTiming !== "flash")))
+                    : grant["onto"] === "ownAllNormalCorePay"
+                      ? !phaseTurnOk ||
+                        grant["minCores"] !== undefined ||
+                        grant["conditionIgnoreWhen"] !== undefined ||
+                        allowTiming !== undefined
+                      : grant["phaseTurn"] !== undefined ||
+                        grant["minCores"] !== undefined ||
+                        grant["conditionIgnoreWhen"] !== undefined ||
+                        allowTiming !== undefined)
             if (bad) add(cardId, `${effectId} の kourinOntoGrant の grant の形が不正（KOURIN.md §4.2）`)
         }
         if (obj["kind"] === "kourinSoulByHandDiscard") {
@@ -1782,7 +1800,7 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 }
                 // まとめて残すときの支払いは revivePickMany.ts だけが払う。書けるコストはそこにあるものだけ（12-25 に手札の破棄が払われていなかった）
                 if ("reviveGroupAll" in obj) {
-                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash" && k !== "exhaustSelf" && k !== "sourceCoresToTrash")
+                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash" && k !== "exhaustSelf" && k !== "sourceCoresToTrash" && k !== "action")
                     if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
                 }
                 // alsoOnReturn は行き先の範囲を必須の値で書く（leave＝手札・手元・デッキ・除外、handOrDeck＝手札・デッキ、hand＝手札だけ。Q17032）
@@ -3160,6 +3178,24 @@ export function findStrayDeclared(cards: CardData[]): { cardId: string; message:
     return out
 }
 
+// 「この効果でBP0になったとき破壊する」の destroy に、BP0を条件に破壊した印が無い（印を読む BS46-X05 が働かない。Q7536。12-30 に116か所の付け忘れ）
+export function findUnmarkedBpZeroDestroy(cards: CardData[]): { cardId: string; message: string }[] {
+    const out: { cardId: string; message: string }[] = []
+    for (const c of cards) {
+        for (const e of c.effects) {
+            const recordsZero = JSON.stringify(e).includes('"onlyRecordNewlyZero":true')
+            const zeroEvent = e.kind === "fieldEvent" && e.event.includes("BpReachedZero")
+            if (!recordsZero && !zeroEvent) continue
+            JSON.stringify(e, (_key, o) => {
+                const hitsZero = o?.type === "destroy" && ((recordsZero && o.filter?.lastTarget === true) || (zeroEvent && o.filter?.eventTargets === true))
+                if (hitsZero && o.bpZeroDestroy !== true) out.push({ cardId: c.cardId, message: `${e.id}：BP0になったものを破壊する destroy に bpZeroDestroy:true が無い` })
+                return o
+            })
+        }
+    }
+    return out
+}
+
 // simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバー・if の then の timedEffect{side:own,count:1}だけ（それ以外はハンドラが発揮しない）
 export function findBadSimultaneous(cards: CardData[]): { cardId: string; message: string }[] {
     const out: { cardId: string; message: string }[] = []
@@ -3307,6 +3343,7 @@ function main(): void {
     issues.push(...findStrayDeclared(cards))
     issues.push(...findAccelCostMismatches(cards))
     issues.push(...findBadSimultaneous(cards))
+    issues.push(...findUnmarkedBpZeroDestroy(cards))
     issues.push(...findStagingReductionMismatches(cards))
     if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
 

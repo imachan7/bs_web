@@ -787,7 +787,7 @@ export function chooseBraveSummon(choice: string): void {
 }
 
 // 《煌臨》の対象（煌臨元スピリット）を選ばせる
-function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true, fromTrash?: true, payLifeToVoid?: true): void {
+function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true, fromTrash?: true, payLifeToVoid?: true, payTargetCore?: true): void {
     if (!view) return
     ui.targeting = null
     ui.awakenTarget = null
@@ -807,9 +807,26 @@ function openKourinSelect(handIndex: number, cardId: string, candidateIds: strin
         cardId,
         candidateIds,
         ...(fromTrash ? { fromTrash: true as const } : fromTegamoto ? { fromTegamoto: true as const } : {}),
-        ...(payLifeToVoid ? { payLifeToVoid: true as const } : {}),
+        ...(payTargetCore ? { payTargetCore: true as const } : payLifeToVoid ? { payLifeToVoid: true as const } : {}),
     }
     rerender()
+}
+
+// ui.kourinSelect から送信する kourin 操作を組み立てる（通常／手元／トラッシュ／ライフ払い／煌臨元コア払い）
+export function buildKourinAction(sel: NonNullable<typeof ui.kourinSelect>, targetInstanceId: string): GameAction {
+    if (sel.fromTrash) {
+        return { type: "kourin", handIndex: sel.handIndex, targetInstanceId, fromTrash: true, ...(sel.payTargetCore ? { payTargetCore: true as const } : {}) }
+    }
+    if (sel.payTargetCore) {
+        return { type: "kourin", handIndex: sel.handIndex, targetInstanceId, ...(sel.fromTegamoto ? { fromTegamoto: true as const } : {}), payTargetCore: true }
+    }
+    return {
+        type: "kourin",
+        handIndex: sel.handIndex,
+        targetInstanceId,
+        ...(sel.fromTegamoto ? { fromTegamoto: true as const } : {}),
+        ...(sel.payLifeToVoid ? { payLifeToVoid: true as const } : {}),
+    }
 }
 
 // トラッシュから直接《煌臨》する（SD45-CP01）。手札／手元と同じ対象選択へ入る
@@ -819,7 +836,7 @@ export function onTrashKourinClick(trashIndex: number): void {
     if (cardId === undefined) return
     const opt = trashKourinOptions(view, view.you, trashIndex).find((o) => o.usable)
     if (!opt) return
-    openKourinSelect(trashIndex, cardId, opt.candidateIds, undefined, true)
+    openKourinSelect(trashIndex, cardId, opt.candidateIds, undefined, true, undefined, opt.action.payTargetCore)
 }
 
 // 共有の handUsageOptions / tegamotoUsageOptions / tegamotoFaceDownUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
@@ -840,7 +857,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
     } else if (opt.kind === "handSwap") {
         send(opt.action)
     } else if (opt.kind === "kourin") {
-        openKourinSelect(handIndex, card.cardId, opt.candidateIds, fromTegamoto, undefined, opt.action.payLifeToVoid)
+        openKourinSelect(handIndex, card.cardId, opt.candidateIds, fromTegamoto, undefined, opt.action.payLifeToVoid, opt.action.payTargetCore)
     } else if (opt.kind === "setBurst") {
         onBurstSetClick(handIndex, fromTegamoto)
     } else {

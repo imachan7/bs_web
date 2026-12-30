@@ -23,7 +23,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/EffectModules.ts` | 2 | 1 | フィールドのネクサス（ownLifeFloor のコスト） |
 | `server/src/logic/GameEngine.ts` | 2 | 2 | —（召喚の追加コスト・破棄払い） |
 | `server/src/logic/actions/control.ts` | 1 | 1 | — |
-| `server/src/logic/actions/drawDiscard.ts` | 15 | 14 | バーストエリアの破棄 |
+| `server/src/logic/actions/drawDiscard.ts` | 9 | 8 | バーストエリアの破棄（手札破棄の通常押し込みは `ownHandDiscardToTegamoto.ts` に集約） |
 | `server/src/logic/actions/grant.ts` | 3 | 1 | 使用中マジックをトラッシュ経由で召喚する分（使用後相当） |
 | `server/src/logic/actions/mill.ts` | 2 | 2 | — |
 | `server/src/logic/actions/moveCards.ts` | 3 | 3 | —（手札分は `end()`、手元分は出所を分けて通知） |
@@ -59,7 +59,8 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/nexusVanish.ts` | 1 | 0 | フィールドのネクサス消滅 |
 | `server/src/logic/removal.ts` | 2 | 0 | フィールド個体の破壊・消滅（分身/煌臨元含む） |
 | `server/src/logic/nexusDestruction.ts` | 1 | 0 | ネクサスの破壊（removal.ts から移設） |
-| `server/src/logic/revive.ts` | 9 | 7 | バースト破棄コスト・押し出された旧バースト（いずれもバーストエリア） |
+| `server/src/logic/ownHandDiscardToTegamoto.ts` | 1 | 1 | —（手札破棄の通常押し込み。呼び元の `drawDiscard.ts` が `notifyHandDiscardedByEffect` で通知） |
+| `server/src/logic/revive.ts` | 10 | 7 | バースト破棄コスト・押し出された旧バースト（バーストエリア）／`toTrash` のフィールド個体 |
 | `server/src/logic/reviveCostHelpers.ts` | 1 | 1 | — |
 | `server/src/logic/revivePickMany.ts` | 1 | 1 | — |
 | `server/src/logic/stepEnd.ts` | 1 | 0 | ステップ終了で宣言済みオープン【アクセル】を破棄する分（決定：発動・宣言したカードなので呼ばない。2026-12-27） |
