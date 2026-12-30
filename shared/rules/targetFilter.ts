@@ -135,6 +135,7 @@ export function matchesTarget(
     selfInstanceId?: string,
 ): boolean {
     if (!filter) return true
+    if (filter.excludeInstanceIds?.includes(inst.instanceId)) return false
     if (!filterKinds(filter, ownerPid).includes(instKind(inst) === "ultimate" ? "ultimate" : "spirit")) return false
     if (filter.maxBp !== undefined) {
         const limit = resolveBpBound(board, filter.maxBp, selfInstanceId)
@@ -440,7 +441,7 @@ export function instPrimaryName(inst: CardInstance): string {
 // refreshLevelAsOverrides が都度再構築する）も含めて判定する
 export function cardNameContains(inst: CardInstance, text: string): boolean {
     if (instPrimaryName(inst).includes(text)) return true
-    return (inst.namesAsContinuous ?? []).includes(text)
+    return (inst.namesAsContinuous ?? []).some((n) => n.includes(text))
 }
 
 // カード名の完全一致（部分一致しない）。「〜として扱う」名も一致とみなす
@@ -460,8 +461,7 @@ export function trashCardNameMatches(cardId: string, needle: string, board?: Boa
     if (found) noteCoverage(found, "trashNameAs")
     if (found !== undefined) return true
     // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いはトラッシュでも効く。
-    // 付与名との照合は場側（cardNameContains）と同じ完全一致
-    const selfName = c.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && e.nameIncludes === needle)
+    const selfName = c.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && (exact ? e.nameIncludes === needle : e.nameIncludes.includes(needle)))
     if (selfName) noteCoverage(selfName, "nameAsGrant")
     return selfName !== undefined
 }

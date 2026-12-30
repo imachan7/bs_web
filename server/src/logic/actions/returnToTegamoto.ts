@@ -13,7 +13,10 @@ import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { recordMoved } from "../record"
 import { flushBouncesAfterOrder, returnSpiritToTegamoto, returnSpiritToTrash } from "../bounce"
 import { leaveField } from "../leaveField"
+import { leavesNothingBehind } from "../keywords/bunshin"
 import { takeKourinOrigins } from "../keywords/kourin"
+import { runKourinLeaveSummon } from "../keywords/kourinLeaveSummon"
+import { pushSameEffectContinuation } from "../GameState"
 import { ownSideBounceCandidates } from "./bounce"
 
 export function returnSelfToTegamoto(ctx: ActionCtx): void {
@@ -52,6 +55,39 @@ export function returnSelfToTrash(ctx: ActionCtx): void {
     if (battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId)) {
         if (returnSpiritToTrash(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
     }
+}
+
+// 発生源自身をゲームから除外する（F0911-8・CB09-033-2・Q13710・Q13711）。
+// 破壊・消滅待機中だけ。待機状態を解いてトラッシュではなく公開ゾーン excludedCards へ移す（コアはリザーブへ、合体ブレイヴは残すか除外へ）
+export function returnSelfToExcluded(ctx: ActionCtx): void {
+    const { state, owner, self, sourceName } = ctx
+    if (!self || !isTrashWaiting(self)) return
+    const player = state.players[owner]
+    if (self.waiting?.kourinLeaveDone !== true && self.bunshinOf === undefined && (self.kourinOrigins?.length ?? 0) > 0) {
+        if (runKourinLeaveSummon(state, [{ pid: owner, instanceId: self.instanceId, byOpponentEffect: false }])) {
+            pushSameEffectContinuation(state, [
+                {
+                    kind: "action",
+                    selfInstanceId: self.instanceId,
+                    action: { type: "excludeFromGame", target: "self" },
+                    actorPid: owner,
+                    ...(sourceName !== undefined ? { sourceName } : {}),
+                },
+            ])
+            return
+        }
+    }
+    const left = leaveField(state, owner, self, true)
+    delete self.waiting
+    const kourinOrigins = takeKourinOrigins(self)
+    if (self.bunshinOf !== undefined) {
+        player.excludedCards.push(self.bunshinOf)
+    } else if (!leavesNothingBehind(self)) {
+        player.excludedCards.push(self.cardId, ...kourinOrigins)
+    }
+    log(state, `${getCard(self.cardId).name}はゲームから除外された。`)
+    recordMoved(state, [self.cardId])
+    if (left) detachBravesOnLeave(state, owner, self, false, "excluded")
 }
 
 // 相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
