@@ -1,4 +1,5 @@
 // smoke パート2266（BS50 u04：G50-1 whileInTrash／G50-2 onMilledFromDeck free／removeCores.pierce・BS50-001/002/004/005/009/012/015/027/037/RV001）
+import { CARD_DB } from "../../server/src/logic/GameState"
 import {
     act,
     assert,
@@ -429,6 +430,48 @@ console.log("=== 8. 残りカード効果の発火確認（002・004・005・009
     assert(handleAction(s6, "p1", { type: "attack", instanceId: zon.instanceId }) === null, "BS50-RV001 Lv3アタック")
     assert(!s6.players.p2.field.spirits.some((x) => x.instanceId === restedOpp.instanceId), "疲労状態のスピリット1体を破壊")
     assert(s6.players.p1.hand.length === h6 + 1, "1枚ドロー")
+}
+
+console.log("=== 9. 収録前の創界神アヌビス・ツクヨミを名指しする効果（仮カード） ===")
+{
+    const fakeGrandwalker = (cardId: string, name: string): string => {
+        CARD_DB.set(cardId, { ...getCard(KRISHNA), cardId, name, effects: [] })
+        return cardId
+    }
+    const ANUBIS = fakeGrandwalker("ZZ-ANUBIS", "創界神アヌビス")
+    const TSUKUYOMI = fakeGrandwalker("ZZ-TSUKUYOMI", "創界神ツクヨミ")
+
+    // トラッシュにある1枚ずつで、アヌビスと地竜のスピリットの上限が +1000
+    for (const id of [C001, C002, C004, C005, C009, C012, CRV1]) {
+        const s = game(`trash-bonus-${id}`)
+        const anubis = putGrandwalker(s, "p1", ANUBIS, 3)
+        const other = putGrandwalker(s, "p1", KRISHNA, 3)
+        const chiryu = putSpirit(s, "p1", VANILLA, 1)
+        s.players.p1.trashCards.push(id)
+        assert(destroyBpThresholdBonusFor(s, "p1", "nexus", true, ANUBIS, anubis) === 1000, `${id}：トラッシュにあればアヌビスの上限+1000`)
+        assert(destroyBpThresholdBonusFor(s, "p1", "spirit", true, chiryu.cardId, chiryu) === 1000, `${id}：トラッシュにあれば地竜の上限+1000`)
+        assert(destroyBpThresholdBonusFor(s, "p1", "nexus", true, KRISHNA, other) === 0, `${id}：ほかの創界神ネクサスには乗らない`)
+    }
+
+    // BS50-001 e3：アタックステップの間だけ、場にいればアヌビスの上限 +3000
+    const s1 = game("001-e3")
+    const anubis1 = putGrandwalker(s1, "p1", ANUBIS, 3)
+    putSpirit(s1, "p1", C001, 1)
+    assert(destroyBpThresholdBonusFor(s1, "p1", "nexus", true, ANUBIS, anubis1) === 0, "001-e3：メインステップでは乗らない")
+    s1.phase = "attack"
+    assert(destroyBpThresholdBonusFor(s1, "p1", "nexus", true, ANUBIS, anubis1) === 3000, "001-e3：アタックステップなら+3000")
+
+    // BS50-001 e2・BS50-015 e1：名指しの創界神の効果でトラッシュに置かれたら無償で召喚できる
+    for (const [id, gwId, otherId] of [[C001, ANUBIS, TSUKUYOMI], [C015, TSUKUYOMI, ANUBIS]] as const) {
+        for (const sourceId of [gwId, otherId]) {
+            const s = game(`milled-${id}-${sourceId}`)
+            const gw = putGrandwalker(s, "p1", sourceId, 3)
+            s.players.p1.deck.unshift(id)
+            resolveAction(s, "p1", gw, { type: "discard", side: "own", from: "deck", count: 1 })
+            const summoned = s.players.p1.field.spirits.some((x) => x.cardId === id)
+            assert(summoned === (sourceId === gwId), `${id}：${getCard(sourceId).name}の効果で破棄されたとき、召喚${sourceId === gwId ? "される" : "されない"}`)
+        }
+    }
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2266）")
