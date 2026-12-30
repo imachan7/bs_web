@@ -192,6 +192,18 @@ export interface BurstNegateInfo {
     resume: BurstNegateResume
 }
 
+export type FlashTaxTarget =
+    | { kind: "declared"; declared: Extract<ResumeFrame, { kind: "declaredFlashUse" }> }
+    | {
+          kind: "effect"
+          pid: PlayerId
+          again: EffectAction
+          selfInstanceId: string | null
+          sourceCardId?: string
+          needAfterCores?: number // 払った後に残す・さらに払う使用コスト（写しで canPayMagicCost を確かめる）
+          onDecline?: EffectAction // やめたときの後始末（オープンしたカードの不発先など）
+      }
+
 export interface PendingChoice {
     pid: PlayerId // 選択するプレイヤー
     recordScope?: string
@@ -444,6 +456,13 @@ export interface PendingChoice {
         targetCardId: string
         need: number
     }
+    // フラッシュ効果の代価の支払い待ち。宣言した操作／効果の再開先を持ったまま聞き、払い終えるまで何も動かさない
+    flashTax?: {
+        target: FlashTaxTarget
+        cores: number
+        exhaust: number
+        exhaustIds: string[] // ここまでに選んだ疲労させるスピリット
+    }
     effectCostPay?: {
         // 効果の「Nコスト支払う」（pay の cost）の支払い待ち。支払い元はリザーブ＋フィールドのコア、[ソウルコア]を使うかは選ぶ。
         // options の1つを選び paySources／paySoulCoreFromReserve を付けて答えると need コストを払ってから action（pay の then）を解決する。
@@ -457,6 +476,7 @@ export interface PendingChoice {
         tollKeep?: number // ボイドの通行料（リザーブから後で払う）のぶん。選ばれた置くコアの数に足して keep にする
         keep?: number // 払ったあとリザーブに残さなければならない数（余分のあと召喚で置くコア）。支払いはこれを割り込めない
         reserveOnly?: true // フィールドのコアを支払い元にできない（paySources 付きの答えは拒否する）
+        fieldCapByOption?: number[] // フィールドのコアを使える上限（options と同じ並び。【音速】の再支払いで置くコア＋余分コストまで。#2538）
         sourceKeep?: { instanceId: string; keepCores: number } // 発生源自身からは keepCores 個を下回って取れない（summon の sourceKeepLevel。シートの上限とサーバーの拒否の両方に使う）
         requireSoulCore?: true // 支払いに[ソウルコア]を含めることが必須（F55：BSC24-043-2 等）
         surcharge?: true // 召喚の余分（転召の祭壇など。logic/summonSurcharge.ts）の支払い。ログの文面だけが変わる
@@ -881,6 +901,11 @@ export interface OpponentPendingChoice {
 // **pendingChoice から独立している**のが要点：選択待ちの内側に継続を持つと、
 // 選択待ちを立てられない深い場所では継続も保存できない。docs/design/RESUME_STACK.md §2
 export type ResumeFrame =
+    | {
+          kind: "declaredFlashUse" // 代価を払ったあとに実行する、宣言したフラッシュ効果の操作
+          pid: PlayerId
+          action: GameAction
+      }
     | {
           kind: "action" // 効果アクションを1つ解決し直す
           selfInstanceId: string | null // 発生源（self の復元用）

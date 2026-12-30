@@ -2,7 +2,7 @@
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { Color, GameAction, GameState, PaySource, PlayerId } from "../type"
 import type { EffectAttempt } from "../../../shared/rules"
-import { flashSummonPayableInstanceIds, grandwalkerPayTotal, payAssistCandidates, reserveOrGrandwalkerEffect } from "../../../shared/rules"
+import { flashSummonPayableInstanceIds, grandwalkerPayTotal, onsokuFieldCoreCap, payAssistCandidates, reserveOrGrandwalkerEffect } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, summonSurcharge } from "../../../shared/cost"
 import { battlers, instColors } from "../../../shared/rules/level"
@@ -205,10 +205,11 @@ export function prepareSummonPreludeBeforeMove(
     const isSoulSoku = mode.kind === "soulSoku"
     const flashZone = resumeAction?.fromTegamoto === true ? "tegamoto" : "hand"
     const payableFieldIds = mode.kind === "normal" ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
-    // 【音速】（#2525）の選び直しでは、フィールドのコアを召喚コストに回せないようリザーブだけで払わせる
-    // （置くコアもリザーブ限定になる簡略化。創界神分は下で引く）
+    // 【音速】（#2525）の選び直しでは、フィールドのコアは置くコアと余分コストまで使える（Q1026・Q1028。#2538）。
+    // 召喚コストには回せないので、リザーブ限定ではなく上限（onsokuFieldCoreCap）を渡す。創界神分は下で引く
     const isOnsoku = mode.kind === "flashSummon" && reserveOrGrandwalkerEffect(state, pid, cardId, flashZone)?.id === mode.effectId
-    const reserveOnly = isOnsoku || (payableFieldIds !== null && payableFieldIds.size === 0)
+    const reserveOnly = !isOnsoku && payableFieldIds !== null && payableFieldIds.size === 0
+    const fieldCapSurcharge = isOnsoku ? summonSurcharge(state, pid, card, false, [], undefined) : undefined
     const requireSoulForCost = isSoulSoku || (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true))
 
     let newCost: number
@@ -241,7 +242,7 @@ export function prepareSummonPreludeBeforeMove(
         newCost = sokuFree && baseCost > 0 ? 0 : baseCost
     }
 
-    const options = summonCoreOptions(state, pid, card, newCost, reserveOnly, requireSoulForCost)
+    const options = summonCoreOptions(state, pid, card, newCost, reserveOnly, requireSoulForCost, undefined, false, undefined, fieldCapSurcharge)
     if (options.length === 0) {
         log(state, `${state.players[pid].name}はコストが足りず、${card.name}を召喚できなかった。`)
         return { status: "aborted" }
@@ -255,12 +256,12 @@ export function prepareSummonPreludeBeforeMove(
             ...(targetNegateDeclined.size > 0 ? { targetNegateDeclined: [...targetNegateDeclined] } : {}),
             step: { kind: "repaid" as const },
         }
-        askSummonCores(state, pid, card, newCost, resume, false, reserveOnly, false, requireSoulForCost, undefined, true)
+        askSummonCores(state, pid, card, newCost, resume, false, reserveOnly, false, requireSoulForCost, undefined, true, false, undefined, fieldCapSurcharge)
         return { status: "asked" }
     }
     const first = options[0]!
     const toll = summonVoidToll(state, card, pid, undefined)
-    const plan = summonPayPlan(state, pid, newCost + first.cores + toll, reserveOnly, requireSoulForCost, undefined, first.cores)!
+    const plan = summonPayPlan(state, pid, newCost + first.cores + toll, reserveOnly, requireSoulForCost, undefined, first.cores, fieldCapSurcharge === undefined ? undefined : onsokuFieldCoreCap(first.cores, fieldCapSurcharge))!
     const { placedFromField, soulMaintain, soulTrashed } = payAutoPlan(state, pid, newCost, first.cores + toll, plan, requireSoulForCost)
     state.players[pid].reserve += placedFromField
     return {

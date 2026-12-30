@@ -376,7 +376,7 @@ export function summonExhausted(
 }
 
 export function canAwaken(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
-    if (flashUseDenial(board, ownerPid)) return false
+    if (flashUseDenial(board, ownerPid, inst.instanceId)) return false
     const level = currentLevel(inst).level
     // 【超覚醒】は【覚醒】を含む（KEYWORD_INCLUDES）。コアを集める操作自体は同じで、
     // 違うのは「置いたとき回復する」の1点だけ（GameEngine.doAwaken が見る）

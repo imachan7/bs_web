@@ -26,6 +26,7 @@ import { applyMoveKourinOrigin } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { inUseOf } from "./magic/inUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
+import { canPayEffectFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
 import { placeMagicCardOnField } from "./zones/fieldMagic"
 import { summonDenial } from "./summonGate"
@@ -352,6 +353,35 @@ function applyGuardCandidate(
     if (c.kind === "freeMagic") {
         const cardId = player.hand[c.index]
         if (cardId === undefined) return { kind: "none" }
+        const res = chargeEffectFlashUse(state, targetPid, {
+            paid: false,
+            again: { type: "freeMagicOnLifeLossUse", pid: targetPid, cardId, flashTaxPaid: true },
+            selfInstanceId: null,
+            sourceCardId: cardId,
+        })
+        if (res === "cannot") return { kind: "none" }
+        if (res === "asked") {
+            if (negateCtx?.cause === "effect" && negateCtx.effectAction !== undefined && negateCtx.actorPid !== undefined) {
+                pushResumeFrames(state, [
+                    { kind: "action", actorPid: negateCtx.actorPid, selfInstanceId: negateCtx.selfInstanceId ?? null, action: withoutGuardDecided(negateCtx.effectAction) },
+                ])
+            } else if (negateCtx?.cause === "attack" && negateCtx.attackerPid !== undefined && negateCtx.attackerInstanceId !== undefined) {
+                pushResumeFrames(state, [
+                    {
+                        kind: "action",
+                        actorPid: negateCtx.attackerPid,
+                        selfInstanceId: negateCtx.attackerInstanceId,
+                        action: {
+                            type: "applyAttackLifeDamageGuardInternal",
+                            attackerPid: negateCtx.attackerPid,
+                            attackerInstanceId: negateCtx.attackerInstanceId,
+                            usedExcludeRecordIds: negateCtx.usedExcludeRecordIds,
+                        },
+                    },
+                ])
+            }
+            return { kind: "asked" }
+        }
         noteCoverage(c.effect, "freeMagicOnLifeLoss")
         player.hand.splice(c.index, 1)
         log(state, `${player.name}は手札の${c.name}をコストを支払わずに使用した。`)
@@ -835,7 +865,7 @@ export function resolveAttackLifeDamageGuardChoice(
     return { kind: "proceed", usedExcludeRecordIds: used }
 }
 
-function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay, chosenOption: string | undefined): void {
+function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay, chosenOption: string | undefined, flashTaxPaid = false): void {
     const { pid, cardId } = thenPay
     if (state.winner) return
     const card = getCard(cardId)
@@ -900,11 +930,11 @@ function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay
     const entry = card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === timing)
     if (!entry) return
     const cost = effectiveCost(state, pid, card, false, [], false, false)
-    if (!canPayMagicCost(state, pid, cost)) {
+    if (!canPayMagicCost(state, pid, cost) || (timing === "flash" && !flashTaxPaid && !canPayEffectFlashTax(state, pid, cost))) {
         log(state, `${card.name}：コストのコアが足りないため発揮しなかった。`)
         return
     }
-    if (state.interactiveTargets && chosenOption === undefined) {
+    if (state.interactiveTargets && chosenOption === undefined && !flashTaxPaid) {
         const timingLabel = timing === "main" ? "メイン" : "フラッシュ"
         requestChoice(
             state,
@@ -919,6 +949,16 @@ function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay
             pid,
         )
         return
+    }
+    if (timing === "flash") {
+        const res = chargeEffectFlashUse(state, pid, {
+            paid: flashTaxPaid,
+            again: { type: "handLifeGuardThenPay", pid, cardId, timing, flashTaxPaid: true },
+            selfInstanceId: null,
+            sourceCardId: cardId,
+            needAfterCores: cost,
+        })
+        if (res !== "go") return
     }
     payMagicCostThenResolve(state, pid, cardId, cost, entry.action, { usedVia: "handLifeGuard" })
 }
@@ -942,7 +982,20 @@ export function finishHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGu
 
 // beforeOwnLifeDamagedFromHand（BS38-073 / G47-8 BS47-040）で手札から破棄した直後、コストを支払ってフラッシュ/メイン効果を発揮または自身を召喚する
 export const handLifeGuardThenPayHandler: ActionHandler<"handLifeGuardThenPay"> = (ctx, action) => {
-    runHandLifeGuardThenPay(ctx.state, action, ctx.chosenOption)
+    runHandLifeGuardThenPay(ctx.state, action, ctx.chosenOption, action.flashTaxPaid === true)
+}
+
+export const freeMagicOnLifeLossUseHandler: ActionHandler<"freeMagicOnLifeLossUse"> = (ctx, action) => {
+    const { state } = ctx
+    const player = state.players[action.pid]
+    const index = player.hand.indexOf(action.cardId)
+    if (index === -1) return
+    const data = getCard(action.cardId)
+    const effect = data.effects.find((e): e is Extract<EffectDef, { kind: "freeMagicOnLifeLoss" }> => e.kind === "freeMagicOnLifeLoss")
+    if (effect) noteCoverage(effect, "freeMagicOnLifeLoss")
+    player.hand.splice(index, 1)
+    log(state, `${player.name}は手札の${data.name}をコストを支払わずに使用した。`)
+    useMagicByEffect(state, action.pid, action.cardId, "flash", false, undefined, false, undefined, undefined, true)
 }
 
 // BSC33-056 の除外判定の後、「その後、このカードを自分のフィールドに置ける」。

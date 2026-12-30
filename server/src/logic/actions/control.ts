@@ -8,6 +8,7 @@ import { markNexusBounce } from "../returnMoveOrder"
 import { bounceDenial } from "../bounceGate"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { payMagicCostThenResolve } from "../magic/payThenResolve"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -1701,7 +1702,7 @@ const BURST_MAGIC_FREE_MAIN_LABEL = "コストを支払わずにメイン効果�
 const BURST_MAGIC_FREE_FLASH_LABEL = "コストを支払わずにフラッシュ効果を発揮する"
 const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> = (ctx, action) => {
     const { state, owner, chosenOption } = ctx
-    if (chosenOption === undefined) return
+    if (chosenOption === undefined && action.flashTaxMode === undefined) return
     const card = getCard(action.cardId)
     const magicEntry = (timing: "main" | "flash") =>
         card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === timing)
@@ -1711,24 +1712,22 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
         // 経路は "burst"（バースト発動時の無償発揮。BS29-078 の if が ctx.usedVia で読む）
         resolveAction(state, owner, null, withMagicSlot(entry.action, entry.timing), undefined, action.colorless ? [] : magicEffectiveColors(state, owner, card, true), "magic", undefined, undefined, action.cardId, undefined, undefined, undefined, "burst")
     }
-    if (chosenOption === BURST_MAGIC_FREE_MAIN_LABEL) {
-        resolveFree(magicEntry("main"))
-        return
-    }
-    if (chosenOption === BURST_MAGIC_FREE_FLASH_LABEL) {
-        resolveFree(magicEntry("flash"))
+    const chargeFlash = (mode: "freeFlash" | "payFlash", needAfterCores?: number): boolean =>
+        chargeEffectFlashUse(state, owner, { paid: action.flashTaxPaid === true, again: { ...action, flashTaxPaid: true, flashTaxMode: mode }, selfInstanceId: null, sourceCardId: action.cardId, ...(needAfterCores !== undefined ? { needAfterCores } : {}) }) === "go"
+    if (chosenOption === BURST_MAGIC_FREE_MAIN_LABEL) return resolveFree(magicEntry("main"))
+    if (action.flashTaxMode === "freeFlash" || chosenOption === BURST_MAGIC_FREE_FLASH_LABEL) {
+        if (chargeFlash("freeFlash")) resolveFree(magicEntry("flash"))
         return
     }
     if (action.payTiming === undefined || action.payCost === undefined) return
     const entry = magicEntry(action.payTiming)
-    if (entry) {
-        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, withMagicSlot(entry.action, entry.timing), {
-            drawnSeed: action.drawn,
-            usedVia: "burst",
-            ...(action.colorless ? { colorless: true as const } : {}),
-            announceBurstMagicEffect: { pid: owner, cardId: action.cardId, timing: action.payTiming },
-        })
-    }
+    if (!entry || (action.payTiming === "flash" && !chargeFlash("payFlash", action.payCost))) return
+    payMagicCostThenResolve(state, owner, action.cardId, action.payCost, withMagicSlot(entry.action, entry.timing), {
+        drawnSeed: action.drawn,
+        usedVia: "burst",
+        ...(action.colorless ? { colorless: true as const } : {}),
+        announceBurstMagicEffect: { pid: owner, cardId: action.cardId, timing: action.payTiming },
+    })
 }
 
 const remainOnFieldSelfHandler: ActionHandler<"remainOnFieldSelf"> = (ctx, action) => {
