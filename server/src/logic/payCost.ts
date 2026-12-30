@@ -4,7 +4,7 @@ import { battlers } from "../../../shared/rules"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { findBattler, findNexus, getCard, log } from "./GameState"
 import { destroySpirit, vanishNexus } from "./removal"
-import { moveSoulCore, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
+import { moveSoulCore, normalReserveOf, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
 
 export function payCost(
     state: GameState,
@@ -76,7 +76,8 @@ export function payCostWithSoul(
     const placedFromField = Math.min(takenFromField - costFromField, maintain)
     const costFromReserve = cost - costFromField
     // リザーブの[ソウルコア]は moveSoulCore が reserve-1/trash+1（コスト1個ぶん）を担当するので、下の2行はそのぶんを差し引いた通常コアの支払い
-    const useSoulFromReserve = paySoulCoreFromReserve === true && costFromReserve >= 1 && soulCoreInReserve(player)
+    // 指定が無くても、通常コアだけで足りなければ[ソウルコア]も払ったと記録する（手札のカードの使用にかかる税を先に払うと、残りの通常コアがコストに足りなくなる）
+    const useSoulFromReserve = costFromReserve >= 1 && soulCoreInReserve(player) && (paySoulCoreFromReserve === true || costFromReserve > normalReserveOf(player))
     if (useSoulFromReserve) {
         if (moveSoulCore(player, { zone: "trash" })) soulTrashed = true
         log(state, `${player.name}はリザーブの[ソウルコア]をコストの支払いに使った。`)

@@ -1,4 +1,5 @@
 // バーストセットの可否判定。サーバー（validateSetBurst）と画面（public/src/ui/hand.ts）が共用する。
+import { reservePayableToTrash } from "./soulCoreTrashBlock"
 import type { PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -37,7 +38,7 @@ export function setBurstDenial(board: Board, pid: PlayerId, handIndex: number, f
     }
     // 相手はリザーブのコアを指定数トラッシュへ置かなければセットできない（足りなければ手札に残る）
     const required = burstSetCoresRequired(board, pid)
-    if (required > 0 && player.reserve < required) {
+    if (required > 0 && reservePayableToTrash(board, pid) < required) {
         return `相手の効果により、バーストのセットにはリザーブのコアが${required}個必要です`
     }
     return null
