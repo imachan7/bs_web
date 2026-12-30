@@ -23,5 +23,13 @@ direct=$(grep -rnw timedAllFlashLocked server/src shared public/src | grep -v '^
 # 【煌臨中】かどうかは instIsKourin を通す（煌臨元カードが無くても【煌臨中】として扱う効果がある。Q7906）。煌臨元カードそのものを動かす所だけ枚数を見てよい
 direct=$(grep -rnE 'kourinOrigins\?\.length \?\? 0\) (>|===) 0' server/src shared public/src | grep -vE '^(shared/rules/(kourin|kourinOrigin)|server/src/logic/(bounce|removal|actions/bounce|actions/returnToTegamoto|keywords/kourinLeaveSummon))\.ts:' || true)
 [ -n "$direct" ] && { echo "❌ 【煌臨中】を煌臨元カードの枚数で見ている（instIsKourin を使う）:"; echo "$direct"; bad=1; }
+# 効果からフラッシュ効果を使う入口で flashUseDenial/flashEffectDenied を見るなら、chargeEffectFlashUse も通す（G7-3 の抜け防止）
+# 許可リスト:
+#   - RuleValidator.ts / keywords/awaken.ts / trashSummon.ts: 操作宣言側（declareFlashUse が課金）
+#   - magic/effectUse.ts: 共通の可否判定ヘルパのみ（各呼び出し元がカード移動前に chargeEffectFlashUse を呼ぶ）
+#   - magic/resolve.ts: magicMirrorRepeat（直前のマジックをもう一度発揮＝読み扱い・非課金）
+for f in $(grep -rElw 'flashUseDenial|flashEffectDenied' server/src/logic | grep -vE '^server/src/logic/(RuleValidator|trashSummon|keywords/awaken|magic/effectUse|magic/resolve)\.ts$'); do
+    grep -qw chargeEffectFlashUse "$f" || { echo "❌ $f が flashUseDenial/flashEffectDenied を呼ぶのに chargeEffectFlashUse を呼んでいない（G7-3）"; bad=1; }
+done
 [ $bad = 0 ] && echo "✅ WORKER_RULES.md が名指しするものはすべてある"
 exit $bad

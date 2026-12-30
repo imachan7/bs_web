@@ -228,6 +228,7 @@ export type EffectDefTrigger =
           flashActivate?: { turn: "opponent"; cost: EffectAction } // セットしているこのカードは、相手のアタックステップのフラッシュに cost を支払うことでバースト条件を無視して発動できる（G51-4。BS51-027。Q8063）。入口は GameAction "activateSetBurst"、判定は shared/rules/flashBurst.ts の flashSetBurstDenial。「バーストを発動できない」は無視できず、その間は cost も支払わせない
           ignoreOpponentActivationBan?: true // セットしているこのバーストは相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
           alsoOnWhileSetImmune?: ("opponentAttacked")[] // 自身の burstSetImmunity が相手の効果に対して有効な間、追加のバースト条件でも発動できる（F1012-12・CB10-030・Q13880）。条件は burstSetImmunity 側にだけ書く
+          alsoOnOwnAttack?: { subjectFilter: ResolvedTargetFilter } // セットしているこのカードは、subjectFilter に合う自分のスピリットがアタックしたときバースト条件を無視して発動できる（CB10-009-1・Q13829）
       }
     | {
           id: string

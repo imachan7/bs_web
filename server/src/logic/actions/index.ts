@@ -21,7 +21,10 @@ import { openedDirectCombineSummonStepHandler } from "../keywords/openedDirectCo
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { resolveHandSwapOnEventHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler, chooseCoAttackLifeOrderInternalHandler } from "../battleResolve"
-import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
+import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
+import { burstThenPayFlashHandler } from "../keywords/burst"
+import { applyProvocationUseInternalHandler } from "../magic/cast"
+import { kourinStackFlashInternalHandler } from "../reviveCostHelpers"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
@@ -73,7 +76,7 @@ import timedEffect from "./timedEffect"
 import trashRecover from "./trashRecover"
 import surchargePay from "./surchargePay"
 import deckActions from "./deckActions"
-import moveCards from "./moveCards"
+import moveCards, { castMoveCardFlashInternalHandler } from "./moveCards"
 import designate from "./designate"
 import token from "./token"
 import uTrigger from "./uTrigger"
@@ -238,6 +241,11 @@ const ACTION_HANDLERS: ActionRegistry = {
     swapSelfWithZone: swapSelfWithZoneHandler,
     swapSelfWithZoneInternal: swapSelfWithZoneInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
+    freeMagicOnLifeLossUse: freeMagicOnLifeLossUseHandler,
+    burstThenPayFlash: burstThenPayFlashHandler,
+    applyProvocationUseInternal: applyProvocationUseInternalHandler,
+    castMoveCardFlashInternal: castMoveCardFlashInternalHandler,
+    kourinStackFlashInternal: kourinStackFlashInternalHandler,
     lifeGuardPlaceSelfOnField: lifeGuardPlaceSelfOnFieldHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,

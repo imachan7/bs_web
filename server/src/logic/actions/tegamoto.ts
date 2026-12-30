@@ -1,5 +1,6 @@
 // 手元（tegamoto）のマジックを使うアクションのハンドラ
 import { flashUseDenial } from "../../../../shared/rules/flashUse"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, OptionCard, PlayerId } from "../../type"
 import { getCard, log, opponentOf } from "../GameState"
@@ -97,6 +98,15 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         zone === "hand" ? "手札" : zone === "tegamoto" ? "手元" : "煌臨元"
 
     const doUse = (zone: "hand" | "tegamoto" | "kourinOrigin", idx: number, cardId: string, timing: "main" | "flash", asBurst = false): void => {
+        if (timing === "flash" && !asBurst) {
+            const tax = chargeEffectFlashUse(state, owner, {
+                paid: action.flashTaxPaid === true,
+                again: { ...action, flashTaxPaid: true, flashTaxPicked: { zone, cardId, timing, asBurst } },
+                selfInstanceId: self.instanceId,
+                sourceCardId: cardId,
+            })
+            if (tax !== "go") return
+        }
         if (zone === "hand") {
             player.hand.splice(idx, 1)
         } else if (zone === "tegamoto") {
@@ -144,6 +154,13 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         }
     }
 
+    if (action.flashTaxPicked !== undefined) {
+        const picked = action.flashTaxPicked
+        const list = picked.zone === "hand" ? player.hand : picked.zone === "tegamoto" ? player.tegamoto : (self.kourinOrigins ?? [])
+        const idx = list.indexOf(picked.cardId)
+        if (idx >= 0) doUse(picked.zone, idx, picked.cardId, picked.timing, picked.asBurst)
+        return
+    }
     if (chosenOption !== undefined) {
         const zone: "hand" | "tegamoto" | "kourinOrigin" =
             chosenOption.startsWith("手札：")
@@ -247,6 +264,13 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
         return
     }
     const fire = (cardId: string): void => {
+        const tax = chargeEffectFlashUse(state, owner, {
+            paid: action.flashTaxPaid === true,
+            again: { ...action, flashTaxPaid: true, flashTaxCardId: cardId },
+            selfInstanceId: self.instanceId,
+            sourceCardId: cardId,
+        })
+        if (tax !== "go") return
         const card = getCard(cardId)
         const flash = magicEffectsOf(card, state, owner).find((e) => e.timing === "flash")
         if (!flash) return
@@ -259,6 +283,10 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
         }
         log(state, `${player.name}は${sourceName}の効果で、手元の${card.name}のフラッシュ効果を発揮した。`)
         ctx.resolve(flash.action, { self, sourceColors: instColors(self), sourceType: "ultimate" })
+    }
+    if (action.flashTaxCardId !== undefined) {
+        if (candidates.includes(action.flashTaxCardId)) fire(action.flashTaxCardId)
+        return
     }
     if (chosenOption !== undefined) {
         const cardName = chosenOption.startsWith("手元：") ? chosenOption.slice(3) : chosenOption

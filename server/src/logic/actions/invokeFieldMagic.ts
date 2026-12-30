@@ -10,6 +10,7 @@ import type { CardInstance, EffectAction, GameState, PlayerId } from "../../type
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { collectCastChoices } from "../keywords/godatsu"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import { matchesPick } from "./revealAction"
 import { requestChoice } from "../targeting"
 import { returnFieldMagicToHand } from "../zones/fieldMagic"
@@ -64,6 +65,7 @@ function runFieldMagicEffect(
     inst: CardInstance,
     thenMayReturnToHand: boolean,
     chosenOption?: string,
+    flashTaxPaid = false,
 ): void {
     const { state, owner, self, sourceName } = ctx
     const choices = collectCastChoices(state, owner, inst.cardId, false, sourceName)
@@ -91,6 +93,23 @@ function runFieldMagicEffect(
 
     const picked = chosenOption !== undefined ? choices.find((c) => c.label === chosenOption) : choices[0]
     if (!picked) return
+
+    if (picked.isFlash) {
+        const tax = chargeEffectFlashUse(state, owner, {
+            paid: flashTaxPaid,
+            again: {
+                type: "invokeFieldMagicEffectResume",
+                stage: "pickTiming",
+                instanceId: inst.instanceId,
+                ...(thenMayReturnToHand ? { thenMayReturnToHand: true as const } : {}),
+                flashTaxPaid: true,
+                flashTaxChoiceLabel: picked.label,
+            },
+            selfInstanceId: self ? self.instanceId : null,
+            ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+        })
+        if (tax !== "go") return
+    }
 
     // カードはフィールドに置いたまま効果だけ発揮する
     picked.run(state, owner)
@@ -140,7 +159,17 @@ function finishRevealedAndRun(
         return
     }
     const picked = collectCastChoices(state, owner, cardId, false, sourceName).find((c) => c.label === choiceLabel)
-    picked?.run(state, owner)
+    if (!picked) return
+    if (picked.isFlash) {
+        const tax = chargeEffectFlashUse(state, owner, {
+            paid: false,
+            again: { type: "invokeFieldMagicEffectResume", stage: "runDeferred", cardId, choiceLabel, flashTaxPaid: true },
+            selfInstanceId: self ? self.instanceId : null,
+            ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+        })
+        if (tax !== "go") return
+    }
+    picked.run(state, owner)
 }
 
 const invokeFieldMagicEffectHandler: ActionHandler<"invokeFieldMagicEffect"> = (ctx, action) => {
@@ -218,7 +247,7 @@ const invokeFieldMagicEffectResumeHandler: ActionHandler<"invokeFieldMagicEffect
         case "pickTiming": {
             const inst = state.players[owner].field.magics.find((m) => m.instanceId === action.instanceId)
             if (!inst) return
-            runFieldMagicEffect(ctx, inst, action.thenMayReturnToHand === true, chosenOption)
+            runFieldMagicEffect(ctx, inst, action.thenMayReturnToHand === true, chosenOption ?? action.flashTaxChoiceLabel, action.flashTaxPaid === true)
             return
         }
         case "returnToHand":
@@ -229,7 +258,17 @@ const invokeFieldMagicEffectResumeHandler: ActionHandler<"invokeFieldMagicEffect
             return
         case "runDeferred": {
             const picked = collectCastChoices(state, owner, action.cardId, false, sourceName).find((c) => c.label === action.choiceLabel)
-            picked?.run(state, owner)
+            if (!picked) return
+            if (picked.isFlash) {
+                const tax = chargeEffectFlashUse(state, owner, {
+                    paid: action.flashTaxPaid === true,
+                    again: { type: "invokeFieldMagicEffectResume", stage: "runDeferred", cardId: action.cardId, choiceLabel: action.choiceLabel, flashTaxPaid: true },
+                    selfInstanceId: self ? self.instanceId : null,
+                    ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+                })
+                if (tax !== "go") return
+            }
+            picked.run(state, owner)
             return
         }
         default: {
