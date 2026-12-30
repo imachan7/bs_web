@@ -429,7 +429,7 @@ function dispatchAction(
         case "setBurst":
             return doSetBurst(state, pid, action.handIndex, action.fromTegamoto)
         case "setNexus":
-            return doSetNexus(state, pid, action.handIndex, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay)
+            return doSetNexus(state, pid, action.handIndex, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay, action.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : action.fromTegamoto === true ? "tegamoto" : "hand")
         case "castMagic":
             return doCastMagic(state, pid, action.handIndex, action.targetInstanceId, action.paySources, action.fromTegamoto, undefined, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.useSoulCoreOnly, action.timing, undefined, action.fromTegamotoFaceDown)
         case "useHandBurstEffect": {

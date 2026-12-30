@@ -1729,7 +1729,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateSummonLevel`（fn）
 - `validateSetNexus`（fn）
 - `validateSetBurst`（fn）：バーストのセット（docs/design/BURST.md）：自分のターンのメインステップ限定・ターン1回。
-- `nexusMillPayAmount`（fn）：ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
 - `summonHandDiscardPayAmount`（fn）：スピリットの召喚コストのうち、手札破棄で支払う枚数を決める。「どこまで手札破棄で払うか」は**プレイヤーが選ぶ**
 - `validateHandFlash`（fn）：バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
 - `magicUseRestriction`（fn）：マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
@@ -3291,6 +3290,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `driveNexusDestruction`（fn）：ネクサスの破壊処理（＞６）。この破壊で誘発するものは**すべて1つの列**に並べ、ターンプレイヤーが1つずつ選んで解決する
 - `resumeDestroyNexusCommit`（fn）
 - `commitPendingNexusDestruction`（fn）
+
+## server/src/logic/nexusPay.ts
+
+- `SetNexusOrigin`（型）：配置するネクサスの出どころ（手札・表の手元・裏の手元。#2544）
+- `setNexusOriginCards`（fn）：出どころの置き場を1か所で決める
+- `nexusMillPayAmount`（fn）：ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
 
 ## server/src/logic/nexusReturn.ts
 

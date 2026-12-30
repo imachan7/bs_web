@@ -14,6 +14,7 @@ import { nextStep } from "../../../shared/rules/stepOrder"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { magicUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
+import { nexusMillPayAmount, setNexusOriginCards, type SetNexusOrigin } from "./nexusPay"
 import { normalLifeOf } from "./lifeCores"
 import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
@@ -715,20 +716,21 @@ export function validateSetNexus(
     placeSoulCoreFromReserve?: boolean,
     cores?: number,
     reserveOneCorePay?: boolean,
+    origin: SetNexusOrigin = "hand", // handIndex の出どころ（#2544。summon の手元経路と揃える）
 ): string | null {
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
     const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
+    const cardId = setNexusOriginCards(player, origin)[handIndex]
+    if (cardId === undefined) return origin === "hand" ? "手札にカードがありません" : "手元にカードがありません"
     const card = getCard(cardId)
-    const bannedNexus = handCardBanned(state, pid, cardId)
+    const bannedNexus = origin === "tegamotoFaceDown" ? tegamotoCardsBanned(state, pid, undefined, true) : origin === "tegamoto" ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
     if (bannedNexus) return bannedNexus
     const onlyByNexus = onlyUsableDenial(state, pid, cardId)
     if (onlyByNexus) return onlyByNexus
     if (card.type !== "nexus") return "ネクサスカードではありません"
 
-    const cost = effectiveCost(state, pid, card)
+    const cost = effectiveCost(state, pid, card, false, [], false, true, false, origin === "hand" ? undefined : origin)
     const placeError = validateSummonLevel(card, level) ?? validateSummonCores(state, pid, card, cores)
     if (placeError) return placeError
     const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
@@ -772,7 +774,8 @@ export function validateSetNexus(
         return payError === "コアが足りません" ? `コアが足りません（${label}で${costNeed + maintain}個必要）` : payError
     }
     const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-    const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField))
+    // 手札のカード使用税は手札からの配置だけ（手元への拡張はまとめ用ブランチ側の作業。#2544）
+    const handTaxErr = origin === "hand" ? handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField)) : null
     if (handTaxErr) return handTaxErr
     return null
 }
@@ -783,27 +786,6 @@ export function validateSetNexus(
 // この検証を経由しない別経路のため、ターン1回制限を受けない
 export function validateSetBurst(state: GameState, pid: PlayerId, handIndex: number, fromTegamoto?: boolean): string | null {
     return setBurstDenial(state, pid, handIndex, fromTegamoto)
-}
-
-// ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
-// **コア払いとの併用はできない**（2026-08-24 ユーザー確認）。返る値は 0（全額コア）か cost（全額デッキ破棄）のみ。
-// millPay が渡っていればその意思表示、無ければ「コアで足りるならコア、足りなければ全額デッキ」を自動選択（AI・旧クライアント向け）。
-// validateSetNexus と doSetNexus が同じ値を出すよう、必ずこの関数を通すこと
-export function nexusMillPayAmount(
-    state: GameState,
-    pid: PlayerId,
-    cost: number,
-    maintain: number,
-    paySources: PaySource[] | undefined,
-    millPay?: number,
-): number {
-    if (!canPayNexusCostByMill(state, pid)) return 0
-    const player = state.players[pid]
-    if (cost > player.deck.length) return 0 // 全額は払えない＝デッキ破棄という選択肢自体がない
-    if (millPay !== undefined) return millPay > 0 ? cost : 0
-    const fromSources = (paySources ?? []).reduce((sum, s) => sum + Math.max(0, s.count), 0)
-    const available = player.reserve + fromSources
-    return available < cost + maintain ? cost : 0
 }
 
 // スピリットの召喚コストのうち、手札破棄で支払う枚数を決める。「どこまで手札破棄で払うか」は**プレイヤーが選ぶ**
