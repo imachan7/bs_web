@@ -14,6 +14,7 @@ import {
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 
 function setupMain(seed: string): GameState {
@@ -30,13 +31,13 @@ function setupMain(seed: string): GameState {
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores: number): string {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst.instanceId
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores: number): string {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst.instanceId
 }
 

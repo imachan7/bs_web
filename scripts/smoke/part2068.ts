@@ -1,5 +1,6 @@
 // smoke パート2068（BS46-u11 全11枚 ＋ 《神煌臨》）
 import { assert, createGame, createInstance as rawCreateInstance, effectiveBp, enableSoulCore, handleAction, refreshLevelAsOverrides, resolveAction } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import type { Color, EffectDef, GrandwalkerEffectDef, KourinMode } from "../../server/src/type"
@@ -235,7 +236,7 @@ console.log("--- 2. BS46-X11 創界神アテナ ---")
     const oppSp = createInstance(VANILLA_RED, 1)
     state.players.p1.field.grandwalkers.push(athena)
     state.players.p1.field.spirits.push(kijin, atk)
-    state.players.p2.field.spirits.push(oppSp)
+    state.players.p2.field[fieldZoneOf(oppSp.cardId)].push(oppSp)
     refreshLevelAsOverrides(state)
 
     assert(handleAction(state, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "フラッシュ窓を作るためアタック")
@@ -255,7 +256,7 @@ console.log("--- 2. BS46-X11 創界神アテナ ---")
     // すでに回復中の機人しかいないときは起動しても回復できずバウンス不発
     assert(handleAction(state, "p2", { type: "pass" }) === null, "p2パス2")
     const oppSp2 = createInstance(VANILLA_RED, 1)
-    state.players.p2.field.spirits.push(oppSp2)
+    state.players.p2.field[fieldZoneOf(oppSp2.cardId)].push(oppSp2)
     athena.cores = 2
     assert(handleAction(state, "p1", { type: "activateAbility", instanceId: athena.instanceId, effectId: "BS46-X11-e2" }) === null, "回復済み機人でもアテナ【神技】自体は起動可能")
     assert(state.players.p2.field.spirits.some((s) => s.instanceId === oppSp2.instanceId), "回復済み機人を選んでも回復できずバウンス不発")
@@ -286,8 +287,8 @@ console.log("--- 3. BS46-026 爆弾ドール†ミモザ† ---")
     const atk = createInstance(VANILLA_RED, 1)
     const oppSp = createInstance(VANILLA_RED, 3)
     state.players.p1.field.grandwalkers.push(hera)
-    state.players.p1.field.spirits.push(atk)
-    state.players.p2.field.spirits.push(oppSp)
+    state.players.p1.field[fieldZoneOf(atk.cardId)].push(atk)
+    state.players.p2.field[fieldZoneOf(oppSp.cardId)].push(oppSp)
     state.players.p1.hand = [C_026]
     state.players.p1.reserve = 5
     assert(handleAction(state, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック")
@@ -314,7 +315,7 @@ console.log("--- 4. BS46-X08 砂海帝王セトナック3世 ---")
     const state = setupGame({ phase: "main", turnPlayer: "p1" })
     const x08 = createInstance(C_X08, 2, 4) // Lv4
     const oppGw = createInstance(APOLLON, 4)
-    state.players.p1.field.ultimates.push(x08)
+    state.players.p1.field[fieldZoneOf(x08.cardId)].push(x08)
     state.players.p2.field.grandwalkers.push(oppGw)
     refreshLevelAsOverrides(state)
 
@@ -333,7 +334,7 @@ console.log("--- 4. BS46-X08 砂海帝王セトナック3世 ---")
     state.players.p1.hand = []
     state.players.p1.deck = [D_SAKAI_CARD, VANILLA_RED]
     const oppSrc = createInstance(VANILLA_RED, 1)
-    state.players.p2.field.spirits.push(oppSrc)
+    state.players.p2.field[fieldZoneOf(oppSrc.cardId)].push(oppSrc)
     resolveAction(state, "p2", oppSrc, { type: "destroy", count: 1, filter: { kinds: ["ultimate"] } })
     assert(state.players.p1.field.ultimates.some((u) => u.instanceId === x08.instanceId), "砂海を破棄したのでX08は破壊されず残る")
     assert(x08.isRested === true, "残ったX08は疲労状態になる")
@@ -370,7 +371,7 @@ console.log("--- 5. BS46-X04 鋼鉄騎神アテナイアー ---")
     const statePay = setupGame({ phase: "attack", turnPlayer: "p1", interactive: true })
     const x04 = createInstance(C_X04, 2) // Lv2
     const artemis = createInstance(ARTEMIS, 3)
-    statePay.players.p1.field.spirits.push(x04)
+    statePay.players.p1.field[fieldZoneOf(x04.cardId)].push(x04)
     statePay.players.p1.field.grandwalkers.push(artemis)
     refreshLevelAsOverrides(statePay)
     assert(handleAction(statePay, "p1", { type: "attack", instanceId: x04.instanceId }) === null, "X04アタック(払う)")
@@ -398,7 +399,7 @@ console.log("--- 5. BS46-X04 鋼鉄騎神アテナイアー ---")
     const stateDecline = setupGame({ phase: "attack", turnPlayer: "p1", interactive: true })
     const x04b = createInstance(C_X04, 2)
     const artemisB = createInstance(ARTEMIS, 3)
-    stateDecline.players.p1.field.spirits.push(x04b)
+    stateDecline.players.p1.field[fieldZoneOf(x04b.cardId)].push(x04b)
     stateDecline.players.p1.field.grandwalkers.push(artemisB)
     refreshLevelAsOverrides(stateDecline)
     assert(handleAction(stateDecline, "p1", { type: "attack", instanceId: x04b.instanceId }) === null, "X04アタック(払わない)")
@@ -463,7 +464,7 @@ console.log("--- 6. BS46-XX01 アルティメット・リバース・ドラゴ�
         content: [{ type: "playerRule", rule: { type: "forbidSoulCoreKourin" } }],
     })
     const p2Boar = createInstance(Z_BOAR, 2)
-    stateK.players.p2.field.spirits.push(p2Boar)
+    stateK.players.p2.field[fieldZoneOf(p2Boar.cardId)].push(p2Boar)
     stateK.players.p2.hand = [D_NORMAL_KOURIN, C_X01]
     assert(handleAction(stateK, "p2", { type: "attack", instanceId: p2Boar.instanceId }) === null, "p2アタック")
     assert(handleAction(stateK, "p1", { type: "pass" }) === null, "p1パス")
@@ -492,7 +493,7 @@ console.log("--- 7. 《神煌臨》 全ケース ---")
     const state = setupGame({ phase: "main", turnPlayer: "p1", interactive: true })
     enableSoulCore(state)
     const boar = createInstance(Z_BOAR, 2)
-    state.players.p1.field.spirits.push(boar)
+    state.players.p1.field[fieldZoneOf(boar.cardId)].push(boar)
     state.players.p1.hand = [C_X01]
     assert(handleAction(state, "p1", { type: "kourin", handIndex: 0, targetInstanceId: boar.instanceId }) === null, "7a kourin")
     assert(state.pendingChoice === null, "支払い方が1つ（ソウルコアのみ）なら聞かれない")
@@ -506,7 +507,7 @@ console.log("--- 7. 《神煌臨》 全ケース ---")
     state.players.p1.soulCore = { zone: "trash" }
     const boar = createInstance(Z_BOAR, 2)
     const gw = createInstance(D_HERA, 2) // 神託条件なし（コア増減を純粋に検証）
-    state.players.p1.field.spirits.push(boar)
+    state.players.p1.field[fieldZoneOf(boar.cardId)].push(boar)
     state.players.p1.field.grandwalkers.push(gw)
     state.players.p1.hand = [C_X01]
     assert(handleAction(state, "p1", { type: "kourin", handIndex: 0, targetInstanceId: boar.instanceId }) === null, "7b kourin")
@@ -553,7 +554,7 @@ console.log("--- 7. 《神煌臨》 全ケース ---")
     state.players.p1.soulCore = { zone: "trash" }
     const boar = createInstance(Z_BOAR, 2)
     const gwEmpty = createInstance(APOLLON, 0)
-    state.players.p1.field.spirits.push(boar)
+    state.players.p1.field[fieldZoneOf(boar.cardId)].push(boar)
     state.players.p1.field.grandwalkers.push(gwEmpty)
     state.players.p1.hand = [C_X01]
     assert(typeof kourinCheckCard(state, "p1", C_X01, KOURIN_HAND) === "string", "ソウルコアも創界神コアも無ければ《神煌臨》できない")
@@ -575,9 +576,9 @@ console.log("--- 7. 《神煌臨》 全ケース ---")
         },
     ])
     const banSp = createInstance(banCardId, 1)
-    state.players.p1.field.spirits.push(boar)
+    state.players.p1.field[fieldZoneOf(boar.cardId)].push(boar)
     state.players.p1.field.grandwalkers.push(gw)
-    state.players.p2.field.spirits.push(banSp)
+    state.players.p2.field[fieldZoneOf(banSp.cardId)].push(banSp)
     state.players.p1.hand = [C_X01]
     assert(typeof kourinCheckCard(state, "p1", C_X01, KOURIN_HAND) === "string", "Q1077: 煌臨できない効果中は《神煌臨》もできない")
 }
@@ -588,7 +589,7 @@ console.log("--- 7. 《神煌臨》 全ケース ---")
     enableSoulCore(state)
     const boar = createInstance(Z_BOAR, 2)
     const gw = createInstance(D_HERA, 3)
-    state.players.p1.field.spirits.push(boar)
+    state.players.p1.field[fieldZoneOf(boar.cardId)].push(boar)
     state.players.p1.field.grandwalkers.push(gw)
     state.players.p1.hand = [C_X01]
     const res = doKourinByMode(state, "p1", C_X01, boar.instanceId, { ...KOURIN_HAND, timing: "byEffect", soul: "keep" }, () => {})
@@ -622,7 +623,7 @@ console.log("--- 7. 《神煌臨》 全ケース ---")
     const ownSp = createInstance(Z_BOAR, 2)
     const oppNormal = createInstance(VANILLA_RED, 1)
     const oppImmune = createInstance(D_IMMUNE_SP, 1)
-    state.players.p1.field.spirits.push(ownSp)
+    state.players.p1.field[fieldZoneOf(ownSp.cardId)].push(ownSp)
     state.players.p2.field.spirits.push(oppNormal, oppImmune)
     state.timedEffects.push({
         sourceInstanceId: oppImmune.instanceId,
@@ -649,7 +650,7 @@ console.log("--- 8. BS46-X01 固有効果 ---")
     const state = setupGame({ phase: "attack", turnPlayer: "p1" })
     const x01 = createInstance(C_X01, 3) // Lv2
     x01.kourinOrigins = [Z_BOAR, Z_BOAR] // 「Z」2枚
-    state.players.p1.field.spirits.push(x01)
+    state.players.p1.field[fieldZoneOf(x01.cardId)].push(x01)
     state.players.p1.life = 3
     state.players.p2.life = 5
     state.players.p1.hand = [Z_BOAR]
@@ -668,7 +669,7 @@ console.log("--- 9. BS46-X05 太陽神獣セクメトゥーム ---")
     const host = createInstance(D_SOJU_C4, 5) // コスト4の想獣 → 4回BP-10000（計-40000）
     const oppHigh = createInstance(D_HIGH_BP_SP, 4) // BP25000 → 3回当てればBP0→破壊（4コア中3個ボイド・1個リザーブ）
     const oppZero = createInstance(D_ZERO_BP_SP, 2) // 元からBP0 → 破壊されない（Q7531）
-    state.players.p1.field.spirits.push(host)
+    state.players.p1.field[fieldZoneOf(host.cardId)].push(host)
     state.players.p2.field.spirits.push(oppHigh, oppZero)
     state.players.p1.hand = [C_X05]
     assert(handleAction(state, "p1", { type: "attack", instanceId: host.instanceId }) === null, "hostアタック")
@@ -693,8 +694,8 @@ console.log("--- 9. BS46-X05 太陽神獣セクメトゥーム ---")
     const state2 = setupGame({ phase: "attack", turnPlayer: "p1" })
     const x05Lv3 = createInstance(C_X05, 5)
     const oppNormal = createInstance(VANILLA_RED, 4)
-    state2.players.p1.field.spirits.push(x05Lv3)
-    state2.players.p2.field.spirits.push(oppNormal)
+    state2.players.p1.field[fieldZoneOf(x05Lv3.cardId)].push(x05Lv3)
+    state2.players.p2.field[fieldZoneOf(oppNormal.cardId)].push(oppNormal)
     const res2Before = state2.players.p2.reserve
     resolveAction(state2, "p1", x05Lv3, { type: "destroy", count: 1 })
     assert(state2.players.p2.reserve === res2Before + 4, `Q7535: BP0破壊でない通常破壊は全4コアがリザーブへ（増分=${state2.players.p2.reserve - res2Before}）`)
@@ -764,7 +765,7 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
         const opp1 = createInstance(VANILLA_RED, 1) // シンボル1
         const opp2 = createInstance(D_TWO_SYM, 1) // シンボル2
         state3.players.p1.field.grandwalkers.push(zeus3)
-        state3.players.p1.field.spirits.push(atk3)
+        state3.players.p1.field[fieldZoneOf(atk3.cardId)].push(atk3)
         state3.players.p2.field.spirits.push(opp1, opp2)
         refreshLevelAsOverrides(state3)
         assert(handleAction(state3, "p1", { type: "attack", instanceId: atk3.instanceId }) === null, "10b-1 アタック")
@@ -781,7 +782,7 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
         const opp5a = createInstance(VANILLA_RED, 1)
         const opp5b = createInstance(D_TWO_SYM, 1)
         state5.players.p1.field.grandwalkers.push(zeus5)
-        state5.players.p1.field.spirits.push(atk5)
+        state5.players.p1.field[fieldZoneOf(atk5.cardId)].push(atk5)
         state5.players.p2.field.spirits.push(opp5a, opp5b)
         refreshLevelAsOverrides(state5)
         assert(handleAction(state5, "p1", { type: "attack", instanceId: atk5.instanceId }) === null, "10b-2 アタック")
@@ -800,7 +801,7 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
         const oppX08 = createInstance(C_X08, 6) // Lv4（+3個）
         const oppSym1 = createInstance(VANILLA_RED, 1)
         stateInc.players.p1.field.grandwalkers.push(zeusInc)
-        stateInc.players.p1.field.spirits.push(atkInc)
+        stateInc.players.p1.field[fieldZoneOf(atkInc.cardId)].push(atkInc)
         stateInc.players.p2.field.spirits.push(oppX08, oppSym1)
         refreshLevelAsOverrides(stateInc)
         assert(handleAction(stateInc, "p1", { type: "attack", instanceId: atkInc.instanceId }) === null, "10b-3 アタック")
@@ -855,7 +856,7 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
         const zeus = createInstance(C_X09, 5) // 宣言時はLv1（5コア）
         const koju = createInstance(D_KOJU_CHARGE, 1) // アタック時効果でゼウスに+1→Lv2(6コア)
         state.players.p1.field.grandwalkers.push(zeus)
-        state.players.p1.field.spirits.push(koju)
+        state.players.p1.field[fieldZoneOf(koju.cardId)].push(koju)
         refreshLevelAsOverrides(state)
 
         assert(handleAction(state, "p1", { type: "attack", instanceId: koju.instanceId }) === null, "10c 皇獣アタック")
@@ -938,7 +939,7 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
             const hera = createInstance(C_X10, 4)
             const atk = createInstance(VANILLA_RED, 1)
             state.players.p1.field.grandwalkers.push(hera)
-            state.players.p1.field.spirits.push(atk)
+            state.players.p1.field[fieldZoneOf(atk.cardId)].push(atk)
             state.players.p1.hand = [D_JUKI_NO_SUMMON]
             refreshLevelAsOverrides(state)
             assert(handleAction(state, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "11a アタック")
@@ -956,7 +957,7 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
             const hera = createInstance(C_X10, 4)
             const atk = createInstance(VANILLA_RED, 1)
             state.players.p1.field.grandwalkers.push(hera)
-            state.players.p1.field.spirits.push(atk)
+            state.players.p1.field[fieldZoneOf(atk.cardId)].push(atk)
             state.players.p1.hand = [D_JUKI_NO_SUMMON]
             refreshLevelAsOverrides(state)
             assert(handleAction(state, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "11b アタック")
@@ -971,7 +972,7 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
             const hera = createInstance(C_X10, 4)
             const atk = createInstance(VANILLA_RED, 1)
             state.players.p1.field.grandwalkers.push(hera)
-            state.players.p1.field.spirits.push(atk)
+            state.players.p1.field[fieldZoneOf(atk.cardId)].push(atk)
             state.players.p1.hand = [D_JUKI_SELF_AND_DRAW]
             state.endStepLocks.push({ pid: "p2", cardId: "BS10-108", locks: ["summonTrigger"], remaining: 2 })
             state.players.p2.burst = D_OPP_SUMMON_BURST
@@ -994,9 +995,9 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
             const atk = createInstance(VANILLA_RED, 1)
             const oppSp = createInstance(VANILLA_RED, 3)
             state.players.p1.field.grandwalkers.push(hera)
-            state.players.p1.field.spirits.push(atk)
+            state.players.p1.field[fieldZoneOf(atk.cardId)].push(atk)
             state.players.p1.hand = [C_026]
-            state.players.p2.field.spirits.push(oppSp)
+            state.players.p2.field[fieldZoneOf(oppSp.cardId)].push(oppSp)
             refreshLevelAsOverrides(state)
             assert(handleAction(state, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "11d アタック")
             assert(handleAction(state, "p2", { type: "pass" }) === null, "11d p2パス")
@@ -1012,7 +1013,7 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
             const hera = createInstance(C_X10, 4)
             const atk = createInstance(VANILLA_RED, 1)
             state.players.p1.field.grandwalkers.push(hera)
-            state.players.p1.field.spirits.push(atk)
+            state.players.p1.field[fieldZoneOf(atk.cardId)].push(atk)
             state.players.p1.hand = [D_JUKI_TWO_SUMMON]
             refreshLevelAsOverrides(state)
             assert(handleAction(state, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "11e アタック")
@@ -1076,9 +1077,9 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
             const oppRested = createInstance(VANILLA_RED, 1)
             oppRested.isRested = true
             state.players.p1.field.grandwalkers.push(hera)
-            state.players.p1.field.spirits.push(atk)
+            state.players.p1.field[fieldZoneOf(atk.cardId)].push(atk)
             state.players.p1.hand = [C_030]
-            state.players.p2.field.spirits.push(oppRested)
+            state.players.p2.field[fieldZoneOf(oppRested.cardId)].push(oppRested)
             // 効果発揮中の白マジックと白【アクセル】を1件ずつ置く
             state.timedEffects.push(
                 {
@@ -1121,8 +1122,8 @@ console.log("--- 10. BS46-X09 創界神ゼウス ---")
             const state = setupGame({ phase: "attack", turnPlayer: "p1" })
             const argos = createInstance(C_030, 4) // Lv2
             const oppBlocker = createInstance(VANILLA_RED, 1)
-            state.players.p1.field.spirits.push(argos)
-            state.players.p2.field.spirits.push(oppBlocker)
+            state.players.p1.field[fieldZoneOf(argos.cardId)].push(argos)
+            state.players.p2.field[fieldZoneOf(oppBlocker.cardId)].push(oppBlocker)
             refreshLevelAsOverrides(state)
             assert(handleAction(state, "p1", { type: "attack", instanceId: argos.instanceId }) === null, "12c デスアルゴスアタック")
             assert(handleAction(state, "p2", { type: "pass" }) === null, "12c p2パス")

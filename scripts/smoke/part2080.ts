@@ -10,6 +10,7 @@ import {
     refreshLevelAsOverrides,
     runTurnStart as rawRunTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { toAttackPhase } from "../../server/src/logic/PhaseManager"
 import { resolveAction } from "../../server/src/logic/EffectModules"
@@ -90,9 +91,9 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const atk = createInstance(VANILLA, 1)
     const oppSp = createInstance(VANILLA, 1)
     const oppNx = createInstance(NEXUS, 0)
-    state.players.p1.field.spirits.push(atk)
-    state.players.p2.field.spirits.push(oppSp)
-    state.players.p2.field.nexuses.push(oppNx)
+    state.players.p1.field[fieldZoneOf(atk.cardId)].push(atk)
+    state.players.p2.field[fieldZoneOf(oppSp.cardId)].push(oppSp)
+    state.players.p2.field[fieldZoneOf(oppNx.cardId)].push(oppNx)
     state.players.p1.hand = [C005]
     state.players.p1.reserve = 5
     enterBattleFlash(state, "p1", atk.instanceId)
@@ -141,7 +142,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     horus!.cores = 3 // Lv2（素BP6000）
     assert(effectiveBp(state, "p1", horus!) === 9000, "CB05-005-e3：Lv2で自アーマー体がBP+3000")
     const nonArm = createInstance(VANILLA, 1)
-    state.players.p1.field.spirits.push(nonArm)
+    state.players.p1.field[fieldZoneOf(nonArm.cardId)].push(nonArm)
     assert(effectiveBp(state, "p1", nonArm) === 1000, "CB05-005-e3：対象外系統はBP+3000されない")
 }
 
@@ -170,12 +171,12 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
         const stateSame = createGame()
         runTurnStart(stateSame, "p2")
         const fieldSame = createInstance(T_SAME_ID, 2)
-        stateSame.players.p1.field.spirits.push(fieldSame)
+        stateSame.players.p1.field[fieldZoneOf(fieldSame.cardId)].push(fieldSame)
         stateSame.players.p1.hand = [T_SAME_ID]
         stateSame.players.p1.reserve = 0
         // 相手ターンのアタック中フラッシュでもアーマー進化できること
         const oppAtk = createInstance(VANILLA, 1)
-        stateSame.players.p2.field.spirits.push(oppAtk)
+        stateSame.players.p2.field[fieldZoneOf(oppAtk.cardId)].push(oppAtk)
         enterBattleFlash(stateSame, "p2", oppAtk.instanceId)
         const err = handleAction(stateSame, "p1", { type: "useHandAbility", handIndex: 0, effectId: "CB05-005-e1" })
         assert(err === null, `相手ターンフラッシュ＋同名戻しでアーマー進化成功: ${err}`)
@@ -197,7 +198,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const m1 = createInstance(SEIJUKUKI, 1)
     const oppTarget = createInstance(HIGH_SP, 3) // BP6000 <= 15000、コア3個
     state.players.p1.field.spirits.push(atk, m1)
-    state.players.p2.field.spirits.push(oppTarget)
+    state.players.p2.field[fieldZoneOf(oppTarget.cardId)].push(oppTarget)
     state.players.p1.hand = [C009]
     state.players.p1.reserve = 0
     enterBattleFlash(state, "p1", atk.instanceId)
@@ -230,7 +231,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const stateOpp = createGame()
     runTurnStart(stateOpp, "p2")
     const oppAtk = createInstance(VANILLA, 1)
-    stateOpp.players.p2.field.spirits.push(oppAtk)
+    stateOpp.players.p2.field[fieldZoneOf(oppAtk.cardId)].push(oppAtk)
     stateOpp.players.p1.field.spirits.push(createInstance(SEIJUKUKI, 1), createInstance(SEIJUKUKI, 1))
     stateOpp.players.p1.hand = [C009]
     enterBattleFlash(stateOpp, "p2", oppAtk.instanceId)
@@ -269,7 +270,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const g1 = createInstance(SEICHOKI, 2)
     const oppSmall1 = createInstance(VANILLA, 1)
     const oppSmall2 = createInstance(VANILLA, 1)
-    state.players.p1.field.spirits.push(g1)
+    state.players.p1.field[fieldZoneOf(g1.cardId)].push(g1)
     state.players.p2.field.spirits.push(oppSmall1, oppSmall2)
     state.players.p1.hand = [C006]
     state.players.p1.reserve = 2
@@ -310,8 +311,8 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const g1 = createInstance(SEICHOKI, 2)
     const oppRested = createInstance(VANILLA, 1)
     oppRested.isRested = true
-    state.players.p1.field.spirits.push(g1)
-    state.players.p2.field.spirits.push(oppRested)
+    state.players.p1.field[fieldZoneOf(g1.cardId)].push(g1)
+    state.players.p2.field[fieldZoneOf(oppRested.cardId)].push(oppRested)
     state.players.p1.hand = [C025]
     state.players.p1.reserve = 2
     enterBattleFlash(state, "p1", g1.instanceId)
@@ -323,7 +324,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const state2 = createGame()
     runTurnStart(state2, "p1")
     const shuri = createInstance(C025, 3) // Lv2
-    state2.players.p1.field.spirits.push(shuri)
+    state2.players.p1.field[fieldZoneOf(shuri.cardId)].push(shuri)
     placeBurst(state2, "p2", BURST_LIFE)
     toAttackPhase(state2)
     assert(handleAction(state2, "p1", { type: "attack", instanceId: shuri.instanceId }) === null, "シュリモンアタック")
@@ -336,7 +337,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const state3 = createGame()
     runTurnStart(state3, "p1")
     const g2 = createInstance(SEICHOKI, 2)
-    state3.players.p1.field.spirits.push(g2)
+    state3.players.p1.field[fieldZoneOf(g2.cardId)].push(g2)
     state3.players.p1.hand = [C026]
     state3.players.p1.reserve = 2
     enterBattleFlash(state3, "p1", g2.instanceId)
@@ -349,7 +350,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const state4 = createGame()
     runTurnStart(state4, "p1")
     const raid = createInstance(C026, 3) // Lv2
-    state4.players.p1.field.spirits.push(raid)
+    state4.players.p1.field[fieldZoneOf(raid.cardId)].push(raid)
     const oppLifeBefore = state4.players.p2.life
     toAttackPhase(state4)
     assert(handleAction(state4, "p1", { type: "attack", instanceId: raid.instanceId }) === null, "ライドラモンアタック")
@@ -367,8 +368,8 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     runTurnStart(state, "p1")
     const g1 = createInstance(SEICHOKI, 2)
     const oppBlk = createInstance(VANILLA, 1)
-    state.players.p1.field.spirits.push(g1)
-    state.players.p2.field.spirits.push(oppBlk)
+    state.players.p1.field[fieldZoneOf(g1.cardId)].push(g1)
+    state.players.p2.field[fieldZoneOf(oppBlk.cardId)].push(oppBlk)
     state.players.p1.hand = [C039]
     state.players.p1.reserve = 2
     enterBattleFlash(state, "p1", g1.instanceId)
@@ -381,8 +382,8 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     runTurnStart(state2, "p1")
     const dig = createInstance(C039, 2) // Lv2
     const oppBlk2 = createInstance(VANILLA, 1)
-    state2.players.p1.field.spirits.push(dig)
-    state2.players.p2.field.spirits.push(oppBlk2)
+    state2.players.p1.field[fieldZoneOf(dig.cardId)].push(dig)
+    state2.players.p2.field[fieldZoneOf(oppBlk2.cardId)].push(oppBlk2)
     toAttackPhase(state2)
     assert(handleAction(state2, "p1", { type: "attack", instanceId: dig.instanceId }) === null, "ディグモンアタック")
     assert(canBlock(state2, "p2", oppBlk2, "p1", dig) !== null, "CB05-039-e2b：アタック時指定でブロック不可")
@@ -393,7 +394,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const state3Deny = createGame()
     runTurnStart(state3Deny, "p1")
     const gOnly = createInstance(SEICHOKI, 2)
-    state3Deny.players.p1.field.spirits.push(gOnly)
+    state3Deny.players.p1.field[fieldZoneOf(gOnly.cardId)].push(gOnly)
     state3Deny.players.p1.hand = [C040]
     enterBattleFlash(state3Deny, "p1", gOnly.instanceId)
     assert(handleAction(state3Deny, "p2", { type: "pass" }) === null, "p2 パス")
@@ -402,7 +403,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const state3 = createGame()
     runTurnStart(state3, "p1")
     const mat = createInstance(SEIJUKUKI, 2)
-    state3.players.p1.field.spirits.push(mat)
+    state3.players.p1.field[fieldZoneOf(mat.cardId)].push(mat)
     state3.players.p1.hand = [C040]
     state3.players.p1.reserve = 0
     state3.players.p1.trashCores = 0
@@ -432,7 +433,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const nefer = createInstance(C040, 2) // Lv2
     const oppLv2 = createInstance(HIGH_SP, 3) // Lv2
     const oppLv3 = createInstance(HIGH_SP, 5) // Lv3
-    state4.players.p1.field.spirits.push(nefer)
+    state4.players.p1.field[fieldZoneOf(nefer.cardId)].push(nefer)
     state4.players.p2.field.spirits.push(oppLv2, oppLv3)
     toAttackPhase(state4)
     assert(handleAction(state4, "p1", { type: "attack", instanceId: nefer.instanceId }) === null, "ネフェルティモンアタック")
@@ -450,8 +451,8 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     runTurnStart(state, "p1")
     const g1 = createInstance(SEICHOKI, 2)
     const oppLow = createInstance(VANILLA, 1) // BP1000
-    state.players.p1.field.spirits.push(g1)
-    state.players.p2.field.spirits.push(oppLow)
+    state.players.p1.field[fieldZoneOf(g1.cardId)].push(g1)
+    state.players.p2.field[fieldZoneOf(oppLow.cardId)].push(oppLow)
     state.players.p1.hand = [C041]
     state.players.p1.reserve = 2
     enterBattleFlash(state, "p1", g1.instanceId)
@@ -466,7 +467,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const oppC6 = createInstance(HIGH_SP, 5) // コスト6・素Lv3
     const oppC7 = createInstance(COST7_SP, 4) // コスト7・素Lv2以上
     const oppWeak = createInstance(VANILLA, 1)
-    state2.players.p1.field.spirits.push(pegas)
+    state2.players.p1.field[fieldZoneOf(pegas.cardId)].push(pegas)
     state2.players.p2.field.spirits.push(oppC6, oppC7, oppWeak)
     toAttackPhase(state2)
     refreshLevelAsOverrides(state2)
@@ -492,7 +493,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const m2 = createInstance(SEIJUKUKI, 2)
     const oppBig = createInstance(HIGH_SP, 5) // BP9000
     stateJog.players.p1.field.spirits.push(m1, m2)
-    stateJog.players.p2.field.spirits.push(oppBig)
+    stateJog.players.p2.field[fieldZoneOf(oppBig.cardId)].push(oppBig)
     stateJog.players.p1.hand = [C044]
     stateJog.players.p1.reserve = 0
     enterBattleFlash(stateJog, "p1", m1.instanceId)
@@ -506,7 +507,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const shakkou = createInstance(C044, 2) // Lv2
     const oppLv1 = createInstance(VANILLA, 1)
     const oppLv2 = createInstance(HIGH_SP, 3) // Lv2
-    stateAtk.players.p1.field.spirits.push(shakkou)
+    stateAtk.players.p1.field[fieldZoneOf(shakkou.cardId)].push(shakkou)
     stateAtk.players.p2.field.spirits.push(oppLv1, oppLv2)
     toAttackPhase(stateAtk)
     assert(handleAction(stateAtk, "p1", { type: "attack", instanceId: shakkou.instanceId }) === null, "シャッコウモンアタック")
@@ -523,7 +524,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const g1 = createInstance(SEICHOKI, 2)
     const oppC4 = createInstance(MID_SP, 1)
     const oppC6 = createInstance(HIGH_SP, 1)
-    state.players.p1.field.spirits.push(g1)
+    state.players.p1.field[fieldZoneOf(g1.cardId)].push(g1)
     state.players.p2.field.spirits.push(oppC4, oppC6)
     state.players.p1.hand = [C049]
     state.players.p1.reserve = 2
@@ -534,7 +535,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const sub = state.players.p1.field.spirits.find((s) => s.cardId === C049)!
     sub.cores = 3 // Lv2
     const allyArm = createInstance(C041, 1) // 最高Lv3
-    state.players.p1.field.spirits.push(allyArm)
+    state.players.p1.field[fieldZoneOf(allyArm.cardId)].push(allyArm)
     refreshLevelAsOverrides(state)
     assert(currentLevel(allyArm).level === 3, "CB05-049-e3：自アーマー体が最高Lv3扱い")
 
@@ -544,7 +545,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const gX3 = createInstance(SEICHOKI, 2)
     const oppLow = createInstance(VANILLA, 1) // コスト1
     const oppHigh = createInstance(HIGH_SP, 1) // コスト6
-    stateX3.players.p1.field.spirits.push(gX3)
+    stateX3.players.p1.field[fieldZoneOf(gX3.cardId)].push(gX3)
     stateX3.players.p2.field.spirits.push(oppLow, oppHigh)
     stateX3.players.p1.hand = [CX03]
     stateX3.players.p1.reserve = 2
@@ -564,8 +565,8 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const magnaDef = createInstance(CX03, 2) // Lv2
     magnaDef.isRested = true
     const oppAtk = createInstance(VANILLA, 1)
-    stateX3Blk.players.p1.field.spirits.push(magnaDef)
-    stateX3Blk.players.p2.field.spirits.push(oppAtk)
+    stateX3Blk.players.p1.field[fieldZoneOf(magnaDef.cardId)].push(magnaDef)
+    stateX3Blk.players.p2.field[fieldZoneOf(oppAtk.cardId)].push(oppAtk)
     toAttackPhase(stateX3Blk)
     assert(handleAction(stateX3Blk, "p2", { type: "attack", instanceId: oppAtk.instanceId }) === null, "相手アタック")
     assert(handleAction(stateX3Blk, "p1", { type: "pass" }) === null, "p1 パス")
@@ -601,7 +602,7 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const stateX4Atk = createGame()
     runTurnStart(stateX4Atk, "p1")
     const pail = createInstance(CX04, 3) // Lv2
-    stateX4Atk.players.p1.field.spirits.push(pail)
+    stateX4Atk.players.p1.field[fieldZoneOf(pail.cardId)].push(pail)
     toAttackPhase(stateX4Atk)
     assert(handleAction(stateX4Atk, "p1", { type: "attack", instanceId: pail.instanceId }) === null, "パイルドラモン1回目アタック")
     assert(pail.cores === 5, "CB05-X04-e3：1回目アタックでコア+2")

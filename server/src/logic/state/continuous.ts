@@ -1,5 +1,5 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
-import { checkUltimateZone } from "./ultimateZoneCheck"
+import { checkFieldZones } from "./fieldZoneCheck"
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { battleSides, isAttacking } from "../../../../shared/rules/battleSides"
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
@@ -470,7 +470,7 @@ function levelAsConditionMet(
 }
 
 export function refreshLevelAsOverrides(state: GameState): void {
-    checkUltimateZone(state)
+    checkFieldZones(state)
     let prev = levelAsSnapshot(state)
     for (let pass = 0; pass < LEVEL_AS_REFRESH_MAX_PASSES; pass++) {
         refreshLevelAsOverridesOnce(state, prev)

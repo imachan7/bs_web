@@ -1,5 +1,6 @@
 // smoke パート440（BS16バッチ3・黄15＋緑白の残り6：新しい部品を使ったカードの動作確認）
 import { fireBurstOnEvent } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import {
     assert,
     createGame,
@@ -50,14 +51,14 @@ function game(seed: string): GameState {
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -198,7 +199,7 @@ console.log("=== 9. BS16-068 配置時：手札から配置したとき、この
     const rested = put(s, "p1", VANILLA, 1)
     rested.isRested = true
     const inst = createInstance("BS16-068", s.turn, 0)
-    s.players.p1.field.nexuses.push(inst)
+    s.players.p1.field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     resolveAction(s, "p1", inst, actionOf("BS16-068", "BS16-068-e1").action, undefined, undefined, undefined, undefined, undefined, "BS16-068")
     assert(s.turnEndActions !== undefined && s.turnEndActions.length > 0, "ターン終了時アクションが積まれる")
@@ -275,7 +276,7 @@ console.log("=== 13b. BS16-070 配置時：手札から配置したとき、ト�
 {
     const s = game("case13b")
     const inst = createInstance("BS16-070", s.turn, 0)
-    s.players.p1.field.nexuses.push(inst)
+    s.players.p1.field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     s.players.p1.trashCards = ["BS16-081"]
     resolveAction(s, "p1", inst, actionOf("BS16-070", "BS16-070-e1").action)

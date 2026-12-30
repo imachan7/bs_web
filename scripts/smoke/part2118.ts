@@ -11,6 +11,7 @@ import {
     runTurnStart,
     spiritHasFamily,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { isBurstSetImmune } from "../../shared/rules/level"
 import { cardHasFamily } from "../../shared/rules/keywordState"
@@ -79,7 +80,7 @@ function game(seed: string, interactive = false): GameState {
 
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, soul = false): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     if (soul) {
         inst.soulCoreOn = true
         s.players[pid].soulCore = { zone: "instance", instanceId: inst.instanceId }
@@ -90,7 +91,7 @@ function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, soul 
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

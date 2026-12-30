@@ -65,7 +65,7 @@ function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1): Retu
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[getCard(cardId).nexusKind === "grandwalker" ? "grandwalkers" : "nexuses"].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -316,16 +316,20 @@ console.log("=== 3a. F48-13（対話で宣言順を検証）：青1色バース�
     assert(s.pendingChoice !== null && s.pendingChoice.prompt.includes("置くコアの数"), "BLUE_BURST のコア数選択が出る")
     chooseOpt(s, "p1", s.pendingChoice!.options![0]!, "BLUE_BURST にコアを置く")
 
+    // BLUE_BURST の召喚時効果と、陽昇ハジメの《神託》（召喚されたのが対象）は同時なので、ターンプレイヤーが順番を決める
+    assert(s.pendingChoice?.pid === "p2" && s.pendingChoice.prompt.includes("どれから解決"), "召喚時効果と《神託》の解決順をターンプレイヤーに聞く")
+    chooseOpt(s, "p2", s.pendingChoice!.options!.find((o) => o.includes("神託"))!, "《神託》から解決する")
+
     // BLUE_BURST が召喚された後、OWN_BURST_NEXUS の ownBurstActivated より前に BS48-064 の宣言確認が出る！
     assert(s.players.p1.field.spirits.some((x) => x.cardId === BLUE_BURST), "先に青1色バーストが解決済み")
-    assert(nex.cores === 1, "この時点ではまだ『自分のバースト発動後』のコア増加が解決していない")
+    assert(nex.cores === 2, "この時点ではまだ『自分のバースト発動後』のコア増加が解決していない")
     assert(s.pendingChoice !== null && s.pendingChoice.pid === "p1" && s.pendingChoice.prompt.includes("カリュブデス号"), "手札の BS48-064 の発動確認が出る")
     assert(s.pendingChoice!.options![0]!.includes("発動"), "発動する選択肢がある")
     chooseOpt(s, "p1", s.pendingChoice!.options![0]!, "BS48-064 を手札から宣言する")
 
     // 残りの選択があれば処理（ownBurstActivated は自動、BS48-064 が待機バーストから解決）
     drainInteractive(s)
-    assert(nex.cores >= 2, "その後『自分のバースト発動後』も解決した")
+    assert(nex.cores >= 3, "その後『自分のバースト発動後』も解決した")
     assert(s.players.p1.field.spirits.some((x) => x.cardId === CHARY), "BS48-064 がバースト解決で召喚された")
     assert(s.players.p1.hand.length === 0, "手札の BS48-064 が場へ出た")
     assert(s.players.p2.hand.length === 2 && s.players.p2.trashCards.length >= 5, "相手の手札5枚をすべて破棄して2枚ドローさせた")
@@ -345,10 +349,11 @@ console.log("=== 3b. F48-13（対話辞退・相手手札4枚以下） ===")
     assert(takeLifeAndResolve(s1, "p1") === null, "p1 ライフ受け")
     chooseOpt(s1, "p1", s1.pendingChoice!.options![0]!, "BLUE_BURST 発動")
     chooseOpt(s1, "p1", s1.pendingChoice!.options![0]!, "BLUE_BURST コア数選択")
+    chooseOpt(s1, "p2", s1.pendingChoice!.options!.find((o) => o.includes("神託"))!, "《神託》から解決する")
     assert(s1.pendingChoice !== null && s1.pendingChoice.pid === "p1" && s1.pendingChoice.prompt.includes("カリュブデス号"), "BS48-064 の確認が出る")
     assert(handleAction(s1, "p1", { type: "resolveChoice" }) === null, "BS48-064 辞退")
     assert(s1.players.p1.hand.includes(CHARY) && !s1.players.p1.field.spirits.some((x) => x.cardId === CHARY), "辞退したので手札に残る")
-    assert(nex1.cores >= 2, "辞退しても元のバーストの『自分のバースト発動後』は解決する")
+    assert(nex1.cores === 3, "辞退しても元のバーストの『自分のバースト発動後』は解決する")
 
     // 非対話・相手手札4枚以下では全破棄＆2ドローが走らない
     const s2 = game("f48-13-hand4", false)

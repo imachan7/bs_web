@@ -8,6 +8,7 @@ import {
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
 import { moveSoulCore } from "../../server/src/logic/soulCore"
@@ -57,7 +58,7 @@ function game(seed: string, interactive = false): GameState {
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = rested
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

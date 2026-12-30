@@ -6,6 +6,7 @@
 // - BS17-023「コスト3以下の自分のスピリットすべて」はアルティメットに効かない
 // - BS02-033 magicBuffBonus は全体対象の緑マジックでも乗る
 import { act, assert, createGame, createInstance, effectiveBp, getCard, giveTimed, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { effectiveCost } from "../../shared/cost"
 import { resolveFunsai } from "../../server/src/logic/keywords/funsai"
@@ -32,13 +33,13 @@ function game(seed: string): GameState {
 
 function putSpirit(s: GameState, cardId: string, cores: number, pid: PlayerId = "p1") {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 
 function putNexus(s: GameState, cardId: string, cores: number) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players.p1.field.nexuses.push(inst)
+    s.players.p1.field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 

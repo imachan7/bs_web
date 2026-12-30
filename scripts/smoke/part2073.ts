@@ -12,6 +12,7 @@ import {
     resolveAction,
     summary,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import type { CardData } from "../../server/src/type"
 import { CARD_DB } from "../../server/src/logic/GameState"
@@ -259,8 +260,8 @@ function newState(seed: string, interactive = false): GameState {
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false) {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = rested
-    if (getCard(cardId).type === "ultimate") s.players[pid].field.ultimates.push(inst)
-    else s.players[pid].field.spirits.push(inst)
+    if (getCard(cardId).type === "ultimate") s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
+    else s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 
@@ -613,7 +614,7 @@ console.log("=== 7. SD47-CP01 ヨク・アルバトロサ & P-6 ===")
     // P-6 e1: 自分の緑の「通常ネクサス」効果のオープンでは手札に加えられない
     const s3 = newState("sd47-cp01-e1-normal-nx")
     const normalNx = createInstance(D_GREEN_NORMAL_NEXUS, s3.turn, 0)
-    s3.players.p1.field.nexuses.push(normalNx)
+    s3.players.p1.field[fieldZoneOf(normalNx.cardId)].push(normalNx)
     s3.players.p1.deck = ["SD47-CP01"]
     resolveAction(
         s3,

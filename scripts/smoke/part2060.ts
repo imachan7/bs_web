@@ -1,5 +1,6 @@
 // smoke パート2060（BS46 u09 全12枚：BS46-005・010・020・021・023・024・025・041・044・056・073・076）
 import { assert, createGame, createInstance, enableSoulCore, getCard, handleAction, resolveAction } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { effectiveCost } from "../../shared/cost"
 import { effectiveBp } from "../../shared/rules/bp"
@@ -59,21 +60,21 @@ function game(seed: string, phase: "main" | "attack" = "main"): GameState {
 
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putUlt(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.ultimates.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

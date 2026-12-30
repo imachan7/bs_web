@@ -8,6 +8,7 @@ import {
     handleAction,
     resolveAction,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import type { CardData } from "../../server/src/type"
 import { CARD_DB } from "../../server/src/logic/GameState"
@@ -233,7 +234,7 @@ export function run(): void {
 
             // ブロック側：p2 が転神創界神でブロックすると p2 の ownSpiritDeclaredBlock が1回だけ発火する
             const p1Sp = makeInst(state, VANILLA, 1)
-            state.players.p1.field.spirits.push(p1Sp)
+            state.players.p1.field[fieldZoneOf(p1Sp.cardId)].push(p1Sp)
             const gw2 = makeInst(state, TEST_GW_RED, 1)
             gw2.tenshin = { bp: 5000, until: "turn" }
             state.players.p2.field.grandwalkers.push(gw2)
@@ -282,7 +283,7 @@ export function run(): void {
             state.players.p2.field.grandwalkers.push(gwNormal, gwTenshin)
 
             const mejed = makeInst(state, MEJED, 1)
-            state.players.p1.field.spirits.push(mejed)
+            state.players.p1.field[fieldZoneOf(mejed.cardId)].push(mejed)
             const mejedAction = { type: "destroyGrandwalker" as const, side: "any" as const, keepPerName: 1, optional: false }
 
             // 謎神メジェド（スピリットの効果）では転神中の創界神は破壊されない
@@ -327,11 +328,11 @@ export function run(): void {
             gw.tenshin = { bp: 5000, until: "turn" }
             const normalSp = makeInst(state, VANILLA, 2)
             state.players.p1.field.grandwalkers.push(gw)
-            state.players.p1.field.spirits.push(normalSp)
+            state.players.p1.field[fieldZoneOf(normalSp.cardId)].push(normalSp)
 
             // 相手場に CB07-016 Lv2（コア3個）がいる
             const toll = makeInst(state, TOLL_SPIRIT, 3)
-            state.players.p2.field.spirits.push(toll)
+            state.players.p2.field[fieldZoneOf(toll.cardId)].push(toll)
 
             assert(validateAttack(state, "p1", gw.instanceId) !== null, "コア代償効果がある間、コアがあっても転神創界神はアタックできない（Q28727）")
             assert(validateAttack(state, "p1", normalSp.instanceId) === null, "通常スピリットはコアを払ってアタックできる")
@@ -341,7 +342,7 @@ export function run(): void {
             gw2.tenshin = { bp: 5000, until: "turn" }
             const normalSp2 = makeInst(state, VANILLA, 2)
             state.players.p2.field.grandwalkers.push(gw2)
-            state.players.p2.field.spirits.push(normalSp2)
+            state.players.p2.field[fieldZoneOf(normalSp2.cardId)].push(normalSp2)
             // p1 場にも CB07-016 Lv2 を置いて p2 にブロック代償を掛ける
             state.players.p1.field.spirits.push(makeInst(state, TOLL_SPIRIT, 3))
 

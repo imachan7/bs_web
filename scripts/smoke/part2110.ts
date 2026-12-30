@@ -10,6 +10,7 @@ import {
     resolveAction,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { handUsageOptions, tegamotoUsageOptions } from "../../shared/rules/handUsage"
 import { effectiveCost } from "../../shared/cost"
@@ -77,7 +78,7 @@ function game(seed: string, interactive = false): GameState {
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -277,7 +278,7 @@ console.log("=== 6. CB08-036 #1・#2: 【チェンジ】入れ替え時割り込
     const s2 = game("cb08-036-snipe-alt")
     const snipe2 = put(s2, "p1", CB08_036, 1)
     const ult = createInstance(ULT_TARGET, s2.turn, 3)
-    s2.players.p2.field.spirits.push(ult)
+    s2.players.p2.field[fieldZoneOf(ult.cardId)].push(ult)
     refreshLevelAsOverrides(s2)
     s2.players.p1.hand = [CHANGE_SNIPE]
     const deckBefore = s2.players.p2.deck.length
@@ -400,7 +401,7 @@ console.log("=== 8. CB08-072 #1・#2: ドローステップ+1＆1破棄（Q23792
     // #2a: コア1個以上（Lv2）のタイムマジーンを「ジオウ」の【チェンジ】（CB08-008）で入れ替えられる（Q23793）
     const s2 = game("cb08-072-nexus-swap")
     const nx = createInstance(CB08_072, s2.turn, 2)
-    s2.players.p1.field.nexuses.push(nx)
+    s2.players.p1.field[fieldZoneOf(nx.cardId)].push(nx)
     const atk = put(s2, "p1", VANILLA, 1) // 仮面なしなのでスピリット候補なし
     s2.players.p1.hand = [CHANGE_NOOP]
     enterAttackFlash(s2, atk.instanceId)
@@ -652,7 +653,7 @@ console.log("=== 9. CB08-074 #1・#2: 手元から仮面+四道の【チェン�
     const s2 = game("cb08-xx01-summon-destroy-ult")
     for (let i = 0; i < 7; i++) put(s2, "p1", VANILLA, 1) // 7枚→コスト0
     const oppUlt = createInstance(ULT_TARGET, s2.turn, 1)
-    s2.players.p2.field.ultimates.push(oppUlt)
+    s2.players.p2.field[fieldZoneOf(oppUlt.cardId)].push(oppUlt)
     s2.players.p1.hand = [CB08_XX01]
     assert(handleAction(s2, "p1", { type: "summon", handIndex: 0 }) === null, "オーマジオウ召喚")
     assert(s2.players.p2.field.ultimates.length === 0, "召喚時効果でコスト20以下の相手アルティメットを破壊")

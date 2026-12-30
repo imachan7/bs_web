@@ -4,17 +4,16 @@
 番号は `git ls-tree --name-only HEAD scripts/smoke/ | sort -V | tail -1` の次。`smoke.ts` への import は不要。
 
 テストは、読み込まれたらそのまま走る形にする（`process.argv` を見て単独起動のときだけ動かす形にしない）。非同期のときは `asyncPart(main())` と書く。どちらも守らないと、全テストで素通りする。
-合否は `npx tsx scripts/smoke/partN.ts 2>&1 | grep -c "❌"` が **0**（`assert` は失敗しても例外を投げず、末尾のバナーは出る）。
+合否は `BS_DEBUG_CHECKS=1 npx tsx scripts/smoke/partN.ts; echo $?` の**終了コードが0**（❌ の数だけを見ない。途中の例外で止まると ❌ は0のまま、続きが走らない）。
 
 ```ts
 // smoke パートN（▼弾・カード番号：何を確かめるか。設計の参照先）
 import {
     assert,
     createGame,
-    createInstance,
     getCard,
     handleAction,
-    refreshLevelAsOverrides,
+    putOnField,
     runTurnStart,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
@@ -42,17 +41,10 @@ function game(seed: string, interactive = false): GameState {
     return s
 }
 
-function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
-    const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
-    refreshLevelAsOverrides(s)
-    return inst
-}
-
 console.log("=== 1. ▼成立する場面 ===")
 {
     const s = game("case1")
-    const me = put(s, "p1", TARGET, 1)
+    const me = putOnField(s, "p1", TARGET, 1)
     // ▼操作：handleAction(s, "p1", { type: ... }) など
     assert(▼条件, "▼期待する結果")
 }
@@ -70,7 +62,7 @@ console.log("すべてのチェックに合格しました 🎉（partN）")
 
 | 用途 | 関数 |
 | :-- | :-- |
-| 盤面を作る | `createGame` `createInstance` `runTurnStart` `engineRunTurnStart` `endTurn` `refreshLevelAsOverrides` `refreshSpirit` `placeBurst` `draw` |
+| 盤面を作る | `putOnField`（場に置くときは必ずこれ。置き場は種類で決まる） `createGame` `createInstance` `runTurnStart` `engineRunTurnStart` `endTurn` `refreshLevelAsOverrides` `refreshSpirit` `placeBurst` `draw` |
 | 操作する | `handleAction` `act` `resolveAction` `declareBlock` `takeLifeAndResolve` `autoPickTarget` |
 | 誘発を直接起こす | `fireTrigger` `fireSummonTrigger` `fireStepTriggers` `fireFieldEventTriggers` `resolveFunsai` |
 | 除去 | `destroySpirit` `destroyNexus`（同時破壊は `server/src/logic/removal` の `destroyTargetsBatch`） |

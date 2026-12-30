@@ -13,6 +13,7 @@ import {
     resolveAction,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import { timedContentsOn } from "../../shared/rules"
 import type { GameState, PlayerId } from "./helpers"
 
@@ -64,14 +65,14 @@ function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, opts?
     const inst = createInstance(cardId, s.turn, cores)
     if (opts?.kourinOrigins) inst.kourinOrigins = [...opts.kourinOrigins]
     if (opts?.rested) inst.isRested = true
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

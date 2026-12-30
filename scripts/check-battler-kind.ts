@@ -5,7 +5,7 @@ import ts from "typescript"
 import { relative } from "node:path"
 
 const ALLOW: Record<string, string> = {
-    "server/src/logic/state/ultimateZoneCheck.ts:checkUltimateZone": "テスト用の検査。置き場は印刷種別で決まり、スピリットとして扱われている間も動かない（part2059）",
+    "server/src/logic/state/fieldZoneCheck.ts:checkFieldZones": "テスト用の検査。置き場は印刷種別で決まり、スピリットとして扱われている間も動かない（part2059）",
     "server/src/logic/summonPlacement.ts:placeSummonedOnField": "召喚したカードの置き場（spirits／ultimates）は印刷種別で決める。扱いが変わっても置き場所は動かさない（#2125 C-8 注意2）",
 }
 

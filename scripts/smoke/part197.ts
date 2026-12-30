@@ -9,6 +9,7 @@
 import { placeNexusOnField } from "../../server/src/logic/nexusZone"
 import { nexusInstances } from "../../shared/rules/grandwalker"
 import { assert, createGame, createInstance, effectiveBp, enableSoulCore, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { fireFieldEventTriggers, resolveAction, spiritHasKeyword } from "../../server/src/logic/EffectModules"
 import { beginMagicUse } from "../../server/src/logic/magic/inUse"
@@ -42,7 +43,7 @@ function base(seed: string): GameState {
 }
 function put(s: GameState, pid: PlayerId, card: CardRow, cores: number): ReturnType<typeof createInstance> {
     const inst = createInstance(card.cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -361,8 +362,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const named = CARDS.find((c) => c.name === ownNameMatch[1] && (c.type === "spirit" || c.type === "ultimate"))
                 if (named) {
                     const inst = createInstance(named.cardId, s.turn, coresFor(named, 1))
-                    if (named.type === "ultimate") s.players.p1.field.ultimates.push(inst)
-                    else s.players.p1.field.spirits.push(inst)
+                    if (named.type === "ultimate") s.players.p1.field[fieldZoneOf(inst.cardId)].push(inst)
+                    else s.players.p1.field[fieldZoneOf(inst.cardId)].push(inst)
                     refreshLevelAsOverrides(s)
                 }
             }

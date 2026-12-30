@@ -3616,6 +3616,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ExhaustPreventCause`（型）：疲労させる効果の発生源（確認をまたいで再開するときも入口の耐性判定に同じ情報が要る。#1641）
 - `preventExhaustByPay`（fn）：true＝この疲労は呼び出し元では進めない（防いだ、または答えが出るまで保留した）。
 
+## server/src/logic/state/fieldZoneCheck.ts
+
+- `checkFieldZones`（fn）
+
 ## server/src/logic/state/profileAs.ts
 
 - `applyProfileAsGrant`（fn）
@@ -3628,10 +3632,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `applyTimedSymbolSets`（fn）
 - `applyLiveTimedSymbolAdds`（fn）：盤面が変わるたびに数え直す期間つき symbolAdd（liveCounter。F30-13・BSC30-X01 Q12149・Q12150）。
-
-## server/src/logic/state/ultimateZoneCheck.ts
-
-- `checkUltimateZone`（fn）
 
 ## server/src/logic/state/vanishSave.ts
 
