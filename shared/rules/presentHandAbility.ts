@@ -13,7 +13,7 @@ import { moveCardCandidatesShared } from "./payMoveCards"
 import { summonDenial } from "./summonGate"
 import { summonMinCores } from "./summonLevelCost"
 import { suppressionContextFromEffect } from "./summonSuppression"
-import { summonVoidToll } from "./summonToll"
+import { summonVoidToll, voidTollPayable } from "./summonToll"
 import { ownSideBounceCandidates } from "./targetCandidates"
 import { cantBounceActive } from "./constraints"
 import { pierces } from "./pierce"
@@ -62,8 +62,9 @@ export function returnSummonAffordability(
     return {
         canReturn,
         canSubstitute,
-        returnAffordable: canReturn && baseAvailable + maxGain >= totalNeed,
-        subAffordable: canSubstitute && baseAvailable >= totalNeed,
+        // 戻したスピリットのコアもリザーブへ来るので、通行料に使える
+        returnAffordable: canReturn && voidTollPayable(board, pid, Math.max(0, voidToll - maxGain)) && baseAvailable + maxGain >= totalNeed,
+        subAffordable: canSubstitute && voidTollPayable(board, pid, voidToll) && baseAvailable >= totalNeed,
         sources,
     }
 }
@@ -103,7 +104,7 @@ export function minTrashReturnCountForSummon(
             lastMovedCount: k,
             summonSuppression: suppCtx,
         })
-        if (baseAvailable >= minCores + payRes.cost + voidToll) return k
+        if (voidTollPayable(board, pid, voidToll) && baseAvailable >= minCores + payRes.cost + voidToll) return k
     }
     return null
 }
@@ -194,7 +195,7 @@ export function presentHandAbilityDenial(
         })
         const voidToll = summonVoidToll(board, card, pid, suppCtx)
         const baseAvailable = board.players[pid].reserve + costSpendableField(board, pid)
-        if (baseAvailable < minCores + payRes.cost + voidToll) return "召喚に必要なコアが足りません"
+        if (!voidTollPayable(board, pid, voidToll) || baseAvailable < minCores + payRes.cost + voidToll) return "召喚に必要なコアが足りません"
         return null
     }
 

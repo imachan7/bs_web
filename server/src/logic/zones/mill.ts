@@ -1,11 +1,10 @@
 // デッキ破棄（mill）の上限とデッキ破棄の実行
 import { placeNexusOnField } from "../nexusZone"
 import { placeDenial, summonDenial } from "../summonGate"
-import { normalReserveOf } from "../soulCore"
 import { summonPayPlan } from "../summonCores"
 import { resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { takeFromTrash } from "./trash"
 import { notifyCardsPutToTrashByEffect } from "./putToTrash"
 import { onDeckRemoveTop } from "./deckFaceUp"
@@ -817,7 +816,7 @@ function trashSummonFixedAvailable(state: GameState, pid: PlayerId, cardId: stri
     const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined })
     const maintain = summonMinCores(state, pid, card)
     const toll = summonVoidToll(state, card, pid, undefined)
-    return summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
+    return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
 }
 
 function trashPlaceFixedAvailable(state: GameState, pid: PlayerId, cardId: string, fixed: number): boolean {
@@ -828,7 +827,7 @@ function trashPlaceFixedAvailable(state: GameState, pid: PlayerId, cardId: strin
     const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: false, summonSuppression: undefined })
     const maintain = summonMinCores(state, pid, card)
     const toll = summonVoidToll(state, card, pid, undefined)
-    return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
+    return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
 }
 
 // 自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、

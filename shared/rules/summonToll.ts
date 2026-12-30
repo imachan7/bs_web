@@ -30,6 +30,13 @@ export function summonVoidToll(board: Board, cardData: CardData, summonerPid: Pl
     return total
 }
 
+// ボイドの通行料をリザーブから払えるか。[ソウルコア]はボイドへ置けないので、通常コアだけで数える。
+// 通行料を読む所は、コストや置くコアと合わせた数だけで決めず、必ずこれも見る
+export function voidTollPayable(board: Board, pid: PlayerId, toll: number): boolean {
+    const player = board.players[pid]
+    return toll === 0 || player.reserve - (player.soulCore?.zone === "reserve" ? 1 : 0) >= toll
+}
+
 // F51-15（BS51-034）：相手がトラッシュからスピリットカードを召喚するとき、相手のバースト1つを破棄しなければ召喚できない。
 // 掛かっている発生源の持ち主（召喚する側の相手）を返す。無ければ null
 export function summonBurstDiscardTollOwner(
