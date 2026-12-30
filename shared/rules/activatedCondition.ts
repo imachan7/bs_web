@@ -108,6 +108,11 @@ export function activatedConditionDenial(
         const matched = fieldAll.filter((inst) => cardNameIs(inst, name)).length
         return matched <= count ? null : `自分のフィールドの「${name}」が${count}体以下のときしか発動できません`
     }
+    if ("ownGrandwalkersAtMost" in cond) {
+        const count = cond.ownGrandwalkersAtMost
+        const n = board.players[pid].field.grandwalkers.length
+        return n <= count ? null : `自分の創界神ネクサスが${count}つ以下のときしか発動できません`
+    }
     if ("ownFieldNameIncludes" in cond) {
         return cond.ownFieldNameIncludes.every((name) => ownFieldNameIncludes(board, pid, { nameContains: name, kinds: ["spirit"] }))
             ? null

@@ -1,5 +1,5 @@
 // 効果文の「〜1つにつき」「〜の数」を数える（EffectModules.ts から切り出し。使う側は従来どおり EffectModules から import できる）
-import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
+import { grandwalkerCoreTotal, matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { countAllFieldCards } from "../../../shared/rules/allFieldCards"
 import { countOwnFieldByName } from "../../../shared/rules/fieldNameCount"
 import { isSagaBrave } from "../../../shared/rules/sagaBrave"
@@ -202,7 +202,7 @@ export function countEffectCounter(
         const found = matchingGrandwalkers(state, owner, counter.grandwalkers)
         return counter.distinctByName ? new Set(found.map((m) => getCard(m.inst.cardId).name)).size : found.length
     }
-    if (typeof counter === "object" && "grandwalkerCores" in counter) return matchingGrandwalkers(state, owner, counter.grandwalkerCores).reduce((sum, m) => sum + m.inst.cores, 0)
+    if (typeof counter === "object" && "grandwalkerCores" in counter) return grandwalkerCoreTotal(state, owner, counter.grandwalkerCores)
     if (counter === "lastEmptiedSpirits") return lastEmptiedSpiritsOf(state)
     if (counter === "lastDrawn") return lastDrawnCount(state)
     if (counter === "lastNexusCost") return lastNexusCostOf(state)

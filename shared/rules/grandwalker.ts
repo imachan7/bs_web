@@ -338,6 +338,11 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
     return true
 }
 
+// 条件に合う創界神ネクサス上のコアの合計（EffectCounter と AuraCounter の grandwalkerCores 軸が共用する）
+export function grandwalkerCoreTotal(board: Board, pid: PlayerId, pick: GrandwalkerPick): number {
+    return matchingGrandwalkers(board, pid, pick).reduce((sum, m) => sum + m.inst.cores, 0)
+}
+
 // 「条件に合う創界神ネクサスがある間」（levelAs の condition）。発生源が合体中のブレイヴなら合体先を self にする（checkAuraCondition と同じ読み）
 export function grandwalkersCondMet(board: Board, pid: PlayerId, source: CardInstance, pick: GrandwalkerPick): boolean {
     const self = source.braveCombined === true ? (hostsOf(board.players[pid], source)[0] ?? source) : source

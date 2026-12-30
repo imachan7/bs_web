@@ -402,9 +402,7 @@
         "alsoOracle": true,
         "optional": true,
         "then": "summonThis",
-        "pay": {
-          "fixed": 0
-        }
+        "pay": "free"
       },
       {
         "id": "BS50-065-e2",
