@@ -216,7 +216,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
 }
 
 // dest の失敗（型不一致・維持コア不足・召喚禁止）時の行き先。orHand指定時のみ手札、それ以外はトラッシュ
-function failDest(ctx: ActionCtx, orHand: boolean | undefined, cardId: string, fromDeck?: true, record?: KeywordResolvedRecord): void {
+function failDest(ctx: ActionCtx, orHand: boolean | undefined, cardId: string, fromDeck?: true, record?: KeywordResolvedRecord, addedSource: "thisEffect" | "other" = "thisEffect"): void {
     const { state, owner, sourceName } = ctx
     const player = state.players[owner]
     // デッキから選んだカードが行き先に行けなければデッキに残る（トラッシュへは落とさない）
@@ -228,7 +228,7 @@ function failDest(ctx: ActionCtx, orHand: boolean | undefined, cardId: string, f
     if (orHand && !handGainDenial(state, { pid: owner, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
         player.hand.push(cardId)
         recordEffectHandGain(state, owner, 1)
-        recordRevealedAddedToHand(state, true)
+        recordRevealedAddedToHand(state, addedSource)
         notifyHandGained(state, owner, 1)
         log(state, `${sourceName}：${getCard(cardId).name}を手札に加えた。`)
     } else {
@@ -308,7 +308,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             }
             player.hand.push(cardId)
             recordEffectHandGain(state, owner, 1)
-            recordRevealedAddedToHand(state, true)
+            recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect")
             notifyHandGained(state, owner, 1)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を手札に加えた。`)
             return
@@ -395,21 +395,21 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
         }
         case "cast": {
             if (!isMagicCard(card, "revealed", state, owner)) {
-                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                 return
             }
             // 「使用」なので使用の制限を受ける。使えなければ「使用しない」として扱う（magic/effectUse.ts）
             const denial = effectMagicUseDenial(state, owner, card, "flash")
             if (denial) {
                 log(state, `${sourceName}：${card.name}を使用できなかった（${denial}）。`)
-                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                 return
             }
             const resume = { type: "useMagicCard" as const, cardId, timing: "flash" as const, paidCost: false }
             const paid = payMagicFreeUseSurcharge(state, owner, card, resume, { magicReturn: { cardId, to: "revealedFail", ...(action.orHand ? { orHand: true as const } : {}), ...(action.fromDeck ? { fromDeck: true as const } : {}) } })
             if (paid === "cannot") {
                 log(state, `${sourceName}：余分のコストを支払えず、${card.name}を使用できなかった。`)
-                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                 return
             }
             log(state, `${sourceName}：${card.name}のフラッシュ効果をコストを支払わずに使用した。`)
@@ -418,7 +418,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
         }
         case "summon": {
             if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") {
-                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                 return
             }
             // 合体先選択の答え（#1476）：選択待ちからの再開なら運べる形に直して action に載せ直す
@@ -443,7 +443,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const denial = summonDenial(state, { pid: owner, cardId, from: "revealed", cause: "effect", braveTargetInstanceId: hostId, ...(isPaid ? { paid: true as const } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) })
             if (denial) {
                 log(state, `${sourceName}：${denial}：${card.name}を召喚できなかった。`)
-                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                 return
             }
             // 合体先選択の共通ゲート（#1476）：対話あり・ブレイヴ・候補ありで合体先が
@@ -483,7 +483,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 if (lifeRes === "suspended") return
                 if (lifeRes === "decline") {
                     if (inZone) takeOut()
-                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                     return
                 }
                 if (inZone) takeOut()
@@ -525,7 +525,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 if (millRes.status === "suspended") return
                 if (millRes.status === "unpayable") {
                     log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
-                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                     return
                 }
                 if (millRes.status === "done") millDeckCount = millRes.millDeckCount
@@ -543,7 +543,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 const candIds = maintainCoreSourceCandidates(state, owner, card, cost, toll, maintainSpec)
                 if (candIds.length === 0) {
                     log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
-                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                     return
                 }
                 const pickedSource = action.maintainCoreAsking === true && ctx.targetInstanceId !== undefined && candIds.includes(ctx.targetInstanceId) ? ctx.targetInstanceId : undefined
@@ -557,7 +557,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 const sourceId = pickedSource ?? pickDefaultMaintainCoreSource(state, owner, candIds, maintainSpec)
                 if (sourceId === undefined) {
                     log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
-                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                     return
                 }
                 const taken = takeMaintainCoreToReserve(state, owner, sourceId, maintain)
@@ -577,7 +577,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const cannotPay = isPaid ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll, false, false, undefined, maintain) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true, false, undefined, srcColors, suppCtx)
             if (cannotPay) {
                 log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
-                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord)
+                failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                 return
             }
             if (!isPaid && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: action.declinable === true, effectSourceColors: srcColors, summonSuppression: suppCtx })) return
@@ -738,7 +738,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                     if (picked !== undefined) {
                         zone.cardIds.splice(ctx.chosenCardIndex, 1)
                         destPlayer.hand.push(picked)
-                        recordRevealedAddedToHand(state, true)
+                        recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect")
                         recordEffectHandGain(state, action.destPid, 1)
                         notifyHandGained(state, action.destPid, 1)
                         log(state, `${destPlayer.name}は${getCard(picked).name}を手札に加えた。`)
@@ -767,7 +767,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                             notifyCardsPutToTrashByEffect(state, action.destPid, remIds.map((cardId) => ({ cardId, from: "revealed" as const })))
                         } else {
                             destPlayer.hand.push(...remIds)
-                            recordRevealedAddedToHand(state, true)
+                            recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect")
                             recordEffectHandGain(state, action.destPid, remIds.length)
                             notifyHandGained(state, action.destPid, remIds.length)
                             log(state, `${destPlayer.name}は残り${remIds.length}枚を手札に加えた。`)
@@ -792,7 +792,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                     const leftover = ids.slice(capRem)
                     if (taken.length > 0) {
                         destPlayer.hand.push(...taken)
-                        recordRevealedAddedToHand(state, true)
+                        recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect")
                         recordEffectHandGain(state, action.destPid, taken.length)
                         notifyHandGained(state, action.destPid, taken.length)
                         log(state, `${destPlayer.name}は${taken.length}枚を手札に加えた。`)
@@ -805,7 +805,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                     }
                 } else {
                     destPlayer.hand.push(...ids)
-                    if (ids.length > 0) recordRevealedAddedToHand(state, true)
+                    if (ids.length > 0) recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect")
                     recordEffectHandGain(state, action.destPid, ids.length)
                     notifyHandGained(state, action.destPid, ids.length)
                     log(state, `${destPlayer.name}は残り${ids.length}枚を手札に加えた。`)
@@ -971,7 +971,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         else onDeckRemoveTop(srcPlayer, revealed.length)
     }
     const isRepeatAppend = (action.repeatDone ?? 0) > 0 && state.revealedCards !== undefined && state.revealedCards.pid === srcPid
-    if (!isRepeatAppend) recordRevealedAddedToHand(state, false)
+    if (!isRepeatAppend) recordRevealedAddedToHand(state, "reset")
     if (revealed.length === 0) {
         if (!isRepeatAppend) recordMoved(state, [])
         log(state, from === "burst" ? `${sourceName}：バーストをセットしていなかった。` : action.upTo && openCount === 0 ? `${sourceName}：オープンしなかった。` : `${sourceName}：デッキにカードがないため公開できなかった。`)

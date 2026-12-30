@@ -4,7 +4,7 @@ import { battlers } from "../../../shared/rules"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { findBattler, findNexus, getCard, log } from "./GameState"
 import { destroySpirit, vanishNexus } from "./removal"
-import { moveSoulCore, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
+import { moveSoulCore, normalReserveOf, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
 
 export function payCost(
     state: GameState,
@@ -15,6 +15,13 @@ export function payCost(
     paySoulCoreFromReserve?: boolean,
 ): number {
     return payCostWithSoul(state, pid, cost, paySources, maintain, paySoulCoreFromReserve).placedFromField
+}
+
+// 払うコストが無い召喚・配置では、場の[ソウルコア]をコストに使う指定を「置くコアに使う」に読み替える。
+// 自動の計画と AI の手は必ず includeSoulCore で送るため。読み替えないと数だけ引かれ、所在が元の個体に残る（part1387 種1159519472）
+export function fieldSoulToPlacedWhenFree(paySources: PaySource[] | undefined, cost: number): PaySource[] | undefined {
+    if (cost >= 1) return paySources
+    return paySources?.map(({ includeSoulCore, ...s }) => (includeSoulCore === true ? { ...s, soulCoreToMaintain: true as const } : s))
 }
 
 export function payCostWithSoul(
@@ -69,7 +76,8 @@ export function payCostWithSoul(
     const placedFromField = Math.min(takenFromField - costFromField, maintain)
     const costFromReserve = cost - costFromField
     // リザーブの[ソウルコア]は moveSoulCore が reserve-1/trash+1（コスト1個ぶん）を担当するので、下の2行はそのぶんを差し引いた通常コアの支払い
-    const useSoulFromReserve = paySoulCoreFromReserve === true && costFromReserve >= 1 && soulCoreInReserve(player)
+    // 指定が無くても、通常コアだけで足りなければ[ソウルコア]も払ったと記録する（手札のカードの使用にかかる税を先に払うと、残りの通常コアがコストに足りなくなる）
+    const useSoulFromReserve = costFromReserve >= 1 && soulCoreInReserve(player) && (paySoulCoreFromReserve === true || costFromReserve > normalReserveOf(player))
     if (useSoulFromReserve) {
         if (moveSoulCore(player, { zone: "trash" })) soulTrashed = true
         log(state, `${player.name}はリザーブの[ソウルコア]をコストの支払いに使った。`)

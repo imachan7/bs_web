@@ -336,6 +336,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 【連鎖】の継続効果（Q774）。condition を無視させる効果が rensa だけを見る
           phase?: Phase
           turn?: "own" | "opponent" | "both" // opponentCantAttackByCostのopponentは「相手のアタックステップ」
+          unnegatable?: true // 「この効果は無効にされない」：効果無効化を受けてもこの制約だけ残る（CB12-028 Q23822）
       }
     | {
           id: string
@@ -1651,6 +1652,14 @@ export type EffectDefContinuous =
           levels: number[] | null
           fromHandOnly: true
           optional: true
+      }
+    | {
+          id: string
+          kind: "ownHandDiscardToTegamoto" // 自分の手札を条件に合う自分の効果で破棄するとき、破棄するカードすべてを破棄したものとしてオープンして手元に置ける（F51-17・BS51-040-1）
+          levels: number[] | null
+          optional: true
+          oncePerGameByName: true
+          bySources: ({ cardName: string } | { cardType: "spirit"; family: FamilyFilter })[]
       }
     | {
           id: string

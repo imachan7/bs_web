@@ -1,13 +1,16 @@
 // placeUnderSelf / placeUnder / discardUnder のハンドラ（BS19-X02 の下のカード。概念の実体は zones/underCards.ts）
+import { takeFromTrash } from "../zones/trash"
 import type { ActionRegistry } from "./types"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import { trashUnderCards } from "../zones/underCards"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { keywordCountBonus } from "../keywords/dokuba"
-import { pickEnemyCandidates, requestChoice } from "../targeting"
+import { pickEnemyCandidates, requestCardChoice, requestChoice, targetableSpirits } from "../targeting"
 import { lastTargetsOf } from "../record"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { isTrashCardProtected, matchesTarget } from "../../../../shared/rules"
+import { matchesPick } from "../../../../shared/rules/cardPick"
 
 // カードがスピリット/アルティメットの下に置かれた出来事（BS29-067。F9①）。
 // 「相手のスピリット/アルティメットの下に置かれたとき」なので、発火先は置かれた先の持ち主から見た相手のフィールド
@@ -30,6 +33,52 @@ const handlers = {
             ;(self.underCards ??= []).push(...ids)
             log(state, `${sourceName}：デッキの上から${ids.length}枚をこのカードの下に裏向きで置いた。`)
             fireCardPlacedUnder(state, owner, self)
+            return
+        }
+        if (action.from === "trash") {
+            const hostCandidates =
+                action.hostFilter !== undefined
+                    ? targetableSpirits(state, owner, (s) => matchesTarget(state, owner, s, action.hostFilter, self.instanceId))
+                    : [self]
+            if (hostCandidates.length === 0) return
+            let cardIdx = action.pickedCardIndex ?? ctx.chosenCardIndex
+            if (cardIdx === undefined) {
+                const trashIndices: number[] = []
+                for (let i = 0; i < player.trashCards.length; i++) {
+                    const cardId = player.trashCards[i]!
+                    if (isTrashCardProtected(cardId, state, owner, owner)) continue
+                    if (action.pick !== undefined && !matchesPick(cardId, action.pick, undefined, self.cardId, state, owner, "other")) continue
+                    trashIndices.push(i)
+                }
+                if (trashIndices.length === 0) return
+                if (trashIndices.length >= 2 && state.interactiveTargets) {
+                    requestCardChoice(state, owner, "裏向きで下に置くカードをトラッシュから選んでください", "trash", trashIndices, false, action, self)
+                    return
+                }
+                cardIdx = trashIndices[0]!
+            }
+            if (cardIdx < 0 || cardIdx >= player.trashCards.length) return
+            let host = ctx.targetInstanceId !== undefined ? hostCandidates.find((c) => c.instanceId === ctx.targetInstanceId) : undefined
+            if (!host) {
+                if (hostCandidates.length >= 2 && state.interactiveTargets) {
+                    requestChoice(
+                        state,
+                        owner,
+                        "カードを裏向きで下に置く自分のスピリットを選んでください",
+                        hostCandidates.map((c) => c.instanceId),
+                        false,
+                        { ...action, pickedCardIndex: cardIdx },
+                        self,
+                    )
+                    return
+                }
+                host = hostCandidates[0]!
+            }
+            const cardId = takeFromTrash(state, owner, cardIdx, { effectOf: owner })
+            if (cardId === null) return
+            ;(host.underCards ??= []).push(cardId)
+            log(state, `${sourceName}：トラッシュのカード1枚を裏向きで${getCard(host.cardId).name}の下に置いた。`)
+            fireCardPlacedUnder(state, owner, host)
             return
         }
         const n = Math.min(action.upTo, player.hand.length)

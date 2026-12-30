@@ -411,6 +411,7 @@
             },
             {
               "type": "destroy",
+              "bpZeroDestroy": true,
               "count": 1,
               "all": true,
               "filter": {
@@ -454,6 +455,7 @@
             },
             {
               "type": "destroy",
+              "bpZeroDestroy": true,
               "count": 1,
               "all": true,
               "filter": {

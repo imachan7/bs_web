@@ -27,7 +27,7 @@ import { getAllFamilies, resolveAction } from "./EffectModules"
 import { destroyDenial, hasIndestructibleConstraint, matchesDestroyedCoresRedirect } from "./destroyGate"
 import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
 import type { CollectedTrigger } from "./blockDeclared"
-import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived } from "./derivedSettle"
+import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived, mergeCollectedByKey } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { fireTrigger, hasGrantedTrigger } from "./triggers"
 import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, queueHandGained } from "./fieldEventTriggers"
@@ -904,9 +904,11 @@ function collectDestroyTriggers(
     state.lastOpponentSpiritDestroyedFamilies = state.destroyGroup?.familiesByPid[ownerPid] ?? families
     // 破壊した側（発火する側）の効果による破壊なら、その発生源の種別とカード（「自分のスピリット/マジックの効果で」）。バトルは含まない
     const dctx = destroyContextOf(inst)
+    const vanishWaiting = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const ownEffect = !byBattle && dctx?.bpCompare === undefined && dctx?.sourcePid !== undefined && dctx.sourcePid !== ownerPid ? dctx : undefined
-    const killerPid = byBattle ? dctx?.battleOpponent?.pid : dctx?.sourcePid
-    const killerInstanceId = byBattle ? dctx?.battleOpponent?.instanceId : dctx?.sourceInstanceId
+    // 消滅（alsoOnVanish）の killer も効果の発生源個体から引数（eventInfo）で渡す（フィールドの個体だけ。アクセル・チェンジ・マジックは sourceInstanceId が無い＝Q29491）
+    const killerPid = byBattle ? dctx?.battleOpponent?.pid : (dctx?.sourcePid ?? vanishWaiting?.coreRemoval?.actorPid)
+    const killerInstanceId = byBattle ? dctx?.battleOpponent?.instanceId : (dctx?.sourceInstanceId ?? vanishWaiting?.coreRemoval?.sourceInstanceId)
     const ownEffectSourceInfo = (src: { sourceCardId?: string; sourceFamilies?: string[]; sourceInstanceId?: string } | undefined) => ({
         ...(src?.sourceCardId !== undefined ? { ownEffectSourceCardId: src.sourceCardId } : {}),
         ...(src?.sourceFamilies !== undefined ? { ownEffectSourceFamilies: src.sourceFamilies } : {}),
@@ -919,6 +921,7 @@ function collectDestroyTriggers(
         byOpponentEffect,
         ...(ownEffect !== undefined ? { byOwnEffect: true as const } : {}),
         ...(killerPid === opponentOf(ownerPid) && killerInstanceId !== undefined ? { killerPid, killerInstanceId } : {}),
+        eventTargetIds: [inst.instanceId],
         destroyedBp: effectiveBp(state, ownerPid, inst),
         ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
         ...(ownEffect?.extraSourceTypes !== undefined ? { ownEffectExtraSourceTypes: ownEffect.extraSourceTypes } : {}),
@@ -934,7 +937,6 @@ function collectDestroyTriggers(
     }, undefined, undefined, undefined, undefined, items)
     // 「自分のコア除去効果で相手のスピリットが消滅したとき」（BS24-064）。消滅の待機に載せた原因の側のフィールドで発火する。
     // 誘発は消滅の列の中で解決するので、解決する時点で待機が残っているかは fieldEventTriggers のガードが見る
-    const vanishWaiting = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     if (vanishWaiting?.coreRemoval !== undefined) {
         fireFieldEventTriggers(state, vanishWaiting.coreRemoval.actorPid, "opponentSpiritVanished", { pid: ownerPid, inst }, colors, undefined, undefined, {
             ...(vanishWaiting.coreRemoval.srcType !== undefined ? { causeType: vanishWaiting.coreRemoval.srcType } : {}),
@@ -1653,6 +1655,7 @@ export function runDestroyQueue(state: GameState, frame: DestroyBatchFrame, entr
         oppBursts.push(collectDestroyTriggers(state, e.pid, e.inst, e.byBattle, e.wasAttacker, e.bySpiritEffect, e.byOpponentEffect, e.sourceInstanceId, destroyExtraItems(state, e), e.context?.battleWinner, items, battleOutcomeSeen, e.byKagemushaEffect))
     }
     if (derived) items.push(...derived.items)
+    mergeCollectedByKey(state, items)
     // バーストの判定材料には、条件の時点（＝破壊された今）にセットされていたカードを控える。列の途中でセットされたバーストは発動できない（BURST.md §1.4）
     const finish: DestroyBatchFrame = { ...frame, phase: "finish", ...(oppBursts.length > 0 ? { oppBursts: eventBurstsFrame(state, oppBursts).checks } : {}) }
     resolveDestroyQueue(state, items)

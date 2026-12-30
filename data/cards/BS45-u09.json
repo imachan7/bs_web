@@ -967,6 +967,7 @@
                   },
                   {
                     "type": "destroy",
+                    "bpZeroDestroy": true,
                     "all": true,
                     "filter": {
                       "lastTarget": true,
