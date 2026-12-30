@@ -38,6 +38,7 @@ const NON_EFFECT_INTERNAL_TYPES = new Set<string>([
     "resumeFunsaiAfterInterrupt",
     "settleDerived",
     "resolveSoulCoreTrashedAfterEffect",
+    "resolveOwnSoulCoreToReserve",
     "resumeMagicAfterEffects",
     "resumeMagicEntry",
     "finishMagicUse",

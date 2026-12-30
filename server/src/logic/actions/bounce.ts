@@ -18,6 +18,7 @@ import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexu
 import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, hasBounceImmunity, heavyArmorColorsOf, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers, pierces } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { instBaseCost, instCostWithoutBraves } from "../../../../shared/rules/level"
 import { attemptOf, effectivePierceFor, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
@@ -1593,7 +1594,8 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
                 }
             }
             const redirected = bounceRedirectToDeckBottom(state, owner, self)
-            if (leaveField(state, owner, self, false)) {
+            let soulToReserve = false
+            if (leaveField(state, owner, self, () => { soulToReserve = true }, false)) {
                 detachBravesOnLeave(state, owner, self, false, "hand") // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1。残さないなら手札へ §6.3.2）
             }
             // 破壊待機の、合体していたブレイヴ（ブレイヴだけの破壊。brave.ts の destroyCombinedBraves）：
@@ -1617,6 +1619,7 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
                 }
             }
             if (handGained > 0) notifyHandGained(state, owner, handGained)
+            if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
             return
         }
         // 破壊以外の経路（既にトラッシュへ送られている場合）への保険
@@ -1649,13 +1652,15 @@ function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
                     return
                 }
             }
-            if (leaveField(state, owner, self, false)) {
+            let soulToReserve = false
+            if (leaveField(state, owner, self, () => { soulToReserve = true }, false)) {
                 detachBravesOnLeave(state, owner, self, false, "deckTop")
             }
             delete self.waiting
             const kourinOrigins = takeKourinOrigins(self)
             returnCardsToDeckWithOrder(state, owner, owner, [self.cardId, ...kourinOrigins], true)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
+            if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
             return
         }
         const idx = player.trashCards.lastIndexOf(self.cardId)

@@ -7,6 +7,7 @@ import type { CardInstance, DestroyContext, EffectAction, GameState, PaySource, 
 import type { CollectedTrigger } from "./blockDeclared"
 import type { BraveLeaveDest } from "../types/gameState"
 import { notifyHandGained } from "./fieldEventTriggers"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { committedSummonReserve, consumeBraveHostChoice, findInstanceAnywhere, getCard, log, instMinLevelCores, noteMissedBraveHostAsk, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { braveCombineCandidates } from "../../../shared/summon"
@@ -130,9 +131,11 @@ export function attachBrave(
         player.field.combinedBraves.push(brave)
         if (hostIsGrandwalker) {
             // Q1207：スピリット状態の神話ブレイヴを創界神ネクサスへ合体するとき、コアは全部自分のリザーブへ置く
-            soulCoreLeavesField(player, brave, "reserve")
+            let soulToReserve = false
+            soulCoreLeavesField(player, brave, "reserve", () => { soulToReserve = true })
             player.reserve += brave.cores
             brave.cores = 0
+            if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
         } else {
             // ブレイヴが載せていたコアは必ず一度ホストの上に置く（ブレイヴQ&A Q6。BRAVE.md §6 末尾）
             host.cores += brave.cores

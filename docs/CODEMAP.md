@@ -3450,7 +3450,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/nexusZone.ts
 
 - `placeNexusOnField`（fn）
-- `takeNexusOffField`（fn）：場にいなければ undefined
+- `takeNexusOffField`（fn）：場にいなければ undefined。onSoulToReserve は[ソウルコア]がリザーブへ移ったことを呼び出し側へ運ぶ必須コールバック（CB09-037-1）
 
 ## server/src/logic/oncePerTurn.ts
 
@@ -3723,6 +3723,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SoulCorePlacedCause`（型）：置かれた原因。effect のときは、その効果の持ち主・種別・発生源個体も引数で渡す
 - `moveSoulCoreWithTrigger`（fn）：ソウルコアを to へ移し、実際に置かれた（元の場所と違う）ときは soulCorePlaced を発火する。
 - `fireSoulCorePlaced`（fn）：置かれた出来事だけを発火する。【覚醒】のように、移動の後に通常コアの移動や
+
+## server/src/logic/soulCoreReserveSummon.ts
+
+- `ownSoulCoreToReserveHandItems`（fn）：自分のリザーブに[ソウルコア]が置かれたとき、手札にある ownSoulCoreToReserve を列用の項目にして返す。
+- `ownSoulCoreToReserveCollectedTriggers`（fn）：破壊確定・バウンス確定など、CollectedTrigger の列に並べる形へ変換する
+- `resolveOwnSoulCoreToReserveHandItems`（fn）：離脱・コア除去・創界神など、fieldEvent の外でリザーブへ[ソウルコア]が移ったときの入口。
+- `resolveOwnSoulCoreToReserveHandler`（fn）
 
 ## server/src/logic/state/braveSymbolByHost.ts
 

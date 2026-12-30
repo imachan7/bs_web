@@ -55,6 +55,7 @@ import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collec
 import { collectTosshinTriggers } from "./keywords/tosshin"
 import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
 import { awakenVanishHandItems, matchesLeftFieldHandCard } from "./handFreeSummon"
+import { ownSoulCoreToReserveCollectedTriggers, resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
 export { tryFreeSummonOnHandDiscard, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
@@ -1046,7 +1047,7 @@ export function commitOrDefer(state: GameState, ownerPid: PlayerId, inst: CardIn
 // バッチの確定中は「残す」の確認を立てない（deferKeeps）。1体目の確定で順番の質問が
 // 中断すると、2体目の確定が同じ handleAction 内で盤面を変えて中断ガードに触れるため。
 // 確認は全員の確定が終わってから1回だけ flush する（#869 §C の相打ち）。
-function flushDeferredCommits(state: GameState): { count: number; symbols: number; level: number; ids: string[]; families: string[] } {
+function flushDeferredCommits(state: GameState): { count: number; symbols: number; level: number; ids: string[]; families: string[]; soulToReservePids: PlayerId[] } {
     const group = state.destroyGroup
     const deferred = group?.deferred ?? []
     if (group) group.deferred = []
@@ -1055,13 +1056,14 @@ function flushDeferredCommits(state: GameState): { count: number; symbols: numbe
     let level = 0
     const ids: string[] = []
     const families: string[] = []
+    const soulToReservePids: PlayerId[] = []
     for (const d of deferred) {
         const inst = findBattler(state.players[d.pid], d.instanceId)
         if (!inst || !isTrashWaiting(inst)) continue
         const dSymbols = instanceSymbolCount(inst)
         const dLevel = currentLevel(inst).level
         const dFamilies = grantedFamilies(state, d.pid, inst)
-        commitPendingDestruction(state, d.pid, inst, true)
+        commitPendingDestruction(state, d.pid, inst, true, () => soulToReservePids.push(d.pid))
         if (!inst.waiting && battlers(state.players[d.pid]).some((s) => s.instanceId === inst.instanceId)) continue
         symbols += dSymbols
         level += dLevel
@@ -1070,7 +1072,7 @@ function flushDeferredCommits(state: GameState): { count: number; symbols: numbe
         n++
     }
     if (n > 0) flushBraveKeeps(state)
-    return { count: n, symbols, level, ids, families }
+    return { count: n, symbols, level, ids, families, soulToReservePids }
 }
 
 export function resumeDestroyCommit(
@@ -1179,6 +1181,7 @@ export function commitPendingDestruction(
     ownerPid: PlayerId,
     inst: CardInstance,
     deferKeeps = false,
+    onSoulToReserve?: () => void,
 ): void {
     if (!isTrashWaiting(inst)) return
     // ⚠️ ここでは「フィールドに残る／戻る」を試さない。**破壊で誘発した効果の列の1項目**として
@@ -1356,9 +1359,15 @@ export function commitPendingDestruction(
     // ソウルコア退避（案A-outside: 数値に含まれないため自力では動かない。§1.2でボイドには行けない。
     // 破壊されたコアがトラッシュへ行く間だけ一緒にトラッシュへ、それ以外（ボイド行きを含む）はリザーブへ）
     let soulTrashed = false
+    let soulToReserve = false
     if (soulCoreOnInstance(player, inst.instanceId)) {
         const soulToTrash = !(handRedirectByWaiting !== undefined && toHand) && (redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state))
-        soulTrashed = moveSoulCore(player, soulToTrash ? { zone: "trash" } : { zone: "reserve" }, inst)
+        if (soulToTrash) {
+            soulTrashed = moveSoulCore(player, { zone: "trash" }, inst)
+        } else {
+            moveSoulCore(player, { zone: "reserve" }, inst)
+            soulToReserve = true
+        }
     }
     // 破壊によって発揮する部分的ボイド送り（leavingCoresPartial の破壊→ボイド。BSC22-101 古龍の縄張り・BS46-X05 セクメトゥーム）。常時効果より後から発揮して優先する（BS20_PLAN 101行目・2026-11-16）。
     // ソウルコアは上で退避済みなので、ここで動かすのは通常コアのみ。残りは他の効果の行き先、無ければリザーブへ
@@ -1431,6 +1440,10 @@ export function commitPendingDestruction(
         } else {
             resolveSoulCoreTrashedHandItems(state, [ownerPid])
         }
+    }
+    if (soulToReserve) {
+        if (onSoulToReserve !== undefined) onSoulToReserve()
+        else resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
     }
     if (!state.winner && getCard(inst.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onLeaveField")) {
         const asCard = { cardId: inst.cardId, level: leaveLevel }
@@ -1702,8 +1715,9 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
         }
     }
     const leaving = leavingByOwnCause(state)
-    const { count: destroyed, symbols, level, ids: destroyedIds, families: destroyedFamilies } = finishDestroyGroup(state, frame.context, frame.settle === true)
-    const leftItems = state.winner ? [] : collectLeftByOwnCause(state, leaving)
+    const { count: destroyed, symbols, level, ids: destroyedIds, families: destroyedFamilies, soulToReservePids } = finishDestroyGroup(state, frame.context, frame.settle === true)
+    const allSoulToReservePids = [...soulToReservePids, ...(frame.soulToReservePids ?? [])]
+    const leftItems = state.winner ? [] : [...collectLeftByOwnCause(state, leaving), ...ownSoulCoreToReserveCollectedTriggers(state, allSoulToReservePids)]
     // 効果の出口の settleDerived での破壊確定：確定で継続効果が消えて合体条件・合体数上限が崩れたら、
     // 確定の直後・この後に続く誘発（破壊後バースト等）の前に分離する（#885・imachan7 回答 2026-12-09）。
     // 効果の出口の分離では付与元がまだ破壊待機で効果が残っているため分離できない。
@@ -1749,16 +1763,16 @@ export function resumeDestroyBatch(state: GameState, frame: DestroyBatchFrame): 
 }
 
 // 確定した体数を数え、「この効果で破壊した数」として記録する。context が無い破壊は確定数で代用
-function finishDestroyGroup(state: GameState, context?: DestroyContext, settle?: boolean): { count: number; symbols: number; level: number; ids: string[]; families: string[] } {
+function finishDestroyGroup(state: GameState, context?: DestroyContext, settle?: boolean): { count: number; symbols: number; level: number; ids: string[]; families: string[]; soulToReservePids: PlayerId[] } {
     const scope = state.destroyGroup?.recordScope
-    const { count: n, symbols, level, ids, families } = flushDeferredCommits(state)
+    const { count: n, symbols, level, ids, families, soulToReservePids } = flushDeferredCommits(state)
     if (!settle) {
         recordDestroyedCount(state, context ? (context.trashedCount ?? 0) : n, scope)
         recordDestroyedSymbols(state, symbols, scope)
         recordDestroyedLevel(state, level, scope)
         recordDestroyedFamilies(state, families, scope)
     }
-    return { count: n, symbols, level, ids, families }
+    return { count: n, symbols, level, ids, families, soulToReservePids }
 }
 
 export function restoreDestroyGroup(state: GameState, prev: GameState["destroyGroup"]): void {

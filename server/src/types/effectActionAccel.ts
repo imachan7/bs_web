@@ -17,7 +17,7 @@ export type UseAccelAction = {
     pick?: CardPick
     optional?: true
     all?: true // 候補の【アクセル】すべてを好きな順番で発揮する（from:"revealed"。BS42-059-1）
-    includeMagic?: true // マジックカードのメイン/フラッシュ効果も対象に含める（from:"opponentTrash"。BS42-071-2）
+    includeMagic?: true // マジックカードのメイン/フラッシュ効果も対象に含める（from:"opponentTrash" | "trash"。BS42-071-2・CB09-043-2）
     lastMovedOnly?: true // 直前の moveCards で移動したカードだけを対象にする（from:"opponentTrash"。BS42-071-2）
     pendingCardIds?: Runtime<string[]> // 進行中の対象カードID列（all:true の逐次発揮で使用）
     candidateKeys?: Runtime<string[]>

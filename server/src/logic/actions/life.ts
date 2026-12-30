@@ -36,7 +36,7 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
         finishHandLifeGuardThenPay(state, thenPay)
         return
     }
-    const { taken: moved, soulTaken } = takeLifeCores(state, opp, effectiveAllowed, dest, { soulFromLife: soulDecision })
+    const { taken: moved, soulTaken, soulToReserve } = takeLifeCores(state, opp, effectiveAllowed, dest, { soulFromLife: soulDecision })
     recordLifeLoss(state, opp, moved, ctx.self, "effect")
     if (dest === "redirectedVoid") {
         if (soulTaken) target.reserve += 1
@@ -50,7 +50,7 @@ const opponentLifeToReserveHandler: ActionHandler<"opponentLifeToReserve"> = (ct
     }
     if (settleLifeZero(state, opp) === "lost") return
     // ownLifeDamaged・opponentLifeLost・ownLifeLost・ownSpiritReducedLife・onLifeReduced（#1886 の同型）
-    fireLifeReducedByEffect(state, opp, ctx.owner, moved, ctx.srcType, ctx.self)
+    fireLifeReducedByEffect(state, opp, ctx.owner, moved, ctx.srcType, ctx.self, soulToReserve)
     finishHandLifeGuardThenPay(state, thenPay)
 }
 

@@ -3,6 +3,7 @@
 // 継続効果の再計算は state/continuous.ts、対象の選び方と選択待ちの発行は targeting.ts、召喚時の誘発と無償召喚は summon.ts に分けてある。
 import { effectiveOpponentMinBonus } from "../../../shared/rules/levelCostOrder"
 import { takeNexusOffField } from "./nexusZone"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 
 import { payAutoPlan } from "./payCost"
@@ -447,7 +448,8 @@ export function tryOwnLifeFloorByCost(state: GameState, pid: PlayerId): boolean 
             if (effect.constraint.type !== "ownLifeFloor") continue
             if (!effect.constraint.costSelfToTrash) continue
             if (!entryActive(state, pid, source, effect, level)) continue
-            takeNexusOffField(state, pid, source.instanceId)
+            let soulToReserve = false
+            takeNexusOffField(state, pid, source.instanceId, () => { soulToReserve = true })
             player.trashCards.push(source.cardId)
             player.life = effect.constraint.floor
             log(
@@ -457,6 +459,7 @@ export function tryOwnLifeFloorByCost(state: GameState, pid: PlayerId): boolean 
             if (effect.constraint.then) {
                 resolveAction(state, pid, null, effect.constraint.then)
             }
+            if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
             return true
         }
     }

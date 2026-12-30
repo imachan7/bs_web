@@ -1,5 +1,6 @@
 // マジックの無効化（magicNegate）
 import { takeNexusOffField } from "../nexusZone"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { repeatAccelAfter, takeAccelGrants } from "../keywords/accel"
 import { resolveAccelBody } from "../keywords/accelUse"
 import { costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
@@ -350,15 +351,17 @@ export function payMagicNegate(
         const combos = fieldMagicCombinations(candidates, effect.cost.excludeOwnFieldMagics)
         const picked = combos[chosenOption !== undefined ? parseInt(chosenOption, 10) - 1 : 0] ?? combos[0] ?? []
         const player = state.players[pid]
+        let soulToReserve = false
         for (const inst2 of picked) {
             const idx = player.field.magics.findIndex((m) => m.instanceId === inst2.instanceId)
             if (idx < 0) continue
             player.field.magics.splice(idx, 1)
-            soulCoreLeavesField(player, inst2)
+            soulCoreLeavesField(player, inst2, "reserve", () => { soulToReserve = true })
             player.reserve += inst2.cores
             player.excludedCards.push(inst2.cardId)
         }
         log(state, `${getCard(inst.cardId).name}：フィールドの${picked.map((c) => getCard(c.cardId).name).join("と")}をゲームから除外した。`)
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
     } else if ("exhaustOwn" in effect.cost) {
         const candidates = found.exhaustCandidates ?? magicNegateExhaustCandidates(state, pid, effect, inst.instanceId)
         const payer = candidates.find((c) => c.instanceId === exhaustPayerInstanceId) ?? candidates[0]
@@ -481,17 +484,19 @@ export function payMagicNegate(
     // 「その後」＝前後関係なので支払いではない（無効にしなければ戻らない）。2026-08-16 ユーザー確認
     if (effect.afterNegate === "selfToDeckBottom") {
         const player = state.players[pid]
+        let soulToReserve = false
         // スピリットとして扱われている間は spirits にいる（離れるときのコアと[ソウルコア]の扱いは同じ）
         const asSpirit = player.field.spirits.findIndex((sp) => sp.instanceId === inst.instanceId)
         if (asSpirit >= 0) {
-            soulCoreLeavesField(player, inst)
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
             player.field.spirits.splice(asSpirit, 1)
         }
-        if (asSpirit >= 0 || takeNexusOffField(state, pid, inst.instanceId)) {
+        if (asSpirit >= 0 || takeNexusOffField(state, pid, inst.instanceId, () => { soulToReserve = true })) {
             player.deck.push(inst.cardId)
             log(state, `${getCard(inst.cardId).name}はデッキの下に戻った。`)
         }
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
     }
 }
 
