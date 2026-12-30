@@ -12,6 +12,7 @@ import { effectiveCost } from "./cost"
 import { braveSlotsUsed, uncountedBraves, extraCombineCountAllowed } from "./rules/braveExtraCombine"
 import { isCombineBanned } from "./rules/combineBan"
 import { activeConstraints, cantCombineWithBrave, cantSpiritStateBrave, cardNameContains, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isAttacking, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf, hostsOf, allBraveHosts, isSagaBrave, matchesAnyBraveCondition, nonGrandwalkerCombinedBraves } from "./rules"
+import { flashUseDenial } from "./rules/flashUse"
 
 // 召喚（type:"summon"）で場に出せるカードか。
 // **ブレイヴは単体で場に出すとスピリットとして扱われる**ので、こちらも true になる（BRAVE.md §1.1）。
@@ -345,6 +346,8 @@ export function battleSwapSummonCheck(
     if (!board.isFlashTiming || !battle) return "フラッシュタイミングではありません"
     if (pid !== board.priorityPlayer) return "現在フラッシュの優先権がありません"
     if (isFlashLockedFor(board, pid)) return "効果により、フラッシュで手札のカードを使用できません"
+    const flashDenial = flashUseDenial(board, pid)
+    if (flashDenial) return flashDenial
 
     const spirits = board.players[pid].field.spirits
     // バトルに参加している自分のスピリット（アタッカー or ブロッカー）で、かつ名前が完全一致するもの。

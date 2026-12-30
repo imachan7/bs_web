@@ -1208,6 +1208,8 @@ export function resolveAction(
     // CB12-018（Q14058）：この効果で誘発したバーストは発動できるが効果を発揮できない
     denyBurstEffect?: PlayerId | "both",
 ): void {
+    // 宣言した操作自身の解決に入った時点で、その1回限りの代価免除を解く（効果の中で別のフラッシュ効果を使うときは改めて払う）
+    delete state.flashTaxSettled
     // 『召喚時』効果の発揮が決まった所（確認に答えた後・解決の前）。相手が手札のカードで引き取るかを聞く（P17-17）
     const offered = offerSummonEffectTakeover(state, owner, self, action, { targetInstanceId, sourceColors, sourceType, sourceCardId, sourceInstanceId, paidWithSoulCore })
     if (offered === null) return
@@ -1504,6 +1506,7 @@ export function resolveAction(
                 pruneEffectHandBans(state)
             }
         }
+        delete state.flashTaxSettled
     }
 
 }

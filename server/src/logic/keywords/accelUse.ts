@@ -3,6 +3,7 @@
 // 手札からの通常使用（doUseHandAbility）も効果からの使用／発揮（useAccel）も同じ手順を通す。
 import { FROM_HAND, tegamotoUseFrom, type UseFrom } from "../../../../shared/rules/handCardTax"
 import { flashEffectDenied } from "../../../../shared/rules/flashUse"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, hasMagicBanAll, oncePerTurnMagicLimitReached, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { accelNeedsCostDenial, accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
@@ -391,11 +392,29 @@ function handleOpponentTrashResolve(
         const hasMain = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "main")
         const hasFlash = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "flash") && !flashEffectDenied(state, owner, "flash")
         if (chosenTiming !== undefined) {
+            if (chosenTiming === "flash") {
+                const tax = chargeEffectFlashUse(state, owner, {
+                    paid: action.flashTaxPaid === true,
+                    again: { ...action, pendingCardIds: [cardId], flashTaxPaid: true, flashTaxTiming: "flash" },
+                    selfInstanceId: self ? self.instanceId : null,
+                    sourceCardId: cardId,
+                })
+                if (tax !== "go") return
+            }
             log(state, `${player.name}は${sourceName}の効果で相手のトラッシュの${card.name}の${chosenTiming === "flash" ? "フラッシュ" : "メイン"}効果をコストを支払わずに発揮した。`)
             resolveMagic(state, owner, cardId, chosenTiming, undefined, false, undefined, undefined, false)
             return
         }
         if (accel) {
+            if (accel.timing === "flash") {
+                const tax = chargeEffectFlashUse(state, owner, {
+                    paid: action.flashTaxPaid === true,
+                    again: { ...action, pendingCardIds: [cardId], flashTaxPaid: true },
+                    selfInstanceId: self ? self.instanceId : null,
+                    sourceCardId: cardId,
+                })
+                if (tax !== "go") return
+            }
             runAccelUse(
                 state,
                 owner,
@@ -406,6 +425,15 @@ function handleOpponentTrashResolve(
         }
         if (hasFlash || hasMain) {
             const timing = hasFlash ? "flash" : "main"
+            if (timing === "flash") {
+                const tax = chargeEffectFlashUse(state, owner, {
+                    paid: action.flashTaxPaid === true,
+                    again: { ...action, pendingCardIds: [cardId], flashTaxPaid: true, flashTaxTiming: "flash" },
+                    selfInstanceId: self ? self.instanceId : null,
+                    sourceCardId: cardId,
+                })
+                if (tax !== "go") return
+            }
             log(state, `${player.name}は${sourceName}の効果で相手のトラッシュの${card.name}の${timing === "flash" ? "フラッシュ" : "メイン"}効果をコストを支払わずに発揮した。`)
             resolveMagic(state, owner, cardId, timing, undefined, false, undefined, undefined, false)
         }
@@ -414,6 +442,10 @@ function handleOpponentTrashResolve(
     // 確認・メイン/フラッシュ選択からの再開
     if (action.pendingCardIds !== undefined && action.pendingCardIds.length > 0) {
         const cardId = action.pendingCardIds[0]!
+        if (action.flashTaxPaid === true) {
+            resolveCard(cardId, action.flashTaxTiming)
+            return
+        }
         if (chosenOption === "メイン効果を発揮") {
             resolveCard(cardId, "main")
         } else if (chosenOption === "フラッシュ効果を発揮") {
@@ -583,6 +615,15 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
         const executeEntry = (entry: HandOrFieldAccelCandidate): void => {
             const effect = entry.kind === "hand" ? handAccelEntry(state, owner, entry.cardId) : findUsableAccelEntry(state, owner, entry.cardId)
             if (!effect) return
+            if (effect.timing === "flash") {
+                const tax = chargeEffectFlashUse(state, owner, {
+                    paid: action.flashTaxPaid === true,
+                    again: { ...action, flashTaxPaid: true, flashTaxPickedKey: entry.key },
+                    selfInstanceId: self ? self.instanceId : null,
+                    sourceCardId: entry.cardId,
+                })
+                if (tax !== "go") return
+            }
             runAccelUse(
                 state,
                 owner,
@@ -594,6 +635,11 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
                     sourceName,
                 },
             )
+        }
+        if (action.flashTaxPickedKey !== undefined) {
+            const picked = entries.find((e) => e.key === action.flashTaxPickedKey)
+            if (picked) executeEntry(picked)
+            return
         }
         if (chosenOption !== undefined && action.candidateKeys !== undefined) {
             const n = Number(/^(\d+)\./.exec(chosenOption)?.[1] ?? "0")
@@ -654,7 +700,17 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
         if (cardId === undefined) return
         const effect = findUsableAccelEntry(state, owner, cardId)
         if (!effect) return
-        const followUp: EffectAction[] | undefined = hasMore ? [{ type: "settleDerived" }, action] : undefined
+        if (effect.timing === "flash") {
+            const tax = chargeEffectFlashUse(state, owner, {
+                paid: action.flashTaxPaid === true,
+                again: { ...action, flashTaxPaid: true, flashTaxPickedIndex: idx },
+                selfInstanceId: self ? self.instanceId : null,
+                sourceCardId: cardId,
+            })
+            if (tax !== "go") return
+        }
+        const { flashTaxPaid: _p, flashTaxPickedIndex: _i, ...nextAction } = action
+        const followUp: EffectAction[] | undefined = hasMore ? [{ type: "settleDerived" }, nextAction] : undefined
         runAccelUse(
             state,
             owner,
@@ -667,6 +723,13 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
                 ...(followUp !== undefined ? { followUp } : {}),
             },
         )
+    }
+
+    if (action.flashTaxPickedIndex !== undefined) {
+        if (candidateIndices.includes(action.flashTaxPickedIndex)) {
+            executeAt(action.flashTaxPickedIndex, action.all === true && candidateIndices.length > 1)
+        }
+        return
     }
 
     if (chosenCardIndex !== undefined) {

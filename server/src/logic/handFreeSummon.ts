@@ -38,6 +38,7 @@ import { matchesPick } from "./actions/revealAction"
 import { tryOfferHandUseNegate } from "./magic/negate"
 import { doKourinByMode } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
+import { chargeEffectFlashUse } from "./flashUseTax"
 import { notifyOwnFieldMagicPlacedTrashReturn } from "./trashFieldMagicReturn"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "./magic/freeUseSurcharge"
 import { magicTargetMissing } from "./magic/targetRequirement"
@@ -1091,12 +1092,29 @@ export function resolveHandKourin(
     }
     const targetId = targetInstanceId ?? checked.candidates[0]?.instanceId
     if (targetId === undefined) return
+    const tax = chargeEffectFlashUse(state, pid, {
+        paid: false,
+        again: { type: "resolveHandKourin", pid, cardId, effectId, targetInstanceId: targetId, mode, flashTaxPaid: true },
+        selfInstanceId: null,
+        sourceCardId: cardId,
+    })
+    if (tax !== "go") return
     noteCoverage(effect, "kourinFromHandOnEvent")
     doKourinByMode(state, pid, cardId, targetId, mode, () => {})
 }
 
 export const resolveHandKourinHandler: ActionHandler<"resolveHandKourin"> = (ctx, action) => {
     const { state, chosenOption } = ctx
+    if (action.flashTaxPaid === true && action.targetInstanceId !== undefined) {
+        const player = state.players[action.pid]
+        if (!player.hand.includes(action.cardId)) return
+        const checked = kourinCheckCard(state, action.pid, action.cardId, action.mode, action.targetInstanceId)
+        if (typeof checked === "string") return
+        const effect = getCard(action.cardId).effects.find((e) => e.kind === "kourinFromHandOnEvent" && e.id === action.effectId)
+        if (effect) noteCoverage(effect, "kourinFromHandOnEvent")
+        doKourinByMode(state, action.pid, action.cardId, action.targetInstanceId, action.mode, () => {})
+        return
+    }
     if (chosenOption === undefined) {
         resolveHandKourin(state, action.pid, action.cardId, action.effectId, action.targetInstanceId, action.mode)
         return
@@ -1117,6 +1135,13 @@ export const resolveHandKourinHandler: ActionHandler<"resolveHandKourin"> = (ctx
         log(state, `${getCard(action.cardId).name}は《煌臨》しなかった。`)
         return
     }
+    const tax = chargeEffectFlashUse(state, action.pid, {
+        paid: false,
+        again: { type: "resolveHandKourin", pid: action.pid, cardId: action.cardId, effectId: action.effectId, targetInstanceId: targetId, mode: action.mode, flashTaxPaid: true },
+        selfInstanceId: null,
+        sourceCardId: action.cardId,
+    })
+    if (tax !== "go") return
     const effect = getCard(action.cardId).effects.find((e) => e.kind === "kourinFromHandOnEvent" && e.id === action.effectId)
     if (effect) noteCoverage(effect, "kourinFromHandOnEvent")
     doKourinByMode(state, action.pid, action.cardId, targetId, action.mode, () => {})
@@ -1326,11 +1351,18 @@ export function resolveMainStepStartFreeMagicAsk(state: GameState, pid: PlayerId
 }
 
 // 『自分のメインステップ開始時』にトラッシュのコアすべて（ソウルコア含む）をリザーブに置き、コストを支払わずに使用する
-export function useMainStepStartFreeMagic(state: GameState, pid: PlayerId, cardId: string, effectId: string): void {
+export function useMainStepStartFreeMagic(state: GameState, pid: PlayerId, cardId: string, effectId: string, flashTaxPaid = false): void {
     if (!canUseMainStepStartFreeMagic(state, pid, cardId, effectId)) return
     const player = state.players[pid]
     const handIndex = player.hand.indexOf(cardId)
     if (handIndex === -1) return
+    const tax = chargeEffectFlashUse(state, pid, {
+        paid: flashTaxPaid,
+        again: { type: "resolveMainStepStartFreeMagic", pid, cardId, effectId, flashTaxPaid: true },
+        selfInstanceId: null,
+        sourceCardId: cardId,
+    })
+    if (tax !== "go") return
     const card = getCard(cardId)
     const effect = card.effects.find((e) => e.kind === "freeMagicOnStepStart" && e.id === effectId)
     if (effect) noteCoverage(effect, "freeMagicOnStepStart")
@@ -1349,6 +1381,10 @@ export function useMainStepStartFreeMagic(state: GameState, pid: PlayerId, cardI
 
 export const resolveMainStepStartFreeMagicHandler: ActionHandler<"resolveMainStepStartFreeMagic"> = (ctx, action) => {
     const { state, chosenOption } = ctx
+    if (action.flashTaxPaid === true) {
+        useMainStepStartFreeMagic(state, action.pid, action.cardId, action.effectId, true)
+        return
+    }
     if (chosenOption === undefined) {
         resolveMainStepStartFreeMagicAsk(state, action.pid, action.cardId, action.effectId)
         return

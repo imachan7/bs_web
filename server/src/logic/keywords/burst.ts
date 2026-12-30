@@ -15,6 +15,7 @@ import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "..
 import { withEffectTax } from "../effectTax"
 import { withBurstPreEffects } from "../burstPreEffect"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
+import { canPayEffectFlashTax, chargeEffectFlashUse } from "../flashUseTax"
 import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "./burstMagicEffect"
 import { applyKidoTargetAll } from "./kidoTargetAll"
@@ -23,7 +24,7 @@ import { emitEvent, hasBurstMagicFreeEffect, resolveAction, settleEffectExit } f
 import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
 import type { PresentedHandCard } from "../../types/choice"
-import { currentLevel, fieldInstanceIdsOf, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend } from "../GameState"
+import { currentLevel, fieldInstanceIdsOf, findBattler, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend } from "../GameState"
 import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import { hasPendingFramesOfEffect } from "../derivedSettle"
@@ -288,7 +289,7 @@ function tryBurstThenPay(
     const cost = effectiveCost(state, pid, card, false, [], false, origin === "uHand" || origin === "hand" || origin === "handUse")
     // 払えないなら払う確認は出さず不発（2026-10-02 ユーザー確認。バースト自体の発動確認は済んでいる）。
     // 簡略化：判定するのはコストのコアだけで、効果本体（entry.action）が解決できるかは見ない
-    if (!canPayMagicCost(state, pid, cost)) {
+    if (!canPayMagicCost(state, pid, cost) || (thenPay === "flash" && !canPayEffectFlashTax(state, pid, cost))) {
         log(state, unpayableLine(card.name, "コストのコアが足りない"))
         return
     }
@@ -311,11 +312,40 @@ function tryBurstThenPay(
         if (state.pendingChoice) state.pendingChoice.burstThenPay = { pid, cost, cardId, timing: thenPay, ...(drawn !== undefined ? { drawn } : {}), ...(colorless ? { colorless: true as const } : {}) }
         return
     }
-    payMagicCostThenResolve(state, pid, cardId, cost, withMagicSlot(entry.action, thenPay), {
+    const slotAction = withMagicSlot(entry.action, thenPay)
+    if (thenPay === "flash") {
+        const res = chargeEffectFlashUse(state, pid, {
+            paid: false,
+            again: { type: "burstThenPayFlash", pid, cardId, cost, action: slotAction, ...(drawn !== undefined ? { drawn } : {}), ...(colorless ? { colorless: true as const } : {}), flashTaxPaid: true },
+            selfInstanceId: null,
+            sourceCardId: cardId,
+            needAfterCores: cost,
+        })
+        if (res !== "go") return
+    }
+    payMagicCostThenResolve(state, pid, cardId, cost, slotAction, {
         drawnSeed: drawn,
         usedVia: "burst",
         ...(colorless ? { colorless: true as const } : {}),
         announceBurstMagicEffect: { pid, cardId, timing: thenPay },
+    })
+}
+
+export const burstThenPayFlashHandler: import("../actions/types").ActionHandler<"burstThenPayFlash"> = (ctx, action) => {
+    const { state } = ctx
+    const res = chargeEffectFlashUse(state, action.pid, {
+        paid: action.flashTaxPaid === true,
+        again: { ...action, flashTaxPaid: true },
+        selfInstanceId: null,
+        sourceCardId: action.cardId,
+        needAfterCores: action.cost,
+    })
+    if (res !== "go") return
+    payMagicCostThenResolve(state, action.pid, action.cardId, action.cost, action.action, {
+        drawnSeed: action.drawn,
+        usedVia: "burst",
+        ...(action.colorless ? { colorless: true as const } : {}),
+        announceBurstMagicEffect: { pid: action.pid, cardId: action.cardId, timing: "flash" },
     })
 }
 
@@ -340,7 +370,7 @@ function tryBurstMagicFreeOrThenPay(
     const flashEntry = flashBlocked ? undefined : magicEntry("flash")
     const payEntry = thenPay !== undefined && !(thenPay === "flash" && flashBlocked) ? magicEntry(thenPay) : undefined
     const payCost = payEntry ? effectiveCost(state, pid, card, false, [], false, origin === "uHand" || origin === "hand") : 0
-    const canPay = payEntry !== undefined && canPayMagicCost(state, pid, payCost)
+    const canPay = payEntry !== undefined && canPayMagicCost(state, pid, payCost) && (thenPay !== "flash" || canPayEffectFlashTax(state, pid, payCost))
     const resolveFree = (entry: ReturnType<typeof magicEntry>): void => {
         if (!entry) return
         announceBurstMagicEffect(state, pid, cardId, entry.timing as "main" | "flash")
@@ -350,9 +380,28 @@ function tryBurstMagicFreeOrThenPay(
     }
     if (!state.interactiveTargets) {
         // 非対話の既定：無償でフラッシュがあればそれ、無ければ無償でメイン（2026-09-28ユーザー決定）
-        if (flashEntry) return resolveFree(flashEntry)
+        if (flashEntry) {
+            const res = chargeEffectFlashUse(state, pid, {
+                paid: false,
+                again: { type: "burstMagicFreeOrThenPay", cardId, ...(colorless ? { colorless: true as const } : {}), flashTaxPaid: true, flashTaxMode: "freeFlash" },
+                selfInstanceId: null,
+                sourceCardId: cardId,
+            })
+            if (res === "asked") return
+            if (res === "go") return resolveFree(flashEntry)
+        }
         if (mainEntry) return resolveFree(mainEntry)
         if (canPay && payEntry) {
+            if (payEntry.timing === "flash") {
+                const res = chargeEffectFlashUse(state, pid, {
+                    paid: false,
+                    again: { type: "burstMagicFreeOrThenPay", cardId, payTiming: "flash", payCost, ...(drawn !== undefined ? { drawn } : {}), ...(colorless ? { colorless: true as const } : {}), flashTaxPaid: true, flashTaxMode: "payFlash" },
+                    selfInstanceId: null,
+                    sourceCardId: cardId,
+                    needAfterCores: payCost,
+                })
+                if (res !== "go") return
+            }
             payMagicCostThenResolve(state, pid, cardId, payCost, withMagicSlot(payEntry.action, payEntry.timing), {
                 drawnSeed: drawn,
                 usedVia: "burst",
@@ -690,6 +739,7 @@ function matchBurstForEvent(
     eventColors: Color[] | undefined,
     eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType; fromKourin?: true },
     fromHand = false,
+    targetInstanceId?: string,
 ): { effect: Extract<EffectDef, { kind: "burst" }>; alsoOnSource?: NonNullable<DeclaredBurst["alsoOnSource"]> } | undefined {
     const direct = getCard(burstCardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.event === event,
@@ -728,6 +778,20 @@ function matchBurstForEvent(
             )
             if (selfAlso && isBurstSetImmune(state, holderPid, burstCardId, opponentOf(holderPid))) {
                 return { effect: selfAlso, alsoOnSource: { addedEvent: "opponentAttacked", recheckOnApply: true, selfSetImmune: true } }
+            }
+        }
+        // CB10-009-1（Q13829）：セットしているこのカードは、subjectFilter に合う自分のスピリットがアタックしたときバースト条件を無視して発動できる
+        if (event === "anySpiritAttacked" && selfOverride !== undefined && selfOverride.pid === holderPid) {
+            const attackerId = targetInstanceId ?? state.battle?.attackerInstanceId
+            const attacker = attackerId !== undefined ? findBattler(state.players[holderPid], attackerId) : undefined
+            if (attacker) {
+                const selfAttackAlso = getCard(burstCardId).effects.find(
+                    (be): be is Extract<EffectDef, { kind: "burst" }> =>
+                        be.kind === "burst" &&
+                        be.alsoOnOwnAttack !== undefined &&
+                        matchesTarget(state, holderPid, attacker, be.alsoOnOwnAttack.subjectFilter),
+                )
+                if (selfAttackAlso) return { effect: selfAttackAlso }
             }
         }
         const burstColors = getCard(burstCardId).colors
@@ -959,7 +1023,7 @@ export function fireBurstOnEvent(
             }
             continue
         }
-        const matched = matchBurstForEvent(state, holderPid, burstCardId, event, selfOverride, eventColors, eventInfo, false)
+        const matched = matchBurstForEvent(state, holderPid, burstCardId, event, selfOverride, eventColors, eventInfo, false, targetInstanceId)
         if (!matched) continue
         const { effect, alsoOnSource } = matched
         if (burstActivationBlocked(state, holderPid, burstCardId, "set", effect.event, eventInfo)) continue
@@ -1000,7 +1064,7 @@ function setBurstCandidate(state: GameState, check: EventBurstCheck): boolean {
     if (check.setCardId !== undefined && check.setCardId !== burstCardId) return false
     // 宣言済みで適用を待っているバーストは、同じ解決の中の次の条件で宣言し直さない
     if ((state.declaredBursts ?? []).some((d) => d.pid === check.pid && d.cardId === burstCardId)) return false
-    const matched = matchBurstForEvent(state, check.pid, burstCardId, check.event, check.subject, check.colors, check.info, false)
+    const matched = matchBurstForEvent(state, check.pid, burstCardId, check.event, check.subject, check.colors, check.info, false, check.targetInstanceId)
     if (!matched) return false
     return !burstActivationBlocked(state, check.pid, burstCardId, "set", matched.effect.event, check.info)
 }
