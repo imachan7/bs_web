@@ -430,7 +430,10 @@ export function renderBattle(view: GameView): void {
     // 同時アタックでブロック前は全アタッカーを並べる（下の文は `${atkName}（BP${bp}）` の形なので、最後の1枚を後ろに置く）
     const atkName =
         coAttackers.length > 0 && !blocked && lastCo !== undefined
-            ? tr`${[attacker, ...coAttackers.slice(0, -1)].map((c) => `${cardName(master(c.cardId))}（BP${effectiveBp(view, attackerPid, c)}）`).join("と")}と${cardName(master(lastCo.cardId))}`
+            ? coAttackers.reduce(
+                  (acc, c, i) => tr`${acc}（BP${effectiveBp(view, attackerPid, i === 0 ? attacker : coAttackers[i - 1]!)}）と${cardName(master(c.cardId))}`,
+                  cardName(m),
+              )
             : cardName(m)
     let message: string
     if (view.spectating) {
