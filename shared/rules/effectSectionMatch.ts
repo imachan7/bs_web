@@ -56,7 +56,7 @@ const PHASE_LABELS: Record<string, string> = {
 const REMINDER_LINE_RE = /^[（(].*[)）]$/
 const COMBINED_HEAD_RE = /【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中)】/
 const BURST_HEAD_RE = /【S?バースト/
-const KOURIN_HEAD_RE = /^(?:フラッシュ|メイン)?《(?:檀黎斗神|神)?煌臨：/m
+const KOURIN_HEAD_RE = /^(?:フラッシュ|メイン)?《(?:檀黎斗神|神|超)?煌臨：/m
 const NON_KW_BADGE_RE = /^【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中|封印時|S?バースト[^】]*|召喚条件[^】]*|ミラージュ[^】]*)】$/
 
 function escapeRegex(s: string): string {

@@ -667,7 +667,7 @@ export function handUsageOptions(
         const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
         options.push({
             kind: "kourin",
-            label: "煌臨",
+            label: kourinEff.kourinKind === "super" ? "超煌臨" : "煌臨",
             denial,
             usable: denial === null,
             usableField: false,
@@ -822,7 +822,7 @@ export function tegamotoUsageOptions(
         const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
         options.push({
             kind: "kourin",
-            label: "煌臨",
+            label: kourinEff.kourinKind === "super" ? "超煌臨" : "煌臨",
             denial,
             usable: denial === null,
             usableField: false,
@@ -1044,7 +1044,7 @@ export function trashKourinOptions(
     const opts: Extract<HandUsageOption, { kind: "kourin" }>[] = [
         {
             kind: "kourin",
-            label: "煌臨",
+            label: kourinEff.kourinKind === "super" ? "超煌臨" : "煌臨",
             denial,
             usable: denial === null,
             usableField: false,

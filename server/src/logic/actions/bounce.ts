@@ -34,6 +34,7 @@ import { resolveNegateDuringResolve, withOpponentEffectsNegated } from "./negate
 import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/targetCandidates"
 import { returnFromTegamotoOrField } from "./returnTegamotoOrField"
 import { returnSelfToExcluded, returnSelfToTegamoto, returnSelfToTrash, returnToTegamotoHandler } from "./returnToTegamoto"
+import { returnDeckBottomWithArea } from "./returnWithArea"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
 
@@ -1406,6 +1407,9 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
                 if (!t) break
                 ids.push(t.instanceId)
             }
+        }
+        if (action.to === "deckBottom" && action.withArea !== undefined) {
+            return returnDeckBottomWithArea(ctx, action, action.withArea, ids, pool, anyCount, deferFlush)
         }
         if (ids.length === 0) {
             // 「N体まで」で0体を選んだときも、直前の記録を0枚で更新する（lastMoved を数える後続が前の効果の枚数を読まないように）
