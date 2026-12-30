@@ -4069,6 +4069,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `TegamotoLeaveCause`（型）
 - `TegamotoLeaveEntry`（型）
 - `TegamotoLeaveResult`（型）
+- `takeTegamotoFaceDownForDeckBottom`（fn）：裏向きの手元からデッキの下へ戻すカードを取り出す共通入口（#2555）。
 - `tegamotoLeaveRedirectToHand`（fn）
 - `commitTegamotoDiscardOrExclude`（fn）：手元から取り出したカードを、置換効果（tegamotoLeaveToHand）を加味してトラッシュ/除外または手札へ置く。
 
