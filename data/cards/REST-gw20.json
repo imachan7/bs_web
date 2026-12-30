@@ -99,6 +99,7 @@
         "optional": true,
         "action": {
           "type": "pay",
+          "costOnly": true,
           "cost": {
             "type": "moveCards",
             "from": "trash",
