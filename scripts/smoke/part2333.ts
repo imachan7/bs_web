@@ -472,6 +472,16 @@ console.log("=== 7. フラッシュ全禁止（BSC22-X03）でバトル入れ替
     assert(sLocked.players.p2.hand.includes(SWAP_SUMMON), "手札に残る")
 }
 
+console.log("=== 8. 前の操作で残った「代価は払い済み」の印で、次のフラッシュ効果の代価を免れない ===")
+{
+    const s = kabutoAttack("stale-settled", 10)
+    s.players.p2.hand = [OBTHE]
+    s.players.p2.trashCards = [HADES]
+    s.flashTaxSettled = "p2"
+    assert(handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "式鬼神オブザデッド使用")
+    assert(s.players.p2.reserve === 0, `古い印があっても代価3を払う（残り=${s.players.p2.reserve}）`)
+}
+
 // 参照のみ（lint の未使用回避は不要だが実カード確認）
 assert(getCard(FIELD_MAGIC_HOST).name.length > 0 && getCard(FIELD_MAGIC_CARD).name.length > 0 && getCard(TEGAMOTO_BRAVE).name.length > 0, "補助カード確認")
 

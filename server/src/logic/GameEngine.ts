@@ -263,6 +263,8 @@ export function handleAction(
 
     // クライアント演出用イベント列は1アクションごとに配信するため、実行前にクリアする
     state.events = []
+    // 代価を払ったフラッシュ効果が解決まで進まずに終わると印が残る。前の操作の印で次の代価を免れさせない
+    if (!state.pendingChoice) delete state.flashTaxSettled
     noteHandleActionEntry(state)
     const result = dispatchAction(state, pid, action)
     settleAfterResolution(state)
