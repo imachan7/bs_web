@@ -1,6 +1,7 @@
 // 手札のカードを使用するときの使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）。
 // 画面（handUsageOptions）とサーバー（召喚・配置・マジック・【アクセル】・【チェンジ】・《煌臨》・手札効果）が同じ関数を通る。
 // 手札が相手の効果を受けないなら掛からない（Q18395）
+import type { UseFrom } from "../../server/src/types/useFrom"
 import { reservePayableToTrash } from "./soulCoreTrashBlock"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -16,7 +17,7 @@ import { soulCoreToTrashBlocked } from "./constraints"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 
 // 使うカードが今ある場所。手札は handImmuneFor（手札が効果を受けないか）、手元は alsoTegamoto の税だけと tegamotoImmuneFor で見る
-export type UseFrom = { zone: "hand" | "tegamoto" | "tegamotoFaceDown"; cardId?: string }
+export type { UseFrom }
 export const FROM_HAND: UseFrom = { zone: "hand" }
 // 手元（表向き・裏向き）から使うカードの場所。裏向きは中身が分からないので cardId を持たない
 export function tegamotoUseFrom(faceDown: boolean, cardId: string): UseFrom {
