@@ -231,7 +231,7 @@ function performChangeSwap(
     const afterSwapMatches = afterSwap !== undefined && matchesTarget(state, pid, target, afterSwap.replacedFilter)
     const combineBraveAfterSwap = shouldCombineAfterChangeSwapAsBrave(state, pid, target, cardId)
     redirectMagicInUse(state, pid, cardId, "field", target.instanceId)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, combineBraveAfterSwap ? "stayForCombine" : "hand")
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, combineBraveAfterSwap ? "stayForCombine" : "hand", fromZone)
     if (combineBraveAfterSwap) {
         const canCombine = braveCombineCandidates(state, pid, oldCardId).includes(target.instanceId)
         if (canCombine) {

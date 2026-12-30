@@ -975,19 +975,33 @@ function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
             if (seen.has(cardId)) continue
             seen.add(cardId)
             const checked = kourinCheck(state, pid, handIndex, undefined, from)
-            if (typeof checked === "string") continue
-            const cardName = getCard(cardId).name
-            for (const cand of checked.candidates) {
-                if (kourinWouldDeplete(state, pid, cardId, cand, { from, soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
-                moves.push({
-                    action:
-                        from === "trash"
-                            ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTrash: true }
-                            : from === "tegamoto"
-                              ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTegamoto: true }
-                              : { type: "kourin", handIndex, targetInstanceId: cand.instanceId },
-                    reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
-                })
+            if (typeof checked !== "string") {
+                const cardName = getCard(cardId).name
+                for (const cand of checked.candidates) {
+                    if (kourinWouldDeplete(state, pid, cardId, cand, { from, soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
+                    moves.push({
+                        action:
+                            from === "trash"
+                                ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTrash: true }
+                                : from === "tegamoto"
+                                  ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTegamoto: true }
+                                  : { type: "kourin", handIndex, targetInstanceId: cand.instanceId },
+                        reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
+                    })
+                }
+            }
+            if (from === "hand" && state.players[pid].life > 1) {
+                const checkedLife = kourinCheck(state, pid, handIndex, undefined, "hand", true)
+                if (typeof checkedLife !== "string") {
+                    const cardName = getCard(cardId).name
+                    for (const cand of checkedLife.candidates) {
+                        if (kourinWouldDeplete(state, pid, cardId, cand, { from: "hand", soul: "lifeToVoid", condition: "asPrinted", timing: "asPrinted" })) continue
+                        moves.push({
+                            action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId, payLifeToVoid: true },
+                            reason: `${cardName}をライフ1で${getCard(cand.cardId).name}に煌臨`,
+                        })
+                    }
+                }
             }
         }
     }

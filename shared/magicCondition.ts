@@ -5,7 +5,7 @@ import type { MagicCondition, PlayerId } from "../server/src/type"
 import { battleBlockerIds } from "../server/src/type"
 import type { Board } from "./board"
 import { card } from "./cardDb"
-import { attackingIds, countSpiritsWeighted, countedSpirits, instanceSymbolCount, instHasColor, isAttacking, opponentFieldColorCount, spiritHasFamily } from "./rules"
+import { attackingIds, cardNameContains, countSpiritsWeighted, countedSpirits, instanceSymbolCount, instHasColor, isAttacking, opponentFieldColorCount, spiritHasFamily } from "./rules"
 import { ownFieldSymbolColors, zoneCardCostAs } from "./cost"
 import { unknownConditionReason } from "./unknownCondition"
 
@@ -69,7 +69,7 @@ export function magicConditionFailure(board: Board, owner: PlayerId, cond: Magic
     }
     if ("ownNameIncludesCountAtLeast" in cond) {
         const { names, count } = cond.ownNameIncludesCountAtLeast
-        const matched = spirits.filter((s) => names.some((n) => card(s.cardId).name.includes(n))).length
+        const matched = spirits.filter((s) => names.some((n) => cardNameContains(s, n))).length
         return matched >= count ? null : `カード名に「${names.join("」か「")}」と入っているスピリットがいない`
     }
     if ("opponentFieldColorsAtLeast" in cond) {

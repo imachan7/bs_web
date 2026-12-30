@@ -180,15 +180,15 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.nameIncludes !== undefined) {
         // ゾーンにあるスピリットカードに付いた「カード名に『◯◯』が入っているものとして扱う」
         // （BS29-068。フィールド側の付与名は cardNameContains が読むが、ゾーンのカードには
-        // インスタンスが無いのでここで見る。付与名との照合はフィールド側と同じ完全一致）
+        // インスタンスが無いのでここで見る）
         const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]
         const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
-        if (!needles.some((n) => card.name.includes(n) || granted.includes(n))) return false
+        if (!needles.some((n) => card.name.includes(n) || granted.some((g) => g.includes(n)))) return false
     }
     if (pick.nameNotContains !== undefined) {
         const needles = Array.isArray(pick.nameNotContains) ? pick.nameNotContains : [pick.nameNotContains]
         const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
-        if (needles.some((n) => card.name.includes(n) || granted.includes(n))) return false
+        if (needles.some((n) => card.name.includes(n) || granted.some((g) => g.includes(n)))) return false
     }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(card, t))) return false
     if (pick.typeTag !== undefined && !(card.typeTags ?? []).includes(pick.typeTag)) return false

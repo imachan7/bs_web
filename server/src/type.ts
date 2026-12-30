@@ -130,6 +130,7 @@ export interface ResolvedTargetFilter extends Omit<TargetFilter, "maxBp" | "minB
     colorAny?: Color[] // sameIceWallColorAs の解決先。いずれかの色を持てば一致（OR。colorが単色専用なのに対しこちらは複数色）
     alsoKinds?: { pid: PlayerId; kinds: ("spirit" | "ultimate")[] } // targetKindsGrant の解決先。pid 側の候補にだけ kinds を足す
     instanceIn?: string[] // bofuExhausted/damagedOwnLife の解決先（内部専用）。指定時はinstanceIdがこの配列に含まれるものだけ一致
+    excludeInstanceIds?: string[] // 期間つき全体ルールで「払って受けない」を払った個体だけを外す（内部専用。Q13953・Q7598）
 }
 
 // normalizeFilter() を通らない条件（battleOpponentMatches 等）で maxBp/minBp/exactBp に "selfBp" を書ける形。

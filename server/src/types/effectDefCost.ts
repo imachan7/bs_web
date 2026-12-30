@@ -422,6 +422,7 @@ export type EffectDefCost =
           colors?: Color[] // scope:"self" のとき複数色を1エントリで書く
           scope?: "self" // 手札のこのカード自身の軽減シンボルに効く（場に無くても発揮。selfOnly の reductionGrant と同じ扱い）
           accelAlso?: true // scope:"self" 限定。「このカード/【アクセル】の軽減シンボルは〜としても扱う」（BS48-XX01。handAbilityEffectiveCost が読む）
+          on?: ("summon" | "change")[] // scope:"self" 限定。どのコストの軽減に効くか（省略時は召喚のみ。F0911-26・CB09-XX01-1 は ["change"]）
           cardColor?: Color
           cardTypes?: CardType[]
           familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。BS39-061-2）

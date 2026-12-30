@@ -91,12 +91,12 @@ console.log("=== 効果文の限定 ===")
     assert(resistanceAgainst(s1, "p2", other, TARGETED) === null, `系統「${FAMILIES.join("・")}」を持たなければ守られない`)
     assert(s1.players.p2.hand.length === hand1, "手札も減らない")
 
-    // 範囲効果（「効果の**対象**になるたび」なので範囲は対象外）
+    // 範囲効果（「すべて」の効果でも対象になる。Q7598・Q13953）
     const s2 = base("table-area")
     const guarded2 = put(s2, "p2", GUARDED.cardId)
     const hand2 = s2.players.p2.hand.length
-    assert(resistanceAgainst(s2, "p2", guarded2, { ...TARGETED, scope: "area" }) === null, "範囲効果は防がない")
-    assert(s2.players.p2.hand.length === hand2, "範囲効果では手札を払わない")
+    assert(resistanceAgainst(s2, "p2", guarded2, { ...TARGETED, scope: "area" })?.category === "paidNegate", "「すべて」の効果も受けない")
+    assert(s2.players.p2.hand.length === hand2 - 1, "「すべて」の効果でも手札を1枚破棄する")
 
     // 相手の**スピリット**の効果限定
     const s3 = base("table-magic")

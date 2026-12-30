@@ -449,6 +449,7 @@ function dispatchAction(
                 action.targetInstanceId,
                 passFlashPriority,
                 action.fromTrash === true ? "trash" : action.fromTegamoto === true ? "tegamoto" : "hand",
+                action.payLifeToVoid,
             )
         case "swapSoulCore":
             return doSwapSoulCore(state, pid, action.fromInstanceId, action.toInstanceId)

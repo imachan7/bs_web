@@ -28,6 +28,7 @@ import { destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets }
 import { matchesPick } from "./revealAction"
 import { withBoundCount } from "../eventCards"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
+import { pickDestroySpiritOrNexusForSimultaneous, supportedDestroySpiritOrNexus } from "./simultaneousDestroySpiritOrNexus"
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { markPays, viableModeIndexes } from "./pay"
@@ -913,8 +914,8 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         a.highestCores !== true &&
         a.kindSwitch === undefined
     const supported = (a: EffectAction): boolean => {
-        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedDestroyAnyBrave(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
-        if (supportedDestroyBrave(a) || supportedDestroyAnyBrave(a)) return true
+        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedDestroyAnyBrave(a.then) || supportedDestroySpiritOrNexus(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
+        if (supportedDestroyBrave(a) || supportedDestroyAnyBrave(a) || supportedDestroySpiritOrNexus(a)) return true
         if (a.type !== "destroy") return false
         if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
         if (a.nexus === "only") return supportedNexusDestroy(a)
@@ -1146,6 +1147,9 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         }
         return false
     }
+    // 相手のスピリット/ネクサスどちらか1つを選ぶ（F0911-6・CB09-020-2）
+    const pickDestroySpiritOrNexus = (): boolean =>
+        pickDestroySpiritOrNexusForSimultaneous(ctx, action, picked, () => picked[pickIdx++], targets, nexusTargets, add, choiceExtra)
     for (const a of action.actions) {
         if (a.type === "if") {
             if (!ifCondMet(ctx, a.cond)) continue
@@ -1163,6 +1167,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
             }
             if (a.then.type === "destroyBrave" && pickDestroyBrave(a.then)) return
             if (supportedDestroyAnyBrave(a.then) && pickDestroyAnyBrave()) return
+            if (supportedDestroySpiritOrNexus(a.then) && pickDestroySpiritOrNexus()) return
             continue
         }
         if (a.type === "destroyBrave") {
@@ -1171,6 +1176,10 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         }
         if (supportedDestroyAnyBrave(a)) {
             if (pickDestroyAnyBrave()) return
+            continue
+        }
+        if (supportedDestroySpiritOrNexus(a)) {
+            if (pickDestroySpiritOrNexus()) return
             continue
         }
         if (a.type !== "destroy" || a.target === "self") continue
@@ -1549,18 +1558,49 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
         return
     }
     const defender = state.players[found.pid]
-    if (chosenCardIndex !== undefined && chosenCardIndex < defender.hand.length) {
-        const discarded = defender.hand.splice(chosenCardIndex, 1)
-        defender.trashCards.push(...discarded)
-        notifyCardsPutToTrashByEffect(state, found.pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
-        const names = discarded.map((id) => getCard(id).name).join("、")
-        log(
-            state,
-            `${action.sourceName}：${defender.name}は手札「${names}」を破棄し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
-        )
-        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "手札を破棄して効果を受けなかった" }
-        const onceSrc = action.once && findInstanceAnywhere(state, action.once.sourceInstanceId)
-        if (action.once && onceSrc) markOnceUsed(state, found.pid, onceSrc, { id: action.once.effectId }, "triggeredUsedTurn")
+    const prevChosen = action.chosenIndices ?? []
+    if (chosenCardIndex !== undefined && chosenCardIndex < defender.hand.length && !prevChosen.includes(chosenCardIndex)) {
+        const nextChosen = [...prevChosen, chosenCardIndex]
+        if (nextChosen.length < action.discardCount) {
+            const remainingIndices = defender.hand.map((_, i) => i).filter((i) => !nextChosen.includes(i))
+            if (remainingIndices.length > 0) {
+                requestCardChoice(
+                    state,
+                    ctx.owner,
+                    `${action.sourceName}：破棄する手札を選んでください（${nextChosen.length + 1}/${action.discardCount}枚目・選ばなければ効果を受けます）`,
+                    "hand",
+                    remainingIndices,
+                    true,
+                    { ...action, chosenIndices: nextChosen },
+                    ctx.self,
+                    false,
+                    true,
+                    found.pid,
+                )
+                return
+            }
+        }
+        if (nextChosen.length >= action.discardCount) {
+            const sortedDesc = [...nextChosen].sort((a, b) => b - a)
+            const discarded: string[] = []
+            for (const idx of sortedDesc) {
+                const [id] = defender.hand.splice(idx, 1)
+                if (id !== undefined) discarded.push(id)
+            }
+            discarded.reverse()
+            defender.trashCards.push(...discarded)
+            notifyCardsPutToTrashByEffect(state, found.pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
+            const names = discarded.map((id) => getCard(id).name).join("、")
+            log(
+                state,
+                `${action.sourceName}：${defender.name}は手札「${names}」を破棄し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
+            )
+            state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "手札を破棄して効果を受けなかった" }
+            const onceSrc = action.once && findInstanceAnywhere(state, action.once.sourceInstanceId)
+            if (action.once && onceSrc) markOnceUsed(state, found.pid, onceSrc, { id: action.once.effectId }, "triggeredUsedTurn")
+        } else {
+            state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
+        }
     } else {
         state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
     }

@@ -10,7 +10,7 @@ import type { KourinMode, KourinSoulPrinted, SoulCoreLocation } from "../../serv
 export type KourinSoulPlace = "field" | "reserve" | "life" | "trash" | "removed"
 
 // その回の扱い（KourinMode.soul と印刷された払い方を合わせた実効の扱い）
-export type KourinSoulTreatment = "trash" | "exclude" | "life" | "keep" | "treatAsPlaced"
+export type KourinSoulTreatment = "trash" | "exclude" | "life" | "keep" | "treatAsPlaced" | "lifeToVoid"
 
 export function kourinSoulPlace(soul: SoulCoreLocation | null | undefined): KourinSoulPlace | null {
     if (soul === null || soul === undefined) return null
@@ -48,6 +48,11 @@ export function kourinSoulTreatment(printed: KourinSoulPrinted, mode: KourinMode
             return "keep"
         case "treatAsPlaced":
             return "treatAsPlaced"
+        case "lifeToVoid":
+            if (printed !== "trash") {
+                throw new Error("トラッシュに置くかわりにライフからボイドに置く形は、印刷が「トラッシュに置くことで」のカードだけ")
+            }
+            return "lifeToVoid"
         default: {
             const _exhaustive: never = mode.soul
             throw new Error(`未知の[ソウルコア]の扱い: ${JSON.stringify(_exhaustive)}`)
@@ -77,6 +82,9 @@ const TABLE: Record<KourinSoulTreatment, Record<KourinSoulPlace, boolean>> = {
     // トラッシュに置いたものとして：動かさず、トラッシュ・除外にあってもできる
     // （Q6824・Q6876。除外は§4.1「上の表から当てはめた」）
     treatAsPlaced: { field: true, reserve: true, life: true, trash: true, removed: true },
+    // トラッシュに置くかわりに自分のライフのコア1個をボイドに置く（F1012-16・CB10-048・Q13911）：
+    // [ソウルコア]がトラッシュに置ける状態にあるときだけ使える（トラッシュ・除外からは不可）
+    lifeToVoid: { field: true, reserve: true, life: true, trash: false, removed: false },
 }
 
 export function judgeKourinSoul(place: KourinSoulPlace | null, treatment: KourinSoulTreatment): KourinSoulJudgment {
@@ -92,6 +100,7 @@ export function judgeKourinSoul(place: KourinSoulPlace | null, treatment: Kourin
             return { ok, moveTo: "life" }
         case "keep":
         case "treatAsPlaced":
+        case "lifeToVoid":
             return { ok, moveTo: null }
         default: {
             const _exhaustive: never = treatment
