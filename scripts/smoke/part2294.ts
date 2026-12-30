@@ -3,6 +3,7 @@ import {
     assert,
     createGame,
     createInstance,
+    fireTrigger,
     getCard,
     handleAction,
     refreshLevelAsOverrides,
@@ -212,6 +213,34 @@ console.log("=== 6. BS51-073-1：ヘファイストスの《神託》でデッ�
     if (s.pendingChoice !== null) answerCoreLevel(s, "p1")
     assert(s.players.p1.field.spirits.some((x) => x.cardId === TIGER), "ヘファイストスの《神託》で置かれたタイガーアイが、コストを支払わずに召喚された")
     assert(s.players.p1.reserve === reserveBefore - 1, "コスト0。置くコア1個だけがリザーブから減る")
+}
+
+console.log("=== BS50-094-1：指定の2枚の効果でオープン／トラッシュに置かれたら手札に加え、創界神ネクサスにコア1個 ===")
+{
+    const s = game("bs50-094-e2", true)
+    const heph = putGw(s, "p1", HEPHAESTUS, 0)
+    s.players.p1.hand = []
+    s.players.p1.trashCards.push(MAGMA)
+    offerMilledSourceToHand(s, "p1", [MAGMA], { actorPid: "p1", instance: heph, cardId: HEPHAESTUS, type: "nexus" }, true, "deck")
+    answerFlow(s, "手札")
+    assert(s.players.p1.hand.includes(MAGMA) && !s.players.p1.trashCards.includes(MAGMA), "ヘファイストスの《神託》で置かれたら手札に加わる")
+    assert(heph.cores === 1, `そうしたとき、ボイドからコア1個（実値=${heph.cores}）`)
+}
+{
+    const AQUA = "BS50-064"
+    assert(getCard(AQUA).name === "ゴッドシーカー アクアオーラ・ゴレム", "AQUAはゴッドシーカー アクアオーラ・ゴレム")
+    const s = game("bs50-094-e1", true)
+    const heph = putGw(s, "p1", HEPHAESTUS, 0)
+    s.players.p1.hand = []
+    s.players.p1.deck = [MAGMA, ...s.players.p1.deck]
+    const aqua = putSpirit(s, "p1", AQUA, 1)
+    fireTrigger(s, "p1", aqua, "onSummon")
+    for (let i = 0; i < 10 && s.pendingChoice !== null; i++) {
+        const pc = s.pendingChoice
+        handleAction(s, pc.pid, { type: "resolveChoice", ...(pc.options?.length ? { option: pc.options[0] } : pc.kind === "card" && pc.cardIndices?.length ? { cardIndex: pc.cardIndices[0] } : {}) } as never)
+    }
+    assert(s.players.p1.hand.includes(MAGMA), "ゴッドシーカーの効果でオープンされたら手札に加わる")
+    assert(heph.cores === 1, `そうしたとき、ボイドからコア1個（実値=${heph.cores}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2294）")
