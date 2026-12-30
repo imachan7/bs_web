@@ -1,0 +1,1165 @@
+[
+  {
+    "cardId": "BSC35-003",
+    "name": "［スターフェス］フォンニーナ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「フォンニーナ」すべては、相手の効果で破壊されない。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、相手の創界神ネクサスのコア1個をボイドに置くことで、このスピリットは回復する。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-003-e1",
+        "kind": "immunityGrant",
+        "keyword": "soloPart",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "フォンニーナ"
+        ],
+        "against": "destroy",
+        "by": "opponent",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      },
+      {
+        "id": "BSC35-003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "opponent"
+            },
+            "to": "void",
+            "count": 1,
+            "share": "spread"
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-006",
+    "name": "［スターフェス］ネイ・ランテイル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の黄1色の創界神ネクサスカード1枚か、黄1色のマジックカード1枚を手札に加える。\n残ったカードはデッキの上か下だけに戻す。\nLv2･Lv3【ソロパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「ネイ・ランテイル」すべては、相手の効果で破壊されない。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-006-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "anyOf": [
+                  {
+                    "onlyColor": [
+                      "yellow"
+                    ],
+                    "cardType": "nexus",
+                    "nexusKind": "grandwalker"
+                  },
+                  {
+                    "onlyColor": [
+                      "yellow"
+                    ],
+                    "cardType": "magic"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-006-e2",
+        "kind": "immunityGrant",
+        "keyword": "soloPart",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "ネイ・ランテイル"
+        ],
+        "against": "destroy",
+        "by": "opponent",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-016",
+    "name": "［学園制服］アシュタリア・インボルフィード・ラグランツェルミ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：CoZ12/トワイライトゴシック】\nこのカード/スピリットはカード名：「ボル美」としても扱う。\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「プロデューサー」を含む創界神ネクサスカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの上か下だけに戻す。\nLv2『相手によるこのスピリットの破壊時』\nこのスピリットを手札に戻すことで、自分の手札にある系統：「制服」を持たない「ボル美」1枚を、コストを支払わずに召喚する。",
+    "team": [
+      "CoZ12",
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-016-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "ボル美",
+        "selfInZones": true
+      },
+      {
+        "id": "BSC35-016-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "nameIncludes": "プロデューサー",
+                "cardType": "nexus",
+                "nexusKind": "grandwalker"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-016-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "count": 1,
+            "dest": "summon",
+            "pay": "free",
+            "pick": {
+              "cardType": "spirit",
+              "nameIncludes": "ボル美",
+              "familyExclude": "制服"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-037",
+    "name": "プロデューサーヘラ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "創界神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "《神託》〔詩姫〕(召喚/煌臨での神託はステップに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\n【神技：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア2個をボイドに置く〕このターンの間、相手のスピリット/アルティメット1体をBP-3000し、BP0になったとき破壊する。\n【神域】\nLv2『相手のメインステップ』\n相手の創界神ネクサスすべてのシンボルを0に固定する。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": "詩姫"
+        }
+      ],
+      "limit": {
+        "per": "step",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "effects": [
+      {
+        "id": "BSC35-037-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 3000,
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "onlyRecordNewlyZero": true
+              },
+              {
+                "type": "destroy",
+                "all": true,
+                "bpZeroDestroy": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "lastTarget": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-037-e2",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "phase": "main",
+        "turn": "opponent",
+        "constraint": {
+          "type": "opponentNexusSymbolsZero",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A005",
+    "name": "［ライラックプリズムコーデ］氷上スミレ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：ルミナス】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中の【ルミナス】を持つスピリットカード1枚か、系統：「星麗」を持つマジックカード1枚を手札に加える。\n残ったカードはデッキの上か下だけに戻す。\nLv2･Lv3『このスピリットのアタック時』\n自分のターンの最初のアタックのとき、このスピリットは回復する。",
+    "team": [
+      "ルミナス"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A005-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "spirit",
+                    "team": "ルミナス"
+                  },
+                  {
+                    "cardType": "magic",
+                    "family": "星麗"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-A005-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "firstAttackOfTurn": true
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A007",
+    "name": "［マーガレットプリズムコーデ］新条ひなき",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：ルミナス】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある、【ルミナス】を持つ「大空あかり」/「氷上スミレ」1枚ずつを、コストを支払わずに好きなように召喚できる。\nLv2･Lv3『自分のアタックステップ』\n【ルミナス】を持つ自分のスピリットすべては、BP比べで破壊されない。",
+    "team": [
+      "ルミナス"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A007-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "declinable": true,
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": 2,
+          "picksOptional": true,
+          "picks": [
+            {
+              "cardType": "spirit",
+              "team": "ルミナス",
+              "nameIncludes": "大空あかり"
+            },
+            {
+              "cardType": "spirit",
+              "team": "ルミナス",
+              "nameIncludes": "氷上スミレ"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-A007-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "team": "ルミナス",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "noBpCompareDestroy"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A008",
+    "name": "［サンライズコーデ］霧矢あおい",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：ソレイユ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある、コスト5以下の「星宮いちご」/「紫吹 蘭」1枚ずつを、コストを支払わずに好きなように召喚できる。\nLv2･Lv3『自分のアタックステップ』\n〔重複不可〕【ソレイユ】を持つ自分のスピリットがアタックしたとき、自分はデッキから1枚ドローする。",
+    "team": [
+      "ソレイユ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "declinable": true,
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": 2,
+          "picksOptional": true,
+          "picks": [
+            {
+              "cardType": "spirit",
+              "nameIncludes": "星宮いちご",
+              "cost": {
+                "max": 5
+              }
+            },
+            {
+              "cardType": "spirit",
+              "nameIncludes": "紫吹 蘭",
+              "cost": {
+                "max": 5
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-A008-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "uniqueByName": true,
+        "subjectFilter": {
+          "team": "ソレイユ",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A010",
+    "name": "［サンセットコーデ］紫吹 蘭",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：ソレイユ】\nLv1･Lv2･Lv3『自分のアタックステップ』\n自分のフィールドにコスト5以上の「星宮いちご」と「霧矢あおい」と「紫吹 蘭」がいる間、相手は効果でアタックステップを終了できない。\nLv2･Lv3『自分のアタックステップ』\n【ソレイユ】を持つ自分のスピリットがアタックしたとき、このターンの間、相手のスピリット1体をBP-5000し、BP0になったとき破壊する。",
+    "team": [
+      "ソレイユ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A010-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "allOf": [
+            {
+              "ownSpiritMatches": {
+                "nameContains": "星宮いちご",
+                "cost": {
+                  "min": 5
+                },
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "ownSpiritMatches": {
+                "nameContains": "霧矢あおい",
+                "cost": {
+                  "min": 5
+                },
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "ownSpiritMatches": {
+                "nameContains": "紫吹 蘭",
+                "cost": {
+                  "min": 5
+                },
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "BSC35-A010-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "team": "ソレイユ",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A013",
+    "name": "［ヘヴンリールビーコーデ］天翔ひびき",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：アイビリーブ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nBP12000以下の相手のスピリット1体を破壊する。\nLv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分のトラッシュの[ソウルコア]以外のコア5個を自分の「アリシア シャーロット」に置く。\nLv2･Lv3『自分のアタックステップ』\n【アイビリーブ】を持つ自分のスピリットすべては、相手のスピリット1体を指定してアタックできる。",
+    "team": [
+      "アイビリーブ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A013-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 12000,
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-A013-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "excludeSoulCore": true,
+          "to": "spirit",
+          "count": 5,
+          "spread": true,
+          "filter": {
+            "nameContains": "アリシア シャーロット",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-A013-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "team": "アイビリーブ",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A014",
+    "name": "［グロリアスエメラルドコーデ］アリシア シャーロット",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "green",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：アイビリーブ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア3個をこのスピリット以外の系統：「星麗」を持つ自分のスピリットに置く。\nLv1･Lv2･Lv3『自分のエンドステップ』\n【アイビリーブ】を持つ自分のスピリットすべてを回復させる。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nボイドからコア1個を自分のスピリットに置く。",
+    "team": [
+      "アイビリーブ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 3,
+          "spread": true,
+          "filter": {
+            "family": "星麗",
+            "excludeSelf": true,
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-A014-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "refresh",
+          "all": true,
+          "filter": {
+            "team": "アイビリーブ",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-A014-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-A014-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
