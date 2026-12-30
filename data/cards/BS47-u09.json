@@ -1076,7 +1076,7 @@
                                 },
                                 "to": "void",
                                 "count": 2,
-                                "share": "one"
+                                "share": "spread"
                             },
                             "then": {
                                 "type": "return",
@@ -1213,7 +1213,7 @@
                                 },
                                 "to": "void",
                                 "count": 2,
-                                "share": "one"
+                                "share": "spread"
                             },
                             "then": {
                                 "type": "return",
