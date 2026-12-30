@@ -39,7 +39,7 @@ import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf, handSizeOf, insta
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, cardNameIs, countedCandidates, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
-import { countTrashCards, matchesPick } from "./cardPick"
+import { countTegamotoCards, countTrashCards, matchesPick } from "./cardPick"
 import { countNexusesWeighted } from "./nexusCount"
 
 // ---- 常時BP修正（オーラ）と実効BP ----
@@ -283,7 +283,7 @@ export function countAuraCounter(
         return countFieldMagics(board, sourcePid, counter.ownFieldMagics)
     }
     if ("ownTegamotoCards" in counter) {
-        return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
+        return countTegamotoCards(board, sourcePid, counter.ownTegamotoCards)
     }
     if ("ownTrashCards" in counter) {
         const n = countTrashCards(board, sourcePid, counter.ownTrashCards)
