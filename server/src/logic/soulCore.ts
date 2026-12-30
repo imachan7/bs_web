@@ -185,6 +185,17 @@ export function placeSoulCoreOnSummoned(player: PlayerState, inst: CardInstance)
     return true
 }
 
+// リザーブ（from を渡せばその個体の上）のコアをN個、持ち主のトラッシュに置く。通常コアから先に払い、足りなければ[ソウルコア]も所在ごと動かす。
+// 払えるかは呼び出し側が先に確かめておく。`reserve -= n` と直接書くと、所在だけが元の場所に残る（#2399・#2496）
+export function payCoresToTrash(player: PlayerState, count: number, from?: CardInstance): void {
+    const soul = from ? soulCoreOnInstance(player, from.instanceId) && count > normalCoresOn(player, from) : soulCoreInReserve(player) && count > normalReserveOf(player)
+    if (soul) moveSoulCore(player, { zone: "trash" }, from)
+    const normal = count - (soul ? 1 : 0)
+    if (from) from.cores -= normal
+    else player.reserve -= normal
+    player.trashCores += normal
+}
+
 // 維持コア（Lv1）を下回っているか（消滅判定）。数値にソウルコアが含まれるため inst.cores と直接比較する。
 // ソウルコア1個だけが載っている個体はLv1の維持コアを満たすため消滅しない（2026-10-05 ユーザー確定）
 export function wouldDepleteOf(player: PlayerState, inst: CardInstance): boolean {

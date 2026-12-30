@@ -1,5 +1,6 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shared/rules/activation"
 import { attackingIds, battleSides, isAttacking } from "../../../shared/rules/battleSides"
 import { canCoAttackPair } from "../../../shared/rules/coAttack"
@@ -1444,7 +1445,7 @@ export function validateAttack(
     // アタックにはリザーブのコア1個の支払いが要る。リザーブが空ならアタック不可（支払い自体は GameEngine.doAttack が自動で行う）
     const toll = attackTollTotal(state, pid, inst, coInst)
     const payToll = attackPayTollCount(state, pid, inst, coInst)
-    if (toll > 0 && state.players[pid].reserve < toll - payToll) {
+    if (toll > 0 && reservePayableToTrash(state, pid) < toll - payToll) {
         return `リザーブのコアが${String(toll - payToll)}個ないためアタックできません`
     }
     const selfErr = validateAttackSelfCoreToll(state, pid, inst, coInst)
@@ -1453,7 +1454,7 @@ export function validateAttack(
     // paySources 省略時はリザーブだけで払う（AI・旧クライアント）
     if (payToll > 0) {
         if (!paySources || paySources.length === 0) {
-            if (state.players[pid].reserve < toll) return `リザーブのコアが${String(toll)}個ないためアタックできません`
+            if (reservePayableToTrash(state, pid) < toll) return `リザーブのコアが${String(toll)}個ないためアタックできません`
         } else {
             const payError = validatePaySources(state, pid, payToll, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
             if (payError) return `アタックするには${String(payToll)}コスト必要です（${payError}）`
