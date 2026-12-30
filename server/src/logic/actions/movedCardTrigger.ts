@@ -3,12 +3,13 @@
 // - asSelf:true（CB08-051・053・070・X06）：このスピリット（またはこのカード）自身の効果として発揮する（色・種別・合体中・煌臨中・条件は発揮する側で判定。Lv 無視）。
 //   allowFlashAttack:true のとき、フラッシュ『このスピリットのアタック時』起動効果は timedContent "borrowedFlashAttack" としてバトル中付与する（Q13587・Q13655）
 import { isCombinedAttackEntry } from "../../../../shared/rules/effectHeading"
-import { currentLevel, instColors, instIsCombined, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { cardNameIs, currentLevel, instColors, instIsCombined, spiritHasFamily, trashCardEffectsDisabled } from "../../../../shared/rules"
 import type { CardInstance, EffectAction, EffectDef } from "../../type"
 import { getCard, log } from "../GameState"
 import { requestChoice } from "../EffectModules"
 import { lastMovedOf } from "../record"
 import { stampOnAttackMill } from "../triggers"
+import { targetableSpirits } from "../targeting"
 import { triggeredConditionMet } from "../triggeredCondition"
 import { groupEffects } from "./fireEffect"
 import { matchesPick } from "./revealAction"
@@ -77,14 +78,35 @@ const fireLastMovedTriggerHandler: ActionHandler<"fireLastMovedTrigger"> = (ctx,
     }
     const source = action.source ?? "lastMoved"
     const triggers = Array.isArray(action.trigger) ? action.trigger : [action.trigger]
-    const rawIds: string[] =
-        action.cardId !== undefined
-            ? [action.cardId]
-            : source === "tegamoto"
-              ? state.players[owner].tegamoto.filter((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, state, owner, self))
-              : source === "trash"
-                ? state.players[owner].trashCards.filter((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, state, owner, self))
-                : lastMovedOf(state)
+    const rawIds: string[] = (() => {
+        if (action.cardId !== undefined) return [action.cardId]
+        switch (source) {
+            case "tegamoto":
+                return state.players[owner].tegamoto.filter((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, state, owner, self))
+            case "trash":
+                return state.players[owner].trashCards.filter((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, state, owner, self))
+            case "ownField":
+                return targetableSpirits(state, owner, (sp) => {
+                    const pick = action.pick
+                    if (!pick) return true
+                    if (pick.nameExcludes !== undefined && cardNameIs(sp, pick.nameExcludes)) return false
+                    if (pick.family !== undefined) {
+                        const wanted = Array.isArray(pick.family) ? pick.family : [pick.family]
+                        if (!wanted.some((f) => spiritHasFamily(state, owner, sp, f))) return false
+                    }
+                    if (pick.familyAll !== undefined && !pick.familyAll.every((f) => spiritHasFamily(state, owner, sp, f))) return false
+                    const { nameExcludes: _ne, family: _f, familyAll: _fa, ...rest } = pick
+                    return matchesPick(sp.cardId, rest, undefined, ctx.sourceCardId, state, owner, self)
+                }).map((sp) => sp.cardId)
+            case "lastMoved":
+            case "lastDestroyed":
+                return lastMovedOf(state)
+            default: {
+                const _exhaustive: never = source
+                throw new Error(`fireLastMovedTrigger: 想定外の source: ${JSON.stringify(_exhaustive)}`)
+            }
+        }
+    })()
     const cardIds = [...new Set(rawIds)]
     if (cardIds.length === 0) return
 
