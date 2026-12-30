@@ -54,7 +54,7 @@ import { renderPayStageSheet, renderHandPickBar, payStageHeading, effectSummonSh
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
 import { renderCoreSpreadDock } from "./ui/coreSpreadDock"
-import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, payingStageNeeds, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates } from "./ui/paying"
+import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, payingStageNeeds, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates, extraCostExcludes } from "./ui/paying"
 import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
 import { showsInSpiritZone } from "./ui/grandwalkerCard"
@@ -1546,7 +1546,9 @@ export function render(view: GameView, ui: UiState): void {
         const name = cardName(master(cardId))
         $("targeting-info").textContent = optional === true
             ? tr`${name}の召喚：破棄してコストに充てる手札を選んでください（${picked.length}/${count}枚・0枚可）`
-            : count > 1
+            : extraCostExcludes(master(cardId))
+              ? tr`${name}の召喚：ゲームから除外する手札を選んでください（${picked.length}/${count}枚）`
+              : count > 1
               ? tr`${name}の召喚：破棄する手札を選んでください（${picked.length}/${count}枚）`
               : tr`${name}の召喚：破棄する手札を選んでください`
     } else if (ui.awakenSoulPick !== null) {
