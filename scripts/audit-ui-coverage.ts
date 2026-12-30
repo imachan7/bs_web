@@ -127,7 +127,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     magicSideChoice: "generic", magicRepeat: "generic", magicFreeChoice: "generic",
     magicEntryChoice: "generic", sokuFreeChoice: "generic", burstActivate: "generic", burstSetSummon: "generic",
     burstNegate: "generic", burstNegateChecked: "internal", burstThenPay: "client",
-    revertTriggered: "internal", revertActivated: "internal", action: "internal",
+    revertTriggered: "internal", revertActivated: "internal", alreadyActivated: "internal", action: "internal",
     kagemusha: "internal", coreRemoveRedirect: "internal", targetProtect: "internal", zeroCounter: "internal", actorPid: "client", selfInstanceId: "client",
 }
 

@@ -83,6 +83,8 @@ export function settleTargets(
         return [pick]
     }
     if (action.picked !== undefined || owner === holder) return ids
+    // すでに発揮している効果（バトル終了時・解決時の予約）には対象の変更を挟めない（Q965・Q968・Q8148）
+    if (state.currentEffectSource?.alreadyActivated === true) return ids
     if (!ids.some((id) => holderSpirit(id) !== undefined)) return ids
     if (!action.protectChecked && state.interactiveTargets) {
         const protectOffers = protectSummonHandCandidates(state, holder, ids, attempt)
