@@ -29,7 +29,7 @@ import { handSwapCheck } from "./handSwap"
 import { presentHandAbilityDenial } from "./presentHandAbility"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { isChangeEntry } from "./targetFilter"
-import { kourinCheck } from "./kourin"
+import { hasOwnAllNormalCorePay, kourinCheck } from "./kourin"
 import { tegamotoGrantedAllows } from "./tegamotoUseGrant"
 import { oppReservePayAllowance } from "./oppReservePay"
 import { changeOppReservePayAllowance } from "./handAbilityCost"
@@ -672,6 +672,23 @@ export function handUsageOptions(
                 action: { type: "kourin", handIndex, targetInstanceId: candidateIdsLife[0] ?? "", payLifeToVoid: true },
             })
         }
+        if (hasOwnAllNormalCorePay(board, pid, cardId)) {
+            const checkedCore = kourinCheck(board, pid, handIndex, undefined, "hand", undefined, true)
+            const denialCore = pendingDenial ?? (typeof checkedCore === "string" ? checkedCore : null)
+            const candidateIdsCore = typeof checkedCore === "string" ? [] : checkedCore.candidates.map((c) => c.instanceId)
+            options.push({
+                kind: "kourin",
+                label: "煌臨(コア)",
+                denial: denialCore,
+                usable: denialCore === null,
+                usableField: false,
+                cost: 0,
+                need: 0,
+                minNeed: 0,
+                candidateIds: candidateIdsCore,
+                action: { type: "kourin", handIndex, targetInstanceId: candidateIdsCore[0] ?? "", payTargetCore: true },
+            })
+        }
     }
 
     // 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）。
@@ -683,7 +700,10 @@ export function handUsageOptions(
             // 【チェンジ】のコストを相手のリザーブから払えるぶん（CB08）は、自分の負担に数えない
             const oppPay = opt.label === "チェンジ" ? Math.min(opt.need, changeOppReservePayAllowance(board, pid, card(cardId))) : 0
             const extraReserveUsed =
-                opt.kind === "kourin" && player.soulCore?.zone === "reserve"
+                opt.kind === "kourin" &&
+                opt.action.payLifeToVoid !== true &&
+                opt.action.payTargetCore !== true &&
+                player.soulCore?.zone === "reserve"
                     ? 1
                     : Math.max(0, opt.minNeed - oppPay - fieldCores)
             const taxDenial = handCardUseTaxDenial(board, pid, extraReserveUsed)
@@ -757,6 +777,23 @@ export function tegamotoUsageOptions(
             candidateIds,
             action: { type: "kourin", handIndex: tegamotoIndex, targetInstanceId: candidateIds[0] ?? "", fromTegamoto: true },
         })
+        if (hasOwnAllNormalCorePay(board, pid, cardId)) {
+            const checkedCore = kourinCheck(board, pid, tegamotoIndex, undefined, "tegamoto", undefined, true)
+            const denialCore = pendingDenial ?? (typeof checkedCore === "string" ? checkedCore : null)
+            const candidateIdsCore = typeof checkedCore === "string" ? [] : checkedCore.candidates.map((c) => c.instanceId)
+            options.push({
+                kind: "kourin",
+                label: "煌臨(コア)",
+                denial: denialCore,
+                usable: denialCore === null,
+                usableField: false,
+                cost: 0,
+                need: 0,
+                minNeed: 0,
+                candidateIds: candidateIdsCore,
+                action: { type: "kourin", handIndex: tegamotoIndex, targetInstanceId: candidateIdsCore[0] ?? "", fromTegamoto: true, payTargetCore: true },
+            })
+        }
     }
 
     // 4. 手元からの【チェンジ】（FCB08-20・CB08-074 BOARD：tegamotoUseGrant 付与）
@@ -946,7 +983,7 @@ export function trashKourinOptions(
     const checked = kourinCheck(board, pid, trashIndex, undefined, "trash")
     const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
     const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
-    return [
+    const opts: Extract<HandUsageOption, { kind: "kourin" }>[] = [
         {
             kind: "kourin",
             label: "煌臨",
@@ -960,6 +997,24 @@ export function trashKourinOptions(
             action: { type: "kourin", handIndex: trashIndex, targetInstanceId: candidateIds[0] ?? "", fromTrash: true },
         },
     ]
+    if (hasOwnAllNormalCorePay(board, pid, cardId)) {
+        const checkedCore = kourinCheck(board, pid, trashIndex, undefined, "trash", undefined, true)
+        const denialCore = pendingDenial ?? (typeof checkedCore === "string" ? checkedCore : null)
+        const candidateIdsCore = typeof checkedCore === "string" ? [] : checkedCore.candidates.map((c) => c.instanceId)
+        opts.push({
+            kind: "kourin",
+            label: "煌臨(コア)",
+            denial: denialCore,
+            usable: denialCore === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            candidateIds: candidateIdsCore,
+            action: { type: "kourin", handIndex: trashIndex, targetInstanceId: candidateIdsCore[0] ?? "", fromTrash: true, payTargetCore: true },
+        })
+    }
+    return opts
 }
 
 export function hasUsableTrashKourin(board: Board, pid: PlayerId, ctx?: HandUsageContext): boolean {

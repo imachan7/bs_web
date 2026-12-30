@@ -13,6 +13,7 @@ import { negateBurstActivation } from "../burstNegate"
 import { matchesBurstDestroyed, stampKidoBurst, withBurstActivatedFromHand, withBurstActivatedVia, withBurstDestroyed, withBurstEventCount, withBurstSummonSourceType, withEventCards, withLifeReducedCount } from "../eventCards"
 import { burstActivationFee, burstFeeUnpayable, payBurstActivationFee } from "../burstActivationFee"
 import { withEffectTax } from "../effectTax"
+import { withBurstPreEffects } from "../burstPreEffect"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "./burstMagicEffect"
@@ -1423,7 +1424,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
             : baseAction
     const effectiveBurstAction: EffectAction = d.stayInTrash ? stripBurstSelfMove(burstAction) : burstAction
     const boundBurstAction: EffectAction = d.summonedInstanceIds ? bindEventTargets(effectiveBurstAction, d.summonedInstanceIds) : effectiveBurstAction
-    const actionToRun = withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount, d.ignoreCondition ? 0 : d.maxEventCount), d.ignoreCondition ? 0 : d.lifeReduced), d.summonSourceType), undefined), d.ignoreCondition ? undefined : d.members), d.origin === "uHand" || d.origin === "hand"))
+    const actionToRun = withBurstPreEffects(state, d.pid, withEffectTax(state, d.pid, "burst", d.cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(withBurstEventCount(d.destroyedCardIds ? withEventCards(boundBurstAction, d.destroyedCardIds) : boundBurstAction, d.eventCount, d.ignoreCondition ? 0 : d.maxEventCount), d.ignoreCondition ? 0 : d.lifeReduced), d.summonSourceType), undefined), d.ignoreCondition ? undefined : d.members), d.origin === "uHand" || d.origin === "hand")))
     // 「1度にN枚以上増えていたか、手札が◯枚以上のとき」は、どちらで成り立ったかが盤面から読めないので、数をログに出す（BS43-X04）
     if (!d.ignoreCondition && d.maxEventCount !== undefined && JSON.stringify(effect.action).includes('"burstEventCountAtLeast"')) {
         const gainer = state.players[opponentOf(d.pid)]
@@ -1526,7 +1527,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const baseAction: EffectAction = conditionMet && !blocked ? markPayConfirmed(effect.action) : { type: "noop" }
     const prepared = targetAll ? applyKidoTargetAll(baseAction) : baseAction
     const kidoStamped = via === "kido" ? stampKidoBurst(prepared) : prepared
-    const actionToRun = withEffectTax(state, owner, "burst", cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(kidoStamped, 0), undefined), via), undefined), origin === "uHand" || origin === "hand"))
+    const actionToRun = withBurstPreEffects(state, owner, withEffectTax(state, owner, "burst", cardId, withBurstActivatedFromHand(withBurstDestroyed(withBurstActivatedVia(withBurstSummonSourceType(withLifeReducedCount(kidoStamped, 0), undefined), via), undefined), origin === "uHand" || origin === "hand")))
     const before = fieldInstanceIdsOf(state, owner)
     const trashBefore = [...player.trashCards] // 発動開始時点のトラッシュ（BSC15-003）
     // thenPay との合算（Q22650）の元になる、バースト効果の解決前に引いた枚数の通算

@@ -1,8 +1,10 @@
-// F48-10（BS48-056 神華の妖精女王マリーゴールド）：自分のフィールドにあるマジックカード1枚の
+// F48-10（BS48-056 神華の妖精女王マリーゴールド）・F1012-24（CB10-073 ミラーワールド）：
+// 自分のフィールドにあるマジックカード1枚（source:"fieldMagic"）またはオープン中のマジックカード1枚（source:"revealed"）の
 // メイン/フラッシュ効果1つを、コストを支払わずに発揮する（「使用」ではない）。
-// カードはフィールドから動かさず【強奪】と同じ collectCastChoices / stripMoveFromTrash で効果だけ解決する。
-// 発揮後に thenMayReturnToHand があれば、まだフィールドにある場合に限って手札に戻すか聞き、
-// 戻すときは zones/fieldMagic.ts の returnFieldMagicToHand（moveFromFieldMagic と同じ道）を使う。
+// 【強奪】と同じ collectCastChoices / stripMoveFromTrash で効果だけ解決する。
+// source:"fieldMagic" はカードをフィールドから動かさず、thenMayReturnToHand があれば発揮後に手札に戻すか聞く。
+// source:"revealed" は①発揮するか（メイン/フラッシュの選択を含む）を決め、②残ったカードを restTo へ移動し、
+// ③この効果の解決直後に選んだマジック効果を発揮する（Q23816）。
 
 import type { CardInstance, EffectAction, GameState, PlayerId } from "../../type"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -114,8 +116,71 @@ function runFieldMagicEffect(
     handleReturnToHand(state, owner, self, inst.instanceId, sourceName)
 }
 
+function finishRevealedAndRun(
+    ctx: ActionCtx,
+    restTo: "hand",
+    cardId: string | null,
+    choiceLabel: string | undefined,
+): void {
+    const { state, owner, self, sourceName } = ctx
+    // ③残ったカードを手札に加える
+    ctx.resolve({ type: "moveCards", from: "revealed", dest: restTo, count: "all" })
+    if (cardId === null || choiceLabel === undefined) return
+    // ④この効果の解決直後に、選んだメイン/フラッシュ効果を発揮する（Q23816）
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [
+            {
+                kind: "action",
+                selfInstanceId: self ? self.instanceId : null,
+                actorPid: owner,
+                ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+                action: { type: "invokeFieldMagicEffectResume", stage: "runDeferred", cardId, choiceLabel },
+            },
+        ])
+        return
+    }
+    const picked = collectCastChoices(cardId, false, sourceName).find((c) => c.label === choiceLabel)
+    picked?.run(state, owner)
+}
+
 const invokeFieldMagicEffectHandler: ActionHandler<"invokeFieldMagicEffect"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
+    if (action.source === "revealed") {
+        const revealedIds = state.revealedCards?.cardIds ?? []
+        const cands = revealedIds.filter(
+            (cardId) =>
+                matchesPick(cardId, action.filter, undefined, ctx.sourceCardId ?? self?.cardId, state, owner, self, "revealed") &&
+                collectCastChoices(cardId, false).length > 0,
+        )
+        if (cands.length === 0) {
+            finishRevealedAndRun(ctx, action.restTo, null, undefined)
+            return
+        }
+        const targetCardId = cands[0]!
+        const choices = collectCastChoices(targetCardId, false, sourceName)
+        if (state.interactiveTargets) {
+            suspend(state, {
+                pid: owner,
+                kind: "option",
+                prompt: `${sourceName}：オープンした「${getCard(targetCardId).name}」の効果をコストを支払わずに発揮しますか？`,
+                candidates: [],
+                options: choices.map((c) => c.label),
+                optional: true,
+                resolveOnSkip: true,
+                action: { type: "invokeFieldMagicEffectResume", stage: "confirmRevealed", cardId: targetCardId, restTo: action.restTo },
+                selfInstanceId: self ? self.instanceId : null,
+            })
+            return
+        }
+        finishRevealedAndRun(ctx, action.restTo, targetCardId, choices[0]!.label)
+        return
+    }
+
+    if (action.source !== "fieldMagic") {
+        const _exhaustive: never = action
+        throw new Error(`invokeFieldMagicEffect: 想定外の source: ${JSON.stringify(_exhaustive)}`)
+    }
+
     const cands = invokeFieldMagicCandidates(state, owner, action, ctx.sourceCardId ?? self?.cardId)
     if (cands.length === 0) {
         log(state, `${sourceName}：効果を発揮できるマジックカードがなかった。`)
@@ -149,14 +214,28 @@ const invokeFieldMagicEffectHandler: ActionHandler<"invokeFieldMagicEffect"> = (
 
 const invokeFieldMagicEffectResumeHandler: ActionHandler<"invokeFieldMagicEffectResume"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenOption } = ctx
-    if (action.stage === "pickTiming") {
-        const inst = state.players[owner].field.magics.find((m) => m.instanceId === action.instanceId)
-        if (!inst) return
-        runFieldMagicEffect(ctx, inst, action.thenMayReturnToHand === true, chosenOption)
-        return
-    }
-    if (action.stage === "returnToHand") {
-        handleReturnToHand(state, owner, self, action.instanceId, sourceName, chosenOption)
+    switch (action.stage) {
+        case "pickTiming": {
+            const inst = state.players[owner].field.magics.find((m) => m.instanceId === action.instanceId)
+            if (!inst) return
+            runFieldMagicEffect(ctx, inst, action.thenMayReturnToHand === true, chosenOption)
+            return
+        }
+        case "returnToHand":
+            handleReturnToHand(state, owner, self, action.instanceId, sourceName, chosenOption)
+            return
+        case "confirmRevealed":
+            finishRevealedAndRun(ctx, action.restTo, chosenOption !== undefined ? action.cardId : null, chosenOption)
+            return
+        case "runDeferred": {
+            const picked = collectCastChoices(action.cardId, false, sourceName).find((c) => c.label === action.choiceLabel)
+            picked?.run(state, owner)
+            return
+        }
+        default: {
+            const _exhaustive: never = action
+            throw new Error(`invokeFieldMagicEffectResume: 想定外の stage: ${JSON.stringify(_exhaustive)}`)
+        }
     }
 }
 

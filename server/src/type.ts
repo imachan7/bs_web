@@ -36,7 +36,7 @@ export type { LifeGuardDef } from "./types/lifeGuard"
 import type { LifeGuardDef } from "./types/lifeGuard"
 import type { GlobalConstraintDef } from "./types/globalConstraint"
 export type { TargetFilter } from "./types/targetFilter"
-export type { KourinMode, KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./types/kourin"
+export type { KourinExtraOriginPick, KourinMode, KourinOnto, KourinOntoGrant, KourinSoulPrinted, KourinTargetCostAs } from "./types/kourin"
 export { KOURIN_MODE_AS_PRINTED } from "./types/kourin"
 import type { GrandwalkerPick } from "./types/grandwalkerAction"
 export type { GrandwalkerCoreFrom, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick, GrandwalkerSkillDiscount } from "./types/grandwalkerAction"
@@ -568,8 +568,11 @@ export type PlayerRuleDef =
     | { type: "noBurstEffectForPid"; cost?: { min: number; max: number }; cardType?: CardType; declared?: "match" } // バースト効果の解決だけが飛ぶ（発動は成立し、カードはトラッシュへ行く。誘発も起きる）。cost は印刷コスト、cardType は種別で比べ、いずれも省略時はすべてのバースト。declared は declare の then の中だけ（cost または cardType に置き換わる。PB18-U02 Q18386〜Q18389）
     | { type: "cantUseMagicForPid"; colors?: Color[] | "event" | "paid"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; maxCost?: number; maxCostFromLastDestroyedTarget?: true; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。maxCost は印刷コストがこの値以下のマジックを禁じる（maxCostFromLastDestroyedTarget:true は直前 destroy で破壊対象にした個体の破壊時点コストへ解決し、0体ならルールを積まない。CB01 FC1-5b・Q12856）。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）。"paid"は pay の then の中だけ（bindPaidValues が払った個体の場での色へ置き換える。Q20954）
     | { type: "effectTaxForPid"; on: "magic" | "burst" | "magicOrAccel"; cost: EffectAction; source?: string; blocksUse?: true } // blocksUse＝払えなければ使用自体できない（BS48-088。magicOrAccel と併用） // 課された側が使うマジック／発動するバーストの効果は、cost を支払わなければ発揮できない（使用・発動は成立する。effectTax.ts）。source は確認文に出す税の発生源名で、timedEffect が置くときに埋める（カードデータには書かない）
+    | { type: "burstPreEffectForPid"; action: EffectAction; source?: string; sourceCardId?: string; sourceInstanceId?: string; sourceColors?: Color[]; sourceType?: CardType } // このプレイヤーがバーストを発動するとき、その効果の解決前に、掛けた側の効果として action を強制で解決する（B35-12・BSC35-X03 Q12434・Q12435。払えなくても可能な限り解決し、バーストは発動する。effectTax と違い発揮を止めない。source 系は timedEffect が置くときに埋める。カードデータには書かない。包みは logic/burstPreEffect.ts）
     | { type: "ignoreUnblockableForPid" } // このプレイヤーのスピリットは「ブロックされない」効果を持つスピリットもブロックできる
     | { type: "negateOwnBlockConstraintForPid" } // このプレイヤーのスピリットすべての『ブロックできない』効果をこのターンの間無効にする（後から出た個体にも効く。アルティメットは対象外。BSC22-119）
+    | { type: "negateOwnBounceImmunityForPid" } // B35-7（BSC35-038）：このプレイヤーのスピリットすべての「相手の効果でフィールドから手札/デッキに戻らない」継続効果をこのターンの間無効にする（後から出た個体にも効く。アルティメットは対象外。すでに発揮している期間つきの分は止めない Q26220。無効化の後に発揮した期間つき分は付ける時点で外す。判定は shared/rules/immunity.ts の ownBounceImmunityNegated）
+    | { type: "grandwalkerSkillCantActivateForPid" } // B35-8（BSC35-039）：このプレイヤーの創界神ネクサスすべてはこのターンの間【神技】を発揮できない（【転神】・【神域】は止めない。すでに発揮している持続効果は消えない Q26222。判定は shared/rules/grandwalker.ts の grandwalkerSkillBlockedFor 1か所で、継続効果の opponentGrandwalkerSkillCantActivate と共通）
     | { type: "cantAttackByCostForPid"; costs: number[]; minCost?: number } // このプレイヤーのスピリットのうち、コストが配列のいずれかと一致するものはアタックできない（ブロックは可。globalConstraint opponentCantAttackByCost の期間つき版）
     | { type: "trashCardAsEx"; cardId: string; color: Color } // トラッシュにある cardId の1枚のシンボル1つを color のEXシンボルとして扱う（寿命 step。《継召》の除外候補になる。26RBS03-X04）
     | { type: "noBurstActivation"; byEvent?: BurstEvent; whileOwnAttackerMatches?: ResolvedTargetFilter } // このプレイヤーはバーストを発動できない（セットは残る。判定は burstActivationBlocked）。byEvent＝そのバースト条件（【自分のライフ減少後】等）のバーストだけ。whileOwnAttackerMatches＝記録を置いた側の、フィルタに合うスピリットがアタックしている間だけ（BS37-074 Q20582。発生源が場を離れても記録の寿命の間は効く）
@@ -694,6 +697,7 @@ export interface GameView {
     cardPick?: CardPickView // 選択待ちのうち「カードから選ぶ欄」で出すもの。見ているだけの人には、二人に見えているカードのときだけ届く
     events: GameEvent[] // クライアント演出用の一時イベント列（隠匿情報なし。viewForがそのまま渡す）
     trashSummonable?: number[] // 自分のトラッシュのうち、いま召喚できるカードのインデックス（kind:"trashSummonGrant"。F8。本人にだけ返す）
+    trashDeployable?: number[] // 自分のトラッシュのうち、いま配置できるネクサスカードのインデックス（kind:"deployFromTrash"。F1012-22。本人にだけ返す）
     handUseDenials?: Record<string, string> // 自分の手札・手元の使い方ごとの、コア支払い以外の使用不可理由（本人にだけ返す）
     summonConditionRequiresSoulCore?: string[] // 自分の手札のうち、召喚コストに[ソウルコア]を含めることで召喚条件を無視できるカード（BS34-002-1）
     costSpendable?: Record<string, number> // 自分の場の各カードから支払いに使える通常コアの数（コアの下限・[ソウルコア]を除く。coreGate.ts costSpendableOn。#743）

@@ -5,7 +5,7 @@
 // まとめて同時召喚する。召喚時効果・《神託》は全員が場に出てから解決する。
 import { noteCoverage } from "../../../shared/coverage"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import type { CardType, Color, EffectAction, EffectPay, GameState, MoveCardsSummonAction, PlayerId } from "../type"
 import type { ActionCtx, ActionHandler } from "./actions/types"
 import { matchesPick } from "./actions/revealAction"
@@ -43,11 +43,13 @@ function requiredCoresForOne(state: GameState, owner: PlayerId, item: ReservedCo
 function canPayCombined(state: GameState, owner: PlayerId, items: ReservedCostItem[]): boolean {
     let totalNeed = 0
     let totalMaintain = 0
+    let totalToll = 0
     for (const item of items) {
         totalNeed += requiredCoresForOne(state, owner, item)
         totalMaintain += summonMinCores(state, owner, getCard(item.cardId))
+        totalToll += summonVoidToll(state, getCard(item.cardId), owner, undefined)
     }
-    return summonPayPlan(state, owner, totalNeed, false, false, undefined, totalMaintain) !== null
+    return voidTollPayable(state, owner, totalToll) && summonPayPlan(state, owner, totalNeed, false, false, undefined, totalMaintain) !== null
 }
 
 function skillSourceColors(ctx: ActionCtx): readonly Color[] {

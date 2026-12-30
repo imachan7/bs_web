@@ -138,6 +138,7 @@ export function entryActive(
     effect: {
         levels: number[] | null
         whileInTegamoto?: true
+        whileInTrash?: true
         whileCombined?: WhileCombined
         hostKinds?: readonly BraveHostKind[]
         whileKourin?: true
@@ -156,6 +157,7 @@ export function entryActive(
     host?: CardInstance,
 ): boolean {
     if (Boolean(effect.whileInTegamoto) !== (source.inTegamoto === true)) return false
+    if (Boolean(effect.whileInTrash) !== (source.inTrash === true)) return false
     if (!effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(source, effect)) return false
     if (!combinedGateOk(board, pid, source, effect, host)) return false

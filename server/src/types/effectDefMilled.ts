@@ -107,14 +107,14 @@ export type EffectDefMilled =
       }
     | {
           id: string
-          kind: "onMilledFromDeck" // 発生源絞り込み・トラッシュ自己召喚版（《神託》含む。BS45-034。Q7353）
+          kind: "onMilledFromDeck" // 発生源絞り込み・トラッシュ自己召喚版（《神託》含む。BS45-034・G50-2 BS50-001等。Q7353）
           levels: null
           by: "source"
           source: DeckEffectSourceFilter
           alsoOracle: boolean
           optional: true
           then: "summonThis"
-          pay: { fixed: number }
+          pay: { fixed: number } | "free"
           thenIfAddedFromTrash?: never
           thenAction?: never
           thenSummonThisSpiritFree?: never

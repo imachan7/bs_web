@@ -9,7 +9,7 @@ import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { handCardUseTaxDenial } from "../../../../shared/rules/handCardTax"
 import { soulCoreToTrashBlocked, timedPlayerRules } from "../../../../shared/rules/constraints"
-import { canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCardFieldMagicGrant, kourinCheck, kourinCheckCard, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect } from "../../../../shared/rules/kourin"
+import { canKourinOnto, canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCardFieldMagicGrant, kourinCheck, kourinCheckCard, kourinExtraOriginViableCandidates, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect, ownAllNormalCorePayGrants, soulWhenApplicable } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isAttacking } from "../../../../shared/rules/battleSides"
@@ -20,7 +20,7 @@ import { tryOfferHandUseNegate } from "../magic/negate"
 import { payHandCardUseTax } from "../effectTax"
 import { emitEvent, eventBurstsFrame, fireEventBursts, resolveAction } from "../EffectModules"
 import { KOURIN_MODE_AS_PRINTED } from "../../types/kourin"
-import type { CardInstance, EventBurstCheck, GameState, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
+import type { CardInstance, EventBurstCheck, GameState, KourinExtraOriginPick, KourinMode, PlayerId, ResumeFrame, StackedOntoInfo, SummonTail } from "../../type"
 import type { CollectedTrigger } from "../blockDeclared"
 import { takeCostItems } from "../derivedSettle"
 import { takeCoresFromGrandwalker } from "../grandwalker/cores"
@@ -51,7 +51,12 @@ import { takeLifeCores } from "../lifeCores"
 import { recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { checkNexusDeplete } from "../nexusVanish"
 import { destroySpirit, grantedFamilies } from "../removal"
-import { wouldDeplete } from "../soulCore"
+import { clearAttacker, clearBlockers } from "../battler"
+import { detachBravesOnLeave } from "../brave"
+import { leaveField } from "../leaveField"
+import { soulCoreLeavesField, wouldDeplete } from "../soulCore"
+import { takeFromTrash } from "../zones/trash"
+import { trashUnderCards } from "../zones/underCards"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { clearCardSwapTimedEffects } from "../state/timedCardSwap"
@@ -334,11 +339,12 @@ export function doKourin(
     passFlash: (state: GameState, pid: PlayerId) => void,
     from: "hand" | "tegamoto" | "trash" = "hand",
     payLifeToVoid?: true,
+    payTargetCore?: true,
 ): string | null {
-    const checked = kourinCheck(state, pid, handIndex, targetInstanceId, from, payLifeToVoid)
+    const checked = kourinCheck(state, pid, handIndex, targetInstanceId, from, payLifeToVoid, payTargetCore)
     if (typeof checked === "string") return checked
     if (from === "hand") {
-        const reserveUsed = !payLifeToVoid && state.players[pid].soulCore?.zone === "reserve" ? 1 : 0
+        const reserveUsed = !payLifeToVoid && !payTargetCore && state.players[pid].soulCore?.zone === "reserve" ? 1 : 0
         const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsed)
         if (handTaxErr) return handTaxErr
         payHandCardUseTax(state, pid)
@@ -350,9 +356,13 @@ export function doKourin(
               ? state.players[pid].trashCards[handIndex]!
               : state.players[pid].hand[handIndex]!
     const mode: KourinMode =
-        from === "hand" && !payLifeToVoid
+        from === "hand" && !payLifeToVoid && !payTargetCore
             ? KOURIN_MODE_AS_PRINTED
-            : { ...KOURIN_MODE_AS_PRINTED, from, ...(payLifeToVoid ? { soul: "lifeToVoid" as const } : {}) }
+            : {
+                  ...KOURIN_MODE_AS_PRINTED,
+                  from,
+                  ...(payTargetCore ? { soul: "targetCoreToTrash" as const } : payLifeToVoid ? { soul: "lifeToVoid" as const } : {}),
+              }
     const result = doKourinByMode(state, pid, kourinCardId, targetInstanceId, mode, passFlash)
     return result === "failed" ? "煌臨できません" : null
 }
@@ -484,6 +494,72 @@ function takeKourinCardFromZone(state: GameState, pid: PlayerId, cardId: string,
     }
 }
 
+// F0911-7（CB09-030）：選び終えた追加の煌臨元カードを各領域から取り出し、煌臨元カードIDの配列を返す。
+// フィールドから取り出すカードのコアはリザーブへ（leaveField 等の共通処理）、トラッシュからは takeFromTrash を使う
+function takeExtraOriginCards(state: GameState, pid: PlayerId, picks: KourinExtraOriginPick[]): string[] {
+    const player = state.players[pid]
+    const added: string[] = []
+    // 同じ領域の index がずれないよう、index を持つ領域は降順で取り出す
+    const zonePicks = picks
+        .filter((p): p is Extract<KourinExtraOriginPick, { zone: "trash" | "hand" | "tegamoto" }> => p.zone !== "field")
+        .sort((a, b) => b.index - a.index)
+    let handTaken = 0
+    for (const p of zonePicks) {
+        if (p.zone === "trash") {
+            const id = takeFromTrash(state, pid, p.index, { effectOf: pid })
+            if (id !== null) added.push(id)
+        } else if (p.zone === "hand") {
+            const id = player.hand.splice(p.index, 1)[0]
+            if (id !== undefined) {
+                added.push(id)
+                handTaken++
+            }
+        } else {
+            const id = player.tegamoto.splice(p.index, 1)[0]
+            if (id !== undefined) added.push(id)
+        }
+    }
+    if (handTaken > 0) queueHandReduced(state, pid, handTaken)
+    for (const p of picks) {
+        if (p.zone !== "field") continue
+        if (p.fieldKind === "spirit" || p.fieldKind === "ultimate") {
+            const inst = findBattler(player, p.instanceId)
+            if (!inst) continue
+            const subOrigins = takeKourinOrigins(inst)
+            if ((inst.braveRefs?.length ?? 0) > 0) {
+                detachBravesOnLeave(state, pid, inst, false)
+            }
+            if (!leaveField(state, pid, inst, true, "reserve")) continue
+            if (state.battle && isAttacking(state, inst.instanceId)) clearAttacker(state.battle, inst.instanceId)
+            if (state.battle?.blockerInstanceId === inst.instanceId) clearBlockers(state.battle)
+            added.push(inst.cardId, ...subOrigins)
+        } else if (p.fieldKind === "nexus") {
+            const idx = player.field.nexuses.findIndex((n) => n.instanceId === p.instanceId)
+            if (idx < 0) continue
+            const inst = player.field.nexuses.splice(idx, 1)[0]!
+            trashUnderCards(state, pid, inst)
+            const subOrigins = takeKourinOrigins(inst)
+            soulCoreLeavesField(player, inst, "reserve")
+            if (inst.cores > 0) {
+                player.reserve += inst.cores
+                inst.cores = 0
+            }
+            added.push(inst.cardId, ...subOrigins)
+        } else {
+            const inst = findFieldMagic(player, p.instanceId)
+            if (!inst) continue
+            if (!takeFieldMagicForKourin(state, pid, inst)) continue
+            soulCoreLeavesField(player, inst, "reserve")
+            if (inst.cores > 0) {
+                player.reserve += inst.cores
+                inst.cores = 0
+            }
+            added.push(inst.cardId)
+        }
+    }
+    return added
+}
+
 // [ソウルコア]を置いて重ねる手順。「重ねるとき」の効果で盤面が変わりうるので、
 // 重ねるカードが mode.from の場所に残っているか・条件をまだ満たすかをここで確かめ直す。
 // 満たさなくなっていたら重ねずに終わる（[ソウルコア]も置かない）
@@ -505,6 +581,7 @@ function stackKourin(
         | { godUseCore: true; grandwalkerId?: string; destSpiritId?: string }
         | { godUseSoul: true }
         | { fieldMagicCoresCount: number },
+    extraOriginsPicked?: KourinExtraOriginPick[],
 ): "done" | "failed" | "pending" {
     const player = state.players[pid]
     const checked = kourinCardInZone(state, pid, kourinCardId, mode)
@@ -516,6 +593,59 @@ function stackKourin(
         return "failed"
     }
     const target = checked.candidates.find((s) => s.instanceId === targetInstanceId)!
+    const carryExtra = extraOriginsPicked !== undefined ? { extraOriginsPicked } : {}
+
+    // F0911-7（CB09-030）：下に重ねるカードの枠（名前ごと1枚ずつ）を支払い前に選び終える。
+    // 候補が枠に1枚だけなら選ばせない
+    const extraOriginsDef = checked.effect.extraOrigins
+    if (extraOriginsDef !== undefined && (extraOriginsPicked === undefined || extraOriginsPicked.length < extraOriginsDef.slots.length)) {
+        const picked = extraOriginsPicked ?? []
+        const slotIndex = picked.length
+        const slot = extraOriginsDef.slots[slotIndex]!
+        const cands = kourinExtraOriginViableCandidates(
+            state,
+            pid,
+            extraOriginsDef,
+            { from: mode.from, cardId: kourinCardId },
+            targetInstanceId,
+            slotIndex,
+            picked,
+        )
+        if (cands.length === 0) {
+            log(state, `${player.name}の${getCard(kourinCardId).name}は下に重ねるカードがそろわないため、重ねなかった。`)
+            passFlash(state, pid)
+            return "failed"
+        }
+        if (cands.length === 1 || !state.interactiveTargets) {
+            return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, soulChoice, [...picked, cands[0]!])
+        }
+        const zoneLabel = (z: KourinExtraOriginPick["zone"]): string =>
+            z === "field" ? "フィールド" : z === "trash" ? "トラッシュ" : z === "hand" ? "手札" : "手元"
+        suspend(state, {
+            pid,
+            kind: "option",
+            prompt: `${getCard(kourinCardId).name}：下に重ねる「${slot.nameContains}」を含むカードを選んでください`,
+            candidates: [],
+            optional: false,
+            action: {
+                type: "kourinSoulChoiceInternal",
+                cardId: kourinCardId,
+                targetInstanceId,
+                mode,
+                extraOriginStage: { slotIndex, candidates: cands, picked },
+            },
+            selfInstanceId: target.instanceId,
+            sourceCardId: kourinCardId,
+            effectDefId: checked.effect.id,
+            options: cands.map((c, i) => `${i + 1}. ${getCard(c.cardId).name}（${zoneLabel(c.zone)}）`),
+            optionCards: cands.map((c) => ({
+                cardId: c.cardId,
+                zone: c.zone === "field" ? ("field" as const) : c.zone,
+                note: zoneLabel(c.zone),
+            })),
+        })
+        return "pending"
+    }
 
     // F3435-11（BSC34-X05・Q12348）：フィールドのマジックカードへ《煌臨》するとき、
     // [ソウルコア]をトラッシュに置く前に自分のリザーブのコア1個以上をそのマジックカードに置く
@@ -536,7 +666,7 @@ function stackKourin(
                     candidates: [],
                     optional: false,
                     stepper: true,
-                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, fieldMagicCores: true },
+                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, fieldMagicCores: true, ...carryExtra },
                     selfInstanceId: target.instanceId,
                     sourceCardId: kourinCardId,
                     effectDefId: checked.effect.id,
@@ -577,7 +707,7 @@ function stackKourin(
             ])
             return "pending"
         }
-        return stackKourin(state, pid, kourinCardId, targetInstanceId, nextMode, passFlash, true)
+        return stackKourin(state, pid, kourinCardId, targetInstanceId, nextMode, passFlash, true, extraOriginsPicked)
     }
     if (typeof soulChoice === "object" && "discardPending" in soulChoice) {
         const discardEffect = kourinSoulByHandDiscardEffect(state, pid, target)
@@ -588,7 +718,7 @@ function stackKourin(
             if (i >= 0) candidates.splice(i, 1)
         }
         if (candidates.length <= count || !state.interactiveTargets) {
-            return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { discardCardIds: candidates.slice(0, count) })
+            return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { discardCardIds: candidates.slice(0, count) }, extraOriginsPicked)
         }
         suspend(state, {
             pid,
@@ -596,7 +726,7 @@ function stackKourin(
             prompt: `${getCard(target.cardId).name}：破棄する手札を選んでください`,
             candidates: [],
             optional: false,
-            action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, discardCandidates: candidates },
+            action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, discardCandidates: candidates, ...carryExtra },
             selfInstanceId: target.instanceId,
             options: candidates.map((id, i) => `${i + 1}. ${getCard(id).name}`),
             optionCards: candidates.map((cardId) => ({ cardId, zone: "hand" as const })),
@@ -631,7 +761,7 @@ function stackKourin(
                     prompt: `${getCard(kourinCardId).name}：コア1個を使う創界神ネクサスを選んでください`,
                     candidates: godSources.map((g) => g.instanceId),
                     optional: false,
-                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, godStage: "pickGrandwalker" },
+                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, godStage: "pickGrandwalker", ...carryExtra },
                     selfInstanceId: target.instanceId,
                     sourceCardId: kourinCardId,
                     effectDefId: checked.effect.id,
@@ -666,6 +796,7 @@ function stackKourin(
                         mode,
                         godStage: "pickDestSpirit",
                         godGrandwalkerId: gw.instanceId,
+                        ...carryExtra,
                     },
                     selfInstanceId: target.instanceId,
                     sourceCardId: kourinCardId,
@@ -684,7 +815,7 @@ function stackKourin(
             const canSoulBase = !soulCoreKourinBanned && place !== undefined && judgeKourinSoul(place, checked.effect.soul).ok && !(checked.effect.soul === "trash" && soulCoreToTrashBlocked(state, pid))
             const canGod = godKourinSourceGrandwalkers(state, pid, nexusNameContains).length > 0 && godKourinDestSpirits(state, pid, kourinCardId, coreTo).length > 0
             if (canGod && !canSoulBase) {
-                return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { godUseCore: true })
+                return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { godUseCore: true }, extraOriginsPicked)
             }
             if (canGod && canSoulBase && state.interactiveTargets) {
                 suspend(state, {
@@ -693,7 +824,7 @@ function stackKourin(
                     prompt: `${getCard(kourinCardId).name}：${kourinLabel}の支払い方を選んでください`,
                     candidates: [],
                     optional: false,
-                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, godStage: "payMethod" },
+                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, godStage: "payMethod", ...carryExtra },
                     selfInstanceId: target.instanceId,
                     sourceCardId: kourinCardId,
                     effectDefId: checked.effect.id,
@@ -722,9 +853,18 @@ function stackKourin(
             place !== undefined &&
             judgeKourinSoul(place, "life").ok &&
             fuuinDenial(state, pid) === null
+        const soulCoreKourinBanned = timedPlayerRules(state, pid).some((r) => r.type === "forbidSoulCoreKourin")
+        const soulWhenDef = checked.effect.soulWhen
         const soulWhenMatch =
-            checked.effect.soulWhen !== undefined &&
-            matchesTarget(state, pid, target, checked.effect.soulWhen.onto)
+            soulWhenDef !== undefined &&
+            soulWhenApplicable(state, pid, checked.effect, mode, target) &&
+            place !== undefined &&
+            judgeKourinSoul(place, soulWhenDef.soul).ok &&
+            (!soulCoreKourinBanned || soulWhenDef.soul === "treatAsPlaced")
+        const onlyBySoulWhen =
+            soulWhenMatch &&
+            soulWhenDef!.ignoreCondition === true &&
+            !canKourinOnto(state, pid, kourinCardId, checked.effect, mode, target, { skipSoulWhenIgnoreCondition: true })
         const discardEffect = kourinSoulByHandDiscardEffect(state, pid, target)
         const handAvailable = player.hand.length - (mode.from === "hand" ? 1 : 0)
         const canDiscard =
@@ -734,13 +874,14 @@ function stackKourin(
             judgeKourinSoul(place, "treatAsPlaced").ok
         const discardLabel = discardEffect ? `手札${discardEffect.discardCount}枚を破棄して置いたものとして扱う` : ""
 
-        if (soulWhenMatch) {
-            if (!state.interactiveTargets || (!canTrash && !canLife)) {
-                return stackKourin(state, pid, kourinCardId, targetInstanceId, { ...mode, soul: "keep" }, passFlash, true)
+        if (soulWhenMatch && soulWhenDef !== undefined) {
+            if (onlyBySoulWhen || !state.interactiveTargets || (!canTrash && !canLife)) {
+                return stackKourin(state, pid, kourinCardId, targetInstanceId, { ...mode, soul: soulWhenDef.soul }, passFlash, true, extraOriginsPicked)
             }
             if (canLife && soulEffect !== null) noteCoverage(soulEffect, "kourinSoulToLife")
+            const swLabel = soulWhenDef.soul === "treatAsPlaced" ? "トラッシュに置いたものとして重ねる" : "トラッシュに置かない"
             const options = [
-                "トラッシュに置かない",
+                swLabel,
                 ...(canTrash ? ["トラッシュに置く"] : []),
                 ...(canLife ? ["ライフに置く"] : []),
                 ...(canDiscard ? [discardLabel] : []),
@@ -751,7 +892,7 @@ function stackKourin(
                 prompt: `${getCard(kourinCardId).name}：[ソウルコア]をトラッシュに置きますか？`,
                 candidates: [],
                 optional: false,
-                action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode },
+                action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, ...carryExtra },
                 selfInstanceId: target.instanceId,
                 sourceCardId: kourinCardId,
                 effectDefId: checked.effect.id,
@@ -764,10 +905,10 @@ function stackKourin(
             if (!state.interactiveTargets) {
                 // 非対話では通常どおり置けるなら置き、置けないときだけ手札を破棄する
                 if (!canTrash && !canLife) {
-                    return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { discardPending: true })
+                    return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { discardPending: true }, extraOriginsPicked)
                 }
             } else if (!canTrash && !canLife) {
-                return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { discardPending: true })
+                return stackKourin(state, pid, kourinCardId, targetInstanceId, mode, passFlash, { discardPending: true }, extraOriginsPicked)
             } else {
                 if (canLife && soulEffect !== null) noteCoverage(soulEffect, "kourinSoulToLife")
                 suspend(state, {
@@ -776,7 +917,7 @@ function stackKourin(
                     prompt: `${getCard(kourinCardId).name}：[ソウルコア]の扱いを選んでください`,
                     candidates: [],
                     optional: false,
-                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode },
+                    action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, ...carryExtra },
                     selfInstanceId: target.instanceId,
                     sourceCardId: kourinCardId,
                     effectDefId: checked.effect.id,
@@ -793,7 +934,7 @@ function stackKourin(
         if (!canTrash && canLife && soulEffect !== null) {
             // トラッシュに置けない間（opponentNoSoulCoreToTrash 等）はライフ行きだけが残るので聞かずにそちらで重ねる
             noteCoverage(soulEffect, "kourinSoulToLife")
-            return stackKourin(state, pid, kourinCardId, targetInstanceId, { ...mode, soul: "life" }, passFlash, true)
+            return stackKourin(state, pid, kourinCardId, targetInstanceId, { ...mode, soul: "life" }, passFlash, true, extraOriginsPicked)
         }
         if (state.interactiveTargets && canLife && soulEffect !== null) {
             noteCoverage(soulEffect, "kourinSoulToLife")
@@ -803,7 +944,7 @@ function stackKourin(
                 prompt: `【煌封印】${getCard(target.cardId).name}：[ソウルコア]の置き先を選んでください`,
                 candidates: [],
                 optional: false,
-                action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode },
+                action: { type: "kourinSoulChoiceInternal", cardId: kourinCardId, targetInstanceId, mode, ...carryExtra },
                 selfInstanceId: target.instanceId,
                 options: ["トラッシュに置く", "ライフに置く"],
             })
@@ -812,10 +953,14 @@ function stackKourin(
     }
 
     // 1. [ソウルコア]を置く（Q1067：条件確認のあと、重ねる前）。
-    // 置き先は §4.1 の表の判定（checked.soulMoveTo）。置かずに／置いたものとして／創界神コア払い（《神煌臨》）／ライフ1ボイド払い（F1012-16）では動かさない
+    // 置き先は §4.1 の表の判定（checked.soulMoveTo）。置かずに／置いたものとして／創界神コア払い（《神煌臨》）／ライフ1ボイド払い（F1012-16）／煌臨元通常コア払い（F0911-2）では動かさない
     const effectiveSoulMoveTo = paidByGodCore ? null : checked.soulMoveTo
     const payLifeToVoid = !paidByGodCore && mode.soul === "lifeToVoid"
+    const payTargetCore = !paidByGodCore && mode.soul === "targetCoreToTrash"
     const noOwnBurst: true | undefined = payLifeToVoid && checked.effect.altPayLifeToVoid?.noOwnBurst ? true : undefined
+    // F0911-7（CB09-030）：下に重ねるカードは支払いより先に抜く。[ソウルコア]だけが載ったスピリットを下に重ねるとき、
+    // 先に払うとそのスピリットが消滅して重ねる枚数が足りなくなるため。抜いた時点で[ソウルコア]はリザーブに移り、そこから払う
+    const addedExtraOrigins = extraOriginsPicked && extraOriginsPicked.length > 0 ? takeExtraOriginCards(state, pid, extraOriginsPicked) : []
     const soulBefore = player.soulCore
     const fromLife = payLifeToVoid || (effectiveSoulMoveTo !== null && soulBefore?.zone === "life")
     const fromInst =
@@ -825,6 +970,11 @@ function stackKourin(
     if (payLifeToVoid) {
         takeLifeCores(state, pid, 1, "void")
         log(state, `${player.name}は${getCard(kourinCardId).name}の効果でライフのコア1個をボイドに置いた。`)
+    } else if (payTargetCore) {
+        for (const g of ownAllNormalCorePayGrants(state, pid, kourinCardId)) noteCoverage(g, "kourinOntoGrant")
+        target.cores -= 1
+        player.trashCores += 1
+        log(state, `${player.name}は[ソウルコア]のかわりに${getCard(target.cardId).name}のコア1個をトラッシュに置いた。`)
     } else if (effectiveSoulMoveTo === "life") {
         // 【煌封印】でライフに置いたら《封印》として扱う（Q992。§6 の共通関数）。
         // 主体は重ねる先。消滅判定は重ねた後のカードで見る（keepInstanceId）
@@ -881,7 +1031,7 @@ function stackKourin(
     takeKourinCardFromZone(state, pid, kourinCardId, mode)
     const scope = currentRecordScope(state)
     const oldCardId = target.cardId
-    target.kourinOrigins = [oldCardId, ...(target.kourinOrigins ?? [])]
+    target.kourinOrigins = [oldCardId, ...addedExtraOrigins, ...(target.kourinOrigins ?? [])]
     target.cardId = kourinCardId
     relocateKourinTarget(state, pid, target)
     // 効果による《煌臨》の続き（「この効果で《煌臨》したとき」BS41-045）が if{last} で読めるよう記録する
@@ -1285,20 +1435,34 @@ const handlers = {
     },
     kourinSoulChoiceInternal: (ctx, action) => {
         const passFlash = action.mode.timing === "byEffect" || action.mode.timing === "stepStart" ? () => {} : passFlashAfterKourin
+        // F0911-7（CB09-030）：下に重ねるカードの選択の答え
+        if (action.extraOriginStage !== undefined) {
+            const chosen = action.extraOriginStage.candidates[parseInt(ctx.chosenOption ?? "", 10) - 1]
+            if (chosen === undefined) {
+                passFlash(ctx.state, ctx.owner)
+                return
+            }
+            stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, undefined, [
+                ...action.extraOriginStage.picked,
+                chosen,
+            ])
+            return
+        }
+        const extra = action.extraOriginsPicked
         // F3435-11：フィールドのマジックに置くリザーブのコア数の答え
         if (action.fieldMagicCores === true) {
             const count = parseInt(ctx.chosenOption ?? "1", 10)
             stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, {
                 fieldMagicCoresCount: Number.isFinite(count) && count >= 1 ? count : 1,
-            })
+            }, extra)
             return
         }
         // G46-20：《神煌臨》の支払い方／創界神ネクサス／置き先スピリットの答え
         if (action.godStage === "payMethod") {
             if (ctx.chosenOption === "創界神ネクサスのコア1個をスピリットに置く") {
-                stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, { godUseCore: true })
+                stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, { godUseCore: true }, extra)
             } else {
-                stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, { godUseSoul: true })
+                stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, { godUseSoul: true }, extra)
             }
             return
         }
@@ -1306,7 +1470,7 @@ const handlers = {
             stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, {
                 godUseCore: true,
                 ...(ctx.targetInstanceId !== undefined ? { grandwalkerId: ctx.targetInstanceId } : {}),
-            })
+            }, extra)
             return
         }
         if (action.godStage === "pickDestSpirit") {
@@ -1314,29 +1478,32 @@ const handlers = {
                 godUseCore: true,
                 ...(action.godGrandwalkerId !== undefined ? { grandwalkerId: action.godGrandwalkerId } : {}),
                 ...(ctx.targetInstanceId !== undefined ? { destSpiritId: ctx.targetInstanceId } : {}),
-            })
+            }, extra)
             return
         }
         // BS43-002：破棄する手札の答え
         if (action.discardCandidates !== undefined) {
             const chosen = action.discardCandidates[parseInt(ctx.chosenOption ?? "", 10) - 1]
             stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash,
-                chosen !== undefined ? { discardCardIds: [chosen] } : true)
+                chosen !== undefined ? { discardCardIds: [chosen] } : true, extra)
             return
         }
         if (ctx.chosenOption?.includes("破棄して置いたものとして扱う")) {
-            stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, { discardPending: true })
+            stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash, { discardPending: true }, extra)
             return
         }
-        // soulWhen（SD41-007-2）と【煌封印】の置き先の答え。
-        // 「トラッシュに置かない」なら soul:"keep"、「ライフに置く」なら soul:"life"、それ以外は印刷どおり
+        // soulWhen（SD41-007-2・F0911-29 CB11-X01/X02）と【煌封印】の置き先の答え。
+        // 「トラッシュに置かない」なら soul:"keep"、「トラッシュに置いたものとして重ねる」なら soul:"treatAsPlaced"、
+        // 「ライフに置く」なら soul:"life"、それ以外は印刷どおり
         const mode: KourinMode =
             ctx.chosenOption === "トラッシュに置かない"
                 ? { ...action.mode, soul: "keep" }
-                : ctx.chosenOption === "ライフに置く"
-                  ? { ...action.mode, soul: "life" }
-                  : action.mode
-        stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, mode, passFlash, true)
+                : ctx.chosenOption === "トラッシュに置いたものとして重ねる"
+                  ? { ...action.mode, soul: "treatAsPlaced" }
+                  : ctx.chosenOption === "ライフに置く"
+                    ? { ...action.mode, soul: "life" }
+                    : action.mode
+        stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, mode, passFlash, true, extra)
     },
     kourinStepStartInternal: (ctx, action) => {
         if (action.candidateIds === undefined) {

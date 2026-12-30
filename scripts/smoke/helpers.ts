@@ -9,6 +9,7 @@ import {
     getCard,
     minLevelCores,
     takeMutationAfterSuspend,
+    soulCoreMismatch as assertSoulCoreConsistent,
     takeNegativeCores,
     takeLostLookups,
     takeMissedBraveHostAsks,
@@ -387,44 +388,6 @@ function checkInvariants(state: GameState, before: number, label: string): void 
     }
 }
 
-// ソウルコアの不変条件（docs/design/SOULCORE.md 案B-inside）:
-// 数値には[ソウルコア]が含まれるため、ポインタが指す場所の数値が1以上であること＋
-// 個体の実在を検査する。
-export function assertSoulCoreConsistent(state: GameState): string | null {
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const p = state.players[pid]
-        const soul = p.soulCore
-        if (soul === null) continue
-        if (soul.zone === "reserve") {
-            if (p.reserve < 1) return `${pid}の[ソウルコア]がリザーブを指しているのにリザーブが空`
-            continue
-        }
-        if (soul.zone === "trash") {
-            if (p.trashCores < 1) return `${pid}の[ソウルコア]がトラッシュを指しているのにトラッシュコアが空`
-            continue
-        }
-        // 除外（ソウルドライブ）はどのゾーンの数値にも含まれない
-        if (soul.zone === "removed") continue
-        // ライフ（【封印】Q988）はライフの数に含まれる
-        if (soul.zone === "life") {
-            if (p.life < 1) return `${pid}の[ソウルコア]がライフを指しているのにライフが空`
-            continue
-        }
-        const insts = p.field
-        const inst =
-            insts.spirits.find((s) => s.instanceId === soul.instanceId) ??
-            insts.ultimates.find((u) => u.instanceId === soul.instanceId) ??
-            nexusInstances(p).find((n) => n.instanceId === soul.instanceId) ??
-            insts.combinedBraves.find((b) => b.instanceId === soul.instanceId)
-        if (!inst) return `${pid}のソウルコアが場にいない個体 ${soul.instanceId} を指している`
-        if (inst.cores < 1) return `${pid}の[ソウルコア]が載った ${soul.instanceId} のコア数が0`
-        // 個体ミラーの写し（soulCoreOn）はポインタと一致していなければならない（levelOfの真界放免除が読む）。
-        // 逆方向（写しだけ立っている）は確認しない: 相手の[ソウルコア]が自分の個体に載る場合があるため
-        if (inst.soulCoreOn !== true) return `${pid}の[ソウルコア]が載った ${soul.instanceId} に soulCoreOn が立っていない`
-    }
-    return null
-}
-
 // アクションの結果 第2メインステップに入っていたら（endTurn 直接・サイレントウォールの強制終了・
 // BS15-X04 の追加ステップ後など）自動で抜けてターンを完走させる。テストはカード効果の検証が主で、
 // 第2メインであえて止まりたいテストは engineEndTurn（PhaseManager から直接）を使う。
@@ -595,6 +558,7 @@ export {
     takeLifeAndResolve,
     takeMissedBraveHostAsks,
     runTurnStart,
+    assertSoulCoreConsistent,
 }
 // 基礎BP（Lv の BP）に対する今の実効BPの増分。期間つき効果に加えて、常時効果（アタック／ブロックしている間の BP+ など）も含む
 export function bpGainOf(state: GameState, inst: CardInstance): number {

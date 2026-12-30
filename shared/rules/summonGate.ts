@@ -24,11 +24,11 @@ import { handIgnoresBan } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { lifeTollSummonDenial } from "./lifeToll"
-import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard } from "./level"
+import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard, trashCardGrantedImmune } from "./level"
 import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
-import { summonBurstDiscardTollDenial, summonVoidToll } from "./summonToll"
+import { summonBurstDiscardTollDenial, summonVoidToll, voidTollPayable } from "./summonToll"
 import { effectUltimateSummonTollDenial } from "./effectUltimateSummonToll"
 import { instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { triggerCounterFree } from "./triggerCounterFree"
@@ -327,7 +327,7 @@ export function isTrashReturnToDeckBlocked(
         for (const { effect, inst: blockInst } of globalConstraintsOf(board, p, "noReturnAllTrashToDeck", true)) {
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
-            const cardImmune = cardSelfImmuneInZone(board, zonePid, cardId, "trash", p)
+            const cardImmune = cardSelfImmuneInZone(board, zonePid, cardId, "trash", p) || trashCardGrantedImmune(board, zonePid, cardId, p)
             let sourceImmune = false
             if (sourceInst !== null && sourceInst !== undefined) {
                 const blockCard = cardDataOf(blockInst.cardId)
@@ -577,7 +577,8 @@ export interface SummonCandidateContext {
 
 function handSummonCostPayableForPay(board: Board, pid: PlayerId, cardData: CardData, paid: number, fullReduction: boolean): boolean {
     const p = board.players[pid]
-    return p.reserve + costSpendableField(board, pid) >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData, pid, undefined)
+    const toll = summonVoidToll(board, cardData, pid, undefined)
+    return voidTollPayable(board, pid, toll) && p.reserve + costSpendableField(board, pid) >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + toll
 }
 
 export function summonFromHandFreeCandidateMatches(
@@ -674,7 +675,8 @@ function keywordRewritePayable(
     const maintain = candidate.type === "brave" && braveCombineCandidates(board, owner, candidate.cardId).length > 0
         ? 0
         : summonMinCores(board, owner, candidate)
-    return board.players[owner].reserve + costSpendableField(board, owner) >= cost + maintain + summonVoidToll(board, candidate, owner, undefined)
+    const toll = summonVoidToll(board, candidate, owner, undefined)
+    return voidTollPayable(board, owner, toll) && board.players[owner].reserve + costSpendableField(board, owner) >= cost + maintain + toll
 }
 
 export function summonZones(action: Extract<EffectAction, { type: "summon"; from: "hand" }>): SummonZone[] {

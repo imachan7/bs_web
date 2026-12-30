@@ -10,7 +10,7 @@ import type { KourinMode, KourinSoulPrinted, SoulCoreLocation } from "../../serv
 export type KourinSoulPlace = "field" | "reserve" | "life" | "trash" | "removed"
 
 // その回の扱い（KourinMode.soul と印刷された払い方を合わせた実効の扱い）
-export type KourinSoulTreatment = "trash" | "exclude" | "life" | "keep" | "treatAsPlaced" | "lifeToVoid"
+export type KourinSoulTreatment = "trash" | "exclude" | "life" | "keep" | "treatAsPlaced" | "lifeToVoid" | "targetCoreToTrash"
 
 export function kourinSoulPlace(soul: SoulCoreLocation | null | undefined): KourinSoulPlace | null {
     if (soul === null || soul === undefined) return null
@@ -53,6 +53,11 @@ export function kourinSoulTreatment(printed: KourinSoulPrinted, mode: KourinMode
                 throw new Error("トラッシュに置くかわりにライフからボイドに置く形は、印刷が「トラッシュに置くことで」のカードだけ")
             }
             return "lifeToVoid"
+        case "targetCoreToTrash":
+            if (printed !== "trash") {
+                throw new Error("トラッシュに置くかわりに煌臨元の通常コアをトラッシュに置く形は、印刷が「トラッシュに置くことで」のカードだけ")
+            }
+            return "targetCoreToTrash"
         default: {
             const _exhaustive: never = mode.soul
             throw new Error(`未知の[ソウルコア]の扱い: ${JSON.stringify(_exhaustive)}`)
@@ -85,6 +90,9 @@ const TABLE: Record<KourinSoulTreatment, Record<KourinSoulPlace, boolean>> = {
     // トラッシュに置くかわりに自分のライフのコア1個をボイドに置く（F1012-16・CB10-048・Q13911）：
     // [ソウルコア]がトラッシュに置ける状態にあるときだけ使える（トラッシュ・除外からは不可）
     lifeToVoid: { field: true, reserve: true, life: true, trash: false, removed: false },
+    // トラッシュに置くかわりに重ねる先スピリットの通常コア1個をトラッシュに置く（F0911-2・CB09-006/010・Q13665・Q13671）：
+    // [ソウルコア]がトラッシュに置ける状態にあるときだけ使える（トラッシュ・除外からは不可）
+    targetCoreToTrash: { field: true, reserve: true, life: true, trash: false, removed: false },
 }
 
 export function judgeKourinSoul(place: KourinSoulPlace | null, treatment: KourinSoulTreatment): KourinSoulJudgment {
@@ -101,6 +109,7 @@ export function judgeKourinSoul(place: KourinSoulPlace | null, treatment: Kourin
         case "keep":
         case "treatAsPlaced":
         case "lifeToVoid":
+        case "targetCoreToTrash":
             return { ok, moveTo: null }
         default: {
             const _exhaustive: never = treatment
