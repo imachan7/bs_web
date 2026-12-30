@@ -54,10 +54,8 @@
                 "thenIfAddedFromTrash": {
                     "type": "removeCores",
                     "side": "opponent",
-                    "from": [
-                        "spirit",
-                        "ultimate"
-                    ],
+                    "from": ["field"],
+                    "filter": { "kinds": ["spirit", "ultimate"] },
                     "to": "reserve",
                     "target": "spread",
                     "count": 1

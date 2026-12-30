@@ -24,6 +24,7 @@ const HEPHAESTUS = "BS50-X13" // 創界神ヘファイストス（青）
 const KRISHNA = "BS49-X09" // 創界神クリシュナ（白。起動の【転神】：相手のアタックステップに【転神】2コスト）
 const KRISHNA_TENSHIN = "BS49-X09-e2"
 const TIGER = "BS51-073" // タイガーアイ・ゴレム（青・Lv1・Lv2で相手の『召喚時』持ちの召喚に1コスト余分）
+const ULTIMATE = "BS28-X08" // コアを取られる側のアルティメット
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 
 // 地の確認（cardId は記憶で書かない。名前・種別・色・コストをここで確かめる）
@@ -35,6 +36,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(HEPHAESTUS).name === "創界神ヘファイストス" && getCard(HEPHAESTUS).type === "nexus", "HEPHAESTUSは創界神ヘファイストス（ネクサス）")
     assert(getCard(KRISHNA).name === "創界神クリシュナ" && getCard(KRISHNA).type === "nexus", "KRISHNAは創界神クリシュナ（ネクサス）")
     assert(getCard(TIGER).name === "タイガーアイ・ゴレム" && getCard(TIGER).type === "spirit", "TIGERはタイガーアイ・ゴレム（スピリット）")
+    assert(getCard(ULTIMATE).type === "ultimate", "ULTIMATEはアルティメット")
     assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).cost === 1, "VANILLAはコスト1のバニラ")
 }
 
@@ -55,6 +57,13 @@ function game(seed: string, interactive = false): GameState {
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
     const inst = createInstance(cardId, s.turn, cores)
     s.players[pid].field.spirits.push(inst)
+    refreshLevelAsOverrides(s)
+    return inst
+}
+
+function putUltimate(s: GameState, pid: PlayerId, cardId: string, cores: number) {
+    const inst = createInstance(cardId, s.turn, cores)
+    s.players[pid].field.ultimates.push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -88,12 +97,12 @@ function answerOption(s: GameState, pid: PlayerId, wanted: string): boolean {
     return handleAction(s, pid, { type: "resolveChoice", option: opt }) === null
 }
 
-console.log("=== 1. G50-7：ヘラの【神技】で手札から破棄 → 手札に加える（動く） ===")
-{
-    const s = game("g50-7-add", true)
+console.log("=== 1. G50-7：ヘラの【神技】で手札から破棄 → 手札に加える（動く。コアを取る相手はスピリットでもアルティメットでもよい） ===")
+for (const kind of ["spirit", "ultimate"] as const) {
+    const s = game(`g50-7-add-${kind}`, true)
     const hera = putGw(s, "p1", HERA, 4)
     s.players.p1.hand = [BARBONERA] // 手札はバーボネラ1枚だけにする（開始時の手札は乱数）
-    const target = putSpirit(s, "p2", VANILLA, 2)
+    const target = kind === "spirit" ? putSpirit(s, "p2", VANILLA, 2) : putUltimate(s, "p2", ULTIMATE, 2)
     const oppBefore = target.cores
     const reserveBefore = s.players.p2.reserve
     assert(handleAction(s, "p1", { type: "attack", instanceId: putSpirit(s, "p1", VANILLA, 1).instanceId }) === null, "アタックして フラッシュの時間を開く")
@@ -103,7 +112,7 @@ console.log("=== 1. G50-7：ヘラの【神技】で手札から破棄 → 手�
     answerFlow(s, "加える")
     assert(s.players.p1.hand.includes(BARBONERA), "手札から破棄されたバーボネラを加えた（G50-7）")
     assert(!s.players.p1.trashCards.includes(BARBONERA), "加えたのでトラッシュには残らない")
-    assert(target.cores === oppBefore - 1 && s.players.p2.reserve === reserveBefore + 1, "加えたとき、相手のスピリットのコア1個をリザーブへ")
+    assert(target.cores === oppBefore - 1 && s.players.p2.reserve === reserveBefore + 1, `加えたとき、相手のコア1個をリザーブへ（${kind}）`)
 }
 
 console.log("=== 2. G50-7：加えないと答えたらコアは動かない（動かない） ===")
