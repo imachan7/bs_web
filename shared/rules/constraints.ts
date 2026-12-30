@@ -16,6 +16,7 @@ import { checkAuraCondition, countAuraCounter, countSpiritsWeighted, effectiveBp
 import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
 import { isSagaBrave } from "./sagaBrave"
+import { braveConditionIgnored } from "./braveIgnore"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { instKind, hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
@@ -562,18 +563,6 @@ export function cantSpiritStateBrave(board: Board, pid: PlayerId): boolean {
         }
     }
     return false
-}
-
-// ホストが braveCardId の合体条件を無視できるか（ignoreBraveCondition の色・系統の絞りまで見る）。
-// matchesBraveCondition の無視判定と braveExtraMinCostFor が同じ読みを共有する（片方だけ直すとずれる）
-export function braveConditionIgnored(board: Board, hostOwnerPid: PlayerId, host: CardInstance, braveCardId: string): boolean {
-    return activeConstraints(board, hostOwnerPid, host).some(
-        (c) =>
-            c.type === "ignoreBraveCondition" &&
-            (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor)) &&
-            (c.braveFamily === undefined || [c.braveFamily].flat().some((f) => card(braveCardId).family.includes(f))) &&
-            (c.braveSymbolless !== true || card(braveCardId).symbol.length === 0),
-    )
 }
 
 // globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足される「コストN以上」。
@@ -1645,9 +1634,10 @@ export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], c
     return magicUseBanKind(board, pid, colors, cost, fromHand) !== null
 }
 
-// 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
+// 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない。
+// flashMagic は「フラッシュタイミングで」の分だけ止める（アタック宣言直後などの【トリガーカウンター】は止めない）
 export function timedMagicLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string): boolean {
-    return timedContentsFor(board, pid, fromHand, cardId).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic", cardId, fromHand)
+    return timedContentsFor(board, pid, fromHand, cardId).some((c) => c.type === "battleLock" && (c.lock === "magic" || (c.lock === "flashMagic" && board.isFlashTiming))) || battleLockedByConstraint(board, pid, "magic", cardId, fromHand)
 }
 
 // 期間つき効果でアタック／ブロックできないか

@@ -1,5 +1,6 @@
 // マジック・起動能力の無駄撃ち防止と真タイミング評価（GameView のみ参照）
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { battlerFilterForCores } from "../../../shared/rules/targetFilter"
 import type {
     CardInstance,
     CardType,
@@ -465,6 +466,9 @@ function matchingOpponentTargets(
                 "hand",
                 exhaustPierce,
             )
+            if (x.alsoGrandwalkers) {
+                return [...units, ...pickFrom(theirs.field.grandwalkers, "exhaust", canExhaust, "hand", exhaustPierce)]
+            }
             if (x.nexus === "also") {
                 return [...units, ...pickFrom(theirs.field.nexuses, "exhaust", canExhaust, "hand", exhaustPierce)]
             }
@@ -478,11 +482,12 @@ function matchingOpponentTargets(
                 removableCoresAt(view, opp, { kind: "instance", inst: t }, to) > 0 && t.cores > minLeft
             const out: CardInstance[] = []
             if (fromList.includes("spirit") || fromList.includes("field")) {
+                const coreFilter = battlerFilterForCores(fromList, (x.filter ?? {}) as ResolvedTargetFilter)
                 out.push(
                     ...pickFrom(
-                        fieldCandidates(theirs, filterOf(x.filter)),
+                        fieldCandidates(theirs, coreFilter),
                         "coreRemove",
-                        (s) => hasRemovableCore(s) && matchesFilterSafe(view, me, opp, s, x.filter, meta.sourceInst),
+                        (s) => hasRemovableCore(s) && matchesFilterSafe(view, me, opp, s, coreFilter, meta.sourceInst),
                     ),
                 )
             }

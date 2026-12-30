@@ -2,8 +2,8 @@
 // カードの絞り込みの条件（types/cardPick.ts の CardPick）とは別のもの
 import type { OptionCardZone } from "./choice"
 
-// reveal＝オープン中、deck＝選ぶ人だけが見たデッキの中、oppHandSeen＝選ぶ人だけが内容を見た相手の手札、handOpen＝全部見せている手札（持ち主はもともと知っている）、oppHandHidden＝裏向きのまま選ぶ相手の手札
-export type CardPickZone = OptionCardZone | "reveal" | "deck" | "oppHandSeen" | "handOpen" | "oppHandHidden"
+// reveal＝オープン中、deck＝選ぶ人だけが見たデッキの中、oppHandSeen＝選ぶ人だけが内容を見た相手の手札、handOpen＝全部見せている手札（持ち主はもともと知っている）、oppHandHidden＝裏向きのまま選ぶ相手の手札、oppTegamotoFaceDownHidden＝裏向きのまま選ぶ相手の裏向きの手元
+export type CardPickZone = OptionCardZone | "reveal" | "deck" | "oppHandSeen" | "handOpen" | "oppHandHidden" | "oppTegamotoFaceDownHidden" | "oppTegamotoFaceDownSeen"
 
 export type CardPickAudience = "both" | "you" | "none"
 

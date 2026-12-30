@@ -80,7 +80,7 @@ function game(seed: string, interactive = false): GameState {
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): CardInstance {
     const inst = createInstance(cardId, s.turn, cores)
     if (getCard(cardId).type === "ultimate") s.players[pid].field.ultimates.push(inst)
-    else if (getCard(cardId).type === "nexus") s.players[pid].field.nexuses.push(inst)
+    else if (getCard(cardId).type === "nexus") s.players[pid].field[getCard(cardId).nexusKind === "grandwalker" ? "grandwalkers" : "nexuses"].push(inst)
     else s.players[pid].field.spirits.push(inst)
     refreshLevelAsOverrides(s)
     return inst

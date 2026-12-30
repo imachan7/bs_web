@@ -2,6 +2,7 @@
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { assert, createGame, createInstance, currentLevel, destroyNexus, effectSources, getCard, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart, viewFor, effectiveBp, effectiveCost } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import type { CardData, CardInstance, EffectAction } from "../../server/src/type"
 import { CARD_DB, findInstanceAnywhere } from "../../server/src/logic/GameState"
@@ -227,7 +228,7 @@ console.log("=== (b) ふつうの操作や、ネクサスにコアを置く効�
     const p = s.players.p1
     const w = gw(s, "p1", APOLLON, 5)
     const spirit = createInstance(VANILLA, 1, 2)
-    p.field.spirits.push(spirit)
+    p.field[fieldZoneOf(spirit.cardId)].push(spirit)
     p.soulCore = { zone: "instance", instanceId: spirit.instanceId }
     assert(handleAction(s, "p1", { type: "swapSoulCore", fromInstanceId: spirit.instanceId, toInstanceId: w.instanceId }) !== null && w.cores === 5, "スピリットの[ソウルコア]を、創界神のコアと交換できない")
 
@@ -249,10 +250,10 @@ console.log("=== (b) ふつうの操作や、ネクサスにコアを置く効�
             const q = t.players.p1
             const god = gw(t, "p1", APOLLON, 1)
             const self = createInstance(c.cardId, 1, 1)
-            if (c.type === "nexus") q.field.nexuses.push(self)
-            else q.field.spirits.push(self)
+            if (c.type === "nexus") q.field[fieldZoneOf(self.cardId)].push(self)
+            else q.field[fieldZoneOf(self.cardId)].push(self)
             const plain = createInstance("BS01-098", 1, 0)
-            if (withNexus) q.field.nexuses.push(plain)
+            if (withNexus) q.field[fieldZoneOf(plain.cardId)].push(plain)
             q.reserve = 5
             resolveAction(t, "p1", self, action)
             tried.push(c.cardId)

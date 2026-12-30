@@ -116,9 +116,9 @@ import {
     targetableSpirits,
     type PayJudgeContext,
 } from "./targetCandidates"
-import { cardNameIs, fieldCandidates, isChangeEntry, matchesTarget, trashCardNameMatches } from "./targetFilter"
+import { battlerFilterForCores, cardNameIs, fieldCandidates, isChangeEntry, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { grantedTargetKinds } from "./targetKindsGrant"
-import { canPayGrandwalkerSkill, grandwalkerCoreCapacity, grandwalkerTakeableCores, matchingGrandwalkers } from "./grandwalker"
+import { canPayGrandwalkerSkill, heavyExhaustableGrandwalkers, grandwalkerCoreCapacity, grandwalkerTakeableCores, matchingGrandwalkers } from "./grandwalker"
 import { isImajinBrave } from "./imajin"
 import { isWaiting } from "./waiting"
 
@@ -856,7 +856,7 @@ export function removeCoresAchievableCountForPayShared(
             const effType = action.taxSource ? action.taxSource.type : srcType
             const pool = from.includes("field") ? battlers(player) : fieldCandidates(player, filter)
             for (const s of pool) {
-                if (!matchesTarget(board, pid, s, filter, self?.instanceId)) continue
+                if (!matchesTarget(board, pid, s, battlerFilterForCores(from, filter), self?.instanceId)) continue
                 if (!canTakeCoresFrom(board, pid, s, effActor, effColors, effType, ctx)) continue
                 const allowed = coreRemovalAllowed(
                     board,
@@ -1577,7 +1577,10 @@ function canPayEnemyExhaustShared(
     const candidates = heavy
         ? pickEnemyCandidates(board, opp, Number.POSITIVE_INFINITY, pred, srcColors, srcType, "exhaust", filter, pierce, ctx)
         : fieldCandidates(board.players[opp], filter).filter(pred)
-    return candidates.length >= need
+    const grandwalkers = action.type === "heavyExhaust" && action.alsoGrandwalkers
+        ? heavyExhaustableGrandwalkers(board, opp, (g) => boardResistanceAgainst(board, opp, g, { op: "exhaust", scope: "targeted", actorPid: owner, ...(srcType ? { sourceType: srcType } : {}), ...(srcColors ? { sourceColors: srcColors } : {}), ...(pierce ? { pierce } : {}) }) !== null)
+        : []
+    return candidates.length + grandwalkers.length >= need
 }
 
 const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = {

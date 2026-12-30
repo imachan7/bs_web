@@ -88,8 +88,8 @@ export type UTriggerProgress = {
     forceCritical?: true // 段4 の開始時に【クリティカルヒット】の強制（BS29-063-3）が効いている印。hitBonus の pick 合致数と uTriggerHitCost 条件の解決に使う
 }
 
-export type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresGatherFrom, PlaceCoresTo } from "./placeCoresAction"
-import type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresTo } from "./placeCoresAction"
+export type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresGatherFrom, PlaceCoresOrTrashAction, PlaceCoresTo } from "./placeCoresAction"
+import type { PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresOrTrashAction, PlaceCoresTo } from "./placeCoresAction"
 
 declare global { interface ActionMode {} }
 // エンジンが中断・再開で運ぶ進行状態の欄。カードデータには書けない（runtimeMode.ts）
@@ -227,6 +227,7 @@ export type EffectAction =
  | { type: "returnToBurst"; target?: never; side?: "own"; count?: number; filter?: TargetFilter; optional?: true } // バウンスと同じ場の離れ方でバーストエリアにセット（乗っていたコアはリザーブへ）。バーストが既にセット済みなら不発。count は1のみ
 
  | { type: "voidGainedCores" } // coresGainedFromVoid の誘発から。直近のイベントで増えたコアを置かれた場所からボイドへ戻す（すでに動いていればその分だけ）
+ | PlaceCoresOrTrashAction // orTrash＝ボイドから1個ずつ自分のスピリット/トラッシュを選んで置く（G51-5。orReserve と同時には書けない）
  | (PlaceCoresCommon & { from: "void" | "destroyed" | "paidSpirit"; to: Exclude<PlaceCoresTo, "self">; count: number | "all" })
  | (PlaceCoresCommon & { from: "void"; to: "reserve"; side: "opponent" | "both"; count: number }) // ボイドから相手のリザーブ／お互いのリザーブへ置く（LM16-07-1）。自分のリザーブだけなら side を書かない従来の形。コアが増えない制限は置かれる側のプレイヤーで見る
  | PlaceCoresGatherAction // replacedFromVoid＝voidCoreFromLife で移動元をボイドからライフへ置換済み（内部用）。downTo＝取り元がこの数になるまで残りすべてを取る（SJ15-07-2。spread と併用時は配分を途中で止められない）。excludeUltimate＝from:["field"] でアルティメットを取り元にしない（Q4877）。maxLife＝to:"life" でライフがこの数になるまでしか置かない（「ライフは最大5まで」Q19217）。countMax＝数えた数の上限（draw と同義）。 // from:"destroyed"＝破壊待機中のイベント対象のスピリットから取る（ownSpiritDestroyed の誘発の中だけ。保護・下限・消滅の判定は通さない。PENDING_STATE。BS22-038）。配列の from／ownSpirits／life／to:"self"／count:"any" は placeCoresGather.ts が処理。gathered 等は内部用。 anyField＝置き先を自分のスピリットとネクサスの両方から選ぶ（同じ個体は2回選ばない）。anySide＝置き先を両陣営のスピリットから持ち主が選ぶ（to:"spirit" 専用。BS01-124。「スピリット1体」に自分・相手の別が無い場合の読み）。spread＝count個を別々の置き先に1個ずつ振り分ける。fillTo＝この数になるまで不足分だけ置く。upTo＝count は上限で0〜count の好きな数（2026-09-28 ユーザー決定）。spreadRemaining／spreadChosen／excludeIds／upToTargetId は内部用。noOwnBurst＝このアクションで自分のライフが減っても、その減少をきっかけに自分のバーストは発動を聞かない（BS21_PLAN §3 N14）
@@ -410,7 +411,7 @@ export type EffectAction =
  | { type: "millUntilMagicCastFree"; maxCount?: number; discardCardType: "spirit" | "nexus" | "magic" } // 自分の手札の指定種別カード1枚を破棄して（任意コスト。該当なしはno-op）、自分のデッキを上からマジックカードが出るまで破棄し、出たらそのフラッシュ効果をコストを支払わずに発揮する（出ないままデッキ切れなら何も起きない）。maxCountは**省略時は上限なし**（デッキ枚数に上限が無いため、固定値を書くと原文に無い天井になる）
  | { type: "opponentLifeToReserve"; count: number; soulChoiceTarget?: Runtime<string>; tegamotoGuardDecided?: Runtime<true>; lifeGuardUsedExcludeRecordIds?: Runtime<number[]>; lifeGuardCap?: Runtime<number> } // お互いのフィールド+リザーブ+トラッシュのコア合計を比べ、多かった方の持ち主が、少ない方と同じ合計になるまでボイドへ置く（同数なら不発）。取り先は多かった方が選ぶ（coresDownToLimit へ委譲。CHOOSER_RULES.md）
  | { type: "returnFieldAndHandToDeckBottom"; picked?: Runtime<PickedTargets>; targetPid?: Runtime<PlayerId>; pickedHandIndices?: Runtime<number[]>} // 対象プレイヤーの手札を非公開で先にデッキの下へ戻し、スピリット/アルティメット/ネクサスは待機状態にして誘発後に戻される側が順番を決めてデッキの下へ戻す（Q5410・Q29480）。Q29481（手札で相手の効果を受けない個別カードを見せて除く選択）は該当カードを足すときに対応する
- | { type: "keepAndReturnRest"; side: "opponent"; keep: number; zones: ("hand" | "tegamoto" | "field" | "grandwalker")[]; to: "deckBottom"; keptFieldIds?: Runtime<string[]>; keptHandIndices?: Runtime<number[]>; keptTegamotoIndices?: Runtime<number[]>; picked?: Runtime<PickedTargets>; kourinPhase?: Runtime<"kept" | "rest">; restNonFieldDone?: Runtime<true> } // 相手の手札・手元・フィールド（合体ブレイヴ個別可）・創界神ネクサス（"grandwalker"・BS49-031）から keep 枚を残すカードとして指定し、指定外を自分が決めた順でデッキの下へ戻す（BS43-X04・Q7044〜Q7050）
+ | { type: "keepAndReturnRest"; side: "opponent"; keep: number; zones: ("hand" | "tegamoto" | "field" | "grandwalker")[]; to: "deckBottom"; keptFieldIds?: Runtime<string[]>; keptHandIndices?: Runtime<number[]>; keptTegamotoIndices?: Runtime<number[]>; keptTegamotoFaceDownIndices?: Runtime<number[]>; picked?: Runtime<PickedTargets>; kourinPhase?: Runtime<"kept" | "rest">; restNonFieldDone?: Runtime<true> } // 相手の手札・手元・フィールド（合体ブレイヴ個別可）・創界神ネクサス（"grandwalker"・BS49-031）から keep 枚を残すカードとして指定し、指定外を自分が決めた順でデッキの下へ戻す（BS43-X04・Q7044〜Q7050）
  | ({ type: "suppressOpponentBurst"; action: EffectAction } & (
      | { cond?: undefined; condTiming?: never; afterPay?: never; alsoOpponentEffects?: never }
      | { cond: IfCond; condTiming?: "before" | "after"; afterPay?: never; alsoOpponentEffects?: never }

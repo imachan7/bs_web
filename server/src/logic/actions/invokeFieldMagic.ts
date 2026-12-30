@@ -24,7 +24,7 @@ export function invokeFieldMagicCandidates(
     return state.players[owner].field.magics.filter(
         (m) =>
             matchesPick(m.cardId, action.filter, undefined, selfCardId, state, owner) &&
-            collectCastChoices(m.cardId, false).length > 0,
+            collectCastChoices(state, owner, m.cardId, false).length > 0,
     )
 }
 
@@ -66,7 +66,7 @@ function runFieldMagicEffect(
     chosenOption?: string,
 ): void {
     const { state, owner, self, sourceName } = ctx
-    const choices = collectCastChoices(inst.cardId, false, sourceName)
+    const choices = collectCastChoices(state, owner, inst.cardId, false, sourceName)
     if (choices.length === 0) return
 
     if (choices.length >= 2 && chosenOption === undefined && state.interactiveTargets) {
@@ -139,7 +139,7 @@ function finishRevealedAndRun(
         ])
         return
     }
-    const picked = collectCastChoices(cardId, false, sourceName).find((c) => c.label === choiceLabel)
+    const picked = collectCastChoices(state, owner, cardId, false, sourceName).find((c) => c.label === choiceLabel)
     picked?.run(state, owner)
 }
 
@@ -150,14 +150,14 @@ const invokeFieldMagicEffectHandler: ActionHandler<"invokeFieldMagicEffect"> = (
         const cands = revealedIds.filter(
             (cardId) =>
                 matchesPick(cardId, action.filter, undefined, ctx.sourceCardId ?? self?.cardId, state, owner, self, "revealed") &&
-                collectCastChoices(cardId, false).length > 0,
+                collectCastChoices(state, owner, cardId, false).length > 0,
         )
         if (cands.length === 0) {
             finishRevealedAndRun(ctx, action.restTo, null, undefined)
             return
         }
         const targetCardId = cands[0]!
-        const choices = collectCastChoices(targetCardId, false, sourceName)
+        const choices = collectCastChoices(state, owner, targetCardId, false, sourceName)
         if (state.interactiveTargets) {
             suspend(state, {
                 pid: owner,
@@ -228,7 +228,7 @@ const invokeFieldMagicEffectResumeHandler: ActionHandler<"invokeFieldMagicEffect
             finishRevealedAndRun(ctx, action.restTo, chosenOption !== undefined ? action.cardId : null, chosenOption)
             return
         case "runDeferred": {
-            const picked = collectCastChoices(action.cardId, false, sourceName).find((c) => c.label === action.choiceLabel)
+            const picked = collectCastChoices(state, owner, action.cardId, false, sourceName).find((c) => c.label === action.choiceLabel)
             picked?.run(state, owner)
             return
         }

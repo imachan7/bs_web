@@ -8,7 +8,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInReserve, soulCoreInTrash, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import type { CardInstance, CardType, EffectAction, GameState, PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresTo, PlayerId, ResolvedTargetFilter } from "../../type"
+import type { CardInstance, CardType, EffectAction, GameState, PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresOrTrashAction, PlaceCoresTo, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coresForLevel, findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder } from "../GameState"
 import {
     countEffectCounter,
@@ -27,7 +27,7 @@ import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget, fieldCandidates } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
-import { lastTargetsOf, recordPlacedCores, recordTargets } from "../record"
+import { lastPlacedCoresOf, lastTargetsOf, recordPlacedCores, recordTargets } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
@@ -39,6 +39,7 @@ type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 // WidePlaceCores は取り元の組み合わせで割れた union（#1268）なので、Omit で潰さず枝ごとに書く。
 // paidSpirit は pay が destroyed へ書き換えてから実行するので、この経路には来ない
 export type PlaceCoresAction =
+    | PlaceCoresOrTrashAction
     | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self">; count: number | "all"; excludeSoulCore?: never })
     | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self">; count: number | "all"; excludeSoulCore?: true })
 
@@ -500,10 +501,10 @@ function voidCoreRedirectAction(ctx: ActionCtx, action: PlaceCoresAction): Place
                 // BS42-052（Q6746・Q6747・Q6749）：相手がボイドから置く総コア数を自分のライフへ置く
                 const total = voidCoreRedirectTotal(ctx, action)
                 if (total <= 0) return null
-                const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, anySide: _as, targets: _tg, targetsCounter: _tc, target: _t, filter: _f, countCounter: _cc, countMax: _cm, upTo: _u, orReserve: _or, maxLife: _ml, excludeIds: _ex, upToTargetId: _ut, ...rest } = action
+                const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, anySide: _as, targets: _tg, targetsCounter: _tc, target: _t, filter: _f, countCounter: _cc, countMax: _cm, upTo: _u, orReserve: _or, orTrash: _ot, orTrashRemaining: _otr, orTrashAsked: _ota, maxLife: _ml, excludeIds: _ex, upToTargetId: _ut, ...rest } = action
                 return { ...rest, to: "life", count: total, redirectLifePid: foePid }
             }
-            const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, targets: _tg, ...rest } = action
+            const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, targets: _tg, orTrash: _ot2, orTrashRemaining: _otr2, orTrashAsked: _ota2, ...rest } = action
             return { ...rest, to: getCard(inst.cardId).type === "nexus" ? "nexus" : "spirit", anySide: true, filter: { onlyInstanceId: inst.instanceId }, target: "one" }
         }
     }
@@ -530,7 +531,80 @@ const placeCoresHandler: ActionHandler<"placeCores"> = (ctx, wide) => {
     return placeCoresLegacy(ctx, current)
 }
 
+// orTrash：「自分のスピリット/トラッシュに置く」（G51-5・BS51-027）。orReserve と同じ場所・同じ聞き方だが、
+// 全個数を1回で選ぶ orReserve と違い、1個ずつ置き先を選ぶ（消滅したスピリット1体につき1個、振り分けられる）。
+// 自分のスピリットがいなければ聞かずにトラッシュへ置く。個数は countCounter で数えた総数を最初に固定する
+function placeCoresOrTrash(ctx: ActionCtx, action: PlaceCoresAction): void {
+    const { state, owner, self, sourceName, srcType } = ctx
+    if (!action.orTrash) return
+    if ((action.from !== "void" && !(action.from === "life" && action.replacedFromVoid === true)) || action.to !== "spirit" || typeof action.count !== "number") {
+        // 書ける形は型と validate-cards が from:"void"・to:"spirit"・数値 count に絞る。
+        // from:"life" は voidCoreFromLife の置換後の内部形だけ。ここに来たら無言で置かず理由を残す
+        log(state, `${sourceName}：orTrash はボイドから自分のスピリットへ個数指定で置く形でのみ使える。`)
+        return
+    }
+    const wanted =
+        action.countCounter !== undefined
+            ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
+            : action.count
+    const remaining = action.orTrashRemaining ?? wanted
+    // 続き（orTrashRemaining 付きで再入）の置いた総数は、直前の1個の配置が記録した値から引き継ぐ
+    const acc = action.accumulatePlaced ?? (action.orTrashRemaining !== undefined ? lastPlacedCoresOf(state) : 0)
+    if (remaining <= 0) {
+        recordPlacedCores(state, acc)
+        if (action.orTrashRemaining === undefined && action.countCounter !== undefined && wanted <= 0) {
+            log(state, `${sourceName}：カウントが0のため発動しなかった。`)
+        }
+        return
+    }
+    const { orTrash: _ot, orTrashRemaining: _otr, orTrashAsked: _ota, countCounter: _cc, countMax: _cm, ...base } = action
+    const candidates = placeCoresPoolCandidates(ctx, action)
+    if (candidates === SELF_REQUIRED || candidates.length === 0) {
+        // 置ける自分のスピリットがいない。残り全部をトラッシュへ
+        placeCoresLegacy({ ...ctx, chosenOption: undefined, targetInstanceId: undefined }, { ...base, to: "trash", count: remaining, accumulatePlaced: acc })
+        return
+    }
+    const asked = action.orTrashAsked === true
+    if (!asked && state.interactiveTargets) {
+        requestChoice(
+            state,
+            owner,
+            `${sourceName}：コア1個を自分のスピリットか自分のトラッシュのどちらに置きますか？（あと${remaining}個）`,
+            [],
+            false,
+            { ...action, orTrashRemaining: remaining, orTrashAsked: true, accumulatePlaced: acc },
+            self,
+            "option",
+            ["自分のスピリットに置く", "自分のトラッシュに置く"],
+        )
+        return
+    }
+    // 非対話の既定はスピリット（置けるスピリットがいる場合）
+    const dest = asked && ctx.chosenOption === "自分のトラッシュに置く" ? "trash" : "spirit"
+    placeCoresLegacy({ ...ctx, chosenOption: undefined, targetInstanceId: undefined }, { ...base, to: dest, count: 1, accumulatePlaced: acc })
+    if (remaining <= 1 || state.winner) return
+    const { orTrashAsked: _asked, accumulatePlaced: _acc, ...continuationBase } = action
+    const continuation: PlaceCoresAction = { ...continuationBase, orTrashRemaining: remaining - 1 }
+    if (state.pendingChoice) {
+        // 対象選択等で中断した。配置が終わってから残りの1個ずつの選択へ戻る（同じ効果の続き）
+        pushSameEffectContinuation(state, [
+            {
+                kind: "action",
+                selfInstanceId: self?.instanceId ?? null,
+                action: continuation,
+                actorPid: owner,
+                ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+                ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
+                ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+            },
+        ])
+    } else {
+        placeCoresOrTrash({ ...ctx, chosenOption: undefined, targetInstanceId: undefined }, continuation)
+    }
+}
+
 function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
+    if (inAction.orTrash) return placeCoresOrTrash(ctx, inAction)
     // targetsCounter：置き先の数を効果の解決時に数える（0なら何もしない）。以降は targets と同じ
     let action = inAction
     if (action.targetsCounter !== undefined) {

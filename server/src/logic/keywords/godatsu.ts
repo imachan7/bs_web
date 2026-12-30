@@ -3,6 +3,7 @@
 // そのメイン/フラッシュ効果（または【アクセル】）を自分の効果としてコストを支払わずにただちに発揮できる。
 // カードはトラッシュから移動せず（Q6304）、トラッシュのカードの効果を使えない効果が働いているときは発揮できない（Q6300）。
 
+import { flashEffectDenied } from "../../../../shared/rules/flashUse"
 import { magicEffectiveColors } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { cardHasAccel, currentLevel, effectActiveAtLevel, effectSources, handImmuneFor, isMagicCard, soulCoreInZone, trashCardEffectsDisabled } from "../../../../shared/rules"
@@ -65,12 +66,12 @@ export interface CastChoice {
     run: (state: GameState, owner: PlayerId) => void
 }
 
-export function collectCastChoices(cardId: string, allowAccel: boolean, sourceLabel = "【強奪】"): CastChoice[] {
+export function collectCastChoices(state: GameState, owner: PlayerId, cardId: string, allowAccel: boolean, sourceLabel = "【強奪】"): CastChoice[] {
     const card = getCard(cardId)
     const choices: CastChoice[] = []
     if (isMagicCard(card)) {
         const mainEntries = card.effects.filter((e): e is MagicEntryDef => e.kind === "magic" && e.timing === "main")
-        const flashEntries = card.effects.filter((e): e is MagicEntryDef => e.kind === "magic" && e.timing === "flash")
+        const flashEntries = card.effects.filter((e): e is MagicEntryDef => e.kind === "magic" && e.timing === "flash" && !flashEffectDenied(state, owner, e.timing))
         const runMagic = (entries: MagicEntryDef[], timingLabel: string) => (state: GameState, owner: PlayerId) => {
             const colors = magicEffectiveColors(state, owner, card)
             log(state, `${state.players[owner].name}は${sourceLabel}で「${card.name}」の${timingLabel}効果をコストを支払わずに発揮した。`)
@@ -85,7 +86,7 @@ export function collectCastChoices(cardId: string, allowAccel: boolean, sourceLa
     }
     if (allowAccel && card.type === "spirit") {
         // Q22783：メイン効果の【アクセル】もフラッシュ効果の【アクセル】も発揮できる
-        const accelEntries = card.effects.filter((e): e is HandActivatedDef => e.kind === "handActivated" && "pay" in e.cost)
+        const accelEntries = card.effects.filter((e): e is HandActivatedDef => e.kind === "handActivated" && "pay" in e.cost && !flashEffectDenied(state, owner, e.timing))
         accelEntries.forEach((entry, i) => {
             const suffix = accelEntries.length > 1 ? `(${i + 1})` : ""
             const timingLabel = entry.timing === "main" ? "メイン" : "フラッシュ"
@@ -116,7 +117,7 @@ function proceedToCast(
         log(state, `【強奪】：トラッシュのカードの効果を使えないため「${card.name}」の効果を発揮できなかった。`)
         return
     }
-    const choices = collectCastChoices(cardId, allowAccel)
+    const choices = collectCastChoices(state, owner, cardId, allowAccel)
     if (choices.length === 0) return
 
     if (chosenOption === undefined && state.interactiveTargets) {

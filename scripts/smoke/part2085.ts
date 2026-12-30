@@ -7,6 +7,7 @@ import {
     handleAction,
     refreshLevelAsOverrides,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import { runTurnStart, toAttackPhase } from "../../server/src/logic/PhaseManager"
 import { canBlock } from "../../shared/block"
 import { instCantAttack } from "../../shared/rules/attack"
@@ -39,7 +40,7 @@ const RAPIDMON = "CB07-027"
 const BAIHUMON = "CB07-028"
 
 const VANILLA = "BS01-002" // 赤コスト1・BP1000
-const NEXUS = "BS01-097" // 赤ネクサス
+const NEXUS = "BS01-098" // 燃えさかる戦場（赤の通常ネクサス）
 const BRAVE = "BS10-062" // 赤ブレイヴ
 const GW = "BS44-X09" // 創界神アポローン
 const FLAME_TEMP = "BS01-122" // 赤マジック（BP3000以下全破壊）
@@ -186,7 +187,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 {
     const state = createGame()
     const leo = inst(LEOMON, 1)
-    state.players.p1.field.spirits.push(leo)
+    state.players.p1.field[fieldZoneOf(leo.cardId)].push(leo)
     state.players.p1.hand = [ZHUQIAOMON, GULFMON]
     state.players.p1.reserve = 3
     state.players.p2.reserve = 6
@@ -212,7 +213,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     // Lv2アタック時1ドロー＆Lv3【超進化：赤】
     const s3 = createGame()
     const leo3 = inst(LEOMON, 4)
-    s3.players.p1.field.spirits.push(leo3)
+    s3.players.p1.field[fieldZoneOf(leo3.cardId)].push(leo3)
     s3.players.p1.hand = [MIHIRAMON]
     const handBefore = s3.players.p1.hand.length
     startAttack(s3, "p1", leo3.instanceId)
@@ -228,9 +229,9 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     const state = createGame()
     const dt = inst(DARKTYRANNO, 3)
     const opp = inst(VANILLA, 1)
-    state.players.p1.field.spirits.push(dt)
+    state.players.p1.field[fieldZoneOf(dt.cardId)].push(dt)
     state.players.p1.hand = [SANDIRAMON]
-    state.players.p2.field.spirits.push(opp)
+    state.players.p2.field[fieldZoneOf(opp.cardId)].push(opp)
     startAttack(state, "p1", dt.instanceId)
     resolveAll(state, (opts) => opts.find((o) => o.includes("戻さない") || o.includes("しない")) ?? opts[0]!)
     assert(effectiveBp(state, "p1", dt) === 9000, `アタック時BP+3000で9000になること（実際=${effectiveBp(state, "p1", dt)}）`)
@@ -240,7 +241,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 
     const s2 = createGame()
     const dt2 = inst(DARKTYRANNO, 3)
-    s2.players.p1.field.spirits.push(dt2)
+    s2.players.p1.field[fieldZoneOf(dt2.cardId)].push(dt2)
     s2.players.p1.hand = [SANDIRAMON]
     startAttack(s2, "p1", dt2.instanceId)
     resolveAll(s2)
@@ -253,7 +254,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 {
     const state = createGame()
     const gr = inst(GROWMON, 2)
-    state.players.p1.field.spirits.push(gr)
+    state.players.p1.field[fieldZoneOf(gr.cardId)].push(gr)
     state.players.p2.reserve = 5
     state.players.p2.hand = [POISON_SHOOT]
     state.turnPlayer = "p2"
@@ -263,7 +264,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 
     const s2 = createGame()
     const gr2 = inst(GROWMON, 2)
-    s2.players.p1.field.spirits.push(gr2)
+    s2.players.p1.field[fieldZoneOf(gr2.cardId)].push(gr2)
     s2.players.p1.hand = [MIHIRAMON]
     s2.players.p2.field.spirits.push(inst(VANILLA, 1))
     s2.players.p2.field.nexuses.push(inst(NEXUS, 0))
@@ -274,7 +275,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 
     const s3 = createGame()
     const gr3 = inst(GROWMON, 1)
-    s3.players.p1.field.spirits.push(gr3)
+    s3.players.p1.field[fieldZoneOf(gr3.cardId)].push(gr3)
     s3.players.p2.field.nexuses.push(inst(NEXUS, 0))
     startAttack(s3, "p1", gr3.instanceId)
     resolveAll(s3, (opts) => opts.find((o) => o.includes("ネクサス")) ?? opts[0]!)
@@ -309,8 +310,8 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     const state = createGame()
     const indara = inst(INDARAMON, 3)
     const oppBlock = inst(VANILLA, 1)
-    state.players.p1.field.spirits.push(indara)
-    state.players.p2.field.spirits.push(oppBlock)
+    state.players.p1.field[fieldZoneOf(indara.cardId)].push(indara)
+    state.players.p2.field[fieldZoneOf(oppBlock.cardId)].push(oppBlock)
     const lifeBefore = state.players.p2.life
     startAttack(state, "p1", indara.instanceId)
     passAllFlash(state)
@@ -322,7 +323,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     const s2 = createGame()
     s2.players.p1.field.spirits.push(inst(INDARAMON, 3))
     const small = inst(VANILLA, 1)
-    s2.players.p2.field.spirits.push(small)
+    s2.players.p2.field[fieldZoneOf(small.cardId)].push(small)
     startAttack(s2, "p2", small.instanceId)
     resolveAll(s2)
     assert(s2.players.p2.field.spirits.length === 0, "BP5000以下の相手アタック時にそのスピリットを破壊すること")
@@ -345,12 +346,12 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 
     const s2 = createGame()
     const mega2 = inst(MEGALOGROW, 3)
-    s2.players.p1.field.spirits.push(mega2)
+    s2.players.p1.field[fieldZoneOf(mega2.cardId)].push(mega2)
     const oppHost = inst(VANILLA, 1)
     const oppBrave = inst(BRAVE, 0)
     s2.players.p2.field.combinedBraves.push(oppBrave)
     oppHost.braveRefs = [{ slot: "single", instanceId: oppBrave.instanceId }]
-    s2.players.p2.field.spirits.push(oppHost)
+    s2.players.p2.field[fieldZoneOf(oppHost.cardId)].push(oppHost)
     const handBefore = s2.players.p1.hand.length
     startAttack(s2, "p1", mega2.instanceId)
     resolveAll(s2)
@@ -364,7 +365,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 {
     const state = createGame()
     const mihira = inst(MIHIRAMON, 1)
-    state.players.p1.field.spirits.push(mihira)
+    state.players.p1.field[fieldZoneOf(mihira.cardId)].push(mihira)
     state.players.p1.hand = [ZHUQIAOMON]
     state.players.p1.reserve = 3
     state.players.p1.soulCore = { zone: "reserve" }
@@ -397,7 +398,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     state.players.p1.burstSet = true
     state.players.p1.trashCards.push(GUILMON)
     const gargo = inst(GARGOMON, 2)
-    state.players.p2.field.spirits.push(gargo)
+    state.players.p2.field[fieldZoneOf(gargo.cardId)].push(gargo)
     startAttack(state, "p2", gargo.instanceId)
     resolveAll(state)
     assert(state.players.p1.burst === MEGIDRAMON, "滅龍がトラッシュにある間はセット中メギドラモンが相手効果で破棄されないこと")
@@ -454,7 +455,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     state.players.p1.hand = [GOBLIMON, ICEDEVIMON]
     const restedLow = inst(VANILLA, 1)
     restedLow.isRested = true
-    state.players.p2.field.spirits.push(restedLow)
+    state.players.p2.field[fieldZoneOf(restedLow.cardId)].push(restedLow)
     assert(handleAction(state, "p1", { type: "summon", handIndex: 0, cores: 2 }) === null, "ゴブリモン召喚")
     resolveAll(state)
     assert(state.players.p2.field.spirits.length === 0, "疲労状態のコスト4以下を破壊すること")
@@ -471,7 +472,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     const state = createGame()
     const ice = inst(ICEDEVIMON, 3)
     const gw = inst(GW, 1)
-    state.players.p1.field.spirits.push(ice)
+    state.players.p1.field[fieldZoneOf(ice.cardId)].push(ice)
     state.players.p1.field.grandwalkers.push(gw)
     state.players.p2.field.spirits.push(inst(VANILLA, 1))
     startAttack(state, "p1", ice.instanceId)
@@ -481,7 +482,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 
     const s2 = createGame()
     const ice2 = inst(ICEDEVIMON, 1)
-    s2.players.p1.field.spirits.push(ice2)
+    s2.players.p1.field[fieldZoneOf(ice2.cardId)].push(ice2)
     s2.players.p1.hand = [SANDIRAMON]
     startAttack(s2, "p1", ice2.instanceId)
     resolveAll(s2)
@@ -494,10 +495,10 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 {
     const state = createGame()
     const devi = inst(DEVIDRAMON, 3)
-    state.players.p1.field.spirits.push(devi)
+    state.players.p1.field[fieldZoneOf(devi.cardId)].push(devi)
     state.players.p1.hand = [MIHIRAMON]
     const opp = inst(VANILLA, 2)
-    state.players.p2.field.spirits.push(opp)
+    state.players.p2.field[fieldZoneOf(opp.cardId)].push(opp)
     const handBefore = state.players.p1.hand.length
     startAttack(state, "p1", devi.instanceId)
     resolveAll(state)
@@ -517,7 +518,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     state.players.p1.trashCards.push(SANDIRAMON, MAJIRAMON)
     state.players.p1.reserve = 3
     const megi = inst(MEGIDRAMON, 3)
-    state.players.p2.field.spirits.push(megi)
+    state.players.p2.field[fieldZoneOf(megi.cardId)].push(megi)
     startAttack(state, "p2", megi.instanceId)
     resolveAll(state)
     assert(state.players.p1.field.spirits.some((s) => s.cardId === MAJIRAMON), "相手効果で完全体が破壊されたときトラッシュから同名以外の神皇を1コスト召喚すること")
@@ -525,8 +526,8 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     const s2 = createGame()
     const sandi2 = inst(SANDIRAMON, 3)
     const opp = inst(VANILLA, 3)
-    s2.players.p1.field.spirits.push(sandi2)
-    s2.players.p2.field.spirits.push(opp)
+    s2.players.p1.field[fieldZoneOf(sandi2.cardId)].push(sandi2)
+    s2.players.p2.field[fieldZoneOf(opp.cardId)].push(opp)
     startAttack(s2, "p1", sandi2.instanceId)
     resolveAll(s2)
     assert(opp.cores === 1, "相手スピリットのコア2個をリザーブに置くこと")
@@ -547,7 +548,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     const s2 = createGame()
     s2.players.p1.field.spirits.push(inst(MAJIRAMON, 3), inst(MAJIRAMON, 3))
     const victim = inst(MIHIRAMON, 1)
-    s2.players.p1.field.spirits.push(victim)
+    s2.players.p1.field[fieldZoneOf(victim.cardId)].push(victim)
     s2.players.p2.field.spirits.push(inst(ZHUQIAOMON, 3))
     const lifeBefore = s2.players.p2.life
     startAttack(s2, "p1", victim.instanceId)
@@ -563,7 +564,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 {
     const state = createGame()
     const base = inst(SANDIRAMON, 1)
-    state.players.p1.field.spirits.push(base)
+    state.players.p1.field[fieldZoneOf(base.cardId)].push(base)
     state.players.p1.hand = [GULFMON]
     state.players.p1.reserve = 3
     state.players.p1.soulCore = { zone: "reserve" }
@@ -600,7 +601,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 {
     const state = createGame()
     const other = inst(MIHIRAMON, 1)
-    state.players.p1.field.spirits.push(other)
+    state.players.p1.field[fieldZoneOf(other.cardId)].push(other)
     state.players.p1.reserve = 8
     state.players.p1.hand = [SINDURAMON]
     state.players.p2.reserve = 2
@@ -648,7 +649,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 
     const s2 = createGame()
     const x2 = inst(XUANWUMON, 4)
-    s2.players.p1.field.spirits.push(x2)
+    s2.players.p1.field[fieldZoneOf(x2.cardId)].push(x2)
     const o1 = inst(VANILLA, 1)
     const o2 = inst(VANILLA, 1)
     s2.players.p2.field.spirits.push(o1, o2)
@@ -673,7 +674,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
         const s3 = createGame()
         s3.players.p1.field.spirits.push(inst(XUANWUMON, 4), ...[ZHUQIAOMON, MEGIDRAMON, GULFMON].slice(0, n).map((id) => inst(id, 1)))
         const oppSp = inst(VANILLA, 3)
-        s3.players.p2.field.spirits.push(oppSp)
+        s3.players.p2.field[fieldZoneOf(oppSp.cardId)].push(oppSp)
         s3.turnPlayer = "p2"
         s3.priorityPlayer = "p2"
         refreshLevelAsOverrides(s3)
@@ -710,7 +711,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     state.players.p1.field.spirits.push(guardro, gargo)
     state.players.p1.hand = [PAJIRAMON]
     const megi = inst(MEGIDRAMON, 3)
-    state.players.p2.field.spirits.push(megi)
+    state.players.p2.field[fieldZoneOf(megi.cardId)].push(megi)
     startAttack(state, "p2", megi.instanceId)
     resolveAll(state)
     assert(state.players.p1.field.spirits.length === 2, "相手のスピリット効果を受けないこと")
@@ -727,7 +728,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 {
     const state = createGame()
     const gargo = inst(GARGOMON, 2)
-    state.players.p1.field.spirits.push(gargo)
+    state.players.p1.field[fieldZoneOf(gargo.cardId)].push(gargo)
     state.players.p2.burst = VAJRAMON
     state.players.p2.burstSet = true
     startAttack(state, "p1", gargo.instanceId)
@@ -737,14 +738,14 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 
     const s2 = createGame()
     const gargo2 = inst(GARGOMON, 2)
-    s2.players.p1.field.spirits.push(gargo2)
+    s2.players.p1.field[fieldZoneOf(gargo2.cardId)].push(gargo2)
     startAttack(s2, "p1", gargo2.instanceId)
     resolveAll(s2)
     assert(gargo2.cores === 3, "破棄できなかったときボイドからコア+1されること")
 
     const s3 = createGame()
     const gargo3 = inst(GARGOMON, 1)
-    s3.players.p1.field.spirits.push(gargo3)
+    s3.players.p1.field[fieldZoneOf(gargo3.cardId)].push(gargo3)
     s3.players.p1.hand = [PAJIRAMON]
     startAttack(s3, "p1", gargo3.instanceId)
     resolveAll(s3)
@@ -757,7 +758,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 {
     const state = createGame()
     const paji = inst(PAJIRAMON, 2)
-    state.players.p1.field.spirits.push(paji)
+    state.players.p1.field[fieldZoneOf(paji.cardId)].push(paji)
     const opp1 = inst(MEGIDRAMON, 3)
     const opp2 = inst(VANILLA, 1)
     state.players.p2.field.spirits.push(opp1, opp2)
@@ -779,9 +780,9 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     const s2 = createGame()
     const paji2 = inst(PAJIRAMON, 2)
     paji2.isRested = true
-    s2.players.p1.field.spirits.push(paji2)
+    s2.players.p1.field[fieldZoneOf(paji2.cardId)].push(paji2)
     const att = inst(VANILLA, 1)
-    s2.players.p2.field.spirits.push(att)
+    s2.players.p2.field[fieldZoneOf(att.cardId)].push(att)
     s2.turnPlayer = "p2"
     toAttackPhase(s2)
     declineChoice(s2)
@@ -824,7 +825,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
 {
     const state = createGame()
     const rapid = inst(RAPIDMON, 3)
-    state.players.p1.field.spirits.push(rapid)
+    state.players.p1.field[fieldZoneOf(rapid.cardId)].push(rapid)
     state.players.p2.reserve = 6
     state.players.p2.hand = [FLAME_TEMP]
     state.turnPlayer = "p2"
@@ -847,8 +848,8 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
         const s2 = createGame()
         const r2 = inst(RAPIDMON, 3)
         const purp = inst(IMPMON, 1)
-        s2.players.p1.field.spirits.push(r2)
-        s2.players.p2.field.spirits.push(purp)
+        s2.players.p1.field[fieldZoneOf(r2.cardId)].push(r2)
+        s2.players.p2.field[fieldZoneOf(purp.cardId)].push(purp)
         startAttack(s2, "p1", r2.instanceId)
         resolveAll(s2)
         s2.players.p2.field.spirits.push(inst(IMPMON, 1))
@@ -864,7 +865,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     const sNoKourin = createGame()
     sNoKourin.players.p1.field.spirits.push(inst(BAIHUMON, 3))
     const enemy = inst(VANILLA, 1)
-    sNoKourin.players.p2.field.spirits.push(enemy)
+    sNoKourin.players.p2.field[fieldZoneOf(enemy.cardId)].push(enemy)
     sNoKourin.turnPlayer = "p2"
     toAttackPhase(sNoKourin)
     assert(sNoKourin.pendingChoice === null, "煌臨していないバイフーモンLv2は相手アタックステップ開始時に聞かれないこと")
@@ -873,7 +874,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     // 25b: 手札から【アクセル】→BP合計12000まで手札戻し→手元へ→手元から完全体へ《煌臨》→Lv2【煌臨中】で相手1体アタック不可
     const state = createGame()
     const base = inst(PAJIRAMON, 3)
-    state.players.p1.field.spirits.push(base)
+    state.players.p1.field[fieldZoneOf(base.cardId)].push(base)
     state.players.p1.hand = [BAIHUMON]
     state.players.p1.reserve = 6
     state.players.p1.soulCore = { zone: "reserve" }
@@ -895,7 +896,7 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     finishFlashAndBattle(state)
 
     const oppSp = inst(VANILLA, 1)
-    state.players.p2.field.spirits.push(oppSp)
+    state.players.p2.field[fieldZoneOf(oppSp.cardId)].push(oppSp)
     state.turnPlayer = "p2"
     toAttackPhase(state)
     assert(state.pendingChoice !== null, "煌臨中のバイフーモンLv2は相手アタックステップ開始時に確認が出ること")
@@ -906,9 +907,9 @@ function finishFlashAndBattle(state: ReturnType<typeof createGame>) {
     const sDecline = createGame()
     const bai = inst(BAIHUMON, 3)
     bai.kourinOrigins = [PAJIRAMON]
-    sDecline.players.p1.field.spirits.push(bai)
+    sDecline.players.p1.field[fieldZoneOf(bai.cardId)].push(bai)
     const oppSp2 = inst(VANILLA, 1)
-    sDecline.players.p2.field.spirits.push(oppSp2)
+    sDecline.players.p2.field[fieldZoneOf(oppSp2.cardId)].push(oppSp2)
     sDecline.turnPlayer = "p2"
     toAttackPhase(sDecline)
     declineChoice(sDecline)

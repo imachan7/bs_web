@@ -37,7 +37,7 @@ import { coreProtectionLeaveFloor, coreRemovalAllowed, coreRemovalCapacity } fro
 import type { CoreRemovalAttempt } from "../coreGate"
 import type { Pierce } from "../../../../shared/rules"
 import { coreZoneChoiceId, coresToOpponentReserveGoToTrash, currentLevel, effectiveBp, instBaseCost, matchesTarget, battlers, pierces, removableCoresAt } from "../../../../shared/rules"
-import { fieldCandidates } from "../../../../shared/rules/targetFilter"
+import { battlerFilterForCores, fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { attemptOf, coreCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { redirectReentryId, settleList, settleOne } from "../designation"
@@ -483,7 +483,7 @@ export function removeCoresTargetCandidateCount(
         if (takesSpirits(from)) {
             for (const s of spiritsIn(player, from, filter)) {
                 if (s.cores <= leaveAtLeast) continue
-                if (!matchesTarget(state, pid, s, filter)) continue
+                if (!matchesTarget(state, pid, s, battlerFilterForCores(from, filter))) continue
                 if (!canTakeCoresFrom(state, pid, s, owner, srcColors, srcType, action.pierce)) continue
                 candidates += 1
             }
@@ -576,7 +576,7 @@ export function removeCoresAchievableCountForPay(
         if (from.includes("trash")) zones += normalOnly ? normalTrashOf(player) : player.trashCores
         if (takesSpirits(from)) {
             for (const s of spiritsIn(player, from, filter)) {
-                if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
+                if (!matchesTarget(state, pid, s, battlerFilterForCores(from, filter), self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, s, effActor, effColors, effType, action.pierce)) continue
                 const allowed = coreRemovalAllowed(state, { ownerPid: pid, target: s, amount: s.cores, cause: "effect", actorPid: effActor, sourceType: effType, ...(action.to === "trash" || action.to === "void" || action.to === "life" ? {} : { toReserve: true as const }), ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) })
                 perInst.push(Math.max(0, Math.min(allowed, s.cores - (action.leaveAtLeast ?? 0), ...(normalOnly ? [normalCoresOn(player, s)] : []))))
@@ -701,7 +701,7 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
             for (const s of spiritsIn(state.players[pid], from, filter)) {
                 if (s.cores <= 0) continue
                 if (action.leaveAtLeast !== undefined && s.cores <= action.leaveAtLeast) continue
-                if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
+                if (!matchesTarget(state, pid, s, battlerFilterForCores(from, filter), self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, s, owner, srcColors, srcType, action.pierce)) continue
                 // 指定し直しは召喚したカードの効果なので、その色の重装甲持ちは指定できない（Q7579）
                 if (
@@ -825,7 +825,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 if (excludeIds.includes(s.instanceId)) continue
                 if (action.soulCore !== undefined && "exclude" in action.soulCore && normalCoresOn(state.players[pid], s) <= 0) continue // [ソウルコア]だけの個体は取るものが無い
                 if (action.leaveAtLeast !== undefined && s.cores <= action.leaveAtLeast) continue
-                if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
+                if (!matchesTarget(state, pid, s, battlerFilterForCores(from, filter), self?.instanceId)) continue
                 if (!canTakeCoresFrom(state, pid, s, owner, srcColors, srcType, action.pierce)) continue
                 list.push({ pid, inst: s })
             }
@@ -1163,7 +1163,7 @@ function spreadCandidatesFor(
         for (const zone of from) {
             if (zone === "spirit" || zone === "field") {
                 for (const s of spiritsIn(player, [zone], filter)) {
-                    if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
+                    if (!matchesTarget(state, pid, s, battlerFilterForCores(from, filter), self?.instanceId)) continue
                     if (!canTakeCoresFrom(state, pid, s, effActor, effColors, effType, pierce)) continue
                     // 床（「N個より少なくならない」）で取り尽くした体は候補にしない（#857）。
                     // 全止めの保護（「コアを取り除くことができない」）は対象に取ることを防がないので
@@ -1681,7 +1681,7 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx0, action0) => {
         if (filter !== SELF_REQUIRED) {
             const designatedOf = (pid: PlayerId): string[] =>
                 spiritsIn(state.players[pid], action.from, filter)
-                    .filter((sp) => sp.cores > (action.leaveAtLeast ?? 0) && matchesTarget(state, pid, sp, filter, ctx.self?.instanceId))
+                    .filter((sp) => sp.cores > (action.leaveAtLeast ?? 0) && matchesTarget(state, pid, sp, battlerFilterForCores(action.from, filter), ctx.self?.instanceId))
                     .map((sp) => sp.instanceId)
             if (askCoreRemoveRedirect(ctx, action, "allBoth", designatedOf(opp), [...designatedOf(opp), ...designatedOf(owner)])) return
         }

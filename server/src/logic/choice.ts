@@ -88,6 +88,7 @@ import { doPlayerSummonAction } from "./playerSummon"
 import { LIFE_TOLL_OPT_PAY } from "./lifeToll"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, doAttack, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
+import { finishActivateSetBurst } from "./flashBurstAction"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope, recordTargets } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
@@ -1866,6 +1867,11 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "eventBursts") {
             fireEventBursts(state, frame.checks)
+            continue
+        }
+        if (frame.kind === "activateSetBurst") {
+            // セット中バーストのフラッシュ発動（flashActivate）：発動コストの支払いが終わったので条件無視で発動する
+            finishActivateSetBurst(state, frame.pid, frame.cardId)
             continue
         }
         runActionFrame(state, pid, frame)

@@ -21,6 +21,7 @@
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { loadAllCards } from "../data/loadCards"
+import { nexusBraveConditionOf } from "./nexusBraveCondition"
 
 // 効果以外の項目。fetch_wiki_cards.py が出す項目＋staging 側にだけある任意項目
 // （braveLevels 等は staging エントリに在るときだけ見る）
@@ -160,6 +161,12 @@ function main() {
             }))
             if (best === undefined || diffs.length < best.diffs.length) best = { entry, diffs }
             if (diffs.length === 0) break
+        }
+        // 系統を名前で絞ると、どの創界神ネクサスにも合体できない（BS50-075。2026-12-30）
+        const nexusText = best!.entry.card.nexusBraveConditionText
+        const nexusBrave = typeof nexusText === "string" ? nexusBraveConditionOf(nexusText) : undefined
+        if (!same(nexusBrave, card.nexusBraveCondition)) {
+            errors.push(`${cardId} ${String(card.name)} の nexusBraveCondition が合体条件「${String(nexusText)}」と違う: ${JSON.stringify(nexusBrave)} のはずが ${JSON.stringify(card.nexusBraveCondition)}`)
         }
         for (const d of best!.diffs) {
             const key = `${cardId}:${d.field}`

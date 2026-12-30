@@ -91,8 +91,7 @@ console.log("=== 3. symbolFix kinds：爆蒼のスピリットとアルティメ
     s.players.p1.soulCore = { zone: "life" }
     put(s, "p1", DRILL, 2) // Lv2・自身も爆蒼
     const ally = put(s, "p1", BAKUSO, 1)
-    // 爆蒼のアルティメットは未収録のため、爆蒼個体をアルティメット置き場に置いて kinds の読みだけを確かめる
-    const ult = createInstance(BAKUSO, s.turn, 1)
+    const ult = createInstance("BS38-058", s.turn, 1) // 黄金爆獣ダッシュ・ヤマンシー（爆蒼）
     s.players.p1.field.ultimates.push(ult)
     const other = put(s, "p1", VANILLA, 1)
     refreshLevelAsOverrides(s)

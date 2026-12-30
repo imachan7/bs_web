@@ -1,5 +1,6 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
 import { levelAsConditionMet, symbolAddGrantConditionMet, symbolFixConditionMet } from "./continuousConditions"
+import { checkFieldZones } from "./fieldZoneCheck"
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { selfHasSoulCore } from "../../../../shared/rules/soulCore"
@@ -35,7 +36,8 @@ import {
     isOnlyColor,
     instHasCost,
     instanceSymbolCount,
-    instanceSymbolUnits,
+    instanceSymbolFaces,
+    symbolUnitToEntry,
     colorlessWhenAttacking,
     instEffectsSuppressed,
     instIsVanilla,
@@ -330,6 +332,7 @@ function soulCopyActivation(player: GameState["players"][PlayerId], source: Card
 const LEVEL_AS_REFRESH_MAX_PASSES = 8 // 揺れ続ける盤面では上限で止め、最後の周の結果を使う
 
 export function refreshLevelAsOverrides(state: GameState): void {
+    checkFieldZones(state)
     let prev = levelAsSnapshot(state)
     for (let pass = 0; pass < LEVEL_AS_REFRESH_MAX_PASSES; pass++) {
         refreshLevelAsOverridesOnce(state, prev)
@@ -1554,9 +1557,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     // symbolFix の copyFromSource（BS34-039-3）：symbolAddGrant 等がすべて載った後の発生源のシンボル構成を写す。
     // ソウルコアで働く写しが複数重なったら後から働き始めた発生源が勝ち、写す値は他の写しで
     // 上書きされる前の発生源自身の構成を使う（#1348。Lv・BP の写しと同じ順で決める）
-    const sourceSymbolEntries = (inst: CardInstance): (Color | { anyOf: Color[] })[] =>
-        instanceSymbolUnits(inst).map((u) => (u.length === 1 ? u[0]! : { anyOf: [...u] }))
-    const symbolCopySourceSymbols = new Map<string, (Color | { anyOf: Color[] })[]>()
+    // 写す構成は表示面（instanceSymbolFaces）から作る。色単位だけ読むと神・極・無色のシンボルが写しから落ちる（#2546）
+    const sourceSymbolEntries = (inst: CardInstance): (SymbolMark | { anyOf: Color[] })[] =>
+        instanceSymbolFaces(inst).map((u) => symbolUnitToEntry(u))
+    const symbolCopySourceSymbols = new Map<string, (SymbolMark | { anyOf: Color[] })[]>()
     const symbolCopyWritten = new Map<string, number>()
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, pid)) {

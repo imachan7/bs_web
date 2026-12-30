@@ -4,6 +4,7 @@ import { battlers } from "../../shared/rules"
 import { viewFor } from "../../server/src/logic/GameState"
 
 const VANILLA = "BS01-002" // ロクケラトプス
+const ULT = "BS24-062" // アルティメット・ダークウィッチ
 
 console.log("=== field.ultimates ===")
 {
@@ -16,7 +17,7 @@ console.log("=== field.ultimates ===")
     const sp = createInstance(VANILLA, 1, 1)
     p.field.spirits.push(sp)
     assert(battlers(p).length === 1 && battlers(p)[0] === sp, "スピリットだけならスピリットの並びと同じ")
-    const ult = createInstance(VANILLA, 1, 3)
+    const ult = createInstance(ULT, 1, 3)
     p.field.ultimates.push(ult)
     const b = battlers(p)
     assert(b.length === 2 && b[0] === sp && b[1] === ult, "ultimates は最後に加わる")

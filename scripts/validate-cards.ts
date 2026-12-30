@@ -14,6 +14,7 @@
 import { findAccelCostMismatches } from "./check-accel-cost"
 import { checkKourinText } from "./check-kourin-text"
 import { checkEffectPayText } from "./check-effect-pay-text"
+import { checkGrandwalkerCoreText } from "./check-grandwalker-core-text"
 import { isValidEffectPay } from "../shared/rules/effectPay"
 import * as fs from "node:fs"
 import * as path from "node:path"
@@ -286,8 +287,16 @@ function checkPlaceCoresAxes(
             for (const x of node) walk(x)
             return
         }
-        const a = node as { type?: unknown; from?: unknown; to?: unknown; count?: unknown; target?: unknown; filter?: { kinds?: unknown } }
+        const a = node as { type?: unknown; from?: unknown; to?: unknown; count?: unknown; target?: unknown; filter?: { kinds?: unknown }; orReserve?: unknown; orTrash?: unknown; kind?: unknown; flashActivate?: { turn?: unknown; cost?: unknown } }
+        // burst の flashActivate（G51-4）：kind:"burst" にだけ、turn:"opponent" と cost つきで書く
+        if (a.flashActivate !== undefined && (a.kind !== "burst" || a.flashActivate.turn !== "opponent" || a.flashActivate.cost === undefined)) {
+            add(c.cardId, `flashActivate は kind:"burst" に turn:"opponent" と cost つきで書く（G51-4）`)
+        }
         if (a.type === "placeCores") {
+            // orTrash（G51-5）：orReserve と併用不可（型でも書けない）。from:"void"・to:"spirit"・数値 count の形だけ
+            if (a.orTrash !== undefined && (a.orReserve !== undefined || a.from !== "void" || a.to !== "spirit" || typeof a.count !== "number")) {
+                add(c.cardId, `placeCores orTrash は orReserve と併用できず、from:"void"・to:"spirit"・数値 count で書く（G51-5）`)
+            }
             const froms = Array.isArray(a.from) ? a.from : [a.from]
             if (froms.includes("void") && (Array.isArray(a.from) || a.to === "self" || a.count === "any")) {
                 add(
@@ -3111,6 +3120,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         checkNewPartAxes(c, add)
         checkKourinText(c, add)
         checkEffectPayText(c, add)
+        checkGrandwalkerCoreText(c, add)
         checkKeywordEntryAxes(c, add)
         checkReviveOnDestroyAxes(c, add)
 

@@ -215,7 +215,7 @@ export interface PendingChoice {
     // （cardZone:"reveal" のときは GameState.revealedCards.cardIds のインデックス）
     cardIds?: string[] // cardZone:"deck" のとき cardIndices に対応するカード（viewFor が選ぶ本人の view にだけ付ける。相手には渡らない）
     orderPick?: { keys: string[]; cardIds: string[] } // デッキへ戻す順番の選択（#1784）。keys は instanceId か手札・公開ゾーン・デッキの位置を文字列にしたもの、cardIds は表示用で keys と同じ並び。この欄の有無が画面の並べ替え欄の唯一の合図で、答えは resolveChoice の order で1回に全部返す。cardIds が空文字のものは伏せたバーストで、画面は裏面と「バースト」の名前だけ出す。相手視点ではマスクする（手札・デッキの中身が漏れるため）
-    keepZonePick?: { handIndices: number[]; selectedHandIndices: number[]; tegamotoIndices: number[]; selectedTegamotoIndices: number[]; ownerPid: PlayerId } // keepAndReturnRest（BS43-X04）：盤面の対象選択と並行して相手の手札（裏向き・カードIDは送らない Q7046）・手元を選ぶ欄。相手視点ではマスクする
+    keepZonePick?: { handIndices: number[]; selectedHandIndices: number[]; tegamotoIndices: number[]; selectedTegamotoIndices: number[]; tegamotoFaceDownIndices: number[]; selectedTegamotoFaceDownIndices: number[]; ownerPid: PlayerId } // keepAndReturnRest（BS43-X04）：盤面の対象選択と並行して相手の手札・裏向きの手元（どちらも裏向き・カードIDは送らない Q7046）・表向きの手元を選ぶ欄。相手視点ではマスクする
     optional: boolean // true ならスキップ（選ばない）可
     selectedCardIndices?: number[] // kind:"card" のトグル選択で「いま選ばれている」手札のインデックス（cardIndices にも入れておき、もう一度選ぶと外れる。相手視点ではマスクする）
     selectedIds?: string[] // kind:"target" のトグル選択で「いま選ばれている」候補（クライアントが選択済みとして描く）。
@@ -937,6 +937,14 @@ export type ResumeFrame =
           clearBurstTrackId?: string // 起導の then フレームに付け、解決後・空振り時に state.kidoBurstRemovedCounts[id] を消す（BSC21-X01-2）
           usedVia?: string // 割り込み再開時に元の使用経路（"burst" 等）を引き継ぐ
           millInterruptChecked?: true // magicBeforeOpponentMill の確認を済ませた再開フレーム（同じ効果で二重に聞かない）
+      }
+    | {
+          // セット中バーストのフラッシュ発動（flashActivate。G51-4・BS51-027）で、発動コストの支払いが
+          // 選択待ち（創界神コアの振り分け等）で中断したときの続き。支払いが終わったら条件無視で発動する。
+          // 宣言した時点でカードはオープン済み（Q8063）なので、cardId を運んでも相手への漏れにはならない
+          kind: "activateSetBurst"
+          pid: PlayerId
+          cardId: string
       }
     | {
           // 宣言のあとのバースト判定（アタック後バースト等。TIMING_CHART ＞１-3）。同時発揮の列が選択待ちで中断しても、

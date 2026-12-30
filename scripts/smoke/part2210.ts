@@ -48,7 +48,7 @@ function put(s: GameState, pid: PlayerId, id: string, cores = 1) {
 
 function putNexus(s: GameState, pid: PlayerId, id: string, cores: number) {
     const inst = createInstance(id, 1, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[getCard(id).nexusKind === "grandwalker" ? "grandwalkers" : "nexuses"].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

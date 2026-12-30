@@ -853,7 +853,7 @@ try {
         const own1 = putSpirit(s, "p1", MAMMO, 1) // BP5000（破壊されない）
         putSpirit(s, "p1", MAMMO, 1) // 2体目（p2の破壊時疲労で選択待ちを発生させる）
         const nx = createInstance(OWN_BURST_NEXUS, s.turn, 0)
-        s.players.p1.field.nexuses.push(nx)
+        s.players.p1.field.grandwalkers.push(nx)
         s.players.p1.trashCards.push(RED3) // thenPay の回収対象
         putSpirit(s, "p2", ON_DESTROY_EXHAUST, 1) // BP1000（破壊される）
 

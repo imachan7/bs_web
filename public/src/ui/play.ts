@@ -177,7 +177,7 @@ export function sendPlay(
             ...(grandwalkerPay !== undefined && grandwalkerPay.length > 0 ? { grandwalkerPay } : {}),
         })
     } else if (effectiveType === "nexus") {
-        send({ type: "setNexus", from: "hand", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
+        send({ type: "setNexus", handIndex, ...tg, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
     } else if (effectiveType === "magic") {
         // **マジックのときだけ** castMagic を送る。かつてここは「それ以外はすべて castMagic」
         // という取りこぼしの受け皿になっており、ブレイヴが追加されたときに
@@ -672,6 +672,13 @@ export function onBurstSetClick(handIndex: number, fromTegamoto?: true): void {
         return
     }
     send({ type: "setBurst", handIndex, ...(fromTegamoto ? { fromTegamoto: true as const } : {}) })
+}
+
+// セット中バーストの「発動する」ボタン（flashActivate。G51-4）。押した要素がそのボタンなら発動を送る
+export function onActivateSetBurstClick(t: HTMLElement): boolean {
+    if (!t.closest("[data-activate-set-burst]")) return false
+    send({ type: "activateSetBurst" })
+    return true
 }
 
 export function onHandAbilityClick(handIndex: number, effectId: string): void {

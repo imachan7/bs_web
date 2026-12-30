@@ -8,6 +8,7 @@ import {
     resolveAction,
     giveBp,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { ALL_CARDS } from "../../server/src/logic/GameState"
 import { countedAmount } from "../../server/src/logic/counted"
@@ -25,13 +26,13 @@ function game(seed: string): GameState {
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, rested = false): CardInstance {
     const inst = createInstance(cardId, s.turn, 1)
     inst.isRested = rested
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string): CardInstance {
     const inst = createInstance(cardId, s.turn, 1)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 
