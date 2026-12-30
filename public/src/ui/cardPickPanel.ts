@@ -24,6 +24,8 @@ function zoneLabel(zone: CardPickZone): string {
         case "oppHandSeen":
         case "handOpen":
         case "oppHandHidden": return tr`相手の手札`
+        case "oppTegamotoFaceDownHidden":
+        case "oppTegamotoFaceDownSeen": return tr`相手の裏向きの手元`
     }
 }
 
