@@ -240,9 +240,16 @@ export function canPayGrandwalkerSkill(
     forTenshin = false,
 ): boolean {
     const player = board.players[pid]
+    if (forTenshin && grandwalkerTenshinBlockedFor(board, pid)) return false
     const cost = grandwalkerSkillCost(board, pid, self, printed, undefined, discount, forTenshin)
     if (exactPrintedCount === true && cost !== printed) return false
     return player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId) && grandwalkerSkillPayableCores(board, pid, self) >= cost
+}
+
+// 期間つき（BS50-094-2 の playerRule "grandwalkerTenshinCantActivateForPid"）：pid の創界神ネクサスすべてが【転神】を発揮できないか。
+// 払えるかの判定（canPayGrandwalkerSkill の forTenshin）の1か所で見る
+export function grandwalkerTenshinBlockedFor(board: Board, pid: PlayerId): boolean {
+    return timedPlayerRules(board, pid).some((r) => r.type === "grandwalkerTenshinCantActivateForPid")
 }
 
 // この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）

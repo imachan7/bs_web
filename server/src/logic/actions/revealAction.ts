@@ -3,6 +3,7 @@
 import { placeNexusOnField } from "../nexusZone"
 import { recordRevealedAddedToHand, recordTargets } from "../record"
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
+import { hasTriggeredEffect } from "../../../../shared/rules/cardPick"
 import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
@@ -171,7 +172,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.symbolless === true && card.symbol.length !== 0) return false
     if (pick.imajinOnly === true && !isImajinBrave(id)) return false
     if (pick.sagaOnly === true && !isSagaBrave(id)) return false
-    if (pick.hasTrigger !== undefined && !card.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
+    if (pick.hasTrigger !== undefined && !hasTriggeredEffect(card, pick.hasTrigger)) return false
     // 【スピリットソウル】は印刷文言で持つ（「【スピリットソウル】を持つ」と書いただけのカードは含めない）
     if (pick.hasSpiritSoul === true && !card.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false

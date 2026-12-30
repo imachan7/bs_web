@@ -886,7 +886,7 @@
                 },
                 "to": "void",
                 "count": 3,
-                "share": "one"
+                "share": "spread"
               },
               "then": {
                 "type": "redirectUsedMagic",
@@ -1111,7 +1111,7 @@
                 },
                 "to": "void",
                 "count": 2,
-                "share": "one"
+                "share": "spread"
               },
               "then": {
                 "type": "moveCards",

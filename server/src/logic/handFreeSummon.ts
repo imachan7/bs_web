@@ -12,6 +12,8 @@ import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from ".
 import type { ActionHandler } from "./actions/types"
 import { findBattler, findInstanceAnywhere, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, summonMinCores, suspend } from "./GameState"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
+import { offerMilledSourceToHand } from "./zones/mill"
+import type { DeckEffectSourceInfo } from "./deckSourceMatch"
 import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
@@ -324,10 +326,12 @@ export function tryFreeSummonOnHandDiscard(
     cardId: string,
     sourceType: CardType | undefined,
     sourcePid: PlayerId,
+    handDiscardSource?: DeckEffectSourceInfo, // 手札から破棄した効果の発生源（創界神ヘラの【神技】など）。渡された呼び元だけ、手札に加える選択を出す（BS50-024-1）
 ): boolean {
     if (state.winner) return false
     // 破棄されてトラッシュに置かれた後に発揮するため、トラッシュでの効果封じも受ける（Q7346）
     if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, targetPid, cardId) !== null || trashCardEffectsDisabled(state, cardId, targetPid)) return false
+    if (handDiscardSource !== undefined) offerMilledSourceToHand(state, targetPid, [cardId], handDiscardSource, false, "hand")
     const matchesDiscardBy = (by: Extract<EffectDef, { kind: "freeSummonFromHandOnDiscarded" }>["by"]): boolean => {
         if (by === "opponentSpirit") return sourceType === "spirit" && sourcePid !== targetPid
         if (by === "opponent") return sourcePid !== targetPid

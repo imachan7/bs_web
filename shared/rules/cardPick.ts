@@ -54,6 +54,11 @@ export function isSpiritCardInHand(board: Board, pid: PlayerId, cardId: string, 
     return isSpiritCard(cardId, duringShorai)
 }
 
+// 誘発効果（『〜の召喚時』など）を持つか。pick.hasTrigger と costMod.hasTrigger の共通判定（BS51-073・Q8115）
+export function hasTriggeredEffect(card: Pick<CardData, "effects">, trigger: NonNullable<CardPick["hasTrigger"]>): boolean {
+    return card.effects.some((e) => e.kind === "triggered" && e.trigger === trigger)
+}
+
 export function matchesPick(
     id: string,
     pick: CardPick | undefined,
@@ -114,7 +119,7 @@ export function matchesPick(
     if (pick.symbolless === true && c.symbol.length !== 0) return false
     if (pick.imajinOnly === true && !isImajinBrave(id)) return false
     if (pick.sagaOnly === true && !isSagaBrave(id)) return false
-    if (pick.hasTrigger !== undefined && !c.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
+    if (pick.hasTrigger !== undefined && !hasTriggeredEffect(c, pick.hasTrigger)) return false
     if (pick.hasSpiritSoul === true && !c.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
     if (pick.keywordExclude !== undefined && (hasKeyword(id, pick.keywordExclude) || c.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && e.kind !== "keywordRevealCostMod" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude))) return false
