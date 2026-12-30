@@ -9,7 +9,7 @@ import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
-import { costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { costExhaustLocked, nexusRuleZone, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -186,7 +186,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "destroyGrandwalker", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -516,10 +516,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         }
         const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
         // ネクサス対象のルール（level／levelCostUp の nexus:true）はスピリットでなくネクサスを数える（BS02-073）
-        if (action.content.some((c) => (c.type === "level" || c.type === "levelCostUp") && c.nexus === true)) {
+        if (nexusRuleZone(state.players[owner], action.content) !== undefined) {
             const need = typeof action.count === "number" ? Math.max(1, action.count) : 1
             const found = pids.reduce(
-                (n, pid) => n + state.players[pid].field.nexuses.filter((nx) => matchesTarget(state, pid, nx, filter, self?.instanceId)).length,
+                (n, pid) => n + nexusRuleZone(state.players[pid], action.content)!.filter((nx) => matchesTarget(state, pid, nx, filter, self?.instanceId)).length,
                 0,
             )
             return found >= need

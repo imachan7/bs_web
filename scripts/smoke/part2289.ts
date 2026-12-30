@@ -13,7 +13,6 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { currentLevel } from "../../shared/rules/level"
-import { CARD_DB } from "../../server/src/logic/GameState"
 
 const GUARD = "BS50-061" // カイヤナイト・ゴレム（青・スピリット・コスト3）
 const GOD_SEEKER = "BS50-064" // ゴッドシーカー アクアオーラ・ゴレム（青・スピリット・コスト3）
@@ -70,7 +69,9 @@ function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0) {
     const inst = createInstance(cardId, s.turn - 1, cores)
-    s.players[pid].field.nexuses.push(inst)
+    // 創界神ネクサスの置き場は field.grandwalkers（普通のネクサスと別）
+    const field = s.players[pid].field
+    ;(getCard(cardId).nexusKind === "grandwalker" ? field.grandwalkers : field.nexuses).push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -341,15 +342,13 @@ console.log("=== 8. BS50-061-e1・e2 相手の効果で戻らない／効果で�
 
 console.log("=== 7. BS50-051-e1 創界神ツクヨミの効果でデッキからトラッシュに置かれたら、コストを支払わずに召喚できる ===")
 {
-    // 創界神ツクヨミ（BS50-X11）はまだ data/cards に無いため、名前だけ差し替えた創界神ネクサスで確かめる（part2075 と同じ形）
-    const TSUKUYOMI = "TEST-TSUKUYOMI"
-    CARD_DB.set(TSUKUYOMI, { ...getCard(SUSANOO_GW), cardId: TSUKUYOMI, name: "創界神ツクヨミ", effects: [] })
+    const TSUKUYOMI = "BS50-X11"
+    assert(getCard(TSUKUYOMI).name === "創界神ツクヨミ" && getCard(TSUKUYOMI).nexusKind === "grandwalker", "BS50-X11 は創界神ツクヨミ")
     const s = game("051-e1-mill")
     const tsu = putNexus(s, "p1", TSUKUYOMI)
     s.players.p1.deck = ["BS50-051"]
-    resolveAction(s, "p1", tsu, { type: "discard", from: "deck", side: "own", count: 1 }, "TEST-051-E1", ["blue"], "nexus")
+    resolveAction(s, "p1", tsu, { type: "discard", from: "deck", side: "own", count: 1 }, "TEST-051-E1", ["purple"], "nexus")
     drain(s, defaultAnswer)
-    CARD_DB.delete(TSUKUYOMI)
     assert(s.players.p1.field.spirits.some((x) => x.cardId === "BS50-051"), "7a: 創界神ツクヨミの効果でトラッシュに置かれた吹雪ガールを無償で召喚した")
     assert(s.log.some((l) => l.includes("吹雪ガール") && l.includes("コストを支払わずに")), "7a: コストを支払わずに（ログ）")
 }

@@ -94,15 +94,30 @@ export type GrandwalkerAction =
           replaceUltimateWithSpirit?: true // 【神域】の文の「アルティメット」を「スピリット」に読み替えて発揮する（LM18-04）
           targetGrandwalkerId?: Runtime<string> // 直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（内部専用）
       }
-    | {
-          type: "destroyGrandwalker"
-          side: "opponent" | "own" | "any" // 対象にする陣営（BS46-023: "opponent"）
-          keepPerName: number // 同名の創界神ネクサスごとに残す個数（残す個体は効果を使った側が選ぶ。BS46-023: 1）
-          optional: boolean // 「破壊できる」の任意実行（BS46-023: true）
-          // 再入用（内部専用）
-          confirmed?: Runtime<true>
-          keptIds?: Runtime<string[]>
-      }
+    | (
+          | {
+                // 形①：同名ごとに残す（BS46-023）。残す個体は効果を使った側が選ぶ
+                type: "destroyGrandwalker"
+                side: "opponent" | "own" | "any" // 対象にする陣営（BS46-023: "opponent"）
+                keepPerName: number // 同名の創界神ネクサスごとに残す個数（BS46-023: 1）
+                optional: boolean // 「破壊できる」の任意実行（BS46-023: true）
+                count?: never
+                filter?: never
+                // 再入用（内部専用）
+                confirmed?: Runtime<true>
+                keptIds?: Runtime<string[]>
+            }
+          | {
+                // 形②：候補から使った側が count 個を選んで破壊する（BS50-XX02【神技：3】の【転神】中の相手の創界神ネクサス1つ）
+                type: "destroyGrandwalker"
+                side: "opponent" | "own" | "any"
+                count: 1
+                filter: { tenshinOnly?: true } // 候補の絞り込み（【転神】している創界神ネクサスだけ）
+                keepPerName?: never
+                optional?: never
+                keptIds?: never
+            }
+      )
     | {
           type: "tenshin" // 【転神】：この創界神ネクサスをスピリットとしても扱う印を付ける（docs/design/SAGA_BRAVE.md §3。Q1170〜Q1193）
           bp: number

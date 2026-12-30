@@ -2052,10 +2052,10 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             add(c.cardId, `${effectId} の ${where} の type "${String(value)}" は型に無い（読み手の分岐に当たらず、制約・内容が無言で消える）`)
         }
     }
-    const walk = (node: unknown, effectId: string): void => {
+    const walk = (node: unknown, effectId: string, parentKey?: string): void => {
         if (!node || typeof node !== "object") return
         if (Array.isArray(node)) {
-            for (const x of node) walk(x, effectId)
+            for (const x of node) walk(x, effectId, parentKey)
             return
         }
         const obj = node as Record<string, unknown>
@@ -2284,7 +2284,9 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     obj["kind"] === "oracleDeployReplace") ||
                     (typeof obj["count"] === "number" && obj["to"] === "void") ||
                     // removeCores.repeatByGrandwalkerPay（C-19）：pick は GrandwalkerPick。中身は repeat 枝の検査が見る
-                    (typeof obj["max"] === "number" && obj["to"] === "void" && obj["share"] === "spread")) &&
+                    (typeof obj["max"] === "number" && obj["to"] === "void" && obj["share"] === "spread") ||
+                    // flashSummonFromHand.grandwalkerPay（#2525【音速】）：pick は GrandwalkerPick
+                    parentKey === "grandwalkerPay") &&
                 key === "pick"
             const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && (obj["type"] === "activateBurstIgnoringCondition" || obj["type"] === "invokeFieldMagicEffect"))
             if (isPickField && value && typeof value === "object") {
@@ -2296,7 +2298,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     checkPickObject(c.cardId, effectId, key, value as Record<string, unknown>, add)
                 }
             }
-            walk(value, effectId)
+            walk(value, effectId, key)
         }
     }
     walk(c.effects, c.cardId)

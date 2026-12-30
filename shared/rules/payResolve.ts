@@ -6,7 +6,7 @@
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { nexusInstances } from "./grandwalker"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
-import { containsTenshinAction } from "./tenshin"
+import { containsTenshinAction, isTenshin } from "./tenshin"
 import type {
     CardData,
     CardInstance,
@@ -53,6 +53,7 @@ import {
     soulCoreToTrashBlocked,
     timedPlayerRules,
     zoneSpiritEffectsDisabled,
+    nexusRuleZone,
 } from "./constraints"
 import { coreIntakeRefused } from "./coreIntake"
 import {
@@ -159,6 +160,7 @@ export const ACTIVATED_PAY_TYPES = [
     "grandwalkerCores",
     "placeGrandwalkerCores",
     "takeGrandwalkerCores",
+    "destroyGrandwalker",
     "discardAndFireSummonAsSkill",
     "tenshin",
     "chooseActionMode",
@@ -963,6 +965,12 @@ export function canPayResolveShared(
             return self !== null && board.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)
         case "negateActiveMagicOrAccel":
             return true
+        case "destroyGrandwalker": {
+            // 候補（side の創界神ネクサス。tenshinOnly なら【転神】中のもの）が1つも無ければ発揮できない（takeGrandwalkerCores と同じ。BS50-XX02）
+            if (action.count === undefined) return true
+            const pids: PlayerId[] = action.side === "opponent" ? [opponentOf(owner)] : action.side === "own" ? [owner] : ["p1", "p2"]
+            return pids.some((pid) => board.players[pid].field.grandwalkers.some((g) => action.filter.tenshinOnly !== true || isTenshin(g)))
+        }
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self, self.instanceId))) return false
             if (action.to === "ownSpirit") {
@@ -1246,10 +1254,10 @@ export function canPayResolveShared(
                 if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
             }
             const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
-            if (action.content.some((c) => (c.type === "level" || c.type === "levelCostUp") && c.nexus === true)) {
+            if (nexusRuleZone(board.players[owner], action.content) !== undefined) {
                 const need = typeof action.count === "number" ? Math.max(1, action.count) : 1
                 const found = pids.reduce(
-                    (n, pid) => n + board.players[pid].field.nexuses.filter((nx) => matchesTarget(board, pid, nx, filter, self?.instanceId)).length,
+                    (n, pid) => n + nexusRuleZone(board.players[pid], action.content)!.filter((nx) => matchesTarget(board, pid, nx, filter, self?.instanceId)).length,
                     0,
                 )
                 return found >= need

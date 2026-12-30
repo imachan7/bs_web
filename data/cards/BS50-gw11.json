@@ -419,7 +419,7 @@
             {
               "type": "level",
               "set": 2,
-              "nexus": true
+              "nexus": "grandwalker"
             }
           ]
         }

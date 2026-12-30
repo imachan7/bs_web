@@ -16,6 +16,7 @@ import { lastLeftCostOf, lastMovedOf, lastTargetsOf, recordTargets } from "../re
 import { bpMinusBonusTotal } from "../../../../shared/rules/kyoka"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { nexusRuleZone } from "../../../../shared/rules/constraints"
 import { isAllowedRuleCounter } from "./timedEffectCombo"
 export { isAllowedRuleCounter, timedEffectComboError } from "./timedEffectCombo"
 
@@ -500,7 +501,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
     }
     // 使った時点の対象を付け替えられる。付け替えた後はその個体だけに効き、後から出たスピリットには効かない（2026-11-19 ユーザー確認）。
     // ネクサス対象のルール（nexus:true）以外は、置く時点で相手側の対象に「払って受けない」確認を通し、払った個体だけをこの期間つきルールから外す（Q13953・Q7598）
-    const isNexusRule = action.content.some((c) => (c.type === "level" || c.type === "levelCostUp") && c.nexus === true)
+    const isNexusRule = nexusRuleZone(state.players[owner], action.content) !== undefined
     let ruleFilter: ResolvedTargetFilter = filter
     if (!isNexusRule && (action.content.every(isRecorded) || pid === undefined || pid === opp)) {
         const areaAttempt = attemptOf(ctx, "other", "area")

@@ -39,7 +39,7 @@ import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, validateGrandwalkerPay, type GrandwalkerPayEntry } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
@@ -212,6 +212,7 @@ export function validateSummon(
     payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
     extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude" の追加コストでトラッシュから除外するカード（CB06-041）
     fromTegamotoFaceDown?: boolean, // 裏向きの手元から召喚する（Q649・Q653〜Q658）
+    grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：召喚コストのうち創界神ネクサスのコアをボイドに置いて支払う分
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -288,6 +289,12 @@ export function validateSummon(
     }
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
     const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
+    // 【音速】（#2525）：この方式で召喚するときだけ創界神支払い（grandwalkerPay）を受け付ける
+    const onsokuEntry = mode.kind === "flashSummon" ? reserveOrGrandwalkerEffect(state, pid, cardId, flashZone) : undefined
+    const isOnsoku = onsokuEntry !== undefined && mode.kind === "flashSummon" && mode.effectId === onsokuEntry.id
+    if (!isOnsoku && grandwalkerPay !== undefined && grandwalkerPay.length > 0) {
+        return "この召喚では創界神ネクサスのコアで召喚コストを支払えません"
+    }
     const flashSummon = mode.kind !== "normal" && !isSoulCoreToTrash
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
@@ -491,7 +498,17 @@ export function validateSummon(
     if (exactAssistDiscount > 0 && shinsokuDiscount > costBeforeAssist) {
         return "支払うコストを超える数のネクサスは疲労させられません"
     }
-    const cost = Math.max(0, costBeforeAssist - shinsokuDiscount)
+    // 【音速】の創界神支払い分は payAssistByExhaust の肩代わりと同じ所で召喚コストから引く。
+    // 上限は余分コストを除く召喚コスト（Q1028。肩代わりで減った分も除く）
+    let grandwalkerPaid = 0
+    if (isOnsoku) {
+        const surcharge = summonSurcharge(state, pid, card, false, [], undefined)
+        const cap = Math.max(0, costBeforeAssist - surcharge - shinsokuDiscount)
+        const gwError = validateGrandwalkerPay(state, pid, onsokuEntry.grandwalkerPay.pick, grandwalkerPay, cap)
+        if (gwError) return gwError
+        grandwalkerPaid = grandwalkerPayTotal(grandwalkerPay)
+    }
+    const cost = Math.max(0, costBeforeAssist - shinsokuDiscount - grandwalkerPaid)
     if (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)) {
         // 代替コスト・無償化は召喚コストに[ソウルコア]を使用できない（Q5624）
         if (sokuFree || altSummon !== null || isFlashFree) return "召喚条件を満たしていません"
@@ -583,6 +600,19 @@ export function validateSummon(
     }
     if (paySources?.some((s) => s.soulCoreToMaintain === true) && maintain < 1) {
         return "このカードはコアを置かないため[ソウルコア]を維持コアにできません"
+    }
+    if (isOnsoku) {
+        // フィールドのコアは召喚コストに使えず、置くコアと余分コストにだけ使える（Q1026・Q1028）。
+        // 創界神ネクサスのコアは grandwalkerPay でだけ払う（paySources に混ぜない）
+        const surcharge = summonSurcharge(state, pid, card, false, [], undefined)
+        const fieldPaid = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
+        if (fieldPaid > maintain + surcharge) {
+            return "【音速】ではフィールドのコアを召喚コストに使えません（置くコアと余分コストにだけ使えます）"
+        }
+        const gwIds = new Set(player.field.grandwalkers.map((g) => g.instanceId))
+        if ((paySources ?? []).some((src) => gwIds.has(src.instanceId))) {
+            return "創界神ネクサスのコアは召喚コストの支払いにだけ使えます"
+        }
     }
     // doSummon と同じ関数で枚数を出すので、検証と実行がズレない
     const discardError = validateSummonHandDiscard(state, pid, handIndex, cost, discardHandIndices)
