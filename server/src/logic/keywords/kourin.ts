@@ -33,7 +33,7 @@ import { opponentBattlerSummonedOrKourinedHandExtraItems } from "../summonOnOppo
 import { ownKourinStackedHandStackItems } from "./kourinHandStack"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
-import { battlers, bravesOf, currentLevel, instBaseCost, instColors } from "../../../../shared/rules/level"
+import { battlers, bravesOf, currentLevel, instBaseCost, instColors, instTeams } from "../../../../shared/rules/level"
 import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
@@ -1009,6 +1009,7 @@ function stackKourin(
         kind: getCard(target.cardId).type,
         cardId: target.cardId,
         families: grantedFamilies(state, pid, target),
+        teams: instTeams(state, pid, target),
         names: [target.nameReplacedContinuous ?? getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
         colors: instColors(target),
         cost: instBaseCost(target),

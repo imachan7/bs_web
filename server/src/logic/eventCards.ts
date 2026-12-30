@@ -93,6 +93,7 @@ export function withStackedOnto(a: EffectAction, info: StackedOntoInfo | undefin
                 info.kind === want.kind &&
                 (want.whileKourin !== true || info.kourin) &&
                 (want.family === undefined || info.families.includes(want.family)) &&
+                (want.team === undefined || info.teams.includes(want.team)) &&
                 (want.nameContains === undefined || info.names.some((n) => n.includes(want.nameContains!))) &&
                 (want.allColors === undefined || want.allColors.every((col) => info.colors.includes(col))) &&
                 (want.maxCost === undefined || info.cost <= want.maxCost)
