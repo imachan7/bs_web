@@ -724,6 +724,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `mustBlockGrantMatches`（fn）：mustBlockGrant が target に適用されるかの共通判定（RuleValidator.hasMustBlockAgainst と
 - `spiritHasLabeledKeyword`（fn）：効果レコードの keyword ラベル（triggered/activated の effect.keyword、kind:"keyword" の宣言レコード）に
 - `spiritHasKeywordOrLabel`（fn）：キーワードを「持つ」かの共通判定：26系ラベルキーワードは spiritHasLabeledKeyword、旧キーワードは spiritHasKeyword
+- `derivedKeywordLabel`（fn）：KEYWORD_REGISTRY 上のラベルとは別の派生効果名を持つエントリの表示名（《神速封印》等は keyword:"fuuin" だが効果名に「神速」を含む。Q6154・Q6…
 - `spiritHasKeywordNameContaining`（fn）：効果名（キーワード名）に query を含む効果を持つか（BS38 F10：Q6154・Q6171・Q6173）。
 - `cardHasKeywordNameContaining`（fn）：カード（手札・手元など場に出る前）が効果名に query を含む効果を持つか（Q6239：「神速」→【神速】【ソウル神速】【烈神速】【雷神速】《神速封印》等。BS39-023-1）
 - `instHasStaticKeyword`（fn）：場の個体がカード静的にキーワードを持つか（付与は見ない）。Lv表記のあるキーワードは現在のレベルのときだけ。
@@ -1173,6 +1174,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/summonModes.ts
 
+- `flashSummonLabel`（fn）：ラベルは効果文の見出しではなく、エントリ自身の keyword から決める（#2530）。
 - `summonModesFor`（fn）：いまこのカードで使える召喚の方式（タイミングと持ち物だけを見る。払えるかは呼び出し側）
 - `summonModeAvailable`（fn）
 
