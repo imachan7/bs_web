@@ -2301,6 +2301,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyMagicBurstNegateByChoice`（fn）：magicNegate(alsoBurst:true) の確認で「無効にする」が選ばれたときの後処理。盤面変化で払えなくなっていたら false（呼び出し側が本来の発動を再開する）
 - `applyBurstNegate`（fn）：破壊することを選んだ：スピリットを破壊し、バーストカードをトラッシュへ置く（発動の後始末や「バースト発動後」の誘発は起きない）
 
+## server/src/logic/burstPreEffect.ts
+
+- `withBurstPreEffects`（fn）：バースト効果の解決前に解決する分を、バーストの action の前に並べる。
+
 ## server/src/logic/burstSetSummon.ts
 
 - `burstSetSummonCandidate`（fn）：いま宣言できるか。払えない・系統が合わない・召喚が禁じられているときは候補にしない
@@ -2753,6 +2757,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveAccelBody`（fn）：無効化チェックを通過した（または不要な）【アクセル】本文の解決と後始末。
 - `runAccelUse`（fn）
 - `useAccelViable`（fn）：pay のコストとして useAccel が成立するか（BS42-X05-2）
+
+## server/src/logic/keywords/aikatsuOnstage.ts
+
+- `wrapAikatsuOnstagePick`（fn）：【アイカツオンステージ】のエントリの action のうち、手札から手元に置く moveCards の pick を書き換える。
 
 ## server/src/logic/keywords/awaken.ts
 
