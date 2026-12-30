@@ -371,6 +371,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `ConstraintWithSource`（型）：指定インスタンスが現在レベルで持つ制約定義の一覧（RuleValidator の validateBlock が参照する）
 - `activeConstraints`（fn）：制約だけが要る呼び出し（大多数）はこちら。判定の本体は activeConstraintsWithSource に1本化してある
+- `cantCombineWithBrave`（fn）：このホストに、このブレイヴを合体できないか（cantCombine の読み所はすべてここを通る）。
 - `activeConstraintsWithSource`（fn）
 - `noReductionGrantFrom`（fn）：軽減シンボルの付与（reductionGrant）を、種別 sourceType の発生源からは行えないか
 - `isUntargetableByOpponent`（fn）：⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
@@ -1927,7 +1928,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `unpayableReason`（fn）：成立しない最初の cost／then の理由を「〜ため」に続く形で返す。全部成立するなら null
 - `unpayablePayReason`（fn）：使用・起動の前に、最上位の pay が成立するかを見る（理由は「〜ため」に続く形。成立するなら null）。self はマジックなら null
 - `viableModeIndexes`（fn）：chooseActionMode viableOnly（「Aする。または、Bする」）の提示絞り用。成立するモードの番号を返す。
-- `skipUnpayablePay`（fn）：任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
+- `skipUnpayablePay`（fn）
 - `markPays`（fn）：木の中の pay すべてに内部欄を付けた写しを返す（元は変えない）。
 - `markPayConfirmed`（fn）
 - `markGrandwalkerCoresTreatedAsPaid`（fn）

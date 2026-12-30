@@ -51,7 +51,7 @@ export type EffectDefTrigger =
           turn: "own" | "both" // 必須："own"＝持ち主の『自分の〜ステップ』、"both"＝『お互いの〜ステップ』（PB18-U05）
           maxCount?: number // cardIdごとの1ターンの上限枚数
           oncePerTurnByName?: true // カード名ごとにターン1回（同名別版も候補に含め、複数枚あれば持ち主が1枚選ぶ。Q26143）
-          condition?: { soulCoreIn: SoulCoreZoneCond } | { ownSpiritMatches: ResolvedTargetFilter } // あれば集める時点で条件を満たすときだけ戻る（BS34-080-1・BS35-094-1）
+          condition?: { soulCoreIn: SoulCoreZoneCond } | { ownSpiritMatches: ResolvedTargetFilter } | { count: { ownTrashCards: CardPick }; atLeast: number } // あれば集める時点で条件を満たすときだけ戻る（BS34-080-1・BS35-094-1）。count は既存の ownTrashCards の count/atLeast 形（BS50-071「トラッシュに系統：「造兵」を持つカードが4枚以上」。自身も数える）
           optional?: true // 任意（「手札に戻すことで〜」など。BS39-073）
           then?: EffectAction // 手札に戻したあとに続けて解決する効果（pay の cost として使う。A も B も完全に解決できるときだけ発揮可。BS39-073）
           cost?: EffectAction // 手札に戻すための支払いコスト（「〇〇することで、手札に戻る」。BS44-CP03。pay の cost として解決し、then で手札に戻す）
@@ -238,6 +238,7 @@ export type EffectDefTrigger =
           hostKinds?: BraveHostKind[] // triggered の同名欄と同じ（ブレイヴ側のエントリ用。#882）
           oncePerTurn?: true // 発生源1体につきターン1回（同名複数体はそれぞれ1回）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
+          oncePerGameByName?: true // 「この効果はゲーム中に1回しか使えない」：プレイヤー・カード名ごとに1回（usedOncePerGameNames）。発動確認で断ったら使ったことにしない（CB09-CP03）
           uniqueByName?: true // 「この効果は重複しない」：同名の発生源の同じ効果idは1つのステップで1回だけ発火（Q4798。BS25-038-2）
           // この効果自身が追加のエンドステップを生む場合、無いと無限ループになる
           levels: number[] | null

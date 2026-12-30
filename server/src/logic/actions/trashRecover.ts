@@ -23,6 +23,24 @@ const summonFreeFromTrashIndexInternalHandler: ActionHandler<"summonFreeFromTras
 // 「手札に戻せる」の確認（ask）に「戻す」と答えたとき／再開スタックから確認を出すときの解決（内部専用）
 const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal"> = (ctx, action) => {
     const { state, owner } = ctx
+    // 「手札に戻せる」（optional）の確認。matchByName / includeFieldMagics の分岐でも聞く（BS50-071）。
+    // 承諾後の解決は ask を外した同じ action で行うので、同名の選択はそのまま続く
+    if (action.ask && state.interactiveTargets && ctx.chosenCardIndex === undefined) {
+        const { ask: _ask, ...rest } = action
+        suspend(state, {
+            pid: owner,
+            kind: "option",
+            prompt: `トラッシュの${getCard(action.cardId).name}を手札に戻しますか？`,
+            candidates: [],
+            options: ["戻す"],
+            optional: true,
+            confirm: true,
+            action: rest,
+            selfInstanceId: null,
+            sourceCardId: action.cardId,
+        })
+        return
+    }
     if (action.includeFieldMagics) {
         const card = getCard(action.cardId)
         if (action.onceEffectId !== undefined && isOnceNameUsed(state, owner, action.cardId, action.onceEffectId)) return
