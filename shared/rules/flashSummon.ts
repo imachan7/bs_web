@@ -189,6 +189,12 @@ export function grandwalkerPayTotal(pay: GrandwalkerPayEntry[] | undefined): num
     return (pay ?? []).reduce((sum, e) => sum + e.count, 0)
 }
 
+// 【音速】でフィールドのコアを使える上限：置くコア（Q1026）と余分コスト（Q1028）まで。
+// 召喚コストには使えない。判定（RuleValidator）と再支払い（summonPrelude）が同じ式を使う（#2538）
+export function onsokuFieldCoreCap(maintainCores: number, surcharge: number): number {
+    return maintainCores + surcharge
+}
+
 // pick に合う創界神ネクサスのうち、通常コアを持つもの（[ソウルコア]はボイドに置けないので数えない。Q22727）
 export function grandwalkerPayCandidates(board: Board, pid: PlayerId, pick: ReserveOrGrandwalkerEffect["grandwalkerPay"]["pick"]): CardInstance[] {
     return matchingGrandwalkers(board, pid, pick)

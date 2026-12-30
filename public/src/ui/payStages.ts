@@ -122,6 +122,23 @@ export function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
     } else if (v.players[v.you].field.grandwalkers.some((g) => g.instanceId === inst.instanceId)) {
         return 0
     }
+    // 【音速】の再支払い（effectCostPay.fieldCapByOption。#2538）：フィールドは合計で上限まで、
+    // ①コスト段では余分コスト分（上限−置くコア）までしか選べない
+    const cp = v.pendingChoice?.effectCostPay
+    const capIndex = pay.forMeisai?.optionIndex ?? 0
+    const fieldCap = cp?.fieldCapByOption?.[capIndex]
+    if (fieldCap !== undefined) {
+        const assignedHere = pay.assigned[inst.instanceId] ?? 0
+        const costHere = pay.costAssigned?.[inst.instanceId] ?? 0
+        if (pay.step === "cost") {
+            const placeCores = cp?.keepByOption?.[capIndex] ?? cp?.keep ?? 0
+            const fieldCostTotal = Object.values(pay.costAssigned ?? {}).reduce((a, n) => a + n, 0)
+            const placeHere = assignedHere - costHere
+            return placeHere + Math.min(Math.max(0, normals - placeHere), costHere + Math.max(0, fieldCap - placeCores - fieldCostTotal))
+        }
+        const fieldTotal = Object.values(pay.assigned).reduce((a, n) => a + n, 0)
+        return Math.min(normals, assignedHere + Math.max(0, fieldCap - fieldTotal))
+    }
     return normals
 }
 
@@ -210,6 +227,11 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
     // 【音速】（#2525）：フィールドの[ソウルコア]も①では余分コストにしか使えない
     const caps = onsokuCaps(v, pay)
     if (caps !== null && stage === "cost" && caps.surcharge === 0) return false
+    // 【音速】の再支払い（#2538）でも同じ：①で使えるのは余分コスト分まで
+    const cp = v.pendingChoice?.effectCostPay
+    const capIndex = pay.forMeisai?.optionIndex ?? 0
+    const fieldCap = cp?.fieldCapByOption?.[capIndex]
+    if (fieldCap !== undefined && stage === "cost" && fieldCap - (cp?.keepByOption?.[capIndex] ?? cp?.keep ?? 0) <= 0) return false
     return canTakeMore(v, pay, stage) || payingStageNeeds(v, pay)[stage] >= 1
 }
 
