@@ -316,9 +316,11 @@ export function millDeck(
         // 器BS16：then:"destroyMillSource"（BS16-002パイルドラコ）は**破棄された瞬間**に発揮し、
         // その回の破棄の残りを打ち切る。byOpponentのときだけ判定する（自分自身のミルでは発火しない）
         if (byOpponent) {
-            // トラッシュで発揮する効果なので、トラッシュのカードの効果を使えない間は残りの破棄も止まらない（Q12320・Q12324・Q19607）
-            const inTrash = trashCardEffectsDisabled(state, cardId, pid) ? [] : getCard(cardId).effects
-            const stops = inTrash.some(
+            // 「破棄されたとき」はトラッシュで発揮するので、トラッシュの効果を使えない間は残りの破棄も止まらない（Q12320）。
+            // トラッシュに置かれる前に発揮するもの（beforeTrash）は止まらずに働く（Q6491・Q25546）
+            const trashOff = trashCardEffectsDisabled(state, cardId, pid)
+            const usable = getCard(cardId).effects.filter((e) => !trashOff || ("beforeTrash" in e && e.beforeTrash === true))
+            const stops = usable.some(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.then === "destroyMillSource" &&
@@ -327,7 +329,7 @@ export function millDeck(
             if (stops) break
             // thenProtectDeckThisTurn（ミノガメン・執事ペンタン）は召喚の成否・確認より先、破棄された瞬間に効く。
             // 残りの破棄はその場で止まる（2026-10-03 ユーザー確認 SEMANTICS_AUDIT §3.22）
-            const protectEntry = inTrash.find(
+            const protectEntry = usable.find(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.by !== "source" &&
