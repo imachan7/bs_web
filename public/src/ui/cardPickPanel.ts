@@ -17,6 +17,7 @@ function zoneLabel(zone: CardPickZone): string {
         case "hand": return tr`手札`
         case "trash": return tr`トラッシュ`
         case "tegamoto": return tr`手元`
+        case "tegamotoFaceDown": return tr`裏向きの手元`
         case "kourinOrigin": return tr`煌臨元`
         case "burst": return tr`バースト`
         case "reveal": return tr`オープン`

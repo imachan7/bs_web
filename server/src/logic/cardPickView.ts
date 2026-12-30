@@ -11,6 +11,7 @@ const ZONE_AUDIENCE: Record<CardPickZone, CardPickAudience> = {
     kourinOrigin: "both",
     field: "both",
     hand: "you",
+    tegamotoFaceDown: "you",
     deck: "you",
     burst: "you",
     oppHandSeen: "you",
