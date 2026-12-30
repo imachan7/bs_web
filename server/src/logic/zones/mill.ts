@@ -316,7 +316,9 @@ export function millDeck(
         // 器BS16：then:"destroyMillSource"（BS16-002パイルドラコ）は**破棄された瞬間**に発揮し、
         // その回の破棄の残りを打ち切る。byOpponentのときだけ判定する（自分自身のミルでは発火しない）
         if (byOpponent) {
-            const stops = getCard(cardId).effects.some(
+            // トラッシュで発揮する効果なので、トラッシュのカードの効果を使えない間は残りの破棄も止まらない（Q12320・Q12324・Q19607）
+            const inTrash = trashCardEffectsDisabled(state, cardId, pid) ? [] : getCard(cardId).effects
+            const stops = inTrash.some(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.then === "destroyMillSource" &&
@@ -325,16 +327,17 @@ export function millDeck(
             if (stops) break
             // thenProtectDeckThisTurn（ミノガメン・執事ペンタン）は召喚の成否・確認より先、破棄された瞬間に効く。
             // 残りの破棄はその場で止まる（2026-10-03 ユーザー確認 SEMANTICS_AUDIT §3.22）
-            const protects = getCard(cardId).effects.some(
+            const protectEntry = inTrash.find(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.by !== "source" &&
-                    e.thenProtectDeckThisTurn === true &&
+                    (e.thenProtectDeckThisTurn === true || ("thenProtectDeckGame" in e && e.thenProtectDeckGame === true)) &&
                     (e.by !== "opponentSpiritEffect" || effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)),
             )
-            if (protects) {
-                recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" })
-                log(state, `${player.name}：このターンの間、デッキは相手の効果で破棄されない。`)
+            if (protectEntry !== undefined) {
+                const untilGame = "thenProtectDeckGame" in protectEntry && protectEntry.thenProtectDeckGame === true
+                recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" }, untilGame ? "game" : "turn")
+                log(state, `${player.name}：この${untilGame ? "ゲーム" : "ターン"}の間、デッキは相手の効果で破棄されない。`)
                 break
             }
             const fieldProtects = effectSources(state, pid).some((source) =>

@@ -342,6 +342,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             player.tegamoto.push(cardId)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を手元に置いた。`)
             return
+        case "tegamotoFaceDown":
+            // 相手には中身を見せないので、ログにもカード名を出さない
+            player.tegamotoFaceDown.push(cardId)
+            log(state, `${player.name}は${sourceName}の効果で、1枚を裏向きで手元に置いた。`)
+            return
         case "fieldMagic":
             placeDetachedMagicOnField(state, owner, cardId)
             return

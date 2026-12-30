@@ -270,8 +270,8 @@ function applyTimedCopies(state: GameState): void {
 }
 
 // pid にこのターンの間の制約を掛ける（効果の中の「さらに、このターンの間〜」から書く）
-export function recordPlayerRule(state: GameState, pid: PlayerId, rule: PlayerRuleDef): void {
-    recordTimed(state, { content: [{ type: "playerRule", rule }], target: { kind: "player", pid }, until: "turn", ownerPid: pid })
+export function recordPlayerRule(state: GameState, pid: PlayerId, rule: PlayerRuleDef, until: "turn" | "game" = "turn"): void {
+    recordTimed(state, { content: [{ type: "playerRule", rule }], target: { kind: "player", pid }, until, ownerPid: pid })
 }
 
 // 1体を BP+（このターン／このバトルの間）。ownerPid＝効果を出した側

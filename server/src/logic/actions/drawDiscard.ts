@@ -502,12 +502,12 @@ function tegamotoDiscardable(state: GameState, pid: PlayerId, cardId: string, ef
     return !tegamotoImmuneFor(state, pid, effectOwnerPid, { kind: "card", cardId, faceDown: false }) && (pick === undefined || matchesPick(cardId, pick, undefined, undefined, state, pid))
 }
 
-function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, effectOwnerPid: PlayerId, pick?: CardPick, faceUpOnly?: true): void {
+function discardTegamotoOf(state: GameState, pid: PlayerId, sourceName: string, effectOwnerPid: PlayerId, pick?: CardPick, faceUpOnly?: true, faceDownOnly?: true): void {
     const target = state.players[pid]
     const kept: string[] = []
     const ids: string[] = []
     for (const id of target.tegamoto) {
-        if (!tegamotoDiscardable(state, pid, id, effectOwnerPid, pick)) kept.push(id)
+        if (faceDownOnly === true || !tegamotoDiscardable(state, pid, id, effectOwnerPid, pick)) kept.push(id)
         else ids.push(id)
     }
     const faceDownIds: string[] = []
@@ -541,7 +541,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
     const { state, owner, self, sourceName, chosenOption } = ctx
     const target = state.players[pid]
     if (action.count === "all") {
-        discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly)
+        discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly, action.faceDownOnly)
         return
     }
     const faceDownAllowed = action.pick === undefined && !action.faceUpOnly
@@ -577,7 +577,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
     const count = action.count ?? 1
     const eligibleIndices = target.tegamoto
         .map((id, i) => ({ id, i }))
-        .filter(({ id }) => tegamotoDiscardable(state, pid, id, owner, action.pick))
+        .filter(({ id }) => action.faceDownOnly !== true && tegamotoDiscardable(state, pid, id, owner, action.pick))
     const faceDownEligibleCount =
         faceDownAllowed && !tegamotoImmuneFor(state, pid, owner, { kind: "card", faceDown: true })
             ? target.tegamotoFaceDown.length
@@ -590,7 +590,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
         return
     }
     if (eligibleIndices.length + faceDownEligibleCount <= count) {
-        discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly)
+        discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly, action.faceDownOnly)
         return
     }
     // 相手の裏向きだけなら、相手からは中身が見えず区別しない（Q657）のでランダムに count 枚破棄する（自分なら中身を見て選ぶ）
@@ -789,7 +789,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
         if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest, ctx.self)
-        else if (action.count === "all") discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly)
+        else if (action.count === "all") discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly, action.faceDownOnly)
         else discardTegamotoCount(ctx, action, pid)
     }
 }

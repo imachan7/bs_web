@@ -135,7 +135,7 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
                 if (action.pick === undefined && !action.faceUpOnly && p.tegamotoFaceDown.length > 0 && !faceDownAllowed) return false
             }
             const tegN =
-                p.tegamoto.filter((id) => !tegamotoImmuneFor(state, pid, owner, { kind: "card", cardId: id, faceDown: false }) && (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, state, pid))).length +
+                (action.faceDownOnly === true ? 0 : p.tegamoto.filter((id) => !tegamotoImmuneFor(state, pid, owner, { kind: "card", cardId: id, faceDown: false }) && (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, state, pid))).length) +
                 (faceDownAllowed ? p.tegamotoFaceDown.length : 0)
             return tegN >= (typeof action.count === "number" ? action.count : 1)
         }

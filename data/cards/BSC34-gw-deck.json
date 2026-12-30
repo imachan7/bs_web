@@ -1,0 +1,492 @@
+[
+  {
+    "cardId": "BSC34-002",
+    "name": "古王龍マ・ドゥーラ -人態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」で破棄されたこのカードは、コストを支払わずに召喚できる。\nさらに、この ゲームの間、自分のデッキは相手の「デッキ破棄効果」で破棄されない。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある赤のスピリットカード1枚か、ネクサスカードの「ブラフマー」1枚を手札に戻す。\nそれが系統：「創造」を持つカードのとき、手札に戻すかわりに、召喚できる。",
+    "effects": [
+      {
+        "id": "BSC34-002-e1",
+        "kind": "onMilledFromDeck",
+        "by": "opponentEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true,
+        "thenProtectDeckGame": true,
+        "levels": null
+      },
+      {
+        "id": "BSC34-002-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "トラッシュの赤のスピリットかブラフマーを手札に戻す",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "trash",
+                  "dest": "hand",
+                  "count": 1,
+                  "pick": {
+                    "anyOf": [
+                      {
+                        "cardType": "spirit",
+                        "color": "red"
+                      },
+                      {
+                        "cardType": "nexus",
+                        "nameIncludes": "ブラフマー"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "トラッシュの系統「創造」の赤のスピリットを、コストを支払って召喚する",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "trash",
+                  "dest": "summon",
+                  "count": 1,
+                  "pay": "cost",
+                  "pick": {
+                    "cardType": "spirit",
+                    "color": "red",
+                    "family": "創造"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC34-005",
+    "name": "神蛇王スネフェル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」で破棄されたこのカードは、コストを支払わずに召喚できる。\nさらに、この ゲームの間、相手の「デッキ破棄効果」で自分のデッキは破棄されない。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札/トラッシュにある神話ブレイヴカード1枚を、1コスト支払って召喚できる。\nそうしたとき、相手の手元にあるカード1枚を破棄し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BSC34-005-e1",
+        "kind": "onMilledFromDeck",
+        "by": "opponentEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true,
+        "thenProtectDeckGame": true,
+        "levels": null
+      },
+      {
+        "id": "BSC34-005-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "summon",
+              "count": 1,
+              "declinable": true,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "cardType": "brave",
+                "sagaOnly": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "discard",
+                    "from": "tegamoto",
+                    "side": "opponent",
+                    "count": 1
+                  },
+                  {
+                    "type": "draw",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC34-006",
+    "name": "破壊魔龍ナトゥ・ヴァンガー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手元の裏向きのカード4枚を破棄することで、相手のスピリット/アルティメットのコア1個をボイドに置く。\nLv2『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中のカード1枚を裏向きで手元に置く。\n残ったカードは破棄する。",
+    "effects": [
+      {
+        "id": "BSC34-006-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "tegamoto",
+            "side": "own",
+            "count": 4,
+            "faceDownOnly": true
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "void",
+            "count": 1,
+            "targets": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BSC34-006-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "tegamotoFaceDown",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC34-010",
+    "name": "神華の妖精ナデシコ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "楽族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のエンドステップ』\n自分のフィールドに系統：「楽族」を持つマジックカードがあるとき、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n自分のフィールドにあるマジックカード1枚を疲労させることで、このターンの間、相手のスピリット/アルティメット1体をBP-7000する。\nこの効果でBP0になったとき破壊する。",
+    "effects": [
+      {
+        "id": "BSC34-010-e1",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "uniqueByName": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownFieldMagics": {
+                "family": "楽族"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BSC34-010-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "fieldMagicOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "count": 1,
+                "amount": 7000,
+                "onlyRecordNewlyZero": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "destroy",
+                "bpZeroDestroy": true,
+                "count": 1,
+                "all": true,
+                "filter": {
+                  "lastTarget": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC34-010-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "fieldMagicOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "count": 1,
+                "amount": 7000,
+                "onlyRecordNewlyZero": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "destroy",
+                "bpZeroDestroy": true,
+                "count": 1,
+                "all": true,
+                "filter": {
+                  "lastTarget": true,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        "eventTarget": "ignore"
+      }
+    ]
+  }
+]
