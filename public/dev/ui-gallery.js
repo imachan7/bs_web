@@ -812,6 +812,28 @@ const SCENES = [
     }),
     run: async (c) => { await sleep(300); await checkCardSeats(c) },
   },
+  // 神シンボルを持つブレイヴ（グラン・デーヴァ）の合体分シンボル表示（#2546）。
+  // スピリット合体は紫＋神、色付与なし創界神合体は神＋神で、どちらもシンボルが2つ出ること
+  {
+    id: "godSymbolBrave", name: "16k 神シンボルブレイヴ合体（スピリット／創界神）",
+    board: () => ({
+      me: base({ field: {
+        spirits: [{ cardId: "BS47-019", cores: 1, braves: ["BS48-X07"] }, ...spirits(2)],
+        grandwalkers: [{ cardId: "SD48-X03", cores: 4, braves: ["BS48-X07"] }],
+        nexuses: [],
+      } }), opp: base(),
+    }),
+    run: async (c) => {
+      await sleep(600)
+      for (const id of ["BS47-019", "SD48-X03"]) {
+        const el = [...c.A.querySelectorAll(".card")].find((e) => e.dataset.cardId === id)
+        if (!el) throw new Error(`${id} が場に無い`)
+        const n = el.querySelectorAll(".symbols .sym-icon").length
+        c.notes.push(`${id} のシンボル表示: ${n}（2になるはず）`)
+        if (n !== 2) throw new Error(`${id} のシンボル表示が ${n}`)
+      }
+    },
+  },
   {
     id: "braveRow", name: "16c 合体スピリットが並ぶ（1枚／2枚・立ち／疲労）",
     board: () => {
