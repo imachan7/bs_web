@@ -948,9 +948,9 @@ export function canGodKourinPay(
     return godKourinSourceGrandwalkers(board, pid, nexusNameContains).length > 0 && godKourinDestSpirits(board, pid, kourinCardId, coreTo).length > 0
 }
 
-// 【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
+// 【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）、または期間つきで【煌臨中】として扱う間（Q7906）
 export function instIsKourin(inst: CardInstance): boolean {
-    return (inst.kourinOrigins?.length ?? 0) > 0
+    return (inst.kourinOrigins?.length ?? 0) > 0 || inst.timedCountsAsKourin === true
 }
 
 // 重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）。

@@ -305,3 +305,35 @@ export function collectNormalBattleOpponentLeftTriggers(
         }
     }
 }
+
+export type CapturedBlockerGone = { blockerPid: PlayerId; blockerInstanceId: string; items: CollectedTrigger[] }
+
+// ブロックした相手のスピリット/アルティメットが消滅/破壊される確定直前に、アタッカーが持つ onBlockerGone（BS50-010【激突X】等）を捕捉する。
+// 同じ BP で相打ちになった場合でも、確定前に捕捉した効果を引数で運ぶことで失わずに解決できる（Q7903）。
+// 確定後にブロックした側がフィールドに残っていたら（復活など）発火させない（finishDestroyBatch の collectLeftByOwnCause と同じ時点）
+export function captureBlockerGoneTriggers(
+    state: GameState,
+    candidates: readonly { pid: PlayerId; inst: CardInstance }[],
+): CapturedBlockerGone[] {
+    const battle = state.battle
+    if (!battle) return []
+    const { attackerPid, defenderPid } = battleSides(state)
+    if (attackerPid === defenderPid) return []
+    const attacker = findBattler(state.players[attackerPid], battle.attackerInstanceId)
+    if (!attacker) return []
+    const captured: CapturedBlockerGone[] = []
+    for (const { pid, inst } of candidates) {
+        if (pid !== defenderPid) continue
+        if (inst.waiting?.kind !== "destroy" && inst.waiting?.kind !== "vanish") continue
+        if (getCard(inst.cardId).type === "nexus") continue
+        const isBlocker =
+            battle.blockerInstanceId === inst.instanceId ||
+            battle.coBlockerInstanceId === inst.instanceId ||
+            battle.directedOpponents?.includes(inst.instanceId) === true
+        if (!isBlocker) continue
+        const items: CollectedTrigger[] = []
+        fireTrigger(state, attackerPid, attacker, "onBlockerGone", "attacker", undefined, undefined, undefined, undefined, undefined, items, undefined, undefined, inst.instanceId)
+        if (items.length > 0) captured.push({ blockerPid: pid, blockerInstanceId: inst.instanceId, items })
+    }
+    return captured
+}
