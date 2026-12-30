@@ -1,6 +1,6 @@
 // 疲労・回復系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
-import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
+import { boardResistanceAgainst, hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
@@ -487,7 +487,7 @@ function exhaustAllTargets(ctx: ActionCtx, action: ExhaustNum): void {
         for (const s of fieldCandidates(state.players[pid], filter)) {
             if (s.isRested) continue
             if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
-            if (isResisted(state, pid, s, attemptOf(ctx, "exhaust", "area", pierceOpt))) continue
+            if (boardResistanceAgainst(state, pid, s, attemptOf(ctx, "exhaust", "area", pierceOpt)) !== null) continue
             list.push({ pid, inst: s, instanceId: s.instanceId })
         }
     }
@@ -787,7 +787,7 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
         for (const s of fieldCandidates(state.players[opp], filter)) {
             if (s.heavyRested) continue
             if (!matchesTarget(state, opp, s, filter, self?.instanceId)) continue
-            if (isResisted(state, opp, s, attemptOf(ctx, "exhaust", "area", extraAttempt))) continue
+            if (boardResistanceAgainst(state, opp, s, attemptOf(ctx, "exhaust", "area", extraAttempt)) !== null) continue
             list.push({ pid: opp, inst: s, instanceId: s.instanceId })
         }
         const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area", extraAttempt))

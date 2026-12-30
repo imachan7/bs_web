@@ -135,6 +135,7 @@ export function matchesTarget(
     selfInstanceId?: string,
 ): boolean {
     if (!filter) return true
+    if (filter.excludeInstanceIds?.includes(inst.instanceId)) return false
     if (!filterKinds(filter, ownerPid).includes(instKind(inst) === "ultimate" ? "ultimate" : "spirit")) return false
     if (filter.maxBp !== undefined) {
         const limit = resolveBpBound(board, filter.maxBp, selfInstanceId)

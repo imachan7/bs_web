@@ -165,7 +165,7 @@ console.log("=== 2. F51-6 & BS51-019-e2: 手札3枚以下で回復＆シンボ�
     handleAction(s4, "p1", { type: "attack", instanceId: me4.instanceId })
     assert(instanceSymbolCount(me4) === 0, "前提: 入れ替わり前はシンボル0")
     resolveAction(s4, "p1", me4, { type: "timedEffect", duration: "turn", target: "self", content: [{ type: "bp", amount: 2000 }] })
-    swapCardWithFieldSpirit(s4, "p1", PURPLE_SPIRIT, me4, "keep", "hand")
+    swapCardWithFieldSpirit(s4, "p1", PURPLE_SPIRIT, me4, "keep", "hand", "hand")
     assert(me4.cardId === PURPLE_SPIRIT, "入れ替わりで cardId が差し替わった")
     assert(instanceSymbolCount(me4) === 1, `F51-6: 入れ替わりで endsOnCardSwap のシンボル0が解除された（実際=${instanceSymbolCount(me4)}）`)
     assert(effectiveBp(s4, "p1", me4) === 6000, `F51-6: 印の無いターン中BP+2000は残る（4000+2000=6000、実際=${effectiveBp(s4, "p1", me4)}）`)
@@ -183,7 +183,7 @@ console.log("=== 3. BS51-072: アタック時2枚破棄＆シンボル0（e1）�
     assert(instanceSymbolCount(me) === 0, "072-e1: シンボル0になった")
     assert(me.cores === 3, `072-e2: Lv2でコア+1（2→3、実際=${me.cores}）`)
     // 入れ替わりでシンボル0解除
-    swapCardWithFieldSpirit(s1, "p1", PURPLE_SPIRIT, me, "keep", "hand")
+    swapCardWithFieldSpirit(s1, "p1", PURPLE_SPIRIT, me, "keep", "hand", "hand")
     assert(instanceSymbolCount(me) === 1, "072-e1: 入れ替わりでシンボル0解除")
 
     // 動かない（Lv1）：e1は動くが e2（Lv2-3）は動かない

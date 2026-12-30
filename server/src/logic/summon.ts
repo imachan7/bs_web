@@ -769,6 +769,7 @@ export function summonFreeFromHandIndex(
         keywordResolvedRecord?: KeywordResolvedRecord // 【進化】【超進化】等の解決完了記録（keywordResolved.ts）
         byEffectActorPid?: PlayerId // 召喚効果の持ち主（相手の効果で自分のカードが召喚される場合。省略時は持ち主本人）
         ignoreSummonCondition?: true // 召喚条件を無視する（BSC32-026 等）
+        presentedSummonGrants?: import("../types/effectAction").PresentedSummonGrant[] // F0911-27：提示時効果で予約した期間つき効果
     },
 ): void {
     const player = state.players[owner]
@@ -834,6 +835,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.lifeTollChoice !== undefined ? { lifeTollChoice: opts.lifeTollChoice } : {}),
         ...(opts?.extraExcludeTrashIndices !== undefined ? { extraExcludeTrashIndices: opts.extraExcludeTrashIndices } : {}),
         ...(opts?.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: opts.keywordResolvedRecord } : {}),
+        ...(opts?.presentedSummonGrants !== undefined && opts.presentedSummonGrants.length > 0 ? { presentedSummonGrants: opts.presentedSummonGrants } : {}),
     }
     // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：ライフのコアをボイドに置くか確認
     if (askEffectSummonLifeTollChoice(state, owner, card, zone, (lifeTollChoice) => ({ ...resumeBase, lifeTollChoice }), null, opts?.lifeTollChoice) !== "proceed") return
@@ -1045,6 +1047,20 @@ export function summonFreeFromHandIndex(
         attachBrave(state, owner, braveHost, inst, { summoned: true })
     } else {
         placeSummonedOnField(state, owner, inst)
+    }
+    // F0911-27（CB11-002-e2 Q13971・Q13972）：提示時効果で予約した期間つき効果を、召喚された個体に場に出た時点で付ける
+    if (opts?.presentedSummonGrants !== undefined) {
+        for (const grant of opts.presentedSummonGrants) {
+            recordTimed(state, {
+                content: grant.content,
+                target: { kind: "instance", instanceId: inst.instanceId },
+                until: grant.duration,
+                ownerPid: owner,
+                ...(grant.whileCondition !== undefined ? { whileCondition: grant.whileCondition } : {}),
+                ...(grant.endsOnCardSwap ? { endsOnCardSwap: true as const } : {}),
+                ...(grant.sourceCardId !== undefined ? { sourceCardId: grant.sourceCardId } : {}),
+            })
+        }
     }
     const braveNote =
         braveHost !== undefined ? `${getCard(braveHost.cardId).name}に合体させて` : ""

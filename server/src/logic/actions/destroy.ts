@@ -159,6 +159,9 @@ export function enemyDestroyCandidatesForPay(
     if (action.filter?.maxBpPer && filter.maxBp !== undefined) {
         filter.maxBp += action.filter.maxBpPer.amount * countEffectCounter(state, owner, srcInst ?? null, action.filter.maxBpPer.counter, srcType)
     }
+    if (action.filter?.maxCoresPer && filter.maxCores !== undefined) {
+        filter.maxCores += action.filter.maxCoresPer.amount * countEffectCounter(state, owner, srcInst ?? null, action.filter.maxCoresPer.counter, srcType)
+    }
     if (action.filter?.sameLevelAsSource) {
         const src = selfInstanceId ? [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].find((s) => s.instanceId === selfInstanceId) : undefined
         if (!src) return []
@@ -478,6 +481,78 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         // 勝敗の誘発を敗者の破壊待機の列で解決するので、敗者がまだ場にいる（#554）
         const matchesFilter = (s: CardInstance) =>
             s.instanceId !== excludedId && !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId)
+        // F0911-5（CB09-018-1・Q13680）：repeatCount / simultaneousRepeatCounter。
+        // 回数ぶん対象を先にすべて選び（同一対象の重複選択可）、重複を除いて1回の同時破壊にまとめる。
+        // 「その効果を受けない」は gatePickedTargets で1体につき1回だけ聞く
+        if (action.repeatCount !== undefined || action.simultaneousRepeatCounter !== undefined) {
+            const totalPicks =
+                action.simultaneousRepeatCounter !== undefined
+                    ? countEffectCounter(state, owner, self, action.simultaneousRepeatCounter, srcType)
+                    : action.repeatCount!
+            if (totalPicks <= 0) {
+                log(state, `${sourceName}の破壊効果：対象がいなかった。`)
+                return
+            }
+            const list = pickEnemyCandidates(state, opp, Infinity, matchesFilter, srcColors, srcType, "other", filter, armorIgnore)
+            let ids = action.picked?.ids
+            if (!ids) {
+                const pickedSoFar = action.pendingTargets ?? []
+                if (action.choosing && targetInstanceId !== undefined) {
+                    const nextPicked = [...pickedSoFar, targetInstanceId]
+                    if (nextPicked.length < totalPicks) {
+                        const { choosing: _c, picked: _p, ...rest } = action
+                        ctx.resolve({ ...rest, pendingTargets: nextPicked })
+                        return
+                    }
+                    ids = [...new Set(nextPicked)]
+                } else if (list.length === 0) {
+                    ids = [...new Set(pickedSoFar)]
+                } else if (state.interactiveTargets && list.length > 1) {
+                    const { choosing: _c, picked: _p, ...rest } = action
+                    suspend(state, {
+                        pid: owner,
+                        kind: "target",
+                        prompt: `${sourceName}の破壊効果：破壊する対象を選んでください（${pickedSoFar.length + 1}/${totalPicks}）`,
+                        candidates: list.map((s) => s.instanceId),
+                        optional: false,
+                        action: { ...rest, choosing: true, pendingTargets: pickedSoFar },
+                        selfInstanceId: self ? self.instanceId : null,
+                    })
+                    return
+                } else {
+                    const sorted = [...list].sort((a, b) => effectiveBp(state, opp, b) - effectiveBp(state, opp, a))
+                    const autoPicked = [...pickedSoFar]
+                    for (const s of sorted) {
+                        if (autoPicked.length >= totalPicks) break
+                        if (!autoPicked.includes(s.instanceId)) autoPicked.push(s.instanceId)
+                    }
+                    while (autoPicked.length < totalPicks) autoPicked.push(sorted[0]!.instanceId)
+                    ids = [...new Set(autoPicked)]
+                }
+            }
+            const passed = gatePickedTargets(
+                ctx,
+                action,
+                ids,
+                list.map((s) => s.instanceId),
+                (id) => findSpiritAny(state, id) ?? undefined,
+                attemptOf(ctx, "destroy", "targeted", extraAttempt),
+                (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+            )
+            if (passed === null) return
+            if (passed.length === 0) {
+                log(state, `${sourceName}の破壊効果：対象がいなかった。`)
+                return
+            }
+            const redirectedTo = action.picked?.redirectedTo
+            destroyTargetsBatch(state, owner, passed.map((instanceId) => ({ pid: findSpiritAny(state, instanceId)!.pid, instanceId, ...(redirectedTo === instanceId ? { context: { ...destroyContext, byKagemushaEffect: true } } : {}) })), destroyContext, {
+                ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
+                ...millPerDestroyedAfter(ctx, action.millPerDestroyed),
+                ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
+                ...(self ? { selfInstanceId: self.instanceId } : {}),
+            })
+            return
+        }
         if (action.eventTargetOnly && targetInstanceId === undefined) {
             log(state, `${sourceName}の破壊効果：対象がいなかった。`)
             return
@@ -677,7 +752,7 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
             .filter(
                 (s) =>
                     matchesTarget(state, opp, s, areaFilter, self?.instanceId) &&
-                    !isResisted(state, opp, s, attemptOf(ctx, "destroy", "area", extraAttempt)),
+                    boardResistanceAgainst(state, opp, s, attemptOf(ctx, "destroy", "area", extraAttempt)) === null,
             )
             .map((s) => ({ pid: opp, inst: s }))
         // anySide 指定時は自分側も対象に含める（装甲・マジック効果耐性は既存のanySide系アクションと
@@ -687,7 +762,7 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
                   .filter(
                       (s) =>
                           matchesTarget(state, owner, s, areaFilter, self?.instanceId) &&
-                          !isResisted(state, owner, s, attemptOf(ctx, "destroy", "area", extraAttempt)),
+                          boardResistanceAgainst(state, owner, s, attemptOf(ctx, "destroy", "area", extraAttempt)) === null,
                   )
                   .map((s) => ({ pid: owner, inst: s }))
             : []
@@ -730,6 +805,16 @@ function destroyKeepOneTargets(
         log(state, `${sourceName}：BP参照元がいなかった。`)
         return
     }
+    const keepPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self) : undefined)
+    const extraAttempt = pierceExtraAttempt(keepPierce)
+    // settleList の「払って受けない」確認からの再入時はすでに doomed が決まっている
+    if (action.picked !== undefined && action.picked.settled !== true) {
+        const doomed = list.filter((t) => action.picked!.ids.includes(t.instanceId))
+        const settled = settleList(ctx, action, doomed, attemptOf(ctx, "destroy", "area", extraAttempt))
+        if (settled === null) return
+        destroyTargetList(ctx, settled, action)
+        return
+    }
     const candidates = list
         .map((t) => findSpiritAny(state, t.instanceId)?.inst)
         .filter((inst): inst is CardInstance => inst !== undefined && !isTrashWaiting(inst))
@@ -761,8 +846,6 @@ function destroyKeepOneTargets(
     }
     const candidateIds = new Set(candidates.map((c) => c.instanceId))
     const doomed = list.filter((t) => t.instanceId !== keptId && candidateIds.has(t.instanceId))
-    const keepPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self) : undefined)
-    const extraAttempt = pierceExtraAttempt(keepPierce)
     const settled = settleList(ctx, action, doomed, attemptOf(ctx, "destroy", "area", extraAttempt))
     if (settled === null) return
     destroyTargetList(ctx, settled, action)
@@ -1658,7 +1741,7 @@ const resolveFushiSummonHandler: ActionHandler<"resolveFushiSummon"> = (ctx, act
 
 // 同じ列の手札の「〜のとき召喚できる」1枚分。置き場からカードIDで引き直す
 const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ctx, action) => {
-    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.pay, action.then, action.thenTargetInstanceId, action.zone, action.destroyBraveInstanceId, action.trashCardId, action.returnOpponentSpiritAsCost, action.oncePerTurnByName, action.summonedBy, action.ignoreSummonCondition, action.onceEffectId)
+    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.pay, action.then, action.thenTargetInstanceId, action.zone, action.destroyBraveInstanceId, action.trashCardId, action.returnOpponentSpiritAsCost, action.oncePerTurnByName, action.summonedBy, action.ignoreSummonCondition, action.onceEffectId, action.attackerInstanceId, action.returnAttackerAsCost)
 }
 
 const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFreeSummonInternal"> = (ctx, action) => {
