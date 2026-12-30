@@ -234,6 +234,7 @@ export function matchesTarget(
         if (!wanted.some((k) => spiritHasKeywordOrLabel(board, ownerPid, inst, k))) return false
     }
     if (filter.keywordNameContains !== undefined && !spiritHasKeywordNameContaining(board, ownerPid, inst, filter.keywordNameContains)) return false
+    if (filter.keywordNameExcludes !== undefined && spiritHasKeywordNameContaining(board, ownerPid, inst, filter.keywordNameExcludes)) return false
     // 配列の keyword との組み合わせは不一致扱い
     if (filter.keywordCount !== undefined && (typeof filter.keyword !== "string" || staticKeywordCount(inst, filter.keyword) !== filter.keywordCount)) return false
     // keyword の否定（BS07剣王獣ビャク・ガロウLv2＝【転召】を持たない相手）

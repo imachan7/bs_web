@@ -243,7 +243,9 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
     // サーバーと同じ activeFlashSummonFromTrash で支払い方式を決める（CB04-034 reserveOnly／CB10-067 normal／BSC20-006 soulCore）
     const flashTrash = activeFlashSummonFromTrash(view, view.you, cardId)
     const reserveOnlyTrash = flashTrash?.payRequirement === "reserveOnly"
-    const normalPayTrash = flashTrash?.payRequirement === "normal"
+    const normalPayTrash =
+        flashTrash?.payRequirement === "normal" ||
+        (view.isFlashTiming && card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "normal"))
     // 手札の破棄で払う召喚（SD41-002）：支払いの欄を開く前に、破棄する手札を選ぶ（手札から出すときと同じ選び方）
     const discardPlan = summonExtraDiscardPlan(view, card, null, isFreeFlashTrash)
     if (discardPlan !== null && extraDiscard === undefined && discardPlan.eligible.length > discardPlan.count) {

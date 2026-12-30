@@ -38,7 +38,7 @@ import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
@@ -691,7 +691,7 @@ export function validateSummonCores(state: GameState, pid: PlayerId, card: CardD
     if (cores === undefined) return null
     const min = summonMinCores(state, pid, card)
     if (!Number.isInteger(cores) || cores < min) return `置くコアは${min}個以上の整数で指定してください`
-    if (cores > 0 && !nexusKindRules(card.cardId).coresMovable) return `${card.name}は、配置するときにコアを置けません`
+    if (cores > 0 && cardCoreIntakeSelfOnly(card.cardId)) return `${card.name}は、配置するときにコアを置けません`
     return null
 }
 
@@ -700,7 +700,7 @@ export function validateSummonLevel(card: CardData, level?: number): string | nu
     if (!Number.isInteger(level) || level < 1) return "レベルの指定が不正です"
     const cores = coresForLevel(card, level)
     if (cores === null) return `${card.name}にLv${level}はありません`
-    if (cores > 0 && !nexusKindRules(card.cardId).coresMovable) return `${card.name}は、配置するときにコアを置けません`
+    if (cores > 0 && cardCoreIntakeSelfOnly(card.cardId)) return `${card.name}は、配置するときにコアを置けません`
     return null
 }
 
@@ -729,6 +729,7 @@ export function validateSetNexus(
     const placeError = validateSummonLevel(card, level) ?? validateSummonCores(state, pid, card, cores)
     if (placeError) return placeError
     const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
+    if (maintain > 0 && cardCoreIntakeSelfOnly(card.cardId)) return `${card.name}は、配置するときにコアを置けません` // Q23821: Lv1コスト増等で1個以上要る配置は不可
     // BS42-095 トランプオブパイレーツ：リザーブのコア1個をトラッシュに置くことでコストを支払わずに配置
     if (reserveOneCorePay === true) {
         if (!canPayNexusCostByReserveOneCore(state, pid)) return "リザーブのコア1個でコストを支払わずに配置できる効果がありません"

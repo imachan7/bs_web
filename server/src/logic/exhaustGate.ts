@@ -6,6 +6,7 @@
 // 盤面のみで完結する判定（spiritExhaustDenial・exhaustBoardResistance・型）は shared/rules/exhaustGate.ts に置き、
 // 画面・サーバーで同じものを使う。ここではネクサス固有の判定（canExhaustNexus・バースト）だけを足す
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
+import { pierces } from "../../../shared/rules/pierce"
 import { boardResistanceAgainst, hasNexusEffectImmunity } from "../../../shared/rules/resistance"
 import {
     exhaustBoardResistance,
@@ -30,7 +31,8 @@ export function exhaustDenial(state: GameState, a: ExhaustAttempt): string | nul
     if (state.players[a.ownerPid].field.nexuses.includes(a.target)) {
         if (
             a.cause.kind === "effect" &&
-            (hasNexusEffectImmunity(state, actorPid, sourceType, a.cause.source.extraSourceTypes, state.currentEffectSource?.burst) ||
+            ((!pierces(a.cause.source.pierce ?? undefined, null) &&
+                hasNexusEffectImmunity(state, actorPid, sourceType, a.cause.source.extraSourceTypes, state.currentEffectSource?.burst)) ||
                 boardResistanceAgainst(state, a.ownerPid, a.target, {
                     op: "other",
                     scope: "area",
@@ -38,6 +40,7 @@ export function exhaustDenial(state: GameState, a: ExhaustAttempt): string | nul
                     ...(sourceType !== undefined ? { sourceType } : {}),
                     ...(a.cause.source.extraSourceTypes !== undefined ? { extraSourceTypes: a.cause.source.extraSourceTypes } : {}),
                     ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                    ...(a.cause.source.pierce != null ? { pierce: a.cause.source.pierce } : {}),
                 }) !== null)
         ) {
             return "効果を受けない状態"

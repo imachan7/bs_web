@@ -595,7 +595,7 @@ export function stepAnyDeckOpenToHand(
         const card = getCard(item.cardId)
         zonePlayer.hand.push(item.cardId)
         recordEffectHandGain(state, item.pid, 1)
-        if (isFromRevealed) recordRevealedAddedToHand(state, true)
+        if (isFromRevealed) recordRevealedAddedToHand(state, "other") // オープンされたカード自身の効果（B35-1）
         notifyHandGained(state, item.pid, 1, owner)
         log(state, `${zonePlayer.name}はオープンされた${card.name}を手札に加えた。`)
         added.push({ pid: item.pid, cardId: item.cardId })

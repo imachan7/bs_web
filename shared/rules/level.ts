@@ -257,6 +257,12 @@ export function isBurstSetImmune(
     if (found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) return false
     if (found.ownDeckAtLeast !== undefined && deckCountOf(board.players[holderPid]) < found.ownDeckAtLeast) return false
     if (found.auraCondition !== undefined && !checkAuraCondition(board, holderPid, found.auraCondition)) return false
+    if (
+        found.ownSpiritNameIncludes !== undefined &&
+        !board.players[holderPid].field.spirits.some((s) => found.ownSpiritNameIncludes!.some((sub) => cardNameContains(s, sub)))
+    ) {
+        return false
+    }
     noteCoverage(found, "burstSetImmunity")
     return true
 }
@@ -313,6 +319,13 @@ export function instHasNoEffectsExceptAccel(inst: CardInstance): boolean {
 // EffectModules.fireTrigger の4か所。片方だけを直接見ると、もう一方の軸が無言ですり抜ける）
 export function instEffectsSuppressed(inst: CardInstance): boolean {
     return inst.effectsDisabledContinuous === true || inst.timedEffectsDisabled === true || inst.negatedDuringAction === true || inst.asSpiritThisTurn !== undefined
+}
+
+// 「この効果は無効にされない」（unnegatable: true）は効果無効化に対してだけ残る。
+// 変身（asSpiritThisTurn）は無効化ではないので残さない（P16-16-1・CB12-028 Q23822）
+export function effectSurvivesSuppression(inst: CardInstance, effect: { unnegatable?: true }): boolean {
+    if (!instEffectsSuppressed(inst)) return true
+    return inst.asSpiritThisTurn === undefined && effect.unnegatable === true
 }
 
 // この個体が「誘発・起動・Uトリガーだけを発揮しない」状態か（TimedContent effectsDisabled の exceptContinuous：BS28-082）。
