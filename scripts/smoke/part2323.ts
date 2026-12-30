@@ -3,6 +3,7 @@ import { assert, getCard, giveTimed, handleAction, putOnField, refreshLevelAsOve
 import type { CardInstance, GameState } from "./helpers"
 import { canAwaken, flashUseDenial } from "../../shared/rules"
 import { flashUseTaxDue } from "../../shared/rules/flashUseTax"
+import { checkHandFlashTimingError } from "../../shared/magicTiming"
 import { FLASH_ACTIONS, AWAKEN, ACTIVATED, DRAW, VAN, attackToFlash, game } from "./flashActions"
 
 const KABUTO = "CB09-X01"
@@ -143,6 +144,46 @@ console.log("=== 5. 創界神ネクサスのコアでは払えない（Q13790）
     drain(s)
     god.cores = 5
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) !== null && god.cores === 5, "創界神のコアは使えない")
+    assert(checkHandFlashTimingError(s, "p1") !== null, "手札のカードのボタンも出ない")
+    s.players.p1.reserve = 10
+    s.interactiveTargets = true
+    assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "宣言")
+    assert(handleAction(s, "p1", { type: "resolveChoice", option: "支払う", paySources: [{ instanceId: god.instanceId, count: 3 }] }) !== null && god.cores === 5, "指定しても創界神からは払えない")
+}
+
+console.log("=== 6. CB09-X01：【チェンジ】で破壊して入れ替わり、そのまま代価が掛かる（Q13791）。ブロックされない ===")
+{
+    const s = game("change")
+    const a = putOnField(s, "p1", "BS01-X01", 3)
+    const foe = putOnField(s, "p2", VAN, 1)
+    const rest = putOnField(s, "p2", VAN, 1)
+    s.players.p1.hand = [KABUTO]
+    assert(getCard("BS01-X01").cost >= 5 && getCard("BS01-X01").colors.join() === "red", "入れ替え元")
+    attackToFlash(s, a)
+    assert(handleAction(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: `${KABUTO}-e1` }) === null, "チェンジ")
+    const kabuto = s.players.p1.field.spirits.find((x) => x.cardId === KABUTO)
+    assert(kabuto !== undefined && s.players.p2.field.spirits.length === 1, "1体破壊して入れ替わった")
+    assert(flashUseTaxDue(s, "p2")?.cores === 3, "相手は3コスト余分に払う")
+    while (s.isFlashTiming) assert(handleAction(s, s.priorityPlayer, { type: "pass" }) === null, "パス")
+    const blocker = s.players.p2.field.spirits.find((x) => x === foe || x === rest)!
+    assert(handleAction(s, "p2", { type: "block", instanceId: blocker.instanceId }) !== null, "ブロックされない")
+}
+
+console.log("=== 7. CB10-009：相手による自分のスピリット破壊後バースト（2枚ドローして召喚） ===")
+{
+    const s = game("burst")
+    s.players.p1.burst = GATACK
+    s.players.p1.burstSet = true
+    s.players.p1.hand = []
+    const victim = putOnField(s, "p1", VAN, 1)
+    s.turnPlayer = "p2"
+    s.priorityPlayer = "p2"
+    s.phase = "attack"
+    const big = putOnField(s, "p2", KABUTO, 5)
+    assert(handleAction(s, "p2", { type: "attack", instanceId: big.instanceId }) === null, "p2 のアタック")
+    s.battle && ((s.battle as { blockerInstanceId: string | null }).blockerInstanceId = victim.instanceId)
+    while (s.isFlashTiming && !s.pendingChoice) assert(handleAction(s, s.priorityPlayer, { type: "pass" }) === null, "パス")
+    assert(s.players.p1.hand.length === 2 && s.players.p1.field.spirits.some((x) => x.cardId === GATACK), "2枚引いて召喚した")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2323）")
