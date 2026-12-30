@@ -1056,6 +1056,45 @@ export function fireBurstOnEvent(
     }
 }
 
+// F1012-34（CB12-X01・Q14088）：相手のアタックステップ開始時、開始時効果を1つも解決しないうちに
+// セット中バーストの alsoOnOpponentAttackStepStart を確認し、宣言を取る（適用は開始時効果の後の applyDeclaredBursts）。
+// 条件に合うバーストが無ければ何もせず戻る
+export function fireOpponentAttackStepStartBurst(state: GameState): void {
+    const holderPid = opponentOf(state.turnPlayer)
+    const holder = state.players[holderPid]
+    const burstCardId = holder.burst
+    if (burstCardId === null) return
+    if (state.declaredBursts?.some((d) => d.pid === holderPid && d.cardId === burstCardId)) return
+    const effect = getCard(burstCardId).effects.find(
+        (be): be is Extract<EffectDef, { kind: "burst" }> =>
+            be.kind === "burst" && be.alsoOnOpponentAttackStepStart !== undefined,
+    )
+    if (!effect || effect.alsoOnOpponentAttackStepStart === undefined) return
+    // スピリットだけを数え、アルティメットは数えない（Q14088）
+    const oppSpirits = battlers(state.players[state.turnPlayer]).filter((inst) => instKind(inst) === "spirit").length
+    if (oppSpirits < effect.alsoOnOpponentAttackStepStart.opponentSpiritsAtLeast) return
+    if (burstActivationBlocked(state, holderPid, burstCardId, "set", effect.event)) return
+    const record = burstRecord(
+        state,
+        holderPid,
+        burstCardId,
+        effect,
+        effect.event,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        "set",
+    )
+    noteCoverage(effect, "burst")
+    if (state.interactiveTargets) {
+        confirmBurstActivation(state, holderPid, burstCardId, record, [])
+        return
+    }
+    if (negateBurstActivation(state, holderPid, burstCardId, { kind: "card", origin: "set", ignoreCondition: true })) return
+    declareBurst(state, record)
+}
+
 // セット済みのバーストがこの出来事で発動できるか（確認・宣言をしない判定だけ。
 // fireBurstOnEvent と同じ照合を、宣言の副作用なしで読む）
 function setBurstCandidate(state: GameState, check: EventBurstCheck): boolean {

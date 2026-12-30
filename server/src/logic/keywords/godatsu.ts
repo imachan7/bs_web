@@ -212,7 +212,7 @@ const godatsuHandler: ActionHandler<"godatsu"> = (ctx) => {
     recordMoved(state, [cardId])
     log(state, `${sourceName}の【強奪】：${oppPlayer.name}の手札「${getCard(cardId).name}」を破棄した。`)
     queueHandReduced(state, opp, 1)
-    notifyHandDiscardedByEffect(state, opp, [cardId], self?.instanceId)
+    notifyHandDiscardedByEffect(state, opp, [cardId], owner, self?.instanceId)
     proceedToCast(state, owner, self, cardId, allowAccel)
 }
 
@@ -234,7 +234,7 @@ const godatsuResumeHandler: ActionHandler<"godatsuResume"> = (ctx, action) => {
         recordMoved(state, [cardId])
         log(state, `${sourceName}の【強奪】：${oppPlayer.name}の手札「${getCard(cardId).name}」を破棄した。`)
         queueHandReduced(state, opp, 1)
-        notifyHandDiscardedByEffect(state, opp, [cardId], self?.instanceId)
+        notifyHandDiscardedByEffect(state, opp, [cardId], owner, self?.instanceId)
         proceedToCast(state, owner, self, cardId, allowAccel)
         return
     }

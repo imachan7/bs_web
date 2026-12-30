@@ -229,6 +229,7 @@ export type EffectDefTrigger =
           ignoreOpponentActivationBan?: true // セットしているこのバーストは相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
           alsoOnWhileSetImmune?: ("opponentAttacked")[] // 自身の burstSetImmunity が相手の効果に対して有効な間、追加のバースト条件でも発動できる（F1012-12・CB10-030・Q13880）。条件は burstSetImmunity 側にだけ書く
           alsoOnOwnAttack?: { subjectFilter: ResolvedTargetFilter } // セットしているこのカードは、subjectFilter に合う自分のスピリットがアタックしたときバースト条件を無視して発動できる（CB10-009-1・Q13829）
+          alsoOnOpponentAttackStepStart?: { opponentSpiritsAtLeast: number } // セットしているこのカードは、相手のアタックステップ開始時に相手のスピリットが指定体数以上いれば、バースト条件を無視して発動できる（F1012-34・CB12-X01・Q14088）
       }
     | {
           id: string
@@ -353,6 +354,7 @@ export type EffectDefTrigger =
           millSourceOnAttackOnly?: true // event:"opponentDeckMilled" 限定。破棄を起こした効果が『このスピリットのアタック時』（【粉砕】を含む）のときだけ発火（BS31-X06-2）
           milledPick?: CardPick // event:"opponentDeckMilled" 限定。その破棄でトラッシュに置かれたカードの中に pick に合うカードが1枚以上あるときだけ発火（BS31-068-2 / BS31-096-2）
           discardedPick?: CardPick // event:"ownHandDiscardedByEffect" 限定。その破棄でトラッシュに置かれた手札のカードの中に pick に合うカードが1枚以上あるときだけ発火（BS43-064-2。milledPick と同型）
+          lostPick?: CardPick // event:"ownHandOrTegamotoLostByOpponentEffect" 限定。破棄/除外された手札・手元カードのうち pick に合う枚数を数え、1枚以上あれば発火（repeatPerCount 時は一致枚数ぶん繰り返す。G50-11・BS50-044）
           ignoreEventTarget?: true // resolveActionにtargetInstanceIdを渡さない
           selfMode?: "source" // self にイベント対象でなく発生源インスタンス自身を渡す
           bpReachedAt?: number // ownSpiritBpReached 限定。前回BP < この値 <= 今回BP のときだけ

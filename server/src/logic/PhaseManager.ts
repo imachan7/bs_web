@@ -16,7 +16,7 @@ import { ownAllBattlersNameIncludes } from "../../../shared/rules/level"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { emitReservedNotice } from "./effectNotice"
-import { applyDeclaredBursts } from "./keywords/burst"
+import { applyDeclaredBursts, fireOpponentAttackStepStartBurst } from "./keywords/burst"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { activeConstraints, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
 import { runCoreStepGainOrReplace, tryRepeatCoreStep } from "./coreStepControl"
@@ -934,6 +934,17 @@ export function toAttackPhase(state: GameState): void {
     log(state, `${state.players[state.turnPlayer].name}はアタックステップに移行した。`)
     // 器BJ：アタックステップ開始時に、対象のネクサスをスピリットとして扱う（BS13-048古代戦艦アルゴ・ゴレムLv2）
     applyAttackStepNexusAsSpirit(state)
+    // F1012-34（CB12-X01・Q14088）：開始時効果を1つも解決する前に、相手のアタックステップ開始時バーストの宣言を聞く
+    fireOpponentAttackStepStartBurst(state)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: state.turnPlayer, action: { type: "attackStepStartAfterBurst" } }])
+        return
+    }
+    finishAttackStepStart(state)
+}
+
+export function finishAttackStepStart(state: GameState): void {
     fireStepTriggers(state, "attack")
     if (state.winner) return
     if (state.pendingChoice) {

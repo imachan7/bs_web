@@ -10,7 +10,7 @@ import { tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../../shar
 import type { CardType, Color, GameState, PlayerId } from "../../type"
 import type { HandFreeSummonInfo } from "../../types/choice"
 import { canPayHandSummon, continueZoneFreeSummonCandidates, handSummonMinMaintain } from "../handFreeSummon"
-import { notifyHandGained } from "../fieldEventTriggers"
+import { notifyHandGained, notifyHandOrTegamotoLostByOpponentEffect } from "../fieldEventTriggers"
 import { getCard, log } from "../GameState"
 import { handGainDenial, pushHandAndRecord } from "../handGate"
 import { notifyCardsPutToTrashByEffect } from "./putToTrash"
@@ -148,6 +148,10 @@ export function commitTegamotoDiscardOrExclude(
         } else {
             player.excludedCards.push(...toDest)
         }
+    }
+    const lost = [...toDest, ...offers]
+    if (declined !== true && effectOwnerPid !== holderPid && lost.length > 0) {
+        notifyHandOrTegamotoLostByOpponentEffect(state, holderPid, lost)
     }
     if (offers.length === 0) return { committed: toDest, returnedToHand }
     // 呼び元は取り出した後なので、確認のあいだは裏向きの手元に戻して召喚の置き場にする
