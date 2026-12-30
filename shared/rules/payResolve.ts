@@ -1235,6 +1235,7 @@ export function canPayResolveShared(
                 })
                 if (!anyPositive) return false
             }
+            if (action.grandwalkerTarget !== undefined) return matchingGrandwalkers(board, owner, action.grandwalkerTarget, self).length > 0
             if (action.target === "self" || action.target === "braveHost") return self !== null
             if (action.target === "lastBuffed" || action.target === "lastTargets" || action.target === "nextAttack") return false
             if (action.target === "event") return ctx?.eventTarget !== undefined ? findBattlerOnBoard(board, ctx.eventTarget) !== null : true
