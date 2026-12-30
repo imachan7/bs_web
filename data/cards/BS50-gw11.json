@@ -1,0 +1,429 @@
+[
+  {
+    "cardId": "BS50-051",
+    "name": "吹雪ガール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "天渡",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のカード名：「創界神ツクヨミ」の効果でデッキからトラッシュに置かれたこのカードは、コストを支払わずに召喚できる。\nこのカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのターンの間、相手のスピリット1体をBP-3000する。\n効果の記述を持たない自分のスピリットがいるとき、この効果でBP0になったスピリットを破壊する。\nこの効果発揮後、このカードをトラッシュに置かずに、コストを支払わずに召喚できる。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS50-051-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardName": "創界神ツクヨミ"
+        },
+        "alsoOracle": true,
+        "optional": true,
+        "then": "summonThis",
+        "pay": "free"
+      },
+      {
+        "id": "BS50-051-e2",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "BS50-051-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "oncePerTurnByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownSpirits": {
+                    "vanilla": true
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "bpZeroDestroy": true,
+                "all": true,
+                "filter": {
+                  "lastTarget": true
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "trash",
+              "after": {
+                "kind": "summonInstead",
+                "require": "none"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-061",
+    "name": "カイヤナイト・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "天渡",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドから手札/デッキに戻らない。\nLv1･Lv2\nお互い、効果でライフに[ソウルコア]以外のコアを置けない。\nさらに、お互いのライフは、ターンごとに、創界神ネクサス1つから1しか減らされない。",
+    "effects": [
+      {
+        "id": "BS50-061-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BS50-061-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noNonSoulCoreToLifeByEffect",
+          "side": "both"
+        }
+      },
+      {
+        "id": "BS50-061-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "lifeGuard",
+          "max": 1,
+          "per": "spiritOrNexus",
+          "sourceGrandwalker": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-064",
+    "name": "ゴッドシーカー アクアオーラ・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "god"
+    ],
+    "family": [
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\nターンに1回、自分のデッキを上から4枚オープンできる。\nその中のカード名：「創界神ヘファイストス」1枚と、系統：「天渡」/「化神」を持つ青のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『自分のターン』\n自分の効果でデッキからオープンされた青1色の神話ブレイヴカードを、好きなだけ手札に加える。",
+    "effects": [
+      {
+        "id": "BS50-064-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS50-064-e1",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 4
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 2,
+                "picks": [
+                  {
+                    "name": "創界神ヘファイストス"
+                  },
+                  {
+                    "color": "blue",
+                    "family": [
+                      "天渡",
+                      "化神"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "trash",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS50-064-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS50-064-e1",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 4
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 2,
+                "picks": [
+                  {
+                    "name": "創界神ヘファイストス"
+                  },
+                  {
+                    "color": "blue",
+                    "family": [
+                      "天渡",
+                      "化神"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "trash",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS50-064-e2",
+        "kind": "openedExtraToHand",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "turn": "own"
+        },
+        "opener": "ownEffect",
+        "pick": {
+          "cardType": "brave",
+          "sagaOnly": true,
+          "onlyColor": [
+            "blue"
+          ]
+        },
+        "count": "any"
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-066",
+    "name": "シロイワノハイドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のカード名：「創界神スサノヲ」の効果でデッキからトラッシュに置かれたこのカードは、コストを支払わずに召喚できる。\nLv1･Lv2『自分のアタックステップ』\n系統：「地竜」/「海首」を持つコスト6以上の自分のスピリットがアタックしたとき、このターンの間、自分のカード名：「創界神スサノヲ」すべてをLv2として扱う。",
+    "effects": [
+      {
+        "id": "BS50-066-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardName": "創界神スサノヲ"
+        },
+        "alsoOracle": true,
+        "optional": true,
+        "then": "summonThis",
+        "pay": "free"
+      },
+      {
+        "id": "BS50-066-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "ownOnly": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": [
+            "地竜",
+            "海首"
+          ],
+          "cost": {
+            "min": 6
+          }
+        },
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "all": true,
+          "filter": {
+            "nameIs": "創界神スサノヲ"
+          },
+          "content": [
+            {
+              "type": "level",
+              "set": 2,
+              "nexus": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

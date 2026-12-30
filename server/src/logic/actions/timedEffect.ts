@@ -531,7 +531,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         })
         const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
         const lv = action.content.find((c): c is Extract<Content, { type: "level" }> => c.type === "level")!
-        const whoAll = lv.nexus ? `${who}ネクサスすべて` : filter.kinds?.includes("ultimate") ? `${who}スピリット／アルティメットすべて` : `${who}スピリットすべて`
+        const whoAll = lv.nexus ? (filter.nameIs !== undefined ? `${who}「${filter.nameIs}」すべて` : `${who}ネクサスすべて`) : filter.kinds?.includes("ultimate") ? `${who}スピリット／アルティメットすべて` : `${who}スピリットすべて`
         log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、${whoAll}を${lv.max ? "最高Lv" : lv.min ? "最低Lv" : `Lv${lv.set}`}として扱う。`)
         return
     }
