@@ -624,6 +624,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
 - `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 - `grandwalkerCoreTotal`（fn）：条件に合う創界神ネクサス上のコアの合計（EffectCounter と AuraCounter の grandwalkerCores 軸が共用する）
+- `grandwalkersCondMet`（fn）：「条件に合う創界神ネクサスがある間」（levelAs の condition）。発生源が合体中のブレイヴなら合体先を self にする（checkAuraCondition と同じ…
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
 - `GrandwalkerAbilityEntry`（型）
 - `grandwalkerAbilities`（fn）：この創界神ネクサスが持つ【神技】／【神域】（自身の効果＋合体中の神話ブレイヴの【ネクサス合体中】効果）。
@@ -1086,6 +1087,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `matchesNexusBraveCondition`（fn）：神話ブレイヴが創界神ネクサス host の合体条件（nexusBraveCondition）を満たすか（Q1202・Q1203）。
 - `matchesAnyBraveCondition`（fn）：スピリット・アルティメット・創界神ネクサスのどれに対しても使える合体条件の共通入口（Q1203・Q1212）
 - `ignoresSummonTriggerByCostOnGrandwalker`（fn）：Q1210：創界神ネクサスへ直接合体した神話ブレイヴは、「『このブレイヴの召喚時』効果は発揮しない」を受けない
+- `sagaOnceHost`（fn）：神話ブレイヴが創界神ネクサスに合体しているとき、「ターンに1回」の記録の置き場（Q20715）。
 
 ## shared/rules/selfCostAs.ts
 

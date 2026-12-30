@@ -4,7 +4,7 @@ import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
 import { braveKindRules } from "./braveKind"
 import { matchesGrandwalker } from "./grandwalker"
-import { battlers, matchesBraveCondition } from "./level"
+import { battlers, hostsOf, matchesBraveCondition } from "./level"
 
 // 神話ブレイヴかどうかは種類の表で決める（系統「神話」からは推し量らない。Q29236）
 export function isSagaBrave(cardId: string): boolean {
@@ -73,4 +73,14 @@ export function matchesAnyBraveCondition(
 // Q1210：創界神ネクサスへ直接合体した神話ブレイヴは、「『このブレイヴの召喚時』効果は発揮しない」を受けない
 export function ignoresSummonTriggerByCostOnGrandwalker(board: Board, inst: CardInstance, ownerPid?: PlayerId): boolean {
     return ownerPid !== undefined && card(inst.cardId).type === "brave" && inst.braveCombined === true && isCombinedWithGrandwalker(board.players[ownerPid], inst)
+}
+
+// 神話ブレイヴが創界神ネクサスに合体しているとき、「ターンに1回」の記録の置き場（Q20715）。
+// 同じカード名のブレイヴを同じ創界神ネクサスに2つ合体しても1回に数えるため、合体先の記録も見る。
+// キーは server/src/logic/oncePerTurn.ts の onceNameKey と同じ作り（カード名＋効果 id の -e 以降）
+export function sagaOnceHost(player: BoardPlayer, brave: CardInstance, effectId: string): { host: CardInstance; key: string } | undefined {
+    if (brave.braveCombined !== true) return undefined
+    const host = hostsOf(player, brave).find((h) => isGrandwalkerHost(player, h))
+    if (host === undefined) return undefined
+    return { host, key: card(brave.cardId).name + effectId.slice(effectId.lastIndexOf("-e")) }
 }

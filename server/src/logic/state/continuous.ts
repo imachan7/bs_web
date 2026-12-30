@@ -1,5 +1,5 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
-import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
+import { grandwalkersCondMet, matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { battleSides, isAttacking } from "../../../../shared/rules/battleSides"
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
@@ -34,6 +34,7 @@ import {
     instAllCosts,
     instColors,
     instHasColor,
+    isOnlyColor,
     instHasCost,
     instanceSymbolCount,
     instanceSymbolUnits,
@@ -460,6 +461,8 @@ function levelAsConditionMet(
         return ownColorSymbolsMet(state, pid, source, effect, cond.ownColorSymbolsAtLeast)
     } else if ("selfHasSoulCore" in cond) {
         return entryConditionMet(state, pid, source, cond)
+    } else if ("grandwalkers" in cond) {
+        return grandwalkersCondMet(state, pid, source, cond.grandwalkers)
     } else if ("anyFieldHasColorSpirit" in cond) {
         // 斬竜刀のガイ：自分か相手のどちらかのフィールドに指定色のスピリットがいる間有効
         const color = cond.anyFieldHasColorSpirit
@@ -1862,10 +1865,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     cardId: source.cardId,
                 }
                 if (effect.constraint.target.includes("grandwalker")) {
-                    for (const gw of field.grandwalkers) {
-                        gw.symbolsZeroContinuous = true
-                    }
-                    if (field.grandwalkers.length > 0) noteCoverage(effect, "globalConstraint")
+                    const onlyColor = effect.constraint.grandwalkerOnlyColor
+                    const hit = field.grandwalkers.filter((gw) => onlyColor === undefined || isOnlyColor(instColors(gw), onlyColor))
+                    for (const gw of hit) gw.symbolsZeroContinuous = true
+                    if (hit.length > 0) noteCoverage(effect, "globalConstraint")
                 }
                 if (effect.constraint.target.includes("nexus")) {
                     for (const nx of normalNexuses) {

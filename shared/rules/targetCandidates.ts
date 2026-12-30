@@ -4,7 +4,7 @@
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
 // コストを払って防ぐ耐性（円卓）は probing では防がない。迷彩は払えなければ候補から外れるので、
 // autoPayPlan で払えるかだけを見る（払う副作用はサーバーの適用点だけ）。
-import { matchingGrandwalkers, nexusInstances, nexusKindRules } from "./grandwalker"
+import { grandwalkersCondMet, nexusInstances, nexusKindRules } from "./grandwalker"
 import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
@@ -13,7 +13,7 @@ import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEff
 import { autoPayPlan } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
-import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, hostsOf, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
+import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
 import { instanceSymbolCount } from "./symbols"
 import { matchesFamilyFilter } from "./keywordState"
 import type { Pierce } from "./pierce"
@@ -305,11 +305,7 @@ function destroyBpBonusEntryMatches(
         return false
     }
     // 条件に合う創界神ネクサスがあるとき（RV005：自分の「地竜」の上限は、この合体先の創界神ネクサスにコア3個以上のとき）
-    if (effect.condition !== undefined && "grandwalkers" in effect.condition) {
-        const player = board.players[ownerPid]
-        const self = source.braveCombined === true ? (hostsOf(player, source)[0] ?? source) : source
-        if (matchingGrandwalkers(board, ownerPid, effect.condition.grandwalkers, self).length === 0) return false
-    }
+    if (effect.condition !== undefined && "grandwalkers" in effect.condition && !grandwalkersCondMet(board, ownerPid, source, effect.condition.grandwalkers)) return false
     return entryActive(board, ownerPid, source, effect, level)
 }
 

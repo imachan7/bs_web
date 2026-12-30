@@ -5,6 +5,7 @@ import { normalCoresOn } from "../../../../shared/rules/coreGate"
 import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
+import { sagaOnceHost } from "../../../../shared/rules/sagaBrave"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CardData, CardInstance, Color, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { executeActivatedEffect } from "../activateAbility"
@@ -185,7 +186,8 @@ function usableGrandwalkerSkillEntries(
                     e.onceScope === "name"
                         ? state.players[pid].onceByNameUsed?.[srcCard.name + e.id.slice(e.id.lastIndexOf("-e"))]
                         : source.activatedUsedTurn?.[e.id]
-                if (used === state.turn) continue
+                const sh = sagaOnceHost(state.players[pid], source, e.id)
+                if (used === state.turn || (sh !== undefined && sh.host.activatedUsedTurn?.[sh.key] === state.turn)) continue
             }
             if (e.maxPerTurn !== undefined) {
                 const used =
