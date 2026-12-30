@@ -24,6 +24,14 @@ if [ -n "$rest" ]; then
     wait $a; wait $b; left
 fi
 if [ -n "$rest" ]; then echo "一度も発火していない効果："; echo "$rest"; exit 1; fi
-# part190 は手札をシャッフルで決めるので、自分の part で発火しない効果は CI で未実行になることがある（2026-12-30 BS50-085）
-if [ $# -gt 0 ] && [ -n "${unfired:-}" ]; then echo "⚠️ 自分の part では発火せず、part190・197 で発火したもの（回ごとに揺れる。手札・トラッシュのカードの効果なら、自分の part に場面を足す）："; echo "$unfired"; fi
+# part190 は手札をシャッフルで決めるので、自分の part で発火しない効果は CI で未実行になることがある（BS50-085・BS50-094）。
+# 手札・トラッシュ・手元・デッキのカードの効果はとくに揺れるので、自分の part に場面が無ければ落とす
+if [ $# -gt 0 ] && [ -n "${unfired:-}" ]; then
+    flaky=$(node -e '
+        const kinds = new Map(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).flatMap((c) => c.effects.map((e) => [e.id, e.kind])))
+        for (const l of process.argv[2].split("\n")) for (const id of l.match(/\S+-e\w+/g) ?? []) if (/hand|trash|mill|opened|tegamoto/i.test(kinds.get(id) ?? "")) console.log(l)
+    ' "$json" "$unfired" | sort -u)
+    if [ -n "$flaky" ]; then echo "❌ 手札・トラッシュ・デッキのカードの効果が、自分の part で一度も発火していない（CI で落ちる。part に場面を足す）："; echo "$flaky"; exit 1; fi
+    echo "⚠️ 自分の part では発火せず、part190・197 で発火したもの："; echo "$unfired"
+fi
 echo "✅ 自分のカードの効果は全部発火した"
