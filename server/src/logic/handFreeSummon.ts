@@ -14,7 +14,7 @@ import { findBattler, findInstanceAnywhere, getCard, log, noteBraveHostChoice, o
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import type { CollectedTrigger } from "./blockDeclared"
 import { summonPayPlan } from "./summonCores"
 import { summonFreeFromHandIndex, summonFreeFromTegamotoFaceDownIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
@@ -78,8 +78,8 @@ export function canPayHandSummon(
         effectSourceColors: card.colors,
         summonSuppression: undefined,
     })
-    const need = cost + minMaintain + summonVoidToll(state, card, pid, undefined)
-    return summonPayPlan(state, pid, need, false, false, undefined, minMaintain) !== null
+    const toll = summonVoidToll(state, card, pid, undefined)
+    return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + minMaintain + toll, false, false, undefined, minMaintain) !== null
 }
 
 // 相手の効果（または own:true なら自分の効果・《神託》）でボイドからコアが増えたとき、手札の「召喚できる」すべて（Q5531・Q5537・Q27214・G46-8）

@@ -8,7 +8,7 @@ import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "../handGate"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { isSagaBrave } from "../../../../shared/rules/sagaBrave"
@@ -366,7 +366,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.placeCores === undefined && askCores(fullCost, action)) return
             const toll = summonVoidToll(state, card, owner, undefined)
             const cannotPay = isPaid
-                ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll, false, false, undefined, maintain) === null)
+                ? (action.placeCores !== undefined ? player.reserve < maintain + toll : !voidTollPayable(state, owner, toll) || summonPayPlan(state, owner, cost + maintain + toll, false, false, undefined, maintain) === null)
                 : player.reserve < maintain + toll
             if (cannotPay) {
                 log(state, `${sourceName}：リザーブが足りず${card.name}を配置できなかった。`)
@@ -574,7 +574,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             if (action.placeCores === undefined && (maintainSpec === undefined || owed > 0 || toll > 0) && askCores(owed, surchargeOnly ? { ...resumeAction, surchargePrepaid: true } : resumeAction, surchargeOnly, hostId !== undefined, maintainSpec?.count)) return
             // 支払いは手札・トラッシュからの召喚と同じ（リザーブとフィールドのコア。summonPayPlan。ユーザー決定 2026-11-20）。
             // placeCores 付きはコストを置くコアの待ちで払い済みなので、置くコアだけを見る
-            const cannotPay = isPaid ? (action.placeCores !== undefined ? player.reserve < maintain + toll : normalReserveOf(player) < toll || summonPayPlan(state, owner, cost + maintain + toll, false, false, undefined, maintain) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true, false, undefined, srcColors, suppCtx)
+            const cannotPay = isPaid ? (action.placeCores !== undefined ? player.reserve < maintain + toll : !voidTollPayable(state, owner, toll) || summonPayPlan(state, owner, cost + maintain + toll, false, false, undefined, maintain) === null) : !canPayFreeSummonSurcharge(state, owner, card, maintain, true, false, undefined, srcColors, suppCtx)
             if (cannotPay) {
                 log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
                 failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")

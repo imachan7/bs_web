@@ -1,5 +1,6 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { nexusSourceCard, type SetNexusSource } from "./nexusSource"
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shared/rules/activation"
 import { attackingIds, battleSides, isAttacking } from "../../../shared/rules/battleSides"
@@ -47,7 +48,7 @@ import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, effectiveCost, exTrashReductionCandidateIndices, exSymbolsOfTrashCard, findSokuFreeSummonSource, hasMagicCostLock, hasMagicColorBan, hasMagicBanAll, hasMagicRestriction, oncePerTurnMagicLimitReached, magicSurcharge, optionalSummonCosts, ownFieldSymbolColors, cantSummonByCostDenial, currentSummonCost, selfMillDeckSpec, summonSoulCoreDiscount, soulCorePaymentError, summonSurcharge } from "../../../shared/cost"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
 import { boardResistanceAgainst, timedAllFlashLocked, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
@@ -255,7 +256,7 @@ export function validateSummon(
         if (typeof swap === "string") return swap
         // 召喚コスト＋維持コアを通常どおり支払えるか。支払い元の妥当性はサーバー専用なので共有層に置かない。
         // フィールドのコアも支払い元にできる（【神速】のリザーブ限定は掛からない）
-        if (summonVoidToll(state, card, pid, undefined) > player.reserve) return "リザーブのコアが足りず、ボイドに置けません"
+        if (!voidTollPayable(state, pid, summonVoidToll(state, card, pid, undefined))) return "リザーブのコアが足りず、ボイドに置けません"
         const swapPayError = validatePaySources(state, pid, swap.totalCores, paySources)
         if (swapPayError) {
             return swapPayError === "コアが足りません"
@@ -615,7 +616,7 @@ export function validateSummon(
     const reserveAfterDestroyForTax = player.reserve + preludeReturned.normal + (preludeReturned.soul ? 1 : 0)
     const reserveUsedForTax = Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain - fromFieldForTax)
     if (toll > 0) {
-        if (reserveAfterDestroyForTax - reserveUsedForTax < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
+        if (reserveAfterDestroyForTax - reserveUsedForTax < toll || normalReserveOf(player) + preludeReturned.normal < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
     const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll)
     if (handTaxErr) return handTaxErr
@@ -689,7 +690,7 @@ export function validateSummonLevel(card: CardData, level?: number): string | nu
 export function validateSetNexus(
     state: GameState,
     pid: PlayerId,
-    handIndex: number,
+    source: SetNexusSource,
     paySources?: PaySource[],
     level?: number,
     millPay?: number,
@@ -701,13 +702,10 @@ export function validateSetNexus(
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
     const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
+    const found = nexusSourceCard(state, pid, source)
+    if ("error" in found) return found.error
+    const cardId = found.cardId
     const card = getCard(cardId)
-    const bannedNexus = handCardBanned(state, pid, cardId)
-    if (bannedNexus) return bannedNexus
-    const onlyByNexus = onlyUsableDenial(state, pid, cardId)
-    if (onlyByNexus) return onlyByNexus
     if (card.type !== "nexus") return "ネクサスカードではありません"
 
     const cost = effectiveCost(state, pid, card)
@@ -754,9 +752,11 @@ export function validateSetNexus(
         const label = millPaid > 0 ? "置くコア" : "コスト+置くコア"
         return payError === "コアが足りません" ? `コアが足りません（${label}で${costNeed + maintain}個必要）` : payError
     }
-    const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-    const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField))
-    if (handTaxErr) return handTaxErr
+    if (source.from === "hand") {
+        const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
+        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField))
+        if (handTaxErr) return handTaxErr
+    }
     return null
 }
 

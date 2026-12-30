@@ -18,9 +18,12 @@ left() {
 rest=未実行
 if [ $# -gt 0 ]; then for n in "$@"; do run "$n"; done; left; fi
 if [ -n "$rest" ]; then
+    unfired=$rest
     FIRE_ONLY="$ids" run 190 & a=$!
     run 197 & b=$!
     wait $a; wait $b; left
 fi
 if [ -n "$rest" ]; then echo "一度も発火していない効果："; echo "$rest"; exit 1; fi
+# part190 は手札をシャッフルで決めるので、自分の part で発火しない効果は CI で未実行になることがある（2026-12-30 BS50-085）
+if [ $# -gt 0 ] && [ -n "${unfired:-}" ]; then echo "⚠️ 自分の part では発火せず、part190・197 で発火したもの（回ごとに揺れる。手札・トラッシュのカードの効果なら、自分の part に場面を足す）："; echo "$unfired"; fi
 echo "✅ 自分のカードの効果は全部発火した"

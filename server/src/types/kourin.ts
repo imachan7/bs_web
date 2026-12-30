@@ -23,8 +23,10 @@ export interface KourinMode {
     // トラッシュ・除外にあるとできない）／treatAsPlaced＝トラッシュに置いたものとして（動かさない。
     // トラッシュ・除外にあってもできる）。keep と treatAsPlaced は別の値（§4.1）／
     // lifeToVoid＝トラッシュに置くかわりに自分のライフのコア1個をボイドに置く（F1012-16・CB10-048。
-    // [ソウルコア]自体は動かさないが、トラッシュに置ける状態でなければ使えない：Q13911）
-    soul: "asPrinted" | "life" | "keep" | "treatAsPlaced" | "lifeToVoid"
+    // [ソウルコア]自体は動かさないが、トラッシュに置ける状態でなければ使えない：Q13911）／
+    // targetCoreToTrash＝トラッシュに置くかわりに重ねる先スピリットの通常コア1個をトラッシュに置く
+    // （F0911-2・CB09-006/010。[ソウルコア]自体は動かさないが、トラッシュに置ける状態でなければ使えない：Q13665・Q13671）
+    soul: "asPrinted" | "life" | "keep" | "treatAsPlaced" | "lifeToVoid" | "targetCoreToTrash"
     // 条件の扱い。ignore＝条件を無視（種類・[ソウルコア]・重ねるカードの制限は残る）／
     // replace＝条件そのものを書き換える（もとの条件は残らない。Q22826）
     condition: "asPrinted" | "ignore" | { replace: TargetFilter }
@@ -62,6 +64,9 @@ export type KourinOntoGrant =
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } | "any"
           minCores: number
           conditionIgnoreWhen: TargetFilter | null
+          // F0911-10（CB09-040）：カードに書かれたステップ・タイミングのほかに、phaseTurn のこのタイミングでも
+          // この個体へ重ねられる（[ソウルコア]・条件は通常どおり。Q13728・Q13729）
+          allowTiming?: "main" | "flash"
       }
     // 重ねるカード側の許可：このカードは、自分のリザーブのコア1個以上を自分のフィールドのマジックカード1枚に置くことで、
     // そのカードに《煌臨》できる（F3435-11。BSC34-X05・Q12348・Q12349）。
@@ -77,6 +82,19 @@ export type KourinOntoGrant =
     // cardFilter は重ねるカードへの絞り込み（BS43-001等「コスト9以下でカード名に
     // 「ジークフリード」を含むカードの煌臨元になるとき」）。制限が無いときも {} と書く（#2007 u08）
     | { onto: "ignoreCondition"; cardFilter: TargetFilter }
+    // F0911-2（CB09-006・010）：自分のスピリットすべてが filter に合うカードの煌臨元になるとき、
+    // [ソウルコア]のかわりにそのスピリットの通常のコア1個をトラッシュに置くことで《煌臨》できる。
+    // [ソウルコア]がトラッシュに置ける状態でなければ使えない（Q13665・Q13671）。phaseTurn は必須
+    | {
+          onto: "ownAllNormalCorePay"
+          filter: TargetFilter
+          phaseTurn: { phase: Phase | "any"; turn: "own" | "opponent" | "both" } | "any"
+      }
+
+// F0911-7（CB09-030）：《煌臨》の前提として下に重ねるカード1枚の候補・選択結果
+export type KourinExtraOriginPick =
+    | { zone: "field"; fieldKind: "spirit" | "ultimate" | "nexus" | "magic"; instanceId: string; cardId: string }
+    | { zone: "trash" | "hand" | "tegamoto"; index: number; cardId: string }
 
 // 《煌臨》するとき、重ねる先のコストを変えられる（F4。BS40-004等、#2007 u08 で置き換え）。
 // その《煌臨》の条件判定の間だけ・持ち主が選ぶ（Q6361）。選ばなければ本来のコストのまま。

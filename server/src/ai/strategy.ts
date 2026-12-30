@@ -479,7 +479,7 @@ export function scoreTacticalMove(
     }
 
     if (action.type === "setNexus") {
-        const cardId = mine.hand?.[action.handIndex]
+        const cardId = action.from === "trash" ? mine.trashCards[action.trashIndex] : mine.hand?.[action.handIndex]
         if (!cardId) return 0
         const card = getCard(cardId)
         const minLv = Math.min(...card.levels.map((l) => l.level))
@@ -489,7 +489,7 @@ export function scoreTacticalMove(
         const remCores = spendablePoolCores(view, me) - payCost
 
         let score = 64 + reductionSynergyBonus(view, me, card, true, plan)
-        const canChain = canPlayAnotherHandCardAfter(view, me, action.handIndex, card, remCores)
+        const canChain = canPlayAnotherHandCardAfter(view, me, action.from === "trash" ? -1 : action.handIndex, card, remCores)
         if (canChain) {
             // 同ターンに後続カードを出せるなら 0 コアの Lv1 配置を優先（余りコアは後段の corePlan が Lv2 へ上げる）
             score += lv === minLv ? 24 : 16

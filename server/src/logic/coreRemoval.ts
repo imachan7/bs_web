@@ -2,7 +2,8 @@
 import type { CardInstance, CardType, Color, GameState, PlayerId } from "../type"
 import { currentLevel, findBattler, getCard, log, instMinLevelCores } from "./GameState"
 import { wouldDeplete, soulCoreOnInstance, moveSoulCore, normalCoresOn } from "./soulCore"
-import { instKind, battlers, bravesOf, coresToOpponentReserveGoToTrash, effectSources, matchesTarget, spiritHasKeywordOrLabel } from "../../../shared/rules"
+import type { Pierce } from "../../../shared/rules"
+import { instKind, battlers, bravesOf, coresToOpponentReserveGoToTrash, effectSources, matchesTarget, pierces, spiritHasKeywordOrLabel } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { noteCoverage } from "../../../shared/coverage"
@@ -38,6 +39,7 @@ export type CoreRemovalCause =
           sourceCardId: string | undefined
           extraSourceTypes: CardType[] | undefined
           scope: "targeted" | "area"
+          pierce?: Pierce
       }
     | { kind: "ownMove"; actorPid: PlayerId }
 
@@ -55,6 +57,7 @@ function coreRemovalResistance(state: GameState, ownerPid: PlayerId, inst: CardI
         ...(cause.sourceColors !== undefined ? { sourceColors: cause.sourceColors } : {}),
         ...(cause.sourceInstanceId !== undefined ? { sourceInstanceId: cause.sourceInstanceId } : {}),
         ...(cause.sourceCardId !== undefined ? { sourceCardId: cause.sourceCardId } : {}),
+        ...(cause.pierce !== undefined ? { pierce: cause.pierce } : {}),
     })
     return resisted ? resisted.label : null
 }
@@ -69,6 +72,7 @@ export function canTakeCoresFrom(
     actorPid: PlayerId,
     srcColors?: Color[],
     srcType?: CardType,
+    pierce?: Pierce,
 ): boolean {
     return !isResisted(state, ownerPid, inst, {
         op: "coreRemove",
@@ -76,14 +80,16 @@ export function canTakeCoresFrom(
         actorPid,
         ...(srcType !== undefined ? { sourceType: srcType } : {}),
         ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+        ...(pierce !== undefined ? { pierce } : {}),
     })
 }
 
 // 効果で取り除ける上限（取り除けない系の禁止・バトル中の保護・下限をすべて見る）。actorPid 省略＝持ち主自身
 // desired＝この除去で取り除こうとするコアの数（ボーナス込み）。coreFloorByPay（BS24-022）の床は、
 // ほかの下限・保護だけで下回らないと判明しているときは払わせない（無駄な支払い）
-function effectCoreCap(state: GameState, ownerPid: PlayerId, inst: CardInstance, actorPid: PlayerId | undefined, srcType: CardType | undefined, toReserve = false, desired = inst.cores, floorPayAnswer: boolean | undefined = undefined): number {
-    const cap = coreRemovalAllowed(state, { ownerPid, target: inst, amount: inst.cores, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(toReserve ? { toReserve: true as const } : {}) })
+function effectCoreCap(state: GameState, ownerPid: PlayerId, inst: CardInstance, actorPid: PlayerId | undefined, srcType: CardType | undefined, toReserve = false, desired = inst.cores, floorPayAnswer: boolean | undefined = undefined, pierce?: Pierce): number {
+    const cap = coreRemovalAllowed(state, { ownerPid, target: inst, amount: inst.cores, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(toReserve ? { toReserve: true as const } : {}), ...(pierce !== undefined ? { pierce } : {}) })
+    if (pierces(pierce, null)) return cap
     if (cap <= inst.cores - instMinLevelCores(inst)) return cap
     const payFloor = coreFloorPayFor(state, ownerPid, inst, desired, actorPid, srcType, floorPayAnswer)
     return payFloor > 0 ? Math.min(cap, Math.max(0, inst.cores - payFloor)) : cap
@@ -112,6 +118,7 @@ export function removeCores(
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const actorPid = cause.actorPid
     const srcType = cause.kind === "effect" ? cause.sourceType : undefined
+    const pierce = cause.kind === "effect" ? cause.pierce : undefined
     const resisted = coreRemovalResistance(state, ownerPid, inst, cause)
     if (resisted) {
         log(state, `${getCard(inst.cardId).name}は効果を受けなかった（${resisted}）。`)
@@ -125,7 +132,7 @@ export function removeCores(
         log(state, `リザーブに置かれるコアが${Math.min(bonus, inst.cores - count)}個追加された。`)
     }
     // coreFloorByCost：有効なら、このカードのコストを下回るまでは取り除けない
-    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, !viaLife, count + bonus, floorPayAnswer)
+    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, !viaLife, count + bonus, floorPayAnswer, pierce)
     // リザーブ行きがトラッシュへ振り替わる場合は、opponentNoSoulCoreToTrash の間[ソウルコア]を除く
     const redirectSourceEarly =
         cause.kind === "effect"
@@ -140,7 +147,7 @@ export function removeCores(
     // 通常コアの上限と[ソウルコア]の可否を1箇所（planCoreRemovalTake）で決める（BS41-031 の exceptSoulCore 対応）
     const take = planCoreRemovalTake(
         state,
-        { ownerPid, target: inst, amount: count + bonus, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(!viaLife ? { toReserve: true as const } : {}) },
+        { ownerPid, target: inst, amount: count + bonus, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(!viaLife ? { toReserve: true as const } : {}), ...(pierce !== undefined ? { pierce } : {}) },
         { includeSoul, excludeSoul: soulOpts?.exclude === true || viaLife === true || soulWouldTrash, maxTotal: allowed },
     )
     const includeSoulUnit = take.soul
@@ -222,6 +229,7 @@ export function removeCoresToTrash(
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const actorPid = cause.actorPid
     const srcType = cause.kind === "effect" ? cause.sourceType : undefined
+    const pierce = cause.kind === "effect" ? cause.pierce : undefined
     const resisted = coreRemovalResistance(state, ownerPid, inst, cause)
     if (resisted) {
         log(state, `${getCard(inst.cardId).name}は効果を受けなかった（${resisted}）。`)
@@ -234,10 +242,10 @@ export function removeCoresToTrash(
     if (bonus > 0 && inst.cores > count) {
         log(state, `トラッシュに置かれるコアが${Math.min(bonus, inst.cores - count)}個追加された。`)
     }
-    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count + bonus, floorPayAnswer)
+    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count + bonus, floorPayAnswer, pierce)
     const take = planCoreRemovalTake(
         state,
-        { ownerPid, target: inst, amount: count + bonus, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType },
+        { ownerPid, target: inst, amount: count + bonus, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(pierce !== undefined ? { pierce } : {}) },
         { includeSoul, excludeSoul: soulOpts?.exclude === true || soulCoreToTrashBlocked(state, ownerPid), maxTotal: allowed },
     )
     const includeSoulUnit = take.soul
@@ -312,16 +320,17 @@ export function takeCoresFromSpirit(
 ): number {
     const actorPid = cause.actorPid
     const srcType = cause.kind === "effect" ? cause.sourceType : undefined
+    const pierce = cause.kind === "effect" ? cause.pierce : undefined
     const resisted = coreRemovalResistance(state, ownerPid, inst, cause)
     if (resisted) {
         log(state, `${getCard(inst.cardId).name}は効果を受けなかった（${resisted}）。`)
         return 0
     }
     const levelBefore = currentLevel(inst).level
-    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer)
+    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer, pierce)
     const removed = planCoreRemovalTake(
         state,
-        { ownerPid, target: inst, amount: count, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType },
+        { ownerPid, target: inst, amount: count, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(pierce !== undefined ? { pierce } : {}) },
         { excludeSoul: true, maxTotal: allowed },
     ).normal
     inst.cores -= removed
@@ -353,6 +362,7 @@ export function removeCoresToVoid(
     // 戻り値＝**実際に取り除けた数**。バトル中の保護やコア下限で減る場合があるため、呼び出し側が残数を数えるときは必ずこれを使う
     const actorPid = cause.actorPid
     const srcType = cause.kind === "effect" ? cause.sourceType : undefined
+    const pierce = cause.kind === "effect" ? cause.pierce : undefined
     const resisted = coreRemovalResistance(state, ownerPid, inst, cause)
     if (resisted) {
         log(state, `${getCard(inst.cardId).name}は効果を受けなかった（${resisted}）。`)
@@ -361,10 +371,10 @@ export function removeCoresToVoid(
     const player = state.players[ownerPid]
     const levelBefore = currentLevel(inst).level
     // ソウルコアはボイドへ行けない（SOULCORE.md §1・§4）。通常コアの上限（planCoreRemovalTake）で頭打ちにする
-    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer)
+    const allowed = effectCoreCap(state, ownerPid, inst, actorPid, srcType, false, count, floorPayAnswer, pierce)
     const removed = planCoreRemovalTake(
         state,
-        { ownerPid, target: inst, amount: count, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType },
+        { ownerPid, target: inst, amount: count, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(pierce !== undefined ? { pierce } : {}) },
         { excludeSoul: true, maxTotal: allowed },
     ).normal
     inst.cores -= removed

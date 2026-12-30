@@ -667,6 +667,11 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "deployFromTrash" // F1012-22（CB10-071-1）：トラッシュにあるこのネクサスカード自身を、自分のメインステップに通常コスト（軽減あり）で配置できる（GameAction "setNexus" from:"trash"）
+          levels: null
+      }
+    | {
+          id: string
           kind: "summonPayFromOppReserve" // 発生源が場にありレベル有効の間、持ち主が条件に合うカードを召喚するとき、相手のリザーブの[ソウルコア]以外のコアからも召喚コストを支払える（自分のコアと混在可・使った相手コアは相手のトラッシュへ。維持コアには使えない。BS36-016-2・Q5891・Q5892）
           levels: number[] | null
           cardTypes: ("spirit" | "brave" | "ultimate")[]
@@ -691,6 +696,10 @@ export type EffectDefCost =
           kind: "suppressOpponentSpiritsDuringSummon" // 場の発生源による召喚時相手スピリット効果封じ（宣言時〜召喚完了まで。召喚完了後の召喚時効果封じ等は止めない：CB05-056-e2 Q23758〜Q23760・BSC33-CP02-e3 Q23684〜Q23687）
           levels: number[]
           turn?: "own" | "opponent" | "both"
-          scope: { byKeywords: Keyword[] } | { byOwnSpiritFamilyFree: string }
+          phase?: Phase // 指定時はこのステップ中だけ（B35-6・BSC35-036『自分のアタックステップ』は phase:"attack"＋turn:"own"）
+          // byOwnSpiritFamilyEffectSummon＝系統を持つ自分のスピリットが効果でスピリットカードを召喚するとき全般
+          // （コストを支払う効果召喚を含む。B35-6・BSC35-036 Q23689〜Q23691。《煌臨》は召喚ではないので含めず、
+          // 通常の召喚にも働かない。すでに発揮している効果は止めず、召喚完了後は相手効果が働く）
+          scope: { byKeywords: Keyword[] } | { byOwnSpiritFamilyFree: string } | { byOwnSpiritFamilyEffectSummon: string }
           banOpponentHandUntilEffectEnd?: true // Q23760：その効果発揮後まで、相手は手札のカードを使用できない（CB05-056-e2）
       }

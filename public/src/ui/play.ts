@@ -174,7 +174,7 @@ export function sendPlay(
             ...(oppReserveCores !== undefined ? { oppReserveCores } : {}),
         })
     } else if (effectiveType === "nexus") {
-        send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
+        send({ type: "setNexus", from: "hand", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
     } else if (effectiveType === "magic") {
         // **マジックのときだけ** castMagic を送る。かつてここは「それ以外はすべて castMagic」
         // という取りこぼしの受け皿になっており、ブレイヴが追加されたときに
@@ -289,6 +289,35 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
     const needs = payingStageNeeds(view, ui.paying)
     const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
     if (soulInReserve && needs.cost >= 1) ui.paying.useSoulCore = true
+    fillReserve(view, ui.paying)
+    rerender()
+}
+
+// トラッシュ一覧の「配置」ボタンから支払い画面を開く（F1012-22：CB10-071-1 の deployFromTrash）
+export function startTrashDeploy(trashIndex: number): void {
+    if (!view || view.pendingChoice) return
+    if (!view.trashDeployable?.includes(trashIndex)) return
+    const cardId = view.players[view.you].trashCards[trashIndex]
+    if (cardId === undefined) return
+    ui.targeting = null
+    ui.awakenTarget = null
+    ui.battleSwapSummon = null
+    ui.braveSummonSelect = null
+    ui.altSummonSelect = null
+    ui.exReductionSelect = null
+    ui.soulCoreOnlySelect = null
+    ui.magicConfirm = null
+    ui.soulSwapSelect = null
+    ui.combineBrave = null
+    ui.paying = {
+        handIndex: trashIndex,
+        fromTrash: true,
+        assigned: {},
+        discardHandIndices: [],
+        millPay: 0,
+        shinsokuAssistInstanceIds: [],
+    }
+    initStagedPay(view, ui.paying, { forceCostStage: true, levelChoosable: true, empty: true })
     fillReserve(view, ui.paying)
     rerender()
 }
@@ -758,7 +787,7 @@ export function chooseBraveSummon(choice: string): void {
 }
 
 // 《煌臨》の対象（煌臨元スピリット）を選ばせる
-function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true, fromTrash?: true, payLifeToVoid?: true): void {
+function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true, fromTrash?: true, payLifeToVoid?: true, payTargetCore?: true): void {
     if (!view) return
     ui.targeting = null
     ui.awakenTarget = null
@@ -778,9 +807,26 @@ function openKourinSelect(handIndex: number, cardId: string, candidateIds: strin
         cardId,
         candidateIds,
         ...(fromTrash ? { fromTrash: true as const } : fromTegamoto ? { fromTegamoto: true as const } : {}),
-        ...(payLifeToVoid ? { payLifeToVoid: true as const } : {}),
+        ...(payTargetCore ? { payTargetCore: true as const } : payLifeToVoid ? { payLifeToVoid: true as const } : {}),
     }
     rerender()
+}
+
+// ui.kourinSelect から送信する kourin 操作を組み立てる（通常／手元／トラッシュ／ライフ払い／煌臨元コア払い）
+export function buildKourinAction(sel: NonNullable<typeof ui.kourinSelect>, targetInstanceId: string): GameAction {
+    if (sel.fromTrash) {
+        return { type: "kourin", handIndex: sel.handIndex, targetInstanceId, fromTrash: true, ...(sel.payTargetCore ? { payTargetCore: true as const } : {}) }
+    }
+    if (sel.payTargetCore) {
+        return { type: "kourin", handIndex: sel.handIndex, targetInstanceId, ...(sel.fromTegamoto ? { fromTegamoto: true as const } : {}), payTargetCore: true }
+    }
+    return {
+        type: "kourin",
+        handIndex: sel.handIndex,
+        targetInstanceId,
+        ...(sel.fromTegamoto ? { fromTegamoto: true as const } : {}),
+        ...(sel.payLifeToVoid ? { payLifeToVoid: true as const } : {}),
+    }
 }
 
 // トラッシュから直接《煌臨》する（SD45-CP01）。手札／手元と同じ対象選択へ入る
@@ -790,7 +836,7 @@ export function onTrashKourinClick(trashIndex: number): void {
     if (cardId === undefined) return
     const opt = trashKourinOptions(view, view.you, trashIndex).find((o) => o.usable)
     if (!opt) return
-    openKourinSelect(trashIndex, cardId, opt.candidateIds, undefined, true)
+    openKourinSelect(trashIndex, cardId, opt.candidateIds, undefined, true, undefined, opt.action.payTargetCore)
 }
 
 // 共有の handUsageOptions / tegamotoUsageOptions / tegamotoFaceDownUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
@@ -811,7 +857,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
     } else if (opt.kind === "handSwap") {
         send(opt.action)
     } else if (opt.kind === "kourin") {
-        openKourinSelect(handIndex, card.cardId, opt.candidateIds, fromTegamoto, undefined, opt.action.payLifeToVoid)
+        openKourinSelect(handIndex, card.cardId, opt.candidateIds, fromTegamoto, undefined, opt.action.payLifeToVoid, opt.action.payTargetCore)
     } else if (opt.kind === "setBurst") {
         onBurstSetClick(handIndex, fromTegamoto)
     } else {
