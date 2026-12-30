@@ -102,6 +102,7 @@ export function coreCauseOf(ctx: ActionCtx, scope: "targeted" | "area", extra?: 
         extraSourceTypes: ctx.srcExtraTypes,
         scope,
         ...(extra?.pierce !== undefined ? { pierce: extra.pierce } : {}),
+        ...(ctx.suppressVanishedOwnEffects === true ? { suppressVanishedOwnEffects: true as const } : {}),
     }
 }
 

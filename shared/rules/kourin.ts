@@ -8,6 +8,7 @@ import type {
     EffectDef,
     KourinExtraOriginPick,
     KourinMode,
+    KourinOnto,
     PlayerId,
     ResolvedTargetFilter,
     TargetFilter,
@@ -327,6 +328,12 @@ function exactColorsMatch(a: readonly Color[], b: readonly Color[]): boolean {
     return true
 }
 
+// 印刷の重ねる先の種類（onto）に、対象の種類が入るか。spiritOrUltimate はスピリットとアルティメットの両方（BSC34-X02-1）
+function ontoAccepts(onto: KourinOnto, targetType: string): boolean {
+    if (onto === "spiritOrUltimate") return targetType === "spirit" || targetType === "ultimate"
+    return targetType === onto
+}
+
 function matchesKourinCondition(
     board: Board,
     pid: PlayerId,
@@ -395,7 +402,7 @@ export function canKourinOnto(
         // 印刷された重ねる先の種類と合うときだけ。条件を無視しても広がらない（Q6463）。
         // スピリット状態のブレイヴは印刷の種類に合わないので、重ねられる側の許可が要る
         // （合体中のブレイヴは候補の母集団に入らない）
-        if (targetType !== effect.onto) {
+        if (!ontoAccepts(effect.onto, targetType)) {
             const allowed = grants.filter((g) => selfGrantApplicable(board, pid, target, g.grant, kourinCardId))
             if (allowed.length === 0) return false
             for (const g of allowed) noteCoverage(g, "kourinOntoGrant")
