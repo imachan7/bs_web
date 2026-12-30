@@ -1,15 +1,17 @@
 // smoke パート2303（BSC34 unblock 単位：013-1 神海の召喚・013-3 ブロックの制限・019-1 バトル終了時のライフ・X06-3 ブロックされなかったとき）
 import { act, assert, createGame, createInstance, declareBlock, refreshLevelAsOverrides, runTurnStart, takeLifeAndResolve } from "./helpers"
 import type { CardInstance, GameState, PlayerId } from "./helpers"
+import { effectiveBp } from "../../shared/rules"
+import { instanceSymbolCount } from "../../shared/rules/symbols"
+import { fireTrigger } from "../../server/src/logic/triggers"
 import { attachBrave } from "../../server/src/logic/brave"
 import { tryFreeSummonOnHandDiscard } from "../../server/src/logic/handFreeSummon"
 
 const HANDLIS = "BSC34-013" // 神海賊剣士ハンドリス（青・コスト6・Lv2で3コア）
-const SAMBURST = "BSC34-019" // 太陽神弓サンバースト（赤・コスト5以上に合体。braveKind は normal で、神話ブレイヴ（saga）ではない）
+const SAMBURST = "BSC34-019" // 太陽神弓サンバースト（赤・コスト5以上に合体。神話ブレイヴ）
 const SAGA = "BS48-073" // 聖蓮神剣リグ・ヴェーダ（赤・神話ブレイヴ＝braveKind saga。013-3 の「神話ブレイヴ」はこれで置く）
 const X06 = "BSC34-X06" // 神海賊龍皇ジークフリード・エナリオス（青・コスト7・名前に「神海」）
 const ROKU = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
-const KAI = "BS01-001" // 名前に「神海」を含まないスピリット（赤・効果なし）の代わりに使う無名のバニラ
 
 // 前提：カードの機械確認。cardId は記憶で書かない
 {
@@ -34,7 +36,7 @@ function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): CardInstan
     return inst
 }
 
-// 攻撃してブロック宣言の窓まで進める。ブロッカーがいれば宣言し、宣言の結果（null＝成功）を返す
+// 攻撃してブロック宣言まで進める。ブロッカーがいれば宣言し、宣言の結果（null＝成功）を返す
 function attackAndBlock(s: GameState, attacker: CardInstance, blocker?: CardInstance): string | null {
     act(s, "p1", { type: "nextPhase" })
     assert(act(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "アタックを宣言する")
@@ -167,5 +169,62 @@ console.log("=== X06-3 の動かない場面：ブロックされた／Lv1 ===")
     assert(lv1.players.p2.deck.length === d1, "Lv1では除外されない")
 }
 
-console.log("未テスト：X06-1（煌臨）・X06-2（煌臨時の破壊）・019-2（創界神の神技）は、既存の部品のデータだけで書いた。場面は次の報告に書く")
+console.log("=== X06-3（対話）：本人の「ブロックされなかったとき」と順番を選び、2つとも解決してからライフが1回だけ減る ===")
+{
+    const TWILIGHT = "BS22-X08" // 夢幻の天剣トワイライト・ファンタジア（合体中：ブロックされなかったとき、自分のライフにコアを置く）
+    const s = base("p2303-unblocked-order")
+    const attacker = put(s, "p1", X06, 3)
+    attachBrave(s, "p1", attacker, createInstance(TWILIGHT, s.turn, 0))
+    refreshLevelAsOverrides(s)
+    const deck = s.players.p2.deck.length
+    const life = s.players.p2.life
+    const symbols = instanceSymbolCount(attacker)
+    const ownLife = s.players.p1.life
+    s.interactiveTargets = true
+    attackAndBlock(s, attacker)
+    let ordered = false
+    for (let i = 0; i < 20 && (s.battle || s.pendingChoice); i++) {
+        const c = s.pendingChoice
+        if (!c) {
+            act(s, s.priorityPlayer, { type: "pass" })
+            continue
+        }
+        if (/どれから解決/.test(c.prompt)) ordered = true
+        const err = act(s, c.pid, { type: "resolveChoice", ...(c.kind === "option" ? { option: c.options![0]! } : c.kind === "target" ? { instanceId: c.candidates![0]! } : {}) })
+        assert(err === null, `選択に答えられる：${c.prompt}`)
+    }
+    assert(ordered, "順番を選ぶ場面が出る")
+    assert(s.players.p2.deck.length === deck - 5, `5枚だけ除外される（実=${deck - s.players.p2.deck.length}）`)
+    assert(s.players.p1.life > ownLife, "合体中のブレイヴの効果も解決する")
+    assert(s.players.p2.life === life - symbols, `ライフはシンボルの数だけ1回減る（実=${life - s.players.p2.life}・シンボル${symbols}）`)
+}
+
+console.log("=== X06-2：青1色の創界神ネクサスの数だけ、コスト8以下を破壊する（0なら何もしない・6色は数えない） ===")
+for (const [gws, dead] of [[["BS45-X09", "BS47-X09"], 2], [["SD49-X04"], 0], [[], 0]] as const) {
+    const s = base(`p2303-kourin-${gws.length}-${dead}`)
+    const x06 = put(s, "p1", X06, 1)
+    for (const g of gws) s.players.p1.field.grandwalkers.push(createInstance(g, s.turn, 0))
+    for (let i = 0; i < 3; i++) put(s, "p2", ROKU, 1)
+    fireTrigger(s, "p1", x06, "onKourin")
+    assert(s.players.p2.field.spirits.length === 3 - dead, `青1色の創界神${dead}つ → ${dead}枚破壊（残り${s.players.p2.field.spirits.length}）`)
+}
+
+console.log("=== 019-2：【神技：4】は BP12000 以上だけを破壊する。コア3個では使えない ===")
+for (const [cores, target, dead] of [[4, X06, true], [4, ROKU, false], [3, X06, false]] as const) {
+    const s = base(`p2303-skill-${cores}-${target}`)
+    const gw = createInstance("BS44-X07", s.turn, cores)
+    s.players.p1.field.grandwalkers.push(gw)
+    const brave = createInstance(SAMBURST, s.turn, 0)
+    attachBrave(s, "p1", gw, brave)
+    const foe = put(s, "p2", target, 5)
+    const attacker = put(s, "p1", ROKU, 1)
+    act(s, "p1", { type: "nextPhase" })
+    act(s, "p1", { type: "attack", instanceId: attacker.instanceId })
+    act(s, "p2", { type: "pass" })
+    const err = act(s, "p1", { type: "activateAbility", instanceId: brave.instanceId, effectId: "BSC34-019-e2" })
+    assert(!s.players.p2.field.spirits.includes(foe) === dead, `コア${cores}個・${target}（BP${effectiveBp(s, "p2", foe)}）：${dead ? "破壊する" : "破壊しない"}（${err ?? "使えた"}）`)
+    if (dead) assert(gw.cores === 0, "コア4個をボイドに置いた")
+}
+
+console.log("未テスト：X06-1（《煌臨》）は既存の部品のデータだけ")
 console.log("すべてのチェックに合格しました 🎉（part2303）")
