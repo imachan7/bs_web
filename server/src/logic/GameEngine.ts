@@ -110,6 +110,8 @@ import {
     activeFlashSummonFromHand,
     flashSummonFromHandConditionMet,
     flashSummonGrandwalkerPaySources,
+    grandwalkerPayTotal,
+    type GrandwalkerPayEntry,
     flashHandSummonKind, isFlashFreeSummon,
     ownHandKeyword,
     zoneSpiritEffectsDisabled,
@@ -664,10 +666,11 @@ export function doSummon(
     preludeResolution?: SummonPreludeResolution, // 召喚前の疲労に対する「コストを払って防ぐ」確認の答えと再支払い結果（action で運ぶ）
     skipHandUseNegate?: true,
     payAllCost?: number, extraExcludeTrashIndices?: number[], // F47-33 / CB06-041
+    grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：創界神ネクサスのコアをボイドに置いて払う召喚コスト分
 ): string | null {
     const faceDown = tegamotoSource?.faceDown === true
     if (preludeResolution?.repaid === undefined) {
-        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost, extraExcludeTrashIndices, faceDown)
+        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost, extraExcludeTrashIndices, faceDown, grandwalkerPay)
         if (error) return error
     }
 
@@ -792,7 +795,7 @@ export function doSummon(
                     ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
                     ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
                     ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
-                }))) - shinsokuDiscount,
+                }))) - shinsokuDiscount - grandwalkerPayTotal(grandwalkerPay),
     )
     if (preludeRepaid === undefined && sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {
         suspend(state, {
@@ -916,6 +919,13 @@ export function doSummon(
     }
     // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：破壊・疲労・破棄は支払いより先に解決する（2026-11-08 ユーザー確認）
     executeSummonPreludes(state, pid, cardId, preludeTargets, preludeDiscount, preludePreventedKeys, preludeDiscardCards)
+    // 【音速】（#2525）：指定された創界神ネクサスのコアをボイドに置いて召喚コストを支払う（混ぜ払い Q1027）
+    if (grandwalkerPay !== undefined && grandwalkerPay.length > 0) {
+        for (const entry of grandwalkerPay) {
+            const gw = player.field.grandwalkers.find((g) => g.instanceId === entry.instanceId)
+            if (gw !== undefined) takeCoresFromGrandwalker(state, pid, gw, entry.count, "void", pid, null, `${card.name}の召喚コスト`)
+        }
+    }
     // W49-5（BS49-025）：かわりに創界神ネクサスからコアをボイドに置いて召喚コストを支払う選択
     if (isFlashGwPay) {
         const gwPay = flashSummonGrandwalkerPaySources(state, pid, cardId, flashZone)
@@ -962,7 +972,7 @@ export function doSummon(
     }
     state.summoningFromHand = true // 通常召喚は手札から（fieldEvent.fromHandOnly）
     state.summoningPaid = true
-    if (cost === 0 && !isSoulSoku) state.summoningPaidZero = true // 0コスト／軽減0の通常召喚も「1コストも支払わず」（S10・Q8093）
+    if (cost === 0 && !isSoulSoku && grandwalkerPayTotal(grandwalkerPay) === 0) state.summoningPaidZero = true // 0コスト／軽減0の通常召喚も「1コストも支払わず」（S10・Q8093）
     if (!state.winner) resolveTensho(state, pid, inst, false, true)
     if (state.pendingChoice) {
         pushResumeFrames(state, [

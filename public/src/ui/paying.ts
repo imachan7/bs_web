@@ -4,7 +4,7 @@ import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCo
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
-import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
+import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, grandwalkerPayCoresAvailable, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, reserveOrGrandwalkerEffect, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates, type GrandwalkerPayEntry, type ReserveOrGrandwalkerEffect } from "../../../shared/rules"
 import { master } from "../renderer"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
 import { changeOppReservePayAllowance } from "../../../shared/rules/handAbilityCost"
@@ -30,9 +30,14 @@ export function payableFieldCores(view: GameView, cardId: string, zone: "hand" |
     if (allowed !== null && allowed.size === 0) return 0
     // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので
     // GameView.costRemovalAllowed（[ソウルコア]込みの取り除ける合計）を使う（#743・#1279）
-    return [...battlers(player), ...player.field.nexuses]
+    const field = [...battlers(player), ...player.field.nexuses]
         .filter((i) => allowed === null || allowed.has(i.instanceId))
         .reduce((sum, i) => sum + (view.costRemovalAllowed?.[i.instanceId] ?? view.costSpendable?.[i.instanceId] ?? i.cores), 0)
+    // 【音速】（#2525）：創界神ネクサスのコアは召喚コスト（余分コストを除く）まで支払いに数える（Q1026・Q1028）
+    const onsoku = zone === "tegamotoFaceDown" ? undefined : reserveOrGrandwalkerEffect(view, view.you, cardId, zone)
+    if (onsoku === undefined) return field
+    const summonCostPart = Math.max(0, effectiveCost(view, view.you, card, false, [], false, true, false, zone === "tegamoto" ? "tegamoto" : undefined) - summonSurcharge(view, view.you, card, false, [], undefined))
+    return field + Math.min(grandwalkerPayCoresAvailable(view, view.you, onsoku.grandwalkerPay.pick), summonCostPart)
 }
 
 // 1個体から支払いに使える通常コアの数。[ソウルコア]（専用ボタンで払う）と、コアの下限（GameView.costSpendable。#743）で取れないぶんを除く
@@ -392,6 +397,26 @@ export function payingShinsokuAssistCandidates(view: GameView, paying: PayingSta
 export function payingShinsokuAssistDiscount(view: GameView, paying: PayingState): number {
     const candidates = new Map(payingShinsokuAssistCandidates(view, paying).map((c) => [c.instanceId, c.discount]))
     return (paying.shinsokuAssistInstanceIds ?? []).reduce((sum, id) => sum + (candidates.get(id) ?? 0), 0)
+}
+
+// 【音速】（#2525）の支払い中か。①コスト段で創界神ネクサスを押した分（costAssigned のうち候補の個体）が
+// 創界神支払いになり、残り計算（payingStageFilled）にもそのまま入る
+export function payingOnsokuEntry(view: GameView, paying: PayingState): ReserveOrGrandwalkerEffect | undefined {
+    if (paying.asMagic === true || paying.fromTrash === true || paying.forChoiceCardIndex !== undefined || paying.mode?.kind !== "flashSummon") return undefined
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return undefined
+    const entry = reserveOrGrandwalkerEffect(view, view.you, cardId, paying.fromTegamoto === true ? "tegamoto" : "hand")
+    return entry !== undefined && paying.mode.effectId === entry.id ? entry : undefined
+}
+
+// ①コスト段で創界神ネクサスに割り当てた分（payingShinsokuAssistDiscount と並ぶ肩代わり額）
+export function payingGrandwalkerAssigned(view: GameView, paying: PayingState): GrandwalkerPayEntry[] {
+    const entry = payingOnsokuEntry(view, paying)
+    if (entry === undefined) return []
+    const candidateIds = new Set(grandwalkerPayCandidates(view, view.you, entry.grandwalkerPay.pick).map((i) => i.instanceId))
+    return Object.entries(paying.costAssigned ?? {})
+        .filter(([id, n]) => candidateIds.has(id) && n > 0)
+        .map(([instanceId, count]) => ({ instanceId, count }))
 }
 
 
