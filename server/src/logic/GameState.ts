@@ -777,10 +777,13 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
 export function recollectNewTriggers(state: GameState, recollect: TriggerRecollect): CollectedTrigger[] {
     if (state.winner) return []
     const attacker = findInstanceAnywhere(state, recollect.attackerInstanceId)
-    const coAttacker = recollect.coAttackerInstanceId !== undefined ? findInstanceAnywhere(state, recollect.coAttackerInstanceId) : undefined
-    if (attacker === undefined && coAttacker === undefined) return []
+    const coAttackers = (recollect.coAttackerInstanceIds ?? [])
+        .map((id) => findInstanceAnywhere(state, id))
+        .filter((s): s is CardInstance => s !== undefined)
+    if (attacker === undefined && coAttackers.length === 0) return []
     let items: CollectedTrigger[]
     if (recollect.kind === "attack") {
+        const notExh = new Set(recollect.coAttackerNotExhaustedIds ?? [])
         items = collectAttackTriggers(
             state,
             recollect.attackerPid,
@@ -788,8 +791,8 @@ export function recollectNewTriggers(state: GameState, recollect: TriggerRecolle
             recollect.directed,
             undefined,
             recollect.attackerNotExhausted !== true,
-            coAttacker,
-            recollect.coAttackerNotExhausted !== true,
+            coAttackers,
+            coAttackers.filter((c) => !notExh.has(c.instanceId)).map((c) => c.instanceId),
         )
     } else {
         // 【連刃】ではブロッカーが2体いる。1体が場を離れても集め直しは止めない
@@ -1088,7 +1091,7 @@ export function clearBattle(state: GameState): void {
     dropPreventedAttackStepEnd(state)
     state.battle = null
     delete state.battleAttackerRef
-    delete state.battleCoAttackerRef
+    delete state.battleCoAttackerRefs
     state.timedEffects = state.timedEffects.filter(
         (r) => r.until !== "battle" && r.until !== "beforeBlock" && r.until !== "firstAttackBattle" && !(r.until === "attack" && r.target.kind === "instance" && attackerIds.includes(r.target.instanceId)),
     )

@@ -470,7 +470,7 @@ console.log("=== 2. 条件に合わない2枚では同時アタック宣言で�
     const a1 = putSpirit(s1, "p1", KAKUJIN, 1)
     const b1 = putSpirit(s1, "p1", VANILLA, 1)
     assert(canCoAttackPair(s1, "p1", a1, b1) !== null, "系統違いは共有判定で不可")
-    assert(handleAction(s1, "p1", { type: "attack", instanceId: a1.instanceId, coAttackerInstanceId: b1.instanceId }) !== null, "系統違いはサーバー拒否")
+    assert(handleAction(s1, "p1", { type: "attack", instanceId: a1.instanceId, coAttackerInstanceIds: [b1.instanceId] }) !== null, "系統違いはサーバー拒否")
 
     // 2b. シンボル3つ
     const s2 = game("invalid_3sym")
@@ -478,7 +478,7 @@ console.log("=== 2. 条件に合わない2枚では同時アタック宣言で�
     const a2 = putSpirit(s2, "p1", KAKUJIN, 1)
     const b2 = putSpirit(s2, "p1", T_KAKU_3SYM, 1)
     assert(canCoAttackPair(s2, "p1", a2, b2) !== null, "シンボル3つは不可")
-    assert(handleAction(s2, "p1", { type: "attack", instanceId: a2.instanceId, coAttackerInstanceId: b2.instanceId }) !== null, "シンボル3つはサーバー拒否")
+    assert(handleAction(s2, "p1", { type: "attack", instanceId: a2.instanceId, coAttackerInstanceIds: [b2.instanceId] }) !== null, "シンボル3つはサーバー拒否")
 
     // 2c. ネクサスがLv1（コア0）
     const s3 = game("invalid_lv1")
@@ -486,7 +486,7 @@ console.log("=== 2. 条件に合わない2枚では同時アタック宣言で�
     const a3 = putSpirit(s3, "p1", KAKUJIN, 1)
     const b3 = putSpirit(s3, "p1", KAKUJIN, 1)
     assert(canCoAttackPair(s3, "p1", a3, b3) !== null, "アレスLv1は不可")
-    assert(handleAction(s3, "p1", { type: "attack", instanceId: a3.instanceId, coAttackerInstanceId: b3.instanceId }) !== null, "アレスLv1はサーバー拒否")
+    assert(handleAction(s3, "p1", { type: "attack", instanceId: a3.instanceId, coAttackerInstanceIds: [b3.instanceId] }) !== null, "アレスLv1はサーバー拒否")
 
     // 2d. 片方が疲労
     const s4 = game("invalid_rested")
@@ -494,7 +494,7 @@ console.log("=== 2. 条件に合わない2枚では同時アタック宣言で�
     const a4 = putSpirit(s4, "p1", KAKUJIN, 1, false)
     const b4 = putSpirit(s4, "p1", KAKUJIN, 1, true)
     assert(canCoAttackPair(s4, "p1", a4, b4) !== null, "片方疲労は不可")
-    assert(handleAction(s4, "p1", { type: "attack", instanceId: a4.instanceId, coAttackerInstanceId: b4.instanceId }) !== null, "片方疲労はサーバー拒否")
+    assert(handleAction(s4, "p1", { type: "attack", instanceId: a4.instanceId, coAttackerInstanceIds: [b4.instanceId] }) !== null, "片方疲労はサーバー拒否")
 }
 
 console.log("=== 3. Q22998: 2体のアタック時効果はターンプレイヤーが順番を選ぶ ===")
@@ -505,7 +505,7 @@ console.log("=== 3. Q22998: 2体のアタック時効果はターンプレイヤ
     const spB = putSpirit(s, "p1", T_KAKU_B, 1)
     const handBefore = s.players.p1.hand.length
     const resBefore = s.players.p1.reserve
-    const err = handleAction(s, "p1", { type: "attack", instanceId: spA.instanceId, coAttackerInstanceId: spB.instanceId })
+    const err = handleAction(s, "p1", { type: "attack", instanceId: spA.instanceId, coAttackerInstanceIds: [spB.instanceId] })
     assert(err === null, `同時アタック宣言が成功すること: ${err}`)
     assert(s.pendingChoice?.kind === "option" && s.pendingChoice.triggerOrder !== undefined, `2体のアタック時効果で triggerOrder が開くこと (kind=${s.pendingChoice?.kind})`)
     if (s.pendingChoice?.kind === "option" && s.pendingChoice.triggerOrder) {
@@ -529,7 +529,7 @@ console.log("=== 4. Q22999 & Q23000: 指定アタックは1体のみ＆ブロッ
     const sp2 = putSpirit(s, "p1", T_KAKU_DIRECT, 1)
     const opp1 = putSpirit(s, "p2", VANILLA, 1)
     const opp2 = putSpirit(s, "p2", VANILLA, 1)
-    const err = handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId })
+    const err = handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] })
     assert(err === null, `同時アタックが成功すること: ${err}`)
     assert(s.battle !== null, "バトルが継続していること")
     // Q22999: ブロック前フラッシュを飛ばしてブロック成立後のフラッシュに入る
@@ -547,9 +547,9 @@ console.log("=== 4b. 2枚目だけが指定アタックしたら、ブロック�
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1)
     const sp2 = putSpirit(s, "p1", T_KAKU_DIRECT, 1)
     const opp = putSpirit(s, "p2", VANILLA, 1)
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック宣言が成功すること")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック宣言が成功すること")
     assert(s.battle?.blockerInstanceId === opp.instanceId, "指定した相手がブロックしていること")
-    assert(s.battle?.attackerInstanceId === sp2.instanceId && s.battle?.coAttackerInstanceId === sp1.instanceId, "ブロックされているのが、指定した2枚目であること")
+    assert(s.battle?.attackerInstanceId === sp2.instanceId && s.battle?.coAttackerInstanceIds?.[0] === sp1.instanceId, "ブロックされているのが、指定した2枚目であること")
 }
 
 console.log("=== 5. Q23001 & Q23006: 2体ともブロックされない→フラッシュ無し・順番選択・ライフ減少後バーストは2体目後に1回 ===")
@@ -559,7 +559,7 @@ console.log("=== 5. Q23001 & Q23006: 2体ともブロックされない→フラ
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1) // 1シンボル
     const sp2 = putSpirit(s, "p1", T_KAKU_B, 1) // 2シンボル（アタック時コア+1）
     placeBurst(s, "p2", LIFE_BURST)
-    const err = handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId })
+    const err = handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] })
     assert(err === null, `同時アタック成功: ${err}`)
     closeFlash(s)
     assert(!s.isFlashTiming && s.battle !== null && s.battle.blockerInstanceId === null, "ブロック宣言段階にいること")
@@ -588,7 +588,7 @@ console.log("=== 6. Q23002 & Q23007: 1体ブロック→フラッシュ4→も�
     const sp2 = putSpirit(s, "p1", KAKUJIN, 1) // BP3000、シンボル1（ブロックされずライフを減らす）
     const blk = putSpirit(s, "p2", T_BIG_BLOCKER, 1) // BP6000
     const handBefore = s.players.p1.hand.length
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     closeFlash(s)
     const brErr = handleAction(s, "p2", { type: "block", instanceId: blk.instanceId, targetAttackerInstanceId: sp1.instanceId })
     assert(brErr === null, `sp1 へのブロックが成功すること: ${brErr}`)
@@ -619,7 +619,7 @@ console.log("=== 7. Q23003: アタックの代価（BS49-085 荒波霊刃アラ�
     s.phase = "attack"
     s.players.p1.reserve = 5
     s.players.p1.trashCores = 0
-    const err = handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId })
+    const err = handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] })
     assert(err === null, `代価1コア払って同時アタック成功すること: ${err}`)
     assert(s.players.p1.reserve === 4, `リザーブから支払うのは1回分（1コア）だけであること (reserve=${s.players.p1.reserve})`)
     assert(s.players.p1.trashCores === 1, `トラッシュに置かれたのは1コアであること (trash=${s.players.p1.trashCores})`)
@@ -633,7 +633,7 @@ console.log("=== 8. Q23004 & Q23005: 宣言後に条件を外れてもアレス�
     const spA = putSpirit(s0, "p1", KAKUJIN, 1) // 1シンボル → フラッシュで+2→3シンボル
     const spB = putSpirit(s0, "p1", KAKUJIN, 1) // 1シンボル
     s0.players.p1.hand = [T_ADD_2SYM_MAGIC]
-    assert(handleAction(s0, "p1", { type: "attack", instanceId: spA.instanceId, coAttackerInstanceId: spB.instanceId }) === null, "同時アタック")
+    assert(handleAction(s0, "p1", { type: "attack", instanceId: spA.instanceId, coAttackerInstanceIds: [spB.instanceId] }) === null, "同時アタック")
     assert(handleAction(s0, "p2", { type: "pass" }) === null, "相手フラッシュパス")
     assert(handleAction(s0, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "シンボル+2マジック使用")
     closeFlash(s0)
@@ -645,9 +645,9 @@ console.log("=== 8. Q23004 & Q23005: 宣言後に条件を外れてもアレス�
     const ares1 = putNexus(s1, "p1", ARES, 1)
     const sp1 = putSpirit(s1, "p1", KAKUJIN, 1)
     const sp2 = putSpirit(s1, "p1", KAKUJIN, 1)
-    assert(handleAction(s1, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s1, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     destroyNexus(s1, "p1", ares1.instanceId)
-    assert(s1.battle !== null && s1.battle.coAttackerInstanceId === sp2.instanceId, "アレスが離れてもバトル継続")
+    assert(s1.battle !== null && s1.battle.coAttackerInstanceIds?.[0] === sp2.instanceId, "アレスが離れてもバトル継続")
     closeFlash(s1)
     assert(handleAction(s1, "p2", { type: "takeLife" }) === null, "ライフで受ける")
     assert(s1.players.p2.life === 3, `アレス離脱後も2体分ライフが減ること (life=${s1.players.p2.life})`)
@@ -657,7 +657,7 @@ console.log("=== 8. Q23004 & Q23005: 宣言後に条件を外れてもアレス�
     const ares2 = putNexus(s2, "p1", ARES, 1)
     const sp3 = putSpirit(s2, "p1", KAKUJIN, 1)
     const sp4 = putSpirit(s2, "p1", KAKUJIN, 1)
-    assert(handleAction(s2, "p1", { type: "attack", instanceId: sp3.instanceId, coAttackerInstanceId: sp4.instanceId }) === null, "同時アタック")
+    assert(handleAction(s2, "p1", { type: "attack", instanceId: sp3.instanceId, coAttackerInstanceIds: [sp4.instanceId] }) === null, "同時アタック")
     ares2.cores = 0
     refreshLevelAsOverrides(s2)
     closeFlash(s2)
@@ -673,7 +673,7 @@ console.log("=== 9. Q23008: onLifeDealt はその個体自身がライフを減�
     const sp2 = putSpirit(s, "p1", KAKUJIN, 1) // ブロックされずライフを減らす
     const blk = putSpirit(s, "p2", VANILLA, 1)
     const handBefore = s.players.p1.hand.length
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     closeFlash(s)
     assert(handleAction(s, "p2", { type: "block", instanceId: blk.instanceId, targetAttackerInstanceId: sp1.instanceId }) === null, "sp1をブロック")
     closeFlash(s)
@@ -689,7 +689,7 @@ console.log("=== 10. Q23010: アタック中の対象指定（1体なら2体か�
     const sp1 = putSpirit(s1, "p1", KAKUJIN, 1)
     const sp2 = putSpirit(s1, "p1", KAKUJIN, 1)
     s1.players.p2.hand = [T_SINGLE_ATK_DESTROY]
-    assert(handleAction(s1, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s1, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     assert(isAttacking(s1, sp1.instanceId) && isAttacking(s1, sp2.instanceId), "2体とも isAttacking が真")
     assert(handleAction(s1, "p2", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "単体破壊マジック使用")
     assert(s1.pendingChoice?.kind === "target", `2体が候補に出て target 選択になること (got=${s1.pendingChoice?.kind})`)
@@ -701,7 +701,7 @@ console.log("=== 10. Q23010: アタック中の対象指定（1体なら2体か�
     assert(!s1.players.p1.field.spirits.some((sp) => sp.instanceId === sp2.instanceId), "選ばれたsp2は破壊されること")
     // Q22290: ブロック前フラッシュが閉じた時点で残った sp1 に1本化されてバトル継続
     closeFlash(s1)
-    assert(s1.battle !== null && s1.battle.attackerInstanceId === sp1.instanceId && s1.battle.coAttackerInstanceId === undefined, "残ったsp1でバトル継続")
+    assert(s1.battle !== null && s1.battle.attackerInstanceId === sp1.instanceId && s1.battle.coAttackerInstanceIds === undefined, "残ったsp1でバトル継続")
 
     // 10b. 「すべて」指定：2体とも破壊され、フラッシュ①終了後にバトル終了
     const s2 = game("q23010_all")
@@ -709,7 +709,7 @@ console.log("=== 10. Q23010: アタック中の対象指定（1体なら2体か�
     const sp3 = putSpirit(s2, "p1", KAKUJIN, 1)
     const sp4 = putSpirit(s2, "p1", KAKUJIN, 1)
     s2.players.p2.hand = [T_ALL_ATK_DESTROY]
-    assert(handleAction(s2, "p1", { type: "attack", instanceId: sp3.instanceId, coAttackerInstanceId: sp4.instanceId }) === null, "同時アタック")
+    assert(handleAction(s2, "p1", { type: "attack", instanceId: sp3.instanceId, coAttackerInstanceIds: [sp4.instanceId] }) === null, "同時アタック")
     assert(handleAction(s2, "p2", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "全体破壊マジック使用")
     assert(s2.players.p1.field.spirits.length === 0, `2体とも破壊されること (left=${s2.players.p1.field.spirits.length})`)
     closeFlash(s2)
@@ -723,7 +723,7 @@ console.log("=== 11. Q23011: ただちにバトルを終了させるは2体と�
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1)
     const sp2 = putSpirit(s, "p1", KAKUJIN, 1)
     s.players.p2.hand = [LARK_DRIVE]
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     assert(handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "ラークドライブ使用")
     assert(s.battle === null, "2体ともただちにバトル終了すること")
     assert(s.players.p2.life === 5, "どちらもライフを減らさないこと")
@@ -737,7 +737,7 @@ console.log("=== 12. Q23012: ブロックされないもう1体は「ブロッ�
     const sp2 = putSpirit(s, "p1", KAKUJIN, 1)
     const blk = putSpirit(s, "p2", VANILLA, 1)
     s.players.p2.hand = [RED_VOICE]
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     closeFlash(s)
     assert(handleAction(s, "p2", { type: "block", instanceId: blk.instanceId, targetAttackerInstanceId: sp1.instanceId }) === null, "sp1をブロック")
     assert(handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "レッドボイス使用")
@@ -752,7 +752,7 @@ console.log("=== 13. Q23013: 必ずブロックされるスピリット2体で�
     const sp2 = putSpirit(s, "p1", KAKUJIN, 1) // BP3000 <= 10000
     putSpirit(s, "p2", RAKAN, 2) // Lv2: BP10000以下はラカンに指定アタック必須
     assert(canCoAttackPair(s, "p1", sp1, sp2) !== null, "Q23013: 共有判定で同時アタック不可")
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) !== null, "Q23013: サーバー拒否")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) !== null, "Q23013: サーバー拒否")
 }
 
 console.log("=== 14. Q27668: 他のカードの『〜がアタックしたとき』は2体合致しても1回だけ＆アタック回数は1 ===")
@@ -763,7 +763,7 @@ console.log("=== 14. Q27668: 他のカードの『〜がアタックしたとき
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1)
     const sp2 = putSpirit(s, "p1", KAKUJIN, 1)
     const handBefore = s.players.p1.hand.length
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     assert(s.players.p1.hand.length === handBefore + 1, `Q27668: 2体とも殻人でも1回だけドローすること (draw=${s.players.p1.hand.length - handBefore})`)
     assert(s.attacksThisTurn === 1, `アタック回数のカウントは1回分であること (attacksThisTurn=${s.attacksThisTurn})`)
 }
@@ -775,7 +775,7 @@ console.log("=== 15. バトル中にブロックされた側が離れても、�
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1)
     const sp2 = putSpirit(s, "p1", KAKUJIN, 1)
     const blk = putSpirit(s, "p2", VANILLA, 1)
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     closeFlash(s)
     assert(handleAction(s, "p2", { type: "block", instanceId: blk.instanceId, targetAttackerInstanceId: sp1.instanceId }) === null, "sp1をブロック")
     assert(s.isFlashTiming && s.battle?.blockerInstanceId === blk.instanceId, "ブロック後フラッシュに入る")
@@ -793,7 +793,7 @@ console.log("=== 16. AI受ける側：2体同時アタックに対してブロ�
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1)
     const sp2 = putSpirit(s, "p1", T_KAKU_B, 1) // 2シンボル
     putSpirit(s, "p2", T_BIG_BLOCKER, 1)
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     closeFlash(s)
     assert(!s.isFlashTiming && s.battle !== null && s.battle.blockerInstanceId === null, "ブロック宣言段階")
     const legal = enumerateLegalMoves(s, "p2")
@@ -816,9 +816,9 @@ console.log("=== 17. リザーブのコア支払い（SD16-004・Q23003）：2�
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1) // コスト5
     const sp2 = putSpirit(s, "p1", T_KAKU_A, 1) // コスト3
     s.players.p1.reserve = 0
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) !== null, "2体目だけコスト3以下でもリザーブ0なら宣言不可")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) !== null, "2体目だけコスト3以下でもリザーブ0なら宣言不可")
     s.players.p1.reserve = 2
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "リザーブがあれば同時アタック成立")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "リザーブがあれば同時アタック成立")
     assert(s.players.p1.reserve === 1 && s.players.p1.trashCores === 1, `2体目だけ合致でもリザーブ1個をトラッシュに置くこと (reserve=${s.players.p1.reserve}, trash=${s.players.p1.trashCores})`)
 }
 {
@@ -829,7 +829,7 @@ console.log("=== 17. リザーブのコア支払い（SD16-004・Q23003）：2�
     const sp1 = putSpirit(s, "p1", T_KAKU_A, 1) // コスト3
     const sp2 = putSpirit(s, "p1", T_KAKU_A, 1) // コスト3
     s.players.p1.reserve = 2
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "2体ともコスト3以下で同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "2体ともコスト3以下で同時アタック")
     assert(s.players.p1.reserve === 1 && s.players.p1.trashCores === 1, `2体合致しても1コアだけ支払い (reserve=${s.players.p1.reserve}, trash=${s.players.p1.trashCores})`)
 }
 
@@ -842,15 +842,15 @@ console.log("=== 18. 手札破棄アタック（BSC31-052）＆選択待ち再�
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1) // コスト5
     const sp2 = putSpirit(s, "p1", T_KAKU_COST2, 1) // コスト2
     s.players.p1.hand = []
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) !== null, "2体目だけコスト3以下でも手札0なら宣言不可")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) !== null, "2体目だけコスト3以下でも手札0なら宣言不可")
     s.players.p1.hand = [VANILLA, KAKUJIN]
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "手札破棄選択待ちに入る")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "手札破棄選択待ちに入る")
     assert(s.pendingChoice?.attackDiscardPick !== undefined, "attackDiscardPick 選択待ちが立つ")
-    assert(s.pendingChoice?.attackDiscardPick?.coAttackerInstanceId === sp2.instanceId, "attackDiscardPick に2体目が載っている")
+    assert(s.pendingChoice?.attackDiscardPick?.coAttackerInstanceIds?.[0] === sp2.instanceId, "attackDiscardPick に2体目が載っている")
     const cardIdx = s.pendingChoice!.cardIndices![0]!
     assert(handleAction(s, "p1", { type: "resolveChoice", cardIndex: cardIdx }) === null, "手札を1枚選んで破棄")
     assert(s.players.p1.hand.length === 1 && s.players.p1.trashCards.length === 1, "手札1枚が破棄されること")
-    assert(s.battle?.attackerInstanceId === sp1.instanceId && s.battle?.coAttackerInstanceId === sp2.instanceId, "選択待ち再開後も2体同時アタックが維持されること")
+    assert(s.battle?.attackerInstanceId === sp1.instanceId && s.battle?.coAttackerInstanceIds?.[0] === sp2.instanceId, "選択待ち再開後も2体同時アタックが維持されること")
 }
 {
     // 動く場面：2体ともコスト3以下でも1枚破棄で成立
@@ -860,8 +860,8 @@ console.log("=== 18. 手札破棄アタック（BSC31-052）＆選択待ち再�
     const sp1 = putSpirit(s, "p1", T_KAKU_COST2, 1)
     const sp2 = putSpirit(s, "p1", T_KAKU_COST2, 1)
     s.players.p1.hand = [VANILLA]
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "手札1枚で2体同時アタック成立")
-    assert(s.players.p1.hand.length === 0 && s.battle?.coAttackerInstanceId === sp2.instanceId, "1枚だけ破棄して2体同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "手札1枚で2体同時アタック成立")
+    assert(s.players.p1.hand.length === 0 && s.battle?.coAttackerInstanceIds?.[0] === sp2.instanceId, "1枚だけ破棄して2体同時アタック")
 }
 
 console.log("=== 19. 自己コア支払い（BSC22-105）：2体それぞれが払い、払えない方がいれば宣言不可 ===")
@@ -872,7 +872,7 @@ console.log("=== 19. 自己コア支払い（BSC22-105）：2体それぞれが�
     putNexus(s, "p2", "BSC22-105", 3) // Lv2
     const sp1 = putSpirit(s, "p1", KAKUJIN, 4)
     const sp2 = putSpirit(s, "p1", KAKUJIN, 4)
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "2体とも4コアなら同時アタック成立")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "2体とも4コアなら同時アタック成立")
     assert(sp1.cores === 2 && sp2.cores === 2 && s.players.p1.trashCores === 4, `2体それぞれ2コアずつトラッシュに置くこと (sp1=${sp1.cores}, sp2=${sp2.cores}, trash=${s.players.p1.trashCores})`)
 }
 {
@@ -882,9 +882,9 @@ console.log("=== 19. 自己コア支払い（BSC22-105）：2体それぞれが�
     putNexus(s, "p2", "BSC22-105", 3) // Lv2
     const sp1 = putSpirit(s, "p1", KAKUJIN, 4)
     const sp2 = putSpirit(s, "p1", KAKUJIN, 2)
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) !== null, "2体目が消滅するなら同時アタック不可")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) !== null, "2体目が消滅するなら同時アタック不可")
     sp2.cores = 3
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) !== null, "2体目が支払い後コア1になるなら同時アタック不可")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) !== null, "2体目が支払い後コア1になるなら同時アタック不可")
 }
 
 console.log("=== 20. アタックしたスピリットを条件に見る入口3つ（CB04-055・SD46-005・BS49-060） ===")
@@ -896,7 +896,7 @@ console.log("=== 20. アタックしたスピリットを条件に見る入口3�
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1)
     const sp2 = putSpirit(s, "p1", T_KAKU_BUILD, 1)
     const foe = putSpirit(s, "p2", VANILLA, 1)
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     assert(s.players.p1.burst === null && s.players.p1.field.spirits.some((x) => x.cardId === "CB04-055"), "2体目だけ条件合致でもCB04-055即時バーストが発動・召喚されること")
     assert(!s.players.p2.field.spirits.some((x) => x.instanceId === foe.instanceId), "CB04-055の破壊効果が解決していること")
 }
@@ -907,7 +907,7 @@ console.log("=== 20. アタックしたスピリットを条件に見る入口3�
     placeBurst(s, "p1", "SD46-005")
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1)
     const sp2 = putSpirit(s, "p1", T_KAKU_SHINOU, 1)
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     assert(s.pendingChoice?.burstSetSummon?.cardId === "SD46-005", "2体目だけ神皇でもSD46-005のセット召喚確認が出ること")
     assert(handleAction(s, "p1", { type: "resolveChoice", option: "使わない" }) === null, "使わないを選べる")
     assert(s.pendingChoice?.burstSetSummon === undefined, "2回目は提示されないこと")
@@ -919,7 +919,7 @@ console.log("=== 20. アタックしたスピリットを条件に見る入口3�
     placeBurst(s, "p1", "SD46-005")
     const sp1 = putSpirit(s, "p1", T_KAKU_SHINOU, 1)
     const sp2 = putSpirit(s, "p1", T_KAKU_SHINOU, 1)
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     assert(s.pendingChoice?.burstSetSummon?.cardId === "SD46-005", "SD46-005の提示が出る")
     assert(handleAction(s, "p1", { type: "resolveChoice", option: "使わない" }) === null, "使わないを選ぶ")
     assert(s.pendingChoice?.burstSetSummon === undefined, "2体とも神皇でも1回だけ提示されること")
@@ -931,7 +931,7 @@ console.log("=== 20. アタックしたスピリットを条件に見る入口3�
     const sp1 = putSpirit(s, "p1", KAKUJIN, 1) // コスト5
     const sp2 = putSpirit(s, "p1", T_KAKU_COST2, 1) // コスト2
     s.players.p2.hand = ["BS49-060"]
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     assert((s.battle?.opponentAttackSummonCandidates?.length ?? 0) === 1, `2体目だけコスト2でもBS49-060が候補に載ること (got=${s.battle?.opponentAttackSummonCandidates?.length ?? 0})`)
 }
 {
@@ -940,7 +940,7 @@ console.log("=== 20. アタックしたスピリットを条件に見る入口3�
     const sp1 = putSpirit(s, "p1", T_KAKU_COST2, 1)
     const sp2 = putSpirit(s, "p1", T_KAKU_COST2, 1)
     s.players.p2.hand = ["BS49-060"]
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     assert((s.battle?.opponentAttackSummonCandidates?.length ?? 0) === 1, `2体ともコスト2でもBS49-060の候補は1件だけ (got=${s.battle?.opponentAttackSummonCandidates?.length ?? 0})`)
 }
 
@@ -953,7 +953,7 @@ console.log("=== 21. 指定アタック時の2体目の『このスピリット�
     const sp2 = putSpirit(s, "p1", T_KAKU_BATTLE_START, 1)
     const blk = putSpirit(s, "p2", VANILLA, 1)
     const handBefore = s.players.p1.hand.length
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, targetSpiritInstanceId: blk.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "指定同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, targetSpiritInstanceId: blk.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "指定同時アタック")
     assert(s.battle?.blockerInstanceId === blk.instanceId, "指定アタックのブロックが確定している")
     assert(s.players.p1.hand.length === handBefore + 1, `指定アタックのブロック確定時に2体目の onBattleStart が発揮して1ドローすること (draw=${s.players.p1.hand.length - handBefore})`)
     closeFlash(s)
@@ -968,7 +968,7 @@ console.log("=== 22. 複数体ブロック途中（pendingBlockerIds）では別
     const sp2 = putSpirit(s, "p1", KAKUJIN, 1)
     const blk1 = putSpirit(s, "p2", VANILLA, 1)
     const blk2 = putSpirit(s, "p2", VANILLA, 1)
-    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceId: sp2.instanceId }) === null, "同時アタック")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: sp1.instanceId, coAttackerInstanceIds: [sp2.instanceId] }) === null, "同時アタック")
     closeFlash(s)
     assert(handleAction(s, "p2", { type: "block", instanceId: blk1.instanceId, targetAttackerInstanceId: sp1.instanceId }) === null, "1体目ブロック宣言（sp1）")
     assert((s.battle?.pendingBlockerIds ?? []).includes(blk1.instanceId), "pendingBlockerIds に1体目が積まれる")

@@ -54,9 +54,9 @@ export function attackHandDiscardRequirement(
     board: Board,
     attackerPid: PlayerId,
     inst: CardInstance,
-    coInst?: CardInstance,
+    coInsts?: readonly CardInstance[],
 ): { count: number; eligibleHandIndices: number[] } {
-    const targets = coInst ? [inst, coInst] : [inst]
+    const targets = coInsts && coInsts.length > 0 ? [inst, ...coInsts] : [inst]
     let count = 0
     const sourceTypes: CardType[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {

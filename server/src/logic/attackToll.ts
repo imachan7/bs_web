@@ -32,9 +32,13 @@ function validateOneAttackSelfCoreToll(state: GameState, pid: PlayerId, inst: Ca
     return null
 }
 
-// 2体同時アタックでは2体それぞれに対して自己コア税を検証する
-export function validateAttackSelfCoreToll(state: GameState, pid: PlayerId, inst: CardInstance, coInst?: CardInstance): string | null {
+// 同時アタックではアタックする全個体に対して自己コア税を検証する
+export function validateAttackSelfCoreToll(state: GameState, pid: PlayerId, inst: CardInstance, coInsts?: readonly CardInstance[]): string | null {
     const err = validateOneAttackSelfCoreToll(state, pid, inst)
     if (err) return err
-    return coInst ? validateOneAttackSelfCoreToll(state, pid, coInst) : null
+    for (const co of coInsts ?? []) {
+        const coErr = validateOneAttackSelfCoreToll(state, pid, co)
+        if (coErr) return coErr
+    }
+    return null
 }

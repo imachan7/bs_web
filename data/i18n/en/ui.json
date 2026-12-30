@@ -1604,5 +1604,6 @@
   "{0}（BP{1}）と{2}": "{0} (BP {1}) and {2}",
   "{0}はブロックされていません。": " {0} is unblocked.",
   "{0}と同時にアタックするスピリットを選んでください": "Choose a Spirit to attack together with {0}",
-  "1枚でアタック": "Attack alone"
+  "1枚でアタック": "Attack alone",
+  "これでアタック": "Attack with selected"
 }

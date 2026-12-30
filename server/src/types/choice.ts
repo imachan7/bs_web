@@ -57,13 +57,13 @@ export type TriggerRecollect = {
     kind: "attack" | "block"
     attackerPid: PlayerId
     attackerInstanceId: string
-    coAttackerInstanceId?: string // attack のとき。2体同時アタックの2体目（BS49-X08）
+    coAttackerInstanceIds?: string[] // attack のとき。同時アタックの2体目以降（BS49-X08・BS50-X03）
     blockerPid?: PlayerId // block のとき。ブロッカーの持ち主（強制ブロックではアタッカー側のこともある）
     blockerInstanceId?: string // block のとき。ブロッカー無しで確定した場合は無い
     blockerInstanceIds?: string[] // block のとき。【連刃】の2体を含むブロッカー全員（1体が場を離れても集め直しを止めない）
     directed: boolean // 指定アタック（『バトル時』の集め方が変わる）
     attackerNotExhausted?: true // 無限刃の指定アタック等、アタック宣言時に疲労しなかった
-    coAttackerNotExhausted?: true // 2体同時アタックの2体目がアタック宣言時に疲労しなかった
+    coAttackerNotExhaustedIds?: string[] // 同時アタックの2体目以降でアタック宣言時に疲労しなかった個体
     exhaustedInstanceIds?: string[] // block のとき。ブロック宣言で疲労した個体（追加ブロッカーを含む）
     // すでに出た効果の識別子（発生源の instanceId と効果エントリ id の組＝CollectedTrigger.firedKey）。
     // グループ化の key はカード単位なので別に持つ
@@ -259,7 +259,7 @@ export interface PendingChoice {
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // 【トリガーカウンター】の出来事の主語（timedEffect target:"event" 用）。確認を挟んでも失わないよう再開側へ運ぶ
         // 無効化する側。場＝コストの支払い元の個体、手札＝割り込み【アクセル】（BS37-X03。確認後に手札のこのカードを再検証して使う）
-        source: { from: "field"; instanceId: string; effectId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string } | { from: "handKourin"; cardId: string; effectId: string } // handKourin＝手札のこのカードを《煌臨》で重ねて無効にする（BS43-RVX06-2。選択肢は重ねる先ごと）
+        source: { from: "field"; instanceId: string; effectId: string } | { from: "hand"; handIndex: number; cardId: string; effectId: string } | { from: "handNegate"; handIndex: number; cardId: string; effectId: string } | { from: "handKourin"; cardId: string; effectId: string } // handKourin＝手札のこのカードを《煌臨》で重ねて無効にする（BS43-RVX06-2。選択肢は重ねる先ごと）／handNegate＝magicNegate(fromHand) で手札からオープンして無効にする（BS50-X03）
         paidCost: boolean // 使用者が「コストを支払って」使用したか（BS11-X05 魔導双神ジェミナイズ用。中断をまたいで持ち回す）
         paidWithSoulCore?: true // 使用コストの支払いに[ソウルコア]を使った（部品 C）
         soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
@@ -596,7 +596,7 @@ export interface PendingChoice {
         // activate なら doActivateAbility をやり直す（どちらも破棄済みの枚数分だけ要求が減る形で渡す）
         attackerPid: PlayerId
         instanceId: string
-        coAttackerInstanceId?: string
+        coAttackerInstanceIds?: string[]
         mode: "attack" | "activate"
         effectId?: string
         targetSpiritInstanceId?: string
