@@ -793,6 +793,11 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         log(state, `${sourceName}：この期間の制約は未対応のため発揮しなかった。`)
         return
     }
+    // バトル外で置いた「このバトルの間」は次のバトルまで残ってしまう
+    if (action.duration === "battle" && !state.battle) {
+        log(state, `${sourceName}：バトル中ではないため発揮しなかった。`)
+        return
+    }
     const pids: PlayerId[] = action.side === "both" ? bothSidesPids(state, ctx.srcType) : [action.side === "own" ? owner : opp]
     const rules = action.content
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c.type === "playerRule")

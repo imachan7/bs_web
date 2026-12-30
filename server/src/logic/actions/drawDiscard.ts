@@ -8,6 +8,7 @@ import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { battlers, currentLevel, isBurstSetDiscardImmune } from "../../../../shared/rules/level"
+import { pierces, type Pierce } from "../../../../shared/rules/pierce"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
@@ -429,7 +430,7 @@ export function canDiscardBurstOf(state: GameState, pid: PlayerId, discarderPid:
     return true
 }
 
-export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, dest?: "hand", sourceInst?: CardInstance | null): void {
+export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, toHand?: { pierce?: Pierce }, sourceInst?: CardInstance | null): void {
     const player = state.players[pid]
     const cardId = player.burst
     if (cardId === null) {
@@ -440,8 +441,8 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     // dest:"hand"（F3。BSC15-007-1「相手のバースト1つを手札に戻す」）：破棄ではなく手札へ戻す。
     // 内容は公開される（ログに名前を出す）。破棄の誘発（ownBurstDiscardedByOpponent 等）は出さない。
     // 相手の効果を受けないバーストは戻せない（Q11483）
-    if (dest === "hand") {
-        if (burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
+    if (toHand !== undefined) {
+        if (!pierces(toHand.pierce, null) && burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
             recordMoved(state, [])
             log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
             return
@@ -788,7 +789,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     const sides = action.side === "both" ? bothSidesPids(state, srcType) : [action.side === "own" ? owner : opp]
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
-        if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest, ctx.self)
+        if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest === "hand" ? { ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) } : undefined, ctx.self)
         else if (action.count === "all") discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly, action.faceDownOnly)
         else discardTegamotoCount(ctx, action, pid)
     }

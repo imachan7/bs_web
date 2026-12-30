@@ -1,5 +1,5 @@
 // 効果の定義のうち、コスト・軽減・支払い方を変えるもの
-import type { AuraCondition, AuraCounter, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined, BraveHostKind } from "../type"
 import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
@@ -378,6 +378,10 @@ export type EffectDefCost =
           includeTenshin?: true // 【転神】で指定されたコアの数にも効かせる（省略時は【神技】のみ。WSB-13・BS49-086）
           delta: number // 増減値（例: -1, +3。必須）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // ステップ限定（省略時は限定なし）
+          whileCombined?: true // ブレイヴの【合体中】（hostKinds・ability と一緒に書く）
+          hostKinds?: readonly BraveHostKind[]
+          hostOnly?: true // 発生源のブレイヴの合体先の創界神ネクサスだけ（side:"own" のみ）
+          min?: number // この効果で下げられる下限（side:"own" のみ。もとから下回る数は上げない）
       }
     | {
           id: string

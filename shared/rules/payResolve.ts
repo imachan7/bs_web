@@ -467,7 +467,7 @@ function discardPayableShared(
             const cardId = typeof raw.burst === "string" ? raw.burst : null
             const hasBurst = "you" in board ? p.burstSet : raw.burst !== undefined ? raw.burst !== null : p.burstSet
             if (!hasBurst) return false
-            if (cardId !== null && isBurstSetImmune(board, pid, cardId, owner)) return false
+            if (cardId !== null && !pierces(action.pierce, null) && isBurstSetImmune(board, pid, cardId, owner)) return false
             if (action.dest === "hand") return handGainDenial(board, { pid, from: "other", cause: "effect" }) === null
             if (cardId !== null && pid !== owner && isBurstSetDiscardImmune(board, pid, cardId)) return false
             if (ownBurstDiscardBlocked(board, pid)) return false
@@ -1210,6 +1210,7 @@ export function canPayResolveShared(
             return action.options.length > 0 && action.options.some((o) => canPayResolveShared(board, owner, self, o.cost, srcColors, srcType, ctx))
         case "moveSoulCore": {
             const player = board.players[owner]
+            if (action.side === "opponent") return moveSoulCoreAllowedShared(board.players[owner === "p1" ? "p2" : "p1"].soulCore, action.from, action.to, undefined)
             if (!moveSoulCoreAllowedShared(player.soulCore, action.from, action.to, self?.instanceId)) return false
             if (action.to === "trash" && soulCoreToTrashBlocked(board, owner)) return false
             if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLifeShared(board, owner, 1, self))) return false
@@ -1432,7 +1433,7 @@ export function canPayResolveShared(
         case "refresh": {
             const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(board, owner, s, { by: "effect", sourceType: srcType })
             if (action.filter?.lastTarget === true) return true
-            if (action.target === "self") return self !== null && refreshByEffectDenial(board, owner, self, srcType) === null
+            if (action.target === "self") return self !== null && refreshByEffectDenial(board, owner, self, srcType, action.pierce) === null
             if (action.eventTargetOnly) {
                 return ctx?.eventTarget !== undefined && board.players[owner].field.spirits.some((s) => s.instanceId === ctx.eventTarget && refreshByEffectDenial(board, owner, s, srcType) === null)
             }

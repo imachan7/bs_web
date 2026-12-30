@@ -851,6 +851,8 @@ export function tryAttackEndedZoneFreeSummon(state: GameState, pid: PlayerId, at
             if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownAttackEnded") continue
             if (!effect.zones.includes(zone)) continue
             if (effect.attackerFilter !== undefined && !matchesTarget(state, pid, attacker, effect.attackerFilter)) continue
+            if (effect.oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) continue
+            if (effect.reducedOpponentLife && ((state.battle?.lifeDealtByInstance?.[attacker.instanceId]?.[opponentOf(pid)] ?? 0) === 0 || !findBattler(state.players[pid], attacker.instanceId))) continue
             noteCoverage(effect, "freeSummonFromHand")
             candidates.push({
                 pid,
@@ -860,6 +862,7 @@ export function tryAttackEndedZoneFreeSummon(state: GameState, pid: PlayerId, at
                 attackerInstanceId: attacker.instanceId,
                 ...(effect.returnAttackerAsCost ? { returnAttackerAsCost: true as const } : {}),
                 ...(effect.oncePerEvent ? { oncePerEvent: true as const } : {}),
+                ...(effect.oncePerTurnByName ? { oncePerTurnByName: true as const } : {}),
             })
         }
     }
