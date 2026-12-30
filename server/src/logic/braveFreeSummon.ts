@@ -1,4 +1,5 @@
 // 概念: kind:"braveFreeSummonByCoreTrash"（BS23-X05）。手札/手元のブレイヴを、リザーブのコア1個をトラッシュに置いて無償で召喚する
+import { payCoresToTrash } from "./soulCore"
 import { effectSources, currentLevel } from "../../../shared/rules"
 import { instColors } from "../../../shared/rules/level"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -73,8 +74,7 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
     }
     // プレイヤー自身の召喚操作（合体先は画面で決めて braveTargetInstanceId に入ってくる）
     noteBraveHostChoice(pid, cardId)
-    player.reserve -= 1
-    player.trashCores += 1
+    payCoresToTrash(player, 1)
     log(state, `${player.name}は${getCard(source.cardId).name}の効果で、リザーブのコア1個をトラッシュに置き、${card.name}をコストを支払わずに召喚する。`)
     summonFreeFromHandIndex(state, pid, getCard(source.cardId).name, handIndex, undefined, {
         skipOnSummon: true,

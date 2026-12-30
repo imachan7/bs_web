@@ -4299,6 +4299,7 @@
             },
             {
               "type": "destroy",
+              "bpZeroDestroy": true,
               "count": 1,
               "filter": {
                 "lastTarget": true
@@ -4335,6 +4336,7 @@
             },
             {
               "type": "destroy",
+              "bpZeroDestroy": true,
               "count": 1,
               "filter": {
                 "lastTarget": true
@@ -4364,6 +4366,7 @@
             },
             {
               "type": "destroy",
+              "bpZeroDestroy": true,
               "count": 1,
               "filter": {
                 "lastTarget": true
@@ -5109,6 +5112,7 @@
         "selfMode": "source",
         "action": {
           "type": "destroy",
+          "bpZeroDestroy": true,
           "count": 1,
           "all": true,
           "filter": {
@@ -8118,6 +8122,7 @@
             },
             {
               "type": "destroy",
+              "bpZeroDestroy": true,
               "all": true,
               "count": 1,
               "filter": {
@@ -10366,6 +10371,7 @@
             },
             {
               "type": "destroy",
+              "bpZeroDestroy": true,
               "count": 1,
               "all": true,
               "filter": {

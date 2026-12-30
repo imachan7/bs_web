@@ -1,4 +1,5 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
+import { payCoresToTrash } from "./soulCore"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
@@ -74,7 +75,7 @@ import {
     autoPayPlan,
     costPayPlan,
     payAutoPlan,
-    payCost,
+    fieldSoulToPlacedWhenFree, payCost,
     pruneEffectHandBans,
 } from "./EffectModules"
 import { blockerDesignateCandidates, validatePaySources } from "./RuleValidator"
@@ -604,8 +605,7 @@ function resolveChoiceInner(
         if (battle && attacker) {
             const player = state.players[info.attackerPid]
             if (option === "置く" && player.reserve >= 1) {
-                player.reserve -= 1
-                player.trashCores += 1
+                payCoresToTrash(player, 1)
                 log(state, `${player.name}はリザーブのコア1個をトラッシュに置いた。`)
             } else {
                 battle.attackEffectsSuppressed = true
@@ -923,7 +923,7 @@ function resolveChoiceInner(
         if (placeSoulCoreFromReserve === true && soul) return "[ソウルコア]はコストと置くコアの両方には使えません"
         const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep, placeCores ?? info.keep ?? 0) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep, (placeCores ?? info.keep ?? 0) >= 1)) : null
         if (paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false && auto === null) return "コアが足りません"
-        const plan = auto ?? { paySources: paySources ?? [], soulFromReserve: soul }
+        const plan = auto ?? { paySources: (keep >= 1 ? fieldSoulToPlacedWhenFree(paySources, info.need) : paySources) ?? [], soulFromReserve: soul }
         if (requireSoul) {
             const soulErr = soulCorePaymentError({
                 cost: info.need,

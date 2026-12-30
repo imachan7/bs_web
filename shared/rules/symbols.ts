@@ -214,6 +214,11 @@ function symbolUnitsOf(inst: CardInstance, forSummon: boolean | "change" = false
     return { units: applySymbolColorLock(inst, applyUltimateFix(units)), fixed: false }
 }
 
+// 個体のシンボルが固定効果（symbolFix・timedSymbolsOverride・symbolsZeroContinuous 等）を受けているか
+export function isSymbolFixed(inst: CardInstance, forSummon: boolean | "change" = false, summonedCard?: CardData): boolean {
+    return symbolUnitsOf(inst, forSummon, summonedCard).fixed
+}
+
 // 画面に出すシンボルの色の列（効果の増減・合体を含む今の値）。ダブルハートの追加は持っている色で埋める
 export function instanceSymbolColors(inst: CardInstance): Color[] {
     const { units, fixed } = symbolUnitsOf(inst)
