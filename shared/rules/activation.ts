@@ -36,9 +36,8 @@ import { summonMinCores } from "./summonLevelCost"
 import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, cantCombineWithBrave, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, soulCoreToTrashBlocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import type { Pierce } from "./pierce"
-import { combinePierce } from "./resistance"
-import { cardNameContains, fieldCandidates, matchesTarget } from "./targetFilter"
-import { destroyBonusSourceColorOk } from "./targetCandidates"
+import { fieldCandidates, matchesTarget } from "./targetFilter"
+import { destroyBpIgnoresSuperArmor, destroyBpThresholdBonusFor, destroyCostThresholdBonusFor } from "./targetCandidates"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
@@ -47,7 +46,7 @@ import { kourinOriginFlashMagicCandidates } from "./kourinOriginMagic"
 import { costPayPlan, normalCoresOn } from "./coreGate"
 import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
-import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, effectSourcesWithTrash, hasKeyword, instColors, instEffectsSuppressed, instHasColor, isTrashCardProtected, keywordMatches, matchesBraveCondition } from "./level"
+import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instColors, instEffectsSuppressed, instHasColor, isTrashCardProtected, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
 
@@ -640,59 +639,18 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     // ソウルコアの置き先のBP以下（BS32-062-2）は置いた後の盤面で決まる。組の判定はサーバーの pay が行う
     if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return true
     const srcKind = card(source.cardId).type
-    const isGwSource = srcKind === "nexus" && card(source.cardId).nexusKind === "grandwalker"
     let pierce: Pierce | undefined
     if (filter.maxBp !== undefined && (srcKind === "spirit" || srcKind === "ultimate" || srcKind === "nexus")) {
-        // forUltimate の欄はアルティメットの効果で数値の上限のときだけ。destroyBpThresholdBonusFor と同じ条件
         const numeric = typeof action.filter?.maxBp === "number"
-        const srcName = card(source.cardId).name
-        for (const s of effectSourcesWithTrash(board, pid)) {
-            const lv = currentLevel(s).level
-            for (const e of card(s.cardId).effects) {
-                if (e.kind !== "destroyBpThresholdBonus" || (e.metric ?? "bp") !== "bp" || !entryActive(board, pid, s, e, lv)) continue
-                if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
-                if (e.cardName !== undefined && srcName !== e.cardName) continue
-                if (e.nameContains !== undefined && !cardNameContains(source, e.nameContains)) continue
-                if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
-                if (!destroyBonusSourceColorOk(e.sourceColor, e.sourceOnlyColor, source, undefined)) continue
-                if (e.sourceScope === "self" && s.instanceId !== source.instanceId) continue
-                if (e.sourceScope === "excludeSelf" && s.instanceId === source.instanceId) continue
-                if (
-                    e.sourceTypes !== undefined
-                        ? (isGwSource ? e.sourceTypes.includes("grandwalker") : e.sourceTypes.includes(srcKind)) && numeric
-                        : e.forUltimate
-                          ? srcKind === "ultimate" && numeric
-                          : srcKind === "spirit"
-                ) {
-                    filter.maxBp += e.amount
-                    if (e.pierce !== undefined) pierce = combinePierce(pierce, e.pierce)
-                }
-            }
-        }
+        filter.maxBp += destroyBpThresholdBonusFor(board, pid, srcKind, numeric, source.cardId, source)
+        pierce = destroyBpIgnoresSuperArmor(board, pid, srcKind, numeric, source.cardId, source)
         // uTriggerDestroyBpBonus（期間つき。SJ14-27-3）も同じ条件で足す
         if ((srcKind === "ultimate" || srcKind === "spirit") && numeric) filter.maxBp += uTriggerDestroyBpBonusOn(board, source)
     }
     const hasNumericMaxCost = filter.cost?.max !== undefined && typeof action.filter?.cost?.max === "number"
     const hasNumericMaxCostIgBrave = typeof filter.costIgnoringBraves === "object" && filter.costIgnoringBraves.max !== undefined && typeof action.filter?.costIgnoringBraves === "object" && typeof action.filter.costIgnoringBraves.max === "number"
     if ((hasNumericMaxCost || hasNumericMaxCostIgBrave) && (srcKind === "spirit" || srcKind === "ultimate")) {
-        const srcName = card(source.cardId).name
-        let costBonus = 0
-        for (const s of effectSourcesWithTrash(board, pid)) {
-            const lv = currentLevel(s).level
-            for (const e of card(s.cardId).effects) {
-                if (e.kind !== "destroyBpThresholdBonus" || e.metric !== "cost" || !entryActive(board, pid, s, e, lv)) continue
-                if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
-                if (e.cardName !== undefined && srcName !== e.cardName) continue
-                if (e.nameContains !== undefined && !cardNameContains(source, e.nameContains)) continue
-                if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
-                if (!destroyBonusSourceColorOk(e.sourceColor, e.sourceOnlyColor, source, undefined)) continue
-                if (e.sourceScope === "self" && s.instanceId !== source.instanceId) continue
-                if (e.sourceScope === "excludeSelf" && s.instanceId === source.instanceId) continue
-                if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) : e.forUltimate ? srcKind === "ultimate" : srcKind === "spirit") {
-                    costBonus += e.amount
-                }
-            }
-        }
+        const costBonus = destroyCostThresholdBonusFor(board, pid, srcKind, true, source.cardId, source)
         if (costBonus > 0 && hasNumericMaxCost && filter.cost?.max !== undefined) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
         if (costBonus > 0 && hasNumericMaxCostIgBrave && typeof filter.costIgnoringBraves === "object" && filter.costIgnoringBraves.max !== undefined) {
             filter.costIgnoringBraves = { ...filter.costIgnoringBraves, max: filter.costIgnoringBraves.max + costBonus }

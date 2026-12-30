@@ -65,4 +65,5 @@ export type AuraCounter =
     | "selfBraveCount" // 対象（合体中ブレイヴならホスト）に合体しているブレイヴの数（EffectCounter の同名軸と共有判定 countSelfBraves。F0911-16・CB09-068）
     | { selfBraveCount: { nameContains: string } } // 同上・カード名に nameContains を含むブレイヴの数（countSelfBraves。F0911-16）
     | { enemyCost: { max?: number; min?: number } }
+    | { grandwalkerCores: GrandwalkerPick } // 条件に合う創界神ネクサス上のコアの合計数（EffectCounter の同名軸と同じ判定 grandwalkerCoreTotal。BS46-010）
     | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスの数（EffectCounter の同名軸と同じ判定 matchingGrandwalkers。B35-3・BSC35-013「お互いの創界神ネクサスの「アルテミス」1つにつき」）

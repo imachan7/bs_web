@@ -631,6 +631,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerCoreCapacity`（fn）：この創界神ネクサスに今置けるコア数（カードの coreLimit と grandwalkerCoreGainCap の小さい方）
 - `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
 - `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
+- `grandwalkerCoreTotal`（fn）：条件に合う創界神ネクサス上のコアの合計（EffectCounter と AuraCounter の grandwalkerCores 軸が共用する）
 - `grandwalkersCondMet`（fn）：「条件に合う創界神ネクサスがある間」（levelAs の condition）。発生源が合体中のブレイヴなら合体先を self にする（checkAuraCondition と同じ…
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
 - `GrandwalkerAbilityEntry`（型）
@@ -1292,7 +1293,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bothSidesPids`（fn）
 - `pickAnySideCandidates`（fn）
 - `findBattlerOnBoard`（fn）
-- `destroyBonusSourceColorOk`（fn）：destroyBpThresholdBonus.sourceColor / sourceOnlyColor の判定（サーバー・画面の共用）。
 - `destroyBpThresholdBonusFor`（fn）
 - `destroyCostThresholdBonusFor`（fn）
 - `destroyBpIgnoresSuperArmor`（fn）
@@ -1324,6 +1324,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `countedCandidates`（fn）：条件で数える・有無を見るとき用の fieldCandidates（【転神】中の創界神ネクサスもスピリットに数える。Q1176）。対象を選ぶ所では使わない（Q1173）
 - `isCombinedWithSymbollessBrave`（fn）：ホストに現在シンボル数0のブレイヴが1つ以上合体しているか（BS36 F1。TargetFilter・AuraCondition・triggered・symbolAddGrant …
 - `matchesTarget`（fn）
+- `maxCostAsSelfLimit`（fn）：maxCostAsSelf の上限（self の合計コスト＋plus）。normalizeFilter・resolveSelfRelative・filter.ts の3か所が読む
 - `resolveSelfRelative`（fn）：self 相対の軸を、ActionCtx なしで self の個体から数値の軸へ解決する（block.ts／GameEngine 用。クライアントも通る）。
 - `instPrimaryName`（fn）：場の個体の基本カード名（nameAsGrant の replace:true による置換が掛かっていればそちらを返す。F45-7・BS45-014 Lv2）
 - `cardNameContains`（fn）：カード名に指定文字列を含むか。「カード名に『◯◯』と入っているスピリット」の共通判定。
@@ -1624,9 +1625,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyedCoresGoToTrash`（fn）：スピリットのコアが増減したとき、相手フィールドの exhaustOnManualCoreAdd 持ち発生源（レベル有効。effectSources 経由で lendSelfThis…
 - `leavingCoresPartialCount`（fn）：場を離れる相手のスピリット／アルティメットのコアのうち、リザーブではなく dest へ置く個数
 - `consumeSummonHandDiscardPay`（fn）：summonCostHandDiscardPay：「スピリットカード**1枚**の召喚に」なので、手札破棄で支払った時点で貸与を使い切る（仮想発生源を1つ取り除く）。
-- `destroyBpThresholdBonusFor`（fn）：発生源の持ち主の効果による「BP◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus"）。
-- `destroyCostThresholdBonusFor`（fn）：発生源の持ち主の効果による「コスト◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus" metric:"cost"）。BS34-0…
-- `destroyBpIgnoresSuperArmor`（fn）：発生源の持ち主の「BP破壊効果」が防げない耐性（kind:"destroyBpThresholdBonus" の pierce。BS34-002-2・BS45-003・Q7310〜…
 - `tryLifeDamageMillGuard`（fn）：kind:"lifeDamageMillGuard"：defenderPid のライフが減る直前に呼ぶ。発生源が有効なら持ち主のデッキを上から1枚破棄し、そのカードが match …
 - `tryOwnLifeFloorByCost`（fn）：kind:"ownLifeFloor" の costSelfToTrash 版：自分のライフが0になるとき、このネクサスをトラッシュに置いてライフを0にしない。呼び出し側が lif…
 - `summonedExhaustGrantSource`（fn）：kind:"summonedExhaustGrant"：「相手のスピリットは召喚されたとき疲労する」を持つ有効な発生源（無ければ null。
