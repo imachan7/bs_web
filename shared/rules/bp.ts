@@ -1,5 +1,6 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
+import { countOwnFieldByName } from "./fieldNameCount"
 import { hasArmorNamedEffect } from "./armor"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
@@ -87,6 +88,22 @@ export function countOwnBraves(
     ).length
 }
 
+// 対象個体（合体中のブレイヴが発生源のときはホスト）に合体しているブレイヴの数。
+// サーバー（EffectCounter）と共有判定（AuraCounter）の両方から呼ぶ1か所（F0911-16）
+export function countSelfBraves(
+    board: Board,
+    ownerPid: PlayerId,
+    targetInst: CardInstance | undefined | null,
+    nameContains?: string,
+): number {
+    if (!targetInst) return 0
+    const player = board.players[ownerPid]
+    const host = targetInst.braveCombined === true ? (hostsOf(player, targetInst)[0] ?? targetInst) : targetInst
+    const braves = bravesOf(player, host)
+    if (nameContains === undefined) return braves.length
+    return braves.filter((b) => cardNameContains(b, nameContains)).length
+}
+
 export function countAuraCounter(
     board: Board,
     sourcePid: PlayerId,
@@ -114,6 +131,10 @@ export function countAuraCounter(
     }
     if (typeof counter === "object" && "ownBraves" in counter) {
         return countOwnBraves(board, sourcePid, counter.ownBraves)
+    }
+    if (counter === "selfBraveCount") return countSelfBraves(board, sourcePid, targetInst)
+    if (typeof counter === "object" && "selfBraveCount" in counter) {
+        return countSelfBraves(board, sourcePid, targetInst, counter.selfBraveCount.nameContains)
     }
     if (counter === "ownTegamotoFaceDown") return tegamotoFaceDownCountOf(board.players[sourcePid])
     if (counter === "ownNexuses") return countNexusesWeighted(board, sourcePid, undefined, countingSourceType)
@@ -281,6 +302,9 @@ export function countAuraCounter(
     }
     if ("ownFieldMagics" in counter) {
         return countFieldMagics(board, sourcePid, counter.ownFieldMagics)
+    }
+    if ("ownFieldName" in counter) {
+        return countOwnFieldByName(board, sourcePid, counter.ownFieldName)
     }
     if ("ownTegamotoCards" in counter) {
         return board.players[sourcePid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, sourcePid)).length
@@ -515,6 +539,12 @@ export function checkAuraCondition(
     if ("ownUltimateAtLeast" in condition) {
         const { ownUltimateAtLeast, color } = condition
         return player.field.ultimates.filter((u) => color === undefined || instHasColor(u, color)).length >= ownUltimateAtLeast
+    }
+    if ("phaseTurn" in condition) {
+        if (board.phase !== condition.phaseTurn.phase) return false
+        if (condition.phaseTurn.turn === "own") return board.turnPlayer === sourcePid
+        if (condition.phaseTurn.turn === "opponent") return board.turnPlayer !== sourcePid
+        return true
     }
     // { ownFieldHasAllNames: string[] }：指定したカード名すべてが1体ずつ揃っている間（スピリット・アルティメット・ネクサス対象。名前の完全一致）
     if ("ownFieldHasAllNames" in condition) {

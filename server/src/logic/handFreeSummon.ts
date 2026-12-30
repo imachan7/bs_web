@@ -1175,9 +1175,33 @@ export function ownSpiritAttackedHandFreeSummonItems(state: GameState, pid: Play
                     kind: "action",
                     selfInstanceId: null,
                     actorPid: pid,
-                    action: { type: "resolveHandFreeSummon", pid, cardId, zone, pay: effect.pay },
+                    action: {
+                        type: "resolveHandFreeSummon",
+                        pid,
+                        cardId,
+                        zone,
+                        pay: effect.pay,
+                        ...(effect.returnAttackerAsCost ? { attackerInstanceId: attacker.instanceId, returnAttackerAsCost: true as const } : {}),
+                    },
                 },
-                run: () => resolveHandFreeSummon(state, pid, cardId, effect.pay, undefined, undefined, zone),
+                run: () => resolveHandFreeSummon(
+                    state,
+                    pid,
+                    cardId,
+                    effect.pay,
+                    undefined,
+                    undefined,
+                    zone,
+                    undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    effect.returnAttackerAsCost ? attacker.instanceId : undefined,
+                    effect.returnAttackerAsCost ? true : undefined,
+                ),
             })
         }
     }
@@ -1523,6 +1547,8 @@ export function resolveHandFreeSummon(
     summonedBy?: string, // 召喚した個体の summonedBy に記録する値（BS51-021-2「このスピリットの効果で召喚していたとき」）
     ignoreSummonCondition?: true, // 召喚条件を無視して召喚する（WSB-7・BS49-078-e1）
     onceEffectId?: string, // oncePerTurn.ts の onceByNameUsed（カード名＋効果ID）でターン1回を数える（CB10-016）
+    attackerInstanceId?: string, // returnAttackerAsCost 用：手札に戻すアタックしたスピリットの個体ID（F0911-9・CB09-038/039/042）
+    returnAttackerAsCost?: true,
 ): void {
     if (state.pendingChoice || state.winner) return
     if (oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) return
@@ -1538,6 +1564,8 @@ export function resolveHandFreeSummon(
     if (destroyBraveInstanceId !== undefined && findAliveBraveOnField(state, opponentOf(pid), destroyBraveInstanceId) === null) return
     // 相手のスピリット1体を手札に戻して召喚する形（BS45-040-1・Q7356）：戻せる相手スピリットがいなければ不発
     if (returnOpponentSpiritAsCost === true && bounceableOppSpiritsForHandCard(state, pid, cardId).length === 0) return
+    // アタックしたそのスピリットを手札に戻して召喚する形（F0911-9・CB09-038/039/042）：アタッカーが既に場に無ければ不発
+    if (returnAttackerAsCost === true && (attackerInstanceId === undefined || findBattler(state.players[pid], attackerInstanceId) === undefined)) return
     const card = getCard(cardId)
     const isNexus = card.type === "nexus"
     const combineHosts = card.type === "brave" ? braveCombineCandidates(state, pid, cardId) : []
@@ -1576,7 +1604,9 @@ export function resolveHandFreeSummon(
                     ? `${card.name}：相手のブレイヴを破壊して${zoneLabel}から${payPhrase}召喚しますか？`
                     : returnOpponentSpiritAsCost === true
                       ? `${card.name}：相手のスピリット1体を手札に戻して${zoneLabel}から${payPhrase}召喚しますか？`
-                      : `${card.name}：${zoneLabel}から${payPhrase}${isNexus ? "配置" : "召喚"}しますか？`,
+                      : returnAttackerAsCost === true
+                        ? `${card.name}：アタックしたスピリットを手札に戻して${zoneLabel}から${payPhrase}召喚しますか？`
+                        : `${card.name}：${zoneLabel}から${payPhrase}${isNexus ? "配置" : "召喚"}しますか？`,
             candidates: [],
             options: [isNexus ? "配置する" : "召喚する"],
             optional: true,
@@ -1591,6 +1621,8 @@ export function resolveHandFreeSummon(
                 ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}),
                 ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}),
                 ...(returnOpponentSpiritAsCost === true ? { returnOpponentSpiritAsCost: true } : {}),
+                ...(attackerInstanceId !== undefined ? { attackerInstanceId } : {}),
+                ...(returnAttackerAsCost === true ? { returnAttackerAsCost: true as const } : {}),
                 ...(oncePerTurnByName ? { oncePerTurnByName: true } : {}),
                 ...(onceEffectId !== undefined ? { onceEffectId } : {}),
                 ...(summonedBy !== undefined ? { summonedBy } : {}),
@@ -1601,8 +1633,8 @@ export function resolveHandFreeSummon(
         })
         return
     }
-    if (destroyBraveInstanceId !== undefined || returnOpponentSpiritAsCost === true) {
-        applyZoneCandidate(state, {
+    if (destroyBraveInstanceId !== undefined || returnOpponentSpiritAsCost === true || returnAttackerAsCost === true) {
+        const info: HandFreeSummonInfo = {
             pid,
             cardId,
             zone,
@@ -1611,8 +1643,12 @@ export function resolveHandFreeSummon(
             ...(thenTargetInstanceId !== undefined ? { thenTargetInstanceId } : {}),
             ...(destroyBraveInstanceId !== undefined ? { destroyBraveInstanceId } : {}),
             ...(returnOpponentSpiritAsCost === true ? { returnOpponentSpiritAsCost: true } : {}),
+            ...(attackerInstanceId !== undefined ? { attackerInstanceId } : {}),
+            ...(returnAttackerAsCost === true ? { returnAttackerAsCost: true as const } : {}),
             ...(ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
-        })
+        }
+        if (returnAttackerAsCost === true) applyHandFreeSummon(state, info)
+        else applyZoneCandidate(state, info)
         return
     }
     if (zone === "hand" || zone === "tegamoto") {
