@@ -1,5 +1,6 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { withKaihouVoidCount } from "../../../../shared/rules/kaihou"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { placeNexusOnField } from "../nexusZone"
@@ -323,8 +324,9 @@ const swapBattlerHandler: ActionHandler<"swapBattler"> = (ctx, action) => {
         return
 }
 
-const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
+const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, rawAction) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
+    const action = withKaihouVoidCount(state, owner, self, rawAction)
         // 相手のライフのコアをリザーブへ（doTakeLife と同様の処理）。ライフ0以下で勝敗が決まる
         const player = state.players[opp]
         // countCounter指定時はcount×EffectCounterの値を個数として使う（BS08メテオストーム）

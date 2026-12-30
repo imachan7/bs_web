@@ -315,6 +315,8 @@ export const KEYWORD_REGISTRY = {
     triggerCounter: { label: "トリガーカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" } },
     // BS28。挙動は keywords/burst.ts
     uHand: { label: "Uハンド", grant: "labelOnly", vfx: { caption: "手札からバースト発動", color: "#E6A635", style: "awaken" } },
+    // BS50〜。挙動は pay（cost: takeGrandwalkerCores to:"self"）→ lifeCrush（kaihouVoid）。【天界放】とは別枠
+    yamikaihou: { label: "闇界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#6B4FA0", style: "awaken" } },
     // BS42-X03 ほか。挙動は globalConstraint の keyword ラベル。条件は ownCardsOnlyColor（Q6804〜Q6810）
     yamiOugiJigoku: { label: "闇奥義・地獄", grant: "labelOnly", labeled: true, vfx: { caption: "指定色カードのみで相手を封じる", color: "#4E8F56", style: "curse" } },
     // BS42-X02。挙動は triggered の keyword ラベル。条件は ownCardsOnlyColor（field+tegamoto）
