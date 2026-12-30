@@ -598,6 +598,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSokuHandSummon`（fn）
 - `isSoulSokuSummon`（fn）
 
+## shared/rules/flashUse.ts
+
+- `flashUseDenial`（fn）
+- `flashEffectDenied`（fn）：timing:"flash" の効果だけを止める（メインの効果は通す）
+
 ## shared/rules/grandwalker.ts
 
 - `NexusKindRules`（型）
@@ -2722,6 +2727,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `AccelUseInput`（型）
 - `openAccelEntries`（fn）：タイミング不問で発揮・使用できる【アクセル】節を探す（BS38-XX02 Q6162・BS42-061 Q6762）。
 - `findOpenAccelEntry`（fn）
+- `usableAccelEntries`（fn）：効果から使う・発揮する側の候補はこちら。フラッシュ効果を使えない間はフラッシュの【アクセル】を外す
+- `findUsableAccelEntry`（fn）
 - `stripTegamotoForAccel`（fn）：カードを移動させずに【アクセル】本体だけを実行するため、redirectUsedMagic(to:"tegamoto") を差し替える。
 - `resolveAccelBody`（fn）：無効化チェックを通過した（または不要な）【アクセル】本文の解決と後始末。
 - `runAccelUse`（fn）

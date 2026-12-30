@@ -1,4 +1,5 @@
 // 手元（tegamoto）のマジックを使うアクションのハンドラ
+import { flashUseDenial } from "../../../../shared/rules/flashUse"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, OptionCard, PlayerId } from "../../type"
 import { getCard, log, opponentOf } from "../GameState"
@@ -230,6 +231,11 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
 const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamoto"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenOption } = ctx
     if (!self) return
+    const denial = flashUseDenial(state, owner)
+    if (denial) {
+        log(state, `${sourceName}：${denial}。`)
+        return
+    }
     const player = state.players[owner]
     const candidates = player.tegamoto.filter((id) => {
         if (tegamotoCardsBanned(state, owner, id) !== null) return false
