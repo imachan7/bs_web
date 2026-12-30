@@ -210,6 +210,26 @@ console.log("=== 5b. 神域2（Q23045）：フィールドに残ったら発揮�
     assert(b.players.p2.field.spirits.includes(def), "前提：場に残った")
     assert(b.players.p2.life === 5, "バトルで破壊しても、残ったら発揮しない")
 
+    // 「フィールドに残ることができる」を選ばなければ離れるので発揮する
+    for (const stay of [true, false]) {
+        const o = game(`left-remain-optional-${stay}`)
+        put(o, "p1", AMA, 6)
+        const opt = put(o, "p2", "BS28-040", 5)
+        const a = put(o, "p1", BURYU)
+        giveBp(o, a, 50000)
+        assert(handleAction(o, "p1", { type: "attack", instanceId: a.instanceId }) === null, "アタック")
+        passFlash(o)
+        assert(handleAction(o, "p2", { type: "block", instanceId: opt.instanceId }) === null, "ブロック")
+        passFlash(o)
+        for (let i = 0; o.pendingChoice && i < 6; i++) {
+            const pc = o.pendingChoice
+            const act = pc.pid === "p2" && !stay ? {} : { option: pc.options![0]! }
+            assert(handleAction(o, pc.pid, { type: "resolveChoice", ...act }) === null, `答える: ${pc.prompt}`)
+        }
+        assert(o.players.p2.field.spirits.includes(opt) === stay, `前提：${stay ? "残った" : "離れた"}`)
+        assert(o.players.p2.life === (stay ? 5 : 4), `${stay ? "残ったら発揮しない" : "離れたら発揮する"}（ライフ${o.players.p2.life}）`)
+    }
+
     const r = game("left-remain-return")
     put(r, "p1", AMA, 6)
     const src = put(r, "p1", BURYU)
