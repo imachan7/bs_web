@@ -4,7 +4,7 @@ import { instKind } from "../../../shared/rules/level"
 import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import type { EffectAttempt, Resistance } from "../../../shared/rules"
 import { battlers, bravesOf, canDiscardHand, cantCombineWithBrave, costExhaustLocked, effectSources, hostsOf, instColors, isImajinBrave, matchesBraveCondition, matchesFamilyFilter, matchesTarget, matchingImajinSlots } from "../../../shared/rules"
-import { autoPayPlan } from "../../../shared/rules/coreGate"
+import { costPayPlan } from "../../../shared/rules/coreGate"
 import { cardHasFamily } from "../../../shared/rules/keywordState"
 import { effectSourceTypeMatches } from "../../../shared/rules/resistance"
 import { exhaustBoardResistance, exhaustDenial, type ExhaustCause } from "./exhaustGate"
@@ -141,7 +141,7 @@ export function executeBraveSwapNegate(
 ): boolean {
     const player = state.players[targetOwnerPid]
     if (tegamotoIndex < 0 || tegamotoIndex >= player.tegamoto.length) return false
-    const plan = autoPayPlan(state, targetOwnerPid, pay, false, undefined, undefined, false)
+    const plan = costPayPlan(state, targetOwnerPid, pay, undefined, false)
     if (plan === null) return false
     payAutoPlan(state, targetOwnerPid, pay, 0, plan)
     const [newCardId] = player.tegamoto.splice(tegamotoIndex, 1)
@@ -225,7 +225,7 @@ export function tryPayableTargetNegate(
                 if (hostBraves.length === 0) continue
                 const tegamotoIndices = braveSwapTegamotoCandidates(state, targetOwnerPid, source)
                 if (tegamotoIndices.length === 0) continue
-                if (autoPayPlan(state, targetOwnerPid, effect.pay, false, undefined, undefined, false) === null) continue
+                if (costPayPlan(state, targetOwnerPid, effect.pay, undefined, false) === null) continue
                 if (state.interactiveTargets) {
                     noteMissedPayAsk(`${getCard(source.cardId).name}：${getCard(target.cardId).name}を対象にする効果（${attempt.op}）が払う確認を通らず適用された`)
                     continue
@@ -372,7 +372,7 @@ export function askTargetNegateIfNeeded(
                 if (hostBraves.length === 0) continue
                 const tegamotoIndices = braveSwapTegamotoCandidates(state, targetOwnerPid, source)
                 if (tegamotoIndices.length === 0) continue
-                if (autoPayPlan(state, targetOwnerPid, effect.pay, false, undefined, undefined, false) === null) continue
+                if (costPayPlan(state, targetOwnerPid, effect.pay, undefined, false) === null) continue
                 noteCoverage(effect, "targetNegateByBraveSwap")
                 requestCardChoice(
                     state,

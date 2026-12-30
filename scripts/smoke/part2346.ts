@@ -100,6 +100,22 @@ console.log("=== 2. 合体中Lv2：1コスト払って手元のブレイヴと�
     assert(s.players.p1.tegamoto.includes(BRAVE_URA), "再び入れ替わった")
 }
 
+console.log("=== 2b. リザーブが空でも、維持コアを残して払えるスピリットがいればそちらから払い、消滅させない ===")
+{
+    const s = game("deno-swap-pay", true)
+    const thin = putOnField(s, "p1", VANILLA, 1)
+    const deno = putOnField(s, "p1", DENO, 4) // Lv2。コア3個は維持に要らない
+    attachToHost(s, "p1", deno, BRAVE_KIN)
+    const oppSrc = putOnField(s, "p2", VANILLA, 1)
+    s.players.p1.reserve = 0
+    s.players.p1.soulCore = null
+    s.players.p1.tegamoto = [BRAVE_URA]
+    resolveAction(s, "p2", oppSrc, { type: "destroy", count: 1, filter: { onlyInstanceId: deno.instanceId } })
+    handleAction(s, "p1", { type: "resolveChoice", cardIndex: s.pendingChoice!.cardIndices![0]! })
+    assert(thin.cores === 1 && s.players.p1.field.spirits.some((x) => x.instanceId === thin.instanceId), "コア1個のスピリットは消滅しない")
+    assert(deno.cores === 3 && s.players.p1.field.spirits.some((x) => x.instanceId === deno.instanceId), "余っているコアから払い、破壊されない")
+}
+
 console.log("=== 3. 任意を断るとそのまま効果を受ける ===")
 {
     const s = game("deno-decline", true)
