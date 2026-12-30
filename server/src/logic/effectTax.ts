@@ -1,5 +1,6 @@
 // 概念: 効果税（「〜しなければ、その効果を発揮できない」）。マジックの使用・バーストの発動は成立し、
 // 効果の解決の直前だけに関門を置く。払う・払わないを選ぶのは課された側（使用者・発動者）
+import { instIsKourin } from "../../../shared/rules/kourin"
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { FROM_HAND, handCardUseTax, type UseFrom } from "../../../shared/rules/handCardTax"
@@ -68,7 +69,7 @@ function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTax
                 const hosts = source.braveCombined === true
                     ? hostsForWhileCombined(state.players[opp], source, e.whileCombined)
                     : [source]
-                if (hosts.some((h) => (h.kourinOrigins?.length ?? 0) > 0)) {
+                if (hosts.some(instIsKourin)) {
                     taxCost = e.whileKourinCost
                 }
             }
