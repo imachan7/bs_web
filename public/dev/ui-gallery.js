@@ -2963,6 +2963,29 @@ const SCENES = [
   },
   // BS31-004-1 ブロッカーの指定（アタック側：PendingChoice.blockerDesignate）
   {
+    id: "grandwalkerHeavy", name: "21q 創界神ネクサスの重疲労（通常・疲労・重疲労）", turn: "me", phase: "main",
+    board: () => {
+      const field = () => ({
+        spirits: [{ cardId: FILL[0], cores: 3, heavyRested: true }, { cardId: FILL[1], cores: 3 }], nexuses: [],
+        grandwalkers: [{ cardId: "BS49-X08", cores: 2 }, { cardId: "BS49-X08", cores: 2, isRested: true }, { cardId: "BS49-X08", cores: 2, heavyRested: true }],
+      })
+      return { me: base({ reserve: 4, field: field() }), opp: base({ reserve: 4, field: field() }) }
+    },
+    run: async (c) => {
+      // 絵が180度のとき、重ねた数字は逆に180度（合わせて正位置）。相手側は絵が360度なので数字は回さない
+      const deg = (el) => { const m = new c.A.defaultView.DOMMatrix(c.A.defaultView.getComputedStyle(el).transform); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI) }
+      const cards = [...c.A.querySelectorAll(".nexus-zone .card.heavy-rested")]
+      if (cards.length !== 2) throw new Error(`重疲労の創界神ネクサスが2枚でない: ${cards.length}`)
+      await sleep(600)
+      for (const card of cards) {
+        const overlay = card.querySelector(":scope > .card-overlay")
+        if (!overlay) throw new Error("重ねた数字の枠が無い")
+        if (Math.abs((deg(card) + deg(overlay)) % 360) > 1) throw new Error(`重ねた数字が傾いている: 絵${deg(card)}度・枠${deg(overlay)}度`)
+      }
+      c.notes.push("創界神ネクサスの重疲労：重ねた数字が正位置 OK")
+    },
+  },
+  {
     id: "blockerDesignate", name: "21r ブロッカーの指定（アタック側）", turn: "me", phase: "attack",
     board: () => ({
       me: base({

@@ -317,6 +317,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `extraCombineAllowed`（fn）：このブレイヴを、合体条件・数の両方を無視した追加の合体として受けられるホストか（requireHostBraveName 型のみ）
 - `extraCombineCountAllowed`（fn）：このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName／requireHostBraveFamily／hostName／hostN…
 
+## shared/rules/braveIgnore.ts
+
+- `braveConditionIgnored`（fn）：ホストが braveCardId の合体条件を無視できるか。matchesBraveCondition の無視判定と braveExtraMinCostFor が
+- `ultimateAttackAsSpiritAllowed`（fn）：ホストが braveCardId の『このアルティメットのアタック時』を、このスピリットのアタック時として持てるか
+
 ## shared/rules/braveKind.ts
 
 - `BraveKindRules`（型）
@@ -394,7 +399,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveBpBonusZeroFor`（fn）：「合体時BP+」を0にする制約（braveBpBonusZero）が、hostPid の合体スピリットに掛かっているか
 - `canDiscardHand`（fn）：手札破棄の関門（BS11-065 満天の牧草地Lv1-2「お互い、手札を破棄できない」）。
 - `cantSpiritStateBrave`（fn）：pid は「ブレイヴをスピリット状態にできない」側か（BS11-X02 滅神星龍ダークヴルム・ノヴァLv3）。
-- `braveConditionIgnored`（fn）：ホストが braveCardId の合体条件を無視できるか（ignoreBraveCondition の色・系統の絞りまで見る）。
 - `braveExtraMinCostFor`（fn）：globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足…
 - `coresToOpponentReserveGoToTrash`（fn）：globalConstraint "coresToOpponentReserveGoToTrash"（BS12-X02魔羯邪神シュタイン・ボルグLv2-3）:
 - `refreshRestrictionsFor`（fn）：リフレッシュステップで合体していないスピリットを1体しか回復できないか（両陣営の発生源を見る。回復の禁止は cantRefresh.ts）
@@ -546,7 +550,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `entryConditionMet`（fn）：condition の横断読み（#1523 表C-8・答え5で現状維持と決まった形）。
 - `entryActive`（fn）：effectActiveOn（Lv＋【合体時】）に、「持つ効果すべては発揮されない」個体でないこと、場のネクサスなら「個体ごと止められていない」「エントリ単位の停止（targetE…
 - `continuousNegatedFor`（fn）：N10（BSC23-034-2）：その個体について無効化された相手の継続効果か（発生源個体＋effectId で突合）
-- `combinedGateOk`（fn）：【合体時】（whileCombined）のゲート。合体していれば通る。合体していなくても、
+- `BraveHostEffect`（型）：【合体時】（whileCombined）のゲート。合体していれば通る。合体していなくても、
+- `braveHostAccepts`（fn）：合体先の host が、ブレイヴの効果の hostKinds に当たるか。【転神】中の創界神ネクサスは spirit と grandwalker の
+- `combinedGateOk`（fn）
 - `effectActiveOnBoard`（fn）：effectActiveOn（Lv＋【合体時】）の盤面版。effectActiveOn を直接呼ぶ場所はこちらへ寄せる。
 - `hasCombinedEffectsUsable`（fn）：inst が combinedEffectsUsable の付与（constraintGrant）を受けているか。
 - `isNonContinuousEntry`（fn）
@@ -637,6 +643,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerCoreTotal`（fn）：条件に合う創界神ネクサス上のコアの合計（EffectCounter と AuraCounter の grandwalkerCores 軸が共用する）
 - `grandwalkersCondMet`（fn）：「条件に合う創界神ネクサスがある間」（levelAs の condition）。発生源が合体中のブレイヴなら合体先を self にする（checkAuraCondition と同じ…
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
+- `heavyExhaustableGrandwalkers`（fn）：heavyExhaust の alsoGrandwalkers の候補。疲労状態は対象にでき、重疲労状態は外す。
 - `GrandwalkerAbilityEntry`（型）
 - `grandwalkerAbilities`（fn）：この創界神ネクサスが持つ【神技】／【神域】（自身の効果＋合体中の神話ブレイヴの【ネクサス合体中】効果）。
 - `isGrandwalkerSkillEntry`（fn）：host（創界神ネクサス）と発生源 source・effectId の組が【神技】か（自身または合体中の神話ブレイヴ）

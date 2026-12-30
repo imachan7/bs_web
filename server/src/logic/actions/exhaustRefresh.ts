@@ -1,6 +1,7 @@
 // 疲労・回復系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { boardResistanceAgainst, hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
+import { heavyExhaustableGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { refreshGrandwalkersHandler } from "../grandwalker/refresh"
 import { isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -808,14 +809,19 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     }
     const count = action.count ?? 1
     const extraAttempt = action.pierce !== null ? { pierce: action.pierce } : undefined
-    const candidates = (): CardInstance[] =>
-        pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined)
+    const isGrandwalker = (s: CardInstance): boolean => state.players[opp].field.grandwalkers.includes(s)
+    const candidates = (): CardInstance[] => [
+        ...pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined),
+        ...(action.alsoGrandwalkers
+            ? heavyExhaustableGrandwalkers(state, opp, (g) => isResisted(state, opp, g, { ...attemptOf(ctx, "exhaust", "targeted", extraAttempt), probing: true }))
+            : []),
+    ]
     // false＝付け替えの確認を出した（呼び出し側は中断する）
     const apply = (from: CardInstance): boolean => {
         const target = settleOne(ctx, action, from, candidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted", extraAttempt))
         if (target === null) return false
         // 付け替え先が絞り込みの外なら重疲労しない（LM18-G07・Q26776。destroy と同じ再判定）
-        if (target.heavyRested || !matchesTarget(state, opp, target, filter, self?.instanceId)) {
+        if (target.heavyRested || (!isGrandwalker(target) && !matchesTarget(state, opp, target, filter, self?.instanceId))) {
             log(state, `${getCard(target.cardId).name}は${sourceName}の重疲労の条件に合わなかった。`)
             return true
         }
@@ -837,7 +843,7 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
         return true
     }
     const prompt = (n: number): string =>
-        `${sourceName}：重疲労させる${action.chooserIsTarget ? "自分" : "相手"}のスピリットを選んでください（あと${n}体${action.upTo ? "まで" : ""}）`
+        `${sourceName}：重疲労させる${action.chooserIsTarget ? "自分" : "相手"}の${action.alsoGrandwalkers ? "スピリット/アルティメット/創界神ネクサス" : "スピリット"}を選んでください（あと${n}${action.alsoGrandwalkers ? "つ" : "体"}${action.upTo ? "まで" : ""}）`
     const chooser = action.chooserIsTarget ? opp : undefined
     // 選択の解決として再入した（upTo は1体ずつ残数で聞き直す。それ以外の残りは resume スタックが持つ）
     // 付け替えの答えで再入したときは、選ばれていた元の1体（ctx.targetInstanceId は付け替え先の答え）
@@ -1014,9 +1020,10 @@ function applyLevelUpThisTurn(state: GameState, target: CardInstance): void {
 }
 
 // 付け替えの答えを運ぶ picked を、次の選択へ持ち越さない
-function withoutPicked<A extends { picked?: unknown }>(action: A): Omit<A, "picked"> {
+// 判別の枝（heavyExhaust の alsoGrandwalkers など）を保つため、union は枝ごとに Omit する
+function withoutPicked<A extends { picked?: unknown }>(action: A): A extends unknown ? Omit<A, "picked"> : never {
     const { picked: _p, ...rest } = action
-    return rest
+    return rest as A extends unknown ? Omit<A, "picked"> : never
 }
 
 const markNoRefreshTargetHandler: ActionHandler<"markNoRefreshTarget"> = (ctx, action) => {
