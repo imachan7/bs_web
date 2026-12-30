@@ -17,6 +17,7 @@ import { summonBatchPaidInternalHandler } from "./summonResume"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireOwnSpiritReducedLife } from "../handFreeSummon"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { lifeCoresRedirectDest, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
@@ -83,8 +84,10 @@ const battleLoserCoresToVoidHandler: ActionHandler<"battleLoserCoresToVoid"> = (
         if (inst.cores === 0) return
         log(state, `${sourceName}：${getCard(inst.cardId).name}の上のコア${inst.cores}個はボイドに置かれた。`)
         // 案B-inside: [ソウルコア]はボイドへ行けないためリザーブへ退避させてから通常コアをボイドへ
-        soulCoreLeavesField(state.players[pid], inst)
+        let soulToReserve = false
+        soulCoreLeavesField(state.players[pid], inst, "reserve", () => { soulToReserve = true })
         inst.cores = 0
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
         return
     }
     // 案B-inside: リザーブの[ソウルコア]はボイドへ行けないため、取り除けるのは通常コアぶんまで
@@ -405,7 +408,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, rawAction) => {
             finishHandLifeGuardThenPay(state, thenPay)
             return
         }
-        const { taken: dealt, soulTaken } = takeLifeCores(state, opp, effectiveAllowed, dest, { soulFromLife: soulDecision })
+        const { taken: dealt, soulTaken, soulToReserve } = takeLifeCores(state, opp, effectiveAllowed, dest, { soulFromLife: soulDecision })
         if (dealt <= 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             finishNoCrush()
@@ -437,7 +440,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, rawAction) => {
             // ownLifeLost と同じ扱い（#885 A）：効果の中なら誘発を出口まで遅らせる。
             // バーストは ownLifeLost 側の1回だけ（skipBurst。#887 指摘）
             fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, { ...(srcType !== undefined ? { causeType: srcType } : {}), lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType, sourceInst: self } }, undefined, undefined, undefined, true)
-            fireLifeLostTriggers(state, opp, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType, sourceInst: self } }, "opponentFirst")
+            fireLifeLostTriggers(state, opp, { lifeReduced: dealt, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType, sourceInst: self } }, "opponentFirst")
             // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）
             if ((srcType === "spirit" || srcType === "ultimate") && self) fireOwnSpiritReducedLife(state, owner, self)
             if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")

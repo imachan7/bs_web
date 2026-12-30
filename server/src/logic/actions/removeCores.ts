@@ -4,6 +4,7 @@ import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "../coreGainCap"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { fireLifeLostTriggers, fireLifeReducedByEffect } from "../lifeReducedTriggers"
 import { checkNexusDeplete } from "../removal"
 import {
@@ -205,6 +206,7 @@ function takeFromZone(ctx: ActionCtx, pid: PlayerId, kind: "reserve" | "trash", 
         ctx.notifySoulCoreTrashed?.(pid)
     }
     depositNormalAndLog(state, pid, soulCore !== undefined && "nonSoulTo" in soulCore ? soulCore.nonSoulTo : to, normalTaken, taken, kind === "reserve" ? "リザーブ" : "トラッシュ")
+    if (takeSoul && to === "reserve") resolveOwnSoulCoreToReserveHandItems(state, [pid])
     return taken
 }
 
@@ -236,6 +238,7 @@ function takeFromNexus(ctx: ActionCtx, pid: PlayerId, nx: CardInstance, amount: 
     }
     depositNormalAndLog(state, pid, soulCore !== undefined && "nonSoulTo" in soulCore ? soulCore.nonSoulTo : to, normalTaken, actual, `${getCard(nx.cardId).name}（ネクサス）`)
     checkNexusDeplete(state, pid, nx, owner)
+    if (takeSoul && to === "reserve") resolveOwnSoulCoreToReserveHandItems(state, [pid])
     return actual
 }
 
@@ -1740,6 +1743,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         const dest = rawDest === "reserve" ? (lifeCoresRedirectDest(state, owner, null, "reserve", { pid: owner, type: ctx.srcType, inst: self, ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : {}) }) ?? "reserve") : rawDest
         let taken = n
         let soulTaken = false
+        let soulToReserve = false
         if (dest === "life") {
             player.life -= n
         } else {
@@ -1752,6 +1756,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
             const res = takeLifeCores(state, owner, n, dest, { soulFromLife })
             taken = res.taken
             soulTaken = res.soulTaken
+            soulToReserve = res.soulToReserve
             if (taken <= 0) {
                 log(state, `${sourceName}：ライフのコアを置けないため発動しなかった。`)
                 state.effectFizzled = true
@@ -1766,7 +1771,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
             depositTo(state, owner, dest, taken, "ライフ")
         }
         if (settleLifeZero(state, owner) !== "lost" && taken > 0) {
-            fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "effect", sourceType: ctx.srcType, sourceInst: self } }, "ownFirst")
+            fireLifeLostTriggers(state, owner, { lifeReduced: taken, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid: owner, kind: "effect", sourceType: ctx.srcType, sourceInst: self } }, "ownFirst")
         }
         return
     }
@@ -1778,6 +1783,7 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
         return
     }
     let taken = count
+    let soulToReserve = false
     if (dest === "life") {
         player.life -= count
     } else {
@@ -1787,11 +1793,13 @@ function resolveLife(ctx: ActionCtx, action: RemoveCoresAction): void {
                 ? answered
                 : lifeSoulInclusionDecision(state, owner, owner, count, dest, continueWith(ctx, action), self, sourceName, undefined)
         if (soulFromLife === "asked") return
-        taken = takeLifeCores(state, owner, count, dest, { soulFromLife }).taken
+        const res = takeLifeCores(state, owner, count, dest, { soulFromLife })
+        taken = res.taken
+        soulToReserve = res.soulToReserve
     }
     recordLifeLoss(state, owner, taken, self, "cost")
     depositTo(state, owner, dest, taken, "ライフ")
-    if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireLifeLostTriggers(state, owner, { lifeReduced: taken, lifeLossCause: { pid: owner, kind: "cost", sourceInst: self } }, "ownFirst")
+    if (settleLifeZero(state, owner) !== "lost" && taken > 0) fireLifeLostTriggers(state, owner, { lifeReduced: taken, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid: owner, kind: "cost", sourceInst: self } }, "ownFirst")
 }
 
 // 相手のライフを downTo 個になるまで置く。直接の形（BS30-X04等）はここでライフ減少の誘発を発火する（#1886）。
@@ -1831,6 +1839,7 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
             : rawDest
     let taken = effectiveN
     let soulTaken = false
+    let soulToReserve = false
     if (dest === "life") {
         player.life -= effectiveN
     } else {
@@ -1848,6 +1857,7 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         const res = takeLifeCores(state, opp, effectiveN, dest, { soulFromLife })
         taken = res.taken
         soulTaken = res.soulTaken
+        soulToReserve = res.soulToReserve
         if (taken <= 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             return
@@ -1864,7 +1874,7 @@ function resolveOpponentLifeDownTo(ctx: ActionCtx, action: RemoveCoresAction): v
         depositTo(state, opp, dest, taken, "ライフ")
     }
     if (settleLifeZero(state, opp) !== "lost" && action.lifeTriggersByCaller !== true) {
-        fireLifeReducedByEffect(state, opp, owner, taken, srcType, self)
+        fireLifeReducedByEffect(state, opp, owner, taken, srcType, self, soulToReserve)
     }
     finishHandLifeGuardThenPay(state, thenPay)
 }

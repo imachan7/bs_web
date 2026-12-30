@@ -371,7 +371,7 @@ export function tenshoDumpAndDestroy(
     // （PENDING_STATE §1）ので、ここで記録しておかないと Lv0 で切り捨てられてしまう
     const levelBefore = currentLevel(inst).level
     // 「上のコアすべて」なので[ソウルコア]もトラッシュへ行く（ボイド行きは候補の段で[ソウルコア]の載った個体を外してある）
-    if (dest === "trash") soulCoreLeavesField(player, inst, "trash")
+    if (dest === "trash") soulCoreLeavesField(player, inst, "trash", () => {})
     const normals = inst.cores
     inst.cores = 0
     if (dest === "trash") {

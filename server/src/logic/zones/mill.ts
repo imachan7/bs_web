@@ -539,14 +539,14 @@ export function payDeckMillNegateCost(
 ): void {
     const player = state.players[pid]
     if ("ownLifeToReserve" in effect.cost) {
-        const { taken: paid } = takeLifeCores(state, pid, effect.cost.ownLifeToReserve, "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
+        const { taken: paid, soulToReserve } = takeLifeCores(state, pid, effect.cost.ownLifeToReserve, "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
         recordLifeLoss(state, pid, paid, source, "cost")
         player.reserve += paid
         log(
             state,
             `${getCard(source.cardId).name}：${player.name}はライフのコア${paid}個をリザーブに置き、デッキの破棄を無効にした。（残りライフ${player.life}）`,
         )
-        if (paid > 0 && settleLifeZero(state, pid) !== "lost") fireLifeLostTriggers(state, pid, { lifeReduced: paid, lifeLossCause: { pid, kind: "cost", sourceInst: source } }, "ownFirst")
+        if (paid > 0 && settleLifeZero(state, pid) !== "lost") fireLifeLostTriggers(state, pid, { lifeReduced: paid, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid, kind: "cost", sourceInst: source } }, "ownFirst")
     } else {
         exhaustSpirit(state, pid, source, { kind: "cost", actorPid: pid, sourceType: undefined })
         log(state, `${getCard(source.cardId).name}：${player.name}はこのスピリットを疲労させ、デッキの破棄を無効にした。`)

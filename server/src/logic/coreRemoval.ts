@@ -2,6 +2,7 @@
 import type { CardInstance, CardType, Color, GameState, PlayerId } from "../type"
 import { currentLevel, findBattler, getCard, log, instMinLevelCores } from "./GameState"
 import { wouldDeplete, soulCoreOnInstance, moveSoulCore, normalCoresOn } from "./soulCore"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import type { Pierce } from "../../../shared/rules"
 import { instKind, battlers, bravesOf, coresToOpponentReserveGoToTrash, effectSources, matchesTarget, pierces, spiritHasKeywordOrLabel } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -218,6 +219,9 @@ export function removeCores(
             causeType: srcType,
             ...(extraSourceTypes !== undefined ? { causeExtraTypes: extraSourceTypes } : {}),
         })
+    }
+    if (includeSoulUnit && !redirectToTrash && !viaLife) {
+        resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
     }
     return removed
 }

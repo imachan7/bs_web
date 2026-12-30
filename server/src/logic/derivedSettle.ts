@@ -400,8 +400,17 @@ function settleQueue(state: GameState, collected: { list: DestroyEntry[]; pickMa
         )
         for (const e of entries) commitOrDefer(state, e.pid, e.inst)
     }
-    const frame: DestroyBatchFrame = { kind: "destroyBatch", ownerPid: state.turnPlayer, targets: [], phase: "start", settle: true, ...(separateAfterCommit ? { separateAfterCommit: true } : {}), ...(recordTo !== undefined ? { recordTo } : {}), ...(prevGroup ? { prevGroup } : {}) }
-    const trashed = runDestroyQueue(state, frame, entries, { items })
+    const extraSoulPids: PlayerId[] = []
+    const preCommitItems: CollectedTrigger[] = []
+    for (const item of items) {
+        if (item.key.startsWith("handFreeSummonOnOwnSoulCoreToReserve:") && item.frame.kind === "action" && item.frame.actorPid) {
+            extraSoulPids.push(item.frame.actorPid)
+        } else {
+            preCommitItems.push(item)
+        }
+    }
+    const frame: DestroyBatchFrame = { kind: "destroyBatch", ownerPid: state.turnPlayer, targets: [], phase: "start", settle: true, ...(separateAfterCommit ? { separateAfterCommit: true } : {}), ...(recordTo !== undefined ? { recordTo } : {}), ...(extraSoulPids.length > 0 ? { soulToReservePids: [...new Set(extraSoulPids)] } : {}), ...(prevGroup ? { prevGroup } : {}) }
+    const trashed = runDestroyQueue(state, frame, entries, { items: preCommitItems })
     runTail(state, tail)
     return trashed
 }

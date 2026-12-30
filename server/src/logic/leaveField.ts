@@ -23,11 +23,13 @@ export function removeFromField(state: GameState, pid: PlayerId, inst: CardInsta
 }
 
 // 抜く → 下のカードを破棄 → [ソウルコア]退避 → 乗っていたコアをリザーブ（coreDest:"trash" ならトラッシュ、オブジェクトなら trashCount 個をトラッシュ・残りをリザーブ）へ。この順は既存の各所と同じ。
-// trashUnder=false は下のカードを破棄しない呼び出し（破壊待機の発生源を手札・デッキへ戻す経路など。従来から破棄していない）
+// trashUnder=false は下のカードを破棄しない呼び出し（破壊待機の発生源を手札・デッキへ戻す経路など。従来から破棄していない）。
+// onSoulToReserve は[ソウルコア]がリザーブへ移ったことを呼び出し側へ運ぶ必須コールバック（渡し忘れを型で止める。CB09-037-1）
 export function leaveField(
     state: GameState,
     pid: PlayerId,
     inst: CardInstance,
+    onSoulToReserve: () => void,
     trashUnder = true,
     coreDest: "reserve" | "trash" | { trashCount: number; soulToTrash: boolean } = "reserve",
 ): boolean {
@@ -39,12 +41,12 @@ export function leaveField(
         const toReserve = inst.cores - toTrash
         const soulDest: "reserve" | "trash" = coreDest.soulToTrash && toTrash > 0 ? "trash" : "reserve"
         const hadSoul = soulCoreOnInstance(player, inst.instanceId)
-        soulCoreLeavesField(player, inst, soulDest)
+        soulCoreLeavesField(player, inst, soulDest, onSoulToReserve)
         player.trashCores += toTrash - (hadSoul && soulDest === "trash" ? 1 : 0)
         player.reserve += toReserve - (hadSoul && soulDest === "reserve" ? 1 : 0)
         return true
     }
-    soulCoreLeavesField(player, inst, coreDest)
+    soulCoreLeavesField(player, inst, coreDest, onSoulToReserve)
     if (coreDest === "trash") player.trashCores += inst.cores
     else player.reserve += inst.cores
     return true

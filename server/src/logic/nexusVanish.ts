@@ -5,13 +5,15 @@ import { instColors } from "../../../shared/rules"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { wouldDeplete } from "./soulCore"
 import { takeNexusOffField } from "./nexusZone"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 
 // Lvコスト上昇やコア除去でLv1コストを満たさなくなったネクサスの消滅。破壊ではないので通常の破壊時誘発・破壊後バーストは出ない。
 // actorPid が持ち主と異なれば「相手によって消滅」として ownNexusDestroyed（alsoOnVanishByOpponent 限定・skipBurst）を発火する
 export function vanishNexus(state: GameState, ownerPid: PlayerId, instanceId: string, actorPid?: PlayerId, deferTrigger = false): void {
     const player = state.players[ownerPid]
-    const inst = takeNexusOffField(state, ownerPid, instanceId)
+    let soulToReserve = false
+    const inst = takeNexusOffField(state, ownerPid, instanceId, () => { soulToReserve = true })
     if (!inst) return
     const colors = instColors(inst)
     player.trashCards.push(inst.cardId)
@@ -32,6 +34,7 @@ export function vanishNexus(state: GameState, ownerPid: PlayerId, instanceId: st
             true,
         )
     }
+    if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
 }
 
 // ネクサスからコアを動かした直後の維持コア割れ検査。割っていればその場で消滅させ、動かした側（actorPid）を原因として渡す

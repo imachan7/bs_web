@@ -11,6 +11,7 @@ import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { takeLifeCores } from "./lifeCores"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 
 // 場に有効な voidCoreFromLife があるか（お互い両方に効く）
 export function hasVoidCoreFromLife(state: GameState): boolean {
@@ -64,12 +65,13 @@ export function takeReplacedVoidCores(
 ): number {
     const allowed = availableReplacedLifeCores(state, actorPid, self, srcType, want)
     if (allowed <= 0) return 0
-    const { taken } = takeLifeCores(state, actorPid, allowed, dest, {
+    const { taken, soulToReserve } = takeLifeCores(state, actorPid, allowed, dest, {
         ...(toInstanceId !== undefined ? { toInstanceId } : {}),
         ...(soulFromLife ? { soulFromLife: true } : {}),
     })
     if (taken <= 0) return 0
     recordLifeLoss(state, actorPid, taken, self, "effect")
+    if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [actorPid])
     return taken
 }
 

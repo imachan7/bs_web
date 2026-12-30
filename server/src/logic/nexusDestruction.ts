@@ -12,6 +12,7 @@ import { getCard, log, opponentOf, pushResumeFrames, resolveInOrder } from "./Ga
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import { nexusReviveSource } from "./nexusRevive"
 import { takeNexusOffField } from "./nexusZone"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { byOpponentEffectOf } from "./removal"
 
 // ネクサスを破壊する。破壊耐性（nexusIndestructible）で不発なら false（呼び出し側はカウント・ドロー処理の可否を判定する）。
@@ -182,9 +183,11 @@ export function commitPendingNexusDestruction(
     // 戻り値＝実際にトラッシュへ置いたか（reviveOnDestroy で待機が解除済みのときは false）
     if (!isTrashWaiting(inst)) return false
     const player = state.players[ownerPid]
-    const left = takeNexusOffField(state, ownerPid, inst.instanceId)
+    let soulToReserve = false
+    const left = takeNexusOffField(state, ownerPid, inst.instanceId, () => { soulToReserve = true })
     delete inst.waiting
     if (left === undefined) return false
     player.trashCards.push(inst.cardId)
+    if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
     return true
 }

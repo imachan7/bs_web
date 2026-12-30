@@ -9,6 +9,7 @@ import { isWaiting } from "../../../shared/rules/waiting"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import { getCard, log, opponentOf, suspend } from "./GameState"
 import { moveSoulCore, soulCoreOnInstance } from "./soulCore"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { refreshLevelAsOverrides } from "./state/continuous"
 
 type CoreCapEffect = Extract<EffectDef, { kind: "coreCap" }>
@@ -94,4 +95,5 @@ export function applyCoreCapExcess(state: GameState, ownerPid: PlayerId, inst: C
     }
     log(state, `${player.name}の${getCard(inst.cardId).name}のコア${String(excess)}個をリザーブに置いた（コア上限${String(max)}個）。`)
     refreshLevelAsOverrides(state)
+    if (moveSoul) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
 }

@@ -357,6 +357,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     keywordActivatedInternal: () => true,
     // resolveSoulCoreTrashedAfterEffect：内部専用
     resolveSoulCoreTrashedAfterEffect: () => true,
+    // resolveOwnSoulCoreToReserve：内部専用
+    resolveOwnSoulCoreToReserve: () => true,
     // fireSoulDrives：発揮できる他のアルティメットが1体以上いなければ発動できない（Q19438・確定規則）
     fireSoulDrives: (state, owner, self, action) =>
         action.type === "fireSoulDrives" && fireSoulDrivesHasCandidate(state, owner, action, self),

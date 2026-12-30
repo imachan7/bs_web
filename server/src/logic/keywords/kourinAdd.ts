@@ -12,6 +12,7 @@ import { isWaiting } from "../../../../shared/rules/waiting"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { clearAttacker, clearBlockers } from "../battler"
 import { detachBravesOnLeave } from "../brave"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { recordMoved, recordTargets } from "../record"
 import { millEventIndices } from "../actions/moveCardsCandidates"
@@ -70,11 +71,13 @@ export function addFieldCardAsKourinOrigin(
     // 破壊・消滅の待機中だったら無かったことにする（トラッシュへ行かない）
     delete card.waiting
     // 載っているコアは持ち主のリザーブへ（[ソウルコア]も居場所の記録を直す。Q6500・Q6540・Q6638）
-    soulCoreLeavesField(player, card, "reserve")
+    let soulToReserve = false
+    soulCoreLeavesField(player, card, "reserve", () => { soulToReserve = true })
     if (card.cores > 0) {
         player.reserve += card.cores
         card.cores = 0
     }
+    if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
     // 裏向きのカードは煌臨元カードではない（Q1042）ので持ち主のトラッシュへ送る
     if (card.underCards && card.underCards.length > 0) {
         player.trashCards.push(...card.underCards)
