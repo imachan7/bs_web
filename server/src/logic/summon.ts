@@ -6,7 +6,7 @@ import { instKind, cardHasFamily, hasGlobalConstraint, zoneSpiritEffectsDisabled
 import { braveCombinableWithHost, braveCombineCandidates } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { suppressionContextFromEffect } from "../../../shared/rules/summonSuppression"
 import { recordTimed, refreshLevelAsOverrides } from "./state/continuous"
@@ -947,7 +947,7 @@ export function summonFreeFromHandIndex(
     // ボイドの通行料はリザーブからだけ払う（BS22-012）。払える見込みは通行料を引いたリザーブで見る
     const voidToll = isPaid ? summonVoidToll(state, card, owner, suppCtx) : 0 // 無償の経路は canPay…/payFree… が通行料も扱う
     const payOpts = isPaid ? { ...opts, payCost: true as const } : opts
-    let short = voidToll > player.reserve
+    let short = !voidTollPayable(state, owner, voidToll)
     if (!short) {
         player.reserve -= voidToll
         short = askCores ? summonCoreOptions(state, owner, card, cost, opts?.reserveOnly === true, requireSoul, opts?.sourceKeep, isDirectBrave).length === 0 : !summonPayable(state, owner, card, cost, maintain, 0, fromField, payOpts, requireSoul)
@@ -1589,7 +1589,8 @@ function keywordRewritePayable(
     const maintain = candidate.type === "brave" && braveCombineCandidates(state, owner, candidate.cardId).length > 0
         ? 0
         : summonMinCores(state, owner, candidate)
-    return state.players[owner].reserve + costSpendableField(state, owner) >= cost + maintain + summonVoidToll(state, candidate, owner, undefined)
+    const toll = summonVoidToll(state, candidate, owner, undefined)
+    return voidTollPayable(state, owner, toll) && state.players[owner].reserve + costSpendableField(state, owner) >= cost + maintain + toll
 }
 
 // 【トリガーカウンター】でブレイヴを召喚するときだけ効く無償化（BS26-066）。通常の召喚・ほかの効果の召喚には効かない
@@ -1599,6 +1600,7 @@ const isTriggerCounterFree = (state: GameState, owner: PlayerId, summonedBy: str
 // toll は呼び出し時点でまだリザーブに残っているボイドの通行料
 export function summonPayable(state: GameState, owner: PlayerId, card: CardData, cost: number, maintain: number, toll: number, fromField: number, opts?: { payCost?: true; paySources?: PaySource[]; surchargeBatch?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; effectSourceColors?: readonly Color[]; summonedBy?: string }, requireSoulForCost = false): boolean {
     if (!opts?.payCost) return canPayFreeSummonSurcharge(state, owner, card, maintain, opts?.surchargeBatch === true, opts?.reserveOnly === true, opts?.sourceKeep, opts?.effectSourceColors ?? [], suppressionContextFromEffect(owner, false, card, opts?.summonedBy, state.currentEffectSource))
+    if (!voidTollPayable(state, owner, toll)) return false
     if (opts.paySources !== undefined) return state.players[owner].reserve - toll + fromField >= maintain + cost
     return summonPayPlan(state, owner, cost + maintain + toll, opts.reserveOnly === true, requireSoulForCost, opts.sourceKeep, maintain) !== null
 }
@@ -1611,7 +1613,7 @@ export function canPayKourinOriginSummon(state: GameState, owner: PlayerId, card
     const combineHosts = card.type === "brave" ? braveCombineCandidates(state, owner, cardId) : []
     const minMaintain = combineHosts.length > 0 ? 0 : summonMinCores(state, owner, card)
     const voidToll = summonVoidToll(state, card, owner, undefined)
-    return summonPayPlan(state, owner, cost + minMaintain + voidToll, false, false, undefined, minMaintain) !== null
+    return voidTollPayable(state, owner, voidToll) && summonPayPlan(state, owner, cost + minMaintain + voidToll, false, false, undefined, minMaintain) !== null
 }
 
 // 煌臨元カードを召喚する（N1 dest:"summonFree"／S1 dest:"summon"）。
@@ -1656,7 +1658,7 @@ export function summonFreeFromKourinOrigin(
     const voidToll = isPaid ? summonVoidToll(state, card, owner, suppCtxKourin) : 0
     const resume = makeResume({ ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}), ...(isPaid ? { costPaid: true as const } : {}) })
     if (isPaid && !progress.costPaid && progress.placeCores === undefined && state.interactiveTargets) {
-        if (voidToll > player.reserve) {
+        if (!voidTollPayable(state, owner, voidToll)) {
             log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
             return "failed"
         }
@@ -1669,7 +1671,7 @@ export function summonFreeFromKourinOrigin(
     if (!isPaid && askSurchargePay(state, owner, card, false, maintain, resume, { effectSourceColors: srcColors, summonSuppression: suppCtxKourin })) return "pending"
     const autoPlan = isPaid && !progress.costPaid ? summonPayPlan(state, owner, cost + maintain + voidToll, false, false, undefined, maintain) : undefined
     if (isPaid) {
-        if (voidToll > player.reserve) {
+        if (!voidTollPayable(state, owner, voidToll)) {
             log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
             return "failed"
         }

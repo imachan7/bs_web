@@ -20,7 +20,7 @@ import type { FaceUpExcludeZone } from "./tegamotoFaceDown"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
 import { resolveMoveCardsDownToOrLess } from "./moveCardsDownTo"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { placeDenial, summonDenial } from "../summonGate"
 import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
@@ -650,10 +650,12 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
         const deckSupp = card.type !== "nexus" ? suppressionContextFromEffect(owner, isEffectPayPaid(pay), card, undefined, state.currentEffectSource) : undefined
         const { cost } = resolveEffectPay(state, owner, card, pay, card.type !== "nexus" ? { fromHand: false, origin: "deck", effectSummon: true, effectSourceColors: srcColors, summonSuppression: deckSupp } : { fromHand: false, origin: "deck", effectSummon: false, summonSuppression: undefined })
+        const toll = summonVoidToll(state, card, owner, deckSupp)
+        if (!voidTollPayable(state, owner, toll)) return false
         if (isSummonMove(action) && action.maintainCoreFrom !== undefined) {
-            return canPayWithMaintainCoreFrom(state, owner, card, cost, summonVoidToll(state, card, owner, deckSupp), action.maintainCoreFrom)
+            return canPayWithMaintainCoreFrom(state, owner, card, cost, toll, action.maintainCoreFrom)
         }
-        return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + summonVoidToll(state, card, owner, deckSupp), false, false, undefined, summonMinCores(state, owner, card)) !== null
+        return summonPayPlan(state, owner, summonMinCores(state, owner, card) + cost + toll, false, false, undefined, summonMinCores(state, owner, card)) !== null
     }
     // 召喚を禁じられているカード（コストを支払わなければ召喚できない等）は対象にできない＝候補に入れず、残りのカードとして後の手順へ回る
     // F46-4（Q22903・Q25602・Q25604）：ブレイヴカードとしても扱うネクサス/マジックは、本来の種別で召喚・配置可否を判定する

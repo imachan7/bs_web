@@ -414,7 +414,7 @@ function dispatchAction(
         case "setBurst":
             return doSetBurst(state, pid, action.handIndex, action.fromTegamoto)
         case "setNexus":
-            return doSetNexus(state, pid, action.handIndex, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay)
+            return doSetNexus(state, pid, action.from === "trash" ? { from: "trash", index: action.trashIndex } : { from: "hand", index: action.handIndex }, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay)
         case "castMagic":
             return doCastMagic(state, pid, action.handIndex, action.targetInstanceId, action.paySources, action.fromTegamoto, undefined, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.useSoulCoreOnly, action.timing, undefined, action.fromTegamotoFaceDown)
         case "useHandBurstEffect": {
@@ -428,13 +428,10 @@ function dispatchAction(
             return doHandSwapWithField(state, pid, action.handIndex, action.effectId, passFlashPriority, action.targetInstanceId)
         case "kourin":
             return doKourin(
-                state,
-                pid,
-                action.handIndex,
-                action.targetInstanceId,
-                passFlashPriority,
+                state, pid, action.handIndex, action.targetInstanceId, passFlashPriority,
                 action.fromTrash === true ? "trash" : action.fromTegamoto === true ? "tegamoto" : "hand",
                 action.payLifeToVoid,
+                action.payTargetCore,
             )
         case "swapSoulCore":
             return doSwapSoulCore(state, pid, action.fromInstanceId, action.toInstanceId)

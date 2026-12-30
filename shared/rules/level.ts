@@ -22,7 +22,7 @@ import { deckCountOf, type Board, type BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
-import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
+import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "./constraints"
 import { tegamotoEffectsBanned } from "./tegamotoBan"
 import { resolveSourceCosts } from "./immunity"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolCount, instanceSymbolUnits } from "./symbols"
@@ -31,7 +31,7 @@ import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHas
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
-import { combinedGateOk, effectActiveOnBoard, effectStoppedFor } from "./effectStop"
+import { combinedGateOk, effectActiveOnBoard, effectStoppedFor, entryActive } from "./effectStop"
 import { matchesPick } from "./cardPick"
 import { checkAuraCondition } from "./bp"
 
@@ -199,15 +199,38 @@ export function isVanillaCard(cardData: CardData): boolean {
     return cardData.effect === ""
 }
 
-// トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashFrozen）か。
-// フィールドの状態・現在Lvと無関係にカード静的なデータだけで判定する（effectSources経由ではない＝
-// トラッシュのカードはそもそも場にいないため、effectActiveOn等のレベル判定が使えない）。
+const checkingTrashImmunePids = new Set<PlayerId>()
+
+// F1012-23（CB10-071 Lv2）：場の globalConstraint:"trashCardImmuneForPid" により、自分のトラッシュの条件に合うカードが相手の効果を受けないか
+export function trashCardGrantedImmune(board: Board, trashOwnerPid: PlayerId, cardId: string, effectOwnerPid: PlayerId): boolean {
+    if (effectOwnerPid === trashOwnerPid) return false
+    if (checkingTrashImmunePids.has(trashOwnerPid)) return false
+    checkingTrashImmunePids.add(trashOwnerPid)
+    try {
+        for (const source of effectSources(board, trashOwnerPid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "trashCardImmuneForPid") continue
+                if (!entryActive(board, trashOwnerPid, source, effect, level)) continue
+                if (!matchesPick(cardId, effect.constraint.pick, undefined, source.cardId, board, trashOwnerPid, "other")) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
+        }
+        return false
+    } finally {
+        checkingTrashImmunePids.delete(trashOwnerPid)
+    }
+}
+
+// トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashCardImmuneForPid または trashFrozen）か。
 // **トラッシュにあるカードを対象にする効果は、候補を絞り込む箇所でこれを1つ呼ぶこと**
 // （noTrashRecoveryのように各ハンドラ冒頭へ個別に書くと、書き忘れの経路が残る。
 // BS10-108ルナティックシール：from:"any"＝自分の効果からも守られる。BS46-028：from:"opponent"＝相手の効果だけ受けない・Q7459）
 export function isTrashCardProtected(cardId: string, board: Board, trashOwnerPid: PlayerId, effectOwnerPid: PlayerId): boolean {
     if (trashFrozen(board, trashOwnerPid, cardId)) return true
-    return cardSelfImmuneInZone(board, trashOwnerPid, cardId, "trash", effectOwnerPid)
+    return cardSelfImmuneInZone(board, trashOwnerPid, cardId, "trash", effectOwnerPid) || trashCardGrantedImmune(board, trashOwnerPid, cardId, effectOwnerPid)
 }
 
 // トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
@@ -398,6 +421,42 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         // 手元にある間だけ働く継続効果（whileInTegamoto:true。BS38-RV012 等）。entryActive が inTegamoto と排他に判定するため場の効果とは混ざらない
         ...tegamotoSources,
     ]
+}
+
+const whileInTrashCache = new Map<string, boolean>()
+
+function hasWhileInTrashEffect(cardId: string): boolean {
+    const cached = whileInTrashCache.get(cardId)
+    if (cached !== undefined) return cached
+    const hit = card(cardId).effects.some((e) => "whileInTrash" in e && e.whileInTrash === true)
+    whileInTrashCache.set(cardId, hit)
+    return hit
+}
+
+// effectSources に、トラッシュにある間だけ働く継続効果（whileInTrash:true。G50-1・BS50-001等）の仮想発生源を足す。
+// effectSources 自体は重くしないため変えず、whileInTrash を読む箇所（destroyBpThresholdBonus の読み口）だけがここを通る
+export function effectSourcesWithTrash(board: Board, pid: PlayerId): CardInstance[] {
+    const player = board.players[pid]
+    const trashSources: CardInstance[] = []
+    for (let idx = 0; idx < player.trashCards.length; idx++) {
+        const cardId = player.trashCards[idx]!
+        if (!hasWhileInTrashEffect(cardId)) continue
+        if (trashCardEffectsDisabled(board, cardId, pid)) continue
+        trashSources.push({
+            instanceId: `trash:${pid}:${idx}:${cardId}`,
+            cardId,
+            cores: 0,
+            isRested: false,
+            summonedTurn: 0,
+            tempBpBuff: 0,
+            immuneToOpponentThisTurn: false,
+            blockConstraintNegatedThisTurn: false,
+            tempAlsoCosts: [],
+            timedColors: [],
+            inTrash: true,
+        })
+    }
+    return trashSources.length === 0 ? effectSources(board, pid) : [...effectSources(board, pid), ...trashSources]
 }
 
 // 場のネクサス1つの効果が止められているか。常在効果は effectSources が外すが、誘発・ステップ効果は

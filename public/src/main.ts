@@ -26,7 +26,7 @@ import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, chooseBraveSummon, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onTrashKourinClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, onTegamotoFaceDownClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { buildKourinAction, chooseBraveSummon, confirmExtraCost, executeHandUsageOption, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, onMySpiritClick, onOppSpiritClick, onTegamotoClick, onTegamotoFaceDownClick, onTrashAccelClick, onTrashKourinClick, proceedHandSummon, sendAttack, sendCoreRemove, sendSoulCoreRemove, startMagic, startTrashDeploy, startTrashSummon, tryPlay, tryResolveChoice } from "./ui/play"
 import { renderTegamotoPanel } from "./ui/tegamotoPanel"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
@@ -289,16 +289,17 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
         nextTrash.appendChild(empty)
     }
     const summonableSet = tab === "mine" && view.trashSummonable ? new Set(view.trashSummonable) : null
+    const deployableSet = tab === "mine" && view.trashDeployable ? new Set(view.trashDeployable) : null
     const firstSummonableIndex = new Map<string, number>()
+    const firstDeployableIndex = new Map<string, number>()
     const firstAccelUsable = new Map<string, { idx: number; effectId: string; label: string }>()
     const firstKourinUsable = new Map<string, { idx: number; label: string }>()
     
     const groupedTrash = new Map<string, number>()
     trash.forEach((cardId, idx) => {
         groupedTrash.set(cardId, (groupedTrash.get(cardId) || 0) + 1)
-        if (summonableSet?.has(idx) && !firstSummonableIndex.has(cardId)) {
-            firstSummonableIndex.set(cardId, idx)
-        }
+        if (summonableSet?.has(idx) && !firstSummonableIndex.has(cardId)) firstSummonableIndex.set(cardId, idx)
+        if (deployableSet?.has(idx) && !firstDeployableIndex.has(cardId)) firstDeployableIndex.set(cardId, idx)
         if (tab === "mine" && !view.spectating) {
             const aOpt = !firstAccelUsable.has(cardId) ? trashAccelOptions(view, view.you, idx).find((o) => o.usable || o.usableField) : undefined
             if (aOpt) firstAccelUsable.set(cardId, { idx, effectId: aOpt.effectId, label: aOpt.label })
@@ -314,9 +315,10 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
         const el = document.createElement("div")
         el.className = "card"
         const summonIdx = firstSummonableIndex.get(cardId)
+        const deployIdx = firstDeployableIndex.get(cardId)
         const accelOpt = firstAccelUsable.get(cardId)
         const kourinOpt = firstKourinUsable.get(cardId)
-        if (summonIdx !== undefined || accelOpt !== undefined || kourinOpt !== undefined) el.classList.add("usable")
+        if (summonIdx !== undefined || deployIdx !== undefined || accelOpt !== undefined || kourinOpt !== undefined) el.classList.add("usable")
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const name = document.createElement("div")
@@ -339,14 +341,12 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
         el.dataset.cardId = cardId // enable tooltip
         item.appendChild(el)
         const addBtn = (label: string, attrs: Record<string, string>) => {
-            const btn = document.createElement("button")
-            btn.type = "button"
-            btn.className = "trash-summon-btn"
+            const btn = Object.assign(document.createElement("button"), { type: "button", className: "trash-summon-btn", textContent: label })
             Object.assign(btn.dataset, attrs)
-            btn.textContent = label
             item.appendChild(btn)
         }
         if (summonIdx !== undefined) addBtn(tr`召喚`, { trashSummon: String(summonIdx) })
+        if (deployIdx !== undefined) addBtn(tr`配置`, { trashDeploy: String(deployIdx) })
         if (accelOpt !== undefined) addBtn(accelOpt.label, { trashAccel: String(accelOpt.idx), trashAccelEffectId: accelOpt.effectId })
         if (kourinOpt !== undefined) addBtn(kourinOpt.label, { trashKourin: String(kourinOpt.idx) })
         nextTrash.appendChild(item)
@@ -1247,8 +1247,7 @@ async function init(): Promise<void> {
             const card = closestData(e, "data-instance-id")
             const targetInstanceId = card ? String(card.dataset.instanceId) : ""
             if (ui.kourinSelect.candidateIds.includes(targetInstanceId)) {
-                const kourinExtra = ui.kourinSelect.fromTrash ? { fromTrash: true as const } : ui.kourinSelect.fromTegamoto ? { fromTegamoto: true as const } : ui.kourinSelect.payLifeToVoid ? { payLifeToVoid: true as const } : {}
-                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId, ...kourinExtra })
+                send(buildKourinAction(ui.kourinSelect, targetInstanceId))
             }
             ui.kourinSelect = null
             rerender()
@@ -1321,8 +1320,7 @@ async function init(): Promise<void> {
         // 《煌臨》の対象選択中：候補のネクサス・場のマジックをクリックすると煌臨する（F3435-11）
         if (ui.kourinSelect !== null) {
             if (ui.kourinSelect.candidateIds.includes(instanceId)) {
-                const kourinExtra = ui.kourinSelect.fromTrash ? { fromTrash: true as const } : ui.kourinSelect.fromTegamoto ? { fromTegamoto: true as const } : ui.kourinSelect.payLifeToVoid ? { payLifeToVoid: true as const } : {}
-                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId: instanceId, ...kourinExtra })
+                send(buildKourinAction(ui.kourinSelect, instanceId))
             }
             ui.kourinSelect = null
             rerender()
@@ -1871,7 +1869,8 @@ async function init(): Promise<void> {
             onTrashKourinClick(idx)
             return
         }
-        const accelBtn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-trash-accel]")
+        const target = e.target as HTMLElement
+        const accelBtn = target.closest<HTMLButtonElement>("[data-trash-accel]")
         if (accelBtn) {
             const idx = Number(accelBtn.dataset.trashAccel)
             const effectId = accelBtn.dataset.trashAccelEffectId
@@ -1880,12 +1879,14 @@ async function init(): Promise<void> {
             onTrashAccelClick(idx, effectId)
             return
         }
-        const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-trash-summon]")
+        const deployBtn = target.closest<HTMLButtonElement>("[data-trash-deploy]")
+        const btn = deployBtn ?? target.closest<HTMLButtonElement>("[data-trash-summon]")
         if (!btn) return
-        const idx = Number(btn.dataset.trashSummon)
+        const idx = Number(deployBtn ? deployBtn.dataset.trashDeploy : btn.dataset.trashSummon)
         if (!Number.isInteger(idx)) return
         byId("trash-panel").classList.add("hidden")
-        startTrashSummon(idx)
+        if (deployBtn) startTrashDeploy(idx)
+        else startTrashSummon(idx)
     })
     for (const [id, tab] of [["tab-my-trash", "mine"], ["tab-opp-trash", "opp"], ["tab-my-excluded", "myExcluded"], ["tab-opp-excluded", "oppExcluded"]] as const) {
         byId(id).addEventListener("click", () => {

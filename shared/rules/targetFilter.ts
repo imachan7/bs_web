@@ -25,6 +25,7 @@ import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiri
 import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, hasAtLeastColors, isOnlyColor, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
+import { receivingKeywordImmunity } from "./immunity"
 import { isTenshin, tenshinBattlers } from "./tenshin"
 
 // ---- 対象選択の絞り込み（TargetFilter） ----
@@ -283,6 +284,8 @@ export function matchesTarget(
     if (filter.maxCores !== undefined && inst.cores > filter.maxCores) return false
     // [ソウルコア]が置かれている/置かれていない（部品 B）。判定は soulCore.ts の1関数
     if (filter.hasSoulCore !== undefined && instanceHasSoulCore(board, inst) !== filter.hasSoulCore) return false
+    // 【ソロパート】/【デュエットパート】等を受けている個体だけ（B35-5）。与え側 immunityGrant の掛かり具合で見る
+    if (filter.receivingKeywordImmunity !== undefined && !receivingKeywordImmunity(board, ownerPid, inst, filter.receivingKeywordImmunity)) return false
     // 【煌臨中】/【煌臨中】ではない（F2。Q1041・Q1042）。判定は kourin.ts の instIsKourin のみ
     if (filter.kourin !== undefined && instIsKourin(inst) !== filter.kourin) return false
     if (filter.onKourinFiredThisTurn !== undefined && (inst.onKourinFiredTurn === board.turn) !== filter.onKourinFiredThisTurn) return false

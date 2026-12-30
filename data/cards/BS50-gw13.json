@@ -1,0 +1,503 @@
+[
+  {
+    "cardId": "BS50-074",
+    "name": "騎龍魔弓サジットボウ",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：コスト6以上\n【スピリット合体中】『このスピリットのアタック時』\nBP7000以下の相手のスピリット/アルティメット1体を破壊でき、破壊したとき、ターンに1回、相手のライフのコア1個をリザーブに置く。\n合体条件：「アポローン」＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n自分の創界神ネクサス/赤1色のスピリットの「BP破壊効果」の上限を+3000する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト6以上",
+    "nexusBraveConditionText": "「アポローン」＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 6
+    },
+    "effects": [
+      {
+        "id": "BS50-074-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "levels": null,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 7000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "oncePerTurn": "BS50-074-e1",
+              "then": {
+                "type": "lifeCrush",
+                "dest": "reserve",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-074-e2",
+        "kind": "destroyBpThresholdBonus",
+        "ability": "domain",
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "levels": null,
+        "amount": 3000,
+        "sourceTypes": [
+          "grandwalker"
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "BS50-074-e3",
+        "kind": "destroyBpThresholdBonus",
+        "ability": "domain",
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "levels": null,
+        "amount": 3000,
+        "sourceTypes": [
+          "spirit"
+        ],
+        "sourceOnlyColor": "red",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "nameIncludes": "アポローン"
+    }
+  },
+  {
+    "cardId": "BS50-075",
+    "name": "陰陽ノ御札",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "神話",
+      "霊装",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "合体条件：魔影/妖戒\n【スピリット合体中】『このスピリットのアタック時』\n相手のフィールドのコア1個を相手のトラッシュに置く。\nさらに、本来のコストが3以下のスピリットとの合体中、このブレイヴのシンボルを0にする。\n合体条件：アマハラ＆創界神ネクサス\n【ネクサス合体中】【神技：4】\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア4個をボイドに置く〕自分のトラッシュにある系統：「魔影」/「妖戒」を持つコスト4/5/8のスピリットカード1枚を、コストを支払わずに召喚する。\nこの効果で《神託》は発揮されない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "魔影/妖戒",
+    "nexusBraveConditionText": "アマハラ＆創界神ネクサス",
+    "braveKind": "saga",
+    "effects": [
+      {
+        "id": "BS50-075-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "trash",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS50-075-e2",
+        "kind": "symbolFix",
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "levels": null,
+        "target": "self",
+        "count": 0,
+        "hostFilter": {
+          "maxPrintedCost": 3
+        }
+      },
+      {
+        "id": "BS50-075-e3",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": null,
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "skipOracle": true,
+            "pick": {
+              "cardType": "spirit",
+              "family": [
+                "魔影",
+                "妖戒"
+              ],
+              "costIn": [
+                4,
+                5,
+                8
+              ]
+            }
+          }
+        }
+      }
+    ],
+    "braveCondition": [
+      {
+        "family": "魔影"
+      },
+      {
+        "family": "妖戒"
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "nameIncludes": "アマハラ"
+    }
+  },
+  {
+    "cardId": "BS50-078",
+    "name": "神変形アックス・アームズ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "神話",
+      "霊装",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「造兵」を持つスピリットカード1枚か、青1色のネクサスカード1枚を手札に加える。\n残ったカードは破棄する。\n合体条件：コスト4以上\n合体条件：青＆創界神ネクサス\n【ネクサス合体中】【神域】『お互いのアタックステップ』\n系統：「造兵」を持つ自分のスピリットが相手の効果で破壊されたとき、自分の創界神ネクサス1つを疲労させることで、そのスピリット1体を疲労状態でフィールドに残す。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "青＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS50-078-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "spirit",
+                    "family": "造兵"
+                  },
+                  {
+                    "cardType": "nexus",
+                    "onlyColor": [
+                      "blue"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-078-e2",
+        "kind": "reviveOnDestroy",
+        "ability": "domain",
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "levels": null,
+        "scope": "ownAll",
+        "filter": {
+          "kinds": ["spirit"], "family": "造兵"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "optional": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "cost": {
+          "action": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "grandwalkerOnly": true,
+            "count": 1
+          }
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "color": "blue"
+    }
+  },
+  {
+    "cardId": "BS50-079",
+    "name": "神変形ランス・アームズ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "神話",
+      "霊装",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカード/ブレイヴは、自分の青1色のカード名：「創界神ヘファイストス」の合体可能なブレイヴ数に数えない。\n合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト6以下の相手のスピリット1体を破壊する。\n合体条件：青＆創界神ネクサス\n【ネクサス合体中】【神域】『相手のメインステップ』\n〔このネクサスにコア3個以上〕相手は、手札にあるコスト3以下のスピリットカードを召喚するとき、1コスト余分に支払わなければ召喚できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "青＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "BS50-079-e1",
+        "kind": "braveExtraCombine",
+        "hostName": "創界神ヘファイストス",
+        "hostOnlyColor": "blue"
+      },
+      {
+        "id": "BS50-079-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "costIgnoringBraves": {
+              "max": 6
+            },
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS50-079-e3",
+        "kind": "costMod",
+        "ability": "domain",
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "levels": null,
+        "side": "opponent",
+        "fromHandOnly": true,
+        "cardType": "spirit",
+        "costIn": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "asSurcharge": true,
+        "amount": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "opponent"
+        },
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 3
+          }
+        }
+      }
+    ],
+    "nexusBraveCondition": {
+      "side": "own",
+      "color": "blue"
+    }
+  }
+]

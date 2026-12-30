@@ -716,6 +716,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "aikatsuOnstagePickChange" // 自分の【アイカツオンステージ】で手元に置くカードの条件を、元の pick と並べて選べる形で pick へ変更できる（B35-13・BSC35-XA01 Q12438。発揮するスピリットと同じカード名を含むカードは変更先に含めない。判定と書き換えは logic/keywords/aikatsuOnstage.ts 1か所）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          pick: { cardType: "spirit"; familyAll: string[] } // 変更先は系統をすべて持つスピリットカードだけ（ほかの軸は書けない）
+      }
+    | {
+          id: string
           kind: "allTeams" // cardHasTeamが全チームに当たる。カード単体で見る場所だけ
           levels: null
       }
@@ -931,7 +938,9 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
           pierce?: Pierce // 対象の「BP破壊効果」が防げない耐性（BS34-002-2・BS45-003・Q5627〜Q5628・Q7310〜Q7312）
           sourceColor?: Color // 発生源（効果を発揮するスピリット）がこの色を持つときだけ（P16-10-1「自分の赤のスピリットの」）。省略時は色を問わない（既存のエントリの意味は変えない）
+          sourceOnlyColor?: Color // 発生源の今の色がこの1色だけのときだけ（BS50-074「赤1色のスピリット」。赤を含む多色は対象外）
           whileInTegamoto?: true // 手元にある間だけ効き、場では効かない（entryActive が inTegamoto と排他に判定。BS42-001・008）
+          whileInTrash?: true // トラッシュにある間だけ効き、場・手元では効かない（entryActive が inTrash と排他に判定。G50-1・BS50-001等。Q7889）
           condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } // entryActive が読む
       }
     | {
@@ -1558,6 +1567,7 @@ export type EffectDefContinuous =
           requireHostBraveFamily?: string
           hostName?: string
           hostNameContains?: string
+          hostOnlyColor?: Color // hostName／hostNameContains と一緒に書く。合体先の今の色（合体中のブレイヴの色も含む）がこの1色だけのときだけ数えない（BS50-079・Q20705）
       }
     | {
           id: string

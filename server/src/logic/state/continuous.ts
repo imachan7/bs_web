@@ -16,7 +16,9 @@ import { boardResistanceAgainst, continuousEffectReaches } from "../../../../sha
 import { applyColorOverrides } from "./colorOverride"
 import { levelAsSnapshot, levelAsSnapshotEqual, type LevelAsSnapshot } from "./continuousSnapshot"
 import { applyProfileAsGrant } from "./profileAs"
+import { zeroBraveSymbolByHost } from "./braveSymbolByHost"
 import { applyLiveTimedSymbolAdds, applyTimedSymbolSets } from "./timedSymbols"
+import { withoutNegatedUnbounceable } from "./negatedUnbounceable"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
@@ -70,7 +72,8 @@ import {
 } from "../../../../shared/rules"
 
 // 期間つき効果を一覧に記録する（docs/design/TIMED_EFFECTS.md）。一覧への追加はここだけにし、記録したら必ず個体の写しを作り直す
-export function recordTimed(state: GameState, record: TimedRecord): void {
+export function recordTimed(state: GameState, given: TimedRecord): void {
+    const record = withoutNegatedUnbounceable(state, given)
     const src = state.currentEffectSource
     const stamped: TimedRecord = {
         ...(src?.cardId !== undefined && record.sourceCardId === undefined ? { sourceCardId: src.cardId } : {}),
@@ -802,6 +805,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) return
         }
         if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) return
+        if (zeroBraveSymbolByHost(state, pid, source, effect)) return
         // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
         const symbolFixTargets = effect.target === "self" ? [source] : [...((effect.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []), ...((effect.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : [])]
         for (const spirit of symbolFixTargets) {

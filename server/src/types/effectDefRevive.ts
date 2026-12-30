@@ -1,6 +1,6 @@
 // 破壊・手札戻しなどでフィールドを離れるときに残る／戻る効果（reviveOnDestroy）の定義と、scope ごとに読まれる軸の表
 import type { EffectPay } from "./effectPay"
-import type { CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
+import type { BraveHostKind, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
 import type { MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
 import type { GrandwalkerPick } from "./grandwalkerAction"
@@ -17,6 +17,7 @@ export type EffectDefRevive =
           pickMany?: true // scope:"ownAll" 限定。同時に破壊された対象のうち**戻す体を持ち主が複数選ぶ**（トグル選択）。誘発は同時破壊グループにつき1回（Q22359）。cost（handDiscardOne）は選んだ体数ぶん払う（「破棄した1枚につき1体」。BS13-038・BS10-046。2026-11-10）。perDestroyed とは併用しない
           reviveGroupAll?: true | "allOwnSpirits" // scope:"ownAll" 限定。同時に破壊された該当スピリットすべてを1回のコストで復活させる（Q5323。BS31-065-1）。"allOwnSpirits" は該当スピリットが1体でも含まれれば同時に離れる自分のスピリットすべてを残す（FP18-13。PB18-U07。Q24462）。pickMany・perDestroyed とは併用しない
           whileCombined?: WhileCombined // scope:"self" 専用
+          hostKinds?: BraveHostKind[] // ブレイヴ側のエントリ用（scope:"ownAll" の【ネクサス合体中】。合体先の種別がこれに含まれるときだけ。読みは entryActive の combinedGateOk）
           whileKourin?: true
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurn でこのターンだけ貸した効果）からのみ有効
           optional?: true // 承認でコスト支払い＋復活確定、断ればその場で破壊（非対話は即時確定）。省略時は必ず戻る
@@ -145,7 +146,7 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
     // 他の発生源の経路：requireOwnFieldHasName は読まれない
     // （alsoOnReturn・returnOnly は bounceStayChoice が scope:"ownAll" も見る）
     ownAll: [
-        "ability", "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter", "includeSelf",
+        "ability", "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "hostKinds", "whileKourin", "lentOnly", "optional", "filter", "includeSelf",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "limit", "condition",
         "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
