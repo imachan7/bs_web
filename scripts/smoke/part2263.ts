@@ -403,6 +403,17 @@ console.log("=== 5. 残りのエントリ発火確認（003・008・016・017・
     assert(oppSp.cores === 1, `017-e2: 相手スピリットのコア2→1（実際:${oppSp.cores}）`)
 }
 {
+    // BS50-018 e1b（召喚時に使っていないターンは、アタック時に3枚オープンできる）
+    {
+        const sAtk = game("018-e1b")
+        const oni = createInstance(C018, 0, 1)
+        sAtk.players.p1.field.spirits.push(oni)
+        sAtk.phase = "attack"
+        const deck = sAtk.players.p1.deck.length
+        const trash = sAtk.players.p1.trashCards.length
+        assert(handleAction(sAtk, "p1", { type: "attack", instanceId: oni.instanceId }) === null, "018-e1b: アタック")
+        assert(sAtk.players.p1.deck.length === deck - 3 && sAtk.players.p1.trashCards.length === trash + 3, "018-e1b: 3枚オープンし、該当が無いので3枚とも破棄")
+    }
     // BS50-018 e1a/e1b（召喚/アタック時3枚オープン・同名ターン1回）& e2（魔影破棄→1ドロー）
     const s = game("018-e1-e2")
     s.players.p1.hand.push(C018, C018)
