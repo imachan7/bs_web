@@ -1391,7 +1391,7 @@ async function init(): Promise<void> {
     })
     byId("btn-attack-player").addEventListener("click", () => {
         if (ui.coAttack) {
-            sendAttack(ui.coAttack.attackerInstanceId, ui.coAttack.targetSpiritInstanceId, null)
+            sendAttack(ui.coAttack.attackerInstanceId, ui.coAttack.targetSpiritInstanceId, [...ui.coAttack.coAttackerInstanceIds])
             ui.coAttack = null
             return
         }

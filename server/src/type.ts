@@ -426,8 +426,8 @@ export type SoulCoreLocation =
 // 書き換えは logic/battler.ts の setBattler だけ（種類としてバトルできないものを入れないため）
 export interface BattleState {
     readonly attackerInstanceId: string
-    readonly coAttackerInstanceId?: string // 創界神アレス【神域】（BS49-X08）で同時にアタックする2体目のアタッカー。ブロックが決まったらブロックされた方を attackerInstanceId、もう1枚を coAttackerInstanceId に入れ替える
-    readonly coAttack?: true // 2体同時アタックで宣言されたバトル（成立後は条件や発生源が消えても1体しかブロックできない：Q23004・Q23005）
+    readonly coAttackerInstanceIds?: readonly string[] // 創界神アレス【神域】（BS49-X08・BS50-X03）で同時にアタックする2体目以降のアタッカー。ブロックが決まったらブロックされた方を attackerInstanceId に入れ替える
+    readonly coAttack?: true // 同時アタックで宣言されたバトル（成立後は条件や発生源が消えても1体しかブロックできない：Q23004・Q23005・Q7995）
     coAttackLifeQueue?: string[] // 2体ともブロックされなかったとき、これからライフを減らす残りのアタッカーの instanceId（Q23001）
     coAttackDeferredLifeBursts?: EventBurstCheck[] // 2体ともブロックされなかったとき、2体目のライフ減少が終わるまで保留する「ライフ減少後」バースト判定（Q23006）
     coAttackerLifeDone?: true // 1体がブロックされたとき、もう1体のライフ減少をステップ5内で解決済みか（Q23002・Q23007）
@@ -505,10 +505,10 @@ export interface BattleState {
     tosshin?: { attackerInstanceId: string; sourceColors: Color[]; active: boolean; nextTargetId?: string }
 }
 
-// バトル参加者のアタッカー全員（2体同時アタックの2体目を含む）。参加者を読む場所はここを通す
+// バトル参加者のアタッカー全員（同時アタックの2体目以降を含む）。参加者を読む場所はここを通す
 export function battleAttackerIds(battle: BattleState | null | undefined): string[] {
     if (!battle) return []
-    return [battle.attackerInstanceId, battle.coAttackerInstanceId].filter((id): id is string => id !== undefined && id !== "")
+    return [battle.attackerInstanceId, ...(battle.coAttackerInstanceIds ?? [])].filter((id): id is string => id !== "")
 }
 
 // バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す

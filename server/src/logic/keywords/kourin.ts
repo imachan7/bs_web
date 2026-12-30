@@ -421,7 +421,7 @@ export function doKourinByMode(
             targetInstanceId,
             mode,
             passFlash: state.isFlashTiming,
-        }, undefined, mode.from)
+        }, true, undefined, mode.from)
         if (res === "asked") return "pending"
         if (res === "negated") return "done"
     }
