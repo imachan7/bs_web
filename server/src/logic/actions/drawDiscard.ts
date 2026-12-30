@@ -337,9 +337,9 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
 // F49-23（BS49-064-1 Q7828〜Q7830）：from:"handAndTegamoto"＋count:"all"。
 // 対象になった手札/手元をすべて破棄する。手札全体耐性があれば手札は対象外（手元のみ対象）、
 // 個別耐性や置換効果（F49-19）で対象の一部が残れば他は破棄しつつ lastAllTargetedDiscarded は false
-function discardHandAndTegamotoAll(ctx: ActionCtx, action: StandardDiscardAction): void {
-    const { state, owner, opp, srcType, sourceName } = ctx
-    const targetPid = action.forcedTargetPid ?? (action.side === "own" ? owner : opp)
+// kept は残すカードの番号
+export function discardHandAndTegamotoAll(ctx: ActionCtx, targetPid: PlayerId, kept: { hand: number[]; tegamoto: number[]; tegamotoFaceDown: number[] } = { hand: [], tegamoto: [], tegamotoFaceDown: [] }): void {
+    const { state, owner, srcType, sourceName } = ctx
     const target = state.players[targetPid]
     const handTargeted = canDiscardHand(state, targetPid) && !(owner !== targetPid && handImmuneFor(state, targetPid, srcType))
     let targetedCount = handTargeted ? target.hand.length : 0
@@ -347,8 +347,11 @@ function discardHandAndTegamotoAll(ctx: ActionCtx, action: StandardDiscardAction
     if (handTargeted && target.hand.length > 0) {
         const keptHand: string[] = []
         const immuneHand: string[] = []
-        for (const id of target.hand) {
-            if (isHandCardSelfImmune(state, owner, targetPid, id)) {
+        for (const [i, id] of target.hand.entries()) {
+            if (kept.hand.includes(i)) {
+                keptHand.push(id)
+                targetedCount--
+            } else if (isHandCardSelfImmune(state, owner, targetPid, id)) {
                 immuneHand.push(id)
                 keptHand.push(id)
             } else {
@@ -369,8 +372,11 @@ function discardHandAndTegamotoAll(ctx: ActionCtx, action: StandardDiscardAction
     if (!tegamotoAllImmuneFor(state, targetPid, owner)) {
         targetedCount += target.tegamoto.length
         const keptTegamoto: string[] = []
-        for (const id of target.tegamoto) {
-            if (tegamotoImmuneFor(state, targetPid, owner, { kind: "card", cardId: id, faceDown: false })) {
+        for (const [i, id] of target.tegamoto.entries()) {
+            if (kept.tegamoto.includes(i)) {
+                keptTegamoto.push(id)
+                targetedCount--
+            } else if (tegamotoImmuneFor(state, targetPid, owner, { kind: "card", cardId: id, faceDown: false })) {
                 keptTegamoto.push(id)
             } else {
                 tegamotoEntries.push({ cardId: id, faceDown: false })
@@ -378,9 +384,15 @@ function discardHandAndTegamotoAll(ctx: ActionCtx, action: StandardDiscardAction
         }
         target.tegamoto = keptTegamoto
         if (!tegamotoImmuneFor(state, targetPid, owner, { kind: "card", faceDown: true })) {
-            targetedCount += target.tegamotoFaceDown.length
-            for (const id of target.tegamotoFaceDown) tegamotoEntries.push({ cardId: id, faceDown: true })
-            target.tegamotoFaceDown = []
+            const keptFaceDown: string[] = []
+            for (const [i, id] of target.tegamotoFaceDown.entries()) {
+                if (kept.tegamotoFaceDown.includes(i)) keptFaceDown.push(id)
+                else {
+                    targetedCount++
+                    tegamotoEntries.push({ cardId: id, faceDown: true })
+                }
+            }
+            target.tegamotoFaceDown = keptFaceDown
         }
     }
     const tegamotoRes = commitTegamotoDiscardOrExclude(state, targetPid, owner, "trash", tegamotoEntries, sourceName, { srcColors: ctx.srcColors, srcType })
@@ -777,7 +789,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
         return
     }
     if (action.from === "handAndTegamoto") {
-        if (action.count === "all") discardHandAndTegamotoAll(ctx, action)
+        if (action.count === "all") discardHandAndTegamotoAll(ctx, action.forcedTargetPid ?? (action.side === "own" ? ctx.owner : ctx.opp))
         else discardHandAndTegamotoDownTo(ctx, action)
         return
     }

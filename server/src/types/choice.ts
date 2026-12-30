@@ -197,6 +197,7 @@ export interface PendingChoice {
     effectId?: string // 中断した効果の id（再開で GameState.resumeEffectId へ戻す）
     effectDefId?: string // 中断した効果の、カードの効果の番号（EffectDef.id。effectId は解決1回ごとの番号で、これとは別）。画面が効果文の節を引く
     burst?: { pid: PlayerId; cardId: string } // 中断した効果がバースト効果そのものだったか（再開時に GameState.resumeBurst へ戻す）
+    alreadyActivated?: true // 予約の解決中の中断（resumeAlreadyActivated へ戻す）
     flashEffect?: true // 中断した効果がフラッシュ効果だったか（再開時に GameState.flashEffect へ戻す）
     confirmTargetInstanceId?: string // confirm を承認したら resolveAction に渡す効果の対象（イベント対象）
     sourceCardId?: string // 画面で「どのカードの効果か」を出して効果文を見られるようにするため（選ぶ本人にだけ送る。2026-11-12 ユーザー要望）
@@ -888,6 +889,7 @@ export type ResumeFrame =
           // この効果を誘発した待機の出来事（GameState.waitingEvent へ戻す）。null＝誘発の入口が「無し」と明示した／未指定＝pushResumeFrames が積む時点の state から写す
           waitingEvent?: string | null
           burst?: { pid: PlayerId; cardId: string } // 積んだ時点でバースト効果そのものを解決中だった
+          alreadyActivated?: true // 積んだ時点で予約を解決中だった
           effectDefId?: string // 積んだ時点で解決中だった効果の、カードの効果の番号（PendingChoice.effectDefId と同じ）
           effectId?: string // 積んだ時点で解決中だった効果の id。同じ id のフレームが残るあいだは、その効果の派生を解決しない（derivedSettle）
           // ここから下は fieldEvent 誘発の残りを積むときに使う（2026-08-17）。

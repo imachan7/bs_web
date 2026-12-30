@@ -1,4 +1,5 @@
 // カードを選んで動かす統合の器（旧 toHand／toDeck ほか「選ぶ＋送る」の type をここへ寄せる）
+import { deckMillBonusTotal } from "../deckMillBonus"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { battlers } from "../../../../shared/rules/level"
@@ -1443,7 +1444,11 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     const player = state.players[zonePid]
     // G47-19（BS47-CP05）：デッキの上からN枚をゲームから除外する（公開ゾーン excludedCards へ）
     if (!isSummonMove(action) && action.from === "deck" && action.dest === "excluded") {
-        const count = typeof action.count === "number" ? action.count : player.deck.length
+        const base = typeof action.count === "number" ? action.count : player.deck.length
+        // 「相手へのデッキ破棄/除外効果の枚数+n」（BS47-X09・BS51-CP06）。1枚以上のときだけ足すのは破棄と同じ（Q766）
+        const count = action.side === "opponent" && base >= 1
+            ? base + deckMillBonusTotal(state, owner, { ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : self ? { cardId: self.cardId } : {}), ...(self ? { inst: self } : {}) }, true)
+            : base
         if (count <= 0 || player.deck.length === 0) {
             recordMoved(state, [])
             if (player.deck.length === 0) log(state, `${sourceName}：${player.name}のデッキがなかった。`)
