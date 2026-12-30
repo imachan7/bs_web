@@ -33,7 +33,7 @@ import {
     instBaseCost,
     instHasStaticKeyword,
     instAllCosts,
-    instColors,
+    instColors, isOnlyColor,
     instHasColor,
     instHasCost,
     instanceSymbolCount,
@@ -1864,10 +1864,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     cardId: source.cardId,
                 }
                 if (effect.constraint.target.includes("grandwalker")) {
-                    for (const gw of field.grandwalkers) {
-                        gw.symbolsZeroContinuous = true
-                    }
-                    if (field.grandwalkers.length > 0) noteCoverage(effect, "globalConstraint")
+                    const only = effect.constraint.onlyColor
+                    const hit = field.grandwalkers.filter((gw) => only === undefined || isOnlyColor(instColors(gw), only))
+                    for (const gw of hit) gw.symbolsZeroContinuous = true
+                    if (hit.length > 0) noteCoverage(effect, "globalConstraint")
                 }
                 if (effect.constraint.target.includes("nexus")) {
                     for (const nx of normalNexuses) {

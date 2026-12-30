@@ -1,5 +1,6 @@
 // 効果の定義のうち、事象で起きる誘発（召喚時・ステップ・盤面の出来事・破壊時の復活など）
 import type { EffectDefSelfSummon } from "./effectDefSelfSummon"
+import type { AuraCondition } from "./auraCondition"
 import type { EffectDefRevive } from "./effectDefRevive"
 import type { EffectDefOpenedBy } from "./effectDefOpenedBy"
 import type { EffectDefMilled } from "./effectDefMilled"
@@ -64,6 +65,7 @@ export type EffectDefTrigger =
           turn: "own" | "both" // 必須："own"＝持ち主のターン、"both"＝お互いのターン（CB06-065・CB10-016）
           pay?: EffectPay // 省略時は "cost"（通常コスト支払い）。"free" で無償召喚（CB06-065）
           onceScope?: "name" // "name"＝カード名ごとにターンに1回（onceByNameUsed で数える。CB10-016）
+          condition?: AuraCondition // あれば集める時点でこの条件が成り立つときだけ召喚できる（BS51-049。手札/手元の合計が相手と同じか少ない）
       }
     | {
           id: string

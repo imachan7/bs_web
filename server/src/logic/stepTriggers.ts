@@ -21,6 +21,7 @@ import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { moveCardCandidates } from "./actions/moveCardsCandidates"
 import { activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
 import { stepConditionMet } from "../../../shared/rules/stepCondition"
+import { checkAuraCondition } from "../../../shared/rules/bp"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { offerKourinStepStart } from "./keywords/kourin"
 import { countTrashCards } from "../../../shared/rules/cardPick"
@@ -591,6 +592,7 @@ function collectTrashSummons(state: GameState, step: "end" | "attack"): StepFiri
             const card = getCard(cardId)
             const def = card.effects.find((x) => x.kind === "trashSummonAtStep" && x.step === step && (x.turn === "both" || pid === state.turnPlayer))
             if (def?.kind !== "trashSummonAtStep") continue
+            if (def.condition !== undefined && !checkAuraCondition(state, pid, def.condition)) continue
             const pay: EffectPay = def.pay ?? "cost"
             if (def.onceScope === "name") {
                 if (isOnceNameUsed(state, pid, cardId, def.id)) continue
