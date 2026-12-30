@@ -4,6 +4,7 @@ import { hasMagicRestriction } from "../../../shared/cost"
 import { bounceDenial as sharedBounceDenial } from "../../../shared/rules/bounceGate"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { isGrandwalkerSkillEffect } from "../../../shared/rules/grandwalker"
+import { cardNameContains } from "../../../shared/rules/targetFilter"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { noteCoverage } from "../../../shared/coverage"
@@ -335,6 +336,11 @@ export function tryFreeSummonOnHandDiscard(
         if (by === "any") return true
         if (typeof by === "object" && "ownGrandwalkerSkill" in by) {
             return sourcePid === targetPid && isGrandwalkerSkillEffect(state, targetPid, state.currentEffectSource?.cardId, state.currentEffectSource?.effectDefId, by.ownGrandwalkerSkill)
+        }
+        // カード名に指定語を含む自分のスピリットの効果だけ（BSC34-013-1。発生源は currentEffectSource の個体。付与・変更した名前も数える）
+        if (typeof by === "object" && "ownSpiritNameContains" in by) {
+            const src = state.currentEffectSource?.instanceId !== undefined ? findInstanceAnywhere(state, state.currentEffectSource.instanceId) : undefined
+            return sourcePid === targetPid && sourceType === "spirit" && src !== undefined && cardNameContains(src, by.ownSpiritNameContains)
         }
         const _exhaustive: never = by
         throw new Error(`想定外の freeSummonFromHandOnDiscarded.by: ${String(_exhaustive)}`)

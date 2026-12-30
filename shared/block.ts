@@ -8,6 +8,7 @@ import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type
 import type { Board } from "./board"
 import { coreRemovalAllowed, normalCoresOn, normalReserveOf } from "./rules/coreGate"
 import { battleSides } from "./rules/battleSides"
+import { countAuraCounter } from "./rules/bp"
 import { blockSelfCoreTollCheck, selfCoreToVoidToll, soulCoreToTrashBlocked } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
@@ -592,6 +593,8 @@ export function unblockableReason(
             if (c.opponentOnly && blockerPid === attackerPid) continue
             // 「相手のスピリットが1体もいない間」だけ効く条件（BS25-059）。ブロック宣言のたびに見直す
             if (c.whileOpponentSpiritsNone === true && countedSpirits(board.players[attackerPid === "p1" ? "p2" : "p1"]).length > 0) continue
+            // 「数えた値が atLeast 以上の間」だけ効く（BSC34-013-3。ブロック宣言のたびに見直す）。数えるのはアタッカー側の陣営
+            if (c.activeWhile !== undefined && countAuraCounter(board, attackerPid, c.activeWhile.count, attackerInst) < c.activeWhile.atLeast) continue
             if (c.fromLowerLevelSelf && !(currentLevel(blockerInst).level < currentLevel(attackerInst).level)) continue
             if (c.fromMaxCostSelf && !(Math.min(...instAllCosts(blockerInst)) <= Math.max(...instAllCosts(attackerInst)))) continue
             if (c.fromMaxCoresSelf && !(blockerInst.cores <= attackerInst.cores)) continue
