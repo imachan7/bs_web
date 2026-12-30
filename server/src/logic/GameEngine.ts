@@ -428,13 +428,10 @@ function dispatchAction(
             return doHandSwapWithField(state, pid, action.handIndex, action.effectId, passFlashPriority, action.targetInstanceId)
         case "kourin":
             return doKourin(
-                state,
-                pid,
-                action.handIndex,
-                action.targetInstanceId,
-                passFlashPriority,
+                state, pid, action.handIndex, action.targetInstanceId, passFlashPriority,
                 action.fromTrash === true ? "trash" : action.fromTegamoto === true ? "tegamoto" : "hand",
                 action.payLifeToVoid,
+                action.payTargetCore,
             )
         case "swapSoulCore":
             return doSwapSoulCore(state, pid, action.fromInstanceId, action.toInstanceId)

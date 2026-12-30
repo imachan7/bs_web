@@ -26,7 +26,7 @@ import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, chooseBraveSummon, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onTrashKourinClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, onTegamotoFaceDownClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
+import { buildKourinAction, confirmExtraCost, sendCoreRemove, sendSoulCoreRemove, tryPlay, chooseBraveSummon, proceedHandSummon, executeHandUsageOption, startTrashSummon, onBurstSetClick, onHandAbilityClick, onTrashAccelClick, onTrashKourinClick, onHandBurstEffectClick, onHandClick, onTegamotoClick, onTegamotoFaceDownClick, startMagic, tryResolveChoice, onMySpiritClick, sendAttack, onOppSpiritClick } from "./ui/play"
 import { renderTegamotoPanel } from "./ui/tegamotoPanel"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
@@ -1247,8 +1247,7 @@ async function init(): Promise<void> {
             const card = closestData(e, "data-instance-id")
             const targetInstanceId = card ? String(card.dataset.instanceId) : ""
             if (ui.kourinSelect.candidateIds.includes(targetInstanceId)) {
-                const kourinExtra = ui.kourinSelect.fromTrash ? { fromTrash: true as const } : ui.kourinSelect.fromTegamoto ? { fromTegamoto: true as const } : ui.kourinSelect.payLifeToVoid ? { payLifeToVoid: true as const } : {}
-                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId, ...kourinExtra })
+                send(buildKourinAction(ui.kourinSelect, targetInstanceId))
             }
             ui.kourinSelect = null
             rerender()
@@ -1321,8 +1320,7 @@ async function init(): Promise<void> {
         // 《煌臨》の対象選択中：候補のネクサス・場のマジックをクリックすると煌臨する（F3435-11）
         if (ui.kourinSelect !== null) {
             if (ui.kourinSelect.candidateIds.includes(instanceId)) {
-                const kourinExtra = ui.kourinSelect.fromTrash ? { fromTrash: true as const } : ui.kourinSelect.fromTegamoto ? { fromTegamoto: true as const } : ui.kourinSelect.payLifeToVoid ? { payLifeToVoid: true as const } : {}
-                send({ type: "kourin", handIndex: ui.kourinSelect.handIndex, targetInstanceId: instanceId, ...kourinExtra })
+                send(buildKourinAction(ui.kourinSelect, instanceId))
             }
             ui.kourinSelect = null
             rerender()

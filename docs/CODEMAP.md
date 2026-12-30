@@ -768,6 +768,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `KourinEffect`（型）
 - `KourinCheckOk`（型）
+- `ownAllNormalCorePayGrants`（fn）：F0911-2（CB09-006・010）：自分のスピリットすべてが filter に合うカードの煌臨元になるとき、
+- `hasOwnAllNormalCorePay`（fn）
+- `kourinExtraOriginKey`（fn）：F0911-7（CB09-030）：下に重ねる追加煌臨元カードの候補キー
+- `kourinExtraOriginViableCandidates`（fn）：F0911-7：現在の枠で選んだあとも残りの枠を埋められる候補だけを返す
+- `soulWhenApplicable`（fn）：F0911-29（CB11-X01・X02）＋ SD41-007-2：soulWhen の条件（領域・ライフ・重ね先）を満たすか
 - `kourinCardFieldMagicGrant`（fn）：重ねるカード側の許可（このカードは自分のフィールドのマジックカードにも重ねられる。F3435-11・BSC34-X05）
 - `kourinTargetCostOptions`（fn）：F4：この個体を重ねる先にするとき、持ち主が選べるコスト扱いの一覧（本来のコストは含めない）。
 - `canKourinOnto`（fn）：この個体に《煌臨》を重ねられるか（§4.2 の重ねる先の判定。1つの関数にまとめる）。
@@ -4424,6 +4429,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KourinMode`（型）：その回の重ね方。手札から押す《煌臨》も効果による《煌臨》も、全部書いて手順関数へ渡す
 - `KOURIN_MODE_AS_PRINTED`（const）：通常の手札からの《煌臨》の重ね方（全部印刷どおり）
 - `KourinOntoGrant`（型）：重ねる先の許可（§4.2）。ネクサス・スピリット状態のブレイヴへは、許可が無ければ重ねられない。
+- `KourinExtraOriginPick`（型）：F0911-7（CB09-030）：《煌臨》の前提として下に重ねるカード1枚の候補・選択結果
 - `KourinTargetCostAs`（型）：《煌臨》するとき、重ねる先のコストを変えられる（F4。BS40-004等、#2007 u08 で置き換え）。
 - `KourinByEffectCardSource`（型）：効果で《煌臨》させるアクション（KOURIN.md §7.2。BS41 u09）。
 - `KourinByEffectTarget`（型）
@@ -5126,6 +5132,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onTrashAccelClick`（fn）：トラッシュから直接使う【アクセル】（BS42-XX01-1）。手札の onHandAbilityClick と同じ支払いUIへ入る
 - `onHandBurstEffectClick`（fn）：手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作
 - `chooseBraveSummon`（fn）：ブレイヴの召喚方法を選んだ。"single"＝スピリット状態で単体召喚（通常の召喚フロー）、それ以外は合体先の instanceId＝ダイレクトブレイヴ
+- `buildKourinAction`（fn）：ui.kourinSelect から送信する kourin 操作を組み立てる（通常／手元／トラッシュ／ライフ払い／煌臨元コア払い）
 - `onTrashKourinClick`（fn）：トラッシュから直接《煌臨》する（SD45-CP01）。手札／手元と同じ対象選択へ入る
 - `executeHandUsageOption`（fn）：共有の handUsageOptions / tegamotoUsageOptions / tegamotoFaceDownUsageOptions から選ばれた1項目を実行する（…
 - `proceedHandSummon`（fn）：召喚・配置を選ぶと決まった手札カードをそのまま進める（PC の確認欄・スマホのドック共通）

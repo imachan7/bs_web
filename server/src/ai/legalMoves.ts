@@ -16,7 +16,7 @@ import { validateAwaken } from "../logic/keywords/awaken"
 import { changeFreeCandidates } from "../logic/keywords/change"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
-import { kourinCheck, kourinWouldDeplete } from "../../../shared/rules/kourin"
+import { hasOwnAllNormalCorePay, kourinCheck, kourinWouldDeplete } from "../../../shared/rules/kourin"
 import { summonPreludeExhaustEffective, summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { instBaseCost } from "../../../shared/rules/level"
 import type { ActionCtx } from "../logic/actions/types"
@@ -969,6 +969,24 @@ function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
                         moves.push({
                             action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId, payLifeToVoid: true },
                             reason: `${cardName}をライフ1で${getCard(cand.cardId).name}に煌臨`,
+                        })
+                    }
+                }
+            }
+            if (hasOwnAllNormalCorePay(state, pid, cardId)) {
+                const checkedCore = kourinCheck(state, pid, handIndex, undefined, from, undefined, true)
+                if (typeof checkedCore !== "string") {
+                    const cardName = getCard(cardId).name
+                    for (const cand of checkedCore.candidates) {
+                        if (kourinWouldDeplete(state, pid, cardId, cand, { from, soul: "targetCoreToTrash", condition: "asPrinted", timing: "asPrinted" })) continue
+                        moves.push({
+                            action:
+                                from === "trash"
+                                    ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTrash: true, payTargetCore: true }
+                                    : from === "tegamoto"
+                                      ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTegamoto: true, payTargetCore: true }
+                                      : { type: "kourin", handIndex, targetInstanceId: cand.instanceId, payTargetCore: true },
+                            reason: `${cardName}をコア1で${getCard(cand.cardId).name}に煌臨`,
                         })
                     }
                 }
