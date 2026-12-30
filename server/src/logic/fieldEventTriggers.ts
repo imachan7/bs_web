@@ -1420,9 +1420,11 @@ export function fireFieldEventTriggers(
                 ...(event === "anySpiritVanished" && e.extra === undefined && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
                 // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）、および
                 // waitingEventSubjects で同時破壊／消滅の体数を1回で数える opponentSpiritDestroyed（CB12-028-e2）：1項目に束ね、subjectIds に個体IDを集める
+                // 「1体につき」（perDestroyed）は束ねない（BS36-X02 の同時破壊・同時消滅）
                 ...(e.extra === undefined &&
+                e.effect.perDestroyed !== true &&
                 (((event === "ownNexusDestroyed" || event === "ownSpiritDestroyed") && e.effect.alsoOnVanishByOpponent === true) ||
-                    (event === "opponentSpiritDestroyed" && e.effect.alsoOnVanish === true && e.effect.perDestroyed !== true && hasWaitingEventSubjects(e.effect.action)))
+                    (event === "opponentSpiritDestroyed" && e.effect.alsoOnVanish === true && hasWaitingEventSubjects(e.effect.action)))
                     ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}`, ...(bindInfo?.eventTargetIds !== undefined ? { subjectIds: bindInfo.eventTargetIds } : {}) }
                     : {}),
             })

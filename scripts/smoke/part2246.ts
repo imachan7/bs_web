@@ -361,4 +361,23 @@ console.log("=== 14. CB12-028-e3：相手のスタートステップに6個で�
     assert(s3.players.p2.life === 0, `オートで相手ライフ5個すべて減る (実際:${s3.players.p2.life})`)
 }
 
-console.log("part2246 OK")
+
+console.log("=== CB10-038 の《煌臨》：紫・コスト5以上に重ね、煌臨時に疲労状態の相手を破壊する ===")
+{
+    const s = makeGame("cb10-038-kourin")
+    s.players.p1.soulCore = { zone: "reserve" }
+    const base = putSpirit(s, "p1", ESAL, 2) // 紫・コスト5
+    const red = putSpirit(s, "p1", VANILLA, 2)
+    const opp = putSpirit(s, "p2", VANILLA, 1)
+    opp.isRested = true
+    s.players.p1.hand = [C038]
+    ok(handleAction(s, "p1", { type: "nextPhase" }), "アタックステップへ")
+    ok(handleAction(s, "p1", { type: "attack", instanceId: red.instanceId }), "アタック")
+    if (s.priorityPlayer !== "p1") ok(handleAction(s, "p2", { type: "pass" }), "相手のフラッシュをパス")
+    assert(handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: red.instanceId }) !== null, "条件に合わないスピリットには重ねられない")
+    ok(handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: base.instanceId }), "《煌臨》できる")
+    assert(base.cardId === C038 && base.kourinOrigins?.length === 1, "重なっている")
+    assert(!s.players.p2.field.spirits.includes(opp) && s.players.p1.hand.length === 1, "煌臨時に破壊して1枚ドローする")
+}
+
+console.log("すべてのチェックに合格しました 🎉（part2246）")
