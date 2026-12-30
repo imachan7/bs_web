@@ -577,7 +577,7 @@ function doBattleSwapSummon(
     returnSpiritToHand(state, pid, substitute)
     const maintain = summonMinCores(state, pid, card)
     payVoidToll(state, pid, card, undefined)
-    payHandCardUseTax(state, pid, FROM_HAND)
+    payHandCardUseTax(state, pid, FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal", Math.max(0, cost + maintain - (paySources ?? []).reduce((s, x) => s + x.count, 0)), paySources)
     const placedFromField = payCost(state, pid, cost, paySources, maintain)
     player.reserve -= maintain - placedFromField
     player.hand.splice(handIndex, 1)
@@ -919,7 +919,7 @@ export function doSummon(
             ? mode.effectId
             : undefined
     payVoidToll(state, pid, card, undefined)
-    payHandCardUseTax(state, pid, summonUseFrom)
+    payHandCardUseTax(state, pid, summonUseFrom, card.type === "spirit" && mode.kind !== "normal" ? "spiritEffect" : "normal", Math.max(0, soulSokuBase + cost - discardPaid + maintain - (paySources ?? []).reduce((s, x) => s + x.count, 0)), paySources)
     // 破壊（payOff）は召喚コストの支払いより先（2026-11-08 ユーザー確認）。戻ったコアは支払い元に使えるので、
     // 破壊する個体を指していた支払い元はリザーブ払いに読み替える（リザーブ払いは不足分の残りとして払われる）
     if (payOff !== undefined) {
@@ -1014,7 +1014,8 @@ export type ResshinsokuInfo = { handIndex: number; cardId: string; remaining: nu
 export function doResshinsokuSummon(state: GameState, pid: PlayerId, handIndex: number): string | null {
     const error = validateResshinsokuSummon(state, pid, handIndex)
     if (error) return error
-    payHandCardUseTax(state, pid, FROM_HAND)
+    const resshinsokuCard = getCard(state.players[pid].hand[handIndex]!)
+    payHandCardUseTax(state, pid, FROM_HAND, resshinsokuCard.type === "spirit" ? "spiritEffect" : "normal")
     const player = state.players[pid]
     const cardId = player.hand[handIndex]!
     // 案B-inside: trashCoresには[ソウルコア]が含まれる。トラッシュを空にするときは

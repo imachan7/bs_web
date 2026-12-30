@@ -72,7 +72,7 @@ function handSwapOnEventCandidates(
     target: CardInstance,
     event: HandSwapOnEventType,
 ): HandSwapOnEventCandidate[] {
-    if (handCardUseTaxDenial(state, pid, 0, FROM_HAND) !== null) return []
+    if (handCardUseTaxDenial(state, pid, 0, FROM_HAND, "spiritEffect", 0) !== null) return []
     const out: HandSwapOnEventCandidate[] = []
     const seen = new Set<string>()
     for (const cardId of state.players[pid].hand) {
@@ -128,8 +128,8 @@ function applyHandSwapOnEvent(
     const player = state.players[pid]
     const handIndex = player.hand.indexOf(cardId)
     if (handIndex === -1) return
-    if (handCardUseTaxDenial(state, pid, 0, FROM_HAND) !== null) return
-    payHandCardUseTax(state, pid, FROM_HAND)
+    if (handCardUseTaxDenial(state, pid, 0, FROM_HAND, "spiritEffect", 0) !== null) return
+    payHandCardUseTax(state, pid, FROM_HAND, "spiritEffect")
     noteCoverage(effect, "handSwapOnEvent")
 
     player.hand.splice(handIndex, 1)
