@@ -11,6 +11,7 @@ import {
     act,
     takeLifeAndResolve,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { destroyNexus, returnNexusToHand } from "../../server/src/logic/removal"
 
@@ -43,14 +44,14 @@ function game(seed: string, interactive = false): GameState {
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -188,7 +189,7 @@ console.log("=== ネクサスが場を離れると下のカードはトラッシ
         s.interactiveTargets = false
         const organ = createInstance(ORGAN, 1, 0)
         organ.underCards = [VANILLA, VANILLA]
-        s.players.p1.field.nexuses.push(organ)
+        s.players.p1.field[fieldZoneOf(organ.cardId)].push(organ)
         s.players.p1.trashCards = []
         if (how === "destroy") destroyNexus(s, "p1", organ.instanceId)
         else returnNexusToHand(s, "p1", organ.instanceId)

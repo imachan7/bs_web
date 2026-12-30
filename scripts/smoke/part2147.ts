@@ -11,6 +11,7 @@ import {
     resolveAction,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { isBurstSetImmune } from "../../shared/rules/level"
@@ -23,7 +24,7 @@ const RADIANT = "BSC34-015" // 獅子光皇レディアント・レオ（6色・
 const YUME = "BSC35-XA04" // ［レインボーエトワールコーデ］虹野ゆめ（黄・スピリット・コスト7・星麗/詩姫/衣装）
 const ABYSS = "BS41-X06" // 海賊龍皇ジークフリード・アビス（青・スピリット・コスト9・古竜/異合・煌臨コスト6以上・大煌海）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
-const NEXUS = "BS01-097" // 燃えさかる戦場（赤・ネクサス）
+const NEXUS = "BS01-098" // 燃えさかる戦場（赤・ネクサス）
 
 // テスト補助用の既存カードを DB から引く
 const NON_IGO_KOURIN6 = [...CARD_DB.values()].find(
@@ -73,21 +74,21 @@ function game(seed: string, interactive = false): GameState {
 
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putUltimate(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.ultimates.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

@@ -14,6 +14,7 @@ import {
     runTurnStart,
     effectiveBp,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・地竜・BP1000）
@@ -38,8 +39,8 @@ function game(seed: string, interactive = false): GameState {
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
     const card = getCard(cardId)
-    if (card.type === "nexus") s.players[pid].field.nexuses.push(inst)
-    else s.players[pid].field.spirits.push(inst)
+    if (card.type === "nexus") s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
+    else s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

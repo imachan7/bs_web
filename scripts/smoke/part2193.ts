@@ -9,6 +9,7 @@ import {
     refreshLevelAsOverrides,
     resolveAction,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { setCardLookup } from "../../shared/cardDb"
@@ -208,7 +209,7 @@ function makeBaseState(phase: GameState["phase"] = "main", turnPlayer: PlayerId 
 function putSpirit(state: GameState, pid: PlayerId, cardId: string, cores = 1, isRested = false) {
     const inst = createInstance(cardId, 1, cores)
     inst.isRested = isRested
-    state.players[pid].field.spirits.push(inst)
+    state.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(state)
     return inst
 }
@@ -216,14 +217,14 @@ function putSpirit(state: GameState, pid: PlayerId, cardId: string, cores = 1, i
 function putUltimate(state: GameState, pid: PlayerId, cardId: string, cores = 1, isRested = false) {
     const inst = createInstance(cardId, 1, cores)
     inst.isRested = isRested
-    state.players[pid].field.ultimates.push(inst)
+    state.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(state)
     return inst
 }
 
 function putNexus(state: GameState, pid: PlayerId, cardId: string, cores = 0) {
     const inst = createInstance(cardId, 1, cores)
-    state.players[pid].field.nexuses.push(inst)
+    state.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(state)
     return inst
 }

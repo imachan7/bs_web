@@ -106,6 +106,7 @@ export function resolveAction(
     engineResolveAction(state, owner, self, migrateMoves(action) as EffectAction, ...rest)
     applyDeclaredBursts(state)
 }
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { CardInstance, EffectAction, GameAction, GameState, PlayerId, TimedContent } from "../../server/src/type"
 import { countCards } from "./countCards"
 import { DECK_RECIPES, DECK_MIN_SIZE, DECK_SIZE } from "../../data/constants"
@@ -505,6 +506,15 @@ export function summary(): void {
         return
     }
     console.log(`すべてのチェックに合格しました 🎉（${passed}件）`)
+}
+
+// 場にカードを置く。置き場（スピリット・アルティメット・ネクサス・創界神ネクサス）はカードの種類で決まる。
+// 置き場を手で書くと、間違えても効かない効果に気づけない（BS50-066。2026-12-30）
+export function putOnField(state: GameState, pid: PlayerId, cardId: string, cores = 1): CardInstance {
+    const inst = createInstance(cardId, state.turn, cores)
+    state.players[pid].field[fieldZoneOf(cardId)].push(inst)
+    refreshLevelAsOverrides(state)
+    return inst
 }
 
 // ターンを完走させる endTurn（2026-10-06 第2メインステップ導入にともなうラップ）。

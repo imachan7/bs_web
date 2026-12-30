@@ -2,7 +2,7 @@
 import type { CardData, CardInstance, Color, GameEvent, GameView, Keyword, PlayerId } from "../../../../server/src/type"
 import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { cardName as displayCardName, tr, trText } from "../../../../shared/i18n"
-import { attackingIds, battleSides, effectiveBp, findCombatant, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
+import { attackingIds, battleSides, effectiveBp, findCombatant, instColors, instanceSymbolCount, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
@@ -31,7 +31,7 @@ export function playAttackDeclaration(view: GameView, mode: VfxMode): void {
     const color = primaryColorOf(attacker, card)
     const hex = COLOR_HEX[color]
     const bp = effectiveBp(view, attackerPid, attacker)
-    const symCount = instanceSymbolUnits(attacker).length
+    const symCount = instanceSymbolCount(attacker) // 神・極シンボルも数える（#2546。色単位だけ数えると合体した神シンボルが漏れる）
     const isAce = resolveAceSpec(card, getAllDeckCoverIds()) !== null
 
     // 2体同時アタックは2枚とも前へ出し、線も2本引く（帯の名前は1枚目だけ）

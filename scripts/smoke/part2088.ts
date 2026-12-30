@@ -9,6 +9,7 @@ import {
     resolveAction,
     summary,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import type { CardData } from "../../server/src/type"
 import { CARD_DB } from "../../server/src/logic/GameState"
@@ -326,20 +327,20 @@ function setBurst(s: GameState, pid: PlayerId, cardId: string): void {
 function addSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false) {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = rested
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 
 function addUlt(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false) {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = rested
-    s.players[pid].field.ultimates.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 
 function addNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 

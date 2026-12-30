@@ -1,5 +1,6 @@
 // smoke パート1635（ターンとアタックの流れ：BS37-X06 維持神ヴィシューテン・BS39-032 癸の獣戦艦キングオックス5世・BS39-RVX02 双魚賊神ピスケガレオン）
 import { act, assert, createGame, createInstance, endTurn, getCard, resolveAction, runTurnStart } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { destroySpirit } from "../../server/src/logic/EffectModules"
@@ -39,7 +40,7 @@ CARD_DB.set(SUMMON_TRIG_B, {
     effects: [{ id: "t1635-b1", kind: "triggered", trigger: "onSummon", levels: [1], optional: false, action: { type: "draw", count: 1 } }],
 } as never)
 CARD_DB.set(END_STEP_NEXUS, {
-    ...getCard("BS01-097"), cardId: END_STEP_NEXUS, name: "エンドステップ監視N",
+    ...getCard("BS01-097"), cardId: END_STEP_NEXUS, name: "エンドステップ監視N", type: "nexus", nexusKind: "normal",
     effects: [{ id: "t1635-n1", kind: "step", step: "end", turn: "own", levels: [1, 2], optional: false, action: { type: "draw", count: 1 } }],
 } as never)
 CARD_DB.set(OPP_SUMMON_DRAW_S, {
@@ -47,7 +48,7 @@ CARD_DB.set(OPP_SUMMON_DRAW_S, {
     effects: [{ id: "t1635-os1", kind: "fieldEvent", event: "anySpiritSummoned", subjectSide: "opponent", selfMode: "source", levels: [1], action: { type: "draw", count: 1 } }],
 } as never)
 CARD_DB.set(DRAW_BEFORE_NEXUS, {
-    ...getCard("BS01-097"), cardId: DRAW_BEFORE_NEXUS, name: "ドロー前召喚N",
+    ...getCard("BS01-097"), cardId: DRAW_BEFORE_NEXUS, name: "ドロー前召喚N", type: "nexus", nexusKind: "normal",
     effects: [{
         id: "t1635-db1", kind: "step", step: "draw", turn: "own", beforeStepAction: true, levels: [1, 2], optional: false,
         action: { type: "summon", from: "hand", pick: { nameContains: "召喚時ドローS" } },
@@ -149,7 +150,7 @@ function setup(seed: string): GameState {
     s.players.p1.field.nexuses.push(createInstance(DRAW_BEFORE_NEXUS, 1, 1))
     const rested = createInstance(V, 1, 1)
     rested.isRested = true
-    s.players.p1.field.spirits.push(rested)
+    s.players.p1.field[fieldZoneOf(rested.cardId)].push(rested)
     endTurn(s) // p2終了→p1スタート→コア→ドロー前(召喚→ヴィシューテンSバースト)→通常ドロー→ターン終了→p2ターン
     assert(s.players.p2.field.spirits.some((i) => i.cardId === VISHU), "1c: ヴィシューテンが召喚されている")
     assert(s.turnPlayer === "p2" && s.turn === 5, `1c: p1のターンが通常ドロー後に終了しp2へ (${s.turnPlayer} T${s.turn})`)
@@ -197,7 +198,7 @@ function setup(seed: string): GameState {
     const s = setup("p1635-1f")
     s.phase = "attack"
     const vishu = createInstance(VISHU, 1, 4) // Lv2
-    s.players.p1.field.spirits.push(vishu)
+    s.players.p1.field[fieldZoneOf(vishu.cardId)].push(vishu)
     s.players.p1.tegamoto = [BLUE_ACCEL]
     const err = act(s, "p1", { type: "attack", instanceId: vishu.instanceId })
     assert(err === null, `1f attack ok: ${err}`)
@@ -208,7 +209,7 @@ function setup(seed: string): GameState {
     const s2 = setup("p1635-1f-ng")
     s2.phase = "attack"
     const vishu2 = createInstance(VISHU, 1, 4)
-    s2.players.p1.field.spirits.push(vishu2)
+    s2.players.p1.field[fieldZoneOf(vishu2.cardId)].push(vishu2)
     s2.players.p1.tegamoto = [RED_ACCEL]
     const errNg = act(s2, "p1", { type: "attack", instanceId: vishu2.instanceId })
     assert(errNg === null, `1f-ng attack ok: ${errNg}`)
@@ -262,8 +263,8 @@ function setup(seed: string): GameState {
     const oppSpirit = createInstance(V, 1, 1)
     const oppUlt = createInstance(ULT_C10, 1, 1)
     s.players.p1.field.spirits.push(ox, sym2)
-    s.players.p2.field.spirits.push(oppSpirit)
-    s.players.p2.field.ultimates.push(oppUlt)
+    s.players.p2.field[fieldZoneOf(oppSpirit.cardId)].push(oppSpirit)
+    s.players.p2.field[fieldZoneOf(oppUlt.cardId)].push(oppUlt)
     assert(canBlock(s, "p2", oppUlt, "p1", sym2) !== null, "2c: 非封印でもアルティメットからブロックされない")
     assert(canBlock(s, "p2", oppSpirit, "p1", sym2) === null, "2c: 非封印ならスピリットからブロックされる")
     // 封印時（ソウルコアがライフ）
@@ -282,8 +283,8 @@ function setup(seed: string): GameState {
     s.players.p1.hand = [PISCES]
     const oppS = createInstance(V, 1, 2)
     const oppU = createInstance(ULT_C10, 1, 2)
-    s.players.p2.field.spirits.push(oppS)
-    s.players.p2.field.ultimates.push(oppU)
+    s.players.p2.field[fieldZoneOf(oppS.cardId)].push(oppS)
+    s.players.p2.field[fieldZoneOf(oppU.cardId)].push(oppU)
     s.players.p2.hand = [ULT_C10, V]
 
     const err = act(s, "p1", { type: "summon", handIndex: 0, cores: 1 })
@@ -317,7 +318,7 @@ function setup(seed: string): GameState {
     s.players.p1.soulCore = { zone: "reserve" } // 非封印
     s.players.p1.hand = [PISCES]
     const oppS = createInstance(V, 1, 2)
-    s.players.p2.field.spirits.push(oppS)
+    s.players.p2.field[fieldZoneOf(oppS.cardId)].push(oppS)
     assert(act(s, "p1", { type: "summon", handIndex: 0, cores: 1 }) === null, "3b: 召喚成功")
     assert(oppS.cores === 1, "3b: コア1個はトラッシュへ")
     assert(!s.timedEffects.some((r) => r.until === "nextOwnStart"), "3b: 非封印なのでアルティメット禁止は掛からない")

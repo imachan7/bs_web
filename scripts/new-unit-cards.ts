@@ -3,14 +3,17 @@
 // 手で写すとシンボル等を取り違える。#1346 の SD03-011）。照らすのは check-staging-fields.ts（validate:cards）。
 //
 // 使い方: npx tsx scripts/new-unit-cards.ts <出力ファイル（data/cards/X.json）> <cardId>...
-// 出力ファイルが既にあれば、その末尾に足す。どこかの data/cards に既にあるカードは作らない。
+// 出力ファイルが既にあれば、その末尾に足す。どこかの data/cards に既にあるカードと、
+// ほかのブランチ（手元・リモート）で作業中のカードは作らない（12-30：検査待ちの PR に入っていた BS51-084 を二重に割り当てた）。
 //
 // 召喚条件・合体条件・【タイプ】・【チーム】は、よくある形だけ構造化して入れる。
 // それ以外の形は文章（summonConditionText／braveConditionText）だけ残して名前を出すので、実装役が書く
+import { execFileSync } from "node:child_process"
 import * as fs from "node:fs"
 import * as path from "node:path"
 import { loadAllCards } from "../data/loadCards"
 import { stagingEntries } from "./check-staging-fields"
+import { COLOR_OF, nexusBraveConditionOf } from "./nexusBraveCondition"
 
 const [out, ...ids] = process.argv.slice(2)
 if (!out || ids.length === 0) {
@@ -18,7 +21,27 @@ if (!out || ids.length === 0) {
     process.exit(1)
 }
 
+// 直近に動いた80本だけを見る（古いブランチまで見ると遅い）
+function cardsInOtherBranches(targets: string[]): Map<string, string> {
+    const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf-8" }).split("\n").filter(Boolean)
+    git("fetch", "-q", "origin")
+    const found = new Map<string, string>()
+    const patterns = targets.flatMap((id) => ["-e", `"cardId": "${id}"`])
+    for (const ref of git("for-each-ref", "--sort=-committerdate", "--count=80", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin")) {
+        let hits: string[]
+        try {
+            hits = git("grep", "-hoF", ...patterns, ref, "--", "data/cards")
+        } catch (e) {
+            if ((e as { status?: number }).status === 1) continue // git grep は1件も無いと1で終わる
+            throw e
+        }
+        for (const id of targets) if (!found.has(id) && hits.some((h) => h.includes(`"${id}"`))) found.set(id, ref)
+    }
+    return found
+}
+
 const existing = new Set(loadAllCards().map((c) => c.cardId))
+const inOtherBranch = cardsInOtherBranches(ids)
 const staging = stagingEntries()
 const errors: string[] = []
 const leftForImplementer: string[] = []
@@ -27,6 +50,11 @@ const made: Record<string, unknown>[] = []
 for (const id of ids) {
     if (existing.has(id)) {
         errors.push(`${id}: data/cards に既にある`)
+        continue
+    }
+    const branch = inOtherBranch.get(id)
+    if (branch !== undefined) {
+        errors.push(`${id}: ブランチ ${branch} で作業中`)
         continue
     }
     // type を持たない（効果文だけの）エントリは使わない
@@ -50,21 +78,23 @@ for (const id of ids) {
             const norm = text?.normalize("NFKC")
             const minCost = norm?.match(/^コスト(\d+)以上$/)
             if (minCost) return { minCost: Number(minCost[1]) }
-            const only = norm?.match(/^(赤|紫|緑|白|黄|青)1色(?:＆コスト(\d+)以上)?$/)
+            const only = norm?.match(/^(赤|紫|緑|白|黄|青)1色(?:&コスト(\d+)以上)?$/)
             if (only) {
-                const colorOf: Record<string, string> = { 赤: "red", 紫: "purple", 緑: "green", 白: "white", 黄: "yellow", 青: "blue" }
-                return { onlyColor: colorOf[only[1]!], ...(only[2] !== undefined ? { minCost: Number(only[2]) } : {}) }
+                return { onlyColor: COLOR_OF[only[1]!], ...(only[2] !== undefined ? { minCost: Number(only[2]) } : {}) }
             }
             leftForImplementer.push(`${id}: ${label}合体条件「${text ?? "（文が見つからない）"}」`)
             return undefined
         }
+        // 創界神ネクサスとの合体条件があるのは神話ブレイヴ（Q29236：系統「神話」では決めない）
+        const nexusText = card.nexusBraveConditionText
         const both = /^左右合体条件/m.test(effect)
         if (both || /^右合体条件/m.test(effect)) {
             card.braveKind = "imajin"
             card.braveSlots = both ? { left: condOf("左右"), right: condOf("左右") } : { left: condOf("左"), right: condOf("右") }
         } else {
-            card.braveKind = "normal"
+            card.braveKind = typeof nexusText === "string" ? "saga" : "normal"
             card.braveCondition = condOf("")
+            if (typeof nexusText === "string") card.nexusBraveCondition = nexusBraveConditionOf(nexusText)
         }
     }
     if (card.type === "nexus") {

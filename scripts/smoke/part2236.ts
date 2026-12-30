@@ -1,4 +1,5 @@
 // smoke パート2236（CB10・CB12 u04 13枚：既存部品による全28効果エントリの動作と非該当確認）
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import {
     assert,
     createGame,
@@ -78,7 +79,7 @@ function game(seed: string, interactive = false): GameState {
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = rested
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

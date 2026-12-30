@@ -116,7 +116,7 @@ import {
     targetableSpirits,
     type PayJudgeContext,
 } from "./targetCandidates"
-import { cardNameIs, fieldCandidates, isChangeEntry, matchesTarget, trashCardNameMatches } from "./targetFilter"
+import { battlerFilterForCores, cardNameIs, fieldCandidates, isChangeEntry, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { grantedTargetKinds } from "./targetKindsGrant"
 import { canPayGrandwalkerSkill, grandwalkerCoreCapacity, grandwalkerTakeableCores, matchingGrandwalkers } from "./grandwalker"
 import { isImajinBrave } from "./imajin"
@@ -856,7 +856,7 @@ export function removeCoresAchievableCountForPayShared(
             const effType = action.taxSource ? action.taxSource.type : srcType
             const pool = from.includes("field") ? battlers(player) : fieldCandidates(player, filter)
             for (const s of pool) {
-                if (!matchesTarget(board, pid, s, filter, self?.instanceId)) continue
+                if (!matchesTarget(board, pid, s, battlerFilterForCores(from, filter), self?.instanceId)) continue
                 if (!canTakeCoresFrom(board, pid, s, effActor, effColors, effType, ctx)) continue
                 const allowed = coreRemovalAllowed(
                     board,

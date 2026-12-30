@@ -8,12 +8,13 @@ import { pickBestMove } from "../../server/src/ai/evaluate"
 import { validateMoveCore } from "../../server/src/logic/manualCoreMove"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
+const ULT = "BS24-062" // アルティメット・ダークウィッチ
 
 function scene(withUlt: boolean): GameState {
     const s = createGame("ult3d", { p1: "A", p2: "B" }, { p1: "red", p2: "green" })
     runTurnStart(s)
     s.players.p1.field.spirits.push(createInstance(VANILLA, s.turn, 1))
-    if (withUlt) s.players.p1.field.ultimates.push(createInstance(VANILLA, s.turn, 3))
+    if (withUlt) s.players.p1.field.ultimates.push(createInstance(ULT, s.turn, 3))
     return s
 }
 

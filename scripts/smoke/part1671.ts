@@ -101,7 +101,7 @@ console.log("=== 4. F3 + BS36-009 五賢龍帝ネルウァ：《彷徨う天空�
     s.players.p1.field.nexuses.push(temple)
     const oppSp1 = createInstance("BS37-020", 1, 1)
     const oppSp2 = createInstance("BS37-020", 1, 1)
-    const oppUlt = createInstance("BS24-X01", 1, 3)
+    const oppUlt = createInstance("BS24-062", 1, 3)
     s.players.p2.field.spirits.push(oppSp1, oppSp2)
     s.players.p2.field.ultimates.push(oppUlt)
     // コスト9 - 赤軽減2 = 7、天空寺院で2肩代わり → 支払い5＋維持1 = 6消費（残4）

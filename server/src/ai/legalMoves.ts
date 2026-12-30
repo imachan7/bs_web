@@ -474,6 +474,31 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
     }
 }
 
+// ネクサスの配置手を列挙する（手札・手元・裏向き手元で共有。#2544）
+function nexusMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "tegamoto" | "tegamotoFaceDown", index: number, moves: AiMove[]): void {
+    const player = state.players[pid]
+    const cardId = zone === "tegamotoFaceDown" ? player.tegamotoFaceDown[index] : zone === "tegamoto" ? player.tegamoto[index] : player.hand[index]
+    if (cardId === undefined) return
+    const card = getCard(cardId)
+    if (card.type !== "nexus") return
+    const originField = zone === "tegamotoFaceDown" ? { fromTegamotoFaceDown: true as const } : zone === "tegamoto" ? { fromTegamoto: true as const } : {}
+    const levelsDesc = card.levels.map((l) => l.level).sort((a, b) => b - a)
+    for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, { from: zone, index }, ps, lv))) {
+        moves.push({
+            action: { type: "setNexus", handIndex: index, ...originField, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
+            reason: `${card.name}を${zone === "tegamotoFaceDown" ? "裏向きの手元から" : zone === "tegamoto" ? "手元から" : ""}Lv${o.level}で配置`,
+            ...(o.added || zone !== "hand" ? { added: true as const } : {}),
+        })
+    }
+    for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, { from: zone, index }, ps, lv, undefined, undefined, undefined, undefined, true))) {
+        moves.push({
+            action: { type: "setNexus", handIndex: index, ...originField, level: o.level, reserveOneCorePay: true, ...(o.paySources ? { paySources: o.paySources } : {}) },
+            reason: `${card.name}をリザーブ1コアでLv${o.level}配置`,
+            ...(o.added || zone !== "hand" ? { added: true as const } : {}),
+        })
+    }
+}
+
 // 手札からのカード使用（召喚・配置・マジック）。メインとフラッシュの両方から呼ぶ。
 // 召喚と配置は、払える最大レベルと（召喚は）最低レベルだけを候補にする（全レベルを混ぜても評価が薄まるだけのため）
 function handMoves(state: GameState, pid: PlayerId): AiMove[] {
@@ -484,21 +509,7 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
         if (card.type === "spirit" || card.type === "ultimate" || card.type === "brave") {
             summonMovesForCard(state, pid, "hand", handIndex, moves)
         } else if (card.type === "nexus") {
-            const levelsDesc = card.levels.map((l) => l.level).sort((a, b) => b - a)
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, { from: "hand", index: handIndex }, ps, lv))) {
-                moves.push({
-                    action: { type: "setNexus", from: "hand", handIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
-                    reason: `${card.name}をLv${o.level}で配置`,
-                    ...(o.added ? { added: true as const } : {}),
-                })
-            }
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, { from: "hand", index: handIndex }, ps, lv, undefined, undefined, undefined, undefined, true))) {
-                moves.push({
-                    action: { type: "setNexus", from: "hand", handIndex, level: o.level, reserveOneCorePay: true, ...(o.paySources ? { paySources: o.paySources } : {}) },
-                    reason: `${card.name}をリザーブ1コアでLv${o.level}配置`,
-                    ...(o.added ? { added: true as const } : {}),
-                })
-            }
+            nexusMovesForCard(state, pid, "hand", handIndex, moves)
         }
         if (isMagicCard(card, "hand", state, pid)) {
             // 対象を取らない形で通るならそれを使う（対象が要る効果は解決中に選択待ちが立つ）。
@@ -561,6 +572,8 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
         const card = getCard(cardId)
         if (card.type === "spirit" || card.type === "ultimate" || card.type === "brave") {
             summonMovesForCard(state, pid, "tegamoto", tegamotoIndex, moves)
+        } else if (card.type === "nexus") {
+            nexusMovesForCard(state, pid, "tegamoto", tegamotoIndex, moves)
         }
         if (!isMagicCard(card, "tegamoto", state, pid)) return
         const cast = (check: (ps?: PaySource[]) => string | null): { paySources?: PaySource[] } | null => {
@@ -628,6 +641,9 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             } finally {
                 player.hand.pop()
             }
+        }
+        if (card.type === "nexus") {
+            nexusMovesForCard(state, pid, "tegamotoFaceDown", faceDownIndex, moves)
         }
         if (card.type === "magic") {
             const cast = (check: (ps?: PaySource[]) => string | null): { paySources?: PaySource[] } | null => {

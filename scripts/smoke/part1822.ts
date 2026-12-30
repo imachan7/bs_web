@@ -12,6 +12,7 @@ import {
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 
 const ESPERANZA = "BSC25-016" // 聖魔エスペランサ（紫・コスト5・夜族）
@@ -60,14 +61,14 @@ function game(seed: string, interactive = false): GameState {
 
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -222,7 +223,7 @@ console.log("=== 3. F5: BSC25-020 暗黒龍騎ダークス（リザーブ→ト�
     assert(includeOpt !== undefined, "F5 対話：含める選択肢がある")
     assert(handleAction(s, "p2", { type: "resolveChoice", option: includeOpt! }) === null, "F5 対話：相手が含めるを選択")
     assert((s.players.p2.soulCore as { zone: string } | null)?.zone === "trash", "F5 対話：相手のソウルコアがトラッシュに移動")
-    assert(!s.players.p2.field.spirits.some((x) => x.instanceId === oppUlt.instanceId), "F5 動く：ソウルコアをトラッシュに置いたので相手アルティメットが破壊される")
+    assert(!s.players.p2.field.ultimates.some((x) => x.instanceId === oppUlt.instanceId), "F5 動く：ソウルコアをトラッシュに置いたので相手アルティメットが破壊される")
 }
 {
     // 動かない（対話あり）：相手リザーブに通常3＋ソウルコア1。相手が「残す」を選ぶと破壊しない
@@ -237,7 +238,7 @@ console.log("=== 3. F5: BSC25-020 暗黒龍騎ダークス（リザーブ→ト�
     assert(keepOpt !== undefined, "F5 対話：残す選択肢がある")
     assert(handleAction(s, "p2", { type: "resolveChoice", option: keepOpt! }) === null, "F5 対話：相手が残すを選択")
     assert(s.players.p2.soulCore.zone === "reserve", "F5 動かない：ソウルコアはリザーブに残る")
-    assert(s.players.p2.field.spirits.some((x) => x.instanceId === oppUlt.instanceId), "F5 動かない：ソウルコアを置いていないので破壊されない")
+    assert(s.players.p2.field.ultimates.some((x) => x.instanceId === oppUlt.instanceId), "F5 動かない：ソウルコアを置いていないので破壊されない")
 }
 {
     // 動かない：ソウルコアが元から相手のトラッシュにあるときは破壊しない
@@ -249,7 +250,7 @@ console.log("=== 3. F5: BSC25-020 暗黒龍騎ダークス（リザーブ→ト�
     s.players.p2.soulCore = { zone: "trash" }
     handleAction(s, "p1", { type: "nextPhase" })
     handleAction(s, "p1", { type: "attack", instanceId: me.instanceId })
-    assert(s.players.p2.field.spirits.some((x) => x.instanceId === oppUlt.instanceId), "F5 動かない：元からトラッシュにソウルコアがあっても破壊されない")
+    assert(s.players.p2.field.ultimates.some((x) => x.instanceId === oppUlt.instanceId), "F5 動かない：元からトラッシュにソウルコアがあっても破壊されない")
 }
 
 console.log("=== 4. 残り5枚の発火確認（BSC25-018 / 042 / 046 / 047 / 021） ===")
@@ -262,7 +263,7 @@ console.log("=== 4. 残り5枚の発火確認（BSC25-018 / 042 / 046 / 047 / 02
     const handBefore = s.players.p1.hand.length
     fireSummonTrigger(s, "p1", me)
     assert(s.players.p1.hand.length === handBefore + 1, "BSC25-018-e1：1枚ドロー")
-    assert(!s.players.p2.field.spirits.some((x) => x.instanceId === oppUlt.instanceId) && s.players.p2.hand.includes(ULTIMATE), "BSC25-018-e1：【連鎖：白】で相手アルティメットを手札に戻す")
+    assert(!s.players.p2.field.ultimates.some((x) => x.instanceId === oppUlt.instanceId) && s.players.p2.hand.includes(ULTIMATE), "BSC25-018-e1：【連鎖：白】で相手アルティメットを手札に戻す")
     const oppSp = putSpirit(s, "p2", VANILLA, 5)
     handleAction(s, "p1", { type: "nextPhase" })
     handleAction(s, "p1", { type: "attack", instanceId: me.instanceId })
