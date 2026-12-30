@@ -39,11 +39,102 @@
     ],
     "braveConditionText": "コスト5以上",
     "nexusBraveConditionText": "創界神ネクサス",
-    "braveKind": "normal",
+    "braveKind": "saga",
     "braveCondition": {
       "minCost": 5
     },
-    "effects": []
+    "nexusBraveCondition": {
+      "side": "own"
+    },
+    "effects": [
+      {
+        "id": "BS51-082-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "コスト6以下の相手のスピリット/アルティメット1体を破壊",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "costIgnoringBraves": {
+                      "max": 6
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "label": "ターンに1回、このスピリットを回復（相手のスピリット/アルティメットがいるとき）",
+              "actions": [
+                {
+                  "type": "if",
+                  "oncePerTurn": "BS51-082-e1",
+                  "cond": {
+                    "count": {
+                      "opponentSpirits": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    },
+                    "atLeast": 1
+                  },
+                  "then": {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-082-e2",
+        "kind": "constraintGrant",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 4
+          }
+        },
+        "target": "ownAll",
+        "filter": {
+          "braveInSpiritState": true,
+          "sagaOnly": true
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ]
   },
   {
     "cardId": "BS51-X03",
@@ -86,6 +177,97 @@
     "rarity": "X",
     "limited": false,
     "effect": "【界放：1】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア2個ずつを系統：「インディーダ」を持つ自分の創界神ネクサス3つに置く。\nその後、自分の緑の創界神ネクサスのコア1個をこのスピリットに置くことで、このターンの間、相手は、バースト効果を発揮できない。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア1個ずつを、系統：「遊精」を持つ自分のスピリット1体と系統：「インディーダ」を持つ自分の創界神ネクサス1つに置く。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS51-X03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "kaihou",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "family": "インディーダ"
+              },
+              "from": "void",
+              "count": 2,
+              "share": "each",
+              "hosts": 3
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "color": "green"
+                },
+                "count": 1,
+                "to": "self",
+                "share": "one"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "noBurstEffectForPid"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-X03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "one",
+              "count": 1,
+              "filter": {
+                "family": "遊精"
+              }
+            },
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "family": "インディーダ"
+              },
+              "from": "void",
+              "count": 1,
+              "share": "one"
+            }
+          ]
+        }
+      }
+    ]
   }
 ]

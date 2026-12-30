@@ -139,6 +139,7 @@ export interface TargetFilter {
     combinedWithSagaBrave?: true // 神話ブレイヴ（braveKind: "saga"）と合体している個体だけ（系統「神話」では決めない。Q29236）
     symbolless?: true // 現在シンボル数が0の個体だけ（ブレイヴ自身のシンボル0判定等。BS36 F1）
     braveInSpiritState?: true // **スピリット状態のブレイヴ**だけ（＝カード種別がブレイヴで、合体せず field.spirits にいる個体）。
+    sagaOnly?: true // 神話ブレイヴだけ（braveKind＝isSagaBrave で判定。系統「神話」では決めない。Q29236）。braveInSpiritState と組んで「スピリット状態の神話ブレイヴ」
     // BS10-083 魔星輝く古戦場Lv2／BS10-086 巨星望む大樹／BS10-X06 天蠍神騎スコル・スピア
     hasBurst?: boolean // カードの effects に kind:"burst" を持つものだけ（docs/design/BURST.md）。false指定時は**持たない**ものだけ（BS15-034ミブロック・ジーナス：「バースト効果を持たない相手のスピリット」）
     hasAccel?: true // アクセルを持つものだけ（effects に kind:"handActivated" で cost に pay を持つ節がある。判定は shared/rules/targetFilter.ts の cardHasAccel。false形は無い。#1514）

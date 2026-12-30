@@ -223,6 +223,7 @@ export function matchesTarget(
     // 合体中のブレイヴは field.combinedBraves にいて field.spirits の走査に入らないので、
     // ここへ来る時点で「スピリット状態」だが、braveCombined でも二重に確かめておく
     if (filter.braveInSpiritState === true && !(card(inst.cardId).type === "brave" && !instIsCombined(inst))) return false
+    if (filter.sagaOnly === true && !isSagaBrave(inst.cardId)) return false
     if (filter.imajinOnly === true && !isImajinBrave(inst.cardId)) return false
     // 印刷されているか、継続付与で得ているか（P16-13）
     if (filter.hasSpiritSoul === true && !card(inst.cardId).effect.includes("【スピリットソウル：") && grantedSpiritSoulColors(board, ownerPid, inst).length === 0) return false

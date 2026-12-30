@@ -42,13 +42,12 @@ export type GrandwalkerAction =
           // 再入用（内部専用）：破棄済みカードに召喚時効果が2つ以上あり、どれを発揮するか選んだあとの再開
           discardedCardId?: Runtime<string>
       }
-    | {
+    | ({
           type: "placeGrandwalkerCores"
           pick: GrandwalkerPick
           from: GrandwalkerCoreFrom
           count: number | "all"
           countCounter?: EffectCounter
-          share: GrandwalkerCoreShare
           orSelf?: true // 発生源自身（スピリット）も置き先の候補に含める（「このスピリットか自分の紫の創界神ネクサスに置く」。BS44-X02）
           optional?: true // 「〜置ける」の任意実行（SD44-X02）
           upTo?: true // 最大 count 個まで（1〜上限から選ぶ。G47-15・BS47-083）
@@ -57,7 +56,12 @@ export type GrandwalkerAction =
           chosenAmount?: Runtime<number>
           spreadRemaining?: Runtime<number>
           movedSoFar?: Runtime<number>
-      }
+          chosenHosts?: Runtime<string[]> // share:"each" で置き先を1つずつ選んでいる途中の個体 id（内部専用。hosts を決めるまで）
+      } & (
+          // hosts＝置き先の創界神ネクサスの数（share:"each" のみ）。候補がこの数より多いときだけ持ち主が1つずつ選ぶ
+          | { share: "each"; hosts?: number }
+          | { share: "one" | "spread"; hosts?: never }
+      ))
     | ({
           type: "takeGrandwalkerCores"
           pick: GrandwalkerPick
