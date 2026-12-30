@@ -282,6 +282,19 @@ console.log("=== 6. BS50-CP01：【神技：3】のコスト支払いと起動�
     assert(alex.cores === 0 && alex.tenshin?.bp === 3000, "コア3個でBP3000のスピリットとしても扱う")
 }
 
+console.log("=== 創界神ネクサスの回復は、【転神】中だけ「自分のスピリットが回復したとき」を起こす ===")
+for (const tenshin of [true, false]) {
+    const YUKIMURA = "BS13-024" // 武神獣ディアル・ユキムラ（Lv2：ほかの自分のスピリットが回復したとき、自身を回復する）
+    assert(getCard(YUKIMURA).name === "武神獣ディアル・ユキムラ", "YUKIMURAの確認")
+    const s = game(`refresh-event-${tenshin}`)
+    const yuki = put(s, "p1", YUKIMURA, 3)
+    yuki.isRested = true
+    const k = putGw(s, "p1", KRISHNA, { tenshin, rested: true })
+    resolveAction(s, "p1", k, { type: "refreshGrandwalkers", pick: { side: "own" } })
+    assert(!k.isRested, "創界神ネクサスが回復する")
+    assert(yuki.isRested === !tenshin, tenshin ? "【転神】中はスピリットの回復として働く" : "【転神】していなければスピリットの回復として働かない")
+}
+
 console.log("=== 7. BS51-025：手札・手元・トラッシュの「剣刃」ブレイヴ1枚を無償召喚し、したら1枚ドロー ===")
 {
     const BLADE = "BSC21-008" // 一期一振（剣刃のブレイヴ）
