@@ -3540,7 +3540,8 @@
          ],
          "lastTarget": true
         },
-        "type": "destroy"
+        "type": "destroy",
+        "bpZeroDestroy": true
        },
        {
         "type": "settleDerived"
@@ -3569,7 +3570,8 @@
        "ultimate"
       ]
      },
-     "type": "destroy"
+     "type": "destroy",
+     "bpZeroDestroy": true
     },
     "event": "opponentSpiritBpReachedZero",
     "id": "BS28-044-e2",

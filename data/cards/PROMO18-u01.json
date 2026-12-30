@@ -1048,7 +1048,7 @@
             {
               "type": "if",
               "cond": {
-                "revealedAddedToHand": true
+                "revealedAddedToHand": "any"
               },
               "then": {
                 "type": "discard",

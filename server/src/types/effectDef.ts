@@ -35,6 +35,7 @@ export type ActivatedCondition =
     | { ownLifeAtMost: number }
     | { ownAttackerMatches: ResolvedTargetFilter } // アタックしている自分のスピリット/アルティメット（【転神】含む）が絞り込みに合うとき（WSB-14・BS49-XX02）
     | { ownNameCountAtMost: { name: string; count: number } } // F1012-9（CB10-024）：自分のフィールドの指定カード名（完全一致・名前扱い込み）が count 体以下のとき
+    | { ownFieldNameIncludes: string[] } // B35-10（BSC35-A009・A011）：自分のフィールドに、カード名に指定語のそれぞれを含む自分のスピリットがそろっているとき（部分一致・スピリット限定。判定は既存の ownFieldNameIncludes と共通）
 
 // flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
 // count と atLeast は組で必須にし、Board で数えられるカウンタだけを許す（F12・BSC28-X05-1）

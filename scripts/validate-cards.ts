@@ -3178,6 +3178,24 @@ export function findStrayDeclared(cards: CardData[]): { cardId: string; message:
     return out
 }
 
+// 「この効果でBP0になったとき破壊する」の destroy に、BP0を条件に破壊した印が無い（印を読む BS46-X05 が働かない。Q7536。12-30 に116か所の付け忘れ）
+export function findUnmarkedBpZeroDestroy(cards: CardData[]): { cardId: string; message: string }[] {
+    const out: { cardId: string; message: string }[] = []
+    for (const c of cards) {
+        for (const e of c.effects) {
+            const recordsZero = JSON.stringify(e).includes('"onlyRecordNewlyZero":true')
+            const zeroEvent = e.kind === "fieldEvent" && e.event.includes("BpReachedZero")
+            if (!recordsZero && !zeroEvent) continue
+            JSON.stringify(e, (_key, o) => {
+                const hitsZero = o?.type === "destroy" && ((recordsZero && o.filter?.lastTarget === true) || (zeroEvent && o.filter?.eventTargets === true))
+                if (hitsZero && o.bpZeroDestroy !== true) out.push({ cardId: c.cardId, message: `${e.id}：BP0になったものを破壊する destroy に bpZeroDestroy:true が無い` })
+                return o
+            })
+        }
+    }
+    return out
+}
+
 // simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバー・if の then の timedEffect{side:own,count:1}だけ（それ以外はハンドラが発揮しない）
 export function findBadSimultaneous(cards: CardData[]): { cardId: string; message: string }[] {
     const out: { cardId: string; message: string }[] = []
@@ -3325,6 +3343,7 @@ function main(): void {
     issues.push(...findStrayDeclared(cards))
     issues.push(...findAccelCostMismatches(cards))
     issues.push(...findBadSimultaneous(cards))
+    issues.push(...findUnmarkedBpZeroDestroy(cards))
     issues.push(...findStagingReductionMismatches(cards))
     if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
 

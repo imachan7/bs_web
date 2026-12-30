@@ -1,0 +1,843 @@
+[
+  {
+    "cardId": "BSC35-A009",
+    "name": "［サンシャインコーデ］星宮いちご",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：ソレイユ】\nLv1･Lv2･Lv3\nフラッシュ【アピール】『自分のアタックステップ』\n自分のフィールドに「星宮いちご」と「霧矢あおい」と「紫吹 蘭」がいるとき、このスピリットの[ソウルコア]をトラッシュに置ける。\nそうしたとき、このターンの間、【ソレイユ】を持つ自分のスピリットすべては、ブロックされない。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、【ソレイユ】を持つ自分のスピリット3体を回復させる。",
+    "team": [
+      "ソレイユ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A009-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "keyword": "appeal",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "ownFieldNameIncludes": [
+            "星宮いちご",
+            "霧矢あおい",
+            "紫吹 蘭"
+          ]
+        },
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "all": true,
+            "side": "own",
+            "filter": {
+              "team": "ソレイユ",
+              "kinds": [
+                "spirit"
+              ]
+            },
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-A009-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "count": 3,
+          "filter": {
+            "team": "ソレイユ",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A011",
+    "name": "［サマーナイトミラクルコーデ］夏樹みくる",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：WM】\n【バースト：相手による自分のスピリット破壊後】\n相手のスピリット1体を手札に戻す。\nさらに、自分の手札にある「神崎美月」1枚を、コストを支払わずに召喚できる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3\nフラッシュ【アピール】『お互いのアタックステップ』\n自分のフィールドに「神崎美月」がいるとき、このスピリットの[ソウルコア]を自分のトラッシュに置ける。\nそうしたとき、このターンの間、相手のスピリットすべてはアタック/ブロックできない。",
+    "team": [
+      "WM"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A011-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "nameIncludes": "神崎美月"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-A011-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "keyword": "appeal",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "ownFieldNameIncludes": [
+            "神崎美月"
+          ]
+        },
+        "action": {
+          "type": "pay",
+          "costOnly": true,
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "if",
+            "cond": {
+              "count": "selfLevel",
+              "atLeast": 2
+            },
+            "then": {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "side": "opponent",
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "content": [
+                {
+                  "type": "cantAttack"
+                },
+                {
+                  "type": "cantBlock"
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A015",
+    "name": "［ラブデスティニーコーデ］神城カレン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：ラブミーティア】\n【バースト：自分のライフ減少後】\nボイドからコア1個を自分のライフに置く。\nまたは、自分の手札にある「明日香ミライ」1枚を、コストを支払わずに召喚できる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3【ラブミーゾーン】『このスピリットのアタック/ブロック時』\n自分の「神城カレン」/「明日香ミライ」すべては相手の効果を受けない。\nさらに、ターンに1回、自分の「明日香ミライ」1体を回復できる。",
+    "team": [
+      "ラブミーティア"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A015-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "ボイドからコア1個を自分のライフに置く",
+                  "actions": [
+                    {
+                      "type": "placeCores",
+                      "from": "void",
+                      "to": "life",
+                      "count": 1
+                    }
+                  ]
+                },
+                {
+                  "label": "手札の「明日香ミライ」1枚をコストを支払わずに召喚する",
+                  "actions": [
+                    {
+                      "type": "moveCards",
+                      "from": "hand",
+                      "dest": "summon",
+                      "pay": "free",
+                      "count": 1,
+                      "pick": {
+                        "nameIncludes": "明日香ミライ"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-A015-e2",
+        "kind": "constraintGrant",
+        "keyword": "loveMeZone",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": [
+            "神城カレン",
+            "明日香ミライ"
+          ],
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "condition": {
+          "selfInBattle": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      },
+      {
+        "id": "BSC35-A015-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "loveMeZone",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "nameContains": "明日香ミライ",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-A015-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "keyword": "loveMeZone",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "nameContains": "明日香ミライ",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-A016",
+    "name": "［ソウルデスティニーコーデ］明日香ミライ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：ラブミーティア】\n【バースト：相手のスピリットのアタック後】\nこのバトルの間、自分のライフは1しか減らない。\nこの効果発揮後、このカードをコストを支払わずに召喚し、自分の手札にあるバースト効果を持つカード1枚をセットできる。\nLv2･Lv3【ラブミーゾーン】『このスピリットのアタック/ブロック時』\n自分の「神城カレン」/「明日香ミライ」すべては相手の効果を受けない。\nさらに、ターンに1回、自分の「神城カレン」1体を回復できる。",
+    "team": [
+      "ラブミーティア"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-A016-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "own",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "lifeGuard",
+                    "max": 1,
+                    "total": true
+                  }
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "setBurstFromHand",
+              "ask": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-A016-e2",
+        "kind": "constraintGrant",
+        "keyword": "loveMeZone",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": [
+            "神城カレン",
+            "明日香ミライ"
+          ],
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "condition": {
+          "selfInBattle": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      },
+      {
+        "id": "BSC35-A016-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "loveMeZone",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "nameContains": "神城カレン",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-A016-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "keyword": "loveMeZone",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "nameContains": "神城カレン",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-X01",
+    "name": "［スターフェス］レイ・オーバ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3【ソロステージ】\nこのスピリットに[ソウルコア]が置かれている間、自分の「レイ・オーバ」すべては、相手の効果で、破壊されず、フィールドから手札/デッキに戻らない。\nLv2･Lv3『このスピリットのアタック時』\n相手は効果でアタックステップを終了できない。\nバトル終了時、このスピリットの[ソウルコア]をトラッシュに置くことで、相手のライフのコア2個までをトラッシュに置く。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-X01-e1",
+        "kind": "immunityGrant",
+        "keyword": "soloStage",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "レイ・オーバ"
+        ],
+        "against": "destroy",
+        "by": "opponent",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      },
+      {
+        "id": "BSC35-X01-e2",
+        "kind": "immunityGrant",
+        "keyword": "soloStage",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "レイ・オーバ"
+        ],
+        "against": "bounce",
+        "toDeck": true,
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      },
+      {
+        "id": "BSC35-X01-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "whileSelfAttacking": true,
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "BSC35-X01-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "withSelf": true,
+          "action": {
+            "type": "pay",
+            "confirmAtResolve": true,
+            "cost": {
+              "type": "moveSoulCore",
+              "from": "self",
+              "to": "trash"
+            },
+            "then": {
+              "type": "lifeCrush",
+              "count": 2,
+              "upTo": true,
+              "dest": "trash"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-XA02",
+    "name": "［メロディダイヤモンドコーデ］友希あいね",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：ピュアパレット】\nLv1･Lv2･Lv3\n自分の「友希あいね」/「湊 みお」すべては、相手のスピリット/マジックの効果を受けない。\nLv2･Lv3【トモダチカラ】『このスピリットのアタック時』\n系統：「星麗」を持つ自分のスピリット2体につき、このスピリットに黄シンボル1つを追加する。\nさらに、自分のフィールドに「湊 みお」がいるとき、相手のバースト1つを破棄する。",
+    "team": [
+      "ピュアパレット"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-XA02-e1",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": [
+            "友希あいね",
+            "湊 みお"
+          ],
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "magic"
+          ]
+        }
+      },
+      {
+        "id": "BSC35-XA02-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "tomodachiKara",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "yellow",
+              "liveCounter": {
+                "div": [
+                  {
+                    "ownFamily": "星麗"
+                  },
+                  2
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-XA02-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "tomodachiKara",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "ownFieldNameIncludes": {
+            "nameContains": "湊 みお",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        },
+        "action": {
+          "type": "discard",
+          "from": "burst",
+          "side": "opponent"
+        }
+      }
+    ]
+  }
+]

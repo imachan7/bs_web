@@ -35,19 +35,8 @@ import { summonCostAllOptions } from "../../../shared/rules/summonCostAll"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
 import { isEffectPayPaid, isValidEffectPay, resolveEffectPay } from "../../../shared/rules/effectPay"
-import {
-    validateActivateAbility,
-    validateAttack,
-    validateBlock,
-    validateCastMagic,
-    validateEndTurn,
-    validateMoveCore,
-    validatePass,
-    validateSetBurst,
-    validateSetNexus,
-    validateSummon,
-    validateTakeLife,
-} from "../logic/RuleValidator"
+import { validateActivateAbility, validateAttack, validateBlock, validateCastMagic, validateEndTurn, validatePass, validateSetBurst, validateSetNexus, validateSummon, validateTakeLife } from "../logic/RuleValidator"
+import { validateMoveCore } from "../logic/manualCoreMove"
 import { validateCombineBrave, validateExchangeBrave, validateSwapImajinSlot, validateDetachBrave } from "../logic/validateBrave"
 import {
     activatableAbilities,

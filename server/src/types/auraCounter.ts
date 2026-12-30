@@ -1,5 +1,6 @@
 // 継続効果の量に使う数え方 AuraCounter
 import type { CardPick } from "./effectAction";
+import type { GrandwalkerPick } from "./grandwalkerAction";
 import { TargetFilter } from "./targetFilter";
 import { Keyword } from "./keyword";
 import { Color, FamilyFilter } from "../type";
@@ -64,3 +65,4 @@ export type AuraCounter =
     | "selfBraveCount" // 対象（合体中ブレイヴならホスト）に合体しているブレイヴの数（EffectCounter の同名軸と共有判定 countSelfBraves。F0911-16・CB09-068）
     | { selfBraveCount: { nameContains: string } } // 同上・カード名に nameContains を含むブレイヴの数（countSelfBraves。F0911-16）
     | { enemyCost: { max?: number; min?: number } }
+    | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスの数（EffectCounter の同名軸と同じ判定 matchingGrandwalkers。B35-3・BSC35-013「お互いの創界神ネクサスの「アルテミス」1つにつき」）
