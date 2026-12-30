@@ -1,0 +1,91 @@
+[
+  {
+    "cardId": "BS51-082",
+    "name": "天蠍騎槍スコルランス",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト6以下の相手のスピリット/アルティメット1体を破壊する。\nまたは、ターンに1回、相手のスピリット/アルティメットがいるとき、このスピリットは回復する。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア4個以上〕スピリット状態の自分の神話ブレイヴすべてはブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": []
+  },
+  {
+    "cardId": "BS51-X03",
+    "name": "神聖天獣ガーヤトリー・フォックス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【界放：1】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア2個ずつを系統：「インディーダ」を持つ自分の創界神ネクサス3つに置く。\nその後、自分の緑の創界神ネクサスのコア1個をこのスピリットに置くことで、このターンの間、相手は、バースト効果を発揮できない。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア1個ずつを、系統：「遊精」を持つ自分のスピリット1体と系統：「インディーダ」を持つ自分の創界神ネクサス1つに置く。",
+    "effects": []
+  }
+]
