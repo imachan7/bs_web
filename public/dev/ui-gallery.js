@@ -4869,6 +4869,40 @@ const SCENES = [
       c.notes.push("表向き2枚＋裏向き8枚の混在 OK")
     },
   },
+  // 裏向き手元の創界神ネクサスを配置する（#2544。手札の同じ番号に別カードを置き、出どころが落ちないことを見る）
+  {
+    id: "tegamotoNexus",
+    name: "31g 裏向き手元のネクサス BS01-098 を配置し終える（#2544）",
+    board: () => ({
+      me: base({
+        reserve: 10,
+        hand: ["BS01-030"],
+        tegamoto: ["BS48-X09"],
+        tegamotoFaceDown: ["BS01-098"],
+        deck: ["BS01-001", "BS01-001", "BS01-001", "BS01-001", "BS01-001"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, isMobile(c) ? "#mat-tegamoto-self" : "#btn-my-tegamoto", 600)
+      const fd = c.A.querySelector("#tegamoto-content .card.tegamoto-face-down")
+      if (!fd) throw new Error("裏向き手元のカードが無い")
+      fd.click()
+      await sleep(500)
+      await find(c.A, "配置する", "#choice-options button")
+      await press(c.A, "配置する", 700)
+      await waitSel(c.A, ".pay-sheet", 4000)
+      const sheetText = c.A.querySelector(".pay-sheet")?.textContent ?? ""
+      if (!sheetText.includes("配置")) throw new Error(`支払い画面に配置ボタンが出ていない: ${sheetText}`)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-nexuses .card[data-card-id="BS01-098"]'); i++) {
+        if (!(await pressOpt(c.A, "配置", 700))) await pressOpt(c.A, "決定", 700)
+      }
+      await waitSel(c.A, '#my-nexuses .card[data-card-id="BS01-098"]', 4000)
+      if (!c.A.querySelector('#hand .card[data-card-id="BS01-030"]')) throw new Error("手札の別カードが使われてしまった")
+      c.notes.push("裏向き手元ネクサス：配置完了・手札の別カードは残る OK")
+    },
+  },
   // ホバー／長押しの詳細でも【封印時】だけの行が見出しとして強調される（#1761）
   {
     id: "fuuinTooltip",

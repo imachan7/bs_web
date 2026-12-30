@@ -174,7 +174,7 @@ export function sendPlay(
             ...(oppReserveCores !== undefined ? { oppReserveCores } : {}),
         })
     } else if (effectiveType === "nexus") {
-        send({ type: "setNexus", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
+        send({ type: "setNexus", handIndex, ...tg, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
     } else if (effectiveType === "magic") {
         // **マジックのときだけ** castMagic を送る。かつてここは「それ以外はすべて castMagic」
         // という取りこぼしの受け皿になっており、ブレイヴが追加されたときに

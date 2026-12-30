@@ -86,7 +86,7 @@ export type HandUsageOption =
           // 召喚の方式（shared/rules/summonModes.ts。#1756）
           mode: SummonMode
           reserveOnly?: true
-          action: Extract<GameAction, { type: "summon" }>
+          action: Extract<GameAction, { type: "summon" }> | Extract<GameAction, { type: "setNexus" }>
       }
     | {
           kind: "magic"
@@ -351,15 +351,22 @@ function buildSummonOption(
         minNeed: minNeedWithMill,
         mode,
         ...(reserveOnlyLabel !== undefined ? { reserveOnly: true as const } : {}),
-        action: {
-            type: "summon",
-            handIndex: index,
-            mode,
-            ...(reserveOnlyLabel !== undefined ? { paySources: [], placeSoulCoreFromReserve: false } : {}),
-            ...(zone === "tegamoto" ? { fromTegamoto: true as const } : isFaceDown ? { fromTegamotoFaceDown: true as const } : {}),
-            ...(optionalCost !== undefined ? { useOptionalCost: optionalCost } : {}),
-            ...(payAllCost !== undefined ? { payAllCost } : {}),
-        },
+        // ネクサスは配置アクションそのものを返す（一覧の action をそのまま送れる形。#2544）
+        action: m.type === "nexus"
+            ? {
+                  type: "setNexus",
+                  handIndex: index,
+                  ...(zone === "tegamoto" ? { fromTegamoto: true as const } : isFaceDown ? { fromTegamotoFaceDown: true as const } : {}),
+              }
+            : {
+                  type: "summon",
+                  handIndex: index,
+                  mode,
+                  ...(reserveOnlyLabel !== undefined ? { paySources: [], placeSoulCoreFromReserve: false } : {}),
+                  ...(zone === "tegamoto" ? { fromTegamoto: true as const } : isFaceDown ? { fromTegamotoFaceDown: true as const } : {}),
+                  ...(optionalCost !== undefined ? { useOptionalCost: optionalCost } : {}),
+                  ...(payAllCost !== undefined ? { payAllCost } : {}),
+              },
     }
 }
 
@@ -823,8 +830,9 @@ export function tegamotoFaceDownUsageOptions(
     const fieldCores = ctx?.fieldCores ?? defaultFieldCores(board, pid, m, "tegamotoFaceDown")
     const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
 
-    // 1. 通常召喚＋裏向き手元からのフラッシュ召喚（BS49-X02・Q7853）
-    if (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") {
+    // 1. 通常召喚・配置＋裏向き手元からのフラッシュ召喚（BS49-X02・Q7853）。
+    // ネクサスの配置もコストを支払う使用に含まれる（Q648・Q649。#2544）
+    if (m.type !== "magic") {
         const modeDefs = summonModesFor(board, pid, cardId, "tegamotoFaceDown")
         if (modeDefs.length > 0) {
             for (const modeDef of modeDefs) {

@@ -6,7 +6,8 @@ import { queueHandReduced } from "./fieldEventTriggers"
 import { createInstance, getCard, log, placedCoresForSummon, pushResumeFrames, summonLevelCostBonus, summonLv1Lock } from "./GameState"
 import { placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "./soulCore"
 import { fireNexusDeployed, fieldSoulToPlacedWhenFree, millDeck, payCostWithSoul } from "./EffectModules"
-import { effectiveCost, nexusMillPayAmount, validateSetNexus } from "./RuleValidator"
+import { effectiveCost, validateSetNexus } from "./RuleValidator"
+import { nexusMillPayAmount, setNexusOriginCards, type SetNexusOrigin } from "./nexusPay"
 import { payHandCardUseTax } from "./effectTax"
 
 export function doSetNexus(
@@ -20,15 +21,17 @@ export function doSetNexus(
     placeSoulCoreFromReserve?: boolean, // リザーブの[ソウルコア]を維持コアとして配置したネクサスに置く
     cores?: number,
     reserveOneCorePay?: boolean, // BS42-095：リザーブのコア1個をトラッシュに置いてコストを支払わずに配置
+    origin: SetNexusOrigin = "hand", // handIndex の出どころ（#2544）
 ): string | null {
-    const error = validateSetNexus(state, pid, handIndex, paySources, level, millPay, paySoulCoreFromReserve, placeSoulCoreFromReserve, cores, reserveOneCorePay)
+    const error = validateSetNexus(state, pid, handIndex, paySources, level, millPay, paySoulCoreFromReserve, placeSoulCoreFromReserve, cores, reserveOneCorePay, origin)
     if (error) return error
 
     const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
+    const zoneCards = setNexusOriginCards(player, origin)
+    const cardId = zoneCards[handIndex]
+    if (cardId === undefined) return origin === "hand" ? "手札にカードがありません" : "手元にカードがありません"
     const card = getCard(cardId)
-    const cost = effectiveCost(state, pid, card)
+    const cost = effectiveCost(state, pid, card, false, [], false, true, false, origin === "hand" ? undefined : origin)
     // レベル指定があればそのレベルぶんのコアを置いて配置する（省略時はLv1。ネクサスのLv1は0コアが多い）。《真界放》の waiver 配置は doSummon と同じ
     const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
 
@@ -49,9 +52,9 @@ export function doSetNexus(
     const placeSoulOnNexus = mustPlaceSoul || ((placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus || autoPlaceSoulNexus) && maintain >= 1 && soulCoreInReserve(player))
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
     player.reserve -= maintain - placedFromField - (placeSoulOnNexus && !soulFromFieldToMaintainNexus ? 1 : 0)
-    payHandCardUseTax(state, pid)
-    player.hand.splice(handIndex, 1)
-    queueHandReduced(state, pid, 1)
+    if (origin === "hand") payHandCardUseTax(state, pid)
+    zoneCards.splice(handIndex, 1)
+    if (origin === "hand") queueHandReduced(state, pid, 1)
 
     const nexusInst = createInstance(cardId, state.turn, maintain)
     placeNexusOnField(player, nexusInst)
