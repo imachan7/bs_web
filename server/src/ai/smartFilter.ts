@@ -109,6 +109,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "maxBpPerOwn",
     "maxBpPer",
     "maxCostPer",
+    "maxCoresPer",
     "maxCostPerOwn",
     "sameCostAsLastTarget",
     "maxBpOfPaidDestination",

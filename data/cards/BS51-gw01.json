@@ -1,0 +1,1626 @@
+[
+  {
+    "cardId": "BS51-001",
+    "name": "アバタードラゴン・ヴァイオレット",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "god"
+    ],
+    "family": [
+      "古竜",
+      "創造"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の赤の効果でデッキからオープンされたか、自分の赤の創界神ネクサスの効果でトラッシュに置かれたこのカードはオープンして手元に置ける。\nLv1\nカード名：「アバタードラゴン・ヴァイオレット」以外の系統：「創造」を持つ自分のスピリットが召喚されたとき、自分はデッキから1枚ドローする。\nこの効果は重複しない。\nLv1\nこのスピリットが相手によってフィールドを離れるとき、手元に置く。\nこの効果は相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS51-001-e1a",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "red"
+        },
+        "timing": "immediate",
+        "dest": "tegamoto",
+        "optional": true
+      },
+      {
+        "id": "BS51-001-e1b",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "color": "red",
+          "nexusKind": "grandwalker"
+        },
+        "alsoOracle": true,
+        "alsoFromRevealed": true,
+        "optional": true,
+        "then": "placeThisToTegamoto"
+      },
+      {
+        "id": "BS51-001-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1
+        ],
+        "subjectFilter": {
+          "family": "創造",
+          "nameExcludes": [
+            "アバタードラゴン・ヴァイオレット"
+          ]
+        },
+        "uniqueByName": true,
+        "selfMode": "source",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS51-001-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "toTegamoto": true
+        },
+        "alsoOnReturn": "leave",
+        "alsoOnVanishByOpponent": true,
+        "immuneToOpponentEffect": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-002",
+    "name": "ゴッドシーカー 竜巫女ウズメ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のカード名：「創界神アマテラス」1枚と、系統：「天渡」/「化神」を持つ赤/白のカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2『自分のメインステップ』\nこのスピリットに白シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS51-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "創界神アマテラス"
+                },
+                {
+                  "color": [
+                    "red",
+                    "white"
+                  ],
+                  "family": [
+                    "天渡",
+                    "化神"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-002-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "white",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-008",
+    "name": "聖仙龍マ・ブリグ -人態-",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のスピリットカードの「ジェネレイター」すべてを手札に加え、神話ブレイヴカード1枚を、1コスト支払って召喚できる。\n残ったカードはデッキの下に戻す。\nLv2･Lv3『自分のアタックステップ』\n自分のスピリットの「ジェネレイター」/「アバター」すべては、相手のスピリット/アルティメット1体を指定してアタックできる。",
+    "effects": [
+      {
+        "id": "BS51-008-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "ジェネレイター"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "optional": true,
+              "pay": {
+                "fixed": 1
+              },
+              "pick": {
+                "cardType": "brave",
+                "sagaOnly": true
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-008-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": [
+            "ジェネレイター",
+            "アバター"
+          ]
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "includeUltimate": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-010",
+    "name": "黒き獣ゼルクタイガー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "全能",
+      "界渡",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nBP10000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3『自分のターン』\nこのスピリットは、相手の効果でフィールドを離れるとき、自分のカード名：「創界神ゼウス＝ロロ」のコア2個をボイドに置くことで、同じ状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS51-010-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS51-010-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 10000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-010-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": 10000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-010-e4",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "optional": true,
+        "phaseTurn": {
+          "turn": "own"
+        },
+        "cost": {
+          "action": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "name": "創界神ゼウス＝ロロ"
+            },
+            "to": "void",
+            "count": 2,
+            "share": "spread"
+          }
+        },
+        "revived": {
+          "keepState": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-016",
+    "name": "近衛骸兵",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/破壊時』\n自分はデッキから1枚ドローする。\nLv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、自分のカード名：「創界神ディオニュソス」すべては、相手のネクサスの効果を受けない。\nLv2\nこのスピリットに[ソウルコア]が置かれている間、このスピリットはアタックできず、相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS51-016-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS51-016-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS51-016-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "filter": {
+          "nameIs": "創界神ディオニュソス"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BS51-016-e4",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "BS51-016-e5",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfHasSoulCore": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-018",
+    "name": "ゴッドシーカー 冥府作家ラス・カーズ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "god"
+    ],
+    "family": [
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nターンに1回、自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神ディオニュソス」1枚と、系統：「天渡」/「化神」を持つ紫のカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2･Lv3\nこのスピリットの効果でデッキからオープンされた系統：「剣刃」を持つブレイヴカード1枚を手札に加える。",
+    "effects": [
+      {
+        "id": "BS51-018-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS51-018-e1",
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 1,
+                "picks": [
+                  {
+                    "name": "創界神ディオニュソス"
+                  },
+                  {
+                    "color": "purple",
+                    "family": [
+                      "天渡",
+                      "化神"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckBottom",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-018-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS51-018-e1",
+          "then": {
+            "type": "sequence",
+            "keepScope": true,
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 1,
+                "picks": [
+                  {
+                    "name": "創界神ディオニュソス"
+                  },
+                  {
+                    "color": "purple",
+                    "family": [
+                      "天渡",
+                      "化神"
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckBottom",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-018-e3",
+        "kind": "openedExtraToHand",
+        "levels": [
+          2,
+          3
+        ],
+        "opener": "self",
+        "pick": {
+          "cardType": "brave",
+          "family": "剣刃"
+        },
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-032",
+    "name": "休音獣ピッグレスト",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "天渡",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv1･Lv2『自分のメインステップ』\nこのスピリットを疲労させることで、自分のデッキを上から3枚オープンする。\nその中の系統：「インディーダ」を持つ赤/緑の創界神ネクサスカード1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS51-032-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS51-032-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "nexus",
+                "nexusKind": "grandwalker",
+                "family": "インディーダ",
+                "color": [
+                  "red",
+                  "green"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-035",
+    "name": "ベルガ・シェパード",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。\nLv2『このスピリットのアタック時』\nこのスピリットをBP+5000する。\nさらに、自分の緑1色の創界神ネクサスがあるとき、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS51-035-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS51-035-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amount": 5000,
+          "heading": "attack"
+        }
+      },
+      {
+        "id": "BS51-035-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "onlyColor": [
+              "green"
+            ]
+          }
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-042",
+    "name": "ト音獣ジークレフキャット",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリットを疲労させることで、ボイドからコア2個をこのスピリットに置き、自分のデッキを上から8枚オープンする。\nその中の緑の創界神ネクサスカードすべてと、カード名：「神聖天獣ガーヤトリー・フォックス」1枚を手札に加える。\n残ったカードは ゲームから除外する。\nこの効果はゲーム中に1回しか使えない。\nLv2\n系統：「遊精」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、手札に戻る。",
+    "effects": [
+      {
+        "id": "BS51-042-e1",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerGameByName": true,
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 2
+            },
+            {
+              "type": "revealOpen",
+              "count": 8
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "pick": {
+                "color": "green",
+                "nexusKind": "grandwalker"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "name": "神聖天獣ガーヤトリー・フォックス"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "excluded",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-042-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "family": "遊精"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "toHand": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-043",
+    "name": "ト音獣ラングールクレフ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のリザーブに置く。\nその後、相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2『自分のアタックステップ』\n系統：「遊精」を持つ自分のスピリットか【転神】している自分の創界神ネクサスがアタックしている間、相手は効果でアタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "BS51-043-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "reserve",
+              "count": 1
+            },
+            {
+              "type": "heavyExhaust",
+              "pierce": null,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-043-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "anyOf": [
+              {
+                "family": "遊精"
+              },
+              {
+                "tenshinOnly": true
+              }
+            ]
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-046",
+    "name": "八分音獣ノーツエレファント",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green",
+      "god",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット消滅/破壊後】\n相手のスピリット1体を重疲労させる。\nまたは、ボイドからコア2個を自分の赤/緑の創界神ネクサスに置く。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS51-046-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のスピリット1体を重疲労させる",
+                  "actions": [
+                    {
+                      "type": "heavyExhaust",
+                      "pierce": null,
+                      "count": 1
+                    }
+                  ]
+                },
+                {
+                  "label": "ボイドからコア2個を自分の赤/緑の創界神ネクサスに置く",
+                  "actions": [
+                    {
+                      "type": "placeGrandwalkerCores",
+                      "pick": {
+                        "side": "own",
+                        "color": [
+                          "red",
+                          "green"
+                        ]
+                      },
+                      "from": "void",
+                      "count": 2,
+                      "share": "spread"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-046-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS51-046-e2",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS51-046-e3",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS51-046-e2",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-047",
+    "name": "ゴッドシーカー 機巧巫女サルメ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "機巧"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中のカード名：「創界神アマテラス」1枚と、系統：「天渡」/「化神」を持つ赤/白のカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2『自分のメインステップ』\nこのスピリットに赤シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS51-047-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "創界神アマテラス"
+                },
+                {
+                  "color": [
+                    "red",
+                    "white"
+                  ],
+                  "family": [
+                    "天渡",
+                    "化神"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-047-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "red",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-053",
+    "name": "鋼鉄乙女004ゼナイダ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の、カード名：「創界神アテナ」/「エイジスの盾」/「鋼鉄騎神アテナイアー」1枚を手札に加える。\n残ったカードは好きな順番でデッキの下に戻す。\nLv2『相手のターン』\n自分のライフは、ターンごとに、相手の効果では1しか減らされない。",
+    "effects": [
+      {
+        "id": "BS51-053-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "anyOf": [
+                  {
+                    "name": "創界神アテナ"
+                  },
+                  {
+                    "name": "エイジスの盾"
+                  },
+                  {
+                    "name": "鋼鉄騎神アテナイアー"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-053-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "turn": "opponent",
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "effect",
+          "byOpponentOnly": true,
+          "max": 1,
+          "per": "turnTotal"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-057",
+    "name": "鋼鉄機士ヘカタイオス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n相手のスピリット1体を手札に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚/破壊時』\n自分の手札にある神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、相手のスピリット/アルティメット2体を好きな順番でデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS51-057-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-057-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "brave",
+                "sagaOnly": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 2,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-057-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "brave",
+                "sagaOnly": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 2,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

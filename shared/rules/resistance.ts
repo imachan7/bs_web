@@ -19,7 +19,7 @@ import { card } from "../cardDb"
 import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasCostArmorAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
 import { resolveSourceCosts } from "./immunity"
 import { spiritHasFamily } from "./keywordState"
-import { KEYWORDS, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
+import { KEYWORDS, cardHasColor, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
 import type { ArmorName, Pierce } from "./pierce"
 import { pierces } from "./pierce"
 import { cardNameContains, matchesTarget } from "./targetFilter"
@@ -255,7 +255,8 @@ function boardResistanceAgainstOne(
         activeConstraints(board, targetOwnerPid, target, false).some(
             (c) =>
                 c.type === "immuneToEffects" &&
-                (Array.isArray(c.against) ? c.against.includes("burst") : c.against === "burst") &&
+                (againstIncludes(c.against, "burst") ||
+                    c.againstColored?.some((ac) => ac.source === "burst" && sourceHasColor(board, ac.color, attempt.sourceInstanceId, attempt.sourceCardId, attempt.sourceColors)) === true) &&
                 (c.sourceTeam === undefined || sourceHasTeam(board, c.sourceTeam, attempt.sourceInstanceId, attempt.sourceCardId)) &&
                 (c.sourceFamily === undefined || sourceHasFamily(board, c.sourceFamily, attempt.sourceInstanceId, attempt.sourceCardId)),
         )
@@ -455,7 +456,7 @@ function sourceHasColor(
             if (found) return instHasColor(found, color)
         }
     }
-    if (sourceCardId !== undefined && card(sourceCardId).colors.includes(color)) return true
+    if (sourceCardId !== undefined && cardHasColor(card(sourceCardId), color)) return true
     return sourceColors !== undefined && sourceColors.includes(color)
 }
 

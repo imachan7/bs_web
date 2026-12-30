@@ -547,7 +547,7 @@ export function cantSpiritStateBrave(board: Board, pid: PlayerId): boolean {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "opponentCantSpiritStateBrave") continue
-                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
                 return true
             }
         }
@@ -585,7 +585,7 @@ export function braveExtraMinCostFor(
         for (const inst of effectSources(board, owner)) {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentBraveConditionMinCost") continue
-                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
                 noteCoverage(effect, "globalConstraint")
                 if (found === null || effect.constraint.minCost > found.minCost) found = { minCost: effect.constraint.minCost, sourceOwner: owner }
             }
@@ -612,7 +612,9 @@ export function coresToOpponentReserveGoToTrash(
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "coresToOpponentReserveGoToTrash") continue
-                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === owner)) continue
                 const src = effect.constraint.source
                 if (src === "self") {
                     // 合体しているブレイヴの効果も「このスピリットの効果」（合体スピリットは1体）
@@ -644,7 +646,7 @@ export function refreshRestrictionsFor(board: Board): { onlyOneUncombined: boole
         for (const inst of effectSources(board, owner)) {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
-                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
                 if (effect.constraint.type === "refreshOnlyOneUncombined") result.onlyOneUncombined = true
             }
         }
@@ -1038,7 +1040,7 @@ export function opponentCantReturnFromTrashToHand(board: Board, pid: PlayerId): 
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "opponentCantReturnFromTrashToHand") continue
-                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
                 return true
             }
         }
@@ -1149,7 +1151,7 @@ export function cantReduceOpponentLife(board: Board, source: CardInstance | unde
         (effect) =>
             effect.kind === "globalConstraint" &&
             effect.constraint.type === "cantReduceOpponentLifeWhileSelfRefreshed" &&
-            effectActiveOnBoard(board, battlerOwnerOf(board, source), source, effect, currentLevel(source).level),
+            entryActive(board, battlerOwnerOf(board, source), source, effect, currentLevel(source).level),
     )
 }
 
