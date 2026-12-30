@@ -229,6 +229,69 @@
     "rarity": "C",
     "limited": false,
     "effect": "Lv1･Lv2【超進化：緑】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ緑のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2\nこのスピリットの【超進化】で召喚されるカード名：「アトラーカブテリモン」に、このターンの間、“『自分のアタックステップ』相手はフラッシュ効果を使うとき、相手のスピリット1体を疲労させなければ使えない”を与える。",
-    "effects": []
+    "effects": [
+      {
+        "id": "CB11-009-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "summonedBy": "choshinka",
+            "pick": {
+              "cardType": "spirit",
+              "color": "green",
+              "family": "完全体"
+            }
+          }
+        }
+      },
+      {
+        "id": "CB11-009-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordPresented",
+        "keywordActivatedFilter": "choshinka",
+        "selfOnly": true,
+        "presentedName": "アトラーカブテリモン",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "reserveSummonTimedEffect",
+          "duration": "turn",
+          "endsOnCardSwap": true,
+          "whileCondition": {
+            "phaseTurn": {
+              "phase": "attack",
+              "turn": "own"
+            }
+          },
+          "content": [
+            {
+              "type": "flashUseTax",
+              "tax": {
+                "type": "exhaustOwnSpirit"
+              }
+            }
+          ]
+        }
+      }
+    ]
   }
 ]
