@@ -695,26 +695,29 @@ function analyzeHandFlashSupport(view: GameView, me: PlayerId): { maxReserveBpBo
     const theirs = view.players[opp]
     const payable = defenderCoreBudgets(view, me).totalPayable
     const reservePool = mine.reserve + mine.field.nexuses.reduce((s, n) => s + n.cores, 0)
-    const entries: { cardId: string; fromHand: boolean }[] = [
-        ...(mine.hand ?? []).map((cardId) => ({ cardId, fromHand: true })),
-        ...mine.tegamoto.map((cardId) => ({ cardId, fromHand: false })),
+    // 裏向きの手元も自分のカードとして候補に入れる（#2559）。裏向きは本来のマジックだけ使用でき（Q655）、
+    // コストも裏向き手元からの使用として数える
+    const entries: { cardId: string; zone: "hand" | "tegamoto" | "tegamotoFaceDown" }[] = [
+        ...(mine.hand ?? []).map((cardId) => ({ cardId, zone: "hand" as const })),
+        ...mine.tegamoto.map((cardId) => ({ cardId, zone: "tegamoto" as const })),
+        ...(mine.tegamotoFaceDown ?? []).map((cardId) => ({ cardId, zone: "tegamotoFaceDown" as const })),
     ]
 
     let maxReserveBpBonus = 0
     const offenseOptions: FlashOffenseOption[] = []
     const seen = new Set<string>()
 
-    for (const { cardId, fromHand } of entries) {
-        const key = `${cardId}:${String(fromHand)}`
+    for (const { cardId, zone } of entries) {
+        const key = `${cardId}:${zone}`
         if (seen.has(key)) continue
         seen.add(key)
 
         const card = getCard(cardId)
-        if (!isMagicCard(card, fromHand ? "hand" : "tegamoto", view, me)) continue
+        if (zone === "tegamotoFaceDown" ? card.type !== "magic" : !isMagicCard(card, zone, view, me)) continue
         const fl = magicEffectsOf(card, view, me).filter((e) => e.timing === "flash")
         if (fl.length === 0) continue
 
-        const cost = effectiveCost(view, me, card, false, [], false, fromHand, false, undefined, undefined, true)
+        const cost = effectiveCost(view, me, card, false, [], false, zone === "hand", false, zone === "hand" ? undefined : zone, undefined, true)
         if (cost > payable) continue
 
         const actions = fl.map((e) => e.action)

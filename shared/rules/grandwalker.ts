@@ -6,7 +6,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
 import { isSagaBrave } from "./sagaBrave"
-import { matchesPick } from "./cardPick"
+import { countTegamotoCards } from "./cardPick"
 import { grandwalkerCoresProtected, normalCoresOn } from "./coreGate"
 import { globalConstraintWindowOpen, hasGlobalConstraint, soulCoreToTrashBlocked } from "./constraints"
 import { entryActive } from "./effectStop"
@@ -170,7 +170,7 @@ export function grandwalkerSkillCost(
             const _exhaustive: never = discount.per
             throw new Error(`想定外の GrandwalkerSkillDiscount.per: ${String(_exhaustive)}`)
         }
-        const matched = board.players[pid].tegamoto.filter((id) => matchesPick(id, discount.pick, undefined, undefined, board, pid)).length
+        const matched = countTegamotoCards(board, pid, discount.pick)
         const reduce = Math.min(discount.max, matched * discount.amount)
         cost = Math.max(0, cost - reduce)
     }

@@ -336,6 +336,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCard`（fn）
 - `isSpiritCardInHand`（fn）
 - `matchesPick`（fn）
+- `countTegamotoCards`（fn）：手元にある pick に合うカードの枚数（EffectCounter・AuraCounter・costMod で共有する 1 か所。#2559）。
 - `countTrashCards`（fn）：トラッシュにある pick に合うカードの枚数（EffectCounter と AuraCounter で共有する 1 か所）。
 
 ## shared/rules/cardPool.ts
@@ -1181,6 +1182,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/summonPrelude.ts
 
 - `SummonPreludeEffect`（型）
+- `SummonOrigin`（型）：召喚するカードの出どころ（どの置き場の何番目か。#2559）。
 - `SummonPreludeEntry`（型）
 - `SummonPreludeSpec`（型）
 - `activeSummonPreludes`（fn）：プレイヤー pid が cardId を召喚するときに発動する summonPrelude の一覧（手札の自身効果→場の発生源の順）
@@ -5071,7 +5073,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingBlockFieldSatisfied`（fn）：ブロックの fieldCoreToTrash 分（フィールドのコアでしか払えない分）を満たしているか。
 - `payingMillDeckMax`（fn）：F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）
 - `payingMillDeckCountAffordable`（fn）：Q5530：破棄枚数 count のときのコスト＋最小維持コアが払えるか（召喚できない枚数は選べない）
-- `payingPreludeSpecs`（fn）：kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：この支払いで発動する召喚前効果の一覧
+- `payingPreludeSpecs`（fn）：kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：この支払いで発動する召喚前効果の一覧。
 - `payingPreludeError`（fn）
 - `payingPreludeDestroyIds`（fn）
 - `payingPreludeReturnedCores`（fn）

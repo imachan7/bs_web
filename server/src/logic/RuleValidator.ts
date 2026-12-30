@@ -16,7 +16,7 @@ import { magicUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
 import { nexusMillPayAmount, setNexusOriginCards, type SetNexusOrigin } from "./nexusPay"
 import { normalLifeOf } from "./lifeCores"
-import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import type { SummonOrigin, SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed, coreRemovalCapacity } from "./coreGate"
@@ -212,6 +212,7 @@ export function validateSummon(
     payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
     extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude" の追加コストでトラッシュから除外するカード（CB06-041）
     fromTegamotoFaceDown?: boolean, // 裏向きの手元から召喚する（Q649・Q653〜Q658）
+    tegamotoIndex?: number, // 手元／裏向き手元での元の位置（handIndex は手札末尾の写しの位置。#2559）
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -484,7 +485,11 @@ export function validateSummon(
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash || isFlashGwPay,
         payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay,
         ...(payAllCost !== undefined ? { payAllCost } : {}),
-        ...(fromTegamoto !== true ? { summoningHandIndex: handIndex } : {}),
+        summonOrigin: (fromTegamotoFaceDown === true
+            ? { zone: "tegamotoFaceDown", index: tegamotoIndex ?? handIndex, handCopyIndex: handIndex }
+            : fromTegamoto === true
+              ? { zone: "tegamoto", index: tegamotoIndex ?? handIndex, handCopyIndex: handIndex }
+              : { zone: "hand", index: handIndex }) satisfies SummonOrigin,
     })
     if ("error" in preludeCheck) return preludeCheck.error
     const { destroyIds: preludeDestroyIds, returned: preludeReturned, costBeforeAssist } = preludeCheck

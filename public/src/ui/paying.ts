@@ -1,6 +1,6 @@
 // コスト支払いモードの状態と、残りコスト・軽減の計算
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
-import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCores, summonPreludeSpecs, validateSummonPreludeTargets, type SummonPreludeSpec, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCores, summonPreludeSpecs, validateSummonPreludeTargets, type SummonOrigin, type SummonPreludeSpec, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
@@ -80,7 +80,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const isFlashGwPay = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "flashSummon" && paying.mode.grandwalkerPaySourceId !== undefined
     const millDeckCount = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
     const costOrigin = fromTrash ? "trash" : paying.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : paying.fromTegamoto === true ? "tegamoto" : undefined
-    const canPrelude = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
+    const canPrelude = !isMagicUse && !fromTrash && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
     const isFreeFlashTrash =
         fromTrash &&
         view.isFlashTiming &&
@@ -100,6 +100,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
                       exReductionSymbols: exSymbols,
                       fromHand,
                       ...(costOrigin !== undefined ? { origin: costOrigin } : {}),
+                      summonOrigin: payingSummonOrigin(paying),
                       ...(paying.useOptionalCost !== undefined ? { costOverride: paying.useOptionalCost } : {}),
                       ...(millDeckCount > 0 ? { millDeckCount } : {}),
                   })
@@ -474,11 +475,20 @@ export function payingMillDeckCountAffordable(view: GameView, paying: PayingStat
     return totalCores >= cost + minPlace
 }
 
-// kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：この支払いで発動する召喚前効果の一覧
+// 召喚するカードの出どころ（paying.handIndex はその置き場での位置。#2559）
+function payingSummonOrigin(paying: PayingState): SummonOrigin {
+    return paying.fromTegamotoFaceDown === true
+        ? { zone: "tegamotoFaceDown", index: paying.handIndex }
+        : paying.fromTegamoto === true
+          ? { zone: "tegamoto", index: paying.handIndex }
+          : { zone: "hand", index: paying.handIndex }
+}
+
+// kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：この支払いで発動する召喚前効果の一覧。
+// 裏向き手元からは自身の効果は出ないが、場の発生源の効果は出る（Q653）
 export function payingPreludeSpecs(view: GameView, paying: PayingState): SummonPreludeSpec[] {
     if (
         paying.fromTrash === true ||
-        paying.fromTegamotoFaceDown === true ||
         paying.asMagic === true ||
         paying.altSummonNexusInstanceIds !== undefined ||
         paying.substituteInstanceId !== undefined ||
@@ -496,30 +506,28 @@ export function payingPreludeSpecs(view: GameView, paying: PayingState): SummonP
     if (cardId === undefined) return []
     const card = master(cardId)
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return []
-    const handIndex = paying.fromTegamoto !== true && paying.fromTrash !== true ? paying.handIndex : undefined
-    return summonPreludeSpecs(view, view.you, cardId, handIndex)
+    return summonPreludeSpecs(view, view.you, cardId, payingSummonOrigin(paying))
 }
 
 export function payingPreludeError(view: GameView, paying: PayingState): string | null {
     if (payingPreludeSpecs(view, paying).length === 0) return null
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return null
-    const handIndex = paying.fromTegamoto !== true && paying.fromTrash !== true ? paying.handIndex : undefined
-    return validateSummonPreludeTargets(view, view.you, cardId, paying.preludeTargets, handIndex)
+    return validateSummonPreludeTargets(view, view.you, cardId, paying.preludeTargets, payingSummonOrigin(paying))
 }
 
 export function payingPreludeDestroyIds(view: GameView, paying: PayingState): Set<string> {
     if (payingPreludeSpecs(view, paying).length === 0) return new Set()
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return new Set()
-    return summonPreludeDestroyIds(view, view.you, cardId, paying.preludeTargets)
+    return summonPreludeDestroyIds(view, view.you, cardId, paying.preludeTargets, payingSummonOrigin(paying))
 }
 
 export function payingPreludeReturnedCores(view: GameView, paying: PayingState): { normal: number; soul: boolean } {
     if (payingPreludeSpecs(view, paying).length === 0) return { normal: 0, soul: false }
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return { normal: 0, soul: false }
-    return summonPreludeReturnedCores(view, view.you, cardId, paying.preludeTargets)
+    return summonPreludeReturnedCores(view, view.you, cardId, paying.preludeTargets, payingSummonOrigin(paying))
 }
 
 // 召喚のために破棄する手札（kind:"summonExtraDiscard"（X13-12）と、手札の破棄で払うフラッシュ召喚（SD41-002））。
