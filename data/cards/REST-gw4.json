@@ -44,7 +44,6 @@
       {
         "id": "BSC34-008-e1",
         "kind": "handActivated",
-        "keyword": "accel",
         "timing": "flash",
         "asSpiritEffect": true,
         "cost": {
@@ -55,8 +54,21 @@
           ]
         },
         "action": {
-          "type": "lendSelfThisTurn"
-        }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lendSelfThisTurn"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        },
+        "phase": "attack"
       },
       {
         "id": "BSC34-008-e2",

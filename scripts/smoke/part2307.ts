@@ -87,6 +87,37 @@ console.log("=== 008-1. このターンだけ（次のターンには戻る）�
     assert(effectiveCost(s, "p1", getCard(A_SP)) === 1, "貸した効果が終わった後は元に戻る")
 }
 
+console.log("=== 008-1. 【アクセル】を実際に使い、「A」を含むスピリットの【アクセル】を手札・手元から2コストで使う ===")
+{
+    const MUTSUBA = "BS50-032" // 六刃騎士ムツバセイボウ・A（【アクセル：3(1)】。本来は3コスト）
+    const LEONTIUS = "BS48-045" // 神槍の鋼鉄機士レオンティウス（アタック時に手元の【アクセル】を使える）
+    assert(getCard(LEONTIUS).name === "神槍の鋼鉄機士レオンティウス", "LEONTIUSの確認")
+    assert(getCard(MUTSUBA).name.includes("A") && getCard(MUTSUBA).type === "spirit", "MUTSUBAは「A」を含むスピリット")
+    for (const from of ["hand", "tegamoto"] as const) {
+        const s = game(`usuba-accel-${from}`)
+        const p = s.players.p1
+        const attacker = put(s, "p1", from === "hand" ? VANILLA : LEONTIUS, 1)
+        put(s, "p2", VANILLA, 1)
+        p.hand = from === "hand" ? [USUBA, MUTSUBA] : [USUBA]
+        p.tegamoto = from === "tegamoto" ? [MUTSUBA] : []
+        const use = (cardId: string, effectId: string) => handleAction(s, "p1", { type: "useHandAbility", handIndex: p.hand.indexOf(cardId), effectId })
+        s.phase = "main"
+        assert(use(USUBA, "BSC34-008-e1") !== null, "メインステップでは使えない")
+        s.phase = "attack"
+        handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
+        handleAction(s, "p2", { type: "pass" })
+        const before = p.reserve
+        const err = use(USUBA, "BSC34-008-e1")
+        assert(err === null && p.reserve === before - 3, `【アクセル】を3コストで使う（${String(err)}・${before}→${p.reserve}）`)
+        assert(p.tegamoto.includes(USUBA), "使った後は手元に置かれる")
+        while (s.priorityPlayer !== "p1") if (handleAction(s, "p2", { type: "pass" }) !== null) break
+        const mid = p.reserve
+        if (from === "tegamoto") p.tegamoto = [MUTSUBA]
+        const err2 = from === "hand" ? use(MUTSUBA, "BS50-032-e3") : handleAction(s, "p1", { type: "activateAbility", instanceId: attacker.instanceId, effectId: "BS48-045-e2" })
+        assert(err2 === null && p.reserve === mid - 2, `${from}の「A」の【アクセル】が2コストになる（${String(err2)}・${mid}→${p.reserve}）`)
+    }
+}
+
 console.log("=== 008-2. 神話ブレイヴがある間、殻人のスピリットとバトルしている相手のスピリットが破壊/消滅されたとき、相手のライフのコア1個をトラッシュへ ===")
 function battleSetup(seed: string, withSaga: boolean, usubaCores: number, own: string, turn: PlayerId = "p1"): { s: GameState; opp: ReturnType<typeof put> } {
     const s = game(seed)

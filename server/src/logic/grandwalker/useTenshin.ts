@@ -1,15 +1,15 @@
 // 【転神】を持つ創界神ネクサスの発揮を、持ち主に1つずつ確かめて行う（BS51-026-2。Q8061「この効果は【転神】のタイミングを変更する効果です」）。
 // 発揮の可否は Lv・回数・コアの支払い・無効化を通常の起動と同じ判定で見る。timing と phaseTurn だけは見ない（タイミングを変える効果そのものだから）。
 // 「いいえ」と答えた個体と、承認して発揮した個体の id は action に載せて運ぶ（中断・再開をまたいでも残りの個体に続けて聞く）。
-import type { ActionHandler, ActionRegistry } from "../actions/types"
+import type { ActionCtx, ActionHandler, ActionRegistry } from "../actions/types"
 import { executeActivatedEffect } from "../activateAbility"
 import { activatedConditionsDenial } from "../../../../shared/rules/activatedCondition"
 import { activatedActionResolvable } from "../../../../shared/rules/activation"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { grandwalkerTenshinBlockedFor, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { currentLevel } from "../../../../shared/rules/level"
-import type { CardData, CardInstance, GameState, PlayerId } from "../../type"
-import { getCard } from "../GameState"
+import type { CardData, CardInstance, EffectAction, GameState, PlayerId } from "../../type"
+import { getCard, pushSameEffectContinuation } from "../GameState"
 import { requestActivationConfirm } from "../targeting"
 import { containsTenshinAction } from "./tenshin"
 
@@ -30,18 +30,27 @@ function usableTenshin(state: GameState, owner: PlayerId, gw: CardInstance): Act
     return activatedActionResolvable(state, owner, gw, effect.action) ? effect : null
 }
 
+type UseTenshinAction = Extract<EffectAction, { type: "useGrandwalkerTenshin" }>
+
+// gw の【転神】を発揮し、残りの個体に続ける（発揮の途中で選択待ちになったら、答えた後に続ける）
+function activateThenRest(ctx: ActionCtx, action: UseTenshinAction, gw: CardInstance, effect: ActivatedEffect): void {
+    const { state, owner, self } = ctx
+    const { acceptedId: _accepted, ...rest } = action
+    const next: UseTenshinAction = { ...rest, declined: [...(action.declined ?? []), gw.instanceId] }
+    executeActivatedEffect(state, owner, gw, gw, effect)
+    if (state.pendingChoice) pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self?.instanceId ?? null, actorPid: owner, action: next }])
+    else ctx.resolve(next)
+}
+
 const useGrandwalkerTenshinHandler: ActionHandler<"useGrandwalkerTenshin"> = (ctx, action) => {
     const { state, owner, self, sourceName } = ctx
     const declined = action.declined ?? []
     if (action.acceptedId !== undefined) {
-        const acceptedId = action.acceptedId
-        const gw = state.players[owner].field.grandwalkers.find((g) => g.instanceId === acceptedId)
-        const effect = gw === undefined ? null : usableTenshin(state, owner, gw)
-        if (gw !== undefined && effect !== null) executeActivatedEffect(state, owner, gw, gw, effect)
-        // 発揮の途中で選択待ちになったら、残りは聞かずに止める（簡略化。選択の解決後の続きは持たない）
-        if (state.pendingChoice) return
-        const { acceptedId: _accepted, ...rest } = action
-        return useGrandwalkerTenshinHandler(ctx, { ...rest, declined: [...declined, acceptedId] })
+        const gw = state.players[owner].field.grandwalkers.find((g) => g.instanceId === action.acceptedId)
+        const accepted = gw === undefined ? null : usableTenshin(state, owner, gw)
+        if (gw !== undefined && accepted !== null) return activateThenRest(ctx, action, gw, accepted)
+        const { acceptedId, ...rest } = action
+        return ctx.resolve({ ...rest, declined: [...declined, acceptedId!] })
     }
     let next: CardInstance | undefined
     let effect: ActivatedEffect | null = null
@@ -55,9 +64,7 @@ const useGrandwalkerTenshinHandler: ActionHandler<"useGrandwalkerTenshin"> = (ct
     }
     if (next === undefined || effect === null) return
     if (!state.interactiveTargets) {
-        executeActivatedEffect(state, owner, next, next, effect)
-        if (state.pendingChoice) return
-        return useGrandwalkerTenshinHandler(ctx, { ...action, declined: [...declined, next.instanceId] })
+        return activateThenRest(ctx, action, next, effect)
     }
     requestActivationConfirm(
         state,

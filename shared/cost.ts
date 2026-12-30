@@ -555,7 +555,7 @@ export function accelCostReplace(board: Board, pid: PlayerId, cardData: CardData
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "accelCostMod" || effect.mode !== "replace" || effect.scope === "self") continue
             if (effect.zones === undefined ? zone !== "hand" : !effect.zones.includes(zone)) continue
-            if (effect.nameContains !== undefined && !cardData.name.includes(effect.nameContains)) continue
+            if (effect.nameContains !== undefined && !zoneCardNameContains(board, cardData, effect.nameContains)) continue
             if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!accelCostModMatches(board, pid, source, effect, level, cardData, keyword)) continue
