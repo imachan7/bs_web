@@ -346,7 +346,7 @@ export function negateBurstActivation(state: GameState, burstPid: PlayerId, card
     }
     if (burstCardIgnoresEffects(state, burstPid, cardId, opponentOf(burstPid))) return false
     const magicNegate = findMagicNegateSource(state, burstPid, getCard(cardId), { forBurst: true })
-    if (!magicNegate) return false
+    if (!magicNegate || magicNegate.from !== "field") return false
     if (!state.interactiveTargets) {
         payMagicNegate(state, magicNegate, getCard(cardId))
         trashNegatedBurstCard(state, burstPid, cardId)
@@ -372,7 +372,7 @@ export function applyMagicBurstNegateByChoice(state: GameState, info: NegateInfo
     const card = getCard(info.cardId)
     const found = findMagicNegateSource(state, info.burstPid, card, { forBurst: true })
     const exhaustPayer = found ? chosenExhaustPayer(found, chosenOption) : null
-    if (!found || found.inst.instanceId !== info.magicNegateSourceId || exhaustPayer === null) return false
+    if (!found || found.from !== "field" || found.inst.instanceId !== info.magicNegateSourceId || exhaustPayer === null) return false
     payMagicNegate(state, found, card, exhaustPayer)
     trashNegatedBurstCard(state, info.burstPid, info.cardId)
     return true

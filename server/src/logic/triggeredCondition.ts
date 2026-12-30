@@ -185,7 +185,7 @@ export function triggeredConditionMet(
     } else if ("battleOpponentMatches" in cond) {
         const battle = state.battle
         if (!battle) return false
-        if (battle.coAttackerInstanceId === src.instanceId) return false
+        if (battle.coAttackerInstanceIds?.includes(src.instanceId)) return false
         const otherId =
             battle.attackerInstanceId === src.instanceId
                 ? battle.blockerInstanceId

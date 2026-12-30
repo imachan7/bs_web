@@ -69,8 +69,12 @@ export type BurstSetSummonOffer =
 // アタック宣言直後・アタック時効果の列を集める前に、持ち主だけへ宣言を聞く。
 // 対話モードでは選択待ちを立てて返し、答えは choice.ts が attackDeclared フレームへ載せる。
 // 非対話では自動で宣言する（バースト・手札無償召喚と同じ）
-export function offerBurstSetSummon(state: GameState, pid: PlayerId, attacker: CardInstance, coAttacker?: CardInstance): BurstSetSummonOffer {
-    const candidate = burstSetSummonCandidate(state, pid, attacker) ?? (coAttacker ? burstSetSummonCandidate(state, pid, coAttacker) : null)
+export function offerBurstSetSummon(state: GameState, pid: PlayerId, attacker: CardInstance, coAttackers: readonly CardInstance[] = []): BurstSetSummonOffer {
+    let candidate = burstSetSummonCandidate(state, pid, attacker)
+    for (const co of coAttackers) {
+        if (candidate !== null) break
+        candidate = burstSetSummonCandidate(state, pid, co)
+    }
     if (candidate === null) return { kind: "none" }
     const { cardId, effect } = candidate
     if (!state.interactiveTargets) {

@@ -144,13 +144,13 @@ console.log("=== 【氷壁：色】は、カードごとに指定された色の
 
         const found = findMagicNegateSource(s2, "p2", getCard(hit.cardId))
         assert(
-            found !== null && found.inst.instanceId === inst.instanceId,
+            found !== null && found.from === "field" && found.inst.instanceId === inst.instanceId,
             `${card.name}：指定色（${colors.join("/")}）のマジック[${hit.name}]を無効にできる`,
         )
         if (miss) {
             const notFound = findMagicNegateSource(s2, "p2", getCard(miss.cardId))
             assert(
-                notFound === null || notFound.inst.instanceId !== inst.instanceId,
+                notFound === null || notFound.from !== "field" || notFound.inst.instanceId !== inst.instanceId,
                 `${card.name}：指定外の色のマジック[${miss.name}]は無効にできない`,
             )
         }

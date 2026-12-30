@@ -282,8 +282,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/battleSides.ts
 
 - `battleSides`（fn）
-- `isAttacking`（fn）：この個体が現在のバトルでアタックしているか（2体同時アタックの2体目も含む。BS49-X08）
-- `attackingIds`（fn）：現在のバトルでアタックしている個体の instanceId 一覧（1〜2件）
+- `isAttacking`（fn）：この個体が現在のバトルでアタックしているか（同時アタックの2体目以降も含む。BS49-X08・BS50-X03）
+- `attackingIds`（fn）：現在のバトルでアタックしている個体の instanceId 一覧（1〜3件）
 
 ## shared/rules/bounceGate.ts
 
@@ -364,9 +364,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/coAttack.ts
 
 - `CoAttackRule`（型）
-- `activeCoAttackRules`（fn）：現在 pid が使える同時アタック規則（BS49-X08 Lv2『自分のアタックステップ』等）
-- `canCoAttackPair`（fn）：2枚で同時アタックできるか判定する（null = 可）。画面・サーバー・AI が同じ関数を使う
-- `coAttackCandidatesFor`（fn）：1体目 first と同時アタックできる2体目候補の一覧
+- `activeCoAttackRules`（fn）：現在 pid が使える同時アタック規則（BS49-X08 Lv2『自分のアタックステップ』・BS50-X03 Lv2 等）
+- `canCoAttackGroup`（fn）：2枚以上（2体または3体）で同時アタックできるか判定する（null = 可）。画面・サーバー・AI が同じ関数を使う
+- `canCoAttackPair`（fn）：2枚で同時アタックできるか判定する（null = 可）
+- `coAttackCandidatesFor`（fn）：1体目 first と既に選んだ coAttackers に追加して同時アタックできる候補の一覧
 
 ## shared/rules/combineBan.ts
 
@@ -2192,7 +2193,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/attackToll.ts
 
-- `validateAttackSelfCoreToll`（fn）：2体同時アタックでは2体それぞれに対して自己コア税を検証する
+- `validateAttackSelfCoreToll`（fn）：同時アタックではアタックする全個体に対して自己コア税を検証する
 
 ## server/src/logic/battleEndDestroy.ts
 
@@ -2210,7 +2211,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `takeOverBattle`（fn）：Q4774「はい、その通りです。」：バトル中のスピリットが消滅・破壊されて、分離した分身が残ったら、
 - `resolveLifeDamage`（fn）：ライフで受けることを宣言した場でライフダメージを解決する（doTakeLifeから直接呼ばれる）。
-- `chooseCoAttackLifeOrderInternalHandler`（const）：2体ともブロックされなかった同時アタックで、先にライフを減らすスピリットを選んだあとの再開（BS49-X08・Q23001）
+- `chooseCoAttackLifeOrderInternalHandler`（const）：同時アタックでブロックされなかった複数体のうち、先にライフを減らすスピリットを選んだあとの再開（BS49-X08・BS50-X03・Q23001）
 - `applyAttackLifeDamageInternalHandler`（const）：アタックによるライフ減少の[ソウルコア]選択からの再開専用（Q990・Q22728）
 - `applyAttackLifeDamageGuardInternalHandler`（const）：アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちからの再開専用
 - `resumeLifeDamageResolution`（fn）：中断されていたライフ受けの続き（drainResumeStack から呼ぶ）
@@ -2228,7 +2229,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canTakeBattleRole`（fn）：「スピリット状態でもアタックできる」（BS38-RVX06）を受けている異魔神ブレイヴは、アタックだけ引き継げる
 - `setBattler`（fn）：入れられなければ false（バトルは今のまま続く）
 - `clearAttacker`（fn）
-- `promoteToAttacker`（fn）：2体同時アタックの2体目がブロック・指定アタック・【連刃】の当事者になったとき、attackerInstanceId に入れ替える。2体目でなければ何もしない
+- `promoteToAttacker`（fn）：同時アタックの2体目以降がブロック・指定アタック・【連刃】の当事者になったとき、attackerInstanceId に入れ替える。該当しなければ何もしない
 - `designateAttackTarget`（fn）：指定アタックの成立。2体同時アタックの2体目が指定したら、その個体がブロックされる側になる（Q22999）
 - `clearBlockers`（fn）
 
@@ -3329,11 +3330,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicNegateNexusPayer`（fn）：マジックを無効にできる発生源（kind:"magicNegate"）を、使用者の相手側のフィールドから探す。
 - `magicNegateTurnOverride`（fn）：【氷壁】の発揮タイミングの置き換え（BS09-077アイスバーグ）。無ければ undefined
 - `magicNegateExhaustCandidates`（fn）：cost:{exhaustOwn} で疲労させられる自分のスピリット（絞り込みに合い、回復状態で、コスト疲労が止められていないもの）
+- `magicNegateGrandwalkerCandidates`（fn）：cost:{exhaustOwnGrandwalker}（BS50-X03）：指定名の回復状態の自分の創界神ネクサス（コスト疲労が止められていないもの）
 - `GrandwalkerDomainNegateCandidate`（型）
-- `handUseNegateApplies`（fn）：handUseNegate の範囲判定（1か所に集約）：出どころと、使用したカード自体の印刷コスト上限（Q7867）
+- `handUseNegateApplies`（fn）：handUseNegate の範囲判定（1か所に集約）：出どころ・印刷コスト上限（Q7867）・フラッシュ効果限定（BS50-X03）
 - `fieldMagicCombinations`（fn）：フィールドのマジックから count 枚選ぶ組み合わせ（持ち主が選ぶ。BS49-X05）
 - `magicNegateOptions`（fn）：確認の選択肢。exhaustOwn のときは疲労させる1体ごとに分ける（持ち主が選ぶ）
 - `HandUseNegateKind`（型）
+- `MagicNegateFound`（型）
+- `magicNegateSourceName`（fn）
+- `magicNegateChoiceSource`（fn）
+- `afterHandNegateSummon`（fn）：BS50-X03：手札から無効化したあと、自身を手札からコストを支払わずに召喚する
 - `findMagicNegateSource`（fn）
 - `payMagicNegate`（fn）：無効化のコストを支払い、ログを残す。呼び出し側はこのあとマジックの効果を解決しない
 - `HandAccelMagicNegate`（型）
@@ -4340,7 +4346,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CardDataSource`（型）：カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態
-- `battleAttackerIds`（fn）：バトル参加者のアタッカー全員（2体同時アタックの2体目を含む）。参加者を読む場所はここを通す
+- `battleAttackerIds`（fn）：バトル参加者のアタッカー全員（同時アタックの2体目以降を含む）。参加者を読む場所はここを通す
 - `battleBlockerIds`（fn）：バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す
 - `TimedRecord`（型）：期間つき効果の記録（docs/design/TIMED_EFFECTS.md）。追加順に意味がある（後から掛けた方が勝つもの）
 - `PlayerRuleDef`（型）：プレイヤーに掛かる「このターンの間」の制約（期間つき効果の一覧に target.kind:"player" で記録する。効くプレイヤーは timedEffect の side）

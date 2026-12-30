@@ -403,8 +403,11 @@ export function renderBattle(view: GameView): void {
         return
     }
     const m = master(attacker.cardId)
-    const coAttacker = findCombatant(view.players[attackerPid], view.battle.coAttackerInstanceId)
-    const bp = effectiveBp(view, attackerPid, coAttacker && !view.battle.blockerInstanceId ? coAttacker : attacker)
+    const coAttackers = (view.battle.coAttackerInstanceIds ?? [])
+        .map((id) => findCombatant(view.players[attackerPid], id))
+        .filter((c): c is NonNullable<typeof c> => c !== undefined)
+    const lastCo = coAttackers[coAttackers.length - 1]
+    const bp = effectiveBp(view, attackerPid, lastCo && !view.battle.blockerInstanceId ? lastCo : attacker)
     const isDefender = view.you === defenderPid
     const hasPriority = view.priorityPlayer === view.you
     // ブロック宣言済みか（宣言後はフラッシュが再オープンされる）
@@ -423,10 +426,12 @@ export function renderBattle(view: GameView): void {
         }
     }
 
-    if (coAttacker && blocked) blockerText += tr`${cardName(master(coAttacker.cardId))}はブロックされていません。`
-    // 同時アタックでブロック前は「A（BP）とB（BP）」と2枚を並べる（下の文は `${atkName}（BP${bp}）` の形なので、2枚目を後ろに置く）
-    const pair = coAttacker && !blocked ? coAttacker : null
-    const atkName = pair ? tr`${cardName(m)}（BP${effectiveBp(view, attackerPid, attacker)}）と${cardName(master(pair.cardId))}` : cardName(m)
+    if (coAttackers.length > 0 && blocked) blockerText += tr`${coAttackers.map((c) => cardName(master(c.cardId))).join("・")}はブロックされていません。`
+    // 同時アタックでブロック前は全アタッカーを並べる（下の文は `${atkName}（BP${bp}）` の形なので、最後の1枚を後ろに置く）
+    const atkName =
+        coAttackers.length > 0 && !blocked && lastCo !== undefined
+            ? tr`${[attacker, ...coAttackers.slice(0, -1)].map((c) => `${cardName(master(c.cardId))}（BP${effectiveBp(view, attackerPid, c)}）`).join("と")}と${cardName(master(lastCo.cardId))}`
+            : cardName(m)
     let message: string
     if (view.spectating) {
         message = spectateBattleText(view, tr`⚔ ${atkName}（BP${bp}）`, blockerText)
