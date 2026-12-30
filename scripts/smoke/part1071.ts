@@ -6,13 +6,14 @@ import { leaveField } from "../../server/src/logic/leaveField"
 import { ownerPidOfInstance } from "../../server/src/logic/oncePerTurn"
 
 const VANILLA = "BS01-002" // ロクケラトプス
+const ULT = "BS24-062" // アルティメット・ダークウィッチ
 
 // ultimates に直接入れた個体と、spirits の個体を1体ずつ置く
 function board() {
     const s = createGame("ult-stage3a", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
     const p = s.players.p1
     const sp = createInstance(VANILLA, 1, 1)
-    const ult = createInstance(VANILLA, 1, 3)
+    const ult = createInstance(ULT, 1, 3)
     p.field.spirits.push(sp)
     p.field.ultimates.push(ult)
     return { s, p, sp, ult }
