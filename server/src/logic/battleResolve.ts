@@ -814,6 +814,10 @@ function recordBlockerTrashCost(state: GameState, defenderPid: PlayerId): void {
 // ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
 // ブロッカーが場を離れてバトルが不成立になったときの終わり方（resolveBattle の冒頭と、解決時の誘発の後で共有）
 function endBattleWithoutBlocker(state: GameState, attackerPid: PlayerId, blockerPid: PlayerId, attacker: CardInstance | undefined): void {
+    if (attacker && state.battle?.treatAsUnblocked?.includes("blockerDestroyed")) {
+        resolveLifeDamage(state)
+        return
+    }
     // フラッシュ②の間にブロッカーが場を離れてバトルが不成立になった場合も、このバトルは
     // ここで終わる。生存しているアタッカーの『バトル終了時』誘発は発火する（26系【地鳴】。
     // 減算記録はこの時点で確定させる＝ブロッカーがトラッシュに無ければ減らない）

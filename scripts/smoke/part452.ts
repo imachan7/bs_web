@@ -14,6 +14,7 @@ const EVENTS_WITH_TARGET_SELF = new Set([
     "ownSpiritExhausted", "anySpiritExhausted", "ownSpiritSummoned", "anySpiritAttacked", "anySpiritCombined",
     "ownSpiritBlocked", "ownSpiritUnblocked", "ownSpiritDestroyed", "ownSpiritRefreshed", "anySpiritRefreshed",
     "ownSpiritReturnedToHand", "ownSpiritDealtLife", "ownSpiritDeclaredBlock", "anySpiritDeclaredBlock",
+    "opponentSpiritLeftByOwnSpirit",
 ])
 
 // 効果文が「そのスピリット」＝イベント対象を指すと確認済みのエントリ（selfMode 不要）

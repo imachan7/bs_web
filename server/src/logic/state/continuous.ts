@@ -9,7 +9,7 @@ import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
 import { applyAttackStepNexusAsSpirit } from "../PhaseManager"
 import { bpWatched } from "../stepTriggers"
 import type { CardInstance, Color, EffectDef, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedContent, TimedRecord, PlayerRuleDef } from "../../type"
-import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
+import { currentLevel, findInstanceAnywhere, getCard, nextInstanceSeq, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
@@ -20,6 +20,7 @@ import { zeroBraveSymbolByHost } from "./braveSymbolByHost"
 import { applyLiveTimedSymbolAdds, applyTimedSymbolSets } from "./timedSymbols"
 import { withoutNegatedUnbounceable } from "./negatedUnbounceable"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
+import { fieldLevelCostKey, recordLevelCostKey } from "../../../../shared/rules/levelCostOrder"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import {
     countSymbols,
@@ -73,6 +74,7 @@ export function recordTimed(state: GameState, given: TimedRecord): void {
         ...(src?.colors !== undefined && record.sourceColors === undefined ? { sourceColors: src.colors } : {}),
         ...(src?.usedVia === "accel" && record.fromAccel === undefined ? { fromAccel: true as const } : {}),
         ...record,
+        ...(record.content.some((c) => c.type === "levelCostUp") ? { levelCostSeq: nextInstanceSeq() } : {}),
     }
     state.timedEffects.push(stamped)
     refreshLevelAsOverrides(state)
@@ -101,7 +103,26 @@ function grantImmune(state: GameState, inst: CardInstance, c: { against?: NonNul
     } else inst.immuneAgainstThisTurn = [...(inst.immuneAgainstThisTurn ?? []), ...c.against]
 }
 
-function applyTimedCopies(state: GameState): void {
+// 働き始めた順の番号。初めて見る鍵は末尾に足す。働かなくなった鍵は組み直しの最後に落とす
+function levelCostOrderIndex(state: GameState, key: string, seen: Set<string>): number {
+    const list = (state.levelCostOrder ??= [])
+    seen.add(key)
+    const i = list.indexOf(key)
+    return i >= 0 ? i : list.push(key) - 1
+}
+
+// 重なった「◯にする」は、同じLvなら後から働き始めた方を残す
+function setLevelCost(inst: CardInstance, set: { level: number; value: number }, order: number, domainName?: string): void {
+    const prev = inst.levelCostSetContinuous
+    if (prev?.order !== undefined && prev.level === set.level && prev.order > order) return
+    inst.levelCostSetContinuous = { ...set, order, ...(domainName !== undefined ? { domainName } : {}) }
+}
+
+function addLevelCostOrder(inst: CardInstance, order: number, amount: number, byOpponent: boolean): void {
+    ;(inst.levelCostAddsContinuous ??= []).push({ order, amount, ...(byOpponent ? { byOpponent: true as const } : {}) })
+}
+
+function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
     const all: CardInstance[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
@@ -174,6 +195,7 @@ function applyTimedCopies(state: GameState): void {
                 if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo
                 else if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
                 if (c.type === "levelCostUp") {
+                    if (r.levelCostSeq !== undefined) addLevelCostOrder(inst, levelCostOrderIndex(state, recordLevelCostKey(r.levelCostSeq), levelCostSeen), c.amount, instPid !== undefined && r.ownerPid !== instPid && c.amount > 0)
                     inst.levelCostBonusContinuous = (inst.levelCostBonusContinuous ?? 0) + c.amount
                     if (instPid !== undefined && r.ownerPid !== instPid && c.amount > 0) {
                         inst.levelCostOpponentMinBonusContinuous = (inst.levelCostOpponentMinBonusContinuous ?? 0) + c.amount
@@ -334,16 +356,19 @@ const LEVEL_AS_REFRESH_MAX_PASSES = 8 // 揺れ続ける盤面では上限で止
 export function refreshLevelAsOverrides(state: GameState): void {
     checkFieldZones(state)
     let prev = levelAsSnapshot(state)
+    let levelCostSeen = new Set<string>()
     for (let pass = 0; pass < LEVEL_AS_REFRESH_MAX_PASSES; pass++) {
-        refreshLevelAsOverridesOnce(state, prev)
+        levelCostSeen = new Set<string>()
+        refreshLevelAsOverridesOnce(state, prev, levelCostSeen)
         const next = levelAsSnapshot(state)
         if (levelAsSnapshotEqual(prev, next)) break
         prev = next
     }
     if (state.phase === "attack") applyAttackStepNexusAsSpirit(state)
+    if (state.levelCostOrder !== undefined) state.levelCostOrder = state.levelCostOrder.filter((k) => levelCostSeen.has(k))
 }
 
-function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot): void {
+function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot, levelCostSeen: Set<string>): void {
     const mutualSymbolGrants: { toPid: PlayerId; inst: CardInstance; color: Color }[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         delete state.players[pid].borrowedSymbolsContinuous
@@ -364,6 +389,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.levelCostOpponentMinBonusContinuous
             delete inst.levelCostLv1LockContinuous
             delete inst.levelCostSetContinuous
+            delete inst.levelCostAddsContinuous
             delete inst.levelCostBonusByLevelContinuous
             delete inst.levelCostMinByLevelContinuous
             delete inst.namesAsContinuous
@@ -408,7 +434,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
         }
     }
-    applyTimedCopies(state)
+    applyTimedCopies(state, levelCostSeen)
     // 前周の Lv 扱いと色の付与を種として戻す（連鎖の判定用。期間つきの写しの
     // 照合には混ぜないため applyTimedCopies の後）。色は今周に書かれた分を控えて
     // 走査の後で種と置き換える（種の古い色が今周の付与と混ざって残らないため）。
@@ -810,8 +836,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             instanceId: source.instanceId,
                             cardId: source.cardId,
                         })
+                    const order = levelCostOrderIndex(state, fieldLevelCostKey(source.instanceId, effect.id), levelCostSeen)
                     const applyAmount = (target: typeof source, fromOpponent: boolean): void => {
                         if (effect.amount === undefined) return
+                        const minLv = getCard(target.cardId).levels[0]?.level
+                        if (effect.targetLevels === "all" || (minLv !== undefined && Array.isArray(effect.targetLevels) && effect.targetLevels.includes(minLv))) {
+                            addLevelCostOrder(target, order, effect.amount, fromOpponent && effect.amount > 0)
+                        }
                         if (effect.targetLevels === "all") {
                             target.levelCostBonusContinuous = (target.levelCostBonusContinuous ?? 0) + effect.amount
                             if (fromOpponent && effect.amount > 0) target.levelCostOpponentMinBonusContinuous = (target.levelCostOpponentMinBonusContinuous ?? 0) + effect.amount
@@ -828,7 +859,6 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                                 minMap[lv] = minMap[lv] === undefined ? effect.minCost : Math.max(minMap[lv]!, effect.minCost)
                             }
                         }
-                        const minLv = getCard(target.cardId).levels[0]?.level
                         if (fromOpponent && effect.amount > 0 && minLv !== undefined && effect.targetLevels.includes(minLv)) {
                             target.levelCostOpponentMinBonusContinuous = (target.levelCostOpponentMinBonusContinuous ?? 0) + effect.amount
                         }
@@ -837,7 +867,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (!continuousNegatedFor(state, source, source.instanceId, effect.id)) {
                             noteCoverage(effect, "levelCostMod")
                             applyAmount(source, false)
-                            if (effect.setLevel) source.levelCostSetContinuous = effect.setLevel
+                            if (effect.setLevel) setLevelCost(source, effect.setLevel, order)
                             if (effect.setLv1) {
                                 source.levelCostLv1LockContinuous =
                                     source.levelCostLv1LockContinuous === undefined
@@ -895,7 +925,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (!reaches(targetPid, spirit)) continue
                         noteCoverage(effect, "levelCostMod")
                         applyAmount(spirit, effect.target === "opponentAll")
-                        if (effect.setLevel) spirit.levelCostSetContinuous = effect.setLevel
+                        if (effect.setLevel) setLevelCost(spirit, effect.setLevel, order, (effect as { ability?: string }).ability === "domain" ? getCard(source.cardId).name : undefined)
                         // setLv1（F7）：最低Lvのコスト固定。複数重なったら小さい方（決定的に）
                         if (effect.setLv1) {
                             spirit.levelCostLv1LockContinuous =
@@ -1351,6 +1381,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         })
                     ) {
                         return false
+                    }
+                    if (effect.subjectEmptiedByDomain !== undefined) {
+                        const set = subject.levelCostSetContinuous
+                        if (subject.cores !== 0 || set?.domainName !== effect.subjectEmptiedByDomain || set.value !== 0) return false
                     }
                     if (effect.subjectRawLevels !== undefined && !effect.subjectRawLevels.includes(rawLevel(subject))) return false
                     if (effect.subjectFilter !== undefined && !matchesTarget(state, subjectPid, subject, effect.subjectFilter, source.instanceId)) return false

@@ -112,6 +112,7 @@ export const FIELD_EVENTS = [
     "ownGrandwalkerCoresRemovedByOpponent", // 自分の創界神ネクサスのコアが相手の効果でボイドに置かれたとき（G47-2・BS47-013。takeCoresFromGrandwalker から発火。selfOverride はその創界神ネクサス、eventCount はボイドに置かれたコア数）
     "beforeKeywordPay", // キーワード付き pay 効果のコスト実行直前に割り込む（相手陣営の発生源も拾う。self は発揮したスピリット。FC2-1b。CB02-057-4 Q12996・Q12997）
     "ownKeywordPresented", // 【超進化】で召喚するカードを提示したときに解決する効果（コスト実行より前。F0911-27。CB11-002・003・006・010・013 Q13971・Q13975・Q13980・Q13990・Q13997）
+    "opponentSpiritLeftByOwnSpirit", // フィールドにいる自分のスピリットの効果かバトルで、相手のスピリット/アルティメットが離れたとき（Q23045）
     "opponentSpiritLeftByOwnBurst", // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットがフィールドを離れたとき（破壊・消滅・手札/デッキ戻し・除外。同時離脱グループにつき1回）
     "opponentSpiritReturned", // 相手のスピリットが手札/デッキに戻ったとき（CB06-070）。発生源の絞り（source: { kind: "self" } | { kind: "ownSpirit" }）は必須。同じ効果で複数体戻しても1回
     "anyChangeResolved", // お互いの【チェンジ】の効果発揮後（入れ替え・破棄・手元置きを含め finishMagicUse 完了時。FCB08-2・CB08-014）。「自分の」は subjectSide:"own"（CB06-XX01・Q23778）

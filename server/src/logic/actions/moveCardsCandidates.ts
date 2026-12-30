@@ -1,4 +1,5 @@
 // moveCards の候補と支払いの判定（どのカードを選べるか・払えるか。動かす処理は moveCards.ts）
+import { ownCantReturnFromTrashToHand } from "../../../../shared/rules/constraints"
 import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { cardSelfCantReturnOrSwap } from "../../../../shared/rules/cardSelfImmunity"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
@@ -214,6 +215,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 (action.dest !== "placeNexus" || placeDenial(id, isPaidMove(action)) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner)) &&
+                (effectiveFrom(action) !== "trash" || action.dest !== "hand" || !ownCantReturnFromTrashToHand(state, zonePid, id)) &&
                 (effectiveFrom(action) !== "tegamoto" || !tegamotoImmuneFor(state, zonePid, owner, { kind: "card", cardId: id, faceDown: false })) &&
                 (effectiveFrom(action) !== "tegamotoFaceDown" || !tegamotoImmuneFor(state, zonePid, owner, { kind: "card", faceDown: true })) &&
                 ((effectiveFrom(action) !== "trash" && effectiveFrom(action) !== "tegamoto") ||
