@@ -1436,7 +1436,20 @@ function placeDestroyedCoresTo(ctx: Parameters<ActionHandler<"timedEffect">>[0],
         log(state, `${sourceName}：バトル外のため不発。`)
         return
     }
-    const content = action.content.filter((c) => c.type === "destroyedCoresTo" || c.type === "lifeDamageCoresTo")
+    const content = action.content
+        .filter((c) => c.type === "destroyedCoresTo" || c.type === "lifeDamageCoresTo" || c.type === "sourceEffectCoresToTrash")
+        .map((c) =>
+            c.type === "sourceEffectCoresToTrash"
+                ? {
+                      ...c,
+                      ...(state.currentEffectSource?.effectDefId !== undefined
+                          ? { sourceEffectId: state.currentEffectSource.effectDefId }
+                          : self
+                            ? { sourceInstanceId: self.instanceId }
+                            : {}),
+                  }
+                : c,
+        )
     const pids: PlayerId[] = action.side === "both" ? ["p1", "p2"] : [action.side === "own" ? owner : opp]
     const withSource = content.some((c) => c.type === "destroyedCoresTo" && c.renjinOnly) && self ? { sourceInstanceId: self.instanceId } : {}
     for (const pid of pids) {
@@ -1445,13 +1458,45 @@ function placeDestroyedCoresTo(ctx: Parameters<ActionHandler<"timedEffect">>[0],
         else recordFrom(ctx, record)
     }
     const names = pids.map((p) => state.players[p].name).join("と")
-    const when = action.duration === "battle" ? "このバトルの間、" : ""
+    const when = action.duration === "battle" ? "このバトルの間、" : action.duration === "turn" ? "このターンの間、" : ""
     for (const c of content) {
+        if (c.type === "sourceEffectCoresToTrash") {
+            log(state, `${sourceName}：${when}この効果で${names}のリザーブに置かれるコアすべてはトラッシュに置かれる。`)
+            continue
+        }
         const to = c.to === "void" ? "ボイド" : "トラッシュ"
         log(state, c.type === "destroyedCoresTo"
             ? `${sourceName}：${when}破壊された${names}のスピリット上のコアは${to}に置かれる。`
             : `${sourceName}：${when}${names}がライフで受けたコアは${to}に置かれる。`)
     }
+}
+
+// G51-21（BS51-10thX01-4）：期間中、お互いのスピリット/アルティメット/通常ネクサスすべてのコアを移動できない（創界神ネクサスは含めない）
+function placeFieldCoresProtected(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
+    const { state, owner, opp, sourceName } = ctx
+    const content = action.content.filter((c) => c.type === "coresProtected" && "scope" in c && c.scope === "allField")
+    if (content.length === 0) return
+    const pids: PlayerId[] = action.side === "both" ? ["p1", "p2"] : [action.side === "own" ? owner : opp]
+    for (const pid of pids) {
+        recordFrom(ctx, { content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner })
+    }
+    const period = action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "battle" ? "このバトルの間" : "このターンの間"
+    log(state, `${sourceName}：${period}、スピリット/アルティメット/ネクサスすべてのコアは移動できない。`)
+}
+
+// G51-22（BS51-10thX02-4）：このターンの間、自分のマジックの効果発揮後、その効果をもう1度だけ発揮できる
+function placeMagicRepeat(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
+    const { state, owner, self, sourceName } = ctx
+    const content = action.content.filter((c) => c.type === "magicRepeat")
+    if (content.length === 0) return
+    recordFrom(ctx, {
+        content,
+        target: { kind: "player", pid: owner },
+        until: action.duration,
+        ownerPid: owner,
+        ...(self ? { sourceInstanceId: self.instanceId } : {}),
+    })
+    log(state, `${sourceName}：このターンの間、自分のマジックの効果発揮後、その効果をもう1度だけ発揮できる。`)
 }
 
 // 「次の相手のリフレッシュステップで、トラッシュのコアを◯個しか戻せない／◯個戻せない」：そのプレイヤーに掛かる記録
@@ -1602,8 +1647,16 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeBraveZero(ctx, action)
         return
     }
-    if (action.content.some((c) => c.type === "destroyedCoresTo" || c.type === "lifeDamageCoresTo")) {
+    if (action.content.some((c) => c.type === "destroyedCoresTo" || c.type === "lifeDamageCoresTo" || c.type === "sourceEffectCoresToTrash")) {
         placeDestroyedCoresTo(ctx, action)
+        return
+    }
+    if (action.content.some((c) => c.type === "coresProtected" && "scope" in c && c.scope === "allField")) {
+        placeFieldCoresProtected(ctx, action)
+        return
+    }
+    if (action.content.some((c) => c.type === "magicRepeat")) {
+        placeMagicRepeat(ctx, action)
         return
     }
     if (action.content.some((c) => c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")) {

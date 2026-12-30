@@ -150,6 +150,7 @@ export function removeCores(
                   ...(cause.sourceInstanceId !== undefined ? { inst: findBattler(state.players[cause.actorPid], cause.sourceInstanceId) ?? null } : {}),
                   ...(cause.sourceInstanceId !== undefined ? { instanceId: cause.sourceInstanceId } : {}),
                   ...(cause.sourceCardId !== undefined ? { cardId: cause.sourceCardId } : {}),
+                  ...(state.currentEffectSource?.effectDefId !== undefined ? { effectDefId: state.currentEffectSource.effectDefId } : {}),
               }
             : undefined
     const soulWouldTrash = coresToOpponentReserveGoToTrash(state, ownerPid, srcType, redirectSourceEarly) && soulCoreToTrashBlocked(state, ownerPid)
@@ -171,6 +172,7 @@ export function removeCores(
                   ...(cause.sourceInstanceId !== undefined ? { inst: findBattler(state.players[cause.actorPid], cause.sourceInstanceId) ?? null } : {}),
                   ...(cause.sourceInstanceId !== undefined ? { instanceId: cause.sourceInstanceId } : {}),
                   ...(cause.sourceCardId !== undefined ? { cardId: cause.sourceCardId } : {}),
+                  ...(state.currentEffectSource?.effectDefId !== undefined ? { effectDefId: state.currentEffectSource.effectDefId } : {}),
               }
             : undefined
     const redirectToTrash = removed > 0 && coresToOpponentReserveGoToTrash(state, ownerPid, srcType, coreRedirectSource)

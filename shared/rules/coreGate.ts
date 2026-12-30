@@ -10,7 +10,7 @@ import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card, isTokenCard } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
-import { activeConstraints, hasGlobalConstraint, soulCoreToTrashBlocked, timedBattleContents, timedContentsOn } from "./constraints"
+import { activeConstraints, hasGlobalConstraint, soulCoreToTrashBlocked, timedBattleContents, timedContentsFor, timedContentsOn } from "./constraints"
 import { entryActive } from "./effectStop"
 import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores, KEYWORDS } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
@@ -180,6 +180,12 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
     }
     const targetIsNexus = board.players[ownerPid].field.nexuses.some((n) => n.instanceId === target.instanceId)
     const targetIsGrandwalker = board.players[ownerPid].field.grandwalkers.some((n) => n.instanceId === target.instanceId)
+    for (const c of timedContentsFor(board, ownerPid)) {
+        if (c.type !== "coresProtected" || !("scope" in c) || c.scope !== "allField") continue
+        if (targetIsGrandwalker) continue
+        if (targetIsNexus && !c.includeNexuses) continue
+        see(c)
+    }
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, sourcePid)) {
             const level = currentLevel(inst).level
