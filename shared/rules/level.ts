@@ -298,6 +298,13 @@ export function instEffectsSuppressed(inst: CardInstance): boolean {
     return inst.effectsDisabledContinuous === true || inst.timedEffectsDisabled === true || inst.negatedDuringAction === true || inst.asSpiritThisTurn !== undefined
 }
 
+// 「この効果は無効にされない」（unnegatable: true）は効果無効化に対してだけ残る。
+// 変身（asSpiritThisTurn）は無効化ではないので残さない（P16-16-1・CB12-028 Q23822）
+export function effectSurvivesSuppression(inst: CardInstance, effect: { unnegatable?: true }): boolean {
+    if (!instEffectsSuppressed(inst)) return true
+    return inst.asSpiritThisTurn === undefined && effect.unnegatable === true
+}
+
 // この個体が「誘発・起動・Uトリガーだけを発揮しない」状態か（TimedContent effectsDisabled の exceptContinuous：BS28-082）。
 // 継続効果・キーワードは止めない。読むのは entryActive・fireTrigger・uTrigger・fieldEventTriggers だけ
 // （effectSources／keywordState は読まない＝継続効果の発生源としては残る）
