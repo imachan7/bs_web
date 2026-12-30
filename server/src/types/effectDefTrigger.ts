@@ -308,7 +308,7 @@ export type EffectDefTrigger =
           optional?: true // 「〜できる」＝任意
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurn で貸したもの）からのみ有効
           selfMode?: "source" // self に勝利スピリットでなく発生源インスタンス（ネクサス）を渡す
-          condition?: { ownFieldOnlyColor: Color; spiritsOnly?: true } | { count: AuraCounter; atLeast: number } // 勝者側（発生源の持ち主）の条件。判定は battleWonConditionMet（G34-2。AuraCounter の数え方は checkAuraCondition と共用）
+          condition?: { ownFieldOnlyColor: Color; spiritsOnly?: true } | { count: AuraCounter; atLeast: number } // 勝者側（発生源の持ち主）の条件
           uniqueByName?: true // 「この効果は重複しない」（BS21_PLAN §2 の3）：同じ持ち主の同名の発生源の同じ効果idが1つの出来事で複数誘発しても、集めた候補の段階で2つ目以降を除く
           perRenjinDestroyedSpirit?: true // 【連刃】でBPを比べ破壊した相手スピリット1体につき action を解決する（BS31-X01-3）。相打ちでも発揮し（Q5330）、通常の「だけを破壊したとき」の収集（fireBattleWonTriggers）では集めず、破壊待機の列で DestroyContext.renjinDestroyed から集める
           perBattleOpponentLeft?: true // 指定アタックで成立したバトル相手がバトル中に消滅/破壊された1体につき action を解決する（BS34-X01-e4）。通常の fireBattleWonTriggers では集めず、BattleState.battleOpponentLeftTrigger 経由で消滅/破壊待機の列から集める

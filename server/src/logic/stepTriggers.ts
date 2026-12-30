@@ -21,7 +21,6 @@ import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { moveCardCandidates } from "./actions/moveCardsCandidates"
 import { activationPrompt, confirmPromptIfOptional, isStillOnField } from "./triggers"
 import { stepConditionMet } from "../../../shared/rules/stepCondition"
-import { checkAuraCondition } from "../../../shared/rules/bp"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { offerKourinStepStart } from "./keywords/kourin"
 import { countTrashCards } from "../../../shared/rules/cardPick"
@@ -40,9 +39,7 @@ import { opponentEndStepHandKourinItems } from "./summonOnOpponentAction"
 // turn:"own" 指定時は winnerPid が turnPlayer のときのみ、vanillaWinnerOnly 指定時は
 // 勝利したスピリットがバニラのときのみ発火する。
 // 勝敗が決着したら（state.winner が立ったら）残りは打ち切る。
-// battleWon の condition（勝者側の場の数え方）。BS15-066（ownFieldOnlyColor）と BSC34-009（自分の神話ブレイヴ）の両方をここで判定する。
-// matchesBattleWinnerCondition を通らない経路は無い（通常・【連刃】・指定アタック相手の消滅・onBattleOpponentLeft）ので、ここ1か所で読む
-export function battleWonConditionMet(
+function battleWonConditionMet(
     state: GameState,
     winnerPid: PlayerId,
     sourceInst: CardInstance,

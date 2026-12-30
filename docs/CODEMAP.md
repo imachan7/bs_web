@@ -3741,7 +3741,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/stepTriggers.ts
 
-- `battleWonConditionMet`（fn）：バトルの勝者側プレイヤーのフィールド（ネクサス＋スピリット）を走査し、
 - `matchesBattleWinnerCondition`（fn）：battleWon の勝者側の絞り込み条件（winner* ほか）。
 - `fireBattleWonTriggers`（fn）
 - `STEP_LABELS`（const）：ステップ誘発のログに出すステップ名。「どのステップの効果として発動したか」を示す
