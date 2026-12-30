@@ -8,7 +8,7 @@ import type { ActionHandler } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
-import { activeConstraints, bravesOf, currentLevel, effectActiveAtLevel, hostAvailableImajinSlots, hostsOf, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchingImajinSlots, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
+import { activeConstraints, cantCombineWithBrave, bravesOf, currentLevel, effectActiveAtLevel, hostAvailableImajinSlots, hostsOf, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchingImajinSlots, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
 import { detachImajinOneSideByEffect, flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, canCombineBraveCount, combineLimitFor, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { isCombineBanned } from "../../../../shared/rules/combineBan"
@@ -231,10 +231,10 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
         const remaining = action.remaining ?? action.count ?? 1
         if (remaining <= 0) return
         const bravesForHost = (): CardInstance[] => {
-            if (activeConstraints(state, owner, host).some((c) => c.type === "cantCombine")) return []
             const attached = new Set((host.braveRefs ?? []).map((r) => r.instanceId))
             return combineOwnBraveCandidates(state, owner, action).filter(
                 (b) =>
+                    !cantCombineWithBrave(state, owner, host, b.cardId) &&
                     b.instanceId !== host.instanceId &&
                     !attached.has(b.instanceId) &&
                     canCombineBraveCount(state, owner, host, b.cardId) &&
@@ -929,10 +929,7 @@ const swapCombinedHostHandler: ActionHandler<"swapCombinedHost"> = (ctx, action)
         log(state, `${sourceName}：交換する対象のスピリットが場にいなかった。`)
         return
     }
-    if (activeConstraints(state, owner, self).some((c) => c.type === "cantCombine")) {
-        log(state, `${sourceName}：このスピリットは合体できないため交換できなかった。`)
-        return
-    }
+    // cantCombine はブレイヴごとに見る（onlySagaBrave は神話ブレイヴだけ通す）ので、ここでは一括で止めない
     const canTakeHostBraves = (host: CardInstance): boolean => {
         const refs = host.braveRefs ?? []
         if (refs.length === 0) return false
@@ -942,6 +939,7 @@ const swapCombinedHostHandler: ActionHandler<"swapCombinedHost"> = (ctx, action)
         for (const ref of refs) {
             const brave = player.field.combinedBraves.find((b) => b.instanceId === ref.instanceId)
             if (!brave) return false
+            if (cantCombineWithBrave(state, owner, self, brave.cardId)) return false
             if (!canCombineBraveCount(state, owner, self, brave.cardId)) return false
             if (isImajinBrave(brave.cardId)) {
                 if (ref.slot !== "left" && ref.slot !== "right") return false
@@ -1021,7 +1019,6 @@ export function applyFollowBraveOnKeywordSummon(
     summonedBy: string,
 ): void {
     const player = state.players[owner]
-    if (activeConstraints(state, owner, inst).some((c) => c.type === "cantCombine")) return
     for (const oldHost of battlers(player)) {
         if (oldHost.instanceId === inst.instanceId) continue
         if (oldHost.waiting?.kind !== "return") continue
@@ -1037,6 +1034,7 @@ export function applyFollowBraveOnKeywordSummon(
                     entryActive(state, owner, brave, e, currentLevel(brave).level, oldHost),
             )
             if (!followEffect || followEffect.kind !== "followBraveOnKeywordSummon") continue
+            if (cantCombineWithBrave(state, owner, inst, brave.cardId)) continue
             if (isCombineBanned(state, owner, inst, brave.cardId)) continue
             if ((inst.braveRefs ?? []).length >= combineLimitFor(state, owner, inst)) continue
             if (!canCombineBraveCount(state, owner, inst, brave.cardId)) continue

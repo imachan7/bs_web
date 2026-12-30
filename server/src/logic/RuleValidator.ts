@@ -1,5 +1,6 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { nexusSourceCard, type SetNexusSource } from "./nexusSource"
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shared/rules/activation"
 import { attackingIds, battleSides, isAttacking } from "../../../shared/rules/battleSides"
@@ -52,7 +53,7 @@ import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
 import { boardResistanceAgainst, timedAllFlashLocked, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
-import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
+import { cantCombineWithBrave, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 
 import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, onceNameKey, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
@@ -232,7 +233,7 @@ export function validateSummon(
         if (host === undefined) return "合体先のスピリットが自分のフィールドにいません"
         if (getCard(host.cardId).type === "brave") return "スピリット状態のブレイヴにはブレイヴを合体できません"
         if (!canCombineBraveCount(state, pid, host, cardId)) return "そのスピリットには既にブレイヴが合体しています"
-        if (activeConstraints(state, pid, host).some((c) => c.type === "cantCombine")) return "そのスピリットは合体できません"
+        if (cantCombineWithBrave(state, pid, host, cardId)) return "そのスピリットは合体できません"
         if (isCombineBanned(state, pid, host, cardId, undefined, fromTegamoto !== true)) return "効果により、合体できません"
         const condOk = isImajinBrave(cardId)
             ? matchingImajinSlots(state, pid, host, cardId, hostAvailableImajinSlots(host)).length > 0
@@ -689,7 +690,7 @@ export function validateSummonLevel(card: CardData, level?: number): string | nu
 export function validateSetNexus(
     state: GameState,
     pid: PlayerId,
-    handIndex: number,
+    source: SetNexusSource,
     paySources?: PaySource[],
     level?: number,
     millPay?: number,
@@ -701,13 +702,10 @@ export function validateSetNexus(
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
     const player = state.players[pid]
-    const cardId = player.hand[handIndex]
-    if (cardId === undefined) return "手札にカードがありません"
+    const found = nexusSourceCard(state, pid, source)
+    if ("error" in found) return found.error
+    const cardId = found.cardId
     const card = getCard(cardId)
-    const bannedNexus = handCardBanned(state, pid, cardId)
-    if (bannedNexus) return bannedNexus
-    const onlyByNexus = onlyUsableDenial(state, pid, cardId)
-    if (onlyByNexus) return onlyByNexus
     if (card.type !== "nexus") return "ネクサスカードではありません"
 
     const cost = effectiveCost(state, pid, card)
@@ -754,9 +752,11 @@ export function validateSetNexus(
         const label = millPaid > 0 ? "置くコア" : "コスト+置くコア"
         return payError === "コアが足りません" ? `コアが足りません（${label}で${costNeed + maintain}個必要）` : payError
     }
-    const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-    const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField))
-    if (handTaxErr) return handTaxErr
+    if (source.from === "hand") {
+        const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
+        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField))
+        if (handTaxErr) return handTaxErr
+    }
     return null
 }
 

@@ -40,7 +40,7 @@ export type ActivatedCondition =
 
 // flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
 // count と atLeast は組で必須にし、Board で数えられるカウンタだけを許す（F12・BSC28-X05-1）
-export type FlashSummonCounter = { side: "own" | "opponent" | "any"; spirits: ResolvedTargetFilter } // side＝どちらの場を数えるか（own＝自分の場だけ、opponent＝相手の場だけ・F51-33 BS51-074、any＝自分と相手の両方の場・BSC26-042）
+export type FlashSummonCounter = { side: "own" | "opponent" | "any"; spirits: ResolvedTargetFilter } | { ownTrashCards: CardPick } // side＝どちらの場を数えるか（own＝自分の場だけ、opponent＝相手の場だけ・F51-33 BS51-074、any＝自分と相手の両方の場・BSC26-042）。ownTrashCards＝自分のトラッシュの pick に合うカードの枚数（既存の count/atLeast 形。BS50-013「トラッシュに系統：「地竜」を持つカードが3枚以上」）
 
 export type FlashSummonCondition = {
     ownLifeLostThisTurn?: true

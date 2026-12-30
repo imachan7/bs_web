@@ -109,7 +109,7 @@ console.log("=== 3. 本人にだけ返す欄は、観戦者にはどちらの分
     for (const bottom of SEATS) {
         const v = viewFor(s, spectator(["p1", "p2"], bottom))
         assert(v.spectating === true && v.you === bottom, `spectating が立ち、you は下側（${bottom}）`)
-        for (const key of ["endTurnBlockedReason", "handUseDenials", "summonConditionRequiresSoulCore", "trashSummonable", "costSpendable", "costRemovalAllowed"] as const) {
+        for (const key of ["endTurnBlockedReason", "handUseDenials", "summonConditionRequiresSoulCore", "trashSummonable", "trashDeployable", "costSpendable", "costRemovalAllowed"] as const) {
             assert(v[key] === undefined, `GameView の ${key} が無い（下側 ${bottom}）`)
         }
         for (const pid of SEATS) {
