@@ -1,4 +1,5 @@
 // 両陣営を対象にするマジックの対象の付け替え
+import type { UseFrom } from "../../../../shared/rules/handCardTax"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardData, CardInstance, CardType, MagicEntryDef, PendingChoice, EffectAction, GameState, PlayerId } from "../../type"
@@ -113,6 +114,7 @@ export function askBothSidesRedirect(
     paidWithSoulCore?: boolean,
     magicEntries?: MagicEntryDef[],
     soulCoreTrashed?: boolean,
+    taxFrom?: UseFrom,
 ): boolean {
     delete state.magicSideDecision
     if (!state.interactiveTargets) return false
@@ -144,6 +146,7 @@ export function askBothSidesRedirect(
             ...(hitCardId !== undefined ? { hitCardId } : {}),
             ...(isUse ? { isUse: true as const } : {}),
             ...(magicEntries !== undefined ? { magicEntries } : {}),
+            ...(taxFrom !== undefined ? { taxFrom } : {}),
         },
         action: { type: "noop" },
         selfInstanceId: found.inst.instanceId,
@@ -181,5 +184,5 @@ export function applyMagicSideChoice(
         const name = source ? getCard(source.cardId).name : "効果"
         log(state, `${name}：${getCard(info.cardId).name}の効果の対象を変更しなかった。`)
     }
-    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
+    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.taxFrom?.zone === "hand", info.taxFrom)
 }

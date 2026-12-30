@@ -1508,6 +1508,7 @@ export type EffectDefContinuous =
           heading?: "attack" // 『このスピリットのアタック時』：発生源（合体中はホスト）がアタックしている間だけ有効
           condition?: AuraCondition // 発生源が有効になる盤面条件（BS35-X02-1：自分の合体スピリットがアタックしている間）
           blocksUse?: true // 払えなければ使用自体を禁止し、使用宣言後は任意に断れない（BS35-X02-1・BS42-077-2）
+          alsoTegamoto?: true // on:"handCard" と併用。手元（表向き・裏向き）から使うカードにも掛ける（BS50-080。耐性は tegamotoImmuneFor で見る）
       }
     | {
           id: string

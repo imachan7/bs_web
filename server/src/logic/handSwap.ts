@@ -4,6 +4,7 @@
 // 合体ブレイヴ（異魔神含む）・受けていた期間つき効果・バトル参加を引き継ぐ（Q5846〜Q5851・Q1137）。
 // 煌臨元カードも元のスピリットと一緒に手札に戻す（Q1138）。
 // 入れ替え後のコア不足による消滅・合体条件喪失による分離は handleAction 末尾の settleRuleProcessing が担う。
+import { FROM_HAND } from "../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../shared/coverage"
 import { matchesPick } from "../../../shared/rules/cardPick"
 import { canSwapWithFieldSpirit, handSwapCheck, swapWithHandCheck, type HandSwapEffect, type SwapWithHandEffect } from "../../../shared/rules/handSwap"
@@ -204,9 +205,9 @@ export function doHandSwapWithField(
 ): string | null {
     const checked = handSwapCheck(state, pid, handIndex, effectId, targetInstanceId)
     if (typeof checked === "string") return checked
-    const handTaxErr = handCardUseTaxDenial(state, pid, 0)
+    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND)
     if (handTaxErr) return handTaxErr
-    payHandCardUseTax(state, pid)
+    payHandCardUseTax(state, pid, FROM_HAND)
 
     const player = state.players[pid]
     const cardId = player.hand[handIndex]!

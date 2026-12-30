@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { FROM_HAND, tegamotoUseFrom } from "../../../shared/rules/handCardTax"
 import { reviveConfirmSource } from "./revivePrompt"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { battleSides, isAttacking } from "../../../shared/rules/battleSides"
@@ -561,7 +562,7 @@ function doBattleSwapSummon(
     returnSpiritToHand(state, pid, substitute)
     const maintain = summonMinCores(state, pid, card)
     payVoidToll(state, pid, card, undefined)
-    payHandCardUseTax(state, pid)
+    payHandCardUseTax(state, pid, FROM_HAND)
     const placedFromField = payCost(state, pid, cost, paySources, maintain)
     player.reserve -= maintain - placedFromField
     player.hand.splice(handIndex, 1)
@@ -679,6 +680,7 @@ export function doSummon(
     if (cardId === undefined) return "手札にカードがありません"
     const card = getCard(cardId)
     const summonFrom = fromTegamoto === true ? "tegamoto" : "hand"
+    const summonUseFrom = tegamotoSource?.faceDown === true ? tegamotoUseFrom(true, cardId) : fromTegamoto === true ? tegamotoUseFrom(false, cardId) : FROM_HAND
     // SD36-005：疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
     if (resumeAction !== undefined && substituteInstanceId === undefined && preludeResolution === undefined) {
         if (askSummonConditionExhaustPick(state, pid, card, summonFrom, resumeAction)) return null
@@ -908,7 +910,7 @@ export function doSummon(
             ? mode.effectId
             : undefined
     payVoidToll(state, pid, card, undefined)
-    payHandCardUseTax(state, pid)
+    payHandCardUseTax(state, pid, summonUseFrom)
     // 破壊（payOff）は召喚コストの支払いより先（2026-11-08 ユーザー確認）。戻ったコアは支払い元に使えるので、
     // 破壊する個体を指していた支払い元はリザーブ払いに読み替える（リザーブ払いは不足分の残りとして払われる）
     if (payOff !== undefined) {
@@ -1003,7 +1005,7 @@ export type ResshinsokuInfo = { handIndex: number; cardId: string; remaining: nu
 export function doResshinsokuSummon(state: GameState, pid: PlayerId, handIndex: number): string | null {
     const error = validateResshinsokuSummon(state, pid, handIndex)
     if (error) return error
-    payHandCardUseTax(state, pid)
+    payHandCardUseTax(state, pid, FROM_HAND)
     const player = state.players[pid]
     const cardId = player.hand[handIndex]!
     // 案B-inside: trashCoresには[ソウルコア]が含まれる。トラッシュを空にするときは

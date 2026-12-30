@@ -22,7 +22,7 @@ import {
     summonSurcharge,
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
-import { handCardUseTax, handCardUseTaxDenial } from "./handCardTax"
+import { FROM_HAND, handCardUseTax, handCardUseTaxDenial, tegamotoUseFrom, type UseFrom } from "./handCardTax"
 import { oncePerTurnByNameDenial } from "./magicUse"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
@@ -703,39 +703,43 @@ export function handUsageOptions(
         }
     }
 
-    // 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）。
-    // 召喚・配置・マジック・【アクセル】・【チェンジ】・《煌臨》・手札効果のすべてに1か所で共通判定を掛ける
-    const { total: handTax } = handCardUseTax(board, pid)
-    if (handTax > 0) {
-        for (const opt of options) {
-            if (opt.denial !== null || (!opt.usable && !opt.usableField)) continue
-            // 【チェンジ】のコストを相手のリザーブから払えるぶん（CB08）は、自分の負担に数えない
-            const oppPay = opt.label === "チェンジ" ? Math.min(opt.need, changeOppReservePayAllowance(board, pid, card(cardId))) : 0
-            const extraReserveUsed =
-                opt.kind === "kourin" &&
-                opt.action.payLifeToVoid !== true &&
-                opt.action.payTargetCore !== true &&
-                player.soulCore?.zone === "reserve"
-                    ? 1
-                    : Math.max(0, opt.minNeed - oppPay - fieldCores)
-            const taxDenial = handCardUseTaxDenial(board, pid, extraReserveUsed)
-            if (taxDenial !== null) {
-                opt.denial = taxDenial
-                opt.usable = false
-                opt.usableField = false
-            } else {
-                const needWithTax = opt.need - oppPay + handTax
-                opt.usable = reserve >= needWithTax
-                opt.usableField = !opt.usable && reserve - extraReserveUsed >= handTax && reserve + fieldCores >= needWithTax
-            }
-        }
-    }
-
+    applyHandCardUseTax(board, pid, cardId, options, fieldCores, FROM_HAND)
     return options
 }
 
 // 手元のカードで今できる使い方の一覧を返す（手元パネルの光り・クリック選択・サーバー受付で共有）。
 // 手札専用の制約・使い方（handCardBanned・handActivated・handBurstEffect・battleSwapSummon・altSummonFromHand・烈神速）は呼ばない
+// 手札・手元のカードの使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）を、使い方の一覧の各選択肢に掛ける。
+// 手札と手元（表向き・裏向き）で同じ判定を通す（from で場所を渡す）
+function applyHandCardUseTax(board: Board, pid: PlayerId, cardId: string, options: HandUsageOption[], fieldCores: number, from: UseFrom): void {
+    const player = board.players[pid]
+    const reserve = player.reserve
+    const { total: handTax } = handCardUseTax(board, pid, from)
+    if (handTax <= 0) return
+    for (const opt of options) {
+        if (opt.denial !== null || (!opt.usable && !opt.usableField)) continue
+        // 【チェンジ】のコストを相手のリザーブから払えるぶん（CB08）は、自分の負担に数えない
+        const oppPay = opt.label === "チェンジ" ? Math.min(opt.need, changeOppReservePayAllowance(board, pid, card(cardId))) : 0
+        const extraReserveUsed =
+            opt.kind === "kourin" &&
+            opt.action.payLifeToVoid !== true &&
+            opt.action.payTargetCore !== true &&
+            player.soulCore?.zone === "reserve"
+                ? 1
+                : Math.max(0, opt.minNeed - oppPay - fieldCores)
+        const taxDenial = handCardUseTaxDenial(board, pid, extraReserveUsed, from)
+        if (taxDenial !== null) {
+            opt.denial = taxDenial
+            opt.usable = false
+            opt.usableField = false
+        } else {
+            const needWithTax = opt.need - oppPay + handTax
+            opt.usable = reserve >= needWithTax
+            opt.usableField = !opt.usable && reserve - extraReserveUsed >= handTax && reserve + fieldCores >= needWithTax
+        }
+    }
+}
+
 export function tegamotoUsageOptions(
     board: Board,
     pid: PlayerId,
@@ -866,6 +870,7 @@ export function tegamotoUsageOptions(
         })
     }
 
+    applyHandCardUseTax(board, pid, cardId, options, fieldCores, tegamotoUseFrom(false, cardId))
     return options
 }
 
@@ -905,6 +910,7 @@ export function tegamotoFaceDownUsageOptions(
         )
     }
 
+    applyHandCardUseTax(board, pid, cardId, options, fieldCores, tegamotoUseFrom(true, cardId))
     return options
 }
 

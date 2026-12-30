@@ -1,6 +1,7 @@
 // 手札にあるカードが自分のスピリットの宣言をきっかけにそのスピリットと非召喚入れ替えを行う処理（kind:"handSwapOnEvent"・F5054-4【換装】）。
 // 入れ替え本体は handSwap.ts の swapCardWithFieldSpirit、入れ替え可否は shared/rules/handSwap.ts の canSwapWithFieldSpirit をそのまま共用する。
 // 【換装】はプレイヤーごとにターン1回（Q1220）。SD52-001-2（setKeywordTurnLimit）でこのターンの上限を2回に広げられる（Q17129・Q17130）。
+import { FROM_HAND } from "../../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../../shared/coverage"
 import { KEYWORD_REGISTRY } from "../../../../shared/keywords"
 import { handCardBanned, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
@@ -71,7 +72,7 @@ function handSwapOnEventCandidates(
     target: CardInstance,
     event: HandSwapOnEventType,
 ): HandSwapOnEventCandidate[] {
-    if (handCardUseTaxDenial(state, pid, 0) !== null) return []
+    if (handCardUseTaxDenial(state, pid, 0, FROM_HAND) !== null) return []
     const out: HandSwapOnEventCandidate[] = []
     const seen = new Set<string>()
     for (const cardId of state.players[pid].hand) {
@@ -127,8 +128,8 @@ function applyHandSwapOnEvent(
     const player = state.players[pid]
     const handIndex = player.hand.indexOf(cardId)
     if (handIndex === -1) return
-    if (handCardUseTaxDenial(state, pid, 0) !== null) return
-    payHandCardUseTax(state, pid)
+    if (handCardUseTaxDenial(state, pid, 0, FROM_HAND) !== null) return
+    payHandCardUseTax(state, pid, FROM_HAND)
     noteCoverage(effect, "handSwapOnEvent")
 
     player.hand.splice(handIndex, 1)

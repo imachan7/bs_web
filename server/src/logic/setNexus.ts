@@ -1,4 +1,5 @@
 // ネクサスの通常配置（メインステップの「ネクサスの配置」。手札・トラッシュ共通）。効果による配置は actions の deployNexus。
+import { FROM_HAND } from "../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../shared/coverage"
 import { placeNexusOnField } from "./nexusZone"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
@@ -53,7 +54,7 @@ export function doSetNexus(
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
     player.reserve -= maintain - placedFromField - (placeSoulOnNexus && !soulFromFieldToMaintainNexus ? 1 : 0)
     if (source.from === "hand") {
-        payHandCardUseTax(state, pid)
+        payHandCardUseTax(state, pid, FROM_HAND)
         player.hand.splice(source.index, 1)
         queueHandReduced(state, pid, 1)
     } else {
