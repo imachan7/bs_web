@@ -157,7 +157,7 @@ export function grandwalkerSkillCost(
             if (e.name !== undefined && !cardNameIs(self, e.name)) continue
             if (e.colors !== undefined && !e.colors.some((c) => instColors(self).includes(c))) continue
             if (e.hostOnly && !hostsOf(board.players[pid], src).some((h) => h.instanceId === self.instanceId)) continue
-            if (e.condition !== undefined && !checkAuraCondition(board, pid, e.condition, e.hostOnly ? self : src)) continue
+            if (e.condition !== undefined && !checkAuraCondition(board, pid, e.condition, src)) continue
             if (e.phaseTurn !== undefined) {
                 if (board.phase !== e.phaseTurn.phase) continue
                 if (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
