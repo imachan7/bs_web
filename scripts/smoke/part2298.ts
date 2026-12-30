@@ -118,15 +118,15 @@ console.log("=== 1. 部品A：手元のカードにも掛かる使用税（BS50-
     s.players.p2.tegamotoFaceDown = [CHIRYU]
     s.players.p2.hand = [CHIRYU]
     attackWith(s, atk)
-    assert(handCardUseTax(s, "p2", tegamotoUseFrom(false, CHIRYU)).total === 1, "1a: 手元（表向き）の使用に1コストの税が掛かる")
-    assert(handCardUseTax(s, "p2", tegamotoUseFrom(true, CHIRYU)).total === 1, "1a: 手元（裏向き）の使用にも税が掛かる")
-    assert(handCardUseTax(s, "p2", FROM_HAND).total === 1, "1a: 手札の使用にも税が掛かる（今までどおり）")
+    assert(handCardUseTax(s, "p2", tegamotoUseFrom(false, CHIRYU), "normal").total === 1, "1a: 手元（表向き）の使用に1コストの税が掛かる")
+    assert(handCardUseTax(s, "p2", tegamotoUseFrom(true, CHIRYU), "normal").total === 1, "1a: 手元（裏向き）の使用にも税が掛かる")
+    assert(handCardUseTax(s, "p2", FROM_HAND, "normal").total === 1, "1a: 手札の使用にも税が掛かる（今までどおり）")
     // 税を払えるかの判定（手元の召喚・マジックが断る判定と同じ関数）。自分のターンでないため画面の一覧は見ない（下の注）
-    assert(handCardUseTaxDenial(s, "p2", 1, tegamotoUseFrom(false, CHIRYU))?.includes("リザーブ") === true, "1a: 手元の使用は、コスト1を払うとリザーブが税に足りないので断る")
-    assert(handCardUseTaxDenial(s, "p2", 1, FROM_HAND)?.includes("リザーブ") === true, "1a: 手札の使用も同じく断る")
+    assert(handCardUseTaxDenial(s, "p2", 1, tegamotoUseFrom(false, CHIRYU), "normal", 1)?.includes("リザーブ") === true, "1a: 手元の使用は、コスト1を払うとリザーブが税に足りないので断る")
+    assert(handCardUseTaxDenial(s, "p2", 1, FROM_HAND, "normal", 1)?.includes("リザーブ") === true, "1a: 手札の使用も同じく断る")
     // 1b. 動かない：手元の税の判定は手札が効果を受けるかと別。リザーブが2あれば払える
     s.players.p2.reserve = 2
-    assert(handCardUseTaxDenial(s, "p2", 1, tegamotoUseFrom(false, CHIRYU)) === null, "1b: リザーブ2なら手元の使用は断らない")
+    assert(handCardUseTaxDenial(s, "p2", 1, tegamotoUseFrom(false, CHIRYU), "normal", 1) === null, "1b: リザーブ2なら手元の使用は断らない")
 }
 {
     // 1c. 動かない：造兵以外のスピリットがアタック中
@@ -136,7 +136,7 @@ console.log("=== 1. 部品A：手元のカードにも掛かる使用税（BS50-
     const atk = putSpirit(s, "p1", CHIRYU, 1)
     s.players.p2.tegamoto = [CHIRYU]
     attackWith(s, atk)
-    assert(handCardUseTax(s, "p2", tegamotoUseFrom(false, CHIRYU)).total === 0, "1c: 造兵以外のアタック中は手元に税が掛からない")
+    assert(handCardUseTax(s, "p2", tegamotoUseFrom(false, CHIRYU), "normal").total === 0, "1c: 造兵以外のアタック中は手元に税が掛からない")
 }
 {
     // 1d. 動かない：アタックしていない（造兵がいるだけ）
@@ -145,7 +145,7 @@ console.log("=== 1. 部品A：手元のカードにも掛かる使用税（BS50-
     attachBrave(s, "p1", gw, BRAVE_A)
     putSpirit(s, "p1", ZOUHEI, 1)
     s.players.p2.tegamoto = [CHIRYU]
-    assert(handCardUseTax(s, "p2", tegamotoUseFrom(false, CHIRYU)).total === 0, "1d: 自分のアタックステップでなければ掛からない")
+    assert(handCardUseTax(s, "p2", tegamotoUseFrom(false, CHIRYU), "normal").total === 0, "1d: 自分のアタックステップでなければ掛からない")
 }
 {
     // 1e. 手札が相手の効果を受けないとき：手札は掛からず、手元には掛かる
@@ -157,8 +157,8 @@ console.log("=== 1. 部品A：手元のカードにも掛かる使用税（BS50-
     s.players.p2.tegamoto = [CHIRYU]
     s.players.p2.hand = [CHIRYU]
     attackWith(s, atk)
-    assert(handCardUseTax(s, "p2", FROM_HAND).total === 0, "1e: 手札は効果を受けないので手札のカードに税は掛からない")
-    assert(handCardUseTax(s, "p2", tegamotoUseFrom(false, CHIRYU)).total === 1, "1e: 手元には掛かる（手札耐性は手元に効かない）")
+    assert(handCardUseTax(s, "p2", FROM_HAND, "normal").total === 0, "1e: 手札は効果を受けないので手札のカードに税は掛からない")
+    assert(handCardUseTax(s, "p2", tegamotoUseFrom(false, CHIRYU), "normal").total === 1, "1e: 手元には掛かる（手札耐性は手元に効かない）")
 }
 {
     // 1f. 既存の PB18-U06 系（alsoTegamoto の無い税）は手元に掛からない
@@ -167,8 +167,8 @@ console.log("=== 1. 部品A：手元のカードにも掛かる使用税（BS50-
     s.players.p2.tegamoto = [CHIRYU]
     s.players.p2.hand = [CHIRYU]
     attackWith(s, pb)
-    assert(handCardUseTax(s, "p2", FROM_HAND).total > 0, "1f: 既存の手札税は手札には掛かる")
-    assert(handCardUseTax(s, "p2", tegamotoUseFrom(false, CHIRYU)).total === 0, "1f: 既存の手札税（alsoTegamoto なし）は手元に掛からない")
+    assert(handCardUseTax(s, "p2", FROM_HAND, "normal").total > 0, "1f: 既存の手札税は手札には掛かる")
+    assert(handCardUseTax(s, "p2", tegamotoUseFrom(false, CHIRYU), "normal").total === 0, "1f: 既存の手札税（alsoTegamoto なし）は手元に掛からない")
 }
 
 {

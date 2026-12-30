@@ -159,9 +159,22 @@ export { resolveMagicEffects, MAGIC_REPEAT_OPTIONS, applyMagicRepeatChoice } fro
 // バーストの効果による、owner 側の召喚か（burstSummonOnly の判定。BS17-044）
 // 【フレンド】【増食】の解決の包み。もう1度（keywordRepeat。§4.2 D）が外側、
 // 解決完了の出来事（ownKeywordResolved。§4.2 F）が内側で、出来事は発揮1回ごとに起こる
+function wrapTenkaihouActivated(action: EffectAction, inst: CardInstance): EffectAction {
+    const notify: EffectAction = { type: "keywordActivatedInternal", keyword: "tenkaihou", source: structuredClone(inst), effectId: "" }
+    if (action.type === "sequence" && action.actions.length > 0 && action.actions[0]?.type === "takeGrandwalkerCores") {
+        const [first, ...rest] = action.actions
+        return {
+            type: "sequence",
+            actions: [first!, { type: "if", cond: { count: "lastGrandwalkerCores", atLeast: 1 }, then: notify }, ...rest],
+        }
+    }
+    return { type: "sequence", actions: [action, notify] }
+}
+
 function wrapKeywordResolution(state: GameState, owner: PlayerId, action: EffectAction, keyword: Keyword | undefined, inst: CardInstance): EffectAction {
     const withKw = wrapAikatsuOnstagePick(state, owner, stampMoveKourinOriginKeyword(action, keyword), keyword, inst)
-    const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(withKw, keyword, inst.instanceId) : withKw
+    const withTenkaihou = keyword === "tenkaihou" ? wrapTenkaihouActivated(withKw, inst) : withKw
+    const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(withTenkaihou, keyword, inst.instanceId) : withTenkaihou
     return isRepeatableKeyword(keyword) ? wrapKeywordAction(inner, keyword, inst) : inner
 }
 

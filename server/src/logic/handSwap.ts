@@ -205,9 +205,10 @@ export function doHandSwapWithField(
 ): string | null {
     const checked = handSwapCheck(state, pid, handIndex, effectId, targetInstanceId)
     if (typeof checked === "string") return checked
-    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND)
+    const swapUsage = getCard(state.players[pid].hand[handIndex]!).type === "spirit" ? "spiritEffect" : "normal"
+    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND, swapUsage, 0)
     if (handTaxErr) return handTaxErr
-    payHandCardUseTax(state, pid, FROM_HAND)
+    payHandCardUseTax(state, pid, FROM_HAND, swapUsage)
 
     const player = state.players[pid]
     const cardId = player.hand[handIndex]!

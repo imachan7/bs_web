@@ -61,12 +61,13 @@ export function validateUseHandAbility(
     // Q999：スピリットカードの【アクセル】はスピリットの効果。cardType を渡してマジック限定のフラッシュ制限は掛けない
     const timingError = handAbilityTimingError(state, pid, effect.timing, card.type, cardId)
     if (timingError) return timingError
+    const abilityTaxUsage = card.type === "spirit" ? "spiritEffect" : "normal"
     if ("discardSelf" in effect.cost) {
         if (!canDiscardHand(state, pid)) return "手札を破棄できません"
-        return zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0, FROM_HAND)
+        return zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0, FROM_HAND, abilityTaxUsage, 0)
     }
     if ("present" in effect.cost) {
-        return presentHandAbilityDenial(state, pid, cardId, effect) ?? (zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0, FROM_HAND))
+        return presentHandAbilityDenial(state, pid, cardId, effect) ?? (zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0, FROM_HAND, abilityTaxUsage, 0))
     }
     if ("pay" in effect.cost) {
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone, isChangeEntry(effect) ? "change" : "accel")
@@ -76,7 +77,9 @@ export function validateUseHandAbility(
             if (needsCostError) return needsCostError
             const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
             const accelFrom = zone === "trash" ? undefined : zone === "hand" ? FROM_HAND : tegamotoUseFrom(false, cardId)
-            return accelUseTaxDenial(state, pid, accelFrom) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", accelFrom, cost, paySources)
+            const fieldPaid = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
+            const zoneTaxErr = accelFrom !== undefined && card.type === "spirit" ? handCardUseTaxDenial(state, pid, Math.max(0, cost - fieldPaid), accelFrom, "spiritEffect", cost, { paySources, usesSoulCore: paySoulCoreFromReserve === true }) : null
+            return accelUseTaxDenial(state, pid, accelFrom) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", accelFrom, cost, paySources, undefined, paySoulCoreFromReserve) ?? zoneTaxErr
         }
         // 【チェンジ】は【アクセル】ではないので、アクセル限定の代価は掛からない（CB04 Q13063）。手札全体の使用税は掛かる（FP18-12）
         const oppErr = validateChangeOppReserve(state, pid, card, cost, oppReserveCores)
@@ -85,7 +88,7 @@ export function validateUseHandAbility(
         const payError = validatePaySources(state, pid, cost - oppPaid, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
         if (payError !== null || zone === "trash") return payError
         const fieldPaid = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
-        return handCardUseTaxDenial(state, pid, Math.max(0, cost - oppPaid - fieldPaid), zone === "hand" ? FROM_HAND : tegamotoUseFrom(false, cardId))
+        return handCardUseTaxDenial(state, pid, Math.max(0, cost - oppPaid - fieldPaid), zone === "hand" ? FROM_HAND : tegamotoUseFrom(false, cardId), abilityTaxUsage, Math.max(0, cost - oppPaid), { paySources, usesSoulCore: paySoulCoreFromReserve === true })
     }
     const exhaustive: never = effect.cost
     throw new Error(`未対応の handActivated cost: ${String(exhaustive)}`)
