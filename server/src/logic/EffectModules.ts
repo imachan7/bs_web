@@ -417,7 +417,7 @@ function destroyBpBonusEntryMatches(
             if (!ok) return false
         }
     }
-    if (!destroyBonusSourceColorOk(effect.sourceColor, sourceInst, sourceCardId ?? state.currentEffectSource?.cardId)) return false
+    if (!destroyBonusSourceColorOk(effect.sourceColor, effect.sourceOnlyColor, sourceInst, sourceCardId ?? state.currentEffectSource?.cardId)) return false
     if (effect.sourceScope === "self" && sourceInst?.instanceId !== source.instanceId) return false
     if (effect.sourceScope === "excludeSelf" && sourceInst?.instanceId === source.instanceId) return false
     const resolvedCid = sourceInst?.cardId ?? sourceCardId ?? state.currentEffectSource?.cardId

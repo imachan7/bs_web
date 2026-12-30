@@ -313,7 +313,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/braveExtraCombine.ts
 
 - `braveSlotsUsed`（fn）：追加枠を除いた、通常の合体数。上限との比較はこちらで行う
-- `uncountedBraves`（fn）：合体数に数えないブレイヴ（追加枠・hostName 型）
+- `uncountedBraves`（fn）：合体数に数えないブレイヴ（追加枠・hostName 型）。incomingCardId は合体の判定中の新しいブレイヴ（summon.ts の合体可否だけが渡す）
 - `extraCombineAllowed`（fn）：このブレイヴを、合体条件・数の両方を無視した追加の合体として受けられるホストか（requireHostBraveName 型のみ）
 - `extraCombineCountAllowed`（fn）：このブレイヴを、合体数の上限に関わらず追加で合体できるホストか（requireHostBraveName／requireHostBraveFamily／hostName／hostN…
 
@@ -1282,7 +1282,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `bothSidesPids`（fn）
 - `pickAnySideCandidates`（fn）
 - `findBattlerOnBoard`（fn）
-- `destroyBonusSourceColorOk`（fn）：destroyBpThresholdBonus.sourceColor の判定（サーバー・画面の3か所が共用）。
+- `destroyBonusSourceColorOk`（fn）：destroyBpThresholdBonus.sourceColor / sourceOnlyColor の判定（サーバー・画面の共用）。
 - `destroyBpThresholdBonusFor`（fn）
 - `destroyCostThresholdBonusFor`（fn）
 - `destroyBpIgnoresSuperArmor`（fn）
@@ -3629,6 +3629,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SoulCorePlacedCause`（型）：置かれた原因。effect のときは、その効果の持ち主・種別・発生源個体も引数で渡す
 - `moveSoulCoreWithTrigger`（fn）：ソウルコアを to へ移し、実際に置かれた（元の場所と違う）ときは soulCorePlaced を発火する。
 - `fireSoulCorePlaced`（fn）：置かれた出来事だけを発火する。【覚醒】のように、移動の後に通常コアの移動や
+
+## server/src/logic/state/braveSymbolByHost.ts
+
+- `zeroBraveSymbolByHost`（fn）
 
 ## server/src/logic/state/colorOverride.ts
 

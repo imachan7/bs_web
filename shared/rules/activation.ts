@@ -653,7 +653,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
                 if (e.nameContains !== undefined && !cardNameContains(source, e.nameContains)) continue
                 if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
-                if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
+                if (!destroyBonusSourceColorOk(e.sourceColor, e.sourceOnlyColor, source, undefined)) continue
                 if (e.sourceScope === "self" && s.instanceId !== source.instanceId) continue
                 if (e.sourceScope === "excludeSelf" && s.instanceId === source.instanceId) continue
                 if (
@@ -684,7 +684,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
                 if (e.cardName !== undefined && srcName !== e.cardName) continue
                 if (e.nameContains !== undefined && !cardNameContains(source, e.nameContains)) continue
                 if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
-                if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
+                if (!destroyBonusSourceColorOk(e.sourceColor, e.sourceOnlyColor, source, undefined)) continue
                 if (e.sourceScope === "self" && s.instanceId !== source.instanceId) continue
                 if (e.sourceScope === "excludeSelf" && s.instanceId === source.instanceId) continue
                 if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) : e.forUltimate ? srcKind === "ultimate" : srcKind === "spirit") {

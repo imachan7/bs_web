@@ -261,6 +261,7 @@ export type EffectDefCost =
               | { opponentFieldColorsAtLeast: number } // 相手フィールドの色の種類数がこれ以上
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]が指定の場所にある間だけ（#1553）
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（F25・BS35-083-2）
+              | { grandwalkers: GrandwalkerPick } // 創界神の条件。発生源が合体中のブレイヴなら合体先の創界神を self と見る（BS50-079）
               | { ownAttackerMatches: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットがアタックしている間だけ（F48-14・BS48-094）
       }
     | {
