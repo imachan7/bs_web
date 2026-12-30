@@ -74,8 +74,9 @@ export type GrandwalkerAction =
           movedSoFar?: Runtime<number>
           destSpiritId?: Runtime<string>
       } & (
-          | { to: "ownSpirit"; destFilter?: TargetFilter } // destFilter＝コアを置く自分のスピリットの絞り込み（FCB07-16・CB07-CP01/CP03）
-          | { to: Exclude<GrandwalkerCoreTo, "ownSpirit">; destFilter?: never }
+          | { to: "ownSpirit"; destFilter?: TargetFilter; kaihouVoid?: never } // destFilter＝コアを置く自分のスピリットの絞り込み（FCB07-16・CB07-CP01/CP03）
+          | { to: "void"; destFilter?: never; kaihouVoid?: "tenkaihou" | "yamikaihou" } // kaihouVoid は【界放】でボイドに置く数（ボイドに置く所だけ書ける）
+          | { to: Exclude<GrandwalkerCoreTo, "ownSpirit" | "void">; destFilter?: never; kaihouVoid?: never }
       ))
     | {
           type: "useGrandwalkerSkill"

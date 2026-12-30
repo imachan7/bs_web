@@ -1,6 +1,7 @@
 // 創界神ネクサスにコアを置く／取る処理（GRANDWALKER_PARTS.md §2.2）。
 // 増やす所は必ず addGrandwalkerCores（上限 coreLimit を守り、「ボイドからコアを増やした」誘発は出さない。Q609・Q610・Q623）、
 // 減らす所は必ず takeCoresFromGrandwalker の1か所に通す。
+import { withKaihouVoidCount } from "../../../../shared/rules/kaihou"
 import { grandwalkerCorePlacementBlocked, lifeLossAllowed } from "../../../../shared/rules/constraints"
 import { coreRemovalAllowed, normalCoresOn, normalTrashOf } from "../../../../shared/rules/coreGate"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
@@ -102,8 +103,9 @@ function pickAutoTakeTarget(state: GameState, cands: { pid: PlayerId; inst: Card
     )
 }
 
-const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx, action) => {
+const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx, rawAction) => {
     const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
+    const action = withKaihouVoidCount(state, owner, self, rawAction)
     const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state, m.pid, m.inst, action.to, owner, state.currentEffectSource)
     const matches = matchingGrandwalkers(state, owner, action.pick, self).filter((m) => takeableOf(m) > 0)
     if (matches.length === 0) {

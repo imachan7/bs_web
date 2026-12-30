@@ -1,0 +1,294 @@
+[
+  {
+    "cardId": "BS50-X01",
+    "name": "闇輝石六将 冥恐斬神ディノヴェンジ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "誕晶神",
+      "化神",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【闇界放：2】\nLv1･Lv2･Lv3『このスピリットのアタック時』\nBP合計12000まで相手のスピリット/アルティメットを好きなだけ破壊する。\nこの効果は【重装甲】/【超装甲】以外では防げない。\nその後、自分のフィールドとトラッシュが【赤のカード＆7枚以上】のとき、自分の赤の創界神ネクサスのコア2個をこのスピリットに置くことで、相手のライフのコア1個をボイドに置く。\nLv2･Lv3『お互いのアタックステップ』\n系統：「地竜」を持つ疲労状態のコスト6以上の自分のスピリットすべては、BP+5000され、相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS50-X01-e1",
+        "kind": "triggered",
+        "keyword": "yamikaihou",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "bp",
+                "amount": 12000
+              },
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "pierce": {
+                "stoppedOnlyBy": [
+                  "heavyArmor",
+                  "superArmor"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownCardsWithColor": {
+                    "zones": [
+                      "field",
+                      "trash"
+                    ],
+                    "color": "red"
+                  }
+                },
+                "atLeast": 7
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "pay",
+                    "confirmAtResolve": true,
+                    "cost": {
+                      "type": "takeGrandwalkerCores",
+                      "pick": {
+                        "side": "own",
+                        "color": "red"
+                      },
+                      "count": 2,
+                      "to": "self",
+                      "share": "spread"
+                    },
+                    "then": {
+                      "type": "lifeCrush",
+                      "count": 1,
+                      "dest": "void",
+                      "kaihouVoid": "yamikaihou"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-X01-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "地竜",
+            "cost": {
+              "min": 6
+            },
+            "rested": true,
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "amount": 5000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      },
+      {
+        "id": "BS50-X01-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "target": "ownAll",
+        "filter": {
+          "family": "地竜",
+          "cost": {
+            "min": 6
+          },
+          "rested": true,
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-068",
+    "name": "三ツ首恐竜ロマレオノアラガミ",
+    "type": "spirit",
+    "colors": [
+      "blue",
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "blue"
+    ],
+    "family": [
+      "天渡",
+      "地竜",
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手の創界神ネクサスのコア1個をボイドに置き、コスト4以下の相手のスピリット/アルティメット1体を破壊する。\n【連鎖：条件《赤シンボル》】\n(自分の赤シンボルがあるとき、下の効果を続けて発揮する)\n[赤]：自分はデッキから1枚ドローする。\nLv2･Lv3『自分のアタックステップ』\n自分のカード名：「恐龍武神ムラクモレックス」の【天界放】でボイドに置くコアの数を5個にする。",
+    "effects": [
+      {
+        "id": "BS50-068-e1",
+        "kind": "triggered",
+        "keyword": "rensa",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "opponent"
+              },
+              "count": 1,
+              "to": "void",
+              "share": "one"
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "cost": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-068-e2",
+        "kind": "kaihouVoidCount",
+        "levels": [
+          2,
+          3
+        ],
+        "cardName": "恐龍武神ムラクモレックス",
+        "keyword": "tenkaihou",
+        "count": 5,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  }
+]

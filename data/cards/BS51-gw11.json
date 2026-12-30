@@ -1,0 +1,104 @@
+[
+  {
+    "cardId": "BS51-004",
+    "name": "刃鎧竜ヤイバノスケリド",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードがトラッシュにある間、自分のカード名：「創界神アヌビス」か、系統：「地竜」を持つスピリットの「BP破壊効果」の上限を+1000する。\nさらに、自分のカード名：「闇輝石六将 冥恐斬神ディノヴェンジ」の【闇界放】でボイドに置くコアの数を2個までにする。\nLv1･Lv2･Lv3\n自分のカード名：「創界神アヌビス」か、系統：「地竜」を持つスピリットの「BP破壊効果」の上限を+1000する。",
+    "effects": [
+      {
+        "id": "BS51-004-e1",
+        "kind": "kaihouVoidCount",
+        "levels": null,
+        "whileInTrash": true,
+        "cardName": "闇輝石六将 冥恐斬神ディノヴェンジ",
+        "keyword": "yamikaihou",
+        "count": 2,
+        "upTo": true
+      },
+      {
+        "id": "BS51-004-e2",
+        "kind": "destroyBpThresholdBonus",
+        "levels": null,
+        "amount": 1000,
+        "whileInTrash": true,
+        "sourceTypes": [
+          "grandwalker"
+        ],
+        "cardName": "創界神アヌビス"
+      },
+      {
+        "id": "BS51-004-e3",
+        "kind": "destroyBpThresholdBonus",
+        "levels": null,
+        "amount": 1000,
+        "whileInTrash": true,
+        "sourceTypes": [
+          "spirit"
+        ],
+        "sourceFamily": "地竜"
+      },
+      {
+        "id": "BS51-004-e4",
+        "kind": "destroyBpThresholdBonus",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "amount": 1000,
+        "sourceTypes": [
+          "grandwalker"
+        ],
+        "cardName": "創界神アヌビス"
+      },
+      {
+        "id": "BS51-004-e5",
+        "kind": "destroyBpThresholdBonus",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "amount": 1000,
+        "sourceTypes": [
+          "spirit"
+        ],
+        "sourceFamily": "地竜"
+      }
+    ]
+  }
+]

@@ -924,6 +924,17 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "kaihouVoidCount" // 自分の、カード名が cardName のカードの【界放】（keyword）でボイドに置くコアの数を count にする。upTo なら0〜count個から持ち主が選ぶ（Q8026）。読み口は shared/rules/kaihou.ts
+          levels: number[] | null
+          cardName: string
+          keyword: "tenkaihou" | "yamikaihou"
+          count: number
+          upTo?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          whileInTrash?: true
+      }
+    | {
+          id: string
           kind: "destroyBpThresholdBonus" // ブレイヴ自身・ネクサスの効果には効かない（Q22378〜Q22382）
           levels: number[] | null
           whileCombined?: WhileCombined // 【合体中】効果用（F5054-18・SD53-011-3）

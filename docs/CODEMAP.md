@@ -733,6 +733,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `immunityGrantConditionMet`（fn）
 
+## shared/rules/kaihou.ts
+
+- `withKaihouVoidCount`（fn）
+
 ## shared/rules/keywordState.ts
 
 - `hostKindOf`（fn）：個体の種別（hostKinds 判定。創界神ネクサスは field.grandwalkers、アルティメットは field.ultimates にいる個体）
@@ -1258,7 +1262,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownFieldSymbolsOnly`（fn）：自分のフィールドにあるシンボルすべてが allowed（色・極・神）だけか（BS46-058-2：「黄/神シンボルしかなければ」）。
 - `ownTrashOnlySymbolColor`（fn）：自分のトラッシュにあるカードに印刷されたシンボルが指定色だけか（Q6662：他色シンボル・究極シンボルが
 - `countTrashColorSymbols`（fn）：自分のトラッシュにあるカードに印刷された指定色シンボルの総数（Q6662）
+- `ownZoneCardColors`（fn）：指定した自分の領域（field / tegamoto / trash）のカードについて、1枚ごとの色の一覧を返す。
 - `ownCardsOnlyColor`（fn）：【闇奥義・地獄】ほか（BS42-X03-3・Q6804〜Q6810）：指定した自分の領域（field / tegamoto / trash）の
+- `ownCardsWithColorCount`（fn）：自分の指定領域のカードのうち、指定色を1色でも含む枚数（赤を含む多色も数える。Q7985）。数え方の範囲は ownCardsOnlyColor と同じ
 - `instanceSymbolUnits`（fn）：画面用：シンボル1つずつを「数えられる色の集合」で返す。「◯色としても扱う」を持つ個体のシンボルは
 - `combinedSpiritSymbolColors`（fn）：合体スピリット全体のシンボルの色（BS21_PLAN §3 の N7）。instanceSymbolColors は braveComposite の
 - `instanceSymbolCount`（fn）：インスタンスのシンボル数。ライフダメージ計算・シンボル数の条件・比較が共用する

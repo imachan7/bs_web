@@ -11,7 +11,7 @@ import { imajinPartnerHost, battlers, combatants, countedSpirits, fieldCandidate
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } from "./GameState"
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
-import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf } from "../../../shared/rules/symbols"
+import { countSymbols, handPlusTegamotoSizeOf, ownCardsWithColorCount, tegamotoSizeOf } from "../../../shared/rules/symbols"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { countSelfBraves } from "../../../shared/rules/bp"
 import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
@@ -324,6 +324,10 @@ export function countEffectCounter(
     }
     if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "opponentTegamotoCards" in counter || "selfKourinOrigins" in counter || "allFieldKourinOrigins" in counter || "ownFieldMagics" in counter) {
         return countZoneCards(state, owner, self, counter)
+    }
+    // { ownCardsWithColor }：自分のフィールド・トラッシュ等の、指定色を1色でも含むカードの枚数（G50-32・BS50-X01。Q7985）
+    if ("ownCardsWithColor" in counter) {
+        return ownCardsWithColorCount(state, owner, counter.ownCardsWithColor)
     }
     if ("ownFieldName" in counter) {
         return countOwnFieldByName(state, owner, counter.ownFieldName)
