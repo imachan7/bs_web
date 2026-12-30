@@ -1,5 +1,5 @@
 // smoke パート2303（BSC34 unblock 単位：013-1 神海の召喚・013-3 ブロックの制限・019-1 バトル終了時のライフ・X06-3 ブロックされなかったとき）
-import { act, assert, createGame, createInstance, declareBlock, refreshLevelAsOverrides, runTurnStart, takeLifeAndResolve } from "./helpers"
+import { act, assert, createGame, createInstance, declareBlock, handleAction, refreshLevelAsOverrides, runTurnStart, takeLifeAndResolve } from "./helpers"
 import type { CardInstance, GameState, PlayerId } from "./helpers"
 import { effectiveBp } from "../../shared/rules"
 import { instanceSymbolCount } from "../../shared/rules/symbols"
@@ -226,5 +226,18 @@ for (const [cores, target, dead] of [[4, X06, true], [4, ROKU, false], [3, X06, 
     if (dead) assert(gw.cores === 0, "コア4個をボイドに置いた")
 }
 
-console.log("未テスト：X06-1（《煌臨》）は既存の部品のデータだけ")
+console.log("=== X06-1《煌臨：青＆コスト4以上》：アタックステップに[ソウルコア]をトラッシュに置いて重ねる ===")
+for (const [cardId, ok] of [[HANDLIS, true], [ROKU, false]] as const) {
+    const s = base(`x06-kourin-${cardId}`)
+    s.phase = "attack"
+    const host = put(s, "p1", cardId, 1)
+    s.players.p1.hand = [X06]
+    s.players.p1.soulCore = { zone: "reserve" }
+    act(s, "p1", { type: "attack", instanceId: put(s, "p1", ROKU, 1).instanceId })
+    act(s, "p2", { type: "pass" })
+    const err = handleAction(s, "p1", { type: "kourin", handIndex: 0, targetInstanceId: host.instanceId })
+    assert((err === null) === ok, `${ok ? "青のコスト6には煌臨できる" : "赤のコスト1には煌臨できない"}（${String(err)}）`)
+    assert(s.players.p1.field.spirits.some((x) => x.cardId === X06) === ok && ((s.players.p1.soulCore.zone as string) === "trash") === ok, ok ? "重なり、[ソウルコア]がトラッシュに置かれる" : "場も[ソウルコア]も変わらない")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part2303）")
