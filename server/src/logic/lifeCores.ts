@@ -4,7 +4,7 @@
 import { noteCoverage } from "../../../shared/coverage"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../type"
-import { activeConstraints, coresToOpponentReserveGoToTrash, hasGlobalConstraint, hostsOf, isAttacking, timedPlayerRules } from "../../../shared/rules"
+import { activeConstraints, coresToOpponentReserveGoToTrash, hasGlobalConstraint, hostsOf, isAttacking, timedContentsFor, timedPlayerRules } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { stampSoulCorePlaced } from "./soulCore"
 import { requestChoice } from "./targeting"
@@ -85,6 +85,11 @@ export function lifeCoresRedirectDest(
     if (globalDest === "redirectedVoid") return "redirectedVoid"
     if (source !== null && source.pid !== victimPid && activeConstraints(state, source.pid, source.inst).some((c) => c.type === "lifeDamageToVoid")) {
         return "redirectedVoid"
+    }
+    if (effectSource !== undefined) {
+        const timedTo = timedContentsFor(state, victimPid).flatMap((c) => (c.type === "lifeDamageCoresTo" && c.alsoByEffect === true ? [c.to] : [])).at(-1)
+        if (timedTo === "void") return "redirectedVoid"
+        if (timedTo === "trash") return "trash"
     }
     if (
         effectSource !== undefined &&

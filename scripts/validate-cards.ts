@@ -2288,6 +2288,12 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
         if (obj["type"] === "takeGrandwalkerCores" && obj["to"] === "lastSummonedBurstSelf" && obj["countCounter"] !== "lastSummonedCount") {
             add(c.cardId, `${effectId} の takeGrandwalkerCores to:"lastSummonedBurstSelf" には countCounter:"lastSummonedCount" が要る（C-16）`)
         }
+        if (obj["type"] === "takeGrandwalkerCores" && obj["alsoFromReserve"] === true) {
+            const pick = obj["pick"] as Record<string, unknown> | undefined
+            if (obj["share"] !== "spread" || obj["to"] !== "ownSpirit" || pick?.["side"] !== "own") {
+                add(c.cardId, `${effectId} の takeGrandwalkerCores alsoFromReserve:true は to:"ownSpirit"・share:"spread"・pick.side:"own" だけ（G50-31）`)
+            }
+        }
         if (obj["type"] === "timedEffect" && Array.isArray(obj["content"])) {
             for (const x of obj["content"]) {
                 if (!x || typeof x !== "object") continue

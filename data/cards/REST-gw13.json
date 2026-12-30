@@ -1,0 +1,520 @@
+[
+  {
+    "cardId": "BS50-10thX02",
+    "name": "魔羯邪神シュタイン・ボルグX",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "god",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "光導",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "10thX",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある系統：「光導」を持つカード1枚を手札に戻す。\n【星界放：2】\nLv2･Lv3『自分のアタックステップ』\n系統：「光導」を持つ自分のスピリットがアタックしたとき、相手のスピリットのコア1個をリザーブに置く。\nさらに、自分の6色の創界神ネクサスのコア2個をスピリットに置くことで、このターンの間、この効果とライフから相手のリザーブに置かれるコアすべてはトラッシュに置かれる。",
+    "effects": [
+      {
+        "id": "BS50-10thX02-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS50-10thX02-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "family": "光導"
+          }
+        }
+      },
+      {
+        "id": "BS50-10thX02-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "keyword": "seikaihou",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "光導"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "minColors": 6
+                },
+                "to": "ownSpirit",
+                "count": 2,
+                "share": "spread"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "lifeDamageCoresTo",
+                    "to": "trash",
+                    "alsoByEffect": true
+                  },
+                  {
+                    "type": "sourceEffectCoresToTrash"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "removeCores",
+              "from": [
+                "spirit"
+              ],
+              "count": 1,
+              "target": "spread"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-10thX03",
+    "name": "獅機龍神ストライクヴルム・レオX",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "god",
+      "god",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "光導",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "10thX",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3\nこのスピリットは、相手のスピリット/ネクサスの効果を受けない。\n【星界放：2】\nLv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\n自分の6色の創界神ネクサス/リザーブのコア2個をスピリットに置くことで、このスピリットは回復する。\nLv3\n系統：「光導」/「化神」を持つ自分のスピリットすべてに白シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS50-10thX03-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS50-10thX03-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BS50-10thX03-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "keyword": "seikaihou",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "minColors": 6
+            },
+            "to": "ownSpirit",
+            "count": 2,
+            "share": "spread",
+            "alsoFromReserve": true
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS50-10thX03-e4",
+        "kind": "symbolAddGrant",
+        "levels": [
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "光導",
+            "化神"
+          ]
+        },
+        "color": "white",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-10thX01",
+    "name": "白羊樹神セフィロ・アリエスX",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "god",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "光導",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": true,
+    "rarity": "10thX",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3\nお互い、系統：「遊精」/「光導」を持たないスピリットカード/アルティメットカードを召喚するとき、疲労状態で召喚する。\n【星界放：2】\nLv2･Lv3\nフラッシュ：\n自分の6色の創界神ネクサスのコア2個をスピリットに置くことで、このスピリットを回復するか、ターンに1回、次の自分のスタートステップまで、スピリット/アルティメット/ネクサスすべてのコアは移動できない。",
+    "effects": [
+      {
+        "id": "BS51-10thX01-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS51-10thX01-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "summonExhausted",
+          "cardTypes": [
+            "spirit",
+            "ultimate"
+          ],
+          "familyExclude": [
+            "遊精",
+            "光導"
+          ]
+        }
+      },
+      {
+        "id": "BS51-10thX01-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "keyword": "seikaihou",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "minColors": 6
+            },
+            "to": "ownSpirit",
+            "count": 2,
+            "share": "spread"
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "viableOnly": true,
+            "modes": [
+              {
+                "label": "このスピリットを回復する",
+                "actions": [
+                  {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                ]
+              },
+              {
+                "label": "次の自分のスタートステップまで、スピリット/アルティメット/ネクサスすべてのコアは移動できない",
+                "oncePerTurnInstance": "BS51-10thX01-e3-lock",
+                "actions": [
+                  {
+                    "type": "timedEffect",
+                    "duration": "nextOwnStart",
+                    "side": "both",
+                    "content": [
+                      {
+                        "type": "coresProtected",
+                        "scope": "allField",
+                        "includeNexuses": true
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-10thX02",
+    "name": "魔導双神ジェミナイズX",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "god",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "光導",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "10thX",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「光導」を持つスピリットカード/ブレイヴカード1枚を、コストを支払わずに召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。\n【星界放：2】\nLv2･Lv3『自分のメインステップ』\nターンに1回、自分の6色の創界神ネクサスのコア2個をスピリットに置くことで、このターンの間、自分のマジックの効果発揮後、その効果をもう1度だけ発揮できる。",
+    "effects": [
+      {
+        "id": "BS51-10thX02-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS51-10thX02-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "declinable": true,
+          "skipOnSummon": true,
+          "pick": {
+            "cardType": [
+              "spirit",
+              "brave"
+            ],
+            "family": "光導"
+          }
+        }
+      },
+      {
+        "id": "BS51-10thX02-e3",
+        "kind": "activated",
+        "timing": "main",
+        "keyword": "seikaihou",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "minColors": 6
+            },
+            "to": "ownSpirit",
+            "count": 2,
+            "share": "spread"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "side": "own",
+            "content": [
+              {
+                "type": "magicRepeat"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

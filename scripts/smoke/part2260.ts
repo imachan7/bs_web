@@ -1,6 +1,7 @@
 // smoke パート2260（BSC34 REST_GW u01：神陽竜サーガドラゴン・ウシルコブラ・神話ブレイヴ4種・聖刻龍皇ジェフティック＝ジークフリード）
 import { heavyArmorColorsOf } from "../../shared/rules/armor"
-import { braveCostAsFor, coresToOpponentReserveGoToTrash } from "../../shared/rules/constraints"
+import { braveCostAsFor } from "../../shared/rules/constraints"
+import { coresToOpponentReserveGoToTrash } from "../../shared/rules/coreRedirect"
 import {
     assert,
     createGame,

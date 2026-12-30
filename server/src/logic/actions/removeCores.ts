@@ -103,7 +103,12 @@ export function removeCoresKyokaBonus(
     if ((action.to ?? "reserve") !== "reserve") return 0
     // Q765：行き先が変わるのは相手のスピリットから取るときだけ。陣営を書かない除去は対象が決まってから見る（2026-11-16 ユーザー指示）
     const takesOpponentsCore = targetPid !== undefined ? targetPid === opponentOf(owner) : action.side !== "own" && action.side !== "any"
-    const redirectSource = { pid: owner, ...(sourceInst !== undefined ? { inst: sourceInst } : {}), ...(sourceCardId !== undefined ? { cardId: sourceCardId } : {}) }
+    const redirectSource = {
+        pid: owner,
+        ...(sourceInst !== undefined ? { inst: sourceInst } : {}),
+        ...(sourceCardId !== undefined ? { cardId: sourceCardId } : {}),
+        ...(state.currentEffectSource?.effectDefId !== undefined ? { effectDefId: state.currentEffectSource.effectDefId } : {}),
+    }
     if (takesOpponentsCore && coresToOpponentReserveGoToTrash(state, opponentOf(owner), srcType, redirectSource)) return 0
     // ponytail: すべてのスピリットから取る除去は Q760（追加の1個は1体からだけ）の分け方が要る。該当カードが出たら足す
     if (action.target === "all") return 0

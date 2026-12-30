@@ -8,7 +8,7 @@ import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
 import { isSagaBrave } from "./sagaBrave"
 import { matchesPick } from "./cardPick"
-import { grandwalkerCoresProtected, normalCoresOn } from "./coreGate"
+import { grandwalkerCoresProtected, normalCoresOn, normalReserveOf } from "./coreGate"
 import { globalConstraintWindowOpen, hasGlobalConstraint, soulCoreToTrashBlocked, timedPlayerRules } from "./constraints"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
@@ -321,6 +321,29 @@ export function grandwalkerTakeableCores(board: Board, gwOwner: PlayerId, gw: Ca
     const base = to === "void" || (to === "ownTrash" && soulCoreToTrashBlocked(board, gwOwner)) ? normalCoresOn(player, gw) : gw.cores
     const floor = grandwalkerCoreFloorByOpponent(board, gwOwner, gw, actorPid)
     return floor > 0 ? Math.max(0, Math.min(base, gw.cores - floor)) : base
+}
+
+// takeGrandwalkerCores の alsoFromReserve:true で、リザーブから to へ動かせるコア数（G50-31・BS50-10thX03-4）。
+// placeCores でリザーブからスピリットに置く既存の扱いと同じく、ボイド／ソウルコアトラッシュ禁止時以外は[ソウルコア]も含める
+export function reserveTakeableForGrandwalkerPay(board: Board, owner: PlayerId, to: GrandwalkerCoreTo): number {
+    const player = board.players[owner]
+    if (to === "void" || (to === "ownTrash" && soulCoreToTrashBlocked(board, owner))) return normalReserveOf(player)
+    return player.reserve
+}
+
+// takeGrandwalkerCores の支払い元ごとの取れるコア数と合計。起動可否の判定（payResolve）と実際の支払い（grandwalker/cores）が同じ関数を呼ぶ（G50-31）
+export function grandwalkerPaySourcesAvailable(
+    board: Board,
+    owner: PlayerId,
+    action: Extract<EffectAction, { type: "takeGrandwalkerCores" }>,
+    self?: CardInstance | null,
+    effectSource?: EffectSourceContext,
+): { matches: { pid: PlayerId; inst: CardInstance }[]; takeables: number[]; reserveAvail: number; total: number } {
+    const matches = matchingGrandwalkers(board, owner, action.pick, self)
+    const takeables = matches.map((m) => grandwalkerTakeableCores(board, m.pid, m.inst, action.to, owner, effectSource))
+    const reserveAvail = action.alsoFromReserve === true ? reserveTakeableForGrandwalkerPay(board, owner, action.to) : 0
+    const total = takeables.reduce((a, b) => a + b, 0) + reserveAvail
+    return { matches, takeables, reserveAvail, total }
 }
 
 // 創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す

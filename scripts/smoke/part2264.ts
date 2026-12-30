@@ -1,6 +1,7 @@
 // 効果を発揮できない発生源の継続効果（constraints.ts の、発生源を直接たどる判定）が止まるか
 import { assert, createGame, createInstance, runTurnStart } from "./helpers"
-import { coresToOpponentReserveGoToTrash, refreshRestrictionsFor } from "../../shared/rules/constraints"
+import { refreshRestrictionsFor } from "../../shared/rules/constraints"
+import { coresToOpponentReserveGoToTrash } from "../../shared/rules/coreRedirect"
 
 console.log("=== 効果が無効になった発生源の継続効果は働かない ===")
 {
