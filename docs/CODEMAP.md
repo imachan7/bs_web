@@ -839,7 +839,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `combinedBraveColorsOk`（fn）：【合体時】の色条件（X008 神星皇ストライク・アポロドラゴン＝「赤/紫/青のブレイヴとの合体時」）。
 - `cardHasTeam`（fn）：カードが指定チームを持つか（kind:"allTeams"＝「すべてのチームを持つ」は全チームに当たる。カード単体で見る場所用）
 - `isVanillaCard`（fn）：カードに効果の記述を持たない（バニラ）か
-- `isTrashCardProtected`（fn）：トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashFrozen）か。
+- `trashCardGrantedImmune`（fn）：F1012-23（CB10-071 Lv2）：場の globalConstraint:"trashCardImmuneForPid" により、自分のトラッシュの条件に合うカードが相…
+- `isTrashCardProtected`（fn）：トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashCardImmuneForPid ま…
 - `isBurstSetImmune`（fn）：トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
 - `isBurstSetDiscardImmune`（fn）：セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity" または kind:"burstSetImmunity"）。
 - `hasBurstReturnToHandOnSelfDiscard`（fn）：セットしているこのカードを自分で破棄するとき、オープンして手札に戻せるか（kind:"burstReturnToHandOnSelfDiscard"）
@@ -3347,6 +3348,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryNexusReviveOnDestroy`（fn）：破壊の列の1項目（removal.ts の driveNexusDestruction が積む）。実対戦では確認を出し、断れば破壊はそのまま確定する
 - `applyNexusReviveConfirm`（fn）：確認で「残す」が選ばれたときの後処理（choice.ts から呼ぶ）。コストを払って復活を確定させる
 
+## server/src/logic/nexusSource.ts
+
+- `SetNexusSource`（型）
+- `nexusSourceCard`（fn）
+
 ## server/src/logic/nexusVanish.ts
 
 - `vanishNexus`（fn）：Lvコスト上昇やコア除去でLv1コストを満たさなくなったネクサスの消滅。破壊ではないので通常の破壊時誘発・破壊後バーストは出ない。
@@ -3593,6 +3599,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/setNexus.ts
 
 - `doSetNexus`（fn）
+- `trashDeployableIndices`（fn）：いまトラッシュから配置できるネクサスカードのインデックス列（GameView.trashDeployable。本人にだけ返す。F1012-22）
 
 ## server/src/logic/soulCore.ts
 
@@ -5143,6 +5150,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sendPlay`（fn）：カード種別に応じたアクションを送信する（paySources/targetInstanceId/levelは値がある場合のみキーを含める）
 - `magicRequiresSoulCore`（fn）：使うタイミングのマジック効果に requiresSoulCorePayment（BS31-101-2）があるか
 - `startTrashSummon`（fn）：トラッシュ一覧の「召喚」ボタンから支払い画面を開く（F8：BS31-088-2 の summonFromTrash）
+- `startTrashDeploy`（fn）：トラッシュ一覧の「配置」ボタンから支払い画面を開く（F1012-22：CB10-071-1 の deployFromTrash）
 - `tryPlay`（fn）：軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
 - `tryResolveCardChoice`（fn）：pendingChoiceが自分宛かつkind:"card"・cardZone:"hand"、クリックしたhandIndexが候補内なら
 - `onBurstSetClick`（fn）：バーストセットボタン（docs/design/BURST.md）。すでにバーストがセットされている場合は

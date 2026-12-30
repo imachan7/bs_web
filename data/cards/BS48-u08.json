@@ -64,6 +64,7 @@
             },
             {
               "type": "invokeFieldMagicEffect",
+              "source": "fieldMagic",
               "filter": {
                 "family": "楽族"
               },
