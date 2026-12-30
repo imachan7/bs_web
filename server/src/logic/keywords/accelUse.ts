@@ -1,6 +1,7 @@
 // 【アクセル】の共通実行（BS42_PARTS.md §1）。
 // 出どころ（from）・扱い（as）・コスト支払い（pay）・解決後の扱い（after）の4軸を必ず明示して受け取り、
 // 手札からの通常使用（doUseHandAbility）も効果からの使用／発揮（useAccel）も同じ手順を通す。
+import { flashEffectDenied } from "../../../../shared/rules/flashUse"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, hasMagicBanAll, oncePerTurnMagicLimitReached, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { accelNeedsCostDenial, accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
@@ -59,6 +60,15 @@ export function openAccelEntries(cardId: string): HandActivatedDef[] {
 
 export function findOpenAccelEntry(cardId: string): HandActivatedDef | undefined {
     return openAccelEntries(cardId)[0]
+}
+
+// 効果から使う・発揮する側の候補はこちら。フラッシュ効果を使えない間はフラッシュの【アクセル】を外す
+export function usableAccelEntries(state: GameState, pid: PlayerId, cardId: string): HandActivatedDef[] {
+    return openAccelEntries(cardId).filter((e) => !flashEffectDenied(state, pid, e.timing))
+}
+
+export function findUsableAccelEntry(state: GameState, pid: PlayerId, cardId: string): HandActivatedDef | undefined {
+    return usableAccelEntries(state, pid, cardId)[0]
 }
 
 // カードを移動させずに【アクセル】本体だけを実行するため、redirectUsedMagic(to:"tegamoto") を差し替える。
@@ -376,9 +386,9 @@ function handleOpponentTrashResolve(
 
     const resolveCard = (cardId: string, chosenTiming?: "main" | "flash"): void => {
         const card = getCard(cardId)
-        const accel = findOpenAccelEntry(cardId)
+        const accel = findUsableAccelEntry(state, owner, cardId)
         const hasMain = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "main")
-        const hasFlash = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "flash")
+        const hasFlash = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "flash") && !flashEffectDenied(state, owner, "flash")
         if (chosenTiming !== undefined) {
             log(state, `${player.name}は${sourceName}の効果で相手のトラッシュの${card.name}の${chosenTiming === "flash" ? "フラッシュ" : "メイン"}効果をコストを支払わずに発揮した。`)
             resolveMagic(state, owner, cardId, chosenTiming, undefined, false, undefined, undefined, false)
@@ -422,8 +432,8 @@ function handleOpponentTrashResolve(
         // Q6779：トラッシュにあるカードの効果を使えない間・トラッシュで相手の効果を受けないカードは発揮できない
         if (isTrashCardProtected(id, state, opponentOf(owner), owner) || trashCardEffectsDisabled(state, id, opponentOf(owner))) continue
         const c = getCard(id)
-        const hasAccel = findOpenAccelEntry(id) !== undefined
-        const hasMagic = action.includeMagic === true && c.effects.some((e) => e.kind === "magic" && (e.timing === "main" || e.timing === "flash"))
+        const hasAccel = findUsableAccelEntry(state, owner, id) !== undefined
+        const hasMagic = action.includeMagic === true && c.effects.some((e) => e.kind === "magic" && (e.timing === "main" || (e.timing === "flash" && !flashEffectDenied(state, owner, e.timing))))
         if (!hasAccel && !hasMagic) continue
         if (!matchesPick(id, action.pick, undefined, self?.cardId, state, owner)) continue
         candidates.push(id)
@@ -433,7 +443,7 @@ function handleOpponentTrashResolve(
     const cardId = candidates[0]!
     const card = getCard(cardId)
     const hasMain = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "main")
-    const hasFlash = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "flash")
+    const hasFlash = action.includeMagic === true && card.effects.some((e) => e.kind === "magic" && e.timing === "flash") && !flashEffectDenied(state, owner, "flash")
 
     if (state.interactiveTargets && (action.optional === true || (hasMain && hasFlash))) {
         const options = hasMain && hasFlash ? ["メイン効果を発揮", "フラッシュ効果を発揮"] : ["発揮する"]
@@ -456,7 +466,7 @@ function handleOpponentTrashResolve(
 
 // 手札のカードの【アクセル】。与えられた分（BS42-XX01-3）も数える
 function handAccelEntry(state: GameState, pid: PlayerId, cardId: string): HandActivatedDef | undefined {
-    return accelOf(state, pid, cardId, "hand").find((e) => e.timing !== "onOpponentMagicUse")
+    return accelOf(state, pid, cardId, "hand").find((e) => e.timing !== "onOpponentMagicUse" && !flashEffectDenied(state, pid, e.timing))
 }
 
 type HandOrFieldAccelCandidate =
@@ -484,7 +494,7 @@ function handOrFieldAccelCandidates(
     // フィールドのスピリット（単体・合体・スピリット状態のブレイヴ）と合体中のブレイヴが対象。
     // 煌臨元カード（kourinOrigins）は対象外（Q6820）
     for (const inst of [...player.field.spirits, ...player.field.combinedBraves]) {
-        if (findOpenAccelEntry(inst.cardId) === undefined) continue
+        if (findUsableAccelEntry(state, owner, inst.cardId) === undefined) continue
         if (action.pay === "free" && accelNeedsCostDenial(getCard(inst.cardId), 0) !== null) continue
         if (!matchesPick(inst.cardId, action.pick, undefined, self?.cardId, state, owner)) continue
         out.push({ kind: "field", instanceId: inst.instanceId, cardId: inst.cardId, key: `field:${inst.instanceId}:${inst.cardId}` })
@@ -518,7 +528,7 @@ export function useAccelViable(state: GameState, owner: PlayerId, self: CardInst
         const indices = tegamotoPoolIndices(tegamoto, lastMovedOf(state), action.lastMovedOnly === true)
         return indices.some((i) => {
             const id = tegamoto[i]!
-            if (findOpenAccelEntry(id) === undefined) return false
+            if (findUsableAccelEntry(state, owner, id) === undefined) return false
             if (action.pay === "free" && accelNeedsCostDenial(getCard(id), 0) !== null) return false
             return matchesPick(id, action.pick, undefined, self?.cardId, state, owner)
         })
@@ -526,7 +536,7 @@ export function useAccelViable(state: GameState, owner: PlayerId, self: CardInst
     const cards = action.from === "trash" ? state.players[owner].trashCards : state.revealedCards?.cardIds ?? []
     return cards.some((id) => {
         if (action.from === "trash" && (isTrashCardProtected(id, state, owner, owner) || trashCardEffectsDisabled(state, id, owner))) return false
-        if (findOpenAccelEntry(id) === undefined) return false
+        if (findUsableAccelEntry(state, owner, id) === undefined) return false
         if (action.pay === "free" && accelNeedsCostDenial(getCard(id), 0) !== null) return false
         const costOverride = action.from === "trash" ? zoneCardCostAs(state, owner, getCard(id), "trash") : undefined
         return matchesPick(id, action.pick, costOverride, self?.cardId, state, owner)
@@ -570,7 +580,7 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
     if (action.from === "handOrField" || action.from === "field") {
         const entries = handOrFieldAccelCandidates(state, owner, self, action)
         const executeEntry = (entry: HandOrFieldAccelCandidate): void => {
-            const effect = entry.kind === "hand" ? handAccelEntry(state, owner, entry.cardId) : findOpenAccelEntry(entry.cardId)
+            const effect = entry.kind === "hand" ? handAccelEntry(state, owner, entry.cardId) : findUsableAccelEntry(state, owner, entry.cardId)
             if (!effect) return
             runAccelUse(
                 state,
@@ -631,7 +641,7 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
         const id = cards[i]
         if (id === undefined) continue
         if (from === "trash" && (isTrashCardProtected(id, state, owner, owner) || trashCardEffectsDisabled(state, id, owner))) continue
-        if (findOpenAccelEntry(id) === undefined) continue
+        if (findUsableAccelEntry(state, owner, id) === undefined) continue
         if (action.pay === "free" && accelNeedsCostDenial(getCard(id), 0) !== null) continue
         const costOverride = from === "trash" ? zoneCardCostAs(state, owner, getCard(id), "trash") : undefined
         if (!matchesPick(id, action.pick, costOverride, self?.cardId, state, owner)) continue
@@ -641,7 +651,7 @@ const useAccelHandler: ActionHandler<"useAccel"> = (ctx, action) => {
     const executeAt = (idx: number, hasMore: boolean): void => {
         const cardId = cards[idx]
         if (cardId === undefined) return
-        const effect = findOpenAccelEntry(cardId)
+        const effect = findUsableAccelEntry(state, owner, cardId)
         if (!effect) return
         const followUp: EffectAction[] | undefined = hasMore ? [{ type: "settleDerived" }, action] : undefined
         runAccelUse(

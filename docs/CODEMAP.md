@@ -336,6 +336,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCard`（fn）
 - `isSpiritCardInHand`（fn）
 - `matchesPick`（fn）
+- `countTegamotoCards`（fn）：手元にある pick に合うカードの枚数（EffectCounter・AuraCounter・costMod で共有する 1 か所。#2559）。
 - `countTrashCards`（fn）：トラッシュにある pick に合うカードの枚数（EffectCounter と AuraCounter で共有する 1 か所）。
 
 ## shared/rules/cardPool.ts
@@ -446,7 +447,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedFlashLocked`（fn）：期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
 - `magicUseBanKind`（fn）：このマジックが使用禁止なら、その理由の軸（色かコストか）。色とコストの両方に掛かるときは色を返す
 - `magicColorBanned`（fn）：期間つき効果で、このマジックの色・コストが使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
-- `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
+- `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない。
 - `cantActByTimed`（fn）：期間つき効果でアタック／ブロックできないか
 - `globalConstraintWindowOpen`（fn）：globalConstraint の phase／turn 窓。turn は発生源の持ち主(ownerPid)基準
 - `burstActivationForbidden`（fn）：globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動で…
@@ -527,6 +528,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EffectSection`（型）
 - `parseEffectSections`（fn）
 - `matchEffectSections`（fn）：効果エントリに対応する候補の節を返す（1件＝一意特定、複数＝候補すべて）。
+- `effectSectionChoiceText`（fn）：起動効果の選択肢に出す見出しと本文。節が1つに決まるときだけ返し、決まらないときは null
 - `effectSectionText`（fn）：効果エントリに対応する表示用の節テキスト。1つに決まらないときは候補の節をすべてつないで返す
 
 ## shared/rules/effectSections.ts
@@ -597,6 +599,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
 - `isSoulSokuSummon`（fn）
+
+## shared/rules/flashUse.ts
+
+- `flashUseDenial`（fn）
+- `flashEffectDenied`（fn）：timing:"flash" の効果だけを止める（メインの効果は通す）
 
 ## shared/rules/grandwalker.ts
 
@@ -1181,6 +1188,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/summonPrelude.ts
 
 - `SummonPreludeEffect`（型）
+- `SummonOrigin`（型）：召喚するカードの出どころ（どの置き場の何番目か。#2559）。
 - `SummonPreludeEntry`（型）
 - `SummonPreludeSpec`（型）
 - `activeSummonPreludes`（fn）：プレイヤー pid が cardId を召喚するときに発動する summonPrelude の一覧（手札の自身効果→場の発生源の順）
@@ -2722,6 +2730,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `AccelUseInput`（型）
 - `openAccelEntries`（fn）：タイミング不問で発揮・使用できる【アクセル】節を探す（BS38-XX02 Q6162・BS42-061 Q6762）。
 - `findOpenAccelEntry`（fn）
+- `usableAccelEntries`（fn）：効果から使う・発揮する側の候補はこちら。フラッシュ効果を使えない間はフラッシュの【アクセル】を外す
+- `findUsableAccelEntry`（fn）
 - `stripTegamotoForAccel`（fn）：カードを移動させずに【アクセル】本体だけを実行するため、redirectUsedMagic(to:"tegamoto") を差し替える。
 - `resolveAccelBody`（fn）：無効化チェックを通過した（または不要な）【アクセル】本文の解決と後始末。
 - `runAccelUse`（fn）
@@ -5073,7 +5083,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingBlockFieldSatisfied`（fn）：ブロックの fieldCoreToTrash 分（フィールドのコアでしか払えない分）を満たしているか。
 - `payingMillDeckMax`（fn）：F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）
 - `payingMillDeckCountAffordable`（fn）：Q5530：破棄枚数 count のときのコスト＋最小維持コアが払えるか（召喚できない枚数は選べない）
-- `payingPreludeSpecs`（fn）：kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：この支払いで発動する召喚前効果の一覧
+- `payingPreludeSpecs`（fn）：kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：この支払いで発動する召喚前効果の一覧。
 - `payingPreludeError`（fn）
 - `payingPreludeDestroyIds`（fn）
 - `payingPreludeReturnedCores`（fn）

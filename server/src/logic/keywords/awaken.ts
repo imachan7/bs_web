@@ -2,7 +2,7 @@
 import { coreRemovalAllowed } from "../coreGate"
 import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "../soulCore"
 import { findSpirit } from "../GameState"
-import { AWAKEN_FROM_RESERVE, canAwaken, canAwakenFromReserve } from "../../../../shared/rules"
+import { AWAKEN_FROM_RESERVE, canAwaken, canAwakenFromReserve, flashUseDenial } from "../../../../shared/rules"
 import type { GameState, PlayerId } from "../../type"
 
 export function validateAwaken(
@@ -17,6 +17,8 @@ export function validateAwaken(
     if (state.battle && pid !== state.priorityPlayer) {
         return "現在フラッシュの優先権がありません"
     }
+    const flashDenial = flashUseDenial(state, pid)
+    if (flashDenial) return flashDenial
     const player = state.players[pid]
     const target = findSpirit(player, instanceId)
     if (!target) return "覚醒するスピリットが見つかりません"

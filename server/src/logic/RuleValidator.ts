@@ -16,7 +16,7 @@ import { magicUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
 import { nexusMillPayAmount, setNexusOriginCards, type SetNexusOrigin } from "./nexusPay"
 import { normalLifeOf } from "./lifeCores"
-import type { SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import type { SummonOrigin, SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed, coreRemovalCapacity } from "./coreGate"
@@ -51,7 +51,7 @@ import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByRes
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
-import { boardResistanceAgainst, timedAllFlashLocked, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
+import { boardResistanceAgainst, flashUseDenial, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 
@@ -212,6 +212,7 @@ export function validateSummon(
     payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
     extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude" の追加コストでトラッシュから除外するカード（CB06-041）
     fromTegamotoFaceDown?: boolean, // 裏向きの手元から召喚する（Q649・Q653〜Q658）
+    tegamotoIndex?: number, // 手元／裏向き手元での元の位置（handIndex は手札末尾の写しの位置。#2559）
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -484,7 +485,11 @@ export function validateSummon(
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash || isFlashGwPay,
         payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay,
         ...(payAllCost !== undefined ? { payAllCost } : {}),
-        ...(fromTegamoto !== true ? { summoningHandIndex: handIndex } : {}),
+        summonOrigin: (fromTegamotoFaceDown === true
+            ? { zone: "tegamotoFaceDown", index: tegamotoIndex ?? handIndex, handCopyIndex: handIndex }
+            : fromTegamoto === true
+              ? { zone: "tegamoto", index: tegamotoIndex ?? handIndex, handCopyIndex: handIndex }
+              : { zone: "hand", index: handIndex }) satisfies SummonOrigin,
     })
     if ("error" in preludeCheck) return preludeCheck.error
     const { destroyIds: preludeDestroyIds, returned: preludeReturned, costBeforeAssist } = preludeCheck
@@ -1206,9 +1211,8 @@ export function validateActivateAbility(
         if (!state.isFlashTiming || !state.battle) {
             return "フラッシュタイミングではありません"
         }
-        if (timedAllFlashLocked(state, pid)) {
-            return "効果により、このバトルの間フラッシュ効果を使えません"
-        }
+        const flashDenial = flashUseDenial(state, pid)
+        if (flashDenial) return flashDenial
     } else if (effect.timing === "main") {
         // 『自分のメインステップ』：自分のターンのメインステップ中なら任意のタイミングで発動できる。バトル中は対象外で優先権も見ない
         const mainTiming = checkMainTiming(state, pid)
@@ -1226,9 +1230,8 @@ export function validateActivateAbility(
         if (!inBattleFlash && !inOwnMain) {
             return "フラッシュタイミングではありません"
         }
-        if (inBattleFlash && timedAllFlashLocked(state, pid)) {
-            return "効果により、このバトルの間フラッシュ効果を使えません"
-        }
+        const flashDenial = inBattleFlash ? flashUseDenial(state, pid) : null
+        if (flashDenial) return flashDenial
     }
     const isGwHost = host.instanceId !== inst.instanceId && state.players[pid].field.grandwalkers.some((g) => g.instanceId === host.instanceId)
     // 効果文の「このスピリット」は合体スピリット（ホスト）を指すので、pay 判定の self も doActivateAbility と同じくホストを渡す

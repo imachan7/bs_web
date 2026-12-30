@@ -28,7 +28,7 @@ const summonPreludeResumeInternalHandler: ActionHandler<"summonPreludeResumeInte
         decided[action.step.key] = action.step.prevented === true ? "prevented" : "declined"
     } else if (action.step.kind === "repaid") {
         const player = state.players[pid]
-        const cardId = action.summon.fromTegamoto ? player.tegamoto[action.summon.handIndex] : player.hand[action.summon.handIndex]
+        const cardId = action.summon.fromTegamotoFaceDown ? player.tegamotoFaceDown[action.summon.handIndex] : action.summon.fromTegamoto ? player.tegamoto[action.summon.handIndex] : player.hand[action.summon.handIndex]
         const minCores = cardId !== undefined ? summonMinCores(state, pid, getCard(cardId)) : 1
         repaid = {
             placeCores: action.placeCores ?? minCores,

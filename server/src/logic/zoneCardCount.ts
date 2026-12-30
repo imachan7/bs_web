@@ -1,15 +1,10 @@
 // 効果の量のうち「置き場（手札・トラッシュ・手元・煌臨元・場のマジック）にある、絞り込みに合うカードの枚数」
 import type { CardInstance, CardPick, GameState, PlayerId } from "../type"
 import { opponentOf } from "./GameState"
-import { countTrashCards } from "../../../shared/rules/cardPick"
+import { countTegamotoCards, countTrashCards } from "../../../shared/rules/cardPick"
 import { countFieldMagics } from "../../../shared/rules/bp"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { matchesPick } from "./actions/revealAction"
-
-// 指定プレイヤーの手元（tegamoto）で pick に合うカードの枚数（ownTegamotoCards・opponentTegamotoCards で共用。F48-5）
-function countTegamotoCards(state: GameState, pid: PlayerId, pick: CardPick): number {
-    return state.players[pid].tegamoto.filter((id) => matchesPick(id, pick, undefined, undefined, state, pid)).length
-}
 
 export type ZoneCardCounter =
     | { opponentHandCards: CardPick }
