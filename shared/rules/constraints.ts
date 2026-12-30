@@ -1631,9 +1631,10 @@ export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], c
     return magicUseBanKind(board, pid, colors, cost, fromHand) !== null
 }
 
-// 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
+// 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない。
+// flashMagic は「フラッシュタイミングで」の分だけ止める（アタック宣言直後などの【トリガーカウンター】は止めない）
 export function timedMagicLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string): boolean {
-    return timedContentsFor(board, pid, fromHand, cardId).some((c) => c.type === "battleLock" && c.lock === "magic") || battleLockedByConstraint(board, pid, "magic", cardId, fromHand)
+    return timedContentsFor(board, pid, fromHand, cardId).some((c) => c.type === "battleLock" && (c.lock === "magic" || (c.lock === "flashMagic" && board.isFlashTiming))) || battleLockedByConstraint(board, pid, "magic", cardId, fromHand)
 }
 
 // 期間つき効果でアタック／ブロックできないか

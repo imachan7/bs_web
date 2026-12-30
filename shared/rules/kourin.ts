@@ -2,6 +2,7 @@
 // サーバー（logic/keywords/kourin.ts）・画面（handUsageOptions）・AI が同じ関数を通る。
 // 5つの軸（条件・[ソウルコア]・重ねる先・いつ・どこから）は互いに独立で、
 // その回の重ね方（KourinMode）を引数で受けて判定する。省略時の既定は作らない。
+import { flashUseDenial } from "./flashUse"
 import type {
     CardInstance,
     Color,
@@ -450,6 +451,9 @@ export function kourinCheckCard(
         ? undefined
         : cardData.effects.find((e): e is KourinEffect => e.kind === "kourin")
     if (!effect) return "このカードは《煌臨》を持ちません"
+    // 効果による《煌臨》もここを通る（Q11777）
+    const flashDenial = flashUseDenial(board, pid)
+    if (flashDenial) return flashDenial
 
     // いつ。効果で《煌臨》するときは、カードに書かれたステップとフラッシュの
     // タイミングを見ない（条件と[ソウルコア]は見る。Q6566・Q6902・Q12121）
