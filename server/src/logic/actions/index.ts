@@ -75,6 +75,7 @@ import destroyOwnBrave from "./destroyOwnBrave"
 import tegamoto from "./tegamoto"
 import tensho from "./tensho"
 import timedEffect from "./timedEffect"
+import atLater from "./atLater"
 import trashRecover from "./trashRecover"
 import surchargePay from "./surchargePay"
 import deckActions from "./deckActions"
@@ -187,6 +188,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...tegamoto,
     ...tensho,
     ...timedEffect,
+    ...atLater,
     ...trashRecover,
     ...surchargePay,
     ...deckActions,
