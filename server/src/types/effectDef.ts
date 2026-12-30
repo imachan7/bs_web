@@ -147,6 +147,7 @@ type EffectDefBase =
           useCondition?: MagicCondition // 「この効果は〜ないと使えない」：使う前に見て、満たさなければ使用できない（解決の時点でも見る。2026-09-26 ユーザー確認）
           requiresSoulCorePayment?: true // 「コストの支払いに[ソウルコア]を使用していたら〜」：ソウルコアを使わない支払いでは何も起きないので、その支払い方では使用できない（BS31-101-2。判定は shared/cost.ts の soulCorePaymentError 1か所。#1138）
           colorless?: true | { condition: AuraCondition } // このマジックカードの色を無いものとして扱う（BS41-086・Q25536／条件付きは CB07-059・FCB07-14。shared/cost.ts の magicEffectiveColors の1か所だけで読む。軽減やコストの計算には効かない）
+          allowFromTrash?: { ownFieldHas: ResolvedTargetFilter } // トラッシュにあるこのマジックは、自分のフィールドに条件に合うスピリット等がいる間、フラッシュタイミングで使用できる（Q26305）
       }
     | {
           id: string

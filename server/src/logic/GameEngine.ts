@@ -434,7 +434,7 @@ function dispatchAction(
         case "setNexus":
             return doSetNexus(state, pid, setNexusSourceOf(action), action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay)
         case "castMagic":
-            return doCastMagic(state, pid, action.handIndex, action.targetInstanceId, action.paySources, action.fromTegamoto, undefined, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.useSoulCoreOnly, action.timing, undefined, action.fromTegamotoFaceDown)
+            return doCastMagic(state, pid, action.handIndex, action.targetInstanceId, action.paySources, action.fromTegamoto, undefined, action.exReductionTrashIndices, action.paySoulCoreFromReserve, action.useSoulCoreOnly, action.timing, undefined, action.fromTegamotoFaceDown, action.fromTrash)
         case "useHandBurstEffect": {
             const error = doUseHandBurstEffect(state, pid, action.handIndex, action.paySources, action.paySoulCoreFromReserve)
             if (error === null) passFlashPriority(state, pid)

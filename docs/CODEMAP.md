@@ -739,6 +739,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasUsableTrashAccel`（fn）
 - `trashKourinOptions`（fn）：トラッシュから直接《煌臨》できるカード（from に "trash" を持つ。SD45-CP01）の選択肢一覧
 - `hasUsableTrashKourin`（fn）
+- `trashMagicOptions`（fn）：トラッシュから自身の効果でフラッシュ使用できるマジック（allowFromTrash）の選択肢一覧
+- `hasUsableTrashMagic`（fn）
 
 ## shared/rules/imajin.ts
 
@@ -1419,6 +1421,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tenshinExtraSourceTypes`（fn）：【転神】中の創界神ネクサス（または合体中のブレイヴ）が発揮する効果は、スピリットの効果でもネクサスの効果でもある（Q1182・Q1183）。
 - `findCombatant`（fn）：戦う処理（attackerInstanceId・blockerInstanceId 等）から個体1体を引く入口
 - `findCombatantAny`（fn）：両陣営から戦う個体を引く入口
+
+## shared/rules/trashMagic.ts
+
+- `trashMagicConditionDenial`（fn）
 
 ## shared/rules/triggerCounterFree.ts
 
@@ -2920,7 +2926,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireEventBursts`（fn）：kind:"burst" の走査本体（docs/design/BURST.md）。fireFieldEventTriggers の末尾から呼ぶほか、
 - `eventBurstsFrame`（fn）：バーストの確認を後回しにするフレーム。条件を満たした時点でセットされていたカードを控える
 - `burstCardIgnoresEffects`（fn）：セットしているバーストカード自身が「効果を受けない」耐性を持つか（shared/rules/level.ts の isBurstSetImmune へ一本化。BS43-071 Q7…
+- `burstActivationBlocked`（fn）：「バーストを発動できない」を1か所にまとめた判定（BURST.md §2。Q7012・Q7015・Q7167〜Q7172）。true＝発動できない（セットされたまま残る）
 - `burstActivationBlockedFor`（fn）：条件無視発動（activateBurstIgnoringCondition）のセット中バーストが、払う前に成立判定で見る「発動できない」一式。
+- `confirmBurstActivation`（fn）：バースト発動の確認を出す（対話モード）。確認の答えが返るまで中断する
 - `fireBurstOnEvent`（fn）
 - `fireOpponentAttackStepStartBurst`（fn）：F1012-34（CB12-X01・Q14088）：相手のアタックステップ開始時、開始時効果を1つも解決しないうちに
 - `uHandColors`（fn）：【Uハンド】（BS28）を持つ自分のアルティメットが場にいる色。levels が有効なエントリだけ読む
@@ -2942,6 +2950,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/keywords/burstMagicEffect.ts
 
 - `announceBurstMagicEffect`（fn）
+
+## server/src/logic/keywords/burstTrashOnAttack.ts
+
+- `offerTrashBurstOnOpponentAttack`（fn）：防御側のトラッシュにある条件一致バーストを確認・宣言する。
 
 ## server/src/logic/keywords/change.ts
 
@@ -5364,6 +5376,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onActivateSetBurstClick`（fn）：セット中バーストの「発動する」ボタン（flashActivate。G51-4）。押した要素がそのボタンなら発動を送る
 - `onHandAbilityClick`（fn）
 - `onTrashAccelClick`（fn）：トラッシュから直接使う【アクセル】（BS42-XX01-1）。手札の onHandAbilityClick と同じ支払いUIへ入る
+- `onTrashMagicClick`（fn）：トラッシュから直接使うマジック（allowFromTrash）。支払いUIへ入る
 - `onHandBurstEffectClick`（fn）：手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作
 - `chooseBraveSummon`（fn）：ブレイヴの召喚方法を選んだ。"single"＝スピリット状態で単体召喚（通常の召喚フロー）、それ以外は合体先の instanceId＝ダイレクトブレイヴ
 - `buildKourinAction`（fn）：ui.kourinSelect から送信する kourin 操作を組み立てる（通常／手元／トラッシュ／ライフ払い／煌臨元コア払い）

@@ -39,6 +39,8 @@ function reserveTrashCoreCount(cost: EffectAction): number {
 }
 
 export function handCardUseTax(board: Board, pid: PlayerId, from: UseFrom): { total: number; sources: string[] } {
+    // トラッシュからの使用には手札・手元の使用税は掛からない
+    if (from.zone === "trash") return { total: 0, sources: [] }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     let total = 0
     const sources: string[] = []

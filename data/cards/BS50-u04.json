@@ -1,0 +1,117 @@
+[
+  {
+    "cardId": "BS50-049",
+    "name": "ヴィシュナーガ・ヴィヤーカラナ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、コスト2以下の相手のスピリットがアタックしたとき、バースト条件を無視して発動できる。\n【バースト：相手の効果によって相手の手札が増えた後】\n相手のスピリットすべての効果を無効にし、BP5000以下の相手のスピリット3体を好きな順番でデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS50-049-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "allowFromTrashOnOpponentAttack": {
+          "attackerFilter": {
+            "kinds": [
+              "spirit"
+            ],
+            "cost": {
+              "max": 2
+            }
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "negateOpponentEffectsDuringResolve": true,
+              "count": 3,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 5000
+              }
+            },
+            {
+              "type": "summon",
+              "from": "burst",
+              "pay": "free"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-049-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS50-049-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  }
+]

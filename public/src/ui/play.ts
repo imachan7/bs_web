@@ -742,6 +742,26 @@ export function onTrashAccelClick(trashIndex: number, effectId: string): void {
     rerender()
 }
 
+// トラッシュから直接使うマジック（allowFromTrash）。支払いUIへ入る
+export function onTrashMagicClick(trashIndex: number): void {
+    if (!view) return
+    const cardId = view.players[view.you].trashCards[trashIndex]
+    if (cardId === undefined) return
+    ui.targeting = null
+    ui.awakenTarget = null
+    ui.battleSwapSummon = null
+    ui.braveSummonSelect = null
+    ui.altSummonSelect = null
+    ui.exReductionSelect = null
+    ui.soulCoreOnlySelect = null
+    ui.magicConfirm = null
+    ui.soulSwapSelect = null
+    ui.combineBrave = null
+    ui.paying = { handIndex: trashIndex, fromTrash: true, asMagic: true, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+    initStagedPay(view, ui.paying, { forceCostStage: true })
+    rerender()
+}
+
 // 手札のマジックのバースト効果を発揮する（handBurstEffectGrant）。通常のマジック使用（onHandClick）とは別操作
 export function onHandBurstEffectClick(handIndex: number): void {
     if (!view) return

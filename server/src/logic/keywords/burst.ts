@@ -622,7 +622,7 @@ export function burstCardIgnoresEffects(
 // 「バーストを発動できない」を1か所にまとめた判定（BURST.md §2。Q7012・Q7015・Q7167〜Q7172）。true＝発動できない（セットされたまま残る）
 // ignoreProhibition：【Uハンド】は相手の「バーストを発動できない」効果を受けない（Q896〜Q898の注記）。
 // 発動コストの支払い（Q4）と出来事の絞り（N14 の lifeLossByNoOwnBurst・BS24-099 の destroyBurstForbiddenBy）は残る
-function burstActivationBlocked(
+export function burstActivationBlocked(
     state: GameState,
     holderPid: PlayerId,
     burstCardId: string,
@@ -947,7 +947,7 @@ function usesBurstEventCostTotal(v: unknown): boolean {
 
 // バースト発動の確認を出す（対話モード）。確認の答えが返るまで中断する
 // （pending.burstActivate に宣言の記録を載せ、確認ハンドラが declareBurst する）
-function confirmBurstActivation(
+export function confirmBurstActivation(
     state: GameState,
     holderPid: PlayerId,
     burstCardId: string,
@@ -1443,13 +1443,16 @@ export function declareBurst(state: GameState, record: DeclaredBurst): void {
         }
     } else if (record.ownTrashActivation) {
         // CB10-029（Q13877・Q13878）：ゲーム中1回は、プレイヤー・カード名ごとに宣言の時点で使い切る。
-        // 別のカードの効果で発動したとき（BS28-040・BS34-054）は、この権利を使わない
+        // 別のカードの効果で発動したとき（BS28-040・BS34-054）や allowFromTrashOnOpponentAttack（BS50-049）は、この権利を使わない
         const player = state.players[record.pid]
         const index = player.trashCards.indexOf(record.cardId)
         if (index !== -1) takeFromTrash(state, record.pid, index, { effectOf: record.pid })
-        const name = getCard(record.cardId).name
-        const names = player.usedOncePerGameNames ?? []
-        if (!names.includes(name)) player.usedOncePerGameNames = [...names, name]
+        const oncePerGame = getCard(record.cardId).effects.some((e) => e.kind === "burst" && e.allowFromTrash?.oncePerGameByName === true)
+        if (oncePerGame) {
+            const name = getCard(record.cardId).name
+            const names = player.usedOncePerGameNames ?? []
+            if (!names.includes(name)) player.usedOncePerGameNames = [...names, name]
+        }
     }
     payBurstActivationFee(state, record.pid, record.cardId, record.origin)
     announceBurstActivation(state, record.pid, record.cardId)

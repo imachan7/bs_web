@@ -1,0 +1,68 @@
+[
+  {
+    "cardId": "CB10-077",
+    "name": "オメガドライブ オレ",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、系統：「仮面」を持つ自分のスピリットがいるとき、フラッシュタイミングで使用できる。\nこの効果発揮後、このカードをデッキの下に戻す。\nカード名に「ゴースト」を含む自分のスピリットがアタックしているとき、デッキの下に戻すかわりに、手札に戻せる。\nフラッシュ：\nコア3個以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB10-077-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "allowFromTrash": {
+          "ownFieldHas": {
+            "kinds": [
+              "spirit"
+            ],
+            "family": "仮面"
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxCores": 3
+              }
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "deckBottom",
+              "onlyFromTrash": true,
+              "orHandIf": {
+                "ownAttackerMatches": {
+                  "kinds": [
+                    "spirit"
+                  ],
+                  "nameContains": "ゴースト"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

@@ -22,6 +22,7 @@ import {
     summonSurcharge,
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
+import { trashMagicConditionDenial } from "./trashMagic"
 import { FROM_HAND, handCardUseTax, handCardUseTaxDenial, tegamotoUseFrom, type UseFrom } from "./handCardTax"
 import { oncePerTurnByNameDenial } from "./magicUse"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
@@ -382,13 +383,13 @@ function buildSummonOption(
     }
 }
 
-// マジック使用の項目を組み立てる（handUsageOptions・tegamotoUsageOptions・tegamotoFaceDownUsageOptions で共有）
+// マジック使用の項目を組み立てる（handUsageOptions・tegamotoUsageOptions・tegamotoFaceDownUsageOptions・trashMagicOptions で共有）
 function buildMagicOptions(
     board: Board,
     pid: PlayerId,
     index: number,
     m: CardData,
-    zone: "hand" | "tegamoto" | "tegamotoFaceDown",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash",
     fieldCores: number,
     pendingDenial: string | null,
     handOnlyDenial: string | null,
@@ -396,7 +397,7 @@ function buildMagicOptions(
     const player = board.players[pid]
     const cardId = m.cardId
     const isHand = zone === "hand"
-    const costOrigin = zone === "tegamoto" ? "tegamoto" : zone === "tegamotoFaceDown" ? "tegamotoFaceDown" : undefined
+    const costOrigin = zone === "tegamoto" ? "tegamoto" : zone === "tegamotoFaceDown" ? "tegamotoFaceDown" : zone === "trash" ? "trash" : undefined
     const inFlash = !!board.battle && board.isFlashTiming && board.priorityPlayer === pid
     const reserve = player.reserve
     const soulInReserve = player.soulCore?.zone === "reserve"
@@ -424,24 +425,34 @@ function buildMagicOptions(
     const soulSurcharge = soulCoreOnlyReady ? magicSurcharge(board, pid, m) : 0
     const normalRes = reserve - (soulInReserve ? 1 : 0)
 
-    const choosable = !inFlash && magicTimingChoosable(m, board, pid)
-    const specs: { timing: "main" | "flash"; label: string }[] = choosable
-        ? [
-              { timing: "main", label: "メイン効果を使う" },
-              { timing: "flash", label: "フラッシュ効果を使う" },
-          ]
-        : [
-              {
-                  timing: magicUseTiming(m, !!board.battle, undefined, board, pid) ?? (hasFlashMagic ? "flash" : "main"),
-                  label: m.type !== "magic" ? (inFlash ? "フラッシュ効果を使う" : "マジックとして使う") : "使う",
-              },
-          ]
+    const choosable = zone !== "trash" && !inFlash && magicTimingChoosable(m, board, pid)
+    const specs: { timing: "main" | "flash"; label: string }[] =
+        zone === "trash"
+            ? [{ timing: "flash", label: "使う" }]
+            : choosable
+              ? [
+                    { timing: "main", label: "メイン効果を使う" },
+                    { timing: "flash", label: "フラッシュ効果を使う" },
+                ]
+              : [
+                    {
+                        timing: magicUseTiming(m, !!board.battle, undefined, board, pid) ?? (hasFlashMagic ? "flash" : "main"),
+                        label: m.type !== "magic" ? (inFlash ? "フラッシュ効果を使う" : "マジックとして使う") : "使う",
+                    },
+                ]
 
     return specs.map((spec) => {
+        const mainFlashLocked =
+            !board.battle &&
+            spec.timing === "flash" &&
+            (hasMagicRestriction(board, pid, "noFlashAll", isHand) || hasMagicRestriction(board, pid, "noFlashOpponent", isHand))
+                ? "このターン、マジックカードのフラッシュ効果を使用できません"
+                : null
         const timingDenial = board.battle
             ? checkHandFlashTimingError(board, pid, isHand ? "magic" : undefined, isHand) ??
               (hasFlashMagic ? null : "このマジックはフラッシュタイミングで使用できません")
             : checkMainTimingError(board, pid) ??
+              mainFlashLocked ??
               (hasMainMagic || hasFlashMagic || m.type === "magic" ? null : "このマジックはメインステップでは使用できません")
         const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "magic", timing: spec.timing })] ?? null
         const denial = commonDenial ?? magicUseWindowDenial(board, pid, cardId, spec.timing) ?? timingDenial ?? serverDenial
@@ -462,7 +473,7 @@ function buildMagicOptions(
                 type: "castMagic",
                 handIndex: index,
                 timing: spec.timing,
-                ...(zone === "tegamoto" ? { fromTegamoto: true as const } : zone === "tegamotoFaceDown" ? { fromTegamotoFaceDown: true as const } : {}),
+                ...(zone === "trash" ? { fromTrash: true as const } : zone === "tegamoto" ? { fromTegamoto: true as const } : zone === "tegamotoFaceDown" ? { fromTegamotoFaceDown: true as const } : {}),
             },
         }
     })
@@ -1050,6 +1061,31 @@ export function hasUsableTrashKourin(board: Board, pid: PlayerId, ctx?: HandUsag
     const trash = board.players[pid].trashCards
     for (let i = 0; i < trash.length; i++) {
         if (trashKourinOptions(board, pid, i, ctx).some((o) => o.usable)) return true
+    }
+    return false
+}
+
+// トラッシュから自身の効果でフラッシュ使用できるマジック（allowFromTrash）の選択肢一覧
+export function trashMagicOptions(
+    board: Board,
+    pid: PlayerId,
+    trashIndex: number,
+    ctx?: HandUsageContext,
+): Extract<HandUsageOption, { kind: "magic" }>[] {
+    const player = board.players[pid]
+    const cardId = player.trashCards[trashIndex]
+    if (!cardId) return []
+    const m = card(cardId)
+    if (!magicEffectsOf(m, board, pid).some((e) => e.timing === "flash" && e.allowFromTrash !== undefined)) return []
+    const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
+    const fieldCores = [...battlers(player), ...player.field.nexuses].reduce((s, sp) => s + sp.cores, 0)
+    return buildMagicOptions(board, pid, trashIndex, m, "trash", fieldCores, pendingDenial, trashMagicConditionDenial(board, pid, cardId))
+}
+
+export function hasUsableTrashMagic(board: Board, pid: PlayerId): boolean {
+    const trash = board.players[pid].trashCards
+    for (let i = 0; i < trash.length; i++) {
+        if (trashMagicOptions(board, pid, i).some((o) => o.usable || o.usableField)) return true
     }
     return false
 }
