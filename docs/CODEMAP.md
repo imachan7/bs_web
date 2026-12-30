@@ -599,6 +599,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashSummonFixedCost`（fn）：フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
 - `flashSummonOwnCost`（fn）：フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
 - `flashSummonGrandwalkerPaySources`（fn）：W49-5（BS49-025）：flashSummonFromHand の「かわりに創界神ネクサスからNコストをボイドに支払って召喚」に使える創界神ネクサス一覧
+- `GrandwalkerPayEntry`（型）：【音速】（#2525・BS51-031・037・038）：召喚コストをリザーブか pick に合う創界神ネクサスのコア（ボイド行き）で支払う形。
+- `ReserveOrGrandwalkerEffect`（型）
+- `reserveOrGrandwalkerEffect`（fn）：いま有効な【音速】のエントリ（無ければ undefined）
+- `grandwalkerPayTotal`（fn）：創界神支払いの合計（RuleValidator・GameEngine・summonPrelude・画面が同じ式を使う）
+- `grandwalkerPayCandidates`（fn）：pick に合う創界神ネクサスのうち、通常コアを持つもの（[ソウルコア]はボイドに置けないので数えない。Q22727）
+- `grandwalkerPayCoresAvailable`（fn）：pick に合う創界神ネクサスから支払える通常コアの合計
+- `validateGrandwalkerPay`（fn）：創界神支払いの指定の検証。cap＝余分コストを除く召喚コスト（Q1028：余分コストは創界神のコアで払えない）
 - `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
 - `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
 - `isFlashHandSummon`（fn）
@@ -5132,6 +5139,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingAltPay`（fn）
 - `payingShinsokuAssistCandidates`（fn）：kind:"payAssistByExhaust"：この支払いで選べる肩代わり候補
 - `payingShinsokuAssistDiscount`（fn）：選択済みの肩代わり候補ぶんの合計割引
+- `payingOnsokuEntry`（fn）：【音速】（#2525）の支払い中か。①コスト段で創界神ネクサスを押した分（costAssigned のうち候補の個体）が
+- `payingGrandwalkerAssigned`（fn）：①コスト段で創界神ネクサスに割り当てた分（payingShinsokuAssistDiscount と並ぶ肩代わり額）
 - `payingOppReserveMax`（fn）：相手リザーブから召喚コストに充当できる上限（BS36-016-2）。効果が無い／対象外の支払いでは0。
 - `payingBlockFieldSatisfied`（fn）：ブロックの fieldCoreToTrash 分（フィールドのコアでしか払えない分）を満たしているか。
 - `payingMillDeckMax`（fn）：F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）

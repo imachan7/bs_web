@@ -1,6 +1,7 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
+import type { GrandwalkerPayEntry } from "../../../shared/rules/flashSummon"
 import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, combatants, findCombatant, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
@@ -9,7 +10,7 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 import { canBlockAttacker, canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
-import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
+import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingOnsokuEntry, payingStageNeeds, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
 import { extraExcludeHasChoice, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
 import { activeFlashSummonFromTrash, canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
@@ -143,6 +144,7 @@ export function sendPlay(
     payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
     extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude"（CB06-041）：召喚の追加コストでゲームから除外するトラッシュのカード
     fromTegamotoFaceDown?: boolean, // handIndex は裏向き手元の添字（S3）
+    grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：創界神ネクサスのコアをボイドに置いて払う召喚コスト分
 ): void {
     const tg = fromTegamotoFaceDown === true ? { fromTegamotoFaceDown: true as const } : fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -172,6 +174,7 @@ export function sendPlay(
             ...(useOptionalCost !== undefined ? { useOptionalCost } : {}),
             ...(payAllCost !== undefined ? { payAllCost } : {}),
             ...(oppReserveCores !== undefined ? { oppReserveCores } : {}),
+            ...(grandwalkerPay !== undefined && grandwalkerPay.length > 0 ? { grandwalkerPay } : {}),
         })
     } else if (effectiveType === "nexus") {
         send({ type: "setNexus", from: "hand", handIndex, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
@@ -1133,7 +1136,10 @@ export function onMySpiritClick(instanceId: string): void {
     if (ui.paying !== null) {
         if (togglePayPreludeByInstance(instanceId, "own")) return
         const clicked = findCombatant(view.players[view.you], instanceId)
-        if (clicked && !nexusKindRules(clicked.cardId).coresMovable) {
+        // 【音速】（#2525）の支払い中は候補の創界神ネクサス（転神中含む）を押して割り当てられる
+        const onsokuEntry = payingOnsokuEntry(view, ui.paying)
+        const onsokuCandidate = onsokuEntry !== undefined && view.players[view.you].field.grandwalkers.some((g) => g.instanceId === instanceId)
+        if (clicked && !nexusKindRules(clicked.cardId).coresMovable && !onsokuCandidate) {
             showToast(tr`創界神ネクサスのコアは移動できず、支払いにも使えません`)
             return
         }
