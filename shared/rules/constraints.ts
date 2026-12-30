@@ -1,4 +1,5 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { grantedZoneNames } from "./cardPick"
 import { nexusInstances, referencedNexuses } from "./grandwalker"
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
@@ -1038,6 +1039,19 @@ export function instCantAttackByFewOwnSpirits(board: Board, attackerPid: PlayerI
         }
     }
     return false
+}
+
+// BS51-X09（Q23051）：発生源の持ち主自身に効く「カード名に exceptNameContains を含まないカードは手札に戻せない」
+export function ownCantReturnFromTrashToHand(board: Board, pid: PlayerId, cardId: string): boolean {
+    const names = [card(cardId).name, ...grantedZoneNames(board, pid, cardId)]
+    return effectSources(board, pid).some((inst) =>
+        card(inst.cardId).effects.some((effect) =>
+            effect.kind === "globalConstraint" &&
+            effect.constraint.type === "ownCantReturnFromTrashToHand" &&
+            !names.some((n) => n.includes((effect.constraint as { exceptNameContains: string }).exceptNameContains)) &&
+            entryActive(board, pid, inst, effect, currentLevel(inst).level),
+        ),
+    )
 }
 
 // 器BO：globalConstraint "opponentCantReturnFromTrashToHand"。pid は「トラッシュから手札に戻そうとしている本人」。

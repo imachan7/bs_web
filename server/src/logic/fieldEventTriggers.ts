@@ -336,6 +336,8 @@ export function fireFieldEventTriggers(
         // event: "ownSpiritSummoned" 限定：この召喚を起こした効果の発生源の個体ID（bySelfEffectOnly が読む。BS45-008-3）
         effectSourceInstanceId?: string
         families?: string[]
+        // event: "opponentSpiritLeftByOwnSpirit" 限定：原因の自分のスピリットの系統（causeFamilies が読む）
+        causeFamilies?: string[]
         magicCost?: number
         magicTiming?: "main" | "flash"
         // event: "ownTensho" 限定：【転召】の犠牲になったスピリットのカード名（nameIncludesの判定に使う。BS08魔界七将アスモディオス）
@@ -535,6 +537,7 @@ export function fireFieldEventTriggers(
                 const subjectId = selfOverride?.inst.instanceId ?? eventInfo?.pendingDestructionOf
                 if (selfTarget.instanceId !== subjectId) continue
             }
+            if (effect.causeFamilies !== undefined && !effect.causeFamilies.some((f) => eventInfo?.causeFamilies?.includes(f))) continue
             // soutenBraveIsSelf：このブレイヴ自身が【装填】で合体したときだけ（F30-10。ホストでなくブレイヴ個体同士を比べる）
             if (effect.soutenBraveIsSelf && (eventInfo?.soutenBraveInstanceId === undefined || inst.instanceId !== eventInfo.soutenBraveInstanceId)) continue
             // 自分自身が召喚された／《煌臨》したときは発揮しない。すでに場にいるときに発揮する効果のため
@@ -1428,6 +1431,8 @@ export function fireFieldEventTriggers(
                     : {}),
                 // 1つの効果で創界神ネクサスを2つ以上回復させても1回（BS50-045-3）
                 ...(event === "ownGrandwalkerRefreshed" && e.extra === undefined ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
+                // 同時に離れた分は1回
+                ...(event === "opponentSpiritLeftByOwnSpirit" && e.extra === undefined ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
                 // 1回の支払いで2体以上が消滅しても1回（効果の外の支払いは destroyGroup が無い）
                 ...(event === "anySpiritVanished" && e.extra === undefined && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
                 // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）、および

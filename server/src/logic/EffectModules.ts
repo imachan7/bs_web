@@ -1,6 +1,7 @@
 // キーワード効果・誘発効果ハンドラの集約と実行
 // キーワードごとの処理は keywords/（【バースト】は keywords/burst.ts）、デッキ破棄は zones/mill.ts、疲労・回復は state/exhaust.ts、
 // 継続効果の再計算は state/continuous.ts、対象の選び方と選択待ちの発行は targeting.ts、召喚時の誘発と無償召喚は summon.ts に分けてある。
+import { effectiveOpponentMinBonus } from "../../../shared/rules/levelCostOrder"
 import { takeNexusOffField } from "./nexusZone"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 
@@ -734,7 +735,7 @@ export function voidCoreToOwnTrash(state: GameState, ownerPid: PlayerId, count: 
 // 理由を問わず消滅させる（2026-12-11 ユーザー決定。#1035）。必要なコア数が増えた場合（継続効果）や
 // 相手の効果による Lv コスト上昇分（levelCostMod／levelCostUp）を除けば維持できていたか（Q6610・Q6611）
 function depletedByOpponentLevelCost(inst: CardInstance): boolean {
-    const oppBonus = inst.levelCostOpponentMinBonusContinuous ?? 0
+    const oppBonus = effectiveOpponentMinBonus(inst, getCard(inst.cardId).levels[0]?.level)
     if (oppBonus <= 0) return false
     const cores = inst.coresOverride ?? inst.cores
     const minCores = instMinLevelCores(inst)
@@ -754,7 +755,7 @@ export function sweepLevelCostDepletion(state: GameState): void {
                 if (!wouldDeplete(state, pid, inst)) continue
                 const byOpp = depletedByOpponentLevelCost(inst)
                 const levelAtVanish = byOpp
-                    ? currentLevel({ ...inst, coresOverride: (inst.coresOverride ?? inst.cores) + (inst.levelCostOpponentMinBonusContinuous ?? 0) }).level
+                    ? currentLevel({ ...inst, coresOverride: (inst.coresOverride ?? inst.cores) + effectiveOpponentMinBonus(inst, getCard(inst.cardId).levels[0]?.level) }).level
                     : undefined
                 if (destroySpirit(state, pid, inst.instanceId, "deplete", byOpp ? { vanishedByOpponent: true, ...(levelAtVanish !== undefined && levelAtVanish > 0 ? { levelAtVanish } : {}) } : undefined)) destroyed = true
                 if (state.winner || state.pendingChoice) return

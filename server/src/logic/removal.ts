@@ -1,5 +1,6 @@
 // スピリット／ネクサスの除去。EffectModules.ts / triggers.ts と相互 import の関係にある（破壊は誘発を発火し、誘発は破壊を呼ぶ）。
 // CommonJS の循環 require で安全に動く（関数宣言はホイストされ、呼び出しは対戦処理中）。EffectModules.ts がここの export を再エクスポートしている
+import { battleBlockerIds } from "../type"
 import { forgetBounceSource } from "./bounce"
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
@@ -30,7 +31,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived, mergeCollectedByKey } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { fireLeaveField, fireTrigger, hasGrantedTrigger } from "./triggers"
-import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, queueHandGained } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, queueHandGained, resolveCollected } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
@@ -48,7 +49,7 @@ import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { runKourinLeaveSummon, type KourinLeaveItem } from "./keywords/kourinLeaveSummon"
-import { leaveCauseOf, leftByOpponent } from "./leaveCause"
+import { byOpponentSpiritOf, leaveCauseOf, leftByOpponent } from "./leaveCause"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
@@ -419,8 +420,13 @@ function enterDestroyWaiting(
             : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}), ...(redirectToDeckBottom ? { redirectToDeckBottom: true as const } : {}), ...(burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor } : {}) }
     const leaveCause = leaveCauseOf(state, ownerPid, context)
     if (leaveCause !== undefined) waiting.leaveCause = leaveCause
+    const bySpirit = byOpponentSpiritOf(state, ownerPid, context)
+    if (bySpirit !== undefined) waiting.byOpponentSpirit = bySpirit
     inst.waiting = waiting
     inst.coresAtDestruction = inst.cores
+    if (cause === "destroy" && context?.unblockIfBlocker === true && state.battle && battleBlockerIds(state.battle).includes(inst.instanceId)) {
+        state.battle.treatAsUnblocked = [...(state.battle.treatAsUnblocked ?? []), "blockerDestroyed"]
+    }
     // ⚠️ 復活チェックは**ここではやらない**。「フィールドに残る」は破壊を無効にするのではなく
     // 「トラッシュに置かれる代わりに場へ戻る」効果なので、**破壊で誘発した効果の列の1項目**として
     // 並べ、ターンプレイヤーが選んだ順で解決する
@@ -949,14 +955,6 @@ function collectDestroyTriggers(
             families,
             costs: instAllCosts(inst),
         }, [inst], undefined, undefined, true, items)
-    }
-    // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットが破壊・消滅でフィールドを離れたとき
-    if (
-        (inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish") &&
-        inst.waiting.byOpponentBurst === true &&
-        getCard(inst.cardId).type !== "nexus"
-    ) {
-        fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritLeftByOwnBurst", { pid: ownerPid, inst }, colors, undefined, undefined, undefined, undefined, undefined, undefined, true, items)
     }
     // 原因を問わない消滅（BS27-063・071）。両陣営の発生源へ、同じ消滅の列の中で集める。
     // 持ち主自身の行動＝コストの支払い（待機の ownerAction）か、自分の効果によるコア除去（coreRemoval.actorPid が持ち主）
@@ -1703,7 +1701,9 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
             return 0
         }
     }
+    const leaving = leavingByOwnCause(state)
     const { count: destroyed, symbols, level, ids: destroyedIds, families: destroyedFamilies } = finishDestroyGroup(state, frame.context, frame.settle === true)
+    const leftItems = state.winner ? [] : collectLeftByOwnCause(state, leaving)
     // 効果の出口の settleDerived での破壊確定：確定で継続効果が消えて合体条件・合体数上限が崩れたら、
     // 確定の直後・この後に続く誘発（破壊後バースト等）の前に分離する（#885・imachan7 回答 2026-12-09）。
     // 効果の出口の分離では付与元がまだ破壊待機で効果が残っているため分離できない。
@@ -1718,7 +1718,7 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
             // 初回ぶんが残るよう外す（recordDestroyedCount は上書きするため。
             // separateAfterCommit の経路では recordTo は無いはずだが、念のため）
             const { oppBursts: _done, recordTo: _rec, ...rest } = frame
-            pushResumeFrames(state, [rest])
+            pushResumeFrames(state, [...leftItems.map((i) => i.frame), rest])
             return 0
         }
     }
@@ -1732,6 +1732,10 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
     restoreDestroyGroup(state, frame.prevGroup)
     // 後処理が選択待ちで止まったら、バーストは handleAction 末尾の fireQueuedDestroyBursts が解決後に拾う
     if (!state.winner) applyDestroyBatchAfter(state, frame.ownerPid, destroyed, frame.after, destroyedIds)
+    if (!state.winner && leftItems.length > 0) {
+        if (state.pendingChoice) pushResumeFrames(state, leftItems.map((i) => i.frame))
+        else resolveCollected(state, leftItems)
+    }
     // グループの外（入れ子の破壊でなければ）に戻ったところで、破壊後バーストをまとめて発火する
     if (!state.destroyGroup && !frame.deferBurst) fireQueuedDestroyBursts(state)
     return destroyed
@@ -1826,6 +1830,36 @@ export function applyDestroyBatchAfter(
             if (fromLife) finishReplacedLifeLoss(state, ownerPid, placed, self, getCard(self.cardId).type)
         }
     }
+}
+
+type LeavingByOwnCause = { pid: PlayerId; inst: CardInstance; colors: Color[]; causeFamilies?: string[]; byBurst: boolean }
+
+// 「自分の〜によって相手のスピリット/アルティメットがフィールドを離れたとき」の材料。待機の印は確定で消えるので、確定の直前に控える
+function leavingByOwnCause(state: GameState): LeavingByOwnCause[] {
+    return (state.destroyGroup?.deferred ?? []).flatMap((d) => {
+        const inst = findBattler(state.players[d.pid], d.instanceId)
+        const w = inst?.waiting
+        if (!inst || (w?.kind !== "destroy" && w?.kind !== "vanish") || getCard(inst.cardId).type === "nexus") return []
+        const byBurst = w.byOpponentBurst === true
+        if (w.byOpponentSpirit === undefined && !byBurst) return []
+        return [{ pid: d.pid, inst, colors: instColors(inst), ...(w.byOpponentSpirit !== undefined ? { causeFamilies: w.byOpponentSpirit.families } : {}), byBurst }]
+    })
+}
+
+// 待機中の列ではなく確定の後に集める：「フィールドに残る」で残ったら発揮しない（Q23045）。同時に離れた分は1回
+function collectLeftByOwnCause(state: GameState, leaving: LeavingByOwnCause[]): CollectedTrigger[] {
+    const items: CollectedTrigger[] = []
+    const burstSides = new Set<PlayerId>()
+    for (const l of leaving) {
+        if (battlers(state.players[l.pid]).some((s) => s.instanceId === l.inst.instanceId)) continue
+        if (l.causeFamilies !== undefined) {
+            fireFieldEventTriggers(state, opponentOf(l.pid), "opponentSpiritLeftByOwnSpirit", { pid: l.pid, inst: l.inst }, l.colors, undefined, undefined, { causeFamilies: l.causeFamilies }, undefined, undefined, undefined, true, items)
+        }
+        if (l.byBurst) burstSides.add(opponentOf(l.pid))
+    }
+    for (const pid of burstSides) fireFieldEventTriggers(state, pid, "opponentSpiritLeftByOwnBurst", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, items)
+    mergeCollectedByKey(state, items)
+    return items
 }
 
 // 破壊・消滅待機から離れることが決まった個体が、§5（煌臨元カード召喚）の対象かを組み立てる
