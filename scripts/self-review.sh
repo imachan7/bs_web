@@ -118,7 +118,7 @@ for l in sys.stdin.read().split("\n") + [" "]:
 # 17. 足したカードの効果に、一度も発火していないものがある（12-24 に BS41-053・BS41-031 が2回続けて CI の最後で落ちた）
 if [ -z "$1" ] || [ "$1" = "--local" ]; then
   p=$(printf '%s\n' "$D" | sed -nE 's#^\+\+\+ b/scripts/smoke/part([0-9]+)\.ts$#\1#p' | sort -un)
-  for f in $(printf '%s\n' "$D" | sed -nE 's#^\+\+\+ b/(data/cards/[A-Z0-9]+-u[0-9]+\.json)$#\1#p' | sort -u); do
+  for f in $(printf '%s\n' "$D" | sed -nE 's#^\+\+\+ b/(data/cards/[A-Z0-9]+-[A-Za-z0-9-]+\.json)$#\1#p' | sort -u); do
     h=$(bash scripts/check-own-coverage.sh "$f" $p 2>&1) || warn "足したカードの効果で、発火していないものがある（${f}）。その効果が動く場面を part に足す" "$h"
   done
 fi
