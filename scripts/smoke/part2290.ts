@@ -15,6 +15,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { destroyBpThresholdBonusFor } from "../../server/src/logic/EffectModules"
 import { flushBounces, markBounce } from "../../server/src/logic/bounce"
+import { cardHasFamily } from "../../shared/rules/keywordState"
 import { attachBrave } from "../../server/src/logic/brave"
 import { CARD_DB } from "../../server/src/logic/GameState"
 
@@ -239,11 +240,35 @@ console.log("=== 3. BS51-049 e2：相手の《神託》はターン1回（Q8086�
     const noneGw = none.players.p2.field.grandwalkers.find((x) => x.cardId === C037)!
     summon(none, "p2", SHIKI_A)
     assert(noneGw.cores === 3, `e2 動かない：049が無ければ同じターンでも《神託》できる (cores=${noneGw.cores})`)
+
+    // 《神託》した後から 049 が出ても、そのターンの1回に数える
+    const late = oracleScene("bs51-049-late", false)
+    assert(handleAction(late, "p2", { type: "setNexus", handIndex: 0, cores: 0 }) === null, "049が出る前に相手が 037 を配置")
+    const lateGw = late.players.p2.field.grandwalkers.find((x) => x.cardId === C037)!
+    put(late, "p1", C049, levelCores(C049, 1))
+    summon(late, "p2", SHIKI_A)
+    assert(lateGw.cores === 2, `e2 動く：後から出た049でも、済ませた《神託》を数える (cores=${lateGw.cores})`)
+
+    // 「置かない」と答えた《神託》は1回に数えない
+    const ask = oracleScene("bs51-049-decline", true)
+    const askGw = createInstance(C037, 1, 0)
+    ask.players.p2.field.grandwalkers.push(askGw)
+    ask.players.p2.oracleMode = "ask"
+    ask.interactiveTargets = true
+    refreshLevelAsOverrides(ask)
+    summon(ask, "p2", SHIKI_A)
+    assert(ask.pendingChoice?.prompt.includes("《神託》") === true, "召喚の《神託》を置くか聞かれる")
+    assert(handleAction(ask, "p2", { type: "resolveChoice", decline: true } as never) === null, "置かない")
+    assert(askGw.cores === 0, "置かなければコアは増えない")
+    // SHIKI_B は自分の『召喚時』も持つので、《神託》は解決順の候補に並ぶ
+    summon(ask, "p2", SHIKI_B)
+    assert(JSON.stringify(ask.pendingChoice).includes("《神託》"), "e2 動かない：置かなかった《神託》は数えないので、同じターンでも発揮できる")
 }
 
 // ---- BS51-084 e3：相手のメインの、相手の赤1色／白1色の創界神ネクサスのシンボルを0（G51-20・Q23055）----
 console.log("=== 4. BS51-084 アマテラスの太陽神殿（e3：相手のメインで赤1色・白1色の創界神ネクサスのシンボル0） ===")
 {
+    assert(cardHasFamily(game("bs51-084-family"), "p1", getCard(C084), "天渡"), "e1：場の外でも系統「天渡」を持つ")
     const base = (seed: string, turnPlayer: PlayerId): GameState => {
         const s = game(seed)
         s.players.p1.field.nexuses.push(createInstance(C084, s.turn, levelCores(C084, 2)))
