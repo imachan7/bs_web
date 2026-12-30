@@ -19,6 +19,7 @@ export interface DebugInstance {
     cardId: string
     cores?: number
     isRested?: boolean
+    heavyRested?: boolean
     kourinOrigins?: string[] // 煌臨元カード（先頭が一番上）
     underCards?: string[] // 下に裏向きで置いたカード（【毒刃】など）
     deckSideCores?: number // この個体のデッキの横のコア（CB01-X04）
@@ -81,7 +82,8 @@ function checkCardIds(ids: string[] | undefined, where: string): string | null {
 function toInstances(specs: DebugInstance[] | undefined, turn: number): CardInstance[] {
     return (specs ?? []).map((spec) => {
         const inst = createInstance(spec.cardId, turn, spec.cores ?? defaultCores(spec.cardId))
-        if (spec.isRested) inst.isRested = true
+        if (spec.isRested || spec.heavyRested) inst.isRested = true
+        if (spec.heavyRested) inst.heavyRested = true
         if (spec.kourinOrigins) inst.kourinOrigins = [...spec.kourinOrigins]
         if (spec.underCards) inst.underCards = [...spec.underCards]
         if (spec.deckSideCores !== undefined) inst.deckSideCores = spec.deckSideCores

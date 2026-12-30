@@ -3235,6 +3235,7 @@ button:active {
 .card.rested.heavy-rested { transform: rotate(180deg); }
 .card.rested.heavy-rested.clickable:hover { translate: 0 -4px; }
 .spirit-zone .card.has-art.rested.heavy-rested { margin-left: 0; margin-right: 0; }
+.nexus-zone .card.has-art.rested.heavy-rested > .card-overlay,
 .spirit-zone .card.has-art.rested.heavy-rested > .card-overlay {
     top: 50%;
     left: 0;

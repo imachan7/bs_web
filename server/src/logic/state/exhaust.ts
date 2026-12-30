@@ -222,12 +222,19 @@ export function heavyExhaustSpirit(
     cause: ExhaustCause,
 ): void {
     if (isTrashWaiting(inst) || inst.heavyRested) return
+    // 【転神】していない創界神ネクサスはネクサスの疲労として扱い、スピリットの疲労の誘発を起こさない
+    const asNexus = isNonTenshinGrandwalker(state, ownerPid, inst)
     const wasRested = inst.isRested
-    if (!wasRested) exhaustSpirit(state, ownerPid, inst, cause)
+    if (!wasRested) (asNexus ? exhaustNexus : exhaustSpirit)(state, ownerPid, inst, cause)
     if (!inst.isRested) return
-    if (wasRested && exhaustBlocked(state, ownerPid, inst, cause)) return
+    const blocked = (): boolean =>
+        asNexus
+            ? (exhaustDenial(state, { ownerPid, target: inst, cause }) ?? exhaustBoardResistance(state, ownerPid, inst, cause)) !== null
+            : exhaustBlocked(state, ownerPid, inst, cause)
+    if (wasRested && blocked()) return
     inst.heavyRested = true
-    if (wasRested) notifySpiritExhausted(state, ownerPid, inst, cause)
+    if (wasRested) (asNexus ? fireExhaustedTriggers : notifySpiritExhausted)(state, ownerPid, inst, cause)
+    if (asNexus) return
     const { actorPid: causePid, sourceType: causeType } = exhaustCauseActor(cause)
     if (cause.kind === "effect" && causeType !== undefined && causePid !== ownerPid) returnTrashOnHeavyExhaust(state, causePid)
 }

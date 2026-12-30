@@ -465,6 +465,9 @@ function matchingOpponentTargets(
                 "hand",
                 exhaustPierce,
             )
+            if (x.alsoGrandwalkers) {
+                return [...units, ...pickFrom(theirs.field.grandwalkers, "exhaust", canExhaust, "hand", exhaustPierce)]
+            }
             if (x.nexus === "also") {
                 return [...units, ...pickFrom(theirs.field.nexuses, "exhaust", canExhaust, "hand", exhaustPierce)]
             }
