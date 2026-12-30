@@ -1,12 +1,9 @@
 // smoke パート2255（CB10・CB12 p5：CB12-011 ゴ・ジャラジ・ダ / CB10-071 大天空寺の地下 / CB10-073 ミラーワールド + F1012-22/23/24/29）
+import { assert } from "./helpers"
 import { handleAction } from "../../server/src/logic/GameEngine"
 import { createGame, createInstance, getCard, viewFor } from "../../server/src/logic/GameState"
 import { resolveAction } from "../../server/src/logic/EffectModules"
 import type { CardInstance, GameState, PlayerId } from "../../server/src/type"
-
-function assert(cond: boolean, msg: string): void {
-    if (!cond) throw new Error(`ASSERT FAIL: ${msg}`)
-}
 
 const JARAZI = "CB12-011" // ゴ・ジャラジ・ダ（紫・スピリット・コスト5・夜族）
 const CHIKA = "CB10-071" // 大天空寺の地下（紫・ネクサス・コスト3・軽減紫1）
@@ -376,4 +373,4 @@ console.log("=== 3. CB10-073 ミラーワールド ===")
     assert(sNo.players.p1.hand.length === 0, "仮面+戦騎でないスピリットのアタックでは発揮しない")
 }
 
-console.log("PASS part2255")
+console.log("すべてのチェックに合格しました 🎉（part2255）")
