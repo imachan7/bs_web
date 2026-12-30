@@ -5,9 +5,11 @@ import {
     createInstance,
     enableSoulCore,
     endTurn,
+    fireTrigger,
     getCard,
     handleAction,
     refreshLevelAsOverrides,
+    resolveAction,
     runTurnStart,
     giveTimedToPlayer,
 } from "./helpers"
@@ -60,14 +62,16 @@ function flashFor(s: GameState, attacker = put(s, "p1", VAN)) {
     answerAll(s)
     handleAction(s, "p2", { type: "pass" })
 }
+const answerOne = (s: GameState) => {
+    const c = s.pendingChoice
+    if (c === null) return
+    handleAction(s, c.pid, {
+        type: "resolveChoice",
+        ...(c.kind === "option" ? { option: c.options![0]! } : c.kind === "card" ? { cardIndex: c.cardIndices![0]! } : { targetInstanceId: c.candidates[0]! }),
+    })
+}
 const answerAll = (s: GameState) => {
-    for (let n = 0; s.pendingChoice && n < 30; n++) {
-        const c = s.pendingChoice
-        handleAction(s, c.pid, {
-            type: "resolveChoice",
-            ...(c.kind === "option" ? { option: c.options![0]! } : c.kind === "card" ? { cardIndex: c.cardIndices![0]! } : { targetInstanceId: c.candidates[0]! }),
-        })
-    }
+    for (let n = 0; s.pendingChoice && n < 30; n++) answerOne(s)
 }
 
 console.log("=== CP01: 召喚の追加コスト＝手札のスピリット1枚を除外 ===")
@@ -158,6 +162,50 @@ console.log("=== CP06: デッキ破棄/除外の枚数+1 ===")
     s.battle = null
     endTurn(s)
     assert(opponentDeckMillBonus(s, "p1", "spirit", { inst: atk }) === 0, "次のターンには残らない")
+}
+{
+    // 最初から「相手のデッキを除外する」効果（トリトーンの召喚時2枚）にも+1する
+    const s = game("cp06-exclude")
+    const p = s.players.p1
+    const triton = put(s, "p1", "BS48-X06", 1)
+    const exclude = (): number => {
+        const before = s.players.p2.excludedCards.length
+        fireTrigger(s, "p1", triton, "onSummon")
+        answerAll(s)
+        return s.players.p2.excludedCards.length - before
+    }
+    assert(exclude() === 2, "使う前は2枚")
+    p.hand = ["BS51-CP06"]
+    handleAction(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: "BS51-CP06-e1" })
+    answerAll(s)
+    assert(exclude() === 3, "除外効果も+1")
+    const before = s.players.p2.excludedCards.length
+    resolveAction(s, "p1", null, { type: "moveCards", side: "opponent", from: "deck", dest: "excluded", count: 2 }, undefined, ["blue"], "magic")
+    assert(s.players.p2.excludedCards.length - before === 2, "スピリット以外の除外効果には乗らない")
+}
+console.log("=== 煌臨元からの召喚（BS40-091）でも、CB06-041 の除外13枚を選んで払う ===")
+{
+    const s = game("cb06-041-origin")
+    s.interactiveTargets = true
+    const p = s.players.p1
+    const host = put(s, "p1", VAN, 1)
+    host.kourinOrigins = ["CB06-041"]
+    p.trashCards = [...Array.from({ length: 13 }, () => VAN), "BS48-X06"]
+    p.hand = ["BS40-091"]
+    s.phase = "main"
+    handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" })
+    let asked = false
+    for (let i = 0; i < 30 && s.pendingChoice !== null; i++) {
+        const c = s.pendingChoice
+        if (c.cardIndices !== undefined && c.cardZone === "trash") {
+            asked = true
+            const pick = c.cardIndices.find((k) => s.players.p1.trashCards[k] === "BS48-X06") ?? c.cardIndices[0]!
+            handleAction(s, c.pid, { type: "resolveChoice", cardIndex: pick })
+        } else answerOne(s)
+    }
+    assert(asked, "除外するカードを選ばせる")
+    assert(p.field.spirits.some((x) => x.cardId === "CB06-041"), "召喚した")
+    assert(p.excludedCards.length === 13 && p.excludedCards.includes("BS48-X06"), "選んだカードを含む13枚を除外")
 }
 {
     const s = game("cp06k")
