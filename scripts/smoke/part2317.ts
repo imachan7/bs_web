@@ -240,6 +240,13 @@ function x04Attack(seed: string, setup: (s: GameState) => void, pick?: Parameter
         const locked = x04Attack(`x04-cantrefresh-${seed}`, (s) => { setup(s); s.players.p1.field.spirits.find((x) => x.cardId === X04)!.noRefreshUntilOwnEndSteps = 1 })
         assert(!locked.me.isRested, "Q7997: 「回復できない」効果では防げない")
     }
+    // 同じ「防げない」の文を持つ BS50-046 も、装甲持ちで代価を払える
+    const g = game("bs50-046-armor", true)
+    const jet = put(g, "p1", "BS50-046", 2)
+    put(g, "p2", ARMOR_W, 1)
+    attack(g, jet)
+    drain(g)
+    assert(g.players.p2.hand.includes(ARMOR_W) && jet.cores === 3, "【装甲：白】持ちを戻してコアを置く")
     const none = x04Attack("x04-none", () => {})
     assert(none.seen.length === 0 && none.me.isRested, "どちらも無ければ聞かない")
     const no = x04Attack("x04-decline", (s) => { put(s, "p2", PALADIN, 1) }, () => null)
