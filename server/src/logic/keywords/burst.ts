@@ -492,7 +492,7 @@ function returnTrashOnOwnBurstActivated(state: GameState, pid: PlayerId, trashBe
         const card = getCard(cardId)
         const hit = card.effects.find((e) => e.kind === "trashReturnOnOwnBurstActivated")
         if (!hit) continue
-        if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) continue
+        if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) continue
         noteCoverage(hit, "trashReturnOnOwnBurstActivated")
         if (takeFromTrash(state, pid, i, { effectOf: pid }) === null) continue
         player.hand.push(cardId)

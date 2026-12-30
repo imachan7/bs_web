@@ -50,7 +50,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
         const fieldIndices = player.field.magics.map((m, i) => (matches(m.cardId) ? i : -1)).filter((i) => i !== -1)
         const trashIndices = player.trashCards.map((id, i) => (matches(id) ? i : -1)).filter((i) => i !== -1)
         const fieldDenied = fieldIndices.length > 0 && handGainDenial(state, { pid: owner, from: "fieldMagic", cause: "effect" }) !== null
-        const trashDenied = trashIndices.length > 0 && handGainDenial(state, { pid: owner, from: "trash", cause: "effect" }) !== null
+        const trashDenied = trashIndices.length > 0 && handGainDenial(state, { pid: owner, from: "trash", cause: "effect", cardId: action.cardId }) !== null
         const usableField = fieldDenied ? [] : fieldIndices
         const usableTrash = trashDenied ? [] : trashIndices
         if (usableField.length === 0 && usableTrash.length === 0) {
@@ -102,7 +102,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
     }
     if (action.matchByName) {
         const card = getCard(action.cardId)
-        if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect" })) {
+        if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect", cardId: action.cardId })) {
             log(state, `${card.name}は、効果によって手札が増やせないためトラッシュに残った。`)
             return
         }
@@ -159,7 +159,7 @@ const takeLastHandler: ActionHandler<"takeLast"> = (ctx, action) => {
         summonFreeFromTrashIndex(state, owner, sourceName, idx, { ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}), effectSourceColors: srcColors })
         return
     }
-    if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect" })) {
+    if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect", cardId })) {
         log(state, `${sourceName}：効果によって手札が増やせないため、${getCard(cardId).name}はトラッシュに残った。`)
         return
     }

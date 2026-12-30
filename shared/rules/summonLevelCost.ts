@@ -11,6 +11,7 @@ import { cardHasFamily } from "./keywordState"
 import { entryActive } from "./effectStop"
 import { minLevelCores, minLevelCoresOf } from "./activation"
 import { continuousEffectReaches } from "./resistance"
+import { fieldLevelCostKey, recordLevelCostKey, sumAfter, type LevelCostAdd } from "./levelCostOrder"
 
 function provisionalInstance(cardData: CardData): CardInstance {
     return {
@@ -52,11 +53,16 @@ function levelCostModMatchesCardKind(effectKinds: ("spirit" | "ultimate")[] | un
 }
 
 export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: CardData): number {
-    if (!nexusKindRules(cardData.cardId).takesNexusEffects) return 0
+    return summonLevelCostAdds(board, pid, cardData).reduce((sum, a) => sum + a.amount, 0)
+}
+
+// 置くコアに足す数を、働き始めた順番つきで返す（並びにまだ無い発生源は、いちばん後とみなす）
+function summonLevelCostAdds(board: Board, pid: PlayerId, cardData: CardData): LevelCostAdd[] {
+    if (!nexusKindRules(cardData.cardId).takesNexusEffects) return []
     // ブレイヴ単体は field.spirits に載るのでスピリット扱い
     const nexus = cardData.type === "nexus"
-    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate" && !nexus) return 0
-    let sum = 0
+    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate" && !nexus) return []
+    const adds: LevelCostAdd[] = []
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, owner)) {
             for (const effect of card(source.cardId).effects) {
@@ -73,7 +79,7 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
                     effect.target === "opponentNexusesAll"
                         ? owner !== pid && nexus
                         : !nexus && levelCostModMatchesCardKind(effect.kinds, cardData.type) && (effect.target === "opponentAll" ? owner !== pid : owner === pid)
-                if (hitsPid && effect.amount !== undefined && effect.targetLevels === "all") sum += effect.amount
+                if (hitsPid && effect.amount !== undefined && effect.targetLevels === "all") adds.push({ order: orderOf(board, fieldLevelCostKey(source.instanceId, effect.id)), amount: effect.amount })
             }
         }
     }
@@ -85,20 +91,26 @@ export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: Card
             for (const c of r.content) {
                 if (c.type !== "levelCostUp" || (c.nexus === true) !== nexus) continue
                 if (!nexus && !continuousEffectReaches(board, pid, provisionalInstance(cardData), { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) })) continue
-                sum += c.amount
+                adds.push({ order: r.levelCostSeq === undefined ? Infinity : orderOf(board, recordLevelCostKey(r.levelCostSeq)), amount: c.amount })
             }
         }
     }
-    return sum
+    return adds
+}
+
+function orderOf(board: Board, key: string): number {
+    const i = board.levelCostOrder?.indexOf(key) ?? -1
+    return i >= 0 ? i : Infinity
 }
 
 // 特定Lvだけの Lvコスト増減（F21。BS40-068-2）が、これから出すカードに効くときの増減と下限
-function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData): { bonus: Record<number, number>; min: Record<number, number> } {
+function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData): { bonus: Record<number, number>; min: Record<number, number>; minLvAdds: LevelCostAdd[] } {
+    const minLvAdds: LevelCostAdd[] = []
     const bonus: Record<number, number> = {}
     const min: Record<number, number> = {}
-    if (!nexusKindRules(cardData.cardId).takesNexusEffects) return { bonus, min }
+    if (!nexusKindRules(cardData.cardId).takesNexusEffects) return { bonus, min, minLvAdds }
     const nexus = cardData.type === "nexus"
-    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate" && !nexus) return { bonus, min }
+    if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate" && !nexus) return { bonus, min, minLvAdds }
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, owner)) {
             for (const effect of card(source.cardId).effects) {
@@ -114,6 +126,8 @@ function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData)
                         ? owner !== pid && nexus
                         : !nexus && levelCostModMatchesCardKind(effect.kinds, cardData.type) && (effect.target === "opponentAll" ? owner !== pid : owner === pid)
                 if (!hitsPid) continue
+                const minLv = cardData.levels[0]?.level
+                if (minLv !== undefined && effect.targetLevels.includes(minLv)) minLvAdds.push({ order: orderOf(board, fieldLevelCostKey(source.instanceId, effect.id)), amount: effect.amount })
                 for (const lv of effect.targetLevels) {
                     bonus[lv] = (bonus[lv] ?? 0) + effect.amount
                     if (effect.minCost !== undefined) {
@@ -123,7 +137,7 @@ function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData)
             }
         }
     }
-    return { bonus, min }
+    return { bonus, min, minLvAdds }
 }
 
 // 「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）が
@@ -162,9 +176,9 @@ export function summonMinCores(board: Board, pid: PlayerId, cardData: CardData):
 }
 
 // 「Lv◯コストを◯にする」（P16-06-2）が、これから出すカードに効くときの値
-function summonLevelSet(board: Board, pid: PlayerId, cardData: CardData): { level: number; value: number } | undefined {
+function summonLevelSet(board: Board, pid: PlayerId, cardData: CardData): { level: number; value: number; order: number } | undefined {
     if (cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return undefined
-    let set: { level: number; value: number } | undefined
+    let set: { level: number; value: number; order: number } | undefined
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, owner)) {
             for (const effect of card(source.cardId).effects) {
@@ -177,7 +191,9 @@ function summonLevelSet(board: Board, pid: PlayerId, cardData: CardData): { leve
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 if (!levelCostModNameContains(board, pid, cardData, effect.nameContains)) continue
                 if (levelCostModNameExcluded(board, pid, cardData, effect.nameExcludes)) continue
-                set = effect.setLevel
+                const order = orderOf(board, fieldLevelCostKey(source.instanceId, effect.id))
+                if (set !== undefined && set.level === effect.setLevel.level && set.order > order) continue
+                set = { ...effect.setLevel, order }
             }
         }
     }
@@ -189,10 +205,12 @@ export function summonLevels(board: Board, pid: PlayerId, cardData: CardData): L
     const byLevel = summonLevelCostByLevel(board, pid, cardData)
     // 出すときにコアを置けない種類は、コア0で届く Lv だけ
     const levels = nexusKindRules(cardData.cardId).coresMovable ? cardData.levels : cardData.levels.filter((l) => l.cores === 0)
+    const adds = summonLevelCostAdds(board, pid, cardData)
+    const set = summonLevelSet(board, pid, cardData)
     return adjustedLevels(levels, {
-        bonus: summonLevelCostBonus(board, pid, cardData),
+        bonus: adds.reduce((sum, a) => sum + a.amount, 0),
         lv1Lock: summonLv1Lock(board, pid, cardData),
-        set: summonLevelSet(board, pid, cardData),
+        set: set && { ...set, after: sumAfter([...adds, ...byLevel.minLvAdds], set.order) },
         bonusByLevel: byLevel.bonus,
         minByLevel: byLevel.min,
     })

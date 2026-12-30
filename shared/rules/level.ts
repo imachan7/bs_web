@@ -1,4 +1,5 @@
 // キーワードの定義・レベルと BP・ブレイヴの合成・盤面の位置（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { sumAfter } from "./levelCostOrder"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY, type KeywordGrantForm } from "../keywords"
 import { isTrashWaiting } from "./waiting"
@@ -1240,7 +1241,10 @@ export function instLevels(inst: CardInstance): LevelDef[] {
     return adjustedLevels(levels, {
         bonus: inst.levelCostBonusContinuous ?? 0,
         lv1Lock: inst.levelCostLv1LockContinuous,
-        set: inst.levelCostSetContinuous,
+        set: inst.levelCostSetContinuous && {
+            ...inst.levelCostSetContinuous,
+            after: inst.levelCostSetContinuous.order === undefined ? 0 : sumAfter(inst.levelCostAddsContinuous, inst.levelCostSetContinuous.order),
+        },
         bonusByLevel: inst.levelCostBonusByLevelContinuous,
         minByLevel: inst.levelCostMinByLevelContinuous,
     })
@@ -1257,7 +1261,7 @@ export function adjustedLevels(
     mod: {
         bonus: number
         lv1Lock: number | undefined
-        set: { level: number; value: number } | undefined
+        set: { level: number; value: number; after?: number } | undefined // after＝最低Lvを固定した後に働き始めた増減
         bonusByLevel?: Record<number, number> | undefined
         minByLevel?: Record<number, number> | undefined
     },
@@ -1272,17 +1276,18 @@ export function adjustedLevels(
         return floor !== undefined ? Math.max(floor, raw) : raw
     }
     const minLv = levels.find((lv) => lv.cores === minCores)
+    const minSetValue = set === undefined ? 0 : Math.max(0, set.value + (set.after ?? 0))
     const lv1Cost =
         lv1Lock ??
         (set !== undefined && minLv !== undefined && set.level === minLv.level
-            ? set.value
+            ? minSetValue
             : minLv !== undefined
               ? calcCores(minLv)
               : minCores + bonus)
     return levels.map((lv) => {
         if (lv1Lock !== undefined && lv.cores === minCores) return { ...lv, cores: lv1Lock }
         if (set !== undefined && lv.level === set.level) {
-            return { ...lv, cores: minLv !== undefined && lv.level === minLv.level ? set.value : Math.max(set.value, lv1Cost) }
+            return { ...lv, cores: minLv !== undefined && lv.level === minLv.level ? minSetValue : Math.max(set.value, lv1Cost) }
         }
         const c = calcCores(lv)
         return { ...lv, cores: lv.cores === minCores ? c : Math.max(c, lv1Cost) }

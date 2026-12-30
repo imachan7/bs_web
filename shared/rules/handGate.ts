@@ -6,7 +6,7 @@ import type { Board, EffectSourceContext } from "../board"
 import { handSizeOf } from "./symbols"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
-import { hasGlobalConstraint, opponentCantReturnFromTrashToHand, timedPlayerRules, trashFrozen } from "./constraints"
+import { hasGlobalConstraint, opponentCantReturnFromTrashToHand, ownCantReturnFromTrashToHand, timedPlayerRules, trashFrozen } from "./constraints"
 import { entryActive } from "./effectStop"
 import { battlers, currentLevel } from "./level"
 import { effectSourceTypeMatches } from "./resistance"
@@ -59,9 +59,14 @@ export function handGainCapFor(
     return cap
 }
 
+// トラッシュから戻すときは、戻すカードによって止まるかが変わる（BS51-X09）ので cardId を必須にする。
+// null は「置き場として戻せるか」だけを聞く（カードごとの禁止は、候補を選ぶ側が cardId を渡して絞る）
+export type HandGainQuery = { pid: PlayerId; cause: "effect" | "rule"; actorPid?: PlayerId | undefined; srcColors?: Color[] | undefined; srcType?: CardType | undefined; extraSourceTypes?: readonly CardType[] | undefined }
+    & ({ from: Exclude<HandGainFrom, "trash">; cardId?: never } | { from: "trash"; cardId: string | null })
+
 export function handGainDenial(
     board: Board,
-    q: { pid: PlayerId; from: HandGainFrom; cause: "effect" | "rule"; actorPid?: PlayerId | undefined; srcColors?: Color[] | undefined; srcType?: CardType | undefined; extraSourceTypes?: readonly CardType[] | undefined },
+    q: HandGainQuery,
     effectSource?: EffectSourceContext,
 ): string | null {
     const oppPid: PlayerId = q.pid === "p1" ? "p2" : "p1"
@@ -95,6 +100,7 @@ export function handGainDenial(
     if (q.from === "trash" && (hasGlobalConstraint(board, "noTrashRecovery") || opponentCantReturnFromTrashToHand(board, q.pid))) {
         return "トラッシュからカードを手札に戻せない"
     }
+    if (q.from === "trash" && q.cardId !== null && ownCantReturnFromTrashToHand(board, q.pid, q.cardId)) return "このカードはトラッシュから手札に戻せない"
     if (q.from === "trash" && q.cause === "effect" && trashFrozen(board)) return "トラッシュのカードは効果を受けない"
     if (q.from === "tegamoto" && q.cause === "effect") {
         const effectOwner = q.actorPid ?? effectSource?.pid

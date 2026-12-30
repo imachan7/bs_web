@@ -646,7 +646,7 @@ export function tryReviveOnDestroy(
             // BS15共通器：thenHandIfNameIncludes（BS15-043ショーグンペンタン）。成立の可否と独立に、
             // カード名が一致すればトラッシュから手札へ移す（CONJUNCTION.md「さらに」）
             const handName = spec.deck === "own" ? spec.thenHandIfNameIncludes : undefined
-            if (handName !== undefined && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) && milled.name.includes(handName)) {
+            if (handName !== undefined && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: cardId }) && milled.name.includes(handName)) {
                 const idx = player.trashCards.lastIndexOf(cardId)
                 if (idx !== -1 && takeFromTrash(state, ownerPid, idx, { effectOf: ownerPid }) !== null) {
                     player.hand.push(cardId)
@@ -936,9 +936,9 @@ export function tryReviveOnDestroy(
         if (effect.cost?.trashCardsToHand) {
             // 自分のトラッシュにある pick に合うカードを手札に戻すことがコスト（count:"all" は PX14-05、数値は BS41-018）
             const spec = effect.cost.trashCardsToHand
-            if (handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" })) return false
+            if (handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: null })) return false
             const indices = player.trashCards.flatMap((id, i) =>
-                matchesPick(id, spec.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid) ? [i] : [],
+                matchesPick(id, spec.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid) && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: id }) ? [i] : [],
             )
             if (spec.count === "all") {
                 if (indices.length < spec.min) return false
@@ -1219,8 +1219,8 @@ export function tryReviveOnDestroy(
         }
         if (cost.trashCardsToHand) {
             const need = cost.trashCardsToHand.count === "all" ? cost.trashCardsToHand.min : cost.trashCardsToHand.count
-            return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) ||
-                player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHand!.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid)).length < need
+            return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: null }) ||
+                player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHand!.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid) && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: id })).length < need
                 ? "トラッシュに戻せるカードがない"
                 : null
         }

@@ -44,6 +44,8 @@ export type HandFreeSummonInfo = {
     // 同じ出来事で候補すべてを順に提示する（ライフ減少時の手札無償召喚。BSC24-003-1）。
     // 召喚できても辞退しても残り候補へ進む（辞退は declineHandFreeSummon、召喚後は applyHandFreeSummon が続ける）
     summonAllCandidates?: true
+    // 断った・召喚できなかったときに、相手の効果での破棄をそのまま実行する（zone:"tegamotoFaceDown"。zones/tegamotoLeave.ts）
+    discardOnDecline?: { effectOwnerPid: PlayerId; sourceName: string; srcColors?: Color[]; srcType?: CardType }
     remainingZoneCandidates?: Omit<HandFreeSummonInfo, "remainingZoneCandidates">[]
 }
 
@@ -170,7 +172,7 @@ export type CostPayDecline = {
 // queue は、選択待ち中に中断された「同一トリガー内の残りエントリ」を直列化したもの
 // （fireTrigger / resolveMagic のエントリループが積む。selfInstanceId から self を復元して再開する）。
 // 選択肢に並べるカードの置き場（札の見出しに出す）
-export type OptionCardZone = "hand" | "trash" | "tegamoto" | "field" | "kourinOrigin" | "burst" | "reveal"
+export type OptionCardZone = "hand" | "trash" | "tegamoto" | "tegamotoFaceDown" | "field" | "kourinOrigin" | "burst" | "reveal"
 // note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
 export type OptionCard = { cardId: string; zone: OptionCardZone; note?: string }
 

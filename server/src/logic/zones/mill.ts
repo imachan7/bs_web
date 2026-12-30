@@ -757,7 +757,7 @@ export function resolveMilledFromDeck(
             // （onlyAlsoByUTrigger）でも同じ形で解決する
             if (effect.then === "returnThisToHand") {
                 noteCoverage(effect, "onMilledFromDeck")
-                if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) {
+                if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) {
                     log(state, `${player.name}は手札を増やせないため、${getCard(cardId).name}はトラッシュに残った。`)
                 } else if (takeFromTrash(state, pid, idx, { effectOf: pid }) !== null) {
                     const name = getCard(cardId).name
@@ -805,7 +805,7 @@ export type OfferTrashToHandAction = Extract<EffectAction, { type: "offerTrashTo
 function trashToHandAvailable(state: GameState, pid: PlayerId, cardId: string): boolean {
     if (trashFrozen(state)) return false
     if (!state.players[pid].trashCards.includes(cardId)) return false
-    return handGainDenial(state, { pid, from: "trash", cause: "effect" }) === null
+    return handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId }) === null
 }
 
 function trashToTegamotoAvailable(state: GameState, pid: PlayerId, cardId: string): boolean {
