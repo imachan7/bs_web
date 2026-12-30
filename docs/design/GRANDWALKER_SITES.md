@@ -78,7 +78,7 @@
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 7 |
 | `server/src/logic/actions/moveCardsCandidates.ts` | 1 |
-| `server/src/logic/actions/pay.ts` | 5 |
+| `server/src/logic/actions/pay.ts` | 4 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
 | `server/src/logic/actions/removeCores.ts` | 11 |
@@ -122,7 +122,7 @@
 | `shared/rules/kourin.ts` | 2 |
 | `shared/rules/level.ts` | 3 |
 | `shared/rules/payMoveSoulCore.ts` | 1 |
-| `shared/rules/payResolve.ts` | 13 |
+| `shared/rules/payResolve.ts` | 12 |
 | `shared/rules/resistance.ts` | 1 |
 | `shared/rules/summonGate.ts` | 1 |
 | `shared/rules/targetCandidates.ts` | 4 |
