@@ -11,7 +11,6 @@ import { isTrashWaiting, isWaiting } from "../../../shared/rules/waiting"
 import { autoPayPlan, costPayPlan } from "../../../shared/rules/coreGate"
 export { autoPayPlan, costPayPlan }
 import { entryActive } from "../../../shared/rules/effectStop"
-import { destroyBonusSourceColorOk } from "../../../shared/rules/targetCandidates"
 import { hasFieldHandBanForKeyword, isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "../../../shared/rules/summonSuppression"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { noteAction, noteCoverage } from "../../../shared/coverage"

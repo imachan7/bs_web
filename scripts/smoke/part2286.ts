@@ -1,4 +1,5 @@
 // smoke パート2286（BS51 の4枚：10thX03・RV005・RV008・XX03。部品：上限の共有計算・maxCostAsSelf の {plus}・bpMinusBonus の合体・ownGrandwalkersAtMost）
+import { execSync } from "node:child_process"
 import {
     assert,
     createGame,
@@ -406,6 +407,12 @@ console.log("=== 5c. 10thX03：軽減シンボルの神は、赤のシンボル�
     const reduced = effectiveCost(s2, "p1", getCard(TEN))
     assert(base === 5, "前提：場に何もなければコスト5のまま")
     assert(reduced < base, "場の赤のシンボル3つで軽減できる（軽減シンボルの神を赤として数える）")
+}
+
+console.log("=== 7. 破壊の上限の計算は共有側の1か所だけ（写しがあると、軸を足したときに片方が読み漏らす） ===")
+{
+    const files = execSync("git grep -lE 'kind [!=]== \"destroyBpThresholdBonus\"' -- shared server/src public/src", { encoding: "utf8" }).trim().split("\n")
+    assert(files.join() === "shared/rules/targetCandidates.ts", `上限の追加を読むのは targetCandidates.ts だけ（実際：${files.join("・")}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2286）")
