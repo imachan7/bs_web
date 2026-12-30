@@ -30,7 +30,7 @@ import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kouri
 import { runKourinLeaveSummon } from "../keywords/kourinLeaveSummon"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { returnEachKindToDeck } from "./returnEachKind"
-import { withOpponentEffectsNegated } from "./negateDuringResolve"
+import { resolveNegateDuringResolve, withOpponentEffectsNegated } from "./negateDuringResolve"
 import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/targetCandidates"
 import { returnFromTegamotoOrField } from "./returnTegamotoOrField"
 import { returnSelfToTegamoto, returnSelfToTrash, returnToTegamotoHandler } from "./returnToTegamoto"
@@ -348,7 +348,9 @@ function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction,
 
 const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
     if (action.negateOpponentEffectsDuringResolve === true) {
-        withOpponentEffectsNegated(ctx, () => returnToHandBody(ctx, action, true))
+        const neg = resolveNegateDuringResolve(ctx, action)
+        if (neg === null) return
+        withOpponentEffectsNegated(ctx, neg.excludedIds, () => returnToHandBody(ctx, neg.action, true))
         flushBounces(ctx.state)
         return
     }
@@ -922,7 +924,7 @@ function returnAllTargetsToHand(
                 // 場のスピリットのコストを条件にする判定なので、道化師クランの付与コストも見る
                 if (!instMatchesCostFilter(s, action.costFilter)) return false
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) return false
-                if (isResisted(state, pid, s, attemptOf(ctx, "bounce", "area", pierceOpt))) return false
+                if (boardResistanceAgainst(state, pid, s, attemptOf(ctx, "bounce", "area", pierceOpt)) !== null) return false
                 return true
             }, filter)) list.push({ pid, s, instanceId: s.instanceId })
         }
@@ -1009,7 +1011,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
             if (ordered.includes(s.instanceId)) continue
             // 付け替えで絞られた後は、絞った一覧だけを順番の対象にする
             if (action.picked !== undefined && !firstPass && !action.picked.ids.includes(s.instanceId)) continue
-            const resisted = resistanceAgainst(state, targetPid, s, attemptOf(ctx, "bounce", "area", pierceOpt))
+            const resisted = boardResistanceAgainst(state, targetPid, s, attemptOf(ctx, "bounce", "area", pierceOpt))
             if (resisted) {
                 if (logResisted) {
                     log(state, `${getCard(s.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
@@ -1169,9 +1171,11 @@ function returnOpponentBurstToDeckBottom(ctx: ActionCtx, action: DeckReturnActio
 
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void => {
     if (action.to === "deckBottom" && action.negateOpponentEffectsDuringResolve === true) {
+        const neg = resolveNegateDuringResolve(ctx, action)
+        if (neg === null) return
         let pendingFlush: string[] | undefined
-        withOpponentEffectsNegated(ctx, () => {
-            pendingFlush = returnToDeckBottomBody(ctx, action, true)
+        withOpponentEffectsNegated(ctx, neg.excludedIds, () => {
+            pendingFlush = returnToDeckBottomBody(ctx, neg.action, true)
         })
         if (pendingFlush !== undefined) flushBounces(ctx.state, pendingFlush)
         return
