@@ -30,7 +30,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveCost } from "../cost"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
-import { summonVoidToll } from "./summonToll"
+import { summonVoidToll, voidTollPayable } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
 import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, soulCoreToTrashBlocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
@@ -1002,7 +1002,8 @@ export function noExhaustOnAttack(board: Board, pid: PlayerId, inst: CardInstanc
 // fieldCores：払いに使える場のコアの数（コアの下限を除く。#743）。サーバーは coreGate.ts の costSpendableField を渡す。省略時は GameView.costSpendable で数える
 export function handSummonCostPayable(board: Board, pid: PlayerId, cardData: CardData, paid = 0, fieldCores = viewCostSpendableField(board, pid), fullReduction = false): boolean {
     const p = board.players[pid]
-    return p.reserve + fieldCores >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + summonVoidToll(board, cardData, pid, undefined)
+    const toll = summonVoidToll(board, cardData, pid, undefined)
+    return voidTollPayable(board, pid, toll) && p.reserve + fieldCores >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + toll
 }
 
 // 画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの

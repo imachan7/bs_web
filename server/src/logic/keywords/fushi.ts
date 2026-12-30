@@ -7,7 +7,7 @@ import { takeFromTrash } from "../zones/trash"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import { summonSurcharge, trashCardCostAs } from "../../../../shared/cost"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "../summonCores"
 import { askCostPay, askSurchargePay, canPayFreeSummonSurcharge, paySummonBurstDiscardToll, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { summonDenial } from "../summonGate"
@@ -192,7 +192,7 @@ export function applyFushiSummon(
     // 無償（魔門）でも相手の転召の祭壇などの余分は払う（2026-10-15）
     const cost = freeNexus ? surchargeOwed(state, info.pid, card, false, true, card.colors, undefined) : fushiCostOf(state, info.pid, card)
     const voidToll = summonVoidToll(state, card, info.pid, undefined)
-    if (voidToll > player.reserve) {
+    if (!voidTollPayable(state, info.pid, voidToll)) {
         log(state, `${player.name}はボイドにコアを置けず、${card.name}を召喚できなかった。`)
         return
     }

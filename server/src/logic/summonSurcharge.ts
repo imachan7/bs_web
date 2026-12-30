@@ -2,7 +2,7 @@
 // （公式Q&A Q3657/Q3718/Q3753、2026-10-15 ユーザー確認）。通常の召喚の余分は effectiveCost に入っている。
 // 支払い元はリザーブとフィールドのコア。対話中は効果のコストと同じ effectCostPay の待ちで聞き、非対話は summonPayPlan で払う
 import { summonSurcharge } from "../../../shared/cost"
-import { summonBurstDiscardTollDenial, summonBurstDiscardTollOwner, summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonBurstDiscardTollDenial, summonBurstDiscardTollOwner, summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import type { SummonSuppressionContext } from "../../../shared/rules/summonSuppression"
 import type { CardData, Color, CostPayDecline, EffectAction, GameState, PlayerId } from "../type"
 import { payAutoPlan } from "./EffectModules"
@@ -27,7 +27,7 @@ export function canPayFreeSummonSurcharge(state: GameState, pid: PlayerId, cardD
     const toll = summonVoidToll(state, cardData, pid, suppCtx)
     if (toll === 0) return canPayFreeSummonSurchargeBase(state, pid, cardData, extraNeeded, batch, reserveOnly, sourceKeep, effectSourceColors, suppCtx)
     const player = state.players[pid]
-    if (player.reserve < toll) return false
+    if (!voidTollPayable(state, pid, toll)) return false
     player.reserve -= toll
     try {
         return canPayFreeSummonSurchargeBase(state, pid, cardData, extraNeeded, batch, reserveOnly, sourceKeep, effectSourceColors, suppCtx)
@@ -42,7 +42,7 @@ export function payVoidToll(state: GameState, pid: PlayerId, cardData: CardData,
     const toll = summonVoidToll(state, cardData, pid, suppCtx)
     if (toll === 0) return true
     const player = state.players[pid]
-    if (player.reserve < toll) return false
+    if (!voidTollPayable(state, pid, toll)) return false
     player.reserve -= toll
     log(state, `${player.name}は召喚のためにリザーブのコア${toll}個をボイドに置いた。`)
     return true

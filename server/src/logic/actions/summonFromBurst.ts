@@ -13,7 +13,7 @@ import { createInstance, getCard, log, summonMinCores, pushResumeFrames, pushSam
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { attachBrave, payAutoPlan, recordBp, findSpiritAny, fireNexusDeployed, fireSummonSequence, resolveAction, resolveTensho } from "../EffectModules"
 import { effectiveCost } from "../../../../shared/cost"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, payVoidToll, surchargeOwed } from "../summonSurcharge"
 import { askSummonCores, summonPayPlan } from "../summonCores"
 import { isEffectPayPaid, resolveEffectPay } from "../../../../shared/rules/effectPay"
@@ -244,7 +244,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     const payPlan = paidByPay && action.placeCores === undefined ? summonPayPlan(state, owner, cost + maintain + summonVoidToll(state, card, owner, undefined), false, false, undefined, maintain) : undefined
     if (
         paidByPay
-            ? action.placeCores === undefined && payPlan === null
+            ? action.placeCores === undefined && (payPlan === null || !voidTollPayable(state, owner, summonVoidToll(state, card, owner, undefined)))
             : action.payCost
               ? normalReserveOf(player) < maintain + cost + summonVoidToll(state, card, owner, undefined)
               : !canPayFreeSummonSurcharge(state, owner, card, maintain, true, false, undefined, srcColors, undefined)
