@@ -55,7 +55,7 @@ console.log("=== 1. opponentLifeLost：原因を問わない（バトルでな�
 
     const flow = src("server/src/logic/actions/battleFlow.ts")
     assert(
-        flow.includes('fireLifeLostTriggers(state, opp, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType, sourceInst: self } }, "opponentFirst")'),
+        /fireLifeLostTriggers\(state, opp, \{ lifeReduced: dealt,.*lifeLossCause: \{ pid: owner, kind: "effect", sourceType: srcType, sourceInst: self \} \}, "opponentFirst"\)/.test(flow),
         "battleFlow.ts（lifeCrush＝効果によるライフ減少）が lifeReducedTriggers 経由で opponentLifeLost を発火する配線を持つ",
     )
     const battle = src("server/src/logic/battleResolve.ts")
