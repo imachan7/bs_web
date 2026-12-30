@@ -1,104 +1,364 @@
 [
-  {
-    "cardId": "BS51-004",
-    "name": "刃鎧竜ヤイバノスケリド",
-    "type": "spirit",
-    "colors": [
-      "red"
-    ],
-    "cost": 3,
-    "reduction": [
-      "red",
-      "god"
-    ],
-    "family": [
-      "地竜"
-    ],
-    "levels": [
-      {
-        "level": 1,
-        "cores": 1,
-        "bp": 2000
-      },
-      {
-        "level": 2,
-        "cores": 3,
-        "bp": 4000
-      },
-      {
-        "level": 3,
-        "cores": 4,
-        "bp": 5000
-      }
-    ],
-    "symbol": [
-      "red"
-    ],
-    "flash": false,
-    "rarity": "C",
-    "limited": false,
-    "effect": "このカードがトラッシュにある間、自分のカード名：「創界神アヌビス」か、系統：「地竜」を持つスピリットの「BP破壊効果」の上限を+1000する。\nさらに、自分のカード名：「闇輝石六将 冥恐斬神ディノヴェンジ」の【闇界放】でボイドに置くコアの数を2個までにする。\nLv1･Lv2･Lv3\n自分のカード名：「創界神アヌビス」か、系統：「地竜」を持つスピリットの「BP破壊効果」の上限を+1000する。",
-    "effects": [
-      {
-        "id": "BS51-004-e1",
-        "kind": "kaihouVoidCount",
-        "levels": null,
-        "whileInTrash": true,
-        "cardName": "闇輝石六将 冥恐斬神ディノヴェンジ",
-        "keyword": "yamikaihou",
-        "count": 2,
-        "upTo": true
-      },
-      {
-        "id": "BS51-004-e2",
-        "kind": "destroyBpThresholdBonus",
-        "levels": null,
-        "amount": 1000,
-        "whileInTrash": true,
-        "sourceTypes": [
-          "grandwalker"
+    {
+        "cardId": "BS51-004",
+        "name": "刃鎧竜ヤイバノスケリド",
+        "type": "spirit",
+        "colors": [
+            "red"
         ],
-        "cardName": "創界神アヌビス"
-      },
-      {
-        "id": "BS51-004-e3",
-        "kind": "destroyBpThresholdBonus",
-        "levels": null,
-        "amount": 1000,
-        "whileInTrash": true,
-        "sourceTypes": [
-          "spirit"
+        "cost": 3,
+        "reduction": [
+            "red",
+            "god"
         ],
-        "sourceFamily": "地竜"
-      },
-      {
-        "id": "BS51-004-e4",
-        "kind": "destroyBpThresholdBonus",
+        "family": [
+            "地竜"
+        ],
         "levels": [
-          1,
-          2,
-          3
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 2000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 4000
+            },
+            {
+                "level": 3,
+                "cores": 4,
+                "bp": 5000
+            }
         ],
-        "amount": 1000,
-        "sourceTypes": [
-          "grandwalker"
+        "symbol": [
+            "red"
         ],
-        "cardName": "創界神アヌビス"
-      },
-      {
-        "id": "BS51-004-e5",
-        "kind": "destroyBpThresholdBonus",
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "このカードがトラッシュにある間、自分のカード名：「創界神アヌビス」か、系統：「地竜」を持つスピリットの「BP破壊効果」の上限を+1000する。\nさらに、自分のカード名：「闇輝石六将 冥恐斬神ディノヴェンジ」の【闇界放】でボイドに置くコアの数を2個までにする。\nLv1･Lv2･Lv3\n自分のカード名：「創界神アヌビス」か、系統：「地竜」を持つスピリットの「BP破壊効果」の上限を+1000する。",
+        "effects": [
+            {
+                "id": "BS51-004-e1",
+                "kind": "kaihouVoidCount",
+                "levels": null,
+                "whileInTrash": true,
+                "cardName": "闇輝石六将 冥恐斬神ディノヴェンジ",
+                "keyword": "yamikaihou",
+                "count": 2,
+                "upTo": true
+            },
+            {
+                "id": "BS51-004-e2",
+                "kind": "destroyBpThresholdBonus",
+                "levels": null,
+                "amount": 1000,
+                "whileInTrash": true,
+                "sourceTypes": [
+                    "grandwalker"
+                ],
+                "cardName": "創界神アヌビス"
+            },
+            {
+                "id": "BS51-004-e3",
+                "kind": "destroyBpThresholdBonus",
+                "levels": null,
+                "amount": 1000,
+                "whileInTrash": true,
+                "sourceTypes": [
+                    "spirit"
+                ],
+                "sourceFamily": "地竜"
+            },
+            {
+                "id": "BS51-004-e4",
+                "kind": "destroyBpThresholdBonus",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "amount": 1000,
+                "sourceTypes": [
+                    "grandwalker"
+                ],
+                "cardName": "創界神アヌビス"
+            },
+            {
+                "id": "BS51-004-e5",
+                "kind": "destroyBpThresholdBonus",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "amount": 1000,
+                "sourceTypes": [
+                    "spirit"
+                ],
+                "sourceFamily": "地竜"
+            }
+        ]
+    },
+    {
+        "cardId": "BS51-X08",
+        "name": "創界神アマテラス",
+        "type": "nexus",
+        "colors": [
+            "red",
+            "white"
+        ],
+        "cost": 3,
+        "reduction": [
+            "red",
+            "white"
+        ],
+        "family": [
+            "創界神",
+            "アマハラ"
+        ],
         "levels": [
-          1,
-          2,
-          3
+            {
+                "level": 1,
+                "cores": 0,
+                "bp": 0
+            },
+            {
+                "level": 2,
+                "cores": 6,
+                "bp": 0
+            }
         ],
-        "amount": 1000,
-        "sourceTypes": [
-          "spirit"
+        "symbol": [
+            "god"
         ],
-        "sourceFamily": "地竜"
-      }
-    ]
-  }
+        "flash": false,
+        "rarity": "X",
+        "limited": false,
+        "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔武竜/機巧/家臣/主君/天渡/化神＆コスト3以上〕〔アマハラ＆ネクサス〕\n◆対象の自分のスピリット/ネクサスを召喚/煌臨/配置したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\n系統：「アマハラ」を持つ自分の創界神ネクサスすべてのシンボルは赤/白としても扱う。\n【神域】\nLv1･Lv2『相手のアタックステップ』\n相手によって自分のライフが減るとき、このネクサスのコア3個をボイドに置くことで、自分のライフは減らない。\nこの効果はターンに1回しか使えない。\n【神域】\nLv2『自分のアタックステップ』\n系統：「武竜」/「機巧」を持つ自分のスピリットによって相手のスピリット/アルティメットがフィールドを離れたとき、相手のライフのコア1個をリザーブに置ける。\nこの効果は重複しない。",
+        "nexusKind": "grandwalker",
+        "coreLimit": null,
+        "effects": [
+            {
+                "id": "BS51-X08-e1",
+                "kind": "colorAs",
+                "ability": null,
+                "levels": [
+                    1,
+                    2
+                ],
+                "target": "ownGrandwalkers",
+                "familyFilter": "アマハラ",
+                "symbolOnly": true,
+                "colors": [
+                    "red",
+                    "white"
+                ]
+            },
+            {
+                "id": "BS51-X08-e2",
+                "kind": "lifeDamageDeckMillGuard",
+                "ability": "domain",
+                "levels": [
+                    1,
+                    2
+                ],
+                "cost": "grandwalkerCores",
+                "count": 3,
+                "oncePerTurn": true,
+                "onceScope": "name",
+                "phaseTurn": {
+                    "phase": "attack",
+                    "turn": "opponent"
+                }
+            },
+            {
+                "id": "BS51-X08-e3",
+                "kind": "fieldEvent",
+                "ability": "domain",
+                "event": "opponentSpiritLeftByOwnSpirit",
+                "levels": [
+                    2
+                ],
+                "phase": "attack",
+                "turn": "own",
+                "uniqueByName": true,
+                "optional": true,
+                "subjectFilter": {
+                    "kinds": [
+                        "spirit",
+                        "ultimate"
+                    ]
+                },
+                "causeFamilies": [
+                    "武竜",
+                    "機巧"
+                ],
+                "action": {
+                    "type": "lifeCrush",
+                    "dest": "reserve",
+                    "count": 1
+                }
+            }
+        ],
+        "oracle": {
+            "targets": [
+                {
+                    "cardType": "spirit",
+                    "family": [
+                        "武竜",
+                        "機巧",
+                        "家臣",
+                        "主君",
+                        "天渡",
+                        "化神"
+                    ],
+                    "cost": {
+                        "min": 3
+                    }
+                },
+                {
+                    "cardType": "nexus",
+                    "family": [
+                        "アマハラ"
+                    ]
+                }
+            ],
+            "limit": null
+        }
+    },
+    {
+        "cardId": "BS51-RV012",
+        "name": "ネバーギブアップ",
+        "type": "magic",
+        "colors": [
+            "green"
+        ],
+        "cost": 4,
+        "reduction": [
+            "green",
+            "green",
+            "god"
+        ],
+        "family": [],
+        "levels": [],
+        "symbol": [],
+        "flash": true,
+        "rarity": "C",
+        "limited": false,
+        "effect": "【ゼロカウンター】\n手札にあるこのカードは、相手がバースト効果以外でコストを支払わずにスピリット/ブレイヴを召喚したとき、コストを支払わずに次の効果をただちに使用できる。\n■相手のスピリット1体をデッキの下に戻す。\nその後、1コスト支払うことで、このカードは手札に戻る。\nフラッシュ：\nこのターンの間、系統：「遊精」を持つ自分のスピリット1体か、【転神】している自分のカード名：「創界神サラスヴァティー」1つに“『このスピリットのアタック/ブロック時』BPを比べ相手のスピリット/アルティメットだけを破壊したとき、このスピリットは回復する”を与える。",
+        "effects": [
+            {
+                "id": "BS51-RV012-e1",
+                "kind": "magic",
+                "keyword": "zeroCounter",
+                "timing": "zeroCounter",
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "return",
+                            "to": "deckBottom",
+                            "count": 1
+                        },
+                        {
+                            "type": "settleDerived"
+                        },
+                        {
+                            "type": "pay",
+                            "confirmAtResolve": true,
+                            "cost": {
+                                "type": "removeCores",
+                                "side": "own",
+                                "from": [
+                                    "field",
+                                    "reserve"
+                                ],
+                                "to": "trash",
+                                "target": "spread",
+                                "count": 1
+                            },
+                            "then": {
+                                "type": "redirectUsedMagic",
+                                "to": "hand"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "BS51-RV012-e2",
+                "kind": "magic",
+                "timing": "flash",
+                "action": {
+                    "type": "chooseActionMode",
+                    "viableOnly": true,
+                    "modes": [
+                        {
+                            "label": "系統：「遊精」を持つ自分のスピリット1体に与える",
+                            "actions": [
+                                {
+                                    "type": "timedEffect",
+                                    "content": [
+                                        {
+                                            "type": "grantTrigger",
+                                            "trigger": "onBattleWin",
+                                            "targetFilter": {
+                                                "kinds": [
+                                                    "spirit",
+                                                    "ultimate"
+                                                ]
+                                            },
+                                            "action": {
+                                                "type": "refresh",
+                                                "target": "self"
+                                            }
+                                        }
+                                    ],
+                                    "duration": "turn",
+                                    "side": "own",
+                                    "count": 1,
+                                    "filter": {
+                                        "family": "遊精"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "label": "【転神】している自分の「創界神サラスヴァティー」1つに与える",
+                            "actions": [
+                                {
+                                    "type": "timedEffect",
+                                    "content": [
+                                        {
+                                            "type": "grantTrigger",
+                                            "trigger": "onBattleWin",
+                                            "targetFilter": {
+                                                "kinds": [
+                                                    "spirit",
+                                                    "ultimate"
+                                                ]
+                                            },
+                                            "action": {
+                                                "type": "refresh",
+                                                "target": "self"
+                                            }
+                                        }
+                                    ],
+                                    "duration": "turn",
+                                    "side": "own",
+                                    "grandwalkerTarget": {
+                                        "side": "own",
+                                        "name": "創界神サラスヴァティー",
+                                        "tenshin": true
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        ]
+    }
 ]

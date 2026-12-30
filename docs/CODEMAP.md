@@ -3179,6 +3179,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/leaveCause.ts
 
 - `leaveCauseOf`（fn）
+- `byOpponentSpiritOf`（fn）：Q23045：相手のフィールドにいるスピリットの効果かバトルで離れるときの、そのスピリットの今の系統。
 - `leftByOpponent`（fn）：「相手によってフィールドを離れる」＝相手の効果・バトルのBP比べ・相手による消滅。自分の効果で離れた場合は含まない
 - `leaveCauseOn`（fn）
 - `causeBattlerId`（fn）

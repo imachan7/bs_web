@@ -1452,6 +1452,18 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、発生源の創界神ネクサスのコア count 個をボイドに置くことで減らさない。ターンに1回（BS51-X08）
+          levels: number[] | null
+          cost: "grandwalkerCores"
+          count: number
+          oncePerTurn: true
+          onceScope: "name"
+          millCount?: never
+          byAttackOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
           kind: "lifeLossReveal" // 相手によって自分のライフが減るとき、デッキ上1枚をオープンし、pick に合えば自分のライフは減らない。オープンしたカードは手札に加える（BS43-086-2。Q22840：重複しない）
           levels: number[]
           pick: CardPick

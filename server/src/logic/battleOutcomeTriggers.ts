@@ -16,6 +16,7 @@ import { resolveAction } from "./EffectModules"
 import { levelStillMet } from "./levelRecheck"
 import { withWaitingEvent, currentLevel, findBattler, findInstanceAnywhere, getCard, opponentOf } from "./GameState"
 import { findSpiritAny } from "./EffectModules"
+import { findCombatant } from "../../../shared/rules/tenshin"
 
 export type BattleWinner = { pid: PlayerId; instanceId: string; role: "attacker" | "blocker" }
 
@@ -28,14 +29,18 @@ export function collectBattleOutcomeTriggers(
     // 同時破壊バッチ全体で共有する重複排除の鍵（【連刃】で敗者が2体いても勝者側の誘発は1回だけ。Q936）
     seen?: Set<string>,
 ): void {
-    const winnerInst = findBattler(state.players[winner.pid], winner.instanceId)
+    const winnerInst = findCombatant(state.players[winner.pid], winner.instanceId)
     if (!winnerInst) return
     const raw: CollectedTrigger[] = []
     fireTrigger(state, winner.pid, winnerInst, "onBattleWin", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
-    fireTrigger(state, winner.pid, winnerInst, "onBattleDestroy", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
-    fireBattleWonTriggers(state, winner.pid, winnerInst, winner.role, loser, raw)
-    collectTrashReturnOnBattleWon(state, winner.pid, winnerInst, loser, raw)
-    fireFieldEventTriggers(state, winner.pid, "ownSpiritBattleWon", { pid: winner.pid, inst: winnerInst }, instColors(winnerInst), loser.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, raw)
+    // 【転神】の創界神ネクサスが勝ったときは、与えられた『BPを比べ〜だけを破壊したとき』（onBattleWin）だけを拾う（BS51-RV012）。
+    // ほかの勝利の誘発は、公開済みのカードの挙動を変えないため出さないままにしている
+    if (findBattler(state.players[winner.pid], winner.instanceId) !== undefined) {
+        fireTrigger(state, winner.pid, winnerInst, "onBattleDestroy", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
+        fireBattleWonTriggers(state, winner.pid, winnerInst, winner.role, loser, raw)
+        collectTrashReturnOnBattleWon(state, winner.pid, winnerInst, loser, raw)
+        fireFieldEventTriggers(state, winner.pid, "ownSpiritBattleWon", { pid: winner.pid, inst: winnerInst }, instColors(winnerInst), loser.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, raw)
+    }
     // 勝者側は同じ勝者・同じエントリで1回だけ（敗者側は敗者ごとに集める）
     const winnerItems = raw.filter((item) => {
         if (seen === undefined) return true

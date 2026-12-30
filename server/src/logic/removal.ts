@@ -48,7 +48,7 @@ import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { runKourinLeaveSummon, type KourinLeaveItem } from "./keywords/kourinLeaveSummon"
-import { leaveCauseOf, leftByOpponent } from "./leaveCause"
+import { byOpponentSpiritOf, leaveCauseOf, leftByOpponent } from "./leaveCause"
 import { leaveField, removeFromField } from "./leaveField"
 import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
@@ -419,6 +419,8 @@ function enterDestroyWaiting(
             : { kind: "destroy", event: waitingEventOf(state, inst), ...(soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(byOpponentBurst ? { byOpponentBurst: true as const } : {}), ...(redirectToDeckBottom ? { redirectToDeckBottom: true as const } : {}), ...(burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor } : {}) }
     const leaveCause = leaveCauseOf(state, ownerPid, context)
     if (leaveCause !== undefined) waiting.leaveCause = leaveCause
+    const bySpirit = byOpponentSpiritOf(state, ownerPid, context)
+    if (bySpirit !== undefined) waiting.byOpponentSpirit = bySpirit
     inst.waiting = waiting
     inst.coresAtDestruction = inst.cores
     // ⚠️ 復活チェックは**ここではやらない**。「フィールドに残る」は破壊を無効にするのではなく
@@ -949,6 +951,10 @@ function collectDestroyTriggers(
             families,
             costs: instAllCosts(inst),
         }, [inst], undefined, undefined, true, items)
+    }
+    const leftBySpirit = inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish" ? inst.waiting.byOpponentSpirit : undefined
+    if (leftBySpirit !== undefined && getCard(inst.cardId).type !== "nexus") {
+        fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritLeftByOwnSpirit", { pid: ownerPid, inst }, colors, undefined, undefined, { causeFamilies: leftBySpirit.families }, undefined, undefined, undefined, true, items)
     }
     // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットが破壊・消滅でフィールドを離れたとき
     if (
