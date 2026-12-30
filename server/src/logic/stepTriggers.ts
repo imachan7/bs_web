@@ -23,6 +23,7 @@ import { activationPrompt, confirmPromptIfOptional, isStillOnField } from "./tri
 import { stepConditionMet } from "../../../shared/rules/stepCondition"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { offerKourinStepStart } from "./keywords/kourin"
+import { countTrashCards } from "../../../shared/rules/cardPick"
 import { wrapKeywordResolved } from "./keywords/keywordResolved"
 import { canPayHandSummon, handSummonMinMaintain, mainStepStartFreeMagicItems, resolveHandFreeSummon, resolveHandKourin, resolveMainStepStartFreeMagicAsk } from "./handFreeSummon"
 import { opponentEndStepHandKourinItems } from "./summonOnOpponentAction"
@@ -257,6 +258,7 @@ export function fireStepTriggers(
                 if (effect.hostKinds !== undefined && !braveHostKindMatches(state, pid, inst, effect.hostKinds)) continue
                 // 「ターンに1回」（BS10-008：この効果自身が追加のエンドステップを生むため、無いと無限ループになる）
                 if (effect.oncePerTurn === true && isOnceUsed(state, pid, inst, effect, "stepUsedTurn")) continue
+                if (effect.oncePerGameByName === true && (player.usedOncePerGameNames ?? []).includes(card.name)) continue
                 if (effect.condition !== undefined && !stepConditionMet(state, pid, inst, effect.condition, refreshedInstanceIds)) continue
                 if (effect.uniqueByName === true) {
                     const key = `${pid}|${card.name}|${effect.id}`
@@ -319,6 +321,15 @@ export function fireStepTriggers(
                 resolveAction(state, e.pid, targetInst, e.action, undefined, undefined, undefined, undefined, undefined, e.sourceCardId)
                 return
             }
+            // 「ゲームに1回：同名」の枠を解決の開始時点で取る（同名2枚目が同じステップで集まっていても2枚目は空振り）。
+            // 発動確認で断った／払えなかったときは onceRevert で戻すので、使ったことにはならない（CB09-CP03）
+            const gameOnceName = e.effect.oncePerGameByName === true ? getCard(e.inst.cardId).name : undefined
+            if (gameOnceName !== undefined) {
+                const names = state.players[e.pid].usedOncePerGameNames ?? []
+                if (names.includes(gameOnceName)) return
+                state.players[e.pid].usedOncePerGameNames = [...names, gameOnceName]
+            }
+            const gameOnceRevert = gameOnceName !== undefined ? { instanceId: e.inst.instanceId, effectId: e.effect.id, oncePerGameName: { pid: e.pid, name: gameOnceName } } : undefined
             // 「ターンに1回」の消費を記録する（BS10-008：発火が確定した時点で記録し、再入で二重発火しない）
             const byName = e.effect.onceScope === "name"
             if (byName) {
@@ -331,7 +342,7 @@ export function fireStepTriggers(
             const stepAction = stepActionOf(e)
             // 「〜できる」（optional）は実対戦では発動可否を確認する（triggered と同じ扱い）
             if (e.effect.optional && state.interactiveTargets) {
-                requestActivationConfirm(state, e.pid, activationPrompt(e.inst), stepAction, e.self, byName ? { instanceId: e.inst.instanceId, effectId: e.effect.id } : undefined, { sourceCardId: e.inst.cardId, sourceInstanceId: e.inst.instanceId })
+                requestActivationConfirm(state, e.pid, activationPrompt(e.inst), stepAction, e.self, gameOnceRevert ?? (byName ? { instanceId: e.inst.instanceId, effectId: e.effect.id } : undefined), { sourceCardId: e.inst.cardId, sourceInstanceId: e.inst.instanceId })
                 return
             }
             // 効果の発生源をログに残す（2026-08-02 UI担当からの指摘）。
@@ -342,13 +353,18 @@ export function fireStepTriggers(
                 `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}の効果が発動した。（${STEP_LABELS[step]}${timing === "end" ? "終了時" : ""}）`,
             )
             // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
-            if (!byName) {
+            if (!byName && gameOnceRevert === undefined) {
                 resolveAction(state, e.pid, e.self, stepAction, undefined, undefined, undefined, undefined, undefined, e.inst.cardId, undefined, undefined, e.inst.instanceId)
                 return
             }
             delete state.effectFizzled
-            resolveAction(state, e.pid, e.self, markPays(stepAction, { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }), undefined, undefined, undefined, undefined, undefined, e.inst.cardId, undefined, undefined, e.inst.instanceId)
-            if (state.effectFizzled) revertOnceUsed(state, e.inst, e.effect.id, "stepUsedTurn")
+            resolveAction(state, e.pid, e.self, markPays(stepAction, { onceRevert: gameOnceRevert ?? { instanceId: e.inst.instanceId, effectId: e.effect.id } }), undefined, undefined, undefined, undefined, undefined, e.inst.cardId, undefined, undefined, e.inst.instanceId)
+            if (state.effectFizzled) {
+                revertOnceUsed(state, e.inst, e.effect.id, "stepUsedTurn")
+                if (gameOnceName !== undefined && state.players[e.pid].usedOncePerGameNames) {
+                    state.players[e.pid].usedOncePerGameNames = state.players[e.pid].usedOncePerGameNames!.filter((n) => n !== gameOnceName)
+                }
+            }
             delete state.effectFizzled
         }),
         frame: (e) => e.kind === "trashReturn" ? trashReturnFrame(state, e) : e.kind === "trashSummon" ? trashSummonFrame(state, e) : e.kind === "tegamotoStepSummon" ? tegamotoStepSummonFrame(state, e) : e.kind === "handDrawBonus" ? handDrawBonusFrame(state, e) : e.kind === "opponentAttackStartMagic" ? ({ kind: "opponentAttackStartMagic" as const, pid: e.pid, cardId: e.cardId }) : e.kind === "kourinStepStart" ? ({ kind: "action" as const, selfInstanceId: null, actorPid: e.pid, action: { type: "kourinStepStartInternal" as const, cardId: e.cardId } }) : e.kind === "handKourinEndStep" ? ({ kind: "action" as const, selfInstanceId: null, actorPid: e.pid, action: { type: "resolveHandKourin" as const, pid: e.pid, cardId: e.cardId, effectId: e.effectId, mode: e.mode } }) : e.kind === "mainStepStartFreeMagic" ? ({ kind: "action" as const, selfInstanceId: null, actorPid: e.pid, action: { type: "resolveMainStepStartFreeMagic" as const, pid: e.pid, cardId: e.cardId, effectId: e.effectId } }) : e.kind === "atEndStep" ? ({
@@ -361,7 +377,7 @@ export function fireStepTriggers(
         }) : ({
             kind: "action" as const,
             selfInstanceId: e.self.instanceId,
-            action: e.effect.onceScope === "name" ? markPays(stepActionOf(e), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id } }) : stepActionOf(e),
+            action: e.effect.onceScope === "name" || e.effect.oncePerGameByName === true ? markPays(stepActionOf(e), { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(e.effect.oncePerGameByName === true ? { oncePerGameName: { pid: e.pid, name: getCard(e.inst.cardId).name } } : {}) } }) : stepActionOf(e),
             actorPid: e.pid,
             waitingEvent: null,
             levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
@@ -369,6 +385,7 @@ export function fireStepTriggers(
             sourceCardId: e.inst.cardId,
             sourceInstanceId: e.inst.instanceId,
             ...(e.effect.onceScope === "name" ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id } } : {}),
+            ...(e.effect.oncePerGameByName === true ? { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id, oncePerGameName: { pid: e.pid, name: getCard(e.inst.cardId).name } } } : {}),
             logText: `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}の効果が発動した。（${STEP_LABELS[step]}${timing === "end" ? "終了時" : ""}）`,
             ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
         }),
@@ -422,6 +439,7 @@ function trashReturnConditionMet(
     if ("ownSpiritMatches" in cond) {
         return fieldCandidates(state.players[pid], cond.ownSpiritMatches).some((s) => matchesTarget(state, pid, s, cond.ownSpiritMatches))
     }
+    if ("count" in cond) return countTrashCards(state, pid, cond.count.ownTrashCards) >= cond.atLeast
     const _exhaustive: never = cond
     return unknownCondition("trashReturnAtStep", _exhaustive)
 }

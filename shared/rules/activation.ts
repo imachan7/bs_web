@@ -32,7 +32,7 @@ import { effectiveCost } from "../cost"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll, voidTollPayable } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, soulCoreToTrashBlocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, cantCombineWithBrave, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, soulCoreToTrashBlocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { combinePierce } from "./resistance"
@@ -525,13 +525,13 @@ export function activatableAbility(
 // 発生源（スピリット状態のイリテバン）に合体させられる自分のスピリット状態のブレイヴ。
 // 合体条件は発生源をスピリットとして見る（コスト4。2026-10-16 ユーザー確認）
 export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self: CardInstance, opts?: { alsoCombinedBraves?: true; braveFamily?: FamilyFilter }): CardInstance[] {
-    if ((self.braveRefs ?? []).length > 0 || activeConstraints(board, pid, self).some((c) => c.type === "cantCombine")) return []
+    if ((self.braveRefs ?? []).length > 0) return []
     // 候補の集め方（系統の絞り・スピリット状態＋alsoCombinedBraves なら合体中）は combineOwnBrave と同じ
     // （shared/summon.ts の combineOwnBraveCandidates。「塊」の除外もそちらが持つ）。
     // ここでは発生源自身を合体先として、合体条件でさらに絞る
     // （合体条件は付け替えでも無視できない＝Q5136。発生源自身の無視は matchesBraveCondition が読む）
     return combineOwnBraveCandidates(board, pid, opts ?? {}).filter(
-        (sp) => sp.instanceId !== self.instanceId && matchesBraveCondition(board, pid, self, sp.cardId),
+        (sp) => sp.instanceId !== self.instanceId && !cantCombineWithBrave(board, pid, self, sp.cardId) && matchesBraveCondition(board, pid, self, sp.cardId),
     )
 }
 

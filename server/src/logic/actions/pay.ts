@@ -1257,6 +1257,17 @@ export function viableModeIndexes(
 
 // 任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
 // （2026-10-02 ユーザー確認）。イベント対象を then に使う書き方は対象がここでは分からないので、cost だけを見る
+// onceRevert の巻き戻し一式：「ターンに1回」と「ゲームに1回：同名」の両方を戻す
+function revertOnceRevert(state: GameState, once: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } }): void {
+    const src = findInstanceAnywhere(state, once.instanceId)
+    if (src) revertOncePerTurn(state, src, once.effectId)
+    revertDestroyGroupUsage(state, once.instanceId, once.effectId)
+    if (once.oncePerGameName) {
+        const p = state.players[once.oncePerGameName.pid]
+        if (p.usedOncePerGameNames) p.usedOncePerGameNames = p.usedOncePerGameNames.filter((n) => n !== once.oncePerGameName!.name)
+    }
+}
+
 export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, sourceName: string): boolean {
     // if（cond なし＝oncePerTurn の枠だけ）で包んだ pay（LM18-05・FP18-3）：使用済み・払えないなら確認を出さない
     if (action.type === "if" && action.cond === undefined) {
@@ -1273,12 +1284,8 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
         if (reason === null) return false
         log(state, unpayableLine(sourceName, reason))
         state.effectFizzled = true
-        const once = (action as { onceRevert?: { instanceId: string; effectId: string } }).onceRevert
-        if (once) {
-            const src = findInstanceAnywhere(state, once.instanceId)
-            if (src) revertOncePerTurn(state, src, once.effectId)
-            revertDestroyGroupUsage(state, once.instanceId, once.effectId)
-        }
+        const once = (action as { onceRevert?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } } }).onceRevert
+        if (once) revertOnceRevert(state, once)
         return true
     }
     // 「〜できる」の召喚は、召喚できるカードが1枚もないなら確認を出さない（2026-10-02 ユーザー決定の「発動できないなら聞かない」。
@@ -1325,11 +1332,7 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
     if (reason === null) return false
     log(state, unpayableLine(sourceName, reason))
     state.effectFizzled = true
-    if (action.onceRevert) {
-        const src = findInstanceAnywhere(state, action.onceRevert.instanceId)
-        if (src) revertOncePerTurn(state, src, action.onceRevert.effectId)
-        revertDestroyGroupUsage(state, action.onceRevert.instanceId, action.onceRevert.effectId)
-    }
+    if (action.onceRevert) revertOnceRevert(state, action.onceRevert)
     return true
 }
 
@@ -1340,7 +1343,7 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
 // 解決時に「オープンするか」を聞く（BS28-034-1）。requestActivationConfirm 経由の再入では skip しない（confirmed を付けないと確認が無限に繰り返す）
 export function markPays(
     action: EffectAction,
-    fields: { confirmed?: true; grandwalkerCoresTreatedAsPaid?: true; onceRevert?: { instanceId: string; effectId: string } },
+    fields: { confirmed?: true; grandwalkerCoresTreatedAsPaid?: true; onceRevert?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } } },
     skipRevealOpenConfirmed = false,
 ): EffectAction {
     // lead：使うと決めた時点で払うことも決まる、先頭の pay か。sequence の2つ目以降と pay の then の中は別の選択なので、確認済みにせず解決のときに聞く
@@ -1426,11 +1429,7 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
         log(state, message)
         state.effectFizzled = true
         // 確認を挟んで再開した後の不発は、誘発側の effectFizzled の巻き戻しが既に通り過ぎているのでここで戻す
-        if (action.onceRevert) {
-            const src = findInstanceAnywhere(state, action.onceRevert.instanceId)
-            if (src) revertOncePerTurn(state, src, action.onceRevert.effectId)
-            revertDestroyGroupUsage(state, action.onceRevert.instanceId, action.onceRevert.effectId)
-        }
+        if (action.onceRevert) revertOnceRevert(state, action.onceRevert)
     }
     // FC2-1b（beforeKeywordPay）：割り込みの解決後に再開したとき、発生源が消滅等で場を離れていれば不発（CB02-057-4 Q12996）
     if (action.beforeKeywordPayDone === true && (!self || !findBattler(state.players[owner], self.instanceId) || self.waiting?.kind === "destroy" || self.waiting?.kind === "vanish")) {

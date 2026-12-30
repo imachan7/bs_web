@@ -1554,7 +1554,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         return
     }
     if (action.grandwalkerTarget !== undefined) {
-        const candidates = matchingGrandwalkers(state, owner, action.grandwalkerTarget).map((g) => g.inst)
+        const candidates = matchingGrandwalkers(state, owner, action.grandwalkerTarget, self).map((g) => g.inst)
         if (candidates.length === 0) {
             log(state, `${sourceName}：対象の創界神ネクサスがいなかった。`)
             return
@@ -1905,6 +1905,7 @@ const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
             ...(action.onlyIfBlocked ? { onlyIfBlocked: true as const } : {}),
             ...(action.grantSource !== undefined ? { grantSource: action.grantSource } : {}),
             ...(action.selfEntrySource !== undefined ? { selfEntrySource: action.selfEntrySource } : {}),
+            ...(action.withLast ? { lastInstanceIds: [...lastTargetsOf(state)] } : {}),
             ...deferredKeyField(ctx),
         },
     ]

@@ -1,0 +1,623 @@
+[
+  {
+    "cardId": "BS50-013",
+    "name": "冥界の巨竜人ディプロ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "天渡",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ『相手のアタックステップ』\n手札にあるこのカードは、自分のトラッシュに系統：「地竜」を持つカードが3枚以上あるとき、1コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。\nLv1･Lv2･Lv3\nこのスピリットは、神話ブレイヴ以外のブレイヴと合体できない。",
+    "effects": [
+      {
+        "id": "BS50-013-e1",
+        "kind": "flashSummonFromHand",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "payment": "normal",
+        "fixedCost": 1,
+        "condition": {
+          "count": {
+            "ownTrashCards": {
+              "family": "地竜"
+            }
+          },
+          "atLeast": 3
+        }
+      },
+      {
+        "id": "BS50-013-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS50-013-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS50-013-e3",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "cantCombine",
+          "onlySagaBrave": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-071",
+    "name": "ザーフィア・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分のエンドステップに、自分のトラッシュに系統：「造兵」を持つカードが4枚以上あるとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\nLv1･Lv2『このスピリットのアタック時』\n最もコストの低い相手のスピリット1体を破壊する。\nLv2『このスピリットのアタック時』\n自分の青1色の神話ブレイヴがあるとき、このバトルの間、このスピリットに青のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS50-071-e1",
+        "kind": "trashReturnAtStep",
+        "step": "end",
+        "turn": "own",
+        "oncePerTurnByName": true,
+        "optional": true,
+        "condition": {
+          "count": {
+            "ownTrashCards": {
+              "family": "造兵"
+            }
+          },
+          "atLeast": 4
+        }
+      },
+      {
+        "id": "BS50-071-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "lowestCost": true
+        }
+      },
+      {
+        "id": "BS50-071-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "filter": {
+          "attackingOnly": true
+        },
+        "color": "blue",
+        "count": 1,
+        "condition": {
+          "count": {
+            "ownBraves": {
+              "sagaOnly": true,
+              "onlyColor": "blue"
+            }
+          },
+          "atLeast": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-X13",
+    "name": "創界神ヘファイストス",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "創界神",
+      "オリン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "《神託》〔造兵/天渡/化神＆コスト3以上〕〔神話ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1\nこのネクサスのシンボルは青としても扱う。\n【神技：3】\nLv1\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕系統：「造兵」を持つ自分のスピリット1体を回復させる。\nこのバトルの間、この効果で回復したコスト10以上のスピリットはブロックされない。\n【神域】\nLv1\n自分のトラッシュに系統：「造兵」を持つカードが3枚以上ある間、『このスピリット/アルティメットの召喚時』効果は発揮されない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS50-X13-e1",
+        "kind": "colorAs",
+        "levels": [
+          1
+        ],
+        "colors": [
+          "blue"
+        ],
+        "ability": null
+      },
+      {
+        "id": "BS50-X13-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "refresh",
+                "count": 1,
+                "recordOnlyRefreshed": true,
+                "filter": {
+                  "family": "造兵",
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              },
+              {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "lastTargets",
+                "whileTargetMatches": {
+                  "kinds": [
+                    "spirit"
+                  ],
+                  "cost": {
+                    "min": 10
+                  }
+                },
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS50-X13-e3",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          1
+        ],
+        "condition": {
+          "count": {
+            "ownTrashCards": {
+              "family": "造兵"
+            }
+          },
+          "atLeast": 3
+        },
+        "constraint": {
+          "type": "noSummonTriggerByCost",
+          "excludeBrave": true
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "造兵",
+            "天渡",
+            "化神"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "sagaOnly": true
+        }
+      ],
+      "limit": null
+    }
+  },
+  {
+    "cardId": "CB10-064",
+    "name": "仮面ライダータイガ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "仮面",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカード/スピリットのシンボルと軽減シンボルは赤としても扱う。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。\nこのバトル終了時、そのスピリットを破壊する。\nLv2･Lv3『自分のアタックステップ』\n系統：「仮面」と「戦騎」を持つ自分のスピリットがアタックしたとき、相手の創界神ネクサスのコア2個をボイドに置く。",
+    "effects": [
+      {
+        "id": "CB10-064-e1a",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "CB10-064-e1b",
+        "kind": "colorAs",
+        "levels": null,
+        "symbolOnly": true,
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "CB10-064-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "atBattleEnd",
+              "withSelf": true,
+              "withLast": true,
+              "action": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ],
+                  "lastTarget": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-064-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "familyAll": [
+            "仮面",
+            "戦騎"
+          ],
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
+          "to": "void",
+          "count": 2,
+          "share": "spread"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-CP03",
+    "name": "変身!! 仮面ライダー鎧武",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "創界神",
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサス/スピリットは創界神ネクサス対象の効果しか受けない。\nこのネクサス/スピリットには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔「アームズ」＆仮面〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【転神：2】\nLv1･Lv2『自分のアタックステップ開始時』\n〔このネクサスのコア2個をボイドに置く〕このターンの間、このネクサスは、“『このスピリットのアタック時』自分はデッキから2枚ドローする”を持つLv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\nこの効果は ゲーム中に1回しか使えない。\n【神技：4】\nLv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕手札にあるカード名に「アームズ」を含むコスト7以下のカード1枚を、コストを支払わずに召喚する。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "CB09-CP03-e1",
+        "kind": "step",
+        "ability": null,
+        "keyword": "tenshin",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "oncePerGameByName": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "tenshin",
+                "bp": 3000,
+                "until": "turn"
+              },
+              {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "turn",
+                "content": [
+                  {
+                    "type": "grantTrigger",
+                    "trigger": "onAttack",
+                    "action": {
+                      "type": "draw",
+                      "count": 2
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB09-CP03-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "pick": {
+              "nameIncludes": "アームズ",
+              "cost": {
+                "max": 7
+              }
+            }
+          }
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "nameIncludes": "アームズ",
+          "family": "仮面"
+        }
+      ],
+      "limit": null
+    }
+  }
+]

@@ -149,7 +149,7 @@ export type DeclaredBurst = {
 // 支払い待ちを立てる前に付けた印や、ゾーンから出したマジックを、断った時点で戻すために明示で運ぶ。
 // 相手視点では effectCostPay ごとマスクする（view.ts）
 export type CostPayDecline = {
-    revertOnce?: { instanceId: string; effectId: string } // 「ターンに1回」の消費（pay の onceRevert）
+    revertOnce?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } } // 「ターンに1回」の消費（pay の onceRevert）
     kyoshu?: { instanceId: string; used: number; keyword?: "kyoshu" | "daikyoshu" } // 【強襲】/【大強襲】の使用回数を支払い待ち前の値へ戻す
     assistNexusInstanceId?: string // 肩代わりで疲労させたネクサスを回復状態へ戻す
     restoreSummonEffectInstanceId?: string // markSummonEffectResolved で付けた resolved を外す発生源
@@ -909,7 +909,7 @@ export type ResumeFrame =
           // 名前スコープの「ターンに1回」（onceScope:"name"）や主体ごとの「ターンに1回」（oncePerTurnPerSubject）の効果。消化時に枠を取り、取れなければ何もしない
           onceClaim?: { instanceId: string; effectId: string; key?: string }
           // 積む時点で消費済みにした「ターンに1回」を、発動確認で断ったときに戻す先。得た効果・貸し出された異魔神の効果はカードデータから引けないので onceClaim は使えない
-          onceRevert?: { instanceId: string; effectId: string }
+          onceRevert?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } } // oncePerGameName があるときは消化時に「ゲームに1回：同名」の枠を取り、取れなければ空振り、確認で断ったら戻す（step の oncePerGameByName。CB09-CP03）
           // effectGrant の付与エントリ id（付与の「ターンに1回」の記録のキー）。列の再開で発動確認を
           // 断ったとき、この id で記録を戻す。受け手のカードデータには付与エントリが無いので、
           // カードデータを引き直す onceClaim の形は使えない（BS29-X01。フレームに入れて運ぶ）
