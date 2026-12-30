@@ -541,6 +541,7 @@ export type TimedRecord = {
     whileTargetMatches?: ResolvedTargetFilter // 対象の個体（target.kind:"instance"）が今この絞りに合う間だけ効く記録（whileEntryHolds。timedEffect の同名の欄から写す）
     whileCondition?: AuraCondition // 記録を置いた側（ownerPid）基準でこの条件が成り立つ間だけ効く記録（timedContentsFor／timedRecordsOn が読むたびに判定。BSC18-032-3「【歌】が自分のフィールドにある間」。timedEffect の同名の欄から写す）
     sourceColors?: Color[] // 「すべて」の Lv の置き換えを計算し直すたびに耐性（装甲を含む）を判定するため
+    pierce?: Pierce // 耐性の貫通（G51-31・BS51-X01 Q8134：timedRecordsOn の continuousEffectReaches へ渡す）
     negatedFor?: { instanceId: string; untilTurn: number }[] // N10（BSC23-034-2）：この記録の、その個体への適用だけを untilTurn のターン終了まで止める（他の個体には残る）
     endsOnCardSwap?: true // F51-6（Q8050）：期間の書かれていない効果。《煌臨》・入れ替わりで cardId が差し替わった時点で消える
 }

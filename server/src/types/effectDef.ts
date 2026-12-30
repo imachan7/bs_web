@@ -305,15 +305,10 @@ type EffectDefBase =
           beforeSwap?: EffectAction // 入れ替える前に解決する効果（【NT-D】「このとき、〜」Q1246・Q17213・Q17215）。破壊等が不発でも入れ替えは行う
           then?: EffectAction // 入れ替えが成立した直後に解決する追加効果（005のバウンス・007の破壊）。省略＝追加効果なし
       }
-    | {
+    | ({
           id: string
-          kind: "kourin" // 《煌臨》／《神煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。kourinKind・soul・onto・filter・window は全部必須で、省略時の既定は無い）
+          kind: "kourin" // 《煌臨》／《神煌臨》／《超煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。kourinKind・soul・onto・filter・window は全部必須で、省略時の既定は無い）
           levels: null
-          kourinKind:
-              | "normal"
-              | { type: "god"; coreTo: "ownSpirit" | "anySpirit" }
-              | { type: "kuroto"; coreTo: "ownSpirit" | "anySpirit"; nexusNameContains: string } // "normal"＝《煌臨》、{ type:"god", coreTo }＝《神煌臨》（BS46-X01 は anySpirit、BS46-X05 は ownSpirit）、{ type:"kuroto", coreTo, nexusNameContains }＝《檀黎斗神煌臨》（CB08-045・Q13576：《神煌臨》としては扱わない）
-          soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
           onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
           filter: TargetFilter // 条件（色・系統・コスト等）
           window:
@@ -335,7 +330,19 @@ type EffectDefBase =
           ignoreConditionOnto?: TargetFilter // F47-1（BS47-012）：対象がこの絞り込みに合うとき、条件（filter）を無視して《煌臨》できる（種類・[ソウルコア]・タイミング・制限は残る。KOURIN.md §4.3）
           requireSummonCondition?: true // 【召喚/煌臨条件】：カードの summonCondition を《煌臨》の条件にも使う。召喚条件を無視する効果は煌臨には効かない（CB04-XX01）
           altPayLifeToVoid?: { from: "hand"; noOwnBurst: boolean } // F1012-16（CB10-048）：手札にあるとき、[ソウルコア]をトラッシュに置くかわりに自分のライフのコア1個をボイドに置くことで《煌臨》できる（Q13911：[ソウルコア]がトラッシュに置ける状態でなければ不可。noOwnBurst＝この効果で自分のバーストは発動できない）
-      }
+      } & (
+          | {
+                kourinKind:
+                    | "normal"
+                    | { type: "god"; coreTo: "ownSpirit" | "anySpirit" }
+                    | { type: "kuroto"; coreTo: "ownSpirit" | "anySpirit"; nexusNameContains: string } // "normal"＝《煌臨》、{ type:"god", coreTo }＝《神煌臨》（BS46-X01 は anySpirit、BS46-X05 は ownSpirit）、{ type:"kuroto", coreTo, nexusNameContains }＝《檀黎斗神煌臨》（CB08-045・Q13576：《神煌臨》としては扱わない）
+                soul: "trash" | "exclude" // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
+            }
+          | {
+                kourinKind: "super" // 《超煌臨》（G51-24・BS51-10thX04）：toOwnSpirit とだけ組める
+                soul: { toOwnSpirit: TargetFilter }
+            }
+      ))
     | {
           id: string
           kind: "kourinOntoGrant" // 重ねる先の許可・制限（KOURIN.md §4.2。types/kourin.ts の KourinOntoGrant）。判定は shared/rules/kourin.ts の1関数が読む

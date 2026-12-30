@@ -41,7 +41,7 @@ export interface KourinCheckOk {
     effect: KourinEffect
     candidates: CardInstance[]
     // [ソウルコア]の動かす先（judgeKourinSoul の結果。動かさない扱いは null）
-    soulMoveTo: "trash" | "removed" | "life" | null
+    soulMoveTo: "trash" | "removed" | "life" | "spirit" | null
 }
 
 // 重ねるカードが、重ねられる側の許可・制限の filter に合うか。
@@ -734,6 +734,16 @@ export function kourinCheckCard(
             return "このカードは煌臨元スピリットのコアで煌臨できません"
         }
     }
+    // 《超煌臨》（G51-24・Q1082）：ソウルコアをトラッシュに置く効果がないため、
+    // 「トラッシュに置かずに／置いたものとして」やトラッシュに置くかわりの払い方は使えない
+    if (effect.kourinKind === "super") {
+        if (mode.soul !== "asPrinted") {
+            return "《超煌臨》はこの支払い方では発揮できません"
+        }
+        if (superKourinSoulDestSpirits(board, pid, effect.soul.toOwnSpirit).length === 0) {
+            return "[ソウルコア]を置く対象の自分のスピリットがいないため超煌臨できません"
+        }
+    }
     const soulCoreKourinBanned = timedPlayerRules(board, pid).some((r) => r.type === "forbidSoulCoreKourin")
     const place = kourinSoulPlace(board.players[pid].soulCore)
     const baseTreatment = kourinSoulTreatment(effect.soul, mode)
@@ -744,7 +754,7 @@ export function kourinCheckCard(
     const needsTrashableSoul = baseSoulRaw.moveTo === "trash" || baseTreatment === "lifeToVoid" || baseTreatment === "targetCoreToTrash"
     const baseSoul =
         (soulCoreKourinBanned && baseTreatment !== "treatAsPlaced") ||
-        // opponentNoSoulCoreToTrash（BS49-073・BS51-075）：トラッシュ行きの扱いだけ止める（keep／treatAsPlaced／ライフ／除外／創界神コアは可）
+        // opponentNoSoulCoreToTrash（BS49-073・BS51-075）：トラッシュ行きの扱いだけ止める（keep／treatAsPlaced／ライフ／除外／創界神コア／超煌臨は可）
         (baseSoulRaw.ok && needsTrashableSoul && soulCoreToTrashBlocked(board, pid)) ||
         (baseSoulRaw.ok && !canMoveKourinSoulFromField(board, pid, baseTreatment === "lifeToVoid" || baseTreatment === "targetCoreToTrash" ? "trash" : baseSoulRaw.moveTo))
             ? { ok: false as const, moveTo: null }
@@ -773,9 +783,10 @@ export function kourinCheckCard(
     // G46-20：《神煌臨》／《檀黎斗神煌臨》（FCB08-11）の創界神コア支払い。
     // 効果で「[ソウルコア]を置かずに／置いたものとして」《煌臨》するときは創界神コアは動かせない（Q1082）。
     // 「[ソウルコア]を使って《煌臨》できない」（BS46-XX01）の間も創界神コアでの《神煌臨》はできる（Q19523）
-    const godNexusName = effect.kourinKind !== "normal" && effect.kourinKind.type === "kuroto" ? effect.kourinKind.nexusNameContains : undefined
+    const godNexusName = effect.kourinKind !== "normal" && effect.kourinKind !== "super" && effect.kourinKind.type === "kuroto" ? effect.kourinKind.nexusNameContains : undefined
     const canGodCore =
         effect.kourinKind !== "normal" &&
+        effect.kourinKind !== "super" &&
         mode.soul === "asPrinted" &&
         canGodKourinPay(board, pid, cardId, effect.kourinKind.coreTo, godNexusName)
 
@@ -811,11 +822,13 @@ export function kourinCheckCard(
         return true
     })
     if (!baseSoul.ok && !canGodCore && candidates.length === 0) {
-        return effect.kourinKind !== "normal"
-            ? effect.kourinKind.type === "kuroto"
-                ? "[ソウルコア]または対象の創界神ネクサスのコアの条件を満たさないため檀黎斗神煌臨できません"
-                : "[ソウルコア]または創界神ネクサスのコアの条件を満たさないため神煌臨できません"
-            : "[ソウルコア]の扱いの条件を満たさないため煌臨できません"
+        return effect.kourinKind === "super"
+            ? "[ソウルコア]の扱いの条件を満たさないため超煌臨できません"
+            : effect.kourinKind !== "normal"
+              ? effect.kourinKind.type === "kuroto"
+                  ? "[ソウルコア]または対象の創界神ネクサスのコアの条件を満たさないため檀黎斗神煌臨できません"
+                  : "[ソウルコア]または創界神ネクサスのコアの条件を満たさないため神煌臨できません"
+              : "[ソウルコア]の扱いの条件を満たさないため煌臨できません"
     }
     if (targetInstanceId !== undefined) {
         if (!candidates.some((s) => s.instanceId === targetInstanceId)) {
@@ -844,7 +857,7 @@ export function kourinCheckCard(
 
 // 場のスピリット／アルティメット上の[ソウルコア]を《煌臨》の支払い（trash/life）で取り除けるか。
 // リザーブからの移動や、keep/treatAsPlaced（動かさない）は対象外
-export function canMoveKourinSoulFromField(board: Board, pid: PlayerId, moveTo: "trash" | "life" | "removed" | null): boolean {
+export function canMoveKourinSoulFromField(board: Board, pid: PlayerId, moveTo: "trash" | "life" | "removed" | "spirit" | null): boolean {
     if (moveTo === null) return true
     const soul = board.players[pid].soulCore
     if (soul?.zone !== "instance") return true
@@ -946,6 +959,12 @@ export function canGodKourinPay(
     nexusNameContains?: string,
 ): boolean {
     return godKourinSourceGrandwalkers(board, pid, nexusNameContains).length > 0 && godKourinDestSpirits(board, pid, kourinCardId, coreTo).length > 0
+}
+
+// 《超煌臨》（G51-24）：リザーブ/トラッシュの[ソウルコア]を置ける自分のスピリット一覧（重ねる先と同じでも違ってもよい。Q8169）
+export function superKourinSoulDestSpirits(board: Board, pid: PlayerId, filter: TargetFilter): CardInstance[] {
+    const resolved = filter as unknown as ResolvedTargetFilter
+    return board.players[pid].field.spirits.filter((s) => !isWaiting(s) && !coreIntakeRefused(s) && matchesTarget(board, pid, s, resolved))
 }
 
 // 【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
