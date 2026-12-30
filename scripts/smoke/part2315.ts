@@ -143,6 +143,65 @@ for (const take of ["yes", "no"] as const) {
     assert(s.players.p1.trashCards.length === 3 && s.players.p2.hand.length === 1, `断って破棄した分も「すべて破棄した」に入る (${s.players.p1.trashCards.length}・${s.players.p2.hand.length})`)
 }
 
+console.log("=== 026-1: 裏向きの手元が相手の効果でデッキに戻るとき（BS43-X04） ===")
+for (const take of ["yes", "no"] as const) {
+    const s = game(`deck-${take}`)
+    const p = s.players.p1
+    const keep = put(s, "p1", VANILLA, 1)
+    const leave = put(s, "p1", VANILLA, 1)
+    p.tegamotoFaceDown = [VANILLA, DRAGON]
+    const rest: EffectAction = { type: "keepAndReturnRest", side: "opponent", keep: 2, zones: ["hand", "tegamoto", "field"], to: "deckBottom" }
+    resolveAction(s, "p2", null, rest, undefined, ["white"], "spirit")
+    assert(answer(s, keep.instanceId), "残す1枚目：スピリット")
+    assert(handleAction(s, "p2", { type: "resolveChoice", option: "tegamotoFaceDown:0" }) === null, "残す2枚目：裏向きの手元")
+    assert(s.pendingChoice?.pid === "p1" && p.tegamotoFaceDown.includes(DRAGON), `${take}：戻る前に持ち主へ聞く (${s.pendingChoice?.prompt})`)
+    answer(s, take)
+    for (let n = 0; s.pendingChoice && n < 12; n++) {
+        const pc = s.pendingChoice
+        if (pc.orderPick) assert(handleAction(s, pc.pid, { type: "resolveChoice", order: pc.orderPick.keys }) === null, "戻す順番")
+        else if (pc.optional) answer(s, "no")
+        else answer(s, "yes")
+    }
+    assert(s.pendingChoice === null, "選択待ちが残らない")
+    assert(p.field.spirits.some((x) => x.cardId === DRAGON) === (take === "yes"), `${take}：召喚したスピリットは場に残る`)
+    assert(p.deck.slice(-2).includes(DRAGON) === (take === "no"), `${take}：断ればデッキの下に戻る`)
+    assert(onField(s, "p1", keep.instanceId) !== undefined && onField(s, "p1", leave.instanceId) === undefined, "指定した1体は残り、指定外は戻る")
+    assert(p.tegamotoFaceDown.join() === VANILLA, `残すと指定した裏向きの手元は残る (${p.tegamotoFaceDown.join()})`)
+    assert(p.deck.length === (take === "yes" ? 41 : 42), `デッキの枚数 (${p.deck.length})`)
+}
+{
+    // 実際のバースト（フェンリグ）で：召喚時効果は、戻す処理が終わってから解決する
+    const s = game("deck-burst")
+    const p = s.players.p1
+    s.players.p2.burst = "BS43-X04"
+    s.players.p2.burstSet = true
+    const keep = put(s, "p1", VANILLA, 1)
+    p.hand = ["SD01-030", ...Array.from({ length: 6 }, () => VANILLA)]
+    p.tegamotoFaceDown = [DRAGON]
+    resolveAction(s, "p1", null, { type: "draw", count: 2 }, undefined, ["purple"], "magic")
+    const prompts: string[] = []
+    let handAtSummonEffect = -1
+    for (let n = 0; s.pendingChoice && n < 30; n++) {
+        const pc = s.pendingChoice
+        prompts.push(`${pc.pid}:${pc.prompt}`)
+        if (pc.prompt.includes("除外")) handAtSummonEffect = Math.max(handAtSummonEffect, p.hand.length)
+        if (pc.orderPick) handleAction(s, pc.pid, { type: "resolveChoice", order: pc.orderPick.keys })
+        else if (pc.prompt.includes("残すカード") && pc.candidates.includes(keep.instanceId) && !(pc.selectedIds ?? []).includes(keep.instanceId)) answer(s, keep.instanceId)
+        else if (pc.prompt.includes("残すカード")) handleAction(s, pc.pid, { type: "resolveChoice", option: pc.options!.find((o) => o.startsWith("hand:") && !(pc.keepZonePick?.selectedHandIndices ?? []).includes(Number(o.slice(5))))! })
+        else answer(s, "yes")
+    }
+    assert(p.field.spirits.some((x) => x.cardId === DRAGON), "バーストの解決中に召喚できる")
+    assert(handAtSummonEffect === 3, `召喚時効果の時点で、指定外の手札はもう戻っている（${handAtSummonEffect}枚）`)
+}
+{
+    const s = game("deck-auto", false)
+    const p = s.players.p1
+    p.tegamotoFaceDown = [DRAGON]
+    const a = put(s, "p1", VANILLA, 1)
+    resolveAction(s, "p2", null, { type: "keepAndReturnRest", side: "opponent", keep: 1, zones: ["tegamoto", "field"], to: "deckBottom" }, undefined, ["white"], "spirit")
+    assert(p.field.spirits.some((x) => x.cardId === DRAGON) && onField(s, "p1", a.instanceId) !== undefined, "自動のときも召喚される")
+}
+
 console.log("=== 026-2: 召喚時に2枚除外して3枚置く ===")
 {
     const s = game("2309-026-2")

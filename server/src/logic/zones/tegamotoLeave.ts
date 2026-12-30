@@ -33,11 +33,11 @@ export interface TegamotoLeaveResult {
 
 type SrcMeta = { srcColors?: Color[] | undefined; srcType?: CardType | undefined }
 
-// 裏向きの手元から相手の効果で破棄される直前に、召喚するか聞けるカードか（BS50-026-1）
-function faceDownSummonOnDiscard(state: GameState, holderPid: PlayerId, cardId: string): boolean {
+// 裏向きの手元から相手の効果で離れる直前に、召喚するか聞けるカードか（BS50-026-1）
+export function faceDownSummonOnLeave(state: GameState, holderPid: PlayerId, cardId: string, to: "trash" | "deck"): boolean {
     const card = getCard(cardId)
     const effect = card.effects.find((e) => e.kind === "freeSummonFromHandOnDiscarded" && e.zone === "tegamotoFaceDown")
-    if (effect?.kind !== "freeSummonFromHandOnDiscarded") return false
+    if (effect?.kind !== "freeSummonFromHandOnDiscarded" || (to === "deck" && effect.alsoToDeck !== true)) return false
     if (zoneSpiritEffectsDisabled(state, cardId) || tegamotoCardsBanned(state, holderPid, undefined, true) !== null) return false
     if (!canPayHandSummon(state, holderPid, card, "tegamotoFaceDown", effect.pay, handSummonMinMaintain(state, holderPid, card))) return false
     noteCoverage(effect, "freeSummonFromHandOnDiscarded")
@@ -57,7 +57,7 @@ export function discardDeclinedFaceDown(state: GameState, info: HandFreeSummonIn
 
 // 裏向きの手元からデッキの下へ戻すカードを取り出す共通入口（#2555）。
 // 戻す順番は呼び出し側が決めるため、ここでは取り出して添字ごとのカードを返し、デッキへは積まない。
-// BS50-026「裏向きで手元にあるこのカードは…デッキに戻るとき、召喚できる」は後でここにつなぐ
+// 「デッキに戻るとき、召喚できる」は取り出す前に呼び出し側が聞く（faceDownSummonOnLeave）
 export function takeTegamotoFaceDownForDeckBottom(
     state: GameState,
     holderPid: PlayerId,
@@ -113,7 +113,7 @@ export function commitTegamotoDiscardOrExclude(
     const toHand: string[] = []
     const offers: string[] = []
     for (const entry of entries) {
-        if (dest === "trash" && entry.faceDown && effectOwnerPid !== holderPid && declined !== true && faceDownSummonOnDiscard(state, holderPid, entry.cardId)) {
+        if (dest === "trash" && entry.faceDown && effectOwnerPid !== holderPid && declined !== true && faceDownSummonOnLeave(state, holderPid, entry.cardId, "trash")) {
             offers.push(entry.cardId)
         } else if (!entry.faceDown && tegamotoLeaveRedirectToHand(state, holderPid, effectOwnerPid, entry.cardId, cause)) {
             toHand.push(entry.cardId)
