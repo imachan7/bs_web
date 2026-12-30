@@ -10,7 +10,7 @@ import { payAutoPlan, requestChoice } from "../EffectModules"
 import { placeSoulCoreOnSummoned } from "../soulCore"
 import { placeSummonedOnField } from "../summonPlacement"
 import { askCostPay, payVoidToll } from "../summonSurcharge"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { dumpAllCoresTensho, tenshoCandidates, tenshoSelfCostBonus, tenshoSpecOf } from "../keywords/tensho"
 import { effectiveCost, summonSurcharge } from "../../../../shared/cost"
 import { fireSummonSequence } from "../summon"
@@ -55,7 +55,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
     }
     const affordable = (idx: number[]): boolean => {
         const t = totals(idx)
-        return summonPayPlan(state, owner, t.cost + t.keep + t.toll, false, false, undefined, t.keep) !== null
+        return voidTollPayable(state, owner, t.toll) && summonPayPlan(state, owner, t.cost + t.keep + t.toll, false, false, undefined, t.keep) !== null
     }
     const matching = (): number[] => player.hand.map((_, i) => i).filter((i) => matches(player.hand[i]!))
 
@@ -66,7 +66,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
         let placed = 0
         let soulMaintain = false
         if (payNow) {
-            if (t.toll > player.reserve) {
+            if (!voidTollPayable(state, owner, t.toll)) {
                 log(state, `${sourceName}：ボイドにコアを置けず召喚できなかった。`)
                 return
             }

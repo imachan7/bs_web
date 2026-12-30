@@ -1219,6 +1219,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/summonToll.ts
 
 - `summonVoidToll`（fn）：Q4338：コストは印刷のコストで見る。発生源の陣営は問わず、召喚する側のリザーブから払う
+- `voidTollPayable`（fn）：ボイドの通行料をリザーブから払えるか。[ソウルコア]はボイドへ置けないので、通常コアだけで数える。
 - `summonBurstDiscardTollOwner`（fn）：F51-15（BS51-034）：相手がトラッシュからスピリットカードを召喚するとき、相手のバースト1つを破棄しなければ召喚できない。
 - `summonBurstDiscardTollDenial`（fn）：F51-15（BS51-034・Q8069）：バースト破棄の通行料が掛かっていて破棄できないなら理由を返す。
 
@@ -1664,6 +1665,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `committedSummonReserve`（fn）：召喚中のスピリットの維持コアとして確保済みで、まだリザーブから引かれていない数（#771）。
 - `log`（fn）
 - `takeNegativeCores`（fn）
+- `soulCoreMismatch`（fn）：ソウルコアの不変条件（docs/design/SOULCORE.md 案B-inside）:
 - `clampNegativeCores`（fn）
 - `withWaitingEvent`（fn）：── 中断と再開（docs/design/RESUME_STACK.md）──────────────────────────────
 - `setWaitingEvent`（fn）

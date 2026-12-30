@@ -16,7 +16,7 @@ import { placeDenial } from "../summonGate"
 import { askSummonCores, summonCoreOptions } from "../summonCores"
 import { payVoidToll } from "../summonSurcharge"
 import { normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve } from "../soulCore"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { summonFreeFromKourinOrigin } from "../summon"
 import { summonDenial } from "../summonGate"
 
@@ -334,7 +334,8 @@ function drive(state: GameState, ds: DriveState): boolean {
             placeCores = undefined
             placeSoulCore = undefined
             stage = "origin"
-            if (player.reserve < maintain - (soul ? 1 : 0) + summonVoidToll(state, card, pid, undefined)) {
+            const toll = summonVoidToll(state, card, pid, undefined)
+            if (!voidTollPayable(state, pid, toll) || player.reserve < maintain - (soul ? 1 : 0) + toll) {
                 log(state, `${getCard(inst.cardId).name}：リザーブが足りず${card.name}を配置できなかった。`)
                 continue
             }

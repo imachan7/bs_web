@@ -4,7 +4,7 @@
 import { noteCoverage } from "../../../../shared/coverage"
 import { isEffectPayPaid, resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { battlers } from "../../../../shared/rules/level"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import type { CardInstance, EffectDef, EffectPay, GameState, PaySource, PlayerId, StackedOntoInfo } from "../../type"
 import type { BraveCombineChoice } from "../../types/effectAction"
@@ -133,7 +133,7 @@ function canPayKourinOriginSummon(state: GameState, pid: PlayerId, cardId: strin
     if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors, undefined)
     const { cost } = resolveEffectPay(state, pid, card, pay, { fromHand: false, effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined })
     const voidToll = summonVoidToll(state, card, pid, undefined)
-    return summonPayPlan(state, pid, cost + minMaintain + voidToll, false, false, undefined, minMaintain) !== null
+    return voidTollPayable(state, pid, voidToll) && summonPayPlan(state, pid, cost + minMaintain + voidToll, false, false, undefined, minMaintain) !== null
 }
 
     // 煌臨元カードになったこのカードを pay の方法で召喚できる（BS42-X01-2・BS45-030-3。Q6793・Q7341）

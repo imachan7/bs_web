@@ -7,7 +7,7 @@ import { noteCoverage} from "../../../shared/coverage"
 import { activeFlashSummonFromTrash, canDiscardHand, flashSummonFromHandConditionMet, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEffectsDisabled} from "../../../shared/rules"
 import { soulCoreToTrashBlocked, trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { entryActive} from "../../../shared/rules/effectStop"
-import { summonVoidToll} from "../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import type { CardData, Color, EffectDef, GameAction, GameState, PaySource, PlayerId} from "../type"
 import { matchesPick} from "./actions/revealAction"
 import { autoPayPlan, effectSources, fieldSoulToPlacedWhenFree, payCostWithSoul, tenshoCandidates, tenshoSpecOf} from "./EffectModules"
@@ -227,6 +227,7 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     }
     const toll = summonVoidToll(state, card, pid, undefined)
     if (toll > 0) {
+        if (!voidTollPayable(state, pid, toll)) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
         const fromField = (opts.paySources?? []).reduce((sum, src) => sum + src.count, 0)
         if (player.reserve - Math.max(0, cost - soulDiscount + maintain - fromField) < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
