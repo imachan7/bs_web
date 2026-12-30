@@ -14,6 +14,8 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { activatableAbilities } from "../../shared/rules"
+import { CARD_DB } from "../../server/src/logic/GameState"
+import type { CardData } from "../../server/src/type"
 
 const GRAND_ZIO = "CB09-X02"    // 仮面ライダーグランドジオウ（赤・コスト8・仮面）
 const LEO = "CB09-041"          // レオ・ゾディアーツ（紫・コスト6・光導/冥主）
@@ -377,6 +379,33 @@ console.log("=== 4. CB09-077 ライダーロケットドリル宇宙キック ==
     s0.players.p1.deck = [ROCKET_KICK, VANILLA, VANILLA, VANILLA, VANILLA]
     assert(handleAction(s0, "p1", { type: "summon", handIndex: 0, cores: 1 }) === null, "077 e1a: なでしこ召喚")
     assert(s0.players.p1.hand.includes(ROCKET_KICK), "077 e1a: なでしこでオープンされた宇宙キックを手札に加えた")
+
+    // 4a'. e1b：「変身!! 仮面ライダーフォーゼ」の《神託》で落ちたら手札に加えられる。別名の創界神ネクサスでは加えられない
+    // CB09-CP02 はまだ収録していないので、名前だけ同じ仮カードで確かめる
+    for (const [name, back] of [["変身!! 仮面ライダーフォーゼ", true], ["別の創界神", false]] as const) {
+        const id = `ZTEST2251-${back ? "FOURZE" : "OTHER"}`
+        CARD_DB.set(id, {
+            ...getCard(VANILLA),
+            cardId: id,
+            name,
+            type: "nexus",
+            nexusKind: "grandwalker",
+            coreLimit: null,
+            cost: 2,
+            reduction: [],
+            family: ["創界神"],
+            levels: [{ level: 1, cores: 0, bp: 0 }],
+            symbol: ["god"],
+            oracle: { targets: [], limit: null },
+            effects: [],
+        } as CardData)
+        const s1 = game(`077-e1b-${back}`)
+        s1.players.p1.hand = [id]
+        s1.players.p1.deck.unshift(ROCKET_KICK, VANILLA, VANILLA)
+        assert(handleAction(s1, "p1", { type: "setNexus", handIndex: 0 }) === null, `077 e1b: ${name}を配置`)
+        assert(s1.players.p1.hand.includes(ROCKET_KICK) === back, `077 e1b: ${name}で落ちた宇宙キックは${back ? "手札に加わる" : "トラッシュに残る"}`)
+        assert(s1.players.p1.trashCards.includes(ROCKET_KICK) === !back, `077 e1b: ${name}のトラッシュ`)
+    }
 
     // 4b. e2 通常：「フォーゼ」「なでしこ」がアタックしていなければ手札戻し
     const s = game("077-e2-normal")
