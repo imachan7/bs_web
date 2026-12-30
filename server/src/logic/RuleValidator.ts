@@ -945,9 +945,6 @@ export function castMagicNonPaymentDenial(state: GameState, pid: PlayerId, card:
     if (restricted) return restricted
     const allMagicEffects = magicEffectsOf(card, state, pid)
     const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
-    if (state.phase === "main" && card.effects.some((e) => e.kind === "castRestriction" && e.notInMainStep)) {
-        return "このカードはメインステップでは使用できない"
-    }
     const windowDenial = magicUseWindowDenial(state, pid, card.cardId, useTiming)
     if (windowDenial) return windowDenial
     if (state.battle) {
