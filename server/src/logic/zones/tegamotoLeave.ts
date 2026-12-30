@@ -26,6 +26,20 @@ export interface TegamotoLeaveResult {
     returnedToHand: string[]
 }
 
+// 裏向きの手元からデッキの下へ戻すカードを取り出す共通入口（#2555）。
+// 戻す順番は呼び出し側が決めるため、ここでは取り出して添字ごとのカードを返し、デッキへは積まない。
+// BS50-026「裏向きで手元にあるこのカードは…デッキに戻るとき、召喚できる」は後でここにつなぐ
+export function takeTegamotoFaceDownForDeckBottom(
+    state: GameState,
+    holderPid: PlayerId,
+    indices: readonly number[],
+): { index: number; cardId: string }[] {
+    const player = state.players[holderPid]
+    const taken = indices.map((index) => ({ index, cardId: player.tegamotoFaceDown[index]! }))
+    for (const index of [...indices].sort((a, b) => b - a)) player.tegamotoFaceDown.splice(index, 1)
+    return taken
+}
+
 export function tegamotoLeaveRedirectToHand(
     state: GameState,
     holderPid: PlayerId,
