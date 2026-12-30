@@ -237,6 +237,10 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
                 if (res.committed.length > 0) {
                     log(state, `${target.name}は${zone === "tegamotoFaceDown" ? "裏向きの手元" : "手元"}「${getCard(cardId).name}」を破棄した。`)
                 }
+                if (res.offered) {
+                    pushSameEffectContinuation(state, [{ kind: "action", actorPid: effectOwner, selfInstanceId: self ? self.instanceId : null, action: { ...action, forcedTargetPid: targetPid } }])
+                    return
+                }
             }
         }
     }
@@ -572,6 +576,10 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
         recordMoved(state, res.committed)
         if (res.committed.length > 0) {
             log(state, `${sourceName}：${target.name}の${pickedWasFaceDown ? "裏向きの手元" : "手元"}「${getCard(pickedCardId).name}」を破棄した。`)
+        }
+        if (res.offered && (action.count ?? 1) > 0) {
+            pushSameEffectContinuation(state, [{ kind: "action", actorPid: owner, selfInstanceId: self ? self.instanceId : null, action }])
+            return
         }
     }
     const count = action.count ?? 1

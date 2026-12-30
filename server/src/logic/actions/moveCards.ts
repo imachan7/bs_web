@@ -15,7 +15,7 @@ import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
 import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
 import { excludeFromDeckCards } from "../zones/mill"
-import { moveDeckToTegamotoFaceDown, resolveExcludeTegamotoFaceDownOnly, resolveExcludeWithFaceDown } from "./tegamotoFaceDown"
+import { moveDeckToTegamotoFaceDown, resolveExcludeTegamotoFaceDownOnly, resolveExcludeWithFaceDown, resolveReturnTegamotoFaceDown } from "./tegamotoFaceDown"
 import type { FaceUpExcludeZone } from "./tegamotoFaceDown"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
@@ -1409,6 +1409,10 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     const denial = (preFrom === "trash" || preFrom === "deck" || preFrom === "tegamoto") && action.dest === "hand" && action.alsoFrom === undefined ? handGainDenial(state, { pid: zonePidPre, from: preFrom, cause: "effect", actorPid: owner, srcColors: ctx.srcColors, srcType: ctx.srcType }) : null
     if (denial) {
         log(state, `${sourceName}：${denial}ため発動しなかった。`)
+        return
+    }
+    if (!isSummonMove(action) && action.from === "tegamotoFaceDown" && action.dest === "hand") {
+        resolveReturnTegamotoFaceDown(state, owner, self, action, chosenOption, sourceName, recordMoved)
         return
     }
     // countCounter：一度だけ数え、countCounter を落とした action へ入り直す（選択の再入で数え直さない）

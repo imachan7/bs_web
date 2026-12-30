@@ -631,7 +631,7 @@ function resolveChoiceInner(
         if (option !== undefined) {
             applyHandFreeSummon(state, option === TRASH_SUMMON_OPTION && info.trashCardId !== undefined ? { ...info, cardId: info.trashCardId, zone: "trash" } : info)
         } else {
-            log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : "手札"}から召喚しなかった。`)
+            log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : info.zone === "tegamotoFaceDown" ? "裏向きの手元" : "手札"}から召喚しなかった。`)
             declineHandFreeSummon(state, info)
         }
         if (state.winner) return null

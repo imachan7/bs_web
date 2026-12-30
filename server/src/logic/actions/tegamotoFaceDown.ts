@@ -2,7 +2,9 @@
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import type { MoveCardsOtherAction } from "../../types/moveCardsAction"
+import { notifyHandGained } from "../fieldEventTriggers"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
+import { pushHandAndRecord } from "../handGate"
 import { onDeckRemoveAt } from "../zones/deckFaceUp"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
 import { takeFromTrash } from "../zones/trash"
@@ -94,7 +96,8 @@ export function resolveExcludeWithFaceDown(
         return
     }
     if (chosenOption === undefined && state.interactiveTargets) {
-        const canStop = done.length > 0 || action.optional === true || action.upTo === true
+        // 枚数指定は途中でやめられない（コストの「2枚除外する」を1枚で済ませない。BS50-026-2）
+        const canStop = action.optional === true || action.upTo === true
         suspend(state, {
             pid: owner,
             kind: "option",
@@ -216,4 +219,54 @@ export function resolveExcludeTegamotoFaceDownOnly(
         return
     }
     recordMoved(state, res.committed)
+}
+
+// 自分の裏向きの手元を手札に戻す（BS50-026-3）。中身を見て1枚ずつ選ぶ。非対話は末尾
+export function resolveReturnTegamotoFaceDown(
+    state: GameState,
+    owner: PlayerId,
+    self: CardInstance | null,
+    action: MoveCardsOtherAction,
+    chosenOption: string | undefined,
+    sourceName: string,
+    recordMoved: (state: GameState, ids: string[]) => void,
+): void {
+    const player = state.players[owner]
+    const done = action.done ?? []
+    const remaining = typeof action.count === "number" ? action.count : player.tegamotoFaceDown.length + done.length
+    const finish = (ids: string[]): void => {
+        recordMoved(state, ids)
+        if (ids.length === 0) log(state, `${sourceName}：裏向きの手元のカードを手札に戻さなかった。`)
+    }
+    const options = player.tegamotoFaceDown.map((id, i) => `${i + 1}. ${getCard(id).name}（裏向きの手元）`)
+    // 選ばずに終えた（resolveOnSkip で asked のまま戻る）
+    if ((action.asked && chosenOption === undefined) || remaining <= 0 || options.length === 0) return finish(done)
+    if (chosenOption === undefined && state.interactiveTargets) {
+        const canStop = action.optional === true || action.upTo === true
+        suspend(state, {
+            pid: owner,
+            kind: "option",
+            prompt: `${sourceName}：手札に戻す裏向きの手元カードを選んでください`,
+            candidates: [],
+            options,
+            optionCards: player.tegamotoFaceDown.map((id) => ({ cardId: id, zone: "tegamoto" as const, note: "裏向き" })),
+            optional: canStop,
+            ...(canStop ? { resolveOnSkip: true as const } : {}),
+            action: canStop ? { ...action, asked: true as const } : action,
+            selfInstanceId: self ? self.instanceId : null,
+        })
+        return
+    }
+    const at = chosenOption !== undefined ? options.indexOf(chosenOption) : options.length - 1
+    const cardId = at >= 0 ? player.tegamotoFaceDown.splice(at, 1)[0] : undefined
+    if (cardId === undefined) return finish(done)
+    pushHandAndRecord(state, owner, [cardId])
+    log(state, `${sourceName}：${player.name}は裏向きの手元の${getCard(cardId).name}を手札に戻した。`)
+    notifyHandGained(state, owner, 1)
+    const { asked: _asked, ...rest } = action
+    if (remaining > 1) {
+        resolveReturnTegamotoFaceDown(state, owner, self, { ...rest, count: remaining - 1, done: [...done, cardId] }, undefined, sourceName, recordMoved)
+    } else {
+        finish([...done, cardId])
+    }
 }

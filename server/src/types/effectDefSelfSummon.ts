@@ -3,14 +3,26 @@ import type { EffectPay } from "./effectPay"
 import type { CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter } from "../type"
 
 export type EffectDefSelfSummon =
-    | {
+    | ({
           id: string
           kind: "freeSummonFromHandOnDiscarded" // 手札にあるこのカード自身の効果（破棄されるとき/されたときに召喚できる）
-          by: "opponentSpirit" | "opponent" | "ownEffect" | "any" | { ownGrandwalkerSkill: string } | { ownSpiritNameContains: string } // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）／{ ownGrandwalkerSkill }＝自分の指定名創界神ネクサスの【神技】（G46-6・BS47-019）
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果（BS45-032-1）
           levels: null // 手札のカードにレベルは無いので常にnull
-      }
+      } & (
+          | {
+              zone?: never
+              alsoToDeck?: never
+              by: "opponentSpirit" | "opponent" | "ownEffect" | "any" | { ownGrandwalkerSkill: string } | { ownSpiritNameContains: string } // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）／{ ownGrandwalkerSkill }＝自分の指定名創界神ネクサスの【神技】（G46-6・BS47-019）
+            }
+          // 手札では働かない。裏向きの手元からトラッシュへ動く直前に聞く（zones/tegamotoLeave.ts）。
+          // alsoToDeck の「デッキに戻るとき」は、相手の効果で裏向きの手元をデッキへ動かすアクションが今は無いので読む所が無い
+          | {
+              zone: "tegamotoFaceDown"
+              by: "opponent"
+              alsoToDeck?: true
+            }
+      ))
     | {
           id: string
           kind: "grantSummonOnHandDiscarded" // 場の発生源の継続効果：手札にある pick に合うカードが、系統 sourceFamily を持つ自分のスピリットの効果で手札から破棄されるとき、トラッシュに置くかわりに pay を支払って召喚できる（BS50-062-2）。読むのは handFreeSummon.ts の tryFreeSummonOnHandDiscard だけ
