@@ -844,9 +844,16 @@ function checkFilterAxes(
         if (obj["kind"] === "kourinOntoGrant") {
             const grant = obj["grant"] as Record<string, unknown> | undefined
             const phaseTurn = grant?.["phaseTurn"] as Record<string, unknown> | string | undefined
+            const allowTiming = grant?.["allowTiming"]
+            const phaseTurnOk =
+                phaseTurn === "any" ||
+                (typeof phaseTurn === "object" &&
+                    phaseTurn !== null &&
+                    typeof phaseTurn["phase"] === "string" &&
+                    ["own", "opponent", "both"].includes(String(phaseTurn["turn"])))
             const bad =
                 !grant ||
-                !["nexus", "self", "restrictCard", "ignoreCondition", "fieldMagic"].includes(String(grant["onto"])) ||
+                !["nexus", "self", "restrictCard", "ignoreCondition", "fieldMagic", "ownAllNormalCorePay"].includes(String(grant["onto"])) ||
                 // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。
                 // fieldMagic（F3435-11）は requireReserveCore: true 必須で filter/cardFilter は書かない。他は filter 必須
                 (grant["onto"] === "ignoreCondition"
@@ -854,17 +861,28 @@ function checkFilterAxes(
                     : grant["onto"] === "fieldMagic"
                       ? grant["requireReserveCore"] !== true || grant["filter"] !== undefined || grant["cardFilter"] !== undefined
                       : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
-                // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須
-                // （制限なしも "any" / 0 / null。他の onto には書かない。#2007 u08）
+                // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須（制限なしも "any" / 0 / null）。
+                // allowTiming は onto:"self" かつ phaseTurn !== "any" のときだけ "main" | "flash" 可（F0911-10）。
+                // onto:"ownAllNormalCorePay" は phaseTurn 必須で minCores/conditionIgnoreWhen/allowTiming 不可（F0911-2）
                 (grant["onto"] === "self"
-                    ? !(phaseTurn === "any" || (typeof phaseTurn === "object" && phaseTurn !== null &&
-                          typeof phaseTurn["phase"] === "string" &&
-                          ["own", "opponent", "both"].includes(String(phaseTurn["turn"])))) ||
-                      typeof grant["minCores"] !== "number" || (grant["minCores"] as number) < 0 ||
-                      !(grant["conditionIgnoreWhen"] === null ||
-                          (typeof grant["conditionIgnoreWhen"] === "object" && grant["conditionIgnoreWhen"] !== null))
-                    : grant["phaseTurn"] !== undefined || grant["minCores"] !== undefined ||
-                      grant["conditionIgnoreWhen"] !== undefined)
+                    ? !phaseTurnOk ||
+                      typeof grant["minCores"] !== "number" ||
+                      (grant["minCores"] as number) < 0 ||
+                      !(
+                          grant["conditionIgnoreWhen"] === null ||
+                          (typeof grant["conditionIgnoreWhen"] === "object" && grant["conditionIgnoreWhen"] !== null)
+                      ) ||
+                      (allowTiming !== undefined &&
+                          (phaseTurn === "any" || (allowTiming !== "main" && allowTiming !== "flash")))
+                    : grant["onto"] === "ownAllNormalCorePay"
+                      ? !phaseTurnOk ||
+                        grant["minCores"] !== undefined ||
+                        grant["conditionIgnoreWhen"] !== undefined ||
+                        allowTiming !== undefined
+                      : grant["phaseTurn"] !== undefined ||
+                        grant["minCores"] !== undefined ||
+                        grant["conditionIgnoreWhen"] !== undefined ||
+                        allowTiming !== undefined)
             if (bad) add(cardId, `${effectId} の kourinOntoGrant の grant の形が不正（KOURIN.md §4.2）`)
         }
         if (obj["kind"] === "kourinSoulByHandDiscard") {
