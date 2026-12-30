@@ -710,6 +710,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/immunity.ts
 
 - `hasMagicImmunity`（fn）：⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
+- `ownBounceImmunityNegated`（fn）：B35-7（BSC35-038）：持ち主のスピリットすべての「相手の効果でフィールドから手札/デッキに
+- `ownBounceImmunityNegatedForPid`（fn）：個体が決まっていない「すべて」形の期間つき記録を付ける時点の判定（対象はスピリットに限る前提で呼ぶ）
 - `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
 - `cantBounceActive`（fn）：globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
 - `resolveSourceCosts`（fn）：発生源のコスト一覧（場の個体は合体ブレイヴ込みの実効コスト、場外はカード印刷コスト。CB08-059・Q1214〜Q1218）
@@ -3640,6 +3642,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EXHAUST_PAY_LABEL`（const）
 - `ExhaustPreventCause`（型）：疲労させる効果の発生源（確認をまたいで再開するときも入口の耐性判定に同じ情報が要る。#1641）
 - `preventExhaustByPay`（fn）：true＝この疲労は呼び出し元では進めない（防いだ、または答えが出るまで保留した）。
+
+## server/src/logic/state/negatedUnbounceable.ts
+
+- `withoutNegatedUnbounceable`（fn）
 
 ## server/src/logic/state/profileAs.ts
 

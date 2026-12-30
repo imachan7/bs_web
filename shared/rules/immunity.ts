@@ -11,7 +11,7 @@ import { instAllCosts, instKind, battlers, currentLevel, effectSources, instHasC
 import { entryActive } from "./effectStop"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { cardNameContains, matchesTarget } from "./targetFilter"
-import { timedContentsOn } from "./constraints"
+import { timedContentsOn, timedPlayerRules } from "./constraints"
 
 // ⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
 // 効果が届くかを判定したい箇所は resistanceAgainst（サーバー）か boardResistanceAgainst を通すこと。
@@ -21,6 +21,19 @@ export function hasMagicImmunity(
     inst: CardInstance,
 ): boolean {
     return hasImmunityAgainst(board, ownerPid, inst, "magic")
+}
+
+// B35-7（BSC35-038）：持ち主のスピリットすべての「相手の効果でフィールドから手札/デッキに
+// 戻らない」継続効果が無効化されているか。対象はスピリットだけ（アルティメットは対象外）。
+// すでに発揮している期間つき分（effectUnbounceable）は止めない（Q26220）ので、ここでは見ない。
+// 無効化の後に発揮した期間つき分は、付ける時点で外す（recordTimed）
+export function ownBounceImmunityNegated(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
+    return instKind(inst) === "spirit" && ownBounceImmunityNegatedForPid(board, ownerPid)
+}
+
+// 個体が決まっていない「すべて」形の期間つき記録を付ける時点の判定（対象はスピリットに限る前提で呼ぶ）
+export function ownBounceImmunityNegatedForPid(board: Board, ownerPid: PlayerId): boolean {
+    return timedPlayerRules(board, ownerPid).some((r) => r.type === "negateOwnBounceImmunityForPid")
 }
 
 // 発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
@@ -36,6 +49,7 @@ export function hasBounceImmunity(
     // "deck"＝デッキの上/下へ戻す効果への問い合わせ。toDeck 無しの耐性（手札限定）はここで弾かれる
     to?: "hand" | "deck",
 ): boolean {
+    if (ownBounceImmunityNegated(board, ownerPid, inst)) return false
     return hasImmunityAgainst(board, ownerPid, inst, "bounce", sourceType, to)
 }
 
@@ -46,11 +60,11 @@ export function cantBounceActive(
     target: CardInstance,
     to: "hand" | "deck",
     byEffect: boolean,
-    // B35-7（BSC35-038）：この pid の場の発生源の分だけ無効化されているとき、その発生源を飛ばす
-    ignoreSourcePid?: PlayerId,
 ): boolean {
+    // B35-7：無効化されている間は持ち主側の発生源の分だけ飛ばす（相手側の発生源の分は残る）
+    const negated = ownBounceImmunityNegated(board, ownerPid, target)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        if (pid === ignoreSourcePid) continue
+        if (negated && pid === ownerPid) continue
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {

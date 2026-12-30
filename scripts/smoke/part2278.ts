@@ -9,9 +9,11 @@ import {
     refreshLevelAsOverrides,
     resolveAction,
     runTurnStart,
+    takeLifeAndResolve,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { grandwalkerSkillBlockedFor, hasTimedUnblockable } from "../../shared/rules"
+import { presentHandAbilityDenial } from "../../shared/rules/presentHandAbility"
 
 const C038 = "BSC35-038" // ピザシュート（黄マジック・コスト3）
 const C039 = "BSC35-039" // ハイファイブ（黄マジック・コスト8）
@@ -23,6 +25,9 @@ const JURA = "BS06-005" // 恐竜姫ジュラ（地竜すべては相手の効�
 const FONNINA = "BSC35-003" // ［スターフェス］フォンニーナ（ソウルコアがある間フォンニーナは相手の効果で破壊されない）
 const ISIS = "BS45-X08" // 創界神イシス（黄・創界神ネクサス）
 const BRAHMA = "BS48-X08" // 創造の創界神ブラフマー（【転神：2】【神技：2】）
+const PRISCILLA = "BS22-016" // 魔剣使プリシラ（『召喚時』効果を持つスピリットすべては手札/デッキに戻らない）
+const EVOL = "CB06-043" // 仮面ライダーエボル ブラックホールフォーム（相手1体を手札に戻すことで召喚）
+const GEIZ = "CB09-022" // 仮面ライダーゲイツリバイブ剛烈（アタック時BP+10000＋戻らない）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -34,6 +39,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(JURA).name === "恐竜姫ジュラ" && getCard(VANILLA).family.includes("地竜"), "ジュラ／ロクケラトプスは地竜")
     assert(getCard(FONNINA).name.includes("フォンニーナ"), "003 はフォンニーナ")
     assert(getCard(ISIS).nexusKind === "grandwalker" && getCard(BRAHMA).nexusKind === "grandwalker", "イシス／ブラフマーは創界神ネクサス")
+    assert(getCard(PRISCILLA).name === "魔剣使プリシラ" && getCard(EVOL).name.includes("エボル") && getCard(GEIZ).name.includes("ゲイツリバイブ剛烈"), "プリシラ／エボル／ゲイツ剛烈")
 }
 
 function game(seed: string): GameState {
@@ -249,6 +255,45 @@ console.log("=== 9. BSC35-A006-e2 3名がそろっていなければ置く確認
     const e2 = getCard(A006).effects.find((e) => e.id === "BSC35-A006-e2")!
     resolveAction(s, "p1", akari, (e2 as { action: Parameters<typeof resolveAction>[3] }).action)
     assert(s.players.p1.soulCore?.zone === "instance", "A006-e2: 新条ひなきがいなければソウルコアは置けない")
+}
+
+console.log("=== 10. BSC35-038 手札能力のコスト（相手を戻す）でも無効化が見える ===")
+{
+    const s = game("038-present-hand")
+    putGw(s, "p1", ISIS, 2)
+    const attacker = putSpirit(s, "p1", A006, 1)
+    putSpirit(s, "p2", PRISCILLA, 1)
+    putSpirit(s, "p2", A007, 1)
+    const evolEffect = getCard(EVOL).effects.find((e) => e.id === "CB06-043-e1")!
+    assert(presentHandAbilityDenial(s, "p1", EVOL, evolEffect as never) !== null, "038: 無効化前は戻せる相手がいないので払えない")
+    s.players.p1.hand = [C038, EVOL]
+    openAttackFlash(s, "p1", attacker.instanceId)
+    act(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" })
+    assert(presentHandAbilityDenial(s, "p1", EVOL, evolEffect as never) === null, "038: 無効化後は手札能力のコストを払える")
+    if (s.priorityPlayer === "p2") act(s, "p2", { type: "pass" })
+    act(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: "CB06-043-e1" })
+    assert(s.players.p1.field.spirits.some((x) => x.cardId === EVOL), "038: 相手を手札に戻してエボルを召喚できた")
+    assert(s.players.p2.hand.length === 1, "038: 戻された相手スピリットが手札にある")
+}
+
+console.log("=== 11. BSC35-038 無効化の後に発揮した期間つき「戻らない」は付かない（BP+は付く） ===")
+{
+    const s = game("038-timed-after")
+    putGw(s, "p2", ISIS, 2)
+    const attacker = putSpirit(s, "p1", A006, 1)
+    const geiz = putSpirit(s, "p1", GEIZ, 1)
+    putSpirit(s, "p1", VANILLA, 1)
+    const p2sp = putSpirit(s, "p2", VANILLA, 4)
+    s.players.p2.hand = [C038]
+    // 防御側（p2）が038で p1 のスピリットすべての「戻らない」を無効化してから、ゲイツがアタックする
+    act(s, "p1", { type: "attack", instanceId: attacker.instanceId })
+    act(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash" })
+    assert(takeLifeAndResolve(s, "p2") === null && !s.battle, "038: 最初のバトルが終わった")
+    const bpBefore = effectiveBp(s, "p1", geiz)
+    act(s, "p1", { type: "attack", instanceId: geiz.instanceId })
+    assert(effectiveBp(s, "p1", geiz) === bpBefore + 10000, `038: ゲイツのBP+10000は付く (${bpBefore}→${effectiveBp(s, "p1", geiz)})`)
+    resolveAction(s, "p2", p2sp, { type: "return", to: "hand", count: 1, filter: { nameContains: "ゲイツリバイブ剛烈" } })
+    assert(!s.players.p1.field.spirits.includes(geiz) && s.players.p1.hand.includes(GEIZ), "038: 無効化後の「戻らない」は付かず手札に戻せる")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2278）")

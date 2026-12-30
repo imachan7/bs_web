@@ -17,6 +17,7 @@ import { applyColorOverrides } from "./colorOverride"
 import { levelAsSnapshot, levelAsSnapshotEqual, type LevelAsSnapshot } from "./continuousSnapshot"
 import { applyProfileAsGrant } from "./profileAs"
 import { applyLiveTimedSymbolAdds, applyTimedSymbolSets } from "./timedSymbols"
+import { withoutNegatedUnbounceable } from "./negatedUnbounceable"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import { matchesPick } from "../actions/revealAction"
@@ -70,7 +71,8 @@ import {
 } from "../../../../shared/rules"
 
 // 期間つき効果を一覧に記録する（docs/design/TIMED_EFFECTS.md）。一覧への追加はここだけにし、記録したら必ず個体の写しを作り直す
-export function recordTimed(state: GameState, record: TimedRecord): void {
+export function recordTimed(state: GameState, given: TimedRecord): void {
+    const record = withoutNegatedUnbounceable(state, given)
     const src = state.currentEffectSource
     const stamped: TimedRecord = {
         ...(src?.cardId !== undefined && record.sourceCardId === undefined ? { sourceCardId: src.cardId } : {}),
