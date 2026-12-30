@@ -1905,6 +1905,7 @@ const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
             ...(action.onlyIfBlocked ? { onlyIfBlocked: true as const } : {}),
             ...(action.grantSource !== undefined ? { grantSource: action.grantSource } : {}),
             ...(action.selfEntrySource !== undefined ? { selfEntrySource: action.selfEntrySource } : {}),
+            ...(action.withLast ? { lastInstanceIds: [...lastTargetsOf(state)] } : {}),
             ...deferredKeyField(ctx),
         },
     ]

@@ -1,5 +1,5 @@
 // 効果の定義のうち、シンボルを足す・決める・別の色や場のものとして扱う継続効果
-import type { CardPick, Color, EffectCounter, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined } from "../type"
+import type { BraveHostKind, CardPick, Color, EffectCounter, FamilyFilter, GrandwalkerPick, Keyword, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, WhileCombined } from "../type"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
 export type EffectDefSymbol =
@@ -38,6 +38,9 @@ export type EffectDefSymbol =
           id: string
           kind: "symbolFix" // 元々持つシンボルの1色目でcount個に固定する（symbols時は複数色配列に固定、copyFromSource時は発生源のシンボルを写す）
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（【六天連鎖】等）
+          whileCombined?: WhileCombined // 【合体時】。合体中のブレイヴ自身の効果（BS50-075）
+          hostKinds?: BraveHostKind[] // whileCombined と併用する合体先の種別
+          hostFilter?: ResolvedTargetFilter // target:"self" のブレイヴ専用。合体先のいずれかがこれに合うとき、ブレイヴ自身のシンボルを0にする（本来のコスト3以下の合体先・BS50-075）。合わなければ何もしない
           levels: number[] | null
           target: "ownAll" | "self"
           kinds?: ("spirit" | "ultimate")[] // target:"ownAll" の対象種別。省略時はスピリットだけ（BS38-046-2 はアルティメットも）

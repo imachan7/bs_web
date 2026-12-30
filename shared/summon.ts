@@ -11,7 +11,7 @@ import { card } from "./cardDb"
 import { effectiveCost } from "./cost"
 import { braveSlotsUsed, uncountedBraves, extraCombineCountAllowed } from "./rules/braveExtraCombine"
 import { isCombineBanned } from "./rules/combineBan"
-import { activeConstraints, cantSpiritStateBrave, cardNameContains, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isAttacking, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf, hostsOf, allBraveHosts, isSagaBrave, matchesAnyBraveCondition, nonGrandwalkerCombinedBraves } from "./rules"
+import { activeConstraints, cantCombineWithBrave, cantSpiritStateBrave, cardNameContains, timedContentsOn, zoneSpiritEffectsDisabled, handCardBanned, isAttacking, isFlashLockedFor, matchesBraveCondition, matchingImajinSlots, imajinFreeSlots, hostAvailableImajinSlots, isImajinBrave, summonMinCores, battlers, hostKindOf, hostsOf, allBraveHosts, isSagaBrave, matchesAnyBraveCondition, nonGrandwalkerCombinedBraves } from "./rules"
 
 // 召喚（type:"summon"）で場に出せるカードか。
 // **ブレイヴは単体で場に出すとスピリットとして扱われる**ので、こちらも true になる（BRAVE.md §1.1）。
@@ -48,7 +48,7 @@ export function braveCombineCandidates(board: Board, pid: PlayerId, braveCardId:
         .filter((host) => opts?.braveInstanceId === undefined || !(host.braveRefs ?? []).some((r) => r.instanceId === opts.braveInstanceId))
         .filter((host) => canCombineBraveCount(board, pid, host, braveCardId))
         // 「このスピリットは合体できない」（BS11-X02 滅神星龍ダークヴルム・ノヴァ）
-        .filter((host) => !activeConstraints(board, pid, host).some((c) => c.type === "cantCombine"))
+        .filter((host) => !cantCombineWithBrave(board, pid, host, braveCardId))
         // 場全体の合体禁止（combineBan：BS42-004 異魔神／SD41-RVX01 相手スピリットすべて）
         .filter((host) => !isCombineBanned(board, pid, host, braveCardId, braveInst, opts?.braveInstanceId === undefined && opts?.fromHand !== false))
         .filter((host) =>
@@ -118,7 +118,7 @@ export function braveExchangePlan(board: Board, pid: PlayerId, braveInstanceId: 
     if (!from || fromHosts.length === 0 || fromHosts.length > 2 || !to || !brave) return null
     if (fromHosts.some((sp) => sp.instanceId === to.instanceId)) return null
     const has = (sp: CardInstance, type: string) => activeConstraints(board, pid, sp).some((c) => c.type === type)
-    if (has(from, "cantSeparate") || has(to, "cantCombine") || card(to.cardId).type === "brave") return null
+    if (has(from, "cantSeparate") || cantCombineWithBrave(board, pid, to, brave.cardId) || card(to.cardId).type === "brave") return null
     if (isCombineBanned(board, pid, to, brave.cardId, brave, false)) return null
     const slotFor = (mode: "move" | "swap"): BraveExchangePlan["slot"] | null => {
         if (!isImajinBrave(brave.cardId)) return "single"
@@ -138,8 +138,9 @@ export function braveExchangePlan(board: Board, pid: PlayerId, braveInstanceId: 
     }
     const refs = refsOf(to)
     // 入れ替えでは両ホストともブレイヴを失って受け取るので、分離禁止・合体禁止は両側で見る
-    if (refs.length !== 1 || has(to, "cantSeparate") || has(from, "cantCombine")) return null
+    if (refs.length !== 1 || has(to, "cantSeparate")) return null
     const other = field.combinedBraves.find((b) => b.instanceId === refs[0]!.instanceId)
+    if (other && cantCombineWithBrave(board, pid, from, other.cardId)) return null
     if (!other || hostsOfBrave(other.instanceId).length !== 1) return null // 入れ替え相手が左右合体中なら、戻る側が決まらないので対象外
     if (!matchesAnyBraveCondition(board, pid, to, brave.cardId, true)) return null
     if (!matchesAnyBraveCondition(board, pid, from, other.cardId, true)) return null
@@ -215,7 +216,7 @@ function combineLimitAllows(
         if (!imajinLR || !incomingImajin || !holdingImajin) return false
         if (hostAvailableImajinSlots(host).length === 0) return false
     }
-    const n = braveSlotsUsed(board, pid, host)
+    const n = braveSlotsUsed(board, pid, host, braveCardId)
     const normalLimit = c && c.imajinLeftAndRight !== true && c.imajinAndNormal !== true ? c : undefined
     if (normalLimit && normalLimit.extraSlotSymbolless && n >= 1 && card(braveCardId).symbol.length > 0) return false
     let limit = (c ? c.limit : 1) + bonus

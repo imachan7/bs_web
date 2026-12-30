@@ -29,6 +29,7 @@ import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive 
 import { bravesOf, cardHasColor, cardHasKourin, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
+import { countTrashCards } from "./cardPick"
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
 
@@ -554,6 +555,7 @@ function countFlashSummonCounter(
     pid: PlayerId,
     counter: NonNullable<Extract<EffectDef, { kind: "flashSummonFromHand" }>["condition"]>["count"] & {},
 ): number | null {
+    if ("ownTrashCards" in counter) return countTrashCards(board, pid, counter.ownTrashCards)
     switch (counter.side) {
         case "own":
         case "opponent":
