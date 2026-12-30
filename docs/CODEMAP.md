@@ -1304,6 +1304,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashCardNameMatches`（fn）：トラッシュ（インスタンスを持たない、cardIdだけのゾーン）のカード名照合。cardNameContainsのトラッシュ版。
 - `matchesCostFilter`（fn）：コスト範囲の判定（TargetFilter.cost）。
 - `instMatchesCostFilter`（fn）：フィールド上のインスタンスに対するコスト範囲の判定。実コストに加えて
+- `battlerFilterForCores`（fn）：「フィールドのコア」を取る効果で、スピリット・アルティメットを照らすときの絞り込み。kinds の省略は「スピリットだけ」だが、
 
 ## shared/rules/targetKindsGrant.ts
 
@@ -3629,6 +3630,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `applyTimedSymbolSets`（fn）
 - `applyLiveTimedSymbolAdds`（fn）：盤面が変わるたびに数え直す期間つき symbolAdd（liveCounter。F30-13・BSC30-X01 Q12149・Q12150）。
+
+## server/src/logic/state/ultimateZoneCheck.ts
+
+- `checkUltimateZone`（fn）
 
 ## server/src/logic/state/vanishSave.ts
 

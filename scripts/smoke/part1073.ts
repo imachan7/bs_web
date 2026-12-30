@@ -6,6 +6,7 @@ import type { EffectAction } from "../../server/src/type"
 import { fieldOrReserveCores, payCoresFromFieldOrReserveToTrash } from "../../server/src/logic/actions/cores"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
+const ULT = "BS24-062" // アルティメット・ダークウィッチ（実在のアルティメット。スピリットのカードで代えると、種別を見る判定の不具合を拾えない）
 
 function removeCoresOf(cardId: string, index: number): EffectAction {
     const e = (getCard(cardId).effects ?? []).filter((x) => (x as { action?: { type?: string } }).action?.type === "removeCores")[index] as unknown as { action: EffectAction }
@@ -31,7 +32,7 @@ console.log("=== 前提: カードの機械確認 ===")
 console.log("=== 1. from:field：アルティメットのコアが取られる ===")
 {
     const s = game("ult3c-field")
-    const ult = createInstance(VANILLA, s.turn, 2)
+    const ult = createInstance(ULT, s.turn, 2)
     s.players.p2.field.ultimates.push(ult)
     const before = s.players.p2.reserve
     const src = createInstance("BS21-018", s.turn, 1)
@@ -43,7 +44,7 @@ console.log("=== 1. from:field：アルティメットのコアが取られる =
 console.log("=== 2. from:[spirit,nexus]：アルティメットのコアは取られない ===")
 {
     const s = game("ult3c-spirit-nexus")
-    const ult = createInstance(VANILLA, s.turn, 2)
+    const ult = createInstance(ULT, s.turn, 2)
     s.players.p2.field.ultimates.push(ult)
     const before = s.players.p2.reserve
     const src = createInstance("BS17-012", s.turn, 1)
@@ -55,7 +56,7 @@ console.log("=== 2. from:[spirit,nexus]：アルティメットのコアは取�
 console.log("=== 3. from:field：スピリットとアルティメットの合計で数える（downTo） ===")
 {
     const s = game("ult3c-downto")
-    const ult = createInstance(VANILLA, s.turn, 3)
+    const ult = createInstance(ULT, s.turn, 3)
     const sp = createInstance(VANILLA, s.turn, 1)
     s.players.p2.field.ultimates.push(ult)
     s.players.p2.field.spirits.push(sp)
@@ -66,7 +67,7 @@ console.log("=== 3. from:field：スピリットとアルティメットの合�
 console.log("=== 4. コストの支払い：アルティメットのコアでも払える ===")
 {
     const s = game("ult3c-pay")
-    const ult = createInstance(VANILLA, s.turn, 3)
+    const ult = createInstance(ULT, s.turn, 3)
     s.players.p1.field.ultimates.push(ult)
     s.players.p1.reserve = 0
     s.players.p1.field.spirits.length = 0

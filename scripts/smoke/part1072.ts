@@ -5,7 +5,7 @@ import type { GameState } from "./helpers"
 import { sweepLevelCostDepletion } from "../../server/src/logic/EffectModules"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
-const GORADON = "BS01-001" // ゴラドン
+const ULT = "BS24-062" // アルティメット・ダークウィッチ
 
 function game(seed: string): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "green" })
@@ -16,7 +16,7 @@ function game(seed: string): GameState {
 console.log("=== 1. リフレッシュステップで疲労状態から回復する ===")
 {
     const s = game("ult3b-refresh")
-    const ult = createInstance(VANILLA, s.turn, 2)
+    const ult = createInstance(ULT, s.turn, 2)
     const sp = createInstance(VANILLA, s.turn, 2)
     ult.isRested = true
     sp.isRested = true
@@ -32,7 +32,7 @@ console.log("=== 1. リフレッシュステップで疲労状態から回復す
 console.log("=== 2. コアが最低Lvの数に足りなければ消滅する ===")
 {
     const s = game("ult3b-deplete")
-    const ult = createInstance(VANILLA, s.turn, 1)
+    const ult = createInstance(ULT, s.turn, 1)
     const ok = createInstance(VANILLA, s.turn, 1)
     ult.levelCostBonusContinuous = 3
     s.players.p1.field.ultimates.push(ult)
@@ -46,8 +46,8 @@ console.log("=== 2. コアが最低Lvの数に足りなければ消滅する ===
 console.log("=== 3. アルティメットでアタックを宣言でき、相手のアルティメットがブロックできる ===")
 {
     const s = game("ult3b-attack-block")
-    const atk = createInstance(VANILLA, s.turn - 1, 1)
-    const blk = createInstance(GORADON, s.turn - 1, 1)
+    const atk = createInstance(ULT, s.turn - 1, 1)
+    const blk = createInstance(ULT, s.turn - 1, 1)
     s.players.p1.field.ultimates.push(atk)
     s.players.p2.field.ultimates.push(blk)
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
@@ -61,7 +61,7 @@ console.log("=== 3. アルティメットでアタックを宣言でき、相手
 console.log("=== 3b. アルティメットのアタックがブロックされずにバトルが終わる ===")
 {
     const s = game("ult3b-unblocked")
-    const atk = createInstance(VANILLA, s.turn - 1, 1)
+    const atk = createInstance(ULT, s.turn - 1, 1)
     s.players.p1.field.ultimates.push(atk)
     const life = s.players.p2.life
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
@@ -76,7 +76,7 @@ console.log("=== 3b. アルティメットのアタックがブロックされ�
 console.log("=== 4. 「相手のスピリットすべてを疲労させる」はアルティメットに当たらない ===")
 {
     const s = game("ult3b-exhaust-spirit")
-    const ult = createInstance(VANILLA, s.turn, 1)
+    const ult = createInstance(ULT, s.turn, 1)
     const sp = createInstance(VANILLA, s.turn, 1)
     s.players.p2.field.ultimates.push(ult)
     s.players.p2.field.spirits.push(sp)
