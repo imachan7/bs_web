@@ -553,7 +553,7 @@ export function familiesSuppressed(board: Board, inst: CardInstance): boolean {
 function countFlashSummonCounter(
     board: Board,
     pid: PlayerId,
-    counter: NonNullable<Extract<EffectDef, { kind: "flashSummonFromHand" }>["condition"]>["count"] & {},
+    counter: NonNullable<Extract<EffectDef, { kind: "flashSummonFromHand"; condition?: object }>["condition"]>["count"] & {},
 ): number | null {
     if ("ownTrashCards" in counter) return countTrashCards(board, pid, counter.ownTrashCards)
     switch (counter.side) {

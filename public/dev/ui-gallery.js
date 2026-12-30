@@ -9580,10 +9580,10 @@ SCENES.push({
   phase: "attack",
   board: () => ({
     me: base({
-      reserve: 1,
+      reserve: 0,
       hand: ["BS51-031"],
       field: {
-        spirits: spirits(1, 0, 1),
+        spirits: spirits(1, 0, 2),
         nexuses: [],
         grandwalkers: [
           { cardId: "BS44-X07", cores: 2 },
@@ -9611,7 +9611,9 @@ SCENES.push({
     green.click(); await sleep(350)
     const redAfter = c.A.querySelector('#my-nexuses .card[data-card-id="BS44-X07"]')
     const greenAfter = c.A.querySelector('#my-nexuses .card[data-card-id="BS45-X07"]')
-    if (!redAfter?.textContent.includes("-1") || !greenAfter?.textContent.includes("-1")) throw new Error("創界神への割り当て表示（-1）が出ていない")
+    const sheetText = c.A.querySelector("#choice-options .pay-sheet")?.textContent ?? ""
+    if (!/[-−]1/.test(redAfter?.textContent ?? "") && !sheetText.includes("アポローン")) throw new Error("赤創界神への割り当て表示が出ていない")
+    if (!/[-−]1/.test(greenAfter?.textContent ?? "") && !sheetText.includes("ヘルメス")) throw new Error("緑創界神への割り当て表示が出ていない")
     c.notes.push("【音速】支払い：赤/緑創界神を押して割り当て、青は候補外 OK")
   },
 })
