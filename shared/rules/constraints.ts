@@ -1347,6 +1347,13 @@ export function uTriggerDestroyBpBonusOn(board: Board, inst: CardInstance | unde
     return timedContentsOn(board, inst).reduce((n, c) => (c.type === "uTriggerDestroyBpBonus" ? n + c.amount : n), 0)
 }
 
+// 「ネクサスすべて」「創界神ネクサスすべて」に掛ける期間つきルールの、対象になる置き場。ネクサスに掛けるルールでなければ undefined
+export function nexusRuleZone(player: Board["players"][PlayerId], content: Board["timedEffects"][number]["content"]): CardInstance[] | undefined {
+    const c = content.find((x) => (x.type === "level" || x.type === "levelCostUp") && x.nexus !== undefined)
+    if (c === undefined) return undefined
+    return c.type === "level" && c.nexus === "grandwalker" ? player.field.grandwalkers : player.field.nexuses
+}
+
 // 記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
 // resist：相手の「すべて」の記録を、この個体の【装甲】などで防げるなら外す（バキュームシンボル。2026-11-12）。
 // 耐性の判定の内側（付与された【装甲】を読む timedKeywords）は false で呼ぶ（回り続けないため）
@@ -1364,7 +1371,6 @@ export function timedRecordsOn(
     // アルティメットも当たる：kinds の絞り込みは matchesTarget（既定は spirit のみ）が担うので、
     // kinds に ultimate を含まない既存の記録の到達範囲は変わらない（BS29-051-3/051-4 が初の「すべて」＋ultimate 記録）。
     const isSpirit = board.players[pid].field.spirits.includes(inst)
-    const isNexus = board.players[pid].field.nexuses.includes(inst)
     const isUltimate = board.players[pid].field.ultimates.includes(inst)
     return board.timedEffects.filter((r) => {
         // N10：その個体への適用だけ無効化された記録は当たらない
@@ -1378,7 +1384,7 @@ export function timedRecordsOn(
             : t.kind === "braveHost"
               ? bravesOf(board.players[pid], inst).some((b) => b.instanceId === t.braveInstanceId)
               : t.kind === "rule" &&
-                (r.content.some((c) => (c.type === "levelCostUp" || c.type === "level") && c.nexus === true) ? isNexus : isSpirit || isUltimate) &&
+                (nexusRuleZone(board.players[pid], r.content)?.includes(inst) ?? (isSpirit || isUltimate)) &&
                 (t.pid === undefined || t.pid === pid) &&
                 matchesTarget(board, pid, inst, t.filter, t.selfInstanceId) &&
                 (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) }))

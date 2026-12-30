@@ -53,6 +53,7 @@ import {
     soulCoreToTrashBlocked,
     timedPlayerRules,
     zoneSpiritEffectsDisabled,
+    nexusRuleZone,
 } from "./constraints"
 import { coreIntakeRefused } from "./coreIntake"
 import {
@@ -1253,10 +1254,10 @@ export function canPayResolveShared(
                 if (alsoKinds !== undefined) filter.alsoKinds = alsoKinds
             }
             const pids = action.side === "own" ? [owner] : action.side === "both" ? [owner, opponentOf(owner)] : [opponentOf(owner)]
-            if (action.content.some((c) => (c.type === "level" || c.type === "levelCostUp") && c.nexus === true)) {
+            if (nexusRuleZone(board.players[owner], action.content) !== undefined) {
                 const need = typeof action.count === "number" ? Math.max(1, action.count) : 1
                 const found = pids.reduce(
-                    (n, pid) => n + board.players[pid].field.nexuses.filter((nx) => matchesTarget(board, pid, nx, filter, self?.instanceId)).length,
+                    (n, pid) => n + nexusRuleZone(board.players[pid], action.content)!.filter((nx) => matchesTarget(board, pid, nx, filter, self?.instanceId)).length,
                     0,
                 )
                 return found >= need
