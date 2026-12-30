@@ -1055,6 +1055,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.name !== undefined && !cardNameIs(target, effect.name)) continue
                         if (effect.nameIncludes !== undefined && !cardNameContains(target, effect.nameIncludes)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
+                        if (effect.colorOnly === true) {
+                            target.colorOnlyAsContinuous = [...new Set([...(target.colorOnlyAsContinuous ?? []), ...effect.colors])]
+                            continue
+                        }
                         // symbolOnly はシンボルの色だけに足す（色そのものは変えない）
                         const colorDest = effect.symbolOnly === true ? (target.symbolColorsAsContinuous ??= []) : (target.colorsAsContinuous ??= [])
                         const writtenMap = effect.symbolOnly === true ? symbolColorsWritten : colorsWritten

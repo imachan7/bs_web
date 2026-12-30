@@ -1872,6 +1872,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/drawDiscard.ts
 
 - `ownHandDiscardModFor`（fn）：ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
+- `discardHandAndTegamotoAll`（fn）：F49-23（BS49-064-1 Q7828〜Q7830）：from:"handAndTegamoto"＋count:"all"。
 - `canDiscardBurstOf`（fn）：セット中のバーストを破棄できるか（破棄されない形をまとめて見る）。復活コスト（BSC30-012）の支払い可否でも使う
 - `discardBurstOf`（fn）
 

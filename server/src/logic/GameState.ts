@@ -436,7 +436,8 @@ export function suspend(state: GameState, choice: PendingChoice): void {
               : choice
     const withCard: PendingChoice = src?.cardId !== undefined && withSource.sourceCardId === undefined ? { ...withSource, sourceCardId: src.cardId } : withSource
     const withBurst: PendingChoice = src?.burst && src.cardId !== undefined && withCard.burst === undefined ? { ...withCard, burst: { pid: src.pid, cardId: src.cardId } } : withCard
-    const withScope = state.recordScope !== undefined && withBurst.recordScope === undefined ? { ...withBurst, recordScope: state.recordScope } : withBurst
+    const withActivated: PendingChoice = src?.alreadyActivated === true ? { ...withBurst, alreadyActivated: true } : withBurst
+    const withScope = state.recordScope !== undefined && withActivated.recordScope === undefined ? { ...withActivated, recordScope: state.recordScope } : withActivated
     const withLeave: PendingChoice = state.waitingEvent !== undefined && withScope.waitingEvent === undefined ? { ...withScope, waitingEvent: state.waitingEvent } : withScope
     const withEffect: PendingChoice = src?.effectId !== undefined && withLeave.effectId === undefined ? { ...withLeave, effectId: src.effectId } : withLeave
     const defId = withEffect.effectDefId ?? src?.effectDefId ?? state.resumeEffectDefId
@@ -523,7 +524,8 @@ export function stampResumeFrame(state: GameState, frame: ResumeFrame): ResumeFr
     const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
     const g5 = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
     const g6 = g5.kind === "action" && g5.fromGrandwalkerSkill === undefined && burst?.fromGrandwalkerSkill !== undefined ? { ...g5, fromGrandwalkerSkill: burst.fromGrandwalkerSkill } : g5
-    const g = g6.kind === "action" && g6.denyBurstEffect === undefined && burst?.denyBurstEffect !== undefined ? { ...g6, denyBurstEffect: burst.denyBurstEffect } : g6
+    const g7 = g6.kind === "action" && g6.denyBurstEffect === undefined && burst?.denyBurstEffect !== undefined ? { ...g6, denyBurstEffect: burst.denyBurstEffect } : g6
+    const g = g7.kind === "action" && burst?.alreadyActivated === true ? { ...g7, alreadyActivated: true as const } : g7
     return keepSlotOnFrame(state, g.kind === "action" && g.effectDefId === undefined && burst?.effectDefId !== undefined ? { ...g, effectDefId: burst.effectDefId } : g)
 }
 
@@ -1018,7 +1020,9 @@ export function resolveBattleEndActions(state: GameState): void {
             state.recordScope = newRecordScope()
             recordTargets(state, r.lastInstanceIds)
         }
+        state.resumeAlreadyActivated = true
         resolveAction(state, r.ownerPid, selfInst, r.action, undefined, selfInst === null ? r.sourceColors : undefined, selfInst === null ? r.sourceType : undefined, undefined, undefined, r.sourceCardId)
+        delete state.resumeAlreadyActivated
         // 予約の解決が選択待ちで止まったら（分離した分身にコアを置く選ぶなど）、残りは同じ段の続きで解決する
         if (state.pendingChoice) {
             const rest = reserved.slice(i + 1)
@@ -1039,7 +1043,9 @@ export function resolveBattleResolveActions(state: GameState): void {
     for (let i = 0; i < reserved.length; i++) {
         const r = reserved[i]!
         if (state.winner) break
+        state.resumeAlreadyActivated = true
         resolveAction(state, r.ownerPid, null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+        delete state.resumeAlreadyActivated
         // 予約の解決が選択待ちで止まったら、残りは同じ段の続きで解決する
         if (state.pendingChoice) {
             const rest = reserved.slice(i + 1)
