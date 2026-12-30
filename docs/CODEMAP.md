@@ -2638,6 +2638,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerSkillCandidates`（fn）：発揮できる【神技】が1つ以上ある（BS44-CP01・Q7301〜Q7304）
 - `grandwalkerDomainCandidates`（fn）：発揮できる【神域】がある（FP18-1）
 
+## server/src/logic/grandwalker/refresh.ts
+
+- `refreshGrandwalkersHandler`（const）
+
+## server/src/logic/grandwalker/refreshEvents.ts
+
+- `isGrandwalkerInst`（fn）
+- `isNonTenshinGrandwalker`（fn）：【転神】していない創界神ネクサス（スピリットとして扱われていない）は「このスピリットが回復したとき」などを起こさない
+- `fireGrandwalkerRefreshed`（fn）
+
 ## server/src/logic/grandwalker/skill.ts
 
 - `usableGrandwalkerDomains`（fn）
@@ -4540,6 +4550,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `OracleMode`（型）：《神託》の設定
 - `PlayerState`（型）：プレイヤーの状態
+
+## server/src/types/refreshGrandwalkerAction.ts
+
+- `RefreshGrandwalkersAction`（型）
 
 ## server/src/types/soulCoreCond.ts
 
