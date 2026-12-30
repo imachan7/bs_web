@@ -109,6 +109,8 @@ export const KEYWORD_REGISTRY = {
     fushi: { label: "不死", grant: "labelOnly", vfx: { caption: "トラッシュからの蘇生", color: "#8C4CC2", style: "soul" } },
     // 挙動は moveSoulCore to:"life"（Q988）＋keywords/fuuin.ts（#1503）。派生《神速封印》等もこのラベル（Q992）
     fuuin: { label: "封印", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
+    // BS50-010（Q7901）。挙動は effectGrant（onAttack の opponentMustBlock と onBlockerGone の lifeCrush）。表示だけ。【激突】とは別枠
+    gekitotsuX: { label: "激突X", grant: "labelOnly", labeled: true, vfx: { caption: "相手は可能ならブロックし、消滅/破壊でライフ減少", color: "#D9432F", style: "clash" } },
     // 挙動は triggered（onAttack/onBlock）の godatsu（keywords/godatsu.ts。Q6299〜Q6304）
     godatsu: { label: "強奪", grant: "labelOnly", labeled: true, vfx: { caption: "相手の手札のマジックを奪って発揮", color: "#2F80C7", style: "ambush" } },
     // BSC33。挙動は triggered（onAttack）の pay（自身を手札に戻す）→ moveCards（系統「神衣装」指定名を1コスト召喚。Q12277・Q12278）

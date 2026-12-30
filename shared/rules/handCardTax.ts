@@ -1,6 +1,7 @@
 // 手札のカードを使用するときの使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）。
 // 画面（handUsageOptions）とサーバー（召喚・配置・マジック・【アクセル】・【チェンジ】・《煌臨》・手札効果）が同じ関数を通る。
 // 手札が相手の効果を受けないなら掛からない（Q18395）
+import { instIsKourin } from "./kourin"
 import type { UseFrom } from "../../server/src/types/useFrom"
 import { reservePayableToTrash } from "./soulCoreTrashBlock"
 import type { Board } from "../board"
@@ -102,7 +103,7 @@ export function handCardUseTax(
                     source.braveCombined === true
                         ? hostsForWhileCombined(board.players[opp], source, e.whileCombined)
                         : [source]
-                if (hosts.some((h) => (h.kourinOrigins?.length ?? 0) > 0)) {
+                if (hosts.some(instIsKourin)) {
                     taxCost = e.whileKourinCost
                 }
             }

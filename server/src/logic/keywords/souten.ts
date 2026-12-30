@@ -13,7 +13,7 @@ import { attachBrave } from "../brave"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { createInstance, getCard, log, pushResumeFrames, summonMinCores, suspend } from "../GameState"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { refreshLevelAsOverrides } from "../state/continuous"
+import { refreshLevelAsOverrides, recordTimed } from "../state/continuous"
 import { summonFreeFromKourinOrigin } from "../summon"
 import { summonPayPlan } from "../summonCores"
 import { summonDenial } from "../summonGate"
@@ -34,6 +34,13 @@ function findOriginFreeSummon(originCardId: string, effectId: string): KourinOri
 
 // 煌臨元カードになったブレイヴを、重ねたスピリットへ合体させる（召喚ではない：Q1114）。
 // 煌臨元カードから抜くので、ほかに煌臨元カードが無ければ【煌臨中】ではなくなる（Q1112・Q1117）
+// 煌臨元カードを召喚したので、重ねた側を期間中【煌臨中】として扱う（Q7906）
+function countStackedAsKourin(state: GameState, pid: PlayerId, stacked: CardInstance, effect: KourinOriginFreeSummonEffect): void {
+    if (effect.stackedCountsAsKourin === undefined) return
+    recordTimed(state, { content: [{ type: "countsAsKourin" }], target: { kind: "instance", instanceId: stacked.instanceId }, until: effect.stackedCountsAsKourin.duration, ownerPid: pid })
+    refreshLevelAsOverrides(state)
+}
+
 function applySoutenCombine(
     state: GameState,
     pid: PlayerId,
@@ -188,7 +195,12 @@ function canPayKourinOriginSummon(state: GameState, pid: PlayerId, cardId: strin
                     ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}),
                     ...(progress.costPaid ? { costPaid: true as const } : {}),
                 }),
-                { onSummoned: (inst) => { summonedOriginInstanceId = inst.instanceId } },
+                {
+                    onSummoned: (inst) => {
+                        summonedOriginInstanceId = inst.instanceId
+                        countStackedAsKourin(state, pid, target, freeEff)
+                    },
+                },
             )
             if (result === "pending") return
             if (state.pendingChoice) {
@@ -261,7 +273,12 @@ const handlers = {
                         ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}),
                         ...(progress.costPaid ? { costPaid: true as const } : {}),
                     }),
-                    { onSummoned: (inst) => { summonedOriginInstanceId = inst.instanceId } },
+                    {
+                        onSummoned: (inst) => {
+                            summonedOriginInstanceId = inst.instanceId
+                            countStackedAsKourin(state, owner, target, freeEff)
+                        },
+                    },
                 )
             }
 

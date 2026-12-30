@@ -153,6 +153,7 @@ function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
             delete inst.timedEffectsDisabled
             delete inst.timedEffectsDisabledExceptContinuous
             delete inst.timedVanillaAs
+            delete inst.timedCountsAsKourin
             delete inst.timedAttackStepEffectsDisabled
             delete inst.hasCombinedBraveEffects
         }
@@ -189,6 +190,7 @@ function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
                 if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
                 else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
                 if (c.type === "vanillaAs") inst.timedVanillaAs = true
+                if (c.type === "countsAsKourin") inst.timedCountsAsKourin = true
                 if (c.type === "attackStepEffectsDisabled") (inst.timedAttackStepEffectsDisabled ??= []).push(c.turn)
                 if (c.type === "colorless") inst.colorless = true
                 if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)

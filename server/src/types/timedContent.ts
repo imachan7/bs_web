@@ -22,6 +22,7 @@ export type TimedContent =
     | { type: "cantAttack" }
     | { type: "effectsDisabled"; exceptContinuous?: true } // 効果を失い、新たに得ることもない（付与されたキーワードも。instEffectsSuppressed が読む）。exceptContinuous＝継続効果（とキーワード）は失わない。誘発・起動・Uトリガーだけを止める（BS28-082）。読むのは entryActive・fireTrigger・uTrigger・fieldEventTriggers（effectSources／keywordState は読まない）
     | { type: "vanillaAs" } // 効果の記述を持たないスピリットとして扱う（instIsVanilla が読む）
+    | { type: "countsAsKourin" } // 煌臨元カードが無くても【煌臨中】として扱う（G50-4・BS50-010-2。Q7906。applyTimedCopies が timedCountsAsKourin へ写し、instIsKourin が読む）
     | { type: "mustAttack"; targetSelf?: true; targetInstanceId?: string } // 可能ならば必ずアタックする（期間は turn・firstAttack）。targetSelf＝解決時に発生源（合体スピリットならホスト）を targetInstanceId へ束縛し、その個体への指定アタックを強制する（指定先が場を離れた・指定できない間は強制が消える：BSC21-008-1）
     | { type: "canBlockWhileRested" } // 疲労状態でもブロックできる（期間は turn のみ。1体は自分のスピリットから選ぶ）
     | { type: "blockableWhileRested" } // この個体のアタックを、相手は疲労状態のスピリット/アルティメットでもブロックできる（BS35-X03【飛翔】・Q5829・Q5830。「回復状態でないとブロックできない」ルールを変更する効果のため耐性を見ない。期間は battle）
