@@ -13,6 +13,7 @@ import * as fs from "node:fs"
 import * as path from "node:path"
 import { loadAllCards } from "../data/loadCards"
 import { stagingEntries } from "./check-staging-fields"
+import { COLOR_OF, nexusBraveConditionOf } from "./nexusBraveCondition"
 
 const [out, ...ids] = process.argv.slice(2)
 if (!out || ids.length === 0) {
@@ -77,21 +78,23 @@ for (const id of ids) {
             const norm = text?.normalize("NFKC")
             const minCost = norm?.match(/^コスト(\d+)以上$/)
             if (minCost) return { minCost: Number(minCost[1]) }
-            const only = norm?.match(/^(赤|紫|緑|白|黄|青)1色(?:＆コスト(\d+)以上)?$/)
+            const only = norm?.match(/^(赤|紫|緑|白|黄|青)1色(?:&コスト(\d+)以上)?$/)
             if (only) {
-                const colorOf: Record<string, string> = { 赤: "red", 紫: "purple", 緑: "green", 白: "white", 黄: "yellow", 青: "blue" }
-                return { onlyColor: colorOf[only[1]!], ...(only[2] !== undefined ? { minCost: Number(only[2]) } : {}) }
+                return { onlyColor: COLOR_OF[only[1]!], ...(only[2] !== undefined ? { minCost: Number(only[2]) } : {}) }
             }
             leftForImplementer.push(`${id}: ${label}合体条件「${text ?? "（文が見つからない）"}」`)
             return undefined
         }
+        // 創界神ネクサスとの合体条件があるのは神話ブレイヴ（Q29236：系統「神話」では決めない）
+        const nexusText = card.nexusBraveConditionText
         const both = /^左右合体条件/m.test(effect)
         if (both || /^右合体条件/m.test(effect)) {
             card.braveKind = "imajin"
             card.braveSlots = both ? { left: condOf("左右"), right: condOf("左右") } : { left: condOf("左"), right: condOf("右") }
         } else {
-            card.braveKind = "normal"
+            card.braveKind = typeof nexusText === "string" ? "saga" : "normal"
             card.braveCondition = condOf("")
+            if (typeof nexusText === "string") card.nexusBraveCondition = nexusBraveConditionOf(nexusText)
         }
     }
     if (card.type === "nexus") {
