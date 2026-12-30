@@ -229,6 +229,7 @@ function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): A
     // scope:"self"：召喚するカード自身のエントリ。場の発生源ではないので、レベルは見ない（手札のカードにレベルは無い）
     for (const effect of cardData.effects) {
         if (effect.kind !== "reductionAlsoColor" || effect.scope !== "self") continue
+        if (effect.on !== undefined && !effect.on.includes("summon")) continue
         noteCoverage(effect, "reductionAlsoColor")
         for (const c of effect.colors ?? []) out.push({ color: c })
     }
@@ -1595,11 +1596,17 @@ export function handAbilityEffectiveCost(
     const symFx = keyword === "change" ? activeSummoningSymbolEffects(board, pid, cardData, zone === "hand", "change") : null
     const ex = symFx && symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
     const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], forSummon, cardData, ex), ...(symFx?.extraUnits ?? []), ...(symFx ? summonedColorUnitsFrom(symFx.bonuses, cardData) : [])]
-    // 「このカード/【アクセル】の軽減シンボルは〜としても扱う」（BS48-XX01）：アクセルの軽減枠も also の色のシンボルで満たせる
-    const accelAlsoColors: Color[] = cardData.effects.flatMap((e) => e.kind === "reductionAlsoColor" && e.scope === "self" && e.accelAlso === true ? (e.colors ?? []) : [])
-    if (accelAlsoColors.length > 0) noteCoverage(cardData.effects.find((e) => e.kind === "reductionAlsoColor" && e.accelAlso === true)!, "reductionAlsoColor")
-    for (const color of new Set([...reduction, ...accelAlsoColors])) for (let i = countSymbols(board.players[pid], [color], forSummon, true, cardData, ex) + (symFx ? symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0) : 0); i > 0; i--) units.push([color])
-    return Math.max(0, Math.max(0, pay - maxReductionMatch(reduction, () => accelAlsoColors, units)) + accelAfterMod) + surcharge
+    // 「このカード/【アクセル】の軽減シンボルは〜としても扱う」（BS48-XX01）、「このカードの【チェンジ】の軽減シンボルは〜としても扱う」（F0911-26・CB09-XX01-1）
+    const abilityAlsoEffects = cardData.effects.filter(
+        (e) =>
+            e.kind === "reductionAlsoColor" &&
+            e.scope === "self" &&
+            ((keyword === "accel" && e.accelAlso === true) || (keyword === "change" && e.on?.includes("change") === true)),
+    )
+    const abilityAlsoColors: Color[] = abilityAlsoEffects.flatMap((e) => (e.kind === "reductionAlsoColor" ? (e.colors ?? []) : []))
+    for (const e of abilityAlsoEffects) noteCoverage(e, "reductionAlsoColor")
+    for (const color of new Set([...reduction, ...abilityAlsoColors])) for (let i = countSymbols(board.players[pid], [color], forSummon, true, cardData, ex) + (symFx ? symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0) : 0); i > 0; i--) units.push([color])
+    return Math.max(0, Math.max(0, pay - maxReductionMatch(reduction, () => abilityAlsoColors, units)) + accelAfterMod) + surcharge
 }
 
 // 召喚する時点のカードのコスト（軽減シンボルを当てる前の総コスト。effectiveCost の totalCost と同じ段）。

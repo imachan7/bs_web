@@ -246,6 +246,7 @@ export type EffectDefContinuous =
           discardCount: number
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ有効（CB10-X04・F1012-27。判定は共通の entryActive）
           oncePerTurn?: true // ターンに1回（個体ごと）。払って防いだときだけ消費する
           target?: "self" // 発生源自身が対象になるときだけ
       }
@@ -1079,6 +1080,14 @@ export type EffectDefContinuous =
           kind: "trashNameAs"
           levels: null
           name: string
+      }
+    | {
+          id: string
+          kind: "fieldCountAsName" // F0911-12（CB09-042-3）：対象（side・targetKinds）すべてを、持ち主のフィールドにあるカード名：「name」としても数えられる。countOwnFieldByName が読む（この効果を受けないスピリット/ネクサスは数えない。Q13737）
+          levels: number[] | null
+          name: string
+          side: "own" | "opponent" | "both"
+          targetKinds: ("spirit" | "nexus")[]
       }
     | {
           id: string

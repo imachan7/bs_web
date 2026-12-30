@@ -567,6 +567,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `exhaustBoardResistance`（fn）：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で防がれるなら理由を返す
 - `heavyExhaustConversionSource`（fn）：「自分の効果で疲労する相手のスピリットすべてを、重疲労させる」（BSC32-003。Q12224〜Q12228）の置換元。
 
+## shared/rules/fieldNameCount.ts
+
+- `countOwnFieldByName`（fn）
+
 ## shared/rules/filterNormalize.ts
 
 - `SELF_REQUIRED`（const）
@@ -1838,6 +1842,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `invokeFieldMagicCandidates`（fn）
 
+## server/src/logic/actions/keywordPresent.ts
+
+- `presentedCardNameMatches`（fn）：「カード名：『X』」の完全一致（「含む」ではない）。［2］・［3］等の同名表記（CB11-004 Q13976）も同一扱い
+- `ChoshinkaPresentResult`（型）
+- `resolveChoshinkaPresent`（fn）：① 召喚するカードを手札から選んで提示する → ② ownKeywordPresented を解決 → ③④へ進む
+
 ## server/src/logic/actions/legacyMoves.ts
 
 - `LegacyMoveAction`（型）：移行前の型（データには残っていない。旧データ・テストの期待値を読むためだけに残す）
@@ -1901,6 +1911,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/negateDuringResolve.ts
 
+- `resolveNegateDuringResolve`（fn）：無効化段の「払って受けない」確認を1体ずつ済ませる。確認で中断したら null、完了したら外す個体一覧と確認済み印付き action を返す
 - `withOpponentEffectsNegated`（fn）
 
 ## server/src/logic/actions/openBothSummon.ts
@@ -2000,6 +2011,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `returnSelfToTegamoto`（fn）
 - `returnSelfToTrash`（fn）：発生源自身を自分のトラッシュに置く（F5054-16・SD53-005/006/007/X02。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残せる）
+- `returnSelfToExcluded`（fn）：発生源自身をゲームから除外する（F0911-8・CB09-033-2・Q13710・Q13711）。
 - `returnToTegamotoHandler`（fn）：相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
 
 ## server/src/logic/actions/revealAction.ts
@@ -2008,6 +2020,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCard`（fn）：handAsSpiritCard（BS29-051 アルティメット・ベヒモス／BS29-054 次代巨神ブライバー）：
 - `isSpiritCardInHand`（fn）：手札にあるカードをスピリットカードとして扱うか（matchesPick・shoraiHandCandidates 用）
 - `matchesPick`（fn）：costOverride＝待機状態に入ったときのコスト（記録があるとき。if の cond.last）
+
+## server/src/logic/actions/simultaneousDestroySpiritOrNexus.ts
+
+- `supportedDestroySpiritOrNexus`（fn）
+- `pickDestroySpiritOrNexusForSimultaneous`（fn）
 
 ## server/src/logic/actions/soulCoreEffects.ts
 
@@ -2409,7 +2426,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/designation.ts
 
 - `settleTargets`（fn）：戻り値：そのまま進めるなら対象、確認を出したら null（呼び出し側は中断する）。
-- `settleList`（fn）：「すべて」のように、一覧を作ってから適用する action 用。一覧のまま進めるなら一覧（付け替えたら絞った一覧）、確認を出したら null
+- `settleList`（fn）：「すべて」のように、一覧を作ってから適用する action 用。一覧のまま進めるなら一覧（付け替えたら絞った一覧）、確認を出したら null。
 - `redirectReentryId`（fn）：付け替えの答えで再入したとき、元の指定で選ばれていた1体。再入でなければ undefined。
 - `redirectedTargetId`（fn）：付け替え（場の targetRedirect または【影武者】）が起きたときの付け替え先 instanceId を返す。
 - `settleOne`（fn）：1体が決まった後の付け替え。付け替え先（または元の1体）を返す。確認を出したら null（呼び出し側は中断する）。
@@ -2670,6 +2687,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handSwap.ts
 
+- `SwapFromZone`（型）：入れ替えで場に出たカードの取り元（手札・トラッシュ・手元・オープン・煌臨元）。
 - `swapCardWithFieldSpirit`（fn）：場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを oldDest（取り元と同じ置き場）へ移す。
 - `ownSpiritSwappedInHandItems`（fn）：自分のスピリットが入れ替わって場に出たとき、手札/トラッシュ/手元の「召喚/配置できる」すべて（CB07-051・FCB07-12・CB06-074）
 - `doHandSwapWithField`（fn）
@@ -4226,6 +4244,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectAction.ts
 
+- `PresentedSummonGrant`（型）：【超進化】の提示時（ownKeywordPresented）に決めて召喚される個体へ場に出た時点で付ける期間つき効果（F0911-27。CB11-002-e2 Q13971・Q13…
 - `PickedTargets`（型）：複数の対象を選び終えた後の、耐性の確認の途中経過（logic/pickTargets.ts）
 - `SummonTail`（型）：召喚の後半（ブレイヴの召喚の誘発・トラッシュの同名召喚・同名で手札へ戻る・天使長ファニムの疲労）の続き。stage＝次に行う段。
 - `UTriggerProgress`（型）：【Uトリガー】の途中経過。カードデータには書かない（再開フレームの action に載って中断をまたぐ。ULTIMATE_STAGE6.md）

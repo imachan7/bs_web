@@ -2,6 +2,7 @@
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
 import { hasPendingHostUTrigger } from "./pendingHostUTrigger"
+import { resolveChoshinkaPresent } from "./keywordPresent"
 import { resolveChooseOneCost } from "./chooseOneCost"
 import { containsTenshinAction } from "../grandwalker/tenshin"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
@@ -1594,6 +1595,23 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             }
         }
     }
+    // F0911-27：【超進化】で提示時効果（ownKeywordPresented）を持つスピリットは、①提示 → ②提示時効果 → ③戻す → ④提示したカードだけを召喚
+    let presentedCardId = action.presentedCardId
+    let presentedSummonGrants = action.presentedSummonGrants ?? []
+    if (action.presentedDone === true && presentedCardId !== undefined && !state.players[owner].hand.includes(presentedCardId)) {
+        fizzle(`${sourceName}：提示したカードが手札にないため召喚できなかった。`)
+        return
+    }
+    const presentRes = resolveChoshinkaPresent(ctx, action, eventTargetId)
+    if (presentRes.status === "pending") return
+    if (presentRes.status === "fizzle") {
+        fizzle(presentRes.message)
+        return
+    }
+    if (presentRes.status === "proceed") {
+        presentedCardId = presentRes.presentedCardId
+        presentedSummonGrants = presentRes.grants
+    }
     cost = verdict.cost
     if (cost.type === "chooseOneCost") {
         const picked = resolveChooseOneCost(ctx, action, cost, (c) => canPayResolve(state, owner, self, c, srcColors, srcType, eventTargetId))
@@ -1870,6 +1888,14 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (then.type === "moveCards" && then.lastMovedOnly === true && then.onlyCardIds === undefined) {
         const { lastMovedOnly: _lm, ...thenRest } = then
         then = { ...thenRest, onlyCardIds: outerMoved } as EffectAction
+    }
+    if (presentedCardId !== undefined && then.type === "moveCards" && then.dest === "summon") {
+        then = {
+            ...then,
+            onlyCardIds: [presentedCardId],
+            presentedSingleCard: true,
+            ...(presentedSummonGrants.length > 0 ? { presentedSummonGrants } : {}),
+        }
     }
     const resolvedCost: EffectAction =
         cost.type === "combineOwnBrave" && cost.braveFromLastTarget === true && cost.braveFromLastTargetIds === undefined

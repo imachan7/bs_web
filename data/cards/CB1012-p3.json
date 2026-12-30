@@ -1,0 +1,196 @@
+[
+  {
+    "cardId": "CB10-X01",
+    "name": "仮面ライダー龍騎サバイブ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP15000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したとき、このバトルの間、このスピリットに赤のシンボル1つを追加する。\nLv2･Lv3『自分のアタックステップ』\n系統：「仮面」を持つ自分のスピリットのバトル終了時、そのスピリットのシンボル1つにつき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB10-X01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 15000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "color": "red",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-X01-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleEnded",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "family": "仮面"
+        },
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1,
+          "countCounter": "selfSymbols"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-025",
+    "name": "リュウタロス ［2］",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "呪鬼",
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1\nスピリット状態のこのブレイヴにはカード名に「電王」を含むカードを条件を無視して《煌臨》できる。\nこのブレイヴに《煌臨》したとき、この煌臨元カードは、そのスピリットに合体できる。\nLv1\nスピリット状態のこのブレイヴは相手の効果で破壊されない。\n合体条件：カード名に「電王」を含む＆コスト4以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "カード名に「電王」を含む＆コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "cardName": "電王",
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "CB12-025-e1",
+        "kind": "kourinOntoGrant",
+        "levels": [
+          1
+        ],
+        "grant": {
+          "onto": "self",
+          "filter": {
+            "nameContains": "電王"
+          },
+          "phaseTurn": "any",
+          "minCores": 0,
+          "conditionIgnoreWhen": {}
+        }
+      },
+      {
+        "id": "CB12-025-e2",
+        "kind": "soutenCombine",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "CB12-025-e3",
+        "kind": "immunityGrant",
+        "levels": [
+          1
+        ],
+        "target": "self",
+        "filter": {
+          "braveInSpiritState": true
+        },
+        "against": "destroy",
+        "by": "opponent"
+      }
+    ]
+  }
+]
