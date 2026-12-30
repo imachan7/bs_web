@@ -8,6 +8,7 @@ import {
     handleAction,
     refreshLevelAsOverrides,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import type { CardData } from "../../server/src/type"
 import { CARD_DB } from "../../server/src/logic/GameState"
@@ -171,7 +172,7 @@ function put(s: GameState, pid: PlayerId, cardId: string, cores: number) {
     const inst = createInstance(cardId, 1, cores)
     const t = getCard(cardId).type
     if (t === "ultimate") s.players[pid].field.ultimates.push(inst)
-    else if (t === "nexus") s.players[pid].field.nexuses.push(inst)
+    else if (t === "nexus") s.players[pid].field[fieldZoneOf(cardId)].push(inst)
     else s.players[pid].field.spirits.push(inst)
     refreshLevelAsOverrides(s)
     return inst
@@ -611,7 +612,7 @@ try {
         const oppGw = put(sQ14018, "p2", GW_ISIS, 2)
         oppGw.tenshin = { bp: 5000, until: "turn" }
         assert(handleAction(sQ14018, "p1", { type: "attack", instanceId: x1Ten.instanceId }) === null, "Q14018 X01アタック")
-        assert(sQ14018.players.p2.field.nexuses.some((n) => n.instanceId === oppGw.instanceId), "Q14018：【転神】中の創界神ネクサスは対象にならない")
+        assert(sQ14018.players.p2.field.grandwalkers.some((n) => n.instanceId === oppGw.instanceId), "Q14018：【転神】中の創界神ネクサスは対象にならない")
 
         // 無名耐性（BS04-043）を太一有り煌臨時（e2a）で貫通破壊
         const sFull = game("cb11-x01-e2a-full")
