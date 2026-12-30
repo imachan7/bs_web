@@ -13,7 +13,7 @@ import { battlers, effectSources, handCardBanned, tegamotoCardsBanned, timedAllF
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { returnSpiritToDeckBottom } from "./bounce"
 import { bounceDenial } from "./bounceGate"
 import { costSpendableField } from "./coreGate"
@@ -211,7 +211,8 @@ function guardCandidates(
             const paid = isEffectPayPaid(effect.pay)
             if (summonDenial(state, { pid: targetPid, cardId, from: zone, cause: "effect", ...(paid ? { paid: true as const } : {}) }) !== null) continue
             const { cost } = resolveEffectPay(state, targetPid, data, effect.pay, { fromHand: zone === "hand", effectSummon: true, effectSourceColors: data.colors, summonSuppression: undefined })
-            if (player.reserve + costSpendableField(state, targetPid) < summonMinCores(state, targetPid, data) + cost + summonVoidToll(state, data, targetPid, undefined)) continue
+            const toll = summonVoidToll(state, data, targetPid, undefined)
+            if (!voidTollPayable(state, targetPid, toll) || player.reserve + costSpendableField(state, targetPid) < summonMinCores(state, targetPid, data) + cost + toll) continue
             const zoneLabel = zone === "hand" ? "手札" : "手元"
             list.push({ kind: "handSummon", zone, index: i, cardId, effect, name: data.name, label: `${zoneLabel}の${data.name}をコスト${cost}支払って召喚しライフを守る` })
         }
@@ -822,7 +823,8 @@ function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay
             effectSourceColors: card.colors,
             summonSuppression: undefined,
         })
-        if (player.reserve + costSpendableField(state, pid) < summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid, undefined)) {
+        const toll = summonVoidToll(state, card, pid, undefined)
+        if (!voidTollPayable(state, pid, toll) || player.reserve + costSpendableField(state, pid) < summonMinCores(state, pid, card) + cost + toll) {
             log(state, `${card.name}：コストのコアが足りないため召喚しなかった。`)
             return
         }

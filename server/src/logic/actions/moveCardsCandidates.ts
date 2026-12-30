@@ -14,7 +14,7 @@ import { sourceKeepOf, summonPayPlan } from "../summonCores"
 import { fchangeCostAs } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { canPayMagicCost } from "../magic/payThenResolve"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { placeDenial, summonDenial } from "../summonGate"
 import { isTrashReturnToDeckBlocked } from "../../../../shared/rules/summonGate"
@@ -335,7 +335,9 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
             summonSuppression: suppCtx,
             effectSourceColors: srcColors,
         })
-        const totalNeed = minCores + cost + summonVoidToll(state, card, pid, suppCtx)
+        const toll = summonVoidToll(state, card, pid, suppCtx)
+        if (!voidTollPayable(state, pid, toll)) return false
+        const totalNeed = minCores + cost + toll
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep, minCores) !== null
         }
@@ -351,7 +353,8 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
         const srcFrom = effectiveFrom(action)
         const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
         const { cost } = resolveEffectPay(state, pid, card, action.pay, { fromHand: srcFrom === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: false, summonSuppression: undefined })
-        return summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + summonVoidToll(state, card, pid, undefined), false, false, undefined, summonMinCores(state, pid, card)) !== null
+        const toll = summonVoidToll(state, card, pid, undefined)
+        return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + toll, false, false, undefined, summonMinCores(state, pid, card)) !== null
     }
     return player.reserve >= summonMinCores(state, pid, card)
 }

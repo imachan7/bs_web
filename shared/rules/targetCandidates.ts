@@ -13,7 +13,7 @@ import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEff
 import { autoPayPlan } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
-import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
+import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, instBaseCost, instColors, instCostWithoutBraves, instHasColor, isOnlyColor } from "./level"
 import { instanceSymbolCount } from "./symbols"
 import { matchesFamilyFilter } from "./keywordState"
 import type { Pierce } from "./pierce"
@@ -230,9 +230,14 @@ function findSourceOnBoard(board: Board, instanceId: string | undefined): CardIn
     return undefined
 }
 
-// destroyBpThresholdBonus.sourceColor の判定（サーバー・画面の3か所が共用）。
-// 発生源の個体が分かれば今の色（colorAs 込み）、分からなければ発生源カードの色で見る
-export function destroyBonusSourceColorOk(color: Color | undefined, sourceInst: CardInstance | null | undefined, sourceCardId: string | undefined): boolean {
+// destroyBpThresholdBonus.sourceColor / sourceOnlyColor の判定（サーバー・画面の共用）。
+// 発生源の個体が分かれば今の色（colorAs 込み）、分からなければ発生源カードの色で見る。
+// onlyColor は「その1色だけ」（多色は false）。呼び出し元は必ず両方を渡す（渡し忘れを型で止める）
+export function destroyBonusSourceColorOk(color: Color | undefined, onlyColor: Color | undefined, sourceInst: CardInstance | null | undefined, sourceCardId: string | undefined): boolean {
+    if (onlyColor !== undefined) {
+        const colors = sourceInst ? instColors(sourceInst) : sourceCardId !== undefined ? card(sourceCardId).colors : undefined
+        if (colors === undefined || !isOnlyColor(colors, onlyColor)) return false
+    }
     if (color === undefined) return true
     if (sourceInst) return instHasColor(sourceInst, color)
     return sourceCardId !== undefined && card(sourceCardId).colors.includes(color)
@@ -281,7 +286,7 @@ function destroyBpBonusEntryMatches(
             if (!ok) return false
         }
     }
-    if (!destroyBonusSourceColorOk(effect.sourceColor, sourceInst, sourceCardId ?? ctx?.effectSource?.cardId)) return false
+    if (!destroyBonusSourceColorOk(effect.sourceColor, effect.sourceOnlyColor, sourceInst, sourceCardId ?? ctx?.effectSource?.cardId)) return false
     if (effect.sourceScope === "self" && sourceInst?.instanceId !== source.instanceId) return false
     if (effect.sourceScope === "excludeSelf" && sourceInst?.instanceId === source.instanceId) return false
     const resolvedCid = sourceInst?.cardId ?? sourceCardId ?? ctx?.effectSource?.cardId

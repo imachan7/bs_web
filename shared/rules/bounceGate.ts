@@ -24,6 +24,9 @@ export function bounceDenial(board: Board, ownerPid: PlayerId, target: CardInsta
         return "効果で手札/デッキに戻らない"
     }
     if (pierces(pierce, null)) return null
+    // B35-7（BSC35-038）の無効化は cantBounceActive・hasBounceImmunity の中で見る
+    // （直接読む場所でも無効化が見えるように）。すでに発揮している期間つき分
+    // （effectUnbounceable）と無効化不可の分（selfCantReturnOrSwap、上で判定済み）は止めない（Q26220）
     if (cantBounceActive(board, ownerPid, target, to === "hand" ? "hand" : "deck", byEffect)) {
         return to === "hand" ? "スピリットは手札に戻らない" : "効果では手札/デッキに戻らない"
     }

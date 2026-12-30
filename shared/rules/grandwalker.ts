@@ -8,7 +8,7 @@ import { checkAuraCondition } from "./bp"
 import { isSagaBrave } from "./sagaBrave"
 import { matchesPick } from "./cardPick"
 import { grandwalkerCoresProtected, normalCoresOn } from "./coreGate"
-import { globalConstraintWindowOpen, hasGlobalConstraint, soulCoreToTrashBlocked } from "./constraints"
+import { globalConstraintWindowOpen, hasGlobalConstraint, soulCoreToTrashBlocked, timedPlayerRules } from "./constraints"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
 import { bravesOf, currentLevel, effectSources, hasAtLeastColors, hostsOf, instColors, isOnlyColor } from "./level"
@@ -427,10 +427,13 @@ export function isGrandwalkerSkillEffect(
     return c.effects.some((e) => e.id === effectDefId && e.kind === "activated" && (e as GrandwalkerEffectDef).ability === "skill")
 }
 
-// FW1-9（BS48-072）：pid の創界神ネクサスの【神技】が、相手の globalConstraint
-// "opponentGrandwalkerSkillCantActivate" で発揮できない状態か（【神域】は止めない）。
+// FW1-9（BS48-072）：pid の創界神ネクサスの【神技】が発揮できない状態か（【神域】・【転神】は止めない）。
+// 継続効果（相手の globalConstraint "opponentGrandwalkerSkillCantActivate"）と
+// 期間つき（B35-8・BSC35-039 の playerRule "grandwalkerSkillCantActivateForPid"）の両方をここ1か所で見る。
+// すでに発揮している【神技】の持続効果は消えない（Q26222。発揮の入口だけを止める）。
 // 画面のボタン（activation.ts）とサーバー検証（RuleValidator・useGrandwalkerSkill）が同じ判定を使う
 export function grandwalkerSkillBlockedFor(board: Board, pid: PlayerId): boolean {
+    if (timedPlayerRules(board, pid).some((r) => r.type === "grandwalkerSkillCantActivateForPid")) return true
     return hasGlobalConstraint(
         board,
         "opponentGrandwalkerSkillCantActivate",

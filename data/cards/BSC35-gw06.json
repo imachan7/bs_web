@@ -1,0 +1,298 @@
+[
+  {
+    "cardId": "BSC35-X03",
+    "name": "［スターフェスの四魔女］マグノリリア・マイザー",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手の創界神ネクサスのコア4個をボイドに置く。\nさらに、このメインステップの間、相手のバーストが発動するとき、相手のスピリット/トラッシュのコア4個をボイドに置く。\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\nターンに1回、自分のトラッシュにある系統：「詩姫」を持つコスト4以下のスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-X03-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "opponent"
+              },
+              "count": 4,
+              "share": "spread",
+              "to": "void"
+            },
+            {
+              "type": "timedEffect",
+              "duration": "step",
+              "side": "opponent",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "burstPreEffectForPid",
+                    "action": {
+                      "type": "removeCores",
+                      "side": "opponent",
+                      "from": [
+                        "spirit",
+                        "trash"
+                      ],
+                      "target": "spread",
+                      "count": 4,
+                      "to": "void"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-X03-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "oncePerTurn": true,
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "family": "詩姫",
+            "cost": {
+              "max": 4
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-XA01",
+    "name": "［パステルパープルラインコーデ］姫石らき",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nターンに1回、自分の手札が5枚以下のとき、自分のデッキを上から3枚オープンできる。\nその中の、系統：「星麗」を持つカード1枚を手札に加え、系統：「制服」を持つカード1枚を、コストを支払わずに召喚できる。\n残ったカードはデッキの下に戻す。\nLv2･Lv3『自分のアタックステップ』\n自分の【アイカツオンステージ】で手元に置くカードを、系統：「星麗」と「衣装」を持つスピリットカード1枚に変更できる。",
+    "effects": [
+      {
+        "id": "BSC35-XA01-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "ownHandAtMost": 5
+        },
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BSC35-XA01-e1",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "family": "星麗"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "pay": "free",
+                "count": 1,
+                "optional": true,
+                "pick": {
+                  "family": "制服"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckBottom",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-XA01-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "ownHandAtMost": 5
+        },
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BSC35-XA01-e1",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "family": "星麗"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "pay": "free",
+                "count": 1,
+                "optional": true,
+                "pick": {
+                  "family": "制服"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckBottom",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-XA01-e2",
+        "kind": "aikatsuOnstagePickChange",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "pick": {
+          "cardType": "spirit",
+          "familyAll": [
+            "星麗",
+            "衣装"
+          ]
+        }
+      }
+    ]
+  }
+]

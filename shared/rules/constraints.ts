@@ -15,6 +15,7 @@ import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countAuraCounter, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
+import { isSagaBrave } from "./sagaBrave"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { instKind, hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
@@ -57,6 +58,14 @@ export function activeConstraints(
     fromOpponent = true,
 ): ConstraintDef[] {
     return activeConstraintsWithSource(board, pid, inst, fromOpponent).map((e) => e.constraint)
+}
+
+// このホストに、このブレイヴを合体できないか（cantCombine の読み所はすべてここを通る）。
+// onlySagaBrave の絞り込みがあるときは神話ブレイヴだけ通す（BS50-013）
+export function cantCombineWithBrave(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
+    return activeConstraints(board, pid, host).some(
+        (c) => c.type === "cantCombine" && (c.onlySagaBrave !== true || !isSagaBrave(braveCardId)),
+    )
 }
 
 export function activeConstraintsWithSource(
@@ -1319,7 +1328,7 @@ export function handReductionVoidFor(board: Board, cardData: CardData, summonerP
     return kept
 }
 
-export { hasMagicImmunity, hasBounceImmunity, cantBounceActive, hasDestroyImmunity, hasTimedEffectDestroyImmunity } from "./immunity"
+export { hasMagicImmunity, hasBounceImmunity, cantBounceActive, hasDestroyImmunity, hasTimedEffectDestroyImmunity, ownBounceImmunityNegated, ownBounceImmunityNegatedForPid } from "./immunity"
 
 // この個体にいま掛かっている期間つき効果の内容（docs/design/TIMED_EFFECTS.md）。1体指定と「すべて」の両方を追加順に返す。
 // 「すべて」は判定のたびに照合するので、効果の解決後に場に出たスピリットにも効く（2026-09-24 ユーザー確認）

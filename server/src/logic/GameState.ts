@@ -8,11 +8,12 @@ import { recordEffectDraw } from "./effectDrawStreak"
 import { keepSlotOnChoice, keepSlotOnFrame } from "./magic/slot"
 import { isGrantedEffectStillActive } from "./keywords/souha"
 import { isSelfEntryStillActive } from "./entryBinding"
-import { currentRecordScope } from "./record"
+import { currentRecordScope, newRecordScope, recordTargets } from "./record"
 import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
 import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summonGate"
 import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
+import { trashDeployableIndices } from "./setNexus"
 import { computeHandUseDenials } from "./handUseDenials"
 import { noteCoverage, noteInstance } from "../../../shared/coverage"
 import { globalConstraintsOf } from "../../../shared/rules/summonGate"
@@ -340,11 +341,56 @@ export function takeNegativeCores(): string[] {
     return found
 }
 
+// ソウルコアの不変条件（docs/design/SOULCORE.md 案B-inside）:
+// 数値には[ソウルコア]が含まれるため、ポインタが指す場所の数値が1以上であること＋
+// 個体の実在を検査する。
+export function soulCoreMismatch(state: GameState): string | null {
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const p = state.players[pid]
+        const soul = p.soulCore
+        if (soul === null) continue
+        if (soul.zone === "reserve") {
+            if (p.reserve < 1) return `${pid}の[ソウルコア]がリザーブを指しているのにリザーブが空`
+            continue
+        }
+        if (soul.zone === "trash") {
+            if (p.trashCores < 1) return `${pid}の[ソウルコア]がトラッシュを指しているのにトラッシュコアが空`
+            continue
+        }
+        // 除外（ソウルドライブ）はどのゾーンの数値にも含まれない
+        if (soul.zone === "removed") continue
+        // ライフ（【封印】Q988）はライフの数に含まれる
+        if (soul.zone === "life") {
+            if (p.life < 1) return `${pid}の[ソウルコア]がライフを指しているのにライフが空`
+            continue
+        }
+        const insts = p.field
+        const inst =
+            insts.spirits.find((s) => s.instanceId === soul.instanceId) ??
+            insts.ultimates.find((u) => u.instanceId === soul.instanceId) ??
+            nexusInstances(p).find((n) => n.instanceId === soul.instanceId) ??
+            insts.combinedBraves.find((b) => b.instanceId === soul.instanceId)
+        if (!inst) return `${pid}のソウルコアが場にいない個体 ${soul.instanceId} を指している`
+        if (inst.cores < 1) return `${pid}の[ソウルコア]が載った ${soul.instanceId} のコア数が0`
+        // 個体ミラーの写し（soulCoreOn）はポインタと一致していなければならない（levelOfの真界放免除が読む）。
+        // 逆方向（写しだけ立っている）は確認しない: 相手の[ソウルコア]が自分の個体に載る場合があるため
+        if (inst.soulCoreOn !== true) return `${pid}の[ソウルコア]が載った ${soul.instanceId} に soulCoreOn が立っていない`
+    }
+    return null
+}
+
+// 操作の前は合っていた[ソウルコア]の所在が、操作の後にずれていたら落とす（盤面を手で組んだテストの、初めからのずれは数えない）
+let soulCoreOkAtEntry = false
+
 export function clampNegativeCores(state: GameState, actionType: string): void {
     const fix = (problem: string, apply: () => void): void => {
         console.error(`[core-invariant] ${problem}（操作: ${actionType}）`)
         if (DEBUG_CHECKS) negativeCoreProblems.push(`${problem}（操作: ${actionType}）`)
         else apply()
+    }
+    if (DEBUG_CHECKS && soulCoreOkAtEntry) {
+        const mismatch = soulCoreMismatch(state)
+        if (mismatch !== null) negativeCoreProblems.push(`${mismatch}（操作: ${actionType}）`)
     }
     for (const pid of ["p1", "p2"] as const) {
         const p = state.players[pid]
@@ -435,6 +481,7 @@ function boardFingerprint(state: GameState): string {
 export function noteHandleActionEntry(state: GameState): void {
     if (!DEBUG_CHECKS) return
     suspendFingerprint = state.pendingChoice ? boardFingerprint(state) : null
+    soulCoreOkAtEntry = soulCoreMismatch(state) === null
 }
 
 // handleAction の出口から呼ぶ。中断中に盤面が変わっていたら記録する
@@ -765,11 +812,17 @@ export function recollectNewTriggers(state: GameState, recollect: TriggerRecolle
     }
     const fresh: CollectedTrigger[] = []
     for (const item of items) {
-        if (item.firedKey === undefined || recollect.firedKeys.includes(item.firedKey)) continue
+        if (item.firedKey === undefined || recollect.firedKeys.includes(item.firedKey)) {
+            item.unclaim?.()
+            continue
+        }
         // 宣言時点でフィールドに無かったカードの効果は足さない（宣言後に直接合体させた
         // ブレイヴや、入れ替えで場に出たカードの『アタック時』等。2026-12-12 裁定・Q13851/Q13852）
         const srcInst = item.sourceInstanceId !== undefined ? findInstanceAnywhere(state, item.sourceInstanceId) : undefined
-        if (srcInst === undefined || !recollect.presentAtDeclare.includes(`${srcInst.instanceId}:${srcInst.cardId}`)) continue
+        if (srcInst === undefined || !recollect.presentAtDeclare.includes(`${srcInst.instanceId}:${srcInst.cardId}`)) {
+            item.unclaim?.()
+            continue
+        }
         // 出た時点で記録する（解決前に条件を満たさなくなって飛ばされても、二度は出さない）
         recollect.firedKeys.push(item.firedKey)
         if (item.skip?.() === true) continue
@@ -957,7 +1010,14 @@ export function resolveBattleEndActions(state: GameState): void {
         if (r.onlyIfBlocked && state.battle?.blockerInstanceId == null) continue
         if (r.grantSource !== undefined && !isGrantedEffectStillActive(state, r.ownerPid, r.selfInstanceId, r.grantSource)) continue
         if (r.selfEntrySource !== undefined && !isSelfEntryStillActive(state, r.ownerPid, r.selfEntrySource)) continue
-        resolveAction(state, r.ownerPid, (r.selfInstanceId !== undefined ? findInstanceAnywhere(state, r.selfInstanceId) : undefined) ?? null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+        const selfInst = (r.selfInstanceId !== undefined ? findInstanceAnywhere(state, r.selfInstanceId) : undefined) ?? null
+        // withLast の予約は、運んできた対象の並びを直前の対象として読み直せる形で解決する（CB10-064）。
+        // 新しい記録の範囲で始めるので、解決が選択待ちで止まっても続きは同じ範囲を引き継ぐ
+        if (r.lastInstanceIds !== undefined) {
+            state.recordScope = newRecordScope()
+            recordTargets(state, r.lastInstanceIds)
+        }
+        resolveAction(state, r.ownerPid, selfInst, r.action, undefined, selfInst === null ? r.sourceColors : undefined, selfInst === null ? r.sourceType : undefined, undefined, undefined, r.sourceCardId)
         // 予約の解決が選択待ちで止まったら（分離した分身にコアを置く選ぶなど）、残りは同じ段の続きで解決する
         if (state.pendingChoice) {
             const rest = reserved.slice(i + 1)
@@ -1612,12 +1672,14 @@ function ownGameFields(state: GameState, pid: PlayerId): Partial<GameView> {
     }
     const denials = computeHandUseDenials(state, pid)
     const trashSummonable = trashSummonableIndices(state, pid)
+    const trashDeployable = trashDeployableIndices(state, pid)
     const costSources = [...battlers(state.players[pid]), ...state.players[pid].field.nexuses]
     return {
         ...(endTurnBlockedReason !== null ? { endTurnBlockedReason } : {}),
         ...(denials !== undefined ? { handUseDenials: denials } : {}),
         ...(reqSoul.length > 0 ? { summonConditionRequiresSoulCore: reqSoul } : {}),
         ...(trashSummonable.length > 0 ? { trashSummonable } : {}),
+        ...(trashDeployable.length > 0 ? { trashDeployable } : {}),
         costSpendable: Object.fromEntries(costSources.map((i) => [i.instanceId, costSpendableOn(state, pid, i)])),
         costRemovalAllowed: Object.fromEntries(costSources.map((i) => [i.instanceId, costRemovalAllowedOn(state, pid, i)])),
     }

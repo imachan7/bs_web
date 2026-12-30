@@ -6,7 +6,7 @@ import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { suspend } from "./GameState"
 import { summonLevels, summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { normalReserveOf, soulCoreInReserve } from "./soulCore"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { battlers, instLevels } from "../../../shared/rules/level"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { costSpendableOn } from "./coreGate"
@@ -53,7 +53,7 @@ export function summonPayPlan(state: GameState, pid: PlayerId, need: number, res
 export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardData, cost: number, reserveOnly = false, requireSoulForCost = false, sourceKeep?: SourceCoreKeep, lv1CostZero = false, maxPlaceCores?: number): { level: number; cores: number }[] {
     if (requireSoulForCost && cost < 1) return []
     const toll = summonVoidToll(state, card, pid, undefined)
-    if (normalReserveOf(state.players[pid]) < toll) return []
+    if (!voidTollPayable(state, pid, toll)) return []
     // 置く数は Lv の境目に限らない。効果による召喚はアタックステップでも起き、後からコアを動かせないため（2026-11-12 ユーザー指摘）
     const levels = [...summonLevels(state, pid, card)].sort((a, b) => a.cores - b.cores)
     const min = lv1CostZero ? 0 : summonMinCores(state, pid, card)
