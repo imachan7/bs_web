@@ -211,7 +211,7 @@ function x04Kourin(seed: string, host: string, rested: boolean) {
     assert(a.s.players.p2.hand.includes(PALADIN), "相手のスピリットが手札へ")
     const b = x04Kourin("x04-k-unrested", MOLOCH, false)
     ok(b.err, "回復状態のスピリットへも煌臨はできる")
-    assert(b.s.players.p2.field.spirits.length === 1, "Q8001: 回復状態なら戻すことで発揮できない")
+    assert(b.s.players.p2.field.spirits.length === 1, "回復状態なら戻すことで発揮できない（部品の文書の読み）")
     const c = x04Kourin("x04-k-nofam", PALADIN, true)
     assert(c.err !== null, "甲竜でないスピリットへは煌臨できない")
 }
