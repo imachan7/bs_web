@@ -9,7 +9,7 @@
 import { matchesTarget } from "../../../shared/rules"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, EffectPay, GameState, PendingChoice, PlayerId } from "../type"
 import type { ActionHandler } from "./actions/types"
@@ -49,8 +49,8 @@ export function burstSetSummonCandidate(
         return canPayFreeSummonSurcharge(state, pid, card, minMaintain, true, false, undefined, card.colors, undefined) ? { cardId, effect } : null
     }
     const { cost } = resolveEffectPay(state, pid, card, effect.pay, { fromHand: false, effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined })
-    const need = cost + minMaintain + summonVoidToll(state, card, pid, undefined)
-    return summonPayPlan(state, pid, need, false, false, undefined, minMaintain) !== null ? { cardId, effect } : null
+    const toll = summonVoidToll(state, card, pid, undefined)
+    return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + minMaintain + toll, false, false, undefined, minMaintain) !== null ? { cardId, effect } : null
 }
 
 // 「使う」宣言でオープンする。ここから先はカード名・番号を相手に見せてよい

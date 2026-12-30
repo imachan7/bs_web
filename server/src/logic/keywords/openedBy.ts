@@ -19,9 +19,9 @@ import { canPayRewrittenSoulCoreCost, selfSoulCoreToTrashRewriteOption, type Sel
 import { placeDenial, summonDenial } from "../summonGate"
 import { handGainDenial, recordEffectHandGain } from "../handGate"
 import { checkNexusDeplete } from "../nexusVanish"
-import { moveSoulCoreAllowed, normalReserveOf, soulCoreOnInstance } from "../soulCore"
+import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { resolveEffectPay } from "../../../../shared/rules/effectPay"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { braveCombineCandidates } from "../../../../shared/summon"
 import { summonPayPlan } from "../summonCores"
@@ -398,9 +398,10 @@ function anyDeckOpenPlaceAvailable(state: GameState, pid: PlayerId, cardId: stri
     if (card.type !== "nexus" || placeDenial(cardId, isPaid) !== null) return false
     const maintain = summonMinCores(state, pid, card)
     const toll = summonVoidToll(state, card, pid, undefined)
+    if (!voidTollPayable(state, pid, toll)) return false
     if (!isPaid) return state.players[pid].reserve >= maintain + toll
     const { cost } = resolveEffectPay(state, pid, card, { fixed: placePayFixed }, { fromHand: false, origin: "deck", effectSummon: false, summonSuppression: undefined })
-    return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
+    return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
 }
 
 function anyDeckOpenSummonAvailable(state: GameState, pid: PlayerId, cardId: string, summonPay: "cost" | { fixed: number }): boolean {
@@ -417,7 +418,7 @@ function anyDeckOpenSummonAvailable(state: GameState, pid: PlayerId, cardId: str
     })
     const maintain = card.type === "brave" && braveCombineCandidates(state, pid, cardId).length > 0 ? 0 : summonMinCores(state, pid, card)
     const toll = summonVoidToll(state, card, pid, suppCtx)
-    return normalReserveOf(state.players[pid]) >= toll && summonPayPlan(state, pid, cost + maintain + toll) !== null
+    return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + maintain + toll) !== null
 }
 
 function summonOptionLabel(pay: "cost" | { fixed: number }): string {

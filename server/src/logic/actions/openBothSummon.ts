@@ -13,7 +13,7 @@ import { placeSummonedOnField } from "../summonPlacement"
 import { askSummonCores } from "../summonCores"
 import { askSurchargePay, canPayFreeSummonSurcharge, payFreeSummonSurchargeKeeping, surchargeOwed } from "../summonSurcharge"
 import { placeSoulCoreOnSummoned } from "../soulCore"
-import { summonVoidToll } from "../../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { isOnFieldAnyZone } from "../../../../shared/rules"
 import { heldEffectId } from "../derivedSettle"
@@ -242,7 +242,8 @@ const openBothSummonStepHandler: ActionHandler<"openBothSummonStep"> = (ctx, act
     const surchargeOnly = owed > 0
     const resumeBase: OpenBothStep = { ...action, asked: true, ...(braveChoice !== undefined ? { braveChoice } : {}), ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}), ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}), ...(surchargeOnly ? { surchargePrepaid: true as const } : {}) }
     if (action.placeCores === undefined && askSummonCores(state, actorPid, card, owed, resumeBase, surchargeOnly, false, false, false, undefined, false, braveHostId !== undefined)) return
-    if (action.placeCores !== undefined && player.reserve < maintain + summonVoidToll(state, card, actorPid, suppCtx)) {
+    const voidToll = summonVoidToll(state, card, actorPid, suppCtx)
+    if (action.placeCores !== undefined && (!voidTollPayable(state, actorPid, voidToll) || player.reserve < maintain + voidToll)) {
         log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
         returnToDeckBottom()
         return
