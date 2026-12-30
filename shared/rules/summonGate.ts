@@ -574,10 +574,12 @@ export interface SummonCandidateContext {
     counted?: (counter: EffectCounter, self: CardInstance | null) => number
 }
 
-function handSummonCostPayableForPay(board: Board, pid: PlayerId, cardData: CardData, paid: number, fullReduction: boolean): boolean {
+function handSummonCostPayableForPay(board: Board, pid: PlayerId, cardData: CardData, paid: number, fullReduction: boolean, spiritStateOnly: boolean): boolean {
     const p = board.players[pid]
     const toll = summonVoidToll(board, cardData, pid, undefined)
-    return voidTollPayable(board, pid, toll) && p.reserve + costSpendableField(board, pid) >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + toll
+    // 合体先候補があるブレイヴは合体召喚（維持コア0）で出せる（keywordRewritePayable と同じ形。#2529）
+    const maintain = cardData.type === "brave" && !spiritStateOnly && braveCombineCandidates(board, pid, cardData.cardId).length > 0 ? 0 : summonMinCores(board, pid, cardData)
+    return voidTollPayable(board, pid, toll) && p.reserve + costSpendableField(board, pid) >= maintain + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + toll
 }
 
 export function summonFromHandFreeCandidateMatches(
@@ -649,7 +651,7 @@ export function summonFromHandFreeCandidateMatches(
     if (action.maxCostFromOwnTrashCores && candidateCost > player.trashCores) return false
     if (action.keywordFilter !== undefined && !hasKeyword(candidateId, action.keywordFilter)) return false
     if (action.pick !== undefined && !matchesPick(candidateId, action.pick, zone === "hand" ? candidateCost : undefined, self?.cardId, board, owner)) return false
-    if (action.payCost && !(action.summonedBy === "triggerCounter" && triggerCounterFree(board, owner, "brave")) && !handSummonCostPayableForPay(board, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : (ctx?.counted ? ctx.counted(action.costPaidAsIfCounter, self) : 0), action.fullReduction === true)) return false
+    if (action.payCost && !(action.summonedBy === "triggerCounter" && triggerCounterFree(board, owner, "brave")) && !handSummonCostPayableForPay(board, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : (ctx?.counted ? ctx.counted(action.costPaidAsIfCounter, self) : 0), action.fullReduction === true, action.spiritStateOnly === true)) return false
     // 変更して有償で召喚する側は、支払い＋維持コアをリザーブとフィールドのコアで払える候補だけ
     if (rewrittenPay !== null && !keywordRewritePayable(board, owner, candidate, rewrittenPay, self, zone)) return false
     return true

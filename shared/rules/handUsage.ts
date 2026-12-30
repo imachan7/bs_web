@@ -68,7 +68,7 @@ import {
     trashCardEffectsDisabled,
     zoneSpiritEffectsDisabled,
 } from "../rules"
-import { canBattleSwapSummon } from "../summon"
+import { braveCombineCandidates, canBattleSwapSummon } from "../summon"
 import { flashSummonCostAs, flashSummonFixedCost, flashSummonOwnCost, isFlashFreeSummon } from "./flashSummon"
 import { setBurstDenial } from "./setBurst"
 import { summonCostAllOptions } from "./summonCostAll"
@@ -266,7 +266,10 @@ function buildSummonOption(
     const flashSummonable = mode.kind !== "normal" && mode.kind !== "soulCoreToTrash"
 
     const cost = payAllCost ?? (isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : isFlashGwPay ? summonSurcharge(board, pid, m, false, [], undefined) : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost))
-    const minLvCores = minLevelCores(m)
+    // 合体先候補があるブレイヴはダイレクトブレイヴ（維持コア0）で出せるため、入口判定の必要数に
+    // 単体召喚の維持コアを含めない（placedCoresForSummon の braveTarget と同じ実態。#2529）。
+    // 単体召喚を選んだ場合は支払い画面が維持コア込みで数え直す
+    const minLvCores = m.type === "brave" && braveCombineCandidates(board, pid, cardId, { fromHand: zone !== "tegamoto" }).length > 0 ? 0 : minLevelCores(m)
     const need = cost + minLvCores
     const millSpec = !isFaceDown && payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
