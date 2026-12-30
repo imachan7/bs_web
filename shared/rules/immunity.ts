@@ -142,9 +142,6 @@ export function receivingKeywordImmunity(board: Board, ownerPid: PlayerId, inst:
     return hasImmunityAgainst(board, ownerPid, inst, undefined, undefined, undefined, undefined, undefined, undefined, keywords)
 }
 
-// 受けている判定の再入防止：与え側の filter 自身が receivingKeywordImmunity を持つ形でも止まるようにする
-const receivingInProgress = new Set<string>()
-
 // hasMagicImmunity / hasBounceImmunity / hasDestroyImmunity 共通の判定本体（kind:"immunityGrant" の against で分岐）。
 // against が undefined のときは receivingKeywordImmunity 用に keywords の一致で見る
 function hasImmunityAgainst(
@@ -205,18 +202,7 @@ function hasImmunityAgainst(
             if (effect.keywordFilter && !spiritHasKeyword(board, ownerPid, inst, effect.keywordFilter)) continue
             // combinedFilter（BS10-079そびえる机山群Lv2＝合体スピリットのみ）
             if (effect.combinedFilter === true && !instIsCombined(inst)) continue
-            if (effect.filter !== undefined) {
-                const receivingKey = `${ownerPid}:${source.instanceId}:${effect.id}:${inst.instanceId}`
-                if (receivingInProgress.has(receivingKey)) continue
-                receivingInProgress.add(receivingKey)
-                let filterOk: boolean
-                try {
-                    filterOk = matchesTarget(board, ownerPid, inst, effect.filter as unknown as ResolvedTargetFilter, source.instanceId)
-                } finally {
-                    receivingInProgress.delete(receivingKey)
-                }
-                if (!filterOk) continue
-            }
+            if (effect.filter !== undefined && !matchesTarget(board, ownerPid, inst, effect.filter as unknown as ResolvedTargetFilter, source.instanceId)) continue
             // vanillaFilter（BS12-071未完成の古代戦艦：帆＝効果の記述を持たないスピリットのみ）
             if (effect.vanillaFilter === true && !instIsVanilla(inst)) continue
             const selfIncluded = effect.includeSelf === true && inst.instanceId === source.instanceId
