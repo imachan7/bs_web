@@ -18,6 +18,7 @@ import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { nexusRuleZone } from "../../../../shared/rules/constraints"
 import { isAllowedRuleCounter } from "./timedEffectCombo"
+import { registerZoneSpiritEffectTax } from "../effectTax"
 export { isAllowedRuleCounter, timedEffectComboError } from "./timedEffectCombo"
 
 type TimedEffect = Extract<EffectAction, { type: "timedEffect" }>
@@ -1659,6 +1660,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeMagicRepeat(ctx, action)
         return
     }
+    if (action.content.some((c) => c.type === "zoneSpiritEffectTax")) { registerZoneSpiritEffectTax(ctx.state, ctx.owner, ctx.opp, ctx.sourceName, action, (e) => recordFrom(ctx, e)); return }
     if (action.content.some((c) => c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")) {
         placeTrashCoreReturnCap(ctx, action)
         return

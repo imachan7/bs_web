@@ -80,7 +80,7 @@ export function submitPaying(): void {
             placeSoulCoreFromReserve: pay.placeSoulCore === true, // 「置かない」も明示する（省略は自動配置になる。#1721）
         }
         if (pay.forBlock !== undefined) send({ type: "block", instanceId: pay.forBlock.instanceId, ...(pay.forBlock.targetAttackerInstanceId !== undefined ? { targetAttackerInstanceId: pay.forBlock.targetAttackerInstanceId } : {}), ...payment })
-        else if (pay.forAttack !== undefined) send({ type: "attack", instanceId: pay.forAttack.instanceId, ...(pay.forAttack.coAttackerInstanceId !== undefined ? { coAttackerInstanceId: pay.forAttack.coAttackerInstanceId } : {}), ...(pay.forAttack.targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId: pay.forAttack.targetSpiritInstanceId } : {}), ...payment })
+        else if (pay.forAttack !== undefined) send({ type: "attack", instanceId: pay.forAttack.instanceId, ...(pay.forAttack.coAttackerInstanceIds !== undefined && pay.forAttack.coAttackerInstanceIds.length > 0 ? { coAttackerInstanceIds: pay.forAttack.coAttackerInstanceIds } : {}), ...(pay.forAttack.targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId: pay.forAttack.targetSpiritInstanceId } : {}), ...payment })
         else send({ type: "resolveChoice", option: pay.forMeisai!.option, ...payment })
         ui.paying = null
         return

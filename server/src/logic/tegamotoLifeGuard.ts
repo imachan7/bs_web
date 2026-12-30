@@ -393,7 +393,7 @@ function applyGuardCandidate(
         if (cardId === undefined) return { kind: "none" }
         // 手元から自身を破棄して発揮する効果も手元の使用（Q7866 の手元版）。効果発揮前に割り込む
         if (negateCtx !== undefined) {
-            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index, "tegamoto")
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, false, c.index, "tegamoto")
             if (res === "asked") return { kind: "asked" }
             if (res === "negated") return { kind: "proceed" }
         }
@@ -421,7 +421,7 @@ function applyGuardCandidate(
         const cardId = (c.zone === "hand" ? player.hand : player.tegamoto)[c.index]
         if (cardId === undefined) return { kind: "none" }
         if (negateCtx !== undefined) {
-            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index, c.zone)
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, false, c.index, c.zone)
             if (res === "asked") return { kind: "asked" }
             if (res === "negated") return { kind: "proceed" }
         }
@@ -453,7 +453,7 @@ function applyGuardCandidate(
         const cardId = player.hand[c.index]
         if (cardId === undefined) return { kind: "none" }
         if (negateCtx !== undefined) {
-            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index)
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, false, c.index)
             if (res === "asked") return { kind: "asked" }
             if (res === "negated") return { kind: "proceed" }
         }

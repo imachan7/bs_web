@@ -124,12 +124,14 @@ export function collectBlockTriggers(
             fireTrigger(state, attackerPid, attacker, "onBattleStart", "attacker", instanceId, undefined, undefined, undefined, conditionedIds, items)
         }
     }
-    // 指定アタックの2体同時アタック（Q22997・BS49-X08）：アタック宣言時は directed のため
-    // onBattleStart を集めない。ブロック確定時の同じ列に、2枚目の『このスピリットのバトル時』も並べる
-    if (directed && !state.winner && battle.coAttackerInstanceId !== undefined) {
-        const coAttacker = findCombatant(state.players[attackerPid], battle.coAttackerInstanceId)
-        if (coAttacker) {
-            fireTrigger(state, attackerPid, coAttacker, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
+    // 指定アタックの同時アタック（Q22997・BS49-X08・BS50-X03）：アタック宣言時は directed のため
+    // onBattleStart を集めない。ブロック確定時の同じ列に、2枚目以降の『このスピリットのバトル時』も並べる
+    if (directed && !state.winner) {
+        for (const coId of battle.coAttackerInstanceIds ?? []) {
+            const coAttacker = findCombatant(state.players[attackerPid], coId)
+            if (coAttacker) {
+                fireTrigger(state, attackerPid, coAttacker, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
+            }
         }
     }
     if (attacker) {

@@ -348,10 +348,13 @@ export function doKourin(
     if (typeof checked === "string") return checked
     if (from === "hand" || from === "tegamoto") {
         const reserveUsed = !payLifeToVoid && !payTargetCore && state.players[pid].soulCore?.zone === "reserve" ? 1 : 0
-        const useFrom = from === "hand" ? FROM_HAND : tegamotoUseFrom(false, state.players[pid].tegamoto[handIndex] ?? "")
-        const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsed, useFrom)
+        const kourinId = from === "hand" ? (state.players[pid].hand[handIndex] ?? "") : (state.players[pid].tegamoto[handIndex] ?? "")
+        const useFrom = from === "hand" ? FROM_HAND : tegamotoUseFrom(false, kourinId)
+        const kourinUsage = kourinId !== "" && getCard(kourinId).type === "spirit" ? "spiritEffect" : "normal"
+        const kourinCoreNeed = !payLifeToVoid && !payTargetCore ? 1 : 0
+        const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsed, useFrom, kourinUsage, kourinCoreNeed)
         if (handTaxErr) return handTaxErr
-        payHandCardUseTax(state, pid, useFrom)
+        payHandCardUseTax(state, pid, useFrom, kourinUsage, reserveUsed)
     }
     const kourinCardId =
         from === "tegamoto"
@@ -421,7 +424,7 @@ export function doKourinByMode(
             targetInstanceId,
             mode,
             passFlash: state.isFlashTiming,
-        }, undefined, mode.from)
+        }, true, undefined, mode.from)
         if (res === "asked") return "pending"
         if (res === "negated") return "done"
     }

@@ -209,8 +209,8 @@ export interface UiState extends ChoiceFilterUi {
     paying: PayingState | null
     // 指定アタックモード：対象選択中のアタッカーと、選べる相手の条件
     directedAttack: { attackerInstanceId: string; filter: DirectAttackFilter } | null
-    // 2体同時アタック（BS49-X08）：1枚目を決めた後、一緒にアタックするもう1枚を選んでいる
-    coAttack: { attackerInstanceId: string; targetSpiritInstanceId?: string; candidateIds: string[] } | null
+    // 同時アタック（BS49-X08・BS50-X03）：1枚目を決めた後、一緒にアタックする2枚目以降を選んでいる
+    coAttack: { attackerInstanceId: string; coAttackerInstanceIds: string[]; targetSpiritInstanceId?: string; candidateIds: string[] } | null
     // 2体同時アタックを受けて、選んだブロッカーでどちらをブロックするかを選んでいる
     blockTarget: { blockerInstanceId: string; attackerIds: string[] } | null
     // 《継召》(kind:"exTrashReduction") と、召喚の追加コスト除外(kind:"summonExtraExclude"：CB06-041)で共用するトラッシュ除外カード選択モード
@@ -1011,7 +1011,12 @@ export function render(view: GameView, ui: UiState): void {
     // コアが足りていても支払いモードへ入る仕様（tryPlay）とセットで必要になる
     show("btn-confirm-pay", ui.paying !== null && ui.paying.step === undefined && payingRemaining(view, ui.paying) === 0)
     show("btn-attack-player", ui.coAttack !== null || (ui.directedAttack !== null && !ui.directedAttack.filter.onlyInstanceIds))
-    $("btn-attack-player").textContent = ui.coAttack !== null ? tr`1枚でアタック` : tr`プレイヤーへアタック`
+    $("btn-attack-player").textContent =
+        ui.coAttack !== null
+            ? ui.coAttack.coAttackerInstanceIds.length > 0
+                ? tr`これでアタック`
+                : tr`1枚でアタック`
+            : tr`プレイヤーへアタック`
     // カードから選ぶ欄は、何の効果か・何をするかを自分の中に出すので、案内の帯は重ねない
     const cardPick = myPendingChoice && !inPaySheet ? view.cardPick : undefined
     show("targeting-info", anyMode || (pendingChoiceActive && !cardPick))

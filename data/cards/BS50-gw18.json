@@ -1,0 +1,75 @@
+[
+  {
+    "cardId": "BS50-X03",
+    "name": "歴戦騎士ドルク・エヴィデンス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "天渡",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "自分のアタックステップで、相手が手札/手元のカードのフラッシュ効果を使用したとき、その効果発揮前に、手札にあるこのカードをオープンし、自分のカード名：「創界神アレス」1つを疲労させることで、ただちにその効果を無効にする。\nそうしたとき、このカードをコストを支払わずに召喚する。\nLv2『自分のアタックステップ』\n自分は、自分のカード名：「創界神アレス」のLv2【神域】で、3体同時にアタックできる。\nそうしたとき、相手は、その中の1体しかブロックできない。",
+    "effects": [
+      {
+        "id": "BS50-X03-e1",
+        "kind": "magicNegate",
+        "levels": null,
+        "phase": "attack",
+        "turn": "own",
+        "fromHand": {
+          "summonAfter": "free"
+        },
+        "handUseNegate": {
+          "zones": "handOrTegamoto",
+          "maxCardCost": null,
+          "flashOnly": true
+        },
+        "cost": {
+          "exhaustOwnGrandwalker": {
+            "name": "創界神アレス"
+          }
+        }
+      },
+      {
+        "id": "BS50-X03-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "coAttackCountOverride",
+          "grandwalkerName": "創界神アレス",
+          "max": 3
+        }
+      }
+    ]
+  }
+]

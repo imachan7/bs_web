@@ -508,12 +508,12 @@ export type OpponentBattlerAttackedCandidate = {
     occurrence: number
 }
 
-export function opponentBattlerAttackedCandidates(state: GameState, attackerPid: PlayerId, attacker: CardInstance, coAttacker?: CardInstance): OpponentBattlerAttackedCandidate[] {
+export function opponentBattlerAttackedCandidates(state: GameState, attackerPid: PlayerId, attacker: CardInstance, coAttackers: readonly CardInstance[] = []): OpponentBattlerAttackedCandidate[] {
     const pid = opponentOf(attackerPid)
     const player = state.players[pid]
     const candidates: OpponentBattlerAttackedCandidate[] = []
     const seen: Record<string, number> = {}
-    const targets = coAttacker ? [attacker, coAttacker] : [attacker]
+    const targets = [attacker, ...coAttackers]
     const scanZone = (zone: "hand" | "trash", cards: readonly string[]): void => {
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue

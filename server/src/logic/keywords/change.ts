@@ -457,6 +457,7 @@ export function runChangeUse(
                 passFlash: effect.timing === "flash" && input.passFlash !== undefined,
                 ...(outerEffectId !== undefined ? { outerEffectId } : {}),
             },
+            effect.timing === "flash",
             undefined,
             mode.from,
         )

@@ -5,7 +5,7 @@ import { nexusCostZone, nexusSourceCard, nexusUseFrom, type SetNexusSource } fro
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shared/rules/activation"
 import { attackingIds, battleSides, isAttacking } from "../../../shared/rules/battleSides"
-import { canCoAttackPair } from "../../../shared/rules/coAttack"
+import { canCoAttackGroup } from "../../../shared/rules/coAttack"
 import { instEffectsSuppressed } from "../../../shared/rules/level"
 import { grandwalkerSkillBlockedFor, grandwalkerTenshinBlockedFor, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { combatants, containsTenshinAction, findCombatant } from "../../../shared/rules/tenshin"
@@ -651,7 +651,9 @@ export function validateSummon(
     if (toll > 0) {
         if (reserveAfterDestroyForTax - reserveUsedForTax < toll || normalReserveOf(player) + preludeReturned.normal < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
-    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll, summonUseFrom)
+    const taxUsage = card.type === "spirit" && mode.kind !== "normal" ? "spiritEffect" : "normal"
+    const cardCoreNeed = Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain + toll)
+    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll, summonUseFrom, taxUsage, cardCoreNeed)
     if (handTaxErr) return handTaxErr
     return null
 }
@@ -697,7 +699,7 @@ export function validateResshinsokuSummon(state: GameState, pid: PlayerId, handI
     // 【烈神速】は召喚するカードの効果なので、黒き聖杯の上限が掛かる（Q22409。アルティメットも対象）
     if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: card.type, srcColors: card.colors }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
     if (!canPayFreeSummonSurcharge(state, pid, card, 0, false, false, undefined, card.colors, undefined)) return "相手の効果による召喚の追加コストを払えません"
-    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND)
+    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal", 0)
     if (handTaxErr) return handTaxErr
     return summonDenial(state, { pid, cardId, from: "hand", cause: "normal", flash: true })
 }
@@ -788,7 +790,7 @@ export function validateSetNexus(
     const useFrom = nexusUseFrom(source, cardId)
     if (useFrom !== undefined) {
         const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField), useFrom)
+        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField), useFrom, "normal", costNeed + maintain)
         if (handTaxErr) return handTaxErr
     }
     return null
@@ -1337,8 +1339,8 @@ export function validateAttack(
     allowRested = false,
     // 持ち主自身への強制アタック（FW1-17・BS48-X10）：自分のターン判定・疲労判定・先頭アタック順だけを飛ばし、他のアタック不可条件は通常どおり見る
     attackOwnSide = false,
-    // 2体同時アタック（BS49-X08）の2体目
-    coAttackerInstanceId?: string,
+    // 同時アタック（BS49-X08・BS50-X03）の2体目以降
+    coAttackerInstanceIds?: string[],
 ): string | null {
     if (!attackOwnSide && state.turnPlayer !== pid) return "自分のターンではありません"
     if (state.phase !== "attack") return "アタックステップではありません"
@@ -1346,12 +1348,16 @@ export function validateAttack(
     if (state.battle) return "バトルの解決中です"
     const inst = findCombatant(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
-    let coInst: CardInstance | undefined
-    if (coAttackerInstanceId !== undefined) {
+    const coIds = coAttackerInstanceIds?.filter((id) => id !== "") ?? []
+    const coInsts: CardInstance[] = []
+    if (coIds.length > 0) {
         if (attackOwnSide) return "この効果では同時アタックできません"
-        coInst = findCombatant(state.players[pid], coAttackerInstanceId)
-        if (!coInst) return "同時アタックする2体目のスピリットが見つかりません"
-        const coErr = canCoAttackPair(state, pid, inst, coInst)
+        for (const coId of coIds) {
+            const co = findCombatant(state.players[pid], coId)
+            if (!co) return "同時アタックするスピリットが見つかりません"
+            coInsts.push(co)
+        }
+        const coErr = canCoAttackGroup(state, pid, inst, coInsts)
         if (coErr) return coErr
     }
     if (!allowRested && !attackOwnSide && inst.isRested) return "疲労しているためアタックできません"
@@ -1359,7 +1365,7 @@ export function validateAttack(
     if (currentLevel(inst).level < 1) return "レベル1未満のためアタックできません"
     const first = ignoreAttackOrder || attackOwnSide
         ? undefined
-        : battlers(state.players[pid]).find((s) => s.instanceId !== instanceId && s.instanceId !== coAttackerInstanceId && mustAttackFirst(state, s) && mustAttackNow(state, pid, s))
+        : battlers(state.players[pid]).find((s) => s.instanceId !== instanceId && !coIds.includes(s.instanceId) && mustAttackFirst(state, s) && mustAttackNow(state, pid, s))
     if (first) return `${getCard(first.cardId).name}がこのステップの最初にアタックしなければなりません`
     if (instSingleCoreCantAct(state, pid, inst)) {
         return "コア1個しか置いていないスピリットはアタックできません"
@@ -1383,17 +1389,17 @@ export function validateAttack(
         return "自分のフィールドのスピリットが少ないためアタックできません"
     }
     // F31-9：手札破棄が要るアタックは、破棄できる手札が足りなければ宣言できない（破棄自体は doAttack）
-    const handDiscard = attackHandDiscardRequirement(state, pid, inst, coInst)
+    const handDiscard = attackHandDiscardRequirement(state, pid, inst, coInsts)
     if (handDiscard.eligibleHandIndices.length < handDiscard.count) {
         return "手札を破棄できないためアタックできません"
     }
     // アタックにはリザーブのコア1個の支払いが要る。リザーブが空ならアタック不可（支払い自体は GameEngine.doAttack が自動で行う）
-    const toll = attackTollTotal(state, pid, inst, coInst)
-    const payToll = attackPayTollCount(state, pid, inst, coInst)
+    const toll = attackTollTotal(state, pid, inst, coInsts)
+    const payToll = attackPayTollCount(state, pid, inst, coInsts)
     if (toll > 0 && reservePayableToTrash(state, pid) < toll - payToll) {
         return `リザーブのコアが${String(toll - payToll)}個ないためアタックできません`
     }
-    const selfErr = validateAttackSelfCoreToll(state, pid, inst, coInst)
+    const selfErr = validateAttackSelfCoreToll(state, pid, inst, coInsts)
     if (selfErr) return selfErr
     // attackPayToll（26RSD06-011）はフィールドのコアも含めて払える（2026-10-11 ユーザー確認）。
     // paySources 省略時はリザーブだけで払う（AI・旧クライアント）
@@ -1407,7 +1413,7 @@ export function validateAttack(
             if (fromSelf && inst.cores - fromSelf.count < instMinLevelCores(inst)) {
                 return "アタックするスピリットの維持コアを支払いに使うことはできません"
             }
-            if (coInst) {
+            for (const coInst of coInsts) {
                 const fromCo = paySources.find((s) => s.instanceId === coInst.instanceId)
                 if (fromCo && coInst.cores - fromCo.count < instMinLevelCores(coInst)) {
                     return "アタックするスピリットの維持コアを支払いに使うことはできません"

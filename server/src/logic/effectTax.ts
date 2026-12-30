@@ -2,17 +2,19 @@
 // 効果の解決の直前だけに関門を置く。払う・払わないを選ぶのは課された側（使用者・発動者）
 import { instIsKourin } from "../../../shared/rules/kourin"
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
+import { costPayPlan } from "../../../shared/rules/coreGate"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { FROM_HAND, handCardUseTax, type UseFrom } from "../../../shared/rules/handCardTax"
+import { FROM_HAND, handCardUseTax, zoneSpiritEffectTaxFor, type HandCardTaxUsage, type UseFrom } from "../../../shared/rules/handCardTax"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectSources, isAttacking, timedPlayerRules } from "../../../shared/rules"
 import { checkAuraCondition } from "../../../shared/rules/bp"
 import { handImmuneFor } from "../../../shared/rules/handImmunity"
 import { hostsForWhileCombined } from "../../../shared/rules/imajin"
-import type { CardType, Color, EffectAction, GameState, PlayerId } from "../type"
-import { currentLevel, getCard, log, opponentOf } from "./GameState"
+import type { CardType, Color, EffectAction, GameState, PaySource, PlayerId } from "../type"
+import { currentLevel, findBattler, findNexus, getCard, log, opponentOf } from "./GameState"
 import { canPayResolve } from "./actions/pay"
+import { payAutoPlan } from "./payCost"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { normalReserveOf, payCoresToTrash } from "./soulCore"
 
@@ -22,13 +24,26 @@ type Tax = {
     sourceColors?: Color[]
     sourceType?: CardType
     blocksUse?: true
+    isCostPay?: true
 }
 type TaxOn = "magic" | "burst" | "deckMill" | "accel"
 // from：マジック・【アクセル】を使うカードの場所。手札・手元（表向き・裏向き）以外（トラッシュ等）は undefined（今までどおり手札税は掛からない）
-export type EffectTaxOpts = { from?: UseFrom | undefined }
+export type EffectTaxOpts = { from?: UseFrom | undefined; cardType?: CardType | undefined }
 
 function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTaxOpts): Tax[] {
     const costs: Tax[] = []
+    // G50-22（BS50-072）：スピリットカードのバースト／手札・手元の【アクセル】に対する2コスト支払い（プレイヤー対象・重複しない）
+    if (opts?.cardType === "spirit" && (on === "burst" || (on === "accel" && opts.from !== undefined))) {
+        const zoneTax = zoneSpiritEffectTaxFor(state, payer)
+        if (zoneTax.cost > 0) {
+            costs.push({
+                cost: { type: "removeCores", side: "own", from: ["field", "reserve"], to: "trash", target: "spread", count: zoneTax.cost },
+                source: zoneTax.sources[0] ?? "効果",
+                ...(on === "accel" ? { blocksUse: true as const } : {}),
+                isCostPay: true,
+            })
+        }
+    }
     for (const r of timedPlayerRules(state, payer)) {
         if (r.type !== "effectTaxForPid") continue
         if (r.on !== on && !(r.on === "magicOrAccel" && (on === "magic" || on === "accel"))) continue
@@ -109,7 +124,10 @@ function bindTaxedCost(cost: EffectAction, printedCost: number, taxSource?: { co
 }
 
 // 確認文の「〜しなければ」「〜しますか」にあたる語句。cost の書き方ごとに足す（知らない形は汎用の言い方）
-function describeTaxCost(cost: EffectAction, printed: number): { phrase: string; verb: { prompt: string; accept: string } } {
+function describeTaxCost(cost: EffectAction, printed: number, isCostPay?: true): { phrase: string; verb: { prompt: string; accept: string } } {
+    if (isCostPay === true && cost.type === "removeCores" && typeof cost.count === "number") {
+        return { phrase: `${cost.count}コストを支払わ`, verb: { prompt: "支払い", accept: "支払う" } }
+    }
     if (cost.type === "moveCards" && cost.from === "hand" && cost.dest === "trash" && typeof cost.count === "number") {
         const min = cost.pick?.atLeastTaxedCost ? `コスト${printed}以上の` : ""
         return { phrase: `手札の${min}カード${cost.count}枚を破棄し`, verb: { prompt: "破棄し", accept: "破棄する" } }
@@ -156,7 +174,7 @@ export function accelUseTaxDenial(state: GameState, pid: PlayerId, from: UseFrom
 export function blocksUseReserveTaxCount(state: GameState, pid: PlayerId, on: "magic" | "accel", from: UseFrom | undefined): number {
     let total = 0
     for (const t of taxCosts(state, pid, on, { from })) {
-        if (!t.blocksUse) continue
+        if (!t.blocksUse || t.isCostPay === true) continue
         if (
             t.cost.type === "removeCores" &&
             t.cost.from?.length === 1 &&
@@ -199,13 +217,13 @@ export function reserveTaxPayDenial(
 // tax：外側の発動確認（markPays）では確認済みにならない。確認済みのバースト発動でも払うかは別に聞くため。
 // blocksUse な税は使用宣言の時点で支払いが必須なので confirmed: true を付けて任意に断れないようにする
 export function withEffectTax(state: GameState, payer: PlayerId, on: TaxOn, cardId: string, action: EffectAction, opts?: EffectTaxOpts): EffectAction {
-    const taxes = taxCosts(state, payer, on, opts)
+    const card = getCard(cardId)
+    const taxes = taxCosts(state, payer, on, { ...opts, cardType: card.type })
     if (on === "burst") state.burstTaxUnpaid = action.type === "noop" ? 0 : taxes.length
     if (action.type === "noop") return action
-    const card = getCard(cardId)
     let wrapped = action
-    for (const { cost, source, sourceColors, sourceType, blocksUse } of taxes.reverse()) {
-        const { phrase, verb } = describeTaxCost(cost, card.cost)
+    for (const { cost, source, sourceColors, sourceType, blocksUse, isCostPay } of taxes.reverse()) {
+        const { phrase, verb } = describeTaxCost(cost, card.cost, isCostPay)
         const taxSource = sourceColors !== undefined && sourceType !== undefined ? { colors: sourceColors, type: sourceType } : undefined
         wrapped = {
             type: "pay",
@@ -234,15 +252,62 @@ export function withDeckMillTax(state: GameState, payer: PlayerId, deckOwnerName
 
 export const hasDeckMillTax = (state: GameState, payer: PlayerId): boolean => taxCosts(state, payer, "deckMill").length > 0
 
-// 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）をリザーブからトラッシュへ支払う。
-// マジックと【アクセル】は withEffectTax 経由で支払うため、それ以外（召喚・配置・チェンジ・煌臨・手札効果・入れ替え・手札バースト）が呼ぶ
-export function payHandCardUseTax(state: GameState, pid: PlayerId, from: UseFrom): void {
-    const { total, sources } = handCardUseTax(state, pid, from)
-    if (total <= 0) return
+// G50-22（BS50-072）：手札・手元のスピリットカードの効果発揮に対するコスト支払い（フィールドのコアからも払える）。
+// reserveKeep・paySources はカード自身の使用コスト・維持コアに使う分。支払い元を決める間だけ除いて、同じコアを二重に使わせない
+export function payZoneSpiritEffectTax(state: GameState, pid: PlayerId, cost: number, sources: string[], reserveKeep = 0, paySources?: PaySource[]): void {
+    if (cost <= 0) return
     const player = state.players[pid]
-    const paid = Math.min(reservePayableToTrash(state, pid), total)
-    if (paid <= 0) return
-    payCoresToTrash(player, paid)
-    log(state, `${player.name}は${sources.join("・")}の効果により、リザーブのコア${paid}個をトラッシュに置いた。`)
+    const held = structuredClone(player)
+    const normalKeep = Math.min(normalReserveOf(player), reserveKeep)
+    const soulKeep = reserveKeep > normalKeep && player.soulCore?.zone === "reserve"
+    held.reserve -= normalKeep + (soulKeep ? 1 : 0)
+    if (soulKeep) held.soulCore = null
+    for (const src of paySources ?? []) {
+        const inst = findBattler(held, src.instanceId) ?? findNexus(held, src.instanceId)
+        if (inst) inst.cores = Math.max(0, inst.cores - src.count)
+    }
+    const heldState = { ...state, players: { ...state.players, [pid]: held } }
+    const plan = costPayPlan(heldState, pid, cost, undefined, false) ?? costPayPlan(state, pid, cost, undefined, false)
+    if (plan === null) return
+    payAutoPlan(state, pid, cost, 0, plan)
+    log(state, `${player.name}は${sources.join("・")}の効果により、${cost}コストを支払った。`)
 }
+
+// 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）および
+// 期間つきスピリットカード効果税（zoneSpiritEffectTax。BS50-072）を支払う。
+// マジックと【アクセル】は withEffectTax 経由で支払うため、それ以外（召喚・配置・チェンジ・煌臨・手札効果・入れ替え・手札バースト）が呼ぶ
+export function payHandCardUseTax(state: GameState, pid: PlayerId, from: UseFrom, usage: HandCardTaxUsage, reserveKeep = 0, paySources?: PaySource[]): void {
+    const { total, costTotal, sources, costSources } = handCardUseTax(state, pid, from, usage)
+    if (total > 0) {
+        const player = state.players[pid]
+        const paid = Math.min(reservePayableToTrash(state, pid), total)
+        if (paid > 0) {
+            payCoresToTrash(player, paid)
+            log(state, `${player.name}は${sources.join("・")}の効果により、リザーブのコア${paid}個をトラッシュに置いた。`)
+        }
+    }
+    if (costTotal > 0) {
+        payZoneSpiritEffectTax(state, pid, costTotal, costSources, reserveKeep, paySources)
+    }
+}
+
+// G50-22（BS50-072：Q7971・Q7972）：期間つきスピリットカード効果税をプレイヤー対象で登録する
+export function registerZoneSpiritEffectTax(
+    state: GameState,
+    owner: PlayerId,
+    opp: PlayerId,
+    sourceName: string,
+    action: Extract<EffectAction, { type: "timedEffect" }>,
+    record: (entry: { content: Extract<EffectAction, { type: "timedEffect" }>["content"]; target: { kind: "player"; pid: PlayerId }; until: Extract<EffectAction, { type: "timedEffect" }>["duration"]; ownerPid: PlayerId }) => void,
+): void {
+    const content = action.content.filter((c) => c.type === "zoneSpiritEffectTax")
+    if (content.length === 0) return
+    const pids: PlayerId[] = action.side === "both" ? ["p1", "p2"] : [action.side === "own" ? owner : opp]
+    for (const pid of pids) {
+        record({ content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner })
+    }
+    const cost = content[0]!.type === "zoneSpiritEffectTax" ? content[0]!.cost : 0
+    log(state, `${sourceName}：このターンの間、${pids.map((p) => state.players[p].name).join("と")}が手札/手元/バーストのスピリットカードの効果を発揮するとき、${cost}コスト支払わなければ発揮できない。`)
+}
+
 

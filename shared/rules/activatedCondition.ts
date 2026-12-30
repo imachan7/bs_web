@@ -95,7 +95,7 @@ export function activatedConditionDenial(
         if (!board.battle || board.turnPlayer !== pid) return "自分のスピリットのアタック中しか発動できません"
         const attackers = [
             findCombatant(board.players[pid], board.battle.attackerInstanceId),
-            ...(board.battle.coAttackerInstanceId ? [findCombatant(board.players[pid], board.battle.coAttackerInstanceId)] : []),
+            ...(board.battle.coAttackerInstanceIds ?? []).map((id) => findCombatant(board.players[pid], id)),
         ].filter((s): s is CardInstance => s !== undefined)
         return attackers.some((attacker) => matchesTarget(board, pid, attacker, cond.ownAttackerMatches, host.instanceId))
             ? null

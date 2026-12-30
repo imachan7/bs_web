@@ -1,6 +1,7 @@
 // 手札から使う効果（kind:"handActivated"・【アクセル】等）。
 // マジックの使用ではないので「マジックを使用したとき」系の誘発は出さず、【氷壁】の対象にもならない（Q999）。
 import { FROM_HAND, tegamotoUseFrom } from "../../../shared/rules/handCardTax"
+import { handAbilityEffectiveCost } from "../../../shared/cost"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { KEYWORD_REGISTRY } from "../../../shared/keywords"
 import { noteCoverage } from "../../../shared/coverage"
@@ -63,7 +64,7 @@ export function doUseHandAbility(
     if ("discardSelf" in effect.cost) {
         // 手札から自身を破棄して発揮する効果も手札の使用（Q7866）。効果発揮前に割り込む
         if (zone === "hand") {
-            const res = tryOfferHandUseNegate(state, pid, cardId, { kind: "handDiscardSelf", effectId: effect.id, handIndex, passFlash: effect.timing === "flash" }, handIndex)
+            const res = tryOfferHandUseNegate(state, pid, cardId, { kind: "handDiscardSelf", effectId: effect.id, handIndex, passFlash: effect.timing === "flash" }, effect.timing === "flash", handIndex)
             if (res === "asked" || res === "negated") return null
         }
         executeHandDiscardSelf(state, pid, cardId, effect, handIndex, effect.timing === "flash" ? passFlash : undefined)
@@ -71,7 +72,7 @@ export function doUseHandAbility(
     }
 
     if ("present" in effect.cost) {
-        if (zone === "hand") payHandCardUseTax(state, pid, FROM_HAND)
+        if (zone === "hand") payHandCardUseTax(state, pid, FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal")
         if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
         const kw = effect.keyword !== undefined ? `【${KEYWORD_REGISTRY[effect.keyword].label}】` : "効果"
         log(state, `${player.name}は手札の${card.name}を提示し、${kw}を発揮した。`)
@@ -85,7 +86,9 @@ export function doUseHandAbility(
 
     if ("pay" in effect.cost) {
         if (effect.action.type === "change") {
-            if (zone !== "trash") payHandCardUseTax(state, pid, zone === "hand" ? FROM_HAND : tegamotoUseFrom(false, cardId))
+            const changeCost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone, "change")
+            const fieldPaid = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
+            if (zone !== "trash") payHandCardUseTax(state, pid, zone === "hand" ? FROM_HAND : tegamotoUseFrom(false, cardId), card.type === "spirit" ? "spiritEffect" : "normal", Math.max(0, changeCost - fieldPaid), paySources)
             if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
             runChangeUse(
                 state,
@@ -122,7 +125,7 @@ export function executeHandDiscardSelf(
     const card = getCard(cardId)
     const idx = player.hand[handIndex] === cardId ? handIndex : player.hand.indexOf(cardId)
     if (idx < 0) return
-    payHandCardUseTax(state, pid, FROM_HAND)
+    payHandCardUseTax(state, pid, FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal")
     if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
     player.hand.splice(idx, 1)
     player.trashCards.push(cardId)
