@@ -4,12 +4,15 @@
 // 位置を書き換えるのは soulCore.ts の moveSoulCore だけ。個体へ置いたときは
 // soulCorePlaced の出来事（部品 G）とコア増加の誘発を通し、個体から取ったときは
 // コア減少の誘発と、維持コアを下回ったときの消滅を通す。
-import type { ActionRegistry, ActionHandler } from "./types"
+import type { ActionCtx, ActionRegistry, ActionHandler } from "./types"
 import type { CardInstance, EffectAction, GameState, PlayerId, PlayerState, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findBattler, findNexus, getCard, log } from "../GameState"
 import { recordTargets } from "../record"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import { fieldCandidates, matchesTarget } from "../../../../shared/rules"
+import { fieldCandidates, matchesTarget, removableCoresAt } from "../../../../shared/rules"
+import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
+import { coreRemovalCapacity } from "../coreGate"
+import { canTakeCoresFrom, removeCoresToTrash } from "../coreRemoval"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { requestChoice, requestUpToChoice } from "../targeting"
@@ -79,7 +82,59 @@ export function moveSoulCoreDestinationCandidates(
         .filter((inst) => !(soul.zone === "instance" && soul.instanceId === inst.instanceId))
 }
 
+// 相手の[ソウルコア]を相手のトラッシュへ。守り・耐性は通常のコア除去と同じ判定を通し、取れなければ何もしない。
+// 創界神ネクサスのコアは「フィールドのコア」に数えない
+function trashOpponentSoulCore(ctx: ActionCtx, action: Extract<EffectAction, { type: "moveSoulCore"; side: "opponent" }>): void {
+    const { state, owner, opp, sourceName, srcType } = ctx
+    const player = state.players[opp]
+    const soul = player.soulCore
+    if (!moveSoulCoreAllowed(soul, action.from, action.to, undefined)) {
+        log(state, `${sourceName}：移せる相手の[ソウルコア]がなかった。`)
+        return
+    }
+    const blocked = (): void => log(state, `${sourceName}：相手の[ソウルコア]をトラッシュに置けなかった。`)
+    if (soulCoreToTrashBlocked(state, opp)) return blocked()
+    const cause = {
+        by: "effect" as const,
+        effectPid: owner,
+        ...(srcType !== undefined ? { effectType: srcType } : {}),
+        ...(ctx.srcInstanceId !== undefined ? { effectInstanceId: ctx.srcInstanceId } : {}),
+    }
+    const move = (): void => {
+        if (moveSoulCoreWithTrigger(state, opp, { zone: "trash" }, cause)) ctx.notifySoulCoreTrashed?.(opp)
+        log(state, `${sourceName}：相手の[ソウルコア]をトラッシュに置いた。`)
+    }
+    if (soul!.zone !== "instance") {
+        if (removableCoresAt(state, opp, { kind: "reserve" }, "trash") < 1) return blocked()
+        return move()
+    }
+    const holderId = soul!.instanceId
+    const attempt = { ownerPid: opp, amount: 1, cause: "effect" as const, actorPid: owner, sourceType: srcType }
+    const battler = findBattler(player, holderId)
+    if (battler) {
+        if (coreRemovalAllowed(state, { ...attempt, target: battler, soulMode: "soulOnly" }, state.currentEffectSource) < 1) return blocked()
+        removeCoresToTrash(
+            state, opp, battler, 1,
+            { kind: "effect", actorPid: owner, sourceType: srcType, sourceColors: ctx.srcColors, sourceInstanceId: ctx.srcInstanceId, sourceCardId: ctx.sourceCardId, extraSourceTypes: state.currentEffectSource?.extraSourceTypes, scope: "area" },
+            true, undefined, undefined, undefined, ctx.notifySoulCoreTrashed,
+        )
+        return
+    }
+    const nexus = player.field.nexuses.find((n) => n.instanceId === holderId)
+    if (!nexus) return blocked()
+    if (
+        hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst) ||
+        !canTakeCoresFrom(state, opp, nexus, owner, ctx.srcColors, srcType) ||
+        !coreRemovalCapacity(state, { ...attempt, target: nexus }).soul
+    ) {
+        return blocked()
+    }
+    move()
+    checkNexusDeplete(state, opp, nexus, owner)
+}
+
 const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
+    if (action.side === "opponent") return trashOpponentSoulCore(ctx, action)
     const { state, owner, self, sourceName, targetInstanceId, chosenOption } = ctx
     // 置かれた原因（部品 G）。pay の cost（起導・連刃等）も含め効果による移動として出来事を出す
     const cause = {

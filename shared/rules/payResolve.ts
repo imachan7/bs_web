@@ -1210,6 +1210,7 @@ export function canPayResolveShared(
             return action.options.length > 0 && action.options.some((o) => canPayResolveShared(board, owner, self, o.cost, srcColors, srcType, ctx))
         case "moveSoulCore": {
             const player = board.players[owner]
+            if (action.side === "opponent") return moveSoulCoreAllowedShared(board.players[owner === "p1" ? "p2" : "p1"].soulCore, action.from, action.to, undefined)
             if (!moveSoulCoreAllowedShared(player.soulCore, action.from, action.to, self?.instanceId)) return false
             if (action.to === "trash" && soulCoreToTrashBlocked(board, owner)) return false
             if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLifeShared(board, owner, 1, self))) return false

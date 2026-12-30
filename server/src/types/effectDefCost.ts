@@ -378,6 +378,8 @@ export type EffectDefCost =
           includeTenshin?: true // 【転神】で指定されたコアの数にも効かせる（省略時は【神技】のみ。WSB-13・BS49-086）
           delta: number // 増減値（例: -1, +3。必須）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // ステップ限定（省略時は限定なし）
+          hostOnly?: true // 発生源のブレイヴの合体先の創界神ネクサスだけ。condition の self はその合体先を指す（side:"own" のみ）
+          min?: number // この効果で下げられる下限（side:"own" のみ。もとから下回る数は上げない）
       }
     | {
           id: string

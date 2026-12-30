@@ -443,6 +443,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     moveSoulCore: (state, owner, self, action) => {
         if (action.type !== "moveSoulCore") return false
+        if (action.side === "opponent") return moveSoulCoreAllowed(state.players[opponentOf(owner)].soulCore, action.from, action.to, undefined)
         const player = state.players[owner]
         if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId)) return false
         if (action.to === "trash" && soulCoreToTrashBlocked(state, owner)) return false
