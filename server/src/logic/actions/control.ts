@@ -1859,7 +1859,7 @@ const handlers = {
         }, leftField ? [inst] : undefined, keywordActivatedHandItems(ctx.state, ctx.owner, action.keyword))
     },
     remainOnFieldSelf: remainOnFieldSelfHandler,
-    reviveFinishInternal: (ctx, action) => finishReviveAfterSummon(ctx.state, ctx.owner, action),
+    reviveFinishInternal: (ctx, action) => finishReviveAfterSummon(ctx.state, ctx.owner, action, (cond) => ifCondMet(ctx, cond)),
     reviveDestroyedByHandSummonInternal: (ctx, action) => {
         const inst = findInstanceAnywhere(ctx.state, action.targetInstanceId)
         if (!inst || !isTrashWaiting(inst)) return

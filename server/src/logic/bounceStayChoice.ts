@@ -513,14 +513,16 @@ export function applyBounceStayChoice(
         }
         if (effect.cost?.action !== undefined) {
             const hadFlush = state.resumeStack.some((f) => f.kind === "bounceRedirectFlush")
-            queueBounceStayFlush(state, info.order, info.declined)
+            // コストを払っても条件で残れないことがある（actionStaysIf）ので、払った組は聞き直さない
+            const paid = effect.cost.actionStaysIf === undefined ? info.declined : [...info.declined, key]
+            queueBounceStayFlush(state, info.order, paid)
             startRevivePayAction(state, info.pid, inst, source, effect, "bounce")
             if (state.pendingChoice) return null
             if (!hadFlush) {
                 const idx = state.resumeStack.findIndex((f) => f.kind === "bounceRedirectFlush")
                 if (idx >= 0) state.resumeStack.splice(idx, 1)
             }
-            flush(state, info.order, info.declined)
+            flush(state, info.order, paid)
             return null
         }
         if (effect.cost?.kourinStack !== undefined) {
