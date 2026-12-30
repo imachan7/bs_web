@@ -11,6 +11,7 @@ import {
     runTurnStart,
     spiritHasFamily,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { isBurstSetImmune } from "../../shared/rules/level"
 import { cardHasFamily } from "../../shared/rules/keywordState"
@@ -79,7 +80,7 @@ function game(seed: string, interactive = false): GameState {
 
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, soul = false): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     if (soul) {
         inst.soulCoreOn = true
         s.players[pid].soulCore = { zone: "instance", instanceId: inst.instanceId }
@@ -90,7 +91,7 @@ function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, soul 
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -657,7 +658,7 @@ console.log("=== 9. BS50-073 セレスタイト・ゴレム（e1/e2/e3） ===")
     const cel = putSpirit(s3, "p1", CELESTITE, 3) // Lv2
     putSpirit(s3, "p2", ULT_COST4, 1) // コスト4アルティメット
     handleAction(s3, "p1", { type: "attack", instanceId: cel.instanceId })
-    assert(s3.players.p2.field.spirits.length === 0, "e3成立: コスト7以下の相手アルティメットを破壊")
+    assert(s3.players.p2.field.ultimates.length === 0, "e3成立: コスト7以下の相手アルティメットを破壊")
 
     // e3不成立（コスト8のみ）
     const s3hi = game("bs50-073-e3-cost8")

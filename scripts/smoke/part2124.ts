@@ -12,6 +12,7 @@ import {
     runTurnStart,
     spiritHasFamily,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { attachBrave } from "../../server/src/logic/brave"
@@ -101,14 +102,14 @@ try {
 
     function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
         const inst = createInstance(cardId, s.turn, cores)
-        s.players[pid].field.spirits.push(inst)
+        s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
         refreshLevelAsOverrides(s)
         return inst
     }
 
     function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0): ReturnType<typeof createInstance> {
         const inst = createInstance(cardId, s.turn, cores)
-        s.players[pid].field.nexuses.push(inst)
+        s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
         refreshLevelAsOverrides(s)
         return inst
     }
@@ -122,7 +123,7 @@ try {
 
     function tryBlock(s: GameState, atkId: string, blkId: string): boolean {
         s.battle = null
-        const atk = s.players.p1.field.spirits.find((i) => i.instanceId === atkId)!
+        const atk = [...s.players.p1.field.spirits, ...s.players.p1.field.ultimates].find((i) => i.instanceId === atkId)!
         atk.isRested = false
         handleAction(s, "p1", { type: "attack", instanceId: atkId })
         handleAction(s, "p2", { type: "pass" })
@@ -196,7 +197,7 @@ try {
         assert(effectiveBp(s2, "p2", oppUlt) === 0, "050-2: 相手アルティメットがBP0")
         toAttack(s2, "p1")
         handleAction(s2, "p1", { type: "attack", instanceId: shiro2.instanceId })
-        assert(s2.players.p2.field.spirits.length === 0 && s2.players.p2.deck[s2.players.p2.deck.length - 1] === ULT_FREIA, "050-2: BP0の相手アルティメットがデッキ下に戻る")
+        assert(s2.players.p2.field.ultimates.length === 0 && s2.players.p2.deck[s2.players.p2.deck.length - 1] === ULT_FREIA, "050-2: BP0の相手アルティメットがデッキ下に戻る")
 
         // 2c. Lv1アタック時・BP>0相手のみ → 戻らない
         const s3 = game("050-c")
@@ -377,7 +378,7 @@ try {
         s2.players.p1.deck = [SEFER, VANILLA] // トップがコスト2
         toAttack(s2, "p1")
         handleAction(s2, "p1", { type: "attack", instanceId: segu.instanceId })
-        assert(s2.players.p2.field.spirits.length === 0 && s2.players.p2.deck[s2.players.p2.deck.length - 1] === ULT_FREIA, "057-2a: コスト2オープンで相手アルティメットをデッキ下へ")
+        assert(s2.players.p2.field.ultimates.length === 0 && s2.players.p2.deck[s2.players.p2.deck.length - 1] === ULT_FREIA, "057-2a: コスト2オープンで相手アルティメットをデッキ下へ")
         assert(s2.players.p1.hand.includes(SEFER), "057-2a: オープンしたカードを手札に加えた")
 
         // 5c. Lv2アタック時：トップがコスト1 → バウンスせず手札に加えるだけ
@@ -387,7 +388,7 @@ try {
         s3.players.p1.deck = [VANILLA, VANILLA] // コスト1
         toAttack(s3, "p1")
         handleAction(s3, "p1", { type: "attack", instanceId: segu3.instanceId })
-        assert(s3.players.p2.field.spirits.length === 1, "057-2a: コスト1ではバウンスされない")
+        assert(s3.players.p2.field.ultimates.length === 1, "057-2a: コスト1ではバウンスされない")
         assert(s3.players.p1.hand.includes(VANILLA), "057-2a: コスト1でも手札には加える")
 
         // 5d. Lv2ブロック時：トップがコスト4 → 相手スピリットをデッキ下へ＋手札に加える
@@ -402,7 +403,7 @@ try {
         handleAction(s4, "p1", { type: "pass" })
         handleAction(s4, "p2", { type: "block", instanceId: p2Segu.instanceId })
         assert(s4.players.p2.hand.includes(SHIROTSUME), "057-2b: ブロック時にオープンしたカードを手札に加えた")
-        assert(!s4.players.p1.field.spirits.some((i) => i.cardId === ULT_FREIA), "057-2b: ブロック時にアタッカー以外の相手アルティメットもデッキ下に戻せる")
+        assert(s4.players.p1.deck.at(-1) === ULT_FREIA && s4.players.p1.field.ultimates.length === 0, "057-2b: ブロック時にアタッカー以外の相手アルティメットもデッキ下に戻せる")
     }
 
     console.log("=== 6. BS48-070 エジットの天使長ソプディエル：召喚条件・効果離脱耐性・合体中Lv4アンブロ ===")
@@ -421,12 +422,12 @@ try {
         sop.isRested = false
         const lifeBefore = s2.players.p1.life
         destroySpirit(s2, "p1", sop.instanceId, "destroy", { sourcePid: "p2", sourceType: "magic" })
-        assert(s2.players.p1.field.spirits.some((i) => i.instanceId === sop.instanceId), "070-1: 相手の効果破壊で場に残る")
+        assert(s2.players.p1.field.ultimates.some((i) => i.instanceId === sop.instanceId), "070-1: 相手の効果破壊で場に残る")
         assert(!sop.isRested && sop.cores === 2 && s2.players.p1.life === lifeBefore - 1, "070-1: 回復状態のままライフ1個が自身に乗る")
 
         // バトル破壊では残らない
         destroySpirit(s2, "p1", sop.instanceId, "destroy", { sourcePid: "p2", battle: { attackerColors: ["red"] } })
-        assert(!s2.players.p1.field.spirits.some((i) => i.instanceId === sop.instanceId), "070-1: バトル破壊では残らない")
+        assert(!s2.players.p1.field.ultimates.some((i) => i.instanceId === sop.instanceId), "070-1: バトル破壊では残らない")
 
         // 6c. 【合体中】Lv4アタック時：ライフ1個を自身に置いてアンブロ（非合体では不可）
         const s3 = game("070-c")

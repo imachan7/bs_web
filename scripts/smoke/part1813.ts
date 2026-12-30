@@ -1,5 +1,6 @@
 // smoke パート1813（相手視点の pendingChoice allowlist 検査・全カード火入れ漏れ検査 1/2）
 import { assert, createGame, createInstance, handleAction } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import { pushResumeFrames, resumeTriggerBatch, suspend, viewFor } from "../../server/src/logic/GameState"
 import { parseShard } from "./fireAll"
 import { runLeakCheck } from "./leakCheck"
@@ -58,7 +59,7 @@ const deck = { "BS01-001": 40 }
 {
     const s = createGame("p1813-public-source", { p1: "アキラ", p2: "ユウキ" }, { p1: deck, p2: deck })
     const sp = createInstance("BS01-001", 1, 1)
-    s.players.p2.field.spirits.push(sp)
+    s.players.p2.field[fieldZoneOf(sp.cardId)].push(sp)
     suspend(s, {
         pid: "p2",
         kind: "target",
@@ -81,7 +82,7 @@ const deck = { "BS01-001": 40 }
 {
     const s = createGame("p1813-trigger-order", { p1: "アキラ", p2: "ユウキ" }, { p1: deck, p2: deck })
     const sp = createInstance("BS01-001", 1, 1)
-    s.players.p1.field.spirits.push(sp)
+    s.players.p1.field[fieldZoneOf(sp.cardId)].push(sp)
     s.players.p2.hand = ["BSC18-026"]
     const batch = {
         kind: "triggerBatch" as const,

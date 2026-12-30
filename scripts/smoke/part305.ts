@@ -21,6 +21,7 @@ import {
     timedHas,
     answerPayConfirm,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState } from "./helpers"
 import { destroyTargetsBatch } from "../../server/src/logic/removal"
 import { millDeck } from "../../server/src/logic/EffectModules"
@@ -83,7 +84,7 @@ console.log("=== 器AT：BS13-057（合体スピリットの破壊時、ブレ�
     brave.braveCombined = true
     brave.isRested = true // 合体前の状態を残しても、復帰後は「回復状態」を強制されることを確認する
     host.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
-    s.players.p1.field.spirits.push(host)
+    s.players.p1.field[fieldZoneOf(host.cardId)].push(host)
     s.players.p1.field.combinedBraves.push(brave)
     refreshLevelAsOverrides(s)
     destroyTargetsBatch(s, "p2", [{ pid: "p1", instanceId: host.instanceId }])
@@ -139,7 +140,7 @@ console.log("=== BS13-034 召喚時：デッキ上1枚オープンし、コス�
     const s = game("034-onsummon-reveal")
     s.players.p1.deck.unshift(getCard("BS13-034").cardId) // コスト2のスピリットカード自身を先頭に積む
     const minogamen = createInstance("BS13-034", s.turn, 1)
-    s.players.p1.field.spirits.push(minogamen)
+    s.players.p1.field[fieldZoneOf(minogamen.cardId)].push(minogamen)
     const before = s.players.p1.hand.length
     resolveAction(s, "p1", minogamen, { type: "reveal", count: 1, pick: { cardType: "spirit", cost: 2 }, rest: "deckTop" })
     assert(s.players.p1.hand.length === before + 1, "コスト2のスピリットカードは手札に加わる")
@@ -152,7 +153,7 @@ console.log("=== §1 #28：BS13-082（BPを比べず終了させても、ブロ�
     const s = game("082-unblocked-life")
     s.players.p2.field.spirits = []
     const attacker = createInstance("BS13-034", s.turn, 1)
-    s.players.p1.field.spirits.push(attacker)
+    s.players.p1.field[fieldZoneOf(attacker.cardId)].push(attacker)
     refreshLevelAsOverrides(s)
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     assert(act(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "アタック宣言")
@@ -166,8 +167,8 @@ console.log("=== §1 #28：BS13-082（BPを比べず終了させても、ブロ�
     const s2 = game("082-blocked-no-destroy")
     const weakAttacker = createInstance("BS13-034", s2.turn, 1) // BP1000
     const strongBlocker = createInstance("BS13-040", s2.turn, 1) // BP4000（本来ならアタッカーが破壊される）
-    s2.players.p1.field.spirits.push(weakAttacker)
-    s2.players.p2.field.spirits.push(strongBlocker)
+    s2.players.p1.field[fieldZoneOf(weakAttacker.cardId)].push(weakAttacker)
+    s2.players.p2.field[fieldZoneOf(strongBlocker.cardId)].push(strongBlocker)
     refreshLevelAsOverrides(s2)
     assert(act(s2, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
     assert(act(s2, "p1", { type: "attack", instanceId: weakAttacker.instanceId }) === null, "アタック宣言")
@@ -192,9 +193,9 @@ console.log("=== 器AW：BS13-035（コスト0/1/4のスピリットすべては
 {
     const s = game("aw-035-cant-attack")
     const oku = createInstance("BS13-035", s.turn, 1) // コスト3・Lv1
-    s.players.p1.field.spirits.push(oku)
+    s.players.p1.field[fieldZoneOf(oku.cardId)].push(oku)
     const zeroCostP1 = createInstance("BS13-033", s.turn, 1) // ノックンモール：コスト1
-    s.players.p1.field.spirits.push(zeroCostP1)
+    s.players.p1.field[fieldZoneOf(zeroCostP1.cardId)].push(zeroCostP1)
     refreshLevelAsOverrides(s)
     zeroCostP1.isRested = false
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
@@ -210,7 +211,7 @@ console.log("=== 器BF：BS13-058【合体時】（このバトルの間、Lv1/L
     const brave = createInstance("BS13-058", s.turn, 5)
     brave.braveCombined = true
     host.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
-    s.players.p1.field.spirits.push(host)
+    s.players.p1.field[fieldZoneOf(host.cardId)].push(host)
     s.players.p1.field.combinedBraves.push(brave)
     for (let i = 0; i < 6; i++) s.players.p1.deck.push("BS13-033")
     refreshLevelAsOverrides(s)
@@ -243,13 +244,13 @@ console.log("=== 器BA：BS13-070（コスト3以下のLv1のスピリットの�
 {
     const s = game("ba-070-lifeguard")
     const barrier = createInstance("BS13-070", s.turn, 0) // Lv1
-    s.players.p2.field.nexuses.push(barrier)
+    s.players.p2.field[fieldZoneOf(barrier.cardId)].push(barrier)
     const attackerLv1 = createInstance("BS13-034", s.turn, 1) // コスト2・Lv1
-    s.players.p1.field.spirits.push(attackerLv1)
+    s.players.p1.field[fieldZoneOf(attackerLv1.cardId)].push(attackerLv1)
     refreshLevelAsOverrides(s)
     assert(lifeDamageLimit(s, "p2", attackerLv1).max === 0, "コスト3以下・Lv1のアタックはライフを減らせない")
     const attackerLv2 = createInstance("BS13-034", s.turn, 2) // 同カードでLv2まで上げる
-    s.players.p1.field.spirits.push(attackerLv2)
+    s.players.p1.field[fieldZoneOf(attackerLv2.cardId)].push(attackerLv2)
     refreshLevelAsOverrides(s)
     assert(lifeDamageLimit(s, "p2", attackerLv2).max !== 0, "同じコストでもLv2なら対象外（AND条件）")
 }
@@ -258,7 +259,7 @@ console.log("=== 器BC：BS13-039 召喚時（このターンの間、相手の�
 {
     const s = game("bc-039-nexus-disable")
     const oppNexus = createInstance("BS13-070", s.turn, 0)
-    s.players.p2.field.nexuses.push(oppNexus)
+    s.players.p2.field[fieldZoneOf(oppNexus.cardId)].push(oppNexus)
     assert(
         effectSources(s, "p2").some((i) => i.instanceId === oppNexus.instanceId),
         "前提：通常は発生源に含まれる",
@@ -276,10 +277,10 @@ console.log("=== 器BJ：BS13-039（系統「戯狩」を持つ自分のスピ�
     const cardData = getCard("BS13-039")
     assert(reductionGrantSymbols(s, "p1", cardData).extra.length === 0, "戯狩が0体なら追加シンボルも0")
     const kigari1 = createInstance("BS13-036", s.turn, 1) // 系統「戯狩」/「星魂」
-    s.players.p1.field.spirits.push(kigari1)
+    s.players.p1.field[fieldZoneOf(kigari1.cardId)].push(kigari1)
     assert(reductionGrantSymbols(s, "p1", cardData).extra.length === 1, "戯狩1体につき軽減シンボル1つ")
     const kigari2 = createInstance("BS13-039", s.turn, 1) // 自分自身も系統「戯狩」を持つので数に入る
-    s.players.p1.field.spirits.push(kigari2)
+    s.players.p1.field[fieldZoneOf(kigari2.cardId)].push(kigari2)
     assert(reductionGrantSymbols(s, "p1", cardData).extra.length === 2, "戯狩2体で軽減シンボル2つ")
 }
 
@@ -287,7 +288,7 @@ console.log("=== 器AZ：BS13-069 Lv1-2（相手がネクサスを配置する�
 {
     const s = game("az-069-nexus-noreduction")
     const hall = createInstance("BS13-069", s.turn, 0) // Lv1
-    s.players.p1.field.spirits.push(hall)
+    s.players.p1.field[fieldZoneOf(hall.cardId)].push(hall)
     refreshLevelAsOverrides(s)
     act(s, "p1", { type: "endTurn" }) // p2のターン（相手のメインステップ）へ
     assert(s.turnPlayer === "p2" && s.phase === "main", "前提：p2のメインステップにいる")
@@ -299,7 +300,7 @@ console.log("=== 器AY：BS13-069 Lv2（自分の合体スピリットすべて�
 {
     const s = game("ay-069-alsocost")
     const hall = createInstance("BS13-069", s.turn, 1) // Lv2
-    s.players.p1.field.spirits.push(hall)
+    s.players.p1.field[fieldZoneOf(hall.cardId)].push(hall)
     const combined = createInstance("BS13-040", s.turn, 1) // コスト7
     combined.braveRefs = [{ slot: "single", instanceId: "dummy-brave" }] // 合体スピリット扱いにする簡略化（instIsCombined）
     const uncombined = createInstance("BS13-040", s.turn, 1)
@@ -313,13 +314,13 @@ console.log("=== 器BI：BS13-X05（合体条件を無視して合体できる�
 {
     const s = game("bi-x05-ignorecondition")
     const x05 = createInstance("BS13-X05", s.turn, 1) // コスト2（合体条件を満たさないホスト）
-    s.players.p1.field.spirits.push(x05)
+    s.players.p1.field[fieldZoneOf(x05.cardId)].push(x05)
     assert(
         matchesBraveCondition(s, "p1", x05, "BS13-057") === true,
         "コスト4以上の合体条件を満たさなくても合体できる",
     )
     const plain = createInstance("BS13-034", s.turn, 1) // コスト2・合体条件を無視する効果を持たない
-    s.players.p1.field.spirits.push(plain)
+    s.players.p1.field[fieldZoneOf(plain.cardId)].push(plain)
     assert(
         matchesBraveCondition(s, "p1", plain, "BS13-057") === false,
         "比較対象：この効果を持たないスピリットは合体条件どおり合体できない",

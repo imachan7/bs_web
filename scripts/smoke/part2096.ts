@@ -3,6 +3,7 @@
 // 効果が働きすぎる間違いは、動くことを見るテストでは見つからない（9-12〜12-27 の間、コアを取り除いた消滅で
 // 「破壊されたとき」が働いていた）。同じ場面を、その効果がある場合と無い場合で回し、ログと枚数・コアが同じかを見る。
 import { assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, summary } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { placeNexusOnField } from "../../server/src/logic/nexusZone"
 import { CARDS, pickSubjectCard, type CardRow } from "./subjectCard"
@@ -35,16 +36,16 @@ function run(card: CardRow, entry: Effect, side: PlayerId, how: "vanish" | "dest
         else if (zones.includes("trash")) p1.trashCards.push(card.cardId)
         else p1.tegamoto.push(card.cardId)
     } else if (card.type === "nexus") placeNexusOnField(p1, self)
-    else if (card.type === "ultimate") p1.field.ultimates.push(self)
-    else p1.field.spirits.push(self)
+    else if (card.type === "ultimate") p1.field[fieldZoneOf(self.cardId)].push(self)
+    else p1.field[fieldZoneOf(self.cardId)].push(self)
     if (selfDies && (card.type === "nexus" || card.type === "ultimate" || card.type === "brave")) return null
     const subjectCard = pickSubjectCard(entry, card.cardId)
     if (!selfDies && !subjectCard) return null
     const victim = selfDies ? self : createInstance(subjectCard!.cardId, 1, Math.max(subjectCard!.levels?.[0]?.cores ?? 1, 1))
-    if (!selfDies) s.players[side].field.spirits.push(victim)
+    if (!selfDies) s.players[side].field[fieldZoneOf(victim.cardId)].push(victim)
     const killerPid: PlayerId = side === "p1" ? "p2" : "p1"
     const killer = createInstance(VANILLA, 1, 3)
-    s.players[killerPid].field.spirits.push(killer)
+    s.players[killerPid].field[fieldZoneOf(killer.cardId)].push(killer)
     refreshLevelAsOverrides(s)
     const at = s.log.length
     resolveAction(s, killerPid, killer, how === "vanish" ? { type: "removeCores", from: ["spirit"], to: "reserve", target: "one", count: 30 } : { type: "destroy", count: 1 }, victim.instanceId)

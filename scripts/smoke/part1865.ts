@@ -14,6 +14,7 @@ import {
     runTurnStart,
     takeLifeAndResolve,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { handImmuneFor } from "../../shared/rules/handImmunity"
 import { bravesOf } from "../../shared/rules"
@@ -58,21 +59,21 @@ function game(seed: string, interactive = false): GameState {
 
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putUltimate(s: GameState, pid: PlayerId, cardId: string, cores = 3): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.ultimates.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -222,7 +223,7 @@ console.log("=== 3. BS40-043 F28: 相手スピリット/アルティメット/�
     const oppUlt1 = putUltimate(s, "p2", ULTIMATE, 3)
     const oppUlt2 = putUltimate(s, "p2", NO_BURST, 3)
     const oppNex1 = putNexus(s, "p2", FORT, 1)
-    const oppNex2 = putNexus(s, "p2", "BS01-097", 1)
+    const oppNex2 = putNexus(s, "p2", "BS01-098", 1)
 
     // バトルを作ってフラッシュで煌臨する（防御側p2がフラッシュをパスしてから攻撃側p1が煌臨）
     const attacker = putSpirit(s, "p1", VANILLA, 1)
