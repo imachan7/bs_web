@@ -2840,6 +2840,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (
                 e.kind === "freeSummonFromHand" ||
                 e.kind === "freeSummonFromHandOnDiscarded" ||
+                e.kind === "grantSummonOnHandDiscarded" ||
                 e.kind === "freeSummonFromHandOnOwnSummoned" ||
                 e.kind === "freeSummonFromHandOnOwnDeckMill" ||
                 e.kind === "trashSummonOnNameSummoned" ||

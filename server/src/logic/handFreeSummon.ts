@@ -6,11 +6,16 @@ import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { isGrandwalkerSkillEffect } from "../../../shared/rules/grandwalker"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
+import { effectSources } from "../../../shared/rules/level"
+import { entryActive } from "../../../shared/rules/effectStop"
+import { effectSourceTypeMatches } from "../../../shared/rules/resistance"
+import { spiritHasFamily } from "../../../shared/rules/keywordState"
+import { matchesPick as matchesCardPick } from "../../../shared/rules/cardPick"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, EffectPay, GameState, Keyword, KourinMode, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { ActionHandler } from "./actions/types"
-import { findBattler, findInstanceAnywhere, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, summonMinCores, suspend } from "./GameState"
+import { currentLevel, findBattler, findInstanceAnywhere, getCard, log, noteBraveHostChoice, opponentOf, pushResumeFrames, pushSameEffectContinuation, requestTrashReturn, resolveInOrder, summonMinCores, suspend } from "./GameState"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { offerMilledSourceToHand } from "./zones/mill"
 import type { DeckEffectSourceInfo } from "./deckSourceMatch"
@@ -318,6 +323,41 @@ export function magicUsedHandItems(
     return items
 }
 
+// 手札の破棄で「場の発生源の継続効果」から付く無償でない召喚（grantSummonOnHandDiscarded・BS50-062-2）。
+// カード自身の freeSummonFromHandOnDiscarded が無いときだけ使う。破棄したのが発生源の持ち主の系統を持つスピリットの効果のときだけ当たる。
+function grantedHandDiscardSummon(
+    state: GameState,
+    targetPid: PlayerId,
+    cardId: string,
+    sourceType: CardType | undefined,
+    sourcePid: PlayerId,
+): { def: Extract<EffectDef, { kind: "grantSummonOnHandDiscarded" }>; pay: EffectPay } | undefined {
+    if (sourcePid !== targetPid) return undefined
+    if (!effectSourceTypeMatches(["spirit"], sourceType, state.currentEffectSource?.extraSourceTypes)) return undefined
+    const card = getCard(cardId)
+    for (const src of effectSources(state, targetPid)) {
+        const level = currentLevel(src).level
+        for (const eff of getCard(src.cardId).effects) {
+            if (eff.kind !== "grantSummonOnHandDiscarded") continue
+            if (!entryActive(state, targetPid, src, eff, level)) continue
+            if (eff.turn === "own" && state.turnPlayer !== targetPid) continue
+            if (!discarderHasFamily(state, targetPid, eff.sourceFamily)) continue
+            if (!matchesCardPick(cardId, eff.pick, undefined, src.cardId, state, targetPid, "trash", { pid: targetPid, colors: card.colors, type: card.type })) continue
+            return { def: eff, pay: eff.pay }
+        }
+    }
+    return undefined
+}
+
+// 破棄を引き起こした自分のスピリットが系統を持つか（付与された系統も含む）。場を離れていれば発生源の系統の控えで見る
+function discarderHasFamily(state: GameState, pid: PlayerId, family: string): boolean {
+    const src = state.currentEffectSource
+    if (src?.instanceId === undefined) return false
+    const inst = findInstanceAnywhere(state, src.instanceId)
+    if (inst !== undefined) return spiritHasFamily(state, pid, inst, family)
+    return src.families?.includes(family) === true
+}
+
 // 手札のカード自身が持つ「〜の効果で手札から破棄されるとき/破棄されたとき、〜召喚できる」。
 // 破棄されてトラッシュに置かれた直後に呼ぶ。複数枚同時に破棄された場合も1枚ずつ確認・召喚する（Q5928）。
 export function tryFreeSummonOnHandDiscard(
@@ -343,24 +383,28 @@ export function tryFreeSummonOnHandDiscard(
         const _exhaustive: never = by
         throw new Error(`想定外の freeSummonFromHandOnDiscarded.by: ${String(_exhaustive)}`)
     }
-    const effect = getCard(cardId).effects.find(
+    const own = getCard(cardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "freeSummonFromHandOnDiscarded" }> =>
             e.kind === "freeSummonFromHandOnDiscarded" && matchesDiscardBy(e.by),
     )
-    if (!effect) return false
+    const granted = own === undefined ? grantedHandDiscardSummon(state, targetPid, cardId, sourceType, sourcePid) : undefined
+    if (own === undefined && granted === undefined) return false
+    const pay: EffectPay = own !== undefined ? own.pay : granted!.pay
+    const then = own?.then
     const player = state.players[targetPid]
     const card = getCard(cardId)
-    if (!canPayHandSummon(state, targetPid, card, "trash", effect.pay, handSummonMinMaintain(state, targetPid, card))) return false
+    if (!canPayHandSummon(state, targetPid, card, "trash", pay, handSummonMinMaintain(state, targetPid, card))) return false
     const index = player.trashCards.lastIndexOf(cardId)
     if (index === -1) return false
-    noteCoverage(effect, "freeSummonFromHandOnDiscarded")
+    if (own !== undefined) noteCoverage(own, "freeSummonFromHandOnDiscarded")
+    else noteCoverage(granted!.def, "grantSummonOnHandDiscarded")
     if (state.pendingChoice) {
         // 同時に複数枚破棄された2枚目以降：前の確認待ちの解決後に続けて提示する（Q5928）
         pushSameEffectContinuation(state, [{
             kind: "action",
             selfInstanceId: null,
             actorPid: targetPid,
-            action: { type: "attackEndedZoneFreeSummonInternal", stage: "askNext", candidates: [{ pid: targetPid, cardId, zone: "trash", pay: effect.pay, ...(effect.then !== undefined ? { then: effect.then } : {}) }] },
+            action: { type: "attackEndedZoneFreeSummonInternal", stage: "askNext", candidates: [{ pid: targetPid, cardId, zone: "trash", pay, ...(then !== undefined ? { then } : {}) }] },
         }])
         return true
     }
@@ -368,22 +412,22 @@ export function tryFreeSummonOnHandDiscard(
         suspend(state, {
             pid: targetPid,
             kind: "option",
-            prompt: `${card.name}：破棄されたこのカードを、${effectPayPhrase(effect.pay)}召喚しますか？`,
+            prompt: `${card.name}：破棄されたこのカードを、${effectPayPhrase(pay)}召喚しますか？`,
             candidates: [],
             options: ["召喚する"],
             optional: true,
             confirm: true,
-            trashFreeSummon: { pid: targetPid, cardId, trashIndex: index, pay: effect.pay, ...(effect.then !== undefined ? { then: effect.then } : {}) },
+            trashFreeSummon: { pid: targetPid, cardId, trashIndex: index, pay, ...(then !== undefined ? { then } : {}) },
             action: { type: "noop" },
             selfInstanceId: null,
         })
         return true
     }
     const summonOpts =
-        isEffectPayPaid(effect.pay) || effect.then !== undefined
+        isEffectPayPaid(pay) || then !== undefined
             ? {
-                  ...(isEffectPayPaid(effect.pay) ? { effectPay: effect.pay } : {}),
-                  ...(effect.then !== undefined ? { then: effect.then } : {}),
+                  ...(isEffectPayPaid(pay) ? { effectPay: pay } : {}),
+                  ...(then !== undefined ? { then } : {}),
               }
             : undefined
     summonFreeFromTrashIndex(state, targetPid, card.name, index, summonOpts)
