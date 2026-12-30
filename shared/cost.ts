@@ -22,7 +22,7 @@ import { matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
-import { countedSpirits, cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, currentLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, grantedSpiritSoulColors, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, accelOf, type AccelZone } from "./rules"
+import { countedSpirits, cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, instanceSymbolCount, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, currentLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, grantedSpiritSoulColors, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, accelOf, type AccelZone } from "./rules"
 import { countOwnFieldMagicsByPick, countTrashColorSymbols, ownFieldSymbolUnits, ownSymbolFieldInstances, ownTrashOnlySymbolColor } from "./rules/symbols"
 import { hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
 import { hasMagicRestriction } from "./rules/magicRestriction"
@@ -618,7 +618,7 @@ export function ownFieldSymbolColors(board: Board, pid: PlayerId, symbolAs?: { f
     }
     if (symbolAs !== undefined) {
         for (const inst of ownSymbolFieldInstances(board.players[pid])) {
-            if (instanceSymbolUnits(inst).length === 0) continue
+            if (instanceSymbolCount(inst) === 0) continue // 神・極だけのシンボルでも「◯色としても数える」対象（#2546）
             if (matchesFamilyFilter(board, pid, inst, symbolAs.family)) colors.add(symbolAs.color)
         }
     }

@@ -36,7 +36,8 @@ import {
     instHasColor,
     instHasCost,
     instanceSymbolCount,
-    instanceSymbolUnits,
+    instanceSymbolFaces,
+    symbolUnitToEntry,
     colorlessWhenAttacking,
     instEffectsSuppressed,
     instIsVanilla,
@@ -1694,9 +1695,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     // symbolFix の copyFromSource（BS34-039-3）：symbolAddGrant 等がすべて載った後の発生源のシンボル構成を写す。
     // ソウルコアで働く写しが複数重なったら後から働き始めた発生源が勝ち、写す値は他の写しで
     // 上書きされる前の発生源自身の構成を使う（#1348。Lv・BP の写しと同じ順で決める）
-    const sourceSymbolEntries = (inst: CardInstance): (Color | { anyOf: Color[] })[] =>
-        instanceSymbolUnits(inst).map((u) => (u.length === 1 ? u[0]! : { anyOf: [...u] }))
-    const symbolCopySourceSymbols = new Map<string, (Color | { anyOf: Color[] })[]>()
+    // 写す構成は表示面（instanceSymbolFaces）から作る。色単位だけ読むと神・極・無色のシンボルが写しから落ちる（#2546）
+    const sourceSymbolEntries = (inst: CardInstance): (SymbolMark | { anyOf: Color[] })[] =>
+        instanceSymbolFaces(inst).map((u) => symbolUnitToEntry(u))
+    const symbolCopySourceSymbols = new Map<string, (SymbolMark | { anyOf: Color[] })[]>()
     const symbolCopyWritten = new Map<string, number>()
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, pid)) {

@@ -2509,6 +2509,7 @@ button:active {
 .sym-icon.bg-god { background-image: url('/imgs/symbols/god_symbol.png'); background-size: contain; border-radius: 0; box-shadow: none; filter: drop-shadow(0 0 0.5px #fff) drop-shadow(0 0 0.5px #fff) drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.8)); }
 /* 色と分け合う丸では、丸いっぱいに広げて半分だけ見せる */
 .sym-icon.sym-either > .sym-icon.bg-god { background-size: cover; filter: none; }
+.sym-icon.bg-colorless { background: radial-gradient(circle at 35% 35%, #d4d4d8, #71717a); }
 .sym-icon.bg-red { background-image: url('/imgs/symbols/red_symbol.png'); }
 .sym-icon.bg-purple { background-image: url('/imgs/symbols/violet_symbol.png'); }
 .sym-icon.bg-green { background-image: url('/imgs/symbols/green_symbol.png'); }
