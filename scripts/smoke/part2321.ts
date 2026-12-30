@@ -204,7 +204,9 @@ console.log("=== 5b. 神域2（Q23045）：フィールドに残ったら発揮�
     const b = game("left-remain-battle")
     put(b, "p1", AMA, 6)
     const def = put(b, "p2", REMAIN, 5)
-    battle(b, giveBp(b, put(b, "p1", BURYU), 50000), def)
+    const atk = put(b, "p1", BURYU)
+    giveBp(b, atk, 50000)
+    battle(b, atk, def)
     assert(b.players.p2.field.spirits.includes(def), "前提：場に残った")
     assert(b.players.p2.life === 5, "バトルで破壊しても、残ったら発揮しない")
 
