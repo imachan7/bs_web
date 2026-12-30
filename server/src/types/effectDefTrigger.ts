@@ -362,7 +362,7 @@ export type EffectDefTrigger =
           destroyedByOwnEffect?: { sourceType?: CardType | "accel"; sourceTypes?: (CardType | "accel")[]; sourceFamily?: string | string[]; sourceKeyword?: Keyword } // opponentSpiritDestroyed／opponentSpiritVanished 限定。バトルは含まない。sourceType／sourceTypes 省略＝種別を問わない「自分の効果で」（破壊は eventInfo.byOwnEffect の印、消滅は causeType の有無で判定する。BS29-X08）。"accel"＝【アクセル】の効果限定（usedVia === "accel"。BS37-016）。sourceFamily＝発生源の今の系統（配列＝OR。破壊では付与・合体込み）。sourceKeyword＝発生源のスピリットがその場で持つキーワード（【強化】など。Lv・合体条件は spiritHasKeyword が見る）
           alsoOnVanish?: true // opponentSpiritDestroyed／ownSpiritDestroyed 限定。「消滅/破壊されたとき」。書かなければ破壊だけ（消滅は破壊ではない。CONFIRMED_RULES）
           destroyedByOwn?: true // opponentSpiritDestroyed 限定。自分のスピリット/アルティメットとのバトル、または自分の効果による破壊だけ（相手自身の効果・コスト・消滅は除く）
-          killerFilter?: ResolvedTargetFilter // opponentSpiritDestroyed 限定。破壊した自分の個体（バトル＝battleOpponent、効果＝sourceInstanceId）を matchesTarget で絞る（消滅は除く。F3）
+          killerFilter?: ResolvedTargetFilter // opponentSpiritDestroyed 限定。破壊・消滅させた自分のフィールド個体（バトル＝battleOpponent、効果＝sourceInstanceId、消滅＝alsoOnVanish 時のみ coreRemoval.sourceInstanceId。アクセル・チェンジ・マジックなど場外の発生源は不成立＝Q29491）を matchesTarget で絞る（F3・F1012-14/33）
           killerIsSelf?: true // opponentSpiritDestroyed／ownSpiritDestroyed 限定。破壊した自分の個体が発生源個体そのもの（合体中はホスト・合体中ブレイヴのいずれか）のときだけ（消滅・バトルによる破壊は除く。BS34-CP07-3・BSC24-010-2。ownSpiritDestroyed では eventInfo.sourceInstanceId と突合する）
           bySelfCombinedBraveWhileCombinedEffect?: true // opponentSpiritDestroyed／opponentSpiritVanished 限定。発生源（合体中のブレイヴならホスト）に合体しているブレイヴの【合体時】効果（異魔神の【右合体時】/【左合体時】含む）で相手スピリットを消滅/破壊したときだけ（バトル破壊・ホスト自身の効果・他のカードの効果は除く。SD34-008 Q16808）
           destroyedMaxBp?: number // opponentSpiritDestroyed 限定。破壊直前の実効BP
