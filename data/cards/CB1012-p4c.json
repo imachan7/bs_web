@@ -1,0 +1,254 @@
+[
+  {
+    "cardId": "CB10-029",
+    "name": "仮面ライダーネクロム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードがバースト条件を満たしたとき、このカードのバーストを発動できる。\nこの効果は ゲーム中に1回しか使えない。\n【バースト：自分のライフ減少後】\n相手のスピリットのコア2個を相手のリザーブに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB10-029-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "allowFromTrash": {
+          "oncePerGameByName": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 2
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-029-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-030",
+    "name": "ピスケス・ゾディアーツ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "white",
+      "god"
+    ],
+    "family": [
+      "光導",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "カード名に「フォーゼ」/「ゾディアーツ」を含む自分のスピリットがいる間、セットしているこのカードは相手の効果を受けず、【相手のスピリット/アルティメットのアタック後】にも発動できる。\n【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットの召喚時』\nカード名に「フォーゼ」/「ゾディアーツ」を含む自分のスピリット1体につき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB10-030-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "ownSpiritNameIncludes": [
+          "フォーゼ",
+          "ゾディアーツ"
+        ]
+      },
+      {
+        "id": "CB10-030-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "alsoOnWhileSetImmune": [
+          "opponentAttacked"
+        ],
+        "action": {
+          "type": "summon",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "CB10-030-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "nameContains": [
+                "フォーゼ",
+                "ゾディアーツ"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-009",
+    "name": "メ・ギノガ・デ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手札/トラッシュにあるこのカードを召喚できる。\nこの効果はターンに1回しか使えない。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv2\nこのスピリットが相手のスピリットの効果で破壊されたとき、このスピリットを破壊したスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB12-009-e1",
+        "kind": "flashSummonFromHand",
+        "from": "handOrTrash",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "normal",
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "CB12-009-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB12-009-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "selfOnly": true,
+        "byOpponentSpiritEffectOnly": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "eventTargetOnly": true
+        }
+      }
+    ]
+  }
+]

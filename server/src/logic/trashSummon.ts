@@ -10,7 +10,7 @@ import { entryActive} from "../../../shared/rules/effectStop"
 import { summonVoidToll} from "../../../shared/rules/summonToll"
 import type { CardData, Color, EffectDef, GameAction, GameState, PaySource, PlayerId} from "../type"
 import { matchesPick} from "./actions/revealAction"
-import { autoPayPlan, effectSources, payCostWithSoul, tenshoCandidates, tenshoSpecOf} from "./EffectModules"
+import { autoPayPlan, effectSources, fieldSoulToPlacedWhenFree, payCostWithSoul, tenshoCandidates, tenshoSpecOf} from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { currentLevel, getCard, instMinLevelCores, log, pushResumeFrames} from "./GameState"
@@ -147,6 +147,7 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
         return "このカードはトラッシュから召喚できません"
     }
     const isFree = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free"
+    const isNormalPay = permit.kind === "flashSummonFromHand" && permit.effect.payment === "normal"
     let reserveOnly = false
     let requireSoulCore = false
     if (permit.kind === "flashSummonFromTrash") {
@@ -164,7 +165,7 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
                 throw new Error(`未対応の flashSummonFromTrash.payRequirement: ${JSON.stringify(_never)}`)
             }
         }
-    } else if (!isFree) {
+    } else if (!isFree && !isNormalPay) {
         requireSoulCore = true
     }
     if (reserveOnly && (opts.paySources ?? []).length > 0) return "このカードの召喚コストと上に置くコアは、リザーブからだけ使用できます"
@@ -232,6 +233,36 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     return null
 }
 
+// 通常コスト支払い（[ソウルコア]必須なし・フィールドとリザーブから支払える）の候補を組み立てる。
+// F1012-28（flashSummonFromHand payment:"normal"）と F1012-20（flashSummonFromTrash payRequirement:"normal"）で共用する
+function normalTrashSummonPayment(
+    state: GameState,
+    pid: PlayerId,
+    trashIndex: number,
+    card: CardData,
+    maintain: number,
+    level?: number,
+): TrashSummonOptions | null {
+    const cost = trashSummonCost(state, pid, card, [])
+    const need = cost + maintain
+    const tries: TrashSummonOptions[] = [{ level }]
+    const plan = autoPayPlan(state, pid, need, false, "lv1", undefined, false)
+    if (plan) {
+        tries.push({
+            level,
+            ...(plan.paySources.length > 0 ? { paySources: plan.paySources } : {}),
+            ...(plan.soulFromReserve ? { paySoulCoreFromReserve: true } : {}),
+        })
+    }
+    if (soulCoreInReserve(state.players[pid])) {
+        tries.push({ level, paySoulCoreFromReserve: true })
+    }
+    for (const opts of tries) {
+        if (validateTrashSummon(state, pid, trashIndex, opts) === null) return opts
+    }
+    return null
+}
+
 // 支払い指定の候補を組み立て、validateTrashSummon を通る最初のものを返す（無ければ null）。
 // 一覧（trashSummonableIndices）と AI の合法手が共用する。自動支払いでは必須を満たせないため、
 // [ソウルコア]を含む指定を明示して組み立てる
@@ -254,6 +285,9 @@ export function trashSummonPayment(state: GameState, pid: PlayerId, trashIndex: 
             if (validateTrashSummon(state, pid, trashIndex, opts) === null) return opts
         }
         return null
+    }
+    if (permit.kind === "flashSummonFromHand" && permit.effect.payment === "normal") {
+        return normalTrashSummonPayment(state, pid, trashIndex, card, maintain, level)
     }
     if (permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "reserveOnly") {
         // [ソウルコア]は、使わないと足りないときだけ使う
@@ -412,6 +446,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
         applySummonExtraExclude(state, pid, card, adjusted)
     }
     const cost = isFree ? 0 : trashSummonCost(state, pid, card, symbols)
+    const paySources = fieldSoulToPlacedWhenFree(opts.paySources, cost)
     const paidOriginalCost = !isFree && isOriginalSummonCost(state, pid, card, { fromHand: false, origin: "trash", exReductionSymbols: symbols })
     const maintain = placedCoresForSummon(card, opts.level, {
             placeSoulCoreFromReserve: opts.placeSoulCoreFromReserve,
@@ -422,10 +457,10 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     if (!paySummonBurstDiscardToll(state, pid, card, "trash", undefined)) return "セットしているバーストを破棄できないため、トラッシュから召喚できません"
     const taken = takeFromTrash(state, pid, summonIndex, "rule")
     if (taken === null) return "トラッシュにカードがありません"
-    const paidWithSoulCore = !isFree && (opts.paySoulCoreFromReserve === true || opts.paySources?.some((src) => src.includeSoulCore === true))
+    const paidWithSoulCore = !isFree && (opts.paySoulCoreFromReserve === true || paySources?.some((src) => src.includeSoulCore === true))
     const soulDiscount = isFree ? 0 : summonSoulCoreDiscount(state, pid, card, cost, paidWithSoulCore === true)
     payVoidToll(state, pid, card, undefined)
-    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - soulDiscount, opts.paySources, maintain, isFree ? false : opts.paySoulCoreFromReserve)
+    const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - soulDiscount, paySources, maintain, isFree ? false : opts.paySoulCoreFromReserve)
     if (!paySummonLifeToll(state, pid, card.cardId, { from: "trash", cause: "normal" })) return null
     paySummonConditionIgnoreByExhaust(state, pid, card, "trash", opts.conditionExhaustSourceId)()
     const inst = createSummoned(state, pid, cardId, maintain, "trash", "summon")
@@ -433,7 +468,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     const logText = isFree
         ? `${player.name}はトラッシュから${card.name}を${levelNote}コストを支払わずに召喚した。`
         : `${player.name}はトラッシュから${card.name}を${levelNote}召喚した。（コスト${cost}）`
-    const soulFromFieldToMaintain = opts.paySources?.some((s) => s.soulCoreToMaintain === true) === true
+    const soulFromFieldToMaintain = paySources?.some((s) => s.soulCoreToMaintain === true) === true
     const placeSoulOnSummon = (opts.placeSoulCoreFromReserve === true || soulFromFieldToMaintain) && maintain >= 1 && soulCoreInReserve(player)
     const reserveDelta = maintain - placedFromField - (placeSoulOnSummon &&!soulFromFieldToMaintain? 1: 0)
     // 手順は通常召喚と同じ：コストを支払う → 転召 → 維持コアを置く → 召喚完了

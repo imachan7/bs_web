@@ -1,5 +1,6 @@
 // 概念: 効果税（「〜しなければ、その効果を発揮できない」）。マジックの使用・バーストの発動は成立し、
 // 効果の解決の直前だけに関門を置く。払う・払わないを選ぶのは課された側（使用者・発動者）
+import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { handCardUseTax } from "../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../shared/coverage"
@@ -11,7 +12,7 @@ import type { CardType, Color, EffectAction, GameState, PlayerId } from "../type
 import { currentLevel, getCard, log, opponentOf } from "./GameState"
 import { canPayResolve } from "./actions/pay"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
-import { normalReserveOf } from "./soulCore"
+import { normalReserveOf, payCoresToTrash } from "./soulCore"
 
 type Tax = {
     cost: EffectAction
@@ -233,13 +234,9 @@ export function payHandCardUseTax(state: GameState, pid: PlayerId): void {
     const { total, sources } = handCardUseTax(state, pid)
     if (total <= 0) return
     const player = state.players[pid]
-    const paid = Math.min(soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve, total)
+    const paid = Math.min(reservePayableToTrash(state, pid), total)
     if (paid <= 0) return
-    player.reserve -= paid
-    player.trashCores += paid
-    if (!soulCoreToTrashBlocked(state, pid) && player.soulCore?.zone === "reserve" && player.reserve === 0) {
-        player.soulCore = { zone: "trash" }
-    }
+    payCoresToTrash(player, paid)
     log(state, `${player.name}は${sources.join("・")}の効果により、リザーブのコア${paid}個をトラッシュに置いた。`)
 }
 

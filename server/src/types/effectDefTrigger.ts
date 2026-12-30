@@ -213,6 +213,7 @@ export type EffectDefTrigger =
           thenPay?: "main" | "flash" // 同カードの kind:"magic" で timing 一致のエントリを追加で発揮できる（任意）
           allowFromHand?: { cond: { ownTrashHas: CardPick }; oncePerTurnByName: true } // 条件を満たす間、手札にあるこのバーストを同名ターン1回で発動できる（BS45-055・Q7377・Q7381）
           allowFromTegamotoFaceDown?: { oncePerTurnByName: true } // 手元にある裏向きのこのカードがバースト条件を満たしたとき、同名ターン1回で発動できる（BS49-023・Q7784〜Q7787）
+          allowFromTrash?: { oncePerGameByName: true } // トラッシュにあるこのカードがバースト条件を満たしたとき、ゲーム中に1回（プレイヤー・カード名ごと）発動できる（F1012-11・CB10-029・Q13874〜Q13878）
           colorlessWhenVia?: "kido" // 指定の経路で発動したとき、このバースト効果と thenPay のフラッシュ/メイン効果まで発生源の色を空にする（Q25468）
           alsoDrawIfDestroyedColor?: Color // ownSpiritDestroyed 限定。「さらに」＝同時。destroyedColorFilter と違い action 全体は止めない
           returnSelfToHandAfter?: true // finishBurstActivation の既定の行き先（トラッシュ）を上書きし、「その後」に手札へ戻す
@@ -221,6 +222,7 @@ export type EffectDefTrigger =
           canSetFromTegamoto?: true // 手元にあるこのカードはバーストとしてセットできる（F48-8・BS48-046。shared/rules/setBurst.ts の setBurstDenial が判定）
           activateFromHandAfterOwnBurst?: { onlyColor: Color } // 手札にあるこのカードは、自分の指定色1色のバースト発動後、バースト条件を無視してこのカードのバーストを発動できる（F48-13・BS48-064・Q7734・Q7735）
           ignoreOpponentActivationBan?: true // セットしているこのバーストは相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
+          alsoOnWhileSetImmune?: ("opponentAttacked")[] // 自身の burstSetImmunity が相手の効果に対して有効な間、追加のバースト条件でも発動できる（F1012-12・CB10-030・Q13880）。条件は burstSetImmunity 側にだけ書く
       }
     | {
           id: string
@@ -360,7 +362,7 @@ export type EffectDefTrigger =
           destroyedByOwnEffect?: { sourceType?: CardType | "accel"; sourceTypes?: (CardType | "accel")[]; sourceFamily?: string | string[]; sourceKeyword?: Keyword } // opponentSpiritDestroyed／opponentSpiritVanished 限定。バトルは含まない。sourceType／sourceTypes 省略＝種別を問わない「自分の効果で」（破壊は eventInfo.byOwnEffect の印、消滅は causeType の有無で判定する。BS29-X08）。"accel"＝【アクセル】の効果限定（usedVia === "accel"。BS37-016）。sourceFamily＝発生源の今の系統（配列＝OR。破壊では付与・合体込み）。sourceKeyword＝発生源のスピリットがその場で持つキーワード（【強化】など。Lv・合体条件は spiritHasKeyword が見る）
           alsoOnVanish?: true // opponentSpiritDestroyed／ownSpiritDestroyed 限定。「消滅/破壊されたとき」。書かなければ破壊だけ（消滅は破壊ではない。CONFIRMED_RULES）
           destroyedByOwn?: true // opponentSpiritDestroyed 限定。自分のスピリット/アルティメットとのバトル、または自分の効果による破壊だけ（相手自身の効果・コスト・消滅は除く）
-          killerFilter?: ResolvedTargetFilter // opponentSpiritDestroyed 限定。破壊した自分の個体（バトル＝battleOpponent、効果＝sourceInstanceId）を matchesTarget で絞る（消滅は除く。F3）
+          killerFilter?: ResolvedTargetFilter // opponentSpiritDestroyed 限定。破壊・消滅させた自分のフィールド個体（バトル＝battleOpponent、効果＝sourceInstanceId、消滅＝alsoOnVanish 時のみ coreRemoval.sourceInstanceId。アクセル・チェンジ・マジックなど場外の発生源は不成立＝Q29491）を matchesTarget で絞る（F3・F1012-14/33）
           killerIsSelf?: true // opponentSpiritDestroyed／ownSpiritDestroyed 限定。破壊した自分の個体が発生源個体そのもの（合体中はホスト・合体中ブレイヴのいずれか）のときだけ（消滅・バトルによる破壊は除く。BS34-CP07-3・BSC24-010-2。ownSpiritDestroyed では eventInfo.sourceInstanceId と突合する）
           bySelfCombinedBraveWhileCombinedEffect?: true // opponentSpiritDestroyed／opponentSpiritVanished 限定。発生源（合体中のブレイヴならホスト）に合体しているブレイヴの【合体時】効果（異魔神の【右合体時】/【左合体時】含む）で相手スピリットを消滅/破壊したときだけ（バトル破壊・ホスト自身の効果・他のカードの効果は除く。SD34-008 Q16808）
           destroyedMaxBp?: number // opponentSpiritDestroyed 限定。破壊直前の実効BP

@@ -339,6 +339,7 @@
     "selfMode": "source",
     "action": {
      "type": "destroy",
+     "bpZeroDestroy": true,
      "count": 1,
      "all": true,
      "filter": {
@@ -856,6 +857,7 @@
     "selfMode": "source",
     "action": {
      "type": "destroy",
+     "bpZeroDestroy": true,
      "count": 1,
      "all": true,
      "filter": {
@@ -1228,6 +1230,7 @@
     },
     "action": {
      "type": "destroy",
+     "bpZeroDestroy": true,
      "count": 1,
      "all": true,
      "filter": {

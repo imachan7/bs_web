@@ -295,6 +295,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `countSpiritsWeighted`（fn）：オーラのカウンタを、発生源の持ち主（sourcePid）基準で数える。
 - `countOwnBraves`（fn）：自分のブレイヴすべてを数える（スピリット状態＋合体中。合体先がスピリット・アルティメット・創界神ネクサスのいずれも数える）。
+- `countSelfBraves`（fn）：対象個体（合体中のブレイヴが発生源のときはホスト）に合体しているブレイヴの数。
 - `countAuraCounter`（fn）
 - `countFieldMagics`（fn）：自分フィールドに残っているマジック（field.magics）で pick に合う枚数（AuraCounter・EffectCounter で共用。F48-11）
 - `isYamiOugiKeyword`（fn）：オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
@@ -486,6 +487,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/coreIntake.ts
 
+- `cardCoreIntakeSelfOnly`（fn）：配置時を含めて自身の効果以外でコアを置けないカードか（配置時の Lv1 コア増加で配置不可になる判定にも使う。Q23821）
 - `coreIntakeRefused`（fn）：置く側の発生源が inst 自身なら false（自分の効果なので置ける）
 
 ## shared/rules/dateRange.ts
@@ -836,6 +838,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instIsVanilla`（fn）：インスタンス単位のバニラ判定：カード静的（効果テキストが空）‖ 継続付与された「バニラとしても扱う」
 - `instHasNoEffectsExceptAccel`（fn）：F46-18（BS46-060）：【アクセル】以外の効果を持たないスピリットか（Q7500：効果の記述を持たないスピリットも対象。
 - `instEffectsSuppressed`（fn）：この個体が「持つ効果すべてを発揮しない」状態か。判定軸は2つ:
+- `effectSurvivesSuppression`（fn）：「この効果は無効にされない」（unnegatable: true）は効果無効化に対してだけ残る。
 - `instNonContinuousEffectsSuppressed`（fn）：この個体が「誘発・起動・Uトリガーだけを発揮しない」状態か（TimedContent effectsDisabled の exceptContinuous：BS28-082）。
 - `battlers`（fn）：「効果の発生源」をすべて返す器。**フィールドに実在する発生源＋実在しないが効果を出す発生源**の両方を返す。
 - `instKind`（fn）：場の個体の種別を読む唯一の入口（#2125 C-8 の前段）。
@@ -1102,6 +1105,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/soulCoreTrashBlock.ts
 
 - `soulCoreToTrashBlocked`（fn）：globalConstraint "opponentNoSoulCoreToTrash"（BS49-073・BS51-075）および
+- `reservePayableToTrash`（fn）：トラッシュへの支払いに使えるリザーブのコアの数（[ソウルコア]をトラッシュに置けない間は、通常コアだけ）
 
 ## shared/rules/stepCondition.ts
 
@@ -1723,7 +1727,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateSummon`（fn）
 - `tenshoCandidateDenial`（fn）：【転召】でコアを置ける自分のスピリットがいるか（validateSummon と viewFor の handUseDenials が共用）
 - `validateResshinsokuSummon`（fn）：【烈神速】：お互いのアタックステップのフラッシュで、トラッシュのコア5個以上を自分のフィールド/リザーブに置くことで
-- `validateSwapSoulCore`（fn）
 - `validateSummonCores`（fn）：召喚／配置のレベル指定を検証する（未指定＝Lv1は常に有効）。
 - `validateSummonLevel`（fn）
 - `validateSetNexus`（fn）
@@ -1734,7 +1737,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicUseRestriction`（fn）：マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 - `castMagicNonPaymentDenial`（fn）：マジック使用の「コア支払い以外」の可否判定（validateCastMagic と viewFor の handUseDenials が共用）
 - `validateCastMagic`（fn）
-- `validateMoveCore`（fn）
 - `validateActivateAbility`（fn）
 - `validateAttack`（fn）
 - `validateBlock`（fn）
@@ -2786,8 +2788,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstActivationBlockedFor`（fn）：条件無視発動（activateBurstIgnoringCondition）のセット中バーストが、払う前に成立判定で見る「発動できない」一式。
 - `fireBurstOnEvent`（fn）
 - `uHandColors`（fn）：【Uハンド】（BS28）を持つ自分のアルティメットが場にいる色。levels が有効なエントリだけ読む
-- `fireUHandOnEvent`（fn）：【Uハンド】・裏向き手元のバーストを1枚発動する（先頭の候補だけ）。確認で断られた・無効化された場合は
-- `fireBurstsForCheck`（fn）：1つの出来事に対するバースト判定（セット済み＋手札＋裏向き手元）。複数あるときは、
+- `fireUHandOnEvent`（fn）：【Uハンド】・裏向き手元・トラッシュのバーストを1枚発動する（先頭の候補だけ）。確認で断られた・無効化された場合は
+- `fireBurstsForCheck`（fn）：1つの出来事に対するバースト判定（セット済み＋手札＋裏向き手元＋トラッシュ）。複数あるときは、
 - `declareDiscardedBurst`（fn）：破棄されたバーストの宣言（BS28。カード自身の経路と BS28-040 の経路で共用）。
 - `fireDiscardedBurstCheck`（fn）：セットしているバーストが相手によって破棄された時点の、カード自身の経路の検査（drawDiscard の discardBurstOf から呼ぶ）。
 - `canDeclareHandIgnoredBurst`（fn）：条件無視で手札のバーストを宣言できるか（発動禁止・費用不足・使用限定で弾かれるカードは候補から外す）
@@ -3282,6 +3284,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `takeMaintainCoreToReserve`（fn）
 - `settleMaintainCoreSourceDeplete`（fn）
 
+## server/src/logic/manualCoreMove.ts
+
+- `validateSwapSoulCore`（fn）
+- `validateMoveCore`（fn）
+
 ## server/src/logic/millFreeSummon.ts
 
 - `spiritMillFreeSummonOrConfirm`（fn）：BS13-034ミノガメン「相手のデッキ破棄効果で破棄されたこのカードは、コストを支払わずに
@@ -3358,6 +3365,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/payCost.ts
 
 - `payCost`（fn）
+- `fieldSoulToPlacedWhenFree`（fn）：払うコストが無い召喚・配置では、場の[ソウルコア]をコストに使う指定を「置くコアに使う」に読み替える。
 - `payCostWithSoul`（fn）
 - `payAutoPlan`（fn）：自動の計画（summonPayPlan 等）でコストと置くコアを払う共通の入口。
 
@@ -3395,7 +3403,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastMovedSoulCoreToTrashOf`（fn）
 - `recordAllTargetedDiscarded`（fn）
 - `lastAllTargetedDiscardedOf`（fn）
-- `recordRevealedAddedToHand`（fn）
+- `recordRevealedAddedToHand`（fn）：オープンしたカードの手札回収の記録。発生源を分ける（B35-1・BSC35-001 Q12355）：
 - `lastRevealedAddedToHandOf`（fn）
 - `recordVanished`（fn）：直前の removeCores で消滅待機になった個体。待機の間は場に居るので、後続のアクションが今の状態（コスト・種類）で絞り込める
 - `lastVanishedOf`（fn）
@@ -3579,8 +3587,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `normalReserveOf`（fn）：リザーブの通常コア数（「リザーブからコアを置く」等の候補数・通常コアだけの支払い能力の検証で使う）
 - `reserveSoulCoreMustBePlaced`（fn）：リザーブから置くコア（remaining 個）が通常コアだけでは足りず、[ソウルコア]も置くことになるか。
 - `normalTrashOf`（fn）：トラッシュの通常コア数（「トラッシュのコアを〜へ置く」効果の取り出し上限で使う）
+- `fieldSoulCostLeftDenial`（fn）：手札の破棄や相手のリザーブで召喚コストを払い切ると、場の[ソウルコア]をコストに使う先が無い（初めからコスト0なら置くコアに読み替える）
 - `normalCoresOn`（fn）：個体の通常コア数（覚醒等「通常コアを移す」操作の取り出し上限で使う）
 - `placeSoulCoreOnSummoned`（fn）：召喚/配置した個体の維持コアとして[ソウルコア]を置く（2026-10-06 ユーザー確定）。
+- `payCoresToTrash`（fn）：リザーブ（from を渡せばその個体の上）のコアをN個、持ち主のトラッシュに置く。通常コアから先に払い、足りなければ[ソウルコア]も所在ごと動かす。
 - `wouldDepleteOf`（fn）：維持コア（Lv1）を下回っているか（消滅判定）。数値にソウルコアが含まれるため inst.cores と直接比較する。
 - `wouldDeplete`（fn）：上の state + ownerPid 版（呼び出し側が pid しか持っていない場面で使う）
 - `soulCoreLeavesField`（fn）：個体が場を離れるときのソウルコア退避（破壊・消滅・手札/デッキへ戻る・バーストへ）。

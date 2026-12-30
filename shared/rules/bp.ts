@@ -88,6 +88,22 @@ export function countOwnBraves(
     ).length
 }
 
+// 対象個体（合体中のブレイヴが発生源のときはホスト）に合体しているブレイヴの数。
+// サーバー（EffectCounter）と共有判定（AuraCounter）の両方から呼ぶ1か所（F0911-16）
+export function countSelfBraves(
+    board: Board,
+    ownerPid: PlayerId,
+    targetInst: CardInstance | undefined | null,
+    nameContains?: string,
+): number {
+    if (!targetInst) return 0
+    const player = board.players[ownerPid]
+    const host = targetInst.braveCombined === true ? (hostsOf(player, targetInst)[0] ?? targetInst) : targetInst
+    const braves = bravesOf(player, host)
+    if (nameContains === undefined) return braves.length
+    return braves.filter((b) => cardNameContains(b, nameContains)).length
+}
+
 export function countAuraCounter(
     board: Board,
     sourcePid: PlayerId,
@@ -115,6 +131,10 @@ export function countAuraCounter(
     }
     if (typeof counter === "object" && "ownBraves" in counter) {
         return countOwnBraves(board, sourcePid, counter.ownBraves)
+    }
+    if (counter === "selfBraveCount") return countSelfBraves(board, sourcePid, targetInst)
+    if (typeof counter === "object" && "selfBraveCount" in counter) {
+        return countSelfBraves(board, sourcePid, targetInst, counter.selfBraveCount.nameContains)
     }
     if (counter === "ownTegamotoFaceDown") return tegamotoFaceDownCountOf(board.players[sourcePid])
     if (counter === "ownNexuses") return countNexusesWeighted(board, sourcePid, undefined, countingSourceType)
@@ -306,6 +326,10 @@ export function countAuraCounter(
     if ("enemyCost" in counter) {
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return countSpiritsWeighted(board, sourcePid, opp, (s) => instMatchesCostFilter(s, counter.enemyCost), countingSourceType)
+    }
+    // { grandwalkers: GrandwalkerPick }：条件に合う創界神ネクサスの数（EffectCounter の同名軸と同じ判定。B35-3）
+    if ("grandwalkers" in counter) {
+        return matchingGrandwalkers(board, sourcePid, counter.grandwalkers).length
     }
     // { ownTeam: string }：発生源自身を含む自分フィールドの指定チーム（CardData.team）所属スピリット数。
     // 数え方は level.ts の ownTeamAtLeast と同じ（grantTeams で付与されたチームも数える。instTeams）
