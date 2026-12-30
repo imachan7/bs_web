@@ -1,6 +1,7 @@
 // 【チェンジ】の共通実行（SD42。BS43_PARTS.md §1・Q1137〜Q1144）。
 // 【アクセル】とは別枠（CB04 Q13063）：手元には置かず、本文と派生効果を解決し終えた後に
 // 破棄するか条件に合う自分のスピリットと回復状態で入れ替える。
+import { flashEffectDenied } from "../../../../shared/rules/flashUse"
 import { handAbilityEffectiveCost } from "../../../../shared/cost"
 import { changeOppReservePayAmount, changePayFromOppReserveEffect, changePayFromOppReserveKey, effectResolutionColors } from "../../../../shared/rules/handAbilityCost"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -585,7 +586,8 @@ export function changeFreeCandidates(state: GameState, owner: PlayerId, self: Ca
               ? (self?.kourinOrigins ?? [])
               : (state.revealedCards?.cardIds ?? [])
     return cards.flatMap((id, i) => {
-        if (zoneSpiritEffectsDisabled(state, id) || changeEntryOf(id) === undefined) return []
+        const entry = changeEntryOf(id)
+        if (zoneSpiritEffectsDisabled(state, id) || entry === undefined || flashEffectDenied(state, owner, entry.timing)) return []
         if (action.from === "hand" && handCardBanned(state, owner, id) !== null) return []
         return matchesPick(id, action.pick, undefined, self?.cardId, state, owner) ? [i] : []
     })

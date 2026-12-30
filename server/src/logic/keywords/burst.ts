@@ -29,7 +29,7 @@ import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandRe
 import { hasPendingFramesOfEffect } from "../derivedSettle"
 import { ownBurstActivatedHandItems, presentBurstActivatedHandCards } from "../handFreeSummon"
 import { opponentBurstActivatedHandItems } from "../summonOnOpponentAction"
-import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, timedAllFlashLocked, timedContentsFor, timedPlayerRules, timedRecordsFor, handCardBanned, trashCardEffectsDisabled } from "../../../../shared/rules"
+import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, flashUseDenial, timedContentsFor, timedPlayerRules, timedRecordsFor, handCardBanned, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { globalConstraintsOf } from "../../../../shared/rules/summonGate"
 import { takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors, oncePerTurnMagicLimitReached } from "../../../../shared/cost"
@@ -278,7 +278,7 @@ function tryBurstThenPay(
     }
     if (thenPay === undefined) return
     // 「このバトルの間、相手はフラッシュ効果を使えない」（BSC22-X03-2・Q11775）：バースト発動後のフラッシュ効果も発揮できない
-    if (thenPay === "flash" && timedAllFlashLocked(state, pid)) {
+    if (thenPay === "flash" && flashUseDenial(state, pid)) {
         log(state, `${card.name}：効果により、このバトルの間フラッシュ効果を発揮できない。`)
         return
     }
@@ -335,7 +335,7 @@ function tryBurstMagicFreeOrThenPay(
     const player = state.players[pid]
     const magicEntry = (timing: "main" | "flash") =>
         card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === timing)
-    const flashBlocked = timedAllFlashLocked(state, pid)
+    const flashBlocked = flashUseDenial(state, pid) !== null
     const mainEntry = magicEntry("main")
     const flashEntry = flashBlocked ? undefined : magicEntry("flash")
     const payEntry = thenPay !== undefined && !(thenPay === "flash" && flashBlocked) ? magicEntry(thenPay) : undefined

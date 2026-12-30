@@ -2,6 +2,7 @@
 // 付与は kind:"trashSummonGrant"（どのカードを・いつ・どんな支払い条件で）、
 // 操作は GameAction "summonFromTrash"。手札へ一時的に移す包みは使わない
 // （F6 のトラッシュ置換・手札限定の禁止・summoningFromHand の判定がずれるため。#1138）
+import { flashUseDenial } from "../../../shared/rules/flashUse"
 import { effectiveCost, exSymbolsOfTrashCard, exTrashReductionCandidateIndices, isOriginalSummonCost, soulCorePaymentError, summonSoulCoreDiscount } from "../../../shared/cost"
 import { noteCoverage} from "../../../shared/coverage"
 import { activeFlashSummonFromTrash, canDiscardHand, flashSummonFromHandConditionMet, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEffectsDisabled} from "../../../shared/rules"
@@ -146,6 +147,8 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
         if (timing) return timing
         return "このカードはトラッシュから召喚できません"
     }
+    const flashDenial = permit.kind === "trashSummonGrant" ? null : flashUseDenial(state, pid)
+    if (flashDenial) return flashDenial
     const isFree = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free"
     const isNormalPay = permit.kind === "flashSummonFromHand" && permit.effect.payment === "normal"
     let reserveOnly = false

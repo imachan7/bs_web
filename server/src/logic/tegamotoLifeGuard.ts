@@ -9,7 +9,7 @@ import { COLOR_LABELS } from "../../../data/constants"
 import { noteCoverage } from "../../../shared/coverage"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { effectiveCost } from "../../../shared/cost"
-import { battlers, effectSources, handCardBanned, tegamotoCardsBanned, timedAllFlashLocked, timedContentsFor, timedFlashLocked } from "../../../shared/rules"
+import { battlers, effectSources, handCardBanned, tegamotoCardsBanned, flashUseDenial, timedContentsFor, timedFlashLocked } from "../../../shared/rules"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
@@ -857,7 +857,7 @@ function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay
         return
     }
     const { timing } = thenPay
-    if (timing === "flash" && timedAllFlashLocked(state, pid)) {
+    if (timing === "flash" && flashUseDenial(state, pid)) {
         log(state, `${card.name}：効果により、このバトルの間フラッシュ効果を発揮できない。`)
         return
     }
