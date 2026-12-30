@@ -1,6 +1,7 @@
 // 破壊・手札戻しなどでフィールドを離れるときに残る／戻る効果（reviveOnDestroy）の定義と、scope ごとに読まれる軸の表
 import type { EffectPay } from "./effectPay"
 import type { BraveHostKind, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
+import type { IfCond } from "./ifCond"
 import type { MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
 import type { GrandwalkerPick } from "./grandwalkerAction"
@@ -97,6 +98,7 @@ export type EffectDefRevive =
                   perTarget: "any" | number
                   stayKinds: ("spirit" | "ultimate" | "brave" | "nexus")[]
               } // FC2-5b（CB02-X06-2）・BS46-056・G47-5（BS47-032-2）・F47-7（BS47-038）・FCB07-16（CB07-CP02）・F0911-22（CB09-075）：ライフ・リザーブ・発生源の通常ネクサス自身または創界神ネクサスから今回フィールドを離れる対象群へコアを配分し、コアを置いたうち stayKinds に合う個体だけを revived 状態で残す
+              actionStaysIf?: IfCond // action を解決し終えた後に見て、成り立たなければ「残る」を断ったのと同じく元の行き先へ動かす（コストは払ったまま。BS50-060-2）
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
               summonBraveFromHand?: { family: FamilyFilter } // 自分の手札にある指定系統のブレイヴカード1枚をコストを支払わずに召喚することがコスト（破壊待機中の対象への直接合体も可。対象が消滅するコア移動は不可。F6・BS39-RV002・Q6316・Q6317）
@@ -196,6 +198,7 @@ export const REVIVE_ON_DESTROY_COST_MODIFIERS: Readonly<Record<string, string>> 
     handDiscardCardType: "handDiscardOne",
     handDiscardColor: "handDiscardOne",
     noOwnBurst: "ownLifeOneToSelf",
+    actionStaysIf: "action",
 }
 
 // revived の軸（braveStay は toHand/handOrDeckTop の修飾）
