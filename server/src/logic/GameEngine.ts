@@ -80,7 +80,7 @@ import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { executeSummonPreludes, prepareSummonPreludeBeforeMove, resolvePreludeDiscardCardIds, type SummonPreludeResolution } from "./summonPrelude"
 import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } from "./summonPayPlanning"
 import { payOffDestroy } from "./summonPayOff"
-import { summonCostWithPrelude, summonPreludeReduction, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { summonCostWithPrelude, summonPreludeReduction, summonPreludeSetCost, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf, payCoresToTrash } from "./soulCore"
 import { postBlockFlashSkipped } from "../../../shared/rules/constraints"
@@ -798,7 +798,8 @@ export function doSummon(
         noteCoverage(card.effects.find((e) => e.kind === "optionalSummonCost" && e.setTo === useOptionalCost), "optionalSummonCost")
     }
     noteSummonCostAllCoverage(state, pid, card, payAllCost)
-    const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets, preludePreventedKeys)
+    const preludeFromZone = faceDown || fromTegamoto === true ? ("tegamoto" as const) : ("hand" as const)
+    const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets, preludePreventedKeys, preludeFromZone)
     const baseCost = Math.max(
         0,
         (payAllCost ?? (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash || isFlashGwPay
@@ -881,10 +882,10 @@ export function doSummon(
     })
     if (!payPlan.ok) return null
     const { maintain, discardPaid, discardIds, paidWithSoulCore } = payPlan
-    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(faceDown ? { origin: "tegamotoFaceDown" as const } : fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
+    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && summonPreludeSetCost(state, pid, cardId, preludeTargets, preludeFromZone) === undefined && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(faceDown ? { origin: "tegamotoFaceDown" as const } : fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
     // summonPrelude の手札破棄対象は handIndex で抜く前に cardId へ解決しておく
-    const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, fromTegamoto !== true ? handIndex : undefined)
+    const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, fromTegamoto !== true ? handIndex : undefined, preludeFromZone)
     // **召喚するカードを先に手札から抜く**：破棄の対象に自分自身が混ざらないようにする
     player.hand.splice(handIndex, 1)
     if (tegamotoSource !== undefined) {
@@ -929,7 +930,7 @@ export function doSummon(
         if (payOff.payBy !== "exhaust") paySources = paySources?.filter((src) => src.instanceId !== payOff.targetInstanceId)
     }
     // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：破壊・疲労・破棄は支払いより先に解決する（2026-11-08 ユーザー確認）
-    executeSummonPreludes(state, pid, cardId, preludeTargets, preludeDiscount, preludePreventedKeys, preludeDiscardCards)
+    executeSummonPreludes(state, pid, cardId, preludeTargets, preludeDiscount, preludePreventedKeys, preludeDiscardCards, preludeFromZone)
     // 【音速】（#2525）：指定された創界神ネクサスのコアをボイドに置いて召喚コストを支払う（混ぜ払い Q1027）
     if (grandwalkerPay !== undefined && grandwalkerPay.length > 0) {
         for (const entry of grandwalkerPay) {

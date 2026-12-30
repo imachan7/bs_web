@@ -7,6 +7,7 @@ import type { CardInstance, PlayerId, ResolvedTargetFilter, TargetFilter } from 
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
+import { heavyArmorColorsOf } from "./armor"
 import { iceWallColorsOf, matchesFamilyFilter } from "./keywordState"
 import { battlers, currentLevel, instAllCosts, instColors } from "./level"
 import { grantedTargetKinds } from "./targetKindsGrant"
@@ -81,6 +82,7 @@ export function normalizeFilterForPay(
         lowerCostThanSelf,
         maxLv1BpOfSelf,
         sameIceWallColorAs,
+        sameHeavyArmorColorAs,
         sameColorAsSelf,
         maxBpPerOwn,
         maxCostPerOwn,
@@ -125,6 +127,12 @@ export function normalizeFilterForPay(
     if (sameIceWallColorAs) {
         if (!self) return SELF_REQUIRED
         const colors = iceWallColorsOf(board, owner, self)
+        if (colors.length === 0) return SELF_REQUIRED
+        resolved.colorAny = colors
+    }
+    if (sameHeavyArmorColorAs) {
+        if (!self) return SELF_REQUIRED
+        const colors = heavyArmorColorsOf(self, board)
         if (colors.length === 0) return SELF_REQUIRED
         resolved.colorAny = colors
     }

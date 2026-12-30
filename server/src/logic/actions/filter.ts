@@ -13,7 +13,7 @@
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import type { ResolvedTargetFilter, TargetFilter } from "../../type"
 import type { EffectAttempt, Pierce, PierceGrantCategory } from "../../../../shared/rules"
-import { combinePierce, effectiveBp, grantedPierceFor, iceWallColorsOf, instAllCosts, instColors, matchesFamilyFilter, matchesTarget, battlers, maxCostAsSelfLimit } from "../../../../shared/rules"
+import { combinePierce, effectiveBp, grantedPierceFor, heavyArmorColorsOf, iceWallColorsOf, instAllCosts, instColors, matchesFamilyFilter, matchesTarget, battlers, maxCostAsSelfLimit } from "../../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard } from "../GameState"
 import type { ActionCtx } from "./types"
 import type { ExhaustCause } from "../exhaustGate"
@@ -129,7 +129,7 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxLv1BpOfLast, sameFamilyAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCoresPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxLv1BpOfLast, sameFamilyAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameHeavyArmorColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCoresPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
 
     // ソウルコアの置き先／移し元への参照は pay が束縛してから解決する。束縛されずに来たものは対象なし
@@ -305,6 +305,12 @@ export function normalizeFilter(
     if (sameIceWallColorAs) {
         if (!ctx.self) return SELF_REQUIRED
         const colors = iceWallColorsOf(ctx.state, ctx.owner, ctx.self)
+        if (colors.length === 0) return SELF_REQUIRED
+        resolved.colorAny = colors
+    }
+    if (sameHeavyArmorColorAs) {
+        if (!ctx.self) return SELF_REQUIRED
+        const colors = heavyArmorColorsOf(ctx.self, ctx.state)
         if (colors.length === 0) return SELF_REQUIRED
         resolved.colorAny = colors
     }

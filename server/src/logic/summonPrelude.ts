@@ -7,15 +7,22 @@ import { noteCoverage } from "../../../shared/coverage"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, summonSurcharge } from "../../../shared/cost"
 import { battlers, instColors } from "../../../shared/rules/level"
 import {
+    defaultGrandwalkerCoreAllocations,
+    preludeCoreAllocationsOf,
     preludeExhaustCause,
     preludeTargetKey,
     preludeTargetOf,
     summonCostWithPrelude,
     summonPreludeExhaustEffective,
+    summonPreludeSetCost,
     summonPreludeSpecs,
     validateSummonPreludeForSummon,
+    type SummonPreludeFromZone,
     type SummonPreludeTarget,
 } from "../../../shared/rules/summonPrelude"
+import { takeCoresFromGrandwalker } from "./grandwalker/cores"
+import { suspend } from "./GameState"
+import { requestChoice } from "./targeting"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { summonCostWithPayOff, summonPayOffOptions } from "../../../shared/summonPayOff"
 import { validateSummonPayOff } from "./summonPayOff"
@@ -100,7 +107,8 @@ export function prepareSummonPreludeBeforeMove(
         const preventedKeys = new Set(Object.entries(resolution.decided).filter(([, v]) => v === "prevented").map(([k]) => k))
         return { status: "proceed", preventedKeys: preventedKeys.size > 0 ? preventedKeys : undefined, repaid: resolution.repaid }
     }
-    const specs = summonPreludeSpecs(state, pid, cardId)
+    const fromZone: SummonPreludeFromZone = resumeAction?.fromTegamoto === true || resumeAction?.fromTegamotoFaceDown === true ? "tegamoto" : "hand"
+    const specs = summonPreludeSpecs(state, pid, cardId, undefined, fromZone)
     if (specs.length === 0 || preludeTargets === undefined) {
         return { status: "proceed", preventedKeys: undefined, repaid: undefined }
     }
@@ -283,12 +291,13 @@ export function resolvePreludeDiscardCardIds(
     pid: PlayerId,
     cardId: string,
     preludeTargets: SummonPreludeTarget[] | undefined,
-    summoningHandIndex?: number,
+    summoningHandIndex: number | undefined,
+    fromZone: SummonPreludeFromZone,
 ): Record<string, string[]> {
     const out: Record<string, string[]> = {}
     if (!preludeTargets || preludeTargets.length === 0) return out
     const hand = state.players[pid].hand
-    for (const spec of summonPreludeSpecs(state, pid, cardId, summoningHandIndex)) {
+    for (const spec of summonPreludeSpecs(state, pid, cardId, summoningHandIndex, fromZone)) {
         if (spec.op !== "discard") continue
         const ids = preludeTargetOf(spec, preludeTargets)
         if (ids.length === 0) continue
@@ -306,16 +315,19 @@ export function executeSummonPreludes(
     cardId: string,
     preludeTargets: SummonPreludeTarget[] | undefined,
     preludeDiscount: number,
-    preventedKeys?: ReadonlySet<string>,
-    preludeDiscardCards?: Record<string, string[]>,
+    preventedKeys: ReadonlySet<string> | undefined,
+    preludeDiscardCards: Record<string, string[]> | undefined,
+    fromZone: SummonPreludeFromZone,
 ): void {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-    const specs = summonPreludeSpecs(state, pid, cardId)
+    const specs = summonPreludeSpecs(state, pid, cardId, undefined, fromZone)
     if (specs.length === 0) return
     const card = getCard(cardId)
+    const setCost = summonPreludeSetCost(state, pid, cardId, preludeTargets, fromZone)
     for (const spec of specs) {
         const ids = preludeTargetOf(spec, preludeTargets)
-        if (ids.length === 0) continue
+        const allocs = preludeCoreAllocationsOf(spec, preludeTargets)
+        if (ids.length === 0 && allocs.length === 0) continue
         noteCoverage(spec.effect, "summonPrelude")
         const targetPid = spec.side === "own" ? pid : oppPid
         const srcCard = getCard(spec.sourceCardId)
@@ -405,12 +417,149 @@ export function executeSummonPreludes(
                 queueHandReduced(state, pid, discarded.length)
                 notifyCardsPutToTrashByEffect(state, pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
             }
+        } else if (spec.op === "takeGrandwalkerCores") {
+            const prevSrc = state.currentEffectSource
+            state.currentEffectSource = {
+                pid,
+                type: srcCard.type,
+                colors: srcColors,
+                ...(sourceInst ? { instanceId: sourceInst.instanceId } : {}),
+                cardId: spec.sourceCardId,
+            }
+            try {
+                for (const entry of allocs) {
+                    const gw = state.players[targetPid].field.grandwalkers.find((g) => g.instanceId === entry.instanceId)
+                    if (!gw) continue
+                    takeCoresFromGrandwalker(state, targetPid, gw, entry.count, "void", pid, null, spec.sourceName)
+                }
+            } finally {
+                if (prevSrc !== undefined) state.currentEffectSource = prevSrc
+                else delete state.currentEffectSource
+            }
         } else {
             const _exhaustive: never = spec.op
             throw new Error(`未対応の summonPrelude op: ${String(_exhaustive)}`)
         }
     }
+    if (setCost !== undefined) {
+        log(state, `${card.name}のコストを${setCost}にした。`)
+    }
     if (preludeDiscount > 0) {
         log(state, `${card.name}の召喚コストを-${preludeDiscount}した。`)
+    }
+}
+
+export const FREE_PRELUDE_OPT_PAY = "ボイドに置く"
+export const FREE_PRELUDE_OPT_SKIP = "置かない"
+
+// 効果による手札召喚の共通入口（summonFreeFromHandIndex）向け：onFreeSummon:"ask" の summonPrelude を確認する
+export function askFreeSummonPrelude(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    handIndex: number,
+    resumeBase: Extract<import("../type").EffectAction, { type: "summonFreeIndexInternal" }>,
+): { status: "proceed"; preludeTargets?: SummonPreludeTarget[] } | { status: "asked" } {
+    const specs = summonPreludeSpecs(state, pid, cardId, handIndex, "hand").filter((s) => s.effect.onFreeSummon === "ask")
+    if (specs.length === 0) return { status: "proceed" }
+    const spec = specs[0]!
+    if (spec.op !== "takeGrandwalkerCores") {
+        throw new Error(`未対応の freeSummonPrelude op: ${spec.op}`)
+    }
+    if (!state.interactiveTargets) {
+        const allocs = defaultGrandwalkerCoreAllocations(spec)
+        if (allocs.length === 0) return { status: "proceed" }
+        return {
+            status: "proceed",
+            preludeTargets: [{
+                effectId: spec.effectId,
+                ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+                instanceIds: [],
+                coreAllocations: allocs,
+            }],
+        }
+    }
+    suspend(state, {
+        pid,
+        kind: "option",
+        prompt: spec.prompt,
+        candidates: [],
+        options: [FREE_PRELUDE_OPT_PAY, FREE_PRELUDE_OPT_SKIP],
+        optional: false,
+        sourceCardId: cardId,
+        action: {
+            type: "freeSummonPreludeStepInternal",
+            cardId,
+            effectId: spec.effectId,
+            sourceInstanceId: spec.sourceInstanceId,
+            stage: "confirm",
+            resume: { ...resumeBase, freePreludeDone: true },
+        },
+        selfInstanceId: null,
+    })
+    return { status: "asked" }
+}
+
+// freeSummonPreludeStepInternal の再開処理：確認承諾後に相手の創界神ネクサスからコア配分を選び、召喚を再開する
+export function resolveFreeSummonPreludeStep(
+    state: GameState,
+    pid: PlayerId,
+    action: Extract<import("../type").EffectAction, { type: "freeSummonPreludeStepInternal" }>,
+    chosenOption: string | undefined,
+    targetInstanceId: string | undefined,
+): Extract<import("../type").EffectAction, { type: "summonFreeIndexInternal" }> | null {
+    const spec = summonPreludeSpecs(state, pid, action.cardId, action.resume.index, "hand").find(
+        (s) => s.effectId === action.effectId && s.sourceInstanceId === action.sourceInstanceId,
+    )
+    if (!spec || spec.op !== "takeGrandwalkerCores") return action.resume
+    const req = spec.requiredCores ?? 0
+    const picked: Record<string, number> = { ...(action.picked ?? {}) }
+
+    if (action.stage === "confirm") {
+        if (chosenOption !== FREE_PRELUDE_OPT_PAY) return action.resume
+    } else if (action.stage === "pickCore") {
+        if (targetInstanceId !== undefined) {
+            const avail = (spec.takeableById?.[targetInstanceId] ?? 0) - (picked[targetInstanceId] ?? 0)
+            if (avail > 0) picked[targetInstanceId] = (picked[targetInstanceId] ?? 0) + 1
+        }
+    } else {
+        const _exhaustive: never = action.stage
+        throw new Error(`未対応の freeSummonPreludeStepInternal stage: ${String(_exhaustive)}`)
+    }
+
+    const totalPicked = Object.values(picked).reduce((a, b) => a + b, 0)
+    const remaining = req - totalPicked
+    const remainingIds = spec.candidateIds.filter((id) => (spec.takeableById?.[id] ?? 0) - (picked[id] ?? 0) > 0)
+    if (remaining > 0 && remainingIds.length === 1) {
+        const onlyId = remainingIds[0]!
+        picked[onlyId] = (picked[onlyId] ?? 0) + remaining
+    } else if (remaining > 0 && remainingIds.length > 1) {
+        requestChoice(
+            state,
+            pid,
+            `${spec.sourceName}：コアをボイドに置く相手の創界神ネクサスを選んでください（残り${remaining}個）`,
+            remainingIds,
+            false,
+            {
+                ...action,
+                stage: "pickCore",
+                picked,
+            },
+            null,
+        )
+        return null
+    }
+    const allocs = Object.entries(picked)
+        .filter(([, count]) => count > 0)
+        .map(([instanceId, count]) => ({ instanceId, count }))
+    if (allocs.reduce((s, a) => s + a.count, 0) !== req) return action.resume
+    return {
+        ...action.resume,
+        preludeTargets: [{
+            effectId: spec.effectId,
+            ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+            instanceIds: [],
+            coreAllocations: allocs,
+        }],
     }
 }

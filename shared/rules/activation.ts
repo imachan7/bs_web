@@ -12,6 +12,7 @@ import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage } from "../coverage"
 import { attackingIds } from "./battleSides"
+import { freeSummonPreludeSetCost } from "./summonPrelude"
 
 import type {
     ConstraintDef,
@@ -966,7 +967,8 @@ export function handSummonCostPayable(board: Board, pid: PlayerId, cardData: Car
     const toll = summonVoidToll(board, cardData, pid, undefined)
     // 合体先候補があるブレイヴは合体召喚（維持コア0）で出せる（keywordRewritePayable と同じ形。#2529）
     const maintain = cardData.type === "brave" && !spiritStateOnly && braveCombineCandidates(board, pid, cardData.cardId).length > 0 ? 0 : summonMinCores(board, pid, cardData)
-    return voidTollPayable(board, pid, toll) && p.reserve + fieldCores >= maintain + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + toll
+    const preludeCost = freeSummonPreludeSetCost(board, pid, cardData.cardId)
+    return voidTollPayable(board, pid, toll) && p.reserve + fieldCores >= maintain + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, preludeCost, undefined, true) - paid) + toll
 }
 
 // 画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの

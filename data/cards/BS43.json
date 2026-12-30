@@ -9746,6 +9746,7 @@
       {
         "id": "BS43-RV004-e1",
         "kind": "summonPrelude",
+        "onFreeSummon": "skip",
         "scope": "self",
         "levels": null,
         "action": {

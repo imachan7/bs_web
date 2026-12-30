@@ -22,6 +22,8 @@ import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, sum
 import { applyAutoSummonExtraExclude, askSummonExtraCosts, paySummonExtraCosts } from "./summonCostRules"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, type EffectUltimateSummonTollChoice } from "./effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "./lifeToll"
+import { askFreeSummonPrelude, executeSummonPreludes } from "./summonPrelude"
+import { freeSummonPreludeSetCost, summonPreludeSetCost, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
 import type { SummonEffectRef } from "../types/summonEffectRef"
 import { heldEffectId, holdBeforeDerived, holdDerived, takeCostItems } from "./derivedSettle"
@@ -755,6 +757,8 @@ export function summonFreeFromHandIndex(
         conditionExhaustChoice?: SummonConditionExhaustChoice // 召喚条件を疲労で無視する発生源の選択の進行（SD36-005）。無い＝まだ聞いていない（対話・候補2つ以上なら入口で聞く）
         ultimateTollChoice?: EffectUltimateSummonTollChoice // N7：効果によるアルティメット召喚の追加コストでデッキ下に戻すアルティメットの選択進行（BS39-045）
         lifeTollChoice?: "asked" | "paid" // globalConstraint "lifeToll"（gate:"summon"：SD40-001）の確認進行
+        freePreludeDone?: true // 効果による手札召喚時の summonPrelude（onFreeSummon:"ask"）の確認済み
+        preludeTargets?: SummonPreludeTarget[] // 無償召喚・効果召喚時に選んだ summonPrelude の対象・コア配分
         extraExcludeTrashIndices?: number[] // kind:"summonExtraExclude"（CB06-041）：トラッシュからゲームから除外するカード（選択進行中も含む）
         handCostIndices?: number[] // summonHandCost.ts：手札から払うカード（選択進行中も含む）
         placeCores?: number // 置くコアの選択待ちで選ばれた数（summonCores.ts）
@@ -837,6 +841,8 @@ export function summonFreeFromHandIndex(
         ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
         ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
         ...(opts?.lifeTollChoice !== undefined ? { lifeTollChoice: opts.lifeTollChoice } : {}),
+        ...(opts?.freePreludeDone ? { freePreludeDone: true as const } : {}),
+        ...(opts?.preludeTargets !== undefined ? { preludeTargets: opts.preludeTargets } : {}),
         ...(opts?.extraExcludeTrashIndices !== undefined ? { extraExcludeTrashIndices: opts.extraExcludeTrashIndices } : {}),
         ...(opts?.handCostIndices !== undefined ? { handCostIndices: opts.handCostIndices } : {}),
         ...(opts?.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: opts.keywordResolvedRecord } : {}),
@@ -866,18 +872,29 @@ export function summonFreeFromHandIndex(
     if (opts?.braveTargetInstanceId === undefined && braveChoiceHost !== undefined) {
         opts = { ...opts, braveTargetInstanceId: braveChoiceHost }
     }
+    let freePreludeTargets = opts?.preludeTargets
+    let freePreludeDone = opts?.freePreludeDone
+    if (zone === "hand" && freePreludeDone !== true) {
+        const pre = askFreeSummonPrelude(state, owner, cardId, handIndex, { ...resumeBase, ...(opts?.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: opts.braveTargetInstanceId } : {}) })
+        if (pre.status === "asked") return
+        freePreludeDone = true
+        if (pre.preludeTargets !== undefined) freePreludeTargets = pre.preludeTargets
+    }
     // ダイレクトブレイヴは維持コア0（placeCores明示時は任意に置いてホストへ移す：Q21005）
     const isDirectBrave = opts?.braveTargetInstanceId !== undefined, maintain = opts?.placeCores ?? (isDirectBrave ? 0 : summonMinCores(state, owner, card))
     const payCostActive = isPaid && !isTriggerCounterFree(state, owner, opts?.summonedBy)
     const reducible = isEffectPayReducible(effectPay)
     const srcColors: readonly Color[] = opts?.effectSourceColors ?? (opts?.sourceCardId !== undefined ? getCard(opts.sourceCardId).colors : [])
     const suppCtx = suppressionContextFromEffect(owner, isPaid, card, opts?.summonedBy, state.currentEffectSource)
+    const preludeSetCost = zone === "hand" && freePreludeTargets !== undefined && freePreludeTargets.length > 0 ? summonPreludeSetCost(state, owner, cardId, freePreludeTargets, "hand") : undefined
+    const mergedCostOverride = opts?.costOverride === undefined ? preludeSetCost : preludeSetCost === undefined ? opts.costOverride : Math.min(opts.costOverride, preludeSetCost)
     const costAt = (n: number) =>
         payCostActive
             ? resolveEffectPay(state, owner, card, effectPay, {
                   fromHand: zone === "hand",
                   fullReduction: opts?.fullReduction === true,
                   ...(summonZone === "tegamoto" ? { origin: "tegamoto" as const } : {}),
+                  ...(mergedCostOverride !== undefined ? { costOverride: mergedCostOverride } : {}),
                   effectSummon: true,
                   millDeckCount: n,
                   lastMovedCount: lastMovedCount(state),
@@ -905,6 +922,8 @@ export function summonFreeFromHandIndex(
             ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
             ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
             ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
+            ...(freePreludeDone ? { freePreludeDone: true as const } : {}),
+            ...(freePreludeTargets !== undefined ? { preludeTargets: freePreludeTargets } : {}),
             ...extraCost,
             payCost: true as const,
             ...(opts?.effectPay !== undefined ? { effectPay: opts.effectPay } : {}),
@@ -979,6 +998,8 @@ export function summonFreeFromHandIndex(
         ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
         ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
         ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
+        ...(freePreludeDone ? { freePreludeDone: true as const } : {}),
+        ...(freePreludeTargets !== undefined ? { preludeTargets: freePreludeTargets } : {}),
         ...extraCost,
         ...(isPaid ? { payCost: true as const, costPaid: true as const } : {}),
         ...(opts?.effectPay !== undefined ? { effectPay: opts.effectPay } : {}),
@@ -1001,10 +1022,13 @@ export function summonFreeFromHandIndex(
         if (askSummonCores(state, owner, card, owed, resume, owed > 0, opts?.reserveOnly === true, opts?.declinable === true, false, opts?.sourceKeep, false, isDirectBrave)) return
     }
     if (!isPaid && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, { declinable: opts?.declinable === true, reserveOnly: opts?.reserveOnly === true, sourceKeep: opts?.sourceKeep, effectSourceColors: srcColors, summonSuppression: suppCtx })) return
-    const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { fromHand: zone === "hand", ...(zone === "tegamoto" || zone === "tegamotoFaceDown" ? { origin: zone } : {}), forceFullReduction: opts?.fullReduction === true, ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}), effectSummon: true, millDeckCount }))
+    const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { fromHand: zone === "hand", ...(zone === "tegamoto" || zone === "tegamotoFaceDown" ? { origin: zone } : {}), forceFullReduction: opts?.fullReduction === true, ...(mergedCostOverride !== undefined ? { costOverride: mergedCostOverride } : {}), effectSummon: true, millDeckCount }))
     zoneCards.splice(handIndex, 1)
     if (zone === "hand") queueHandReduced(state, owner, 1)
     paySummonExtraCosts(state, owner, card, extraCost, zone === "hand" ? { hand: handIndex } : {})
+    if (zone === "hand" && freePreludeTargets !== undefined && freePreludeTargets.length > 0) {
+        executeSummonPreludes(state, owner, cardId, freePreludeTargets, 0, undefined, undefined, "hand")
+    }
     if (voidToll > 0) payVoidToll(state, owner, card, suppCtx)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る。
     // 支払い元が維持コア割れしたらそこで消滅する）。無償のときは余分をここで払う
@@ -1582,8 +1606,10 @@ function keywordRewritePayable(
     self: CardInstance | null,
     zone: SummonZone,
 ): boolean {
+    const preludeCost = zone === "hand" && pay === "cost" ? freeSummonPreludeSetCost(state, owner, candidate.cardId) : undefined
     const { cost } = resolveEffectPay(state, owner, candidate, pay, {
         fromHand: zone === "hand",
+        ...(preludeCost !== undefined ? { costOverride: preludeCost } : {}),
         effectSummon: true,
         effectSourceColors: self ? getCard(self.cardId).colors : [],
         summonSuppression: undefined,

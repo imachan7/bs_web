@@ -3,11 +3,12 @@ import { PaySource } from "../type";
 import type { OracleMode } from "./playerState";
 import type { SummonMode } from "../../../shared/rules/summonMode";
 
-// 召喚コスト支払い前の効果（kind:"summonPrelude"）で破壊・疲労させる対象
+// 召喚コスト支払い前の効果（kind:"summonPrelude"）で破壊・疲労させる対象／創界神ネクサスからのコア配分
 export interface SummonPreludeTarget {
     effectId: string
     sourceInstanceId?: string
     instanceIds: string[]
+    coreAllocations?: { instanceId: string; count: number }[]
 }
 
 // 手元（表向き／裏向き）の出どころ指定。両方は同時に書けない

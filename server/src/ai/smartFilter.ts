@@ -93,6 +93,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "maxCostAsSelfIgnoringBraves",
     "lowerCostThanSelf",
     "sameIceWallColorAs",
+    "sameHeavyArmorColorAs",
     "sameColorAsSelf",
     "maxLv1BpOfSelf",
     "sameCostAsLast",

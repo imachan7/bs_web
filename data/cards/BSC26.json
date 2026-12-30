@@ -1371,6 +1371,7 @@
       {
         "id": "BSC26-018-e1",
         "kind": "summonPrelude",
+        "onFreeSummon": "skip",
         "scope": "self",
         "levels": null,
         "action": {

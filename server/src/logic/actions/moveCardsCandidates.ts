@@ -23,6 +23,7 @@ import { payCost } from "../EffectModules"
 import { handGainDenial, moveCardsHandGainBlocked } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"
+import { freeSummonPreludeSetCost } from "../../../../shared/rules/summonPrelude"
 import { selfMillDeckSpec, zoneCardCostAs } from "../../../../shared/cost"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
@@ -326,11 +327,13 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
         const reducible = isEffectPayReducible(action.pay)
         const millSpec = reducible ? selfMillDeckSpec(state, pid, card, soryo, origin ?? (srcFrom === "hand" ? "hand" : "other")) : null
         const maxMill = millSpec ? Math.min(millSpec.maxCount, player.deck.length) : 0
+        const preludeCost = srcFrom === "hand" && action.pay === "cost" ? freeSummonPreludeSetCost(state, pid, card.cardId) : undefined
         const { cost } = resolveEffectPay(state, pid, card, action.pay, {
             viaSoryo: soryo,
             fromHand: srcFrom === "hand",
             fullReduction: action.fullReduction === true,
             ...(origin !== undefined ? { origin } : {}),
+            ...(preludeCost !== undefined ? { costOverride: preludeCost } : {}),
             effectSummon: true,
             millDeckCount: maxMill,
             lastMovedCount: lastMovedCount(state),

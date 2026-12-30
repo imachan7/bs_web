@@ -1,8 +1,8 @@
 // 概念: kind:"summonPrelude"（召喚コスト支払いの前に破壊・疲労する対象を支払いと一緒に選び、結果で召喚コストを下げる。N3：BS39-023-1・BS39-040-1）
-import { nexusInstances } from "./grandwalker"
+import { grandwalkerPaySourcesAvailable, nexusInstances } from "./grandwalker"
 import type { CardInstance, Color, EffectDef, PaySource, PlayerId, ResolvedTargetFilter } from "../../server/src/type"
 import type { SummonPreludeTarget } from "../../server/src/types/gameAction"
-import type { Board } from "../board"
+import type { Board, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
 import { effectiveCost, summonSurcharge } from "../cost"
 import { entryActive } from "./effectStop"
@@ -24,16 +24,20 @@ export type SummonPreludeEntry = {
     sourceCardId: string
 }
 
+export type SummonPreludeFromZone = "hand" | "tegamoto" | "other"
+
 export type SummonPreludeSpec = {
     effectId: string
     sourceInstanceId: string | null
     sourceCardId: string
     sourceName: string
-    op: "destroy" | "exhaust" | "moveCards" | "placeCores" | "discard"
+    op: "destroy" | "exhaust" | "moveCards" | "placeCores" | "discard" | "takeGrandwalkerCores"
     side: "own" | "opponent"
     candidateIds: string[]
     minCount: number
     maxCount: number
+    requiredCores?: number // op:"takeGrandwalkerCores" で合計ちょうど選ぶ必要があるコア数
+    takeableById?: Record<string, number> // op:"takeGrandwalkerCores" で各創界神ネクサスから取り除けるコア数上限
     optional: boolean
     reduceBy: SummonPreludeEffect["reduceBy"]
     effect: SummonPreludeEffect
@@ -41,11 +45,12 @@ export type SummonPreludeSpec = {
 }
 
 // プレイヤー pid が cardId を召喚するときに発動する summonPrelude の一覧（手札の自身効果→場の発生源の順）
-export function activeSummonPreludes(board: Board, pid: PlayerId, cardId: string): SummonPreludeEntry[] {
+export function activeSummonPreludes(board: Board, pid: PlayerId, cardId: string, fromZone: SummonPreludeFromZone): SummonPreludeEntry[] {
     const summoned = card(cardId)
     const out: SummonPreludeEntry[] = []
     for (const effect of summoned.effects) {
         if (effect.kind !== "summonPrelude" || effect.scope !== "self") continue
+        if (effect.fromHandOnly === true && fromZone !== "hand") continue
         out.push({ effect, sourceInstanceId: null, sourceCardId: cardId })
     }
     for (const source of effectSources(board, pid)) {
@@ -125,13 +130,19 @@ export function summonPreludeExhaustEffective(
 
 // 各 summonPrelude 効果の候補個体・選べる数・案内文を1か所で組み立てる（画面とサーバー共用）
 // 候補が0体の効果は選ぶ必要がないため含めない（BS39-023：相手がいなければ通常どおり）
-export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string, summoningHandIndex?: number): SummonPreludeSpec[] {
+export function summonPreludeSpecs(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    summoningHandIndex: number | undefined,
+    fromZone: SummonPreludeFromZone,
+): SummonPreludeSpec[] {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const specs: SummonPreludeSpec[] = []
-    for (const entry of activeSummonPreludes(board, pid, cardId)) {
+    for (const entry of activeSummonPreludes(board, pid, cardId, fromZone)) {
         const { effect, sourceInstanceId, sourceCardId } = entry
         const action = effect.action
-        const { sourceCard, sourceColors } = preludeSourceInfo(board, pid, sourceCardId, sourceInstanceId)
+        const { sourceCard, sourceColors, sourceInst } = preludeSourceInfo(board, pid, sourceCardId, sourceInstanceId)
         const sourceName = sourceCard.name
         if (action.type === "destroy") {
             const side: "own" | "opponent" = action.side === "own" ? "own" : "opponent"
@@ -302,6 +313,49 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string, 
                 effect,
                 prompt: `${sourceName}：破棄する手札を選んでください（${optional ? `${rawMax}枚まで` : `${maxCount}枚`}）`,
             })
+        } else if (action.type === "takeGrandwalkerCores") {
+            // 相手の創界神ネクサスのコアを指定個数ボイドに置く形
+            if (action.pick.side !== "opponent" || action.to !== "void" || action.share !== "spread" || typeof action.count !== "number" || action.count <= 0) {
+                throw new Error(`未対応の summonPrelude takeGrandwalkerCores: ${JSON.stringify(action)}`)
+            }
+            const effectSource: EffectSourceContext = {
+                pid,
+                type: sourceCard.type,
+                colors: sourceColors,
+                ...(sourceInstanceId !== null ? { instanceId: sourceInstanceId } : {}),
+                cardId: sourceCardId,
+            }
+            const avail = grandwalkerPaySourcesAvailable(board, pid, action, sourceInst, effectSource)
+            if (avail.total < action.count) continue
+            const candidateIds: string[] = []
+            const takeableById: Record<string, number> = {}
+            for (let i = 0; i < avail.matches.length; i++) {
+                const takeable = avail.takeables[i] ?? 0
+                if (takeable <= 0) continue
+                const id = avail.matches[i]!.inst.instanceId
+                candidateIds.push(id)
+                takeableById[id] = takeable
+            }
+            if (candidateIds.length === 0) continue
+            const optional = action.optional === true || action.upTo === true
+            const costLabel = effect.reduceBy.kind === "setCost" ? `（コスト${effect.reduceBy.cost}にする）` : ""
+            specs.push({
+                effectId: effect.id,
+                sourceInstanceId,
+                sourceCardId,
+                sourceName,
+                op: "takeGrandwalkerCores",
+                side: "opponent",
+                candidateIds,
+                minCount: optional ? 0 : 1,
+                maxCount: candidateIds.length,
+                requiredCores: action.count,
+                takeableById,
+                optional,
+                reduceBy: effect.reduceBy,
+                effect,
+                prompt: `${sourceName}：相手の創界神ネクサスのコア${action.count}個をボイドに置きますか？${costLabel}`,
+            })
         } else {
             throw new Error(`未対応の summonPrelude action.type: ${action.type}`)
         }
@@ -318,15 +372,25 @@ export function preludeTargetOf(
     return found ? found.instanceIds : []
 }
 
+export function preludeCoreAllocationsOf(
+    spec: Pick<SummonPreludeSpec, "effectId" | "sourceInstanceId">,
+    targets: SummonPreludeTarget[] | undefined,
+): { instanceId: string; count: number }[] {
+    if (!targets) return []
+    const found = targets.find((t) => t.effectId === spec.effectId && (t.sourceInstanceId ?? null) === spec.sourceInstanceId)
+    return found?.coreAllocations ?? []
+}
+
 // preludeTargets の妥当性検証（候補に入っているか・数の範囲・重複なし）
 export function validateSummonPreludeTargets(
     board: Board,
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
-    summoningHandIndex?: number,
+    summoningHandIndex: number | undefined,
+    fromZone: SummonPreludeFromZone,
 ): string | null {
-    const specs = summonPreludeSpecs(board, pid, cardId, summoningHandIndex)
+    const specs = summonPreludeSpecs(board, pid, cardId, summoningHandIndex, fromZone)
     if (targets !== undefined) {
         const seenKeys = new Set<string>()
         for (const t of targets) {
@@ -334,12 +398,34 @@ export function validateSummonPreludeTargets(
             if (seenKeys.has(key)) return "召喚前の効果の対象が重複して指定されています"
             seenKeys.add(key)
             const matched = specs.some((s) => s.effectId === t.effectId && s.sourceInstanceId === (t.sourceInstanceId ?? null))
-            if (!matched && t.instanceIds.length > 0) return "指定した召喚前の効果は発動できません"
+            if (!matched && (t.instanceIds.length > 0 || (t.coreAllocations?.length ?? 0) > 0)) return "指定した召喚前の効果は発動できません"
         }
     }
     const ownDestroySeen = new Set<string>()
     for (const spec of specs) {
         const ids = preludeTargetOf(spec, targets)
+        if (spec.op === "takeGrandwalkerCores") {
+            if (ids.length > 0) return "創界神ネクサスのコア配分は coreAllocations で指定してください"
+            const allocs = preludeCoreAllocationsOf(spec, targets)
+            const req = spec.requiredCores ?? 0
+            if (allocs.length === 0) {
+                if (!spec.optional) return `${spec.sourceName}：相手の創界神ネクサスのコアを合計${req}個選んでください`
+                continue
+            }
+            let total = 0
+            const seen = new Set<string>()
+            for (const a of allocs) {
+                if (!Number.isInteger(a.count) || a.count <= 0) return "創界神ネクサスから取り除くコア数は1以上の整数で指定してください"
+                if (seen.has(a.instanceId)) return "同じ創界神ネクサスを重複して指定しています"
+                seen.add(a.instanceId)
+                const max = spec.takeableById?.[a.instanceId] ?? 0
+                if (max <= 0) return "指定した創界神ネクサスからはコアを取り除けません"
+                if (a.count > max) return "指定した創界神ネクサスの取り除けるコア数を超えています"
+                total += a.count
+            }
+            if (total !== req) return `${spec.sourceName}：相手の創界神ネクサスのコアを合計${req}個選んでください`
+            continue
+        }
         const isCardOp = spec.op === "moveCards" || spec.op === "discard"
         if (ids.length < spec.minCount) {
             return `${spec.sourceName}：対象を${spec.minCount}${isCardOp ? "枚" : "体"}選んでください`
@@ -368,17 +454,50 @@ export function preludeTargetKey(
     return `${spec.effectId}::${spec.sourceInstanceId ?? ""}::${targetInstanceId}`
 }
 
+// 選んだ preludeTargets によって召喚コストを置き換える値（reduceBy.kind:"setCost"。無ければ undefined）
+export function summonPreludeSetCost(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    targets: SummonPreludeTarget[] | undefined,
+    fromZone: SummonPreludeFromZone,
+): number | undefined {
+    let result: number | undefined
+    for (const spec of summonPreludeSpecs(board, pid, cardId, undefined, fromZone)) {
+        if (spec.reduceBy.kind !== "setCost") continue
+        const satisfied =
+            spec.op === "takeGrandwalkerCores"
+                ? preludeCoreAllocationsOf(spec, targets).reduce((sum, a) => sum + a.count, 0) === (spec.requiredCores ?? 0)
+                : preludeTargetOf(spec, targets).length > 0
+        if (!satisfied) continue
+        result = result === undefined ? spec.reduceBy.cost : Math.min(result, spec.reduceBy.cost)
+    }
+    return result
+}
+
+// 効果による手札召喚の事前判定向け：onFreeSummon:"ask" で選べる setCost 型の召喚前代価があればその最小コストを返す
+export function freeSummonPreludeSetCost(board: Board, pid: PlayerId, cardId: string): number | undefined {
+    let result: number | undefined
+    for (const spec of summonPreludeSpecs(board, pid, cardId, undefined, "hand")) {
+        if (spec.effect.onFreeSummon !== "ask" || spec.reduceBy.kind !== "setCost") continue
+        result = result === undefined ? spec.reduceBy.cost : Math.min(result, spec.reduceBy.cost)
+    }
+    return result
+}
+
 // 選んだ preludeTargets によって下がる召喚コストの合計
 export function summonPreludeReduction(
     board: Board,
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
-    preventedKeys?: ReadonlySet<string>,
+    preventedKeys: ReadonlySet<string> | undefined,
+    fromZone: SummonPreludeFromZone,
 ): number {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     let total = 0
-    for (const spec of summonPreludeSpecs(board, pid, cardId)) {
+    for (const spec of summonPreludeSpecs(board, pid, cardId, undefined, fromZone)) {
+        if (spec.reduceBy.kind === "setCost") continue
         const ids = preludeTargetOf(spec, targets)
         if (ids.length === 0) continue
         if (spec.reduceBy.kind === "perCount") {
@@ -421,9 +540,10 @@ export function summonPreludeDestroyIds(
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
+    fromZone: SummonPreludeFromZone,
 ): Set<string> {
     const out = new Set<string>()
-    for (const spec of summonPreludeSpecs(board, pid, cardId)) {
+    for (const spec of summonPreludeSpecs(board, pid, cardId, undefined, fromZone)) {
         if (spec.op !== "destroy" || spec.side !== "own") continue
         for (const id of preludeTargetOf(spec, targets)) out.add(id)
     }
@@ -436,8 +556,9 @@ export function summonPreludeReturnedCores(
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
+    fromZone: SummonPreludeFromZone,
 ): { normal: number; soul: boolean } {
-    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets)
+    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets, fromZone)
     if (destroyIds.size === 0) return { normal: 0, soul: false }
     const player = board.players[pid]
     let normal = 0
@@ -483,6 +604,12 @@ export type SummonCostWithPreludeOpts = {
     preventedKeys?: ReadonlySet<string>
 }
 
+function preludeFromZoneOf(opts: SummonCostWithPreludeOpts): SummonPreludeFromZone {
+    if (opts.origin === "tegamoto" || opts.origin === "tegamotoFaceDown") return "tegamoto"
+    if (opts.origin === "deck" || opts.origin === "trash" || opts.fromHand === false) return "other"
+    return "hand"
+}
+
 // preludeTargets を反映した召喚コスト（破壊後の盤面で軽減を計算し、軽減後コストから prelude 分を引く。余分コストは下回らない）
 export function summonCostWithPrelude(
     board: Board,
@@ -492,8 +619,16 @@ export function summonCostWithPrelude(
     opts: SummonCostWithPreludeOpts = {},
 ): number {
     const cardData = card(cardId)
-    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets)
+    const fromZone = preludeFromZoneOf(opts)
+    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets, fromZone)
     const afterBoard = boardAfterPreludeDestroy(board, pid, destroyIds)
+    const setCost = summonPreludeSetCost(board, pid, cardId, targets, fromZone)
+    const mergedCostOverride =
+        setCost === undefined
+            ? opts.costOverride
+            : opts.costOverride === undefined
+              ? setCost
+              : Math.min(opts.costOverride, setCost)
     const eff = effectiveCost(
         afterBoard,
         pid,
@@ -504,15 +639,30 @@ export function summonCostWithPrelude(
         opts.fromHand ?? true,
         false,
         opts.origin,
-        opts.costOverride,
+        mergedCostOverride,
         false,
         false,
         opts.millDeckCount ?? 0,
     )
-    const discount = summonPreludeReduction(board, pid, cardId, targets, opts.preventedKeys)
+    const discount = summonPreludeReduction(board, pid, cardId, targets, opts.preventedKeys, fromZone)
     if (discount <= 0) return eff
     const surcharge = summonSurcharge(afterBoard, pid, cardData, false, [], undefined)
     return Math.max(surcharge, eff - discount)
+}
+
+// takeGrandwalkerCores の既定配分（先頭候補から requiredCores 個を割り振る。事前見積もり・AI向け）
+export function defaultGrandwalkerCoreAllocations(spec: SummonPreludeSpec): { instanceId: string; count: number }[] {
+    let rem = spec.requiredCores ?? 0
+    const out: { instanceId: string; count: number }[] = []
+    for (const id of spec.candidateIds) {
+        if (rem <= 0) break
+        const avail = spec.takeableById?.[id] ?? 0
+        if (avail <= 0) continue
+        const take = Math.min(rem, avail)
+        out.push({ instanceId: id, count: take })
+        rem -= take
+    }
+    return rem === 0 ? out : []
 }
 
 // 手札使用可否の事前見積もり用（handUsageOptions）：最大軽減を選んだときの最小コスト
@@ -522,12 +672,31 @@ export function minCostWithSummonPrelude(
     cardId: string,
     opts: SummonCostWithPreludeOpts = {},
 ): number {
-    const specs = summonPreludeSpecs(board, pid, cardId)
+    const fromZone = preludeFromZoneOf(opts)
+    const specs = summonPreludeSpecs(board, pid, cardId, undefined, fromZone)
     if (specs.length === 0) return summonCostWithPrelude(board, pid, cardId, undefined, opts)
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const bestTargets: SummonPreludeTarget[] = []
     for (const spec of specs) {
-        if (spec.reduceBy.kind === "perCount" || spec.reduceBy.kind === "fixed") {
+        if (spec.reduceBy.kind === "setCost") {
+            if (spec.op === "takeGrandwalkerCores") {
+                const allocs = defaultGrandwalkerCoreAllocations(spec)
+                if (allocs.length > 0) {
+                    bestTargets.push({
+                        effectId: spec.effectId,
+                        ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+                        instanceIds: [],
+                        coreAllocations: allocs,
+                    })
+                }
+            } else {
+                bestTargets.push({
+                    effectId: spec.effectId,
+                    ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+                    instanceIds: spec.candidateIds.slice(0, spec.maxCount),
+                })
+            }
+        } else if (spec.reduceBy.kind === "perCount" || spec.reduceBy.kind === "fixed") {
             const ids = spec.candidateIds.slice(0, spec.maxCount)
             bestTargets.push({
                 effectId: spec.effectId,
@@ -573,15 +742,16 @@ export function validateSummonPreludeForSummon(
     costOpts: SummonCostWithPreludeOpts,
     summoningHandIndex?: number,
 ): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; cost: number } {
-    const error = validateSummonPreludeTargets(board, pid, cardId, targets, summoningHandIndex)
+    const fromZone = preludeFromZoneOf(costOpts)
+    const error = validateSummonPreludeTargets(board, pid, cardId, targets, summoningHandIndex, fromZone)
     if (error) return { error }
-    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets)
+    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets, fromZone)
     if (destroyIds.size > 0 && (paySources ?? []).some((src) => destroyIds.has(src.instanceId))) {
         return { error: "召喚前の破壊対象に選んだスピリットは支払い元に使えません" }
     }
     return {
         destroyIds,
-        returned: summonPreludeReturnedCores(board, pid, cardId, targets),
+        returned: summonPreludeReturnedCores(board, pid, cardId, targets, fromZone),
         cost: summonCostWithPrelude(board, pid, cardId, targets, costOpts),
     }
 }
