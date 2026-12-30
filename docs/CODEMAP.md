@@ -655,6 +655,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/handCardTax.ts
 
+- `UseFrom`（型）：使うカードが今ある場所。手札は handImmuneFor（手札が効果を受けないか）、手元は alsoTegamoto の税だけと tegamotoImmuneFor で見る（G5…
+- `FROM_HAND`（const）
+- `tegamotoUseFrom`（fn）：手元（表向き・裏向き）から使うカードの場所。裏向きは中身が分からないので cardId を持たない
 - `handCardUseTax`（fn）
 - `handCardUseTaxDenial`（fn）：画面（handUsageOptions）とサーバーが共用する判定。reserveUsed はカード自身の使用コスト・維持コア等でリザーブから使う個数
 
@@ -696,7 +699,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `modeTakesOptionalCost`（fn）：「コストNとして召喚できる」を一緒に選べる召喚の方式。コストを払う方式だけで、通常の召喚はこの外で扱う
 - `handUseDenialReason`（fn）：どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
 - `handUsageOptions`（fn）：手札のカードで今できる使い方の一覧を返す（光り・押したときの選択・スマホの欄で共有）
-- `tegamotoUsageOptions`（fn）：手元のカードで今できる使い方の一覧を返す（手元パネルの光り・クリック選択・サーバー受付で共有）。
+- `tegamotoUsageOptions`（fn）
 - `tegamotoFaceDownUsageOptions`（fn）：裏向きの手元のカードで今できる使い方の一覧を返す（S3：コストを支払う通常召喚・マジック使用のみ。
 - `trashAccelOptions`（fn）：トラッシュから直接使える【アクセル】（alsoFromTrash:true。BS42-XX01-1）の選択肢一覧。
 - `hasUsableTrashAccel`（fn）
@@ -2510,7 +2513,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/effectTax.ts
 
-- `EffectTaxOpts`（型）
+- `EffectTaxOpts`（型）：from：マジック・【アクセル】を使うカードの場所。手札・手元（表向き・裏向き）以外（トラッシュ等）は undefined（今までどおり手札税は掛からない）
 - `hasEffectTax`（const）
 - `magicUseTaxDenial`（fn）：blocksUse なマジック使用税（BS35-X02-1・BS42-077-2）：払えなければマジックカード自体を使用できない
 - `accelUseTaxDenial`（fn）：blocksUse な【アクセル】使用税（BS42-077-2・Q20628）：払えなければ【アクセル】自体を使用できない
@@ -2565,6 +2568,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/extraTurn.ts
 
 - `extraTurnOrStepBlocked`（fn）：actorPid が相手の効果（noExtraTurnOrStep）により追加ターン／追加ステップを行えないか（F49-22・Q25651）
+- `extraTurnByOpponentEffectBlocked`（fn）：持ち主の相手のスピリット／創界神ネクサスの効果で、その相手自身が追加のターンを得るときだけ止める（G51-15・BS51-080）。
 - `advanceTurnPlayer`（fn）：ターン終了時に次のターンプレイヤーを決める（endTurn の末尾から呼ぶ。ターンを渡す所はここ1か所）。
 
 ## server/src/logic/fieldEventCondition.ts

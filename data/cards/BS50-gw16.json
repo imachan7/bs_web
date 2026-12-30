@@ -1,0 +1,203 @@
+[
+  {
+    "cardId": "BS50-080",
+    "name": "神鎚メテオフォージ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このカード/ブレイヴは、自分の青1色のカード名：「創界神ヘファイストス」の合体可能なブレイヴ数に数えない。\n合体条件：コスト4以上\n【スピリット合体中】『自分のアタックステップ』\nこのスピリットを最高Lvとして扱う。\n合体条件：オリン＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n系統：「造兵」を持つ自分のスピリットがアタックしている間、相手は1コスト支払わなければ、手札/手元にあるカードを使用できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "オリン＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "family": "オリン"
+    },
+    "effects": [
+      {
+        "id": "BS50-080-e1",
+        "kind": "braveExtraCombine",
+        "hostName": "創界神ヘファイストス",
+        "hostOnlyColor": "blue"
+      },
+      {
+        "id": "BS50-080-e2",
+        "kind": "levelAs",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "target": "self",
+        "treatAs": "max",
+        "phase": "attack",
+        "turn": "own"
+      },
+      {
+        "id": "BS50-080-e3",
+        "kind": "effectTax",
+        "levels": null,
+        "ability": "domain",
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "on": "handCard",
+        "alsoTegamoto": true,
+        "blocksUse": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "ownAttackerMatches": {
+            "family": "造兵"
+          }
+        },
+        "cost": {
+          "type": "removeCores",
+          "side": "own",
+          "from": [
+            "reserve"
+          ],
+          "to": "trash",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-081",
+    "name": "アヌビスの冥界神殿",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「天渡」を持つ。\nLv1･Lv2\n自分の手札/トラッシュにある系統：「地竜」を持つカードすべては、相手の効果を受けない。\nLv2『自分のターン』\n自分のカード名：「創界神アヌビス」か、系統：「地竜」を持つスピリットが相手のスピリット/アルティメットを破壊したとき、自分はデッキから1枚ドローできる。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS50-081-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "天渡"
+      },
+      {
+        "id": "BS50-081-e2a",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "handCardImmuneForPid",
+          "pick": {
+            "family": "地竜"
+          }
+        }
+      },
+      {
+        "id": "BS50-081-e2b",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "trashCardImmuneForPid",
+          "pick": {
+            "family": "地竜"
+          }
+        }
+      },
+      {
+        "id": "BS50-081-e3",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2
+        ],
+        "turn": "own",
+        "optional": true,
+        "killerFilter": {
+          "anyOf": [
+            {
+              "nameIs": "創界神アヌビス"
+            },
+            {
+              "family": "地竜",
+              "kinds": [
+                "spirit"
+              ]
+            }
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  }
+]

@@ -11,6 +11,7 @@ import { braveCombineCandidates, canBattleSwapSummon } from "../../../shared/sum
 import type { CardData, GameState, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { accelUseTaxDenial } from "./effectTax"
+import { FROM_HAND, tegamotoUseFrom } from "../../../shared/rules/handCardTax"
 import { castMagicNonPaymentDenial, tenshoCandidateDenial, validateResshinsokuSummon } from "./RuleValidator"
 import { summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
@@ -121,7 +122,7 @@ function collectZoneDenials(
                 ? ["main", "flash"]
                 : [magicUseTiming(card, !!state.battle, undefined, state, pid) ?? (hasFlashMagic ? "flash" : "main")]
             for (const timing of timings) {
-                const reason = castMagicNonPaymentDenial(state, pid, card, timing, zone !== "hand")
+                const reason = castMagicNonPaymentDenial(state, pid, card, timing, zone === "hand" ? FROM_HAND : tegamotoUseFrom(zone === "tegamotoFaceDown", cardId))
                 if (reason !== null) out[handUseDenialKey(zone, index, { kind: "magic", timing })] = reason
             }
         }
@@ -129,7 +130,7 @@ function collectZoneDenials(
         // 3. 手札の【アクセル】（blocksUse 使用税。BS42-077-2）
         if (zone === "hand") {
             for (const eff of accelOf(state, pid, cardId, "hand")) {
-                const reason = accelUseTaxDenial(state, pid, true)
+                const reason = accelUseTaxDenial(state, pid, FROM_HAND)
                 if (reason !== null) out[handUseDenialKey("hand", index, { kind: "handAbility", effectId: eff.id })] = reason
             }
         }
@@ -151,7 +152,7 @@ export function computeHandUseDenials(state: GameState, pid: PlayerId): Record<s
     for (let index = 0; index < player.trashCards.length; index++) {
         const cardId = player.trashCards[index]!
         for (const eff of accelOf(state, pid, cardId, "trash")) {
-            const reason = accelUseTaxDenial(state, pid, false)
+            const reason = accelUseTaxDenial(state, pid, undefined)
             if (reason !== null) out[handUseDenialKey("trash", index, { kind: "handAbility", effectId: eff.id })] = reason
         }
     }

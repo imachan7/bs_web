@@ -18,9 +18,26 @@ export function extraTurnOrStepBlocked(state: GameState, actorPid: PlayerId): bo
     return hasGlobalConstraint(state, "noExtraTurnOrStep", (effect, sourcePid) => effect.constraint.type === "noExtraTurnOrStep" && effect.constraint.side === "opponent" && sourcePid === opp)
 }
 
+// 追加ターンを得る効果の発生源の種類（G51-15）。積む時点で1回だけ読み、GameState.extraTurns の by に入れて運ぶ
+function extraTurnSourceKinds(state: GameState): ("spirit" | "grandwalker")[] {
+    const src = state.currentEffectSource
+    const kinds: ("spirit" | "grandwalker")[] = []
+    if (src?.type === "spirit" || src?.extraSourceTypes?.includes("spirit") === true) kinds.push("spirit")
+    if (src?.usedVia === "grandwalkerSkill" || (src?.cardId !== undefined && getCard(src.cardId).nexusKind === "grandwalker")) kinds.push("grandwalker")
+    return kinds
+}
+
+// 持ち主の相手のスピリット／創界神ネクサスの効果で、その相手自身が追加のターンを得るときだけ止める（G51-15・BS51-080）。
+// by.pid が actorPid と違う（効果の変更で相手に渡る）ときは止めない。追加のステップは extraTurnOrStepBlocked の側で止める
+export function extraTurnByOpponentEffectBlocked(state: GameState, actorPid: PlayerId, by: { pid: PlayerId; kinds: ("spirit" | "grandwalker")[] }): boolean {
+    if (by.pid !== actorPid) return false
+    const holderOpp = opponentOf(by.pid)
+    return hasGlobalConstraint(state, "noExtraTurnByOpponentEffect", (effect, sourcePid) => effect.constraint.type === "noExtraTurnByOpponentEffect" && sourcePid !== by.pid && sourcePid === holderOpp && effect.constraint.sources.some((k) => by.kinds.includes(k)))
+}
+
 // 追加ターン予約の入口の統一判定（F49-22 の禁止と F48-6 ①の打ち消しを1か所で判定）
-function consumeExtraTurnDenial(state: GameState, actorPid: PlayerId): "constraint" | "cancelled" | null {
-    if (extraTurnOrStepBlocked(state, actorPid)) return "constraint"
+function consumeExtraTurnDenial(state: GameState, actorPid: PlayerId, by: { pid: PlayerId; kinds: ("spirit" | "grandwalker")[] }): "constraint" | "cancelled" | null {
+    if (extraTurnOrStepBlocked(state, actorPid) || extraTurnByOpponentEffectBlocked(state, actorPid, by)) return "constraint"
     if ((state.cancelNextExtraTurnCount ?? 0) > 0) {
         state.cancelNextExtraTurnCount = (state.cancelNextExtraTurnCount ?? 1) - 1
         if (state.cancelNextExtraTurnCount <= 0) delete state.cancelNextExtraTurnCount
@@ -78,8 +95,8 @@ const extraTurnAfterThisHandler: ActionHandler<"extraTurnAfterThis"> = (ctx, act
         } else if (action.sameTurn !== "stack") {
             throw new Error(`extraTurnAfterThis: 想定外の sameTurn=${String(action.sameTurn)}`)
         }
-        // F49-22 で追加ターン自体が禁止されているときは手札誘発を聞かずにそのまま弾く
-        if (!extraTurnOrStepBlocked(state, owner)) {
+        // F49-22 で追加ターン自体が禁止されているときは手札誘発を聞かずにそのまま弾く（G51-15 の種類による禁止も同じ）
+        if (!extraTurnOrStepBlocked(state, owner) && !extraTurnByOpponentEffectBlocked(state, owner, { pid: owner, kinds: extraTurnSourceKinds(state) })) {
             const handCounters = collectOpponentExtraTurnHandSummons(state, opponent)
             if (handCounters.length > 0) {
                 pushSameEffectContinuation(state, [
@@ -121,7 +138,8 @@ const extraTurnAfterThisHandler: ActionHandler<"extraTurnAfterThis"> = (ctx, act
     // 積む時点で1回だけ見る（「発揮するとき、変更する」。積んだ後に発生源が場を離れても変わらない）
     const taken = hasGlobalConstraint(state, "takeOpponentExtraTurn", (_effect, sourcePid) => sourcePid === opponent)
     const targetPid = taken ? opponent : owner
-    const denied = consumeExtraTurnDenial(state, targetPid)
+    const by = { pid: owner, kinds: extraTurnSourceKinds(state) }
+    const denied = consumeExtraTurnDenial(state, targetPid, by)
     if (denied !== null) {
         log(
             state,
@@ -144,7 +162,7 @@ const extraTurnAfterThisHandler: ActionHandler<"extraTurnAfterThis"> = (ctx, act
             ? `（追加ターンで${skipSteps.map((s) => (s === "core" ? "コアステップ" : "メインステップ")).join("/")}は行えない）`
             : ""
     if (!state.extraTurns) state.extraTurns = []
-    state.extraTurns.push(skipSteps && skipSteps.length > 0 ? { pid: targetPid, skipSteps: [...skipSteps] } : { pid: targetPid })
+    state.extraTurns.push(skipSteps && skipSteps.length > 0 ? { pid: targetPid, skipSteps: [...skipSteps], by } : { pid: targetPid, by })
     const targetName = state.players[targetPid].name
     if (taken) {
         log(state, `効果の変更により、${targetName}はこのターン終了後に追加ターンを行う${skipLabel}。`)
@@ -167,7 +185,7 @@ export function advanceTurnPlayer(state: GameState): void {
     while (state.extraTurns && state.extraTurns.length > 0) {
         const nextExtra = state.extraTurns.shift()!
         if (state.extraTurns.length === 0) delete state.extraTurns
-        if (extraTurnOrStepBlocked(state, nextExtra.pid)) {
+        if (extraTurnOrStepBlocked(state, nextExtra.pid) || extraTurnByOpponentEffectBlocked(state, nextExtra.pid, nextExtra.by)) {
             log(state, `${state.players[nextExtra.pid].name}は相手の効果により追加ターンを行えない。`)
             continue
         }

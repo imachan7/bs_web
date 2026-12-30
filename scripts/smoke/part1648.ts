@@ -10,6 +10,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { validateAttack, validateCastMagic } from "../../server/src/logic/RuleValidator"
+import { FROM_HAND } from "../../shared/rules/handCardTax"
 import { zoneCardCostAs } from "../../shared/cost"
 import { hasEffectTax } from "../../server/src/logic/effectTax"
 
@@ -186,7 +187,7 @@ console.log("=== 3. F7: BS35-X02 六冥魔導ディエス・レイス（マジ�
 
     handleAction(state, "p1", { type: "attack", instanceId: att.instanceId })
     assert(state.battle !== null, "合体スピリットのアタックでバトル中")
-    assert(hasEffectTax(state, "p2", "magic", { fromHand: true }), "BS35-X02の使用税が有効")
+    assert(hasEffectTax(state, "p2", "magic", { from: FROM_HAND }), "BS35-X02の使用税が有効")
     assert(validateCastMagic(state, "p2", 0) === null, "通常コア5個あるスピリットがいればマジック使用可能")
     assert(!hasEffectTax(state, "p2", "burst"), "バースト発動には課税されない（Q5827）")
     const castErr = handleAction(state, "p2", { type: "castMagic", handIndex: 0, timing: "flash" })

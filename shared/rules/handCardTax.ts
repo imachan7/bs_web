@@ -13,6 +13,15 @@ import { hostsForWhileCombined } from "./imajin"
 import { currentLevel, effectSources } from "./level"
 import { isAttacking } from "./battleSides"
 import { soulCoreToTrashBlocked } from "./constraints"
+import { tegamotoImmuneFor } from "./tegamotoImmunity"
+
+// 使うカードが今ある場所。手札は handImmuneFor（手札が効果を受けないか）、手元は alsoTegamoto の税だけと tegamotoImmuneFor で見る（G50-45）
+export type UseFrom = { zone: "hand" | "tegamoto" | "tegamotoFaceDown"; cardId?: string }
+export const FROM_HAND: UseFrom = { zone: "hand" }
+// 手元（表向き・裏向き）から使うカードの場所。裏向きは中身が分からないので cardId を持たない
+export function tegamotoUseFrom(faceDown: boolean, cardId: string): UseFrom {
+    return faceDown ? { zone: "tegamotoFaceDown" } : { zone: "tegamoto", cardId }
+}
 
 function reserveTrashCoreCount(cost: EffectAction): number {
     if (
@@ -27,7 +36,7 @@ function reserveTrashCoreCount(cost: EffectAction): number {
     return 0
 }
 
-export function handCardUseTax(board: Board, pid: PlayerId): { total: number; sources: string[] } {
+export function handCardUseTax(board: Board, pid: PlayerId, from: UseFrom): { total: number; sources: string[] } {
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     let total = 0
     const sources: string[] = []
@@ -50,8 +59,15 @@ export function handCardUseTax(board: Board, pid: PlayerId): { total: number; so
                 if (!battleTargets.some((t) => isAttacking(board, t.instanceId))) continue
             }
             if (e.condition && !checkAuraCondition(board, opp, e.condition, source, c.type)) continue
-            // Q18395：手札が相手の効果を受けないなら、手札のカードを使用するときの課税は受けない
-            if (handImmuneFor(board, pid, c.type)) continue
+            if (from.zone === "hand") {
+                // Q18395：手札が相手の効果を受けないなら、手札のカードを使用するときの課税は受けない
+                if (handImmuneFor(board, pid, c.type)) continue
+            } else {
+                if (e.alsoTegamoto !== true) continue
+                const faceDown = from.zone === "tegamotoFaceDown"
+                const query = faceDown ? { kind: "card" as const, faceDown: true as const } : { kind: "card" as const, cardId: from.cardId ?? "", faceDown: false as const }
+                if (tegamotoImmuneFor(board, pid, opp, query)) continue
+            }
             let taxCost = e.cost
             if (e.whileKourinCost !== undefined) {
                 const hosts =
@@ -73,8 +89,8 @@ export function handCardUseTax(board: Board, pid: PlayerId): { total: number; so
 }
 
 // 画面（handUsageOptions）とサーバーが共用する判定。reserveUsed はカード自身の使用コスト・維持コア等でリザーブから使う個数
-export function handCardUseTaxDenial(board: Board, pid: PlayerId, reserveUsed = 0): string | null {
-    const { total, sources } = handCardUseTax(board, pid)
+export function handCardUseTaxDenial(board: Board, pid: PlayerId, reserveUsed: number, from: UseFrom): string | null {
+    const { total, sources } = handCardUseTax(board, pid, from)
     if (total <= 0) return null
     const payableReserve = reservePayableToTrash(board, pid)
     if (payableReserve - reserveUsed < total) {
