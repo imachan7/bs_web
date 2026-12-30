@@ -30,7 +30,7 @@ import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon
 import { counterCandidates, counterCardOf, counterEntryOf, magicCounterCost } from "../logic/uTriggerCounter"
 import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
+import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { summonCostAllOptions } from "../../../shared/rules/summonCostAll"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
@@ -172,7 +172,7 @@ function summonCardPayableWithoutVanish(state: GameState, pid: PlayerId, choice:
     const card = getCard(cardId)
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate" && card.type !== "nexus") return true
     const toll = summonVoidToll(state, card, pid, undefined)
-    if (normalReserveOf(state.players[pid]) < toll) return false
+    if (!voidTollPayable(state, pid, toll)) return false
     const self =
         choice.selfInstanceId === null
             ? null
