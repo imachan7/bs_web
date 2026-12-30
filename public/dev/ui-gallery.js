@@ -4775,6 +4775,21 @@ const SCENES = [
     },
   },
   {
+    id: "flashSummonLabel",
+    name: "31c2 フラッシュ召喚のラベルは「フラッシュで召喚する」（BS49-X02、#2530）",
+    turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 10, hand: ["BS49-X02", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await find(c.A, "パス")
+      await clickSel(c.A, '#hand .card[data-card-id="BS49-X02"]', 900)
+      // スマホは欄にラベルが出る。PC は選択肢が1つなので支払いの画面へ進む
+      if (isMobile(c)) await find(c.A, "フラッシュで召喚する")
+      else await waitSel(c.A, "#choice-options .pay-sheet")
+      c.notes.push("BS49-X02：神速と名乗らないラベル OK")
+    },
+  },
+  {
     id: "tegamotoBraveSummon",
     name: "31d 手元のブレイヴ SD44-RV003 を召喚するとき、合体先を選ぶ場面（#2180）",
     board: () => ({ me: base({ reserve: 10, tegamoto: ["SD44-RV003"], field: { spirits: [{ cardId: "BS13-X01", cores: 1 }], nexuses: [] } }), opp: base() }),
