@@ -1,0 +1,281 @@
+[
+  {
+    "cardId": "CB10-038",
+    "name": "仮面ライダーディープスペクター",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：紫＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n疲労状態の相手のスピリット1体を破壊する。\nこの効果で破壊したとき、自分はデッキから1枚ドローする。\n【煌臨中】\nLv2･Lv3『自分のアタックステップ』\n自分のスピリットが相手のスピリットを消滅/破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB10-038-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "purple",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB10-038-e2a",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "rested": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-038-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "rested": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-038-e3",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "whileKourin": true,
+        "phase": "attack",
+        "turn": "own",
+        "alsoOnVanish": true,
+        "killerFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-028",
+    "name": "殺人ゲーム“ゲゲル”",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 7,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカードには配置時を含め、このネクサスの効果以外でコアを置けず、このネクサスは相手の効果を受けない。\nLv1･Lv2\n系統：「夜族」を持つカード名に「ズ・」/「メ・」/「ゴ・」/「ン・」を含む自分のスピリット/アルティメットが、相手のスピリット/アルティメットを消滅/破壊したとき、消滅/破壊したスピリット/アルティメット1体につき、ボイドからコア1個をこのネクサスに置く。\nLv2『相手のスタートステップ』\nこのネクサスから7コスト支払うことで、相手のライフのコア5個までを相手のリザーブに置く。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB12-028-e1a",
+        "kind": "globalConstraint",
+        "levels": null,
+        "unnegatable": true,
+        "constraint": {
+          "type": "coreIntakeSelfOnly"
+        }
+      },
+      {
+        "id": "CB12-028-e1b",
+        "kind": "constraint",
+        "levels": null,
+        "unnegatable": true,
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      },
+      {
+        "id": "CB12-028-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "alsoOnVanish": true,
+        "selfMode": "source",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "killerFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "family": "夜族",
+          "nameContains": [
+            "ズ・",
+            "メ・",
+            "ゴ・",
+            "ン・"
+          ]
+        },
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "nexus",
+          "target": "self",
+          "count": 1,
+          "countCounter": {
+            "waitingEventSubjects": true
+          }
+        }
+      },
+      {
+        "id": "CB12-028-e3",
+        "kind": "step",
+        "step": "start",
+        "turn": "opponent",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "from": [
+              "nexus"
+            ],
+            "side": "own",
+            "target": "self",
+            "to": "trash",
+            "count": 7
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 5,
+            "upTo": true,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  }
+]

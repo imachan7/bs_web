@@ -15,6 +15,7 @@ import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
 import { markPays } from "./actions/pay"
+import { presentedCardNameMatches } from "./actions/keywordPresent"
 import { matchesPick } from "./actions/revealAction"
 import { withBurstCost, withEventCards, withEventSubjectCost, withFieldEventCount, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
@@ -317,6 +318,8 @@ export function fireFieldEventTriggers(
         kourinKind?: "normal" | "god"
         // event: "ownSoutenCombined" 限定：【装填】で合体したブレイヴの個体ID（soutenBraveIsSelf が読む。F30-10）
         soutenBraveInstanceId?: string
+        // event: "ownKeywordPresented" 限定：提示したカードのID（F0911-27）
+        presentedCardId?: string
         // event: "ownSpiritDestroyed" 限定：破壊した効果の発生源の種別（opponentEffectSourceTypes の判定に使う）
         destroySourceType?: CardType
         destroyExtraSourceTypes?: CardType[]
@@ -776,9 +779,11 @@ export function fireFieldEventTriggers(
             }
             if (effect.destroyedByOwn && (selfOverride === undefined || isVanishWaiting(selfOverride.inst) || !eventInfo?.byOpponentEffect)) continue
             if (effect.killerFilter !== undefined) {
-                if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
+                if (selfOverride === undefined) continue
+                if (isVanishWaiting(selfOverride.inst) && !firesOnVanish(effect)) continue
                 if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
-                const killer = findInstanceAnywhere(state, eventInfo.killerInstanceId)
+                const rawKiller = findInstanceAnywhere(state, eventInfo.killerInstanceId)
+                const killer = rawKiller?.braveCombined === true ? (hostsOf(player, rawKiller)[0] ?? rawKiller) : rawKiller
                 if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter, inst.instanceId)) continue
             }
             if (effect.killerIsSelf) {
@@ -920,10 +925,14 @@ export function fireFieldEventTriggers(
             ) {
                 continue
             }
-            // event: "ownKeywordActivated" / "ownKeywordResolved" / "beforeKeywordPay" 限定：発揮されたキーワードで絞る（配列＝OR）
+            // event: "ownKeywordActivated" / "ownKeywordResolved" / "beforeKeywordPay" / "ownKeywordPresented" 限定：発揮されたキーワードで絞る（配列＝OR）
             if (effect.keywordActivatedFilter !== undefined) {
                 const wanted = Array.isArray(effect.keywordActivatedFilter) ? effect.keywordActivatedFilter : [effect.keywordActivatedFilter]
                 if (eventInfo?.keyword === undefined || !wanted.includes(eventInfo.keyword)) continue
+            }
+            // event: "ownKeywordPresented" 限定：提示したカードのカード名が完全一致（F0911-27）
+            if (effect.presentedName !== undefined && (eventInfo?.presentedCardId === undefined || !presentedCardNameMatches(state, pid, eventInfo.presentedCardId, effect.presentedName))) {
+                continue
             }
             // event: "ownKeywordActivated"（keyword:"accel" 等）限定：使ったカードを印刷の色・系統等で絞る（Q6714）
             if (effect.cardPick !== undefined && (eventInfo?.keywordCardId === undefined || !matchesPick(eventInfo.keywordCardId, effect.cardPick, undefined, inst.cardId, state, pid))) {
@@ -1416,8 +1425,13 @@ export function fireFieldEventTriggers(
                     : {}),
                 // 1回の支払いで2体以上が消滅しても1回（効果の外の支払いは destroyGroup が無い）
                 ...(event === "anySpiritVanished" && e.extra === undefined && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
-                // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）：1項目に束ね、subjectIds に個体IDを集める
-                ...((event === "ownNexusDestroyed" || event === "ownSpiritDestroyed") && e.extra === undefined && e.effect.alsoOnVanishByOpponent === true
+                // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）、および
+                // waitingEventSubjects で同時破壊／消滅の体数を1回で数える opponentSpiritDestroyed（CB12-028-e2）：1項目に束ね、subjectIds に個体IDを集める
+                // 「1体につき」（perDestroyed）は束ねない（BS36-X02 の同時破壊・同時消滅）
+                ...(e.extra === undefined &&
+                e.effect.perDestroyed !== true &&
+                (((event === "ownNexusDestroyed" || event === "ownSpiritDestroyed") && e.effect.alsoOnVanishByOpponent === true) ||
+                    (event === "opponentSpiritDestroyed" && e.effect.alsoOnVanish === true && hasWaitingEventSubjects(e.effect.action)))
                     ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}`, ...(bindInfo?.eventTargetIds !== undefined ? { subjectIds: bindInfo.eventTargetIds } : {}) }
                     : {}),
             })
@@ -1826,6 +1840,15 @@ function withDiscardedCard(action: EffectAction, cardId: string | undefined): Ef
         return out
     }
     return bind(action) as EffectAction
+}
+
+function hasWaitingEventSubjects(v: unknown): boolean {
+    if (v === null || typeof v !== "object") return false
+    if (Array.isArray(v)) return v.some(hasWaitingEventSubjects)
+    const o = v as Record<string, unknown>
+    const cc = o.countCounter as Record<string, unknown> | undefined
+    if (cc && cc.waitingEventSubjects !== undefined) return true
+    return Object.values(o).some(hasWaitingEventSubjects)
 }
 
 export function bindEventTargets(action: EffectAction, ids: string[] | undefined, vanished?: boolean): EffectAction {

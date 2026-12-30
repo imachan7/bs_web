@@ -523,7 +523,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     // 非動作（Q21010：同じターンに2枚目がトラッシュにあっても、入れ替えで再誘発しない）
     const hostForSwap = s1.players.p1.field.spirits.find((s) => s.cardId === MEPHISMON)!
     s1.players.p1.hand.push(BEELZEMON)
-    swapCardWithFieldSpirit(s1, "p1", BEELZEMON, hostForSwap, "keep", "hand")
+    swapCardWithFieldSpirit(s1, "p1", BEELZEMON, hostForSwap, "keep", "hand", "hand")
     settleDerived(s1, COST_PAYMENT)
     assert(s1.pendingChoice === null, "CB07-051 Q21010: 召喚と入れ替えで同名ターン1回を共有し、2回目は誘発しないこと")
 
@@ -533,7 +533,7 @@ function passAllFlash(state: ReturnType<typeof createGame>) {
     s2.players.p1.field.spirits.push(swapTarget)
     s2.players.p1.hand = [BEELZEMON]
     s2.players.p1.trashCards = [BEHEMOTH]
-    swapCardWithFieldSpirit(s2, "p1", BEELZEMON, swapTarget, "keep", "hand")
+    swapCardWithFieldSpirit(s2, "p1", BEELZEMON, swapTarget, "keep", "hand", "hand")
     settleDerived(s2, COST_PAYMENT)
     assert(s2.pendingChoice !== null, "CB07-051 FCB07-12: 紫1色・究極体との入れ替えでベヒーモス召喚確認が立つこと")
     resolveAll(s2)

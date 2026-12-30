@@ -1,0 +1,1045 @@
+[
+    {
+        "cardId": "CB09-007",
+        "name": "仮面ライダーバロン バナナアームズ",
+        "type": "spirit",
+        "colors": [
+            "red"
+        ],
+        "cost": 3,
+        "reduction": [
+            "red",
+            "red"
+        ],
+        "family": [
+            "仮面"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 3000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 5000
+            },
+            {
+                "level": 3,
+                "cores": 5,
+                "bp": 7000
+            }
+        ],
+        "symbol": [
+            "red"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "このカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\nLv1･Lv2･Lv3\n自分のスピリットが2体以下の間、このスピリットを最高Lvとして扱う。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nLv3『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。",
+        "effects": [
+            {
+                "id": "CB09-007-e1a",
+                "kind": "reductionAlsoColor",
+                "levels": null,
+                "scope": "self",
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-007-e1b",
+                "kind": "colorAs",
+                "levels": null,
+                "symbolOnly": true,
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-007-e2",
+                "kind": "levelAs",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "target": "self",
+                "treatAs": "max",
+                "condition": {
+                    "maxOwnSpirits": 2
+                }
+            },
+            {
+                "id": "CB09-007-e3",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "draw",
+                    "count": 1
+                }
+            },
+            {
+                "id": "CB09-007-e4",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                        "maxBp": 5000
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "CB09-017",
+        "name": "仮面ライダーマリカ ピーチエナジーアームズ",
+        "type": "spirit",
+        "colors": [
+            "red"
+        ],
+        "cost": 5,
+        "reduction": [
+            "red",
+            "red",
+            "red"
+        ],
+        "family": [
+            "仮面",
+            "戦姫"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 5000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 8000
+            },
+            {
+                "level": 3,
+                "cores": 6,
+                "bp": 15000
+            }
+        ],
+        "symbol": [
+            "red"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "このカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nBP7000以下の相手のスピリット1体を破壊する。\nこの効果で破壊したとき、このスピリットは回復する。\nLv2･Lv3『自分のアタックステップ』\nカード名に「バロン」/「デューク」を含む自分のスピリットがいる間、このスピリットに赤のシンボル1つを追加する。",
+        "effects": [
+            {
+                "id": "CB09-017-e1a",
+                "kind": "reductionAlsoColor",
+                "levels": null,
+                "scope": "self",
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-017-e1b",
+                "kind": "colorAs",
+                "levels": null,
+                "symbolOnly": true,
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-017-e2",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "destroy",
+                            "count": 1,
+                            "filter": {
+                                "maxBp": 7000
+                            }
+                        },
+                        {
+                            "type": "if",
+                            "cond": {
+                                "last": {}
+                            },
+                            "then": {
+                                "type": "refresh",
+                                "target": "self"
+                            }
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "CB09-017-e3",
+                "kind": "symbolAddGrant",
+                "levels": [
+                    2,
+                    3
+                ],
+                "target": "self",
+                "color": "red",
+                "count": 1,
+                "phaseTurn": {
+                    "phase": "attack",
+                    "turn": "own"
+                },
+                "condition": {
+                    "count": {
+                        "ownSpirits": {
+                            "nameContains": [
+                                "バロン",
+                                "デューク"
+                            ]
+                        }
+                    },
+                    "atLeast": 1
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "CB09-029",
+        "name": "仮面ライダーバロン レモンエナジーアームズ",
+        "type": "spirit",
+        "colors": [
+            "red"
+        ],
+        "cost": 7,
+        "reduction": [
+            "red",
+            "red",
+            "red",
+            "red"
+        ],
+        "family": [
+            "仮面"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 7000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 10000
+            },
+            {
+                "level": 3,
+                "cores": 6,
+                "bp": 12000
+            }
+        ],
+        "symbol": [
+            "red"
+        ],
+        "flash": true,
+        "rarity": "R",
+        "limited": false,
+        "effect": "このカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\nフラッシュ：\n【チェンジ：コスト6[赤][赤][黄][黄]】\n(この効果は手札から使用できる)\nBP12000以下の相手のスピリット1体を破壊する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3『このスピリットのアタック時』\n最もBPの高い相手のスピリット1体を破壊する。",
+        "effects": [
+            {
+                "id": "CB09-029-e1a",
+                "kind": "reductionAlsoColor",
+                "levels": null,
+                "scope": "self",
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-029-e1b",
+                "kind": "colorAs",
+                "levels": null,
+                "symbolOnly": true,
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-029-e2",
+                "kind": "handActivated",
+                "keyword": "change",
+                "timing": "flash",
+                "cost": {
+                    "pay": 6,
+                    "reduction": [
+                        "red",
+                        "red",
+                        "yellow",
+                        "yellow"
+                    ]
+                },
+                "asSpiritEffect": true,
+                "action": {
+                    "type": "change",
+                    "then": {
+                        "type": "destroy",
+                        "count": 1,
+                        "filter": {
+                            "maxBp": 12000
+                        }
+                    },
+                    "swap": {
+                        "filter": {
+                            "family": "仮面",
+                            "cost": {
+                                "max": 6
+                            }
+                        },
+                        "state": "refreshed"
+                    }
+                }
+            },
+            {
+                "id": "CB09-029-e3",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                        "highestBp": true
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "CB09-032",
+        "name": "仮面ライダー黒影 マツボックリアームズ",
+        "type": "spirit",
+        "colors": [
+            "purple"
+        ],
+        "cost": 3,
+        "reduction": [
+            "purple"
+        ],
+        "family": [
+            "仮面"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 3000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 5000
+            }
+        ],
+        "symbol": [
+            "purple"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "このカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv2\nカード名に「グリドン」を含む自分のスピリットがいる間、このスピリットをBP+5000する。",
+        "effects": [
+            {
+                "id": "CB09-032-e1a",
+                "kind": "reductionAlsoColor",
+                "levels": null,
+                "scope": "self",
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-032-e1b",
+                "kind": "colorAs",
+                "levels": null,
+                "symbolOnly": true,
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-032-e2",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "draw",
+                    "count": 1
+                }
+            },
+            {
+                "id": "CB09-032-e3",
+                "kind": "aura",
+                "levels": [
+                    2
+                ],
+                "aura": {
+                    "type": "bp",
+                    "target": "self",
+                    "amount": 5000,
+                    "condition": {
+                        "ownSpiritMatches": {
+                            "nameContains": "グリドン",
+                            "kinds": [
+                                "spirit"
+                            ]
+                        }
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "CB09-046",
+        "name": "仮面ライダーブラーボ ドリアンアームズ",
+        "type": "spirit",
+        "colors": [
+            "green"
+        ],
+        "cost": 6,
+        "reduction": [
+            "green",
+            "green",
+            "green"
+        ],
+        "family": [
+            "仮面"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 6000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 9000
+            },
+            {
+                "level": 3,
+                "cores": 5,
+                "bp": 12000
+            }
+        ],
+        "symbol": [
+            "green"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "このカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\n【バースト：相手による自分のスピリット消滅/破壊後】\n疲労状態の相手のスピリット/アルティメット1体をデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個を相手のリザーブに置く。",
+        "effects": [
+            {
+                "id": "CB09-046-e1a",
+                "kind": "reductionAlsoColor",
+                "levels": null,
+                "scope": "self",
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-046-e1b",
+                "kind": "colorAs",
+                "levels": null,
+                "symbolOnly": true,
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-046-e2",
+                "kind": "burst",
+                "event": "ownSpiritDestroyed",
+                "byOpponentEffectOnly": true,
+                "alsoOnVanishByOpponent": true,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "return",
+                            "to": "deckBottom",
+                            "count": 1,
+                            "filter": {
+                                "rested": true,
+                                "kinds": [
+                                    "spirit",
+                                    "ultimate"
+                                ]
+                            }
+                        },
+                        {
+                            "type": "settleDerived"
+                        },
+                        {
+                            "type": "summon",
+                            "from": "burst"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "CB09-046-e3",
+                "kind": "triggered",
+                "trigger": "onLifeDealt",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": false,
+                "heading": "attack",
+                "action": {
+                    "type": "lifeCrush",
+                    "dest": "reserve",
+                    "count": 1
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "CB09-052",
+        "name": "仮面ライダー斬月 メロンアームズ",
+        "type": "spirit",
+        "colors": [
+            "white"
+        ],
+        "cost": 6,
+        "reduction": [
+            "white",
+            "white",
+            "white"
+        ],
+        "family": [
+            "仮面"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 5000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 8000
+            },
+            {
+                "level": 3,
+                "cores": 4,
+                "bp": 12000
+            }
+        ],
+        "symbol": [
+            "white"
+        ],
+        "flash": false,
+        "rarity": "M",
+        "limited": false,
+        "effect": "このカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を手札に戻し、ボイドからコア1個をこのスピリットに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。\nLv3『相手によるこのスピリットの破壊時』\nこのスピリットは手札に戻ることができる。",
+        "effects": [
+            {
+                "id": "CB09-052-e1a",
+                "kind": "reductionAlsoColor",
+                "levels": null,
+                "scope": "self",
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-052-e1b",
+                "kind": "colorAs",
+                "levels": null,
+                "symbolOnly": true,
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-052-e2",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "return",
+                            "to": "hand",
+                            "count": 1,
+                            "filter": {
+                                "kinds": [
+                                    "spirit",
+                                    "ultimate"
+                                ]
+                            }
+                        },
+                        {
+                            "type": "placeCores",
+                            "from": "void",
+                            "to": "spirit",
+                            "target": "self",
+                            "count": 1
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "CB09-052-e3a",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "if",
+                    "oncePerTurn": "CB09-052-e3",
+                    "then": {
+                        "type": "refresh",
+                        "target": "self"
+                    }
+                }
+            },
+            {
+                "id": "CB09-052-e3b",
+                "kind": "triggered",
+                "trigger": "onBlock",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": false,
+                "eventTarget": "ignore",
+                "action": {
+                    "type": "if",
+                    "oncePerTurn": "CB09-052-e3",
+                    "then": {
+                        "type": "refresh",
+                        "target": "self"
+                    }
+                }
+            },
+            {
+                "id": "CB09-052-e4",
+                "kind": "reviveOnDestroy",
+                "levels": [
+                    3
+                ],
+                "scope": "self",
+                "when": {
+                    "byOpponent": true
+                },
+                "optional": true,
+                "revived": {
+                    "toHand": true
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "CB09-063",
+        "name": "仮面ライダーデューク レモンエナジーアームズ",
+        "type": "spirit",
+        "colors": [
+            "blue"
+        ],
+        "cost": 6,
+        "reduction": [
+            "blue",
+            "blue",
+            "blue",
+            "blue"
+        ],
+        "family": [
+            "仮面"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 5000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 8000
+            }
+        ],
+        "symbol": [
+            "blue"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "このカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから3枚ドローする。\nその後、自分の手札3枚を好きな順番でデッキの上に戻すか、自分の手札にある系統：「仮面」を持つカード1枚を破棄する。\nLv2『このスピリットのアタック時』\nこのスピリットのコスト以下の相手のスピリット1体を破壊する。",
+        "effects": [
+            {
+                "id": "CB09-063-e1a",
+                "kind": "reductionAlsoColor",
+                "levels": null,
+                "scope": "self",
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-063-e1b",
+                "kind": "colorAs",
+                "levels": null,
+                "symbolOnly": true,
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-063-e2",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "draw",
+                            "count": 3
+                        },
+                        {
+                            "type": "chooseActionMode",
+                            "viableOnly": true,
+                            "modes": [
+                                {
+                                    "label": "自分の手札3枚を好きな順番でデッキの上に戻す",
+                                    "actions": [
+                                        {
+                                            "type": "moveCards",
+                                            "from": "hand",
+                                            "dest": "deckTop",
+                                            "count": 3
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "自分の手札にある系統：「仮面」を持つカード1枚を破棄する",
+                                    "actions": [
+                                        {
+                                            "type": "discard",
+                                            "from": "hand",
+                                            "side": "own",
+                                            "count": 1,
+                                            "pick": {
+                                                "family": "仮面"
+                                            }
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "CB09-063-e3",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                        "maxCostAsSelf": true
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "CB09-044",
+        "name": "仮面ライダー龍玄 ブドウアームズ",
+        "type": "spirit",
+        "colors": [
+            "green"
+        ],
+        "cost": 3,
+        "reduction": [
+            "green"
+        ],
+        "family": [
+            "仮面"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 4000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 6000
+            }
+        ],
+        "symbol": [
+            "green"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "このカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつをカード名に「鎧武」を含む自分のスピリット1体と、自分のトラッシュに置く。\nLv2『このスピリットのアタック時』\n相手のバーストは発動できない。\nさらに、このスピリットは相手の紫の効果を受けない。",
+        "effects": [
+            {
+                "id": "CB09-044-e1a",
+                "kind": "reductionAlsoColor",
+                "levels": null,
+                "scope": "self",
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-044-e1b",
+                "kind": "colorAs",
+                "levels": null,
+                "symbolOnly": true,
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-044-e2",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "placeCores",
+                            "from": "void",
+                            "to": "spirit",
+                            "target": "one",
+                            "count": 1,
+                            "filter": {
+                                "nameContains": "鎧武"
+                            }
+                        },
+                        {
+                            "type": "placeCores",
+                            "from": "void",
+                            "to": "trash",
+                            "count": 1
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "CB09-044-e3a",
+                "kind": "globalConstraint",
+                "levels": [
+                    2
+                ],
+                "constraint": {
+                    "type": "battleLockWhileBattling",
+                    "lock": "burst",
+                    "role": "attacker"
+                }
+            },
+            {
+                "id": "CB09-044-e3b",
+                "kind": "constraint",
+                "levels": [
+                    2
+                ],
+                "condition": {
+                    "selfAttacking": true
+                },
+                "constraint": {
+                    "type": "immuneToEffects",
+                    "from": "opponent",
+                    "againstColored": [
+                        {
+                            "source": "spirit",
+                            "color": "purple"
+                        },
+                        {
+                            "source": "brave",
+                            "color": "purple"
+                        },
+                        {
+                            "source": "magic",
+                            "color": "purple"
+                        },
+                        {
+                            "source": "nexus",
+                            "color": "purple"
+                        },
+                        {
+                            "source": "burst",
+                            "color": "purple"
+                        },
+                        {
+                            "source": "ultimate",
+                            "color": "purple"
+                        }
+                    ]
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "CB09-045",
+        "name": "仮面ライダーシグルド チェリーエナジーアームズ",
+        "type": "spirit",
+        "colors": [
+            "green"
+        ],
+        "cost": 5,
+        "reduction": [
+            "green",
+            "green",
+            "green"
+        ],
+        "family": [
+            "仮面"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 4000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 6000
+            },
+            {
+                "level": 3,
+                "cores": 5,
+                "bp": 8000
+            }
+        ],
+        "symbol": [
+            "green"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "このカード/スピリットのシンボルと軽減シンボルは黄としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個ずつを系統：「仮面」を持つ自分のスピリットすべてに置く。\nこの効果は ゲーム中に1回しか使えない。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットは、このスピリットのコアの数以下の相手のスピリットからブロックされない。",
+        "effects": [
+            {
+                "id": "CB09-045-e1a",
+                "kind": "reductionAlsoColor",
+                "levels": null,
+                "scope": "self",
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-045-e1b",
+                "kind": "colorAs",
+                "levels": null,
+                "symbolOnly": true,
+                "colors": [
+                    "yellow"
+                ]
+            },
+            {
+                "id": "CB09-045-e2",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": false,
+                "oncePerGameByName": true,
+                "action": {
+                    "type": "placeCores",
+                    "from": "void",
+                    "to": "spirit",
+                    "target": "all",
+                    "count": 1,
+                    "filter": {
+                        "family": "仮面"
+                    }
+                }
+            },
+            {
+                "id": "CB09-045-e3",
+                "kind": "constraint",
+                "levels": [
+                    2,
+                    3
+                ],
+                "constraint": {
+                    "type": "unblockableBy",
+                    "opponentOnly": true,
+                    "filter": {
+                        "kinds": [
+                            "spirit"
+                        ]
+                    },
+                    "fromMaxCoresSelf": true
+                }
+            }
+        ]
+    }
+]
