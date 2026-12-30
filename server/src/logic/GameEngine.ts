@@ -151,23 +151,8 @@ import {
     flushBounces,
     refreshSpirit,
 } from "./EffectModules"
-import {
-    effectiveCost,
-    validateAttack,
-    validateBlock,
-    validateEndTurn,
-    validateMoveCore,
-    validateSwapSoulCore,
-    validatePass,
-    validateResshinsokuSummon,
-    validateSetBurst,
-    validateSummon,
-    validateTakeLife,
-    renjinActive,
-    renjinObligation,
-    blockerDesignateOffer,
-    designatedBlockers,
-} from "./RuleValidator"
+import { effectiveCost, validateAttack, validateBlock, validateEndTurn, validatePass, validateResshinsokuSummon, validateSetBurst, validateSummon, validateTakeLife, renjinActive, renjinObligation, blockerDesignateOffer, designatedBlockers } from "./RuleValidator"
+import { validateMoveCore, validateSwapSoulCore } from "./manualCoreMove"
 import { validateCombineBrave, validateExchangeBrave, validateSwapImajinSlot, validateDetachBrave } from "./validateBrave"
 import { doCastMagic } from "./magic/cast"
 import { effectActiveAtLevel } from "./EffectModules"

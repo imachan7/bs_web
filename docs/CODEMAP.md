@@ -1726,7 +1726,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateSummon`（fn）
 - `tenshoCandidateDenial`（fn）：【転召】でコアを置ける自分のスピリットがいるか（validateSummon と viewFor の handUseDenials が共用）
 - `validateResshinsokuSummon`（fn）：【烈神速】：お互いのアタックステップのフラッシュで、トラッシュのコア5個以上を自分のフィールド/リザーブに置くことで
-- `validateSwapSoulCore`（fn）
 - `validateSummonCores`（fn）：召喚／配置のレベル指定を検証する（未指定＝Lv1は常に有効）。
 - `validateSummonLevel`（fn）
 - `validateSetNexus`（fn）
@@ -1737,7 +1736,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicUseRestriction`（fn）：マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 - `castMagicNonPaymentDenial`（fn）：マジック使用の「コア支払い以外」の可否判定（validateCastMagic と viewFor の handUseDenials が共用）
 - `validateCastMagic`（fn）
-- `validateMoveCore`（fn）
 - `validateActivateAbility`（fn）
 - `validateAttack`（fn）
 - `validateBlock`（fn）
@@ -3284,6 +3282,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `askMaintainCoreSource`（fn）
 - `takeMaintainCoreToReserve`（fn）
 - `settleMaintainCoreSourceDeplete`（fn）
+
+## server/src/logic/manualCoreMove.ts
+
+- `validateSwapSoulCore`（fn）
+- `validateMoveCore`（fn）
 
 ## server/src/logic/millFreeSummon.ts
 

@@ -13,7 +13,7 @@ import { CARD_DB } from "../../server/src/logic/GameState"
 import { coreProtectedBy } from "../../server/src/logic/coreGate"
 import { millDeck } from "../../server/src/logic/EffectModules"
 import { validateAwaken } from "../../server/src/logic/keywords/awaken"
-import { validateMoveCore } from "../../server/src/logic/RuleValidator"
+import { validateMoveCore } from "../../server/src/logic/manualCoreMove"
 import { boardResistanceAgainst, canAwaken, currentLevel, spiritHasKeyword } from "../../shared/rules"
 import type { CardData } from "../../server/src/type"
 
