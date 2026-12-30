@@ -12,7 +12,7 @@ export interface RevealedExtraToHandSlot {
     sourceName: string
     effectId: string
     pick: CardPick
-    count: 1 | "all"
+    count: 1 | "all" | "any" // any＝好きなだけ（0枚も可）。対話では1枚ずつ聞き、やめたら次の控えへ（BS50-064-e2）
 }
 
 // オープンした時点で有効だった openedDirectCombineSummon の控え（WSB-6）
@@ -137,11 +137,11 @@ export type EffectDefOpenedBy =
           id: string
           kind: "openedExtraToHand" // 発生源の継続効果：自分のスピリットの効果で自分のデッキからオープンされたカードから、元の効果の回収後に追加で手札に加える（F5054-8。SD52-004・SD54-002・SD54-013・BS49-042）
           levels: number[] | null
-          opener: "self" | "ownSpirit" | { ownEffectColor: Color } // オープンした効果の主体（self＝このスピリット自身／ownSpirit＝自分のスピリット。ownEffectColor＝自分の指定色の効果でスピリット・マジック等を問わず。BS51-033-3）
+          opener: "self" | "ownSpirit" | "ownEffect" // オープンした効果の主体（self＝このスピリット自身／ownSpirit＝自分のスピリット／ownEffect＝自分の効果すべて。マジック・ネクサスも含み、発生源がスピリットであることを問わない。BS50-064）
+          openerColor?: Color // オープンした効果の色（BS51-033「自分の緑の効果で」）
           pick: CardPick // 手札に加えるカードの絞り込み
-          count: 1 | "all" // 手札に加える枚数（1枚またはすべて）
-          turn?: "own" // 発生源の持ち主のターンだけ
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          count: 1 | "all" | "any" // 手札に加える枚数（1枚・すべて・好きなだけ）
+          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase 省略＝ステップを問わないターン指定
           condition?: AuraCondition
       }
     | {

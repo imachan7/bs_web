@@ -431,6 +431,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasTimedUnblockable`（fn）：この個体にいま掛かっている期間つき効果の内容（docs/design/TIMED_EFFECTS.md）。1体指定と「すべて」の両方を追加順に返す。
 - `timedContentsOn`（fn）
 - `uTriggerDestroyBpBonusOn`（fn）：この個体（アルティメット）に掛かっている uTriggerDestroyBpBonus の合計。destroyBpThresholdBonus の期間つき版（SJ14-27-3）。
+- `nexusRuleZone`（fn）：「ネクサスすべて」「創界神ネクサスすべて」に掛ける期間つきルールの、対象になる置き場。ネクサスに掛けるルールでなければ undefined
 - `timedRecordsOn`（fn）：記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
 - `timedKeywords`（fn）：この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色、sourceMaxCost＝【PS装甲】【弾幕】の上限コスト）
 - `timedRecordsFor`（fn）：このプレイヤーに掛かっている期間つき効果の記録
@@ -733,6 +734,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/immunityCondition.ts
 
 - `immunityGrantConditionMet`（fn）
+
+## shared/rules/kaihou.ts
+
+- `withKaihouVoidCount`（fn）
 
 ## shared/rules/keywordState.ts
 
@@ -1259,7 +1264,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownFieldSymbolsOnly`（fn）：自分のフィールドにあるシンボルすべてが allowed（色・極・神）だけか（BS46-058-2：「黄/神シンボルしかなければ」）。
 - `ownTrashOnlySymbolColor`（fn）：自分のトラッシュにあるカードに印刷されたシンボルが指定色だけか（Q6662：他色シンボル・究極シンボルが
 - `countTrashColorSymbols`（fn）：自分のトラッシュにあるカードに印刷された指定色シンボルの総数（Q6662）
+- `ownZoneCardColors`（fn）：指定した自分の領域（field / tegamoto / trash）のカードについて、1枚ごとの色の一覧を返す。
 - `ownCardsOnlyColor`（fn）：【闇奥義・地獄】ほか（BS42-X03-3・Q6804〜Q6810）：指定した自分の領域（field / tegamoto / trash）の
+- `ownCardsWithColorCount`（fn）：自分の指定領域のカードのうち、指定色を1色でも含む枚数（赤を含む多色も数える。Q7985）。数え方の範囲は ownCardsOnlyColor と同じ
 - `instanceSymbolUnits`（fn）：画面用：シンボル1つずつを「数えられる色の集合」で返す。「◯色としても扱う」を持つ個体のシンボルは
 - `combinedSpiritSymbolColors`（fn）：合体スピリット全体のシンボルの色（BS21_PLAN §3 の N7）。instanceSymbolColors は braveComposite の
 - `instanceSymbolCount`（fn）：インスタンスのシンボル数。ライフダメージ計算・シンボル数の条件・比較が共用する

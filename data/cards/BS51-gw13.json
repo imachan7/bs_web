@@ -138,10 +138,9 @@
         "levels": [
           2
         ],
-        "turn": "own",
-        "opener": {
-          "ownEffectColor": "green"
-        },
+        "phaseTurn": { "turn": "own" },
+        "opener": "ownEffect",
+        "openerColor": "green",
         "pick": {
           "nameIncludes": "ブラフマー"
         },

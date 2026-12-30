@@ -1,4 +1,4 @@
-// smoke パート2296（BS50-057 北風獣ケブウイ：合体中Lv2・3の風獣コスト8／BS50-062 クリソコラ・ゴレム：ヘファイストスの神託で無償召喚・造兵の破棄で青神話ブレイヴを1コスト召喚／BS51-033 休音獣チンチラスト：緑のオープンでブラフマーを追加回収。部品 G50-18 grantSummonOnHandDiscarded・G51-7 openedExtraToHand の ownEffectColor）
+// smoke パート2296（BS50-057 北風獣ケブウイ：合体中Lv2・3の風獣コスト8／BS50-062 クリソコラ・ゴレム：ヘファイストスの神託で無償召喚・造兵の破棄で青神話ブレイヴを1コスト召喚／BS51-033 休音獣チンチラスト：緑のオープンでブラフマーを追加回収。部品 G50-18 grantSummonOnHandDiscarded・G51-7 openedExtraToHand の openerColor）
 import { assert, createGame, createInstance, getCard, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { instAllCosts } from "../../shared/rules"
@@ -203,7 +203,7 @@ console.log("=== 3. BS50-062 Lv2・造兵の破棄：手札の青1色の神話�
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "option", "3g: 対話では召喚するかの確認で止まる")
 }
 
-console.log("=== 4. BS51-033 休音獣チンチラスト：Lv2の緑の効果でオープンしたブラフマーを手札に（部品 openedExtraToHand の ownEffectColor） ===")
+console.log("=== 4. BS51-033 休音獣チンチラスト：Lv2の緑の効果でオープンしたブラフマーを手札に（部品 openedExtraToHand の openerColor） ===")
 {
     // 4a: Lv2（3コア）で召喚 → 自分の緑の効果（自身の召喚時）でオープン。ブラフマー（ネクサス）が手札に加わる
     const s = game("033-lv2-brahma")

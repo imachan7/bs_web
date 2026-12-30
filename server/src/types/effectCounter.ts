@@ -109,6 +109,7 @@ export type EffectCounter =
     | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（ownTrashCards の手元版。「自分の手元のアクセルを持つスピリットカード1枚につき」BS37-015・020。#1514）
     | { opponentTegamotoCards: CardPick } // 相手の手元で pick に合うカードの枚数（ownTegamotoCards の相手版。BS48-033）
     | { ownFieldMagics: CardPick } // 自分のフィールドに残っているマジック（field.magics）で pick に合う枚数（「【歌】を持つマジックカードが自分のフィールドにあるとき」。BSC18-025-3）
+    | { ownCardsWithColor: { zones: ("field" | "trash")[]; color: Color } } // 自分の指定領域のカードのうち、指定色を1色でも含む枚数（ownCardsOnlyColor と同じ集め方。多色も数える。BS50-X01の【闇界放】の条件）
     | { ownFieldName: string } // 自分のフィールドにある指定カード名（完全一致）の枚数（種別を問わず・fieldCountAsName 込み。AuraCounter と共有判定 countOwnFieldByName。F0911-12・CB09-042/043）
     | { waitingEventSubjects: true | string[]; vanished?: true } // 同時に破壊／消滅した対象（eventTargetIds）のうち、解決時点でまだ破壊待機中の個数（vanished:true なら消滅した個数）。bindEventTargets が true を配列へ束縛し、mergeKey 統合時に widenEventTargets が配列を広げる（BS32-046-1）
     | { ownFieldCards: TargetFilter } // 絞り込みに合う自分のスピリットとネクサスの数
