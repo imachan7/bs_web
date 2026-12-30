@@ -1083,6 +1083,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "fieldCountAsName" // F0911-12（CB09-042-3）：対象（side・targetKinds）すべてを、持ち主のフィールドにあるカード名：「name」としても数えられる。countOwnFieldByName が読む（この効果を受けないスピリット/ネクサスは数えない。Q13737）
+          levels: number[] | null
+          name: string
+          side: "own" | "opponent" | "both"
+          targetKinds: ("spirit" | "nexus")[]
+      }
+    | {
+          id: string
           kind: "vanillaAsGrant"
           levels: number[] | null
           target: "ownAll" | "chosenInstance" | "self" // chosenInstance＝targetChoiceLendThisTurnで選んだ1体だけ
