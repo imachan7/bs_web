@@ -36,6 +36,7 @@ export type ActivatedCondition =
     | { ownAttackerMatches: ResolvedTargetFilter } // アタックしている自分のスピリット/アルティメット（【転神】含む）が絞り込みに合うとき（WSB-14・BS49-XX02）
     | { ownNameCountAtMost: { name: string; count: number } } // F1012-9（CB10-024）：自分のフィールドの指定カード名（完全一致・名前扱い込み）が count 体以下のとき
     | { ownGrandwalkersAtMost: number } // 自分の創界神ネクサスが count つ以下のとき（このネクサス自身も数える。BS51-XX03【神技：3】「自分の創界神ネクサスが2つ以下のとき」）
+    | { count: AuraCounter; atLeast: number } // G34-1（BSC34-001-2）：数えた値が atLeast 以上のときだけ起動できる（判定は checkAuraCondition の count 形を共用）
     | { ownFieldNameIncludes: string[] } // B35-10（BSC35-A009・A011）：自分のフィールドに、カード名に指定語のそれぞれを含む自分のスピリットがそろっているとき（部分一致・スピリット限定。判定は既存の ownFieldNameIncludes と共通）
 
 // flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。

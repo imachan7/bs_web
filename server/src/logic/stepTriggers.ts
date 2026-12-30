@@ -9,7 +9,7 @@ import { markPays, unpayablePayReason } from "./actions/pay"
 import type { CardData, CardInstance, EffectAction, EffectDef, EffectPay, GameState, KourinMode, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
-import { instKind, effectiveBp, effectSources, fieldCandidates, handCardBanned, hostsForWhileCombined, hostsOf, instColors, matchesTarget, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, cardNameIs, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, isTrashReturnAtStep, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
+import { instKind, effectiveBp, effectSources, fieldCandidates, handCardBanned, hostsForWhileCombined, hostsOf, instColors, matchesTarget, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, cardNameIs, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, checkAuraCondition, isTrashReturnAtStep, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
 import { summonDenial } from "./summonGate"
 import { isEffectPayPaid } from "../../../shared/rules/effectPay"
 import { unknownCondition } from "../../../shared/unknownCondition"
@@ -39,6 +39,18 @@ import { opponentEndStepHandKourinItems } from "./summonOnOpponentAction"
 // turn:"own" 指定時は winnerPid が turnPlayer のときのみ、vanillaWinnerOnly 指定時は
 // 勝利したスピリットがバニラのときのみ発火する。
 // 勝敗が決着したら（state.winner が立ったら）残りは打ち切る。
+// battleWon の condition（勝者側の場の数え方）。BS15-066（ownFieldOnlyColor）と BSC34-009（自分の神話ブレイヴ）の両方をここで判定する。
+// matchesBattleWinnerCondition を通らない経路は無い（通常・【連刃】・指定アタック相手の消滅・onBattleOpponentLeft）ので、ここ1か所で読む
+export function battleWonConditionMet(
+    state: GameState,
+    winnerPid: PlayerId,
+    sourceInst: CardInstance,
+    condition: NonNullable<Extract<EffectDef, { kind: "battleWon" }>["condition"]>,
+): boolean {
+    if ("count" in condition) return checkAuraCondition(state, winnerPid, condition, sourceInst)
+    return ownFieldOnlyColor(state, winnerPid, condition.ownFieldOnlyColor, condition.spiritsOnly)
+}
+
 // battleWon の勝者側の絞り込み条件（winner* ほか）。
 // 通常経路（stepTriggers.ts）と battleOutcomeTriggers.ts の3経路（perRenjinDestroyedSpirit・perBattleOpponentLeft・onBattleOpponentLeft）の
 // 全4経路からここだけを呼ぶ（STAGE4 §3）
@@ -49,6 +61,7 @@ export function matchesBattleWinnerCondition(
     sourceInst: CardInstance,
     effect: Extract<EffectDef, { kind: "battleWon" }>,
 ): boolean {
+    if (effect.condition !== undefined && !battleWonConditionMet(state, winnerPid, sourceInst, effect.condition)) return false
     if (effect.firstAttackOfTurn && state.attacksThisTurn !== 1) return false
     if (effect.vanillaWinnerOnly && !instIsVanilla(winnerInst)) return false
     if (effect.winnerName !== undefined && !cardNameIs(winnerInst, effect.winnerName)) return false
@@ -113,13 +126,6 @@ export function fireBattleWonTriggers(
             }
             // BS14-060ティンダロ・ハウンドLv2：破壊された側のコストがこれ以下のときのみ発火
             if (effect.loserCostAtMost !== undefined && state.lastBattleDestroyedCost > effect.loserCostAtMost) {
-                continue
-            }
-            // BS15-066廃寺の無限階段：発生源の持ち主のフィールドが指定色1色だけのときのみ発火
-            if (
-                effect.condition?.ownFieldOnlyColor !== undefined &&
-                !ownFieldOnlyColor(state, winnerPid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)
-            ) {
                 continue
             }
             // 「この効果は重複しない」：同じ持ち主の同名の発生源の同じ効果idが、このバトルで既に候補に入っていたら出さない

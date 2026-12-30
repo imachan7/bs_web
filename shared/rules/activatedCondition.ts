@@ -10,7 +10,7 @@ import { card } from "../cardDb"
 import { unknownConditionReason } from "../unknownCondition"
 import { braveBothSlotsMet } from "./imajin"
 import { isAttacking } from "./battleSides"
-import { countSpiritsWeighted, ownFieldNameIncludes } from "./bp"
+import { checkAuraCondition, countSpiritsWeighted, ownFieldNameIncludes } from "./bp"
 import { referencedNexuses } from "./grandwalker"
 import { matchesFamilyFilter } from "./keywordState"
 import { instHasColor, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
@@ -117,6 +117,9 @@ export function activatedConditionDenial(
         return cond.ownFieldNameIncludes.every((name) => ownFieldNameIncludes(board, pid, { nameContains: name, kinds: ["spirit"] }))
             ? null
             : "条件となるカード名を含む自分のスピリットがそろっていません"
+    }
+    if ("count" in cond) {
+        return checkAuraCondition(board, pid, cond, source) ? null : "この効果は発動の条件を満たしていません"
     }
     const _exhaustive: never = cond
     return unknownConditionReason("activated", _exhaustive)
