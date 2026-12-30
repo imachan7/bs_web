@@ -17,5 +17,8 @@ for c in $(grep -o 'npm run [a-z:]*' $R | awk '{print $3}' | sort -u); do
     node -e "process.exit(require('./package.json').scripts['$c']?0:1)" || { echo "❌ $R の npm run $c が package.json に無い"; bad=1; }
 done
 n=$(wc -l < $R); [ "$n" -gt 100 ] && { echo "❌ $R が $n 行（上限100行）。文書全体を見直して古い行を消す・まとめる。収まらなければ上限を上げるか相談する"; bad=1; }
+# 「フラッシュ効果を使えない」は shared/rules/flashUse.ts の入口を通す（直接読むと経路ごとに漏れる。#Q11776）
+direct=$(grep -rnw timedAllFlashLocked server/src shared public/src | grep -v '^shared/rules/flashUse\.ts:\|^shared/rules/constraints\.ts:')
+[ -n "$direct" ] && { echo "❌ timedAllFlashLocked を直接呼んでいる（flashUseDenial を使う）:"; echo "$direct"; bad=1; }
 [ $bad = 0 ] && echo "✅ WORKER_RULES.md が名指しするものはすべてある"
 exit $bad

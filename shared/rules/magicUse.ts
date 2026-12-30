@@ -11,6 +11,7 @@ import { summonPayPlan } from "./coreGate"
 import { isMagicCard, magicEffectsOf } from "./magicAs"
 import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
+import { flashUseDenial } from "./flashUse"
 import { effectStoppedFor } from "./effectStop"
 
 // 同名カードの効果をターンに1回しか使えない（magic・handActivated で共用。Board.magicEffectsUsedByName に記録）
@@ -96,6 +97,8 @@ export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardD
 export function effectMagicUseDenial(board: Board, pid: PlayerId, cardData: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
     const restricted = magicUseRestriction(board, pid, cardData, timing, paySources, fromHand)
     if (restricted) return restricted
+    const flashDenial = timing === "flash" ? flashUseDenial(board, pid) : null
+    if (flashDenial) return flashDenial
     if (timing === "flash" && (hasMagicRestriction(board, pid, "noFlashAll", fromHand) || hasMagicRestriction(board, pid, "noFlashOpponent", fromHand))) {
         return "マジックカードのフラッシュ効果を使用できません"
     }

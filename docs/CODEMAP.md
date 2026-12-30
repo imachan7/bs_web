@@ -446,7 +446,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedFlashLocked`（fn）：期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
 - `magicUseBanKind`（fn）：このマジックが使用禁止なら、その理由の軸（色かコストか）。色とコストの両方に掛かるときは色を返す
 - `magicColorBanned`（fn）：期間つき効果で、このマジックの色・コストが使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
-- `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない
+- `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない。
 - `cantActByTimed`（fn）：期間つき効果でアタック／ブロックできないか
 - `globalConstraintWindowOpen`（fn）：globalConstraint の phase／turn 窓。turn は発生源の持ち主(ownerPid)基準
 - `burstActivationForbidden`（fn）：globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動で…
@@ -598,6 +598,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
 - `isSoulSokuSummon`（fn）
+
+## shared/rules/flashUse.ts
+
+- `flashUseDenial`（fn）
+- `flashEffectDenied`（fn）：timing:"flash" の効果だけを止める（メインの効果は通す）
 
 ## shared/rules/grandwalker.ts
 
@@ -2723,6 +2728,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `AccelUseInput`（型）
 - `openAccelEntries`（fn）：タイミング不問で発揮・使用できる【アクセル】節を探す（BS38-XX02 Q6162・BS42-061 Q6762）。
 - `findOpenAccelEntry`（fn）
+- `usableAccelEntries`（fn）：効果から使う・発揮する側の候補はこちら。フラッシュ効果を使えない間はフラッシュの【アクセル】を外す
+- `findUsableAccelEntry`（fn）
 - `stripTegamotoForAccel`（fn）：カードを移動させずに【アクセル】本体だけを実行するため、redirectUsedMagic(to:"tegamoto") を差し替える。
 - `resolveAccelBody`（fn）：無効化チェックを通過した（または不要な）【アクセル】本文の解決と後始末。
 - `runAccelUse`（fn）

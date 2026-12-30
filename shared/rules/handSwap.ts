@@ -9,7 +9,8 @@ import { unknownCondition } from "../unknownCondition"
 import { bounceDenial } from "./bounceGate"
 import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { matchesPick } from "./cardPick"
-import { activeConstraints, braveCostAsFor, handCardBanned, timedAllFlashLocked, zoneSpiritEffectsDisabled } from "./constraints"
+import { activeConstraints, braveCostAsFor, handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
+import { flashUseDenial } from "./flashUse"
 import { entryActive } from "./effectStop"
 import { instKind, bravesOf, currentLevel, instBaseCost } from "./level"
 import { boardResistanceAgainst } from "./resistance"
@@ -200,7 +201,7 @@ export function handSwapCheck(
 // 場のスピリットから始める手札との入れ替え（kind:"swapWithHand"・F31-1）の共通判定。
 // 画面の起動ボタン（activation.ts）・サーバーの受理（RuleValidator）・AI列挙が同じここを通る。
 // フラッシュ窓はバトル中のフラッシュタイミング＋優先権（handSwapCheck と同じ窓。手札カードの使用ではないので
-// lockFlash は見ず、場のフラッシュ効果を止める timedAllFlashLocked を見る＝activated timing:"flash" と同じ）。
+// lockFlash は見ず、場のフラッシュ効果を止める flashUseDenial を見る＝activated timing:"flash" と同じ）。
 // 発揮するのは場のスピリットの効果なので、「手札のカードを使用できない」では止まらない（handSwapCheck は手札のカード自身の効果なので止まる）
 export interface SwapWithHandCheckOk {
     effect: SwapWithHandEffect
@@ -237,7 +238,8 @@ export function swapWithHandCheck(
             if (!board.battle || !board.isFlashTiming) return "フラッシュタイミングではありません"
             if (pid !== board.priorityPlayer) return "現在フラッシュの優先権がありません"
         }
-        if (timedAllFlashLocked(board, pid)) return "効果により、このバトルの間フラッシュ効果を使えません"
+        const flashDenial = flashUseDenial(board, pid)
+        if (flashDenial) return flashDenial
     }
     // 起動条件（【NT-D】はどちらかの場にシンボル2つ以上のスピリットがいる。アルティメットは数えない。Q1246）
     if (opts?.skipCondition !== true && effect.condition && "anyFieldSpiritMinSymbols" in effect.condition) {
