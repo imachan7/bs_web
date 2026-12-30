@@ -394,4 +394,18 @@ console.log("=== 7. BS51-081 合体条件：造兵のコスト4以上のスピ�
     assert(!cands.includes(other.instanceId), "7: ほかの創界神（セト）には合体できない")
 }
 
+console.log("=== 8. BS51-081-e1 創界神ヘファイストスの合体可能なブレイヴ数に数えない（ほかのブレイヴと合わせて2つ合体できる） ===")
+{
+    const s = game("2299-8")
+    const h = putGw(s, "p1", HEPH, 2)
+    combine(s, "p1", h, SAGA_A)
+    assert(braveCombineCandidates(s, "p1", HAMMER).includes(h.instanceId), "8a: 別の神話ブレイヴが合体していても、ハンマーは合体できる")
+    const s2 = game("2299-8b")
+    const h2 = putGw(s2, "p1", HEPH, 2)
+    combine(s2, "p1", h2, HAMMER)
+    assert(braveCombineCandidates(s2, "p1", SAGA_A).includes(h2.instanceId), "8b: ハンマーが合体していても、別の神話ブレイヴが合体できる")
+    combine(s2, "p1", h2, SAGA_A)
+    assert(!braveCombineCandidates(s2, "p1", SAGA_A).includes(h2.instanceId), "8c: 数えるブレイヴが1つ合体していれば、数えるブレイヴはもう合体できない")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part2299）")
