@@ -71,6 +71,7 @@ import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
 // 再エクスポートで名前を残す
+import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGate"
 import { battlers, bravesOf, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint, timedPlayerRules } from "../../../shared/rules"
 export { countSymbols, currentLevel }
 
@@ -1048,6 +1049,22 @@ export function resolveBattleResolveActions(state: GameState): void {
     }
 }
 
+// 「このバトルの間、効果でアタックステップを終了できない」は、バトル終了時に終わらせる予約も止める（Q8005）。
+// 期間がバトルと一緒に消えるので、片付ける前にここで判定する
+function dropPreventedAttackStepEnd(state: GameState): void {
+    const reservations = state.endAttackStepReservations ?? []
+    if (reservations.length === 0) return
+    const rest = reservations.filter((r) => !attackStepEndBlockedByEffect(state, r.pid))
+    if (rest.length === reservations.length) return
+    if (rest.length > 0) {
+        state.endAttackStepReservations = rest
+        return
+    }
+    delete state.endAttackStepReservations
+    state.endAttackStepAfterBattle = false
+    log(state, "アタックステップを終了できない効果により、アタックステップは終了しない。")
+}
+
 // バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
 export function clearBattle(state: GameState): void {
     // バトル終了時の段を通らずにバトルが終わる経路（endBattle アクションなど）で予約が残っていたら、
@@ -1062,6 +1079,7 @@ export function clearBattle(state: GameState): void {
     const attackOwnSideReturn = state.battle?.attackOwnSide
         ? { pid: battleSides(state).attackerPid, id: state.battle.attackerInstanceId, sourceName: state.battle.attackOwnSide.sourceName }
         : null
+    dropPreventedAttackStepEnd(state)
     state.battle = null
     delete state.battleAttackerRef
     delete state.battleCoAttackerRef

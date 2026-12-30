@@ -1098,7 +1098,7 @@ const refreshSelfHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type
     }
     const wasRested = self.isRested
     const wasHeavy = self.heavyRested === true
-    refreshSpirit(state, owner, self, srcType)
+    refreshSpirit(state, owner, self, srcType, action.pierce !== undefined ? { pierce: action.pierce } : {})
     const changed = wasRested !== self.isRested || wasHeavy !== (self.heavyRested === true)
     if (action.recordOnlyRefreshed) recordTargets(state, changed ? [self.instanceId] : [])
     log(state, `${getCard(self.cardId).name}は回復した。`)

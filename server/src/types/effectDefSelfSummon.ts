@@ -77,6 +77,8 @@ export type EffectDefSelfSummon =
           attackerFilter?: ResolvedTargetFilter // ownAttackEnded 限定：アタック終了した自分のスピリットの絞り込み
           returnAttackerAsCost?: true // ownAttackEnded 限定：アタックしたそのスピリットを手札に戻すことをコストにする（BS34-XX02-1）
           oncePerEvent?: true // ownAttackEnded 限定：1回のアタック終了につき1枚まで召喚する
+          reducedOpponentLife?: true // ownAttackEnded 限定：アタックしたスピリットがこのバトルで相手のライフを減らし（アタック・そのスピリットの効果）、まだ場にいる（Q8002）
+          oncePerTurnByName?: true // ownAttackEnded 限定：「この効果はターンに1回しか使えない」（同名カード単位。断った分は数えない）
           phase?: Phase // ownMagicUsed 限定
           turn?: "own" | "opponent" // ownMagicUsed 限定（省略＝お互い）
           magicPick?: CardPick // ownMagicUsed 限定

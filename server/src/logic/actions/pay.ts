@@ -78,6 +78,7 @@ import { ownHandDiscardModFor } from "./drawDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { handGainDenial } from "../../../../shared/rules/handGate"
 import { isBurstSetDiscardImmune } from "../../../../shared/rules/level"
+import { pierces } from "../../../../shared/rules/pierce"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
@@ -123,7 +124,7 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
             // discardBurstOf と同じ判定（効果を受けない・破棄されないバーストでは「ことで」の支払いも不可。Q20699）
             const cardId = p.burst
             if (cardId === null) return false
-            if (burstCardIgnoresEffects(state, pid, cardId, owner)) return false
+            if (!pierces(action.pierce, null) && burstCardIgnoresEffects(state, pid, cardId, owner)) return false
             if (action.dest === "hand") return handGainDenial(state, { pid, from: "other", cause: "effect" }) === null
             if (pid !== owner && isBurstSetDiscardImmune(state, pid, cardId)) return false
             if (ownBurstDiscardBlocked(state, pid)) return false
@@ -443,6 +444,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     moveSoulCore: (state, owner, self, action) => {
         if (action.type !== "moveSoulCore") return false
+        if (action.side === "opponent") return moveSoulCoreAllowed(state.players[opponentOf(owner)].soulCore, action.from, action.to, undefined)
         const player = state.players[owner]
         if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId)) return false
         if (action.to === "trash" && soulCoreToTrashBlocked(state, owner)) return false
@@ -723,7 +725,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "refresh") return false
         const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(state, owner, s, { by: "effect", sourceType: srcType })
         if (action.filter?.lastTarget === true) return true
-        if (action.target === "self") return self !== null && refreshByEffectDenial(state, owner, self, srcType) === null
+        if (action.target === "self") return self !== null && refreshByEffectDenial(state, owner, self, srcType, action.pierce) === null
         if (action.eventTargetOnly) {
             return eventTarget !== undefined && state.players[owner].field.spirits.some((s) => s.instanceId === eventTarget && refreshByEffectDenial(state, owner, s, srcType) === null)
         }
