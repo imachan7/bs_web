@@ -325,15 +325,17 @@ export function millDeck(
             if (stops) break
             // thenProtectDeckThisTurn（ミノガメン・執事ペンタン）は召喚の成否・確認より先、破棄された瞬間に効く。
             // 残りの破棄はその場で止まる（2026-10-03 ユーザー確認 SEMANTICS_AUDIT §3.22）
-            const protects = getCard(cardId).effects.some(
+            const protectEntry = getCard(cardId).effects.find(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.by !== "source" &&
-                    e.thenProtectDeckThisTurn === true &&
+                    (e.thenProtectDeckThisTurn === true || ("thenProtectDeckGame" in e && e.thenProtectDeckGame === true)) &&
                     (e.by !== "opponentSpiritEffect" || effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)),
             )
-            if (protects) {
-                recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" })
+            if (protectEntry !== undefined) {
+                // ゲームの間（thenProtectDeckGame）は片付けで消えない記録にする。ターンの間の既定は従来どおり
+                const untilGame = "thenProtectDeckGame" in protectEntry && protectEntry.thenProtectDeckGame === true
+                recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" }, untilGame ? "game" : "turn")
                 log(state, `${player.name}：このターンの間、デッキは相手の効果で破棄されない。`)
                 break
             }

@@ -340,6 +340,12 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             player.tegamoto.push(cardId)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を手元に置いた。`)
             return
+        case "tegamotoFaceDown":
+            // 裏向きの手元（BSC34-006-2）。中身は持ち主だけが見られる（viewFor が配信を分ける）
+            player.tegamotoFaceDown.push(cardId)
+            // 中身は相手に見せない（ログにもカード名を出さない）
+            log(state, `${player.name}は${sourceName}の効果で、1枚を裏向きで手元に置いた。`)
+            return
         case "fieldMagic":
             placeDetachedMagicOnField(state, owner, cardId)
             return

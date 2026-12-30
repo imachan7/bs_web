@@ -177,7 +177,7 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
         random?: never
     }
     | {
-        from: "hand" | "deck"
+        from: "hand" | "deck" | "revealed" // revealed＝オープン中のカードを裏向きで手元に置く（BSC34-006-2）
         dest: "tegamotoFaceDown"
         pay?: never
         keyword?: never
