@@ -63,7 +63,7 @@ export function doUseHandAbility(
     if ("discardSelf" in effect.cost) {
         // 手札から自身を破棄して発揮する効果も手札の使用（Q7866）。効果発揮前に割り込む
         if (zone === "hand") {
-            const res = tryOfferHandUseNegate(state, pid, cardId, { kind: "handDiscardSelf", effectId: effect.id, handIndex, passFlash: effect.timing === "flash" }, handIndex)
+            const res = tryOfferHandUseNegate(state, pid, cardId, { kind: "handDiscardSelf", effectId: effect.id, handIndex, passFlash: effect.timing === "flash" }, effect.timing === "flash", handIndex)
             if (res === "asked" || res === "negated") return null
         }
         executeHandDiscardSelf(state, pid, cardId, effect, handIndex, effect.timing === "flash" ? passFlash : undefined)

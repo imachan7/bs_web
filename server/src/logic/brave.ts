@@ -557,7 +557,7 @@ export function detachBravesOnLeave(state: GameState, ownerPid: PlayerId, host: 
     // **もう片方のホストがまだ生きていれば合体したまま**にする
     delete host.braveRefs
     const wasAttacker = state.battle?.attackerInstanceId === host.instanceId
-    const wasCoAttacker = state.battle?.coAttackerInstanceId === host.instanceId
+    const wasCoAttacker = state.battle?.coAttackerInstanceIds?.includes(host.instanceId) === true
     const wasBlocker = state.battle?.blockerInstanceId === host.instanceId
     const wasCoBlocker = state.battle?.coBlockerInstanceId === host.instanceId // 【連刃】の2体目
     let carried = false

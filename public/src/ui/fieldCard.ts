@@ -1286,7 +1286,7 @@ export function fieldCardEl(
             return el
         }
         if (ui.coAttack !== null || ui.blockTarget !== null) {
-            if (inst.instanceId === (ui.coAttack?.attackerInstanceId ?? ui.blockTarget?.blockerInstanceId)) el.classList.add("choice-selected")
+            if (inst.instanceId === (ui.coAttack?.attackerInstanceId ?? ui.blockTarget?.blockerInstanceId) || ui.coAttack?.coAttackerInstanceIds.includes(inst.instanceId)) el.classList.add("choice-selected")
             else if (ui.coAttack?.candidateIds.includes(inst.instanceId)) el.classList.add("targetable", "clickable")
             return el
         }

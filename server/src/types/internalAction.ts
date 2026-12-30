@@ -74,7 +74,7 @@ export type InternalAction =
  | { type: "fuuinActivated"; source: CardInstance } // 内部専用。【封印】（moveSoulCore to:"life"）の移動と元の個体の消滅を終えた直後にハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"fuuin"）を発火する（keywords/fuuin.ts。#1503）。source は封印した個体の写し（自身を消滅させながら封印しても主体として渡すため。Q993）
  | { type: "applyAttackLifeDamageInternal"; attackerPid: PlayerId; attackerInstanceId: string; damage: number; dest: "reserve" | "trash" | "redirectedVoid"; victimPid?: PlayerId; coAttackerLifeOnly?: true } // 内部専用。アタックによるライフ減少で[ソウルコア]を含めるかの選択待ちから再開する（battleResolve.ts。Q990・Q22728）
  | { type: "applyAttackLifeDamageGuardInternal"; attackerPid: PlayerId; attackerInstanceId: string; askAgain?: true; usedExcludeRecordIds?: number[]; coAttackerLifeOnly?: true } // 内部専用。アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちから再開する（battleResolve.ts）。usedExcludeRecordIds は同じ減少で除外判定に失敗した記録の番号（同じ記録をやり直さない。Q26214）
- | { type: "chooseCoAttackLifeOrderInternal"; attackerPid: PlayerId; ids: [string, string] } // 内部専用。2体ともブロックされなかった同時アタックで、先にライフを減らすスピリットを選んだあとの再開（BS49-X08・Q23001）
+ | { type: "chooseCoAttackLifeOrderInternal"; attackerPid: PlayerId; ids: string[]; coAttackerLifeOnly?: true } // 内部専用。同時アタックでブロックされなかった複数体のうち、先にライフを減らすスピリットを選んだあとの再開（BS49-X08・BS50-X03・Q23001）
  | { type: "accelActivated"; cardId: string } // 内部専用。アクセルのカードが手元に置かれた直後に redirectUsedMagic ハンドラが積み、fieldEvent "ownKeywordActivated"（keyword:"accel"、keywordCardId:cardId）を発火する（keywords/accel.ts。#1514・BS42_PARTS.md §1）
  | { type: "returnFieldAccelToTegamoto"; instanceId: string; cardId: string; fireActivated?: true } // 内部専用。フィールドの【アクセル】を発揮した後にそのスピリット/ブレイヴを手元へ置く（BS42-X05-2・Q6819）
  | { type: "accelRepeatAfter"; cardId: string; effectId: string; sourceInstanceId: string; confirmed?: true } // 内部専用。【アクセル】の効果発揮後に手元でもう1度だけ同じ効果を発揮するかの確認と解決（F31。BS40-RV010-2。Q6439・Q6440）
@@ -139,6 +139,10 @@ export type InternalAction =
        | { payKind: "opponentSpirit"; sourceInstanceId: string; candidateInstanceIds: string[]; optionLabels: string[] } // chosenOption が optionLabels のどれかなら、同じ位置の相手スピリットを疲労させる（BSC32-003）
    )) // **内部専用**：kind:"targetNegateByExhaust" の確認専用。払えたら payNegateDecision に paid:true を置いてから resume を解決し直す
  | { type: "tegamotoNegateDecide"; targetInstanceId: string; count: number; sourceName: string; resume: EffectAction } // **内部専用**：kind:"targetNegateByTegamotoToHand" の「手元のカードを手札に戻すことで、その効果を受けない」の確認専用（F47-10。BS47-045）。選んだ手元カードを手札に戻して payNegateDecision に paid:true を置き resume を解決し直す
+ | ({ type: "braveSwapNegateDecide"; targetInstanceId: string; pay: number; sourceName: string; resume: EffectAction } & (
+       | { stage: "pickTegamoto" }
+       | { stage: "pickHostBrave"; tegamotoIndex: number; hostBraveInstanceIds: string[]; optionLabels: string[] }
+   )) // **内部専用**：kind:"targetNegateByBraveSwap"（F1012-30・CB12-023）の確認専用。手元のブレイヴと合体中のブレイヴを選んで1コスト払い入れ替え、payNegateDecision に paid:true を置いて resume を解決し直す
  | { type: "tenshoSubstituteChoice"; dest: "trash" | "void"; exhaustInstanceId?: string } // 【転召】置換（constraint "tenshoCoreSubstitute"）の任意発動の再開専用（内部専用）。chosenOption が「疲労する」なら疲労してコアを維持、それ以外は通常どおりコアをdestへ。exhaustInstanceId＝**selfでなくこのインスタンス**（宣言した発生源＝ネクサス）を疲労させる
  | { type: "keywordSummonPayRewriteChoice"; rewritten: EffectAction; original: EffectAction } // 【オンステージ】/【フレンド】の「コストを支払わずに」を有償の支払いに変更するかの確認専用（内部専用。BSC33-052-1）。chosenOption が変更側なら rewritten（支払い差し替え済みの召喚）、それ以外は original（無償のまま）を解決する。待つ間カードは元の置き場（手札/手元/公開ゾーン）に残るので、待ちが捨てられてもカードは消えない
  | { type: "burstPreEffectInternal"; actorPid: PlayerId; action: EffectAction; sourceCardId?: string; sourceInstanceId?: string; sourceColors?: Color[]; sourceType?: CardType } // 内部専用。バースト発動時にその効果の解決前に、掛けた側（actorPid）の効果として action を解決する（B35-12。logic/burstPreEffect.ts。カードデータには書かない）
@@ -228,6 +232,7 @@ export type InternalAction =
  | { type: "flushDeferredEventBurstsInternal"; effectId: string } // 内部専用。W49-14：afterPay を支払わなかったとき、derivedItems に保留していた相手バースト判定を解放して判定する
  | { type: "openedDirectCombineSummonStep"; slots: OpenedDirectCombineSlot[]; cursor: number; askingCard?: true; chosenIndex?: number } // 内部専用。WSB-6（BS49-063・072）：デッキオープン直後に神話ブレイヴ1枚を創界神ネクサスへ直接合体召喚する手順と選択待ちからの再開
  | { type: "attackOwnSideTrigger" } // 内部専用。FW1-17（BS48-X10）：アタックステップ開始時効果の選択待ち再開後、最後に指定された個体で持ち主自身への強制アタックを実行する
+ | { type: "attackStepStartAfterBurst" } // 内部専用。F1012-34（CB12-X01）：相手のアタックステップ開始時のバースト宣言確認の後、開始時誘発（fireStepTriggers）と attackOwnSideTrigger を続ける
  | { type: "burstThenPayFlash"; pid: PlayerId; cardId: string; cost: number; action: EffectAction; drawn?: number; colorless?: true; flashTaxPaid?: true } // 内部専用。G7-3：バースト発動後のフラッシュ thenPay でフラッシュ効果の代価を払った後に payMagicCostThenResolve を再開する
  | { type: "freeMagicOnLifeLossUse"; pid: PlayerId; cardId: string; flashTaxPaid?: true } // 内部専用。G7-3：ライフ減少時の無償マジック（BS41-091）でフラッシュ効果の代価を払った後に使用する
  | { type: "applyProvocationUseInternal"; pid: PlayerId; cardId: string; atAttackStart?: true; endTurnIfDeclined?: true; flashTaxPaid?: true } // 内部専用。G7-3：プロボケイション／マジックロープでフラッシュ効果の代価を払った後に使用する

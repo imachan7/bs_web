@@ -38,8 +38,8 @@ export function confirmExtraCost(action: GameAction): boolean {
     if (!view) return true
     if (action.type === "attack" || action.type === "block") {
         // このスピリット／アルティメット自身のコアを置く支払い（BS27-013）。維持コアを割れば消滅することも先に知らせる
-        // 同時アタックでは2枚それぞれが自分のコアを置く
-        const ids = [action.instanceId, ...(action.type === "attack" && action.coAttackerInstanceId !== undefined ? [action.coAttackerInstanceId] : [])]
+        // 同時アタックでは複数枚それぞれが自分のコアを置く
+        const ids = [action.instanceId, ...(action.type === "attack" && action.coAttackerInstanceIds !== undefined ? action.coAttackerInstanceIds : [])]
         for (const own of combatants(view.players[view.you]).filter((s) => ids.includes(s.instanceId))) {
             const self = (action.type === "attack" ? attackSelfCoreToll : blockSelfCoreToll)(view, view.you, own)
             if (self > 0) {
@@ -51,11 +51,14 @@ export function confirmExtraCost(action: GameAction): boolean {
         }
     }
     if (action.type === "attack") {
-        const inst = findCombatant(view.players[view.you], action.instanceId)
-        const co = findCombatant(view.players[view.you], action.coAttackerInstanceId)
-        const toll = inst ? attackTollTotal(view, view.you, inst, co) - (action.paySources ? attackPayTollCount(view, view.you, inst, co) : 0) : 0
+        const v = view
+        const inst = findCombatant(v.players[v.you], action.instanceId)
+        const cos = (action.coAttackerInstanceIds ?? [])
+            .map((id) => findCombatant(v.players[v.you], id))
+            .filter((c): c is NonNullable<typeof c> => c !== undefined)
+        const toll = inst ? attackTollTotal(v, v.you, inst, cos) - (action.paySources ? attackPayTollCount(v, v.you, inst, cos) : 0) : 0
         // F31-9：手札破棄が要るアタックも宣言前に確認する（破棄する1枚はサーバーの選択待ちで選ぶ）
-        const discard = inst ? attackHandDiscardRequirement(view, view.you, inst, co).count : 0
+        const discard = inst ? attackHandDiscardRequirement(v, v.you, inst, cos).count : 0
         if (inst && discard > 0) {
             const name = cardName(master(inst.cardId))
             if (!window.confirm(tr`${name}のアタックには、手札${discard}枚を破棄する必要があります。\n\n破棄してアタックしますか？`)) return false
@@ -1132,10 +1135,20 @@ export function onMySpiritClick(instanceId: string): void {
     // （対象は相手スピリット。プレイヤーへアタックは専用ボタン、キャンセルは対象選択をやめるボタン）
     if (ui.directedAttack !== null || ui.blockTarget !== null || ui.extraDiscardPick !== null) return
     if (ui.coAttack !== null) {
-        const { attackerInstanceId, targetSpiritInstanceId, candidateIds } = ui.coAttack
+        const { attackerInstanceId, coAttackerInstanceIds, targetSpiritInstanceId, candidateIds } = ui.coAttack
         if (!candidateIds.includes(instanceId)) return
+        const v = view
+        const nextCoIds = [...coAttackerInstanceIds, instanceId]
+        const first = findCombatant(v.players[v.you], attackerInstanceId)
+        const nextCoInsts = nextCoIds.map((id) => findCombatant(v.players[v.you], id)).filter((c): c is NonNullable<typeof c> => c !== undefined)
+        const nextCandidates = first ? coAttackCandidatesFor(v, v.you, first, nextCoInsts).map((s) => s.instanceId) : []
+        if (nextCandidates.length > 0) {
+            ui.coAttack = { attackerInstanceId, coAttackerInstanceIds: nextCoIds, candidateIds: nextCandidates, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) }
+            rerender()
+            return
+        }
         ui.coAttack = null
-        sendAttack(attackerInstanceId, targetSpiritInstanceId, instanceId)
+        sendAttack(attackerInstanceId, targetSpiritInstanceId, nextCoIds)
         return
     }
 
@@ -1296,23 +1309,25 @@ function sendBlock(instanceId: string, targetAttackerInstanceId?: string): void 
 }
 
 // アタックの追加コスト（attackPayToll）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る（ブロックと同じ。2026-10-11 ユーザー確認）
-// coAttackerInstanceId：同時にアタックするもう1枚（null＝1枚でアタックすると決めた。省略＝選べるなら聞く）
-export function sendAttack(instanceId: string, targetSpiritInstanceId?: string, coAttackerInstanceId?: string | null): void {
+// coAttackerInstanceIds：同時にアタックする2体目以降（空配列＝1枚でアタックすると決めた。省略＝選べるなら聞く）
+export function sendAttack(instanceId: string, targetSpiritInstanceId?: string, coAttackerInstanceIds?: string[]): void {
     const inst = view ? findCombatant(view.players[view.you], instanceId) : undefined
-    if (view && inst && coAttackerInstanceId === undefined) {
+    if (view && inst && coAttackerInstanceIds === undefined) {
         const candidateIds = coAttackCandidatesFor(view, view.you, inst).map((s) => s.instanceId)
         if (candidateIds.length > 0) {
             ui.directedAttack = null
-            ui.coAttack = { attackerInstanceId: instanceId, candidateIds, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) }
+            ui.coAttack = { attackerInstanceId: instanceId, coAttackerInstanceIds: [], candidateIds, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) }
             rerender()
             return
         }
     }
+    const coIds = coAttackerInstanceIds !== undefined && coAttackerInstanceIds.length > 0 ? coAttackerInstanceIds : undefined
     const extra = {
         ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}),
-        ...(typeof coAttackerInstanceId === "string" ? { coAttackerInstanceId } : {}),
+        ...(coIds !== undefined ? { coAttackerInstanceIds: coIds } : {}),
     }
-    const need = view && inst ? attackPayTollCount(view, view.you, inst, findCombatant(view.players[view.you], coAttackerInstanceId ?? undefined)) : 0
+    const coInsts = view && coIds ? coIds.map((id) => findCombatant(view!.players[view!.you], id)).filter((c): c is NonNullable<typeof c> => c !== undefined) : []
+    const need = view && inst ? attackPayTollCount(view, view.you, inst, coInsts) : 0
     if (view && need > 0) {
         const me = view.players[view.you]
         const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash" && me.soulCore.zone !== "removed"

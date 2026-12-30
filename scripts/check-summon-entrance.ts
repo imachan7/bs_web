@@ -36,6 +36,7 @@ const ALLOW: Record<string, string> = {
     "server/src/logic/keywords/change.ts:changeSwapInternalHandler": "【チェンジ】合体。召喚でない（Q1114）",
     "server/src/logic/keywords/change.ts:performChangeSwap": "【チェンジ】合体。召喚でない（Q1114）",
     "server/src/logic/keywords/souten.ts:applySoutenCombine": "【装填】合体。召喚でない",
+    "server/src/logic/targetNegate.ts:executeBraveSwapNegate": "手元のブレイヴとの入れ替え（F1012-30・CB12-023）。召喚でなく追加コアも置かない（Q14082・Q14083）",
     "server/src/logic/summonPlacement.ts:placeSummonedOnField": "配置の共通部品。呼ぶ側が askSummonCores で聞く",
     // 独自の選択待ちで数・出どころを聞く
     "server/src/logic/actions/summonRepeat.ts:summonAll": "同時有償召喚。独自 askLevels＋askCostPay で聞く（共通化は #2359）",

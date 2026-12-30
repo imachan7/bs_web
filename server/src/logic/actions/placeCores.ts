@@ -1,14 +1,15 @@
 // コアを「置く」器（R5。旧 coreGain/voidCoreToSelf/voidCoreToOther/voidCoreToOwnNexuses/
 // voidCoresToNexusLevel/trashCoresToSpirit/trashCoresToReserve/selfCoreToOwnLife/fieldCoreToLife/
 // 旧 lifeCharge 等の統合先）。旧ハンドラは data 移行が済むまで残す（cores.ts）。
-import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { grandwalkerCoreCapacity, matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { coreGainAllowanceDetail, coreGainBlocked, recordCoreGain } from "../coreGainCap"
+import { addGrandwalkerCores } from "../grandwalker/oracle"
 import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { normalCoresOn, normalReserveOf, normalTrashOf, soulCoreInReserve, soulCoreInTrash, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import type { CardInstance, CardType, EffectAction, GameState, PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresOrTrashAction, PlaceCoresTo, PlayerId, ResolvedTargetFilter } from "../../type"
+import type { CardInstance, CardType, EffectAction, GameState, PlaceCoresCommon, PlaceCoresGatherAction, PlaceCoresOrGrandwalkerAction, PlaceCoresOrTrashAction, PlaceCoresTo, PlayerId, ResolvedTargetFilter } from "../../type"
 import { coresForLevel, findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder } from "../GameState"
 import {
     countEffectCounter,
@@ -20,7 +21,7 @@ import {
 } from "../EffectModules"
 import { instKind, coreIntakeRefused, effectiveBp, hasGlobalConstraint, isEndStepLocked, noteHeldKeyword, spiritHasKeyword, battlers, currentLevel } from "../../../../shared/rules"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
-import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { grandwalkerCorePlacementBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
@@ -40,6 +41,7 @@ type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 // paidSpirit は pay が destroyed へ書き換えてから実行するので、この経路には来ない
 export type PlaceCoresAction =
     | PlaceCoresOrTrashAction
+    | PlaceCoresOrGrandwalkerAction
     | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self">; count: number | "all"; excludeSoulCore?: never })
     | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self">; count: number | "all"; excludeSoulCore?: true })
 
@@ -501,10 +503,10 @@ function voidCoreRedirectAction(ctx: ActionCtx, action: PlaceCoresAction): Place
                 // BS42-052（Q6746・Q6747・Q6749）：相手がボイドから置く総コア数を自分のライフへ置く
                 const total = voidCoreRedirectTotal(ctx, action)
                 if (total <= 0) return null
-                const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, anySide: _as, targets: _tg, targetsCounter: _tc, target: _t, filter: _f, countCounter: _cc, countMax: _cm, upTo: _u, orReserve: _or, orTrash: _ot, orTrashRemaining: _otr, orTrashAsked: _ota, maxLife: _ml, excludeIds: _ex, upToTargetId: _ut, ...rest } = action
+                const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, anySide: _as, targets: _tg, targetsCounter: _tc, target: _t, filter: _f, countCounter: _cc, countMax: _cm, upTo: _u, orReserve: _or, orTrash: _ot, orTrashRemaining: _otr, orTrashAsked: _ota, orGrandwalker: _og, maxLife: _ml, excludeIds: _ex, upToTargetId: _ut, ...rest } = action
                 return { ...rest, to: "life", count: total, redirectLifePid: foePid }
             }
-            const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, targets: _tg, orTrash: _ot2, orTrashRemaining: _otr2, orTrashAsked: _ota2, ...rest } = action
+            const { spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, fillTo: _ft, upToLevel: _ul, anyField: _af, targets: _tg, orTrash: _ot2, orTrashRemaining: _otr2, orTrashAsked: _ota2, orGrandwalker: _og2, ...rest } = action
             return { ...rest, to: getCard(inst.cardId).type === "nexus" ? "nexus" : "spirit", anySide: true, filter: { onlyInstanceId: inst.instanceId }, target: "one" }
         }
     }
@@ -603,8 +605,69 @@ function placeCoresOrTrash(ctx: ActionCtx, action: PlaceCoresAction): void {
     }
 }
 
+// orGrandwalker：「自分の条件に合う創界神ネクサスか、自分のスピリットに置く」（G50-11・BS50-044）。
+// 創界神ネクサスとスピリットを1回の対象選択でまとめて選べる。創界神側へ置くときは addGrandwalkerCores を通す
+function placeCoresOrGrandwalker(ctx: ActionCtx, action: PlaceCoresOrGrandwalkerAction): void {
+    const { state, owner, self, sourceName, srcType } = ctx
+    const wanted =
+        action.countCounter !== undefined
+            ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
+            : action.count
+    if (wanted <= 0) {
+        recordPlacedCores(state, 0)
+        return
+    }
+    const grandwalkers = grandwalkerCorePlacementBlocked(state)
+        ? []
+        : matchingGrandwalkers(state, owner, action.orGrandwalker, self)
+              .filter((m) => grandwalkerCoreCapacity(state, m.pid, m.inst) > 0)
+              .map((m) => m.inst)
+    const spiritBlocked = coreGainBlocked(state, action.from, "field", ctx.srcColors, owner) !== null
+    const spiritPool = spiritBlocked ? [] : placeCoresPoolCandidates(ctx, action)
+    const spirits = spiritPool === SELF_REQUIRED ? [] : spiritPool
+    const candidates = [...grandwalkers, ...spirits]
+    if (candidates.length === 0) {
+        recordPlacedCores(state, 0)
+        log(state, `${sourceName}：コアを置く対象がいなかった。`)
+        return
+    }
+    let chosen: CardInstance | undefined
+    if (ctx.targetInstanceId !== undefined) {
+        chosen = candidates.find((c) => c.instanceId === ctx.targetInstanceId)
+    }
+    if (chosen === undefined) {
+        if (candidates.length === 1) {
+            chosen = candidates[0]
+        } else if (state.interactiveTargets) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：コアを置く対象を選んでください`,
+                candidates.map((c) => c.instanceId),
+                false,
+                action,
+                self,
+                "target",
+            )
+            return
+        } else {
+            chosen = candidates[0]
+        }
+    }
+    if (chosen === undefined) return
+    if (grandwalkers.includes(chosen)) {
+        const added = addGrandwalkerCores(state, chosen, wanted, sourceName)
+        recordPlacedCores(state, added)
+        recordTargets(state, added > 0 ? [chosen.instanceId] : [])
+        return
+    }
+    const { orGrandwalker: _og, ...base } = action
+    placeCoresLegacy({ ...ctx, targetInstanceId: chosen.instanceId }, base)
+}
+
 function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     if (inAction.orTrash) return placeCoresOrTrash(ctx, inAction)
+    if (inAction.orGrandwalker !== undefined) return placeCoresOrGrandwalker(ctx, inAction)
     // targetsCounter：置き先の数を効果の解決時に数える（0なら何もしない）。以降は targets と同じ
     let action = inAction
     if (action.targetsCounter !== undefined) {

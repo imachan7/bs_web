@@ -287,7 +287,7 @@ export function countEffectCounter(
     }
     // battlingOpponentCombinedSymbols：self が参加しているバトルの相手側が合体スピリットのときだけそのシンボル数
     if (counter === "battlingOpponentCombinedSymbols") {
-        if (!state.battle || !self || state.battle.coAttackerInstanceId === self.instanceId) return 0
+        if (!state.battle || !self || state.battle.coAttackerInstanceIds?.includes(self.instanceId)) return 0
         const otherId =
             state.battle.attackerInstanceId === self.instanceId
                 ? state.battle.blockerInstanceId
@@ -299,7 +299,7 @@ export function countEffectCounter(
     }
     // battlingOpponentSymbols：battlingOpponentCombinedSymbols の合体限定を外した版
     if (counter === "battlingOpponentSymbols") {
-        if (!state.battle || !self || state.battle.coAttackerInstanceId === self.instanceId) return 0
+        if (!state.battle || !self || state.battle.coAttackerInstanceIds?.includes(self.instanceId)) return 0
         const otherId =
             state.battle.attackerInstanceId === self.instanceId
                 ? state.battle.blockerInstanceId

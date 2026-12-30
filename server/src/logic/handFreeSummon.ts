@@ -497,7 +497,7 @@ export function applyHandFreeSummon(state: GameState, info: HandFreeSummonInfo, 
     if (info.oncePerTurnByName && isFreeSummonByNameUsed(state, info.pid, info.cardId)) return false
     if (info.onceEffectId !== undefined && isOnceNameUsed(state, info.pid, info.cardId, info.onceEffectId)) return false
     if (((info.zone ?? "hand") === "hand" || info.zone === "tegamoto") && skipHandUseNegate !== true) {
-        const res = tryOfferHandUseNegate(state, info.pid, info.cardId, { kind: "handFreeSummon", info }, undefined, info.zone === "tegamoto" ? "tegamoto" : "hand")
+        const res = tryOfferHandUseNegate(state, info.pid, info.cardId, { kind: "handFreeSummon", info }, false, undefined, info.zone === "tegamoto" ? "tegamoto" : "hand")
         if (res === "asked" || res === "negated") return false
     }
     const summoned = applyZoneCandidate(state, info) === "summoned"
@@ -1760,7 +1760,7 @@ export function resolveHandFreeSummon(
                 ...(summonedBy !== undefined ? { summonedBy } : {}),
                 ...(ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             },
-        }, undefined, zone)
+        }, false, undefined, zone)
         if (res === "asked" || res === "negated") return
     }
     if (isNexus) {

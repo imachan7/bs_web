@@ -166,7 +166,7 @@ function discardHand(state: GameState, pid: PlayerId, indices: number[]): void {
         player.trashCards.push(cardId)
         discarded.push(cardId)
     }
-    if (discarded.length > 0) notifyHandDiscardedByEffect(state, pid, discarded)
+    if (discarded.length > 0) notifyHandDiscardedByEffect(state, pid, discarded, null)
 }
 
 function record(state: GameState, offer: { pid: PlayerId; source: CardInstance; effect: ReviveEffect }, bodies: string[], withLog = true): void {

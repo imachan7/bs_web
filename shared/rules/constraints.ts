@@ -818,8 +818,8 @@ export function instCantBlockByCost(board: Board, inst: CardInstance): boolean {
 // アタックするとき、持ち主のリザーブのコア1個を持ち主のトラッシュに置かなければアタックできない。
 // instCantAttackByCostと同じ両陣営走査だが、こちらは「不可」でなく「要求」を返す判定なので専用関数にする
 // （BS13-043鳥人イカロッシュ）
-export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance, coInst?: CardInstance): number {
-    const targets = coInst ? [inst, coInst] : [inst]
+export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance, coInsts?: readonly CardInstance[]): number {
+    const targets = coInsts && coInsts.length > 0 ? [inst, ...coInsts] : [inst]
     const counted = new Set<string>()
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -937,9 +937,9 @@ export function selfCoreToVoidToll(board: Board, actorPid: PlayerId, inst: CardI
 
 // attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 // 〔重複不可〕は同じカード名の発生源を1回分に数える
-export function attackPayTollCount(board: Board, attackerPid: PlayerId, inst: CardInstance, coInst?: CardInstance): number {
+export function attackPayTollCount(board: Board, attackerPid: PlayerId, inst: CardInstance, coInsts?: readonly CardInstance[]): number {
     const sourcePid: PlayerId = attackerPid === "p1" ? "p2" : "p1"
-    const levels = coInst ? [currentLevel(inst).level, currentLevel(coInst).level] : [currentLevel(inst).level]
+    const levels = coInsts && coInsts.length > 0 ? [currentLevel(inst).level, ...coInsts.map((c) => currentLevel(c).level)] : [currentLevel(inst).level]
     const counted = new Set<string>()
     let total = 0
     for (const source of effectSources(board, sourcePid)) {
@@ -963,8 +963,8 @@ export function attackPayTollCount(board: Board, attackerPid: PlayerId, inst: Ca
 }
 
 // アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
-export function attackTollTotal(board: Board, attackerPid: PlayerId, inst: CardInstance, coInst?: CardInstance): number {
-    return instAttackRequiresCoreToll(board, attackerPid, inst, coInst) + attackPayTollCount(board, attackerPid, inst, coInst)
+export function attackTollTotal(board: Board, attackerPid: PlayerId, inst: CardInstance, coInsts?: readonly CardInstance[]): number {
+    return instAttackRequiresCoreToll(board, attackerPid, inst, coInsts) + attackPayTollCount(board, attackerPid, inst, coInsts)
 }
 
 // 器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：

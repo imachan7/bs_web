@@ -282,8 +282,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/battleSides.ts
 
 - `battleSides`（fn）
-- `isAttacking`（fn）：この個体が現在のバトルでアタックしているか（2体同時アタックの2体目も含む。BS49-X08）
-- `attackingIds`（fn）：現在のバトルでアタックしている個体の instanceId 一覧（1〜2件）
+- `isAttacking`（fn）：この個体が現在のバトルでアタックしているか（同時アタックの2体目以降も含む。BS49-X08・BS50-X03）
+- `attackingIds`（fn）：現在のバトルでアタックしている個体の instanceId 一覧（1〜3件）
 
 ## shared/rules/bounceGate.ts
 
@@ -364,9 +364,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/coAttack.ts
 
 - `CoAttackRule`（型）
-- `activeCoAttackRules`（fn）：現在 pid が使える同時アタック規則（BS49-X08 Lv2『自分のアタックステップ』等）
-- `canCoAttackPair`（fn）：2枚で同時アタックできるか判定する（null = 可）。画面・サーバー・AI が同じ関数を使う
-- `coAttackCandidatesFor`（fn）：1体目 first と同時アタックできる2体目候補の一覧
+- `activeCoAttackRules`（fn）：現在 pid が使える同時アタック規則（BS49-X08 Lv2『自分のアタックステップ』・BS50-X03 Lv2 等）
+- `canCoAttackGroup`（fn）：2枚以上（2体または3体）で同時アタックできるか判定する（null = 可）。画面・サーバー・AI が同じ関数を使う
+- `canCoAttackPair`（fn）：2枚で同時アタックできるか判定する（null = 可）
+- `coAttackCandidatesFor`（fn）：1体目 first と既に選んだ coAttackers に追加して同時アタックできる候補の一覧
 
 ## shared/rules/combineBan.ts
 
@@ -1793,6 +1794,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `continueExtraStepAfterAttack`（fn）
 - `runTurnStart`（fn）：ターン開始処理：start → core → draw → refresh を自動で進めて main で止める。
 - `toAttackPhase`（fn）：メインステップ → アタックステップ
+- `finishAttackStepStart`（fn）
 - `EndTurnStage`（型）：ターン終了処理：エンドステップを経て相手のターンを開始する
 - `endTurn`（fn）
 - `endTurnSkippingEndStep`（fn）：効果で今のターンをただちに終了させる（BS37-X06 維持神ヴィシューテン。Q6077・Q6078：エンドステップを行わず終了する）
@@ -1847,6 +1849,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `combineOwnBraveHostIds`（fn）：combineOwnBrave の合体先候補（hostFilter 指定時は TargetFilter で絞る。BS35-087-1）
 - `withDesignatedInstanceIds`（fn）：指定した個体の instanceId を、続く action 内の空の instanceIds へ書き換えて運ぶ（入れ子の directAttack は触らない）
 - `applyFollowBraveOnKeywordSummon`（fn）
+
+## server/src/logic/actions/braveSwapNegate.ts
+
+- `braveSwapNegateDecideHandler`（const）
 
 ## server/src/logic/actions/budgetPick.ts
 
@@ -2199,7 +2205,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/attackToll.ts
 
-- `validateAttackSelfCoreToll`（fn）：2体同時アタックでは2体それぞれに対して自己コア税を検証する
+- `validateAttackSelfCoreToll`（fn）：同時アタックではアタックする全個体に対して自己コア税を検証する
 
 ## server/src/logic/battleEndDestroy.ts
 
@@ -2219,7 +2225,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `takeOverBattle`（fn）：Q4774「はい、その通りです。」：バトル中のスピリットが消滅・破壊されて、分離した分身が残ったら、
 - `resolveLifeDamage`（fn）：ライフで受けることを宣言した場でライフダメージを解決する（doTakeLifeから直接呼ばれる）。
-- `chooseCoAttackLifeOrderInternalHandler`（const）：2体ともブロックされなかった同時アタックで、先にライフを減らすスピリットを選んだあとの再開（BS49-X08・Q23001）
+- `chooseCoAttackLifeOrderInternalHandler`（const）：同時アタックでブロックされなかった複数体のうち、先にライフを減らすスピリットを選んだあとの再開（BS49-X08・BS50-X03・Q23001）
 - `applyAttackLifeDamageInternalHandler`（const）：アタックによるライフ減少の[ソウルコア]選択からの再開専用（Q990・Q22728）
 - `applyAttackLifeDamageGuardInternalHandler`（const）：アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちからの再開専用
 - `resumeLifeDamageResolution`（fn）：中断されていたライフ受けの続き（drainResumeStack から呼ぶ）
@@ -2237,7 +2243,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canTakeBattleRole`（fn）：「スピリット状態でもアタックできる」（BS38-RVX06）を受けている異魔神ブレイヴは、アタックだけ引き継げる
 - `setBattler`（fn）：入れられなければ false（バトルは今のまま続く）
 - `clearAttacker`（fn）
-- `promoteToAttacker`（fn）：2体同時アタックの2体目がブロック・指定アタック・【連刃】の当事者になったとき、attackerInstanceId に入れ替える。2体目でなければ何もしない
+- `promoteToAttacker`（fn）：同時アタックの2体目以降がブロック・指定アタック・【連刃】の当事者になったとき、attackerInstanceId に入れ替える。該当しなければ何もしない
 - `designateAttackTarget`（fn）：指定アタックの成立。2体同時アタックの2体目が指定したら、その個体がブロックされる側になる（Q22999）
 - `clearBlockers`（fn）
 
@@ -2651,6 +2657,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `claimGroupOnce`（fn）
 - `fireFieldEventTriggers`（fn）
 - `notifyHandGained`（fn）：フィールドイベント誘発「持ち主から見て相手の手札にカードが加えられたとき」：
+- `notifyHandOrTegamotoLostByOpponentEffect`（fn）：相手の効果で自分の手札/手元（裏向きを含む）のカードが破棄または除外されたとき（G50-11・BS50-044）。
 - `notifyHandDiscardedByEffect`（fn）：お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
 - `queueHandReduced`（fn）：手札からカードが離れた出来事（BS39-X06 Lv3）を列へ積む。
 - `fireQueuedHandReduced`（fn）：積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
@@ -2915,6 +2922,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstCardIgnoresEffects`（fn）：セットしているバーストカード自身が「効果を受けない」耐性を持つか（shared/rules/level.ts の isBurstSetImmune へ一本化。BS43-071 Q7…
 - `burstActivationBlockedFor`（fn）：条件無視発動（activateBurstIgnoringCondition）のセット中バーストが、払う前に成立判定で見る「発動できない」一式。
 - `fireBurstOnEvent`（fn）
+- `fireOpponentAttackStepStartBurst`（fn）：F1012-34（CB12-X01・Q14088）：相手のアタックステップ開始時、開始時効果を1つも解決しないうちに
 - `uHandColors`（fn）：【Uハンド】（BS28）を持つ自分のアルティメットが場にいる色。levels が有効なエントリだけ読む
 - `fireUHandOnEvent`（fn）：【Uハンド】・裏向き手元・トラッシュのバーストを1枚発動する（先頭の候補だけ）。確認で断られた・無効化された場合は
 - `fireBurstsForCheck`（fn）：1つの出来事に対するバースト判定（セット済み＋手札＋裏向き手元＋トラッシュ）。複数あるときは、
@@ -3338,11 +3346,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicNegateNexusPayer`（fn）：マジックを無効にできる発生源（kind:"magicNegate"）を、使用者の相手側のフィールドから探す。
 - `magicNegateTurnOverride`（fn）：【氷壁】の発揮タイミングの置き換え（BS09-077アイスバーグ）。無ければ undefined
 - `magicNegateExhaustCandidates`（fn）：cost:{exhaustOwn} で疲労させられる自分のスピリット（絞り込みに合い、回復状態で、コスト疲労が止められていないもの）
+- `magicNegateGrandwalkerCandidates`（fn）：cost:{exhaustOwnGrandwalker}（BS50-X03）：指定名の回復状態の自分の創界神ネクサス（コスト疲労が止められていないもの）
 - `GrandwalkerDomainNegateCandidate`（型）
-- `handUseNegateApplies`（fn）：handUseNegate の範囲判定（1か所に集約）：出どころと、使用したカード自体の印刷コスト上限（Q7867）
+- `handUseNegateApplies`（fn）：handUseNegate の範囲判定（1か所に集約）：出どころ・印刷コスト上限（Q7867）・フラッシュ効果限定（BS50-X03）
 - `fieldMagicCombinations`（fn）：フィールドのマジックから count 枚選ぶ組み合わせ（持ち主が選ぶ。BS49-X05）
 - `magicNegateOptions`（fn）：確認の選択肢。exhaustOwn のときは疲労させる1体ごとに分ける（持ち主が選ぶ）
 - `HandUseNegateKind`（型）
+- `MagicNegateFound`（型）
+- `magicNegateSourceName`（fn）
+- `magicNegateChoiceSource`（fn）
+- `afterHandNegateSummon`（fn）：BS50-X03：手札から無効化したあと、自身を手札からコストを支払わずに召喚する
 - `findMagicNegateSource`（fn）
 - `payMagicNegate`（fn）：無効化のコストを支払い、ログを残す。呼び出し側はこのあとマジックの効果を解決しない
 - `HandAccelMagicNegate`（型）
@@ -4031,6 +4044,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `opponentSpiritExhaustCandidates`（fn）：pay.kind:"opponentSpirit" の候補：カード名 excludeName 以外の、回復状態で疲労させられる相手のスピリット。
 - `payOpponentSpiritExhaust`（fn）：pay.kind:"opponentSpirit" の支払い実行。コストとして疲労させるが、発生源自身の効果のコストなので
+- `braveSwapHostBraves`（fn）：targetNegateByBraveSwap（F1012-30・CB12-023）：発生源に合体しているブレイヴの一覧
+- `braveSwapTegamotoCandidates`（fn）：targetNegateByBraveSwap：手元（表向きのみ・裏向き不可）にある、このスピリットに合体できるブレイヴカードの添字一覧（Q14078）
+- `executeBraveSwapNegate`（fn）：targetNegateByBraveSwap の支払い＋入れ替え実行。召喚ではないため『召喚時』も「召喚したとき」も起きず、追加コアも置かない（Q14082・Q14083）
 - `tryPayableTargetNegate`（fn）：コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
 - `askTargetNegateIfNeeded`（fn）：対話中に守る側へ「コストを払って効果を受けないか」を聞く。聞いて中断したら true
 
@@ -4236,6 +4252,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `placeMagicCardOnField`（fn）：このカード（マジック）を自分のフィールドに置く。使用中・バーストエリア・トラッシュのどこにあるかで抜き方が違う。
 - `placeDetachedMagicOnField`（fn）：デッキから破棄/除外される前に抜き取ったマジック1枚をそのままフィールドに置く（F49-7・onMilledFromDeck の toFieldMagic 用）
 
+## server/src/logic/zones/handExclude.ts
+
+- `excludeCardsFromHand`（fn）
+
 ## server/src/logic/zones/mill.ts
 
 - `excludeFromDeckCards`（fn）：デッキから抜いたカードをゲームから除外する共通入口。
@@ -4356,7 +4376,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CardDataSource`（型）：カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態
-- `battleAttackerIds`（fn）：バトル参加者のアタッカー全員（2体同時アタックの2体目を含む）。参加者を読む場所はここを通す
+- `battleAttackerIds`（fn）：バトル参加者のアタッカー全員（同時アタックの2体目以降を含む）。参加者を読む場所はここを通す
 - `battleBlockerIds`（fn）：バトル参加者のブロッカー全員（【連刃】の2体目を含む）。参加者を読む場所はここを通す
 - `TimedRecord`（型）：期間つき効果の記録（docs/design/TIMED_EFFECTS.md）。追加順に意味がある（後から掛けた方が勝つもの）
 - `PlayerRuleDef`（型）：プレイヤーに掛かる「このターンの間」の制約（期間つき効果の一覧に target.kind:"player" で記録する。効くプレイヤーは timedEffect の side）
@@ -4674,6 +4694,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresGatherFrom`（型）
 - `PlaceCoresCommon`（型）
 - `PlaceCoresOrTrashAction`（型）：orTrash＝「自分のスピリット/トラッシュに置く」（G51-5・BS51-027。1個ずつ置き先を選ぶ。
+- `PlaceCoresOrGrandwalkerAction`（型）：orGrandwalker＝「自分の条件に合う創界神ネクサスか、自分のスピリットに置く」（G50-11・BS50-044）。
 - `PlaceCoresGatherAction`（型）：slots＝「◯◯1体と△△1体にコア1個ずつを置く」枠ごとの絞り込み（BS51-055-2）。to:"spirit"・count は1枠あたりの個数。
 
 ## server/src/types/playerState.ts

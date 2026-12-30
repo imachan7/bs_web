@@ -13,7 +13,7 @@ import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
 import { canPayEffectFlashTax, chargeEffectFlashUse } from "../flashUseTax"
 import { effectMagicUseDenial } from "./effectUse"
 import { askBothSidesRedirect } from "./redirect"
-import { findHandAccelMagicNegate, findHandKourinMagicNegate, findMagicNegateSource, executeHandAccelMagicNegate, executeHandKourinMagicNegate, magicNegateOptions, payMagicNegate } from "./negate"
+import { afterHandNegateSummon, findHandAccelMagicNegate, findHandKourinMagicNegate, findMagicNegateSource, executeHandAccelMagicNegate, executeHandKourinMagicNegate, magicNegateChoiceSource, magicNegateOptions, magicNegateSourceName, payMagicNegate } from "./negate"
 import { resolveMagicEffects } from "./resolve"
 import { markOnceNameUsed } from "../oncePerTurn"
 import { askMagicEntryChoice } from "./entryChoice"
@@ -134,13 +134,13 @@ function resolveMagicInner(
     // マジックの無効化（鏡の回廊Lv2／今後の【氷壁】）。効果を1つも解決する前に判定する。
     // 実対戦（interactiveTargets）では防御側に「無効にするか」を確認し、
     // 自動解決（テスト・非interactive）ではコストを払える限り無効にする
-    const negate = findMagicNegateSource(state, owner, card, { useZone: fromHand ? "hand" : fromTegamoto ? "tegamoto" : undefined })
+    const negate = findMagicNegateSource(state, owner, card, { useZone: fromHand ? "hand" : fromTegamoto ? "tegamoto" : undefined, isFlash: timing === "flash" })
     if (negate) {
         if (state.interactiveTargets) {
             suspend(state, {
                 pid: negate.pid,
                 kind: "option",
-                prompt: `${getCard(negate.inst.cardId).name}：${card.name}の効果を無効にしますか？`,
+                prompt: `${magicNegateSourceName(negate)}：${card.name}の効果を無効にしますか？`,
                 candidates: [],
                 options: magicNegateOptions(negate),
                 optional: true,
@@ -151,7 +151,7 @@ function resolveMagicInner(
                     timing,
                     targetInstanceId,
                     ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
-                    source: { from: "field", instanceId: negate.inst.instanceId, effectId: negate.effect.id },
+                    source: magicNegateChoiceSource(negate),
                     paidCost,
                     ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                     ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
@@ -163,11 +163,12 @@ function resolveMagicInner(
                     ...(taxFrom !== undefined ? { taxFrom } : {}),
                 },
                 action: { type: "noop" },
-                selfInstanceId: negate.inst.instanceId,
+                selfInstanceId: negate.from === "field" ? negate.inst.instanceId : null,
             })
             return
         }
         payMagicNegate(state, negate, card)
+        afterHandNegateSummon(state, negate)
         runMagicUsedTriggers(state, owner, card, triggers, undefined, soulCoreTrashed, undefined, fromHand)
         return
     }

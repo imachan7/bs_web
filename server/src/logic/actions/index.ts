@@ -30,6 +30,8 @@ import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
 import { attackOwnSideTriggerHandler } from "../attackOwnSide"
+import { finishAttackStepStart } from "../PhaseManager"
+import { braveSwapNegateDecideHandler } from "./braveSwapNegate"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
@@ -262,6 +264,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     openedExtraToHandPick: openedExtraToHandPickHandler,
     openedDirectCombineSummonStep: openedDirectCombineSummonStepHandler,
     attackOwnSideTrigger: attackOwnSideTriggerHandler,
+    attackStepStartAfterBurst: (ctx) => finishAttackStepStart(ctx.state),
+    braveSwapNegateDecide: braveSwapNegateDecideHandler,
     ...millInterruptHandlers,
     ...mirrorSteps,
     ...keywordPresent,

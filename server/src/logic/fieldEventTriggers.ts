@@ -390,6 +390,8 @@ export function fireFieldEventTriggers(
         // event: "ownBurstDiscardedByOpponent" 限定：破棄されたバーストの cardId（activateBurstIgnoringCondition の from:"discarded" へ bindEventAction が結ぶ。BS28-040）。
         // event: "ownHandDiscardedByEffect" では破棄された手札の cardId 一覧（discardedPick が読む。BS43-064-2）
         discardedCardIds?: string[]
+        // event: "ownHandOrTegamotoLostByOpponentEffect" 限定：相手の効果で破棄/除外された手札・手元の cardId 一覧（lostPick が読む。G50-11・BS50-044）
+        lostCardIds?: string[]
         // event: "ownSpiritDestroyed" / "opponentSpiritDestroyed" 限定：この同時破壊グループで破壊された個体すべての instanceId
         // （target:"destroyedGroup" の return へ bindEventAction が結ぶ。BS29-070。state には書かず、発火時の引数で運ぶ）
         destroyedGroupIds?: string[]
@@ -718,6 +720,11 @@ export function fireFieldEventTriggers(
             if (effect.millSourceOnAttackOnly && eventInfo?.byOnAttackEffect !== true) continue
             if (effect.milledPick !== undefined && !(eventInfo?.milledCardIds ?? []).some((id) => matchesPick(id, effect.milledPick!, undefined, inst.cardId, state, pid))) continue
             if (effect.discardedPick !== undefined && !(eventInfo?.discardedCardIds ?? []).some((id) => matchesPick(id, effect.discardedPick!, undefined, inst.cardId, state, pid))) continue
+            const lostMatchedCount =
+                effect.lostPick !== undefined
+                    ? (eventInfo?.lostCardIds ?? []).filter((id) => matchesPick(id, effect.lostPick!, undefined, inst.cardId, state, pid)).length
+                    : undefined
+            if (lostMatchedCount !== undefined && lostMatchedCount === 0) continue
             if (effect.stackedPick !== undefined && (eventInfo?.kourinCardId === undefined || !matchesPick(eventInfo.kourinCardId, effect.stackedPick, undefined, inst.cardId, state, pid))) continue
             if (effect.kourinKind !== undefined && eventInfo?.kourinKind !== effect.kourinKind) continue
             if (effect.millSourceFilter !== undefined) {
@@ -1062,13 +1069,15 @@ export function fireFieldEventTriggers(
                 if (repeatTimes <= 0) continue
             } else if (effect.repeatPerCount) {
                 repeatTimes =
-                    effect.countMode === "cores" && eventInfo?.coresRemoved !== undefined
-                        ? eventInfo.coresRemoved
-                        : effect.countMode === "funsaiSpirits"
-                          ? (state.lastFunsai?.spirits ?? 0)
-                          : eventCount
-                            ? eventCount
-                            : 1
+                    lostMatchedCount !== undefined
+                        ? lostMatchedCount
+                        : effect.countMode === "cores" && eventInfo?.coresRemoved !== undefined
+                          ? eventInfo.coresRemoved
+                          : effect.countMode === "funsaiSpirits"
+                            ? (state.lastFunsai?.spirits ?? 0)
+                            : eventCount
+                              ? eventCount
+                              : 1
             }
             // 同時破壊グループ：2体以上が同時に破壊されても、他カードの「破壊されたとき」は
             // グループにつき1回だけ（perDestroyed 指定は対象外。公式Q&A Q22359。fix/destroyed-trigger-once）。
@@ -1550,11 +1559,34 @@ export function notifyHandGained(
     }
 }
 
+// 相手の効果で自分の手札/手元（裏向きを含む）のカードが破棄または除外されたとき（G50-11・BS50-044）。
+// 1回の解決につき1度起こし、対象カードの一覧を引数で渡す
+export function notifyHandOrTegamotoLostByOpponentEffect(state: GameState, pid: PlayerId, lostCardIds: string[]): void {
+    if (lostCardIds.length < 1 || state.winner) return
+    fireFieldEventTriggers(
+        state,
+        pid,
+        "ownHandOrTegamotoLostByOpponentEffect",
+        undefined,
+        undefined,
+        undefined,
+        lostCardIds.length,
+        { lostCardIds },
+    )
+}
+
 // お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
 // 破棄の経路（drawDiscard／moveCards の dest:"trash"／起動コスト／強奪 等）から呼ぶ。手札の使用・召喚・配置等は含まない
+// effectOwnerPid は必須（効果の持ち主がいないコスト支払い等は null を明示）。相手の効果なら ownHandOrTegamotoLostByOpponentEffect も起こす。
 // 破棄したカードと発生源は引数で渡す（state に書いて後で読む形にしない。BS43-064-2 の
 // discardedPick／bySelfEffectOnly が読む。発生源が分からない経路は undefined で、bySelfEffectOnly は不発に倒す）
-export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, discardedCardIds: string[], sourceInstanceId?: string): void {
+export function notifyHandDiscardedByEffect(
+    state: GameState,
+    pid: PlayerId,
+    discardedCardIds: string[],
+    effectOwnerPid: PlayerId | null,
+    sourceInstanceId?: string,
+): void {
     if (discardedCardIds.length < 1 || state.winner) return
     // F47-28：破棄されたカード自身の「効果によって手札からトラッシュに置かれたとき」も同じ入口で拾う
     notifyCardsPutToTrashByEffect(state, pid, discardedCardIds.map((cardId) => ({ cardId, from: "hand" as const })))
@@ -1574,6 +1606,9 @@ export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, dis
         undefined,
         extraItems.length > 0 ? extraItems : undefined,
     )
+    if (effectOwnerPid !== null && effectOwnerPid !== pid) {
+        notifyHandOrTegamotoLostByOpponentEffect(state, pid, discardedCardIds)
+    }
 }
 
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。

@@ -20,7 +20,7 @@ import { queueHandReduced } from "../fieldEventTriggers"
 import { takeFromTrash } from "../zones/trash"
 import { resolveMagic } from "../magic/cast"
 import { beginMagicUse, finishMagicUseOrDefer } from "../magic/inUse"
-import { findMagicNegateSource, magicNegateOptions, payMagicNegate } from "../magic/negate"
+import { afterHandNegateSummon, findMagicNegateSource, magicNegateChoiceSource, magicNegateOptions, magicNegateSourceName, payMagicNegate } from "../magic/negate"
 import { bindMagicUseId } from "../magic/usedTriggers"
 import { lastMovedOf, recordAccelUsed, recordOncePerTurnByName } from "../record"
 import { repeatAccelAfter, takeAccelGrants } from "./accel"
@@ -322,13 +322,13 @@ export function runAccelUse(
 
     // 【アクセル】の効果発揮前に割り込む無効化（magicNegate alsoAccel:true。BS41-RV008-3・Q6617／handUseNegate：BS47-X09・BS49-X05）は as:"use" のときだけ
     if (mode.as === "use") {
-        const negate = findMagicNegateSource(state, pid, card, { forAccel: true, useZone: mode.from === "hand" ? "hand" : mode.from === "tegamoto" ? "tegamoto" : undefined })
+        const negate = findMagicNegateSource(state, pid, card, { forAccel: true, useZone: mode.from === "hand" ? "hand" : mode.from === "tegamoto" ? "tegamoto" : undefined, isFlash: effect.timing === "flash" })
         if (negate) {
             if (state.interactiveTargets && magicUseId !== undefined) {
                 suspend(state, {
                     pid: negate.pid,
                     kind: "option",
-                    prompt: `${getCard(negate.inst.cardId).name}：${card.name}の【アクセル】の効果を無効にしますか？`,
+                    prompt: `${magicNegateSourceName(negate)}：${card.name}の【アクセル】の効果を無効にしますか？`,
                     candidates: [],
                     options: magicNegateOptions(negate),
                     optional: true,
@@ -338,10 +338,10 @@ export function runAccelUse(
                         cardId,
                         timing: effect.timing === "flash" ? "flash" : "main",
                         targetInstanceId: undefined,
-                        source: { from: "field", instanceId: negate.inst.instanceId, effectId: negate.effect.id },
+                        source: magicNegateChoiceSource(negate),
                         paidCost: cost > 0,
                         triggers: { own: [], opponent: [] },
-                            ...(mode.from === "hand" || mode.from === "tegamoto" ? { useZone: mode.from } : {}),
+                        ...(mode.from === "hand" || mode.from === "tegamoto" ? { useZone: mode.from } : {}),
                         accel: {
                             effectId: effect.id,
                             magicUseId,
@@ -351,7 +351,7 @@ export function runAccelUse(
                         },
                     },
                     action: { type: "noop" },
-                    selfInstanceId: negate.inst.instanceId,
+                    selfInstanceId: negate.from === "field" ? negate.inst.instanceId : null,
                 })
                 return
             }
@@ -359,6 +359,7 @@ export function runAccelUse(
             // Q6617：無効にされた【アクセル】は手元に置かれず、トラッシュに置かれる
             if (magicUseId !== undefined) finishMagicUseOrDefer(state, magicUseId)
             if (effect.timing === "flash" && input.passFlash) input.passFlash(state, pid)
+            afterHandNegateSummon(state, negate)
             return
         }
     }

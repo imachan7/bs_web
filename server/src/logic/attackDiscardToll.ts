@@ -11,7 +11,7 @@ import { notifyHandDiscardedByEffect, queueHandReduced } from "./fieldEventTrigg
 export interface AttackDiscardResume {
     mode: "attack" | "activate"
     effectId?: string
-    coAttackerInstanceId?: string | undefined
+    coAttackerInstanceIds?: string[] | undefined
     targetSpiritInstanceId?: string | undefined
     paySources?: PaySource[] | undefined
     paySoulCoreFromReserve?: boolean | undefined
@@ -27,10 +27,10 @@ export function askAttackDiscardIfNeeded(
     inst: CardInstance,
     resume: AttackDiscardResume,
     pickedHandIndices: number[],
-    coInst?: CardInstance,
+    coInsts?: readonly CardInstance[],
 ): boolean {
     if (!state.interactiveTargets) return false
-    const req = attackHandDiscardRequirement(state, pid, inst, coInst)
+    const req = attackHandDiscardRequirement(state, pid, inst, coInsts)
     if (pickedHandIndices.length >= req.count) return false
     const candidates = req.eligibleHandIndices.filter((i) => !pickedHandIndices.includes(i))
     const need = req.count - pickedHandIndices.length
@@ -51,7 +51,7 @@ export function askAttackDiscardIfNeeded(
         attackDiscardPick: {
             attackerPid: pid,
             instanceId: inst.instanceId,
-            ...(resume.coAttackerInstanceId !== undefined ? { coAttackerInstanceId: resume.coAttackerInstanceId } : {}),
+            ...(resume.coAttackerInstanceIds !== undefined && resume.coAttackerInstanceIds.length > 0 ? { coAttackerInstanceIds: resume.coAttackerInstanceIds } : {}),
             mode: resume.mode,
             ...(resume.effectId !== undefined ? { effectId: resume.effectId } : {}),
             ...(resume.targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId: resume.targetSpiritInstanceId } : {}),
@@ -74,9 +74,9 @@ export function applyAttackDiscardToll(
     pid: PlayerId,
     inst: CardInstance,
     pickedHandIndices: number[] = [],
-    coInst?: CardInstance,
+    coInsts?: readonly CardInstance[],
 ): void {
-    const req = attackHandDiscardRequirement(state, pid, inst, coInst)
+    const req = attackHandDiscardRequirement(state, pid, inst, coInsts)
     if (req.count === 0) return
     const player = state.players[pid]
     const indices = [...pickedHandIndices]
@@ -97,6 +97,6 @@ export function applyAttackDiscardToll(
     }
     if (discarded.length > 0) {
         queueHandReduced(state, pid, discarded.length)
-        notifyHandDiscardedByEffect(state, pid, discarded)
+        notifyHandDiscardedByEffect(state, pid, discarded, null)
     }
 }
