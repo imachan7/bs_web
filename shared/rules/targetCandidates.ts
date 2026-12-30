@@ -9,7 +9,7 @@ import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, 
 import type { Board, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
-import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, timedContentsOn, uTriggerDestroyBpBonusOn } from "./constraints"
+import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, timedContentsOn, timedPlayerRules, uTriggerDestroyBpBonusOn } from "./constraints"
 import { autoPayPlan } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
@@ -337,6 +337,12 @@ function destroyBonusTotal(
             if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, metric, srcType, numeric, sourceCardId, sourceInst, ctx)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
             total += effect.amountCounter !== undefined ? effect.amount * countAuraCounter(board, ownerPid, effect.amountCounter, source, srcType) : effect.amount
+        }
+    }
+    // 期間つきの「数値指定のBP破壊の上限を+N」（CB11-019 の【神技】。効果で破壊する側のプレイヤーに掛かる。相手の効果には乗らない）
+    if (metric === "bp" && numeric) {
+        for (const rule of timedPlayerRules(board, ownerPid)) {
+            if (rule.type === "destroyBpThresholdBonusForPid") total += rule.amount
         }
     }
     return total

@@ -654,10 +654,10 @@ export function fireBounceTriggers(
             const leftByOpponentEffect = m.byOpponent === true && (m.to === "hand" || m.to === "tegamoto" || m.to === "deckTop" || m.to === "deckBottom" || m.to === "excluded")
             if (state.pendingChoice) {
                 const leaveItems: CollectedTrigger[] = []
-                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard)
+                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, leftByOpponentEffect)
                 if (leaveItems.length > 0) pushResumeFrames(state, leaveItems.map((x) => x.frame))
             } else {
-                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, undefined, asCard)
+                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, undefined, asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, leftByOpponentEffect)
             }
         }
         if (state.pendingChoice) {

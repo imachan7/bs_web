@@ -78,6 +78,7 @@ export const FIELD_EVENTS = [
     "ownCombinedSpiritBattleEnded", // 自分の合体スピリットがバトルし、バトル終了時にまだ生存しているとき、ネクサス等の発生源から発火（GameEngineのonBattleEnd誘発と同じ地点。selfには生存している合体スピリット自身が渡る。BS10-086巨星望む大樹Lv2）
     "anyBraveSummoned", // **両陣営**どちらかのブレイヴが召喚されたとき（スピリット状態・合体を問わない）。発生源の持ち主から見て自分/相手いずれの召喚でも発火するため、エントリには必ずselfMode:"source"を付けて発生源自身を主体にする（BS12-061剣の誕生地Lv2）
     "ownBraveOnlyDestroyed", // 自分の合体スピリットのブレイヴだけが破壊されたとき（ホストは無傷。スピリット状態のブレイヴの破壊は含まない）、持ち主のフィールド発生源から発火（destroyCombinedBrave から。**self には破壊されたブレイヴが渡る**。この時点でブレイヴはトラッシュに置かれている）。BS19-093
+    "ownGrandwalkerRefreshed", // 自分の創界神ネクサスが回復したとき（持ち主のフィールド発生源から発火。**self には回復した創界神ネクサスが渡る**。スピリットの「回復したとき」とは別。【転神】中のものは両方起きる。refreshSpirit の入口と、リフレッシュステップの回復から発火。BS50-045-3）
     "ownSpiritRefreshed", // 自分のスピリットが回復したとき、持ち主のフィールド発生源から発火（refreshSpiritの唯一の入口から。**self には回復したスピリットが渡る**）。subjectFilter.excludeSelf と組み合わせて「[カード名]以外の」を表現する（BS13-024武神獣ディアル・ユキムラLv2）
     "anySpiritRefreshed", // 両陣営どちらかのスピリットが回復したとき、**両者の**フィールド発生源から発火する（anySpiritAttackedと同じ形。subjectSideで主体の陣営を絞る。selfには回復したスピリットが渡る。eventInfo.refreshSourceTypeで回復元の効果種別が分かる＝refreshSourceTypeFilterの判定に使う。BS14-085賛美するパイプオルガンLv2：「スピリット/マジックの効果で回復した〜すべてを破壊する」）
     "opponentSummonEffectResolved", // 相手の『このスピリット/ブレイヴの召喚時』効果が**実際に解決された**後（単なる召喚では発火しない。kind:"triggered" trigger:"onSummon" が現在のレベルで有効な状態で1件でもあるときに発火する簡略化。任意発動の未発動・条件不一致まではここでは見分けない。BURST.md）

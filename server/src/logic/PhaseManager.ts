@@ -5,6 +5,7 @@ import { clearAttacker } from "./battler"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, Color, EffectDefTrigger, GameState, Phase, PlayerId, TimedRecord } from "../type"
+import { fireGrandwalkerRefreshed, isGrandwalkerInst, isNonTenshinGrandwalker } from "./grandwalker/refreshEvents"
 import { advanceTurnPlayer, extraTurnOrStepBlocked } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
@@ -204,6 +205,7 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
     // ループ中の回復で場が変わっても、ステップ開始時点の判定を使う
     const stepBlocked = new Set([...battlers(player), ...nexusInstances(player)].filter((i) => refreshBlockedByRule(state, pid, i, { by: "step" })).map((i) => i.instanceId))
     let firstRefreshed: CardInstance | undefined
+    const refreshedGrandwalkers: CardInstance[] = []
     for (const inst of [...battlers(player), ...nexusInstances(player)]) {
         // noRefresh（スクルディア Lv1-2 の自分自身）を持つスピリットはこのステップで回復しない
         if (activeConstraints(state, pid, inst).some((c) => c.type === "noRefresh")) continue
@@ -218,7 +220,10 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
         if (limits.onlyOneUncombined && !isNexus && !player.field.ultimates.includes(inst) && !instIsCombined(inst)) continue
         if (inst.isRested) refreshedInstanceIds.add(inst.instanceId)
         // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
-        if (refreshSpirit(state, pid, inst, undefined, true) && !firstRefreshed) firstRefreshed = inst
+        if (refreshSpirit(state, pid, inst, undefined, true)) {
+            if (isGrandwalkerInst(state, pid, inst)) refreshedGrandwalkers.push(inst)
+            if (!isNonTenshinGrandwalker(state, pid, inst) && !firstRefreshed) firstRefreshed = inst
+        }
     }
     // フィールドにある疲労状態のマジックカードも自分のリフレッシュステップで回復する（Q7748）
     for (const magic of player.field.magics) {
@@ -228,6 +233,7 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
         }
     }
     if (firstRefreshed && !state.winner) fireRefreshedSideEvents(state, pid, firstRefreshed)
+    for (const gw of refreshedGrandwalkers) if (!state.winner) fireGrandwalkerRefreshed(state, pid, gw)
 }
 
 // ターン開始処理のステップ列（start → core → draw → refresh → main）。

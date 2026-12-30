@@ -126,6 +126,7 @@ export type { MoveCardsAction, MoveCardsCommon, MoveCardsCount, MoveCardsOtherAc
 import type { MoveCardsAction, MoveCardsOtherAction, MoveCardsSummonAction } from "./moveCardsAction"
 export type { SummonAction, SummonBurstAction, SummonHandAction } from "./summonAction"
 import type { SummonBurstAction, SummonHandAction } from "./summonAction"
+import type { RefreshGrandwalkersAction } from "./refreshGrandwalkerAction"
 
 // fireEffect の共通部。trigger 枝（『召喚時』等の誘発を発揮させる）と keyword 枝（【フレンド】【増食】等の
 // ラベル付きエントリを誘発の種類を問わず発揮させる。§4.2 G）は判別共用体で分け、両方書く形は書けない
@@ -345,6 +346,7 @@ export type EffectAction =
  // pickCountが数値（2以上）のとき「N枚まで」＝1枚ずつ選び、途中でやめられる（BS16-044）。非対話時は
  // matchesPickに合うものを前からN枚まで自動で選ぶ
  | MoveCardsSummonAction
+ | RefreshGrandwalkersAction
  | MoveCardsOtherAction // カードを選んで動かす統合の器。from:"fieldMagic"＝場に残るマジック（dest は trash／hand。BSC18-008）。alsoFrom:"trash"＝from:"hand"／"fieldMagic" のときトラッシュからも選ぶ（BS29-062-1。pendingZone は内部用）。combineToEach＝from:"deck" dest:"summon" 専用。filter に合う自分のスピリットそれぞれに別のデッキのブレイヴを1枚ずつ、全員ぶん選んでから同時に直接合体で召喚する（combinePairs は選び途中の組・内部用。ホストごとに「付けない」で飛ばせる＝combineSkipped）。combineIndex は内部用（ブレイヴの合体先の選択待ちからの再開。BRAVE.md §12.6）。from:"deck"＝自分のデッキ全体から選ぶ（選ぶ本人にだけ中身を見せる。PendingChoice.cardIds）。ask＝「〜すべてを〜できる」：動かす前に「発動する」を1回確認する（断れば動かさず次の手順へ。候補0枚なら聞かない。非対話は発動する扱い）。askAll＝from:"revealed"＋count:"all"＋pick の一括召喚の前に、召喚できる候補が1枚以上あるときだけ1回確認する（断れば召喚せず、カードは公開ゾーンに残る。BS28-034）。handDiscardModApplied は内部用（ownHandDiscardMod の減算済みの印。count を直して入り直したあとの再入で二重に引かない）。picked・done・asked は内部用。countCounter＝count×カウンタの値を枚数に。costBudget＝「コスト合計N以下」（大きい順に自動で選ぶ簡略化）。onlyEventCard＝きっかけの破壊で落ちたカードだけ（burst.destroyedAsTarget が targetInstanceId の枠に入れた cardId）。chooserIsTarget＝ゾーンの持ち主が選ぶ（「相手は、相手の手札1枚を〜」）。lastMovedOnly＝直前の動作で動いたカードだけ（同じ cardId は区別しない簡略化）。fromEvent＝from:"trash"限定、その回に破棄されたカード（state.lastDeckMill）だけ。dest の summon/placeNexus/cast は1枚ずつ送ってから残りを選び直す。exact＝upTo と併用し、ちょうど count 枚か0枚（途中でやめたり候補が足りないときは1枚も動かさない）。pay 省略時はコストを支払わない。pay:"cost"＝通常のコスト（リザーブとフィールドのコア）、"fieldCoresOnly"＝フィールドのコアだけ（placeNexus）。summonedBy＝召喚経路の記録（【Fチェンジ】は "fchange"、【操霊】は "soryo"＝selfSummonCost.viaSoryo もこれで判じる）。requireCandidate＝候補が1枚も無ければ起動そのものを断る（RuleValidator）。downTo＝from:"hand" で手札がこの枚数になるまで（count を解いた時点の手札で決める）。手札から dest:"trash" は「破棄する」（手札を破棄できない効果があれば何もしない）。「好きなだけ破棄する」は count:"all"＋upTo。from:"revealed"＝pick を書かず count:"all" で dest がデッキ/トラッシュ/手札なら「残り」（deckTopOrBottom＝上か下かを1回選ぶ。デッキへは戻す順番を選ばせる）、それ以外は選んだカードを1枚ずつ revealApplyOne へ送る。count:1 の自動選択はコスト最大、2以上は前から。lastMoved は書かない：オープンの記録を「オープンしたカードが〜なら」が読むため
  | { type: "removeDeckFromGame" } // 自分のデッキすべてを除外ゾーン（PlayerState.excludedCards。保存則は数える）へ移す。以後どのゾーンにも戻らない
  | { type: "excludeFromGame"; target: "self" } // 発生源自身をゲームから除外する（公開ゾーン excludedCards。破壊・消滅待機中だけ。待機を解いてトラッシュに置かずに除外。F0911-8・CB09-033-2・Q13710・Q13711）

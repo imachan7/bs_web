@@ -1438,10 +1438,10 @@ export function commitPendingDestruction(
         const asCard = { cardId: inst.cardId, level: leaveLevel }
         if (state.pendingChoice) {
             const leaveItems: CollectedTrigger[] = []
-            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard)
+            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, leftByOpponent(ownerPid, commitContext))
             if (leaveItems.length > 0) pushResumeFrames(state, leaveItems.map((x) => x.frame))
         } else {
-            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, undefined, asCard)
+            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, undefined, asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, leftByOpponent(ownerPid, commitContext))
         }
     }
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。
