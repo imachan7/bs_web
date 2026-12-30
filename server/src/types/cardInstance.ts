@@ -144,7 +144,8 @@ export interface CardInstance {
     levelCostBonusContinuous?: number // 継続的な「Lvコストを+Nする」。各レベルに必要なコア数がこの数だけ増える（維持コア＝Lv1のコストも上がるので、下回った個体は消滅する）。EffectModules.refreshLevelAsOverridesが毎回再計算し、shared/rules.instLevels が反映する（BS09-017蛇凰神バァラルLv2-3。2026-08-14 ユーザー確認）
     levelCostOpponentMinBonusContinuous?: number // 上の最低Lv維持コアに相手側の levelCostMod／levelCostUp が足した合計（維持コア割れ消滅が相手の効果によるものか判定する。Q6610・Q6611。refreshLevelAsOverrides が毎回再計算する）
     levelCostLv1LockContinuous?: number // 継続的な「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）。最低Lvのコストをこの値に固定し、levelCostBonusContinuous では変えない。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
-    levelCostSetContinuous?: { level: number; value: number } // 継続的な「Lv◯コストを◯にする」（P16-06-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
+    levelCostAddsContinuous?: { order: number; amount: number; byOpponent?: true }[] // 最低Lvコストへの増減を、働き始めた順番つきで（shared/rules/levelCostOrder.ts）
+    levelCostSetContinuous?: { level: number; value: number; order?: number; domainName?: string } // domainName＝固定した【神域】の発生源のカード名 // 継続的な「Lv◯コストを◯にする」（P16-06-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelCostBonusByLevelContinuous?: Record<number, number> // 特定Lvだけの継続的なLvコスト増減の合計（F21。BS40-068-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelCostMinByLevelContinuous?: Record<number, number> // 特定LvだけのLvコスト下限（F21。BS40-068-2「ただし、Lvコストは0にならない」＝下限1。Q22795）。複数重なったときは大きい方を採る
     levelAsContinuous?: number // 継続的な「Lv◯として扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（ナイフ投げのジャグリーン／トパーズの流星）

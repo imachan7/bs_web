@@ -263,6 +263,7 @@ export interface DestroyContext {
     forbidOpponentDestroyBurst?: true // この破壊では、効果の持ち主（sourcePid）以外のプレイヤーは破壊後バーストを発動できない（BS24-099）
     destroyRedirect?: { kind: "coresToVoidByLevel" } | { kind: "toDeckBottom" } | { kind: "coresToTrash" } | { kind: "voidNonSoulCoreIfOpponent"; count: number; actorPid: PlayerId } // この破壊に結び付いた確定時の行き先変更（F60：coresToVoidByLevel＝破壊された個体のLv分だけ通常コアをボイドへ、toDeckBottom＝最終行き先をデッキ下へ変更し破壊後バースト記録なし、coresToTrash＝コアすべてをリザーブではなくトラッシュへ、FCB08-24：voidNonSoulCoreIfOpponent＝破壊した相手のスピリットのソウルコア以外のコアN個をボイドへ）
     summonBottomKourinOriginOnLeave?: { cardType: CardType; skipOnSummon: boolean } // この効果で破壊された【煌臨中】スピリットが場を離れるとき、一番下の煌臨元カードが cardType なら無償召喚する（BS40-093。KOURIN.md §5）
+    unblockIfBlocker?: true // この破壊でブロッカーを破壊したら、ブロックされなかったものとして扱う（BS51-X09）
     byBpZero?: true // BP0を条件に破壊する効果による破壊（G46-23・BS46-X05 Lv3・Q7536）
     remainRestedIfFilter?: ResolvedTargetFilter // 破壊解決時（確定前）に条件一致の破壊待機個体を疲労状態でフィールドに残す（BS39-068-1）
     sourceColors?: Color[] // 破壊を引き起こした効果の発生源の色（「相手の**赤の**スピリット/マジックの効果では破壊されない」の判定用。SD01-032 機械神の加護）
@@ -461,7 +462,7 @@ export interface BattleState {
     battleEndedFired?: 1 | 2 // fieldEvent:"battleEnded" の1バトル1回ガード（1＝ターン側発火済み、2＝両者発火済み）
     deferredCollectedKeys?: string[] // バトル解決時／終了時に集め直した『アタック時』『ブロック時』の予約型効果（発生源個体:効果エントリ）の記録。集め直しは選択待ちで同じ段を何度も通るため、1バトルで1回だけ出す（#2245）
     usedMagicCardIds?: { p1: string[]; p2: string[] } // このバトル中に使用されたマジックのcardId（光芒用）
-    treatAsUnblocked?: ("always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerMinCost: number } | { blockerBpBelowSelf: true; selfInstanceId: string })[] // バトルの解決で条件を満たせば、BPを比べずブロックされなかったものとして扱う（action treatAsUnblocked）。blockerBpBelowSelf の selfInstanceId は置くときに発生源を埋める
+    treatAsUnblocked?: ("blockerDestroyed" | "always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerMinCost: number } | { blockerBpBelowSelf: true; selfInstanceId: string })[] // バトルの解決で条件を満たせば、BPを比べずブロックされなかったものとして扱う（action treatAsUnblocked）。blockerBpBelowSelf の selfInstanceId は置くときに発生源を埋める
     // oncePerBattle 指定の magicFreeGrant / magicRepeatGrant を、このバトルで既に使い切った発生源のinstanceId
     // （BS07大天使イスフィール＝無償で使えるのは「1枚」だけ）。**無償化と再発揮で別リストに分ける**のは
     // 消費点が違うため: 無償化は resolveMagic の冒頭（コスト判定はその手前で済んでいる）、
@@ -533,6 +534,7 @@ export type TimedRecord = {
     sourceInstanceId?: string // 発生源が場を離れたら効かなくなる記録だけが付ける（braveBpBonusZero）。blockCost の記録は、コストの破壊を起こした効果の発生源として持つ（GameEngine.destroyBlockToll が DestroyContext へ渡す）
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
     sourceType?: CardType // amountCounter を数え直すとき、数える効果の発生源の種別（スリーカードの sourceTypes 判定に要る）
+    levelCostSeq?: number // levelCostUp を持つ記録だけ。働き始めた順（levelCostOrder）の鍵
     fromAccel?: true // 【アクセル】の効果で置かれた期間つき記録の印（BS46-030 の効果発揮中の【アクセル】/マジック無効化が読む）
     whileEntry?: { sourceInstanceId: string; effectId: string; slot?: number; copyKey?: string } // copyKey＝別のカードから得た効果のとき、どのカードの写しか（写しごとに重なる。gainedTriggers.ts）。 置いた誘発エントリが有効（発生源が場にいて Lv・合体・効果停止を満たす）な間だけ効く記録（whileEntryHolds）。slot はエントリの中のどの手か（#888。重複除去のキーに使う）
     whileTargetMatches?: ResolvedTargetFilter // 対象の個体（target.kind:"instance"）が今この絞りに合う間だけ効く記録（whileEntryHolds。timedEffect の同名の欄から写す）
@@ -668,6 +670,7 @@ export interface GameView {
     you: PlayerId // 観戦中は下側に出すプレイヤー（操作できる人ではない）
     spectating?: true // 観戦者への配信。操作できるかは、画面ではこの欄だけで決める
     timedEffects: TimedRecord[] // 公開情報
+    levelCostOrder?: string[] // GameState と同じ（これから出すカードの置くコア数が読む）
     extraMainStep?: true // BS15-X04 Lv2 の追加メインステップ中（「アタックステップへ」ボタンを出さない）
     gx08ExtraMain?: true // GX08 の追加メインステップ中（入れ替わりターンでもこの直後は追加アタックステップへ進む）
     inExtraAttackStep?: true // 追加アタックステップ中（入れ替わりターンでもこの直後はエンドステップへ進む）

@@ -130,7 +130,7 @@ export function presentHandAbilityDenial(
 
     // トラッシュから最大 N 枚手札に戻すことで召喚する形（CB05-054-e1）
     if (cost.type === "moveCards" && cost.from === "trash" && cost.dest === "hand" && cost.upTo === true && "minCount" in cost && cost.minCount !== undefined) {
-        const gainDeny = handGainDenial(board, { pid, from: "trash", cause: "effect", srcColors: card.colors }, { pid, colors: card.colors, type: "spirit" })
+        const gainDeny = handGainDenial(board, { pid, from: "trash", cause: "effect", srcColors: card.colors, cardId: null }, { pid, colors: card.colors, type: "spirit" })
         if (gainDeny) return gainDeny
         const deny = summonDenial(
             board,

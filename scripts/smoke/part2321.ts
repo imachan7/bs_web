@@ -197,6 +197,27 @@ console.log("=== 5. 神域2（Q23045）：効果で戻す・同時に離れた�
     assert(brave.players.p2.field.spirits.length === 0 && brave.players.p2.life === 5, "ブレイヴの効果では発揮しない")
 }
 
+console.log("=== 5b. 神域2（Q23045）：フィールドに残ったら発揮しない ===")
+{
+    const REMAIN = "BS40-RV009" // Lv2・Lv3で破壊されたとき、ターンに1回フィールドに残る
+    const SHOHEKI = "BS49-004" // 相手の効果でフィールドを離れるとき残る（破壊・手札/デッキ戻し）
+    const b = game("left-remain-battle")
+    put(b, "p1", AMA, 6)
+    const def = put(b, "p2", REMAIN, 5)
+    battle(b, giveBp(b, put(b, "p1", BURYU), 50000), def)
+    assert(b.players.p2.field.spirits.includes(def), "前提：場に残った")
+    assert(b.players.p2.life === 5, "バトルで破壊しても、残ったら発揮しない")
+
+    const r = game("left-remain-return")
+    put(r, "p1", AMA, 6)
+    const src = put(r, "p1", BURYU)
+    const sho = put(r, "p2", SHOHEKI, 2)
+    resolveAction(r, "p1", src, { type: "return", to: "hand", count: 1 }, undefined, getCard(BURYU).colors, "spirit")
+    answerAll(r)
+    assert(r.players.p2.field.spirits.includes(sho), "前提：手札に戻らず残った")
+    assert(r.players.p2.life === 5, "手札に戻しても、残ったら発揮しない")
+}
+
 console.log("=== 6. ネバーギブアップ：遊精1体か、転神中の創界神サラスヴァティー1つに回復を与える ===")
 {
     const s = game("rv-spirit")

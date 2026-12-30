@@ -863,6 +863,7 @@ export type EffectDefContinuous =
           target: "self" | "ownNexusesAll" | "opponentNexusesAll" | "ownSpiritsAll" | "ownSpiritsByKeyword" | "ownSpiritsByFamily" | "ownSpiritsVanilla" | "opponentSpiritsAll" | "opponentBlockersOfOwnKeyword" // ByKeyword＝keywordFilter 一致（Lv不問）／ByFamily＝familyFilter のどれか／Vanilla＝効果の記述を持たないスピリット
           treatAs: number | "max" | "coresScaled" | { plus: number } | "source" // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。"source"=発生源の現在Lv。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
           costMinFilter?: number
+          subjectEmptiedByDomain?: string // このカード名の【神域】の Lv1コスト固定で、コア0個になっているスピリットだけ（BS51-078）
           subjectFilter?: ResolvedTargetFilter // 対象個体ごとの絞り込み（matchesTarget で判定。BS32-053-1 は hasSoulCore）。⚠️ Lv で変わる軸（BP 等）を入れると Lv 扱いの計算が循環するため書かない
           subjectCondition?: { ownSpiritSameColorWithFamily: FamilyFilter } // 対象個体ごとの条件。対象と色を1色以上共有する指定系統の自分のスピリットがいる間だけ効く（BS34-061-2）
           nameContains?: string

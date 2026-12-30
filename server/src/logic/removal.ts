@@ -1,5 +1,6 @@
 // スピリット／ネクサスの除去。EffectModules.ts / triggers.ts と相互 import の関係にある（破壊は誘発を発火し、誘発は破壊を呼ぶ）。
 // CommonJS の循環 require で安全に動く（関数宣言はホイストされ、呼び出しは対戦処理中）。EffectModules.ts がここの export を再エクスポートしている
+import { battleBlockerIds } from "../type"
 import { forgetBounceSource } from "./bounce"
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
@@ -423,6 +424,9 @@ function enterDestroyWaiting(
     if (bySpirit !== undefined) waiting.byOpponentSpirit = bySpirit
     inst.waiting = waiting
     inst.coresAtDestruction = inst.cores
+    if (cause === "destroy" && context?.unblockIfBlocker === true && state.battle && battleBlockerIds(state.battle).includes(inst.instanceId)) {
+        state.battle.treatAsUnblocked = [...(state.battle.treatAsUnblocked ?? []), "blockerDestroyed"]
+    }
     // ⚠️ 復活チェックは**ここではやらない**。「フィールドに残る」は破壊を無効にするのではなく
     // 「トラッシュに置かれる代わりに場へ戻る」効果なので、**破壊で誘発した効果の列の1項目**として
     // 並べ、ターンプレイヤーが選んだ順で解決する

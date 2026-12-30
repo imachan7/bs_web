@@ -225,10 +225,10 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string, 
                 throw new Error(`未対応の summonPrelude moveCards: ${action.from} -> ${action.dest}`)
             }
             // 手札を増やせない・トラッシュから戻せないときは「ことで」が成り立たないので選ばせない
-            if (handGainDenial(board, { pid, from: "trash", cause: "effect", srcColors: card(sourceCardId).colors }) !== null) continue
+            if (handGainDenial(board, { pid, from: "trash", cause: "effect", srcColors: card(sourceCardId).colors, cardId: null }) !== null) continue
             const trash = board.players[pid].trashCards
             const candidates = trash.flatMap((cardId, i) =>
-                matchesPick(cardId, action.pick, undefined, sourceCardId, board, pid) && !isTrashCardProtected(cardId, board, pid, pid)
+                matchesPick(cardId, action.pick, undefined, sourceCardId, board, pid) && !isTrashCardProtected(cardId, board, pid, pid) && !handGainDenial(board, { pid, from: "trash", cause: "effect", cardId })
                     ? [`trash:${i}`]
                     : [],
             )

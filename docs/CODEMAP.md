@@ -419,6 +419,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackPayTollCount`（fn）：attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 - `attackTollTotal`（fn）：アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 - `instCantAttackByFewOwnSpirits`（fn）：器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
+- `ownCantReturnFromTrashToHand`（fn）：BS51-X09（Q23051）：発生源の持ち主自身に効く「カード名に exceptNameContains を含まないカードは手札に戻せない」
 - `opponentCantReturnFromTrashToHand`（fn）：器BO：globalConstraint "opponentCantReturnFromTrashToHand"。pid は「トラッシュから手札に戻そうとしている本人」。
 - `levelCantAct`（fn）：フィールド全体制約 levelCantAct（両陣営）：currentLevel が指定リストに含まれるスピリットは
 - `lifeDamageLimit`（fn）：このアタックで、防御側のライフが1回に減る**上限**を返す唯一の入口。
@@ -682,6 +683,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `opponentHandLimitFor`（fn）：F44-11（BS44-030 Lv2-3）：pid の手札枚数上限（相手側の opponentHandLimit の最小値）。手札増加禁止と超過破棄の両方がここを読む
 - `handGainCapFor`（fn）：F50-5（BS50-028 Lv1-2）：pid が効果で from から手札を増やすときの1回の上限（発生源の持ち主の相手に掛かる）。
+- `HandGainQuery`（型）：トラッシュから戻すときは、戻すカードによって止まるかが変わる（BS51-X09）ので cardId を必須にする。
 - `handGainDenial`（fn）
 - `ownHandDiscardModFor`（fn）
 
@@ -940,6 +942,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isOnFieldAnyZone`（fn）：この個体が**まだ場にいるか**（スピリット／ネクサス／**合体中のブレイヴ**）。
 - `fieldInstanceAnyZone`（fn）
 - `ownCoresTotal`（fn）：自分のフィールド（スピリット・アルティメット・ネクサス・合体中ブレイヴの上）＋リザーブ＋トラッシュのコア合計。
+
+## shared/rules/levelCostOrder.ts
+
+- `fieldLevelCostKey`（const）
+- `recordLevelCostKey`（const）
+- `LevelCostAdd`（型）
+- `sumAfter`（const）
+- `effectiveOpponentMinBonus`（fn）：最低Lvを固定しているときは、後から足された相手の加算だけが「相手による消滅」の原因になる（Q23049）
 
 ## shared/rules/lifeGuard.ts
 

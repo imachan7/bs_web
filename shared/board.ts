@@ -78,6 +78,7 @@ export interface Board {
     battle: BattleState | null
     isFlashTiming: boolean
     priorityPlayer: PlayerId
+    levelCostOrder?: string[] // Lvコストを変える効果が働き始めた順
     timedEffects: TimedRecord[] // 期間つき効果の記録（docs/design/TIMED_EFFECTS.md）
     endStepLocks: EndStepLock[] // エンドステップを数える封印（BS10-108 ルナティックシール）。両陣営に効く
     attacksThisTurn: number
