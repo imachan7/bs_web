@@ -17,6 +17,7 @@ import { resolveAskedBraveCombineChoice } from "./braveCombineChoice"
 import { newRecordScope } from "./record"
 import { exhaustDenial } from "./exhaustGate"
 import { exhaustNexus } from "./state/exhaust"
+import { settleSummonExtraCostAnswer } from "./summonCostRules"
 
 export type RedirectEffect = Extract<NonNullable<ReturnType<typeof getCard>["effects"]>[number], { kind: "targetRedirect" }>
 type RelaxEffect = Extract<NonNullable<ReturnType<typeof getCard>["effects"]>[number], { kind: "kagemushaIncludesRelax" }>
@@ -634,6 +635,7 @@ export const kourinOriginRedirectSummonInternalHandler: ActionHandler<"kourinOri
             ...(action.placeSoulCore ? { placeSoulCore: true as const } : {}),
             originIndex: action.originIndex,
             effectSourceColors,
+            extraCost: settleSummonExtraCostAnswer(action, ctx.chosenCardIndex),
         },
         (progress) => ({
             type: "kourinOriginRedirectSummonInternal",
@@ -642,6 +644,7 @@ export const kourinOriginRedirectSummonInternalHandler: ActionHandler<"kourinOri
             originIndex: action.originIndex,
             sourceName: action.sourceName,
             ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}),
+            ...progress.extraCost,
         }),
     )
 }

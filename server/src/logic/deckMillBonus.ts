@@ -80,17 +80,17 @@ export function deckMillBonusTotal(
                 : effect.amountPer * countEffectCounter(state, ownerPid, source, effect.counter)
         }
     }
-    if (excludeOnly) return total
     const seenTimed = new Set<string>()
     for (const rule of timedPlayerRules(state, ownerPid)) {
         if (rule.type !== "deckMillBonus") continue
-        if (seenTimed.has(rule.uniqueByCardId)) continue
+        if (excludeOnly && rule.alsoExclude !== true) continue
+        if (rule.uniqueByCardId !== undefined && seenTimed.has(rule.uniqueByCardId)) continue
         // Q25601：フィールドにいる系統持ちの自分のスピリットの効果だけが対象（バースト・【アクセル】は対象外）
         const inst = millSource.inst
         if (inst === undefined) continue
         if (!state.players[ownerPid].field.spirits.some((s) => s.instanceId === inst.instanceId)) continue
-        if (!spiritHasFamily(state, ownerPid, inst, rule.sourceFilter.family)) continue
-        seenTimed.add(rule.uniqueByCardId)
+        if (rule.sourceFilter.family !== undefined && !spiritHasFamily(state, ownerPid, inst, rule.sourceFilter.family)) continue
+        if (rule.uniqueByCardId !== undefined) seenTimed.add(rule.uniqueByCardId)
         total += rule.amount
     }
     return total

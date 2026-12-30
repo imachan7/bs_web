@@ -11,6 +11,7 @@ import {
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 
 const SAGA_DRAGON = "BSC34-003" // 神陽竜サーガドラゴン（赤・スピリット・コスト5）
@@ -67,7 +68,7 @@ function game(seed: string, interactive = false): GameState {
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = rested
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

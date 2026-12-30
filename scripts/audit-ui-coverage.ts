@@ -60,6 +60,7 @@ const KNOWN_CLIENT_ACTION_GAPS: Record<string, string> = {
     handSwapWithField: "入れ替え（BS35-XX02）のクライアント入口が無い（#1718）",
 }
 const KNOWN_CLIENT_FIELD_GAPS: Record<string, string> = {
+    handCostIndices: "追加コストで払う手札は汎用選択UIで答え、サーバーがこの欄に載せて召喚をやり直す。クライアントが最初から送る経路は不要",
     braveFreeChoice: "無償合体召喚の使用確認の答えをクライアントが送らない（#1719）",
     sokuFreeChoice: "即時無償召喚の使用確認の答えをクライアントが送らない（#1719）",
     conditionExhaustSourceId: "発生源の選択は汎用選択UIで答え、サーバーがこの欄に載せて召喚をやり直す。クライアントが最初から送る経路は不要（#1687）",
@@ -126,7 +127,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     magicSideChoice: "generic", magicRepeat: "generic", magicFreeChoice: "generic",
     magicEntryChoice: "generic", sokuFreeChoice: "generic", burstActivate: "generic", burstSetSummon: "generic",
     burstNegate: "generic", burstNegateChecked: "internal", burstThenPay: "client",
-    revertTriggered: "internal", revertActivated: "internal", action: "internal",
+    revertTriggered: "internal", revertActivated: "internal", alreadyActivated: "internal", action: "internal",
     kagemusha: "internal", coreRemoveRedirect: "internal", targetProtect: "internal", zeroCounter: "internal", actorPid: "client", selfInstanceId: "client",
 }
 

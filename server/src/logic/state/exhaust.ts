@@ -2,7 +2,7 @@
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { trashCardEffectsDisabled, battlers, pierces } from "../../../../shared/rules"
+import { trashCardEffectsDisabled, battlers, pierces, type Pierce } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, CardType, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, log, opponentOf, requestTrashReturn } from "../GameState"
@@ -265,10 +265,10 @@ export function refreshSpirit(
     ownerPid: PlayerId,
     inst: CardInstance,
     sourceType?: CardType,
-    deferSideEvents?: boolean,
+    opts: { deferSideEvents?: true; pierce?: Pierce } = {},
 ): boolean {
     // 回復を止めるもの全部（判定は shared/rules/cantRefresh.ts の refreshBlocked が1か所で見る）
-    if (refreshBlocked(state, ownerPid, inst, sourceType)) return false
+    if (refreshBlocked(state, ownerPid, inst, sourceType, opts.pierce)) return false
     if (!inst.isRested) return false
     // 重疲労は疲労状態へ1段戻るだけ（回復したことにはならないので誘発もしない）
     if (inst.heavyRested) {
@@ -278,7 +278,7 @@ export function refreshSpirit(
     }
     inst.isRested = false
     if (!isNonTenshinGrandwalker(state, ownerPid, inst)) fireTrigger(state, ownerPid, inst, "onRefreshed")
-    if (!deferSideEvents) {
+    if (opts.deferSideEvents !== true) {
         if (isGrandwalkerInst(state, ownerPid, inst)) fireGrandwalkerRefreshed(state, ownerPid, inst)
         fireRefreshedSideEvents(state, ownerPid, inst, sourceType)
     }

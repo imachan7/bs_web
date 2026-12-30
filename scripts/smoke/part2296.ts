@@ -1,5 +1,6 @@
 // smoke パート2296（BS50-057 北風獣ケブウイ：合体中Lv2・3の風獣コスト8／BS50-062 クリソコラ・ゴレム：ヘファイストスの神託で無償召喚・造兵の破棄で青神話ブレイヴを1コスト召喚／BS51-033 休音獣チンチラスト：緑のオープンでブラフマーを追加回収。部品 G50-18 grantSummonOnHandDiscarded・G51-7 openedExtraToHand の openerColor）
 import { assert, createGame, createInstance, getCard, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { instAllCosts } from "../../shared/rules"
 import { tryFreeSummonOnHandDiscard } from "../../server/src/logic/handFreeSummon"
@@ -49,7 +50,7 @@ function game(seed: string, interactive = false): GameState {
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
     const type = getCard(cardId).type
-    if (type === "nexus") s.players[pid].field.nexuses.push(inst)
+    if (type === "nexus") s.players[pid].field[fieldZoneOf(cardId)].push(inst)
     else if (type === "ultimate") s.players[pid].field.ultimates.push(inst)
     else if (type === "brave") s.players[pid].field.combinedBraves.push(inst)
     else s.players[pid].field.spirits.push(inst)

@@ -988,7 +988,7 @@ export type EffectDefContinuous =
           spiritLevels: LevelDef[]
           cantCombine?: true // スピリットとして扱う間は合体できない（Q5974：BS36-XX02）
       }
-    | {
+    | ({
           id: string
           kind: "colorAs" // target:"ownAll"は持ち主のスピリットすべて、"bothAllFields"は両陣営のスピリット/アルティメット/ネクサスすべて
           levels: number[] | null
@@ -999,13 +999,21 @@ export type EffectDefContinuous =
           target?: "self" | "ownAll" | "ownNexusesAll" | "bothAllFields" | "ownGrandwalkers" // 省略時は"self"
           familyFilter?: FamilyFilter // target:"ownGrandwalkers" 等で系統を絞る（G46-25・BS46-X09/X12）
           replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）
-          symbolOnly?: true // シンボルのみ（F3435-27・Q18137）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
           lentOnly?: boolean
           name?: string
           nameIncludes?: string
           turn?: "own" | "opponent"
-      }
+      } & (
+          | {
+                symbolOnly?: true // シンボルのみ（F3435-27・Q18137）
+                colorOnly?: never
+            }
+          | {
+                colorOnly?: true // カードの色だけ（シンボルの色には足さない。Q23053）
+                symbolOnly?: never
+            }
+      ))
     | {
           id: string
           kind: "colorFromTegamotoBraves" // 自分の手元にあるブレイヴカードの色すべてをこのスピリットの色として得る（シンボル色は変えない。Q6294。N4・BS39-X04）
