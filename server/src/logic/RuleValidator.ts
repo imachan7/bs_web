@@ -651,7 +651,9 @@ export function validateSummon(
     if (toll > 0) {
         if (reserveAfterDestroyForTax - reserveUsedForTax < toll || normalReserveOf(player) + preludeReturned.normal < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
-    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll, summonUseFrom)
+    const taxUsage = card.type === "spirit" && mode.kind !== "normal" ? "spiritEffect" : "normal"
+    const cardCoreNeed = Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain + toll)
+    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll, summonUseFrom, taxUsage, cardCoreNeed)
     if (handTaxErr) return handTaxErr
     return null
 }
@@ -697,7 +699,7 @@ export function validateResshinsokuSummon(state: GameState, pid: PlayerId, handI
     // 【烈神速】は召喚するカードの効果なので、黒き聖杯の上限が掛かる（Q22409。アルティメットも対象）
     if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: card.type, srcColors: card.colors }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
     if (!canPayFreeSummonSurcharge(state, pid, card, 0, false, false, undefined, card.colors, undefined)) return "相手の効果による召喚の追加コストを払えません"
-    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND)
+    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal", 0)
     if (handTaxErr) return handTaxErr
     return summonDenial(state, { pid, cardId, from: "hand", cause: "normal", flash: true })
 }
@@ -788,7 +790,7 @@ export function validateSetNexus(
     const useFrom = nexusUseFrom(source, cardId)
     if (useFrom !== undefined) {
         const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField), useFrom)
+        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField), useFrom, "normal", costNeed + maintain)
         if (handTaxErr) return handTaxErr
     }
     return null

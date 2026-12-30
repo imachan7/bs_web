@@ -2,6 +2,8 @@
 import { instKind, cardNameIs, handCardBanned, hostsOf, isMagicCard, magicEffectsOf, matchesTarget, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { hasMagicRestriction } from "../../../shared/cost"
 import { bounceDenial as sharedBounceDenial } from "../../../shared/rules/bounceGate"
+import { costPayPlan } from "../../../shared/rules/coreGate"
+import { zoneSpiritEffectTaxFor } from "../../../shared/rules/handCardTax"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { isGrandwalkerSkillEffect } from "../../../shared/rules/grandwalker"
 import { cardNameContains } from "../../../shared/rules/targetFilter"
@@ -22,6 +24,7 @@ import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { offerMilledSourceToHand } from "./zones/mill"
 import type { DeckEffectSourceInfo } from "./deckSourceMatch"
 import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
+import { payZoneSpiritEffectTax } from "./effectTax"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -79,7 +82,11 @@ export function canPayHandSummon(
     pay: EffectPay,
     minMaintain: number,
 ): boolean {
-    if (!isEffectPayPaid(pay)) return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors, undefined)
+    const zoneTax = zone !== "trash" && card.type === "spirit" ? zoneSpiritEffectTaxFor(state, pid).cost : 0
+    if (!isEffectPayPaid(pay)) {
+        if (zoneTax > 0 && costPayPlan(state, pid, minMaintain + zoneTax, undefined, false) === null) return false
+        return canPayFreeSummonSurcharge(state, pid, card, minMaintain, false, false, undefined, card.colors, undefined)
+    }
     const origin = zone === "trash" ? "trash" : zone === "tegamoto" || zone === "tegamotoFaceDown" ? "tegamoto" : undefined
     const { cost } = resolveEffectPay(state, pid, card, pay, {
         fromHand: zone === "hand",
@@ -89,6 +96,7 @@ export function canPayHandSummon(
         summonSuppression: undefined,
     })
     const toll = summonVoidToll(state, card, pid, undefined)
+    if (zoneTax > 0 && costPayPlan(state, pid, cost + minMaintain + toll + zoneTax, undefined, false) === null) return false
     return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + minMaintain + toll, false, false, undefined, minMaintain) !== null
 }
 
@@ -712,6 +720,15 @@ function summonZoneCandidate(state: GameState, info: HandFreeSummonInfo): boolea
     const before = zoneList.filter((id) => id === info.cardId).length
     const index = zoneList.indexOf(info.cardId)
     if (index === -1) return false
+    const summonCard = getCard(info.cardId)
+    if (info.zone !== "trash" && summonCard.type === "spirit") {
+        const zoneTax = zoneSpiritEffectTaxFor(state, info.pid)
+        if (zoneTax.cost > 0) {
+            const minMaintain = handSummonMinMaintain(state, info.pid, summonCard)
+            if (!canPayHandSummon(state, info.pid, summonCard, info.zone ?? "hand", info.pay, minMaintain)) return false
+            payZoneSpiritEffectTax(state, info.pid, zoneTax.cost, zoneTax.sources, minMaintain)
+        }
+    }
     const paidOpts = isEffectPayPaid(info.pay) ? { effectPay: info.pay } : {}
     const summonedByOpts = info.summonedBy !== undefined ? { summonedBy: info.summonedBy } : {}
     const ignoreCondOpts = info.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}
@@ -1065,7 +1082,13 @@ export function resolveHandKourin(
     if (!player.hand.includes(cardId)) return
     const checked = kourinCheckCard(state, pid, cardId, mode, targetInstanceId)
     if (typeof checked === "string") return
-    const effect = getCard(cardId).effects.find((e) => e.kind === "kourinFromHandOnEvent" && e.id === effectId)
+    const kourinCard = getCard(cardId)
+    if (kourinCard.type === "spirit") {
+        const zoneTax = zoneSpiritEffectTaxFor(state, pid)
+        const soulNeed = mode.soul === "asPrinted" ? 1 : 0
+        if (zoneTax.cost > 0 && costPayPlan(state, pid, soulNeed + zoneTax.cost, undefined, false) === null) return
+    }
+    const effect = kourinCard.effects.find((e) => e.kind === "kourinFromHandOnEvent" && e.id === effectId)
     if (!effect) return
     if (state.interactiveTargets) {
         // 重ねる先が決まっていないとき（BS43-019-2）は、候補を並べて持ち主に選ばせる。断る選択も同じ確認に入れる
@@ -1099,6 +1122,13 @@ export function resolveHandKourin(
         sourceCardId: cardId,
     })
     if (tax !== "go") return
+    if (kourinCard.type === "spirit") {
+        const zoneTax = zoneSpiritEffectTaxFor(state, pid)
+        if (zoneTax.cost > 0) {
+            const reserveKeep = mode.soul === "asPrinted" && state.players[pid].soulCore?.zone === "reserve" ? 1 : 0
+            payZoneSpiritEffectTax(state, pid, zoneTax.cost, zoneTax.sources, reserveKeep)
+        }
+    }
     noteCoverage(effect, "kourinFromHandOnEvent")
     doKourinByMode(state, pid, cardId, targetId, mode, () => {})
 }

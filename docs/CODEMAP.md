@@ -689,10 +689,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/handCardTax.ts
 
+- `HandCardTaxUsage`（型）：手札・手元のカードの使用税を掛けるときの使い方の種別。呼び出し元が必ず明示する（省略不可）
+- `zoneSpiritEffectTaxFor`（fn）：G50-22（BS50-072：Q7971・Q7972）：プレイヤー対象の期間つきスピリットカード効果税。重複しない（最大値1回分）
 - `FROM_HAND`（const）
 - `tegamotoUseFrom`（fn）：手元（表向き・裏向き）から使うカードの場所。裏向きは中身が分からないので cardId を持たない
 - `handCardUseTax`（fn）
-- `handCardUseTaxDenial`（fn）：画面（handUsageOptions）とサーバーが共用する判定。reserveUsed はカード自身の使用コスト・維持コア等でリザーブから使う個数
+- `handCardUseTaxDenial`（fn）：画面（handUsageOptions）とサーバーが共用する判定。
 
 ## shared/rules/handGate.ts
 
@@ -2580,7 +2582,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `withEffectTax`（fn）：払わせる必要がある税の分だけ pay で包んだ action を返す（無ければ元のまま）。
 - `withDeckMillTax`（fn）：デッキ破棄への税（on:"deckMill"）。破棄する側（payer）が相手のデッキを破棄する action を pay で包む。
 - `hasDeckMillTax`（const）
-- `payHandCardUseTax`（fn）：手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）をリザーブからトラッシュへ支払う。
+- `payZoneSpiritEffectTax`（fn）：G50-22（BS50-072）：手札・手元のスピリットカードの効果発揮に対するコスト支払い（フィールドのコアからも払える）。
+- `payHandCardUseTax`（fn）：手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）および
+- `registerZoneSpiritEffectTax`（fn）：G50-22（BS50-072：Q7971・Q7972）：期間つきスピリットカード効果税をプレイヤー対象で登録する
 
 ## server/src/logic/effectUltimateSummonToll.ts
 

@@ -13,8 +13,30 @@ import { handImmuneFor } from "./handImmunity"
 import { hostsForWhileCombined } from "./imajin"
 import { currentLevel, effectSources } from "./level"
 import { isAttacking } from "./battleSides"
+import { costPayPlan } from "./coreGate"
 import { soulCoreToTrashBlocked } from "./constraints"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
+
+// 手札・手元のカードの使用税を掛けるときの使い方の種別。呼び出し元が必ず明示する（省略不可）
+// spiritEffect＝手札・手元のスピリットカードの効果の発揮（BS50-072 の zoneSpiritEffectTax の対象）
+// normal＝通常の召喚・配置・マジック使用・スピリット以外のカードの使用
+export type HandCardTaxUsage = "normal" | "spiritEffect"
+
+// G50-22（BS50-072：Q7971・Q7972）：プレイヤー対象の期間つきスピリットカード効果税。重複しない（最大値1回分）
+export function zoneSpiritEffectTaxFor(board: Board, pid: PlayerId): { cost: number; sources: string[] } {
+    let cost = 0
+    const sources: string[] = []
+    for (const r of board.timedEffects) {
+        if (r.target.kind !== "player" || r.target.pid !== pid) continue
+        for (const c of r.content) {
+            if (c.type !== "zoneSpiritEffectTax" || c.cost <= 0) continue
+            if (c.cost > cost) cost = c.cost
+            const name = r.sourceCardId !== undefined ? card(r.sourceCardId).name : "効果"
+            if (!sources.includes(name)) sources.push(name)
+        }
+    }
+    return { cost, sources }
+}
 
 // 使うカードが今ある場所。手札は handImmuneFor（手札が効果を受けないか）、手元は alsoTegamoto の税だけと tegamotoImmuneFor で見る
 export type { UseFrom }
@@ -37,7 +59,12 @@ function reserveTrashCoreCount(cost: EffectAction): number {
     return 0
 }
 
-export function handCardUseTax(board: Board, pid: PlayerId, from: UseFrom): { total: number; sources: string[] } {
+export function handCardUseTax(
+    board: Board,
+    pid: PlayerId,
+    from: UseFrom,
+    usage: HandCardTaxUsage,
+): { total: number; costTotal: number; sources: string[]; costSources: string[] } {
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     let total = 0
     const sources: string[] = []
@@ -86,16 +113,31 @@ export function handCardUseTax(board: Board, pid: PlayerId, from: UseFrom): { to
             if (!sources.includes(c.name)) sources.push(c.name)
         }
     }
-    return { total, sources }
+    const zoneTax = usage === "spiritEffect" ? zoneSpiritEffectTaxFor(board, pid) : { cost: 0, sources: [] }
+    return { total, costTotal: zoneTax.cost, sources, costSources: zoneTax.sources }
 }
 
-// 画面（handUsageOptions）とサーバーが共用する判定。reserveUsed はカード自身の使用コスト・維持コア等でリザーブから使う個数
-export function handCardUseTaxDenial(board: Board, pid: PlayerId, reserveUsed: number, from: UseFrom): string | null {
-    const { total, sources } = handCardUseTax(board, pid, from)
-    if (total <= 0) return null
-    const payableReserve = reservePayableToTrash(board, pid)
-    if (payableReserve - reserveUsed < total) {
-        return `${sources[0] ?? "効果"}の効果により、リザーブのコアが足りないため手札のカードを使用できません`
+// 画面（handUsageOptions）とサーバーが共用する判定。
+// reserveUsed はカード自身の使用コスト・維持コア等でリザーブから使う個数、cardCoreNeed はカード自身の使用で払う総コア数
+export function handCardUseTaxDenial(
+    board: Board,
+    pid: PlayerId,
+    reserveUsed: number,
+    from: UseFrom,
+    usage: HandCardTaxUsage,
+    cardCoreNeed: number,
+): string | null {
+    const { total, costTotal, sources, costSources } = handCardUseTax(board, pid, from, usage)
+    if (total > 0) {
+        const payableReserve = reservePayableToTrash(board, pid)
+        if (payableReserve - reserveUsed < total) {
+            return `${sources[0] ?? "効果"}の効果により、リザーブのコアが足りないため手札のカードを使用できません`
+        }
+    }
+    if (costTotal > 0) {
+        if (costPayPlan(board, pid, cardCoreNeed + costTotal, undefined, false) === null) {
+            return `${costSources[0] ?? "効果"}の効果により、コストが足りないためスピリットカードの効果を発揮できません`
+        }
     }
     return null
 }

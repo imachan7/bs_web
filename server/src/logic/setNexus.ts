@@ -54,7 +54,7 @@ export function doSetNexus(
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
     player.reserve -= maintain - placedFromField - (placeSoulOnNexus && !soulFromFieldToMaintainNexus ? 1 : 0)
     const useFrom = nexusUseFrom(source, cardId)
-    if (useFrom !== undefined) payHandCardUseTax(state, pid, useFrom)
+    if (useFrom !== undefined) payHandCardUseTax(state, pid, useFrom, "normal")
     if (source.from === "trash") {
         const deployEff = card.effects.find((e) => e.kind === "deployFromTrash")
         if (deployEff) noteCoverage(deployEff, "deployFromTrash")
