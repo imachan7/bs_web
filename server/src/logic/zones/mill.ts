@@ -836,14 +836,14 @@ function trashPlaceFixedAvailable(state: GameState, pid: PlayerId, cardId: strin
 
 // 自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、
 // onMilledFromDeck (by:"source") に合うものを集めて任意の手札回収・自己召喚・強制回収/配置へ渡す（BS44-086/088/092・BS45-034・BS46-091・BSC32-009等。Q614・Q7353・Q25559・Q25600・Q28146）
-// fromZone:"revealed"（オープン後の破棄）は alsoFromRevealed:true を持つ効果だけを候補にする（確定規則 Q256）
+// fromZone:"revealed"（オープン後の破棄）は alsoFromRevealed:true、"hand"（手札から破棄された後）は alsoFromHandDiscard:true を持つ効果だけを候補にする（確定規則 Q256）
 export function offerMilledSourceToHand(
     state: GameState,
     pid: PlayerId,
     placedCardIds: string[],
     source: DeckEffectSourceInfo,
     fromOracle: boolean,
-    fromZone: "deck" | "revealed",
+    fromZone: "deck" | "revealed" | "hand",
 ): void {
     const items: OfferTrashToHandAction["items"] = []
     for (const cardId of placedCardIds) {
@@ -852,6 +852,7 @@ export function offerMilledSourceToHand(
             if (effect.kind !== "onMilledFromDeck" || effect.by !== "source") continue
             if (fromOracle ? !effect.alsoOracle : "oracleOnly" in effect && effect.oracleOnly === true) continue
             if (fromZone === "revealed" && !("alsoFromRevealed" in effect && effect.alsoFromRevealed === true)) continue
+            if (fromZone === "hand" && !("alsoFromHandDiscard" in effect && effect.alsoFromHandDiscard === true)) continue
             if (!matchesDeckEffectSource(state, pid, effect.source, source)) continue
             if (effect.then === "summonThis") {
                 if (!trashSummonAvailable(state, pid, cardId, effect.pay)) continue

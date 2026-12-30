@@ -246,6 +246,7 @@ export type EffectDefCost =
           asSurcharge?: true // 余分のコストとして扱う：軽減の後に足し、「コストを支払わずに」の召喚でも払う（COST_MODEL §11。summonSurcharge が読む）
           alsoAccel?: true // cardType:"magic" と併用。【アクセル】の使用時にも同じ加算を掛ける（asSurcharge:true は余分コスト F48-14・BS48-094、通常加算は手札耐性を尊重 F5054-17・SD53-010/015・Q21672・Q26649）
           effectSummonOnly?: true // 効果による召喚だけ（通常召喚には掛からない）
+          hasTrigger?: "onSummon" // 対象カードが『このスピリット/アルティメットの召喚時』の誘発効果を持つものだけ（BS51-073-2。Q8115。判定は cardPick の hasTriggeredEffect）
           fromHandOnly?: true // 「手札にある」カードだけ（トラッシュ・デッキから使うカードには効かない。BS31-059-2）
           zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 加算が効くゾーン。未指定は全ゾーン（従来どおり。BSC23-049-1）
           costIn?: number[] // 対象カードの印刷のコストがこの一覧のどれか

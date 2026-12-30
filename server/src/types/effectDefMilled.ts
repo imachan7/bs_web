@@ -98,6 +98,7 @@ export type EffectDefMilled =
           alsoOracle: boolean
           oracleOnly?: true // 「《神託》で」だけに反応し、同じ創界神の【神技】などの効果では反応しない（alsoOracle:true と一緒に書く）
           alsoFromRevealed?: true // 「デッキから」が付かず、オープン後の破棄でも反応する形（BS46-091/092/094/095。Q25600）
+          alsoFromHandDiscard?: true // 手札から破棄されてトラッシュに置かれた後（発生源の【神技】で）も反応する形（BS50-024-1。G50-7）
           optional: true
           then: "returnThisToHand" | "placeThisToTegamoto"
           thenIfAddedFromTrash?: EffectAction

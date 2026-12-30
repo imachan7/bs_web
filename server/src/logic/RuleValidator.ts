@@ -6,8 +6,8 @@ import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shar
 import { attackingIds, battleSides, isAttacking } from "../../../shared/rules/battleSides"
 import { canCoAttackPair } from "../../../shared/rules/coAttack"
 import { instEffectsSuppressed } from "../../../shared/rules/level"
-import { grandwalkerSkillBlockedFor, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
-import { combatants, findCombatant } from "../../../shared/rules/tenshin"
+import { grandwalkerSkillBlockedFor, grandwalkerTenshinBlockedFor, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+import { combatants, containsTenshinAction, findCombatant } from "../../../shared/rules/tenshin"
 
 import { } from "../../../shared/rules/endStepLock"
 import { attackStepUnavailable } from "../../../shared/rules/attackStepGate"
@@ -1161,6 +1161,7 @@ export function validateActivateAbility(
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
     // FW1-9（BS48-072）：相手の効果で【神技】が発揮できない間は拒否する（画面のボタンと同じ判定。【神域】は止めない）
     if ((effect as { ability?: string }).ability === "skill" && grandwalkerSkillBlockedFor(state, pid)) return "効果により【神技】は発揮できません"
+    if (containsTenshinAction(effect.action) && grandwalkerTenshinBlockedFor(state, pid)) return "効果により【転神】は発揮できません"
     const host = brave && !borrowed ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0] : inst
     if (!host) return "合体先のスピリットが見つかりません"
     const level = currentLevel(host).level

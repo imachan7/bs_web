@@ -1,0 +1,217 @@
+[
+  {
+    "cardId": "BS50-024",
+    "name": "拳銃ドール†バーボネラ†",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "呪鬼",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のカード名：「創界神ヘラ」の効果で破棄されたか、トラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。\nLv1･Lv2『このスピリットの召喚時』\nカード名に「ドール」を含む自分のスピリット1体につき、相手のスピリット/アルティメットのコア1個を相手のリザーブに置く。",
+    "effects": [
+            {
+                "id": "BS50-024-e1",
+                "kind": "onMilledFromDeck",
+                "levels": null,
+                "by": "source",
+                "source": {
+                    "side": "own",
+                    "cardName": "創界神ヘラ"
+                },
+                "alsoOracle": true,
+                "alsoFromHandDiscard": true,
+                "optional": true,
+                "then": "returnThisToHand",
+                "thenIfAddedFromTrash": {
+                    "type": "removeCores",
+                    "side": "opponent",
+                    "from": [
+                        "spirit",
+                        "ultimate"
+                    ],
+                    "to": "reserve",
+                    "target": "spread",
+                    "count": 1
+                }
+            },
+            {
+                "id": "BS50-024-e2",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": false,
+                "action": {
+                    "type": "removeCores",
+                    "from": [
+                        "field"
+                    ],
+                    "count": 1,
+                    "countCounter": {
+                        "ownNameIncludes": "ドール"
+                    },
+                    "target": "spread",
+                    "filter": {
+                        "kinds": [
+                            "spirit",
+                            "ultimate"
+                        ]
+                    },
+                    "to": "reserve"
+                }
+            }
+        ]
+  },
+  {
+    "cardId": "BS50-094",
+    "name": "マグマパワー",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のカード名：「ゴッドシーカー アクアオーラ・ゴレム」の効果でデッキからオープンされたか、自分のカード名：「創界神ヘファイストス」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\nブレイヴのコストを無視して、コスト6以下の相手のスピリット/アルティメット2体を破壊する。\nさらに、自分のカード名：「創界神ヘファイストス」のコア2個をボイドに置くことで、このターンの間、相手の創界神ネクサスすべては【神技】/【転神】を発揮できない。",
+    "effects": [
+            {
+                "id": "BS50-094-e1",
+                "kind": "openedBy",
+                "levels": null,
+                "by": "sourceDeckOpen",
+                "source": {
+                    "side": "own",
+                    "cardName": "ゴッドシーカー アクアオーラ・ゴレム"
+                },
+                "timing": "immediate",
+                "dest": "hand",
+                "optional": true,
+                "thenIfAdded": {
+                    "type": "placeGrandwalkerCores",
+                    "pick": {
+                        "side": "own"
+                    },
+                    "from": "void",
+                    "count": 1,
+                    "share": "one"
+                }
+            },
+            {
+                "id": "BS50-094-e2",
+                "kind": "onMilledFromDeck",
+                "levels": null,
+                "by": "source",
+                "source": {
+                    "side": "own",
+                    "cardName": "創界神ヘファイストス"
+                },
+                "alsoOracle": true,
+                "optional": true,
+                "then": "returnThisToHand",
+                "thenIfAddedFromTrash": {
+                    "type": "placeGrandwalkerCores",
+                    "pick": {
+                        "side": "own"
+                    },
+                    "from": "void",
+                    "count": 1,
+                    "share": "one"
+                }
+            },
+            {
+                "id": "BS50-094-e3",
+                "kind": "magic",
+                "timing": "flash",
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "destroy",
+                            "count": 2,
+                            "filter": {
+                                "kinds": [
+                                    "spirit",
+                                    "ultimate"
+                                ],
+                                "costIgnoringBraves": {
+                                    "max": 6
+                                }
+                            }
+                        },
+                        {
+                            "type": "pay",
+                            "cost": {
+                                "type": "takeGrandwalkerCores",
+                                "pick": {
+                                    "side": "own",
+                                    "name": "創界神ヘファイストス"
+                                },
+                                "to": "void",
+                                "count": 2,
+                                "share": "one"
+                            },
+                            "then": {
+                                "type": "timedEffect",
+                                "duration": "turn",
+                                "side": "opponent",
+                                "content": [
+                                    {
+                                        "type": "playerRule",
+                                        "rule": {
+                                            "type": "grandwalkerSkillCantActivateForPid"
+                                        }
+                                    },
+                                    {
+                                        "type": "playerRule",
+                                        "rule": {
+                                            "type": "grandwalkerTenshinCantActivateForPid"
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+  }
+]

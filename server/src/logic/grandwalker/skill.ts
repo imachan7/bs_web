@@ -608,7 +608,8 @@ const discardAndFireSummonAsSkillHandler: ActionHandler<"discardAndFireSummonAsS
 function notifySkillDiscard(state: GameState, owner: PlayerId, cardId: string, sourceInstanceId: string | undefined): void {
     queueHandReduced(state, owner, 1)
     notifyHandDiscardedByEffect(state, owner, [cardId], sourceInstanceId)
-    tryFreeSummonOnHandDiscard(state, owner, cardId, "nexus", owner)
+    const source = { actorPid: owner, instance: sourceInstanceId !== undefined ? (findInstanceAnywhere(state, sourceInstanceId) ?? null) : null }
+    tryFreeSummonOnHandDiscard(state, owner, cardId, "nexus", owner, source)
 }
 
 const finishHandDiscardNotifyInternalHandler: ActionHandler<"finishHandDiscardNotifyInternal"> = (ctx, action) => {
