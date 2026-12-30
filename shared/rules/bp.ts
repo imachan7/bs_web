@@ -1,5 +1,5 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { matchingGrandwalkers, referencedNexuses } from "./grandwalker"
+import { grandwalkerCoreTotal, matchingGrandwalkers, referencedNexuses } from "./grandwalker"
 import { countOwnFieldByName } from "./fieldNameCount"
 import { hasArmorNamedEffect } from "./armor"
 import { continuousEffectReaches } from "./resistance"
@@ -331,6 +331,7 @@ export function countAuraCounter(
     if ("grandwalkers" in counter) {
         return matchingGrandwalkers(board, sourcePid, counter.grandwalkers).length
     }
+    if ("grandwalkerCores" in counter) return grandwalkerCoreTotal(board, sourcePid, counter.grandwalkerCores)
     // { ownTeam: string }：発生源自身を含む自分フィールドの指定チーム（CardData.team）所属スピリット数。
     // 数え方は level.ts の ownTeamAtLeast と同じ（grantTeams で付与されたチームも数える。instTeams）
     if ("ownTeam" in counter) {

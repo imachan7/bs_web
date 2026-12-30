@@ -16,8 +16,7 @@ import {
     spiritHasKeyword,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { destroyBpThresholdBonusFor } from "../../server/src/logic/EffectModules"
-import { destroyBpThresholdBonusFor as sharedDestroyBpThresholdBonusFor } from "../../shared/rules/targetCandidates"
+import { destroyBpThresholdBonusFor, destroyBpThresholdBonusFor as sharedDestroyBpThresholdBonusFor } from "../../shared/rules/targetCandidates"
 import { destroyTargetsBatch } from "../../server/src/logic/removal"
 import { effectiveBp, instanceSymbolMarks } from "../../shared/rules"
 

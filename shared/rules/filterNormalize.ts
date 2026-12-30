@@ -10,7 +10,7 @@ import { effectiveBp } from "./bp"
 import { iceWallColorsOf, matchesFamilyFilter } from "./keywordState"
 import { battlers, currentLevel, instAllCosts, instColors } from "./level"
 import { grantedTargetKinds } from "./targetKindsGrant"
-import { matchesTarget } from "./targetFilter"
+import { matchesTarget, maxCostAsSelfLimit } from "./targetFilter"
 import { combatants, countedSpirits } from "./tenshin"
 
 export const SELF_REQUIRED = Symbol("selfRequired")
@@ -112,7 +112,7 @@ export function normalizeFilterForPay(
     }
     if (maxCostAsSelf) {
         if (!self) return SELF_REQUIRED
-        resolved.cost = { max: Math.max(...instAllCosts(self)) }
+        resolved.cost = { max: maxCostAsSelfLimit(self, maxCostAsSelf) }
     }
     if (maxCostAsSelfIgnoringBraves) {
         if (!self) return SELF_REQUIRED
