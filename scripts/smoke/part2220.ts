@@ -825,7 +825,7 @@ console.log("=== 17. リザーブのコア支払い（SD16-004・Q23003）：2�
     // 動く場面：2体ともコスト3以下でも発生源1つにつき1回だけ（Q23003）
     const s = game("toll_both_match")
     putNexus(s, "p1", ARES, 1)
-    putNexus(s, "p2", "SD16-004", 2)
+    putSpirit(s, "p2", "SD16-004", 2)
     const sp1 = putSpirit(s, "p1", T_KAKU_A, 1) // コスト3
     const sp2 = putSpirit(s, "p1", T_KAKU_A, 1) // コスト3
     s.players.p1.reserve = 2
