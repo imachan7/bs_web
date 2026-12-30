@@ -6,7 +6,7 @@
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { nexusInstances } from "./grandwalker"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
-import { containsTenshinAction } from "./tenshin"
+import { containsTenshinAction, isTenshin } from "./tenshin"
 import type {
     CardData,
     CardInstance,
@@ -159,6 +159,7 @@ export const ACTIVATED_PAY_TYPES = [
     "grandwalkerCores",
     "placeGrandwalkerCores",
     "takeGrandwalkerCores",
+    "destroyGrandwalker",
     "discardAndFireSummonAsSkill",
     "tenshin",
     "chooseActionMode",
@@ -963,6 +964,12 @@ export function canPayResolveShared(
             return self !== null && board.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)
         case "negateActiveMagicOrAccel":
             return true
+        case "destroyGrandwalker": {
+            // 候補（side の創界神ネクサス。tenshinOnly なら【転神】中のもの）が1つも無ければ発揮できない（takeGrandwalkerCores と同じ。BS50-XX02）
+            if (action.count === undefined) return true
+            const pids: PlayerId[] = action.side === "opponent" ? [opponentOf(owner)] : action.side === "own" ? [owner] : ["p1", "p2"]
+            return pids.some((pid) => board.players[pid].field.grandwalkers.some((g) => action.filter.tenshinOnly !== true || isTenshin(g)))
+        }
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self, self.instanceId))) return false
             if (action.to === "ownSpirit") {
@@ -1235,6 +1242,7 @@ export function canPayResolveShared(
                 })
                 if (!anyPositive) return false
             }
+            if (action.grandwalkerTarget !== undefined) return matchingGrandwalkers(board, owner, action.grandwalkerTarget, self).length > 0
             if (action.target === "self" || action.target === "braveHost") return self !== null
             if (action.target === "lastBuffed" || action.target === "lastTargets" || action.target === "nextAttack") return false
             if (action.target === "event") return ctx?.eventTarget !== undefined ? findBattlerOnBoard(board, ctx.eventTarget) !== null : true

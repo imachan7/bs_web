@@ -736,9 +736,77 @@ export function leaveGrandwalkerToTrash(
     return true
 }
 
+// 選んだ創界神ネクサスを破壊する共通の後始末（形①の残す選択の後・形②の選択の後で同じものを通す）
+function destroyGrandwalkerTargets(
+    state: GameState,
+    owner: PlayerId,
+    targets: { pid: PlayerId; m: CardInstance }[],
+    sourceName: string,
+    sourceIsGrandwalker: boolean,
+): void {
+    let destroyed = false
+    for (const { pid, m } of targets) {
+        // Q1174・Q1185：【転神】中の創界神ネクサスは創界神ネクサス以外の効果では破壊されない
+        if (isTenshin(m) && !sourceIsGrandwalker) {
+            log(state, `${sourceName}：${getCard(m.cardId).name}は【転神】中のため創界神ネクサス以外の効果では破壊されない。`)
+            continue
+        }
+        if (leaveGrandwalkerToTrash(state, pid, m, sourceName, true, pid !== owner)) destroyed = true
+    }
+    if (destroyed) {
+        refreshLevelAsOverrides(state)
+        flushBraveKeeps(state)
+    }
+}
+
 const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const targetPids: PlayerId[] = action.side === "opponent" ? [opponentOf(owner)] : action.side === "own" ? [owner] : ["p1", "p2"]
+    // Q1174・Q1185：発生源が創界神ネクサス（その【神技】・【神域】を含む）かどうか
+    const hasSourceInfo =
+        self !== null ||
+        ctx.sourceCardId !== undefined ||
+        ctx.srcType !== undefined ||
+        ctx.usedVia !== undefined ||
+        ctx.fromGrandwalkerSkill !== undefined
+    const sourceIsGrandwalker =
+        !hasSourceInfo ||
+        ctx.usedVia === "grandwalkerSkill" ||
+        ctx.fromGrandwalkerSkill !== undefined ||
+        (ctx.sourceCardId !== undefined && getCard(ctx.sourceCardId).nexusKind === "grandwalker") ||
+        (self !== null &&
+            (getCard(self.cardId).nexusKind === "grandwalker" ||
+                hostsOf(state.players[owner], self).some((h) => getCard(h.cardId).nexusKind === "grandwalker")))
+    // 形②：候補から使った側が選んで破壊する（候補が1つなら聞かない）
+    if (action.count !== undefined) {
+        const candidates: { pid: PlayerId; m: CardInstance }[] = []
+        for (const pid of targetPids) {
+            for (const gw of state.players[pid].field.grandwalkers) {
+                if (action.filter.tenshinOnly === true && !isTenshin(gw)) continue
+                candidates.push({ pid, m: gw })
+            }
+        }
+        if (candidates.length === 0) return
+        let chosen = candidates.length === 1 ? candidates[0] : candidates.find((c) => c.m.instanceId === targetInstanceId)
+        if (chosen === undefined) {
+            if (state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：破壊する創界神ネクサスを選んでください`,
+                    candidates.map((c) => c.m.instanceId),
+                    false,
+                    action,
+                    self,
+                    "target",
+                )
+                return
+            }
+            chosen = candidates[0]!
+        }
+        destroyGrandwalkerTargets(state, owner, [chosen], sourceName, sourceIsGrandwalker)
+        return
+    }
     const groups: { pid: PlayerId; name: string; members: CardInstance[] }[] = []
     for (const pid of targetPids) {
         const byName = new Map<string, CardInstance[]>()
@@ -789,36 +857,13 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
             keptIds.push(m.instanceId)
         }
     }
-    // Q1174・Q1185：【転神】中の創界神ネクサスは創界神ネクサス以外の効果では破壊されない
-    const hasSourceInfo =
-        self !== null ||
-        ctx.sourceCardId !== undefined ||
-        ctx.srcType !== undefined ||
-        ctx.usedVia !== undefined ||
-        ctx.fromGrandwalkerSkill !== undefined
-    const sourceIsGrandwalker =
-        !hasSourceInfo ||
-        ctx.usedVia === "grandwalkerSkill" ||
-        ctx.fromGrandwalkerSkill !== undefined ||
-        (ctx.sourceCardId !== undefined && getCard(ctx.sourceCardId).nexusKind === "grandwalker") ||
-        (self !== null &&
-            (getCard(self.cardId).nexusKind === "grandwalker" ||
-                hostsOf(state.players[owner], self).some((h) => getCard(h.cardId).nexusKind === "grandwalker")))
-    let destroyed = false
+    const targets: { pid: PlayerId; m: CardInstance }[] = []
     for (const group of groups) {
         for (const m of group.members) {
-            if (keptIds.includes(m.instanceId)) continue
-            if (isTenshin(m) && !sourceIsGrandwalker) {
-                log(state, `${sourceName}：${getCard(m.cardId).name}は【転神】中のため創界神ネクサス以外の効果では破壊されない。`)
-                continue
-            }
-            if (leaveGrandwalkerToTrash(state, group.pid, m, sourceName, true, group.pid !== owner)) destroyed = true
+            if (!keptIds.includes(m.instanceId)) targets.push({ pid: group.pid, m })
         }
     }
-    if (destroyed) {
-        refreshLevelAsOverrides(state)
-        flushBraveKeeps(state)
-    }
+    destroyGrandwalkerTargets(state, owner, targets, sourceName, sourceIsGrandwalker)
 }
 
 const handlers = {
