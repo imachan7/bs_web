@@ -118,8 +118,9 @@
 | `shared/rules/fieldNameCount.ts` | 1 |
 | `shared/rules/filterNormalize.ts` | 1 |
 | `shared/rules/grandwalker.ts` | 2 |
+| `shared/rules/handCardTax.ts` | 1 |
 | `shared/rules/handSwap.ts` | 2 |
-| `shared/rules/handUsage.ts` | 4 |
+| `shared/rules/handUsage.ts` | 5 |
 | `shared/rules/kourin.ts` | 2 |
 | `shared/rules/level.ts` | 3 |
 | `shared/rules/payMoveSoulCore.ts` | 1 |
@@ -234,10 +235,17 @@
 | :-- | :-- | :-- | :-- |
 | `ownHandDiscardModFor` | `for (const source of [...battlers(player), ...player.field.nexuses]) {` | 発生源・個体を探す | `nexusInstances` |
 
+### shared/rules/handCardTax.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `handCardUseTaxDenial` | `player.field.nexuses.find(…)` | コア | 足さない（支払い元に選べるのはスピリットとネクサスだけ） |
+
 ### shared/rules/handUsage.ts
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
+| 手札の使用に掛かる代価の支払い元（12-31） | `[...battlers(player), ...player.field.nexuses].reduce(…)` | コア | 足さない（創界神ネクサスのコアはコストに使えない） |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
