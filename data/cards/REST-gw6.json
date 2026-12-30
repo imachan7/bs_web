@@ -1,0 +1,51 @@
+[
+  {
+    "cardId": "BS50-033",
+    "name": "天空勇士シュネア・イーグル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、相手のスピリット/アルティメット/創界神ネクサス3つを重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv1･Lv2･Lv3\nこのスピリットは、緑1色の神話ブレイヴの合体条件を無視して合体でき、そのブレイヴの『このアルティメットのアタック時』は『このスピリットのアタック時』として発揮する。",
+    "effects": [
+      { "id": "BS50-033-e1", "kind": "triggered", "trigger": "onSummon", "levels": [1, 2, 3], "optional": false, "action": { "type": "sequence", "actions": [
+        { "type": "moveCards", "from": "hand", "dest": "summon", "pay": "free", "count": 1, "optional": true, "pick": { "cardType": "brave", "sagaOnly": true } },
+        { "type": "if", "cond": { "count": "lastMoved", "atLeast": 1 }, "then": { "type": "heavyExhaust", "pierce": null, "count": 3, "alsoGrandwalkers": true, "filter": { "kinds": ["spirit", "ultimate"] } } }
+      ] } },
+      { "id": "BS50-033-e2", "kind": "constraint", "levels": [1, 2, 3], "constraint": { "type": "ignoreBraveCondition", "braveOnlyColor": "green", "braveSagaOnly": true, "ultimateAttackAsSpirit": true } }
+    ]
+  }
+]

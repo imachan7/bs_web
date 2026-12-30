@@ -35,6 +35,7 @@ import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
 import { doSetNexus } from "./setNexus"
 import { doSetBurst } from "./setBurstAction"
+import { doActivateSetBurst } from "./flashBurstAction"
 import { doKourin } from "./keywords/kourin"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust } from "./summonGate"
 import { proceedNormalSummonLifeToll } from "./lifeToll"
@@ -417,6 +418,8 @@ function dispatchAction(
             return doPlayerSummonAction(state, pid, action)
         case "setBurst":
             return doSetBurst(state, pid, action.handIndex, action.fromTegamoto)
+        case "activateSetBurst":
+            return doActivateSetBurst(state, pid)
         case "setNexus":
             return doSetNexus(state, pid, action.from === "trash" ? { from: "trash", index: action.trashIndex } : { from: "hand", index: action.handIndex }, action.paySources, action.level, action.millPay, action.paySoulCoreFromReserve, action.placeSoulCoreFromReserve, action.cores, action.reserveOneCorePay)
         case "castMagic":

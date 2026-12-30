@@ -119,7 +119,7 @@ const gainTegamotoImajinSideHandler: ActionHandler<"gainTegamotoImajinSide"> = (
             const bound = bindEntry(raw, v)
             if (bound.kind !== "triggered" || !lentSideMatches(bound.whileCombined, side)) continue
             if (!firesAt(bound, "onAttack", "attack", { ...rewrites, summonToAttack: false }) && !firesAt(bound, "onBattleStart", "attack", { ...rewrites, summonToAttack: false })) continue
-            if (bound.hostKinds !== undefined && !braveHostKindMatches(state, owner, v, bound.hostKinds)) continue
+            if (!braveHostKindMatches(state, owner, v, bound)) continue
             if (triggerStopped(state, owner, self, printedTrigger(bound, "attack", { ...rewrites, summonToAttack: false }))) continue
             const onceId = copyIdx === 0 ? bound.id : `${bound.id}#${copyIdx}`
             if (bound.oncePerTurn === true && isOnceUsed(state, owner, self, onceRef(onceId, bound.onceScope), "triggeredUsedTurn")) continue
