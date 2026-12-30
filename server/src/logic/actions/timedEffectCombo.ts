@@ -51,7 +51,7 @@ export function timedEffectComboError(action: {
     count?: unknown
     countCounter?: unknown
     grandwalkerTarget?: unknown
-    content: { type: string; battle?: string; lock?: string; rule?: { type: string }; set?: unknown; max?: unknown; min?: unknown; up?: unknown; upCounter?: unknown; color?: unknown; declared?: unknown }[]
+    content: { type: string; battle?: string; scope?: string; lock?: string; rule?: { type: string }; set?: unknown; max?: unknown; min?: unknown; up?: unknown; upCounter?: unknown; color?: unknown; declared?: unknown }[]
 }): string | null {
     const types = action.content.map((c) => c.type)
     const has = (...ts: string[]) => types.some((t) => ts.includes(t))
@@ -67,10 +67,10 @@ export function timedEffectComboError(action: {
     }
     if (action.duration === "step" && !every("symbolLoss", "symbolAdd", "playerRule", "attackOwnSide")) return bad(`duration:"step"＋content:${types.join("・")}`)
     if (has("funsaiMillBonusPerSymbol") && action.duration !== "turn") return bad(`duration:"${action.duration}"＋content:funsaiMillBonusPerSymbol（期間はターン固定）`)
-    if (has("funsaiMillBonusPerSymbol") && has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "trashCoreReturnMinus", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected", "battleLock", "playerRule", "countAs")) return bad(`content:funsaiMillBonusPerSymbol と並べられない content:${types.join("・")}`)
+    if (has("funsaiMillBonusPerSymbol") && has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "sourceEffectCoresToTrash", "magicRepeat", "trashCoreReturnCap", "trashCoreReturnMinus", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "coresProtected", "battleLock", "playerRule", "countAs")) return bad(`content:funsaiMillBonusPerSymbol と並べられない content:${types.join("・")}`)
     if (action.target === "lastTargets") {
         // placeLastTargets は内容をそのまま記録する。置くときに変換・選択が要る内容と、別の置き方へ振り分けられる内容は書けない
-        if (has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "trashCoreReturnCap", "trashCoreReturnMinus", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "battleLock", "playerRule", "countAs") || action.content.some((c) => c.type === "coresProtected" && c.battle === "blocker")) return bad(`target:"lastTargets"＋content:${types.join("・")}`)
+        if (has("braveBpBonusZero", "braveCostAs", "destroyedCoresTo", "lifeDamageCoresTo", "sourceEffectCoresToTrash", "magicRepeat", "trashCoreReturnCap", "trashCoreReturnMinus", "lifeLossDeckExcludeGuard", "triggerSwap", "symbolAddFromOwn", "compareBy", "swapBattleBp", "invertBattleWinner", "restedNexusEffectsDisabled", "battleLock", "playerRule", "countAs") || action.content.some((c) => c.type === "coresProtected" && (c.battle === "blocker" || c.scope === "allField"))) return bad(`target:"lastTargets"＋content:${types.join("・")}`)
         const lv = action.content.find((x) => x.type === "level")
         if (lv && lv.set === undefined && lv.max !== true && lv.min !== true) return bad(`target:"lastTargets"＋content:level（set／max／min だけ）`)
         if (action.content.some((x) => x.type === "color" && x.color === undefined)) return bad(`target:"lastTargets"＋色なし content:color`)
@@ -96,6 +96,14 @@ export function timedEffectComboError(action: {
     if (has("lifeLossDeckExcludeGuard")) {
         const ok = action.duration === "turn" && action.side === "own" && !action.all && action.target === undefined && every("lifeLossDeckExcludeGuard")
         return ok ? null : bad(`content:lifeLossDeckExcludeGuard は duration:"turn"・side:"own" の単独だけ`)
+    }
+    if (has("magicRepeat")) {
+        const ok = action.duration === "turn" && action.side === "own" && !action.all && action.target === undefined && every("magicRepeat")
+        return ok ? null : bad(`content:magicRepeat は duration:"turn"・side:"own" の単独だけ`)
+    }
+    if (action.content.some((c) => c.type === "coresProtected" && c.scope === "allField")) {
+        const ok = ["nextOwnStart", "turn", "battle"].includes(action.duration) && !action.all && action.target === undefined && every("coresProtected")
+        return ok ? null : bad(`content:coresProtected(scope:"allField") は duration:"nextOwnStart"/"turn"/"battle"・all/target 無しの単独だけ`)
     }
     if (action.target !== "lastTargets" && !has("bp") && has("symbolAdd", "symbolSet", "cost", "symbolLoss")) {
         if (action.all && has("symbolLoss")) return ["step", "turn"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolLoss`)

@@ -8,7 +8,7 @@ import type { MagicUsedDecision, PresentedHandCard } from "../../types/choice"
 import { currentLevel, findInstanceAnywhere, findSpirit, findBattler, getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { isSelfInBattle, magicEffectiveColors } from "../../../../shared/cost"
 import { magicConditionFailure } from "../../../../shared/magicCondition"
-import { attackingIds, effectSources, hostsForWhileCombined, magicEffectsOf, matchingGrandwalkers } from "../../../../shared/rules"
+import { attackingIds, effectSources, hostsForWhileCombined, magicEffectsOf, matchingGrandwalkers, timedRecordsFor } from "../../../../shared/rules"
 import { matchesPick } from "../actions/revealAction"
 import { resolveAction } from "../EffectModules"
 import { hasDerivedForEffect, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation, settleDerived } from "../derivedSettle"
@@ -69,21 +69,27 @@ export function resolveMagicEffects(
     finishMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore, magicEntries, run.presentedHand, trashed, run.presentedOppSoulCoreHand, fromHand, taxFrom)
 }
 
-function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, magicEntries?: MagicEntryDef[], presentedHand?: PresentedHandCard[], settleEffectId?: string, soulCoreTrashed?: boolean, presentedOppSoulCoreHand?: PresentedHandCard[], fromHand?: boolean, taxFrom?: UseFrom): void {
+type RepeatSource = { instanceId: string; cardId: string }
+
+function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: RepeatSource | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, magicEntries?: MagicEntryDef[], presentedHand?: PresentedHandCard[], settleEffectId?: string, soulCoreTrashed?: boolean, presentedOppSoulCoreHand?: PresentedHandCard[], fromHand?: boolean, taxFrom?: UseFrom): void {
     pushResumeFrames(state, [
         {
             kind: "action",
             selfInstanceId: null,
             actorPid: owner,
             ...(settleEffectId !== undefined ? { effectId: settleEffectId } : {}),
-            action: { type: "resumeMagicAfterEffects", cardId, timing, paidCost, triggers, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(fromHand === true ? { fromHand: true as const } : {}), ...(taxFrom !== undefined ? { taxFrom } : {}), ...(hitCardId !== undefined ? { hitCardId } : {}), ...(targetInstanceId !== undefined ? { targetInstanceId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(repeatSource ? { repeatSourceId: repeatSource.instanceId } : {}), ...(magicEntries !== undefined ? { magicEntries } : {}), ...(presentedHand !== undefined ? { presentedHand } : {}), ...(presentedOppSoulCoreHand !== undefined ? { presentedOppSoulCoreHand } : {}), ...(settleEffectId !== undefined ? { settleEffectId } : {}) },
+            action: { type: "resumeMagicAfterEffects", cardId, timing, paidCost, triggers, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(fromHand === true ? { fromHand: true as const } : {}), ...(taxFrom !== undefined ? { taxFrom } : {}), ...(hitCardId !== undefined ? { hitCardId } : {}), ...(targetInstanceId !== undefined ? { targetInstanceId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(repeatSource ? { repeatSourceId: repeatSource.instanceId, repeatSourceCardId: repeatSource.cardId } : {}), ...(magicEntries !== undefined ? { magicEntries } : {}), ...(presentedHand !== undefined ? { presentedHand } : {}), ...(presentedOppSoulCoreHand !== undefined ? { presentedOppSoulCoreHand } : {}), ...(settleEffectId !== undefined ? { settleEffectId } : {}) },
         },
     ])
 }
 
 export const resumeMagicAfterEffectsHandler: ActionHandler<"resumeMagicAfterEffects"> = (ctx, action) => {
     const { state, owner } = ctx
-    const repeatSource = action.repeatSourceId !== undefined ? (findInstanceAnywhere(state, action.repeatSourceId) ?? null) : null
+    const repeatSource: RepeatSource | null =
+        action.repeatSourceId !== undefined
+            ? (findInstanceAnywhere(state, action.repeatSourceId) ??
+              (action.repeatSourceCardId !== undefined ? { instanceId: action.repeatSourceId, cardId: action.repeatSourceCardId } : null))
+            : null
     const savedSource = state.currentEffectSource
     delete state.currentEffectSource
     try {
@@ -104,15 +110,16 @@ export const resumeMagicAfterEffectsHandler: ActionHandler<"resumeMagicAfterEffe
     }
 }
 
-function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, magicEntries?: MagicEntryDef[], presentedHand?: PresentedHandCard[], soulCoreTrashed?: boolean, presentedOppSoulCoreHand?: PresentedHandCard[], fromHand?: boolean, taxFrom?: UseFrom): void {
+function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: RepeatSource | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, magicEntries?: MagicEntryDef[], presentedHand?: PresentedHandCard[], soulCoreTrashed?: boolean, presentedOppSoulCoreHand?: PresentedHandCard[], fromHand?: boolean, taxFrom?: UseFrom): void {
     if (repeatSource && !state.winner) {
         // 「もう1度だけ発揮**できる**」＝任意なので、1周目が解決しきってから聞く（2026-08-15 ユーザー確認）。
         // 非対話（テスト・自動解決）では従来どおり自動で2周目を走らせる
         if (state.interactiveTargets) {
+            const sourceLabel = repeatSource.cardId ? getCard(repeatSource.cardId).name : "効果"
             suspend(state, {
                 pid: owner,
                 kind: "option",
-                prompt: `${getCard(repeatSource.cardId).name}：${getCard(cardId).name}の効果をもう1度発揮しますか？`,
+                prompt: `${sourceLabel}：${getCard(cardId).name}の効果をもう1度発揮しますか？`,
                 candidates: [],
                 options: MAGIC_REPEAT_OPTIONS,
                 optional: false,
@@ -123,6 +130,7 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
                     targetInstanceId,
                     ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}),
                     sourceInstanceId: repeatSource.instanceId,
+                    ...(repeatSource.cardId ? { sourceCardId: repeatSource.cardId } : {}),
                     paidCost,
                     ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                     ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
@@ -134,7 +142,7 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
                     ...(presentedOppSoulCoreHand !== undefined ? { presentedOppSoulCoreHand } : {}),
                 },
                 action: { type: "noop" },
-                selfInstanceId: repeatSource.instanceId,
+                selfInstanceId: repeatSource.instanceId || null,
             })
             return
         }
@@ -152,11 +160,12 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
 }
 
 // 使用者pidのフィールドにある、kind:"magicRepeatGrant" の有効な発生源を返す（BS07大天使イスフィール）。
+// 期間つきの magicRepeat（G51-22・BS51-10thX02-4）も同じ入口で拾う（2体・他再使用と重なっても合計2回。Q8161）。
 // **消費（oncePerBattle の記録）はここでは行わない**：再発揮は「もう1度発揮**できる**」＝任意で、
 // 発揮しないことを選んだときは枠を使っていないので残す（2026-08-15 ユーザー確認）。
 // 消費は実際に2周目を走らせる直前に consumeMagicRepeatGrant で行う
 // （無償化側とは消費点が違うのでリストを分けている＝BattleState のコメント参照）
-export function findMagicRepeatGrantSource(state: GameState, pid: PlayerId, cardId: string): CardInstance | null {
+export function findMagicRepeatGrantSource(state: GameState, pid: PlayerId, cardId: string): RepeatSource | null {
     const player = state.players[pid]
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
@@ -194,11 +203,18 @@ export function findMagicRepeatGrantSource(state: GameState, pid: PlayerId, card
             if (attacker && hasKeywordAtLevel(state, pid, attacker, "makobo")) return attacker
         }
     }
+    // G51-22（BS51-10thX02-4）：期間つき記録（このターンの間、自分のマジックの効果発揮後、その効果をもう1度だけ発揮できる）
+    for (const r of timedRecordsFor(state, pid)) {
+        if (r.content.some((c) => c.type === "magicRepeat")) {
+            return { instanceId: r.sourceInstanceId ?? "", cardId: r.sourceCardId ?? "" }
+        }
+    }
     return null
 }
 
 // 上で見つけた発生源を「このバトルで使い切った」として記録する（oncePerBattle のときだけ）
-export function consumeMagicRepeatGrant(state: GameState, source: CardInstance): void {
+export function consumeMagicRepeatGrant(state: GameState, source: RepeatSource): void {
+    if (!source.cardId || !source.instanceId) return
     const oncePerBattle = getCard(source.cardId).effects.some(
         (e) => e.kind === "magicRepeatGrant" && e.oncePerBattle,
     )

@@ -601,9 +601,19 @@ export function coresToOpponentReserveGoToTrash(
     board: Board,
     targetPid: PlayerId,
     sourceType: CardType | undefined,
-    source?: { pid?: PlayerId; inst?: CardInstance | null; cardId?: string; instanceId?: string },
+    source?: { pid?: PlayerId; inst?: CardInstance | null; cardId?: string; instanceId?: string; effectDefId?: string },
 ): boolean {
     if (sourceType !== "spirit" && sourceType !== "brave" && sourceType !== "magic") return false
+    for (const r of timedRecordsFor(board, targetPid)) {
+        if (source?.pid !== undefined && r.ownerPid !== source.pid) continue
+        for (const c of r.content) {
+            if (c.type !== "sourceEffectCoresToTrash") continue
+            const sourceId = source?.instanceId ?? source?.inst?.instanceId
+            if (c.sourceInstanceId !== undefined && sourceId !== c.sourceInstanceId) continue
+            if (c.sourceEffectId !== undefined && source?.effectDefId !== c.sourceEffectId) continue
+            if (c.sourceInstanceId !== undefined || c.sourceEffectId !== undefined) return true
+        }
+    }
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         if (owner === targetPid) continue
         for (const inst of effectSources(board, owner)) {

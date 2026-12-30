@@ -710,6 +710,7 @@ export interface PendingChoice {
         targetInstanceId: string | undefined
         eventTargetInstanceId?: string // magicNegate と同じ（【トリガーカウンター】の出来事の主語）
         sourceInstanceId: string // 再発揮を与えている発生源
+        sourceCardId?: string // 発生源が場を離れていてもカード名を出せるように保持（G51-22・BS51-10thX02-4）
         paidCost: boolean // magicNegate と同じ（BS11-X05 用）
         paidWithSoulCore?: true // magicNegate と同じ（部品 C）
         soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
