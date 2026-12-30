@@ -1,6 +1,8 @@
 // smoke パート2293（BS50 gw12 ほか：【闇界放】の色の枚数（G50-32）と【界放】でボイドに置くコアの数（G50-21・G51-2））
 import { assert, createGame, createInstance, getCard, handleAction, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { CardInstance, GameState, PlayerId } from "./helpers"
+import { CARD_DB } from "../../server/src/logic/GameState"
+import type { CardData } from "../../server/src/type"
 import { nexusKindRules } from "../../shared/rules"
 
 const X01 = "BS50-X01" // 闇輝石六将 冥恐斬神ディノヴェンジ（赤・Lv1〜3の【闇界放】）
@@ -190,6 +192,66 @@ console.log("=== 4. BS50-068 Lv1〜3のアタック時（相手の創界神の�
     putGw(s, "p2", GW_PURPLE, 2)
     attack(s, m)
     assert(s.players.p1.hand.length === 0, `068 4b: 赤シンボルが無ければドローしない（hand=${s.players.p1.hand.length}）`)
+}
+
+console.log("=== 5. BS51-004：創界神アヌビスと地竜のスピリットの「BP破壊効果」の上限+1000（場・トラッシュ） ===")
+{
+    const DINO = "BS26-004" // アタック時にBP4000以下の相手のスピリット1体を破壊する地竜
+    const DINO_OTHER = "ZTEST2293-NOT-DINO" // 同じ効果で系統だけ違う
+    const ANUBIS = "ZTEST2293-ANUBIS" // BS50-X10 が未収録なので、同じカード名の創界神ネクサスで代える
+    const TARGET = "ZTEST2293-BP5000"
+    assert(getCard(DINO).family.includes("地竜") && JSON.stringify(getCard(DINO).effects).includes('"maxBp":4000'), "BS26-004 は地竜・BP4000以下を破壊")
+    CARD_DB.set(DINO_OTHER, { ...getCard(DINO), cardId: DINO_OTHER, name: "テスト地竜以外", family: [] })
+    CARD_DB.set(TARGET, { ...getCard(LOW), cardId: TARGET, name: "テストBP5000", levels: [{ level: 1, cores: 0, bp: 5000 }], effects: [] })
+    CARD_DB.set(ANUBIS, {
+        ...getCard(GW_RED),
+        cardId: ANUBIS,
+        name: "創界神アヌビス",
+        effects: [
+            {
+                id: "ZTEST2293-ANUBIS-e1",
+                kind: "activated",
+                ability: "skill",
+                timing: "flash",
+                phaseTurn: { phase: "attack", turn: "own" },
+                levels: null,
+                action: { type: "pay", cost: { type: "grandwalkerCores", count: 1 }, then: { type: "destroy", count: 1, filter: { maxBp: 4000, kinds: ["spirit"] } } },
+            },
+        ],
+    } as unknown as CardData)
+    const dinoDestroys = (attacker: string, at: "field" | "trash" | "none"): boolean => {
+        const s = game(`004-dino-${attacker}-${at}`)
+        const a = putSpirit(s, "p1", attacker, 1)
+        const t = putSpirit(s, "p2", TARGET, 1)
+        if (at === "field") putSpirit(s, "p1", A004, 1)
+        if (at === "trash") s.players.p1.trashCards = [A004]
+        attack(s, a)
+        return !s.players.p2.field.spirits.some((x) => x.instanceId === t.instanceId)
+    }
+    assert(!dinoDestroys(DINO, "none"), "004 5a: BS51-004 が無ければBP5000は破壊できない")
+    assert(dinoDestroys(DINO, "field"), "004 5b: 場にあれば地竜のBP破壊の上限が5000になる")
+    assert(dinoDestroys(DINO, "trash"), "004 5c: トラッシュにあっても上限が5000になる")
+    assert(!dinoDestroys(DINO_OTHER, "field") && !dinoDestroys(DINO_OTHER, "trash"), "004 5d: 地竜以外のスピリットの上限は変わらない")
+
+    const skillDestroys = (gwId: string, effectId: string, at: "field" | "trash" | "none"): boolean => {
+        const s = game(`004-gw-${gwId}-${at}`)
+        const gw = putGw(s, "p1", gwId, 3)
+        const a = putSpirit(s, "p1", LOW, 1)
+        const t = putSpirit(s, "p2", TARGET, 1)
+        if (at === "field") putSpirit(s, "p1", A004, 1)
+        if (at === "trash") s.players.p1.trashCards = [A004]
+        s.phase = "attack"
+        handleAction(s, "p1", { type: "attack", instanceId: a.instanceId })
+        for (let i = 0; i < 3 && s.priorityPlayer !== "p1"; i++) handleAction(s, "p2", { type: "pass" })
+        handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId })
+        return !s.players.p2.field.spirits.some((x) => x.instanceId === t.instanceId)
+    }
+    const OTHER_GW = "ZTEST2293-OTHER-GW"
+    CARD_DB.set(OTHER_GW, { ...getCard(ANUBIS), cardId: OTHER_GW, name: "テスト別の創界神" })
+    assert(!skillDestroys(ANUBIS, "ZTEST2293-ANUBIS-e1", "none"), "004 5e: BS51-004 が無ければ創界神アヌビスもBP5000は破壊できない")
+    assert(skillDestroys(ANUBIS, "ZTEST2293-ANUBIS-e1", "field"), "004 5f: 場にあれば創界神アヌビスの上限が5000になる")
+    assert(skillDestroys(ANUBIS, "ZTEST2293-ANUBIS-e1", "trash"), "004 5g: トラッシュにあっても上限が5000になる")
+    assert(!skillDestroys(OTHER_GW, "ZTEST2293-ANUBIS-e1", "field"), "004 5h: ほかの名前の創界神の上限は変わらない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2293）")
