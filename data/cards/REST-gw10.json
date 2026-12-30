@@ -1,0 +1,625 @@
+[
+  {
+    "cardId": "BS50-X10",
+    "name": "創界神アヌビス",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "創界神",
+      "エジット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔地竜/天渡/化神＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは赤としても扱う。\n【神技：3】\nLv1･Lv2\nフラッシュ：\n〔このネクサスのコア3個をボイドに置く〕BP3000以下の相手のスピリット/アルティメット2体を破壊する。\n【神域】\nLv2『自分のアタックステップ』\n効果で自分の手札が増えたとき、自分の手札にある系統：「地竜」を持つコスト4以上のスピリットカード1枚を、軽減シンボルすべてを満たして召喚できる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+            "targets": [
+                {
+                    "cardType": "spirit",
+                    "family": [
+                        "地竜",
+                        "天渡",
+                        "化神"
+                    ],
+                    "cost": {
+                        "min": 3
+                    }
+                }
+            ],
+            "limit": null
+        },
+        "effects": [
+            {
+                "id": "BS50-X10-e1",
+                "kind": "colorAs",
+                "levels": [
+                    1,
+                    2
+                ],
+                "colors": [
+                    "red"
+                ],
+                "ability": null
+            },
+            {
+                "id": "BS50-X10-e2",
+                "kind": "activated",
+                "ability": "skill",
+                "timing": "flash",
+                "levels": [
+                    1,
+                    2
+                ],
+                "action": {
+                    "type": "pay",
+                    "cost": {
+                        "type": "grandwalkerCores",
+                        "count": 3
+                    },
+                    "then": {
+                        "type": "destroy",
+                        "count": 2,
+                        "filter": {
+                            "maxBp": 3000,
+                            "kinds": [
+                                "spirit",
+                                "ultimate"
+                            ]
+                        }
+                    }
+                }
+            },
+            {
+                "id": "BS50-X10-e3",
+                "kind": "fieldEvent",
+                "ability": "domain",
+                "event": "anyHandAdded",
+                "subjectSide": "own",
+                "byAnyEffectOnly": true,
+                "levels": [
+                    2
+                ],
+                "phase": "attack",
+                "turn": "own",
+                "optional": true,
+                "action": {
+                    "type": "moveCards",
+                    "from": "hand",
+                    "dest": "summon",
+                    "count": 1,
+                    "pay": "cost",
+                    "fullReduction": true,
+                    "pick": {
+                        "cardType": "spirit",
+                        "family": "地竜",
+                        "cost": {
+                            "min": 4
+                        }
+                    }
+                }
+            }
+        ]
+  },
+  {
+    "cardId": "BS50-XX01",
+    "name": "全能龍神グラン・ロロ・ドラゴレオン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "god",
+      "god"
+    ],
+    "family": [
+      "全能",
+      "化神",
+      "絶晶神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "フラッシュ《神煌臨：煌臨中》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くか、自分の創界神ネクサスのコア1個を自分のスピリットに置くことで、対象の自分のスピリットに手札から重ねる。\n【全能界放：4】\nLv1･Lv2･Lv3『このスピリットの煌臨時』\n自分のスピリット3体を回復させる。\nその後、系統：「全能」を持つスピリットに《煌臨》していたとき、自分のアタックステップなら、自分のカード名：「創界神ゼウス＝ロロ」のコア4個を自分のスピリットに置ける。\nそうしたとき、自分は、相手の手札/手元のカード1枚を指定し、それ以外のカードを破棄する。",
+    "effects": [
+            {
+                "id": "BS50-XX01-e1",
+                "kind": "kourin",
+                "from": [
+                    "hand"
+                ],
+                "kourinKind": {
+                    "type": "god",
+                    "coreTo": "ownSpirit"
+                },
+                "levels": null,
+                "soul": "trash",
+                "onto": "spirit",
+                "filter": {
+                    "kourin": true
+                },
+                "window": {
+                    "phase": "attack",
+                    "turn": "both",
+                    "timing": "flash"
+                }
+            },
+            {
+                "id": "BS50-XX01-e2",
+                "kind": "triggered",
+                "keyword": "zennoukaihou",
+                "trigger": "onKourin",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "sequence",
+                    "actions": [
+                        {
+                            "type": "refresh",
+                            "count": 3,
+                            "filter": {
+                                "kinds": [
+                                    "spirit"
+                                ]
+                            }
+                        },
+                        {
+                            "type": "if",
+                            "cond": {
+                                "allOf": [
+                                    {
+                                        "stackedOnto": {
+                                            "kind": "spirit",
+                                            "family": "全能"
+                                        }
+                                    },
+                                    {
+                                        "ownAttackStepNow": true
+                                    }
+                                ]
+                            },
+                            "then": {
+                                "type": "sequence",
+                                "actions": [
+                                    {
+                                        "type": "takeGrandwalkerCores",
+                                        "pick": {
+                                            "side": "own",
+                                            "name": "創界神ゼウス＝ロロ"
+                                        },
+                                        "count": 4,
+                                        "to": "ownSpirit",
+                                        "share": "spread",
+                                        "optional": true
+                                    },
+                                    {
+                                        "type": "if",
+                                        "cond": {
+                                            "count": "lastGrandwalkerCores",
+                                            "atLeast": 4
+                                        },
+                                        "then": {
+                                            "type": "keepAndReturnRest",
+                                            "side": "opponent",
+                                            "keep": 1,
+                                            "zones": [
+                                                "hand",
+                                                "tegamoto"
+                                            ],
+                                            "to": "trash"
+                                        }
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        ]
+  },
+  {
+    "cardId": "BS51-X04",
+    "name": "天照神機オオヒルメ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "化神",
+      "主君",
+      "機巧"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      },
+      {
+        "level": 4,
+        "cores": 6,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "セットしている/トラッシュにあるこのカードは、一切の効果を受けない。\n【天界放：2】【バースト：相手のスピリット/アルティメットのアタック後】\nこのカードをコストを支払わずに召喚する。\nその後、自分の赤/白の創界神ネクサスのコア2個をこのスピリットに置ける。\nそうしたとき、このバトルが終了したら、アタックステップを終了する。\nさらに、自分の赤シンボルがあるとき、BP20000以下の相手のスピリット/アルティメット1体を破壊する。\nLv2･Lv3･Lv4『このスピリットのアタック/ブロック時』\n相手のスピリット/アルティメット1体を手札に戻せる。",
+    "effects": [
+            {
+                "id": "BS51-X04-e1a",
+                "kind": "burstSetImmunity",
+                "from": "any"
+            },
+            {
+                "id": "BS51-X04-e1b",
+                "kind": "cardSelfImmunity",
+                "zones": [
+                    "trash"
+                ],
+                "from": "any"
+            },
+            {
+                "id": "BS51-X04-e2",
+                "kind": "burst",
+                "keyword": "tenkaihou",
+                "event": "anySpiritAttacked",
+                "subjectSide": "opponent",
+                "subjectKinds": [
+                    "spirit",
+                    "ultimate"
+                ],
+                "action": {
+                    "type": "summon",
+                    "from": "burst",
+                    "then": {
+                        "type": "sequence",
+                        "actions": [
+                            {
+                                "type": "takeGrandwalkerCores",
+                                "pick": {
+                                    "side": "own",
+                                    "color": [
+                                        "red",
+                                        "white"
+                                    ]
+                                },
+                                "count": 2,
+                                "to": "self",
+                                "share": "spread",
+                                "optional": true
+                            },
+                            {
+                                "type": "if",
+                                "cond": {
+                                    "count": "lastGrandwalkerCores",
+                                    "atLeast": 2
+                                },
+                                "then": {
+                                    "type": "atBattleEnd",
+                                    "action": {
+                                        "type": "sequence",
+                                        "actions": [
+                                            {
+                                                "type": "endAttackStepAfterBattle"
+                                            },
+                                            {
+                                                "type": "if",
+                                                "cond": {
+                                                    "count": {
+                                                        "ownColorSymbols": "red"
+                                                    },
+                                                    "atLeast": 1
+                                                },
+                                                "then": {
+                                                    "type": "destroy",
+                                                    "count": 1,
+                                                    "filter": {
+                                                        "maxBp": 20000,
+                                                        "kinds": [
+                                                            "spirit",
+                                                            "ultimate"
+                                                        ]
+                                                    }
+                                                }
+                                            }
+                                        ]
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                }
+            },
+            {
+                "id": "BS51-X04-e3",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2,
+                    3,
+                    4
+                ],
+                "optional": true,
+                "action": {
+                    "type": "return",
+                    "to": "hand",
+                    "count": 1,
+                    "filter": {
+                        "kinds": [
+                            "spirit",
+                            "ultimate"
+                        ]
+                    }
+                }
+            },
+            {
+                "id": "BS51-X04-e4",
+                "kind": "triggered",
+                "trigger": "onBlock",
+                "levels": [
+                    2,
+                    3,
+                    4
+                ],
+                "optional": true,
+                "eventTarget": "ignore",
+                "action": {
+                    "type": "return",
+                    "to": "hand",
+                    "count": 1,
+                    "filter": {
+                        "kinds": [
+                            "spirit",
+                            "ultimate"
+                        ]
+                    }
+                }
+            }
+        ]
+  },
+  {
+    "cardId": "BS51-X10",
+    "name": "創界神サラスヴァティー",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "創界神",
+      "インディーダ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "《神託》〔遊精/天渡/化神＆コスト3以上〕〔緑＆剣刃/神装＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスの色は赤としても扱い、シンボルは緑としても扱う。\n【転神：2】\nLv1･Lv2『自分のアタックステップ開始時』\n〔このネクサスのコア2個をボイドに置く〕このターンの間、このネクサスは、Lv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\n【神域】\nLv2『自分のアタックステップ』\nバトル終了時、このネクサスのコア3個をボイドに置くことで、このネクサスか、系統：「遊精」を持つ自分のスピリット1体を回復させる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+            "targets": [
+                {
+                    "cardType": "spirit",
+                    "family": [
+                        "遊精",
+                        "天渡",
+                        "化神"
+                    ],
+                    "cost": {
+                        "min": 3
+                    }
+                },
+                {
+                    "cardType": "brave",
+                    "color": "green",
+                    "family": [
+                        "剣刃",
+                        "神装"
+                    ]
+                }
+            ],
+            "limit": null
+        },
+        "effects": [
+            {
+                "id": "BS51-X10-e1a",
+                "kind": "colorAs",
+                "levels": [
+                    1,
+                    2
+                ],
+                "colors": [
+                    "red"
+                ],
+                "colorOnly": true,
+                "ability": null
+            },
+            {
+                "id": "BS51-X10-e1b",
+                "kind": "colorAs",
+                "levels": [
+                    1,
+                    2
+                ],
+                "colors": [
+                    "green"
+                ],
+                "symbolOnly": true,
+                "ability": null
+            },
+            {
+                "id": "BS51-X10-e2",
+                "kind": "step",
+                "ability": null,
+                "keyword": "tenshin",
+                "step": "attack",
+                "turn": "own",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": true,
+                "action": {
+                    "type": "pay",
+                    "cost": {
+                        "type": "grandwalkerCores",
+                        "count": 2
+                    },
+                    "then": {
+                        "type": "tenshin",
+                        "bp": 3000,
+                        "until": "turn"
+                    }
+                }
+            },
+            {
+                "id": "BS51-X10-e3",
+                "kind": "fieldEvent",
+                "ability": "domain",
+                "event": "battleEnded",
+                "selfMode": "source",
+                "levels": [
+                    2
+                ],
+                "phase": "attack",
+                "turn": "own",
+                "action": {
+                    "type": "pay",
+                    "cost": {
+                        "type": "takeGrandwalkerCores",
+                        "pick": {
+                            "side": "own",
+                            "self": true
+                        },
+                        "to": "void",
+                        "count": 3,
+                        "share": "one"
+                    },
+                    "then": {
+                        "type": "chooseActionMode",
+                        "viableOnly": true,
+                        "modes": [
+                            {
+                                "label": "このネクサスを回復させる",
+                                "actions": [
+                                    {
+                                        "type": "refresh",
+                                        "target": "self"
+                                    }
+                                ]
+                            },
+                            {
+                                "label": "系統：「遊精」を持つ自分のスピリット1体を回復させる",
+                                "actions": [
+                                    {
+                                        "type": "refresh",
+                                        "count": 1,
+                                        "filter": {
+                                            "family": "遊精",
+                                            "rested": true,
+                                            "kinds": [
+                                                "spirit"
+                                            ]
+                                        }
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            }
+        ]
+  }
+]

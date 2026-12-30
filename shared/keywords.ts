@@ -322,6 +322,7 @@ export const KEYWORD_REGISTRY = {
     // BS42-X02。挙動は triggered の keyword ラベル。条件は ownCardsOnlyColor（field+tegamoto）
     yamiOugiTengoku: { label: "闇奥義・天獄", grant: "labelOnly", labeled: true, vfx: { caption: "紫のカードのみでライフを奪う", color: "#7B4BA8", style: "curse" } },
     // マジックは kind:"magic" timing:"zeroCounter" に付与（logic/zeroCounter.ts）
+    zennoukaihou: { label: "全能界放", grant: "labelOnly", labeled: true, vfx: { caption: "全能の創界神のコアを置いて発揮", color: "#E6C245", style: "awaken" } },
     zeroCounter: { label: "ゼロカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "無償召喚に割り込む", color: "#7A9CC6", style: "speed" } },
     // 26系。起動効果（activated）の keyword ラベル
     zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },

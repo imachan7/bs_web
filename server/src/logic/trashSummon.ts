@@ -23,6 +23,7 @@ import { soulCoreInReserve} from "./soulCore"
 import { fireSummonSequence} from "./summon"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust, summonDenial } from "./summonGate"
 import { askPlayerSummonLifeToll, paySummonLifeToll } from "./lifeToll"
+import { applySummonHandCost, askSummonHandCostChoice } from "./summonHandCost"
 import { createSummoned} from "./summonInstance"
 import { applySummonExtraExclude, summonExtraExcludePlan } from "./summonCostRules"
 import { paySummonBurstDiscardToll, payVoidToll } from "./summonSurcharge"
@@ -396,6 +397,8 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     // （操作そのものを resume に入れ、答えを載せてやり直す）
     if (askPlayerSummonLifeToll(state, pid, card, "trash", action)) return null
     if (askSummonConditionExhaustPick(state, pid, card, "trash", action)) return null
+    const handCost = askSummonHandCostChoice(state, pid, card, (picked) => ({ type: "summonTrashHandCostInternal", summon: action, handCostIndices: picked, askingHandCost: true }), action.handCostIndices)
+    if (handCost.status === "asked") return null
     const permit = activeTrashSummonPermit(state, pid, cardId)
     // 計測の検査（part160）は kind を文字列のまま探すので、分けて書く
     if (permit?.kind === "trashSummonGrant") noteCoverage(permit.effect, "trashSummonGrant")
@@ -467,6 +470,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - soulDiscount, paySources, maintain, isFree ? false : opts.paySoulCoreFromReserve)
     if (!paySummonLifeToll(state, pid, card.cardId, { from: "trash", cause: "normal" })) return null
     paySummonConditionIgnoreByExhaust(state, pid, card, "trash", opts.conditionExhaustSourceId)()
+    applySummonHandCost(state, pid, card, handCost.indices)
     const inst = createSummoned(state, pid, cardId, maintain, "trash", "summon")
     const levelNote = opts.level !== undefined && opts.level > 1? `Lv${opts.level}で`: ""
     const logText = isFree
