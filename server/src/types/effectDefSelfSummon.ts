@@ -13,6 +13,15 @@ export type EffectDefSelfSummon =
       }
     | {
           id: string
+          kind: "grantSummonOnHandDiscarded" // 場の発生源の継続効果：手札にある pick に合うカードが、系統 sourceFamily を持つ自分のスピリットの効果で手札から破棄されるとき、トラッシュに置くかわりに pay を支払って召喚できる（BS50-062-2）。読むのは handFreeSummon.ts の tryFreeSummonOnHandDiscard だけ
+          levels: number[] | null
+          turn: "own" // 発生源の持ち主のターンだけ
+          pick: CardPick // 破棄されるカードの絞り込み
+          sourceFamily: string // 破棄した自分のスピリットの系統（付与された系統も含む）
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する）
+      }
+    | {
+          id: string
           kind: "freeSummonFromHandOnOwnSummoned" // 手札/トラッシュにあるこのカード自身の効果（「できる」＝任意）。きっかけの召喚の『召喚時』と同じ列に並ぶ。召喚条件は召喚の直前に判定する（ULTIMATE_PLAN A2）。同名が複数あれば1枚ずつ（Q19150・Q11953・Q11959）
           when: "ultimateSummoned" | "shoraiSummoned" | "braveSummoned" | "ownEffectSpiritOrBraveSummoned" // ultimateSummoned＝自分のアルティメットが召喚されたとき／shoraiSummoned＝【招雷】で自分のスピリットが召喚されたとき／braveSummoned＝自分のブレイヴが召喚されたとき（合体した状態・スピリット状態のどちらも。BS30-X02-1）／ownEffectSpiritOrBraveSummoned＝自分の効果で自分のスピリット/ブレイヴが召喚されたとき（BS34-044-1）
           zones: ("hand" | "trash")[] // 誘発する領域（必須。省略で手札にしない）

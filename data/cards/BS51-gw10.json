@@ -1,0 +1,183 @@
+[
+  {
+    "cardId": "BS51-009",
+    "name": "暴走竜バリオウ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードがトラッシュにある間、自分のカード名：「創界神アヌビス」か、系統：「地竜」を持つスピリットの「BP破壊効果」の上限を+1000する。\nLv1･Lv2\n疲労状態のこのスピリットは、相手のスピリット/アルティメット/ネクサスの効果を受けない。\nLv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、BP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS51-009-e1a",
+        "kind": "destroyBpThresholdBonus",
+        "levels": null,
+        "whileInTrash": true,
+        "amount": 1000,
+        "sourceTypes": [
+          "grandwalker"
+        ],
+        "cardName": "創界神アヌビス"
+      },
+      {
+        "id": "BS51-009-e1b",
+        "kind": "destroyBpThresholdBonus",
+        "levels": null,
+        "whileInTrash": true,
+        "amount": 1000,
+        "sourceTypes": [
+          "spirit"
+        ],
+        "sourceFamily": "地竜"
+      },
+      {
+        "id": "BS51-009-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfRested": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BS51-009-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 5000
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-049",
+    "name": "ヴィシュナーガ・マツヤ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分の手札/手元にあるカードの合計枚数が相手と同じか少ないとき、自分のエンドステップに召喚できる。\nLv1･Lv2\n相手の創界神ネクサスすべては、ターンごとに、それぞれ1回しか《神託》できない。\nLv2【重装甲：赤/黄】\nこのスピリットは、相手の赤/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS51-049-e1",
+        "kind": "trashSummonAtStep",
+        "step": "end",
+        "turn": "own",
+        "condition": {
+          "count": {
+            "minus": [
+              "ownHandPlusTegamoto",
+              "opponentHandPlusTegamoto"
+            ]
+          },
+          "atMost": 0
+        }
+      },
+      {
+        "id": "BS51-049-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "opponentOracleOncePerTurn"
+        }
+      },
+      {
+        "id": "BS51-049-e3",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "red",
+          "yellow"
+        ]
+      }
+    ]
+  }
+]

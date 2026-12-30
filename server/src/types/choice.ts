@@ -253,6 +253,7 @@ export interface PendingChoice {
         isUse?: true // 【分散】の印（「使用」から来たときだけ立つ）。確認を挟んでも失わないよう、再開側へこの欄で運ぶ
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
         useZone?: "hand" | "tegamoto" // 使用したカードの出どころ（handUseNegate の範囲判定・無効時の破棄先。BS49-X05）
+        taxFrom?: import("./useFrom").UseFrom // 使用税を見る場所。useZone と違い、手元の表向き・裏向きを分ける（BS50-080）
         declinedNegateKeys?: string[] // すでに「無効にしない」と答えた発生源（instanceId:effectId）。次の無効化候補を出すために運ぶ
         accel?: { effectId: string; magicUseId: string; summonInsteadOfTegamoto?: true; repeatSourceId?: string; passFlash?: true } // 【アクセル】使用への割り込み無効化（BS41-RV008-3。Q6617）
         handUse?:
@@ -695,6 +696,7 @@ export interface PendingChoice {
         soulCoreTrashed?: true // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
         triggers: MagicUsedDecision
         hitCardId?: string // 【トリガーカウンター】が参照するヒットしたカード
+        taxFrom?: import("./useFrom").UseFrom // magicNegate と同じ
         isUse?: true // magicNegate と同じ【分散】の印
         magicEntries?: MagicEntryDef[] // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
     }
@@ -717,6 +719,7 @@ export interface PendingChoice {
         presentedHand?: PresentedHandCard[] // 派生効果の解決前に提示した手札のカード一覧（Q5582）
         presentedOppSoulCoreHand?: PresentedHandCard[] // 派生効果の解決前に提示した相手側の手札（BS34-X03-1・Q5740）
         fromHand?: true // 手札から使用したマジックか（F3435-7）
+        taxFrom?: import("./useFrom").UseFrom // magicNegate と同じ（再発揮の使用税）
     }
     magicFreeChoice?: {
         // 「マジックをコストを支払わずに使用できる」（kind:"magicFreeGrant"）の使用時確認。

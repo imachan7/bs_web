@@ -19,6 +19,7 @@ const EFFECT_PAY_ENTRY_KINDS = new Set([
     "freeSummonFromHand",
     "freeSummonFromHandOnOwnSummoned",
     "freeSummonFromHandOnDiscarded",
+    "grantSummonOnHandDiscarded",
     "freeSummonFromHandOnOwnDeckMill",
     "trashSummonOnNameSummoned",
     "beforeOwnLifeDamagedFromHand",

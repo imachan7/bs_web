@@ -916,7 +916,7 @@ export function applyMagicNegateChoice(
         const found = findHandKourinMagicNegate(state, info.casterPid)
         const picked = found && chosenOption !== undefined ? found.candidates[parseInt(chosenOption, 10) - 1] : undefined
         if (!found || !picked || found.cardId !== info.source.cardId || !executeHandKourinMagicNegate(state, found, picked.instanceId, card)) {
-            resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed)
+            resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.taxFrom?.zone === "hand", info.taxFrom)
             return
         }
         if (state.pendingChoice !== null) {
@@ -946,7 +946,7 @@ export function applyMagicNegateChoice(
     if (info.source.from === "hand") {
         const found = findHandAccelMagicNegate(state, info.casterPid, info.source)
         if (!found) {
-            resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.useZone === "hand")
+            resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.taxFrom?.zone === "hand", info.taxFrom)
             return
         }
         executeHandAccelMagicNegate(state, found, card)
@@ -957,7 +957,7 @@ export function applyMagicNegateChoice(
     const exhaustPayer = found ? chosenExhaustPayer(found, chosenOption) : null
     // 確認を出したあとに盤面が変わってコストを払えなくなった場合は、無効化せず通常どおり解決する
     if (!found || found.inst.instanceId !== info.source.instanceId || exhaustPayer === null) {
-        resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.useZone === "hand")
+        resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.taxFrom?.zone === "hand", info.taxFrom)
         return
     }
     payMagicNegate(state, found, card, exhaustPayer, chosenOption)
@@ -976,6 +976,7 @@ export function applyMagicNegateChoice(
                     ...(info.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                     ...(info.soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
                     ...(info.useZone === "hand" ? { fromHand: true as const } : {}),
+                    ...(info.taxFrom !== undefined ? { taxFrom: info.taxFrom } : {}),
                     ...(info.hitCardId !== undefined ? { hitCardId: info.hitCardId } : {}),
                     ...(info.magicEntries !== undefined ? { magicEntries: info.magicEntries } : {}),
                 },
@@ -1032,5 +1033,5 @@ export function declineMagicNegateChoice(
         resumeAccelEffect(state, info)
         return
     }
-    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.useZone === "hand")
+    resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.taxFrom?.zone === "hand", info.taxFrom)
 }

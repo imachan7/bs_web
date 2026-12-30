@@ -235,6 +235,7 @@ export type GlobalConstraintDef =
           forbidMainStep: boolean // メインステップで《煌臨》できない（BS45-090: true、BS45-058: false）
       } // G45-14（BS45-058 Lv2・BS45-090 Lv1-2）：お互い、色が完全一致する allowedOnto にしか《煌臨》できない（手札/手元と煌臨元の双方が耐性を持つ場合のみ通過：Q7387・Q22875）
     | { type: "opponentNexusSymbolsZero"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: Color[] } // grandwalkerOnlyColor：書いてあれば、その色1色だけの創界神ネクサスに絞る（084-3 の赤1色/白1色。2色以上は0にならない）。 G46-1（BS46-005 Lv3: ["grandwalker"]、BS46-056 Lv2-3: ["nexus", "grandwalker"]）：発生源の持ち主から見た相手の対象ネクサス/創界神ネクサスのシンボルを0にする。発生源が場を離れたら即座に戻る
+    | { type: "opponentOracleOncePerTurn" } // BS51-049-e2（G51-9・Q8086）：発生源の持ち主から見た相手の創界神ネクサスそれぞれは、ターンに1回しか《神託》できない（《神託》の記録は制約の有無によらず付ける。grandwalker/oracle.ts）
     | { type: "effectSummonSurcharge"; sourceColors: Color[]; cardTypes: ("spirit" | "brave" | "ultimate")[]; amount: number } // G46-3（BS46-020 Lv1-2）：お互い、sourceColors のいずれかの色を含む効果で cardTypes を召喚するとき、amount コスト余分に支払わなければ召喚できない（phase/turn はエントリ直下）。発生源の色は召喚の引数で渡す
     | { type: "spiritSummonSourceOnly"; allowed: ("burst" | "accel" | "grandwalker")[] } // G46-9（BS46-044 Lv2）：お互い、allowed に含まれる発生源の効果以外でスピリットカードを召喚できない（ブレイヴ・アルティメット・《煌臨》は止めない。phase/turn はエントリ直下）
     | { type: "grandwalkerCoreFloorByOpponent"; pick: GrandwalkerPick; floor: number } // G47-3（BS47-029 Lv2 floor:4「3個以下にならない」／BS47-082 Lv5 floor:5「4個以下にならない」）／W49-13（BS49-087 Lv1-2 floor:3「2個以下にならない」）：pick に合う創界神ネクサスは、発生源の持ち主から見た相手の効果でコアが floor 個より少なくならない。grandwalkerTakeableCores の1か所だけで読む
@@ -243,8 +244,10 @@ export type GlobalConstraintDef =
     | { type: "noKourin"; side: "both" | "opponent" } // FC5-6（CB05-055 Lv1-2 ダークタワー）：お互い（または相手）は《煌臨》（《神煌臨》含む：BSC33 Q12310）できない。手札側と《煌臨》対象の両方がこの効果を受けない場合のみ通過（Q23751）。判定は shared/rules/kourin.ts の canKourinOnto 1か所
     | { type: "opponentNoSoulCoreToTrash"; whileOwnBattler: ResolvedTargetFilter } // 発生源の持ち主の**相手**は[ソウルコア]を相手自身のトラッシュに置けない（BS49-073・BS51-075）。whileOwnBattler に合う持ち主のアタッカーがアタックしている間だけ（excludeSelf は発生源自身を外す）。phase/turn はエントリ直下。判定は shared/rules/constraints.ts の soulCoreToTrashBlocked 1か所で、支払い・《煌臨》・効果移動の各経路がそれを読む。維持コアとして置く・リザーブ／ライフ／個体へ移すのは止めない
     | { type: "takeOpponentExtraTurn" } // S13（BS48-067 Lv4 聖刻妃クイン・セシャト）：相手が追加のターンを行う効果を発揮するとき、その効果に書かれた「自分のターン」を「相手のターン」に変更する（extraTurnAfterThis が積む時点で1回だけ見る。skipMainStep は引き継ぐ。Q19559・Q19560）
+    | { type: "noExtraTurnByOpponentEffect"; sources: ("spirit" | "grandwalker")[] } // BS51-080 の【神域】：持ち主の相手は、その発生源の種類（スピリット・創界神ネクサス）の効果で追加のターンを行えない。追加のステップは止めない
     | { type: "noExtraTurnOrStep"; side: "opponent" } // F49-22（BS49-093）：相手は追加でターン/ステップを行えない（プレイヤー対象のため耐性持ちや創界神の効果も止める。Q25651）
     | { type: "destroyedBySelfToDeckBottom"; whileBattling: boolean; targetKinds: ("spirit" | "ultimate")[] } // F5054-10（SD52-012 キラ・ヤマト）：発生源（合体中は合体先）が破壊した相手の targetKinds の行き先を、破壊時/離れる効果の解決後にトラッシュのかわりにデッキの下へ変える（対象を取らないため耐性貫通・破壊後バースト不発。Q21655〜Q21657）
     | { type: "opponentCantUseTegamotoCards" } // W49-9（BS49-033-2）：発生源の持ち主から見た相手は手元のカードを使えない（使用・効果発揮の両方。Q7426。裏向きの手元バースト発動は使用ではないので止めない Q7787）。区間・条件はエントリの phase／turn／condition で書き、判定は shared/rules/tegamotoBan.ts の tegamotoEffectsBanned 1か所
     | { type: "skipPostBlockFlash"; excludeDesignatedBlock: boolean } // WS-14（SD49-005-3）：ブロックされたとき、お互いブロック後のフラッシュタイミングを行えない（バースト発動は可。excludeDesignatedBlock:true なら指定アタック・ブロッカー指定等の指定する効果によるブロックを除く。Q19790〜Q19795）
     | { type: "allowCoAttack"; family: string; maxSymbols: number } // BS49-X08 創界神アレス【神域】：自分のアタックステップに、指定系統かつシンボル maxSymbols 個以下の自分のスピリット2体で同時にアタックできる（Q22997〜Q23013）
+    | { type: "openedReturnToDeckToTrash"; sourceFamily: FamilyFilter } // F51-31（BS51-X06 Lv2）：発生源の持ち主の、sourceFamily の系統を持つスピリットの効果で相手のデッキからオープンされてデッキに戻るカードを、デッキに戻さずトラッシュに置く（Q8152。デッキ破棄の耐性は見ない）。判定は logic/openedReturnToTrash.ts

@@ -40,8 +40,17 @@ export type CoreRemovalCause =
           extraSourceTypes: CardType[] | undefined
           scope: "targeted" | "area"
           pierce?: Pierce
+          suppressVanishedOwnEffects?: true // 消滅で発揮しない（BSC34-X02-2）。この原因のコア除去で消滅した個体自身の『消滅時』・『フィールドに残る』を出さない
       }
     | { kind: "ownMove"; actorPid: PlayerId }
+
+// 消滅（deplete）の destroySpirit へ渡す文脈。この原因の消滅なら個体自身の効果を出さない印を、【影武者】の印と合わせて渡す
+type VanishContext = Parameters<typeof destroySpirit>[4]
+function vanishContextOf(cause: CoreRemovalCause, byKagemushaEffect: boolean | undefined): VanishContext {
+    const suppress = cause.kind === "effect" && cause.suppressVanishedOwnEffects === true
+    if (!suppress && byKagemushaEffect !== true) return undefined
+    return { ...(byKagemushaEffect === true ? { byKagemushaEffect: true as const } : {}), ...(suppress ? { suppressOwnEffects: true as const } : {}) }
+}
 
 // 入口の最後の砦：相手の効果によるコア除去が盤面耐性で防がれるなら理由を返す。
 // 候補側の絞り込み（canTakeCoresFrom 等）は残す（二重判定）。
@@ -193,7 +202,7 @@ export function removeCores(
     if (wouldDeplete(state, ownerPid, inst)) {
         // vanishSaveByPay で残ったときは消滅待機にしない（コアの除去自体は起きているので、下の通知・発火はそのまま流す）
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
-            destroySpirit(state, ownerPid, inst.instanceId, "deplete", byKagemushaEffect ? { byKagemushaEffect: true } : undefined, includeSoulUnit ? { soulCoreAtLeave: true } : undefined) // [ソウルコア]ごと取られた場合は待機の控えへ明示的に渡す（BS31-021-1。Q5284）
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete", vanishContextOf(cause, byKagemushaEffect), includeSoulUnit ? { soulCoreAtLeave: true } : undefined) // [ソウルコア]ごと取られた場合は待機の控えへ明示的に渡す（BS31-021-1。Q5284）
             markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }
@@ -271,7 +280,7 @@ export function removeCoresToTrash(
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
-            destroySpirit(state, ownerPid, inst.instanceId, "deplete", byKagemushaEffect ? { byKagemushaEffect: true } : undefined, includeSoulUnit ? { soulCoreAtLeave: true } : undefined) // [ソウルコア]ごと取られた場合は待機の控えへ明示的に渡す（BS31-021-1。Q5284）
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete", vanishContextOf(cause, byKagemushaEffect), includeSoulUnit ? { soulCoreAtLeave: true } : undefined) // [ソウルコア]ごと取られた場合は待機の控えへ明示的に渡す（BS31-021-1。Q5284）
             markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }
@@ -385,7 +394,7 @@ export function removeCoresToVoid(
     if (removed > 0) checkExhaustOnCoreChange(state, ownerPid, inst, { viaEffect: true, isRemoval: true })
     if (wouldDeplete(state, ownerPid, inst)) {
         if (!vanishSaveFor(state, ownerPid, inst, actorPid, srcType, vanishPayAnswer)) {
-            destroySpirit(state, ownerPid, inst.instanceId, "deplete", byKagemushaEffect ? { byKagemushaEffect: true } : undefined)
+            destroySpirit(state, ownerPid, inst.instanceId, "deplete", vanishContextOf(cause, byKagemushaEffect))
             markVanishByCoreRemoval(state, inst, actorPid, srcType, levelBefore)
         }
     }

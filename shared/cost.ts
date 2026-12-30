@@ -18,7 +18,7 @@ import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
 import { flashSummonCostAs, flashSummonFixedCost, flashSummonKeyword, flashSummonOwnCost, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
-import { matchesPick } from "./rules/cardPick"
+import { hasTriggeredEffect, matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
@@ -111,6 +111,7 @@ function costModSum(
             if (!cardHasFamily(board, usingPid, cardData, effect.familyFilter)) return 0
         }
         if (effect.effectSummonOnly === true && !effectSummon) return 0
+        if (effect.hasTrigger !== undefined && !hasTriggeredEffect(cardData, effect.hasTrigger)) return 0
         if (!isAccelUse && effect.cardType !== undefined && !matchesType([effect.cardType])) return 0
         if (!isAccelUse && effect.cardTypes !== undefined && !matchesType(effect.cardTypes)) return 0
         if (effect.magicAsSpiritOnly === true && !(cardData.type === "spirit" && cardData.effects.some((e) => e.kind === "magicAs"))) return 0

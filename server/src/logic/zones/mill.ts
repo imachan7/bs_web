@@ -316,7 +316,11 @@ export function millDeck(
         // 器BS16：then:"destroyMillSource"（BS16-002パイルドラコ）は**破棄された瞬間**に発揮し、
         // その回の破棄の残りを打ち切る。byOpponentのときだけ判定する（自分自身のミルでは発火しない）
         if (byOpponent) {
-            const stops = getCard(cardId).effects.some(
+            // 「破棄されたとき」はトラッシュで発揮するので、トラッシュの効果を使えない間は残りの破棄も止まらない（Q12320）。
+            // トラッシュに置かれる前に発揮するもの（beforeTrash）は止まらずに働く（Q6491・Q25546）
+            const trashOff = trashCardEffectsDisabled(state, cardId, pid)
+            const usable = getCard(cardId).effects.filter((e) => !trashOff || ("beforeTrash" in e && e.beforeTrash === true))
+            const stops = usable.some(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.then === "destroyMillSource" &&
@@ -325,16 +329,17 @@ export function millDeck(
             if (stops) break
             // thenProtectDeckThisTurn（ミノガメン・執事ペンタン）は召喚の成否・確認より先、破棄された瞬間に効く。
             // 残りの破棄はその場で止まる（2026-10-03 ユーザー確認 SEMANTICS_AUDIT §3.22）
-            const protects = getCard(cardId).effects.some(
+            const protectEntry = usable.find(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.by !== "source" &&
-                    e.thenProtectDeckThisTurn === true &&
+                    (e.thenProtectDeckThisTurn === true || ("thenProtectDeckGame" in e && e.thenProtectDeckGame === true)) &&
                     (e.by !== "opponentSpiritEffect" || effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)),
             )
-            if (protects) {
-                recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" })
-                log(state, `${player.name}：このターンの間、デッキは相手の効果で破棄されない。`)
+            if (protectEntry !== undefined) {
+                const untilGame = "thenProtectDeckGame" in protectEntry && protectEntry.thenProtectDeckGame === true
+                recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" }, untilGame ? "game" : "turn")
+                log(state, `${player.name}：この${untilGame ? "ゲーム" : "ターン"}の間、デッキは相手の効果で破棄されない。`)
                 break
             }
             const fieldProtects = effectSources(state, pid).some((source) =>
@@ -836,14 +841,14 @@ function trashPlaceFixedAvailable(state: GameState, pid: PlayerId, cardId: strin
 
 // 自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、
 // onMilledFromDeck (by:"source") に合うものを集めて任意の手札回収・自己召喚・強制回収/配置へ渡す（BS44-086/088/092・BS45-034・BS46-091・BSC32-009等。Q614・Q7353・Q25559・Q25600・Q28146）
-// fromZone:"revealed"（オープン後の破棄）は alsoFromRevealed:true を持つ効果だけを候補にする（確定規則 Q256）
+// fromZone:"revealed"（オープン後の破棄）は alsoFromRevealed:true、"hand"（手札から破棄された後）は alsoFromHandDiscard:true を持つ効果だけを候補にする（確定規則 Q256）
 export function offerMilledSourceToHand(
     state: GameState,
     pid: PlayerId,
     placedCardIds: string[],
     source: DeckEffectSourceInfo,
     fromOracle: boolean,
-    fromZone: "deck" | "revealed",
+    fromZone: "deck" | "revealed" | "hand",
 ): void {
     const items: OfferTrashToHandAction["items"] = []
     for (const cardId of placedCardIds) {
@@ -852,6 +857,7 @@ export function offerMilledSourceToHand(
             if (effect.kind !== "onMilledFromDeck" || effect.by !== "source") continue
             if (fromOracle ? !effect.alsoOracle : "oracleOnly" in effect && effect.oracleOnly === true) continue
             if (fromZone === "revealed" && !("alsoFromRevealed" in effect && effect.alsoFromRevealed === true)) continue
+            if (fromZone === "hand" && !("alsoFromHandDiscard" in effect && effect.alsoFromHandDiscard === true)) continue
             if (!matchesDeckEffectSource(state, pid, effect.source, source)) continue
             if (effect.then === "summonThis") {
                 if (!trashSummonAvailable(state, pid, cardId, effect.pay)) continue

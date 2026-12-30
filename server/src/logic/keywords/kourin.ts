@@ -4,6 +4,7 @@
 // 期間つき効果（「このターンの間」等）を引き継ぐ（Q1032・Q1034・Q1038・Q1066）。
 // 手札から押す《煌臨》も効果による《煌臨》も、その回の重ね方（KourinMode）を
 // 引数で受け取る同じ手順（doKourinByMode → stackKourin）を通る（§4.5）
+import { FROM_HAND, tegamotoUseFrom } from "../../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -33,7 +34,7 @@ import { opponentBattlerSummonedOrKourinedHandExtraItems } from "../summonOnOppo
 import { ownKourinStackedHandStackItems } from "./kourinHandStack"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
-import { battlers, bravesOf, currentLevel, instBaseCost, instColors } from "../../../../shared/rules/level"
+import { battlers, bravesOf, currentLevel, instBaseCost, instColors, instTeams } from "../../../../shared/rules/level"
 import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
@@ -343,11 +344,12 @@ export function doKourin(
 ): string | null {
     const checked = kourinCheck(state, pid, handIndex, targetInstanceId, from, payLifeToVoid, payTargetCore)
     if (typeof checked === "string") return checked
-    if (from === "hand") {
+    if (from === "hand" || from === "tegamoto") {
         const reserveUsed = !payLifeToVoid && !payTargetCore && state.players[pid].soulCore?.zone === "reserve" ? 1 : 0
-        const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsed)
+        const useFrom = from === "hand" ? FROM_HAND : tegamotoUseFrom(false, state.players[pid].tegamoto[handIndex] ?? "")
+        const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsed, useFrom)
         if (handTaxErr) return handTaxErr
-        payHandCardUseTax(state, pid)
+        payHandCardUseTax(state, pid, useFrom)
     }
     const kourinCardId =
         from === "tegamoto"
@@ -1009,6 +1011,7 @@ function stackKourin(
         kind: getCard(target.cardId).type,
         cardId: target.cardId,
         families: grantedFamilies(state, pid, target),
+        teams: instTeams(state, pid, target),
         names: [target.nameReplacedContinuous ?? getCard(target.cardId).name, ...(target.namesAsContinuous ?? [])],
         colors: instColors(target),
         cost: instBaseCost(target),

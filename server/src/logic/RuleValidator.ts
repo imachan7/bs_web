@@ -1,13 +1,14 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { FROM_HAND, tegamotoUseFrom, type UseFrom } from "../../../shared/rules/handCardTax"
 import { nexusSourceCard, type SetNexusSource } from "./nexusSource"
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shared/rules/activation"
 import { attackingIds, battleSides, isAttacking } from "../../../shared/rules/battleSides"
 import { canCoAttackPair } from "../../../shared/rules/coAttack"
 import { instEffectsSuppressed } from "../../../shared/rules/level"
-import { grandwalkerSkillBlockedFor, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
-import { combatants, findCombatant } from "../../../shared/rules/tenshin"
+import { grandwalkerSkillBlockedFor, grandwalkerTenshinBlockedFor, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+import { combatants, containsTenshinAction, findCombatant } from "../../../shared/rules/tenshin"
 
 import { } from "../../../shared/rules/endStepLock"
 import { attackStepUnavailable } from "../../../shared/rules/attackStepGate"
@@ -220,6 +221,7 @@ export function validateSummon(
     const card = getCard(cardId)
     const banned = fromTegamotoFaceDown === true ? tegamotoCardsBanned(state, pid, undefined, true) : fromTegamoto === true ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
     if (banned) return banned
+    const summonUseFrom = fromTegamotoFaceDown === true ? tegamotoUseFrom(true, cardId) : fromTegamoto === true ? tegamotoUseFrom(false, cardId) : FROM_HAND
     // ブレイヴは単体で場に出すと**スピリットとして扱われる**ので、どちらもここを通る（§1.1）
     if (!isSummonableCardType(card.type)) return "スピリットカードではありません"
 
@@ -648,7 +650,7 @@ export function validateSummon(
     if (toll > 0) {
         if (reserveAfterDestroyForTax - reserveUsedForTax < toll || normalReserveOf(player) + preludeReturned.normal < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
-    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll)
+    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll, summonUseFrom)
     if (handTaxErr) return handTaxErr
     return null
 }
@@ -694,7 +696,7 @@ export function validateResshinsokuSummon(state: GameState, pid: PlayerId, handI
     // 【烈神速】は召喚するカードの効果なので、黒き聖杯の上限が掛かる（Q22409。アルティメットも対象）
     if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: card.type, srcColors: card.colors }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
     if (!canPayFreeSummonSurcharge(state, pid, card, 0, false, false, undefined, card.colors, undefined)) return "相手の効果による召喚の追加コストを払えません"
-    const handTaxErr = handCardUseTaxDenial(state, pid, 0)
+    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND)
     if (handTaxErr) return handTaxErr
     return summonDenial(state, { pid, cardId, from: "hand", cause: "normal", flash: true })
 }
@@ -784,7 +786,7 @@ export function validateSetNexus(
     }
     if (source.from === "hand") {
         const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField))
+        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField), FROM_HAND)
         if (handTaxErr) return handTaxErr
     }
     return null
@@ -875,7 +877,8 @@ export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: Ca
 
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 // 場の効果の制限・カード自身の「自分のターンでは使えない」「ターンに1回」・使用条件（RULES_BATSPI_WIKI §6。#510）
-export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash" | "zeroCounter" | "paidZeroCounter", paySources?: PaySource[], fromHand = false): string | null {
+// taxFrom：使用税を見るときの使うカードの場所（省略時は fromHand が true なら手札）
+export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash" | "zeroCounter" | "paidZeroCounter", paySources?: PaySource[], fromHand = false, taxFrom?: UseFrom): string | null {
     const onlyBy = onlyUsableDenial(state, pid, card.cardId)
     if (onlyBy) return onlyBy
     // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
@@ -964,14 +967,15 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
         if (onceErr) return onceErr
     }
     // blocksUse なマジック使用税（BS35-X02-1）：支払えなければマジックカード自体を使用できない（Q5825 の手札耐性は magicUseTaxDenial 内で判定）
-    const taxDenial = magicUseTaxDenial(state, pid, fromHand)
+    const taxDenial = magicUseTaxDenial(state, pid, taxFrom ?? (fromHand ? FROM_HAND : undefined))
     if (taxDenial) return taxDenial
     return null
 }
 
 // マジック使用の「コア支払い以外」の可否判定（validateCastMagic と viewFor の handUseDenials が共用）
-export function castMagicNonPaymentDenial(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", fromTegamoto = false, paySources?: PaySource[], paidWithSoulCore?: boolean): string | null {
-    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, !fromTegamoto)
+export function castMagicNonPaymentDenial(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", taxFrom: UseFrom = FROM_HAND, paySources?: PaySource[], paidWithSoulCore?: boolean): string | null {
+    const fromTegamoto = taxFrom.zone !== "hand"
+    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, taxFrom.zone === "hand", taxFrom)
     if (restricted) return restricted
     const allMagicEffects = magicEffectsOf(card, state, pid)
     const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
@@ -1029,6 +1033,7 @@ export function validateCastMagic(
     const cardId = fromTegamotoFaceDown ? player.tegamotoFaceDown[handIndex] : fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
     if (cardId === undefined) return anyTegamoto ? "手元にカードがありません" : "手札にカードがありません"
     const card = getCard(cardId)
+    const taxFrom: UseFrom = fromTegamotoFaceDown ? tegamotoUseFrom(true, cardId) : fromTegamoto ? tegamotoUseFrom(false, cardId) : FROM_HAND
     // 手札に限った使用禁止は、手元からの使用には掛からない（Q2592 と同じ考え方。#528）。裏向きの手元は自身の手元耐性が働かない（Q653）
     const bannedMagic = fromTegamotoFaceDown ? tegamotoCardsBanned(state, pid, undefined, true) : fromTegamoto ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
     if (bannedMagic) return bannedMagic
@@ -1071,7 +1076,7 @@ export function validateCastMagic(
     const allMagicEffects = magicEffectsOf(card, state, pid)
     const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
     const paidWithSoulCore = useSoulCoreOnly === true || paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true)
-    const nonPayErr = castMagicNonPaymentDenial(state, pid, card, useTiming, anyTegamoto, paySources, paidWithSoulCore)
+    const nonPayErr = castMagicNonPaymentDenial(state, pid, card, useTiming, taxFrom, paySources, paidWithSoulCore)
     if (nonPayErr) return nonPayErr
 
     // 《継召》のEXシンボル除外軽減（validateSummon と同じ検証）：候補はトラッシュのEXシンボル持ちカードに限り、
@@ -1125,7 +1130,7 @@ export function validateCastMagic(
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
         : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
     if (payError) return payError
-    return reserveTaxPayDenial(state, pid, "magic", !anyTegamoto, magicCost, paySources, useSoulCoreOnly)
+    return reserveTaxPayDenial(state, pid, "magic", taxFrom, magicCost, paySources, useSoulCoreOnly)
 }
 
 export function validateActivateAbility(
@@ -1161,6 +1166,7 @@ export function validateActivateAbility(
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
     // FW1-9（BS48-072）：相手の効果で【神技】が発揮できない間は拒否する（画面のボタンと同じ判定。【神域】は止めない）
     if ((effect as { ability?: string }).ability === "skill" && grandwalkerSkillBlockedFor(state, pid)) return "効果により【神技】は発揮できません"
+    if (containsTenshinAction(effect.action) && grandwalkerTenshinBlockedFor(state, pid)) return "効果により【転神】は発揮できません"
     const host = brave && !borrowed ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0] : inst
     if (!host) return "合体先のスピリットが見つかりません"
     const level = currentLevel(host).level

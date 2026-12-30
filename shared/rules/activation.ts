@@ -1,5 +1,5 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillPayableCores, grandwalkerTakeableCores, matchingGrandwalkers, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
+import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerTenshinBlockedFor, grandwalkerSkillCost, grandwalkerSkillPayableCores, grandwalkerTakeableCores, matchingGrandwalkers, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
@@ -493,8 +493,7 @@ export function grandwalkerSkills(
     }
     const candidates = [
         ...grandwalkerAbilities(board.players[pid], inst, "skill").map((x) => ({ ...x, kind: "skill" as const })),
-        ...card(inst.cardId)
-            .effects.filter((e) => e.kind === "activated" && containsTenshinAction(e.action))
+        ...(grandwalkerTenshinBlockedFor(board, pid) ? [] : card(inst.cardId).effects).filter((e) => e.kind === "activated" && containsTenshinAction(e.action))
             .map((effect) => ({ source: inst, effect, kind: "tenshin" as const })),
     ]
     return candidates.flatMap(({ source, effect: e, kind }) => {

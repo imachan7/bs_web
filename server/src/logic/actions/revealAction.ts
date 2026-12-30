@@ -3,6 +3,7 @@
 import { placeNexusOnField } from "../nexusZone"
 import { recordRevealedAddedToHand, recordTargets } from "../record"
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
+import { hasTriggeredEffect } from "../../../../shared/rules/cardPick"
 import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
@@ -32,8 +33,9 @@ import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
 import { placeDetachedMagicOnField } from "../zones/fieldMagic"
 import { offerMilledSourceToHand } from "../zones/mill"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
+import { openedReturnsToTrash } from "../openedReturnToTrash"
 import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
-import { fireNexusDeployed } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, fireNexusDeployed } from "../fieldEventTriggers"
 import { deployWithSummonBatch, fireOracleOnSummon } from "../summon"
 import { cardColorsInZone, cardHasTeam, hasAtLeastColors, isOnlyColor, isVanillaCard } from "../../../../shared/rules/level"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, placeDenial, resolveAskedSummonConditionExhaustChoice, summonConditionExhaustChosenId, summonDenial } from "../summonGate"
@@ -170,7 +172,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.symbolless === true && card.symbol.length !== 0) return false
     if (pick.imajinOnly === true && !isImajinBrave(id)) return false
     if (pick.sagaOnly === true && !isSagaBrave(id)) return false
-    if (pick.hasTrigger !== undefined && !card.effects.some((e) => e.kind === "triggered" && e.trigger === pick.hasTrigger)) return false
+    if (pick.hasTrigger !== undefined && !hasTriggeredEffect(card, pick.hasTrigger)) return false
     // 【スピリットソウル】は印刷文言で持つ（「【スピリットソウル】を持つ」と書いただけのカードは含めない）
     if (pick.hasSpiritSoul === true && !card.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
@@ -339,6 +341,11 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
         case "tegamoto":
             player.tegamoto.push(cardId)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を手元に置いた。`)
+            return
+        case "tegamotoFaceDown":
+            // 相手には中身を見せないので、ログにもカード名を出さない
+            player.tegamotoFaceDown.push(cardId)
+            log(state, `${player.name}は${sourceName}の効果で、1枚を裏向きで手元に置いた。`)
             return
         case "fieldMagic":
             placeDetachedMagicOnField(state, owner, cardId)
@@ -686,12 +693,65 @@ const revealFinishSummonHandler: ActionHandler<"revealFinishSummon"> = (ctx, act
     fireSummonSequence(state, owner, self, false, action.paidWithSoulCore, undefined, action.soulCoreTrashed, undefined, action.asPaidOriginalCost)
 }
 
+// オープン中のカードから count 枚を使用者が1枚ずつ選んでデッキの上に戻す。残りは公開中のまま
+function returnChosenToDeckTop(ctx: ActionCtx, action: Extract<EffectAction, { type: "revealRest" }>, count: number): void {
+    const { state, owner, self, sourceName } = ctx
+    const zone = state.revealedCards!
+    const player = state.players[action.destPid]
+    // 相手の効果を受けないカードはデッキへ戻せない（残りを戻す手順がトラッシュに置く。Q7373）
+    const candidates = zone.cardIds.map((_, i) => i).filter((i) => !cardSelfImmuneInZone(state, action.destPid, zone.cardIds[i]!, "revealed", owner))
+    const index = ctx.chosenCardIndex ?? (state.interactiveTargets && candidates.length > 1 ? undefined : candidates[0])
+    if (index === undefined && candidates.length === 0) return
+    if (index === undefined) {
+        suspend(state, {
+            pid: owner,
+            kind: "card",
+            prompt: `${sourceName}：${player.name}のデッキの上に戻すカードを選んでください`,
+            candidates: [],
+            cardZone: "reveal",
+            cardOwner: owner,
+            cardIndices: candidates,
+            optional: false,
+            action,
+            selfInstanceId: self ? self.instanceId : null,
+        })
+        return
+    }
+    const [id] = zone.cardIds.splice(index, 1)
+    if (id === undefined) return
+    if (openedReturnsToTrash(state, owner, action.destPid, self)) {
+        player.trashCards.push(id)
+        log(state, `${sourceName}：オープンされた${getCard(id).name}はデッキに戻らず、トラッシュに置かれた。`)
+        notifyCardsPutToTrashByEffect(state, action.destPid, [{ cardId: id, from: "revealed" }])
+    } else {
+        player.deck.unshift(id)
+        onDeckInsertAt(player, 0, 1)
+        log(state, `${player.name}は${getCard(id).name}をデッキの上に戻した。`)
+    }
+    if (count > 1) ctx.resolve({ ...action, count: count - 1 })
+}
+
 const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     const { state, owner, sourceName, self, chosenOption, chosenOrder } = ctx
     // 残りをデッキやトラッシュへ動かす直前に、オープン時点で有効だった追加回収（F5054-8）を解決する
     if (action.pool === undefined && runOpenedExtraToHand(state, action, ctx)) return
     const destPlayer = state.players[action.destPid]
     let rest = action.rest ?? "deckBottom"
+    if (action.count !== undefined && (state.revealedCards?.cardIds.length ?? 0) > action.count) {
+        returnChosenToDeckTop(ctx, action, action.count)
+        return
+    }
+    // オープンされてデッキに戻るはずのカードを、すべてトラッシュへ置く（BS51-X06 Lv2。Q8152）。全部トラッシュに行くので上下も順番も聞かない
+    if (action.pool === undefined && (rest === "deckTop" || rest === "deckBottom" || rest === "deckTopOrBottom") && openedReturnsToTrash(state, owner, action.destPid, self)) {
+        const ids = [...(state.revealedCards?.cardIds ?? [])]
+        delete state.revealedCards
+        if (ids.length > 0) {
+            destPlayer.trashCards.push(...ids)
+            log(state, `${sourceName}：オープンされた${ids.map((id) => getCard(id).name).join("・")}はデッキに戻らず、トラッシュに置かれた。`)
+            notifyCardsPutToTrashByEffect(state, action.destPid, ids.map((cardId) => ({ cardId, from: "revealed" as const })))
+        }
+        return
+    }
     // 「デッキの上か下に戻す」：上下は残り全体でまとめて1回選ぶ。非対話（自動解決）は下
     if (rest === "deckTopOrBottom") {
         if ((state.revealedCards?.cardIds.length ?? 0) === 0) {
@@ -904,7 +964,7 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         action = nextAction
     }
     const countPer = action.countPer
-    const count = action.countFromSelfLevel && self
+    const baseCount = action.countFromSelfLevel && self
         ? currentLevel(self).level
         : countPer
           ? "ownColorTotal" in countPer
@@ -917,6 +977,8 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
           : action.countCounter !== undefined
             ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
             : action.keyword ? keywordRevealCount(state, owner, action.keyword, action.count ?? 0) : (action.count ?? 0)
+    // countPlus：「支払うことで、〜の数だけ+1枚する」の加算（BS50-X06。G50-38）。count に足す枚数を、加算の数え方で数える
+    const count = action.countPlus !== undefined ? baseCount + countedAmount(state, owner, self, 1, action.countPlus, srcType) : baseCount
     // upTo（F27）：0〜上限の枚数を持ち主が選ぶ。対話では枚数を聞き、選んだ枚数で入り直す（chosenOption で運ぶ）。
     // 非対話は上限まで開く（moveCards の upTo と同じ自動選択）
     if (action.upTo && from !== "burst" && ctx.chosenOption === undefined && state.interactiveTargets) {
@@ -993,6 +1055,11 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
         }
     }
     emitEvent(state, { type: "reveal", pid: srcPid, cardIds: [...revealed] })
+    // 自分の効果でデッキからオープンしたこと（BS51-081 の効果）。出口まで遅らせるので、オープンした後の処理の途中には割り込まない
+    if (from !== "burst" && self !== null) {
+        const openedCostTotal = revealed.reduce((n, id) => n + getCard(id).cost, 0)
+        fireFieldEventTriggers(state, owner, "ownEffectOpenedDeck", undefined, undefined, undefined, revealed.length, { sourceInstanceId: self.instanceId, openedCostTotal })
+    }
     if (action.destroySelfIf && revealed.some((id) => matchesPick(id, action.destroySelfIf, undefined, ctx.sourceCardId, state, srcPid, self, "revealed"))) ctx.resolve({ type: "destroy", target: "self", count: 1 })
     // 【フレンド】/【増食】でオープンされたカード自身の「ただちに」の節（openedBy timing:"immediate"。
     // TWELVE_GODS.md §4.2 A、#1563）は、オープンした直後・キーワードの選択より先に解決する。

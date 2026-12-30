@@ -533,7 +533,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         action = { ...action, directCombineAllowedHosts: battlers(state.players[owner]).map((b) => b.instanceId) }
     }
     const dest = action.dest
-    if (dest === "exMark" || dest === "tegamotoFaceDown") return
+    if (dest === "exMark") return
     if (action.pick === undefined && action.count === "all" && !(dest === "hand" && zone.declaredSummons !== undefined && zone.declaredSummons.length > 0)) {
         if (dest !== "deckTop" && dest !== "deckBottom" && dest !== "deckTopOrBottom" && dest !== "trash" && dest !== "hand" && dest !== "excluded") return
         // §4.2 E：キーワードの「残りを破棄」は、継続効果があれば pick に合うカードだけ行き先を置き換える
@@ -583,7 +583,11 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest, ...(action.orderBy !== undefined ? { orderBy: action.orderBy } : {}), ...("openedBurstDiscard" in action && action.openedBurstDiscard ? { openedBurstDiscard: true as const } : {}), ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
         return
     }
-    if (dest === "deckTop" || dest === "deckTopOrBottom") return
+    if (dest === "deckTop" && action.pick === undefined && typeof action.count === "number" && action.upTo !== true) {
+        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: "deckTop", count: action.count })
+        return
+    }
+    if (dest === "deckTop" || dest === "deckTopOrBottom") throw new Error(`オープンしたカードを ${dest} へ戻す未対応の書き方: ${JSON.stringify(action)}`)
     // G47-4（BS47-030/032・Q7575）：創界神【神技】のオープン召喚と openedBy(withSkillSummon) の同時宣言・同時召喚
     if (isSummonMove(action) && tryGrandwalkerSkillOpenSummon(ctx, action, zone)) return
     // 【フレンド】/【増食】の召喚の選択（#1563）：条件の判定はオープン中のコストの扱い
@@ -1596,7 +1600,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         }
         // F8①（BS29-062-1）：dest:"tegamoto"＝手元に置く（handGainDenial 判定より前に分岐。Q22579）
         if (action.dest === "tegamoto") { player.tegamoto.push(...movedIds); log(state, `${player.name}は${names}を手元に置いた。`); return }
-        if (action.dest === "tegamotoFaceDown") { player.tegamotoFaceDown.push(...movedIds); log(state, `${player.name}は手札${movedIds.length}枚を裏向きで手元に置いた。`); return }
+        if (action.dest === "tegamotoFaceDown") { player.tegamotoFaceDown.push(...movedIds); log(state, `${player.name}は${action.from === "revealed" ? "" : "手札"}${movedIds.length}枚を裏向きで手元に置いた。`); return }
         // F40（BSC23-018-2・BSC23-022-2）：dest:"fieldMagic"＝オープンしてフィールドに置く（Q11811・Q11815）
         if (action.dest === "fieldMagic") {
             for (const id of movedIds) player.field.magics.push(createInstance(id, state.turn, 0))

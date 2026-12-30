@@ -825,7 +825,7 @@ function checkFilterAxes(
                 new Set(from).size === from.length
             const bad =
                 !["trash", "exclude"].includes(String(obj["soul"])) ||
-                !["spirit", "ultimate"].includes(String(obj["onto"])) ||
+                !["spirit", "ultimate", "spiritOrUltimate"].includes(String(obj["onto"])) ||
                 !filter || typeof filter !== "object" || "kinds" in filter ||
                 !windowOk ||
                 !fromOk ||
@@ -2840,6 +2840,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (
                 e.kind === "freeSummonFromHand" ||
                 e.kind === "freeSummonFromHandOnDiscarded" ||
+                e.kind === "grantSummonOnHandDiscarded" ||
                 e.kind === "freeSummonFromHandOnOwnSummoned" ||
                 e.kind === "freeSummonFromHandOnOwnDeckMill" ||
                 e.kind === "trashSummonOnNameSummoned" ||

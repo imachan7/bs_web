@@ -1,6 +1,7 @@
 // 【アクセル】の共通実行（BS42_PARTS.md §1）。
 // 出どころ（from）・扱い（as）・コスト支払い（pay）・解決後の扱い（after）の4軸を必ず明示して受け取り、
 // 手札からの通常使用（doUseHandAbility）も効果からの使用／発揮（useAccel）も同じ手順を通す。
+import { FROM_HAND, tegamotoUseFrom, type UseFrom } from "../../../../shared/rules/handCardTax"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, hasMagicBanAll, oncePerTurnMagicLimitReached, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { accelNeedsCostDenial, accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
@@ -140,7 +141,7 @@ export function resolveAccelBody(
         magicUseId?: string
         fieldInstanceId?: string
         summonInsteadOfTegamoto?: true
-        fromHand?: boolean
+        from?: UseFrom | undefined // 使うカードの場所（手札・手元の税の判定。トラッシュ等は undefined）
         followUp?: EffectAction[]
     },
 ): void {
@@ -160,7 +161,7 @@ export function resolveAccelBody(
         // 本文に「〜することで」がある場合は確認を出して断れるようにするため、markPayConfirmed は掛けない（Q1006）
         let boundAction = bindMagicUseId(effect.action, opts.magicUseId, opts.as === "use" ? opts.summonInsteadOfTegamoto : undefined)
         if (opts.as === "use") {
-            boundAction = withEffectTax(state, pid, "accel", card.cardId, boundAction, { fromHand: opts.fromHand })
+            boundAction = withEffectTax(state, pid, "accel", card.cardId, boundAction, { from: opts.from })
         }
         resolveAction(state, pid, null, boundAction, undefined, srcColors, srcType, undefined, undefined, card.cardId, undefined, undefined, undefined, "accel")
         finishMagicUseOrDefer(state, opts.magicUseId)
@@ -169,7 +170,7 @@ export function resolveAccelBody(
     if (opts.after === "stay" || opts.after === "trash") {
         let body = stripTegamotoForAccel(effect.action, card.cardId, opts.as === "use")
         if (opts.as === "use") {
-            body = withEffectTax(state, pid, "accel", card.cardId, body, { fromHand: opts.fromHand })
+            body = withEffectTax(state, pid, "accel", card.cardId, body, { from: opts.from })
         }
         const actionToRun: EffectAction =
             opts.followUp && opts.followUp.length > 0
@@ -357,7 +358,7 @@ export function runAccelUse(
         ...(magicUseId !== undefined ? { magicUseId } : {}),
         ...(mode.from === "field" && input.fieldInstanceId !== undefined ? { fieldInstanceId: input.fieldInstanceId } : {}),
         ...(accelFree?.summonInsteadOfTegamoto ? { summonInsteadOfTegamoto: true as const } : {}),
-        fromHand: mode.from === "hand",
+        from: mode.from === "hand" ? FROM_HAND : mode.from === "tegamoto" ? tegamotoUseFrom(false, cardId) : undefined,
         ...(input.followUp !== undefined ? { followUp: input.followUp } : {}),
     })
     if (mode.as === "use") repeatAccelAfter(state, pid, cardId, effect.id, repeatSource)

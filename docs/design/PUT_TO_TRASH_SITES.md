@@ -27,7 +27,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/actions/grant.ts` | 3 | 1 | 使用中マジックをトラッシュ経由で召喚する分（使用後相当） |
 | `server/src/logic/actions/mill.ts` | 2 | 2 | — |
 | `server/src/logic/actions/moveCards.ts` | 3 | 3 | —（手札分は `end()`、手元分は出所を分けて通知） |
-| `server/src/logic/actions/revealAction.ts` | 12 | 12 | — |
+| `server/src/logic/actions/revealAction.ts` | 14 | 14 | — |
 | `server/src/logic/actions/summonFromBurst.ts` | 1 | 0 | バーストエリア（召喚不発） |
 | `server/src/logic/activateAbility.ts` | 4 | 4 | — |
 | `server/src/logic/attackDiscardToll.ts` | 1 | 1 | — |

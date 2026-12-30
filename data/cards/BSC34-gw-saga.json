@@ -1,0 +1,115 @@
+[
+  {
+    "cardId": "BSC34-001",
+    "name": "星渡竜コロニックドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある神話ブレイヴカード1枚を手札に戻す。\nLv2\nフラッシュ『お互いのアタックステップ』\n自分の神話ブレイヴがあるとき、2コスト支払うことで、BP6000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [{"id": "BSC34-001-e1", "kind": "triggered", "trigger": "onSummon", "levels": [1, 2], "optional": false, "action": {"type": "moveCards", "from": "trash", "dest": "hand", "count": 1, "pick": {"cardType": "brave", "sagaOnly": true}}}, {"id": "BSC34-001-e2", "kind": "activated", "timing": "flash", "phaseTurn": {"phase": "attack", "turn": "both"}, "levels": [2], "condition": {"count": {"ownBraves": {"sagaOnly": true}}, "atLeast": 1}, "cost": {"reserveToTrash": 2}, "action": {"type": "destroy", "count": 1, "filter": {"maxBp": 6000, "kinds": ["spirit", "ultimate"]}}}]
+  },
+  {
+    "cardId": "BSC34-009",
+    "name": "猟機獣アルテミックセッター",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【重装甲：赤/緑】\nこのスピリットは、相手の赤/緑のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2『相手のアタックステップ』\n自分の神話ブレイヴがある間、自分のスピリットがBPを比べ相手のスピリット/アルティメットだけを破壊したとき、相手のライフのコア2個を相手のリザーブに置く。",
+    "effects": [{"id": "BSC34-009-e1", "kind": "keyword", "keyword": "heavyArmor", "levels": [1, 2], "colors": ["red", "green"]}, {"id": "BSC34-009-e2", "kind": "battleWon", "role": "any", "levels": [2], "turn": "opponent", "loserKinds": ["spirit", "ultimate"], "condition": {"count": {"ownBraves": {"sagaOnly": true}}, "atLeast": 1}, "action": {"type": "lifeCrush", "dest": "reserve", "count": 2}}]
+  },
+  {
+    "cardId": "BSC34-011",
+    "name": "東風獣ヘヌキセスウイ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の黄1色の神話ブレイヴがある間、手札にあるこのカードをコスト2にする。\nこのカードを効果で召喚するとき、コスト2にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分の神話ブレイヴ1つにつき、自分はデッキから1枚ドローする。\nこの効果はターンに1回しか使えない。\nLv3『このスピリットのアタック時』\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置く。",
+    "effects": [{"id": "BSC34-011-e1", "kind": "costMod", "levels": null, "mode": "set", "setTo": 2, "scope": "self", "zones": ["hand"], "condition": {"count": {"ownBraves": {"sagaOnly": true, "onlyColor": "yellow"}}, "atLeast": 1}}, {"id": "BSC34-011-e2", "kind": "selfSummonCost", "levels": null, "mode": "setCost", "setTo": 2, "effectSummonOnly": true}, {"id": "BSC34-011-e3", "kind": "triggered", "trigger": "onSummon", "levels": [1, 2, 3], "optional": false, "oncePerTurn": true, "onceScope": "name", "action": {"type": "draw", "count": 1, "countCounter": {"ownBraves": {"sagaOnly": true}}}}, {"id": "BSC34-011-e4", "kind": "triggered", "trigger": "onAttack", "levels": [3], "optional": false, "condition": {"ownLifeAtMost": 5}, "action": {"type": "placeCores", "from": "void", "to": "life", "count": 1}}]
+  }
+]

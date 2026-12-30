@@ -1,0 +1,152 @@
+[
+  {
+    "cardId": "BS50-X06",
+    "name": "蒼造炉神ヴァルカン・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【界放：2】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のデッキを上から1枚オープンする。\nその中のスピリットカード/アルティメットカード1枚につき、このスピリットに青シンボル1つを追加する。\n残ったカード1枚をデッキの上に戻し、それ以外はデッキの下に戻す。\n自分の青の創界神ネクサスのコア2個をこのスピリットに置くことで、自分の神話ブレイヴ1つにつき、この効果でオープンする枚数を+1枚する。\nLv2･Lv3『このスピリットのアタック時』\nコスト合計10まで相手のスピリットを好きなだけ破壊する。",
+    "effects": [
+      {
+        "id": "BS50-X06-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kaihou",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "color": "blue"
+                },
+                "to": "self",
+                "count": 2,
+                "share": "spread"
+              },
+              "then": {
+                "type": "revealOpen",
+                "from": "opponentDeck",
+                "count": 1,
+                "countPlus": {
+                  "ownBraves": {
+                    "sagaOnly": true
+                  }
+                }
+              },
+              "else": {
+                "type": "revealOpen",
+                "from": "opponentDeck",
+                "count": 1
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "symbolAdd",
+                  "color": "blue",
+                  "countCounter": {
+                    "revealed": {
+                      "anyOf": [
+                        {
+                          "cardType": "spirit"
+                        },
+                        {
+                          "cardType": "ultimate"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "deckTop"
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-X06-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": "any",
+          "budget": {
+            "by": "cost",
+            "amount": 10
+          },
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

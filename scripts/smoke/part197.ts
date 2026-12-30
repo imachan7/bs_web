@@ -692,7 +692,11 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const causeInfo3 = killerInfo ? { ...causeInfo2, ...killerInfo } : causeInfo2
                 const causeInfo4 = paidSoulInfo ? { ...causeInfo3, ...paidSoulInfo } : causeInfo3
                 const causeInfo5 = soulPlacedInfo ? { ...causeInfo4, ...soulPlacedInfo } : causeInfo4
-                const causeInfo6 = millInfo ? { ...causeInfo5, ...millInfo } : causeInfo5
+                // ownEffectOpenedDeck は発生源（ブレイヴなら合体先のスピリット）とオープンしたカードのコスト合計を渡す
+                const openedInfo = event === "ownEffectOpenedDeck" && sourceInst !== undefined
+                    ? { sourceInstanceId: s.players.p1.field.spirits.find((x) => x.braveRefs?.some((r) => r.instanceId === sourceInst!.instanceId))?.instanceId ?? sourceInst.instanceId, openedCostTotal: 99 }
+                    : {}
+                const causeInfo6 = { ...causeInfo5, ...(millInfo ?? {}), ...openedInfo }
                 const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
                 const byAnyEffectInfo = entry["byAnyEffectOnly"] === true ? { causePid: "p2" as const } : undefined
                 const byEffectInfo = entry["byEffectOnly"] === true ? { byEffect: true as const } : undefined

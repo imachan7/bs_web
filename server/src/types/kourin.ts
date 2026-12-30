@@ -12,7 +12,7 @@ export type KourinSoulPrinted = "trash" | "exclude"
 
 // 印刷された重ねる先の種類。本文「対象の自分のスピリット／アルティメットに手札から重ねる」で決まる。
 // 条件（filter）とは別で、「条件を無視」しても広がらない（Q6463）
-export type KourinOnto = "spirit" | "ultimate"
+export type KourinOnto = "spirit" | "ultimate" | "spiritOrUltimate" // スピリットとアルティメットの両方（BSC34-X02-1。両方に重ねられる）
 
 // その回の重ね方。手札から押す《煌臨》も効果による《煌臨》も、全部書いて手順関数へ渡す
 export interface KourinMode {

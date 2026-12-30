@@ -2,7 +2,8 @@
 // 効果の解決の直前だけに関門を置く。払う・払わないを選ぶのは課された側（使用者・発動者）
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { handCardUseTax } from "../../../shared/rules/handCardTax"
+import { FROM_HAND, handCardUseTax, type UseFrom } from "../../../shared/rules/handCardTax"
+import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectSources, isAttacking, timedPlayerRules } from "../../../shared/rules"
 import { checkAuraCondition } from "../../../shared/rules/bp"
@@ -22,7 +23,8 @@ type Tax = {
     blocksUse?: true
 }
 type TaxOn = "magic" | "burst" | "deckMill" | "accel"
-export type EffectTaxOpts = { fromHand?: boolean | undefined }
+// from：マジック・【アクセル】を使うカードの場所。手札・手元（表向き・裏向き）以外（トラッシュ等）は undefined（今までどおり手札税は掛からない）
+export type EffectTaxOpts = { from?: UseFrom | undefined }
 
 function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTaxOpts): Tax[] {
     const costs: Tax[] = []
@@ -30,7 +32,7 @@ function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTax
         if (r.type !== "effectTaxForPid") continue
         if (r.on !== on && !(r.on === "magicOrAccel" && (on === "magic" || on === "accel"))) continue
         // Q25624：手札が相手の効果を受けない状態では、その手札のマジック/アクセルに期間税は掛からない
-        if ((on === "magic" || on === "accel") && opts?.fromHand === true && handImmuneFor(state, payer, "magic")) continue
+        if ((on === "magic" || on === "accel") && opts?.from?.zone === "hand" && handImmuneFor(state, payer, "magic")) continue
         costs.push({ cost: r.cost, source: r.source ?? "効果", ...(r.blocksUse ? { blocksUse: true as const } : {}) })
     }
     const opp = opponentOf(payer)
@@ -39,11 +41,14 @@ function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTax
         const level = currentLevel(source).level
         for (const e of card.effects) {
             if (e.kind !== "effectTax") continue
+            const fromUse = opts?.from
             const matchesOn =
                 e.on === on ||
                 (e.on === "magicOrAccel" && (on === "magic" || on === "accel")) ||
-                (e.on === "handCard" && opts?.fromHand === true && (on === "magic" || on === "accel"))
+                (e.on === "handCard" && fromUse !== undefined && (on === "magic" || on === "accel") && (fromUse.zone === "hand" || e.alsoTegamoto === true))
             if (!matchesOn || !entryActive(state, opp, source, e, level)) continue
+            // 手元から使うときは、手札向けの税（handCard）も alsoTegamoto のものだけ・耐性は tegamotoImmuneFor で見る
+            if (e.on === "handCard" && fromUse !== undefined && fromUse.zone !== "hand" && tegamotoImmuneFor(state, payer, opp, fromUse.zone === "tegamotoFaceDown" ? { kind: "card", faceDown: true } : { kind: "card", cardId: fromUse.cardId ?? "", faceDown: false })) continue
             if (e.phaseTurn) {
                 if (state.phase !== e.phaseTurn.phase) continue
                 if (e.phaseTurn.turn === "own" && opp !== state.turnPlayer) continue
@@ -57,7 +62,7 @@ function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTax
             }
             if (e.condition && !checkAuraCondition(state, opp, e.condition, source, card.type)) continue
             // Q5825：手札からマジックカード／【アクセル】を使用するとき、手札が相手の効果を受けないなら使用税は掛からない
-            if ((on === "magic" || on === "accel") && opts?.fromHand === true && handImmuneFor(state, payer, card.type)) continue
+            if ((on === "magic" || on === "accel") && opts?.from?.zone === "hand" && handImmuneFor(state, payer, card.type)) continue
             let taxCost = e.cost
             if (e.whileKourinCost !== undefined) {
                 const hosts = source.braveCombined === true
@@ -121,8 +126,8 @@ function describeTaxCost(cost: EffectAction, printed: number): { phrase: string;
 }
 
 // blocksUse なマジック使用税（BS35-X02-1・BS42-077-2）：払えなければマジックカード自体を使用できない
-export function magicUseTaxDenial(state: GameState, pid: PlayerId, fromHand: boolean): string | null {
-    for (const t of taxCosts(state, pid, "magic", { fromHand })) {
+export function magicUseTaxDenial(state: GameState, pid: PlayerId, from: UseFrom | undefined): string | null {
+    for (const t of taxCosts(state, pid, "magic", { from })) {
         if (!t.blocksUse) continue
         const taxSource = t.sourceColors !== undefined && t.sourceType !== undefined ? { colors: t.sourceColors, type: t.sourceType } : undefined
         const bound = bindTaxedCost(t.cost, 0, taxSource)
@@ -134,8 +139,8 @@ export function magicUseTaxDenial(state: GameState, pid: PlayerId, fromHand: boo
 }
 
 // blocksUse な【アクセル】使用税（BS42-077-2・Q20628）：払えなければ【アクセル】自体を使用できない
-export function accelUseTaxDenial(state: GameState, pid: PlayerId, fromHand: boolean): string | null {
-    for (const t of taxCosts(state, pid, "accel", { fromHand })) {
+export function accelUseTaxDenial(state: GameState, pid: PlayerId, from: UseFrom | undefined): string | null {
+    for (const t of taxCosts(state, pid, "accel", { from })) {
         if (!t.blocksUse) continue
         const taxSource = t.sourceColors !== undefined && t.sourceType !== undefined ? { colors: t.sourceColors, type: t.sourceType } : undefined
         const bound = bindTaxedCost(t.cost, 0, taxSource)
@@ -147,9 +152,9 @@ export function accelUseTaxDenial(state: GameState, pid: PlayerId, fromHand: boo
 }
 
 // blocksUse なリザーブ→トラッシュ課税（BS42-077-2）の合計コア数。カード自身の使用コストと合算して払えるか検証する
-export function blocksUseReserveTaxCount(state: GameState, pid: PlayerId, on: "magic" | "accel", fromHand: boolean): number {
+export function blocksUseReserveTaxCount(state: GameState, pid: PlayerId, on: "magic" | "accel", from: UseFrom | undefined): number {
     let total = 0
-    for (const t of taxCosts(state, pid, on, { fromHand })) {
+    for (const t of taxCosts(state, pid, on, { from })) {
         if (!t.blocksUse) continue
         if (
             t.cost.type === "removeCores" &&
@@ -169,12 +174,12 @@ export function reserveTaxPayDenial(
     state: GameState,
     pid: PlayerId,
     on: "magic" | "accel",
-    fromHand: boolean,
+    from: UseFrom | undefined,
     cost: number,
     paySources?: { count: number }[],
     useSoulCoreOnly?: boolean,
 ): string | null {
-    const reserveTax = blocksUseReserveTaxCount(state, pid, on, fromHand)
+    const reserveTax = blocksUseReserveTaxCount(state, pid, on, from)
     if (reserveTax <= 0) return null
     const player = state.players[pid]
     const fieldPaid = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
@@ -230,8 +235,8 @@ export const hasDeckMillTax = (state: GameState, payer: PlayerId): boolean => ta
 
 // 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）をリザーブからトラッシュへ支払う。
 // マジックと【アクセル】は withEffectTax 経由で支払うため、それ以外（召喚・配置・チェンジ・煌臨・手札効果・入れ替え・手札バースト）が呼ぶ
-export function payHandCardUseTax(state: GameState, pid: PlayerId): void {
-    const { total, sources } = handCardUseTax(state, pid)
+export function payHandCardUseTax(state: GameState, pid: PlayerId, from: UseFrom): void {
+    const { total, sources } = handCardUseTax(state, pid, from)
     if (total <= 0) return
     const player = state.players[pid]
     const paid = Math.min(reservePayableToTrash(state, pid), total)
