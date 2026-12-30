@@ -49,6 +49,7 @@ export interface TriggeredConditionCtx {
     targetInstanceId: string | undefined // onBlock＝アタッカー、onBlocked＝ブロッカー
     byFushi: boolean | undefined // その召喚が【不死】によるものか
     byOpponent: boolean | undefined // 相手によって破壊／消滅したか
+    leftByOpponent?: boolean | undefined // 相手の効果またはバトルでフィールドを離れたか（onLeaveField の selfLeftByOpponent が読む。onLeaveField 以外の経路は渡さない）
     blockedByDirectedTarget: boolean | undefined // 指定アタックの指定先によるブロックか
     paidOriginalCost: boolean | undefined // 軽減・無償・コスト変更なしで本来のコストを支払って召喚したか（BS37-XX01）
     paidCost?: boolean | undefined // コストを支払って召喚したか（軽減0支払い・1コスト支払い召喚も含む。無償召喚は除く。BS44-048）
@@ -233,6 +234,9 @@ export function triggeredConditionMet(
     } else if ("selfVanishedByOpponent" in cond) {
         // BS25-020フーガ：相手の効果でコアが0個になった消滅のときのみ発火（消滅待機の byOpponent で運ぶ）
         return ctx.byOpponent === true
+    } else if ("selfLeftByOpponent" in cond) {
+        // CB12-019（Q14064）：相手の効果・バトルのBP比べで離れるとき（バトル破壊を含む）
+        return ctx.leftByOpponent === true
     } else if ("selfLeftByOpponentEffect" in cond) {
         // PX18-01（FP18-15・Q18543）：相手の効果で破壊・消滅・手札/デッキ戻しで離れるときのみ発火
         return ctx.byOpponent === true

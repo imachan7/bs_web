@@ -301,6 +301,17 @@ export function revertDestroyGroupUsage(state: GameState, instanceId: string, ef
     if (at !== -1) g.used.splice(at, 1)
 }
 
+// 「フィールドを離れるとき」の誘発。相手によって離れたかは2通りある：
+// byOpponentEffect＝相手の効果だけ／byOpponent＝相手の効果とバトルの BP 比べ（Q14064）
+export function fireLeaveField(
+    state: GameState,
+    owner: PlayerId,
+    inst: CardInstance,
+    opts: { byOpponentEffect: boolean; byOpponent: boolean; collect?: CollectedTrigger[]; asCard?: { cardId: string; level: number } | undefined },
+): void {
+    fireTrigger(state, owner, inst, "onLeaveField", undefined, undefined, undefined, opts.byOpponentEffect, undefined, undefined, opts.collect, opts.asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, opts.byOpponent)
+}
+
 export function fireTrigger(
     state: GameState,
     owner: PlayerId,
@@ -328,6 +339,7 @@ export function fireTrigger(
     paidCost?: boolean, // onSummon：コストを支払って召喚した（BS44-048）
     suppressOpponentBurst?: boolean, // F49-11（BS49-024-3）：この誘発効果で相手のバーストを発動できない
     allowWhileWaiting?: boolean, // 場を離れる誘発の中身として fireEffect(ofSelf, onSummon) が呼ぶときだけ待機中を通す（CB12-008 Q14042）
+    leftByOpponent?: boolean, // onLeaveField限定：相手の効果かバトルで離れたか（condition.selfLeftByOpponent。byOpponent はバトルを含まないので別に渡す）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
     if (!allowWhileWaiting && !canFireWhileWaiting(selfInstance, event)) return
@@ -418,6 +430,7 @@ export function fireTrigger(
                 targetInstanceId,
                 byFushi,
                 byOpponent,
+                leftByOpponent,
                 blockedByDirectedTarget,
                 paidOriginalCost,
                 paidCost,

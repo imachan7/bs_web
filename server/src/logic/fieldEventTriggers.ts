@@ -1426,6 +1426,8 @@ export function fireFieldEventTriggers(
                 ...((event === "ownSpiritExhausted" || event === "anySpiritExhausted") && e.extra === undefined && e.effect.oncePerSimultaneousExhaust === true
                     ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}`, ...(bindInfo?.eventTargetIds !== undefined ? { subjectIds: bindInfo.eventTargetIds } : {}) }
                     : {}),
+                // 1つの効果で創界神ネクサスを2つ以上回復させても1回（BS50-045-3）
+                ...(event === "ownGrandwalkerRefreshed" && e.extra === undefined ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
                 // 1回の支払いで2体以上が消滅しても1回（効果の外の支払いは destroyGroup が無い）
                 ...(event === "anySpiritVanished" && e.extra === undefined && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
                 // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）、および

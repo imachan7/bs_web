@@ -2,6 +2,7 @@
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { boardResistanceAgainst, hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { targetableSpirits, targetableNexuses } from "../targeting"
+import { refreshGrandwalkersHandler } from "../grandwalker/refresh"
 import { isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { redirectReentryId, settleList, settleOne } from "../designation"
@@ -1144,6 +1145,7 @@ const handlers = {
     exhaust: exhaustHandler,
     refresh: (ctx, action) => (action.target === "self" ? refreshSelfHandler(ctx, action) : refreshOneHandler(ctx, action)),
     refreshOwnNexus: refreshOwnNexusHandler,
+    refreshGrandwalkers: refreshGrandwalkersHandler,
     heavyExhaust: heavyExhaustHandler,
     markNoRefreshTarget: markNoRefreshTargetHandler,
 } satisfies Partial<ActionRegistry>

@@ -598,7 +598,7 @@ function isPureBpPlus(leaves: Record<string, any>[], bpPlus: number): boolean {
 }
 
 function isRefreshNode(x: Record<string, any>): boolean {
-    return x.type === "refresh" || x.type === "refreshOwnNexus"
+    return x.type === "refresh" || x.type === "refreshOwnNexus" || x.type === "refreshGrandwalkers"
 }
 
 function isPureRefresh(leaves: Record<string, any>[]): boolean {
