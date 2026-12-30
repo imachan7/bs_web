@@ -338,7 +338,8 @@ function canSelfRefreshOnTrigger(view: GameView, ownerPid: PlayerId, inst: CardI
 
 function hasNoRestWhenBlocking(view: GameView, ownerPid: PlayerId, inst: CardInstance): boolean {
     return activeConstraints(view, ownerPid, inst).some(
-        (c) => c.type === "noRestWhenBlocking" && Object.keys(c.filter).length === 0,
+        // __eid は coverage:effects がカードデータに足す計測用の印なので、空の filter でも付いていることがある
+        (c) => c.type === "noRestWhenBlocking" && Object.keys(c.filter).every((k) => k === "__eid"),
     )
 }
 

@@ -167,7 +167,8 @@ export function matchesPick(
 export function countTegamotoCards(board: Board, pid: PlayerId, pick: CardPick): number {
     const player = board.players[pid]
     const faceUp = player.tegamoto.filter((id) => matchesPick(id, pick, undefined, undefined, board, pid)).length
-    const unfiltered = Object.values(pick).every((v) => v === undefined)
+    // __eid は coverage:effects がカードデータに足す計測用の印なので絞り込みとして読まない（CI の COV_OUT 実行で空の pick にも付く）
+    const unfiltered = Object.entries(pick).every(([k, v]) => k === "__eid" || v === undefined)
     return unfiltered ? faceUp + tegamotoFaceDownCountOf(player) : faceUp
 }
 

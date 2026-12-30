@@ -14,6 +14,7 @@ import {
 } from "./helpers"
 import type { GameState } from "./helpers"
 import { planTacticalAttacks } from "../../server/src/ai/damageCalc"
+import { countTegamotoCards } from "../../shared/rules/cardPick"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・スピリット・コスト1）
 const GALLEN = "CB09-057" // 仮面ライダーギャレン ［2］（黄・スピリット・コスト4）
@@ -85,6 +86,16 @@ console.log("=== 1c. 種類で絞る手元カウントは裏向きを数えな�
     s.players.p1.tegamoto = ["BS37-015"]
     refreshLevelAsOverrides(s)
     assert(effectiveBp(s, "p1", me) === 8000, "表向きのアクセル持ちだけ数える")
+}
+
+console.log("=== 1d. 計測用の印（__eid）が付いた空の pick でも裏向きを数える（CI の COV_OUT 実行） ===")
+{
+    const s = game("2559-eid")
+    s.players.p1.tegamoto = [VANILLA]
+    s.players.p1.tegamotoFaceDown = [VANILLA, VANILLA]
+    // coverageRecorder は効果エントリ配下の全オブジェクトに __eid を刻むので、空の pick も { __eid } になる
+    const pick = { __eid: "CB09-057-e2" } as Parameters<typeof countTegamotoCards>[2]
+    assert(countTegamotoCards(s, "p1", pick) === 3, "印だけの pick は絞り込み無しとして裏向きも数える")
 }
 
 console.log("=== 2a. BS46-10thX03：表向き手元から召喚し、手札の同名カードを破棄対象に選べる ===")
