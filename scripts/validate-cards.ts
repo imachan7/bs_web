@@ -2281,6 +2281,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const isGrandwalkerPick =
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
+                    obj["type"] === "useGrandwalkerTenshin" ||
                     obj["type"] === "grandwalkerCoreFloorByOpponent" ||
                     obj["kind"] === "oracleDeployReplace") ||
                     (typeof obj["count"] === "number" && obj["to"] === "void") ||

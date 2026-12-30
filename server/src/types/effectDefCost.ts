@@ -303,6 +303,8 @@ export type EffectDefCost =
           cardTypeFilter?: CardType // 対象カードの種別
           fromHandOnly?: true // 手札にあるカードだけ
           zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 置き換えが効くゾーン
+          nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ（G34-11）
+          lentOnly?: true // 仮想発生源（lendSelfThisTurn で貸したもの）からのみ有効（G34-11）
       }
     | {
           id: string
@@ -592,6 +594,10 @@ export type EffectDefCost =
           scope?: never
           cost: number
           reduction: Color[]
+          nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ（G34-11）
+          cardTypeFilter?: CardType // 対象カードの種別（G34-11）
+          zones?: ("hand" | "tegamoto")[] // 置き換えが効くゾーン。未指定は手札だけ（G34-11）
+          lentOnly?: true // 仮想発生源（lendSelfThisTurn で貸したもの）からのみ有効（G34-11）
           cardColor?: Color // 指定時はこの色を持つカードにのみ適用
           familyFilter?: FamilyFilter // 指定時はこの系統を持つカードにのみ適用
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }

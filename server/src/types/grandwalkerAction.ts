@@ -124,6 +124,13 @@ export type GrandwalkerAction =
             }
       )
     | {
+          type: "useGrandwalkerTenshin" // 持ち主が、合う創界神ネクサスごとに【転神】を発揮するか確かめて発揮する（BS51-026-2・Q8061）
+          pick: GrandwalkerPick
+          // 再入用（内部専用）：「いいえ」と答えた個体・発揮を承認された個体の id（残りの個体に続けて聞くために運ぶ）
+          declined?: Runtime<string[]>
+          acceptedId?: Runtime<string>
+      }
+    | {
           type: "tenshin" // 【転神】：この創界神ネクサスをスピリットとしても扱う印を付ける（docs/design/SAGA_BRAVE.md §3。Q1170〜Q1193）
           bp: number
           until: "turn" | "battle"

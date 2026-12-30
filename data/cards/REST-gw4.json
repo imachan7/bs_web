@@ -40,7 +40,96 @@
     "rarity": "M",
     "limited": false,
     "effect": "フラッシュ：\n【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\nこのターンの間、自分の手札/手元にあるカード名に「A」を含むスピリットカードすべてのコスト/【アクセル】をコスト2(緑1)にする。\nこの効果はメインステップで使えない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv2･Lv3『自分のアタックステップ』\n自分の神話ブレイヴがある間、系統：「殻人」を持つ自分のスピリットとバトルしている相手のスピリットが消滅/破壊されたとき、相手のライフのコア1個を相手のトラッシュに置く。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BSC34-008-e1",
+        "kind": "handActivated",
+        "keyword": "accel",
+        "timing": "flash",
+        "asSpiritEffect": true,
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "green",
+            "green"
+          ]
+        },
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BSC34-008-e2",
+        "kind": "costMod",
+        "levels": null,
+        "lentOnly": true,
+        "mode": "replace",
+        "cost": 2,
+        "reduction": [
+          "green"
+        ],
+        "nameContains": "A",
+        "cardTypeFilter": "spirit",
+        "zones": [
+          "hand",
+          "tegamoto"
+        ]
+      },
+      {
+        "id": "BSC34-008-e3",
+        "kind": "accelCostMod",
+        "keyword": "accel",
+        "levels": null,
+        "mode": "replace",
+        "cost": 2,
+        "reduction": [
+          "green"
+        ],
+        "nameContains": "A",
+        "cardTypeFilter": "spirit",
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "lentOnly": true
+      },
+      {
+        "id": "BSC34-008-e4",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "alsoOnVanish": true,
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "battleOpponentMatches": {
+            "family": "殻人"
+          }
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownBraves": {
+                "sagaOnly": true
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "lifeCrush",
+            "dest": "trash",
+            "count": 1
+          }
+        }
+      }
+    ]
   },
   {
     "cardId": "BS51-026",
@@ -83,6 +172,65 @@
     "rarity": "C",
     "limited": false,
     "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から1枚裏向きで手元に置ける。\nその後、自分の手元にある裏向きのカードが3枚以上のとき、ボイドからコア2個を自分のカード名：「破壊の創界神シヴァ」に置ける。\nLv2･Lv3『自分のアタックステップ開始時』\n自分のカード名：「破壊の創界神シヴァ」すべては【転神】を発揮できる。",
-    "effects": []
+    "effects": [
+      {
+        "id": "BS51-026-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "deck",
+              "dest": "tegamotoFaceDown",
+              "count": 1,
+              "optional": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownTegamotoFaceDown",
+                "atLeast": 3
+              },
+              "then": {
+                "type": "placeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "name": "破壊の創界神シヴァ"
+                },
+                "from": "void",
+                "count": 2,
+                "share": "one",
+                "optional": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-026-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "useGrandwalkerTenshin",
+          "pick": {
+            "side": "own",
+            "name": "破壊の創界神シヴァ"
+          }
+        }
+      }
+    ]
   }
 ]
