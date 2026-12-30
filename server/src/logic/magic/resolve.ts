@@ -1,5 +1,6 @@
 // マジック効果の解決と再発揮の付与
 import { FROM_HAND, type UseFrom } from "../../../../shared/rules/handCardTax"
+import { flashEffectDenied, flashUseDenial } from "../../../../shared/rules/flashUse"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardData, CardInstance, PendingChoice, EffectAction, EffectDef, GameState, MagicEntryDef, PlayerId } from "../../type"
@@ -403,6 +404,10 @@ export const magicMirrorRepeatHandler: ActionHandler<"magicMirrorRepeat"> = (ctx
         const lastCard = getCard(last.cardId)
         if (lastCard.name === "マジックミラー") {
             log(state, `${sourceName}：[マジックミラー]自身は対象にできない。`)
+            return
+        }
+        if (flashEffectDenied(state, owner, last.timing)) {
+            log(state, `${sourceName}：${flashUseDenial(state, owner)}。`)
             return
         }
         log(state, `${sourceName}：${lastCard.name}の効果をもう一度発揮する。`)

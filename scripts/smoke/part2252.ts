@@ -320,7 +320,7 @@ console.log("=== 4. CB11-010 トゲモン ［2］（疲労状態の相手スピ�
     mustAct(s, "p1", { type: "attack", instanceId: atk.instanceId }, "バニラアタック")
     closeFlash(s)
     mustAct(s, "p2", { type: "block", instanceId: oppBlocker.instanceId }, "回復状態からブロック")
-    const hasFlashLock = s.timedEffects.some((r) => r.content.some((c) => c.type === "battleLock" && c.lock === "flash"))
+    const hasFlashLock = s.timedEffects.some((r) => r.content.some((c) => c.type === "battleLock" && c.lock === "allFlash"))
     assert(!hasFlashLock, "010(Q13991): ブロックで疲労したスピリットの『ブロック時』が発揮されない")
 }
 {
@@ -339,7 +339,7 @@ console.log("=== 4. CB11-010 トゲモン ［2］（疲労状態の相手スピ�
     mustAct(s, "p1", { type: "attack", instanceId: atk.instanceId }, "バニラアタック")
     closeFlash(s)
     mustAct(s, "p2", { type: "block", instanceId: oppBlocker.instanceId }, "ブロック")
-    const hasFlashLock = s.timedEffects.some((r) => r.content.some((c) => c.type === "battleLock" && c.lock === "flash"))
+    const hasFlashLock = s.timedEffects.some((r) => r.content.some((c) => c.type === "battleLock" && c.lock === "allFlash"))
     assert(hasFlashLock, "010-wrong-name: 別名提示では効果無効が付かず『ブロック時』が発揮される")
 }
 

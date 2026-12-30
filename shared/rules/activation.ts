@@ -33,7 +33,8 @@ import { effectiveCost } from "../cost"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll, voidTollPayable } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, cantCombineWithBrave, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, soulCoreToTrashBlocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedAllFlashLocked, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, cantCombineWithBrave, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, soulCoreToTrashBlocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { flashUseDenial } from "./flashUse"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
@@ -375,6 +376,7 @@ export function summonExhausted(
 }
 
 export function canAwaken(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
+    if (flashUseDenial(board, ownerPid)) return false
     const level = currentLevel(inst).level
     // 【超覚醒】は【覚醒】を含む（KEYWORD_INCLUDES）。コアを集める操作自体は同じで、
     // 違うのは「置いたとき回復する」の1点だけ（GameEngine.doAwaken が見る）
@@ -449,7 +451,7 @@ export function activatableAbilities(
         }
     }
     // FCB08-14：このバトル中、借りたフラッシュ『このスピリットのアタック時』効果（Lv無視・何回でも起動可）
-    if (board.battle !== null && board.isFlashTiming && board.priorityPlayer === pid && !timedAllFlashLocked(board, pid) && !instEffectsSuppressed(inst)) {
+    if (board.battle !== null && board.isFlashTiming && board.priorityPlayer === pid && flashUseDenial(board, pid) === null && !instEffectsSuppressed(inst)) {
         const seen = new Set<string>()
         for (const r of board.timedEffects) {
             if (r.target.kind !== "instance" || r.target.instanceId !== inst.instanceId) continue
@@ -701,7 +703,7 @@ function activatableAbilitiesOf(
         // 発動可能タイミング（validateActivateAbility と同じ切り分け）
         if (e.timing === "flashBattle" && !inBattleFlash) continue
         if (e.timing === "flash" && !inBattleFlash && !inOwnMain) continue
-        if (inBattleFlash && (e.timing === "flash" || e.timing === "flashBattle") && timedAllFlashLocked(board, pid)) continue
+        if (inBattleFlash && (e.timing === "flash" || e.timing === "flashBattle") && flashUseDenial(board, pid) !== null) continue
         if (e.timing === "main" && !inOwnMain) continue
         if (e.timing === "attackInstead" && attackInsteadDenial(board, pid, host) !== null) continue
         if (e.timing !== "attackInstead" && !inBattleFlash && !inOwnMain) continue
@@ -959,10 +961,12 @@ export function noExhaustOnAttack(board: Board, pid: PlayerId, inst: CardInstanc
 // サーバー側は server/src/logic/GameState.ts の re-export 経由で使う
 // 効果で手札から召喚するとき、通常の召喚コスト（維持コア・ボイドの通行料込み）をリザーブとフィールドのコアで払えるか。paid＝払ったものとして扱うコスト
 // fieldCores：払いに使える場のコアの数（コアの下限を除く。#743）。サーバーは coreGate.ts の costSpendableField を渡す。省略時は GameView.costSpendable で数える
-export function handSummonCostPayable(board: Board, pid: PlayerId, cardData: CardData, paid = 0, fieldCores = viewCostSpendableField(board, pid), fullReduction = false): boolean {
+export function handSummonCostPayable(board: Board, pid: PlayerId, cardData: CardData, paid = 0, fieldCores = viewCostSpendableField(board, pid), fullReduction = false, spiritStateOnly = false): boolean {
     const p = board.players[pid]
     const toll = summonVoidToll(board, cardData, pid, undefined)
-    return voidTollPayable(board, pid, toll) && p.reserve + fieldCores >= summonMinCores(board, pid, cardData) + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + toll
+    // 合体先候補があるブレイヴは合体召喚（維持コア0）で出せる（keywordRewritePayable と同じ形。#2529）
+    const maintain = cardData.type === "brave" && !spiritStateOnly && braveCombineCandidates(board, pid, cardData.cardId).length > 0 ? 0 : summonMinCores(board, pid, cardData)
+    return voidTollPayable(board, pid, toll) && p.reserve + fieldCores >= maintain + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + toll
 }
 
 // 画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの

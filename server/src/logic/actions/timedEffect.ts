@@ -974,6 +974,7 @@ function placeBattleLock(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
     for (const c of locks) {
         if (c.lock === "allFlash") log(state, `${sourceName}：${period}の間、${state.players[pid].name}はフラッシュ効果を使えない。`)
         else if (c.lock === "flash") log(state, `${sourceName}：${period}の間、${state.players[pid].name}はフラッシュで手札のカードを使用できない。`)
+        else if (c.lock === "flashMagic") log(state, `${sourceName}：${period}の間、${state.players[pid].name}はフラッシュでマジックカードを使用できない。`)
         else if (c.lock === "magic") log(state, `${sourceName}：${period}の間、${state.players[pid].name}はマジックカードを使用できない。`)
         else log(state, `${sourceName}：${period}の間、${state.players[pid].name}はバーストを発動できない。`)
     }

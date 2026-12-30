@@ -479,17 +479,18 @@ export function scoreTacticalMove(
     }
 
     if (action.type === "setNexus") {
-        const cardId = action.from === "trash" ? mine.trashCards[action.trashIndex] : mine.hand?.[action.handIndex]
+        const fromHand = action.from !== "trash" && !action.fromTegamoto && !action.fromTegamotoFaceDown
+        const cardId = action.from === "trash" ? mine.trashCards[action.trashIndex] : action.fromTegamotoFaceDown ? mine.tegamotoFaceDown?.[action.handIndex] : action.fromTegamoto ? mine.tegamoto[action.handIndex] : mine.hand?.[action.handIndex]
         if (!cardId) return 0
         const card = getCard(cardId)
         const minLv = Math.min(...card.levels.map((l) => l.level))
         const lv = action.level ?? minLv
         const lvCores = card.levels.find((l) => l.level === lv)?.cores ?? 0
-        const payCost = effectiveCost(view, me, card) + lvCores
+        const payCost = effectiveCost(view, me, card, false, [], false, true, false, action.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : action.fromTegamoto === true ? "tegamoto" : undefined) + lvCores
         const remCores = spendablePoolCores(view, me) - payCost
 
-        let score = 64 + reductionSynergyBonus(view, me, card, true, plan)
-        const canChain = canPlayAnotherHandCardAfter(view, me, action.from === "trash" ? -1 : action.handIndex, card, remCores)
+        let score = 64 + reductionSynergyBonus(view, me, card, fromHand, plan)
+        const canChain = canPlayAnotherHandCardAfter(view, me, fromHand ? action.handIndex : -1, card, remCores)
         if (canChain) {
             // 同ターンに後続カードを出せるなら 0 コアの Lv1 配置を優先（余りコアは後段の corePlan が Lv2 へ上げる）
             score += lv === minLv ? 24 : 16

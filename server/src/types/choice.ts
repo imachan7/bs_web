@@ -214,7 +214,7 @@ export interface PendingChoice {
     // （cardZone:"reveal" のときは GameState.revealedCards.cardIds のインデックス）
     cardIds?: string[] // cardZone:"deck" のとき cardIndices に対応するカード（viewFor が選ぶ本人の view にだけ付ける。相手には渡らない）
     orderPick?: { keys: string[]; cardIds: string[] } // デッキへ戻す順番の選択（#1784）。keys は instanceId か手札・公開ゾーン・デッキの位置を文字列にしたもの、cardIds は表示用で keys と同じ並び。この欄の有無が画面の並べ替え欄の唯一の合図で、答えは resolveChoice の order で1回に全部返す。cardIds が空文字のものは伏せたバーストで、画面は裏面と「バースト」の名前だけ出す。相手視点ではマスクする（手札・デッキの中身が漏れるため）
-    keepZonePick?: { handIndices: number[]; selectedHandIndices: number[]; tegamotoIndices: number[]; selectedTegamotoIndices: number[]; ownerPid: PlayerId } // keepAndReturnRest（BS43-X04）：盤面の対象選択と並行して相手の手札（裏向き・カードIDは送らない Q7046）・手元を選ぶ欄。相手視点ではマスクする
+    keepZonePick?: { handIndices: number[]; selectedHandIndices: number[]; tegamotoIndices: number[]; selectedTegamotoIndices: number[]; tegamotoFaceDownIndices: number[]; selectedTegamotoFaceDownIndices: number[]; ownerPid: PlayerId } // keepAndReturnRest（BS43-X04）：盤面の対象選択と並行して相手の手札・裏向きの手元（どちらも裏向き・カードIDは送らない Q7046）・表向きの手元を選ぶ欄。相手視点ではマスクする
     optional: boolean // true ならスキップ（選ばない）可
     selectedCardIndices?: number[] // kind:"card" のトグル選択で「いま選ばれている」手札のインデックス（cardIndices にも入れておき、もう一度選ぶと外れる。相手視点ではマスクする）
     selectedIds?: string[] // kind:"target" のトグル選択で「いま選ばれている」候補（クライアントが選択済みとして描く）。

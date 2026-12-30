@@ -2651,7 +2651,7 @@
      "content": [
       {
        "type": "battleLock",
-       "lock": "flash"
+       "lock": "allFlash"
       }
      ],
      "duration": "battle"

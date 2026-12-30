@@ -6,6 +6,7 @@ import { getCard, pushSameEffectContinuation } from "../GameState"
 import { hasMagicRestriction } from "../../../../shared/cost"
 import { magicCastRestrictionDenial, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
 import { magicUseRestriction } from "../RuleValidator"
+import { flashUseDenial } from "../../../../shared/rules/flashUse"
 import { recordMagicUse } from "../record"
 import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
 import { resolveMagic } from "./cast"
@@ -21,6 +22,8 @@ export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: Card
     }
     const restricted = magicUseRestriction(state, pid, card, timing, paySources, fromHand)
     if (restricted) return restricted
+    const flashDenial = timing === "flash" ? flashUseDenial(state, pid) : null
+    if (flashDenial) return flashDenial
     if (timing === "flash" && (hasMagicRestriction(state, pid, "noFlashAll", fromHand) || hasMagicRestriction(state, pid, "noFlashOpponent", fromHand))) {
         return "マジックカードのフラッシュ効果を使用できません"
     }

@@ -812,6 +812,28 @@ const SCENES = [
     }),
     run: async (c) => { await sleep(300); await checkCardSeats(c) },
   },
+  // 神シンボルを持つブレイヴ（グラン・デーヴァ）の合体分シンボル表示（#2546）。
+  // スピリット合体は紫＋神、色付与なし創界神合体は神＋神で、どちらもシンボルが2つ出ること
+  {
+    id: "godSymbolBrave", name: "16k 神シンボルブレイヴ合体（スピリット／創界神）",
+    board: () => ({
+      me: base({ field: {
+        spirits: [{ cardId: "BS47-019", cores: 1, braves: ["BS48-X07"] }, ...spirits(2)],
+        grandwalkers: [{ cardId: "SD48-X03", cores: 4, braves: ["BS48-X07"] }],
+        nexuses: [],
+      } }), opp: base(),
+    }),
+    run: async (c) => {
+      await sleep(600)
+      for (const id of ["BS47-019", "SD48-X03"]) {
+        const el = [...c.A.querySelectorAll(".card")].find((e) => e.dataset.cardId === id)
+        if (!el) throw new Error(`${id} が場に無い`)
+        const n = el.querySelectorAll(".symbols .sym-icon").length
+        c.notes.push(`${id} のシンボル表示: ${n}（2になるはず）`)
+        if (n !== 2) throw new Error(`${id} のシンボル表示が ${n}`)
+      }
+    },
+  },
   {
     id: "braveRow", name: "16c 合体スピリットが並ぶ（1枚／2枚・立ち／疲労）",
     board: () => {
@@ -4798,6 +4820,21 @@ const SCENES = [
     },
   },
   {
+    id: "flashSummonLabel",
+    name: "31c2 フラッシュ召喚のラベルは「フラッシュで召喚する」（BS49-X02、#2530）",
+    turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 10, hand: ["BS49-X02", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await find(c.A, "パス")
+      await clickSel(c.A, '#hand .card[data-card-id="BS49-X02"]', 900)
+      // スマホは欄にラベルが出る。PC は選択肢が1つなので支払いの画面へ進む
+      if (isMobile(c)) await find(c.A, "フラッシュで召喚する")
+      else await waitSel(c.A, "#choice-options .pay-sheet")
+      c.notes.push("BS49-X02：神速と名乗らないラベル OK")
+    },
+  },
+  {
     id: "tegamotoBraveSummon",
     name: "31d 手元のブレイヴ SD44-RV003 を召喚するとき、合体先を選ぶ場面（#2180）",
     board: () => ({ me: base({ reserve: 10, tegamoto: ["SD44-RV003"], field: { spirits: [{ cardId: "BS13-X01", cores: 1 }], nexuses: [] } }), opp: base() }),
@@ -4875,6 +4912,40 @@ const SCENES = [
       const fdCards = [...c.A.querySelectorAll("#tegamoto-content .card.tegamoto-face-down")]
       if (allCards.length !== 10 || fdCards.length !== 8) throw new Error(`混在の枚数が合わない: 全${allCards.length}・裏${fdCards.length}`)
       c.notes.push("表向き2枚＋裏向き8枚の混在 OK")
+    },
+  },
+  // 裏向き手元の創界神ネクサスを配置する（#2544。手札の同じ番号に別カードを置き、出どころが落ちないことを見る）
+  {
+    id: "tegamotoNexus",
+    name: "31g 裏向き手元のネクサス BS01-098 を配置し終える（#2544）",
+    board: () => ({
+      me: base({
+        reserve: 10,
+        hand: ["BS01-030"],
+        tegamoto: ["BS48-X09"],
+        tegamotoFaceDown: ["BS01-098"],
+        deck: ["BS01-001", "BS01-001", "BS01-001", "BS01-001", "BS01-001"],
+        field: { spirits: spirits(2, 0, 2), nexuses: [] },
+      }),
+      opp: base(),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, isMobile(c) ? "#mat-tegamoto-self" : "#btn-my-tegamoto", 600)
+      const fd = c.A.querySelector("#tegamoto-content .card.tegamoto-face-down")
+      if (!fd) throw new Error("裏向き手元のカードが無い")
+      fd.click()
+      await sleep(500)
+      await find(c.A, "配置する", "#choice-options button")
+      await press(c.A, "配置する", 700)
+      await waitSel(c.A, ".pay-sheet", 4000)
+      const sheetText = c.A.querySelector(".pay-sheet")?.textContent ?? ""
+      if (!sheetText.includes("配置")) throw new Error(`支払い画面に配置ボタンが出ていない: ${sheetText}`)
+      for (let i = 0; i < 4 && !c.A.querySelector('#my-nexuses .card[data-card-id="BS01-098"]'); i++) {
+        if (!(await pressOpt(c.A, "配置", 700))) await pressOpt(c.A, "決定", 700)
+      }
+      await waitSel(c.A, '#my-nexuses .card[data-card-id="BS01-098"]', 4000)
+      if (!c.A.querySelector('#hand .card[data-card-id="BS01-030"]')) throw new Error("手札の別カードが使われてしまった")
+      c.notes.push("裏向き手元ネクサス：配置完了・手札の別カードは残る OK")
     },
   },
   // ホバー／長押しの詳細でも【封印時】だけの行が見出しとして強調される（#1761）

@@ -15,6 +15,7 @@ import { canBeTargeted, isWaiting } from "../../../../shared/rules/waiting"
 import { isTokenCard } from "../../../../shared/cardDb"
 import { hostsOf, nonGrandwalkerCombinedBraves } from "../../../../shared/rules"
 import { targetableNexuses, targetableSpirits } from "../targeting"
+import { takeTegamotoFaceDownForDeckBottom } from "../zones/tegamotoLeave"
 import type { CardInstance } from "../../type"
 import type { InternalAction } from "../../types/internalAction"
 import type { EffectAttempt } from "../../../../shared/rules"
@@ -22,6 +23,7 @@ import type { EffectAttempt } from "../../../../shared/rules"
 type ReturnItem =
     | { kind: "hand"; key: string; index: number; cardId: string }
     | { kind: "tegamoto"; key: string; index: number; cardId: string }
+    | { kind: "tegamotoFaceDown"; key: string; index: number; cardId: string }
     | { kind: "combinedBrave"; key: string; brave: CardInstance; cardId: string }
     | { kind: "battler"; key: string; inst: CardInstance; cardId: string }
     | { kind: "origin"; key: string; hostInstanceId: string; cardId: string }
@@ -63,9 +65,9 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     // Q7048：「自分の手札は相手の効果を受けない」なら手札は指定もできず戻りもしない
     const handImmune = useHand && targetPid !== owner && handImmuneFor(state, targetPid, srcType)
     const selectableHandIndices = useHand && !handImmune ? player.hand.map((_, i) => i) : []
-    // 番号は表向き→裏向きの通し番号。デッキの下に戻す方は表向きの手元だけ
-    const tegamotoPool = action.to === "trash" ? [...player.tegamoto, ...player.tegamotoFaceDown] : player.tegamoto
-    const selectableTegamotoIndices = useTegamoto ? tegamotoPool.map((_, i) => i) : []
+    const selectableTegamotoIndices = useTegamoto ? player.tegamoto.map((_, i) => i) : []
+    // 裏向きの手元も手元のカード（Q650）。指定・枚数・戻しのすべてに入れる（#2555）
+    const selectableTegamotoFaceDownIndices = useTegamoto ? player.tegamotoFaceDown.map((_, i) => i) : []
     const { battlerList, nexusList, combinedBraveList } = useField
         ? fieldSelectableCards(state, targetPid, attempt)
         : { battlerList: [], nexusList: [], combinedBraveList: [] }
@@ -82,6 +84,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     let keptFieldIds = [...(action.keptFieldIds ?? [])]
     let keptHandIndices = [...(action.keptHandIndices ?? [])]
     let keptTegamotoIndices = [...(action.keptTegamotoIndices ?? [])]
+    let keptTegamotoFaceDownIndices = [...(action.keptTegamotoFaceDownIndices ?? [])]
 
     // 再入時：今回選んだ1枚を反映する（まだ指定段階のとき）
     if (action.kourinPhase === undefined && !action.restNonFieldDone) {
@@ -91,6 +94,9 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             if (chosenOption.startsWith("hand:")) {
                 const idx = Number(chosenOption.slice(5))
                 if (selectableHandIndices.includes(idx) && !keptHandIndices.includes(idx)) keptHandIndices.push(idx)
+            } else if (chosenOption.startsWith("tegamotoFaceDown:")) {
+                const idx = Number(chosenOption.slice(17))
+                if (selectableTegamotoFaceDownIndices.includes(idx) && !keptTegamotoFaceDownIndices.includes(idx)) keptTegamotoFaceDownIndices.push(idx)
             } else if (chosenOption.startsWith("tegamoto:")) {
                 const idx = Number(chosenOption.slice(9))
                 if (selectableTegamotoIndices.includes(idx) && !keptTegamotoIndices.includes(idx)) keptTegamotoIndices.push(idx)
@@ -98,8 +104,8 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         }
     }
 
-    const totalSelectable = selectableHandIndices.length + selectableTegamotoIndices.length + selectableFieldIds.length
-    const alreadyPicking = keptFieldIds.length > 0 || keptHandIndices.length > 0 || keptTegamotoIndices.length > 0
+    const totalSelectable = selectableHandIndices.length + selectableTegamotoIndices.length + selectableTegamotoFaceDownIndices.length + selectableFieldIds.length
+    const alreadyPicking = keptFieldIds.length > 0 || keptHandIndices.length > 0 || keptTegamotoIndices.length > 0 || keptTegamotoFaceDownIndices.length > 0
 
     // 指定できるカードが keep 枚以下なら全部残る
     if (!alreadyPicking && action.kourinPhase === undefined && !action.restNonFieldDone && totalSelectable <= action.keep) {
@@ -109,11 +115,12 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
 
     // Step 1: 残すカードを keep 枚になるまで指定する
     if (action.kourinPhase === undefined && !action.restNonFieldDone) {
-        const keptCount = keptFieldIds.length + keptHandIndices.length + keptTegamotoIndices.length
+        const keptCount = keptFieldIds.length + keptHandIndices.length + keptTegamotoIndices.length + keptTegamotoFaceDownIndices.length
         const remainingFieldIds = selectableFieldIds.filter((id) => !keptFieldIds.includes(id))
         const remainingHandIndices = selectableHandIndices.filter((i) => !keptHandIndices.includes(i))
         const remainingTegamotoIndices = selectableTegamotoIndices.filter((i) => !keptTegamotoIndices.includes(i))
-        const remainingTotal = remainingFieldIds.length + remainingHandIndices.length + remainingTegamotoIndices.length
+        const remainingTegamotoFaceDownIndices = selectableTegamotoFaceDownIndices.filter((i) => !keptTegamotoFaceDownIndices.includes(i))
+        const remainingTotal = remainingFieldIds.length + remainingHandIndices.length + remainingTegamotoIndices.length + remainingTegamotoFaceDownIndices.length
 
         if (keptCount < action.keep && remainingTotal > 0) {
             const need = action.keep - keptCount
@@ -121,6 +128,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                 const zoneOptions = [
                     ...remainingHandIndices.map((i) => `hand:${i}`),
                     ...remainingTegamotoIndices.map((i) => `tegamoto:${i}`),
+                    ...remainingTegamotoFaceDownIndices.map((i) => `tegamotoFaceDown:${i}`),
                 ]
                 suspend(state, {
                     pid: owner,
@@ -134,6 +142,8 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                         selectedHandIndices: keptHandIndices,
                         tegamotoIndices: selectableTegamotoIndices,
                         selectedTegamotoIndices: keptTegamotoIndices,
+                        tegamotoFaceDownIndices: selectableTegamotoFaceDownIndices,
+                        selectedTegamotoFaceDownIndices: keptTegamotoFaceDownIndices,
                         ownerPid: targetPid,
                     },
                     optional: false,
@@ -142,6 +152,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                         keptFieldIds,
                         keptHandIndices,
                         keptTegamotoIndices,
+                        keptTegamotoFaceDownIndices,
                     },
                     selfInstanceId: self ? self.instanceId : null,
                 })
@@ -159,6 +170,11 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                 keptTegamotoIndices.push(idx)
                 left--
             }
+            for (const idx of remainingTegamotoFaceDownIndices) {
+                if (left <= 0) break
+                keptTegamotoFaceDownIndices.push(idx)
+                left--
+            }
             for (const idx of remainingHandIndices) {
                 if (left <= 0) break
                 keptHandIndices.push(idx)
@@ -168,7 +184,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     }
 
     if (action.to === "trash") {
-        discardHandAndTegamotoAll(ctx, targetPid, { hand: keptHandIndices, tegamoto: keptTegamotoIndices })
+        discardHandAndTegamotoAll(ctx, targetPid, { hand: keptHandIndices, tegamoto: keptTegamotoIndices, tegamotoFaceDown: keptTegamotoFaceDownIndices })
         return
     }
 
@@ -186,7 +202,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             if (keptKourin.length > 0) {
                 askRedirectOrKagemusha(
                     ctx,
-                    { ...action, keptFieldIds, keptHandIndices, keptTegamotoIndices, kourinPhase: "kept" },
+                    { ...action, keptFieldIds, keptHandIndices, keptTegamotoIndices, keptTegamotoFaceDownIndices, kourinPhase: "kept" },
                     keptFieldIds,
                     [],
                     [],
@@ -215,7 +231,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             const { picked: _p, ...actionWithoutPicked } = action
             const actionForRest = isRestReentry
                 ? action
-                : { ...actionWithoutPicked, keptFieldIds, keptHandIndices, keptTegamotoIndices, kourinPhase: "rest" as const }
+                : { ...actionWithoutPicked, keptFieldIds, keptHandIndices, keptTegamotoIndices, keptTegamotoFaceDownIndices, kourinPhase: "rest" as const }
             const settled = settleTargets(ctx, actionForRest, restAllFieldIds, restAllFieldIds, attempt)
             if (settled === null) return
             const redirected = redirectedTargetId(ctx, actionForRest) !== undefined
@@ -250,6 +266,9 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     const movableTegamotoIndices = selectableTegamotoIndices.filter(
         (i) => !keptTegamotoIndices.includes(i) && !tegamotoImmuneFor(state, targetPid, owner, { kind: "card", cardId: player.tegamoto[i]!, faceDown: false }),
     )
+    const movableTegamotoFaceDownIndices = selectableTegamotoFaceDownIndices.filter(
+        (i) => !keptTegamotoFaceDownIndices.includes(i) && !tegamotoImmuneFor(state, targetPid, owner, { kind: "card", faceDown: true }),
+    )
     // フィールドが【煌空蝉】/【影武者】で別スピリット1体に付け替えられたときは、元の合体ブレイヴは戻さない
     const movableCombinedBraves =
         fieldLimitIds !== undefined
@@ -274,6 +293,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     const items: ReturnItem[] = [
         ...movableHandIndices.map((index) => ({ kind: "hand" as const, key: `hand:${index}`, index, cardId: player.hand[index]! })),
         ...movableTegamotoIndices.map((index) => ({ kind: "tegamoto" as const, key: `tegamoto:${index}`, index, cardId: player.tegamoto[index]! })),
+        ...movableTegamotoFaceDownIndices.map((index) => ({ kind: "tegamotoFaceDown" as const, key: `tegamotoFaceDown:${index}`, index, cardId: player.tegamotoFaceDown[index]! })),
         ...movableCombinedBraves.map((brave) => ({ kind: "combinedBrave" as const, key: `brave:${brave.instanceId}`, brave, cardId: brave.cardId })),
     ]
     const listedBraveIds = new Set(movableCombinedBraves.map((b) => b.instanceId))
@@ -321,6 +341,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                 keptFieldIds,
                 keptHandIndices,
                 keptTegamotoIndices,
+                keptTegamotoFaceDownIndices,
                 kourinPhase: "rest",
                 ...(fieldLimitIds !== undefined
                     ? {
@@ -347,18 +368,20 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     // 移動開始前のデッキを控えておき、全移動完了後に「実際にデッキの下へ加わった分」だけを決めた順へ並べ直す
     const preDeck = [...player.deck]
     const nonFieldItems = orderedItems.filter(
-        (x): x is Extract<ReturnItem, { kind: "hand" | "tegamoto" | "combinedBrave" }> =>
-            x.kind === "hand" || x.kind === "tegamoto" || x.kind === "combinedBrave",
+        (x): x is Extract<ReturnItem, { kind: "hand" | "tegamoto" | "tegamotoFaceDown" | "combinedBrave" }> =>
+            x.kind === "hand" || x.kind === "tegamoto" || x.kind === "tegamotoFaceDown" || x.kind === "combinedBrave",
     )
     const nonFieldCardIds: string[] = []
 
     if (nonFieldItems.length > 0) {
         const handToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "hand" }> => x.kind === "hand").map((x) => x.index)
         const tegamotoToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "tegamoto" }> => x.kind === "tegamoto").map((x) => x.index)
+        const tegamotoFaceDownToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "tegamotoFaceDown" }> => x.kind === "tegamotoFaceDown").map((x) => x.index)
         const bravesToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "combinedBrave" }> => x.kind === "combinedBrave").map((x) => x.brave)
 
         for (const idx of [...handToRemove].sort((a, b) => b - a)) player.hand.splice(idx, 1)
         for (const idx of [...tegamotoToRemove].sort((a, b) => b - a)) player.tegamoto.splice(idx, 1)
+        takeTegamotoFaceDownForDeckBottom(state, targetPid, tegamotoFaceDownToRemove)
         for (const brave of bravesToRemove) {
             for (const host of hostsOf(player, brave)) {
                 host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
@@ -378,7 +401,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         }
         if (bravesToRemove.length > 0) refreshLevelAsOverrides(state)
         if (handToRemove.length > 0) log(state, `${sourceName}：${player.name}の手札${handToRemove.length}枚をデッキの下に戻した。`)
-        if (tegamotoToRemove.length > 0) log(state, `${sourceName}：${player.name}の手元${tegamotoToRemove.length}枚をデッキの下に戻した。`)
+        if (tegamotoToRemove.length + tegamotoFaceDownToRemove.length > 0) log(state, `${sourceName}：${player.name}の手元${tegamotoToRemove.length + tegamotoFaceDownToRemove.length}枚をデッキの下に戻した。`)
     }
 
     // Step 4: フィールドのスピリット・アルティメット・ネクサスを共通の手順（待機・離れるときの効果・耐性）でデッキの下へ戻す。
@@ -425,7 +448,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             fieldScheduledCardIds,
             desiredOrder: orderedItems.map((item) => ({
                 cardId: item.cardId,
-                kind: item.kind === "hand" || item.kind === "tegamoto" || item.kind === "combinedBrave" ? "nonField" : "field",
+                kind: item.kind === "hand" || item.kind === "tegamoto" || item.kind === "tegamotoFaceDown" || item.kind === "combinedBrave" ? "nonField" : "field",
             })),
         }
 

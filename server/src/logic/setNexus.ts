@@ -1,5 +1,4 @@
 // ネクサスの通常配置（メインステップの「ネクサスの配置」。手札・トラッシュ共通）。効果による配置は actions の deployNexus。
-import { FROM_HAND } from "../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../shared/coverage"
 import { placeNexusOnField } from "./nexusZone"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
@@ -8,8 +7,9 @@ import { queueHandReduced } from "./fieldEventTriggers"
 import { createInstance, getCard, log, placedCoresForSummon, pushResumeFrames, summonLevelCostBonus, summonLv1Lock } from "./GameState"
 import { placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "./soulCore"
 import { autoPayPlan, fieldSoulToPlacedWhenFree, fireNexusDeployed, millDeck, payCostWithSoul } from "./EffectModules"
-import { checkMainTiming, effectiveCost, nexusMillPayAmount, validateSetNexus } from "./RuleValidator"
-import { type SetNexusSource } from "./nexusSource"
+import { checkMainTiming, effectiveCost, validateSetNexus } from "./RuleValidator"
+import { nexusMillPayAmount } from "./nexusPay"
+import { nexusCostZone, nexusUseFrom, nexusZoneCards, type SetNexusSource } from "./nexusSource"
 import { takeFromTrash } from "./zones/trash"
 import { payHandCardUseTax } from "./effectTax"
 
@@ -29,10 +29,10 @@ export function doSetNexus(
     if (error) return error
 
     const player = state.players[pid]
-    const cardId = source.from === "hand" ? player.hand[source.index] : player.trashCards[source.index]
-    if (cardId === undefined) return source.from === "hand" ? "手札にカードがありません" : "トラッシュにカードがありません"
+    const cardId = nexusZoneCards(player, source.from)[source.index]
+    if (cardId === undefined) return "カードがありません"
     const card = getCard(cardId)
-    const cost = effectiveCost(state, pid, card)
+    const cost = effectiveCost(state, pid, card, false, [], false, true, false, nexusCostZone(source))
     // レベル指定があればそのレベルぶんのコアを置いて配置する（省略時はLv1。ネクサスのLv1は0コアが多い）。《真界放》の waiver 配置は doSummon と同じ
     const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
 
@@ -53,14 +53,15 @@ export function doSetNexus(
     const placeSoulOnNexus = mustPlaceSoul || ((placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus || autoPlaceSoulNexus) && maintain >= 1 && soulCoreInReserve(player))
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
     player.reserve -= maintain - placedFromField - (placeSoulOnNexus && !soulFromFieldToMaintainNexus ? 1 : 0)
-    if (source.from === "hand") {
-        payHandCardUseTax(state, pid, FROM_HAND)
-        player.hand.splice(source.index, 1)
-        queueHandReduced(state, pid, 1)
-    } else {
+    const useFrom = nexusUseFrom(source, cardId)
+    if (useFrom !== undefined) payHandCardUseTax(state, pid, useFrom)
+    if (source.from === "trash") {
         const deployEff = card.effects.find((e) => e.kind === "deployFromTrash")
         if (deployEff) noteCoverage(deployEff, "deployFromTrash")
         takeFromTrash(state, pid, source.index, "rule")
+    } else {
+        nexusZoneCards(player, source.from).splice(source.index, 1)
+        if (source.from === "hand") queueHandReduced(state, pid, 1)
     }
 
     const nexusInst = createInstance(cardId, state.turn, maintain)

@@ -337,8 +337,8 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
 // F49-23（BS49-064-1 Q7828〜Q7830）：from:"handAndTegamoto"＋count:"all"。
 // 対象になった手札/手元をすべて破棄する。手札全体耐性があれば手札は対象外（手元のみ対象）、
 // 個別耐性や置換効果（F49-19）で対象の一部が残れば他は破棄しつつ lastAllTargetedDiscarded は false
-// kept は残すカードの番号。手元は表向き→裏向きの通し番号
-export function discardHandAndTegamotoAll(ctx: ActionCtx, targetPid: PlayerId, kept: { hand: number[]; tegamoto: number[] } = { hand: [], tegamoto: [] }): void {
+// kept は残すカードの番号
+export function discardHandAndTegamotoAll(ctx: ActionCtx, targetPid: PlayerId, kept: { hand: number[]; tegamoto: number[]; tegamotoFaceDown: number[] } = { hand: [], tegamoto: [], tegamotoFaceDown: [] }): void {
     const { state, owner, srcType, sourceName } = ctx
     const target = state.players[targetPid]
     const handTargeted = canDiscardHand(state, targetPid) && !(owner !== targetPid && handImmuneFor(state, targetPid, srcType))
@@ -372,7 +372,6 @@ export function discardHandAndTegamotoAll(ctx: ActionCtx, targetPid: PlayerId, k
     if (!tegamotoAllImmuneFor(state, targetPid, owner)) {
         targetedCount += target.tegamoto.length
         const keptTegamoto: string[] = []
-        const faceUpCount = target.tegamoto.length
         for (const [i, id] of target.tegamoto.entries()) {
             if (kept.tegamoto.includes(i)) {
                 keptTegamoto.push(id)
@@ -387,7 +386,7 @@ export function discardHandAndTegamotoAll(ctx: ActionCtx, targetPid: PlayerId, k
         if (!tegamotoImmuneFor(state, targetPid, owner, { kind: "card", faceDown: true })) {
             const keptFaceDown: string[] = []
             for (const [i, id] of target.tegamotoFaceDown.entries()) {
-                if (kept.tegamoto.includes(faceUpCount + i)) keptFaceDown.push(id)
+                if (kept.tegamotoFaceDown.includes(i)) keptFaceDown.push(id)
                 else {
                     targetedCount++
                     tegamotoEntries.push({ cardId: id, faceDown: true })

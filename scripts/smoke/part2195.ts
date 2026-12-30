@@ -11,6 +11,7 @@ import {
     resolveAction,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import type { CardDataSource } from "../../server/src/type"
 import { CARD_DB } from "../../server/src/logic/GameState"
@@ -186,7 +187,7 @@ function game(seed: string, interactive = false): GameState {
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = rested
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -711,7 +712,7 @@ try {
         const oppUlt = putSpirit(s2Ult, "p2", ULT_C4, 1)
         assert(handleAction(s2Ult, "p1", { type: "nextPhase" }) === null, "アタックステップへ")
         assert(handleAction(s2Ult, "p1", { type: "attack", instanceId: sol2.instanceId }) === null, "ソルカットゥアタック（相手アルティメット）")
-        assert(s2Ult.players.p2.field.spirits.some((x) => x.instanceId === oppUlt.instanceId), "SD48-008-e2: アルティメットは破壊対象外")
+        assert(s2Ult.players.p2.field.ultimates.some((x) => x.instanceId === oppUlt.instanceId), "SD48-008-e2: アルティメットは破壊対象外")
     }
 } finally {
     for (const id of TEST_IDS) CARD_DB.delete(id)

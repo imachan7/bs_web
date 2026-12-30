@@ -13,6 +13,7 @@ import {
     currentLevel,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 
 console.log("=== funsaiBonus：BS03-115 崩壊する戦線Lv1で【粉砕】の破棄枚数+2 ===")
 {
@@ -24,8 +25,8 @@ console.log("=== funsaiBonus：BS03-115 崩壊する戦線Lv1で【粉砕】の�
     runTurnStart(s)
     const razarus = createInstance("BS03-076", s.turn, 1) // 爪剣のラザラス Lv1（粉砕）
     const kaihou = createInstance("BS03-115", s.turn, 0) // 崩壊する戦線 Lv1（cores0）
-    s.players.p1.field.spirits.push(razarus)
-    s.players.p1.field.nexuses.push(kaihou)
+    s.players.p1.field[fieldZoneOf(razarus.cardId)].push(razarus)
+    s.players.p1.field[fieldZoneOf(kaihou.cardId)].push(kaihou)
     const deckBefore = s.players.p2.deck.length
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ移行")
     assert(
@@ -49,8 +50,9 @@ console.log("=== ownFunsaiMilled repeatPerCount:true：BS03-086 修理屋バラ�
     const razarus = createInstance("BS03-076", s.turn, 2) // Lv2（粉砕2枚）
     const baran = createInstance("BS03-086", s.turn, 1) // 修理屋バラン・バラン Lv1
     const greenNexus = createInstance("BS01-106", s.turn, 0) // 隠されたる賢者の樹（緑ネクサス）
-    s.players.p1.field.spirits.push(razarus)
-    s.players.p1.field.nexuses.push(baran, greenNexus)
+    s.players.p1.field[fieldZoneOf(razarus.cardId)].push(razarus)
+    s.players.p1.field.spirits.push(baran)
+    s.players.p1.field.nexuses.push(greenNexus)
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ移行")
     assert(
         act(s, "p1", { type: "attack", instanceId: razarus.instanceId }) === null,
@@ -72,8 +74,8 @@ console.log("=== ownFunsaiMilled（repeatPerCount省略）：BS03-117 士気高�
     runTurnStart(s)
     const razarus = createInstance("BS03-076", s.turn, 2) // Lv2（粉砕2枚）
     const daihonei = createInstance("BS03-117", s.turn, 3) // 士気高き大本営 Lv2（cores3）
-    s.players.p1.field.spirits.push(razarus)
-    s.players.p1.field.nexuses.push(daihonei)
+    s.players.p1.field[fieldZoneOf(razarus.cardId)].push(razarus)
+    s.players.p1.field[fieldZoneOf(daihonei.cardId)].push(daihonei)
     const reserveBefore = s.players.p1.reserve
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ移行")
     assert(
@@ -95,11 +97,11 @@ console.log("=== funsaiOnBlock：BS03-117 士気高き大本営Lv1でブロッ�
     )
     runTurnStart(s)
     const atk = createInstance("BS01-001", s.turn, 1) // ゴラドン Lv1（非粉砕・単なる攻撃側）
-    s.players.p1.field.spirits.push(atk)
+    s.players.p1.field[fieldZoneOf(atk.cardId)].push(atk)
     const razarus = createInstance("BS03-076", s.turn, 1) // Lv1（粉砕1枚）
     const daihonei = createInstance("BS03-117", s.turn, 0) // 士気高き大本営 Lv1（cores0）
-    s.players.p2.field.spirits.push(razarus)
-    s.players.p2.field.nexuses.push(daihonei)
+    s.players.p2.field[fieldZoneOf(razarus.cardId)].push(razarus)
+    s.players.p2.field[fieldZoneOf(daihonei.cardId)].push(daihonei)
     const deckBefore = s.players.p1.deck.length
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ移行")
     assert(act(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "ゴラドンでアタック")

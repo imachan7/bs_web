@@ -1,4 +1,5 @@
 // smoke パート2233（CB10・CB12 u01：CB10-003/005/006/007/008/010/012/013/014/015/017/018/020/022/026）
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import {
     assert,
     createGame,
@@ -282,7 +283,7 @@ function resolveInteractive(s: GameState, pid: PlayerId, pickMode: (opts: string
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

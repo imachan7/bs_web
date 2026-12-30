@@ -996,6 +996,7 @@
           "grandwalkerNameIncludes": "プロデューサー"
         },
         "alsoOracle": true,
+        "alsoFromRevealed": true,
         "optional": true,
         "then": "returnThisToHand"
       },

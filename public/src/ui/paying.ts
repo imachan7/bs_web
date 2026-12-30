@@ -319,7 +319,7 @@ export function exReductionPickedIndices(groups: ExReductionGroup[]): number[] {
 }
 
 // 支払いモードで使える代替コストを求める。**サーバーの上限計算と同じ式にすること**
-// （RuleValidator.summonHandDiscardPayAmount / nexusMillPayAmount。ズレると
+// （RuleValidator.summonHandDiscardPayAmount / nexusPay.nexusMillPayAmount。ズレると
 //  「UIで選べるのにサーバーが弾く」形の食い違いになる）
 // 支払い中のカードを取り出す（選択待ちの解決ならトラッシュを見ることもある）。
 // **payingAltPay と payingRemaining は必ずこれを通す**（ゾーンの読み違いで別のカードを見ないように）
