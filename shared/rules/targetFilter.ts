@@ -420,13 +420,18 @@ function resolveSelfOnBoard(board: Board, selfInstanceId: string | undefined): {
     return hit
 }
 
+// maxCostAsSelf の上限（self の合計コスト＋plus）。normalizeFilter・resolveSelfRelative・filter.ts の3か所が読む
+export function maxCostAsSelfLimit(self: CardInstance, v: true | { plus: number }): number {
+    return Math.max(...instAllCosts(self)) + (typeof v === "object" ? v.plus : 0)
+}
+
 // self 相対の軸を、ActionCtx なしで self の個体から数値の軸へ解決する（block.ts／GameEngine 用。クライアントも通る）。
 // コストは normalizeFilter（印刷コスト1個）と違い、付与コスト込みの総当たり：「どれかのコスト同士が条件を満たせば一致」
 // （shared/block.ts の旧 costAtMostAttacker・GameEngine の旧 noRestWhenBlockingCost と同じ見方）
 export function resolveSelfRelative(filter: ResolvedTargetFilter, self: CardInstance): ResolvedTargetFilter {
     const { maxCostAsSelf, maxCostAsSelfIgnoringBraves, sameCostAsSelf, costNotSameAsSelf, maxLevelAsSelf, ...rest } = filter
     const out: ResolvedTargetFilter = rest
-    if (maxCostAsSelf) out.cost = { ...out.cost, max: Math.max(...instAllCosts(self)) }
+    if (maxCostAsSelf) out.cost = { ...out.cost, max: maxCostAsSelfLimit(self, maxCostAsSelf) }
     if (maxCostAsSelfIgnoringBraves) out.costIgnoringBraves = { max: Math.max(...instAllCosts(self)) }
     if (sameCostAsSelf) out.cost = { ...out.cost, in: instAllCosts(self) }
     if (costNotSameAsSelf) out.cost = { ...out.cost, notIn: [...(out.cost?.notIn ?? []), ...instAllCosts(self)] }

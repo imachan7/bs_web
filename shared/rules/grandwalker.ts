@@ -338,6 +338,11 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
     return true
 }
 
+// 条件に合う創界神ネクサス上のコアの合計（EffectCounter と AuraCounter の grandwalkerCores 軸が共用する）
+export function grandwalkerCoreTotal(board: Board, pid: PlayerId, pick: GrandwalkerPick): number {
+    return matchingGrandwalkers(board, pid, pick).reduce((sum, m) => sum + m.inst.cores, 0)
+}
+
 // 置く・使う・数える・いるの全部が読む共通の絞り込み
 export function matchingGrandwalkers(board: Board, pid: PlayerId, pick: GrandwalkerPick, self?: CardInstance | null): { pid: PlayerId; inst: CardInstance }[] {
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"

@@ -13,7 +13,7 @@
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import type { ResolvedTargetFilter, TargetFilter } from "../../type"
 import type { EffectAttempt, Pierce, PierceGrantCategory } from "../../../../shared/rules"
-import { combinePierce, effectiveBp, grantedPierceFor, iceWallColorsOf, instAllCosts, instColors, matchesFamilyFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { combinePierce, effectiveBp, grantedPierceFor, iceWallColorsOf, instAllCosts, instColors, matchesFamilyFilter, matchesTarget, battlers, maxCostAsSelfLimit } from "../../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard } from "../GameState"
 import type { ActionCtx } from "./types"
 import type { ExhaustCause } from "../exhaustGate"
@@ -277,7 +277,7 @@ export function normalizeFilter(
     if (maxCostAsSelf) {
         if (!ctx.self) return SELF_REQUIRED
         // 合体スピリットはブレイヴ込みの合計コストで見る（BS23-052 Q4576。lowerCostThanSelf と同じ）
-        resolved.cost = { max: Math.max(...instAllCosts(ctx.self)) }
+        resolved.cost = { max: maxCostAsSelfLimit(ctx.self, maxCostAsSelf) }
     }
 
     // ブレイヴのコストを無視して self のコスト以下（CB02-052-2。決まったこと：自分側は合体ブレイヴ込みの今のコスト、相手側のみブレイヴコスト無視）

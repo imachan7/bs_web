@@ -4,7 +4,7 @@
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
 // コストを払って防ぐ耐性（円卓）は probing では防がない。迷彩は払えなければ候補から外れるので、
 // autoPayPlan で払えるかだけを見る（払う副作用はサーバーの適用点だけ）。
-import { nexusInstances, nexusKindRules } from "./grandwalker"
+import { matchingGrandwalkers, nexusInstances, nexusKindRules } from "./grandwalker"
 import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
@@ -13,14 +13,14 @@ import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEff
 import { autoPayPlan } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
-import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
+import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, hostsOf, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
 import { instanceSymbolCount } from "./symbols"
 import { matchesFamilyFilter } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { pierces } from "./pierce"
 import { grantedPierceFor } from "./pierceGrant"
 import { boardResistanceAgainst, combinePierce, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance } from "./resistance"
-import { effectiveBp } from "./bp"
+import { countAuraCounter, effectiveBp } from "./bp"
 import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } from "./targetFilter"
 import { canBeTargeted, isTrashWaiting, isWaiting } from "./waiting"
 import { bounceDenial } from "./bounceGate"
@@ -304,35 +304,49 @@ function destroyBpBonusEntryMatches(
     ) {
         return false
     }
+    // 条件に合う創界神ネクサスがあるとき（RV005：自分の「地竜」の上限は、この合体先の創界神ネクサスにコア3個以上のとき）
+    if (effect.condition !== undefined && "grandwalkers" in effect.condition) {
+        const player = board.players[ownerPid]
+        const self = source.braveCombined === true ? (hostsOf(player, source)[0] ?? source) : source
+        if (matchingGrandwalkers(board, ownerPid, effect.condition.grandwalkers, self).length === 0) return false
+    }
     return entryActive(board, ownerPid, source, effect, level)
 }
 
-export function destroyBpThresholdBonusFor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): number {
+// 発生源の持ち主の「BP◯以下／コスト◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus"）。
+// 数値の上限に乗るかは destroyBpBonusEntryMatches が決め、ここでは量（amount × amountCounter）を足す。
+// activationLevel は発動時点のLv（支払い後にLvが下がる【神技】。Q24230）。ctx は発生源の名前・色を個体で読めないときだけ使う。
+function destroyBonusTotal(
+    board: Board,
+    ownerPid: PlayerId,
+    metric: "bp" | "cost",
+    srcType: CardType | undefined,
+    numeric: boolean,
+    sourceCardId: string | undefined,
+    sourceInst: CardInstance | null | undefined,
+    ctx: PayJudgeContext | undefined,
+    activationLevel: number | undefined,
+): number {
     let total = 0
     for (const source of effectSourcesWithTrash(board, ownerPid)) {
-        const level = currentLevel(source).level
+        const curLv = currentLevel(source).level
+        const level = source.instanceId === sourceInst?.instanceId && activationLevel !== undefined ? Math.max(curLv, activationLevel) : curLv
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
-            if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
+            if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, metric, srcType, numeric, sourceCardId, sourceInst, ctx)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
-            total += effect.amount
+            total += effect.amountCounter !== undefined ? effect.amount * countAuraCounter(board, ownerPid, effect.amountCounter, source, srcType) : effect.amount
         }
     }
     return total
 }
 
+export function destroyBpThresholdBonusFor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext, activationLevel?: number): number {
+    return destroyBonusTotal(board, ownerPid, "bp", srcType, numeric, sourceCardId, sourceInst, ctx, activationLevel)
+}
+
 export function destroyCostThresholdBonusFor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): number {
-    let total = 0
-    for (const source of effectSourcesWithTrash(board, ownerPid)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "destroyBpThresholdBonus") continue
-            if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "cost", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
-            noteCoverage(effect, "destroyBpThresholdBonus")
-            total += effect.amount
-        }
-    }
-    return total
+    return destroyBonusTotal(board, ownerPid, "cost", srcType, numeric, sourceCardId, sourceInst, ctx, undefined)
 }
 
 export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): Pierce | undefined {
