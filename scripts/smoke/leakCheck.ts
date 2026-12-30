@@ -186,6 +186,8 @@ export function runLeakCheck(shard?: { index: number; total: number }): void {
                     p.hand = p.hand.map(tag)
                     p.deck = p.deck.map(tag)
                     if (p.burst) p.burst = tag(p.burst)
+                    // 場面の土台では空なので、裏向きの手元を選ばせる効果が漏れても見えなかった（BS48-X02 の除外4枚が払える枚数を置く）
+                    p.tegamotoFaceDown = [...p.tegamotoFaceDown, ...p.deck.splice(-4)].map(tag)
                 }
             },
             // 画面のデータを作るのが重いので、選択待ちの間は毎回、それ以外はカード1枚につき最初の1回だけ調べる

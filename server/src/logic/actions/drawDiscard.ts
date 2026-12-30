@@ -288,7 +288,7 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
                 optionCards: [
                     ...discardableHand.map((cardId) => ({ cardId, zone: "hand" as const })),
                     ...discardableTegamoto.map((cardId) => ({ cardId, zone: "tegamoto" as const })),
-                    ...discardableFaceDown.map((cardId) => ({ cardId, zone: "tegamoto" as const, note: "裏向き" })),
+                    ...discardableFaceDown.map((cardId) => ({ cardId, zone: "tegamotoFaceDown" as const })),
                 ],
             },
         )
@@ -639,7 +639,7 @@ function discardTegamotoCount(ctx: ActionCtx, action: Extract<DiscardAction, { d
                 pid === owner
                     ? [
                           ...eligibleIndices.map((e) => ({ cardId: e.id, zone: "tegamoto" as const })),
-                          ...target.tegamotoFaceDown.map((cardId) => ({ cardId, zone: "tegamoto" as const, note: "裏向き" })),
+                          ...target.tegamotoFaceDown.map((cardId) => ({ cardId, zone: "tegamotoFaceDown" as const })),
                       ]
                     : [...eligibleIndices.map((e) => ({ cardId: e.id, zone: "tegamoto" as const })), null]
             requestChoice(
@@ -715,7 +715,7 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
     }
     type EitherEntry =
         | { pid: PlayerId; faceDown: false; id: string; idx: number; label: string; optionCard: { cardId: string; zone: "tegamoto"; note: string } }
-        | { pid: PlayerId; faceDown: true; chosenName?: string; label: string; optionCard: { cardId: string; zone: "tegamoto"; note: string } | null }
+        | { pid: PlayerId; faceDown: true; chosenName?: string; label: string; optionCard: { cardId: string; zone: "tegamotoFaceDown"; note: string } | null }
     const oppCards: EitherEntry[] = state.players[opp].tegamoto
         .map((id, idx) => ({ pid: opp, faceDown: false as const, id, idx, label: `相手：${getCard(id).name}`, optionCard: { cardId: id, zone: "tegamoto" as const, note: "相手の手元" } }))
         .filter((e) => !tegamotoImmuneFor(state, opp, owner, { kind: "card", cardId: e.id, faceDown: false }))
@@ -731,7 +731,7 @@ function discardTegamotoEither(ctx: ActionCtx, action: Extract<DiscardAction, { 
             faceDown: true,
             chosenName: getCard(id).name,
             label: `自分(裏)：${getCard(id).name}`,
-            optionCard: { cardId: id, zone: "tegamoto", note: "裏向き" },
+            optionCard: { cardId: id, zone: "tegamotoFaceDown", note: "自分の手元" },
         })
     }
     const all = [...oppCards, ...ownCards]

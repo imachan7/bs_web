@@ -172,7 +172,7 @@ export type CostPayDecline = {
 // queue は、選択待ち中に中断された「同一トリガー内の残りエントリ」を直列化したもの
 // （fireTrigger / resolveMagic のエントリループが積む。selfInstanceId から self を復元して再開する）。
 // 選択肢に並べるカードの置き場（札の見出しに出す）
-export type OptionCardZone = "hand" | "trash" | "tegamoto" | "field" | "kourinOrigin" | "burst" | "reveal"
+export type OptionCardZone = "hand" | "trash" | "tegamoto" | "tegamotoFaceDown" | "field" | "kourinOrigin" | "burst" | "reveal"
 // note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
 export type OptionCard = { cardId: string; zone: OptionCardZone; note?: string }
 
