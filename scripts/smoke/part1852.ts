@@ -12,6 +12,7 @@ import {
     runTurnStart,
     effectiveBp,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { instanceSymbolColors } from "../../shared/rules/symbols"
@@ -91,14 +92,14 @@ function game(seed: string, interactive = false): GameState {
 
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -163,7 +164,7 @@ console.log("=== 2. BS40-010 鉄騎魔龍ヴァ・ドー ===")
     assert(s.players.p2.life === 3, "p2ライフが3になった")
     assert(s.players.p1.field.spirits.some((sp) => sp.instanceId === big.instanceId), "BP15000は破壊されない")
     assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === atk.instanceId), "BP1000スピリット破壊")
-    assert(!s.players.p1.field.spirits.some((sp) => sp.instanceId === ult.instanceId), "BP6000アルティメット破壊")
+    assert(!s.players.p1.field.ultimates.some((sp) => sp.instanceId === ult.instanceId), "BP6000アルティメット破壊")
     assert(s.players.p2.field.spirits.some((sp) => sp.cardId === C010), "バースト自身が無償召喚された")
     assert(s.players.p2.field.spirits.some((sp) => sp.cardId === CHIRYU_1), "手札の赤コスト1が無償召喚された")
     assert(s.players.p2.field.spirits.some((sp) => sp.cardId === RED_6), "手札の赤コスト6が無償召喚された")

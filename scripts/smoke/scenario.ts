@@ -31,6 +31,7 @@ export interface SideSpec {
     ultimates?: InstanceSpec[] // field.ultimates（アルティメットの置き場。spirits には置かない）
     nexuses?: InstanceSpec[]
     grandwalkers?: InstanceSpec[] // 創界神ネクサス。nexuses には置かない。cores の既定は1なので、配置した直後の形は cores: 0 と書く
+    magics?: InstanceSpec[] // 場に残るマジック（field.magics。BS19-099 フレイムフィールド等。nexuses には置かない）
     burst?: string
 }
 
@@ -89,6 +90,7 @@ function setupSide(s: GameState, pid: PlayerId, side: Side, spec: SideSpec, labe
     p.field.ultimates = []
     p.field.nexuses = []
     p.field.grandwalkers = []
+    p.field.magics = []
     p.field.combinedBraves = []
     p.burst = spec.burst ?? null
     p.burstSet = spec.burst !== undefined
@@ -113,6 +115,7 @@ function setupSide(s: GameState, pid: PlayerId, side: Side, spec: SideSpec, labe
     place(spec.ultimates, p.field.ultimates)
     place(spec.nexuses, p.field.nexuses)
     place(spec.grandwalkers, p.field.grandwalkers)
+    place(spec.magics, p.field.magics)
     p.soulCore = null
     if (spec.soulCore === undefined) return
     if (spec.soulCore === "リザーブ") {

@@ -3,6 +3,7 @@
 // - constraintGrant target:"ownAllNexuses" ＋ nexusAsSpiritDuringAttackStep の cantCombine / Lv低下時即時解除（Q5972・Q5973・Q5974・Q28703）
 // - familyGrant alsoOutsideField:true（cardFamilies / cardHasFamily で場の外の系統を参照）
 import { assert, createGame, createInstance, getCard, handleAction, resolveAction, runTurnStart } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { refreshLevelAsOverrides } from "../../server/src/logic/state/continuous"
 import { settleRuleProcessing } from "../../server/src/logic/ruleProcessing"
@@ -45,13 +46,13 @@ function game(name: string): GameState {
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 
@@ -146,7 +147,7 @@ console.log("=== 5. BS36-XX02 ② アタックステップ中のスピリット�
     const nx1 = putNexus(s, "p1", NEXUS, 1) // コア1→スピリット化
     const nx0 = putNexus(s, "p1", NEXUS, 0) // コア0→ネクサスのまま
     const brave = createInstance(BRAVE, s.turn, 1)
-    s.players.p1.field.spirits.push(brave)
+    s.players.p1.field[fieldZoneOf(brave.cardId)].push(brave)
 
     // アタックステップへ移行
     const toAtk = handleAction(s, "p1", { type: "nextPhase" })

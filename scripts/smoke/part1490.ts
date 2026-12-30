@@ -8,6 +8,7 @@ import {
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
 import { moveSoulCore } from "../../server/src/logic/soulCore"
@@ -57,7 +58,7 @@ function game(seed: string, interactive = false): GameState {
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = rested
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -242,7 +243,7 @@ console.log("=== 6. N1 動かない: ソウルコアなし・メインステッ�
     enterBattleFlash(s5, "p1", atk5.instanceId)
     const err5 = handleAction(s5, "p2", { type: "summonFromTrash", trashIndex: 0, level: 1, paySoulCoreFromReserve: true })
     assert(err5 === null, `召喚成功: ${err5}`)
-    assert(s5.players.p1.field.spirits.some((x) => x.instanceId === atk5.instanceId), "疲労アルティメットは破壊されない")
+    assert(s5.players.p1.field[fieldZoneOf(atk5.cardId)].some((x) => x.instanceId === atk5.instanceId), "疲労アルティメットは破壊されない")
     assert(s5.players.p1.field.spirits.some((x) => x.instanceId === fresh5.instanceId), "回復スピリットは破壊されない")
 }
 
@@ -254,7 +255,7 @@ console.log("=== 7. その他 u01 カード（ソウルコアありの場面）:
     put(s, "p2", ULT, 1) // BP6000 <= 10000
     const err = handleAction(s, "p1", { type: "summon", handIndex: 0, level: 1, paySoulCoreFromReserve: true })
     assert(err === null, `ホムラウルフ召喚成功: ${err}`)
-    assert(s.players.p2.field.spirits.length === 0, "BP10000以下の相手アルティメットを破壊")
+    assert(s.players.p2.field.ultimates.length === 0, "BP10000以下の相手アルティメットを破壊")
     const braveSummoned = s.players.p1.field.spirits.some((x) => x.cardId === RED_BRAVE)
     assert(braveSummoned, "手札の赤ブレイヴを無償召喚した")
 

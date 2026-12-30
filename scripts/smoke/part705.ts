@@ -1,5 +1,6 @@
 // smoke パート705（fieldEvent の主語の色・系統は付与込みで判定する。docs/design/FILTER_UNIFY.md §6-1 / 2026-10-31 決定）
 import { assert, createGame, createInstance, destroySpirit, getCard, giveTimed, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 
 console.log("=== 前提: カードの機械確認 ===")
@@ -33,7 +34,7 @@ function game(seed: string, turnPlayer: PlayerId): GameState {
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores: number) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

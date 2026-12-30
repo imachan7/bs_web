@@ -1,5 +1,6 @@
 // smoke パート2060（BS46 u09 全12枚：BS46-005・010・020・021・023・024・025・041・044・056・073・076）
 import { assert, createGame, createInstance, enableSoulCore, getCard, handleAction, resolveAction } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { effectiveCost } from "../../shared/cost"
 import { effectiveBp } from "../../shared/rules/bp"
@@ -11,7 +12,7 @@ import { refreshLevelAsOverrides } from "../../server/src/logic/state/continuous
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・BP1000）
 const HIGH_BP = "BS01-X01" // 龍皇ジークフリード（赤・高BP）
 const BLUE_NEXUS = "BS03-116" // 英雄の喪失（青1色・通常ネクサス）
-const RED_NEXUS = "BS01-096" // 燃えさかる戦場（赤1色・通常ネクサス）
+const RED_NEXUS = "BS01-098" // 燃えさかる戦場（赤1色・通常ネクサス）
 const SEIRYU = "BS46-004" // 星の神託者オーレーン（赤・星竜スピリット）
 const APOLLON = "BS44-X07" // 創界神アポローン（赤・オリン）
 const OSIRIS = "BS44-X08" // 創界神オシリス（紫・エジット）
@@ -59,21 +60,21 @@ function game(seed: string, phase: "main" | "attack" = "main"): GameState {
 
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putUlt(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.ultimates.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 1) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
