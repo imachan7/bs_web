@@ -1,4 +1,5 @@
 // 召喚時の誘発の並び（fireSummonSequence）と、効果による手札・トラッシュからの無償召喚
+import { applySummonHandCost } from "./summonHandCost"
 import { createSummoned } from "./summonInstance"
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
@@ -12,13 +13,13 @@ import { suppressionContextFromEffect } from "../../../shared/rules/summonSuppre
 import { recordTimed, refreshLevelAsOverrides } from "./state/continuous"
 import { currentRecordScope, lastMovedCount, recordSummoned, recordSummonedBatch } from "./record"
 import { settleRuleProcessing } from "./ruleProcessing"
-import type { BraveCombineChoice, SummonConditionExhaustChoice, CardData, CardInstance, Color, EffectAction, EffectPay, GameState, KeywordResolvedRecord, PaySource, PlayerId } from "../type"
+import type { BraveCombineChoice, SummonConditionExhaustChoice, CardData, CardInstance, Color, EffectAction, EffectPay, GameState, KeywordResolvedRecord, PaySource, PlayerId, SummonExtraCostAnswer } from "../type"
 import { askBraveCombineChoice, braveChoiceHostId } from "./braveCombineChoice"
 import { findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "./GameState"
 import { attachBrave } from "./brave"
 import { applyFollowBraveOnKeywordSummon } from "./actions/braveActions"
 import { askSummonConditionExhaustChoice, paySummonConditionIgnoreByExhaust, summonConditionExhaustChosenId, summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
-import { applyAutoSummonExtraExclude, applySummonExtraExclude, askSummonExtraExcludeChoice } from "./summonCostRules"
+import { applyAutoSummonExtraExclude, askSummonExtraCosts, paySummonExtraCosts } from "./summonCostRules"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, type EffectUltimateSummonTollChoice } from "./effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "./lifeToll"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
@@ -755,6 +756,7 @@ export function summonFreeFromHandIndex(
         ultimateTollChoice?: EffectUltimateSummonTollChoice // N7：効果によるアルティメット召喚の追加コストでデッキ下に戻すアルティメットの選択進行（BS39-045）
         lifeTollChoice?: "asked" | "paid" // globalConstraint "lifeToll"（gate:"summon"：SD40-001）の確認進行
         extraExcludeTrashIndices?: number[] // kind:"summonExtraExclude"（CB06-041）：トラッシュからゲームから除外するカード（選択進行中も含む）
+        handCostIndices?: number[] // summonHandCost.ts：手札から払うカード（選択進行中も含む）
         placeCores?: number // 置くコアの選択待ちで選ばれた数（summonCores.ts）
         placeSoulCore?: true // フィールドの[ソウルコア]を置くコアに充てた（effectCostPay の soulCoreToMaintain）
         paidWithSoulCore?: true // 置くコアの待ちでコストに[ソウルコア]を使った（#1489。costPaid のときは paySources が来ないため）
@@ -836,14 +838,14 @@ export function summonFreeFromHandIndex(
         ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
         ...(opts?.lifeTollChoice !== undefined ? { lifeTollChoice: opts.lifeTollChoice } : {}),
         ...(opts?.extraExcludeTrashIndices !== undefined ? { extraExcludeTrashIndices: opts.extraExcludeTrashIndices } : {}),
+        ...(opts?.handCostIndices !== undefined ? { handCostIndices: opts.handCostIndices } : {}),
         ...(opts?.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: opts.keywordResolvedRecord } : {}),
         ...(opts?.presentedSummonGrants !== undefined && opts.presentedSummonGrants.length > 0 ? { presentedSummonGrants: opts.presentedSummonGrants } : {}),
     }
     // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：ライフのコアをボイドに置くか確認
     if (askEffectSummonLifeTollChoice(state, owner, card, zone, (lifeTollChoice) => ({ ...resumeBase, lifeTollChoice }), null, opts?.lifeTollChoice) !== "proceed") return
-    const exHand = askSummonExtraExcludeChoice(state, owner, card, (picked) => ({ ...resumeBase, extraExcludeTrashIndices: picked, askingExtraExclude: true as const }), null, opts?.extraExcludeTrashIndices)
-    if (exHand.status === "asked") return
-    const extraExcludeHandIndices = exHand.indices
+    const extraCost = askSummonExtraCosts(state, owner, card, opts ?? {}, (answer) => ({ ...resumeBase, ...answer }))
+    if (extraCost === "asked") return
     // 召喚条件を疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる
     // （SD36-005。維持コア・コストの判定より前に聞く）
     if (opts?.ignoreSummonCondition !== true && opts?.conditionExhaustChoice === undefined) {
@@ -903,7 +905,7 @@ export function summonFreeFromHandIndex(
             ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
             ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
             ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
-            ...(extraExcludeHandIndices.length > 0 ? { extraExcludeTrashIndices: extraExcludeHandIndices } : {}),
+            ...extraCost,
             payCost: true as const,
             ...(opts?.effectPay !== undefined ? { effectPay: opts.effectPay } : {}),
             ...(opts?.takeover !== undefined ? { takeover: opts.takeover } : {}),
@@ -977,7 +979,7 @@ export function summonFreeFromHandIndex(
         ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
         ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
         ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
-        ...(extraExcludeHandIndices.length > 0 ? { extraExcludeTrashIndices: extraExcludeHandIndices } : {}),
+        ...extraCost,
         ...(isPaid ? { payCost: true as const, costPaid: true as const } : {}),
         ...(opts?.effectPay !== undefined ? { effectPay: opts.effectPay } : {}),
         ...(opts?.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
@@ -1002,7 +1004,7 @@ export function summonFreeFromHandIndex(
     const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { fromHand: zone === "hand", ...(zone === "tegamoto" || zone === "tegamotoFaceDown" ? { origin: zone } : {}), forceFullReduction: opts?.fullReduction === true, ...(opts?.costOverride !== undefined ? { costOverride: opts.costOverride } : {}), effectSummon: true, millDeckCount }))
     zoneCards.splice(handIndex, 1)
     if (zone === "hand") queueHandReduced(state, owner, 1)
-    applySummonExtraExclude(state, owner, card, extraExcludeHandIndices)
+    paySummonExtraCosts(state, owner, card, extraCost, zone === "hand" ? { hand: handIndex } : {})
     if (voidToll > 0) payVoidToll(state, owner, card, suppCtx)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る。
     // 支払い元が維持コア割れしたらそこで消滅する）。無償のときは余分をここで払う
@@ -1155,7 +1157,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; effectPay?: Exclude<EffectPay, "free">; grandwalkerPaySourceId?: string; costOverride?: number; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; skipOracle?: true; effectSourceColors?: readonly Color[]; destroyAtBattleEnd?: true; atEndStep?: EffectAction; lv1CostZeroThisTurn?: true; sourceCardId?: string; summonedBy?: string; exhausted?: true; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; lifeTollChoice?: "asked" | "paid"; extraExcludeTrashIndices?: number[]; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number; byEffectActorPid?: PlayerId; then?: EffectAction; thenTargetInstanceId?: string },
+    opts?: { payCost?: true; effectPay?: Exclude<EffectPay, "free">; grandwalkerPaySourceId?: string; costOverride?: number; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; skipOracle?: true; effectSourceColors?: readonly Color[]; destroyAtBattleEnd?: true; atEndStep?: EffectAction; lv1CostZeroThisTurn?: true; sourceCardId?: string; summonedBy?: string; exhausted?: true; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; lifeTollChoice?: "asked" | "paid"; extraExcludeTrashIndices?: number[]; handCostIndices?: number[]; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number; byEffectActorPid?: PlayerId; then?: EffectAction; thenTargetInstanceId?: string },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -1212,14 +1214,14 @@ export function summonFreeFromTrashIndex(
         ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
         ...(opts?.lifeTollChoice !== undefined ? { lifeTollChoice: opts.lifeTollChoice } : {}),
         ...(opts?.extraExcludeTrashIndices !== undefined ? { extraExcludeTrashIndices: opts.extraExcludeTrashIndices } : {}),
+        ...(opts?.handCostIndices !== undefined ? { handCostIndices: opts.handCostIndices } : {}),
         ...(opts?.then !== undefined ? { then: opts.then } : {}),
         ...(opts?.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
     }
     // globalConstraint "lifeToll"（gate:"summon"：SD40-001）：ライフのコアをボイドに置くか確認
     if (askEffectSummonLifeTollChoice(state, owner, card, "trash", (lifeTollChoice) => ({ ...resumeBase, lifeTollChoice }), null, opts?.lifeTollChoice) !== "proceed") return
-    const exTrash = askSummonExtraExcludeChoice(state, owner, card, (picked) => ({ ...resumeBase, extraExcludeTrashIndices: picked, askingExtraExclude: true as const }), null, opts?.extraExcludeTrashIndices, [trashIndex])
-    if (exTrash.status === "asked") return
-    const extraExcludeTrashIndices = exTrash.indices
+    const extraCost = askSummonExtraCosts(state, owner, card, opts ?? {}, (answer) => ({ ...resumeBase, ...answer }), null, [trashIndex])
+    if (extraCost === "asked") return
     // 召喚条件を疲労で無視できる発生源が2つ以上あるときはどれを疲労させるか選ばせる（手札版と同じ）
     if (opts?.ignoreSummonCondition !== true && opts?.conditionExhaustChoice === undefined) {
         const asked = askSummonConditionExhaustChoice(state, owner, card, "trash", { ...resumeBase, conditionExhaustChoice: "asked" }, null)
@@ -1365,7 +1367,7 @@ export function summonFreeFromTrashIndex(
         ...(opts?.braveChoice !== undefined ? { braveChoice: opts.braveChoice } : {}),
         ...(opts?.conditionExhaustChoice !== undefined ? { conditionExhaustChoice: opts.conditionExhaustChoice } : {}),
         ...(opts?.ultimateTollChoice !== undefined ? { ultimateTollChoice: opts.ultimateTollChoice } : {}),
-        ...(extraExcludeTrashIndices.length > 0 ? { extraExcludeTrashIndices } : {}),
+        ...extraCost,
         ...(opts?.skipOnSummon ? { skipOnSummon: true as const } : {}),
         ...(opts?.skipOracle ? { skipOracle: true as const } : {}),
         ...(opts?.effectSourceColors !== undefined ? { effectSourceColors: [...opts.effectSourceColors] } : {}),
@@ -1398,7 +1400,7 @@ export function summonFreeFromTrashIndex(
     const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { viaSoryo: opts?.summonedBy === "soryo", fromHand: false, forceFullReduction: opts?.fullReduction === true, origin: "trash", effectSummon: true, millDeckCount }))
     if (!paySummonBurstDiscardToll(state, owner, card, "trash", suppCtxTrash)) return
     if (takeFromTrash(state, owner, trashIndex, { effectOf: opts?.byEffectActorPid ?? owner }) === null) return
-    if (extraExcludeTrashIndices.length > 0) applySummonExtraExclude(state, owner, card, extraExcludeTrashIndices.map((i) => (i > trashIndex ? i - 1 : i)))
+    paySummonExtraCosts(state, owner, card, extraCost, { trash: trashIndex })
     if (gwPaySource !== undefined && typeof effectPay === "object" && "fromGrandwalker" in effectPay) {
         gwPaySource.cores -= effectPay.fromGrandwalker.count
         log(state, `${player.name}は${getCard(gwPaySource.cardId).name}のコア${effectPay.fromGrandwalker.count}個をボイドに置いた。`)
@@ -1626,8 +1628,8 @@ export function summonFreeFromKourinOrigin(
     sourceName: string,
     hostInstanceId: string,
     cardId: string,
-    progress: { braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; pay?: EffectPay; skipOnSummon?: true; exhausted?: boolean; originIndex?: number; effectSourceColors: readonly Color[] },
-    makeResume: (progress: { braveChoice?: BraveCombineChoice; costPaid?: true }) => EffectAction,
+    progress: { extraCost?: SummonExtraCostAnswer; braveChoice?: BraveCombineChoice; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; pay?: EffectPay; skipOnSummon?: true; exhausted?: boolean; originIndex?: number; effectSourceColors: readonly Color[] },
+    makeResume: (progress: { braveChoice?: BraveCombineChoice; costPaid?: true; extraCost?: SummonExtraCostAnswer }) => EffectAction,
     deferTriggers?: { onSummoned: (inst: CardInstance) => void },
 ): "done" | "pending" | "failed" {
     const player = state.players[owner]
@@ -1656,7 +1658,16 @@ export function summonFreeFromKourinOrigin(
     const fullCost = isPaid ? resolveEffectPay(state, owner, card, effectPay, { fromHand: false, effectSummon: true, effectSourceColors: srcColors, summonSuppression: suppCtxKourin }).cost : 0
     const cost = progress.costPaid ? 0 : fullCost
     const voidToll = isPaid ? summonVoidToll(state, card, owner, suppCtxKourin) : 0
-    const resume = makeResume({ ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}), ...(isPaid ? { costPaid: true as const } : {}) })
+    // extraCost を渡さない呼び出し元は答えを運べないので自動で払う
+    let extraCost: SummonExtraCostAnswer | undefined
+    if (progress.extraCost !== undefined) {
+        const answered = askSummonExtraCosts(state, owner, card, progress.extraCost, (a) =>
+            makeResume({ ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}), ...(progress.costPaid ? { costPaid: true as const } : {}), extraCost: a }),
+            null, fromTrashAfterDeplete ? [player.trashCards.lastIndexOf(cardId)] : undefined)
+        if (answered === "asked") return "pending"
+        extraCost = answered
+    }
+    const resume = makeResume({ ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}), ...(isPaid ? { costPaid: true as const } : {}), ...(extraCost !== undefined ? { extraCost } : {}) })
     if (isPaid && !progress.costPaid && progress.placeCores === undefined && state.interactiveTargets) {
         if (!voidTollPayable(state, owner, voidToll)) {
             log(state, `${sourceName}：コアが足りず${card.name}を召喚できなかった。`)
@@ -1688,6 +1699,7 @@ export function summonFreeFromKourinOrigin(
         return "failed"
     }
     // 下から抜けてから場へ出す
+    const removedTrashIndex = fromHost ? undefined : player.trashCards.lastIndexOf(cardId)
     if (fromHost) {
         const origins = host.kourinOrigins!
         const idx = progress.originIndex !== undefined && origins[progress.originIndex] === cardId ? progress.originIndex : origins.indexOf(cardId)
@@ -1697,7 +1709,12 @@ export function summonFreeFromKourinOrigin(
         // 召喚はトラッシュへ移る前から始まっているので、トラッシュで効果を受けない保護は掛からない
         takeFromTrash(state, owner, player.trashCards.lastIndexOf(cardId), "rule")
     }
-    applyAutoSummonExtraExclude(state, owner, card)
+    if (extraCost !== undefined) {
+        paySummonExtraCosts(state, owner, card, extraCost, removedTrashIndex !== undefined ? { trash: removedTrashIndex } : {})
+    } else {
+        applyAutoSummonExtraExclude(state, owner, card)
+        applySummonHandCost(state, owner, card)
+    }
     refreshLevelAsOverrides(state)
     if (voidToll > 0) payVoidToll(state, owner, card, suppCtxKourin)
     let placedFromField = 0

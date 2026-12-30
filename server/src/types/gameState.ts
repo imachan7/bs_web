@@ -105,11 +105,13 @@ export interface GameState {
     // （fieldEvent.sourceColorFilter）。ドローステップのドローやコアステップのコア置きのような
     // **効果によらない**動きでは undefined のままなので、それだけで「効果によるものか」を区別できる。
     // 詳細は docs/design/EFFECT_SOURCE_CONTEXT.md
-    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string; deferOpponentBursts?: true; denyBurstEffect?: PlayerId | "both" } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
+    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; alreadyActivated?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string; deferOpponentBursts?: true; denyBurstEffect?: PlayerId | "both" } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
     // 直近の coresGainedFromVoid で増えたコアの置き場所（voidGainedCores が読む）。同じ効果で両陣営に増えたときは後のもの
     lastCoresGained?: { gainerPid: PlayerId; places: { where: "reserve" | "life" | "instance"; instanceId?: string; n: number }[] }
     // 選択待ち・再開フレームから再開した直後の解決だけが読む。バースト効果の文脈を resolveAction に戻すための橋
     resumeBurst?: { pid: PlayerId; cardId: string }
+    // 解決中の効果がすでに発揮しているもの（予約）である印。resumeBurst と同じ橋で、最初の resolveAction が引き継いで消す
+    resumeAlreadyActivated?: true
     // 中断した効果の effectId。再開した最初の resolveAction が引き継ぐ（resumeBurst と同じ橋。引き継いだら消す）
     resumeEffectId?: string
     // 次に解決（または確認）する効果の、カードの効果の番号（EffectDef.id）。効果の入口と再開が立て、resolveAction か suspend が読んで消す。画面の「何の効果か」にだけ使う

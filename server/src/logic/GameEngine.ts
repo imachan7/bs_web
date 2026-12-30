@@ -11,6 +11,7 @@ import { battleRoleOf, clearAttacker, promoteToAttacker, setBattler } from "./ba
 import { validateAwaken } from "./keywords/awaken"
 import { runOpenedExtraToHand } from "./keywords/openedExtraToHand"
 import { coreRemovalCapacity } from "./coreGate"
+import { putSummonExtraCost } from "./summonHandCost"
 import { createSummoned } from "./summonInstance"
 import { millForSummonCost } from "./summonMillCost"
 import type { SummonMode } from "../../../shared/rules/summonModes"
@@ -29,7 +30,7 @@ import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
-import { applySummonExtraExclude, consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, noteSummonExtraDiscard, summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
+import { applySummonExtraExclude, consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
 import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
 import { doSetNexus } from "./setNexus"
@@ -880,17 +881,11 @@ export function doSummon(
         else player.tegamoto.splice(tegamotoSource.index, 1)
         tegamotoSource.taken = true
     }
-    if (extraIds.length > 0) {
-        noteSummonExtraDiscard(card)
-        for (const id of extraIds) {
-            const at = player.hand.indexOf(id)
-            if (at !== -1) player.hand.splice(at, 1)
-            player.trashCards.push(id)
-        }
-        log(state, `${player.name}は召喚の追加コストとして手札の${extraIds.map((id) => getCard(id).name).join("、")}を破棄した。`)
-        // 効果文に書かれた「召喚するとき、手札を破棄する」は効果による破棄（「〜を破棄することで」と同じ。#2196）
-        notifyCardsPutToTrashByEffect(state, pid, extraIds.map((cardId) => ({ cardId, from: "hand" as const })))
+    for (const id of extraIds) {
+        const at = player.hand.indexOf(id)
+        if (at !== -1) player.hand.splice(at, 1)
     }
+    putSummonExtraCost(state, pid, card, extraIds)
     applySummonExtraExclude(state, pid, card, excludeIndices)
     if (discardPaid > 0) {
         for (const id of discardIds) {

@@ -7,6 +7,7 @@ import { emitEvent, flushBounces, isResisted, markBounce, refreshLevelAsOverride
 import { getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { markNexusBounce } from "../returnMoveOrder"
 import { redirectedTargetId, settleTargets } from "../designation"
+import { discardHandAndTegamotoAll } from "./drawDiscard"
 import { askRedirectOrKagemusha, kourinOriginRedirectCandidates } from "../kagemusha"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
@@ -53,15 +54,18 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     const player = state.players[targetPid]
     const attempt = attemptOf(ctx, "bounce", "area")
 
-    const useHand = action.zones.includes("hand")
-    const useTegamoto = action.zones.includes("tegamoto")
-    const useField = action.zones.includes("field")
-    const useGrandwalker = action.zones.includes("grandwalker")
+    const zones: readonly ("hand" | "tegamoto" | "field" | "grandwalker")[] = action.zones
+    const useHand = zones.includes("hand")
+    const useTegamoto = zones.includes("tegamoto")
+    const useField = zones.includes("field")
+    const useGrandwalker = zones.includes("grandwalker")
 
     // Q7048：「自分の手札は相手の効果を受けない」なら手札は指定もできず戻りもしない
     const handImmune = useHand && targetPid !== owner && handImmuneFor(state, targetPid, srcType)
     const selectableHandIndices = useHand && !handImmune ? player.hand.map((_, i) => i) : []
-    const selectableTegamotoIndices = useTegamoto ? player.tegamoto.map((_, i) => i) : []
+    // 番号は表向き→裏向きの通し番号。デッキの下に戻す方は表向きの手元だけ
+    const tegamotoPool = action.to === "trash" ? [...player.tegamoto, ...player.tegamotoFaceDown] : player.tegamoto
+    const selectableTegamotoIndices = useTegamoto ? tegamotoPool.map((_, i) => i) : []
     const { battlerList, nexusList, combinedBraveList } = useField
         ? fieldSelectableCards(state, targetPid, attempt)
         : { battlerList: [], nexusList: [], combinedBraveList: [] }
@@ -161,6 +165,11 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                 left--
             }
         }
+    }
+
+    if (action.to === "trash") {
+        discardHandAndTegamotoAll(ctx, targetPid, { hand: keptHandIndices, tegamoto: keptTegamotoIndices })
+        return
     }
 
     // Step 2: フィールドの【煌空蝉】・【影武者】による対象の付け替え（Q7042・Q7049）

@@ -202,6 +202,7 @@ export type EffectDefCost =
           levels: null
           count: number
           cardType?: CardType
+          dest?: "exclude" // 「ゲームから除外しなければ」。破棄ではないので、手札が破棄されたときの誘発は起きない
       }
     | {
           id: string
