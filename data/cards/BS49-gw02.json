@@ -614,6 +614,7 @@
                           },
                           "count": 2,
                           "to": "void",
+                          "kaihouVoid": "tenkaihou",
                           "share": "spread"
                         },
                         {

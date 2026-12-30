@@ -293,17 +293,12 @@ export function countTrashColorSymbols(board: Board, pid: PlayerId, color: Color
     return count
 }
 
-// 【闇奥義・地獄】ほか（BS42-X03-3・Q6804〜Q6810）：指定した自分の領域（field / tegamoto / trash）の
-// カードが指定色のみ（無色扱いは阻害せず枚数にも数えない・合体ブレイヴは個別に数え、煌臨元とセット中バーストは数えない）で
-// 合計 atLeast 枚以上あるか
-export function ownCardsOnlyColor(
-    board: Board,
-    pid: PlayerId,
-    spec: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number },
-): boolean {
+// 指定した自分の領域（field / tegamoto / trash）のカードについて、1枚ごとの色の一覧を返す。
+// ownCardsOnlyColor と ownCardsWithColorCount がこの集め方を共有する（合体ブレイヴは個別に数え、煌臨元とセット中バーストは数えない）
+export function ownZoneCardColors(board: Board, pid: PlayerId, zones: ("field" | "tegamoto" | "trash")[]): Color[][] {
     const p = board.players[pid]
-    let count = 0
-    for (const zone of spec.zones) {
+    const out: Color[][] = []
+    for (const zone of zones) {
         if (zone === "field") {
             const fieldCards = [
                 ...p.field.spirits,
@@ -312,29 +307,36 @@ export function ownCardsOnlyColor(
                 ...p.field.combinedBraves,
                 ...p.field.magics,
             ]
-            for (const inst of fieldCards) {
-                const colors = instColors(inst)
-                if (colors.length === 0) continue
-                if (colors.some((c) => c !== spec.color)) return false
-                count++
-            }
+            for (const inst of fieldCards) out.push(instColors(inst))
         } else if (zone === "tegamoto") {
-            for (const cardId of p.tegamoto) {
-                const colors = card(cardId).colors
-                if (colors.length === 0) continue
-                if (colors.some((c) => c !== spec.color)) return false
-                count++
-            }
+            for (const cardId of p.tegamoto) out.push(card(cardId).colors)
         } else {
-            for (const cardId of p.trashCards) {
-                const colors = card(cardId).colors
-                if (colors.length === 0) continue
-                if (colors.some((c) => c !== spec.color)) return false
-                count++
-            }
+            for (const cardId of p.trashCards) out.push(card(cardId).colors)
         }
     }
+    return out
+}
+
+// 【闇奥義・地獄】ほか（BS42-X03-3・Q6804〜Q6810）：指定した自分の領域（field / tegamoto / trash）の
+// カードが指定色のみ（無色扱いは阻害せず枚数にも数えない・合体ブレイヴは個別に数え、煌臨元とセット中バーストは数えない）で
+// 合計 atLeast 枚以上あるか
+export function ownCardsOnlyColor(
+    board: Board,
+    pid: PlayerId,
+    spec: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number },
+): boolean {
+    let count = 0
+    for (const colors of ownZoneCardColors(board, pid, spec.zones)) {
+        if (colors.length === 0) continue
+        if (colors.some((c) => c !== spec.color)) return false
+        count++
+    }
     return count >= spec.atLeast
+}
+
+// 自分の指定領域のカードのうち、指定色を1色でも含む枚数（赤を含む多色も数える。Q7985）。数え方の範囲は ownCardsOnlyColor と同じ
+export function ownCardsWithColorCount(board: Board, pid: PlayerId, spec: { zones: ("field" | "tegamoto" | "trash")[]; color: Color }): number {
+    return ownZoneCardColors(board, pid, spec.zones).filter((colors) => colors.includes(spec.color)).length
 }
 
 // 画面用：シンボル1つずつを「数えられる色の集合」で返す。「◯色としても扱う」を持つ個体のシンボルは
