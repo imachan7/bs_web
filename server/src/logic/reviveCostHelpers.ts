@@ -30,6 +30,8 @@ import { zoneCardCostAs } from "../../../shared/cost"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { matchesPick } from "./actions/revealAction"
 import { doKourinByMode } from "./keywords/kourin"
+import { canPayEffectFlashTax, chargeEffectFlashUse } from "./flashUseTax"
+import type { ActionHandler } from "./actions/types"
 
 type ReviveDef = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
@@ -493,6 +495,7 @@ export function payOwnLifeOneToSelf(state: GameState, ownerPid: PlayerId, inst: 
 export function kourinStackCandidates(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: ReviveDef): number[] {
     const mode = effect.cost?.kourinStack
     if (!mode) return []
+    if (!canPayEffectFlashTax(state, ownerPid)) return []
     return state.players[ownerPid].hand.flatMap((id, i) => {
         if (mode.pick && !matchesPick(id, mode.pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid)) {
             return []
@@ -506,10 +509,27 @@ export function kourinStackCandidates(state: GameState, ownerPid: PlayerId, inst
 // cost.kourinStack の重ねる手順。待機（破壊・戻し）を解いて同じ状態で残ったあとに、
 // 通常の《煌臨》と同じ手順（doKourinByMode）で重ねる。『煌臨時』も「《煌臨》したとき」も通常どおり起きる（BS40-052-2）
 export function applyKourinStack(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: ReviveDef, cardId: string): void {
-    if (!effect.cost?.kourinStack) return
-    const result = doKourinByMode(state, ownerPid, cardId, inst.instanceId, effect.cost.kourinStack, () => {})
+    const mode = effect.cost?.kourinStack
+    if (!mode) return
+    const tax = chargeEffectFlashUse(state, ownerPid, {
+        paid: false,
+        again: { type: "kourinStackFlashInternal", pid: ownerPid, instanceId: inst.instanceId, cardId, mode, flashTaxPaid: true },
+        selfInstanceId: inst.instanceId,
+    })
+    if (tax !== "go") return
+    const result = doKourinByMode(state, ownerPid, cardId, inst.instanceId, mode, () => {})
     if (result === "failed") {
         log(state, `${getCard(cardId).name}は《煌臨》できなくなったため、重ねなかった。`)
+    }
+}
+
+export const kourinStackFlashInternalHandler: ActionHandler<"kourinStackFlashInternal"> = (ctx, action) => {
+    const { state } = ctx
+    const inst = fieldInstanceAnyZone(state.players[action.pid], action.instanceId)
+    if (!inst) return
+    const result = doKourinByMode(state, action.pid, action.cardId, inst.instanceId, action.mode, () => {})
+    if (result === "failed") {
+        log(state, `${getCard(action.cardId).name}は《煌臨》できなくなったため、重ねなかった。`)
     }
 }
 
