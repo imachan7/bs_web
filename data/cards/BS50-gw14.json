@@ -47,6 +47,7 @@
                     "cardName": "創界神ヘラ"
                 },
                 "alsoOracle": true,
+                "alsoFromRevealed": true,
                 "alsoFromHandDiscard": true,
                 "optional": true,
                 "then": "returnThisToHand",
@@ -145,6 +146,7 @@
                     "cardName": "創界神ヘファイストス"
                 },
                 "alsoOracle": true,
+                "alsoFromRevealed": true,
                 "optional": true,
                 "then": "returnThisToHand",
                 "thenIfAddedFromTrash": {
@@ -187,7 +189,7 @@
                                 },
                                 "to": "void",
                                 "count": 2,
-                                "share": "one"
+                                "share": "spread"
                             },
                             "then": {
                                 "type": "timedEffect",
