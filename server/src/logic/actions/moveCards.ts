@@ -126,6 +126,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
+            ...(action.presentedSummonGrants !== undefined && action.presentedSummonGrants.length > 0 ? { presentedSummonGrants: action.presentedSummonGrants } : {}),
         })
         return zone.length < before || state.pendingChoice !== null
     }
@@ -409,6 +410,11 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     )
     if ((action.count !== "all" && action.count !== undefined && action.count <= 0) || choosable.length === 0) {
         end()
+        return
+    }
+    // F0911-27：【超進化】で提示した1枚だけを召喚する（手札に同名カードが2枚あっても選び直さない）
+    if (isSummonMove(action) && action.presentedSingleCard === true) {
+        deliverAskingHost(choosable[0]!)
         return
     }
     // 支払いがあるときと「N枚まで」「〜できる」(optional)は候補1枚でも聞く（やめる・支払い元を選ぶ機会がここにしか無い）

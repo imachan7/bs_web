@@ -106,6 +106,7 @@ export type EffectDefTrigger =
           heading?: "attack" | "block" | "attackOrBlock" // 印刷された見出し（『このスピリットのアタック時』等）。結果連動型（onBattleWin 等）にだけ書く。onAttack／onBlock は trigger から導く（shared/rules/effectHeading.ts。#505）
           fromHandOnly?: true // trigger:"onDeploy" 限定。手札から配置されたときのみ
           burstSummonOnly?: true // バースト効果の解決中の召喚のみ（バーストで自身を召喚した場合を含む）
+          alsoOnSwapFrom?: ("hand" | "trash")[] // trigger:"onSummon" 限定。このスピリットが指定の置き場（手札/トラッシュ）から入れ替わって場に出たときにも、同じ効果を派生効果として発揮する（F1012-10・CB10-025・CB10-031）。召喚ではないので召喚反応・召喚制限・召喚時封じには掛からない
           turn?: "own" | "opponent" // 発生源の持ち主基準
           condition?:
               | { opponentNexusColorsAtLeast: number } // 色数は重複除く
@@ -212,6 +213,7 @@ export type EffectDefTrigger =
           thenPay?: "main" | "flash" // 同カードの kind:"magic" で timing 一致のエントリを追加で発揮できる（任意）
           allowFromHand?: { cond: { ownTrashHas: CardPick }; oncePerTurnByName: true } // 条件を満たす間、手札にあるこのバーストを同名ターン1回で発動できる（BS45-055・Q7377・Q7381）
           allowFromTegamotoFaceDown?: { oncePerTurnByName: true } // 手元にある裏向きのこのカードがバースト条件を満たしたとき、同名ターン1回で発動できる（BS49-023・Q7784〜Q7787）
+          allowFromTrash?: { oncePerGameByName: true } // トラッシュにあるこのカードがバースト条件を満たしたとき、ゲーム中に1回（プレイヤー・カード名ごと）発動できる（F1012-11・CB10-029・Q13874〜Q13878）
           colorlessWhenVia?: "kido" // 指定の経路で発動したとき、このバースト効果と thenPay のフラッシュ/メイン効果まで発生源の色を空にする（Q25468）
           alsoDrawIfDestroyedColor?: Color // ownSpiritDestroyed 限定。「さらに」＝同時。destroyedColorFilter と違い action 全体は止めない
           returnSelfToHandAfter?: true // finishBurstActivation の既定の行き先（トラッシュ）を上書きし、「その後」に手札へ戻す
@@ -220,6 +222,7 @@ export type EffectDefTrigger =
           canSetFromTegamoto?: true // 手元にあるこのカードはバーストとしてセットできる（F48-8・BS48-046。shared/rules/setBurst.ts の setBurstDenial が判定）
           activateFromHandAfterOwnBurst?: { onlyColor: Color } // 手札にあるこのカードは、自分の指定色1色のバースト発動後、バースト条件を無視してこのカードのバーストを発動できる（F48-13・BS48-064・Q7734・Q7735）
           ignoreOpponentActivationBan?: true // セットしているこのバーストは相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
+          alsoOnWhileSetImmune?: ("opponentAttacked")[] // 自身の burstSetImmunity が相手の効果に対して有効な間、追加のバースト条件でも発動できる（F1012-12・CB10-030・Q13880）。条件は burstSetImmunity 側にだけ書く
       }
     | {
           id: string
@@ -394,7 +397,8 @@ export type EffectDefTrigger =
           nexusKind?: "grandwalker" // ownNexusDeployed：創界神のみ
           byOpponentSpiritEffectOnly?: true // ownSpiritDestroyed 限定。DestroyContext.sourceType=="spirit" かつ sourcePid が持ち主と異なるとき
           refreshSourceTypeFilter?: CardType[] // anySpiritRefreshed 限定。回復させた効果の発生源種別（配列＝OR）
-          keywordActivatedFilter?: Keyword | Keyword[] // ownKeywordActivated／ownKeywordResolved／beforeKeywordPay 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku／hogeki／shinka／choshinka）と突合する（#1567。配列はOR。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）
+          keywordActivatedFilter?: Keyword | Keyword[] // ownKeywordActivated／ownKeywordResolved／beforeKeywordPay／ownKeywordPresented 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku／hogeki／shinka／choshinka）と突合する（#1567。配列はOR。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）
+          presentedName?: string // ownKeywordPresented 限定。提示したカードのカード名が完全一致（「含む」ではない。［2］等の同名表記も同一扱い。F0911-27）
           summonedOnly?: true // ownKeywordResolved 限定。その解決でスピリットが召喚されたときだけ（BS36-X05「【増食】でスピリットを召喚したとき」。#1567）
           lifeNotReduced?: true // ownKeywordResolved 限定。その解決で相手のライフが減らなかったときだけ（BS37-X01「自分の【砲撃】で相手のライフが減らなかったとき」）
           rensaColor?: Color // ownKeywordActivated + keywordActivatedFilter:"rensa" 限定。【連鎖】の[色]の節が発揮したときだけ

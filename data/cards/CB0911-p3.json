@@ -1,0 +1,529 @@
+[
+  {
+    "cardId": "CB11-002",
+    "name": "バードラモン ［2］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "成熟期",
+      "空牙",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【超進化：赤】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ赤のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2\nこのスピリットの【超進化】で召喚されるカード名：「ガルダモン」に、このターンの間、“『自分のアタックステップ』このスピリットは相手によって破壊されない”を与える。",
+    "effects": [
+      {
+        "id": "CB11-002-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "summonedBy": "choshinka",
+            "pick": {
+              "cardType": "spirit",
+              "color": "red",
+              "family": "完全体"
+            }
+          }
+        }
+      },
+      {
+        "id": "CB11-002-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordPresented",
+        "keywordActivatedFilter": "choshinka",
+        "selfOnly": true,
+        "presentedName": "ガルダモン",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "reserveSummonTimedEffect",
+          "duration": "turn",
+          "endsOnCardSwap": true,
+          "whileCondition": {
+            "phaseTurn": {
+              "phase": "attack",
+              "turn": "own"
+            }
+          },
+          "content": [
+            {
+              "type": "effectIndestructible",
+              "by": "opponent"
+            },
+            {
+              "type": "noBpCompareDestroy"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB11-003",
+    "name": "グレイモン ［3］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "成熟期",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【超進化：赤/紫】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ赤/紫のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2･Lv3『自分のアタックステップ』\nこのスピリットの【超進化】でカード名：「メタルグレイモン」を召喚するとき、自分のトラッシュにある系統：「成長期」/「究極体」を持つ赤/紫のカード3枚までを手札に戻す。",
+    "effects": [
+      {
+        "id": "CB11-003-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "summonedBy": "choshinka",
+            "pick": {
+              "cardType": "spirit",
+              "color": [
+                "red",
+                "purple"
+              ],
+              "family": "完全体"
+            }
+          }
+        }
+      },
+      {
+        "id": "CB11-003-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordPresented",
+        "keywordActivatedFilter": "choshinka",
+        "selfOnly": true,
+        "presentedName": "メタルグレイモン",
+        "phase": "attack",
+        "turn": "own",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 3,
+          "upTo": true,
+          "pick": {
+            "color": [
+              "red",
+              "purple"
+            ],
+            "family": [
+              "成長期",
+              "究極体"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB11-006",
+    "name": "ガルルモン ［3］",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "成熟期",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【超進化：赤/紫】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ赤/紫のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『自分のアタックステップ』\nこのスピリットの【超進化】でカード名：「ワーガルルモン」を召喚するとき、このスピリットの色を無色として扱い、相手のスピリットのコア3個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB11-006-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "summonedBy": "choshinka",
+            "pick": {
+              "cardType": "spirit",
+              "color": [
+                "red",
+                "purple"
+              ],
+              "family": "完全体"
+            }
+          }
+        }
+      },
+      {
+        "id": "CB11-006-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordPresented",
+        "keywordActivatedFilter": "choshinka",
+        "selfOnly": true,
+        "selfMode": "source",
+        "presentedName": "ワーガルルモン",
+        "phase": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "colorless"
+                }
+              ]
+            },
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 3
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB11-010",
+    "name": "トゲモン ［2］",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "成熟期",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【超進化：緑】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ緑のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『自分のアタックステップ』\nこのスピリットの【超進化】でカード名：「リリモン」を召喚するとき、このターンの間、疲労状態の相手のスピリットすべての効果は発揮されない。",
+    "effects": [
+      {
+        "id": "CB11-010-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "summonedBy": "choshinka",
+            "pick": {
+              "cardType": "spirit",
+              "color": "green",
+              "family": "完全体"
+            }
+          }
+        }
+      },
+      {
+        "id": "CB11-010-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordPresented",
+        "keywordActivatedFilter": "choshinka",
+        "selfOnly": true,
+        "presentedName": "リリモン",
+        "phase": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "all": true,
+          "filter": {
+            "rested": true
+          },
+          "content": [
+            {
+              "type": "effectsDisabled"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB11-013",
+    "name": "イッカクモン ［2］",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "成熟期",
+      "戦獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【超進化：青】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ青のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2『自分のアタックステップ』\nこのスピリットの【超進化】でカード名：「ズドモン」を召喚するとき、このターンの間、系統：「完全体」/「究極体」を持つ自分の青のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "CB11-013-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "choshinka",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "summonedBy": "choshinka",
+            "pick": {
+              "cardType": "spirit",
+              "color": "blue",
+              "family": "完全体"
+            }
+          }
+        }
+      },
+      {
+        "id": "CB11-013-e2",
+        "kind": "fieldEvent",
+        "event": "ownKeywordPresented",
+        "keywordActivatedFilter": "choshinka",
+        "selfOnly": true,
+        "presentedName": "ズドモン",
+        "phase": "attack",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "all": true,
+          "filter": {
+            "color": "blue",
+            "family": [
+              "完全体",
+              "究極体"
+            ]
+          },
+          "content": [
+            {
+              "type": "level",
+              "max": true
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

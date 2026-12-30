@@ -132,7 +132,7 @@ function applyHandSwapOnEvent(
     noteCoverage(effect, "handSwapOnEvent")
 
     player.hand.splice(handIndex, 1)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, effect.posture, "hand")
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, effect.posture, "hand", "hand")
     recordTurnLimitUse(state, pid, effect.turnLimit)
 
     const postureText = effect.posture === "refreshed" ? "回復状態で" : ""

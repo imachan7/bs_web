@@ -56,8 +56,11 @@ export type AuraCounter =
     | { ownNexusColor: Color } // 自分フィールドの指定色ネクサス数（EffectCounterの同名軸と同じ判定）
     | { ownKeyword: Keyword | Keyword[] } // 自分フィールドで指定キーワードを持つスピリット数（EffectCounterの同名軸と同じ判定）
     | { ownFieldMagics: CardPick } // 自分フィールドに残っているマジック（field.magics）で pick に合う枚数（EffectCounter の同名軸と同じ判定。BSC23-048-2・F48-11 BS48-093）
+    | { ownFieldName: string } // 自分のフィールドにある指定カード名（完全一致）の枚数（種別を問わず・fieldCountAsName 込み。EffectCounter と共有判定 countOwnFieldByName。F0911-12・CB09-042/043）
     | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（EffectCounterの同名軸と同じ判定。BS37-065）
     | { ownTrashCards: CardPick; per?: number } // 自分のトラッシュで pick に合うカードの枚数（per 指定時は N 枚につき1＝切り捨て。EffectCounter の同名軸と共有判定。BS51-022）
     | { ownDistinctNameSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの異なるカード名数（EffectCounterの同名軸と同じ判定。CB08-049）
     | { ownBraves: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true } } // 自分のブレイヴすべて（スピリット状態＋合体中。EffectCounter の同名軸と共有判定 countOwnBraves。WSB-1）
+    | "selfBraveCount" // 対象（合体中ブレイヴならホスト）に合体しているブレイヴの数（EffectCounter の同名軸と共有判定 countSelfBraves。F0911-16・CB09-068）
+    | { selfBraveCount: { nameContains: string } } // 同上・カード名に nameContains を含むブレイヴの数（countSelfBraves。F0911-16）
     | { enemyCost: { max?: number; min?: number } }
