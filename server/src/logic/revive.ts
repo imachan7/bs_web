@@ -29,7 +29,7 @@ import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import type { LifeCoreDest } from "./lifeCores"
 import { queueReviveConfirm, suspendReviveConfirm, suspendReviveCostOption, suspendReviveCostPick, suspendReviveLifeSoulChoice } from "./revivePrompt"
-import type { CardInstance, CardType, FamilyFilter, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
+import type { CardInstance, CardType, FamilyFilter, DestroyContext, EffectDef, GameState, IfCond, Phase, PlayerId, ResolvedTargetFilter } from "../type"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
@@ -166,6 +166,7 @@ export function finishReviveAfterSummon(
     state: GameState,
     ownerPid: PlayerId,
     action: { targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string; mode?: "destroy" | "bounce" },
+    condMet: (cond: IfCond) => boolean,
 ): void {
     const player = state.players[ownerPid]
     const inst = findBattler(player, action.targetInstanceId) ?? nexusInstances(player).find((n) => n.instanceId === action.targetInstanceId)
@@ -177,6 +178,11 @@ export function finishReviveAfterSummon(
         : undefined
     if (effect && source) markReviveLimitUsed(state, ownerPid, effect, source)
     if (effect) noteCoverage(effect, "reviveOnDestroy")
+    // 何もせず戻る＝待機状態が残り、断ったときと同じく破壊・戻しの確定が元の行き先へ動かす
+    if (effect?.cost?.actionStaysIf !== undefined && !condMet(effect.cost.actionStaysIf)) {
+        log(state, `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果の条件を満たさず、フィールドに残れない。`)
+        return
+    }
     if (effect && "toHand" in effect.revived) {
         delete inst.waiting
         const redirect = bounceRedirectToDeckBottom(state, ownerPid, inst)
