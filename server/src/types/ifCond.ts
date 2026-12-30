@@ -33,7 +33,7 @@ export type IfCond =
     | { lastTargetsShareBrave: true }
     | { lastMovedSoulCoreToTrash: true }
     | { lastAllTargetedDiscarded: true } // F49-23（BS49-064 Q7828〜Q7830）：直前の全破棄（handAndTegamoto count:"all"）で対象になったカード（1枚以上）をすべて破棄できた
-    | { revealedAddedToHand: true } // 直前の revealOpen でオープンしたカードが手札に加わった（openedBy 経由の回収も含む。BS47【星読】Q7548）
+    | { revealedAddedToHand: "any" | "thisEffect" } // 直前の revealOpen でオープンしたカードが手札に加わった。"any"＝openedBy 経由の回収も含む（BS47【星読】Q7548）。"thisEffect"＝この効果自身の moveCards／残りの手札行きで加えたときだけ（オープンされたカード自身の効果・場の継続効果の追加回収では真にならない。B35-1・BSC35-001 Q12355）。発生源の区別は値で必須にし、書き忘れ・true のままでは型と validate:types が落ちる
     | { braveBothSlots: TargetFilter }
     | { burstDestroyed: BurstDestroyedCond }
     | { allOf: IfCond[] }

@@ -94,6 +94,8 @@ export const KEYWORD_REGISTRY = {
     dokuba: { label: "毒刃", grant: "labelOnly", labeled: true, vfx: { caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" } },
     // 挙動は globalConstraint（battleLockWhileBattling lock:"handCards"、braveBothSlots 神皇）と CP01 の consecutiveAttack。表示だけの印
     doubleDrive: { label: "ダブルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "左右に神皇が合体しているときの効果", color: "#C9A227", style: "speed" } },
+    // BSC35。挙動は immunityGrant（condition selfHasSoulCore・nameIncludes 2名。【ソロパート】と同じ仕組み）
+    duetPart: { label: "デュエットパート", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアで2名を守る", color: "#E0679A", style: "shield" } },
     // 挙動は triggered（destroy＋directAttack→atBattleEnd onlyIfBlocked の lifeCrush destroyedThisBattle。Q6272）
     ensouha: { label: "炎走破", grant: "labelOnly", labeled: true, vfx: { caption: "破壊＆指定アタック後にライフ減少", color: "#E05232", style: "crush" } },
     // P17-EXG01〜06（Q18056〜Q18096）。挙動は activated（oncePerGameByKeyword:"exDrive"＋pay excludeDeckAndTrash）
