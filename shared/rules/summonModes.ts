@@ -4,18 +4,21 @@
 import type { EffectDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { KEYWORD_REGISTRY } from "../keywords"
 import { checkMainTimingError } from "../magicTiming"
 import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
 import { flashHandSummonKind, flashSummonGrandwalkerPaySources } from "./flashSummon"
 import { summonExhaustChoice } from "./summonExhaustChoice"
-import { activeFlashSummonFromHand, flashSummonFromHandConditionMet } from "./keywordState"
+import { activeFlashSummonFromHand, derivedKeywordLabel, flashSummonFromHandConditionMet } from "./keywordState"
 import type { SummonMode, SummonModeDef } from "./summonMode"
 
 export type { SummonMode, SummonModeDef, SummonModePayment } from "./summonMode"
 
-function flashSummonLabel(cardId: string): string {
-    const heading = /【([^】]+)】/.exec(card(cardId).effect)?.[1]
-    return `${heading ?? "神速"}で召喚する`
+// ラベルは効果文の見出しではなく、エントリ自身の keyword から決める（#2530）。
+// keyword の無いフラッシュ召喚は【神速】ではないので、汎用の言い方にする
+export function flashSummonLabel(entry: Extract<EffectDef, { kind: "flashSummonFromHand" }>): string {
+    if (entry.keyword === undefined) return "フラッシュで召喚する"
+    return `${derivedKeywordLabel(entry) ?? KEYWORD_REGISTRY[entry.keyword].label}で召喚する`
 }
 
 // いまこのカードで使える召喚の方式（タイミングと持ち物だけを見る。払えるかは呼び出し側）
@@ -52,7 +55,7 @@ export function summonModesFor(
                 } else {
                     defs.push({
                         mode: { kind: "flashSummon", effectId: entry.id },
-                        label: flashSummonLabel(cardId),
+                        label: flashSummonLabel(entry),
                         payment: entry.payment === "reserveOnly" ? "reserveOnly" : "normal",
                     })
                 }
@@ -89,7 +92,7 @@ export function summonModesFor(
     if (entry !== undefined) {
         defs.push({
             mode: { kind: "flashSummon", effectId: entry.id },
-            label: `${flashSummonLabel(cardId)}（リザーブから払う）`,
+            label: `${flashSummonLabel(entry)}（リザーブから払う）`,
             payment: "reserveOnly",
         })
     }
