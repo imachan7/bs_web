@@ -2985,6 +2985,29 @@ const SCENES = [
   },
   // BS31-004-1 ブロッカーの指定（アタック側：PendingChoice.blockerDesignate）
   {
+    id: "grandwalkerHeavy", name: "21q 創界神ネクサスの重疲労（通常・疲労・重疲労）", turn: "me", phase: "main",
+    board: () => {
+      const field = () => ({
+        spirits: [{ cardId: FILL[0], cores: 3, heavyRested: true }, { cardId: FILL[1], cores: 3 }], nexuses: [],
+        grandwalkers: [{ cardId: "BS49-X08", cores: 2 }, { cardId: "BS49-X08", cores: 2, isRested: true }, { cardId: "BS49-X08", cores: 2, heavyRested: true }],
+      })
+      return { me: base({ reserve: 4, field: field() }), opp: base({ reserve: 4, field: field() }) }
+    },
+    run: async (c) => {
+      // 絵が180度のとき、重ねた数字は逆に180度（合わせて正位置）。相手側は絵が360度なので数字は回さない
+      const deg = (el) => { const m = new c.A.defaultView.DOMMatrix(c.A.defaultView.getComputedStyle(el).transform); return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI) }
+      const cards = [...c.A.querySelectorAll(".nexus-zone .card.heavy-rested")]
+      if (cards.length !== 2) throw new Error(`重疲労の創界神ネクサスが2枚でない: ${cards.length}`)
+      await sleep(600)
+      for (const card of cards) {
+        const overlay = card.querySelector(":scope > .card-overlay")
+        if (!overlay) throw new Error("重ねた数字の枠が無い")
+        if (Math.abs((deg(card) + deg(overlay)) % 360) > 1) throw new Error(`重ねた数字が傾いている: 絵${deg(card)}度・枠${deg(overlay)}度`)
+      }
+      c.notes.push("創界神ネクサスの重疲労：重ねた数字が正位置 OK")
+    },
+  },
+  {
     id: "blockerDesignate", name: "21r ブロッカーの指定（アタック側）", turn: "me", phase: "attack",
     board: () => ({
       me: base({
@@ -9686,6 +9709,89 @@ SCENES.push({
     if (!/[-−]1/.test(redAfter?.textContent ?? "") && !sheetText.includes("アポローン")) throw new Error("赤創界神への割り当て表示が出ていない")
     if (!/[-−]1/.test(greenAfter?.textContent ?? "") && !sheetText.includes("ヘルメス")) throw new Error("緑創界神への割り当て表示が出ていない")
     c.notes.push("【音速】支払い：赤/緑創界神を押して割り当て、青は候補外 OK")
+  },
+})
+
+SCENES.push({
+  id: "burstFlashActivate",
+  name: "67 セット中バーストのフラッシュ発動 BS51-027：相手アタックで「発動する」→コア除去→置き先選択→召喚（相手画面に中身は出ない）",
+  turn: "opp",
+  phase: "attack",
+  board: () => ({
+    // 創界神ディオニュソス（BS51-X09）は未実装。画像のある創界神の cardId を借りて名前だけ差し替える
+    debugCards: [{
+      cardId: "BS44-X07", name: "創界神ディオニュソス", type: "nexus", nexusKind: "grandwalker",
+      colors: ["purple"], cost: 2, reduction: [], symbol: ["god"], family: ["創界神"],
+      levels: [{ level: 1, cores: 0, bp: 0 }],
+      flash: false, rarity: "M", limited: false,
+      oracle: { targets: [{ cardType: "spirit", family: ["無魔"] }], limit: null }, coreLimit: null,
+      effect: "（点検用の仮カード）",
+      effects: [],
+    }],
+    me: base({
+      reserve: 5,
+      burst: "BS51-027",
+      field: {
+        spirits: spirits(1, 0, 1),
+        nexuses: [],
+        grandwalkers: [{ cardId: "BS44-X07", cores: 3 }],
+      },
+    }),
+    opp: base({
+      field: {
+        spirits: [
+          { cardId: FILL[0], cores: 2 },
+          { cardId: FILL[1], cores: 1 },
+          { cardId: FILL[2], cores: 1 },
+        ],
+        nexuses: [],
+      },
+    }),
+  }),
+  run: async (c) => {
+    await clickSel(c.B, "#my-spirits .card.clickable", 1200)
+    await pressOpt(c.B, "パス", 700)
+    await waitSel(c.A, "#my-burst [data-activate-set-burst]")
+    // 相手画面にはボタンもカード名も出ない（セット中の中身は伏せたまま）
+    if (c.B.querySelector("[data-activate-set-burst]")) throw new Error("相手画面に「発動する」が出ている")
+    if ((c.B.body.textContent || "").includes("バロン・ド・レスタック")) throw new Error("相手画面にセット中バーストのカード名が出ている")
+    await clickSel(c.A, "#my-burst [data-activate-set-burst]", 900)
+    const optBtn = (text) => [...c.A.querySelectorAll("#choice-options button")].find((e) => vis(e) && (e.textContent || "").includes(text))
+    let placedToSpirit = false
+    for (let i = 0; i < 30; i++) {
+      if (c.A.querySelector('#my-spirits .card[data-card-id="BS51-027"]')) break
+      const spread = c.A.querySelector("#choice-options .core-spread")
+      if (spread) {
+        if ((spread.textContent || "").includes("送信中")) { await sleep(700); continue }
+        const ok = [...spread.querySelectorAll(".pay-nav button")].find((b) => (b.textContent || "").startsWith("確定する"))
+        if (ok && !ok.disabled) { ok.click(); await sleep(1200); continue }
+        const plus = [...spread.querySelectorAll('[data-spread-step][data-delta="1"]:not(:disabled)')].at(-1)
+        if (plus) { plus.click(); await sleep(250); continue }
+        const toggle = spread.querySelector(".spread-toggle")
+        if (toggle) { toggle.click(); await sleep(350); continue }
+      }
+      const toSpirit = optBtn("自分のスピリットに置く")
+      const toTrash = optBtn("自分のトラッシュに置く")
+      if (toSpirit && toTrash) {
+        // 1個目はスピリット、2個目はトラッシュへ振り分ける
+        ;(placedToSpirit ? toTrash : toSpirit).click()
+        placedToSpirit = true
+        await sleep(700)
+        continue
+      }
+      const summonBtn = [...c.A.querySelectorAll("#choice-options button")].find((e) => vis(e) && (e.textContent || "").trim() === "召喚" && !e.disabled)
+      if (summonBtn) { summonBtn.click(); await sleep(900); continue }
+      const target = [...c.A.querySelectorAll("#opp-spirits .card.targetable, #my-spirits .card.targetable")].find(vis)
+      if (target) { target.click(); await sleep(700); continue }
+      if (await acceptChoice(c.A)) continue
+      await sleep(400)
+    }
+    if (!c.A.querySelector('#my-spirits .card[data-card-id="BS51-027"]')) {
+      const info = c.A.querySelector("#targeting-info")?.textContent || ""
+      const opts = c.A.querySelector("#choice-options")?.textContent || ""
+      throw new Error(`バロンが召喚されていない（案内: ${info} / 選択欄: ${opts.slice(0, 200)} / トースト: ${c.A.querySelector("#toast")?.textContent || ""} / ログ末尾: ${(c.A.querySelector("#log")?.textContent || "").slice(-200)}）`)
+    }
+    c.notes.push("セット中バーストのフラッシュ発動→置き先振り分け→召喚 OK（相手画面に中身なし）")
   },
 })
 

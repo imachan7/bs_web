@@ -800,6 +800,17 @@ button:active {
     /* カードの絵（attachCardArt が最後に足す）より上に出す */
     z-index: 1;
 }
+/* セット中バーストのフラッシュ発動ボタン（flashActivate。G51-4）。枠の下縁に重ね、枠の大きさ・位置は変えない */
+.burst-slot .burst-flash-activate {
+    position: absolute;
+    left: 50%;
+    bottom: -10px;
+    transform: translateX(-50%);
+    z-index: 6;
+    white-space: nowrap;
+    border: none;
+    font-family: inherit;
+}
 
 /* 手札のバーストセットボタン */
 .burst-set-badge {
@@ -3236,6 +3247,7 @@ button:active {
 .card.rested.heavy-rested { transform: rotate(180deg); }
 .card.rested.heavy-rested.clickable:hover { translate: 0 -4px; }
 .spirit-zone .card.has-art.rested.heavy-rested { margin-left: 0; margin-right: 0; }
+.nexus-zone .card.has-art.rested.heavy-rested > .card-overlay,
 .spirit-zone .card.has-art.rested.heavy-rested > .card-overlay {
     top: 50%;
     left: 0;

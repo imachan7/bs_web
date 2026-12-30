@@ -9,7 +9,25 @@ import type { EffectAction, Runtime } from "./effectAction"
 export type PlaceCoresTo = "reserve" | "trash" | "life" | "spirit" | "nexus" | "deckSide" | "deckSideToReserve" | "self"
 export type PlaceCoresGatherFrom = "reserve" | "trash" | "self" | "field" | "ownSpirits" | "life"
 
-export type PlaceCoresCommon = { type: "placeCores"; soulChoiceTarget?: Runtime<string>; ifSoulCorePlaced?: EffectAction; ifBecameLevel?: { level: number; action: EffectAction }; andThen?: Runtime<EffectAction>; eventTargetId?: Runtime<string>; target?: "self" | "one" | "all"; anyField?: true; anySide?: true; targets?: number; targetsCounter?: Runtime<EffectCounter>; filter?: TargetFilter; fromInstanceId?: Runtime<string>; countCounter?: EffectCounter; countMax?: number; upTo?: true; fillTo?: number; downTo?: number; upToLevel?: number; orReserve?: true; excludeIds?: Runtime<string[]>; upToTargetId?: Runtime<string>; spread?: true; spreadRemaining?: Runtime<number>; spreadChosen?: Runtime<string[]>; spreadBecameLevelTargetId?: Runtime<string>; gathered?: Runtime<number>; gatherNeed?: Runtime<number>; lifeTaken?: Runtime<true>; lifeTakenCount?: Runtime<number>; gatherPick?: Runtime<string>; gatherLifeCount?: Runtime<number>; noOwnBurst?: true; replacedFromVoid?: Runtime<true>; redirectLifePid?: Runtime<PlayerId>; seimeiChecked?: Runtime<true>; excludeUltimate?: true; maxLife?: number; slots?: { filter: TargetFilter }[]; slotsChosen?: Runtime<(string | null)[]>; slotsPicking?: Runtime<true>; accumulatePlaced?: Runtime<number> }
+export type PlaceCoresCommon = { type: "placeCores"; soulChoiceTarget?: Runtime<string>; ifSoulCorePlaced?: EffectAction; ifBecameLevel?: { level: number; action: EffectAction }; andThen?: Runtime<EffectAction>; eventTargetId?: Runtime<string>; target?: "self" | "one" | "all"; anyField?: true; anySide?: true; targets?: number; targetsCounter?: Runtime<EffectCounter>; filter?: TargetFilter; fromInstanceId?: Runtime<string>; countCounter?: EffectCounter; countMax?: number; upTo?: true; fillTo?: number; downTo?: number; upToLevel?: number; orReserve?: true; orTrash?: never; orTrashRemaining?: never; orTrashAsked?: never; excludeIds?: Runtime<string[]>; upToTargetId?: Runtime<string>; spread?: true; spreadRemaining?: Runtime<number>; spreadChosen?: Runtime<string[]>; spreadBecameLevelTargetId?: Runtime<string>; gathered?: Runtime<number>; gatherNeed?: Runtime<number>; lifeTaken?: Runtime<true>; lifeTakenCount?: Runtime<number>; gatherPick?: Runtime<string>; gatherLifeCount?: Runtime<number>; noOwnBurst?: true; replacedFromVoid?: Runtime<true>; redirectLifePid?: Runtime<PlayerId>; seimeiChecked?: Runtime<true>; excludeUltimate?: true; maxLife?: number; slots?: { filter: TargetFilter }[]; slotsChosen?: Runtime<(string | null)[]>; slotsPicking?: Runtime<true>; accumulatePlaced?: Runtime<number> }
+// orTrash＝「自分のスピリット/トラッシュに置く」（G51-5・BS51-027。1個ずつ置き先を選ぶ。
+// 自分のスピリットがいなければトラッシュへ）。orReserve（全個数を1回で選ぶ）と両方書く形は
+// 置き先が定まらないので、共通部から orReserve を外した専用の枝にして型で書けなくする。
+// 書ける形はボイドから自分のスピリットへ個数指定で置くものだけ（validate-cards でも同じ形に絞る）
+export type PlaceCoresOrTrashAction = Omit<PlaceCoresCommon, "orReserve" | "orTrash" | "orTrashRemaining" | "orTrashAsked" | "replacedFromVoid"> & {
+    to: "spirit"
+    count: number
+    orReserve?: never
+    orTrash: true
+    orTrashRemaining?: Runtime<number>
+    orTrashAsked?: Runtime<true>
+    excludeSoulCore?: never
+} & (
+    // カードデータに書けるのは from:"void" だけ。from:"life" は voidCoreFromLife で
+    // ボイド取り元がライフへ置換された内部形（replacedFromVoid つき）だけを受ける
+    | { from: "void"; replacedFromVoid?: never }
+    | { from: "life"; replacedFromVoid: Runtime<true> }
+)
 // slots＝「◯◯1体と△△1体にコア1個ずつを置く」枠ごとの絞り込み（BS51-055-2）。to:"spirit"・count は1枠あたりの個数。
 // 枠ごとに別々の個体を選び（同じ個体を2枠に選べない）、全枠の対象を決めてから同時に置く。
 // 候補の無い枠は置かずに次へ進む。置いた総数は lastPlacedCores に記録する（「この効果でコアを2個置いたとき」）。

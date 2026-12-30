@@ -14,7 +14,7 @@ import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
 import { bravesOf, currentLevel, effectSources, hasAtLeastColors, hostsOf, instColors, isOnlyColor } from "./level"
 import { cardNameContains, cardNameIs } from "./targetFilter"
-import { isWaiting } from "./waiting"
+import { canBeTargeted, isWaiting } from "./waiting"
 
 export interface NexusKindRules {
     // 場の置き場。「ネクサス」を対象にする効果・【強襲】・コアの支払いは field.nexuses だけを見るので、
@@ -370,6 +370,12 @@ export function matchingGrandwalkers(board: Board, pid: PlayerId, pick: Grandwal
         }
     }
     return out
+}
+
+// heavyExhaust の alsoGrandwalkers の候補。疲労状態は対象にでき、重疲労状態は外す。
+// 耐性の判定はサーバーと支払い判定で持つ情報が違うので呼び元が渡す
+export function heavyExhaustableGrandwalkers(board: Board, pid: PlayerId, resisted: (gw: CardInstance) => boolean): CardInstance[] {
+    return board.players[pid].field.grandwalkers.filter((g) => !g.heavyRested && canBeTargeted(board, g) && !resisted(g))
 }
 
 export interface GrandwalkerAbilityEntry {

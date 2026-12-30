@@ -12,6 +12,7 @@ import {
     runTurnStart,
 } from "./helpers"
 import type { CardInstance, GameAction, GameState } from "./helpers"
+import { CARD_DB } from "../../server/src/logic/GameState"
 import { activatableAbility, canAwaken, flashUseDenial } from "../../shared/rules"
 import { effectMagicUseDenial } from "../../shared/rules/magicUse"
 import { effectMagicUseDenial as serverMagicDenial } from "../../server/src/logic/magic/effectUse"
@@ -147,6 +148,7 @@ const FLASH_ACTIONS: Record<GameAction["type"], Record<string, Scenario> | null>
     },
     resolveChoice: null, // 使うと決めた効果への回答。使う前の入口で止める
     setBurst: null,
+    activateSetBurst: null, // 『相手のアタックステップ』なので、この表の場面（p1 のアタック中）では使えない。下で個別に見る
     setNexus: null,
     setOracleMode: null,
     setPayToNegate: null,
@@ -189,6 +191,24 @@ for (const scenarios of Object.values(FLASH_ACTIONS)) {
         }
     }
 }
+// 創界神ディオニュソス（BS51-X09）は未収録なので仮のカードで払う。収録したら実カードに替える
+const DIONYSUS = "TEST-DIONYSUS-2313"
+CARD_DB.set(DIONYSUS, { ...getCard("BS44-X09"), name: "創界神ディオニュソス", effects: [], cardId: DIONYSUS } as never)
+for (const locked of [false, true]) {
+    // セット中のバーストを相手のアタックステップのフラッシュで発動する（BS51-027）
+    const s = game(`set-burst-${locked}`)
+    s.players.p1.burst = "BS51-027"
+    s.players.p1.burstSet = true
+    putOnField(s, "p1", DIONYSUS, 3)
+    s.turnPlayer = "p2"
+    s.phase = "attack"
+    const foe = putOnField(s, "p2", VAN, 1)
+    assert(handleAction(s, "p2", { type: "attack", instanceId: foe.instanceId }) === null, "p2 のアタック")
+    if (s.priorityPlayer === "p2") assert(handleAction(s, "p2", { type: "pass" }) === null, "p2 パス")
+    if (locked) lock(s)
+    assert((handleAction(s, "p1", { type: "activateSetBurst" }) === null) === !locked, `セット中のバースト：禁止${locked ? "があれば断る" : "が無ければ通る"}`)
+}
+CARD_DB.delete(DIONYSUS)
 {
     // 「このターンの間」ではなくバトル中の禁止なので、神速などの断りがコスト不足でないことは上の「通る」側で確かめている
     const s = game("foe")

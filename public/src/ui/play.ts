@@ -674,6 +674,13 @@ export function onBurstSetClick(handIndex: number, fromTegamoto?: true): void {
     send({ type: "setBurst", handIndex, ...(fromTegamoto ? { fromTegamoto: true as const } : {}) })
 }
 
+// セット中バーストの「発動する」ボタン（flashActivate。G51-4）。押した要素がそのボタンなら発動を送る
+export function onActivateSetBurstClick(t: HTMLElement): boolean {
+    if (!t.closest("[data-activate-set-burst]")) return false
+    send({ type: "activateSetBurst" })
+    return true
+}
+
 export function onHandAbilityClick(handIndex: number, effectId: string): void {
     if (!view) return
     const cardId = view.players[view.you].hand?.[handIndex]

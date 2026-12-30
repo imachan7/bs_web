@@ -26,7 +26,7 @@ import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { buildKourinAction, chooseBraveSummon, confirmExtraCost, executeHandUsageOption, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, onMySpiritClick, onOppSpiritClick, onTegamotoClick, onTegamotoFaceDownClick, onTrashAccelClick, onTrashKourinClick, proceedHandSummon, sendAttack, sendCoreRemove, sendSoulCoreRemove, startMagic, startTrashDeploy, startTrashSummon, tryPlay, tryResolveChoice } from "./ui/play"
+import { buildKourinAction, chooseBraveSummon, confirmExtraCost, executeHandUsageOption, onActivateSetBurstClick, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, onMySpiritClick, onOppSpiritClick, onTegamotoClick, onTegamotoFaceDownClick, onTrashAccelClick, onTrashKourinClick, proceedHandSummon, sendAttack, sendCoreRemove, sendSoulCoreRemove, startMagic, startTrashDeploy, startTrashSummon, tryPlay, tryResolveChoice } from "./ui/play"
 import { renderTegamotoPanel } from "./ui/tegamotoPanel"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
@@ -883,6 +883,7 @@ function cardButtonAction(t: HTMLElement): boolean {
         }
         return true
     }
+    if (onActivateSetBurstClick(t)) return true // セット中バーストのフラッシュ発動（flashActivate。G51-4）
     // 起動能力バッジ（覚醒と同様、カードクリックより先に判定）
     const activateBtn = t.closest<HTMLElement>("[data-activate]")
     if (activateBtn) {
@@ -1344,8 +1345,9 @@ async function init(): Promise<void> {
         }
     })
     // リザーブ／トラッシュのコアが選択待ちの候補になっているとき（removeCores で取り先を1個ずつ選ぶ）にクリックで選ぶ
-    for (const infoId of ["opp-info", "my-info", "mat-reserve-opp", "mat-reserve-self", "mat-trash-opp", "mat-trash-self"]) {
+    for (const infoId of ["opp-info", "my-info", "mat-reserve-opp", "mat-reserve-self", "mat-trash-opp", "mat-trash-self", "my-burst"]) {
         byId(infoId).addEventListener("click", (e) => {
+            if (infoId === "my-burst" && cardButtonAction(e.target as HTMLElement)) return // 「発動する」ボタン（flashActivate）
             const zone = closestData(e, "data-corezone")
             if (!zone) return
             tryResolveChoice(String(zone.dataset.corezone))

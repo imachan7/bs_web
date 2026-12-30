@@ -38,6 +38,7 @@ import { isMagicCard } from "../../../shared/rules"
 import { isEffectPayPaid, isValidEffectPay, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { validateActivateAbility, validateAttack, validateBlock, validateCastMagic, validateEndTurn, validatePass, validateSetBurst, validateSetNexus, validateSummon, validateTakeLife } from "../logic/RuleValidator"
 import { validateMoveCore } from "../logic/manualCoreMove"
+import { validateActivateSetBurst } from "../logic/flashBurstAction"
 import { validateCombineBrave, validateExchangeBrave, validateSwapImajinSlot, validateDetachBrave } from "../logic/validateBrave"
 import {
     activatableAbilities,
@@ -1034,6 +1035,10 @@ function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
 // フラッシュタイミング（優先権を持っているとき）。パスは常に候補に入れる
 function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves = [...handMoves(state, pid), ...kourinMoves(state, pid), ...trashSummonMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
+    // セット中バーストのフラッシュ発動（flashActivate。G51-4）。可否はサーバー検証と同じ判定
+    if (validateActivateSetBurst(state, pid) === null) {
+        moves.push({ action: { type: "activateSetBurst" }, reason: "セット中バーストをフラッシュで発動" })
+    }
     if (validatePass(state, pid) === null) {
         moves.push({ action: { type: "pass" }, reason: "フラッシュをパス" })
     }
