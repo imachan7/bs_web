@@ -1,0 +1,81 @@
+[
+  {
+    "cardId": "BS50-057",
+    "name": "北風獣ケブウイ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にある、系統：「想獣」を持つコスト4以下のスピリットカード1枚か、黄1色の神話ブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\nお互い、このスピリットのコアを0個にできない。\n【合体中】Lv2･Lv3\nカード名に「風獣」を含む自分のスピリットすべてを、コスト8にする。",
+    "effects": []
+  },
+  {
+    "cardId": "BS50-062",
+    "name": "クリソコラ・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分のカード名：「創界神ヘファイストス」の効果でデッキからトラッシュに置かれたこのカードは、コストを支払わずに召喚できる。\nLv2『自分のターン』\n自分の手札にある青1色の神話ブレイヴカード1枚は、系統：「造兵」を持つ自分のスピリットの効果で手札から破棄されるとき、トラッシュに置くかわりに、1コスト支払って召喚できる。",
+    "effects": []
+  }
+]
