@@ -199,7 +199,7 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
         }
         if (nameNeedles === undefined) return true
         const granted = grantedZoneNames(state, zonePid, id)
-        return nameNeedles.some((n) => (effectiveFrom(action) === "trash" ? trashCardNameMatches(id, n, state) : getCard(id).name.includes(n)) || granted.includes(n))
+        return nameNeedles.some((n) => (effectiveFrom(action) === "trash" ? trashCardNameMatches(id, n, state) : getCard(id).name.includes(n)) || granted.some((g) => g.includes(n)))
     }
     return zone
         .map((id, j) => ({ id, j }))
