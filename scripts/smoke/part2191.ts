@@ -1,5 +1,6 @@
 // smoke パート2191（支払いと【転召】で、[ソウルコア]の所在とコアの数が合う。2026-12-28 にリザーブが -1 になると報告）
 import { assert, assertSoulCoreConsistent, createGame, createInstance, getCard, handleAction, runTurnStart } from "./helpers"
+import { effectiveCost } from "../../server/src/logic/RuleValidator"
 
 const WORM = "CB05-020" // ワームモン（コスト3）
 const PAILDRA = "CB05-X04"
@@ -66,9 +67,16 @@ console.log("=== 3. 支払い方の全組み合わせで、コアの総数と[�
     const nexus = getCard(NEXUS)
     assert(nexus.type === "nexus" && nexus.name === "深緑の樹海", `${nexus.name}はネクサス`)
     assert(getCard(CHANGE).name === "インペリアルドラモン ドラゴンモード", "ドラゴンモード")
+    const RED_NEXUS = "BS01-098" // 燃えさかる戦場（赤シンボル1つ）
+    const ROCK = "BS01-002" // ロクケラトプス（コスト1・赤軽減1。Lv3はコア3個）
+    const free = game("free").s
+    free.players.p1.field.nexuses.push(createInstance(RED_NEXUS, 1, 0))
+    assert(effectiveCost(free, "p1", getCard(ROCK)) === 0, "赤シンボルがあればロクケラトプスはコスト0")
+    for (let i = 0; i < 4; i++) free.players.p1.field.nexuses.push(createInstance(NEXUS, 1, 0))
+    assert(effectiveCost(free, "p1", nexus) === 0, "緑シンボルがそろえば深緑の樹海はコスト0")
     const bad = new Map<string, string>()
     const ok: Record<string, number> = {}
-    const run = (kind: "summon" | "summonReduced" | "setNexus" | "change"): void => {
+    const run = (kind: "summon" | "summonReduced" | "setNexus" | "change" | "summonFree" | "setNexusFree", level = 1): void => {
         for (let reserve = 0; reserve <= 3; reserve++)
             for (const soulAt of ["reserve", "field"] as const)
                 for (let count = 0; count <= 6; count++)
@@ -82,7 +90,10 @@ console.log("=== 3. 支払い方の全組み合わせで、コアの総数と[�
                                 pail.soulCoreOn = true
                             }
                             if (kind === "summonReduced") for (const c of ["CB05-020", "CB05-020"]) p.field.spirits.push(createInstance(c, 1, 1))
-                            p.hand = [kind === "setNexus" ? NEXUS : kind === "change" ? CHANGE : WORM]
+                            // コスト0（#2496）：[ソウルコア]をコストに使う指定でも、払う先が無い
+                            if (kind === "summonFree") p.field.nexuses.push(createInstance(RED_NEXUS, 1, 0))
+                            if (kind === "setNexusFree") for (let i = 0; i < 4; i++) p.field.nexuses.push(createInstance(NEXUS, 1, 0))
+                            p.hand = [kind === "summonFree" ? ROCK : kind === "setNexus" || kind === "setNexusFree" ? NEXUS : kind === "change" ? CHANGE : WORM]
                             const paySources = count > 0 ? [{ instanceId: pail.instanceId, count, ...(useFieldSoul !== undefined ? { [useFieldSoul]: true as const } : {}) }] : undefined
                             const pay = { ...(paySources ? { paySources } : {}), ...(useReserveSoul === "pay" ? { paySoulCoreFromReserve: true } : {}) }
                             const place = useReserveSoul === "place" ? { placeSoulCoreFromReserve: true } : {}
@@ -90,15 +101,16 @@ console.log("=== 3. 支払い方の全組み合わせで、コアの総数と[�
                             if (kind === "change") {
                                 s.phase = "main"
                                 if (handleAction(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: `${CHANGE}-e1`, ...pay }) !== null) continue
-                            } else if (handleAction(s, "p1", kind === "setNexus" ? { type: "setNexus", handIndex: 0, level: 2, ...pay, ...place } : { type: "summon", handIndex: 0, level: 1, ...pay, ...place }) !== null) continue
+                            } else if (handleAction(s, "p1", kind === "setNexus" || kind === "setNexusFree" ? { type: "setNexus", handIndex: 0, level: 2, ...pay, ...place } : { type: "summon", handIndex: 0, level, ...pay, ...place }) !== null) continue
                             ok[kind] = (ok[kind] ?? 0) + 1
                             const after = total(p) + p.field.nexuses.reduce((n, i) => n + i.cores, 0)
-                            const problem = p.reserve < 0 ? "リザーブがマイナス" : (assertSoulCoreConsistent(s) ?? (after !== before ? `コアの総数が${before}→${after}` : null))
+                            const problem = p.reserve < 0 ? "リザーブがマイナス" : (assertSoulCoreConsistent(s) ?? (count > 0 && useFieldSoul !== undefined && p.soulCore?.zone === "instance" && p.soulCore.instanceId === pail.instanceId ? "使う指定の[ソウルコア]が元のスピリットに残った" : after !== before ? `コアの総数が${before}→${after}` : null))
                             if (problem) bad.set(`${kind} ${problem}`, JSON.stringify({ reserve, soulAt, ...pay, ...place }))
                         }
     }
-    for (const kind of ["summon", "summonReduced", "setNexus", "change"] as const) run(kind)
-    assert(ok.summon! > 20 && ok.summonReduced! > 10 && ok.setNexus! > 10 && ok.change! > 5, `支払いの通った組み合わせがそれぞれある（${JSON.stringify(ok)}）`)
+    for (const kind of ["summon", "summonReduced", "setNexus", "change", "setNexusFree"] as const) run(kind)
+    for (const level of [1, 2, 3]) run("summonFree", level)
+    assert(ok.summon! > 20 && ok.summonReduced! > 10 && ok.setNexus! > 10 && ok.change! > 5 && ok.summonFree! > 20 && ok.setNexusFree! > 3, `支払いの通った組み合わせがそれぞれある（${JSON.stringify(ok)}）`)
     assert(bad.size === 0, `どの組み合わせでも合う（${[...bad].map(([k, v]) => `${k} ${v}`).join("／")}）`)
 }
 

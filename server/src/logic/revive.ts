@@ -1,4 +1,5 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
+import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
@@ -50,7 +51,7 @@ import { canDiscardBurstOf, discardBurstOf, ownHandDiscardModFor } from "./actio
 import { tryBurstReturnOnSelfDiscard } from "./keywords/burst"
 import { matchesPick } from "./actions/revealAction"
 import { removeFromField } from "./leaveField"
-import { moveSoulCore, normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreLeavesField } from "./soulCore"
+import { normalCoresOn, normalReserveOf, soulCoreLeavesField, payCoresToTrash } from "./soulCore"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { onDeckInsertAt, onDeckRemoveTop } from "./zones/deckFaceUp"
@@ -497,21 +498,14 @@ export function tryReviveOnDestroy(
             // 支払った結果0個になった個体は待機解除の後に維持コア割れで消滅する（2026-08-14 ユーザー確認）
             const onePayable = soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, inst) : inst.cores
             if (onePayable <= 0 || coreRemovalAllowed(state, { ownerPid: ownerPid, target: inst, amount: 1, cause: "cost", actorPid: ownerPid }) < 1) return false
-            inst.cores -= 1
-            player.trashCores += 1
+            payCoresToTrash(player, 1, inst)
             return true
         }
         if (effect.cost?.reserveCoresToTrash !== undefined) {
             // 持ち主のリザーブのコアN個を持ち主のトラッシュへ（F19・SD38-001）
             const need = effect.cost.reserveCoresToTrash
-            if ((soulCoreToTrashBlocked(state, ownerPid) ? normalReserveOf(player) : player.reserve) < need) return false
-            let rest = need
-            if (!soulCoreToTrashBlocked(state, ownerPid) && soulCoreInReserve(player) && normalReserveOf(player) < need) {
-                moveSoulCore(player, { zone: "trash" })
-                rest -= 1
-            }
-            player.reserve -= rest
-            player.trashCores += rest
+            if (reservePayableToTrash(state, ownerPid) < need) return false
+            payCoresToTrash(player, need)
             return true
         }
         if (effect.cost?.fieldOrReserveOneToTrash) {
@@ -540,13 +534,12 @@ export function tryReviveOnDestroy(
                 }
             }
             if (pick === reserveId) {
-                player.reserve -= 1
+                payCoresToTrash(player, 1)
             } else {
                 const from = fieldCands.find((i) => i.instanceId === pick)!
-                from.cores -= 1
+                payCoresToTrash(player, 1, from)
                 checkNexusDeplete(state, ownerPid, from, ownerPid)
             }
-            player.trashCores += 1
             return true
         }
         if (effect.cost?.handDiscardOne) {

@@ -1,4 +1,5 @@
 // バーストのセット実行（手札／手元からバーストエリアへ。docs/design/BURST.md）
+import { payCoresToTrash } from "./soulCore"
 import type { GameState, PlayerId } from "../type"
 import { burstSetCoresRequired } from "../../../shared/rules"
 import { log } from "./GameState"
@@ -16,8 +17,7 @@ export function doSetBurst(state: GameState, pid: PlayerId, handIndex: number, f
     // セットのたびにリザーブのコアをトラッシュへ置く効果（足りることは validateSetBurst で確認済み）
     const required = burstSetCoresRequired(state, pid)
     if (required > 0) {
-        player.reserve -= required
-        player.trashCores += required
+        payCoresToTrash(player, required)
         log(state, `${player.name}は相手の効果により、バーストのセットにリザーブのコア${required}個をトラッシュへ置いた。`)
     }
     if (fromTegamoto === true) {

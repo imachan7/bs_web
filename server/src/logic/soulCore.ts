@@ -8,7 +8,7 @@
 // 通常コアだけを扱いたい場面（通常コアの取り出し上限・「リザーブからコアを置く」の候補数等）では
 // normalReserveOf / normalTrashOf / normalCoresOn を使うこと（ソウルコアぶんを差し引いた数）。
 import { nexusInstances } from "../../../shared/rules/grandwalker"
-import type { CardInstance, DeckSpec, GameState, PlayerId, PlayerState, SoulCoreLocation } from "../type"
+import type { CardInstance, DeckSpec, GameState, PaySource, PlayerId, PlayerState, SoulCoreLocation } from "../type"
 import { buildDeck, instMinLevelCores, getCard, findBattler, nextInstanceSeq } from "./GameState"
 import { requestChoice } from "./targeting"
 import { coreRemovalCapacity } from "./coreGate"
@@ -161,6 +161,11 @@ export function normalTrashOf(player: PlayerState): number {
     return player.trashCores - (soulCoreInTrash(player) ? 1 : 0)
 }
 
+// 手札の破棄や相手のリザーブで召喚コストを払い切ると、場の[ソウルコア]をコストに使う先が無い（初めからコスト0なら置くコアに読み替える）
+export function fieldSoulCostLeftDenial(paySources: PaySource[] | undefined, cost: number, left: number): string | null {
+    return cost >= 1 && left < 1 && paySources?.some((s) => s.includeSoulCore === true) === true ? "払うコストが残っていないため[ソウルコア]をコストに使えません" : null
+}
+
 // 個体の通常コア数（覚醒等「通常コアを移す」操作の取り出し上限で使う）
 export function normalCoresOn(player: PlayerState, inst: CardInstance): number {
     return inst.cores - (soulCoreOnInstance(player, inst.instanceId) ? 1 : 0)
@@ -178,6 +183,17 @@ export function placeSoulCoreOnSummoned(player: PlayerState, inst: CardInstance)
     inst.soulCoreOn = true
     stampSoulCorePlaced(inst)
     return true
+}
+
+// リザーブ（from を渡せばその個体の上）のコアをN個、持ち主のトラッシュに置く。通常コアから先に払い、足りなければ[ソウルコア]も所在ごと動かす。
+// 払えるかは呼び出し側が先に確かめておく。`reserve -= n` と直接書くと、所在だけが元の場所に残る（#2399・#2496）
+export function payCoresToTrash(player: PlayerState, count: number, from?: CardInstance): void {
+    const soul = from ? soulCoreOnInstance(player, from.instanceId) && count > normalCoresOn(player, from) : soulCoreInReserve(player) && count > normalReserveOf(player)
+    if (soul) moveSoulCore(player, { zone: "trash" }, from)
+    const normal = count - (soul ? 1 : 0)
+    if (from) from.cores -= normal
+    else player.reserve -= normal
+    player.trashCores += normal
 }
 
 // 維持コア（Lv1）を下回っているか（消滅判定）。数値にソウルコアが含まれるため inst.cores と直接比較する。

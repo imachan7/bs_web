@@ -5,7 +5,7 @@ import type { GameState, PaySource, PlayerId } from "../type"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { createInstance, getCard, log, placedCoresForSummon, pushResumeFrames, summonLevelCostBonus, summonLv1Lock } from "./GameState"
 import { placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "./soulCore"
-import { fireNexusDeployed, millDeck, payCostWithSoul } from "./EffectModules"
+import { fireNexusDeployed, fieldSoulToPlacedWhenFree, millDeck, payCostWithSoul } from "./EffectModules"
 import { effectiveCost, nexusMillPayAmount, validateSetNexus } from "./RuleValidator"
 import { payHandCardUseTax } from "./effectTax"
 
@@ -39,6 +39,7 @@ export function doSetNexus(
         log(state, `${player.name}は配置コスト${millPaid}を、デッキ${millPaid}枚の破棄で支払った。`)
     }
     const payCost = reserveOneCorePay === true ? 1 : cost - millPaid
+    paySources = fieldSoulToPlacedWhenFree(paySources, payCost)
     const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, payCost, paySources, maintain, paySoulCoreFromReserve)
     // [ソウルコア]を維持コアとして置く（2026-10-06）
     const soulFromFieldToMaintainNexus = paySources?.some((s) => s.soulCoreToMaintain === true) === true

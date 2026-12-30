@@ -1,5 +1,6 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shared/rules/activation"
 import { attackingIds, battleSides, isAttacking } from "../../../shared/rules/battleSides"
 import { canCoAttackPair } from "../../../shared/rules/coAttack"
@@ -28,7 +29,7 @@ import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
 import { summonOppReservePayAmount, validateSummonOppReserve } from "../../../shared/rules/oppReservePay"
 import { summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
-import { normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
+import { fieldSoulCostLeftDenial, normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
 import { activatedConditionsDenial } from "../../../shared/rules/activatedCondition"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { committedSummonReserve, coresForLevel, currentLevel, findNexus, findSpirit, getCard, instMinLevelCores, summonMinCores, opponentOf, placedCoresForSummon, findBattler } from "./GameState"
@@ -602,7 +603,7 @@ export function validateSummon(
             ? [{ instanceId: player.soulCore.instanceId, count: 1, includeSoulCore: true as const }]
             : undefined)
     const oppPaid = summonOppReservePayAmount(state, pid, card, remainingCostForOpp, maintain, effectivePaySources, reserveSoulUsed, oppReserveCores)
-    const payError = validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, effectivePaySources, reserveSoulUsed, undefined, preludeReturned)
+    const payError = fieldSoulCostLeftDenial(paySources, cost, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid) ?? validatePaySources(state, pid, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain, effectivePaySources, reserveSoulUsed, undefined, preludeReturned)
     if (payError) {
         return payError === "コアが足りません"
             ? `コアが足りません（コスト+置くコアで${soulSokuBase + cost - soulDiscount - oppPaid + maintain}個必要）`
@@ -1445,7 +1446,7 @@ export function validateAttack(
     // アタックにはリザーブのコア1個の支払いが要る。リザーブが空ならアタック不可（支払い自体は GameEngine.doAttack が自動で行う）
     const toll = attackTollTotal(state, pid, inst, coInst)
     const payToll = attackPayTollCount(state, pid, inst, coInst)
-    if (toll > 0 && state.players[pid].reserve < toll - payToll) {
+    if (toll > 0 && reservePayableToTrash(state, pid) < toll - payToll) {
         return `リザーブのコアが${String(toll - payToll)}個ないためアタックできません`
     }
     const selfErr = validateAttackSelfCoreToll(state, pid, inst, coInst)
@@ -1454,7 +1455,7 @@ export function validateAttack(
     // paySources 省略時はリザーブだけで払う（AI・旧クライアント）
     if (payToll > 0) {
         if (!paySources || paySources.length === 0) {
-            if (state.players[pid].reserve < toll) return `リザーブのコアが${String(toll)}個ないためアタックできません`
+            if (reservePayableToTrash(state, pid) < toll) return `リザーブのコアが${String(toll)}個ないためアタックできません`
         } else {
             const payError = validatePaySources(state, pid, payToll, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
             if (payError) return `アタックするには${String(payToll)}コスト必要です（${payError}）`

@@ -77,8 +77,8 @@ import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } fro
 import { payOffDestroy } from "./summonPayOff"
 import { summonCostWithPrelude, summonPreludeReduction, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
-import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf } from "./soulCore"
-import { postBlockFlashSkipped, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
+import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf, payCoresToTrash } from "./soulCore"
+import { postBlockFlashSkipped } from "../../../shared/rules/constraints"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { recordOpponentAttackSummonCandidates, resolveAttackDeclared } from "./attackDeclared"
 import { exhaustDeclaredBlocker, resolveBlockDeclared } from "./blockDeclared"
@@ -140,7 +140,7 @@ import {
     fireTrigger,
     hasFunsaiOnBlock,
     instColors,
-    payCost,
+    fieldSoulToPlacedWhenFree, payCost,
     refreshLevelAsOverrides,
     resolveAction,
     resolveFunsai,
@@ -852,6 +852,7 @@ export function doSummon(
     if (isSoulCoreToTrash && player.soulCore?.zone === "instance" && paySources === undefined) {
         paySources = [{ instanceId: player.soulCore.instanceId, count: 1, includeSoulCore: true }]
     }
+    paySources = fieldSoulToPlacedWhenFree(paySources, soulSokuBase + cost)
     // summonExtraDiscard／flashSummonFromHand(discardHandCost) の破棄対象も、抜く前のインデックスで確定させる
     const flashEntryForDiscard = mode.kind === "flashSummon" ? activeFlashSummonFromHand(state, pid, cardId, flashZone) : undefined
     const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
@@ -1505,8 +1506,7 @@ export function doAttack(
     // コスト以下のアタックはリザーブのコア1個をトラッシュに置くことが要る。validateAttack で払えることは確認済みなので自動で払う（非対話・AIも同じ経路）
     const toll = attackTollTotal(state, pid, inst, coInst) - attackPayTollCount(state, pid, inst, coInst)
     if (toll > 0 && player.reserve >= toll) {
-        player.reserve -= toll
-        player.trashCores += toll
+        payCoresToTrash(player, toll)
         log(state, `${player.name}はアタックのためリザーブのコア${toll}個をトラッシュに置いた。`)
     }
     for (const atk of coInst ? [inst, coInst] : [inst]) {
@@ -1840,20 +1840,13 @@ export function finishBlockDeclaration(
             log(state, `${state.players[pid].name}はブロックのため${getCard(declared.cardId).name}のコア${String(selfToll.voidCount)}個をボイドに置いた。`)
         }
         if (!forced) paySelfCoreToVoidToll(state, pid, declared, "ブロック")
-        const moveReserveToTrash = (p: GameState["players"]["p1"], count: number): void => {
-            const soulMoves = !soulCoreToTrashBlocked(state, pid) && soulCoreInReserve(p) && count > normalReserveOf(p)
-            if (soulMoves) moveSoulCore(p, { zone: "trash" })
-            const rest = count - (soulMoves ? 1 : 0)
-            p.reserve -= rest
-            p.trashCores += rest
-        }
         const reserveTolls = forced ? { trash: 0, void: 0 } : blockReserveTollCounts(state, attackerPid, costAttacker)
         if (reserveTolls.void > 0) {
             state.players[pid].reserve -= reserveTolls.void
             log(state, `${state.players[pid].name}はブロックのためリザーブのコア${reserveTolls.void}個をボイドに置いた。`)
         }
         if (reserveTolls.trash > 0) {
-            moveReserveToTrash(state.players[pid], reserveTolls.trash)
+            payCoresToTrash(state.players[pid], reserveTolls.trash)
             log(state, `${state.players[pid].name}はブロックのためリザーブのコア${reserveTolls.trash}個をトラッシュに置いた。`)
         }
         for (const c of costAttacker && !forced ? timedContentsOn(state, costAttacker) : []) {
@@ -1861,7 +1854,7 @@ export function finishBlockDeclaration(
             const blockerPlayer = state.players[pid]
             if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid" || c.cost === "spiritCoreToTrash") continue // 宣言の続きで先に払い済み
             if (c.cost === "reserveCoreToTrash") {
-                moveReserveToTrash(blockerPlayer, c.count)
+                payCoresToTrash(blockerPlayer, c.count)
                 log(state, `${blockerPlayer.name}はブロックのためリザーブのコア${c.count}個をトラッシュに置いた。`)
                 continue
             }
