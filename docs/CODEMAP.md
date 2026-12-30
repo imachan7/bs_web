@@ -3391,7 +3391,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastMovedSoulCoreToTrashOf`（fn）
 - `recordAllTargetedDiscarded`（fn）
 - `lastAllTargetedDiscardedOf`（fn）
-- `recordRevealedAddedToHand`（fn）
+- `recordRevealedAddedToHand`（fn）：オープンしたカードの手札回収の記録。発生源を分ける（B35-1・BSC35-001 Q12355）：
 - `lastRevealedAddedToHandOf`（fn）
 - `recordVanished`（fn）：直前の removeCores で消滅待機になった個体。待機の間は場に居るので、後続のアクションが今の状態（コスト・種類）で絞り込める
 - `lastVanishedOf`（fn）

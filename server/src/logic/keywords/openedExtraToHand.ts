@@ -65,7 +65,7 @@ function takeOneToHand(state: GameState, zone: NonNullable<GameState["revealedCa
     zone.taken.push({ cardId, to: "hand" })
     state.players[slot.ownerPid].hand.push(cardId)
     recordSlotCoverage(slot)
-    recordRevealedAddedToHand(state, true)
+    recordRevealedAddedToHand(state, "other") // 場の継続効果の追加回収（B35-1）
     recordEffectHandGain(state, slot.ownerPid, 1)
     notifyHandGained(state, slot.ownerPid, 1)
     log(state, `${slot.sourceName}：${state.players[slot.ownerPid].name}は${getCard(cardId).name}を手札に加えた。`)

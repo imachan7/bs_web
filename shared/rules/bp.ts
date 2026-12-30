@@ -327,6 +327,10 @@ export function countAuraCounter(
         const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
         return countSpiritsWeighted(board, sourcePid, opp, (s) => instMatchesCostFilter(s, counter.enemyCost), countingSourceType)
     }
+    // { grandwalkers: GrandwalkerPick }：条件に合う創界神ネクサスの数（EffectCounter の同名軸と同じ判定。B35-3）
+    if ("grandwalkers" in counter) {
+        return matchingGrandwalkers(board, sourcePid, counter.grandwalkers).length
+    }
     // { ownTeam: string }：発生源自身を含む自分フィールドの指定チーム（CardData.team）所属スピリット数。
     // 数え方は level.ts の ownTeamAtLeast と同じ（grantTeams で付与されたチームも数える。instTeams）
     if ("ownTeam" in counter) {
