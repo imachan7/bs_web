@@ -46,8 +46,11 @@ export function cantBounceActive(
     target: CardInstance,
     to: "hand" | "deck",
     byEffect: boolean,
+    // B35-7（BSC35-038）：この pid の場の発生源の分だけ無効化されているとき、その発生源を飛ばす
+    ignoreSourcePid?: PlayerId,
 ): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
+        if (pid === ignoreSourcePid) continue
         for (const source of effectSources(board, pid)) {
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
