@@ -12,7 +12,7 @@ import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { handCardUseTaxDenial } from "../../../../shared/rules/handCardTax"
 import { soulCoreToTrashBlocked, timedPlayerRules } from "../../../../shared/rules/constraints"
-import { canKourinOnto, canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCardFieldMagicGrant, kourinCheck, kourinCheckCard, kourinExtraOriginViableCandidates, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect, ownAllNormalCorePayGrants, soulWhenApplicable } from "../../../../shared/rules/kourin"
+import { canKourinOnto, canMoveKourinSoulFromField, godKourinDestSpirits, godKourinSourceGrandwalkers, instIsKourin, kourinCardFieldMagicGrant, kourinCheck, kourinCheckCard, kourinExtraOriginViableCandidates, kourinSoulByHandDiscardEffect, kourinSoulToLifeEffect, ownAllNormalCorePayGrants, soulWhenApplicable, superKourinSoulDestSpirits } from "../../../../shared/rules/kourin"
 import { judgeKourinSoul } from "../../../../shared/rules/kourinSoul"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isAttacking } from "../../../../shared/rules/battleSides"
@@ -437,7 +437,7 @@ export function doKourinByMode(
     // kourinStackInternal で重ねる手順を再開する（その回の重ね方も一緒に運ぶ）
     fireFieldEventTriggers(state, pid, "ownKourinStacking", { pid, inst: target }, undefined, undefined, undefined, {
         kourinCardId,
-        kourinKind: checked.effect.kourinKind !== "normal" && checked.effect.kourinKind.type === "god" ? "god" : "normal",
+        kourinKind: checked.effect.kourinKind !== "normal" && checked.effect.kourinKind !== "super" && checked.effect.kourinKind.type === "god" ? "god" : "normal",
     })
     if (state.winner) return "done"
     if (state.pendingChoice) {
@@ -587,6 +587,7 @@ function stackKourin(
         | { discardCardIds: string[] }
         | { godUseCore: true; grandwalkerId?: string; destSpiritId?: string }
         | { godUseSoul: true }
+        | { superDestSpiritId: string }
         | { fieldMagicCoresCount: number },
     extraOriginsPicked?: KourinExtraOriginPick[],
 ): "done" | "failed" | "pending" {
@@ -715,7 +716,7 @@ function stackKourin(
             log(state, `${player.name}は手札「${discarded.map((id) => getCard(id).name).join("、")}」を破棄した。`)
             queueHandReduced(state, pid, discarded.length)
             for (const cardId of discarded) tryFreeSummonOnHandDiscard(state, pid, cardId, getCard(target.cardId).type, pid)
-            notifyHandDiscardedByEffect(state, pid, discarded, target.instanceId)
+            notifyHandDiscardedByEffect(state, pid, discarded, null, target.instanceId)
         }
         const nextMode: KourinMode = { ...mode, soul: "treatAsPlaced" }
         if (state.pendingChoice) {
@@ -754,7 +755,7 @@ function stackKourin(
     // G46-20：《神煌臨》の支払い選択（重ねる先 → 支払い方 → 創界神ネクサス → コアを置くスピリット。1つしか無い段は飛ばす）。
     // 「《神煌臨》するとき」（ownKourinStacking）は doKourinByMode でこの関数に入る前に解決済み（Q12283）
     let paidByGodCore = false
-    if (checked.effect.kourinKind !== "normal" && mode.soul === "asPrinted") {
+    if (checked.effect.kourinKind !== "normal" && checked.effect.kourinKind !== "super" && mode.soul === "asPrinted") {
         const coreTo = checked.effect.kourinKind.coreTo
         const nexusNameContains = checked.effect.kourinKind.type === "kuroto" ? checked.effect.kourinKind.nexusNameContains : undefined
         const kourinLabel = checked.effect.kourinKind.type === "kuroto" ? "《檀黎斗神煌臨》" : "《神煌臨》"
@@ -850,6 +851,49 @@ function stackKourin(
                 return "pending"
             }
         }
+    }
+
+    // G51-24：《超煌臨》の[ソウルコア]置き先スピリット選択（自分のリザーブ/トラッシュの[ソウルコア]を条件に合う自分のスピリット1体に置く）。
+    // 候補が1体だけ、または非対話のときは選ばせずに置く（対象スピリット自身が候補に含まれるならそれを優先）
+    let superDestSpirit: CardInstance | undefined
+    if (checked.effect.kourinKind === "super") {
+        const superDests = superKourinSoulDestSpirits(state, pid, checked.effect.soul.toOwnSpirit)
+        if (superDests.length === 0) {
+            log(state, `${player.name}の${getCard(kourinCardId).name}は[ソウルコア]を置くスピリットがいなくなったため、重ねなかった。`)
+            passFlash(state, pid)
+            return "failed"
+        }
+        const pickedId = typeof soulChoice === "object" && "superDestSpiritId" in soulChoice ? soulChoice.superDestSpiritId : undefined
+        const dest =
+            pickedId !== undefined
+                ? superDests.find((s) => s.instanceId === pickedId)
+                : superDests.length === 1
+                  ? superDests[0]
+                  : !state.interactiveTargets
+                    ? (superDests.find((s) => s.instanceId === target.instanceId) ?? superDests[0])
+                    : undefined
+        if (dest === undefined) {
+            suspend(state, {
+                pid,
+                kind: "target",
+                prompt: `${getCard(kourinCardId).name}：[ソウルコア]を置く自分のスピリットを選んでください`,
+                candidates: superDests.map((s) => s.instanceId),
+                optional: false,
+                action: {
+                    type: "kourinSoulChoiceInternal",
+                    cardId: kourinCardId,
+                    targetInstanceId,
+                    mode,
+                    superStage: "pickDestSpirit",
+                    ...carryExtra,
+                },
+                selfInstanceId: target.instanceId,
+                sourceCardId: kourinCardId,
+                effectDefId: checked.effect.id,
+            })
+            return "pending"
+        }
+        superDestSpirit = dest
     }
 
     // soulWhen（SD41-007-2）と【煌封印】（F5。KOURIN.md §6）：
@@ -1004,6 +1048,10 @@ function stackKourin(
             undefined,
             target.instanceId,
         )
+    } else if (effectiveSoulMoveTo === "spirit") {
+        if (superDestSpirit !== undefined) {
+            moveSoulCoreWithTrigger(state, pid, { zone: "instance", instanceId: superDestSpirit.instanceId }, { by: "effect", effectPid: pid }, fromInst)
+        }
     } else if (effectiveSoulMoveTo !== null) {
         moveSoulCoreWithTrigger(state, pid, { zone: effectiveSoulMoveTo }, { by: "effect", effectPid: pid }, fromInst)
     }
@@ -1501,6 +1549,12 @@ const handlers = {
                 ...(action.godGrandwalkerId !== undefined ? { grandwalkerId: action.godGrandwalkerId } : {}),
                 ...(ctx.targetInstanceId !== undefined ? { destSpiritId: ctx.targetInstanceId } : {}),
             }, extra)
+            return
+        }
+        // G51-24：《超煌臨》の[ソウルコア]置き先スピリットの答え
+        if (action.superStage === "pickDestSpirit") {
+            stackKourin(ctx.state, ctx.owner, action.cardId, action.targetInstanceId, action.mode, passFlash,
+                ctx.targetInstanceId !== undefined ? { superDestSpiritId: ctx.targetInstanceId } : undefined, extra)
             return
         }
         // BS43-002：破棄する手札の答え

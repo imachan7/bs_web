@@ -1,0 +1,363 @@
+[
+  {
+    "cardId": "CB12-X01",
+    "name": "仮面ライダーカイザ ［2］",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "セットしているこのカードは、相手のアタックステップ開始時に相手のスピリットが3体以上いれば、バースト条件を無視して発動できる。\n【バースト：自分のライフ減少後】\nこのカードの色を無色として扱い、コア3個以下の相手のスピリット/アルティメット3体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック時』\nこのバトルの間、相手のスピリット1体はブロックできず、バトル終了時にそのスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "CB12-X01-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "alsoOnOpponentAttackStepStart": {
+          "opponentSpiritsAtLeast": 3
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "このカードの色を無色として扱い、コア3個以下の相手のスピリット/アルティメット3体を破壊する",
+                  "colorless": true,
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "count": 3,
+                      "filter": {
+                        "maxCores": 3,
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst",
+              "pay": "free"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB12-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "count": 1,
+              "side": "opponent",
+              "content": [
+                {
+                  "type": "cantBlock"
+                }
+              ]
+            },
+            {
+              "type": "atBattleEnd",
+              "withLast": true,
+              "action": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ],
+                  "lastTarget": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-023",
+    "name": "仮面ライダー電王 ライナーフォーム ［2］",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分の手札/トラッシュにある系統：「道化」を持つブレイヴカード1枚をオープンして手元に置ける。\nそうしたとき、相手のスピリット1体をデッキの下に戻す。\n【合体中】Lv2･Lv3\nこのスピリットが相手の効果の対象になるとき、このスピリットのブレイヴ1つと手元にあるブレイヴカードを1コスト支払って入れ替えることで、このスピリットは、その効果を受けない。",
+    "effects": [
+      {
+        "id": "CB12-023-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "summon",
+          "from": "burst",
+          "pay": "free"
+        }
+      },
+      {
+        "id": "CB12-023-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "tegamoto",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "brave",
+                "family": "道化"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB12-023-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "tegamoto",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "brave",
+                "family": "道化"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB12-023-e3",
+        "kind": "targetNegateByBraveSwap",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "whileCombined": true,
+        "pay": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS50-044",
+    "name": "鋼鉄乙女006クリティエ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2【重装甲：紫/白】\nこのスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv1･Lv2\n自分の手札/手元にある白のカードが相手の効果で破棄/除外されるとき、そのカード1枚につき、ボイドからコア1個を、自分のカード名：「創界神アテナ」か、系統：「機人」を持つ自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS50-044-e1",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "purple",
+          "white"
+        ]
+      },
+      {
+        "id": "BS50-044-e2",
+        "kind": "fieldEvent",
+        "event": "ownHandOrTegamotoLostByOpponentEffect",
+        "levels": [
+          1,
+          2
+        ],
+        "lostPick": {
+          "color": "white"
+        },
+        "repeatPerCount": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "filter": {
+            "family": "機人",
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "orGrandwalker": {
+            "side": "own",
+            "name": "創界神アテナ"
+          }
+        }
+      }
+    ]
+  }
+]

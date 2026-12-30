@@ -7,6 +7,7 @@ import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from ".
 import { pushHandAndRecord } from "../handGate"
 import { onDeckRemoveAt } from "../zones/deckFaceUp"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
+import { excludeCardsFromHand } from "../zones/handExclude"
 import { takeFromTrash } from "../zones/trash"
 import { zoneLabel, zoneOf } from "./moveCardsCandidates"
 
@@ -125,6 +126,10 @@ export function resolveExcludeWithFaceDown(
                 const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", [{ cardId, faceDown: false }], sourceName, srcMeta)
                 committed = res.committed
                 if (res.committed.length > 0) log(state, `${sourceName}：${player.name}の手元の${getCard(cardId).name}をゲームから除外した。`)
+            } else if (picked.zone === "hand") {
+                excludeCardsFromHand(state, zonePid, owner, [cardId])
+                committed = [cardId]
+                log(state, `${sourceName}：${player.name}の${zoneLabel(picked.zone)}の${getCard(cardId).name}をゲームから除外した。`)
             } else {
                 player.excludedCards.push(cardId)
                 committed = [cardId]
