@@ -295,6 +295,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `countSpiritsWeighted`（fn）：オーラのカウンタを、発生源の持ち主（sourcePid）基準で数える。
 - `countOwnBraves`（fn）：自分のブレイヴすべてを数える（スピリット状態＋合体中。合体先がスピリット・アルティメット・創界神ネクサスのいずれも数える）。
+- `countSelfBraves`（fn）：対象個体（合体中のブレイヴが発生源のときはホスト）に合体しているブレイヴの数。
 - `countAuraCounter`（fn）
 - `countFieldMagics`（fn）：自分フィールドに残っているマジック（field.magics）で pick に合う枚数（AuraCounter・EffectCounter で共用。F48-11）
 - `isYamiOugiKeyword`（fn）：オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
@@ -486,6 +487,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/coreIntake.ts
 
+- `cardCoreIntakeSelfOnly`（fn）：配置時を含めて自身の効果以外でコアを置けないカードか（配置時の Lv1 コア増加で配置不可になる判定にも使う。Q23821）
 - `coreIntakeRefused`（fn）：置く側の発生源が inst 自身なら false（自分の効果なので置ける）
 
 ## shared/rules/dateRange.ts
@@ -566,6 +568,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `spiritExhaustDenial`（fn）：スピリット／アルティメット／ブレイヴの疲労禁止判定（盤面のみで完結する共通部）
 - `exhaustBoardResistance`（fn）：効果による疲労が盤面耐性（装甲系統・効果耐性・対象にならない等）で防がれるなら理由を返す
 - `heavyExhaustConversionSource`（fn）：「自分の効果で疲労する相手のスピリットすべてを、重疲労させる」（BSC32-003。Q12224〜Q12228）の置換元。
+
+## shared/rules/fieldNameCount.ts
+
+- `countOwnFieldByName`（fn）
 
 ## shared/rules/filterNormalize.ts
 
@@ -832,6 +838,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instIsVanilla`（fn）：インスタンス単位のバニラ判定：カード静的（効果テキストが空）‖ 継続付与された「バニラとしても扱う」
 - `instHasNoEffectsExceptAccel`（fn）：F46-18（BS46-060）：【アクセル】以外の効果を持たないスピリットか（Q7500：効果の記述を持たないスピリットも対象。
 - `instEffectsSuppressed`（fn）：この個体が「持つ効果すべてを発揮しない」状態か。判定軸は2つ:
+- `effectSurvivesSuppression`（fn）：「この効果は無効にされない」（unnegatable: true）は効果無効化に対してだけ残る。
 - `instNonContinuousEffectsSuppressed`（fn）：この個体が「誘発・起動・Uトリガーだけを発揮しない」状態か（TimedContent effectsDisabled の exceptContinuous：BS28-082）。
 - `battlers`（fn）：「効果の発生源」をすべて返す器。**フィールドに実在する発生源＋実在しないが効果を出す発生源**の両方を返す。
 - `instKind`（fn）：場の個体の種別を読む唯一の入口（#2125 C-8 の前段）。
@@ -1837,6 +1844,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `invokeFieldMagicCandidates`（fn）
 
+## server/src/logic/actions/keywordPresent.ts
+
+- `presentedCardNameMatches`（fn）：「カード名：『X』」の完全一致（「含む」ではない）。［2］・［3］等の同名表記（CB11-004 Q13976）も同一扱い
+- `ChoshinkaPresentResult`（型）
+- `resolveChoshinkaPresent`（fn）：① 召喚するカードを手札から選んで提示する → ② ownKeywordPresented を解決 → ③④へ進む
+
 ## server/src/logic/actions/legacyMoves.ts
 
 - `LegacyMoveAction`（型）：移行前の型（データには残っていない。旧データ・テストの期待値を読むためだけに残す）
@@ -2000,6 +2013,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `returnSelfToTegamoto`（fn）
 - `returnSelfToTrash`（fn）：発生源自身を自分のトラッシュに置く（F5054-16・SD53-005/006/007/X02。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残せる）
+- `returnSelfToExcluded`（fn）：発生源自身をゲームから除外する（F0911-8・CB09-033-2・Q13710・Q13711）。
 - `returnToTegamotoHandler`（fn）：相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
 
 ## server/src/logic/actions/revealAction.ts
@@ -2008,6 +2022,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isSpiritCard`（fn）：handAsSpiritCard（BS29-051 アルティメット・ベヒモス／BS29-054 次代巨神ブライバー）：
 - `isSpiritCardInHand`（fn）：手札にあるカードをスピリットカードとして扱うか（matchesPick・shoraiHandCandidates 用）
 - `matchesPick`（fn）：costOverride＝待機状態に入ったときのコスト（記録があるとき。if の cond.last）
+
+## server/src/logic/actions/simultaneousDestroySpiritOrNexus.ts
+
+- `supportedDestroySpiritOrNexus`（fn）
+- `pickDestroySpiritOrNexusForSimultaneous`（fn）
 
 ## server/src/logic/actions/soulCoreEffects.ts
 
@@ -2670,6 +2689,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handSwap.ts
 
+- `SwapFromZone`（型）：入れ替えで場に出たカードの取り元（手札・トラッシュ・手元・オープン・煌臨元）。
 - `swapCardWithFieldSpirit`（fn）：場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを oldDest（取り元と同じ置き場）へ移す。
 - `ownSpiritSwappedInHandItems`（fn）：自分のスピリットが入れ替わって場に出たとき、手札/トラッシュ/手元の「召喚/配置できる」すべて（CB07-051・FCB07-12・CB06-074）
 - `doHandSwapWithField`（fn）
@@ -2768,8 +2788,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstActivationBlockedFor`（fn）：条件無視発動（activateBurstIgnoringCondition）のセット中バーストが、払う前に成立判定で見る「発動できない」一式。
 - `fireBurstOnEvent`（fn）
 - `uHandColors`（fn）：【Uハンド】（BS28）を持つ自分のアルティメットが場にいる色。levels が有効なエントリだけ読む
-- `fireUHandOnEvent`（fn）：【Uハンド】・裏向き手元のバーストを1枚発動する（先頭の候補だけ）。確認で断られた・無効化された場合は
-- `fireBurstsForCheck`（fn）：1つの出来事に対するバースト判定（セット済み＋手札＋裏向き手元）。複数あるときは、
+- `fireUHandOnEvent`（fn）：【Uハンド】・裏向き手元・トラッシュのバーストを1枚発動する（先頭の候補だけ）。確認で断られた・無効化された場合は
+- `fireBurstsForCheck`（fn）：1つの出来事に対するバースト判定（セット済み＋手札＋裏向き手元＋トラッシュ）。複数あるときは、
 - `declareDiscardedBurst`（fn）：破棄されたバーストの宣言（BS28。カード自身の経路と BS28-040 の経路で共用）。
 - `fireDiscardedBurstCheck`（fn）：セットしているバーストが相手によって破棄された時点の、カード自身の経路の検査（drawDiscard の discardBurstOf から呼ぶ）。
 - `canDeclareHandIgnoredBurst`（fn）：条件無視で手札のバーストを宣言できるか（発動禁止・費用不足・使用限定で弾かれるカードは候補から外す）
@@ -3371,7 +3391,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `lastMovedSoulCoreToTrashOf`（fn）
 - `recordAllTargetedDiscarded`（fn）
 - `lastAllTargetedDiscardedOf`（fn）
-- `recordRevealedAddedToHand`（fn）
+- `recordRevealedAddedToHand`（fn）：オープンしたカードの手札回収の記録。発生源を分ける（B35-1・BSC35-001 Q12355）：
 - `lastRevealedAddedToHandOf`（fn）
 - `recordVanished`（fn）：直前の removeCores で消滅待機になった個体。待機の間は場に居るので、後続のアクションが今の状態（コスト・種類）で絞り込める
 - `lastVanishedOf`（fn）
@@ -4219,6 +4239,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectAction.ts
 
+- `PresentedSummonGrant`（型）：【超進化】の提示時（ownKeywordPresented）に決めて召喚される個体へ場に出た時点で付ける期間つき効果（F0911-27。CB11-002-e2 Q13971・Q13…
 - `PickedTargets`（型）：複数の対象を選び終えた後の、耐性の確認の途中経過（logic/pickTargets.ts）
 - `SummonTail`（型）：召喚の後半（ブレイヴの召喚の誘発・トラッシュの同名召喚・同名で手札へ戻る・天使長ファニムの疲労）の続き。stage＝次に行う段。
 - `UTriggerProgress`（型）：【Uトリガー】の途中経過。カードデータには書かない（再開フレームの action に載って中断をまたぐ。ULTIMATE_STAGE6.md）

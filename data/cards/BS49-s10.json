@@ -280,7 +280,7 @@
               "max": 2
             }
           },
-          "suppressOnDestroy": true
+          "suppressOwnEffects": true
         }
       },
       {

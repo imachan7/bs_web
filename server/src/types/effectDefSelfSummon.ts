@@ -142,7 +142,7 @@ export type EffectDefSelfSummon =
           zones: ("hand" | "tegamoto")[]
           keywordActivatedFilter?: never
           attackerFilter?: never
-          returnAttackerAsCost?: never
+          returnAttackerAsCost?: true // アタックしたそのスピリットを手札に戻すことをコストにする（F0911-9・CB09-038/039/042。Q13733〜Q13736）
           oncePerEvent?: never
           filter?: never
           byOpponent?: never
@@ -395,15 +395,15 @@ export type EffectDefSelfSummon =
           uniqueByName?: never
       }
     | {
-          // FCB08-2（CB08-014）：お互いのアタックステップに、お互いの【チェンジ】の効果発揮後、手札から召喚できる
+          // FCB08-2（CB08-014）・F0911-4（CB09-014）：お互いのアタックステップに、お互いの【チェンジ】の効果発揮後、手札/トラッシュから召喚できる
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "anyChangeResolved"
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          zones: ("hand" | "trash")[] // 誘発するゾーン（必須。省略で手札にしない）
           pay: EffectPay
           keywordActivatedFilter?: never
-          zones?: never
           attackerFilter?: never
           returnAttackerAsCost?: never
           oncePerEvent?: never

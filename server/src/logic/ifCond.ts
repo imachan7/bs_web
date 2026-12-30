@@ -49,7 +49,7 @@ export function ifCondMet(
         : "lastAllTargetedDiscarded" in cond
         ? lastAllTargetedDiscardedOf(state)
         : "revealedAddedToHand" in cond
-        ? lastRevealedAddedToHandOf(state)
+        ? lastRevealedAddedToHandOf(state, cond.revealedAddedToHand)
         : "lastCombined" in cond
         ? lastLeftCombinedOf(state)
         : "last" in cond
