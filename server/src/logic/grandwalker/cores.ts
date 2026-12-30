@@ -607,11 +607,42 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     }
 
     if (action.share === "each") {
-        let total = 0
-        for (const m of matches) {
-            total += placeOntoDest(m, wanted)
+        const placeAll = (dests: PlaceDest[]): void => {
+            let total = 0
+            for (const m of dests) {
+                total += placeOntoDest(m, wanted)
+            }
+            finish(total)
         }
-        finish(total)
+        // hosts 以下なら聞かずに全部へ。上回るときは持ち主が置き先を1つずつ選び（同じものは選び直せない）、hosts 個を決めてから同時に置く
+        const hosts = action.hosts
+        if (hosts === undefined || matches.length <= hosts) {
+            placeAll(matches)
+            return
+        }
+        let chosen = (current.chosenHosts ?? []).filter((id) => matches.some((m) => m.inst.instanceId === id))
+        if (targetInstanceId !== undefined && !chosen.includes(targetInstanceId) && matches.some((m) => m.inst.instanceId === targetInstanceId)) {
+            chosen = [...chosen, targetInstanceId]
+        }
+        if (chosen.length < hosts) {
+            const remaining = matches.filter((m) => !chosen.includes(m.inst.instanceId))
+            if (state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：コアを置く創界神ネクサスを選んでください（あと${hosts - chosen.length}つ）`,
+                    remaining.map((m) => m.inst.instanceId),
+                    false,
+                    { ...current, chosenHosts: chosen },
+                    self,
+                    "target",
+                )
+                return
+            }
+            // 非対話：先頭から
+            chosen = [...chosen, ...remaining.slice(0, hosts - chosen.length).map((m) => m.inst.instanceId)]
+        }
+        placeAll(matches.filter((m) => chosen.includes(m.inst.instanceId)))
         return
     }
 
