@@ -175,6 +175,7 @@
         "id": "BS50-081-e3",
         "kind": "fieldEvent",
         "event": "opponentSpiritDestroyed",
+                "subjectFilter": {"kinds": ["spirit", "ultimate"]},
         "levels": [
           2
         ],

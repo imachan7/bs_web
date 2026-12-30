@@ -62,20 +62,20 @@ export function resolveMagicEffects(
     // 選択待ちで中断したら、残りのエントリ（runMagicActions が積んだ）の後に再発揮の確認と誘発を積む。
     // 積まないと選択のあるマジックで「マジックを使用したとき」が発火しなかった（BS09-X39 の報告。2026-11-11）
     if (state.pendingChoice) {
-        pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore, magicEntries, run.presentedHand, run.bodySuspended ? run.effectId : undefined, trashed, run.presentedOppSoulCoreHand, fromHand)
+        pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore, magicEntries, run.presentedHand, run.bodySuspended ? run.effectId : undefined, trashed, run.presentedOppSoulCoreHand, fromHand, taxFrom)
         return
     }
     finishMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, repeatSource, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore, magicEntries, run.presentedHand, trashed, run.presentedOppSoulCoreHand, fromHand, taxFrom)
 }
 
-function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, magicEntries?: MagicEntryDef[], presentedHand?: PresentedHandCard[], settleEffectId?: string, soulCoreTrashed?: boolean, presentedOppSoulCoreHand?: PresentedHandCard[], fromHand?: boolean): void {
+function pushMagicAfterEffects(state: GameState, owner: PlayerId, cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter", targetInstanceId: string | undefined, paidCost: boolean, repeatSource: CardInstance | null, triggers: MagicUsedDecision, hitCardId?: string, eventTargetInstanceId?: string, paidWithSoulCore?: boolean, magicEntries?: MagicEntryDef[], presentedHand?: PresentedHandCard[], settleEffectId?: string, soulCoreTrashed?: boolean, presentedOppSoulCoreHand?: PresentedHandCard[], fromHand?: boolean, taxFrom?: UseFrom): void {
     pushResumeFrames(state, [
         {
             kind: "action",
             selfInstanceId: null,
             actorPid: owner,
             ...(settleEffectId !== undefined ? { effectId: settleEffectId } : {}),
-            action: { type: "resumeMagicAfterEffects", cardId, timing, paidCost, triggers, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(fromHand === true ? { fromHand: true as const } : {}), ...(hitCardId !== undefined ? { hitCardId } : {}), ...(targetInstanceId !== undefined ? { targetInstanceId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(repeatSource ? { repeatSourceId: repeatSource.instanceId } : {}), ...(magicEntries !== undefined ? { magicEntries } : {}), ...(presentedHand !== undefined ? { presentedHand } : {}), ...(presentedOppSoulCoreHand !== undefined ? { presentedOppSoulCoreHand } : {}), ...(settleEffectId !== undefined ? { settleEffectId } : {}) },
+            action: { type: "resumeMagicAfterEffects", cardId, timing, paidCost, triggers, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}), ...(fromHand === true ? { fromHand: true as const } : {}), ...(taxFrom !== undefined ? { taxFrom } : {}), ...(hitCardId !== undefined ? { hitCardId } : {}), ...(targetInstanceId !== undefined ? { targetInstanceId } : {}), ...(eventTargetInstanceId !== undefined ? { eventTargetInstanceId } : {}), ...(repeatSource ? { repeatSourceId: repeatSource.instanceId } : {}), ...(magicEntries !== undefined ? { magicEntries } : {}), ...(presentedHand !== undefined ? { presentedHand } : {}), ...(presentedOppSoulCoreHand !== undefined ? { presentedOppSoulCoreHand } : {}), ...(settleEffectId !== undefined ? { settleEffectId } : {}) },
         },
     ])
 }
@@ -93,11 +93,11 @@ export const resumeMagicAfterEffectsHandler: ActionHandler<"resumeMagicAfterEffe
             presentedHand = settled.presentedHand
             presentedOppSoulCoreHand = settled.presentedOppSoulCoreHand
             if (state.pendingChoice) {
-                pushMagicAfterEffects(state, owner, action.cardId, action.timing, action.targetInstanceId, action.paidCost, repeatSource, action.triggers, action.hitCardId, action.eventTargetInstanceId, action.paidWithSoulCore, action.magicEntries, presentedHand, undefined, action.soulCoreTrashed, presentedOppSoulCoreHand, action.fromHand)
+                pushMagicAfterEffects(state, owner, action.cardId, action.timing, action.targetInstanceId, action.paidCost, repeatSource, action.triggers, action.hitCardId, action.eventTargetInstanceId, action.paidWithSoulCore, action.magicEntries, presentedHand, undefined, action.soulCoreTrashed, presentedOppSoulCoreHand, action.fromHand, action.taxFrom)
                 return
             }
         }
-        finishMagicEffects(state, owner, action.cardId, action.timing, action.targetInstanceId, action.paidCost, repeatSource, action.triggers, action.hitCardId, action.eventTargetInstanceId, action.paidWithSoulCore, action.magicEntries, presentedHand, action.soulCoreTrashed, presentedOppSoulCoreHand, action.fromHand)
+        finishMagicEffects(state, owner, action.cardId, action.timing, action.targetInstanceId, action.paidCost, repeatSource, action.triggers, action.hitCardId, action.eventTargetInstanceId, action.paidWithSoulCore, action.magicEntries, presentedHand, action.soulCoreTrashed, presentedOppSoulCoreHand, action.fromHand, action.taxFrom)
     } finally {
         if (savedSource !== undefined) state.currentEffectSource = savedSource
     }
@@ -125,7 +125,7 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
                     paidCost,
                     ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
                     ...(soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
-                    ...(fromHand === true ? { fromHand: true as const } : {}),
+                    ...(fromHand === true ? { fromHand: true as const } : {}), ...(taxFrom !== undefined ? { taxFrom } : {}),
                     triggers,
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
                     ...(magicEntries !== undefined ? { magicEntries } : {}),
@@ -141,7 +141,7 @@ function finishMagicEffects(state: GameState, owner: PlayerId, cardId: string, t
         log(state, `${getCard(cardId).name}の効果をもう1度発揮する。`)
         const run2 = runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, undefined, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, fromHand, taxFrom)
         if (state.pendingChoice) {
-            pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, null, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore, magicEntries, run2.presentedHand, run2.bodySuspended ? run2.effectId : undefined, soulCoreTrashed || run2.soulCoreTrashed, run2.presentedOppSoulCoreHand, fromHand)
+            pushMagicAfterEffects(state, owner, cardId, timing, targetInstanceId, paidCost, null, triggers, hitCardId, eventTargetInstanceId, paidWithSoulCore, magicEntries, run2.presentedHand, run2.bodySuspended ? run2.effectId : undefined, soulCoreTrashed || run2.soulCoreTrashed, run2.presentedOppSoulCoreHand, fromHand, taxFrom)
             return
         }
         presentedHand = run2.presentedHand
@@ -222,9 +222,9 @@ export function applyMagicRepeatChoice(
         const source = findInstanceAnywhere(state, info.sourceInstanceId)
         if (source) consumeMagicRepeatGrant(state, source)
         log(state, `${card.name}の効果をもう1度発揮する。`)
-        const run2 = runMagicActions(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.hitCardId, undefined, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.fromHand)
+        const run2 = runMagicActions(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.hitCardId, undefined, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.fromHand, info.taxFrom)
         if (state.pendingChoice) {
-            pushMagicAfterEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, null, info.triggers, info.hitCardId, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, run2.presentedHand, run2.bodySuspended ? run2.effectId : undefined, info.soulCoreTrashed || run2.soulCoreTrashed, run2.presentedOppSoulCoreHand, info.fromHand)
+            pushMagicAfterEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, null, info.triggers, info.hitCardId, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, run2.presentedHand, run2.bodySuspended ? run2.effectId : undefined, info.soulCoreTrashed || run2.soulCoreTrashed, run2.presentedOppSoulCoreHand, info.fromHand, info.taxFrom)
             return
         }
         if (state.winner) return

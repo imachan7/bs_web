@@ -102,6 +102,7 @@ function resolveMagicInner(
     soulCoreTrashed?: boolean, // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
     taxFrom?: UseFrom, // 使うカードの場所（手元からの使用税の判定。省略時は fromHand から決める）
 ): void {
+    taxFrom ??= fromHand ? FROM_HAND : undefined
     // 解決中のマジック効果（action "if" の magicUsedVia）から読めるように、いまの使用経路を記録する
     if (usedVia !== undefined) state.magicUsedVia = usedVia
     else delete state.magicUsedVia
@@ -157,6 +158,7 @@ function resolveMagicInner(
                     ...(isUse ? { isUse: true as const } : {}),
                     ...(magicEntries !== undefined ? { magicEntries } : {}),
                     ...(fromHand || fromTegamoto ? { useZone: fromHand ? ("hand" as const) : ("tegamoto" as const) } : {}),
+                    ...(taxFrom !== undefined ? { taxFrom } : {}),
                 },
                 action: { type: "noop" },
                 selfInstanceId: negate.inst.instanceId,
@@ -194,6 +196,7 @@ function resolveMagicInner(
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
                     ...(isUse ? { isUse: true as const } : {}),
                     ...(magicEntries !== undefined ? { magicEntries } : {}),
+                    ...(taxFrom !== undefined ? { taxFrom } : {}),
                 },
                 action: { type: "noop" },
                 selfInstanceId: null,
@@ -233,6 +236,7 @@ function resolveMagicInner(
                     ...(hitCardId !== undefined ? { hitCardId } : {}),
                     ...(isUse ? { isUse: true as const } : {}),
                     ...(magicEntries !== undefined ? { magicEntries } : {}),
+                    ...(taxFrom !== undefined ? { taxFrom } : {}),
                 },
                 action: { type: "noop" },
                 selfInstanceId: null,
@@ -250,7 +254,7 @@ function resolveMagicInner(
         }
     }
 
-    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed)) return
+    if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, taxFrom)) return
     resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, fromHand, taxFrom)
 }
 

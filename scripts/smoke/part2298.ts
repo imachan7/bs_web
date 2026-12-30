@@ -286,4 +286,65 @@ console.log("=== 3. 地竜：手札・トラッシュの耐性と、破壊した
 // 注：手元の召喚・マジックの画面の一覧（tegamotoUsageOptions）は、相手の手元の使用が自分のターンにしか出ないため、
 // この場面では確かめていない（手札と同じ applyHandCardUseTax を通ることは型検査で保証される）。
 
+console.log("=== 4. 手元のマジックを実際に使うときの使用税（BS50-080-e3。無効化を断った後も掛かる） ===")
+{
+    const MAGIC = "BS01-134" // バインディングソーン（緑・コスト2・フラッシュ：相手のスピリット1体を疲労させる）
+    const SEAL = "SD02-014" // Lv2：マジックを無効にできる（コストなし）ネクサス
+    assert(getCard(MAGIC).cost === 2 && getCard(MAGIC).type === "magic" && getCard(SEAL).type === "nexus", "MAGICはコスト2・SEALはネクサス")
+    type Zone = "hand" | "tegamoto" | "tegamotoFaceDown"
+    const use = (zone: Zone, reserve: number, attackerId: string, negate = false) => {
+        const s = game(`d-${zone}-${reserve}-${attackerId}-${negate}`)
+        const gw = putGrandwalker(s, "p1", GW_HEPH, 1)
+        attachBrave(s, "p1", gw, BRAVE_A)
+        if (negate) putNexus(s, "p1", SEAL, getCard(SEAL).levels[1]!.cores)
+        const atk = putSpirit(s, "p1", attackerId, 1)
+        const other = putSpirit(s, "p1", CHIRYU, 1)
+        s.players.p2.hand = zone === "hand" ? [MAGIC] : []
+        s.players.p2[zone] = [MAGIC]
+        s.players.p2.reserve = reserve
+        s.players.p2.trashCores = 0
+        attackWith(s, atk)
+        s.interactiveTargets = negate
+        const err = handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash", targetInstanceId: other.instanceId, ...(zone === "tegamoto" ? { fromTegamoto: true as const } : zone === "tegamotoFaceDown" ? { fromTegamotoFaceDown: true as const } : {}) })
+        return { s, err, paid: () => s.players.p2.trashCores }
+    }
+    for (const zone of ["hand", "tegamoto", "tegamotoFaceDown"] as const) {
+        assert(use(zone, 2, ZOUHEI).err !== null, `4a ${zone}：リザーブ2（コストちょうど）では税が払えず使えない`)
+        const ok = use(zone, 3, ZOUHEI)
+        assert(ok.err === null && ok.paid() === 3 && ok.s.players.p2.reserve === 0, `4b ${zone}：コスト2と税1の3個を払って使える（実測 ${ok.err}・${ok.paid()}）`)
+        const free = use(zone, 2, CHIRYU)
+        assert(free.err === null && free.paid() === 2, `4c ${zone}：造兵以外のアタック中は2個だけ`)
+        const n = use(zone, 3, ZOUHEI, true)
+        assert(n.err === null && n.s.pendingChoice?.magicNegate !== undefined, `4d ${zone}：無効にするかを聞かれる`)
+        assert(handleAction(n.s, "p1", { type: "resolveChoice", skip: true } as never) === null, `4d ${zone}：無効にしない`)
+        for (let k = 0; k < 5 && n.s.pendingChoice; k++) {
+            const pc = n.s.pendingChoice
+            assert(handleAction(n.s, pc.pid, { type: "resolveChoice", ...(pc.kind === "option" ? { option: pc.options?.[0] } : { targetInstanceId: pc.candidates[0] }) } as never) === null, `4d ${zone}：${pc.prompt}`)
+        }
+        assert(n.paid() === 3, `4d ${zone}：断った後も税1が掛かる（実測 ${n.paid()}）`)
+    }
+}
+
+console.log("=== 5. BS50-081-e3：アルティメットの破壊・創界神アヌビスの効果による破壊でも引ける ===")
+{
+    const ANUBIS = "ZTEST2298-ANUBIS" // BS50-X10 が未収録なので、同じカード名の創界神ネクサスで代える
+    CARD_DB.set(ANUBIS, { ...getCard("BS44-X07"), cardId: ANUBIS, name: "創界神アヌビス", effects: [] })
+    const ULT = "BS24-X03"
+    assert(getCard(ULT).type === "ultimate", "ULTはアルティメット")
+    const drew = (killerId: string, kind: "spirit" | "nexus", ult: boolean): boolean => {
+        const s = game(`e-${killerId}-${ult}`)
+        putNexus(s, "p1", NEXUS_A, 2)
+        const killer = kind === "nexus" ? putGrandwalker(s, "p1", killerId, 1) : putSpirit(s, "p1", killerId, 1)
+        const t = createInstance(ult ? ULT : CHIRYU, s.turn, 1)
+        ;(ult ? s.players.p2.field.ultimates : s.players.p2.field.spirits).push(t)
+        refreshLevelAsOverrides(s)
+        const before = s.players.p1.hand.length
+        destroySpirit(s, "p2", t.instanceId, "destroy", { sourcePid: "p1", sourceType: kind, sourceInstanceId: killer.instanceId, sourceCardId: killerId, sourceFamilies: getCard(killerId).family })
+        return s.players.p1.hand.length === before + 1
+    }
+    assert(drew(CHIRYU, "spirit", true), "5a: 地竜のスピリットがアルティメットを破壊しても引ける")
+    assert(drew(ANUBIS, "nexus", false), "5b: 創界神アヌビスの効果で破壊しても引ける")
+    assert(!drew(GW_HEPH, "nexus", false), "5c: ほかの創界神の効果では引けない")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part2298）")

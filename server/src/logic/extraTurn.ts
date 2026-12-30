@@ -32,7 +32,7 @@ function extraTurnSourceKinds(state: GameState): ("spirit" | "grandwalker")[] {
 export function extraTurnByOpponentEffectBlocked(state: GameState, actorPid: PlayerId, by: { pid: PlayerId; kinds: ("spirit" | "grandwalker")[] }): boolean {
     if (by.pid !== actorPid) return false
     const holderOpp = opponentOf(by.pid)
-    return hasGlobalConstraint(state, "noExtraTurnByOpponentEffect", (effect, sourcePid) => effect.constraint.type === "noExtraTurnByOpponentEffect" && sourcePid !== by.pid && sourcePid === holderOpp && effect.constraint.sources.some((k) => by.kinds.includes(k)))
+    return hasGlobalConstraint(state, "noExtraTurnByOpponentEffect", (effect, sourcePid) => effect.constraint.type === "noExtraTurnByOpponentEffect" && sourcePid === holderOpp && effect.constraint.sources.some((k) => by.kinds.includes(k)))
 }
 
 // 追加ターン予約の入口の統一判定（F49-22 の禁止と F48-6 ①の打ち消しを1か所で判定）
