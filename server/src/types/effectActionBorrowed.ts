@@ -12,7 +12,7 @@ export type BorrowedEffectAction =
     | {
           type: "fireLastMovedTrigger"
           trigger: "onAttack" | "onSummon" | ("onAttack" | "onSummon")[]
-          source?: "lastMoved" | "lastDestroyed" | "tegamoto" | "trash"
+          source?: "lastMoved" | "lastDestroyed" | "tegamoto" | "trash" | "ownField"
           pick?: CardPick
           asSelf?: true
           includeCompoundTriggers?: true

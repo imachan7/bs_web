@@ -833,8 +833,13 @@ function checkFilterAxes(
                 from.length > 0 &&
                 from.every((z) => z === "hand" || z === "tegamoto" || z === "trash") &&
                 new Set(from).size === from.length
+            const soul = obj["soul"]
+            const soulOk =
+                obj["kourinKind"] === "super"
+                    ? !!soul && typeof soul === "object" && "toOwnSpirit" in soul && typeof (soul as Record<string, unknown>)["toOwnSpirit"] === "object"
+                    : ["trash", "exclude"].includes(String(soul))
             const bad =
-                !["trash", "exclude"].includes(String(obj["soul"])) ||
+                !soulOk ||
                 !["spirit", "ultimate", "spiritOrUltimate"].includes(String(obj["onto"])) ||
                 !filter || typeof filter !== "object" || "kinds" in filter ||
                 !windowOk ||

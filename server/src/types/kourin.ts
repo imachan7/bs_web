@@ -7,8 +7,8 @@ import type { Phase, ResolvedTargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { TargetFilter } from "./targetFilter"
 
-// 印刷された[ソウルコア]の払い方。「トラッシュに置くことで」／「ゲームから除外することで」
-export type KourinSoulPrinted = "trash" | "exclude"
+// 印刷された[ソウルコア]の払い方。「トラッシュに置くことで」／「ゲームから除外することで」／《超煌臨》の「リザーブ/トラッシュの[ソウルコア]を自分のスピリットに置くことで」
+export type KourinSoulPrinted = "trash" | "exclude" | { toOwnSpirit: TargetFilter }
 
 // 印刷された重ねる先の種類。本文「対象の自分のスピリット／アルティメットに手札から重ねる」で決まる。
 // 条件（filter）とは別で、「条件を無視」しても広がらない（Q6463）

@@ -5,6 +5,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { accelOf, battlers, cardNameContains, cardNameIs, countedSpirits, currentLevel, type AccelZone } from "../rules"
 import { nexusInstances } from "./grandwalker"
+import { tegamotoSizeOf } from "./symbols"
 
 export type HandAbilityKeyword = "accel" | "change"
 
@@ -32,6 +33,30 @@ export function selfHandAbilityCostReplace(
         return { cost: effect.cost, reduction: effect.reduction }
     }
     return null
+}
+
+// カード自身の手札内コスト増減（accelCostMod mode:"delta" scope:"self"。F0911-17・CB09-061）
+export function selfHandAbilityCostDelta(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    keyword: HandAbilityKeyword,
+): number {
+    let total = 0
+    for (const effect of cardData.effects) {
+        if (effect.kind !== "accelCostMod" || effect.mode !== "delta" || effect.scope !== "self") continue
+        if (effect.keyword !== keyword) continue
+        if (effect.phaseTurn) {
+            if (board.phase !== effect.phaseTurn.phase) continue
+            if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
+            if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
+        }
+        noteCoverage(effect, "accelCostMod")
+        const { each, max } = effect.perOwnTegamoto
+        const raw = tegamotoSizeOf(board.players[pid]) * each
+        total += each < 0 ? Math.max(max, raw) : Math.min(max, raw)
+    }
+    return total
 }
 
 // 手札の【アクセル】／【チェンジ】の軽減シンボルをすべて満たしたことにする（accelCostMod mode:"fullReduction"。FCB06-1・CB06-004）

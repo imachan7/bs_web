@@ -504,7 +504,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
     const isNexusRule = nexusRuleZone(state.players[owner], action.content) !== undefined
     let ruleFilter: ResolvedTargetFilter = filter
     if (!isNexusRule && (action.content.every(isRecorded) || pid === undefined || pid === opp)) {
-        const areaAttempt = attemptOf(ctx, "other", "area")
+        const areaAttempt = attemptOf(ctx, "other", "area", action.pierce !== undefined ? { pierce: action.pierce } : undefined)
         const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
         const settled = settleList(ctx, action, now, areaAttempt)
         if (settled === null) return
@@ -529,6 +529,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
             ownerPid: owner,
             ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
             ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+            ...(action.pierce !== undefined ? { pierce: action.pierce } : {}),
         })
         const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
         const lv = action.content.find((c): c is Extract<Content, { type: "level" }> => c.type === "level")!
@@ -542,6 +543,7 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         until: action.duration,
         ownerPid: owner,
         ...(ctx.srcType ? { sourceType: ctx.srcType } : {}),
+        ...(action.pierce !== undefined ? { pierce: action.pierce } : {}),
     })
     // 全体対象のBP+マジックでも magicBuffBonus（「さらに対象をBP+」）は乗る（#1751）。
     // 対象は使った時点で条件に合う個体（ルール記録は後から出た個体にも効くが、ボーナスは使用時の対象だけ）
