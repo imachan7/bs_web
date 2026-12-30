@@ -716,6 +716,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasDestroyImmunity`（fn）：actorPid＝破壊する効果の持ち主（by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。F17）。
 - `hasTimedEffectDestroyImmunity`（fn）：期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
 - `hasTimedEffectBounceImmunity`（fn）：期間つき「効果で手札/デッキに戻らない」（TimedContent effectUnbounceable。FCB07-11・CB07-050）。
+- `receivingKeywordImmunity`（fn）：指定キーワード（【ソロパート】/【デュエットパート】等）の immunityGrant を今受けているか（B35-5・BSC35-035）。
 
 ## shared/rules/immunityCondition.ts
 
