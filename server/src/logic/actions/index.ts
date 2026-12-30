@@ -50,6 +50,7 @@ import loseGame from "./loseGame"
 import gameRestart from "./gameRestart"
 import mill from "./mill"
 import pay from "./pay"
+import keywordPresent from "./keywordPresent"
 import chooseOneCost from "./chooseOneCost"
 import peekHand from "./peekHand"
 import revealHandGroups from "./revealHandGroups"
@@ -247,6 +248,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     attackOwnSideTrigger: attackOwnSideTriggerHandler,
     ...millInterruptHandlers,
     ...mirrorSteps,
+    ...keywordPresent,
 }
 
 export default ACTION_HANDLERS

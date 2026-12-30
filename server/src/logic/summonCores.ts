@@ -1,5 +1,5 @@
 // 効果による召喚・配置で、置くコアの数（Lv）を選ばせる。選ぶのは支払いの時点（場に出す前。2026-11-11 ユーザー決定）
-import { nexusKindRules } from "../../../shared/rules/grandwalker"
+import { cardCoreIntakeSelfOnly } from "../../../shared/rules/coreIntake"
 import type { CardData, CardInstance, EffectAction, GameState, PaySource, PlayerId } from "../type"
 import { costPayPlan } from "./EffectModules"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
@@ -57,10 +57,11 @@ export function summonCoreOptions(state: GameState, pid: PlayerId, card: CardDat
     // 置く数は Lv の境目に限らない。効果による召喚はアタックステップでも起き、後からコアを動かせないため（2026-11-12 ユーザー指摘）
     const levels = [...summonLevels(state, pid, card)].sort((a, b) => a.cores - b.cores)
     const min = lv1CostZero ? 0 : summonMinCores(state, pid, card)
+    if (min > 0 && cardCoreIntakeSelfOnly(card.cardId)) return []
     const options: { level: number; cores: number }[] = []
     for (let n = min; (maxPlaceCores === undefined || n <= maxPlaceCores) && summonPayPlan(state, pid, cost + n + toll, reserveOnly, requireSoulForCost, sourceKeep, n) !== null; n++) {
         options.push({ level: levels.filter((l) => l.cores <= n).at(-1)?.level ?? levels[0]!.level, cores: n })
-        if (!nexusKindRules(card.cardId).coresMovable) break
+        if (cardCoreIntakeSelfOnly(card.cardId)) break
     }
     return options
 }

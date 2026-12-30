@@ -336,6 +336,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 【連鎖】の継続効果（Q774）。condition を無視させる効果が rensa だけを見る
           phase?: Phase
           turn?: "own" | "opponent" | "both" // opponentCantAttackByCostのopponentは「相手のアタックステップ」
+          unnegatable?: true // 「この効果は無効にされない」：効果無効化を受けてもこの制約だけ残る（CB12-028 Q23822）
       }
     | {
           id: string
@@ -1080,6 +1081,14 @@ export type EffectDefContinuous =
           kind: "trashNameAs"
           levels: null
           name: string
+      }
+    | {
+          id: string
+          kind: "fieldCountAsName" // F0911-12（CB09-042-3）：対象（side・targetKinds）すべてを、持ち主のフィールドにあるカード名：「name」としても数えられる。countOwnFieldByName が読む（この効果を受けないスピリット/ネクサスは数えない。Q13737）
+          levels: number[] | null
+          name: string
+          side: "own" | "opponent" | "both"
+          targetKinds: ("spirit" | "nexus")[]
       }
     | {
           id: string

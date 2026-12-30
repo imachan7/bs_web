@@ -50,6 +50,9 @@
           "phase": "attack",
           "turn": "both"
         },
+        "zones": [
+          "hand"
+        ],
         "pay": "free"
       },
       {

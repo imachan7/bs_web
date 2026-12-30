@@ -16,7 +16,7 @@ import { checkAuraCondition, countAuraCounter, countSpiritsWeighted, effectiveBp
 import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { instKind, hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { instKind, hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
@@ -67,8 +67,6 @@ export function activeConstraintsWithSource(
 ): ConstraintWithSource[] {
     // 「持つ効果すべては発揮されない」個体は自前制約と原則の継続付与を止めるが、変身・アタック許可系（asSpiritCantCombine/allowImajinAttack/noExhaustOnAttack）は残す（BS38-RVX06）
     const selfSuppressed = instEffectsSuppressed(inst)
-    // 「この効果は無効にされない」（unnegatable）は効果無効化に対してだけ残る。変身（asSpiritThisTurn）は無効化ではないので残さない
-    const negatedOnly = selfSuppressed && inst.asSpiritThisTurn === undefined
     const level = currentLevel(inst).level
     // 合体しているブレイヴの constraint も、ホストが出す制約としてここに合流させる
     // （合体スピリットは1体として振る舞う。BS10バズーカ・アームズ：canBlockUnblockable）
@@ -78,7 +76,7 @@ export function activeConstraintsWithSource(
                 .effects.filter(
                     (e) =>
                         e.kind === "constraint" &&
-                        (!selfSuppressed || (negatedOnly && e.unnegatable === true)) &&
+                        effectSurvivesSuppression(inst, e) &&
                         effectActiveOnBoard(board, pid, src, e, src === inst ? level : currentLevel(src).level, inst) &&
                         (e.whileSpirit !== true || src === inst) &&
                         // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
@@ -549,7 +547,7 @@ export function cantSpiritStateBrave(board: Board, pid: PlayerId): boolean {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "opponentCantSpiritStateBrave") continue
-                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
                 return true
             }
         }
@@ -587,7 +585,7 @@ export function braveExtraMinCostFor(
         for (const inst of effectSources(board, owner)) {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentBraveConditionMinCost") continue
-                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
                 noteCoverage(effect, "globalConstraint")
                 if (found === null || effect.constraint.minCost > found.minCost) found = { minCost: effect.constraint.minCost, sourceOwner: owner }
             }
@@ -614,7 +612,9 @@ export function coresToOpponentReserveGoToTrash(
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "coresToOpponentReserveGoToTrash") continue
-                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === owner)) continue
                 const src = effect.constraint.source
                 if (src === "self") {
                     // 合体しているブレイヴの効果も「このスピリットの効果」（合体スピリットは1体）
@@ -646,7 +646,7 @@ export function refreshRestrictionsFor(board: Board): { onlyOneUncombined: boole
         for (const inst of effectSources(board, owner)) {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
-                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
                 if (effect.constraint.type === "refreshOnlyOneUncombined") result.onlyOneUncombined = true
             }
         }
@@ -1040,7 +1040,7 @@ export function opponentCantReturnFromTrashToHand(board: Board, pid: PlayerId): 
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "opponentCantReturnFromTrashToHand") continue
-                if (!effectActiveOnBoard(board, owner, inst, effect, currentLevel(inst).level)) continue
+                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
                 return true
             }
         }
@@ -1151,7 +1151,7 @@ export function cantReduceOpponentLife(board: Board, source: CardInstance | unde
         (effect) =>
             effect.kind === "globalConstraint" &&
             effect.constraint.type === "cantReduceOpponentLifeWhileSelfRefreshed" &&
-            effectActiveOnBoard(board, battlerOwnerOf(board, source), source, effect, currentLevel(source).level),
+            entryActive(board, battlerOwnerOf(board, source), source, effect, currentLevel(source).level),
     )
 }
 
