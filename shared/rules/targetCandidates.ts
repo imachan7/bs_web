@@ -13,7 +13,7 @@ import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEff
 import { autoPayPlan } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
-import { battlers, bravesOf, currentLevel, displayLevel, effectSources, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
+import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
 import { instanceSymbolCount } from "./symbols"
 import { matchesFamilyFilter } from "./keywordState"
 import type { Pierce } from "./pierce"
@@ -309,7 +309,7 @@ function destroyBpBonusEntryMatches(
 
 export function destroyBpThresholdBonusFor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): number {
     let total = 0
-    for (const source of effectSources(board, ownerPid)) {
+    for (const source of effectSourcesWithTrash(board, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
@@ -323,7 +323,7 @@ export function destroyBpThresholdBonusFor(board: Board, ownerPid: PlayerId, src
 
 export function destroyCostThresholdBonusFor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): number {
     let total = 0
-    for (const source of effectSources(board, ownerPid)) {
+    for (const source of effectSourcesWithTrash(board, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
@@ -337,7 +337,7 @@ export function destroyCostThresholdBonusFor(board: Board, ownerPid: PlayerId, s
 
 export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): Pierce | undefined {
     let result: Pierce | undefined
-    for (const source of effectSources(board, ownerPid)) {
+    for (const source of effectSourcesWithTrash(board, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus" || effect.pierce === undefined) continue

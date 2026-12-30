@@ -234,6 +234,7 @@ export interface CardInstance {
     asSpiritContinuousSource?: true // kind:"nexusAsSpiritDuringAttackStep" で変換された個体。発生源がLv低下や離脱で効果を失った瞬間にネクサスへ戻す（Q28703）
     asSpiritCantCombine?: true // 上の変換で合体不可（Q5974：青の起源龍パンゲア）。activeConstraints が cantCombine を返す
     inTegamoto?: true // 手元にある間だけ働く継続効果の仮想発生源（effectSources が player.tegamoto から生成。entryActive が whileInTegamoto と突合）
+    inTrash?: true // トラッシュにある間だけ働く継続効果の仮想発生源（effectSourcesWithTrash が player.trash から生成。entryActive が whileInTrash と突合）
     // （kind:"nexusAsSpiritDuringAttackStep"。BS13-048古代戦艦アルゴ・ゴレムLv2）。中身はasSpiritThisTurnと同型の
     // 上書きをそのまま流用する（instBaseCost/instFamilies/instLevels/instEffectsSuppressed/instIsVanillaは
     // asSpiritThisTurnの有無だけを見るのでそのまま効く）。戻すタイミングだけがこのフラグの有無で分岐する:

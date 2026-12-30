@@ -46,7 +46,7 @@ import { kourinOriginFlashMagicCandidates } from "./kourinOriginMagic"
 import { costPayPlan, normalCoresOn } from "./coreGate"
 import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
-import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instColors, instEffectsSuppressed, instHasColor, isTrashCardProtected, keywordMatches, matchesBraveCondition } from "./level"
+import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, effectSourcesWithTrash, hasKeyword, instColors, instEffectsSuppressed, instHasColor, isTrashCardProtected, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
 
@@ -630,7 +630,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         // forUltimate の欄はアルティメットの効果で数値の上限のときだけ。destroyBpThresholdBonusFor と同じ条件
         const numeric = typeof action.filter?.maxBp === "number"
         const srcName = card(source.cardId).name
-        for (const s of effectSources(board, pid)) {
+        for (const s of effectSourcesWithTrash(board, pid)) {
             const lv = currentLevel(s).level
             for (const e of card(s.cardId).effects) {
                 if (e.kind !== "destroyBpThresholdBonus" || (e.metric ?? "bp") !== "bp" || !entryActive(board, pid, s, e, lv)) continue
@@ -661,7 +661,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     if ((hasNumericMaxCost || hasNumericMaxCostIgBrave) && (srcKind === "spirit" || srcKind === "ultimate")) {
         const srcName = card(source.cardId).name
         let costBonus = 0
-        for (const s of effectSources(board, pid)) {
+        for (const s of effectSourcesWithTrash(board, pid)) {
             const lv = currentLevel(s).level
             for (const e of card(s.cardId).effects) {
                 if (e.kind !== "destroyBpThresholdBonus" || e.metric !== "cost" || !entryActive(board, pid, s, e, lv)) continue
