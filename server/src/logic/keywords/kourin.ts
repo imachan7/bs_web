@@ -712,7 +712,7 @@ function stackKourin(
             log(state, `${player.name}は手札「${discarded.map((id) => getCard(id).name).join("、")}」を破棄した。`)
             queueHandReduced(state, pid, discarded.length)
             for (const cardId of discarded) tryFreeSummonOnHandDiscard(state, pid, cardId, getCard(target.cardId).type, pid)
-            notifyHandDiscardedByEffect(state, pid, discarded, target.instanceId)
+            notifyHandDiscardedByEffect(state, pid, discarded, null, target.instanceId)
         }
         const nextMode: KourinMode = { ...mode, soul: "treatAsPlaced" }
         if (state.pendingChoice) {

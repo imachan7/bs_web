@@ -3,14 +3,17 @@
 import { instKind } from "../../../shared/rules/level"
 import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import type { EffectAttempt, Resistance } from "../../../shared/rules"
-import { battlers, canDiscardHand, costExhaustLocked, effectSources, instColors, matchesFamilyFilter, matchesTarget } from "../../../shared/rules"
+import { battlers, bravesOf, canDiscardHand, cantCombineWithBrave, costExhaustLocked, effectSources, hostsOf, instColors, isImajinBrave, matchesBraveCondition, matchesFamilyFilter, matchesTarget, matchingImajinSlots } from "../../../shared/rules"
+import { autoPayPlan } from "../../../shared/rules/coreGate"
 import { cardHasFamily } from "../../../shared/rules/keywordState"
 import { effectSourceTypeMatches } from "../../../shared/rules/resistance"
 import { exhaustBoardResistance, exhaustDenial, type ExhaustCause } from "./exhaustGate"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
-import { currentLevel, getCard, log, noteMissedPayAsk } from "./GameState"
+import { createInstance, currentLevel, getCard, log, noteMissedPayAsk } from "./GameState"
+import { attachBrave } from "./brave"
+import { payAutoPlan } from "./payCost"
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { exhaustSpirit } from "./state/exhaust"
 import { requestCardChoice, requestChoice } from "./targeting"
@@ -106,6 +109,64 @@ function exhaustNegateEntryMatches(effect: ExhaustNegateEffect, attempt: EffectA
     return effectSourceTypeMatches(effect.bySourceTypes, attempt.sourceType, attempt.extraSourceTypes)
 }
 
+// targetNegateByBraveSwap（F1012-30・CB12-023）：発生源に合体しているブレイヴの一覧
+export function braveSwapHostBraves(state: GameState, targetOwnerPid: PlayerId, source: CardInstance): CardInstance[] {
+    return bravesOf(state.players[targetOwnerPid], source)
+}
+
+// targetNegateByBraveSwap：手元（表向きのみ・裏向き不可）にある、このスピリットに合体できるブレイヴカードの添字一覧（Q14078）
+export function braveSwapTegamotoCandidates(state: GameState, targetOwnerPid: PlayerId, source: CardInstance): number[] {
+    const player = state.players[targetOwnerPid]
+    const out: number[] = []
+    for (let i = 0; i < player.tegamoto.length; i++) {
+        const cardId = player.tegamoto[i]!
+        if (getCard(cardId).type !== "brave") continue
+        if (cantCombineWithBrave(state, targetOwnerPid, source, cardId)) continue
+        const canCombine = isImajinBrave(cardId)
+            ? matchingImajinSlots(state, targetOwnerPid, source, cardId, ["left", "right"], true).length > 0
+            : matchesBraveCondition(state, targetOwnerPid, source, cardId, true)
+        if (canCombine) out.push(i)
+    }
+    return out
+}
+
+// targetNegateByBraveSwap の支払い＋入れ替え実行。召喚ではないため『召喚時』も「召喚したとき」も起きず、追加コアも置かない（Q14082・Q14083）
+export function executeBraveSwapNegate(
+    state: GameState,
+    targetOwnerPid: PlayerId,
+    source: CardInstance,
+    oldBrave: CardInstance,
+    tegamotoIndex: number,
+    pay: number,
+): boolean {
+    const player = state.players[targetOwnerPid]
+    if (tegamotoIndex < 0 || tegamotoIndex >= player.tegamoto.length) return false
+    const plan = autoPayPlan(state, targetOwnerPid, pay, false, undefined, undefined, false)
+    if (plan === null) return false
+    payAutoPlan(state, targetOwnerPid, pay, 0, plan)
+    const [newCardId] = player.tegamoto.splice(tegamotoIndex, 1)
+    if (newCardId === undefined) return false
+    for (const h of hostsOf(player, oldBrave)) {
+        h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== oldBrave.instanceId)
+        if (h.braveRefs.length === 0) delete h.braveRefs
+    }
+    const cbAt = player.field.combinedBraves.findIndex((b) => b.instanceId === oldBrave.instanceId)
+    if (cbAt !== -1) player.field.combinedBraves.splice(cbAt, 1)
+    player.tegamoto.push(oldBrave.cardId)
+    const newBrave = createInstance(newCardId, state.turn, 0)
+    if (isImajinBrave(newCardId)) {
+        const slot = matchingImajinSlots(state, targetOwnerPid, source, newCardId)[0] ?? "left"
+        attachBrave(state, targetOwnerPid, source, newBrave, { slot })
+    } else {
+        attachBrave(state, targetOwnerPid, source, newBrave)
+    }
+    log(
+        state,
+        `${getCard(source.cardId).name}：${player.name}は${pay}コスト支払い、${getCard(oldBrave.cardId).name}と手元の${getCard(newCardId).name}を入れ替え、${getCard(source.cardId).name}は効果を受けなかった。`,
+    )
+    return true
+}
+
 // コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
 export function tryPayableTargetNegate(
     state: GameState,
@@ -156,6 +217,22 @@ export function tryPayableTargetNegate(
                     )
                 }
                 return { category: "paidNegate", label: "疲労して効果を受けなかった" }
+            }
+            if (effect.kind === "targetNegateByBraveSwap") {
+                if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
+                if (effect.target === "self" && target.instanceId !== source.instanceId) continue
+                const hostBraves = braveSwapHostBraves(state, targetOwnerPid, source)
+                if (hostBraves.length === 0) continue
+                const tegamotoIndices = braveSwapTegamotoCandidates(state, targetOwnerPid, source)
+                if (tegamotoIndices.length === 0) continue
+                if (autoPayPlan(state, targetOwnerPid, effect.pay, false, undefined, undefined, false) === null) continue
+                if (state.interactiveTargets) {
+                    noteMissedPayAsk(`${getCard(source.cardId).name}：${getCard(target.cardId).name}を対象にする効果（${attempt.op}）が払う確認を通らず適用された`)
+                    continue
+                }
+                noteCoverage(effect, "targetNegateByBraveSwap")
+                if (!executeBraveSwapNegate(state, targetOwnerPid, source, hostBraves[0]!, tegamotoIndices[0]!, effect.pay)) continue
+                return { category: "paidNegate", label: "ブレイヴを入れ替えて効果を受けなかった" }
             }
             if (effect.kind === "targetNegateByTegamotoToHand") {
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
@@ -285,6 +362,37 @@ export function askTargetNegateIfNeeded(
                     targetOwnerPid,
                     undefined,
                     { optionCards: [...candidates.map((c) => ({ cardId: c.cardId, zone: "field" as const, note: "疲労させる" })), null] },
+                )
+                return true
+            }
+            if (effect.kind === "targetNegateByBraveSwap") {
+                if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
+                if (effect.target === "self" && target.instanceId !== source.instanceId) continue
+                const hostBraves = braveSwapHostBraves(state, targetOwnerPid, source)
+                if (hostBraves.length === 0) continue
+                const tegamotoIndices = braveSwapTegamotoCandidates(state, targetOwnerPid, source)
+                if (tegamotoIndices.length === 0) continue
+                if (autoPayPlan(state, targetOwnerPid, effect.pay, false, undefined, undefined, false) === null) continue
+                noteCoverage(effect, "targetNegateByBraveSwap")
+                requestCardChoice(
+                    state,
+                    attempt.actorPid,
+                    `${sourceName}の効果から${getCard(target.cardId).name}を守るために${effect.pay}コスト支払って入れ替える手元のブレイヴを選んでください（選ばなければ効果を受けます）`,
+                    "tegamoto",
+                    tegamotoIndices,
+                    true,
+                    {
+                        type: "braveSwapNegateDecide",
+                        stage: "pickTegamoto",
+                        targetInstanceId: target.instanceId,
+                        pay: effect.pay,
+                        sourceName: getCard(source.cardId).name,
+                        resume,
+                    },
+                    self,
+                    false,
+                    true,
+                    targetOwnerPid,
                 )
                 return true
             }

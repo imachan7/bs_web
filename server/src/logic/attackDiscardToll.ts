@@ -97,6 +97,6 @@ export function applyAttackDiscardToll(
     }
     if (discarded.length > 0) {
         queueHandReduced(state, pid, discarded.length)
-        notifyHandDiscardedByEffect(state, pid, discarded)
+        notifyHandDiscardedByEffect(state, pid, discarded, null)
     }
 }

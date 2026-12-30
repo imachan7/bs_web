@@ -178,7 +178,7 @@ export function resistanceAgainst(
     // ④ コストを払って受けない耐性（円卓）。③同様、盤面の耐性を全部見たあとに判定する（先に払うと、元々防げていた対象化にまで手札を使ってしまう）。
     // 名前の無い耐性を貫通するなら防げない（Q7603：対話で手元戻しコストを払った場合も decision を消費しつつ貫通させる）。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
     if (pierces(attempt.pierce, null)) {
-        if (state.payNegateDecision?.targetInstanceId === target.instanceId) delete state.payNegateDecision
+        if (!attempt.probing && state.payNegateDecision?.targetInstanceId === target.instanceId) delete state.payNegateDecision
         return null
     }
     return tryPayableTargetNegate(state, targetOwnerPid, target, burstAware)

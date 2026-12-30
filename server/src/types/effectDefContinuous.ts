@@ -274,6 +274,14 @@ export type EffectDefContinuous =
       ))
     | {
           id: string
+          kind: "targetNegateByBraveSwap" // 【合体中】発生源自身が相手の効果の対象になるとき、固定コストを払ってこのスピリットのブレイヴ1つと手元の合体できるブレイヴカード1枚を入れ替えることで、その効果を受けない（F1012-30・CB12-023・Q14074〜Q14083）
+          levels: number[] | null
+          target: "self" // 省略不可（発生源自身のみ）
+          whileCombined: true // 【合体中】のみ有効（entryActive が判定）
+          pay: number // 支払う固定コスト（省略不可）
+      }
+    | {
+          id: string
           kind: "targetNegateByTegamotoToHand" // 発生源自身が相手の効果を受けるとき、自分の手元の指定系統カードを手札に戻すことでその効果を受けない（F47-10。BS47-045。Q7598-Q7603）
           // targeted だけでなく area（全体BP-など）も対象にする。probing では払わず、適用直前に守る側へ確認する（非対話は自動払い）
           levels: number[] | null

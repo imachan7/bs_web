@@ -607,7 +607,7 @@ const discardAndFireSummonAsSkillHandler: ActionHandler<"discardAndFireSummonAsS
 // 普通の手札破棄と同じ入口（手札が減った・効果で破棄された・トラッシュに置かれた）を、召喚時効果を解決した後に通す（Q22920）
 function notifySkillDiscard(state: GameState, owner: PlayerId, cardId: string, sourceInstanceId: string | undefined): void {
     queueHandReduced(state, owner, 1)
-    notifyHandDiscardedByEffect(state, owner, [cardId], sourceInstanceId)
+    notifyHandDiscardedByEffect(state, owner, [cardId], null, sourceInstanceId)
     const source = { actorPid: owner, instance: sourceInstanceId !== undefined ? (findInstanceAnywhere(state, sourceInstanceId) ?? null) : null }
     tryFreeSummonOnHandDiscard(state, owner, cardId, "nexus", owner, source)
 }

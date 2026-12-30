@@ -138,6 +138,10 @@ export type InternalAction =
        | { payKind: "opponentSpirit"; sourceInstanceId: string; candidateInstanceIds: string[]; optionLabels: string[] } // chosenOption が optionLabels のどれかなら、同じ位置の相手スピリットを疲労させる（BSC32-003）
    )) // **内部専用**：kind:"targetNegateByExhaust" の確認専用。払えたら payNegateDecision に paid:true を置いてから resume を解決し直す
  | { type: "tegamotoNegateDecide"; targetInstanceId: string; count: number; sourceName: string; resume: EffectAction } // **内部専用**：kind:"targetNegateByTegamotoToHand" の「手元のカードを手札に戻すことで、その効果を受けない」の確認専用（F47-10。BS47-045）。選んだ手元カードを手札に戻して payNegateDecision に paid:true を置き resume を解決し直す
+ | ({ type: "braveSwapNegateDecide"; targetInstanceId: string; pay: number; sourceName: string; resume: EffectAction } & (
+       | { stage: "pickTegamoto" }
+       | { stage: "pickHostBrave"; tegamotoIndex: number; hostBraveInstanceIds: string[]; optionLabels: string[] }
+   )) // **内部専用**：kind:"targetNegateByBraveSwap"（F1012-30・CB12-023）の確認専用。手元のブレイヴと合体中のブレイヴを選んで1コスト払い入れ替え、payNegateDecision に paid:true を置いて resume を解決し直す
  | { type: "tenshoSubstituteChoice"; dest: "trash" | "void"; exhaustInstanceId?: string } // 【転召】置換（constraint "tenshoCoreSubstitute"）の任意発動の再開専用（内部専用）。chosenOption が「疲労する」なら疲労してコアを維持、それ以外は通常どおりコアをdestへ。exhaustInstanceId＝**selfでなくこのインスタンス**（宣言した発生源＝ネクサス）を疲労させる
  | { type: "keywordSummonPayRewriteChoice"; rewritten: EffectAction; original: EffectAction } // 【オンステージ】/【フレンド】の「コストを支払わずに」を有償の支払いに変更するかの確認専用（内部専用。BSC33-052-1）。chosenOption が変更側なら rewritten（支払い差し替え済みの召喚）、それ以外は original（無償のまま）を解決する。待つ間カードは元の置き場（手札/手元/公開ゾーン）に残るので、待ちが捨てられてもカードは消えない
  | { type: "burstPreEffectInternal"; actorPid: PlayerId; action: EffectAction; sourceCardId?: string; sourceInstanceId?: string; sourceColors?: Color[]; sourceType?: CardType } // 内部専用。バースト発動時にその効果の解決前に、掛けた側（actorPid）の効果として action を解決する（B35-12。logic/burstPreEffect.ts。カードデータには書かない）
@@ -227,6 +231,7 @@ export type InternalAction =
  | { type: "flushDeferredEventBurstsInternal"; effectId: string } // 内部専用。W49-14：afterPay を支払わなかったとき、derivedItems に保留していた相手バースト判定を解放して判定する
  | { type: "openedDirectCombineSummonStep"; slots: OpenedDirectCombineSlot[]; cursor: number; askingCard?: true; chosenIndex?: number } // 内部専用。WSB-6（BS49-063・072）：デッキオープン直後に神話ブレイヴ1枚を創界神ネクサスへ直接合体召喚する手順と選択待ちからの再開
  | { type: "attackOwnSideTrigger" } // 内部専用。FW1-17（BS48-X10）：アタックステップ開始時効果の選択待ち再開後、最後に指定された個体で持ち主自身への強制アタックを実行する
+ | { type: "attackStepStartAfterBurst" } // 内部専用。F1012-34（CB12-X01）：相手のアタックステップ開始時のバースト宣言確認の後、開始時誘発（fireStepTriggers）と attackOwnSideTrigger を続ける
  | { type: "burstThenPayFlash"; pid: PlayerId; cardId: string; cost: number; action: EffectAction; drawn?: number; colorless?: true; flashTaxPaid?: true } // 内部専用。G7-3：バースト発動後のフラッシュ thenPay でフラッシュ効果の代価を払った後に payMagicCostThenResolve を再開する
  | { type: "freeMagicOnLifeLossUse"; pid: PlayerId; cardId: string; flashTaxPaid?: true } // 内部専用。G7-3：ライフ減少時の無償マジック（BS41-091）でフラッシュ効果の代価を払った後に使用する
  | { type: "applyProvocationUseInternal"; pid: PlayerId; cardId: string; atAttackStart?: true; endTurnIfDeclined?: true; flashTaxPaid?: true } // 内部専用。G7-3：プロボケイション／マジックロープでフラッシュ効果の代価を払った後に使用する

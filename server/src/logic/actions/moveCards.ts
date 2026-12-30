@@ -29,6 +29,7 @@ import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCos
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
+import { excludeCardsFromHand } from "../zones/handExclude"
 import { handGainCapRemaining, handGainDenial, pushHandAndRecord } from "../handGate"
 import { canDiscardHand } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
@@ -96,7 +97,11 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             if (res.committed.length > 0) log(state, `${state.players[ctx.owner].name}は${player.name}の${zoneLabel(effectiveFrom(action))}の${card.name}をゲームから除外した。`)
             return true
         }
-        player.excludedCards.push(cardId)
+        if (effectiveFrom(action) === "hand") {
+            excludeCardsFromHand(state, pid, ctx.owner, [cardId])
+        } else {
+            player.excludedCards.push(cardId)
+        }
         log(state, `${state.players[ctx.owner].name}は${player.name}の${zoneLabel(effectiveFrom(action))}の${card.name}をゲームから除外した。`)
         return true
     }
@@ -335,7 +340,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             const handDone = done.filter((_, i) => doneFrom[i] === "hand")
             if (handDone.length > 0) {
                 queueHandReduced(state, pid, handDone.length)
-                notifyHandDiscardedByEffect(state, pid, handDone, ctx.srcInstanceId)
+                notifyHandDiscardedByEffect(state, pid, handDone, ctx.owner, ctx.srcInstanceId)
             }
         }
         if (action.dest === "summon") flushSummonBatch(state, pid)
@@ -1611,6 +1616,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             }
             player.trashCards.push(...movedIds)
             log(state, `${player.name}は手札${names}を破棄した。`)
+            if (effectiveFrom(action) === "hand") {
+                notifyHandDiscardedByEffect(state, zonePid, movedIds, owner, ctx.srcInstanceId)
+            }
             return
         }
         // N4（BS36-X03-2・Q5943〜Q5946・BS43-XX01）：dest:"excluded"＝指定領域のカードをゲームから除外（公開ゾーン excludedCards へ）
@@ -1621,7 +1629,11 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 if (res.committed.length > 0) log(state, `${player.name}は手元の「${res.committed.map((id) => getCard(id).name).join("、")}」をゲームから除外した。`)
                 return
             }
-            player.excludedCards.push(...movedIds)
+            if (effectiveFrom(action) === "hand") {
+                excludeCardsFromHand(state, zonePid, owner, movedIds)
+            } else {
+                player.excludedCards.push(...movedIds)
+            }
             log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}の${names}をゲームから除外した。`)
             return
         }

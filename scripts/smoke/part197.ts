@@ -740,7 +740,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 }
                 const changeInfo = event === "anyChangeResolved" ? { changeUserPid: (entry["subjectSide"] === "opponent" ? "p2" : "p1") as PlayerId } : undefined
                 const byAttackInfo = event === "ownSpiritReducedLife" && entry["byAttackOnly"] === true ? { byAttack: true as const } : undefined
-                const causeInfo8 = { ...causeInfo7, ...(event === "opponentSpiritLeftByOwnSpirit" ? { causeFamilies: entry["causeFamilies"] as string[] } : {}), ...(byAttackInfo ?? {}), ...(changeInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
+                const lostInfo = event === "ownHandOrTegamotoLostByOpponentEffect" ? { lostCardIds: ["BS50-044"] } : undefined
+                const causeInfo8 = { ...causeInfo7, ...(event === "opponentSpiritLeftByOwnSpirit" ? { causeFamilies: entry["causeFamilies"] as string[] } : {}), ...(byAttackInfo ?? {}), ...(changeInfo ?? {}), ...(lostInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
