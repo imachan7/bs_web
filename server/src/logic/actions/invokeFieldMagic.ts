@@ -22,7 +22,7 @@ export function invokeFieldMagicCandidates(
     return state.players[owner].field.magics.filter(
         (m) =>
             matchesPick(m.cardId, action.filter, undefined, selfCardId, state, owner) &&
-            collectCastChoices(m.cardId, false).length > 0,
+            collectCastChoices(state, owner, m.cardId, false).length > 0,
     )
 }
 
@@ -64,7 +64,7 @@ function runFieldMagicEffect(
     chosenOption?: string,
 ): void {
     const { state, owner, self, sourceName } = ctx
-    const choices = collectCastChoices(inst.cardId, false, sourceName)
+    const choices = collectCastChoices(state, owner, inst.cardId, false, sourceName)
     if (choices.length === 0) return
 
     if (choices.length >= 2 && chosenOption === undefined && state.interactiveTargets) {

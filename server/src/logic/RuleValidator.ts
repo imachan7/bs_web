@@ -51,7 +51,7 @@ import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByRes
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
-import { boardResistanceAgainst, timedAllFlashLocked, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
+import { boardResistanceAgainst, flashUseDenial, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 
@@ -1211,9 +1211,8 @@ export function validateActivateAbility(
         if (!state.isFlashTiming || !state.battle) {
             return "フラッシュタイミングではありません"
         }
-        if (timedAllFlashLocked(state, pid)) {
-            return "効果により、このバトルの間フラッシュ効果を使えません"
-        }
+        const flashDenial = flashUseDenial(state, pid)
+        if (flashDenial) return flashDenial
     } else if (effect.timing === "main") {
         // 『自分のメインステップ』：自分のターンのメインステップ中なら任意のタイミングで発動できる。バトル中は対象外で優先権も見ない
         const mainTiming = checkMainTiming(state, pid)
@@ -1231,9 +1230,8 @@ export function validateActivateAbility(
         if (!inBattleFlash && !inOwnMain) {
             return "フラッシュタイミングではありません"
         }
-        if (inBattleFlash && timedAllFlashLocked(state, pid)) {
-            return "効果により、このバトルの間フラッシュ効果を使えません"
-        }
+        const flashDenial = inBattleFlash ? flashUseDenial(state, pid) : null
+        if (flashDenial) return flashDenial
     }
     const isGwHost = host.instanceId !== inst.instanceId && state.players[pid].field.grandwalkers.some((g) => g.instanceId === host.instanceId)
     // 効果文の「このスピリット」は合体スピリット（ホスト）を指すので、pay 判定の self も doActivateAbility と同じくホストを渡す

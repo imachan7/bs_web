@@ -5194,7 +5194,7 @@
      "content": [
       {
        "type": "battleLock",
-       "lock": "flash"
+       "lock": "flashMagic"
       }
      ],
      "duration": "battle"
@@ -5214,7 +5214,7 @@
      "content": [
       {
        "type": "battleLock",
-       "lock": "flash"
+       "lock": "flashMagic"
       }
      ],
      "duration": "battle"
