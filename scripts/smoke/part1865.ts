@@ -223,7 +223,7 @@ console.log("=== 3. BS40-043 F28: 相手スピリット/アルティメット/�
     const oppUlt1 = putUltimate(s, "p2", ULTIMATE, 3)
     const oppUlt2 = putUltimate(s, "p2", NO_BURST, 3)
     const oppNex1 = putNexus(s, "p2", FORT, 1)
-    const oppNex2 = putNexus(s, "p2", "BS01-097", 1)
+    const oppNex2 = putNexus(s, "p2", "BS01-098", 1)
 
     // バトルを作ってフラッシュで煌臨する（防御側p2がフラッシュをパスしてから攻撃側p1が煌臨）
     const attacker = putSpirit(s, "p1", VANILLA, 1)

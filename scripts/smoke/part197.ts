@@ -75,6 +75,8 @@ function snapshot(s: GameState): string {
         for (const sp of p.field.spirits) parts.push(`${effectiveBp(s, pid, sp)}:${JSON.stringify(sp)}`)
         // ネクサスにコアを置く効果（BSC18-040-2）も盤面の変化として数える
         for (const nx of nexusInstances(p)) parts.push(JSON.stringify(nx))
+        // アルティメットの置き場（回復・コアなどの変化を数える。置き場を spirits だけ見ると変化が見えない。CP14-X12-e1）
+        for (const ul of p.field.ultimates) parts.push(JSON.stringify(ul))
         // 合体中のブレイヴも数える（合体時の効果の置き先になる）
         for (const br of p.field.combinedBraves) parts.push(JSON.stringify(br))
     }
@@ -93,7 +95,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
     for (const src of sources) {
         for (const entry of (src.effects ?? []).filter((e) => e["kind"] === "fieldEvent")) {
             const event = entry["event"] as string
-            const subjectCard = pickSubjectCard(entry, src.cardId)
+            // 相手のアルティメットがアタックしたとき（CP14-X12-e1）は主体が相手のアルティメット（発生源と同じ置き場の札）
+            const subjectCard = event === "opponentUltimateAttacked" ? pickSubjectCard({ subjectFilter: { kinds: ["ultimate"] } }, src.cardId) : pickSubjectCard(entry, src.cardId)
             if (!subjectCard) {
                 notFired.push(String(entry["id"]))
                 continue
@@ -109,6 +112,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             // 主体は相手のスピリット（自分の駒を主体にすると永久に条件を満たさない）
             // subjectSide:"opponent" の「どちらかの〜」（any…）は主体が相手の駒（BS30-023-1）
             const subjectPid: PlayerId =
+                // 相手のアルティメットのアタック（CP14-X12-e1）は主体が相手側
+                event === "opponentUltimateAttacked" ? "p2" :
                 // subjectBlockingSelf（SD29-X01-3）は主体が今のバトルのブロッカー＝相手の駒
                 entry["subjectBlockingSelf"] === true ||
                 // opponentEffectSummoned は「相手の効果で召喚」までしか表さず、主体の陣営は subjectSide で決まる（CB04-031-1）
@@ -274,6 +279,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 sourceBattleInst = host
             } else {
                 sourceInst = put(s, "p1", src, coresFor(src, activeLevel(src, entry)))
+                // 発生源自身を回復させる効果（refresh self）は、疲労していないと盤面が変わらず発火を見つけられない（CP14-X12-e1）
+                const selfAct = entry["action"] as { type?: string; target?: string } | undefined
+                if (selfAct?.type === "refresh" && selfAct.target === "self") sourceInst.isRested = true
                 sourceBattleInst = sourceInst
                 if (entry["whileCombined"] === true) {
                     // 発生源がスピリット／アルティメット側の合体時も、ブレイヴを合体させないと発揮しない

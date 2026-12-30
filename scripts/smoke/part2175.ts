@@ -71,7 +71,7 @@ function makeGw(cardId: string, name: string, color: "red" | "blue"): CardData {
 
 function registerTestCards(): void {
     const base = getCard(VANILLA)
-    const nexusBase = getCard("BS01-096")
+    const nexusBase = getCard("BS01-098") // 燃えさかる戦場（通常ネクサス。種類をネクサスに合わせる）
     CARD_DB.set(TEST_GW_RED, makeGw(TEST_GW_RED, "テスト転神赤", "red"))
     CARD_DB.set(TEST_GW_BLUE, makeGw(TEST_GW_BLUE, "テスト転神青", "blue"))
     CARD_DB.set(TEST_REACT_NEXUS, {

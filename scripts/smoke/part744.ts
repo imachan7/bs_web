@@ -109,7 +109,7 @@ scenario({
         turn: "me",
         phase: "attack",
         me: {
-            nexuses: [{ card: "BS19-099" }], // 場に残るマジック（効果を発揮し続ける）
+            magics: [{ card: "BS19-099" }], // 場に残るマジック（効果を発揮し続ける）
             spirits: [{ card: "BS01-008", cores: 1 }], // メタルバーン BP3000
         },
         opp: {

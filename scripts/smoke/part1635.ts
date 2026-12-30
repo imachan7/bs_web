@@ -40,7 +40,7 @@ CARD_DB.set(SUMMON_TRIG_B, {
     effects: [{ id: "t1635-b1", kind: "triggered", trigger: "onSummon", levels: [1], optional: false, action: { type: "draw", count: 1 } }],
 } as never)
 CARD_DB.set(END_STEP_NEXUS, {
-    ...getCard("BS01-097"), cardId: END_STEP_NEXUS, name: "エンドステップ監視N",
+    ...getCard("BS01-097"), cardId: END_STEP_NEXUS, name: "エンドステップ監視N", type: "nexus", nexusKind: "normal",
     effects: [{ id: "t1635-n1", kind: "step", step: "end", turn: "own", levels: [1, 2], optional: false, action: { type: "draw", count: 1 } }],
 } as never)
 CARD_DB.set(OPP_SUMMON_DRAW_S, {
@@ -48,7 +48,7 @@ CARD_DB.set(OPP_SUMMON_DRAW_S, {
     effects: [{ id: "t1635-os1", kind: "fieldEvent", event: "anySpiritSummoned", subjectSide: "opponent", selfMode: "source", levels: [1], action: { type: "draw", count: 1 } }],
 } as never)
 CARD_DB.set(DRAW_BEFORE_NEXUS, {
-    ...getCard("BS01-097"), cardId: DRAW_BEFORE_NEXUS, name: "ドロー前召喚N",
+    ...getCard("BS01-097"), cardId: DRAW_BEFORE_NEXUS, name: "ドロー前召喚N", type: "nexus", nexusKind: "normal",
     effects: [{
         id: "t1635-db1", kind: "step", step: "draw", turn: "own", beforeStepAction: true, levels: [1, 2], optional: false,
         action: { type: "summon", from: "hand", pick: { nameContains: "召喚時ドローS" } },

@@ -40,7 +40,7 @@ const MID_SP = "BS01-015" // コスト4・通常スピリット
 const HIGH_SP = "BS01-X01" // 龍皇ジークフリード（コスト6・BP4000/6000/9000）
 const COST7_SP = "BS02-X05" // コスト7
 const ULTIMATE_C6 = "BS47-X04" // 聖刻神機ジェフティック＝トト（アルティメット・コスト6）
-const NEXUS = "BS01-097" // 赤ネクサス
+const NEXUS = "BS01-098" // 燃えさかる戦場（赤の通常ネクサス）
 const BURST_LIFE = "BS14-090" // 絶甲氷盾（ライフ減少後バースト）
 
 function createGame() {
@@ -590,13 +590,14 @@ function resolveAllChoices(state: ReturnType<typeof createGame>) {
     const oppSp2 = createInstance(HIGH_SP, 1)
     const oppUlt = createInstance(ULTIMATE_C6, 3)
     stateX4Jog.players.p1.field.spirits.push(jm1, jm2)
-    stateX4Jog.players.p2.field.spirits.push(oppSp1, oppSp2, oppUlt)
+    stateX4Jog.players.p2.field.spirits.push(oppSp1, oppSp2)
+    stateX4Jog.players.p2.field.ultimates.push(oppUlt)
     stateX4Jog.players.p1.hand = [CX04]
     stateX4Jog.players.p1.reserve = 0
     enterBattleFlash(stateX4Jog, "p1", jm1.instanceId)
     assert(handleAction(stateX4Jog, "p2", { type: "pass" }) === null, "p2 パス")
     assert(handleAction(stateX4Jog, "p1", { type: "useHandAbility", handIndex: 0, effectId: "CB05-X04-e1" }) === null, "パイルドラモン ジョグレス進化")
-    assert(stateX4Jog.players.p2.field.spirits.length === 0, "CB05-X04-e2：ジョグレス進化召喚でコスト7以下スピリット/アルティメットすべて破壊")
+    assert(stateX4Jog.players.p2.field.spirits.length === 0 && stateX4Jog.players.p2.field.ultimates.length === 0, "CB05-X04-e2：ジョグレス進化召喚でコスト7以下スピリット/アルティメットすべて破壊")
 
     // CB05-X04-e3：Lv2 アタック時ボイド→自スピリット2コア＆ターン1回自身回復
     const stateX4Atk = createGame()

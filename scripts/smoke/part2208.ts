@@ -270,7 +270,8 @@ console.log("=== 6. SD48-010-e1: バーストでBP12000以下2体破壊＋破壊
     assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック宣言")
     passFlash(s)
     assert(handleAction(s, "p2", { type: "takeLife" }) === null, "ライフで受けてバースト発動")
-    assert(s.players.p1.field.spirits.length === 1 && s.players.p1.field.spirits[0]?.instanceId === big.instanceId, `BP12000以下2体が破壊される（残り: ${s.players.p1.field.spirits.length}）`)
+    const left = [...s.players.p1.field.spirits, ...s.players.p1.field.ultimates]
+    assert(left.length === 1 && left[0]?.instanceId === big.instanceId, `BP12000以下2体が破壊される（残り: ${left.length}）`)
     assert(s.players.p2.hand.length === handBefore + 2, `破壊した2体ぶん2枚ドロー（実測: ${s.players.p2.hand.length}）`)
     assert(s.players.p2.field.spirits.some((i) => i.cardId === MAZAIN), "コストを支払わずに召喚される")
 }

@@ -297,7 +297,7 @@ console.log("=== 6. BS40-092 フルファイア（BP-5000／かわりにBP-10000
     const err = handleAction(s, "p1", { type: "castMagic", handIndex: idx, timing: "flash" })
     assert(!err, `通常フルファイア: ${err}`)
     assert(!s.players.p2.field.spirits.some((x) => x.instanceId === oppWeak.instanceId), "BP1000は-5000でBP0になり破壊された")
-    assert(s.players.p2.field.spirits.some((x) => x.instanceId === oppMid.instanceId), "BP6000は-5000で残り破壊されない")
+    assert(s.players.p2.field.ultimates.some((x) => x.instanceId === oppMid.instanceId), "BP6000は-5000で残り破壊されない")
     assert(effectiveBp(s, "p2", oppMid) === 1000, `BP6000-5000=1000（実際: ${effectiveBp(s, "p2", oppMid)}）`)
 }
 {

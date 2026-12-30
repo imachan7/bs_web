@@ -51,7 +51,8 @@ console.log("=== ownFunsaiMilled repeatPerCount:true：BS03-086 修理屋バラ�
     const baran = createInstance("BS03-086", s.turn, 1) // 修理屋バラン・バラン Lv1
     const greenNexus = createInstance("BS01-106", s.turn, 0) // 隠されたる賢者の樹（緑ネクサス）
     s.players.p1.field[fieldZoneOf(razarus.cardId)].push(razarus)
-    s.players.p1.field.nexuses.push(baran, greenNexus)
+    s.players.p1.field.spirits.push(baran)
+    s.players.p1.field.nexuses.push(greenNexus)
     assert(act(s, "p1", { type: "nextPhase" }) === null, "アタックステップへ移行")
     assert(
         act(s, "p1", { type: "attack", instanceId: razarus.instanceId }) === null,

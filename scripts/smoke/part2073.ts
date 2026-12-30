@@ -29,7 +29,7 @@ import { recordPlayerRule } from "../../server/src/logic/state/continuous"
 const VANILLA_RED = "BS01-002" // ロクケラトプス（赤・コスト1・BP2000）
 const VANILLA_GREEN = "BS01-053" // ビートビートル（緑・コスト1・BP1000）
 const VANILLA_PURPLE = "BS01-027" // ウィル・オーブ（紫・コスト0・BP1000）
-const VANILLA_BLUE = "BS01-101" // 巨人兵士オニキス（青）
+const VANILLA_BLUE = "BS08-046" // 戦闘獣バビルーザ（青・スピリット・効果なし・コスト1・BP1000）
 const RED_NEXUS = "BS01-098" // 燃えさかる戦場（赤ネクサス）
 const RED_MAGIC = "BS01-114" // バスタースピア（赤マジック）
 

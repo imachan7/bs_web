@@ -243,7 +243,7 @@ console.log("=== 6. N1 動かない: ソウルコアなし・メインステッ�
     enterBattleFlash(s5, "p1", atk5.instanceId)
     const err5 = handleAction(s5, "p2", { type: "summonFromTrash", trashIndex: 0, level: 1, paySoulCoreFromReserve: true })
     assert(err5 === null, `召喚成功: ${err5}`)
-    assert(s5.players.p1.field.spirits.some((x) => x.instanceId === atk5.instanceId), "疲労アルティメットは破壊されない")
+    assert(s5.players.p1.field[fieldZoneOf(atk5.cardId)].some((x) => x.instanceId === atk5.instanceId), "疲労アルティメットは破壊されない")
     assert(s5.players.p1.field.spirits.some((x) => x.instanceId === fresh5.instanceId), "回復スピリットは破壊されない")
 }
 

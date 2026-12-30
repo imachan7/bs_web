@@ -12,7 +12,7 @@ import { refreshLevelAsOverrides } from "../../server/src/logic/state/continuous
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・BP1000）
 const HIGH_BP = "BS01-X01" // 龍皇ジークフリード（赤・高BP）
 const BLUE_NEXUS = "BS03-116" // 英雄の喪失（青1色・通常ネクサス）
-const RED_NEXUS = "BS01-096" // 燃えさかる戦場（赤1色・通常ネクサス）
+const RED_NEXUS = "BS01-098" // 燃えさかる戦場（赤1色・通常ネクサス）
 const SEIRYU = "BS46-004" // 星の神託者オーレーン（赤・星竜スピリット）
 const APOLLON = "BS44-X07" // 創界神アポローン（赤・オリン）
 const OSIRIS = "BS44-X08" // 創界神オシリス（紫・エジット）

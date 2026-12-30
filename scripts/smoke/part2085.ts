@@ -40,7 +40,7 @@ const RAPIDMON = "CB07-027"
 const BAIHUMON = "CB07-028"
 
 const VANILLA = "BS01-002" // 赤コスト1・BP1000
-const NEXUS = "BS01-097" // 赤ネクサス
+const NEXUS = "BS01-098" // 燃えさかる戦場（赤の通常ネクサス）
 const BRAVE = "BS10-062" // 赤ブレイヴ
 const GW = "BS44-X09" // 創界神アポローン
 const FLAME_TEMP = "BS01-122" // 赤マジック（BP3000以下全破壊）
