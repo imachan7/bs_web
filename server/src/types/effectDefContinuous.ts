@@ -1037,6 +1037,7 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "effectGrant" // 持ち主の対象スピリットに付与
+          keyword?: Keyword // 表示・保持判定用のキーワードラベル（BS50-010【激突X】。Q7901）
           levels: number[] | null
           target: "ownAll"
           includeSelf?: true // 絞り込み条件（familyFilter 等）に一致しない発生源自身も含めて付与する（BS49-009-2）
@@ -1431,6 +1432,13 @@ export type EffectDefContinuous =
           filter?: ResolvedTargetFilter // 付与先の絞り込み（BS36-012：シンボルを持たないブレイヴと合体している自分の合体スピリット）
           scope?: "self"
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "flashUseTax" // 相手プレイヤーがフラッシュ効果を使うとき払う代価。解決時でなく宣言のときに払う（Q13785）
+          levels: number[] | null
+          heading: "attackOrBlock" // 『このスピリットのアタック/ブロック時』
+          tax: Extract<import("./timedContent").FlashTax, { type: "cores" }>
       }
     | {
           id: string

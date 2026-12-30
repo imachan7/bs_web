@@ -51,7 +51,8 @@ import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin
 import { runKourinLeaveSummon, type KourinLeaveItem } from "./keywords/kourinLeaveSummon"
 import { byOpponentSpiritOf, leaveCauseOf, leftByOpponent } from "./leaveCause"
 import { leaveField, removeFromField } from "./leaveField"
-import { collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
+import { captureBlockerGoneTriggers, collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
+import type { CapturedBlockerGone } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
 import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
 import { awakenVanishHandItems, matchesLeftFieldHandCard } from "./handFreeSummon"
@@ -1039,8 +1040,22 @@ function fireOwnSpiritDestroyed(
 // 確定は flushDeferredCommits がまとめて行う。グループ外の単体破壊は即確定
 export function commitOrDefer(state: GameState, ownerPid: PlayerId, inst: CardInstance): void {
     const group = state.destroyGroup
-    if (group?.memberIds.includes(inst.instanceId)) (group.deferred ??= []).push({ pid: ownerPid, instanceId: inst.instanceId })
-    else commitPendingDestruction(state, ownerPid, inst)
+    if (group?.memberIds.includes(inst.instanceId)) {
+        ;(group.deferred ??= []).push({ pid: ownerPid, instanceId: inst.instanceId })
+        return
+    }
+    const blockerGone = captureBlockerGoneTriggers(state, [{ pid: ownerPid, inst }])
+    commitPendingDestruction(state, ownerPid, inst)
+    if (!state.winner && blockerGone.length > 0) {
+        const items = blockerGone
+            .filter((b) => !battlers(state.players[b.blockerPid]).some((s) => s.instanceId === b.blockerInstanceId))
+            .flatMap((b) => b.items)
+        if (items.length > 0) {
+            mergeCollectedByKey(state, items)
+            if (state.pendingChoice) pushResumeFrames(state, items.map((i) => i.frame))
+            else resolveCollected(state, items)
+        }
+    }
 }
 
 // 戻り値は実際に確定した体数（後の体の誘発で残った体は待機が消えているので数えない）
@@ -1715,9 +1730,16 @@ function finishDestroyBatch(state: GameState, frame: DestroyBatchFrame): number 
         }
     }
     const leaving = leavingByOwnCause(state)
+    const blockerGone = captureBlockerGoneTriggers(
+        state,
+        (state.destroyGroup?.deferred ?? []).flatMap((d) => {
+            const inst = findBattler(state.players[d.pid], d.instanceId)
+            return inst ? [{ pid: d.pid, inst }] : []
+        }),
+    )
     const { count: destroyed, symbols, level, ids: destroyedIds, families: destroyedFamilies, soulToReservePids } = finishDestroyGroup(state, frame.context, frame.settle === true)
     const allSoulToReservePids = [...soulToReservePids, ...(frame.soulToReservePids ?? [])]
-    const leftItems = state.winner ? [] : [...collectLeftByOwnCause(state, leaving), ...ownSoulCoreToReserveCollectedTriggers(state, allSoulToReservePids)]
+    const leftItems = state.winner ? [] : [...collectLeftByOwnCause(state, leaving, blockerGone), ...ownSoulCoreToReserveCollectedTriggers(state, allSoulToReservePids)]
     // 効果の出口の settleDerived での破壊確定：確定で継続効果が消えて合体条件・合体数上限が崩れたら、
     // 確定の直後・この後に続く誘発（破壊後バースト等）の前に分離する（#885・imachan7 回答 2026-12-09）。
     // 効果の出口の分離では付与元がまだ破壊待機で効果が残っているため分離できない。
@@ -1861,7 +1883,7 @@ function leavingByOwnCause(state: GameState): LeavingByOwnCause[] {
 }
 
 // 待機中の列ではなく確定の後に集める：「フィールドに残る」で残ったら発揮しない（Q23045）。同時に離れた分は1回
-function collectLeftByOwnCause(state: GameState, leaving: LeavingByOwnCause[]): CollectedTrigger[] {
+function collectLeftByOwnCause(state: GameState, leaving: LeavingByOwnCause[], blockerGone?: readonly CapturedBlockerGone[]): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     const burstSides = new Set<PlayerId>()
     for (const l of leaving) {
@@ -1872,6 +1894,10 @@ function collectLeftByOwnCause(state: GameState, leaving: LeavingByOwnCause[]): 
         if (l.byBurst) burstSides.add(opponentOf(l.pid))
     }
     for (const pid of burstSides) fireFieldEventTriggers(state, pid, "opponentSpiritLeftByOwnBurst", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, items)
+    for (const b of blockerGone ?? []) {
+        if (battlers(state.players[b.blockerPid]).some((s) => s.instanceId === b.blockerInstanceId)) continue
+        items.push(...b.items)
+    }
     mergeCollectedByKey(state, items)
     return items
 }

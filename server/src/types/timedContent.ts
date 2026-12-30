@@ -12,12 +12,17 @@ import { Color, SymbolMark, CardType, ResolvedTargetFilter, TriggerEvent, Player
 // countOnce は「〜した回数」のように再計算すると意味が変わるカウンタ（lastFunsaiSpirits 等）用：解決時に固定する（旧 selfBuff と同じ）
 type BattleResultTrigger = "onBattleWin" | "onBattleDestroy" | "onBattleLose"
 
+// フラッシュ効果を使うときの代価（shared/rules/flashUseTax.ts）
+export type FlashTax = { type: "cores"; count: number } | { type: "exhaustOwnSpirit" }
+
 export type TimedContent =
+    | { type: "flashUseTax"; tax: Extract<FlashTax, { type: "exhaustOwnSpirit" }> } // この個体を持つ側の相手が払う
     | CantRefreshDef // 寿命 nextRefresh では by:"step"＝次のリフレッシュステップで回復しない
     | { type: "combineLimitBonus"; amount: number } // 合体できるブレイヴの上限数を増やす（combineLimitFor が読む。期間 battle で、バトル後にあふれた分は separateBravesOverLimit が分離する）
     | { type: "cantAttack" }
     | { type: "effectsDisabled"; exceptContinuous?: true } // 効果を失い、新たに得ることもない（付与されたキーワードも。instEffectsSuppressed が読む）。exceptContinuous＝継続効果（とキーワード）は失わない。誘発・起動・Uトリガーだけを止める（BS28-082）。読むのは entryActive・fireTrigger・uTrigger・fieldEventTriggers（effectSources／keywordState は読まない）
     | { type: "vanillaAs" } // 効果の記述を持たないスピリットとして扱う（instIsVanilla が読む）
+    | { type: "countsAsKourin" } // 煌臨元カードが無くても【煌臨中】として扱う（G50-4・BS50-010-2。Q7906。applyTimedCopies が timedCountsAsKourin へ写し、instIsKourin が読む）
     | { type: "mustAttack"; targetSelf?: true; targetInstanceId?: string } // 可能ならば必ずアタックする（期間は turn・firstAttack）。targetSelf＝解決時に発生源（合体スピリットならホスト）を targetInstanceId へ束縛し、その個体への指定アタックを強制する（指定先が場を離れた・指定できない間は強制が消える：BSC21-008-1）
     | { type: "canBlockWhileRested" } // 疲労状態でもブロックできる（期間は turn のみ。1体は自分のスピリットから選ぶ）
     | { type: "blockableWhileRested" } // この個体のアタックを、相手は疲労状態のスピリット/アルティメットでもブロックできる（BS35-X03【飛翔】・Q5829・Q5830。「回復状態でないとブロックできない」ルールを変更する効果のため耐性を見ない。期間は battle）

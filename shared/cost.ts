@@ -24,7 +24,7 @@ import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
 import { countedSpirits, instanceSymbolCount, cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, currentLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, grantedSpiritSoulColors, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, accelOf, type AccelZone } from "./rules"
 import { countOwnFieldMagicsByPick, countTrashColorSymbols, isSymbolFixed, ownFieldSymbolUnits, ownSymbolFieldInstances, ownTrashOnlySymbolColor } from "./rules/symbols"
-import { hasHandAbilityFullReduction, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
+import { hasHandAbilityFullReduction, selfHandAbilityCostDelta, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
 import { hasMagicRestriction } from "./rules/magicRestriction"
 export { hasMagicRestriction, activeOncePerTurnMagicSources, oncePerTurnMagicLimitReached, hasMagicBanAll, hasMagicCostLock, hasMagicColorBan } from "./rules/magicRestriction"
 export type { OncePerTurnMagicUseKind } from "./rules/magicRestriction"
@@ -566,15 +566,15 @@ export function accelCostReplace(board: Board, pid: PlayerId, cardData: CardData
     return null
 }
 
-// 手札の【アクセル】／【チェンジ】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
+// 手札の【アクセル】／【チェンジ】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2・CB09-061）。
 export function accelCostModTotal(board: Board, pid: PlayerId, cardData: CardData, zone: AccelZone = "hand", keyword: HandAbilityKeyword = "accel"): number {
     if (zone !== "hand" || (keyword === "accel" && accelOf(board, pid, cardData.cardId, zone).length === 0)) return 0
     const player = board.players[pid]
-    let total = 0
+    let total = selfHandAbilityCostDelta(board, pid, cardData, keyword)
     for (const source of [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "accelCostMod" || effect.mode !== "delta") continue
+            if (effect.kind !== "accelCostMod" || effect.mode !== "delta" || effect.scope === "self") continue
             if (!accelCostModMatches(board, pid, source, effect, level, cardData, keyword)) continue
             noteCoverage(effect, "accelCostMod")
             total += effect.delta

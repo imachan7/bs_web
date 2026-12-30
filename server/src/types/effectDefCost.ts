@@ -583,12 +583,23 @@ export type EffectDefCost =
           keyword: "accel" | "change" // どのキーワードに効くか（必須）
           levels: number[] | null
           mode: "delta"
+          scope?: never
           delta: number
           cardColor?: Color // 指定時はこの色を持つカードにのみ適用
           familyFilter?: FamilyFilter // 指定時はこの系統を持つカードにのみ適用
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
           heading?: "attack" // 『このスピリットのアタック時』：発生源（合体中はホスト）がアタックしている間だけ有効
+      }
+    | {
+          id: string
+          kind: "accelCostMod" // 手札のこのカード自身の【アクセル】/【チェンジ】の総コストを自分の手元の枚数に応じて増減する（F0911-17・CB09-061）
+          keyword: "accel" | "change"
+          levels: null
+          mode: "delta"
+          scope: "self"
+          perOwnTegamoto: { each: number; max: number }
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string

@@ -1,4 +1,5 @@
 // キーワードの定義・レベルと BP・ブレイヴの合成・盤面の位置（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { instIsKourin } from "./kourin"
 import { sumAfter } from "./levelCostOrder"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY, type KeywordGrantForm } from "../keywords"
@@ -775,7 +776,7 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
             // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
             if (role === "blocker" && effect.whileBattling !== true) continue
             if (effect.phaseTurn && (board.phase !== effect.phaseTurn.phase || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue
-            if (effect.whileKourin === true && (src.kourinOrigins?.length ?? 0) === 0) continue
+            if (effect.whileKourin === true && !instIsKourin(src)) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(src).level) || !combinedBraveEntryOk(src, effect) || !combinedGateOk(board, pid, src, effect)) continue
             // 合体中のブレイヴの「このスピリット」は合体スピリット（ホスト）
             const candidates = effect.subjectFilter?.kinds ? battlers(player) : player.field.spirits

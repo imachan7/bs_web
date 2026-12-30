@@ -1,0 +1,380 @@
+[
+  {
+    "cardId": "CB09-061",
+    "name": "仮面ライダーブレイド キングフォーム ［2］",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "仮面",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 13,
+        "bp": 26000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、お互いのアタックステップに、自分の手元にあるカード1枚につき、【チェンジ】のコストを-2する(最大-12)。\nフラッシュ：\n【チェンジ：コスト13】\n(この効果は手札から使用できる)\nこのターンの間、相手のスピリット/アルティメットすべてをBP-20000する。\nこの効果でBP0になったとき好きな順番でデッキの下に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」と「四道」を持つ自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。",
+    "effects": [
+      {
+        "id": "CB09-061-e1",
+        "kind": "accelCostMod",
+        "keyword": "change",
+        "levels": null,
+        "mode": "delta",
+        "scope": "self",
+        "perOwnTegamoto": {
+          "each": -2,
+          "max": -12
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        }
+      },
+      {
+        "id": "CB09-061-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 13,
+          "reduction": []
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 20000,
+                "all": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "onlyRecordNewlyZero": true
+              },
+              {
+                "type": "return",
+                "to": "deckBottom",
+                "all": true,
+                "filter": {
+                  "lastTarget": true
+                }
+              }
+            ]
+          },
+          "swap": {
+            "filter": {
+              "familyAll": [
+                "仮面",
+                "四道"
+              ]
+            },
+            "state": "refreshed"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-X03",
+    "name": "サジタリウス・ノヴァ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "光導",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：紫＆コスト6以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n相手のスピリット/アルティメット1体のコア12個までを相手のリザーブに置く。\nLv2･Lv3『自分のアタックステップ』\nカード名に「ゾディアーツ」/「ノヴァ」を含む自分のスピリットが、相手のスピリット/アルティメットを消滅/破壊したとき、1コスト支払うことで、相手のライフのコア1個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB09-X03-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": "purple",
+          "cost": {
+            "min": 6
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB09-X03-e2a",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": "any",
+          "anyMax": 12,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB09-X03-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": "any",
+          "anyMax": 12,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB09-X03-e3",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "alsoOnVanish": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "killerFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": [
+            "ゾディアーツ",
+            "ノヴァ"
+          ]
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 1
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-004",
+    "name": "仮面ライダーライア",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「ベント」を含むマジックカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2『このスピリットのアタック時』\nカード名：「仮面ライダーライア」以外の系統：「仮面」と「戦騎」を持つ自分のスピリットに書かれた『このスピリットのアタック時』を含む効果1つを、Lvを無視してこのスピリットの効果として発揮できる。",
+    "effects": [
+      {
+        "id": "CB10-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "pick": {
+                "cardType": "magic",
+                "nameIncludes": "ベント"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-004-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "fireLastMovedTrigger",
+          "trigger": "onAttack",
+          "source": "ownField",
+          "pick": {
+            "familyAll": [
+              "仮面",
+              "戦騎"
+            ],
+            "nameExcludes": "仮面ライダーライア"
+          },
+          "asSelf": true,
+          "includeCompoundTriggers": true,
+          "allowFlashAttack": true,
+          "optional": true
+        }
+      }
+    ]
+  }
+]

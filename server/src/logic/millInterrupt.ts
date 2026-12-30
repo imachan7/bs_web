@@ -10,6 +10,7 @@ import { deckMillBlockedByRule, handCardBanned } from "../../../shared/rules"
 import { beginMagicUse } from "./magic/inUse"
 import { effectMagicUseDenial } from "./magic/effectUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
+import { canPayEffectFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { magicTargetMissing } from "./magic/targetRequirement"
 import { resolveFunsai } from "./keywords/funsai"
 import { recordPlayerRule } from "./state/continuous"
@@ -69,6 +70,7 @@ function millInterruptCandidates(state: GameState, holderPid: PlayerId, millsHol
         if (magicEntry && millsHolderDeck) {
             const cost = effectiveCost(state, holderPid, card, false, [], false, true, false, undefined, undefined, true)
             if (!canPayMagicCost(state, holderPid, cost)) continue
+            if (!canPayEffectFlashTax(state, holderPid, cost)) continue
             if (handCardBanned(state, holderPid, cardId) !== null) continue
             if (effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) continue
             if (magicTargetMissing(state, holderPid, card, "flash")) continue
@@ -87,13 +89,21 @@ function millInterruptCandidates(state: GameState, holderPid: PlayerId, millsHol
     return out
 }
 
-function applyMillInterruptUse(state: GameState, holderPid: PlayerId, cardId: string): void {
+function applyMillInterruptUse(state: GameState, holderPid: PlayerId, cardId: string, flashTaxPaid = false): void {
     const player = state.players[holderPid]
     const handIndex = player.hand.indexOf(cardId)
     if (handIndex === -1) return
     const card = getCard(cardId)
     const cost = effectiveCost(state, holderPid, card, false, [], false, true, false, undefined, undefined, true)
     if (!canPayMagicCost(state, holderPid, cost)) return
+    const tax = chargeEffectFlashUse(state, holderPid, {
+        paid: flashTaxPaid,
+        again: { type: "millInterruptUse", cardIds: [cardId], flashTaxPaid: true },
+        selfInstanceId: null,
+        sourceCardId: cardId,
+        needAfterCores: cost,
+    })
+    if (tax !== "go") return
     player.hand.splice(handIndex, 1)
     log(state, `${player.name}は相手のデッキ破棄効果の発揮前に${card.name}を使用した。（コスト${cost}）`)
     beginMagicUse(state, holderPid, cardId)
@@ -274,7 +284,7 @@ const millInterruptUseHandler: ActionHandler<"millInterruptUse"> = (ctx, action)
     }
     const cardId = action.cardIds[0]
     if (cardId === undefined) return
-    applyMillInterruptUse(state, owner, cardId)
+    applyMillInterruptUse(state, owner, cardId, action.flashTaxPaid === true)
 }
 
 const resumeFunsaiAfterInterruptHandler: ActionHandler<"resumeFunsaiAfterInterrupt"> = (ctx, action) => {

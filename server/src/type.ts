@@ -167,6 +167,7 @@ export type TriggerEvent =
     | "onTenshoTarget" // このスピリットが【転召】の対象（生贄）になったとき（dumpAllCoresTenshoの唯一の解決点から発火。tenshoCoreSubstituteで疲労を選んだ場合も含め必ず発火する。BS08天使オリフィア）
     | "onKourin" // 『このスピリットの煌臨時』（BS39-XX01。KOURIN.md §2：召喚時の経路には乗せない）
     | "onLeaveField" // 「このスピリットがフィールドを離れるとき」（破壊・消滅・バウンス・陣営不問。G46-10・BS46-072）
+    | "onBlockerGone" // このスピリットのアタックをブロックしたスピリット/アルティメットが消滅/破壊されたとき、アタックしたスピリットが発揮する（G50-3・BS50-010。Q7901〜Q7903）
 
  // 自分のスピリットがキーワードラベルを持つ起動効果（kind:"activated"+effect.keyword）を
     // **解決したとき**（doActivateAbility のコスト支払い・効果解決が済んだ後から発火。不発・選択待ちに入った
@@ -672,6 +673,7 @@ export interface GameView {
     you: PlayerId // 観戦中は下側に出すプレイヤー（操作できる人ではない）
     spectating?: true // 観戦者への配信。操作できるかは、画面ではこの欄だけで決める
     timedEffects: TimedRecord[] // 公開情報
+    awakenTaxPaidFor?: string | undefined // shared/board.ts
     levelCostOrder?: string[] // GameState と同じ（これから出すカードの置くコア数が読む）
     extraMainStep?: true // BS15-X04 Lv2 の追加メインステップ中（「アタックステップへ」ボタンを出さない）
     gx08ExtraMain?: true // GX08 の追加メインステップ中（入れ替わりターンでもこの直後は追加アタックステップへ進む）

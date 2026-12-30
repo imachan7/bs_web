@@ -21,6 +21,10 @@ export type UseAccelAction = {
     lastMovedOnly?: true // 直前の moveCards で移動したカードだけを対象にする（from:"opponentTrash"。BS42-071-2）
     pendingCardIds?: Runtime<string[]> // 進行中の対象カードID列（all:true の逐次発揮で使用）
     candidateKeys?: Runtime<string[]>
+    flashTaxPaid?: Runtime<true>
+    flashTaxPickedKey?: Runtime<string>
+    flashTaxPickedIndex?: Runtime<number>
+    flashTaxTiming?: Runtime<"main" | "flash">
 }
 
 export type AccelAction =

@@ -967,9 +967,9 @@ export function superKourinSoulDestSpirits(board: Board, pid: PlayerId, filter: 
     return board.players[pid].field.spirits.filter((s) => !isWaiting(s) && !coreIntakeRefused(s) && matchesTarget(board, pid, s, resolved))
 }
 
-// 【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
+// 【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）、または期間つきで【煌臨中】として扱う間（Q7906）
 export function instIsKourin(inst: CardInstance): boolean {
-    return (inst.kourinOrigins?.length ?? 0) > 0
+    return (inst.kourinOrigins?.length ?? 0) > 0 || inst.timedCountsAsKourin === true
 }
 
 // 重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）。

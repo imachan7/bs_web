@@ -74,7 +74,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `findMagicFreeGrant`（fn）：無償化を成立させている発生源と、そのエントリ自体を返す（onUse の解決側が、
 - `findAccelFreeGrant`（fn）：手札の【アクセル】無償化（magicFreeGrant の scope:"allAccelHand"／"allMagicAndAccelHand"。BS37-X05・BS39-X0…
 - `accelCostReplace`（fn）：手札（指定があれば手元）の【アクセル】／【チェンジ】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2・CB0…
-- `accelCostModTotal`（fn）：手札の【アクセル】／【チェンジ】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
+- `accelCostModTotal`（fn）：手札の【アクセル】／【チェンジ】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2・CB09-061）。
 - `isSelfInBattle`（fn）：発生源自身が現在のバトルの当事者（アタッカー/ブロッカー）か。
 - `findSokuFreeSummonSource`（fn）：【神速】での召喚の無償化（kind: "sokuFreeSummon"）の判定。フラッシュタイミングの手札からの召喚で、
 - `ownFieldSymbolColors`（fn）：pidのフィールド（スピリット＋ネクサス）が持つシンボルの色集合（力奪う凱旋門のcolorLockOpponent判定用。
@@ -632,8 +632,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/flashUse.ts
 
-- `flashUseDenial`（fn）
+- `flashUseDenial`（fn）：awakening：覚醒先の instanceId（続けての【覚醒】は払い済み）
 - `flashEffectDenied`（fn）：timing:"flash" の効果だけを止める（メインの効果は通す）
+
+## shared/rules/flashUseTax.ts
+
+- `FlashUseTaxDue`（型）
+- `flashUseTaxDue`（fn）
+- `flashTaxExhaustables`（fn）：代価として疲労させられる自分のスピリット
+- `flashUseTaxUnpayable`（fn）：明らかに払えないときだけ true。払うと元の操作ができなくなる場合（Q27868）は宣言のときにサーバーが確かめる
 
 ## shared/rules/grandwalker.ts
 
@@ -671,6 +678,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `HandAbilityKeyword`（型）
 - `effectResolutionColors`（fn）：カード自身の効果解決時無色化（magic.colorless・handActivated.colorless。FCB06-4・CB06-011 Q13292・Q13294）
 - `selfHandAbilityCostReplace`（fn）：カード自身の手札内コスト置換（accelCostMod mode:"replace" scope:"self"。FCB06-1・CB06-006/007/008）
+- `selfHandAbilityCostDelta`（fn）：カード自身の手札内コスト増減（accelCostMod mode:"delta" scope:"self"。F0911-17・CB09-061）
 - `hasHandAbilityFullReduction`（fn）：手札の【アクセル】／【チェンジ】の軽減シンボルをすべて満たしたことにする（accelCostMod mode:"fullReduction"。FCB06-1・CB06-004）
 - `changePayFromOppReserveKey`（fn）
 - `changePayFromOppReserveEffect`（fn）：【チェンジ】使用時に相手リザーブの通常コアを支払いに充てられる効果（FCB07-18・CB07-X03）
@@ -830,7 +838,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `godKourinDestSpirits`（fn）：《神煌臨》（G46-20）：創界神ネクサスのコア1個を置けるスピリット一覧。
 - `canGodKourinPay`（fn）
 - `superKourinSoulDestSpirits`（fn）：《超煌臨》（G51-24）：リザーブ/トラッシュの[ソウルコア]を置ける自分のスピリット一覧（重ねる先と同じでも違ってもよい。Q8169）
-- `instIsKourin`（fn）：【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）
+- `instIsKourin`（fn）：【煌臨中】：煌臨元カードが1枚以上ある間（Q1041）、または期間つきで【煌臨中】として扱う間（Q7906）
 - `kourinWouldDeplete`（fn）：重ねた直後に維持コア不足で消滅するか（AI の候補除外用。煌臨自体はルール上可能）。
 - `kourinSoulToLifeEffect`（fn）：【煌封印】（F5。BS40-CP01〜03）：この個体へ重ねるとき、[ソウルコア]をライフに
 
@@ -1697,6 +1705,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/GameEngine.ts
 
 - `handleAction`（fn）
+- `runDeclaredFlashUse`（fn）
 - `passFlashPriority`（fn）：バトル中のフラッシュで行動したら優先権を相手へ移し、連続パス数をリセットする（フラッシュマジック・神速召喚・覚醒で共通）
 - `placeSummonedSpirit`（fn）：【転召】まで解決し終えたスピリットを、維持コアを置いて実際にフィールドへ出す（docs/design/RESUME_STACK.md §6）。転召の対象選択で中断した場合は Res…
 - `doSummon`（fn）
@@ -1937,6 +1946,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeckDiscard`（型）
 - `deckDiscardKyokaCount`（fn）：【強化】（青）＋ deckMillBonus：相手へのデッキ破棄効果の枚数+n枚。1枚以上破棄するときだけ（Q766）、
 - `discardFromDeck`（fn）
+
+## server/src/logic/actions/moveCards.ts
+
+- `castMoveCardFlashInternalHandler`（const）
 
 ## server/src/logic/actions/moveCardsCandidates.ts
 
@@ -2199,6 +2212,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `collectRenjinDestroyedTriggers`（fn）：【連刃】でBPを比べ破壊した相手スピリット1体につき解決する battleWon（perRenjinDestroyedSpirit。BS31-X01-3）。
 - `collectBattleOpponentLeftTriggers`（fn）：指定アタックで成立したバトル相手がバトル中に消滅/破壊された1体につき解決する battleWon（perBattleOpponentLeft。BS34-X01-e4）。
 - `collectNormalBattleOpponentLeftTriggers`（fn）：通常バトル（指定アタック含む）でバトルしている相手が手段を問わず消滅/破壊されたとき解決する battleWon（onBattleOpponentLeft。BSC22-071-1・…
+- `CapturedBlockerGone`（型）
+- `captureBlockerGoneTriggers`（fn）：ブロックした相手のスピリット/アルティメットが消滅/破壊される確定直前に、アタッカーが持つ onBlockerGone（BS50-010【激突X】等）を捕捉する。
 
 ## server/src/logic/battleResolve.ts
 
@@ -2654,6 +2669,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `doActivateSetBurst`（fn）
 - `finishActivateSetBurst`（fn）：発動コストの支払いが終わったあとの発動（条件無視）。宣言済みなので、ここで止まるのは
 
+## server/src/logic/flashUseTax.ts
+
+- `RunDeclared`（型）
+- `isFlashDeclaration`（fn）：その操作が「フラッシュ効果を使う」宣言か。操作の種類を足したらここが型で落ちる
+- `runWithFlashTaxPaid`（fn）：代価を払った後に、宣言した操作をそのまま実行する（代価の判定は飛ばす）。dispatch は設定の操作（setOracleMode）を受けない
+- `endAwakenUse`（fn）：【覚醒】の代価は、同じスピリットへ続けて移す間は最初の1回だけ。【覚醒】のたびに優先権が移るので、相手のパスは挟んだと数えない
+- `declareFlashUse`（fn）：フラッシュ効果の宣言に代価が掛かるときの入口。掛からなければ null を返し、呼び出し側が今までどおり実行する
+- `canPayEffectFlashTax`（fn）：効果からフラッシュ効果を直接使う・発揮するとき、代価＋使用コストを払えるかの事前判定
+- `chargeEffectFlashUse`（fn）：効果でフラッシュ効果を直接使う・発揮するときの共通入口（G7-3）。
+- `answerFlashTax`（fn）：支払い待ちへの答え。null＝受け付けた（呼び出し側は再開スタックを消化する）
+
 ## server/src/logic/forcedBlock.ts
 
 - `resolveForcedBlock`（fn）
@@ -2879,6 +2905,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `announceBurstActivation`（fn）：発動した時点でバーストは公開される。効果の解決（対象選択を含む）より前に相手へ見せる
 - `continueBurstActivation`（fn）
 - `finishBurstActivation`（fn）：発揮し終えたバーストの行き先（docs/design/BURST.md）。summon{from:"burst"} はアクション自身が場へ出すので
+- `burstThenPayFlashHandler`（const）
 - `burstEffectBlocked`（fn）：noBurstEffectForPid・oncePerTurnAll(countsBurst:true)・globalConstraint "noBurstEffect"：効果の解…
 - `fireOwnBurstActivated`（fn）：バーストの解決がすべて終わった後（ownBurstActivated）。**発動開始時点で場にいた発生源にだけ発火させる**
 - `markSummonEffectResolved`（fn）：召喚時効果を発揮した印（効果を解決した・確認で「発動する」を押した）。入れ子のどの段でも、その発生源の分に付ける
@@ -3276,6 +3303,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `doCastMagic`（fn）
 - `offerOpponentMainEndMagic`（fn）：kind:"magic" usableAtOpponentMainEnd（BS15-079プロボケイション）：相手（＝これからアタックステップに
 - `applyProvocationUse`（fn）：プロボケイション／マジックロープの使用確定：コストを払い、手札から取り除いてフラッシュ効果を解決する
+- `applyProvocationUseInternalHandler`（const）
 - `canUseOpponentAttackStartMagic`（fn）：kind:"magic" usableAtOpponentAttackStart（BS35-094 マジックロープ）：相手のアタックステップ開始時に
 - `offerOpponentAttackStartMagic`（fn）：相手のアタックステップ開始時に手札から使用できるマジックの確認（非対話は自動使用）
 
@@ -3644,6 +3672,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payOwnLifeOneToSelf`（fn）
 - `kourinStackCandidates`（fn）：cost.kourinStack（BS40-052・CB08-032）で重ねられる手札の添字一覧。条件は無視できず（Q6415。
 - `applyKourinStack`（fn）：cost.kourinStack の重ねる手順。待機（破壊・戻し）を解いて同じ状態で残ったあとに、
+- `kourinStackFlashInternalHandler`（const）
 - `canPaySourceCoresToTrash`（fn）：cost.sourceCoresToTrash の支払い可否と支払い本体（revive.ts・revivePickMany.ts・bounceStayChoice.ts で共用）。
 - `paySourceCoresToTrash`（fn）
 - `matchesRevivePhaseTurn`（fn）：破壊・消滅（revive.ts）と、手札・デッキ等へ戻るとき（bounceStayChoice.ts）で同じ判定を使う
@@ -4042,6 +4071,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveAttackLifeDamageGuardChoice`（fn）：アタックによるライフ減少の置換ガード選択からの再開用（battleResolve.ts）。
 - `finishHandLifeGuardThenPay`（fn）：ライフ減少が上限に抑えられた直後に呼ぶ。選択待ち中なら resumeStack に積み、そうでなければ即座に実行する
 - `handLifeGuardThenPayHandler`（const）：beforeOwnLifeDamagedFromHand（BS38-073 / G47-8 BS47-040）で手札から破棄した直後、コストを支払ってフラッシュ/メイン効果を発揮ま…
+- `freeMagicOnLifeLossUseHandler`（const）
 - `lifeGuardPlaceSelfOnFieldHandler`（const）
 
 ## server/src/logic/tegamotoSummon.ts
@@ -4390,6 +4420,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `OptionCard`（型）：note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
 - `BurstNegateResume`（型）：相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄／FW1-24…
 - `BurstNegateInfo`（型）
+- `FlashTaxTarget`（型）
 - `PendingChoice`（型）
 - `OpponentPendingChoice`（型）：待っている側（相手視点）に送る選択待ち。送ってよい欄だけを列挙する（allowlist 方式）。
 - `ResumeFrame`（型）：中断した処理の再開情報（GameState.resumeStack の要素）。
@@ -4679,6 +4710,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/timedContent.ts
 
+- `FlashTax`（型）：フラッシュ効果を使うときの代価（shared/rules/flashUseTax.ts）
 - `TimedContent`（型）
 
 ## server/src/types/useFrom.ts

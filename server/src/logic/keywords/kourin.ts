@@ -596,9 +596,19 @@ function stackKourin(
     extraOriginsPicked?: KourinExtraOriginPick[],
 ): "done" | "failed" | "pending" {
     const player = state.players[pid]
-    const checked = kourinCardInZone(state, pid, kourinCardId, mode)
-        ? kourinCheckCard(state, pid, kourinCardId, mode, targetInstanceId)
-        : "重ねるカードが無い"
+    // ownKourinStacking 等の派生効果発火時に flashTaxSettled が消えていても、
+    // すでに代価を払い終えた《煌臨》本体の再検査で二重に代価を要求しない
+    const prevFlashTaxSettled = state.flashTaxSettled
+    state.flashTaxSettled = pid
+    let checked: ReturnType<typeof kourinCheckCard> | "重ねるカードが無い"
+    try {
+        checked = kourinCardInZone(state, pid, kourinCardId, mode)
+            ? kourinCheckCard(state, pid, kourinCardId, mode, targetInstanceId)
+            : "重ねるカードが無い"
+    } finally {
+        if (prevFlashTaxSettled === undefined) delete state.flashTaxSettled
+        else state.flashTaxSettled = prevFlashTaxSettled
+    }
     if (typeof checked === "string") {
         log(state, `${player.name}の${getCard(kourinCardId).name}は《煌臨》できなくなったため、重ねなかった。`)
         passFlash(state, pid)
