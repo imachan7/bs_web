@@ -441,6 +441,13 @@ export interface PendingChoice {
         targetCardId: string
         need: number
     }
+    // フラッシュ効果の代価の支払い待ち。宣言した操作（ResumeFrame declaredFlashUse）を持ったまま聞き、払い終えるまで何も動かさない
+    flashTax?: {
+        declared: Extract<ResumeFrame, { kind: "declaredFlashUse" }>
+        cores: number
+        exhaust: number
+        exhaustIds: string[] // ここまでに選んだ疲労させるスピリット
+    }
     effectCostPay?: {
         // 効果の「Nコスト支払う」（pay の cost）の支払い待ち。支払い元はリザーブ＋フィールドのコア、[ソウルコア]を使うかは選ぶ。
         // options の1つを選び paySources／paySoulCoreFromReserve を付けて答えると need コストを払ってから action（pay の then）を解決する。
@@ -877,6 +884,11 @@ export interface OpponentPendingChoice {
 // **pendingChoice から独立している**のが要点：選択待ちの内側に継続を持つと、
 // 選択待ちを立てられない深い場所では継続も保存できない。docs/design/RESUME_STACK.md §2
 export type ResumeFrame =
+    | {
+          kind: "declaredFlashUse" // 代価を払ったあとに実行する、宣言したフラッシュ効果の操作
+          pid: PlayerId
+          action: GameAction
+      }
     | {
           kind: "action" // 効果アクションを1つ解決し直す
           selfInstanceId: string | null // 発生源（self の復元用）

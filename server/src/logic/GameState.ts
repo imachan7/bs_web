@@ -1725,6 +1725,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         you: viewer.kind === "player" ? viewer.pid : viewer.bottom,
         ...(viewer.kind === "spectator" ? { spectating: true as const } : {}),
         ...(ownPid !== null ? ownGameFields(state, ownPid) : {}),
+        awakenTaxPaidFor: state.awakenTaxPaidFor,
         timedEffects: state.timedEffects.map((r) =>
             r.target.kind === "player" && r.target.pid !== ownPid && r.content.some((c) => c.type === "playerRule" && c.rule.type === "handCostDeltaForPid" && c.rule.cardIds !== undefined)
                 ? {

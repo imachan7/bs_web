@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { declareFlashUse, endAwakenUse, runWithFlashTaxPaid } from "./flashUseTax"
 import { FROM_HAND, tegamotoUseFrom } from "../../../shared/rules/handCardTax"
 import { reviveConfirmSource } from "./revivePrompt"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
@@ -394,6 +395,10 @@ function flushRevealedCardsIfIdle(state: GameState): void {
     delete state.revealedCards
 }
 
+export function runDeclaredFlashUse(state: GameState, pid: PlayerId, action: GameAction): string | null {
+    return runWithFlashTaxPaid(state, pid, action, dispatchAction)
+}
+
 function dispatchAction(
     state: GameState,
     pid: PlayerId,
@@ -412,6 +417,9 @@ function dispatchAction(
     if (state.pendingChoice && action.type !== "resolveChoice") {
         return "対象の選択待ちです"
     }
+    endAwakenUse(state, pid, action)
+    const taxed = declareFlashUse(state, pid, action, runDeclaredFlashUse)
+    if (taxed) return taxed.error
     switch (action.type) {
         case "summon":
         case "summonFromTrash":

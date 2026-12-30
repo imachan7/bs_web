@@ -627,8 +627,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/flashUse.ts
 
-- `flashUseDenial`（fn）
+- `flashUseDenial`（fn）：awakening：覚醒先の instanceId（続けての【覚醒】は払い済み）
 - `flashEffectDenied`（fn）：timing:"flash" の効果だけを止める（メインの効果は通す）
+
+## shared/rules/flashUseTax.ts
+
+- `FlashUseTaxDue`（型）
+- `flashUseTaxDue`（fn）
+- `flashTaxExhaustables`（fn）：代価として疲労させられる自分のスピリット
+- `flashUseTaxUnpayable`（fn）：明らかに払えないときだけ true。払うと元の操作ができなくなる場合（Q27868）は宣言のときにサーバーが確かめる
 
 ## shared/rules/grandwalker.ts
 
@@ -1680,6 +1687,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/GameEngine.ts
 
 - `handleAction`（fn）
+- `runDeclaredFlashUse`（fn）
 - `passFlashPriority`（fn）：バトル中のフラッシュで行動したら優先権を相手へ移し、連続パス数をリセットする（フラッシュマジック・神速召喚・覚醒で共通）
 - `placeSummonedSpirit`（fn）：【転召】まで解決し終えたスピリットを、維持コアを置いて実際にフィールドへ出す（docs/design/RESUME_STACK.md §6）。転召の対象選択で中断した場合は Res…
 - `doSummon`（fn）
@@ -2630,6 +2638,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateActivateSetBurst`（fn）
 - `doActivateSetBurst`（fn）
 - `finishActivateSetBurst`（fn）：発動コストの支払いが終わったあとの発動（条件無視）。宣言済みなので、ここで止まるのは
+
+## server/src/logic/flashUseTax.ts
+
+- `RunDeclared`（型）
+- `isFlashDeclaration`（fn）：その操作が「フラッシュ効果を使う」宣言か。操作の種類を足したらここが型で落ちる
+- `runWithFlashTaxPaid`（fn）：代価を払った後に、宣言した操作をそのまま実行する（代価の判定は飛ばす）。dispatch は設定の操作（setOracleMode）を受けない
+- `endAwakenUse`（fn）：【覚醒】の代価は、同じスピリットへ続けて移す間は最初の1回だけ。【覚醒】のたびに優先権が移るので、相手のパスは挟んだと数えない
+- `declareFlashUse`（fn）：フラッシュ効果の宣言に代価が掛かるときの入口。掛からなければ null を返し、呼び出し側が今までどおり実行する
+- `answerFlashTax`（fn）：支払い待ちへの答え。null＝受け付けた（呼び出し側は再開スタックを消化する）
 
 ## server/src/logic/forcedBlock.ts
 
@@ -4622,6 +4639,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/timedContent.ts
 
+- `FlashTax`（型）：フラッシュ効果を使うときの代価（shared/rules/flashUseTax.ts）
 - `TimedContent`（型）
 
 ## server/src/types/useFrom.ts

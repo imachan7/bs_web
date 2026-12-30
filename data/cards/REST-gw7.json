@@ -1,0 +1,234 @@
+[
+  {
+    "cardId": "CB09-X01",
+    "name": "仮面ライダーカブト ハイパーフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト6[赤][赤][赤]】\n(この効果は手札から使用できる)\nBP15000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このカードを破棄するか、本来のコストが5以上の自分の赤1色のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。\nLv2･Lv3【ハイパークロックアップ】『このスピリットのアタック/ブロック時』\nこのスピリットはブロックされない。\nさらに、相手はフラッシュ効果を使うとき、3コスト余分に支払わなければ使えない。",
+    "effects": [
+      {
+        "id": "CB09-X01-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "red",
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "maxBp": 15000
+            }
+          },
+          "swap": {
+            "filter": {
+              "onlyColor": "red",
+              "minPrintedCost": 5
+            },
+            "state": "refreshed"
+          }
+        }
+      },
+      {
+        "id": "CB09-X01-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      },
+      {
+        "id": "CB09-X01-e3",
+        "kind": "flashUseTax",
+        "levels": [
+          2,
+          3
+        ],
+        "heading": "attackOrBlock",
+        "tax": {
+          "type": "cores",
+          "count": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-009",
+    "name": "仮面ライダーガタック ハイパーフォーム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "セットしているこのカードは、カード名に「ハイパーフォーム」を含む自分のスピリットがアタックしたとき、バースト条件を無視して発動できる。\n【バースト：相手による自分のスピリット破壊後】\n自分はデッキから2枚ドローする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3【ハイパークロックアップ】『このスピリットのアタック/ブロック時』\nこのスピリットはブロックされない。\nさらに、相手はフラッシュ効果を使うとき、3コスト余分に支払わなければ使えない。",
+    "effects": [
+      {
+        "id": "CB10-009-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "subjectSide": "own",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-009-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      },
+      {
+        "id": "CB10-009-e3",
+        "kind": "flashUseTax",
+        "levels": [
+          2,
+          3
+        ],
+        "heading": "attackOrBlock",
+        "tax": {
+          "type": "cores",
+          "count": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB11-009",
+    "name": "カブテリモン ［2］",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "成熟期",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【超進化：緑】『このスピリットのアタック時』\nこのスピリットを手札に戻すことで、手札にある系統：「完全体」を持つ緑のスピリットカード1枚を、コストを支払わずに召喚する。\nLv2\nこのスピリットの【超進化】で召喚されるカード名：「アトラーカブテリモン」に、このターンの間、“『自分のアタックステップ』相手はフラッシュ効果を使うとき、相手のスピリット1体を疲労させなければ使えない”を与える。",
+    "effects": []
+  }
+]
