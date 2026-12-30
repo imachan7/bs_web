@@ -4,6 +4,7 @@
 // 合体ブレイヴ（異魔神含む）・受けていた期間つき効果・バトル参加を引き継ぐ（Q5846〜Q5851・Q1137）。
 // 煌臨元カードも元のスピリットと一緒に手札に戻す（Q1138）。
 // 入れ替え後のコア不足による消滅・合体条件喪失による分離は handleAction 末尾の settleRuleProcessing が担う。
+import { clearUsedRecordsOnCardSwap } from "./oncePerTurn"
 import { noteCoverage } from "../../../shared/coverage"
 import { matchesPick } from "../../../shared/rules/cardPick"
 import { canSwapWithFieldSpirit, handSwapCheck, swapWithHandCheck, type HandSwapEffect, type SwapWithHandEffect } from "../../../shared/rules/handSwap"
@@ -62,18 +63,7 @@ export function swapCardWithFieldSpirit(
         unknownCondition("swapCardWithFieldSpirit.posture", posture)
     }
 
-    // 入れ替え前のカードに紐づくターン1回等の使用済み記録だけ外す
-    delete target.activatedUsedTurn
-    delete target.triggeredUsedTurn
-    delete target.triggeredUsedCount
-    delete target.stepUsedTurn
-    delete target.magicNegateUsedTurn
-    delete target.reviveOnDestroyUsedTurn
-    delete target.reviveOnDestroyUsedCount
-    delete target.sokuFreeSummonUsedTurn
-    delete target.magicFreeUseTurn
-    delete target.magicFreeUseCount
-    delete target.kyoshuUsed
+    clearUsedRecordsOnCardSwap(target, oldCardId)
     delete target.noOnSummon
     delete target.deckSideCores
 
