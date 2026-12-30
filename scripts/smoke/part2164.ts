@@ -11,6 +11,7 @@ import {
     runTurnStart,
     endTurn,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import type { CardData, CardDataSource } from "../../server/src/type"
 import { CARD_DB } from "../../server/src/logic/GameState"
@@ -213,7 +214,7 @@ function game(seed: string): GameState {
 
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

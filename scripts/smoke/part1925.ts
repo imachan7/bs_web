@@ -14,6 +14,7 @@ import {
     resolveAction,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { instanceSymbolCount } from "../../shared/rules/symbols"
 import { isMagicCard } from "../../shared/rules/magicAs"
@@ -74,7 +75,7 @@ function game(seed: string): GameState {
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
@@ -245,7 +246,7 @@ console.log("=== 7. BS43-095 エンジェリックインパクト（通常バウ
     handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" })
     assert(s.players.p2.field.spirits.some((x) => x.instanceId === oppLv1.instanceId), "095-e1(通常): Lv1は場に残る")
     assert(!s.players.p2.field.spirits.some((x) => x.instanceId === oppLv2.instanceId), "095-e1(通常): Lv2スピリットは手札に戻る")
-    assert(!s.players.p2.field.spirits.some((x) => x.instanceId === oppUlt.instanceId), "095-e1(通常): Lv3アルティメットは手札に戻る")
+    assert(!s.players.p2.field.ultimates.some((x) => x.instanceId === oppUlt.instanceId), "095-e1(通常): Lv3アルティメットは手札に戻る")
 
     const s2 = game("c095-mikafar")
     const mika = put(s2, "p1", MIKAFAR, 1)

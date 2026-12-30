@@ -12,6 +12,7 @@ import {
     resolveAction,
     runTurnStart,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { canBlock } from "../../shared/block"
 
@@ -77,14 +78,14 @@ function game(seed: string, interactive = false): GameState {
 function putSpirit(s: GameState, pid: PlayerId, cardId: string, cores = 1, rested = false) {
     const inst = createInstance(cardId, s.turn, cores)
     inst.isRested = rested
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
 
 function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.nexuses.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }

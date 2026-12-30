@@ -18,13 +18,14 @@ import {
     battleHas,
     giveBp,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { millDeck, placeBurst, refreshSpirit } from "../../server/src/logic/EffectModules"
 import { destroySpirit } from "../../server/src/logic/removal"
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores: number) {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(inst.cardId)].push(inst)
     return inst
 }
 
@@ -53,7 +54,7 @@ console.log("=== BS14-087 帝都アンプルール：Lvの低い側が破壊さ�
 {
     const s = game("t317-087-a")
     const nexus = createInstance("BS14-087", s.turn, 2)
-    s.players.p1.field.nexuses.push(nexus)
+    s.players.p1.field[fieldZoneOf(nexus.cardId)].push(nexus)
     const attacker = put(s, "p1", "BS14-045", 1) // Lv1 BP3000
     const blocker = put(s, "p2", "BS14-048", 7) // Lv3 BP6000（効果を持たないアゲハ妖精ナミ。ゴリスタルLv1同士だと勝者の【バトル時】自壊と混同するため避ける）
     giveBp(s, attacker, 10000) // 実効BP13000（Lvより高いが、Lv比較では見ない）
@@ -79,7 +80,7 @@ console.log("=== BS14-087：Lvが同じとき相打ち ===")
 {
     const s = game("t317-087-b")
     const nexus = createInstance("BS14-087", s.turn, 2)
-    s.players.p1.field.nexuses.push(nexus)
+    s.players.p1.field[fieldZoneOf(nexus.cardId)].push(nexus)
     const attacker = put(s, "p1", "BS14-045", 2) // Lv2 BP4000
     const blocker = put(s, "p2", "BS14-045", 3) // Lv3 BP5000（BPでは攻撃側が負けるがLvは攻撃側が低い→今回は同Lvにする）
     blocker.cores = 2 // Lv2に合わせる（相打ち検証のため同Lv）
