@@ -784,6 +784,19 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "destroyed-own-effects",
+        label: "「この効果で破壊した〜の効果は発揮されない」の destroy が suppressOwnEffects:true か（破壊時だけを止める suppressOnDestroy では「フィールドに残る」「手札に戻る」が止まらない。CONFIRMED_RULES）",
+        pattern: /この効果で破壊した[^。]*の効果は発揮されない/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                if (collectNodes(e, (n) => n.type === "destroy" && n.suppressOnDestroy === true && n.suppressOwnEffects !== true).length > 0) {
+                    return { entryId: e.id, detail: "「この効果で破壊した〜の効果は発揮されない」なのに suppressOwnEffects:true が無い" }
+                }
+            }
+            return null
+        },
+    },
+    {
         name: "repeat-by-grandwalker-pay",
         label: "「コアN個までをボイドに置くことで、ボイドに置いたコア1個につき、この効果を1回発揮する」に repeatByGrandwalkerPay（max=N）があるか（C-19・BSC33-X04）",
         pattern: /コア(\d+)個までをボイドに置くことで、ボイドに置いたコア1個につき、この効果を1回発揮する/,

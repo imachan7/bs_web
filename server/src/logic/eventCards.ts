@@ -254,7 +254,7 @@ export function matchesBurstDestroyed(cond: BurstDestroyedCond, members: BurstDe
             (colors === undefined || colors.some((c) => m.colors.includes(c))) &&
             (minCost === undefined || m.cost >= minCost) &&
             (fam === undefined || fam.some((f) => m.families.includes(f))) &&
-            (nameContains === undefined || m.name.includes(nameContains) || (m.namesAs ?? []).includes(nameContains)),
+            (nameContains === undefined || m.name.includes(nameContains) || (m.namesAs ?? []).some((n) => n.includes(nameContains))),
     )
 }
 
