@@ -87,7 +87,7 @@ export function hasDerivedForEffect(state: GameState, effectId: string): boolean
 // 破壊・戻すは別の経路なので入れない。召喚は fireSummonSequence が自分の『召喚時』と一緒に積む
 const HELD_EVENTS = new Set<string>([
     "ownSpiritExhausted", "anySpiritExhausted", "ownNexusExhausted", "ownBofuExhausted", "opponentSpiritExhaustedByOwnSpiritEffect",
-    "onRefreshed", "ownSpiritRefreshed", "anySpiritRefreshed",
+    "onRefreshed", "ownSpiritRefreshed", "anySpiritRefreshed", "ownGrandwalkerRefreshed",
     "opponentDrew", "opponentDrewByEffect", "ownDrew", "opponentHandAdded", "anyHandAdded", "opponentHandReduced",
     "opponentCorePlaced", "coresGainedFromVoid", "lifeCorePlaced", "ownSeimeiLifeCharged", "opponentLifeCoreFromVoid",
     "opponentSpiritCoresEmptied", "ownSpiritCoresRemovedByOpponent", "opponentSpiritCoresToReserve",

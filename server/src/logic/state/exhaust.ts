@@ -13,6 +13,7 @@ import { exhaustBoardResistance, exhaustCauseActor, exhaustDenial, type ExhaustC
 import { heavyExhaustConversionSource } from "../../../../shared/rules/exhaustGate"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireGrandwalkerRefreshed, isGrandwalkerInst, isNonTenshinGrandwalker } from "../grandwalker/refreshEvents"
 import { effectSources, instAllCosts, instColors, instFamilies, instHasColor, refreshBlocked, refreshBlockedByMark } from "../../../../shared/rules"
 
 // コアを置いた履歴を記録する（召喚時の維持コア配置は呼ばない Q11719）。
@@ -269,8 +270,11 @@ export function refreshSpirit(
         return false
     }
     inst.isRested = false
-    fireTrigger(state, ownerPid, inst, "onRefreshed")
-    if (!deferSideEvents) fireRefreshedSideEvents(state, ownerPid, inst, sourceType)
+    if (!isNonTenshinGrandwalker(state, ownerPid, inst)) fireTrigger(state, ownerPid, inst, "onRefreshed")
+    if (!deferSideEvents) {
+        if (isGrandwalkerInst(state, ownerPid, inst)) fireGrandwalkerRefreshed(state, ownerPid, inst)
+        fireRefreshedSideEvents(state, ownerPid, inst, sourceType)
+    }
     return true
 }
 
@@ -282,6 +286,8 @@ export function fireRefreshedSideEvents(
     inst: CardInstance,
     sourceType?: CardType,
 ): void {
+    // 【転神】していない創界神ネクサスは、スピリットの回復の出来事を起こさない（創界神ネクサスの回復は refreshSpirit が別に出す）
+    if (isNonTenshinGrandwalker(state, ownerPid, inst)) return
     // フィールドイベント「自分のスピリットが回復したとき」（ownSpiritExhaustedの対。BS13-024武神獣ディアル・ユキムラLv2）
     fireFieldEventTriggers(state, ownerPid, "ownSpiritRefreshed", { pid: ownerPid, inst })
     // 両陣営から見える版（anySpiritAttackedと同じ形。BS14-085賛美するパイプオルガンLv2：

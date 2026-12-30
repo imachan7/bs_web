@@ -33,7 +33,7 @@ import { pierces } from "./pierce"
 import { kourinOriginPayable } from "./kourinOrigin"
 import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
-import { refreshBlockedByRule, refreshByEffectDenial } from "./cantRefresh"
+import { refreshBlocked, refreshBlockedByRule, refreshByEffectDenial } from "./cantRefresh"
 import { canActivateBurstIgnoringConditionShared } from "./payBurst"
 import { moveCardCandidatesShared, moveCardsPayableShared } from "./payMoveCards"
 export { moveCardCandidatesShared, moveCardsPayableShared }
@@ -141,6 +141,7 @@ export const ACTIVATED_PAY_TYPES = [
     "draw",
     "timedEffect",
     "refresh",
+    "refreshGrandwalkers",
     "destroyBrave",
     "removeOneOfAnyType",
     "bpMinus",
@@ -288,6 +289,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         case "heavyExhaust":
             return true
         case "refresh":
+        case "refreshGrandwalkers":
             return true
         case "placeCores": {
             if (action.from === "paidSpirit") return false
@@ -1425,6 +1427,8 @@ export function canPayResolveShared(
         }
         case "heavyExhaust":
             return canPayEnemyExhaustShared(board, owner, self, action, srcColors, srcType, ctx, true)
+        case "refreshGrandwalkers":
+            return matchingGrandwalkers(board, owner, action.pick, self).some((m) => !refreshBlocked(board, m.pid, m.inst, srcType))
         case "refresh": {
             const refreshable = (s: CardInstance) => srcType === undefined || !refreshBlockedByRule(board, owner, s, { by: "effect", sourceType: srcType })
             if (action.filter?.lastTarget === true) return true
@@ -1590,6 +1594,7 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     moveCoresFromSpirit: "コアを移動できる相手のスピリットがいない",
     placeCores: "置けるコアが足りない",
     refresh: "回復させる対象がいない",
+    refreshGrandwalkers: "回復させる創界神ネクサスがない",
     summon: "バーストのカードを召喚できない",
     destroyBrave: "破壊できる合体中のブレイヴがいない",
     removeOneOfAnyType: "破壊できる相手のブレイヴがいない",

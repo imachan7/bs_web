@@ -1,0 +1,269 @@
+[
+  {
+    "cardId": "CB12-019",
+    "name": "仮面ライダー1型 ロッキングホッパー",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\n【旋風：2】相手のスピリット/アルティメット2体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3\nこのスピリットが相手によってフィールドを離れるとき、ボイドからコア2個をカード名に「ゼロワン」を含む自分のスピリット/創界神ネクサス1つに置く。",
+    "effects": [
+      {
+        "id": "CB12-019-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "heavyExhaust",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "pierce": null
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB12-019-e2",
+        "kind": "triggered",
+        "trigger": "onLeaveField",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "condition": {
+          "selfLeftByOpponent": true
+        },
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "カード名に「ゼロワン」を含む自分のスピリットにボイドからコア2個を置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "one",
+                  "count": 2,
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "nameContains": "ゼロワン"
+                  }
+                }
+              ]
+            },
+            {
+              "label": "カード名に「ゼロワン」を含む自分の創界神ネクサスにボイドからコア2個を置く",
+              "actions": [
+                {
+                  "type": "placeGrandwalkerCores",
+                  "pick": {
+                    "side": "own",
+                    "nameIncludes": "ゼロワン"
+                  },
+                  "from": "void",
+                  "count": 2,
+                  "share": "one"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB11-019",
+    "name": "八神 太一",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [
+      "創界神",
+      "パートナー"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔赤/紫＆成長期/成熟期/完全体/究極体〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは紫としても扱う。\n【神技：3】\nLv1･Lv2『自分のメインステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕自分はデッキから1枚ドローする。\nさらに、このターンの間、自分の「BP破壊効果」の上限を+5000する。\n【神域】\nLv2『自分のアタックステップ』\n相手のスピリットが消滅/破壊されたとき、系統：「究極体」を持つ自分の赤/紫のスピリット1体を回復できる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": [
+            "red",
+            "purple"
+          ],
+          "family": [
+            "成長期",
+            "成熟期",
+            "完全体",
+            "究極体"
+          ]
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "CB11-019-e2",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "symbolOnly": true,
+        "colors": [
+          "purple"
+        ],
+        "ability": null
+      },
+      {
+        "id": "CB11-019-e3",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "main",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 1
+              },
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "destroyBpThresholdBonusForPid",
+                      "amount": 5000
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB11-019-e4",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "opponentSpiritDestroyed",
+        "alsoOnVanish": true,
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "family": "究極体",
+            "color": [
+              "red",
+              "purple"
+            ],
+            "rested": true
+          }
+        }
+      }
+    ]
+  }
+]

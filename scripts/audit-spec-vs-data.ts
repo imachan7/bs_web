@@ -8,7 +8,7 @@ import { loadAllCards } from "../data/loadCards"
 // selfOverride を渡すイベントでは、selfMode:"source" が無いと self はイベント対象になる
 const EVENTS_WITH_TARGET_SELF = new Set([
     "ownSpiritExhausted", "anySpiritExhausted", "ownSpiritSummoned", "anySpiritAttacked", "anySpiritCombined",
-    "ownSpiritBlocked", "ownSpiritDestroyed", "ownSpiritRefreshed", "anySpiritRefreshed", "ownSpiritReturnedToHand",
+    "ownSpiritBlocked", "ownSpiritUnblocked", "ownSpiritDestroyed", "ownSpiritRefreshed", "anySpiritRefreshed", "ownSpiritReturnedToHand",
     "anySpiritReturnedToHand", "ownSpiritDealtLife", "ownSpiritDeclaredBlock", "anySpiritDeclaredBlock",
     "ownSeimeiLifeCharged", "anyBraveSummoned",
 ])
@@ -25,7 +25,7 @@ const EVENT_ALIASES: Record<string, string[]> = {
     "ブロックされた": ["ownSpiritBlocked"],
     "ブロックした": ["ownSpiritDeclaredBlock", "anySpiritDeclaredBlock"],
     "合体した": ["anySpiritCombined"],
-    "回復した": ["ownSpiritRefreshed", "anySpiritRefreshed"],
+    "回復した": ["ownSpiritRefreshed", "anySpiritRefreshed", "ownGrandwalkerRefreshed"],
     "手札に戻った": ["ownSpiritReturnedToHand", "anySpiritReturnedToHand"],
     "ライフが減った": ["ownLifeDamaged", "opponentLifeLost", "ownSpiritDealtLife"],
     "デッキが破棄された": ["opponentDeckMilled", "ownDeckMilled", "ownFunsaiMilled"],

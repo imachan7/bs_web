@@ -149,7 +149,19 @@ function resolveLifeDamageFor(
     const coFlag = coAttackerLifeOnly ? { coAttackerLifeOnly: true as const } : {}
 
     if (!unblockedFired) {
-        fireTrigger(state, attackerPid, attacker, "onUnblocked", "attacker")
+        // 「ブロックされなかったとき」（本人）と場の ownSpiritUnblocked（BSC34-X06-3）を1つの列にして解決する。
+        // 解決の形はブロック宣言の列（blockDeclared.ts）と同じ。選択待ちの再開は下の step -1 が受け持つので二重には起きない
+        const items: CollectedTrigger[] = []
+        fireTrigger(state, attackerPid, attacker, "onUnblocked", "attacker", undefined, undefined, undefined, undefined, undefined, items)
+        fireFieldEventTriggers(state, attackerPid, "ownSpiritUnblocked", { pid: attackerPid, inst: attacker }, instColors(attacker), undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
+        if (items.length > 0) {
+            resolveInOrder(state, items, {
+                skip: (i) => i.skip?.() === true,
+                resolve: (i) => i.run(),
+                frame: (i) => i.frame,
+                askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+            })
+        }
         if (state.winner) return
         if (state.pendingChoice) {
             // step -1：onUnblocked の選択待ちのあと、ライフ減少の判定から続ける

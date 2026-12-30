@@ -541,16 +541,23 @@ function accelCostModMatches(
     return true
 }
 
-// 手札の【アクセル】／【チェンジ】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2・CB06-006/007/008）
+// 手札（指定があれば手元）の【アクセル】／【チェンジ】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2・CB06-006/007/008・BSC34-008）
+// 発生源は effectSources（このターンに貸した発生源と、手元の表向きを含む）。zones の無いものは手札だけ（従来どおり）
 export function accelCostReplace(board: Board, pid: PlayerId, cardData: CardData, zone: AccelZone = "hand", keyword: HandAbilityKeyword = "accel"): { cost: number; reduction: Color[] } | null {
-    if (zone !== "hand" || (keyword === "accel" && accelOf(board, pid, cardData.cardId, zone).length === 0)) return null
-    const selfReplaced = selfHandAbilityCostReplace(board, pid, cardData, keyword)
-    if (selfReplaced !== null) return selfReplaced
-    const player = board.players[pid]
-    for (const source of [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]) {
+    if (zone !== "hand" && zone !== "tegamoto") return null
+    if (keyword === "accel" && accelOf(board, pid, cardData.cardId, zone).length === 0) return null
+    if (zone === "hand") {
+        const selfReplaced = selfHandAbilityCostReplace(board, pid, cardData, keyword)
+        if (selfReplaced !== null) return selfReplaced
+    }
+    for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "accelCostMod" || effect.mode !== "replace" || effect.scope === "self") continue
+            if (effect.zones === undefined ? zone !== "hand" : !effect.zones.includes(zone)) continue
+            if (effect.nameContains !== undefined && !zoneCardNameContains(board, cardData, effect.nameContains)) continue
+            if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
+            if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!accelCostModMatches(board, pid, source, effect, level, cardData, keyword)) continue
             noteCoverage(effect, "accelCostMod")
             return { cost: effect.cost, reduction: effect.reduction }
@@ -872,6 +879,8 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
                 if (!entryActive(board, pid, source, effect, sourceLevel)) continue
                 if (effect.fromHandOnly && zone !== "hand") continue
                 if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
+                if (effect.nameContains !== undefined && !zoneCardNameContains(board, cardData, effect.nameContains)) continue
+                if (effect.lentOnly && !isVirtualSource(source)) continue
                 noteCoverage(effect, "costMod")
                 takeField(effect.cost)
                 continue
@@ -976,6 +985,8 @@ function costReplaceOverride(
             if (effect.fromHandOnly && !fromHand) continue
             if (effect.zones !== undefined && (zone === "other" || !effect.zones.includes(zone))) continue
             if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
+            if (effect.nameContains !== undefined && !zoneCardNameContains(board, cardData, effect.nameContains)) continue
+            if (effect.lentOnly && !isVirtualSource(source)) continue
             noteCoverage(effect, "costMod")
             if (best === undefined || effect.cost < best.cost) {
                 best = { cost: effect.cost, reduction: effect.reduction }

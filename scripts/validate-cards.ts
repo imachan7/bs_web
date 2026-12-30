@@ -26,6 +26,7 @@ import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
+import { findUnknownCardNames } from "./check-card-name-refs"
 import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
 import {
     KEYWORD_ENTRY_AXES,
@@ -2280,8 +2281,11 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const isGrandwalkerPick =
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
+                    obj["type"] === "useGrandwalkerTenshin" ||
                     obj["type"] === "grandwalkerCoreFloorByOpponent" ||
-                    obj["kind"] === "oracleDeployReplace") ||
+                    obj["kind"] === "oracleDeployReplace" ||
+                    // refreshGrandwalkers（G50-12）：pick は GrandwalkerPick（side・tenshin・excludeName を持つ）
+                    obj["type"] === "refreshGrandwalkers") ||
                     (typeof obj["count"] === "number" && obj["to"] === "void") ||
                     // removeCores.repeatByGrandwalkerPay（C-19）：pick は GrandwalkerPick。中身は repeat 枝の検査が見る
                     (typeof obj["max"] === "number" && obj["to"] === "void" && obj["share"] === "spread") ||
@@ -3348,6 +3352,7 @@ function main(): void {
     issues.push(...findBadSimultaneous(cards))
     issues.push(...findUnmarkedBpZeroDestroy(cards))
     issues.push(...findStagingReductionMismatches(cards))
+    issues.push(...findUnknownCardNames(cards))
     if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
 
     for (const a of findUnusedActions(cards)) {

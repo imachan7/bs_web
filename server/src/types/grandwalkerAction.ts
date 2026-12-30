@@ -8,8 +8,10 @@ export interface GrandwalkerPick {
     color?: Color | Color[] // 「赤の」「赤/青の」。指定色のどれかを含めばよい
     onlyColor?: Color[] // 「赤1色の」「赤1色/緑1色の」。どれか1色だけのもの
     minColors?: number // 「6色の」など、今の色の種類数がこれ以上（G45-24・BS45-10thX03）
-    family?: string // 「系統：「オリン」を持つ」
+    family?: string | string[] // 「系統：「オリン」を持つ」。配列はどれか1つを持てばよい（甲竜／インディーダ）
     name?: string // 「カード名：「創界神ゼウス」」完全一致
+    excludeName?: string // 完全一致で除く（天翔ける創界神アレックス以外＝BS50-CP01 の【神技】）
+    tenshin?: true // 【転神】している創界神ネクサスだけ（isTenshin）
     nameIncludes?: string // 「カード名に「プロデューサー」を含む」
     minCores?: number
     maxCores?: number // 「コアが4個以上置かれている」「コア3個以下の」
@@ -123,6 +125,13 @@ export type GrandwalkerAction =
                 keptIds?: never
             }
       )
+    | {
+          type: "useGrandwalkerTenshin" // 持ち主が、合う創界神ネクサスごとに【転神】を発揮するか確かめて発揮する（BS51-026-2・Q8061）
+          pick: GrandwalkerPick
+          // 再入用（内部専用）：「いいえ」と答えた個体・発揮を承認された個体の id（残りの個体に続けて聞くために運ぶ）
+          declined?: Runtime<string[]>
+          acceptedId?: Runtime<string>
+      }
     | {
           type: "tenshin" // 【転神】：この創界神ネクサスをスピリットとしても扱う印を付ける（docs/design/SAGA_BRAVE.md §3。Q1170〜Q1193）
           bp: number

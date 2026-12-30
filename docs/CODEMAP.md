@@ -73,7 +73,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `findMagicFreeGrantSource`（fn）：hasMagicFreeGrant の実体。無償化を成立させている**発生源のinstanceId**を返す（無ければ null）。
 - `findMagicFreeGrant`（fn）：無償化を成立させている発生源と、そのエントリ自体を返す（onUse の解決側が、
 - `findAccelFreeGrant`（fn）：手札の【アクセル】無償化（magicFreeGrant の scope:"allAccelHand"／"allMagicAndAccelHand"。BS37-X05・BS39-X0…
-- `accelCostReplace`（fn）：手札の【アクセル】／【チェンジ】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2・CB06-006/007/…
+- `accelCostReplace`（fn）：手札（指定があれば手元）の【アクセル】／【チェンジ】のコストと軽減シンボルの置換（kind:"accelCostMod" mode:"replace"。BS42-X02-2・CB0…
 - `accelCostModTotal`（fn）：手札の【アクセル】／【チェンジ】の総コスト増減（kind:"accelCostMod" mode:"delta"。BS37-077-2）。
 - `isSelfInBattle`（fn）：発生源自身が現在のバトルの当事者（アタッカー/ブロッカー）か。
 - `findSokuFreeSummonSource`（fn）：【神速】での召喚の無償化（kind: "sokuFreeSummon"）の判定。フラッシュタイミングの手札からの召喚で、
@@ -2637,6 +2637,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerSkillCandidates`（fn）：発揮できる【神技】が1つ以上ある（BS44-CP01・Q7301〜Q7304）
 - `grandwalkerDomainCandidates`（fn）：発揮できる【神域】がある（FP18-1）
 
+## server/src/logic/grandwalker/refresh.ts
+
+- `refreshGrandwalkersHandler`（const）
+
+## server/src/logic/grandwalker/refreshEvents.ts
+
+- `isGrandwalkerInst`（fn）
+- `isNonTenshinGrandwalker`（fn）：【転神】していない創界神ネクサス（スピリットとして扱われていない）は「このスピリットが回復したとき」などを起こさない
+- `fireGrandwalkerRefreshed`（fn）
+
 ## server/src/logic/grandwalker/skill.ts
 
 - `usableGrandwalkerDomains`（fn）
@@ -4002,6 +4012,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasGrantedSummonTrigger`（fn）：付与された『召喚時』（継続付与・この個体への一時付与）があるか。効果の中の召喚で、誘発しない件を列に積まないための先読み
 - `revertOncePerTurn`（fn）：「ターンに1回」の消費を戻す（発揮しなかったと分かったとき）。GameEngine の revertActivatedUse の誘発版
 - `revertDestroyGroupUsage`（fn）：同時破壊グループの「使った」印を戻す（「〜できる」を断った・コストが払えず不発だったとき）。
+- `fireLeaveField`（fn）：「フィールドを離れるとき」の誘発。相手によって離れたかは2通りある：
 - `fireTrigger`（fn）
 - `battleOpponentConditionedOnBattleStartIds`（fn）：アタッカー側の『このスピリットのバトル時』(trigger:"onBattleStart")効果のうち、バトル相手を
 - `fireCombinedAttackTrigger`（fn）：BS13-007豹竜パンドランサー：「自分のスピリット状態のブレイヴ1体と合体できる。その後、このスピリットが持つ
@@ -4539,6 +4550,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `OracleMode`（型）：《神託》の設定
 - `PlayerState`（型）：プレイヤーの状態
+
+## server/src/types/refreshGrandwalkerAction.ts
+
+- `RefreshGrandwalkersAction`（型）
 
 ## server/src/types/soulCoreCond.ts
 

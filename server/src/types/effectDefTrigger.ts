@@ -146,6 +146,7 @@ export type EffectDefTrigger =
               | { selfDestroyedByOpponent: true } // onDestroy 限定。バトルのBP比較も含む
               | { selfDestroyedByOpponent: true; soulCoreIn: SoulCoreZoneCond } // 同上＋【封印時】（P16-14-3）
               | { selfVanishedByOpponent: true } // onVanish 限定。相手の効果でコアが0個になった消滅のときだけ（waiting.byOpponent）
+              | { selfLeftByOpponent: true } // onLeaveField 限定。相手の効果による離脱に加え、相手のバトル破壊でも発火する（効果だけの selfLeftByOpponentEffect と違う。Q14064・CB12-019）
               | { selfLeftByOpponentEffect: true } // onLeaveField 限定。相手の効果で消滅・破壊・手札/手元/デッキ戻し・除外でフィールドを離れるときだけ（バトル破壊・自分の効果は含まない。PX18-01 Q18543・BS51-023 Q8055）
               | { ownNexusNameKindsAtLeast: { nameContains: string; count: number } } // 枚数でなく異なるカード名の種類数
               | { ownFieldNameIncludes: { nameContains: string; kinds: ("spirit" | "ultimate" | "brave" | "nexus")[] } } // F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体があるとき（BS46-RV002）
