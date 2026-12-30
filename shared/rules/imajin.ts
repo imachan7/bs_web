@@ -3,7 +3,7 @@ import type { CardInstance, PlayerId, ResolvedTargetFilter, TargetFilter, WhileC
 import type { Board, BoardPlayer } from "../board"
 import { card } from "../cardDb"
 import { battlers, bravesOf, hostsOf, matchingImajinSlots, lentSideMatches } from "./level"
-import { activeConstraints } from "./constraints"
+import { activeConstraints, cantCombineWithBrave } from "./constraints"
 import { matchesTarget } from "./targetFilter"
 
 export const IMAJIN_SLOT_LEFT = "左に合体"
@@ -97,7 +97,7 @@ export function imajinSwapTargetSlot(board: Board, pid: PlayerId, braveInstanceI
     const ref = (host.braveRefs ?? []).find((r) => r.instanceId === braveInstanceId)
     if (!ref || (ref.slot !== "left" && ref.slot !== "right")) return null
     const constraints = activeConstraints(board, pid, host)
-    if (constraints.some((c) => c.type === "cantSeparate" || c.type === "cantCombine")) return null
+    if (constraints.some((c) => c.type === "cantSeparate") || cantCombineWithBrave(board, pid, host, brave.cardId)) return null
     const targetSlot: "left" | "right" = ref.slot === "left" ? "right" : "left"
     if (!hostAvailableImajinSlots(host, [targetSlot]).includes(targetSlot)) return null
     // 交換（Q71）と同じく、今合体しているブレイヴ自身のコストを除いて反対側の合体条件を見る
@@ -121,7 +121,7 @@ export function imajinDualSwapHosts(board: Board, pid: PlayerId, braveInstanceId
     const right = hosts.find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId && r.slot === "right"))
     if (!left || !right || left.instanceId === right.instanceId) return null
     for (const host of [left, right]) {
-        if (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate" || c.type === "cantCombine")) return null
+        if (activeConstraints(board, pid, host).some((c) => c.type === "cantSeparate") || cantCombineWithBrave(board, pid, host, brave.cardId)) return null
     }
     if (matchingImajinSlots(board, pid, left, brave.cardId, ["right"], true).length === 0) return null
     if (matchingImajinSlots(board, pid, right, brave.cardId, ["left"], true).length === 0) return null

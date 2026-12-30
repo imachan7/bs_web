@@ -137,6 +137,10 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
         const inst = findInstanceAnywhere(state, decline.revertOnce.instanceId)
         if (inst) revertOncePerTurn(state, inst, decline.revertOnce.effectId)
         revertDestroyGroupUsage(state, decline.revertOnce.instanceId, decline.revertOnce.effectId)
+        if (decline.revertOnce.oncePerGameName) {
+            const gp = state.players[decline.revertOnce.oncePerGameName.pid]
+            if (gp.usedOncePerGameNames) gp.usedOncePerGameNames = gp.usedOncePerGameNames.filter((n) => n !== decline.revertOnce!.oncePerGameName!.name)
+        }
     }
     if (decline.kyoshu) {
         const inst = findInstanceAnywhere(state, decline.kyoshu.instanceId)
@@ -1617,6 +1621,13 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
                 : (eff as { id: string; onceScope?: "name" })
         if (!claimOnce(state, owner, src, claimEff, slot)) return
     }
+    // 「ゲームに1回：同名」（step の oncePerGameByName）は消化時に枠を取る。取れなければ空振り（CB09-CP03）
+    if (frame.onceRevert?.oncePerGameName !== undefined) {
+        const { pid: gamePid, name: gameName } = frame.onceRevert.oncePerGameName
+        const names = state.players[gamePid].usedOncePerGameNames ?? []
+        if (names.includes(gameName)) return
+        state.players[gamePid].usedOncePerGameNames = [...names, gameName]
+    }
     // logText：ステップ誘発の「〜の効果が発動した」を、再開経路でも同じ位置に残す
     if (frame.logText !== undefined) log(state, frame.logText)
     claimGroupOnce(state, frame.groupOnce)
@@ -1642,7 +1653,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
             frame.action,
             frameSelf,
             frame.onceClaim !== undefined
-                ? { instanceId: frame.onceClaim.instanceId, effectId: frame.onceClaim.key ?? frame.onceClaim.effectId }
+                ? { instanceId: frame.onceClaim.instanceId, effectId: frame.onceClaim.key ?? frame.onceClaim.effectId, ...(frame.onceRevert?.oncePerGameName !== undefined ? { oncePerGameName: frame.onceRevert.oncePerGameName } : {}) }
                 : frame.onceRevert !== undefined
                   ? frame.onceRevert
                 : frame.grantId !== undefined && frame.selfInstanceId !== null
