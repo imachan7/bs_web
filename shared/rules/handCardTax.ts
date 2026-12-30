@@ -7,15 +7,15 @@ import { reservePayableToTrash } from "./soulCoreTrashBlock"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
-import type { EffectAction, PlayerId } from "../../server/src/type"
+import type { EffectAction, PaySource, PlayerId } from "../../server/src/type"
 import { checkAuraCondition } from "./bp"
 import { entryActive } from "./effectStop"
 import { handImmuneFor } from "./handImmunity"
 import { hostsForWhileCombined } from "./imajin"
-import { currentLevel, effectSources } from "./level"
+import { battlers, currentLevel, effectSources } from "./level"
 import { isAttacking } from "./battleSides"
-import { costPayPlan } from "./coreGate"
-import { soulCoreToTrashBlocked } from "./constraints"
+import { coreRemovalAllowed, costPayPlan, normalCoresOn, normalReserveOf } from "./coreGate"
+import { lifeLossAllowed, soulCoreToTrashBlocked } from "./constraints"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 
 // 手札・手元のカードの使用税を掛けるときの使い方の種別。呼び出し元が必ず明示する（省略不可）
@@ -60,14 +60,49 @@ function reserveTrashCoreCount(cost: EffectAction): number {
     return 0
 }
 
+function isSoulCoreTrashTax(cost: EffectAction): boolean {
+    return cost.type === "moveSoulCore" && cost.side === undefined && cost.to === "trash"
+}
+
+// 相手の[ソウルコア]を相手のトラッシュに置く使用税（F0911-19。CB09-064）を払えるか。
+// リザーブ・フィールド・ライフから置ける。ライフからはライフ減少の可否、場のスピリットからはコア除去の可否を既存の moveSoulCore と同じ条件で見る
+export function canPaySoulCoreTax(board: Board, pid: PlayerId): boolean {
+    const player = board.players[pid]
+    const soul = player.soulCore
+    if (soul === null || soul === undefined || (soul.zone !== "reserve" && soul.zone !== "instance" && soul.zone !== "life")) return false
+    if (soulCoreToTrashBlocked(board, pid)) return false
+    if (soul.zone === "life") {
+        if (player.life < 1) return false
+        if (lifeLossAllowed(board, { pid, amount: 1, cause: "cost", actorPid: pid }) < 1) return false
+    }
+    if (soul.zone === "instance") {
+        const fromInst = battlers(player).find((s) => s.instanceId === soul.instanceId)
+        if (
+            fromInst !== undefined &&
+            coreRemovalAllowed(board, {
+                ownerPid: pid,
+                target: fromInst,
+                amount: 1,
+                cause: "effect",
+                actorPid: pid,
+                soulMode: "soulOnly",
+            }) < 1
+        ) {
+            return false
+        }
+    }
+    return true
+}
+
 export function handCardUseTax(
     board: Board,
     pid: PlayerId,
     from: UseFrom,
     usage: HandCardTaxUsage,
-): { total: number; costTotal: number; sources: string[]; costSources: string[] } {
+): { total: number; costTotal: number; soulCore: boolean; sources: string[]; costSources: string[] } {
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     let total = 0
+    let soulCore = false
     const sources: string[] = []
     for (const source of effectSources(board, opp)) {
         const c = card(source.cardId)
@@ -108,14 +143,16 @@ export function handCardUseTax(
                 }
             }
             const cores = reserveTrashCoreCount(taxCost)
-            if (cores <= 0) continue
+            const isSoul = isSoulCoreTrashTax(taxCost)
+            if (cores <= 0 && !isSoul) continue
             noteCoverage(e, "effectTax")
-            total += cores
+            if (cores > 0) total += cores
+            if (isSoul) soulCore = true
             if (!sources.includes(c.name)) sources.push(c.name)
         }
     }
     const zoneTax = usage === "spiritEffect" ? zoneSpiritEffectTaxFor(board, pid) : { cost: 0, sources: [] }
-    return { total, costTotal: zoneTax.cost, sources, costSources: zoneTax.sources }
+    return { total, costTotal: zoneTax.cost, soulCore, sources, costSources: zoneTax.sources }
 }
 
 // 画面（handUsageOptions）とサーバーが共用する判定。
@@ -127,16 +164,47 @@ export function handCardUseTaxDenial(
     from: UseFrom,
     usage: HandCardTaxUsage,
     cardCoreNeed: number,
+    opts?: {
+        paySources?: PaySource[] | undefined
+        usesSoulCore?: boolean | undefined
+    },
 ): string | null {
-    const { total, costTotal, sources, costSources } = handCardUseTax(board, pid, from, usage)
+    const { total, costTotal, soulCore, sources, costSources } = handCardUseTax(board, pid, from, usage)
+    const player = board.players[pid]
+    if (soulCore) {
+        if (!canPaySoulCoreTax(board, pid)) {
+            return `${sources[0] ?? "効果"}の効果により、[ソウルコア]をトラッシュに置けないため${from.zone === "hand" ? "手札" : "手元"}のカードを使用できません`
+        }
+        // Q13782：[ソウルコア]は代価として先にトラッシュへ行くので、コストや《煌臨》の支払いと二重には使えない
+        if (
+            opts?.usesSoulCore === true ||
+            (opts?.paySources ?? []).some((s) => s.includeSoulCore === true || s.soulCoreToMaintain === true)
+        ) {
+            return `${sources[0] ?? "効果"}の効果により、[ソウルコア]をトラッシュに置くため、[ソウルコア]をコストや効果の支払いに二重には使えません`
+        }
+        if (player.soulCore?.zone === "instance" && opts?.paySources) {
+            const hostId = player.soulCore.instanceId
+            const host = battlers(player).find((s) => s.instanceId === hostId) ?? player.field.nexuses.find((n) => n.instanceId === hostId)
+            if (host) {
+                const fromHost = opts.paySources.filter((s) => s.instanceId === hostId).reduce((sum, s) => sum + s.count, 0)
+                if (fromHost > normalCoresOn(player, host)) {
+                    return `${sources[0] ?? "効果"}の効果により、[ソウルコア]をトラッシュに置くため、その個体のコアが足りません`
+                }
+            }
+        }
+        if (player.soulCore?.zone === "reserve" && normalReserveOf(player) < reserveUsed) {
+            return `${sources[0] ?? "効果"}の効果により、[ソウルコア]をトラッシュに置くとリザーブのコアが足りません`
+        }
+    }
     if (total > 0) {
-        const payableReserve = reservePayableToTrash(board, pid)
+        const payableReserve = reservePayableToTrash(board, pid) - (soulCore && player.soulCore?.zone === "reserve" ? 1 : 0)
         if (payableReserve - reserveUsed < total) {
             return `${sources[0] ?? "効果"}の効果により、リザーブのコアが足りないため手札のカードを使用できません`
         }
     }
     if (costTotal > 0) {
-        if (costPayPlan(board, pid, cardCoreNeed + costTotal, undefined, false) === null) {
+        const soulInPayableZone = soulCore && (player.soulCore?.zone === "reserve" || player.soulCore?.zone === "instance")
+        if (costPayPlan(board, pid, cardCoreNeed + costTotal + (soulInPayableZone ? 1 : 0), undefined, false) === null) {
             return `${costSources[0] ?? "効果"}の効果により、コストが足りないためスピリットカードの効果を発揮できません`
         }
     }

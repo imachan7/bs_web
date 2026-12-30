@@ -71,7 +71,7 @@ export function doUseHandBurstEffect(
     const payError = validatePaySources(state, pid, cost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
     if (payError) return payError
     const fieldPaid = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-    const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, cost - fieldPaid), FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal", cost)
+    const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, cost - fieldPaid), FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal", cost, { paySources, usesSoulCore: paySoulCoreFromReserve === true })
     if (handTaxErr) return handTaxErr
     const entry = card.effects.find((e): e is BurstEntry => e.kind === "burst")
     if (!entry) return "バースト効果を持つマジックカードではありません"

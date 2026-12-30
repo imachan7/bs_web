@@ -16,7 +16,12 @@ import { currentLevel, findBattler, findNexus, getCard, log, opponentOf } from "
 import { canPayResolve } from "./actions/pay"
 import { payAutoPlan } from "./payCost"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
-import { normalReserveOf, payCoresToTrash } from "./soulCore"
+import { normalCoresOn, normalReserveOf, payCoresToTrash, wouldDeplete } from "./soulCore"
+import { moveSoulCoreWithTrigger } from "./soulCorePlaced"
+import { checkExhaustOnCoreChange } from "./state/exhaust"
+import { checkNexusDeplete, destroySpirit } from "./removal"
+import { recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 
 type Tax = {
     cost: EffectAction
@@ -141,6 +146,9 @@ function describeTaxCost(cost: EffectAction, printed: number, isCostPay?: true):
     if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "spirit" && cost.to === "void" && typeof cost.count === "number") {
         return { phrase: `自分のスピリットのコア${cost.count}個をボイドに置か`, verb: { prompt: "置き", accept: "置く" } }
     }
+    if (cost.type === "moveSoulCore" && cost.to === "trash") {
+        return { phrase: "[ソウルコア]をトラッシュに置か", verb: { prompt: "置き", accept: "置く" } }
+    }
     return { phrase: "コストを支払わ", verb: { prompt: "支払い", accept: "支払う" } }
 }
 
@@ -188,26 +196,61 @@ export function blocksUseReserveTaxCount(state: GameState, pid: PlayerId, on: "m
     return total
 }
 
-// blocksUse なリザーブ→トラッシュ課税を使用コストと合算して検証する（Q20628）
+// blocksUse な[ソウルコア]→トラッシュ課税（F0911-19。CB09-064）があるか
+function hasBlocksUseSoulCoreTax(state: GameState, pid: PlayerId, on: "magic" | "accel", from: UseFrom | undefined): boolean {
+    return taxCosts(state, pid, on, { from }).some(
+        (t) => t.blocksUse === true && t.cost.type === "moveSoulCore" && t.cost.side === undefined && t.cost.to === "trash",
+    )
+}
+
+// blocksUse なリザーブ→トラッシュ課税・[ソウルコア]→トラッシュ課税を使用コストと合算して検証する（Q20628・Q13782）
 export function reserveTaxPayDenial(
     state: GameState,
     pid: PlayerId,
     on: "magic" | "accel",
     from: UseFrom | undefined,
     cost: number,
-    paySources?: { count: number }[],
+    paySources?: PaySource[],
     useSoulCoreOnly?: boolean,
+    paySoulCoreFromReserve?: boolean,
 ): string | null {
     const reserveTax = blocksUseReserveTaxCount(state, pid, on, from)
-    if (reserveTax <= 0) return null
+    const soulCoreTax = hasBlocksUseSoulCoreTax(state, pid, on, from)
+    if (reserveTax <= 0 && !soulCoreTax) return null
     const player = state.players[pid]
+    const label = on === "accel" ? "【アクセル】" : "マジックカード"
+    if (soulCoreTax) {
+        if (
+            useSoulCoreOnly === true ||
+            paySoulCoreFromReserve === true ||
+            (paySources ?? []).some((s) => s.includeSoulCore === true || s.soulCoreToMaintain === true)
+        ) {
+            return `効果により、[ソウルコア]をトラッシュに置くため、[ソウルコア]をコストの支払いに二重には使えません`
+        }
+        if (player.soulCore?.zone === "instance" && paySources) {
+            const hostId = player.soulCore.instanceId
+            const host = findBattler(player, hostId) ?? findNexus(player, hostId)
+            if (host) {
+                const fromHost = paySources.filter((s) => s.instanceId === hostId).reduce((sum, s) => sum + s.count, 0)
+                if (fromHost > normalCoresOn(player, host)) {
+                    return `効果により、[ソウルコア]をトラッシュに置くため、その個体のコアが足りません`
+                }
+            }
+        }
+    }
     const fieldPaid = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
     const reserveUsed = useSoulCoreOnly
         ? (player.soulCore?.zone === "reserve" ? 1 : 0)
         : Math.max(0, cost - fieldPaid)
-    const payableReserve = soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve
-    if (payableReserve - reserveUsed < reserveTax) {
-        return `効果により、リザーブのコアが足りないため${on === "accel" ? "【アクセル】" : "マジックカード"}を使用できません`
+    const soulInReserve = soulCoreTax && player.soulCore?.zone === "reserve" ? 1 : 0
+    if (soulInReserve > 0 && normalReserveOf(player) < reserveUsed) {
+        return `効果により、[ソウルコア]をトラッシュに置くとリザーブのコアが足りないため${label}を使用できません`
+    }
+    if (reserveTax > 0) {
+        const payableReserve = (soulCoreToTrashBlocked(state, pid) ? normalReserveOf(player) : player.reserve) - soulInReserve
+        if (payableReserve - reserveUsed < reserveTax) {
+            return `効果により、リザーブのコアが足りないため${label}を使用できません`
+        }
     }
     return null
 }
@@ -273,11 +316,50 @@ export function payZoneSpiritEffectTax(state: GameState, pid: PlayerId, cost: nu
     log(state, `${player.name}は${sources.join("・")}の効果により、${cost}コストを支払った。`)
 }
 
-// 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）および
+// F0911-19（CB09-064）：手札/手元のカードを使用するときの[ソウルコア]→トラッシュの代価を払う。
+// コストの支払いではない（Q13782）。リザーブ・フィールド・ライフから動かし、ライフ減少や維持コア割れの消滅は既存の moveSoulCore と同じ
+function paySoulCoreHandTax(state: GameState, pid: PlayerId, sources: string[]): void {
+    const player = state.players[pid]
+    const soul = player.soulCore
+    if (soul === null || (soul.zone !== "reserve" && soul.zone !== "instance" && soul.zone !== "life")) return
+    if (soulCoreToTrashBlocked(state, pid)) return
+    const fromLife = soul.zone === "life"
+    const fromInst = soul.zone === "instance" ? (findBattler(player, soul.instanceId) ?? findNexus(player, soul.instanceId)) : undefined
+    const moved = moveSoulCoreWithTrigger(state, pid, { zone: "trash" }, { by: "effect", effectPid: pid })
+    if (!moved) return
+    log(state, `${player.name}は${sources.join("・")}の効果により、[ソウルコア]をトラッシュに置いた。`)
+    if (fromLife) {
+        recordLifeLoss(state, pid, 1, null, "effect")
+        if (settleLifeZero(state, pid) !== "lost") {
+            fireLifeLostTriggers(
+                state,
+                pid,
+                {
+                    lifeReduced: 1,
+                    lifeLossCause: { pid, kind: "effect", sourceType: undefined, sourceInst: null },
+                },
+                "ownFirst",
+            )
+        }
+        return
+    }
+    if (!fromInst) return
+    checkExhaustOnCoreChange(state, pid, fromInst, { viaEffect: true, isRemoval: true })
+    if (findBattler(player, fromInst.instanceId) && wouldDeplete(state, pid, fromInst)) {
+        destroySpirit(state, pid, fromInst.instanceId, "deplete")
+    } else {
+        checkNexusDeplete(state, pid, fromInst, pid)
+    }
+}
+
+// 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06・CB09-064）および
 // 期間つきスピリットカード効果税（zoneSpiritEffectTax。BS50-072）を支払う。
 // マジックと【アクセル】は withEffectTax 経由で支払うため、それ以外（召喚・配置・チェンジ・煌臨・手札効果・入れ替え・手札バースト）が呼ぶ
 export function payHandCardUseTax(state: GameState, pid: PlayerId, from: UseFrom, usage: HandCardTaxUsage, reserveKeep = 0, paySources?: PaySource[]): void {
-    const { total, costTotal, sources, costSources } = handCardUseTax(state, pid, from, usage)
+    const { total, costTotal, soulCore, sources, costSources } = handCardUseTax(state, pid, from, usage)
+    if (soulCore) {
+        paySoulCoreHandTax(state, pid, sources)
+    }
     if (total > 0) {
         const player = state.players[pid]
         const paid = Math.min(reservePayableToTrash(state, pid), total)

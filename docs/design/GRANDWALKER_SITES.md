@@ -118,6 +118,7 @@
 | `shared/rules/fieldNameCount.ts` | 1 |
 | `shared/rules/filterNormalize.ts` | 1 |
 | `shared/rules/grandwalker.ts` | 2 |
+| `shared/rules/handCardTax.ts` | 1 |
 | `shared/rules/handSwap.ts` | 2 |
 | `shared/rules/handUsage.ts` | 5 |
 | `shared/rules/kourin.ts` | 2 |
@@ -233,6 +234,12 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `ownHandDiscardModFor` | `for (const source of [...battlers(player), ...player.field.nexuses]) {` | 発生源・個体を探す | `nexusInstances` |
+
+### shared/rules/handCardTax.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `handCardUseTaxDenial` | `player.field.nexuses.find(…)` | コア | 足さない（支払い元に選べるのはスピリットとネクサスだけ） |
 
 ### shared/rules/handUsage.ts
 
