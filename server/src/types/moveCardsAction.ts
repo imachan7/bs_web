@@ -2,7 +2,7 @@
 // 使う側は従来どおり type.ts（effectAction.ts の再 export）から import する
 import type { Color, EffectCounter, EffectPay, Keyword, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
-import type { EffectAction, KeywordResolvedRecord, Runtime } from "./effectAction"
+import type { EffectAction, KeywordResolvedRecord, PresentedSummonGrant, Runtime } from "./effectAction"
 
 // moveCards の行き先で読む欄を分ける（#1268 ③の1つ目、#1466）。召喚だけの欄を手札行き等に書いても
 // エンジンが読まず無言で消える組み合わせを型で書けなくする。downTo（手札→トラッシュ専用）と
@@ -91,6 +91,8 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     keywordPayRewriteDecided?: Runtime<true> // 内部用。【フレンド】の「コストを支払わずに」を有償に変更するかを決めた印（BSC33-052-1。変更したときは pay が有償の支払いに差し替わり、変更しなかったときは pay:"free" のままこの印だけ付く。未設定＝まだ決めていないので解決の入口で選ぶ前に聞く）
     perCardDests?: ("summon" | "hand" | "trash")[] // FCB06-24（CB06-XX01・Q23779）：オープンした該当カードを1枚ずつ「召喚する／手札に加える／破棄する」から選ぶ
     perCardPicked?: Runtime<{ index: number; dest: "summon" | "hand" | "trash" }[]> // 内部用。perCardDests で選び終わったカードと行き先の組
+    presentedSingleCard?: Runtime<true> // 内部用（F0911-27）。【超進化】の提示で確定した1枚を召喚する（手札に同名カードが2枚あっても選び直さない）
+    presentedSummonGrants?: Runtime<PresentedSummonGrant[]> // 内部用（F0911-27）。提示時効果で予約した期間つき効果を召喚された個体に場に出た時点で付ける
 } & (
     // 召喚の枝では pay を必須にする（省略による無償召喚への既定フォールバックを型で塞ぐ）。
     // 無償召喚を「本来のコストを支払ったものとして」扱う欄（BS36-X01・Q5935）は

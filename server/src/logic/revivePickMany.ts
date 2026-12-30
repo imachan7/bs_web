@@ -95,6 +95,8 @@ function nextOffer(state: GameState, targets: Target[], context?: DestroyContext
         const source = findInstanceAnywhere(state, row.sourceId)
         const effect = source ? getCard(source.cardId).effects.find((x): x is ReviveEffect => x.kind === "reviveOnDestroy" && x.id === row.effectId) : undefined
         if (!source || !effect) continue
+        // coresToLeaving は reviveCoreDistribute の独自配分 UI で処理する（手札破棄 pickMany に流さない）
+        if (effect.cost?.coresToLeaving !== undefined) continue
         // FP18-13（PB18-U07・Q24462）：該当スピリットが1体でも含まれれば、同時に離れる自分のスピリットすべてを対象に広げる（消滅待機は除く）
         const candidates =
             effect.reviveGroupAll === "allOwnSpirits"

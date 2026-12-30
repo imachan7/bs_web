@@ -1,0 +1,487 @@
+[
+    {
+        "cardId": "CB10-025",
+        "name": "仮面ライダーゴースト ムサシ魂",
+        "type": "spirit",
+        "colors": [
+            "purple"
+        ],
+        "cost": 5,
+        "reduction": [
+            "purple",
+            "purple",
+            "purple"
+        ],
+        "family": [
+            "仮面",
+            "魔影"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 4000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 6000
+            },
+            {
+                "level": 3,
+                "cores": 5,
+                "bp": 9000
+            }
+        ],
+        "symbol": [
+            "purple"
+        ],
+        "flash": false,
+        "rarity": "C",
+        "limited": false,
+        "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット2体のコア1個ずつを相手のリザーブに置く。\nこの効果はこのスピリットが手札/トラッシュから入れ替わったときにも発揮する。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットは自分の手札/トラッシュにあるカード名に「ゴースト」を含むコスト6以下のスピリットカードと同じ状態で入れ替えられる。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット2体のコア1個ずつを相手のリザーブに置く。",
+        "effects": [
+            {
+                "id": "CB10-025-e1",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": false,
+                "alsoOnSwapFrom": [
+                    "hand",
+                    "trash"
+                ],
+                "action": {
+                    "type": "removeCores",
+                    "side": "opponent",
+                    "from": [
+                        "spirit"
+                    ],
+                    "to": "reserve",
+                    "targets": 2,
+                    "count": 1
+                }
+            },
+            {
+                "id": "CB10-025-e2a",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": true,
+                "action": {
+                    "type": "swapSelfWithZone",
+                    "zones": [
+                        "hand",
+                        "trash"
+                    ],
+                    "pick": {
+                        "cardType": "spirit",
+                        "nameIncludes": "ゴースト",
+                        "cost": {
+                            "max": 6
+                        }
+                    }
+                }
+            },
+            {
+                "id": "CB10-025-e2b",
+                "kind": "triggered",
+                "trigger": "onBlock",
+                "eventTarget": "ignore",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": true,
+                "action": {
+                    "type": "swapSelfWithZone",
+                    "zones": [
+                        "hand",
+                        "trash"
+                    ],
+                    "pick": {
+                        "cardType": "spirit",
+                        "nameIncludes": "ゴースト",
+                        "cost": {
+                            "max": 6
+                        }
+                    }
+                }
+            },
+            {
+                "id": "CB10-025-e3",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "removeCores",
+                    "side": "opponent",
+                    "from": [
+                        "spirit"
+                    ],
+                    "to": "reserve",
+                    "targets": 2,
+                    "count": 1
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "CB10-031",
+        "name": "仮面ライダーゴースト 闘魂ブースト魂",
+        "type": "spirit",
+        "colors": [
+            "purple"
+        ],
+        "cost": 6,
+        "reduction": [
+            "purple",
+            "purple",
+            "purple",
+            "purple"
+        ],
+        "family": [
+            "仮面",
+            "魔影"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 5000
+            },
+            {
+                "level": 2,
+                "cores": 3,
+                "bp": 7000
+            },
+            {
+                "level": 3,
+                "cores": 5,
+                "bp": 10000
+            }
+        ],
+        "symbol": [
+            "purple"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリットすべてのコアを、それぞれ1個になるように相手のリザーブに置く。\nこの効果はこのスピリットが手札/トラッシュから入れ替わったときにも発揮する。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットは自分の手札/トラッシュにあるカード名に「ゴースト」を含むスピリットカードと同じ状態で入れ替えられる。\nLv2･Lv3『このスピリットのアタック時』\nコア2個以下の相手のスピリット1体を破壊する。",
+        "effects": [
+            {
+                "id": "CB10-031-e1",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": false,
+                "alsoOnSwapFrom": [
+                    "hand",
+                    "trash"
+                ],
+                "action": {
+                    "type": "removeCores",
+                    "side": "opponent",
+                    "from": [
+                        "spirit"
+                    ],
+                    "to": "reserve",
+                    "target": "all",
+                    "count": "all",
+                    "leaveAtLeast": 1
+                }
+            },
+            {
+                "id": "CB10-031-e2a",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": true,
+                "action": {
+                    "type": "swapSelfWithZone",
+                    "zones": [
+                        "hand",
+                        "trash"
+                    ],
+                    "pick": {
+                        "cardType": "spirit",
+                        "nameIncludes": "ゴースト"
+                    }
+                }
+            },
+            {
+                "id": "CB10-031-e2b",
+                "kind": "triggered",
+                "trigger": "onBlock",
+                "eventTarget": "ignore",
+                "levels": [
+                    1,
+                    2,
+                    3
+                ],
+                "optional": true,
+                "action": {
+                    "type": "swapSelfWithZone",
+                    "zones": [
+                        "hand",
+                        "trash"
+                    ],
+                    "pick": {
+                        "cardType": "spirit",
+                        "nameIncludes": "ゴースト"
+                    }
+                }
+            },
+            {
+                "id": "CB10-031-e3",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    2,
+                    3
+                ],
+                "optional": false,
+                "action": {
+                    "type": "destroy",
+                    "count": 1,
+                    "filter": {
+                        "maxCores": 2
+                    }
+                }
+            }
+        ]
+    },
+    {
+        "cardId": "CB10-039",
+        "name": "アナザーディケイド",
+        "type": "spirit",
+        "colors": [
+            "purple"
+        ],
+        "cost": 8,
+        "reduction": [
+            "purple",
+            "purple",
+            "purple",
+            "purple",
+            "purple"
+        ],
+        "family": [
+            "冥主"
+        ],
+        "levels": [
+            {
+                "level": 1,
+                "cores": 1,
+                "bp": 7000
+            },
+            {
+                "level": 2,
+                "cores": 2,
+                "bp": 9000
+            },
+            {
+                "level": 3,
+                "cores": 4,
+                "bp": 13000
+            }
+        ],
+        "symbol": [
+            "purple"
+        ],
+        "flash": false,
+        "rarity": "R",
+        "limited": false,
+        "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分の手札/トラッシュにある系統：「仮面」を持つ紫のスピリットカード/アルティメットカード1枚を、コストを支払わずに召喚できる。\nLv2･Lv3『自分のアタックステップ』\n自分の紫のスピリットがアタックしている間、相手は、相手のスピリット1体を破壊しなければブロックできない。\nLv3『自分のターン』\nこのスピリットの効果に書かれた系統：「仮面」を、系統：「仮面」/「冥主」/「夜族」/「魔神」に変更する。",
+        "effects": [
+            {
+                "id": "CB10-039-e1a",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": true,
+                "action": {
+                    "type": "moveCards",
+                    "declinable": true,
+                    "from": "hand",
+                    "alsoFrom": "trash",
+                    "count": 1,
+                    "dest": "summon",
+                    "pay": "free",
+                    "pick": {
+                        "cardType": [
+                            "spirit",
+                            "ultimate"
+                        ],
+                        "family": "仮面",
+                        "color": "purple"
+                    }
+                }
+            },
+            {
+                "id": "CB10-039-e1b",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    3
+                ],
+                "turn": "own",
+                "optional": true,
+                "action": {
+                    "type": "moveCards",
+                    "declinable": true,
+                    "from": "hand",
+                    "alsoFrom": "trash",
+                    "count": 1,
+                    "dest": "summon",
+                    "pay": "free",
+                    "pick": {
+                        "cardType": [
+                            "spirit",
+                            "ultimate"
+                        ],
+                        "family": [
+                            "仮面",
+                            "冥主",
+                            "夜族",
+                            "魔神"
+                        ],
+                        "color": "purple"
+                    }
+                }
+            },
+            {
+                "id": "CB10-039-e1c",
+                "kind": "triggered",
+                "trigger": "onSummon",
+                "levels": [
+                    3
+                ],
+                "turn": "opponent",
+                "optional": true,
+                "action": {
+                    "type": "moveCards",
+                    "declinable": true,
+                    "from": "hand",
+                    "alsoFrom": "trash",
+                    "count": 1,
+                    "dest": "summon",
+                    "pay": "free",
+                    "pick": {
+                        "cardType": [
+                            "spirit",
+                            "ultimate"
+                        ],
+                        "family": "仮面",
+                        "color": "purple"
+                    }
+                }
+            },
+            {
+                "id": "CB10-039-e1d",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    1,
+                    2
+                ],
+                "optional": true,
+                "action": {
+                    "type": "moveCards",
+                    "declinable": true,
+                    "from": "hand",
+                    "alsoFrom": "trash",
+                    "count": 1,
+                    "dest": "summon",
+                    "pay": "free",
+                    "pick": {
+                        "cardType": [
+                            "spirit",
+                            "ultimate"
+                        ],
+                        "family": "仮面",
+                        "color": "purple"
+                    }
+                }
+            },
+            {
+                "id": "CB10-039-e1e",
+                "kind": "triggered",
+                "trigger": "onAttack",
+                "levels": [
+                    3
+                ],
+                "optional": true,
+                "action": {
+                    "type": "moveCards",
+                    "declinable": true,
+                    "from": "hand",
+                    "alsoFrom": "trash",
+                    "count": 1,
+                    "dest": "summon",
+                    "pay": "free",
+                    "pick": {
+                        "cardType": [
+                            "spirit",
+                            "ultimate"
+                        ],
+                        "family": [
+                            "仮面",
+                            "冥主",
+                            "夜族",
+                            "魔神"
+                        ],
+                        "color": "purple"
+                    }
+                }
+            },
+            {
+                "id": "CB10-039-e2",
+                "kind": "constraintGrant",
+                "levels": [
+                    2,
+                    3
+                ],
+                "target": "ownAll",
+                "phaseTurn": {
+                    "phase": "attack",
+                    "turn": "own"
+                },
+                "filter": {
+                    "color": "purple",
+                    "kinds": [
+                        "spirit"
+                    ]
+                },
+                "constraint": {
+                    "type": "blockDestroyOwnSpirit",
+                    "count": 1
+                }
+            }
+        ]
+    }
+]

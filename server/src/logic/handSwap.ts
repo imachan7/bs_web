@@ -11,7 +11,8 @@ import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
 import { payHandCardUseTax } from "./effectTax"
 import { cardSelfCantReturnOrSwap } from "../../../shared/rules/cardSelfImmunity"
 import { matchesTarget } from "../../../shared/rules/targetFilter"
-import { handCardBanned, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { entryActive } from "../../../shared/rules/effectStop"
+import { currentLevel, handCardBanned, instColors, instKind, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, EffectAction, GameState, PlayerId } from "../type"
 import type { ActionHandler } from "./actions/types"
@@ -26,8 +27,12 @@ import { clearCardSwapTimedEffects } from "./state/timedCardSwap"
 import { requestChoice } from "./targeting"
 import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
 
+// 入れ替えで場に出たカードの取り元（手札・トラッシュ・手元・オープン・煌臨元）。
+// F1012-10（alsoOnSwapFrom）は手札/トラッシュからの入れ替えだけで発揮し、手元・デッキ等からは発揮しない
+export type SwapFromZone = "hand" | "trash" | "tegamoto" | "revealed" | "kourinOrigin"
+
 // 場のスピリット target の cardId を incomingCardId へ差し替え、元のカードと煌臨元カードを oldDest（取り元と同じ置き場）へ移す。
-// posture・oldDest はどちらも必須（posture："keep"＝状態維持／"refreshed"＝【チェンジ】の回復状態、oldDest："hand"＝手札／"trash"＝トラッシュ）
+// posture・oldDest・fromZone はすべて必須（posture："keep"＝状態維持／"refreshed"＝【チェンジ】の回復状態、oldDest："hand"＝手札／"trash"＝トラッシュ）
 export function swapCardWithFieldSpirit(
     state: GameState,
     pid: PlayerId,
@@ -35,6 +40,7 @@ export function swapCardWithFieldSpirit(
     target: CardInstance,
     posture: "keep" | "refreshed",
     oldDest: "hand" | "trash" | "stayForCombine",
+    fromZone: SwapFromZone,
 ): { oldCardId: string } {
     const player = state.players[pid]
     const oldCardId = target.cardId
@@ -79,7 +85,7 @@ export function swapCardWithFieldSpirit(
 
     clearCardSwapTimedEffects(state, target.instanceId)
     refreshLevelAsOverrides(state)
-    notifySwapped(state, pid, target, oldDest === "trash" ? "trash" : "hand")
+    notifySwapped(state, pid, target, fromZone)
     return { oldCardId }
 }
 
@@ -124,12 +130,46 @@ export function ownSpiritSwappedInHandItems(state: GameState, pid: PlayerId, swa
     return items
 }
 
+// F1012-10（CB10-025・CB10-031）：手札/トラッシュから入れ替わって場に出たスピリット自身の
+// 「この効果はこのスピリットが手札/トラッシュから入れ替わったときにも発揮する」付き onSummon 効果。
+// 召喚ではないので召喚反応・召喚制限・召喚時封じには乗せず、入れ替えた効果の解決後に派生効果（settleDerived）として発揮する
+function swappedInOnSummonItems(state: GameState, pid: PlayerId, target: CardInstance, fromZone: SwapFromZone): CollectedTrigger[] {
+    if (fromZone !== "hand" && fromZone !== "trash") return []
+    const level = currentLevel(target).level
+    const items: CollectedTrigger[] = []
+    for (const effect of getCard(target.cardId).effects) {
+        if (effect.kind !== "triggered" || effect.trigger !== "onSummon") continue
+        if (!effect.alsoOnSwapFrom?.includes(fromZone)) continue
+        if (!entryActive(state, pid, target, effect, level)) continue
+        noteCoverage(effect, "triggered")
+        items.push({
+            key: `swappedInOnSummon:${pid}:${target.instanceId}:${effect.id}`,
+            label: `${getCard(target.cardId).name}（入れ替え時）`,
+            frame: {
+                kind: "action",
+                actorPid: pid,
+                selfInstanceId: target.instanceId,
+                action: effect.action,
+                sourceCardId: target.cardId,
+                sourceColors: instColors(target),
+                sourceType: instKind(target),
+                sourceInstanceId: target.instanceId,
+                effectDefId: effect.id,
+                ...(effect.levels !== null ? { levelRecheck: { instanceId: target.instanceId, effectId: effect.id } } : {}),
+            },
+            run: () => {},
+        })
+    }
+    return items
+}
+
 // 「相手のスピリットが入れ替わったとき」（CB04-031-1）。入れ替えの途中では解決せず、入れ替えた効果（「〜その後」の続きも含む）を
 // 解決し終えてから解決する。手札からの操作・起動の入れ替えは効果の外で起きるので、行動の終わりに流れる列へ積む
-function notifySwapped(state: GameState, pid: PlayerId, target: CardInstance, fromZone: "hand" | "trash"): void {
+function notifySwapped(state: GameState, pid: PlayerId, target: CardInstance, fromZone: SwapFromZone): void {
     const items: CollectedTrigger[] = []
     fireFieldEventTriggers(state, opponentOf(pid), "opponentSpiritSwapped", { pid, inst: target }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
-    items.push(...ownSpiritSwappedInHandItems(state, pid, target, fromZone))
+    items.push(...ownSpiritSwappedInHandItems(state, pid, target, fromZone === "trash" ? "trash" : "hand"))
+    items.push(...swappedInOnSummonItems(state, pid, target, fromZone))
     if (items.length > 0) holdDerived(state, heldEffectId(state) ?? COST_PAYMENT, items)
 }
 
@@ -146,7 +186,7 @@ function applyHandSwap(
     noteCoverage(effect, "handSwapWithField")
 
     player.hand.splice(handIndex, 1)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, target, "keep", "hand")
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, target, "keep", "hand", "hand")
 
     log(
         state,
@@ -233,7 +273,7 @@ function applySwapWithHand(
     noteCoverage(effect, "swapWithHand")
     player.hand.splice(handIndex, 1)
     const posture = effect.refreshed === true ? "refreshed" : "keep"
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, inst, posture, "hand")
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, inst, posture, "hand", "hand")
     const postureText = posture === "refreshed" ? "回復状態で" : ""
     log(
         state,
@@ -360,7 +400,7 @@ function applySwapSelfWithZone(
         unknownCondition("applySwapSelfWithZone.zone", zone)
         return
     }
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, inst, posture, zone)
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, inst, posture, zone, zone)
     const zoneLabel = zone === "hand" ? "手札" : "トラッシュ"
     const destText = zone === "hand" ? "手札に戻した" : "トラッシュに置いた"
     const postureText = posture === "refreshed" ? "回復状態で" : ""

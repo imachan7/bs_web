@@ -12,7 +12,7 @@ import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 import { takeLifeCores } from "./lifeCores"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
-import { moveSoulCore, soulCoreInReserve } from "./soulCore"
+import { moveSoulCore, normalCoresOn, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 export type CoresToLeavingSpec = NonNullable<NonNullable<ReviveEffect["cost"]>["coresToLeaving"]>
@@ -30,6 +30,10 @@ function availableCores(state: GameState, pid: PlayerId, source: CardInstance | 
     }
     if (spec.from === "ownReserve") {
         return state.players[pid].reserve
+    }
+    if (spec.from === "selfNexus") {
+        if (!source || getCard(source.cardId).type !== "nexus") return 0
+        return source.cores
     }
     const gws = matchingGrandwalkers(state, pid, spec.from.grandwalker, source ?? null)
     let total = 0
@@ -70,6 +74,18 @@ function takeCoresToTarget(
         target.cores += count
         if (takeSoul) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId })
         log(state, `${player.name}はリザーブのコア${count}個を${getCard(target.cardId).name}に置いた。（残りリザーブ${player.reserve}）`)
+        return count
+    }
+    if (spec.from === "selfNexus") {
+        if (!source || source.cores < count) return 0
+        const takeSoul = soulCoreOnInstance(player, source.instanceId) && normalCoresOn(player, source) < count
+        const normalMove = takeSoul ? count - 1 : count
+        if (normalMove > 0) {
+            source.cores -= normalMove
+            target.cores += normalMove
+        }
+        if (takeSoul) moveSoulCore(player, { zone: "instance", instanceId: target.instanceId }, source)
+        log(state, `${player.name}は${sourceName}のコア${count}個を${getCard(target.cardId).name}に置いた。（残り${source.cores}個）`)
         return count
     }
     let remaining = count
@@ -156,9 +172,13 @@ function suspendCoreDistribute(
               ? placedTotal === 0
                   ? `${sourceName}：リザーブのコアを置く対象を選んでください（残りリザーブ${remCores}）`
                   : `${sourceName}：さらにリザーブのコアを置く対象を選んでください（残りリザーブ${remCores}）`
-              : placedTotal === 0
-                ? `${sourceName}：創界神のコアを置く対象を選んでください（残りコア${remCores}）`
-                : `${sourceName}：さらに創界神のコアを置く対象を選んでください（残りコア${remCores}）`
+              : spec.from === "selfNexus"
+                ? placedTotal === 0
+                    ? `${sourceName}：このネクサスのコアを置く対象を選んでください（残りコア${remCores}）`
+                    : `${sourceName}：さらにこのネクサスのコアを置く対象を選んでください（残りコア${remCores}）`
+                : placedTotal === 0
+                  ? `${sourceName}：創界神のコアを置く対象を選んでください（残りコア${remCores}）`
+                  : `${sourceName}：さらに創界神のコアを置く対象を選んでください（残りコア${remCores}）`
     const selectable = typeof spec.perTarget === "number" ? candidates.filter((id) => !placedIds.includes(id)) : candidates
     suspend(state, {
         pid,

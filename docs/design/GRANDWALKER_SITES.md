@@ -114,6 +114,7 @@
 | `shared/rules/constraints.ts` | 2 |
 | `shared/rules/coreGate.ts` | 4 |
 | `shared/rules/effectStop.ts` | 1 |
+| `shared/rules/fieldNameCount.ts` | 1 |
 | `shared/rules/filterNormalize.ts` | 1 |
 | `shared/rules/grandwalker.ts` | 2 |
 | `shared/rules/handSwap.ts` | 2 |

@@ -64,6 +64,8 @@ export const KEYWORD_REGISTRY = {
     buryokuKainyu: { label: "武力介入", grant: "labelOnly", labeled: true, vfx: { caption: "相手アタックステップに独自コストで召喚", color: "#2F80C7", style: "ambush" } },
     // CB07-056（FCB07-1）。Lv2フラッシュの起動効果（手札スピリット破棄→そのLv1BP以下の相手スピリット/アルティメット破壊）
     cardSlash: { label: "カードスラッシュ", grant: "labelOnly", labeled: true, vfx: { caption: "手札を破棄しLv1BP以下を破壊", color: "#E05232", style: "crush" } },
+    // CB09〜。挙動は triggered（onAttack）の pay（自身手札戻し）→ sequence（手札から指定名を無償召喚＋BP5000以下の相手すべて破壊。Q1194〜Q1198）
+    castOff: { label: "キャストオフ", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻しライダーフォームを無償召喚", color: "#E05232", style: "speed" } },
     // 挙動は handActivated（action.type:"change"）＋keywords/change.ts。SD42（Q1137〜Q1144）。【アクセル】とは別枠
     change: { label: "チェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "効果発揮後に入れ替え", color: "#E05232", style: "speed" } },
     // 26系。triggered（onBattleEnd）の keyword ラベル
@@ -78,6 +80,8 @@ export const KEYWORD_REGISTRY = {
     choyaku: { label: "跳躍", grant: "labelOnly", labeled: true, vfx: { caption: "バウンスでライフ減＆コアブースト", color: "#5EB870", style: "speed" } },
     // 宣言レコードを持つが Lv 条件を尊重するため labeled:true
     clash: { label: "激突", grant: "engine", labeled: true, vfx: { caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" } },
+    // CB09〜。挙動は triggered（onAttack）の pay（自身のソウルコアをリザーブへ）→ timedEffect（unblockable。whileEntry:true・endsOnCardSwap:true。Q1199〜Q1201）
+    clockUp: { label: "クロックアップ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを戻しクロックアップ以外を突破", color: "#3A9BDC", style: "speed" } },
     // BS14-062 等の参照側のみ（所持カードはプールに存在しない）
     daifunsai: { label: "大粉砕", grant: "paired", vfx: { caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" } },
     // BS41-X06。挙動は triggered（onKourin）の moveKourinOrigin（field nexus→spread kourinOrigin）＋destroy
@@ -116,6 +120,8 @@ export const KEYWORD_REGISTRY = {
     // BS40（SD37-X01）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない。Q16845）。挙動は triggered の revealOpen＋lifeCrush
     hogekiZeroshiki: { label: "砲撃零式", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
     hyoheki: { label: "氷壁", grant: "paired", vfx: { caption: "相手マジック無効", color: "#88C5E8", style: "shield" } },
+    // CB09-009。挙動は triggered（onAttack・ライフ3以下）の swapSelfWithZone（手札の指定名と回復状態で入れ替え。Q13669）
+    hyperCastOff: { label: "ハイパーキャストオフ", grant: "labelOnly", labeled: true, vfx: { caption: "ハイパーフォームと回復状態で入れ替え", color: "#E6A635", style: "awaken" } },
     // 相手のスタートステップの step エントリ＋action:"ikkidachi"（keywords/ikkidachi.ts）
     ikkidachi: { label: "一騎打", grant: "labelOnly", labeled: true, vfx: { caption: "相手が指定してBP比べ", color: "#D9432F", style: "clash" } },
     // CB05（FC5-1）。handActivated（cost:{present:true}・turn:"own"）の pay（成熟期2体手札戻し→自身を無償召喚）。Q1162〜Q1163
