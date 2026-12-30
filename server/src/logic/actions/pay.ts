@@ -5,13 +5,14 @@ import { hasPendingHostUTrigger } from "./pendingHostUTrigger"
 import { resolveChoshinkaPresent } from "./keywordPresent"
 import { resolveChooseOneCost } from "./chooseOneCost"
 import { containsTenshinAction } from "../grandwalker/tenshin"
-import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { heavyExhaustableGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked, nexusRuleZone, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
+import type { EffectAttempt } from "../../../../shared/rules/resistance"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { millAllowed } from "../zones/mill"
@@ -60,7 +61,7 @@ import { UNPAYABLE_REASONS, costReasonOf, destroyUnpayableReason, moveCardsUnpay
 import { combineOwnBraveFilteredCandidates, combineOwnBraveHostIds } from "./braveActions"
 import { braveCombineOntoSelfCandidates } from "../../../../shared/rules/activation"
 import { normalReserveOf } from "../soulCore"
-import { bofuCountFor, countEffectCounter, findSpiritAny, millCapBonusFor, resistanceAgainst } from "../EffectModules"
+import { bofuCountFor, countEffectCounter, findSpiritAny, isResisted, millCapBonusFor, resistanceAgainst } from "../EffectModules"
 import { pickEnemyByBp, pickEnemyCandidates, requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { countedAmount } from "../counted"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -713,7 +714,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return false
         const opp = opponentOf(owner)
-        return pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined).length >= 1
+        if (pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined).length >= 1) return true
+        const attempt: EffectAttempt = { op: "exhaust", scope: "targeted", actorPid: owner, probing: true, ...(srcType ? { sourceType: srcType } : {}), ...(srcColors ? { sourceColors: srcColors } : {}), ...(action.pierce !== null ? { pierce: action.pierce } : {}) }
+        return action.alsoGrandwalkers === true && heavyExhaustableGrandwalkers(state, opp, (g) => isResisted(state, opp, g, attempt)).length >= 1
     },
     // 回復禁止（cantRefresh）で回復できない個体は数えない（BS23-X04。Q4606「回復できなければバーストも破棄できない」）
     refresh: (state, owner, self, action, _srcColors, srcType, eventTarget) => {

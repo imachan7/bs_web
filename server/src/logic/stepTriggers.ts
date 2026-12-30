@@ -259,7 +259,7 @@ export function fireStepTriggers(
                 // 【合体時】のゲート＋レベル判定（BS10-008 火星神龍アレス・ドラグーン）
                 if (!entryActive(state, pid, inst, effect, level)) continue
                 // ブレイヴ側の hostKinds（合体先の種別が合うときだけ発揮。triggered と同じ判定。#882）
-                if (effect.hostKinds !== undefined && !braveHostKindMatches(state, pid, inst, effect.hostKinds)) continue
+                if (!braveHostKindMatches(state, pid, inst, effect)) continue
                 // 「ターンに1回」（BS10-008：この効果自身が追加のエンドステップを生むため、無いと無限ループになる）
                 if (effect.oncePerTurn === true && isOnceUsed(state, pid, inst, effect, "stepUsedTurn")) continue
                 if (effect.oncePerGameByName === true && (player.usedOncePerGameNames ?? []).includes(card.name)) continue

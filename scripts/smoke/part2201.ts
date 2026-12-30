@@ -300,14 +300,14 @@ console.log("=== 5. BS48-X07-e1: 【スピリット合体中】【界放：2】�
     const s = game("x07-e1-tenshin-q20677")
     const brahma = putGw(s, "p1", BRAHMA_GW, 4)
     const br = putCombinedBrave(s, "p1", brahma, GRAND_DEVA)
-    assert(!braveHostKindMatches(s, "p1", br, ["spirit"]), "非転神の創界神合体中は hostKinds:['spirit'] に当たらない")
+    assert(!braveHostKindMatches(s, "p1", br, { hostKinds: ["spirit"] }), "非転神の創界神合体中は hostKinds:['spirit'] に当たらない")
     const otherGw = putGw(s, "p1", APOLLON_GW, 2)
     const oppSp = putSpirit(s, "p2", VANILLA, 1)
     s.phase = "main"
     // アタックステップ開始時にブラフマーの【転神：2】が発動（非対話で自動承認）
     assert(handleAction(s, "p1", { type: "nextPhase" }) === null, "アタックステップに入って【転神：2】を発動")
     assert(brahma.tenshin !== undefined, "ブラフマーが【転神】状態になった")
-    assert(braveHostKindMatches(s, "p1", br, ["spirit"]), "【転神】中の創界神合体は hostKinds:['spirit'] に当たる（Q1179・Q20677）")
+    assert(braveHostKindMatches(s, "p1", br, { hostKinds: ["spirit"] }), "【転神】中の創界神合体は hostKinds:['spirit'] に当たる（Q1179・Q20677）")
     // 【転神】中のブラフマーでアタック！対話ありにして otherGw から2個を選ぶ
     s.interactiveTargets = true
     const brahmaCoresBefore = brahma.cores
