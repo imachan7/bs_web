@@ -16,7 +16,7 @@ export function checkKourinText(c: CardData, add: (cardId: string, message: stri
         const [, prefix = "", godMark = "", condition, heading = "", body = ""] = printed[i]!
         const want = {
             soul: body.includes("除外") ? "exclude" : "trash",
-            onto: body.includes("対象の自分のアルティメット") ? "ultimate" : "spirit",
+            onto: body.includes("対象の自分のスピリット/アルティメット") ? "spiritOrUltimate" : body.includes("対象の自分のアルティメット") ? "ultimate" : "spirit",
             turn: heading.includes("お互い") ? "both" : heading.includes("相手") ? "opponent" : "own",
             phase: heading.includes("メインステップ") ? "main" : heading.includes("ステップ") ? "attack" : "any", // 『自分のターン』はステップ不問（BS43-X01）
             timing: heading.includes("開始時") ? "stepStart" : prefix === "メイン" ? "main" : "flash",

@@ -229,6 +229,47 @@
     "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札/手元/トラッシュにある系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、自分はデッキから1枚ドローする。\n【合体中】Lv2『このスピリットのアタック時』\n相手は、相手のスピリットのコア1個をボイドに置かなければブロックできない。",
     "effects": [
       {
+        "id": "BS51-025-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": [
+                "tegamoto",
+                "trash"
+              ],
+              "dest": "summon",
+              "count": 1,
+              "pay": "free",
+              "pick": {
+                "cardType": "brave",
+                "family": "剣刃"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
         "id": "BS51-025-e2",
         "kind": "triggered",
         "trigger": "onAttack",
@@ -364,8 +405,6 @@
         },
         "optional": true,
         "uniqueByName": true,
-        "oncePerTurn": true,
-        "onceScope": "name",
         "action": {
           "type": "lifeCrush",
           "count": 1,

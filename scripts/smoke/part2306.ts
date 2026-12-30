@@ -1,5 +1,5 @@
 // smoke パート2306（超煌臨編 gw3 の2枚：CB12-019・CB11-019。docs/design/REST_GW_PLAN.md の該当節）
-import { assert, createGame, createInstance, endTurn, getCard, handleAction, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
+import { assert, createGame, createInstance, endTurn, getCard, handleAction, placeBurst, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 
 const ROCKING = "CB12-019" // 仮面ライダー1型 ロッキングホッパー（緑・紫/コスト6・仮面）
@@ -129,10 +129,10 @@ console.log("=== 3. CB11-019【神域】：自分のアタックステップに�
     const target = put(s, "p2", VANILLA, 1)
     s.phase = "attack"
     s.turnPlayer = "p1"
-    resolveAction(s, "p1", nx, { type: "destroy", side: "opponent", count: 1 }, target.instanceId)
+    resolveAction(s, "p1", nx, { type: "destroy", count: 1 }, target.instanceId)
     if (s.pendingChoice !== null) answerOptional(s, true)
     assert(!s.players.p2.field.spirits.includes(target), "相手のスピリットを破壊")
-    assert(leo.isRested === false, "究極体の赤のスピリットが回復")
+    assert(!leo.isRested, "究極体の赤のスピリットが回復")
 }
 {
     const s = game("nexus11-5")
@@ -142,7 +142,7 @@ console.log("=== 3. CB11-019【神域】：自分のアタックステップに�
     const target = put(s, "p2", VANILLA, 1)
     s.phase = "attack"
     s.turnPlayer = "p1"
-    resolveAction(s, "p1", nx, { type: "destroy", side: "opponent", count: 1 }, target.instanceId)
+    resolveAction(s, "p1", nx, { type: "destroy", count: 1 }, target.instanceId)
     if (s.pendingChoice !== null) answerOptional(s, true)
     assert(leo.isRested === true, "Lv1（コア4個）では起きない")
 }
@@ -154,12 +154,39 @@ console.log("=== 3. CB11-019【神域】：自分のアタックステップに�
     const target = put(s, "p2", VANILLA, 1)
     s.phase = "main"
     s.turnPlayer = "p1"
-    resolveAction(s, "p1", nx, { type: "destroy", side: "opponent", count: 1 }, target.instanceId)
+    resolveAction(s, "p1", nx, { type: "destroy", count: 1 }, target.instanceId)
     if (s.pendingChoice !== null) answerOptional(s, true)
     assert(leo.isRested === true, "自分のアタックステップ以外では起きない")
 }
 
-console.log("=== 4. 未テスト（書けなかった場面）：CB12-019-1（バースト発動→重疲労→召喚の流れ）、CB11-019【神技】の支払いとターン終了後に戻ること、CB11-019 の赤/紫シンボルの扱い ===")
+console.log("=== 4. CB11-019【神技：3】：コア3個を払って1枚ドローし、上限+5000はそのターンだけ ===")
+{
+    const s = game("nexus11-7")
+    const nx = putGw(s, "p1", NEXUS_11, 4)
+    const target = put(s, "p2", HIGH_BP, 1)
+    const deck = s.players.p1.deck.length
+    const skill = () => handleAction(s, "p1", { type: "activateAbility", instanceId: nx.instanceId, effectId: "CB11-019-e3" })
+    const err = skill()
+    assert(err === null, `メインステップに起動できる（${String(err)}）`)
+    assert(nx.cores === 1 && s.players.p1.deck.length === deck - 1, "コア3個をボイドに置いて1枚ドロー")
+    nx.cores = 4
+    assert(skill() !== null, "ターンに1回だけ")
+    endTurn(s)
+    resolveAction(s, "p1", null, { type: "destroy", count: 1, filter: { maxBp: 5000 } })
+    assert(s.players.p2.field.spirits.includes(target), "ターンが終わると上限は元に戻る")
+}
+
+console.log("=== 5. CB12-019【バースト】：相手2体を重疲労させてから召喚する ===")
+{
+    const s = game("rocking-5")
+    const e1 = put(s, "p2", VANILLA, 1)
+    const e2 = put(s, "p2", HIGH_BP, 1)
+    placeBurst(s, "p1", ROCKING)
+    resolveAction(s, "p2", e1, { type: "lifeCrush", count: 1, dest: "reserve" })
+    for (let i = 0; i < 6 && s.pendingChoice !== null; i++) answerOptional(s, true)
+    assert(e1.heavyRested === true && e2.heavyRested === true, "相手の2体が重疲労")
+    assert(s.players.p1.field.spirits.some((x) => x.cardId === ROCKING), "このカードを召喚")
+}
 console.log("すべてのチェックに合格しました 🎉（part2306）")
 
 function answerOptional(s: GameState, accept: boolean): void {

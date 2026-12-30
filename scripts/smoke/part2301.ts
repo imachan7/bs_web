@@ -258,6 +258,13 @@ for (const G of [G002, "BS13-034"]) {
     assert(millDeck(s, "p2", 10, "p1", { sourceType: "magic" }) === 10, `${G} 動かない：トラッシュのカードの効果を使えない間は、残りの破棄も止まらない（Q12320）`)
     assert(s.players.p2.field.spirits.length === 0, `${G} 動かない：召喚もできない`)
 }
+for (const G of ["BS41-001", "BS41-092"]) {
+    const s = game(`before-${G}`)
+    s.players.p1.field.nexuses.push(createInstance("BS44-083", s.turn, 0))
+    refreshLevelAsOverrides(s)
+    s.players.p2.deck = [VAN, G, ...Array.from({ length: 38 }, () => VAN)]
+    assert(millDeck(s, "p2", 10, "p1", { sourceType: "magic" }) === 2, `${G}：トラッシュに置かれる前に発揮するので、トラッシュの効果を使えない間も残りの破棄を止める（Q6491・Q25546）`)
+}
 {
     const setup = (seed: string) => {
         const s = game(seed, true)

@@ -17,7 +17,7 @@ import { currentLevel, getCard, log, opponentOf, pushResumeFrames, resolveInOrde
 import type { CollectedTrigger } from "./blockDeclared"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import { mergeCollectedByKey } from "./derivedSettle"
-import { fireTrigger } from "./triggers"
+import { fireLeaveField } from "./triggers"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { recordLeftCost } from "./record"
 import { isTokenCard } from "../../../shared/cardDb"
@@ -654,10 +654,10 @@ export function fireBounceTriggers(
             const leftByOpponentEffect = m.byOpponent === true && (m.to === "hand" || m.to === "tegamoto" || m.to === "deckTop" || m.to === "deckBottom" || m.to === "excluded")
             if (state.pendingChoice) {
                 const leaveItems: CollectedTrigger[] = []
-                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, leftByOpponentEffect)
+                fireLeaveField(state, m.pid, m.inst, { byOpponentEffect: leftByOpponentEffect, byOpponent: leftByOpponentEffect, collect: leaveItems, asCard })
                 if (leaveItems.length > 0) pushResumeFrames(state, leaveItems.map((x) => x.frame))
             } else {
-                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, undefined, asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, leftByOpponentEffect)
+                fireLeaveField(state, m.pid, m.inst, { byOpponentEffect: leftByOpponentEffect, byOpponent: leftByOpponentEffect, asCard })
             }
         }
         if (state.pendingChoice) {

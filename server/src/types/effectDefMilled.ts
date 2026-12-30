@@ -25,6 +25,7 @@ export type EffectDefMilled =
           optional?: true // summonThisSpiritFree 専用。非対話は自動召喚
           alsoByOpponentUTrigger?: true // 相手の【Uトリガー】でデッキからトラッシュに置かれたときも発揮（ULTIMATE_PLAN C2：Uトリガーはデッキ破棄ではないので、この欄が無い札は発揮しない）
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる
+          beforeTrash?: true // 効果文が「破棄されるとき、トラッシュに置くかわりに」「トラッシュに置かれる前に」のとき。トラッシュのカードの効果を使えない間もデッキを守る（Q6491・Q25546）。「破棄されたとき」「破棄されたこのカードは」は書かない（Q12320）
           thenProtectDeckGame?: true // thenProtectDeckThisTurn と同じ時点で、ゲームの間デッキは相手の効果で破棄されなくなる（BSC34-002・005。Q12318〜Q12324。召喚を断っても残る）
           thenBlockAllDeckMillThisTurn?: true // then:"destroyMillSource" 専用。破壊解決後、このターンの間自分の効果も含めデッキは破棄されなくなる
       }

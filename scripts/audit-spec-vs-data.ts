@@ -8,7 +8,7 @@ import { loadAllCards } from "../data/loadCards"
 // selfOverride を渡すイベントでは、selfMode:"source" が無いと self はイベント対象になる
 const EVENTS_WITH_TARGET_SELF = new Set([
     "ownSpiritExhausted", "anySpiritExhausted", "ownSpiritSummoned", "anySpiritAttacked", "anySpiritCombined",
-    "ownSpiritBlocked", "ownSpiritDestroyed", "ownSpiritRefreshed", "anySpiritRefreshed", "ownSpiritReturnedToHand",
+    "ownSpiritBlocked", "ownSpiritUnblocked", "ownSpiritDestroyed", "ownSpiritRefreshed", "anySpiritRefreshed", "ownSpiritReturnedToHand",
     "anySpiritReturnedToHand", "ownSpiritDealtLife", "ownSpiritDeclaredBlock", "anySpiritDeclaredBlock",
     "ownSeimeiLifeCharged", "anyBraveSummoned",
 ])

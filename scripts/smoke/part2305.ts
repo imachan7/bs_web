@@ -1,5 +1,5 @@
-// smoke パート2305（超煌臨編 gw3 の5枚：BS50-021・BS50-031・BS50-045・BS50-CP01。BS51-025 は未実装。docs/design/REST_PARTS_gw3.md）
-import { assert, createGame, createInstance, effectiveBp, endTurn, getCard, handleAction, playerHas, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
+// smoke パート2305（超煌臨編 gw3 の5枚：BS50-021・BS50-031・BS50-045・BS50-CP01・BS51-025。docs/design/REST_PARTS_gw3.md）
+import { assert, createGame, createInstance, effectiveBp, endTurn, fireTrigger, getCard, handleAction, playerHas, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 
 const SHAST = "BS50-021" // シャストラドラゴン（紫・コスト4・死竜）
@@ -130,7 +130,7 @@ console.log("=== 3. BS50-031：アタック中、相手のバーストがセッ�
     s.players.p2.burstSet = true
     s.phase = "attack"
     handleAction(s, "p1", { type: "attack", instanceId: me.instanceId })
-    assert(me.isRested === false, "Lv2・最初のアタックでこのスピリットが回復する")
+    assert(!me.isRested, "Lv2・最初のアタックでこのスピリットが回復する")
     assert(effectiveBp(s, "p1", me) === 8000, "Lv2（BP5000）＋相手のバーストがセット中のBP+3000（アタック中）")
 }
 
@@ -143,7 +143,7 @@ console.log("=== 4. BS50-045：相手のリフレッシュステップに甲竜�
     van.isRested = true
     const k = putGw(s, "p1", KRISHNA, { rested: true })
     endTurn(s) // p1 のターンを終え、p2 のリフレッシュステップが来る
-    assert(v.isRested === false && k.isRested === false, "甲竜のスピリットとインディーダの創界神ネクサスが回復")
+    assert(!v.isRested && !k.isRested, "甲竜のスピリットとインディーダの創界神ネクサスが回復")
     assert(van.isRested === true, "関係ない系統のスピリットは回復しない")
 }
 {
@@ -152,7 +152,7 @@ console.log("=== 4. BS50-045：相手のリフレッシュステップに甲竜�
     v.isRested = true
     v.cores = 1
     endTurn(s)
-    assert(v.isRested === false, "Lv1でも回復する（回復はLv1〜3）")
+    assert(!v.isRested, "Lv1でも回復する（回復はLv1〜3）")
 }
 {
     const s = game("veda-3")
@@ -162,7 +162,7 @@ console.log("=== 4. BS50-045：相手のリフレッシュステップに甲竜�
     const life = s.players.p2.life
     endTurn(s)
     answerOptional(s, true)
-    assert(k.isRested === false, "白1色の創界神ネクサスが回復")
+    assert(!k.isRested, "白1色の創界神ネクサスが回復")
     assert(s.players.p2.life === life - 1, "Lv2・白1色の回復で相手のライフのコア1個をリザーブへ（任意）")
 }
 {
@@ -174,7 +174,7 @@ console.log("=== 4. BS50-045：相手のリフレッシュステップに甲竜�
     const life = s.players.p2.life
     endTurn(s)
     answerOptional(s, true)
-    assert(k1.isRested === false && k2.isRested === false, "白1色の創界神2つが回復")
+    assert(!k1.isRested && !k2.isRested, "白1色の創界神2つが回復")
     assert(s.players.p2.life === life - 1, "2つ回復しても1回だけ")
 }
 {
@@ -186,7 +186,7 @@ console.log("=== 4. BS50-045：相手のリフレッシュステップに甲竜�
     endTurn(s)
     answerOptional(s, true)
     assert(s.players.p2.life === life, "Lv1では白の回復で置かない")
-    assert(k.isRested === false, "Lv1でも創界神ネクサスは回復する")
+    assert(!k.isRested, "Lv1でも創界神ネクサスは回復する")
 }
 {
     const s = game("veda-6")
@@ -196,7 +196,7 @@ console.log("=== 4. BS50-045：相手のリフレッシュステップに甲竜�
     const life = s.players.p2.life
     endTurn(s)
     answerOptional(s, true)
-    assert(m.isRested === false, "甲竜・インディーダの多色の創界神も回復する")
+    assert(!m.isRested, "甲竜・インディーダの多色の創界神も回復する")
     assert(s.players.p2.life === life, "白を含む多色では置かない（白1色だけ）")
 }
 {
@@ -226,7 +226,7 @@ console.log("=== 5. BS50-CP01：【神技】で【転神】中の別の創界神
     const alex = putGw(s, "p1", ALEX, { cores: 3 })
     const t = putGw(s, "p1", KRISHNA, { tenshin: true, rested: true })
     resolveAction(s, "p1", alex, { type: "refreshGrandwalkers", pick: { side: "own", tenshin: true, excludeName: "天翔ける創界神アレックス" } })
-    assert(t.isRested === false, "【転神】中の別の創界神ネクサスを回復")
+    assert(!t.isRested, "【転神】中の別の創界神ネクサスを回復")
 }
 {
     const s = game("alex-2")
@@ -242,6 +242,83 @@ console.log("=== 5. BS50-CP01：【神技】で【転神】中の別の創界神
     assert(alex.isRested === true, "同名（アレックス自身）は選べない")
 }
 
-console.log("=== 6. 未テスト（書けなかった場面）：BS50-021-1 の『相手のスピリットのみ・アルティメット不可』、BS50-CP01 の【神技】のコスト支払い（アクティベーション経路）・ターンに1回、BS50-031 の最初のアタック以外での回復 ===")
-console.log("=== 7. BS51-025（未実装。手元の裏向きの剣刃は選べない等は未テスト） ===")
+// バニラでアタックし、相手がパスして自分のフラッシュの番にする
+function openFlash(s: GameState): void {
+    s.phase = "attack"
+    handleAction(s, "p1", { type: "attack", instanceId: put(s, "p1", VANILLA, 1).instanceId })
+    handleAction(s, "p2", { type: "pass" })
+}
+
+console.log("=== 6. BS50-CP01：【神技：3】のコスト支払いと起動条件 ===")
+{
+    const skill = (s: GameState, id: string) => handleAction(s, "p1", { type: "activateAbility", instanceId: id, effectId: "BS50-CP01-e3" })
+    const s = game("alex-4", true)
+    openFlash(s)
+    const alex = putGw(s, "p1", ALEX, { cores: 5 })
+    const t = putGw(s, "p1", KRISHNA, { tenshin: true, rested: true })
+    const err = skill(s, alex.instanceId)
+    assert(err === null, `【神技】を起動できる（${String(err)}）`)
+    if (s.pendingChoice !== null) handleAction(s, "p1", { type: "resolveChoice", instanceId: t.instanceId })
+    assert(alex.cores === 2 && !t.isRested, "コア3個をボイドに置き、【転神】中の創界神ネクサスを回復")
+    while (s.priorityPlayer !== "p1") handleAction(s, "p2", { type: "pass" })
+    alex.cores = 5
+    t.isRested = true
+    const again = skill(s, alex.instanceId)
+    assert(again !== null && again.includes("すでに使いました"), `ターンに1回だけ（${String(again)}）`)
+
+    const s2 = game("alex-5", true)
+    openFlash(s2)
+    const alex2 = putGw(s2, "p1", ALEX, { cores: 5, tenshin: true, rested: true })
+    putGw(s2, "p1", KRISHNA, { rested: true })
+    const none = skill(s2, alex2.instanceId)
+    assert(none !== null && !none.includes("フラッシュ"), `選べる創界神ネクサスが無ければ起動できない（${String(none)}）`)
+    assert(alex2.cores === 5, "コアは減らない")
+}
+{
+    const s = game("alex-6", true)
+    openFlash(s)
+    const alex = putGw(s, "p1", ALEX, { cores: 3 })
+    assert(handleAction(s, "p1", { type: "activateAbility", instanceId: alex.instanceId, effectId: "BS50-CP01-e2" }) === null, "【転神：3】を起動")
+    assert(alex.cores === 0 && alex.tenshin?.bp === 3000, "コア3個でBP3000のスピリットとしても扱う")
+}
+
+console.log("=== 7. BS51-025：手札・手元・トラッシュの「剣刃」ブレイヴ1枚を無償召喚し、したら1枚ドロー ===")
+{
+    const BLADE = "BSC21-008" // 一期一振（剣刃のブレイヴ）
+    const OTHER = "BS49-X09"
+    assert(getCard(BLADE).type === "brave" && getCard(BLADE).family.includes("剣刃"), "BLADEは剣刃のブレイヴ")
+    const fire = (zone: "hand" | "tegamoto" | "trash" | "faceDown" | "none") => {
+        const s = game(`rode-${zone}`, true)
+        const p = s.players.p1
+        p.hand = zone === "hand" ? [BLADE] : [OTHER]
+        p.tegamoto = zone === "tegamoto" ? [BLADE] : []
+        p.trashCards = zone === "trash" ? [BLADE] : []
+        p.tegamotoFaceDown = zone === "faceDown" ? [BLADE] : []
+        const me = put(s, "p1", "BS51-025", 2)
+        const reserve = p.reserve
+        fireTrigger(s, "p1", me, "onSummon")
+        return { s, p, reserve }
+    }
+    const count = (p: GameState["players"]["p1"]) => p.field.spirits.filter((x) => x.cardId === BLADE).length + p.field.combinedBraves.filter((x) => x.cardId === BLADE).length
+    for (const zone of ["hand", "tegamoto", "trash"] as const) {
+        const { s, p } = fire(zone)
+        const deck = p.deck.length
+        for (let i = 0; i < 6 && s.pendingChoice !== null; i++) {
+            const pc = s.pendingChoice
+            handleAction(s, pc.pid, { type: "resolveChoice", ...(pc.options?.length ? { option: pc.options[0] } : pc.kind === "card" ? { cardIndex: 0 } : pc.candidates.length ? { instanceId: pc.candidates[0] } : {}) } as never)
+        }
+        assert(count(p) === 1, `${zone}から召喚できる`)
+        assert(p.deck.length === deck - 1, `${zone}：召喚したので1枚ドロー`)
+    }
+    for (const zone of ["faceDown", "none"] as const) {
+        const { s, p } = fire(zone)
+        const deck = p.deck.length
+        for (let i = 0; i < 6 && s.pendingChoice !== null; i++) answerOptional(s, true)
+        assert(count(p) === 0 && p.deck.length === deck, `${zone}：召喚できず、ドローもしない（裏向きの手元は選べない。Q653）`)
+    }
+    const { s, p } = fire("trash")
+    const deck = p.deck.length
+    answerOptional(s, false)
+    assert(count(p) === 0 && p.deck.length === deck, "断ったら召喚もドローもしない")
+}
 console.log("すべてのチェックに合格しました 🎉（part2305）")

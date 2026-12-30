@@ -197,6 +197,7 @@ const stale = targets ? 0 : Object.entries(baseline).filter(([k, n]) => (counts[
 if (fresh.length) {
     console.error(`❌ カードデータが型に合いません（${scope}、新しく${fresh.length}件）。型に無い欄・値は書けません:`)
     for (const f of fresh) console.error(`  ${f.cardId}: ${f.message}\n      …${f.snippet}…`)
+    if (fresh.some((f) => f.cardId.includes(".ts"))) console.error("エンジンの .ts が出ているのは、型ファイル（server/src/types）がエンジンのコード（shared/rules など）を取り込んだため。その型の定義を server/src/types に移す。")
     console.error("型が古いだけなら型を直す。データの誤記ならデータを直す（ベースラインに足して通さない）。")
     process.exit(1)
 }

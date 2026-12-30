@@ -1631,7 +1631,9 @@ const resolveAny = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     dispatchByTarget(ctx, { ...rest, count: n, kyokaSettled: true, ...(rest.from.includes("life") ? { lifeAsEffect: true as const } : {}) }) // n は選択で決まった数。【強化】の加算対象にしない
 }
 
-const removeCoresHandler: ActionHandler<"removeCores"> = (ctx, action0) => {
+const removeCoresHandler: ActionHandler<"removeCores"> = (ctx0, action0) => {
+    // 消滅で発揮しない印（BSC34-X02-2）は action から ctx へ載せ、コア除去の原因（coreCauseOf）まで運ぶ
+    const ctx = action0.suppressVanishedOwnEffects === true ? { ...ctx0, suppressVanishedOwnEffects: true as const } : ctx0
     const { state, owner, opp, srcType } = ctx
     // [ソウルコア]の質問の答えが戻ってきた再入：答えを記録して続きを解決する
     let action: RemoveCoresAction = action0.soulChoiceTarget !== undefined && ctx.chosenOption !== undefined

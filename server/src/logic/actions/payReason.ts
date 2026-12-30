@@ -27,6 +27,7 @@ export const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = 
     moveCoresFromSpirit: "コアを移動できる相手のスピリットがいない",
     placeCores: "置けるコアが足りない",
     refresh: "回復させる対象がいない",
+    refreshGrandwalkers: "回復させる創界神ネクサスがない",
     heavyExhaust: "重疲労させる対象がいない",
     summon: "バーストのカードを召喚できない",
     lifeCrush: "相手のライフを減らせない",

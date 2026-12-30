@@ -657,7 +657,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/handCardTax.ts
 
-- `UseFrom`（型）：使うカードが今ある場所。手札は handImmuneFor（手札が効果を受けないか）、手元は alsoTegamoto の税だけと tegamotoImmuneFor で見る
 - `FROM_HAND`（const）
 - `tegamotoUseFrom`（fn）：手元（表向き・裏向き）から使うカードの場所。裏向きは中身が分からないので cardId を持たない
 - `handCardUseTax`（fn）
@@ -4581,6 +4580,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/timedContent.ts
 
 - `TimedContent`（型）
+
+## server/src/types/useFrom.ts
+
+- `UseFrom`（型）：使うカードの場所（使用税の判定）。型ファイルからエンジン側（shared/rules/handCardTax.ts）を取り込むと、
 
 ## server/src/types/usedMagicDest.ts
 

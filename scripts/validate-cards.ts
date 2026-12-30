@@ -26,6 +26,7 @@ import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
+import { findUnknownCardNames } from "./check-card-name-refs"
 import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
 import {
     KEYWORD_ENTRY_AXES,
@@ -825,7 +826,7 @@ function checkFilterAxes(
                 new Set(from).size === from.length
             const bad =
                 !["trash", "exclude"].includes(String(obj["soul"])) ||
-                !["spirit", "ultimate"].includes(String(obj["onto"])) ||
+                !["spirit", "ultimate", "spiritOrUltimate"].includes(String(obj["onto"])) ||
                 !filter || typeof filter !== "object" || "kinds" in filter ||
                 !windowOk ||
                 !fromOk ||
@@ -3350,6 +3351,7 @@ function main(): void {
     issues.push(...findBadSimultaneous(cards))
     issues.push(...findUnmarkedBpZeroDestroy(cards))
     issues.push(...findStagingReductionMismatches(cards))
+    issues.push(...findUnknownCardNames(cards))
     if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
 
     for (const a of findUnusedActions(cards)) {

@@ -53,7 +53,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
     maintainCoreFrom?: MaintainCoreFrom
     orderBy?: never // 戻す順番を決める人は、オープンしたカードをデッキへ戻す枝だけ（下の MoveCardsOtherAction）
-    alsoFrom?: "trash" | "tegamoto" | "burst" // burst＝発動中のバーストのカード自身も候補に含める（C-16。手札の候補と1回の同時召喚。pendingZone:"burst" の候補は発生源カード1枚だけ）
+    alsoFrom?: "trash" | "tegamoto" | "burst" | ["tegamoto", "trash"] // 配列＝手札/手元/トラッシュの3か所から1枚（BS51-025。picks とは併用しない）。burst＝発動中のバーストのカード自身も候補に含める（C-16。手札の候補と1回の同時召喚。pendingZone:"burst" の候補は発生源カード1枚だけ）
     pendingZone?: Runtime<"hand" | "trash" | "fieldMagic" | "tegamoto" | "burst"> // 内部用。alsoFrom のゾーン決定後に付ける
     dest: "summon" | "summonOrPlace"
     slotPicked?: Runtime<(number | null)[]>

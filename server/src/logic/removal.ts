@@ -29,7 +29,7 @@ import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keyword
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived, mergeCollectedByKey } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
-import { fireTrigger, hasGrantedTrigger } from "./triggers"
+import { fireLeaveField, fireTrigger, hasGrantedTrigger } from "./triggers"
 import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, queueHandGained } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
@@ -1438,10 +1438,10 @@ export function commitPendingDestruction(
         const asCard = { cardId: inst.cardId, level: leaveLevel }
         if (state.pendingChoice) {
             const leaveItems: CollectedTrigger[] = []
-            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, leftByOpponent(ownerPid, commitContext))
+            fireLeaveField(state, ownerPid, inst, { byOpponentEffect: leftByOpponentEffect, byOpponent: leftByOpponent(ownerPid, commitContext), collect: leaveItems, asCard })
             if (leaveItems.length > 0) pushResumeFrames(state, leaveItems.map((x) => x.frame))
         } else {
-            fireTrigger(state, ownerPid, inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, undefined, asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, leftByOpponent(ownerPid, commitContext))
+            fireLeaveField(state, ownerPid, inst, { byOpponentEffect: leftByOpponentEffect, byOpponent: leftByOpponent(ownerPid, commitContext), asCard })
         }
     }
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。

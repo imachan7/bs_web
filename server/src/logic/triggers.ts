@@ -301,6 +301,17 @@ export function revertDestroyGroupUsage(state: GameState, instanceId: string, ef
     if (at !== -1) g.used.splice(at, 1)
 }
 
+// 「フィールドを離れるとき」の誘発。相手によって離れたかは2通りある：
+// byOpponentEffect＝相手の効果だけ／byOpponent＝相手の効果とバトルの BP 比べ（Q14064）
+export function fireLeaveField(
+    state: GameState,
+    owner: PlayerId,
+    inst: CardInstance,
+    opts: { byOpponentEffect: boolean; byOpponent: boolean; collect?: CollectedTrigger[]; asCard?: { cardId: string; level: number } | undefined },
+): void {
+    fireTrigger(state, owner, inst, "onLeaveField", undefined, undefined, undefined, opts.byOpponentEffect, undefined, undefined, opts.collect, opts.asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, opts.byOpponent)
+}
+
 export function fireTrigger(
     state: GameState,
     owner: PlayerId,
