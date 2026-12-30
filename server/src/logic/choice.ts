@@ -931,6 +931,9 @@ function resolveChoiceInner(
         const chosenAt = (pending.options ?? []).indexOf(option)
         const placeCores = info.keepByOption?.[chosenAt]
         const keep = (placeCores ?? info.keep ?? 0) + (info.tollKeep ?? 0)
+        const fieldCap = info.fieldCapByOption?.[chosenAt]
+        if (fieldCap !== undefined && (paySources ?? []).reduce((sum, src) => sum + src.count, 0) > fieldCap) return "【音速】ではフィールドのコアを召喚コストに使えません（置くコアと余分コストにだけ使えます）"
+        if (fieldCap !== undefined && (paySources ?? []).some((src) => state.players[info.pid].field.grandwalkers.some((g) => g.instanceId === src.instanceId))) return "創界神ネクサスのコアは召喚コストの支払いにだけ使えます"
         // 後で置くコア（keep）もフィールドから払える。フィールドから置くコアに回したぶんはいったんリザーブへ戻し、続きがリザーブから置く
         // 召喚で置くコアを含む支払い（keep あり）は、選択肢・判定と同じ summonPayPlan で払う（味方を消滅させる払い方も含む）
         const requireSoul = info.requireSoulCore === true
@@ -938,7 +941,7 @@ function resolveChoiceInner(
         // 選択が消えるため、手動の支払いとして扱い、再開アクションへ placeSoulCore で運ぶ（#1428）
         const placeSoulFromReserve = placeSoulCoreFromReserve === true && keep >= 1 && state.players[info.pid].soulCore?.zone === "reserve"
         if (placeSoulCoreFromReserve === true && soul) return "[ソウルコア]はコストと置くコアの両方には使えません"
-        const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep, placeCores ?? info.keep ?? 0) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep, (placeCores ?? info.keep ?? 0) >= 1)) : null
+        const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep, placeCores ?? info.keep ?? 0, fieldCap) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep, (placeCores ?? info.keep ?? 0) >= 1, fieldCap)) : null
         if (paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false && auto === null) return "コアが足りません"
         const plan = auto ?? { paySources: (keep >= 1 ? fieldSoulToPlacedWhenFree(paySources, info.need) : paySources) ?? [], soulFromReserve: soul }
         if (requireSoul) {

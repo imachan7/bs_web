@@ -488,7 +488,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `costSpendableOn`（fn）
 - `costSpendableField`（fn）
 - `SourceCoreKeep`（型）：発生源自身からは keepCores 個を下回って取れない支払い制限（「召喚し、このスピリットを戻す」の
-- `autoPayPlan`（fn）
+- `autoPayPlan`（fn）：fieldCap＝フィールドのコアを使える上限（【音速】の置くコア＋余分コスト。#2538）。省略時は上限なし
 - `costPayPlan`（fn）
 - `summonPayPlan`（fn）
 
@@ -619,6 +619,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ReserveOrGrandwalkerEffect`（型）
 - `reserveOrGrandwalkerEffect`（fn）：いま有効な【音速】のエントリ（無ければ undefined）
 - `grandwalkerPayTotal`（fn）：創界神支払いの合計（RuleValidator・GameEngine・summonPrelude・画面が同じ式を使う）
+- `onsokuFieldCoreCap`（fn）：【音速】でフィールドのコアを使える上限：置くコア（Q1026）と余分コスト（Q1028）まで。
 - `grandwalkerPayCandidates`（fn）：pick に合う創界神ネクサスのうち、通常コアを持つもの（[ソウルコア]はボイドに置けないので数えない。Q22727）
 - `grandwalkerPayCoresAvailable`（fn）：pick に合う創界神ネクサスから支払える通常コアの合計
 - `validateGrandwalkerPay`（fn）：創界神支払いの指定の検証。cap＝余分コストを除く召喚コスト（Q1028：余分コストは創界神のコアで払えない）
@@ -4442,6 +4443,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectActionDeckSide.ts
 
 - `DeckSideCoreAction`（型）
+
+## server/src/types/effectActionDiscard.ts
+
+- `DiscardAction`（型）
 
 ## server/src/types/effectActionExhaust.ts
 
