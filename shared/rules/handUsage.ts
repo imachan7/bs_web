@@ -709,7 +709,7 @@ export function handUsageOptions(
 
 // 手元のカードで今できる使い方の一覧を返す（手元パネルの光り・クリック選択・サーバー受付で共有）。
 // 手札専用の制約・使い方（handCardBanned・handActivated・handBurstEffect・battleSwapSummon・altSummonFromHand・烈神速）は呼ばない
-// 手札・手元のカードの使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06・G50-45）を、使い方の一覧の各選択肢に掛ける。
+// 手札・手元のカードの使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）を、使い方の一覧の各選択肢に掛ける。
 // 手札と手元（表向き・裏向き）で同じ判定を通す（from で場所を渡す）
 function applyHandCardUseTax(board: Board, pid: PlayerId, cardId: string, options: HandUsageOption[], fieldCores: number, from: UseFrom): void {
     const player = board.players[pid]

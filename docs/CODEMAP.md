@@ -655,7 +655,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/handCardTax.ts
 
-- `UseFrom`（型）：使うカードが今ある場所。手札は handImmuneFor（手札が効果を受けないか）、手元は alsoTegamoto の税だけと tegamotoImmuneFor で見る（G5…
+- `UseFrom`（型）：使うカードが今ある場所。手札は handImmuneFor（手札が効果を受けないか）、手元は alsoTegamoto の税だけと tegamotoImmuneFor で見る
 - `FROM_HAND`（const）
 - `tegamotoUseFrom`（fn）：手元（表向き・裏向き）から使うカードの場所。裏向きは中身が分からないので cardId を持たない
 - `handCardUseTax`（fn）
@@ -2568,7 +2568,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/extraTurn.ts
 
 - `extraTurnOrStepBlocked`（fn）：actorPid が相手の効果（noExtraTurnOrStep）により追加ターン／追加ステップを行えないか（F49-22・Q25651）
-- `extraTurnByOpponentEffectBlocked`（fn）：持ち主の相手のスピリット／創界神ネクサスの効果で、その相手自身が追加のターンを得るときだけ止める（G51-15・BS51-080）。
+- `extraTurnByOpponentEffectBlocked`（fn）：持ち主の相手のスピリット／創界神ネクサスの効果で、その相手自身が追加のターンを得るときだけ止める（BS51-080）。
 - `advanceTurnPlayer`（fn）：ターン終了時に次のターンプレイヤーを決める（endTurn の末尾から呼ぶ。ターンを渡す所はここ1か所）。
 
 ## server/src/logic/fieldEventCondition.ts

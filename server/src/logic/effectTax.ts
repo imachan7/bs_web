@@ -47,7 +47,7 @@ function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTax
                 (e.on === "magicOrAccel" && (on === "magic" || on === "accel")) ||
                 (e.on === "handCard" && fromUse !== undefined && (on === "magic" || on === "accel") && (fromUse.zone === "hand" || e.alsoTegamoto === true))
             if (!matchesOn || !entryActive(state, opp, source, e, level)) continue
-            // 手元から使うときは、手札向けの税（handCard）も alsoTegamoto のものだけ・耐性は tegamotoImmuneFor で見る（G50-45）
+            // 手元から使うときは、手札向けの税（handCard）も alsoTegamoto のものだけ・耐性は tegamotoImmuneFor で見る
             if (e.on === "handCard" && fromUse !== undefined && fromUse.zone !== "hand" && tegamotoImmuneFor(state, payer, opp, fromUse.zone === "tegamotoFaceDown" ? { kind: "card", faceDown: true } : { kind: "card", cardId: fromUse.cardId ?? "", faceDown: false })) continue
             if (e.phaseTurn) {
                 if (state.phase !== e.phaseTurn.phase) continue

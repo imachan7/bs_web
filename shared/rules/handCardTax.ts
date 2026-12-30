@@ -15,7 +15,7 @@ import { isAttacking } from "./battleSides"
 import { soulCoreToTrashBlocked } from "./constraints"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 
-// 使うカードが今ある場所。手札は handImmuneFor（手札が効果を受けないか）、手元は alsoTegamoto の税だけと tegamotoImmuneFor で見る（G50-45）
+// 使うカードが今ある場所。手札は handImmuneFor（手札が効果を受けないか）、手元は alsoTegamoto の税だけと tegamotoImmuneFor で見る
 export type UseFrom = { zone: "hand" | "tegamoto" | "tegamotoFaceDown"; cardId?: string }
 export const FROM_HAND: UseFrom = { zone: "hand" }
 // 手元（表向き・裏向き）から使うカードの場所。裏向きは中身が分からないので cardId を持たない

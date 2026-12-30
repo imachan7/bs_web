@@ -18,7 +18,7 @@ export function extraTurnOrStepBlocked(state: GameState, actorPid: PlayerId): bo
     return hasGlobalConstraint(state, "noExtraTurnOrStep", (effect, sourcePid) => effect.constraint.type === "noExtraTurnOrStep" && effect.constraint.side === "opponent" && sourcePid === opp)
 }
 
-// 追加ターンを得る効果の発生源の種類（G51-15）。積む時点で1回だけ読み、GameState.extraTurns の by に入れて運ぶ
+// 追加ターンを得る効果の発生源の種類。積む時点で1回だけ読み、GameState.extraTurns の by に入れて運ぶ
 function extraTurnSourceKinds(state: GameState): ("spirit" | "grandwalker")[] {
     const src = state.currentEffectSource
     const kinds: ("spirit" | "grandwalker")[] = []
@@ -27,7 +27,7 @@ function extraTurnSourceKinds(state: GameState): ("spirit" | "grandwalker")[] {
     return kinds
 }
 
-// 持ち主の相手のスピリット／創界神ネクサスの効果で、その相手自身が追加のターンを得るときだけ止める（G51-15・BS51-080）。
+// 持ち主の相手のスピリット／創界神ネクサスの効果で、その相手自身が追加のターンを得るときだけ止める（BS51-080）。
 // by.pid が actorPid と違う（効果の変更で相手に渡る）ときは止めない。追加のステップは extraTurnOrStepBlocked の側で止める
 export function extraTurnByOpponentEffectBlocked(state: GameState, actorPid: PlayerId, by: { pid: PlayerId; kinds: ("spirit" | "grandwalker")[] }): boolean {
     if (by.pid !== actorPid) return false
@@ -95,7 +95,7 @@ const extraTurnAfterThisHandler: ActionHandler<"extraTurnAfterThis"> = (ctx, act
         } else if (action.sameTurn !== "stack") {
             throw new Error(`extraTurnAfterThis: 想定外の sameTurn=${String(action.sameTurn)}`)
         }
-        // F49-22 で追加ターン自体が禁止されているときは手札誘発を聞かずにそのまま弾く（G51-15 の種類による禁止も同じ）
+        // F49-22 で追加ターン自体が禁止されているときは手札誘発を聞かずにそのまま弾く（発生源の種類による禁止も同じ）
         if (!extraTurnOrStepBlocked(state, owner) && !extraTurnByOpponentEffectBlocked(state, owner, { pid: owner, kinds: extraTurnSourceKinds(state) })) {
             const handCounters = collectOpponentExtraTurnHandSummons(state, opponent)
             if (handCounters.length > 0) {
