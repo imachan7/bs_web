@@ -156,6 +156,7 @@ export function grandwalkerSkillCost(
             if (!entryActive(board, pid, src, e, srcLv)) continue
             if (e.name !== undefined && !cardNameIs(self, e.name)) continue
             if (e.colors !== undefined && !e.colors.some((c) => instColors(self).includes(c))) continue
+            if (e.hostOnly && !hostsOf(board.players[pid], src).some((h) => h.instanceId === self.instanceId)) continue
             if (e.condition !== undefined && !checkAuraCondition(board, pid, e.condition, src)) continue
             if (e.phaseTurn !== undefined) {
                 if (board.phase !== e.phaseTurn.phase) continue
@@ -163,7 +164,7 @@ export function grandwalkerSkillCost(
                 if (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
             }
             noteCoverage(e, "grandwalkerSkillCostMod")
-            cost = Math.max(0, cost + e.delta)
+            cost = Math.max(Math.min(cost, e.min ?? 0), cost + e.delta)
         }
     }
     if (discount !== undefined) {

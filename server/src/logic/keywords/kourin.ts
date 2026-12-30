@@ -4,6 +4,8 @@
 // 期間つき効果（「このターンの間」等）を引き継ぐ（Q1032・Q1034・Q1038・Q1066）。
 // 手札から押す《煌臨》も効果による《煌臨》も、その回の重ね方（KourinMode）を
 // 引数で受け取る同じ手順（doKourinByMode → stackKourin）を通る（§4.5）
+import { settleSummonExtraCostAnswer } from "../summonCostRules"
+import type { SummonExtraCostAnswer } from "../../type"
 import { FROM_HAND, tegamotoUseFrom } from "../../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
@@ -1122,7 +1124,8 @@ export interface MoveKourinOriginParams {
     movedCardIds?: string[]
     countAsAnswer?: number | undefined
     asCost?: true | undefined
-    summon?: { hostInstanceId: string; cardId: string; braveChoice?: "asked" | "spirit" | { hostId: string }; costPaid?: true } | undefined
+    summon?: { hostInstanceId: string; cardId: string; braveChoice?: "asked" | "spirit" | { hostId: string }; costPaid?: true } & SummonExtraCostAnswer | undefined
+    costAnswerIndex?: number | undefined // 召喚の追加コストで選んだカードの番号
     braveAnswerId?: string
     placeCores?: number | undefined
     placeSoulCore?: true | undefined
@@ -1193,6 +1196,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
                 ...((action.dest.to === "summonFree" || action.dest.to === "summon") && action.dest.exhausted ? { exhausted: true } : {}),
                 ...((action.dest.to === "summonFree" || action.dest.to === "summon") && action.dest.skipOnSummon ? { skipOnSummon: true as const } : {}),
                 effectSourceColors: self ? instColors(self) : [],
+                extraCost: settleSummonExtraCostAnswer<SummonExtraCostAnswer>(params.summon, params.costAnswerIndex),
             },
             (progress) => ({
                 type: "moveKourinOriginInternal" as const,
@@ -1205,6 +1209,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
                     cardId: params.summon!.cardId,
                     ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}),
                     ...(progress.costPaid ? { costPaid: true as const } : {}),
+                    ...progress.extraCost,
                 },
             }),
         )
@@ -1213,7 +1218,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
             recordMoved(state, moved)
             return { status: "failed" }
         }
-        return applyMoveKourinOrigin({ ...params, summon: undefined, chosenKey: undefined, doneCount: done + 1, movedCardIds: [...moved, params.summon.cardId], placeCores: undefined, placeSoulCore: undefined })
+        return applyMoveKourinOrigin({ ...params, summon: undefined, costAnswerIndex: undefined, chosenKey: undefined, doneCount: done + 1, movedCardIds: [...moved, params.summon.cardId], placeCores: undefined, placeSoulCore: undefined })
     }
     const candidates = kourinOriginMoveCandidates(params)
     if (candidates.length === 0) {
@@ -1426,6 +1431,7 @@ const handlers = {
             movedCardIds: action.movedCardIds ?? [],
             ...(action.summon !== undefined ? { summon: action.summon } : {}),
             ...(ctx.targetInstanceId !== undefined ? { braveAnswerId: ctx.targetInstanceId } : {}),
+            ...(ctx.chosenCardIndex !== undefined ? { costAnswerIndex: ctx.chosenCardIndex } : {}),
             ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),
             ...(action.placeSoulCore !== undefined ? { placeSoulCore: action.placeSoulCore } : {}),
             ...(action.paidWithSoulCore !== undefined ? { paidWithSoulCore: action.paidWithSoulCore } : {}),

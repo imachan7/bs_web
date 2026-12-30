@@ -8,6 +8,7 @@ import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { battlers, currentLevel, isBurstSetDiscardImmune } from "../../../../shared/rules/level"
+import { pierces, type Pierce } from "../../../../shared/rules/pierce"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
@@ -336,9 +337,9 @@ function discardHandAndTegamotoDownTo(ctx: ActionCtx, action: StandardDiscardAct
 // F49-23（BS49-064-1 Q7828〜Q7830）：from:"handAndTegamoto"＋count:"all"。
 // 対象になった手札/手元をすべて破棄する。手札全体耐性があれば手札は対象外（手元のみ対象）、
 // 個別耐性や置換効果（F49-19）で対象の一部が残れば他は破棄しつつ lastAllTargetedDiscarded は false
-function discardHandAndTegamotoAll(ctx: ActionCtx, action: StandardDiscardAction): void {
-    const { state, owner, opp, srcType, sourceName } = ctx
-    const targetPid = action.forcedTargetPid ?? (action.side === "own" ? owner : opp)
+// kept は残すカードの番号
+export function discardHandAndTegamotoAll(ctx: ActionCtx, targetPid: PlayerId, kept: { hand: number[]; tegamoto: number[]; tegamotoFaceDown: number[] } = { hand: [], tegamoto: [], tegamotoFaceDown: [] }): void {
+    const { state, owner, srcType, sourceName } = ctx
     const target = state.players[targetPid]
     const handTargeted = canDiscardHand(state, targetPid) && !(owner !== targetPid && handImmuneFor(state, targetPid, srcType))
     let targetedCount = handTargeted ? target.hand.length : 0
@@ -346,8 +347,11 @@ function discardHandAndTegamotoAll(ctx: ActionCtx, action: StandardDiscardAction
     if (handTargeted && target.hand.length > 0) {
         const keptHand: string[] = []
         const immuneHand: string[] = []
-        for (const id of target.hand) {
-            if (isHandCardSelfImmune(state, owner, targetPid, id)) {
+        for (const [i, id] of target.hand.entries()) {
+            if (kept.hand.includes(i)) {
+                keptHand.push(id)
+                targetedCount--
+            } else if (isHandCardSelfImmune(state, owner, targetPid, id)) {
                 immuneHand.push(id)
                 keptHand.push(id)
             } else {
@@ -368,8 +372,11 @@ function discardHandAndTegamotoAll(ctx: ActionCtx, action: StandardDiscardAction
     if (!tegamotoAllImmuneFor(state, targetPid, owner)) {
         targetedCount += target.tegamoto.length
         const keptTegamoto: string[] = []
-        for (const id of target.tegamoto) {
-            if (tegamotoImmuneFor(state, targetPid, owner, { kind: "card", cardId: id, faceDown: false })) {
+        for (const [i, id] of target.tegamoto.entries()) {
+            if (kept.tegamoto.includes(i)) {
+                keptTegamoto.push(id)
+                targetedCount--
+            } else if (tegamotoImmuneFor(state, targetPid, owner, { kind: "card", cardId: id, faceDown: false })) {
                 keptTegamoto.push(id)
             } else {
                 tegamotoEntries.push({ cardId: id, faceDown: false })
@@ -377,9 +384,15 @@ function discardHandAndTegamotoAll(ctx: ActionCtx, action: StandardDiscardAction
         }
         target.tegamoto = keptTegamoto
         if (!tegamotoImmuneFor(state, targetPid, owner, { kind: "card", faceDown: true })) {
-            targetedCount += target.tegamotoFaceDown.length
-            for (const id of target.tegamotoFaceDown) tegamotoEntries.push({ cardId: id, faceDown: true })
-            target.tegamotoFaceDown = []
+            const keptFaceDown: string[] = []
+            for (const [i, id] of target.tegamotoFaceDown.entries()) {
+                if (kept.tegamotoFaceDown.includes(i)) keptFaceDown.push(id)
+                else {
+                    targetedCount++
+                    tegamotoEntries.push({ cardId: id, faceDown: true })
+                }
+            }
+            target.tegamotoFaceDown = keptFaceDown
         }
     }
     const tegamotoRes = commitTegamotoDiscardOrExclude(state, targetPid, owner, "trash", tegamotoEntries, sourceName, { srcColors: ctx.srcColors, srcType })
@@ -429,7 +442,7 @@ export function canDiscardBurstOf(state: GameState, pid: PlayerId, discarderPid:
     return true
 }
 
-export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, dest?: "hand", sourceInst?: CardInstance | null): void {
+export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: string, discarderPid: PlayerId, toHand?: { pierce?: Pierce }, sourceInst?: CardInstance | null): void {
     const player = state.players[pid]
     const cardId = player.burst
     if (cardId === null) {
@@ -440,8 +453,8 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     // dest:"hand"（F3。BSC15-007-1「相手のバースト1つを手札に戻す」）：破棄ではなく手札へ戻す。
     // 内容は公開される（ログに名前を出す）。破棄の誘発（ownBurstDiscardedByOpponent 等）は出さない。
     // 相手の効果を受けないバーストは戻せない（Q11483）
-    if (dest === "hand") {
-        if (burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
+    if (toHand !== undefined) {
+        if (!pierces(toHand.pierce, null) && burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
             recordMoved(state, [])
             log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
             return
@@ -776,7 +789,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
         return
     }
     if (action.from === "handAndTegamoto") {
-        if (action.count === "all") discardHandAndTegamotoAll(ctx, action)
+        if (action.count === "all") discardHandAndTegamotoAll(ctx, action.forcedTargetPid ?? (action.side === "own" ? ctx.owner : ctx.opp))
         else discardHandAndTegamotoDownTo(ctx, action)
         return
     }
@@ -788,7 +801,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     const sides = action.side === "both" ? bothSidesPids(state, srcType) : [action.side === "own" ? owner : opp]
     for (const pid of [owner, opp]) {
         if (!sides.includes(pid)) continue
-        if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest, ctx.self)
+        if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest === "hand" ? { ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) } : undefined, ctx.self)
         else if (action.count === "all") discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly, action.faceDownOnly)
         else discardTegamotoCount(ctx, action, pid)
     }

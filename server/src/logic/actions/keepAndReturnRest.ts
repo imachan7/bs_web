@@ -7,6 +7,7 @@ import { emitEvent, flushBounces, isResisted, markBounce, refreshLevelAsOverride
 import { getCard, log, pushResumeFrames, suspend } from "../GameState"
 import { markNexusBounce } from "../returnMoveOrder"
 import { redirectedTargetId, settleTargets } from "../designation"
+import { discardHandAndTegamotoAll } from "./drawDiscard"
 import { askRedirectOrKagemusha, kourinOriginRedirectCandidates } from "../kagemusha"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
@@ -55,10 +56,11 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     const player = state.players[targetPid]
     const attempt = attemptOf(ctx, "bounce", "area")
 
-    const useHand = action.zones.includes("hand")
-    const useTegamoto = action.zones.includes("tegamoto")
-    const useField = action.zones.includes("field")
-    const useGrandwalker = action.zones.includes("grandwalker")
+    const zones: readonly ("hand" | "tegamoto" | "field" | "grandwalker")[] = action.zones
+    const useHand = zones.includes("hand")
+    const useTegamoto = zones.includes("tegamoto")
+    const useField = zones.includes("field")
+    const useGrandwalker = zones.includes("grandwalker")
 
     // Q7048：「自分の手札は相手の効果を受けない」なら手札は指定もできず戻りもしない
     const handImmune = useHand && targetPid !== owner && handImmuneFor(state, targetPid, srcType)
@@ -179,6 +181,11 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                 left--
             }
         }
+    }
+
+    if (action.to === "trash") {
+        discardHandAndTegamotoAll(ctx, targetPid, { hand: keptHandIndices, tegamoto: keptTegamotoIndices, tegamotoFaceDown: keptTegamotoFaceDownIndices })
+        return
     }
 
     // Step 2: フィールドの【煌空蝉】・【影武者】による対象の付け替え（Q7042・Q7049）

@@ -24,6 +24,7 @@ import { countEffectCounter } from "./EffectModules"
 import { currentLevel, getCard, log, opponentOf, suspend } from "./GameState"
 import { exhaustNexus, exhaustSpirit } from "./state/exhaust"
 import { summonExtraExcludePlan } from "./summonCostRules"
+import { summonHandCostCandidates, summonHandCostNeed } from "./summonHandCost"
 
 export interface SummonAttempt {
     pid: PlayerId
@@ -368,6 +369,12 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             noteCoverage(needs, "summonNeedsCost")
             return `${needs.minCost}コスト以上支払わなければ召喚できません`
         }
+    }
+
+    // 手札を払うカードは、どの経路の召喚でも払えなければ召喚できない
+    const handNeed = summonHandCostNeed(card)
+    if (handNeed !== null && summonHandCostCandidates(state, a.pid, card).length < handNeed.count) {
+        return `手札のカードを${handNeed.exclude ? "ゲームから除外し" : "破棄し"}なければ召喚できません`
     }
 
     // 効果による召喚でも「このカードを召喚するとき、〜除外しなければ召喚できない」（CB06-041）の条件を満たす必要がある

@@ -1294,6 +1294,8 @@ export function resolveAction(
         burst === true ||
         (outerEffectSource?.burst === true && self === null && owner === outerEffectSource.pid && srcCardId === outerEffectSource.cardId) ||
         (outerEffectSource === undefined && resumed !== undefined && self === null && owner === resumed.pid && (srcCardId === undefined || srcCardId === resumed.cardId))
+    const alreadyActivated = state.resumeAlreadyActivated === true || (outerEffectSource?.alreadyActivated === true && outerEffectSource.pid === owner && outerEffectSource.cardId === srcCardId)
+    delete state.resumeAlreadyActivated
     const activeBurstTrackId = inBurst ? (burstTrackId ?? outerEffectSource?.burstTrackId) : undefined
     const activeUsedVia =
         usedVia ??
@@ -1426,6 +1428,7 @@ export function resolveAction(
         effectId,
         ...(effectDefId !== undefined ? { effectDefId } : {}),
         ...(inBurst ? { burst: true as const } : {}),
+        ...(alreadyActivated ? { alreadyActivated: true as const } : {}),
         pid: owner,
         ...(srcType !== undefined ? { type: srcType } : {}),
         ...(extraSourceTypes !== undefined ? { extraSourceTypes } : {}),

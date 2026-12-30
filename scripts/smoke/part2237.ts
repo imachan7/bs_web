@@ -12,6 +12,7 @@ import {
     runTurnStart,
     takeLifeAndResolve,
 } from "./helpers"
+import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import { bravesOf, cardNameIs, hasHeavyArmorAgainst } from "../../shared/rules"
 import type { GameState, PlayerId } from "./helpers"
 
@@ -80,7 +81,7 @@ function game(seed: string, interactive = false): GameState {
 
 function put(s: GameState, pid: PlayerId, cardId: string, cores = 1): ReturnType<typeof createInstance> {
     const inst = createInstance(cardId, s.turn, cores)
-    s.players[pid].field.spirits.push(inst)
+    s.players[pid].field[fieldZoneOf(cardId)].push(inst)
     refreshLevelAsOverrides(s)
     return inst
 }
