@@ -12,7 +12,7 @@ const HERCULES = "BS11-X03"
 // fireFieldEventTriggers が selfOverride（イベント対象）を渡すイベント。ここでは self がイベント対象になる
 const EVENTS_WITH_TARGET_SELF = new Set([
     "ownSpiritExhausted", "anySpiritExhausted", "ownSpiritSummoned", "anySpiritAttacked", "anySpiritCombined",
-    "ownSpiritBlocked", "ownSpiritDestroyed", "ownSpiritRefreshed", "anySpiritRefreshed",
+    "ownSpiritBlocked", "ownSpiritUnblocked", "ownSpiritDestroyed", "ownSpiritRefreshed", "anySpiritRefreshed",
     "ownSpiritReturnedToHand", "ownSpiritDealtLife", "ownSpiritDeclaredBlock", "anySpiritDeclaredBlock",
 ])
 
