@@ -245,9 +245,9 @@ console.log("=== 3. 地竜：手札・トラッシュの耐性と、破壊した
     s.players.p1.trashCards = [CHIRYU, ZOUHEI]
     assert(handCardImmuneFor(s, "p1", CHIRYU, "spirit"), "3a: Lv2の神殿の下で、手札の地竜は相手の効果を受けない")
     assert(!handCardImmuneFor(s, "p1", ZOUHEI, "spirit"), "3b: 地竜でない手札は受けない")
-    assert(isTrashCardProtected(CHIRYU, s, "p1", "p2"), "3d: 相手の効果からは、トラッシュの地竜を動かせない")
-    assert(!isTrashCardProtected(ZOUHEI, s, "p1", "p2"), "3e: 地竜でないトラッシュのカードは動かせる")
-    assert(!isTrashCardProtected(CHIRYU, s, "p1", "p1"), "3f: 自分の効果ではトラッシュの地竜を動かせる")
+    assert(isTrashCardProtected(CHIRYU, s, "p1", "p2", null), "3d: 相手の効果からは、トラッシュの地竜を動かせない")
+    assert(!isTrashCardProtected(ZOUHEI, s, "p1", "p2", null), "3e: 地竜でないトラッシュのカードは動かせる")
+    assert(!isTrashCardProtected(CHIRYU, s, "p1", "p1", null), "3f: 自分の効果ではトラッシュの地竜を動かせる")
 }
 {
     // 3g. Lv2：地竜のスピリットが相手のスピリットを破壊したら、任意で1枚ドロー

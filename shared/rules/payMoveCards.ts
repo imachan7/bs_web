@@ -109,7 +109,7 @@ export function moveCardCandidatesShared(
                 (!action.onlyEventCard || id === targetInstanceId) &&
                 (!action.onlySelfCard || id === selfCardId) &&
                 (!action.onlyCardIds || action.onlyCardIds.includes(id)) &&
-                (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner)) &&
+                (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner, selfCardId ?? null)) &&
                 (from !== "trash" || action.dest !== "hand" || !ownCantReturnFromTrashToHand(board, zonePid, id)) &&
                 (from !== "trash" || (action.dest !== "deckTop" && action.dest !== "deckBottom") || !isTrashReturnToDeckBlocked(board, zonePid, id, owner)) &&
                 (from !== "tegamoto" || !tegamotoImmuneFor(board, zonePid, owner, { kind: "card", cardId: id, faceDown: false })) &&

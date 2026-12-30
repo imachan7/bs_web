@@ -409,21 +409,21 @@ export function millDeck(
 // kind:"milledMagicToTegamoto"（BS06混迷する魔法実験場Lv2）：破棄されたマジックカードを
 // トラッシュから手元(tegamoto)へ移し、手札同様に使用できるものとして記録する
 export function collectMilledMagicToTegamoto(state: GameState, pid: PlayerId, milled: string[]): void {
-    const active = effectSources(state, pid).some((source) =>
+    const activeSource = effectSources(state, pid).find((source) =>
         getCard(source.cardId).effects.some(
             (e) =>
                 e.kind === "milledMagicToTegamoto" &&
                 entryActive(state, pid, source, e, currentLevel(source).level),
         ),
     )
-    if (!active || trashFrozen(state)) return
+    if (!activeSource || trashFrozen(state)) return
     const player = state.players[pid]
     const moved: string[] = []
     for (const cardId of milled) {
         if (!isMagicCard(getCard(cardId), "trash", state, pid)) continue
         const idx = player.trashCards.lastIndexOf(cardId)
         if (idx === -1) continue // onMilledFromDeck が先に取り除いたカード
-        if (takeFromTrash(state, pid, idx, { effectOf: pid }) === null) continue
+        if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: activeSource.cardId }) === null) continue
         noteCoverage(effectSources(state, pid).flatMap((s) => getCard(s.cardId).effects).find((e) => e.kind === "milledMagicToTegamoto"), "milledMagicToTegamoto")
         player.tegamoto.push(cardId)
         moved.push(getCard(cardId).name)
@@ -759,7 +759,7 @@ export function resolveMilledFromDeck(
                 noteCoverage(effect, "onMilledFromDeck")
                 if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) {
                     log(state, `${player.name}は手札を増やせないため、${getCard(cardId).name}はトラッシュに残った。`)
-                } else if (takeFromTrash(state, pid, idx, { effectOf: pid }) !== null) {
+                } else if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: cardId }) !== null) {
                     const name = getCard(cardId).name
                     player.hand.push(cardId)
                     log(state, `${player.name}の${name}は、デッキからトラッシュに置かれたため手札に戻った。`)
@@ -767,7 +767,7 @@ export function resolveMilledFromDeck(
                 break
             }
             if (effect.then === "deployThisNexusFree" && placeDenial(cardId, false) !== null) break
-            if (takeFromTrash(state, pid, idx, { effectOf: pid }) === null) break
+            if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: cardId }) === null) break
             noteCoverage(effect, "onMilledFromDeck")
             const name = getCard(cardId).name
             if (effect.then === "deployThisNexusFree") {
@@ -936,7 +936,7 @@ export function stepOfferTrashToHand(
         }
         if (item.placePayFixed !== undefined && mode === "placeNexus") {
             if (!trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)) return
-            if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
+            if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid, sourceCardId: item.cardId }) === null) return
             if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
             resolveAction(state, item.pid, null, {
                 type: "revealApplyOne",
@@ -949,7 +949,7 @@ export function stepOfferTrashToHand(
         }
         if (item.dest === "tegamoto") {
             if (!trashToTegamotoAvailable(state, item.pid, item.cardId)) return
-            if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
+            if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid, sourceCardId: item.cardId }) === null) return
             if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
             resolveAction(state, item.pid, null, {
                 type: "revealApplyOne",
@@ -963,7 +963,7 @@ export function stepOfferTrashToHand(
             return
         }
         if (!trashToHandAvailable(state, item.pid, item.cardId)) return
-        if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
+        if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid, sourceCardId: item.cardId }) === null) return
         if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
         player.hand.push(item.cardId)
         notifyHandGained(state, item.pid, 1, item.pid)

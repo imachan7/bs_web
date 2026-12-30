@@ -501,7 +501,7 @@ function takeKourinCardFromZone(state: GameState, pid: PlayerId, cardId: string,
 
 // F0911-7（CB09-030）：選び終えた追加の煌臨元カードを各領域から取り出し、煌臨元カードIDの配列を返す。
 // フィールドから取り出すカードのコアはリザーブへ（leaveField 等の共通処理）、トラッシュからは takeFromTrash を使う
-function takeExtraOriginCards(state: GameState, pid: PlayerId, picks: KourinExtraOriginPick[]): string[] {
+function takeExtraOriginCards(state: GameState, pid: PlayerId, picks: KourinExtraOriginPick[], sourceCardId: string): string[] {
     const player = state.players[pid]
     const added: string[] = []
     // 同じ領域の index がずれないよう、index を持つ領域は降順で取り出す
@@ -511,7 +511,7 @@ function takeExtraOriginCards(state: GameState, pid: PlayerId, picks: KourinExtr
     let handTaken = 0
     for (const p of zonePicks) {
         if (p.zone === "trash") {
-            const id = takeFromTrash(state, pid, p.index, { effectOf: pid })
+            const id = takeFromTrash(state, pid, p.index, { effectOf: pid, sourceCardId })
             if (id !== null) added.push(id)
         } else if (p.zone === "hand") {
             const id = player.hand.splice(p.index, 1)[0]
@@ -1025,7 +1025,7 @@ function stackKourin(
     const noOwnBurst: true | undefined = payLifeToVoid && checked.effect.altPayLifeToVoid?.noOwnBurst ? true : undefined
     // F0911-7（CB09-030）：下に重ねるカードは支払いより先に抜く。[ソウルコア]だけが載ったスピリットを下に重ねるとき、
     // 先に払うとそのスピリットが消滅して重ねる枚数が足りなくなるため。抜いた時点で[ソウルコア]はリザーブに移り、そこから払う
-    const addedExtraOrigins = extraOriginsPicked && extraOriginsPicked.length > 0 ? takeExtraOriginCards(state, pid, extraOriginsPicked) : []
+    const addedExtraOrigins = extraOriginsPicked && extraOriginsPicked.length > 0 ? takeExtraOriginCards(state, pid, extraOriginsPicked, kourinCardId) : []
     const soulBefore = player.soulCore
     const fromLife = payLifeToVoid || (effectiveSoulMoveTo !== null && soulBefore?.zone === "life")
     const fromInst =

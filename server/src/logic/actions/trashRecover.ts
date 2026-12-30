@@ -94,7 +94,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
         const pickIdx = usableTrash.find((i) => player.trashCards[i] === action.cardId) ?? usableTrash[0]!
         const pickedId = player.trashCards[pickIdx]!
         if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
-        if (takeFromTrash(state, owner, pickIdx, { effectOf: owner }) === null) return
+        if (takeFromTrash(state, owner, pickIdx, { effectOf: owner, sourceCardId: action.cardId }) === null) return
         player.hand.push(pickedId)
         log(state, `${getCard(pickedId).name}はトラッシュから手札に戻った。`)
         notifyHandGained(state, owner, 1)
@@ -133,7 +133,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
         }
         const pickedId = player.trashCards[pickIdx]!
         if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
-        if (takeFromTrash(state, owner, pickIdx, { effectOf: owner }) === null) return
+        if (takeFromTrash(state, owner, pickIdx, { effectOf: owner, sourceCardId: action.cardId }) === null) return
         player.hand.push(pickedId)
         log(state, `${getCard(pickedId).name}はトラッシュから手札に戻った。`)
         notifyHandGained(state, owner, 1)
@@ -163,7 +163,7 @@ const takeLastHandler: ActionHandler<"takeLast"> = (ctx, action) => {
         log(state, `${sourceName}：効果によって手札が増やせないため、${getCard(cardId).name}はトラッシュに残った。`)
         return
     }
-    if (takeFromTrash(state, owner, idx, { effectOf: owner }) === null) return
+    if (takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? ctx.self?.cardId ?? null }) === null) return
     player.hand.push(cardId)
     log(state, `${player.name}は${sourceName}の効果で${getCard(cardId).name}を手札に戻した。`)
     notifyHandGained(state, owner, 1)

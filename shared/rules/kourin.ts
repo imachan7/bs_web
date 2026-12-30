@@ -199,7 +199,7 @@ function kourinExtraOriginCandidatesForSlot(
                     skippedSelf = true
                     continue
                 }
-                if (z === "trash" && isTrashCardProtected(cid, board, pid, pid)) continue
+                if (z === "trash" && isTrashCardProtected(cid, board, pid, pid, excludeCard.cardId)) continue
                 const named =
                     matchesPick(cid, { nameIncludes: slot.nameContains }, undefined, undefined, board, pid) ||
                     (z === "trash" && trashCardNameMatches(cid, slot.nameContains, board))

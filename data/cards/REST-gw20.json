@@ -1,0 +1,246 @@
+[
+  {
+    "cardId": "BS51-XX01",
+    "name": "魔星神ゾディアック・デスペリア",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "光導"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 13000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 18000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 31000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から12枚破棄することで、お互いの創界神ネクサスすべてを破壊する。\nさらに、この ゲームの間、自分のトラッシュにあるカードすべては自分のカード名：「魔星神ゾディアック・デスペリア」以外の一切の効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\n自分のトラッシュにある系統：「光導」を持つスピリットカード4枚をゲームから除外できる。\nそうしたとき、相手のスピリット1体を破壊し、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS51-XX01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "deck",
+            "side": "own",
+            "count": 12
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroyGrandwalker",
+                "side": "any",
+                "keepPerName": 0,
+                "optional": false
+              },
+              {
+                "type": "timedEffect",
+                "duration": "game",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "trashCardsImmuneForPid",
+                      "exceptOwnCardName": "魔星神ゾディアック・デスペリア"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-XX01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "excluded",
+            "count": 4,
+            "pick": {
+              "cardType": "spirit",
+              "family": "光導"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              },
+              {
+                "type": "refresh",
+                "target": "self"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-XX01",
+    "name": "仮面ライダーオーディン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 13,
+    "reduction": [],
+    "family": [
+      "仮面",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 24000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "このカードを召喚するとき、自分のトラッシュにある系統：「仮面」と「戦騎」を持つカード1枚につき、このカードのコストを-1する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体をデッキの上に戻す。\nLv2･Lv3【タイムベント】『このスピリットのアタック時』\n自分のトラッシュにある系統：「仮面」を持つカード11枚を ゲームから除外することで、相手は、相手の創界神ネクサス/フィールド/リザーブ/トラッシュのコアを合計4個になるようにボイドに置く。\nこの効果はお互いの効果では防げない。",
+    "effects": [
+      {
+        "id": "CB10-XX01-e1",
+        "kind": "selfSummonCost",
+        "levels": null,
+        "mode": "perOwnTrashCards",
+        "familyAll": [
+          "仮面",
+          "戦騎"
+        ],
+        "per": -1
+      },
+      {
+        "id": "CB10-XX01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckTop",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB10-XX01-e3",
+        "kind": "triggered",
+        "keyword": "timeVent",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "reduceCoresToTotal",
+          "side": "opponent",
+          "keep": 4,
+          "zones": [
+            "grandwalker",
+            "field",
+            "reserve",
+            "trash"
+          ],
+          "to": "void",
+          "pierce": {
+            "stoppedOnlyBy": []
+          },
+          "cost": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "excluded",
+            "count": 11,
+            "pick": {
+              "family": "仮面"
+            }
+          }
+        }
+      }
+    ]
+  }
+]

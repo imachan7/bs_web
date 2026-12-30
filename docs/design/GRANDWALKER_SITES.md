@@ -947,6 +947,14 @@
 | `gatherPayable` | `if (!self \|\| ![...battlers(p), ...p.field.nexuses].includes(self)) return false` | 発生源・個体を探す | `nexusInstances` |
 | `place` | `else if (self && [...battlers(player), ...player.field.nexuses].includes(self)) {` | 発生源・個体を探す | `nexusInstances` |
 
+### server/src/logic/actions/reduceCoresToTotal.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `total4ZoneCores` | `for (const nx of p.field.nexuses) total += nx.cores` | コア | 足す（zones に "grandwalker" があるとき、grandwalkers を別に数える） |
+| `collectAffectedSlots` | `for (const nx of p.field.nexuses) addInst("nexus", nx)` | コア | 足す（同上） |
+| `reduceCoresToTotalHandler` | `oppPlayer.field.nexuses.map((n) => n.instanceId)` | 個体を探す | 足す（同上） |
+
 ### server/src/logic/actions/removeCores.ts
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |

@@ -572,6 +572,6 @@ export function summonExtraExcludePlan(view: GameView, card: CardData, reservedT
     const reserved = new Set(reservedTrashIndices ?? [])
     const trash = view.players[view.you].trashCards
     const eligible = trash.flatMap((id, i) =>
-        !reserved.has(i) && !isTrashCardProtected(id, view, view.you, view.you) && matchesPick(id, extra.pick, undefined, card.cardId, view, view.you) ? [i] : [])
+        !reserved.has(i) && !isTrashCardProtected(id, view, view.you, view.you, card.cardId) && matchesPick(id, extra.pick, undefined, card.cardId, view, view.you) ? [i] : [])
     return { count: extra.count, eligible }
 }
