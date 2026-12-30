@@ -3650,6 +3650,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
 - `refreshLevelAsOverrides`（fn）
 
+## server/src/logic/state/continuousConditions.ts
+
+- `symbolAddGrantConditionMet`（fn）：kind:"symbolAddGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
+- `symbolFixConditionMet`（fn）：kind:"symbolFix" の condition 判定（BS35 F12）。末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
+- `levelAsConditionMet`（fn）：kind:"levelAs" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して判定を
+
 ## server/src/logic/state/continuousSnapshot.ts
 
 - `LevelAsSnapshot`（型）：Lv 扱い（levelAsContinuous）と色の付与（colorsAsContinuous／
