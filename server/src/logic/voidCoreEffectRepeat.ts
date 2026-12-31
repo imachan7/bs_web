@@ -39,6 +39,7 @@ const NON_EFFECT_INTERNAL_TYPES = new Set<string>([
     "settleDerived",
     "resolveSoulCoreTrashedAfterEffect",
     "resolveOwnSoulCoreToReserve",
+    "voidKaihouPlacedCoresInternal",
     "resumeMagicAfterEffects",
     "resumeMagicEntry",
     "finishMagicUse",
