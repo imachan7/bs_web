@@ -20,6 +20,7 @@ import type { GameAction, GameState, PlayerId } from "../server/src/type"
 import { loadAllCards } from "../data/loadCards"
 import { DECK_SIZE } from "../data/constants"
 import { isTokenCard } from "../shared/cardDb"
+import { isBackFace } from "../shared/rules/cardFace"
 import { countCards } from "./smoke/countCards"
 
 interface CardRow {
@@ -27,8 +28,9 @@ interface CardRow {
     name: string
     type?: string
     banned?: boolean
+    face?: "front" | "back"
 }
-const CARDS = (loadAllCards() as unknown as CardRow[]).filter((c) => !c.banned && !isTokenCard(c.cardId))
+const CARDS = (loadAllCards() as unknown as CardRow[]).filter((c) => !c.banned && !isTokenCard(c.cardId) && !isBackFace(c))
 
 const arg = (name: string, def: number): number => {
     const hit = process.argv.find((a) => a.startsWith(`--${name}=`))

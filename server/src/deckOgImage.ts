@@ -11,6 +11,7 @@ import { decodeDeckString } from "../../public/src/deck/logic/deckLink"
 import { ALL_CARDS } from "./logic/GameState"
 import type { CardData, CardType, Color } from "./type"
 import { CARD_TYPE_LABELS, COLOR_LABELS } from "../../data/constants"
+import { isBackFace } from "../../shared/rules/cardFace"
 
 const BASE_OG_WIDTH = 1200
 const BASE_OG_HEIGHT = 630
@@ -29,7 +30,7 @@ const PAYLOAD_RE = /^[12]\.[A-Za-z0-9_-]+$/
 const MAX_PAYLOAD_LENGTH = 8192
 const MAX_KINDS = 120
 
-const CARD_BY_ID = new Map(ALL_CARDS.map((c) => [c.cardId, c]))
+const CARD_BY_ID = new Map(ALL_CARDS.filter((c) => !isBackFace(c)).map((c) => [c.cardId, c]))
 
 // 種類ごとの列の並びと色帯（#917 モック deck-v3 と同じ）
 const TYPE_ORDER: (CardType | "other")[] = ["spirit", "ultimate", "brave", "magic", "nexus", "other"]
