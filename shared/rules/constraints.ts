@@ -153,6 +153,7 @@ export function activeConstraintsWithSource(
     // constraintGrant：持ち主フィールドの発生源から、ownAll/ownAllNexuses/filter/phaseTurn条件に合致する制約を合成する
     const granted: ConstraintWithSource[] = inst.asSpiritCantCombine === true ? [{ constraint: { type: "cantCombine" }, sourceInstanceId: inst.instanceId }] : []
     const isNexus = board.players[pid].field.nexuses.includes(inst)
+    const isGrandwalker = board.players[pid].field.grandwalkers.includes(inst)
     const sources = effectSources(board, pid)
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
@@ -160,7 +161,14 @@ export function activeConstraintsWithSource(
             if (effect.kind !== "constraintGrant") continue
             if (selfSuppressed && effect.constraint.type !== "allowImajinAttack" && effect.constraint.type !== "noExhaustOnAttack") continue
             if (effect.target === "opponentAll") continue
-            if (effect.target === "ownAllNexuses" ? !isNexus : isNexus) continue
+            if (effect.target === "ownAllNexuses") {
+                if (!isNexus) continue
+            } else if (effect.target === "ownAllGrandwalkers") {
+                if (!isGrandwalker) continue
+            } else {
+                if (isNexus) continue
+                if (isGrandwalker && !isTenshin(inst)) continue
+            }
             if (effect.lentOnly && !isVirtualSource(source)) continue
             // 【合体時】は entryActive が見る（BS30-X08-4 の付与も通す）
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue

@@ -1,5 +1,5 @@
 // 創界神ネクサスのアクション：【神技】の支払い、《神託》の誘発の種類、コアを置く／取る部品（GRANDWALKER_PARTS.md §2.1・§2.2）
-import type { Color, EffectCounter, Oracle, TargetFilter } from "../type"
+import type { Color, EffectCounter, FamilyFilter, Oracle, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { Runtime } from "./effectAction"
 
@@ -116,14 +116,18 @@ export type GrandwalkerAction =
                 keptIds?: Runtime<string[]>
             }
           | {
-                // 形②：候補から使った側が count 個を選んで破壊する（BS50-XX02【神技：3】の【転神】中の相手の創界神ネクサス1つ）
+                // 形②：候補から使った側が count 個を選んで破壊する（BS50-XX02【神技：3】の【転神】中1つ／F5558-5：SD56-RV004・SD57-RV001 の系統除外つき1〜2つ）
                 type: "destroyGrandwalker"
                 side: "opponent" | "own" | "any"
-                count: 1
-                filter: { tenshinOnly?: true } // 候補の絞り込み（【転神】している創界神ネクサスだけ）
+                count: number
+                filter:
+                    | { tenshinOnly: true; familyExclude?: never } // 【転神】している創界神ネクサスだけ
+                    | { familyExclude: FamilyFilter; tenshinOnly?: never } // 指定系統を持たない創界神ネクサスだけ
                 keepPerName?: never
                 optional?: never
                 keptIds?: never
+                // 再入用（内部専用）：複数選ぶときの選択済み個体 id
+                pickedIds?: Runtime<string[]>
             }
       )
     | {

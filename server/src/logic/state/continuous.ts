@@ -135,6 +135,7 @@ function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
             delete inst.battleBpAs
             delete inst.timedBpSet
             delete inst.colorless
+            delete inst.colorlessColorOnly
             inst.immuneToOpponentThisTurn = false
             delete inst.immuneToAllThisTurn
             delete inst.immuneAgainstThisTurn
@@ -194,7 +195,10 @@ function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
                 if (c.type === "vanillaAs") inst.timedVanillaAs = true
                 if (c.type === "countsAsKourin") inst.timedCountsAsKourin = true
                 if (c.type === "attackStepEffectsDisabled") (inst.timedAttackStepEffectsDisabled ??= []).push(c.turn)
-                if (c.type === "colorless") inst.colorless = true
+                if (c.type === "colorless") {
+                    if (c.keepSymbolColor === true) inst.colorlessColorOnly = true
+                    else inst.colorless = true
+                }
                 if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
                 if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo
                 else if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount

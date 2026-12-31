@@ -1268,7 +1268,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（triggered と同型。【連鎖】を含む継続効果＝Q774）
           whileCombined?: WhileCombined
           whileKourin?: true
-          target: "ownAll" | "opponentAll" | "ownAllNexuses" // opponentAll＝発生源の持ち主から見て相手のスピリットすべて（BS21_PLAN §3 の N9）。ownAllNexuses＝自分のネクサスすべて（BS36-XX02）
+          target: "ownAll" | "opponentAll" | "ownAllNexuses" | "ownAllGrandwalkers" // opponentAll＝発生源の持ち主から見て相手のスピリットすべて（BS21_PLAN §3 の N9）。ownAllNexuses＝自分の通常ネクサスすべて（BS36-XX02）。ownAllGrandwalkers＝自分の創界神ネクサスすべて（F5558-6・SD56-RV005）
           condition?: AuraCondition
           filter?: ResolvedTargetFilter // 付与先の絞り込み。発生源は selfInstanceId として渡す
           // filter に移していない唯一の残り。ラベル系キーワード（【激突】）は matchesTarget だと見方が変わる（要判断。BS07-X25）

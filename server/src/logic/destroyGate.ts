@@ -169,24 +169,29 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
         return "破壊耐性"
     }
     if (getCard(q.target.cardId).type !== "nexus") return null
+    if (
+        q.cause === "effect" &&
+        q.actorPid !== undefined &&
+        boardResistanceAgainst(state, q.ownerPid, q.target, {
+            op: "destroy",
+            scope: "area",
+            actorPid: q.actorPid,
+            ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),
+            ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+            ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}),
+            ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+            ...(srcInstId !== undefined ? { sourceInstanceId: srcInstId } : {}),
+            ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+            ...(q.pierce !== undefined ? { pierce: q.pierce } : {}),
+        }) !== null
+    ) {
+        return "効果を受けない状態"
+    }
     if (nexusKindRules(q.target.cardId).takesNexusEffects) {
         if (hasGlobalConstraint(state, "nexusIndestructible")) return "破壊耐性"
         if (
             q.cause === "effect" &&
-            (hasNexusEffectImmunity(state, q.actorPid, q.sourceType, q.extraSourceTypes ?? state.currentEffectSource?.extraSourceTypes, q.extraSourceTypes !== undefined ? undefined : state.currentEffectSource?.burst) ||
-                (q.actorPid !== undefined &&
-                    boardResistanceAgainst(state, q.ownerPid, q.target, {
-                        op: "destroy",
-                        scope: "area",
-                        actorPid: q.actorPid,
-                        ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),
-                        ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
-                        ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}),
-                        ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
-                        ...(srcInstId !== undefined ? { sourceInstanceId: srcInstId } : {}),
-                        ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
-                        ...(q.pierce !== undefined ? { pierce: q.pierce } : {}),
-                    }) !== null))
+            hasNexusEffectImmunity(state, q.actorPid, q.sourceType, q.extraSourceTypes ?? state.currentEffectSource?.extraSourceTypes, q.extraSourceTypes !== undefined ? undefined : state.currentEffectSource?.burst)
         ) {
             return "効果を受けない状態"
         }
