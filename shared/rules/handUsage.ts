@@ -70,7 +70,8 @@ import {
     zoneSpiritEffectsDisabled,
 } from "../rules"
 import { braveCombineCandidates, canBattleSwapSummon } from "../summon"
-import { flashSummonCostAs, flashSummonEntryIsFlashEffect, flashSummonFixedCost, flashSummonOwnCost, grandwalkerPayCoresAvailable, isFlashFreeSummon, reserveOrGrandwalkerEffect } from "./flashSummon"
+import { normalTrashOf } from "./coreGate"
+import { activeSummonTrashCoreToFieldGrant, flashSummonCostAs, flashSummonEntryIsFlashEffect, flashSummonFixedCost, flashSummonOwnCost, grandwalkerPayCoresAvailable, isFlashFreeSummon, reserveOrGrandwalkerEffect, trashCoreToFieldCapacity } from "./flashSummon"
 import { setBurstDenial } from "./setBurst"
 import { summonCostAllOptions } from "./summonCostAll"
 
@@ -176,7 +177,7 @@ export function handUseDenialKey(zone: "hand" | "tegamoto" | "tegamotoFaceDown" 
     if (op.kind === "handAbility") return `${zone}:${index}:handAbility:${op.effectId}`
     const modePart =
         op.mode.kind === "flashSummon"
-            ? `flashSummon:${op.mode.effectId}${op.mode.grandwalkerPaySourceId !== undefined ? `:gw:${op.mode.grandwalkerPaySourceId}` : ""}`
+            ? `flashSummon:${op.mode.effectId}${op.mode.grandwalkerPaySourceId !== undefined ? `:gw:${op.mode.grandwalkerPaySourceId}` : ""}${op.mode.trashCoreToFieldPay === true ? ":trashField" : ""}`
             : op.mode.kind
     return `${zone}:${index}:summon:${modePart}${op.optionalCost !== undefined ? `:opt:${op.optionalCost}` : ""}${op.payAllCost !== undefined ? `:all:${op.payAllCost}` : ""}`
 }
@@ -261,6 +262,8 @@ function buildSummonOption(
     const isSoulSoku = mode.kind === "soulSoku"
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
     const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
+    const isTrashCoreToField = mode.kind === "flashSummon" && mode.trashCoreToFieldPay === true
+    const isNormalWithSoulCore = !isTrashCoreToField && modeDef?.payment === "normalWithSoulCore"
     const soulSokuSurcharge = isSoulSoku || isSoulCoreToTrash ? summonSurcharge(board, pid, m, false, [], undefined) : 0
     const shinsokuAliasIds = isSoulSoku ? sokuPayableInstanceIds(board, pid, "shinsokuName") : null
     const soulOnAlias = isSoulSoku && player.soulCore?.zone === "instance" && shinsokuAliasIds!.has(player.soulCore.instanceId)
@@ -327,6 +330,18 @@ function buildSummonOption(
             ? Math.min(minCostWithMill, payAssistCandidates(board, pid, { cardId, flash: mode.kind === "soku" }).reduce((s, c) => s + c.discount, 0))
             : 0
     const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + Math.max(nexusMillMax, nexusReserveOneCoreMax) + assistMax)
+    // F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置いて召喚コスト全額を支払う方式
+    const trashGrant = isTrashCoreToField ? activeSummonTrashCoreToFieldGrant(board, pid, cardId) : undefined
+    const trashSurcharge = isTrashCoreToField ? summonSurcharge(board, pid, m, false, [], undefined) : 0
+    const trashSummonCostPart = isTrashCoreToField ? Math.max(0, minCostWithMill - trashSurcharge) : 0
+    const trashPayReady =
+        isTrashCoreToField &&
+        trashGrant !== undefined &&
+        (trashSummonCostPart <= 0 ||
+            (normalTrashOf(player) >= trashSummonCostPart && trashCoreToFieldCapacity(board, pid, trashGrant.to) >= trashSummonCostPart))
+    // 【絶対音速】（F5253-22・Q8263）：召喚コストの支払いに[ソウルコア]を含めることが必須（リザーブか自分のフィールドから。コスト0では含められない）
+    const soulOnField = player.soulCore?.zone === "instance"
+    const normalSoulCostOk = minCostWithMill >= 1
     // リザーブ固定（#1756）は通常コアだけで足りるときだけ使える（[ソウルコア]は通常召喚側で選ぶ）
     const usable =
         denial === null &&
@@ -334,9 +349,13 @@ function buildSummonOption(
             ? reserve - (soulInReserve ? 1 : 0) >= need
             : mode.kind === "resshinsoku" ||
               extras.altReady ||
-              (isSoulSoku || isSoulCoreToTrash
-                  ? soulInReserve && reserve - 1 >= soulSokuSurcharge + minLvCores
-                  : reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction))
+              (isTrashCoreToField
+                  ? trashPayReady && reserve >= trashSurcharge + minLvCores
+                  : isSoulSoku || isSoulCoreToTrash
+                    ? soulInReserve && reserve - 1 >= soulSokuSurcharge + minLvCores
+                    : isNormalWithSoulCore
+                      ? soulInReserve && normalSoulCostOk && reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction
+                      : reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction))
     // 【音速】（#2525）：召喚コスト分はリザーブ＋創界神ネクサスのコアで賄えなければならない（フィールドのコアでは払えない Q1026）
     const onsokuEntry = modeDef?.payment === "reserveOrGrandwalker" ? reserveOrGrandwalkerEffect(board, pid, cardId, zone) : undefined
     const onsokuPayable =
@@ -348,13 +367,17 @@ function buildSummonOption(
         denial === null &&
         !usable &&
         onsokuPayable &&
-        (isSoulSoku
-            ? soulSokuReady &&
-              reserve + soulSokuAliasCores - 1 >= minLvCores &&
-              reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
-            : isSoulCoreToTrash
-              ? soulCoreToTrashReady && reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
-              : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction)
+        (isTrashCoreToField
+            ? trashPayReady && reserve + fieldCores >= trashSurcharge + minLvCores
+            : isSoulSoku
+              ? soulSokuReady &&
+                reserve + soulSokuAliasCores - 1 >= minLvCores &&
+                reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
+              : isSoulCoreToTrash
+                ? soulCoreToTrashReady && reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
+                : isNormalWithSoulCore
+                  ? (soulInReserve || soulOnField) && normalSoulCostOk && reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction
+                  : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction)
 
     return {
         kind: "summon",

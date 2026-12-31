@@ -2,7 +2,7 @@
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { Color, GameAction, GameState, PaySource, PlayerId } from "../type"
 import type { EffectAttempt } from "../../../shared/rules"
-import { flashSummonPayableInstanceIds, grandwalkerPayTotal, onsokuFieldCoreCap, payAssistCandidates, reserveOrGrandwalkerEffect } from "../../../shared/rules"
+import { flashSummonPayableInstanceIds, grandwalkerPayTotal, normalWithSoulCoreEffect, onsokuFieldCoreCap, payAssistCandidates, reserveOrGrandwalkerEffect, trashCoreToFieldPayTotal } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, summonSurcharge } from "../../../shared/cost"
 import { battlers, instColors } from "../../../shared/rules/level"
@@ -221,12 +221,14 @@ export function prepareSummonPreludeBeforeMove(
     const isSoulSoku = mode.kind === "soulSoku"
     const flashZone = resumeAction?.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : resumeAction?.fromTegamoto === true ? "tegamoto" : "hand"
     const payableFieldIds = mode.kind === "normal" ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
+    const isTrashCoreToField = mode.kind === "flashSummon" && mode.trashCoreToFieldPay === true
     // 【音速】（#2525）の選び直しでは、フィールドのコアは置くコアと余分コストまで使える（Q1026・Q1028。#2538）。
     // 召喚コストには回せないので、リザーブ限定ではなく上限（onsokuFieldCoreCap）を渡す。創界神分は下で引く
-    const isOnsoku = mode.kind === "flashSummon" && reserveOrGrandwalkerEffect(state, pid, cardId, flashZone)?.id === mode.effectId
-    const reserveOnly = !isOnsoku && payableFieldIds !== null && payableFieldIds.size === 0
+    const isOnsoku = mode.kind === "flashSummon" && !isTrashCoreToField && reserveOrGrandwalkerEffect(state, pid, cardId, flashZone)?.id === mode.effectId
+    const isNormalWithSoulCore = mode.kind === "flashSummon" && !isTrashCoreToField && normalWithSoulCoreEffect(state, pid, cardId, flashZone)?.id === mode.effectId
+    const reserveOnly = !isOnsoku && !isTrashCoreToField && payableFieldIds !== null && payableFieldIds.size === 0
     const fieldCapSurcharge = isOnsoku ? summonSurcharge(state, pid, card, false, [], undefined) : undefined
-    const requireSoulForCost = isSoulSoku || (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true))
+    const requireSoulForCost = isSoulSoku || isNormalWithSoulCore || (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true))
 
     let newCost: number
     if (isSoulSoku) {
@@ -255,7 +257,7 @@ export function prepareSummonPreludeBeforeMove(
                         ...(resumeAction?.millDeckCount !== undefined && resumeAction.millDeckCount > 0 ? { millDeckCount: resumeAction.millDeckCount } : {}),
                         preventedKeys,
                     })
-        const baseCost = Math.max(0, rawCost - shinsokuDiscount - grandwalkerPayTotal(resumeAction?.grandwalkerPay))
+        const baseCost = Math.max(0, rawCost - shinsokuDiscount - grandwalkerPayTotal(resumeAction?.grandwalkerPay) - trashCoreToFieldPayTotal(resumeAction?.trashCoreToFieldPay))
         newCost = sokuFree && baseCost > 0 ? 0 : baseCost
     }
 

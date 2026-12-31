@@ -1,0 +1,321 @@
+[
+  {
+    "cardId": "BS52-023",
+    "name": "音獣の指揮者コングダクター",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "天渡",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "effect": "Lv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\n【音速】/【絶対音速】を持つ自分のスピリット3体までを手札に戻し、【絶対音速】を持つスピリットを戻したとき、自分のトラッシュにある[ソウルコア]をリザーブに置く。\nこの効果はターンに1回しか使えない。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残ることができる。",
+    "rarity": "M",
+    "limited": false,
+    "effects": [
+      {
+        "id": "BS52-023-e1",
+        "kind": "activated",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "side": "own",
+              "count": 3,
+              "upTo": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "keyword": [
+                  "onsoku",
+                  "zettaiOnsoku"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "keyword": "zettaiOnsoku"
+                }
+              },
+              "then": {
+                "type": "moveSoulCore",
+                "from": "trash",
+                "to": "reserve"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-023-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-X03",
+    "name": "絶対音獣ヌビアラ・ヴァティス",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "天渡",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "effect": "フラッシュ【絶対音速】『お互いのアタックステップ』\n手札にあるこのカードは、召喚コストの支払いに[ソウルコア]を含むことで召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリット2体を重疲労させる。\nバトル終了時、相手のライフのコア1個をリザーブに置く。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)",
+    "rarity": "X",
+    "limited": false,
+    "effects": [
+      {
+        "id": "BS52-X03-e1",
+        "kind": "flashSummonFromHand",
+        "keyword": "zettaiOnsoku",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "flashEffect": true,
+        "payment": "normalWithSoulCore"
+      },
+      {
+        "id": "BS52-X03-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "heavyExhaust",
+              "pierce": null,
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "atBattleEnd",
+              "action": {
+                "type": "lifeCrush",
+                "count": 1,
+                "dest": "reserve"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-X03-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "heavyExhaust",
+              "pierce": null,
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "atBattleEnd",
+              "action": {
+                "type": "lifeCrush",
+                "count": 1,
+                "dest": "reserve"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-029",
+    "name": "八分音獣ノーツカンゴール",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n自分が【音速】/【絶対音速】を持つカードを召喚するとき、召喚コストを、自分のトラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置くことでも支払うことができる。\nLv2『お互いのアタックステップ』\n自分のスピリットが召喚されたとき、相手のスピリット1体を疲労させる。",
+    "rarity": "R",
+    "limited": false,
+    "effects": [
+      {
+        "id": "BS53-029-e1",
+        "kind": "summonTrashCoreToFieldGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "keywords": [
+          "onsoku",
+          "zettaiOnsoku"
+        ],
+        "to": [
+          "spirit",
+          "grandwalker"
+        ]
+      },
+      {
+        "id": "BS53-029-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
