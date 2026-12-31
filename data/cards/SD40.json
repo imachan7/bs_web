@@ -387,6 +387,7 @@
       {
         "id": "SD40-004-e2",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "from": "tegamoto",
         "levels": null,
         "phaseTurn": {

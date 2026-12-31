@@ -111,6 +111,7 @@
       {
         "id": "BS45-058-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "levels": null,
         "payment": "normal",
         "from": "tegamoto",

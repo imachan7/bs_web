@@ -674,6 +674,7 @@ export type EffectDefCost =
     | {
           id: string
           kind: "flashSummonFromTrash" // トラッシュにあるこのカード自身を、phaseTurn のフラッシュタイミングで召喚コストを支払って召喚できる（N1。BSC20-006-1）。道そのものは GameAction "summonFromTrash"（logic/trashSummon.ts）を共用する
+          flashEffect: boolean // 見出しに「フラッシュ」があるか（flashSummonFromHand.flashEffect と同じ。CB10-067 は見出し無しで false）
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           ownBattler?: ResolvedTargetFilter // 指定時は、自分のバトルしているスピリット（アタック/ブロック両方）がこの絞り込みに合う間だけ有効（F1012-20）
@@ -682,6 +683,7 @@ export type EffectDefCost =
     | {
           id: string
           kind: "flashSummonFromTrash" // 支払いと上に置くコアはリザーブからだけ（CB04-034-1）
+          flashEffect: boolean // 見出しに「フラッシュ」があるか（flashSummonFromHand.flashEffect と同じ。CB10-067 は見出し無しで false）
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           ownBattler?: ResolvedTargetFilter
@@ -690,6 +692,7 @@ export type EffectDefCost =
     | {
           id: string
           kind: "flashSummonFromTrash" // 通常の召喚コスト支払い（[ソウルコア]必須でもリザーブのみでもない。Q21061・F1012-20・CB10-067-1）
+          flashEffect: boolean // 見出しに「フラッシュ」があるか（flashSummonFromHand.flashEffect と同じ。CB10-067 は見出し無しで false）
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           ownBattler?: ResolvedTargetFilter

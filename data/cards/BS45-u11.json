@@ -326,6 +326,7 @@
       {
         "id": "BS45-031-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "levels": null,
         "costAs": 4,
         "payment": "normal",

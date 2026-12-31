@@ -26,6 +26,7 @@ import { instanceSymbolCount } from "../../shared/rules/symbols"
 import { hasGlobalConstraint, hasHeavyArmorAgainst, instHasColor, timedAllFlashLocked } from "../../shared/rules"
 import { cardFamilies } from "../../shared/rules/keywordState"
 import { payAssistCandidates } from "../../shared/rules/activation"
+import { handUsageOptions } from "../../shared/rules/handUsage"
 import { moveSoulCore } from "../../server/src/logic/soulCore"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
@@ -1168,12 +1169,70 @@ console.log("=== BS53-X04 戻らない／手札耐性＋フラッシュ無償召
     drain(s7)
     if (s7.priorityPlayer !== "p1") act(s7, s7.priorityPlayer, { type: "pass" })
     assert(timedAllFlashLocked(s7, "p1"), "Q8430前提: フラッシュ効果を使えない状態")
+    const x04Option = handUsageOptions(s7, "p1", 0).find((o) => o.kind === "summon" && o.action.mode?.kind === "flashSummon" && o.action.mode.effectId === "BS53-X04-e2b")
+    assert(x04Option !== undefined && x04Option.denial === null && (x04Option.usable || x04Option.usableField), "Q8430: 画面の一覧でも召喚できる")
     const err7 = handleAction(s7, "p1", { type: "summon", handIndex: 0, mode: { kind: "flashSummon", effectId: "BS53-X04-e2b" } })
     assert(err7 === null, `Q8430: フラッシュ効果を使えない下でも召喚できる（${err7 ?? ""}）`)
     drain(s7)
     assert(fieldHas(s7, "p1", "BS53-X04"), "Q8430: 場に出る")
     takeLifeAndResolve(s7, "p1")
     drain(s7)
+    // Q8430 の裏側：見出しに「フラッシュ」があるフラッシュ召喚は「フラッシュ効果を使えない」で止まる
+    // （【音速】BS52-020 と見出しだけの BS51-074。サーバー判定と画面の一覧の両方）
+    for (const [cardId, effectId, setup] of [
+        ["BS52-020", "BS52-020-e2", (_s: GameState) => {}],
+        ["BS51-074", "BS51-074-e1", (s: GameState) => { putOnField(s, "p2", GREEN_OPENER, 1) }],
+    ] as [string, string, (s: GameState) => void][]) {
+        const open = game(`flash-effect-open-${cardId}`, true)
+        open.players.p1.hand = [cardId]
+        setup(open)
+        const openAttacker = putOnField(open, "p2", VANILLA, 1)
+        attackDeclare(open, "p2", openAttacker)
+        if (open.priorityPlayer !== "p1") act(open, open.priorityPlayer, { type: "pass" })
+        const openErr = handleAction(open, "p1", { type: "summon", handIndex: 0, mode: { kind: "flashSummon", effectId } })
+        assert(openErr === null, `${cardId}前提: 封じられていなければフラッシュ召喚できる（${openErr ?? ""}）`)
+        drain(open)
+        const locked = game(`flash-effect-locked-${cardId}`, true)
+        locked.players.p1.hand = [cardId]
+        setup(locked)
+        const lockedAttacker = putOnField(locked, "p2", VANILLA, 1)
+        attackDeclare(locked, "p2", lockedAttacker)
+        resolveAction(locked, "p2", lockedAttacker, { type: "timedEffect", duration: "battle", side: "opponent", content: [{ type: "battleLock", lock: "allFlash" }] })
+        drain(locked)
+        if (locked.priorityPlayer !== "p1") act(locked, locked.priorityPlayer, { type: "pass" })
+        assert(timedAllFlashLocked(locked, "p1"), `${cardId}前提: フラッシュ効果を使えない状態`)
+        const lockedOption = handUsageOptions(locked, "p1", 0).find((o) => o.kind === "summon" && o.action.mode?.kind === "flashSummon" && o.action.mode.effectId === effectId)
+        assert(lockedOption !== undefined && lockedOption.denial !== null && !lockedOption.usable && !lockedOption.usableField, `${cardId}: 画面の一覧でも召喚できない`)
+        const lockedErr = handleAction(locked, "p1", { type: "summon", handIndex: 0, mode: { kind: "flashSummon", effectId } })
+        assert(lockedErr !== null, `${cardId}: フラッシュ効果を使えない下では召喚できない`)
+        assert(locked.players.p1.hand.includes(cardId), `${cardId}: 手札に残る`)
+    }
+    // 同型：トラッシュのフラッシュ召喚も見出しで分かれる（CB10-067 は見出し無しで止まらない／BSC20-006 は見出しありで止まる）
+    const trashOpen = game("flash-trash-cb10-067", true)
+    const ghost = putOnField(trashOpen, "p1", "SD42-CP01", 1)
+    const trashOpp = putOnField(trashOpen, "p2", VANILLA, 1)
+    trashOpen.players.p1.trashCards = ["CB10-067"]
+    attackDeclare(trashOpen, "p1", ghost)
+    resolveAction(trashOpen, "p2", trashOpp, { type: "timedEffect", duration: "battle", side: "opponent", content: [{ type: "battleLock", lock: "allFlash" }] })
+    drain(trashOpen)
+    if (trashOpen.priorityPlayer !== "p1") act(trashOpen, trashOpen.priorityPlayer, { type: "pass" })
+    assert(timedAllFlashLocked(trashOpen, "p1"), "CB10-067前提: フラッシュ効果を使えない状態")
+    const trashErr = handleAction(trashOpen, "p1", { type: "summonFromTrash", trashIndex: 0 })
+    assert(trashErr === null, `CB10-067: 見出しが無いのでフラッシュ効果を使えない下でも召喚できる（${trashErr ?? ""}）`)
+    drain(trashOpen)
+    assert(fieldHas(trashOpen, "p1", "CB10-067"), "CB10-067: 場に出る")
+    const trashLocked = game("flash-trash-bsc20-006", true)
+    const trashAttacker = putOnField(trashLocked, "p1", VANILLA, 1)
+    const trashOpp2 = putOnField(trashLocked, "p2", VANILLA, 1)
+    trashLocked.players.p1.trashCards = ["BSC20-006"]
+    attackDeclare(trashLocked, "p1", trashAttacker)
+    resolveAction(trashLocked, "p2", trashOpp2, { type: "timedEffect", duration: "battle", side: "opponent", content: [{ type: "battleLock", lock: "allFlash" }] })
+    drain(trashLocked)
+    if (trashLocked.priorityPlayer !== "p1") act(trashLocked, trashLocked.priorityPlayer, { type: "pass" })
+    assert(timedAllFlashLocked(trashLocked, "p1"), "BSC20-006前提: フラッシュ効果を使えない状態")
+    const trashLockedErr = handleAction(trashLocked, "p1", { type: "summonFromTrash", trashIndex: 0 })
+    assert(trashLockedErr !== null, "BSC20-006: 見出しがあるのでフラッシュ効果を使えない下では召喚できない")
+    assert(trashLocked.players.p1.trashCards.includes("BSC20-006"), "BSC20-006: トラッシュに残る")
     // Q8431: 「相手のスピリットすべては効果を発揮できない」の下では耐性が発揮しない
     const s8 = game("x04-qa8431", true)
     s8.players.p1.trashCards = ["BS53-036", "BS53-036", "BS53-037"]

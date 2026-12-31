@@ -45,6 +45,14 @@ export function isShinsokuNamedFlashSummon(cardId: string): boolean {
     return /フラッシュ\s*[【《][^】》]*神速[^】》]*[】》]/.test(card(cardId).effect)
 }
 
+// flashSummonFromHand のエントリがフラッシュ効果か（見出しに「フラッシュ」があるか）。
+// サーバー判定（RuleValidator）と画面の一覧（handUsage）が同じ欄を読む。種類では決めない
+// （BS53-X04 は見出しが無く「フラッシュタイミングで」だけなので、フラッシュ効果ではない。Q8430）
+export function flashSummonEntryIsFlashEffect(cardId: string, effectId: string): boolean {
+    const entry = card(cardId).effects.find((e) => e.kind === "flashSummonFromHand" && e.id === effectId)
+    return entry?.kind === "flashSummonFromHand" ? entry.flashEffect : true
+}
+
 // 効果名に「神速」を含む効果（【神速】【ソウル神速】【烈神速】【雷神速】《神速封印》）を持つか（Q26205。効果文の本文中の言及は含めない）
 export function hasShinsokuNamedEffect(cardId: string): boolean {
     return card(cardId).effects.some(

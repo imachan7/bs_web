@@ -1529,8 +1529,8 @@ export function timedAllFlashLocked(board: Board, pid: PlayerId): boolean {
 }
 
 // 期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか。
-// ignoreAllFlash＝「フラッシュ効果を使えない」（allFlash）だけを除く。手札からのフラッシュ召喚は
-// フラッシュ効果ではないので allFlash では止まらない（BS53-X04 Q8430）。「フラッシュで手札の
+// ignoreAllFlash＝「フラッシュ効果を使えない」（allFlash）だけを除く。見出しの無いフラッシュ召喚
+// （flashEffect:false。BS53-X04 Q8430）はフラッシュ効果ではないので allFlash では止まらない。「フラッシュで手札の
 // カードを使えない」（flash）は従来どおり止める
 export function timedFlashLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string, ignoreAllFlash = false): boolean {
     if (!ignoreAllFlash && timedAllFlashLocked(board, pid)) return true

@@ -199,6 +199,7 @@
       {
         "id": "BS49-X02-e2",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "from": "handOrTegamotoFaceDown",
         "levels": null,
         "phaseTurn": {

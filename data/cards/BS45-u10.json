@@ -918,6 +918,7 @@
       {
         "id": "BS45-10thX02-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "levels": null,
         "payment": "normal"
       },

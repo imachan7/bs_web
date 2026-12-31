@@ -1335,6 +1335,7 @@
       {
         "id": "BS53-023-e2",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "keyword": "onsoku",
         "levels": null,
         "phaseTurn": {
@@ -3614,6 +3615,7 @@
       {
         "id": "BS53-X04-e2b",
         "kind": "flashSummonFromHand",
+        "flashEffect": false,
         "levels": null,
         "payment": "free",
         "phaseTurn": {

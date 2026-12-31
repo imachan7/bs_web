@@ -11213,6 +11213,7 @@
       {
         "id": "BS42-RV012-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "levels": null,
         "phaseTurn": {
           "phase": "attack",

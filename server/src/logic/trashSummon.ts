@@ -148,7 +148,8 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
         if (timing) return timing
         return "このカードはトラッシュから召喚できません"
     }
-    const flashDenial = permit.kind === "trashSummonGrant" ? null : flashUseDenial(state, pid)
+    // 「フラッシュ効果を使えない」で止まるかはエントリの flashEffect で決まる（見出しの無い CB10-067 は止まらない）
+    const flashDenial = permit.kind === "trashSummonGrant" ? null : flashUseDenial(state, pid, undefined, !permit.effect.flashEffect)
     if (flashDenial) return flashDenial
     const isFree = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free"
     const isNormalPay = permit.kind === "flashSummonFromHand" && permit.effect.payment === "normal"

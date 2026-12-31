@@ -1625,6 +1625,7 @@
       {
         "id": "CB01-021-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "from": "hand",
         "levels": null,
         "phaseTurn": {
