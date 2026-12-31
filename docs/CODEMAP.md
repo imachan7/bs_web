@@ -459,7 +459,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedBattleContents`（fn）：このバトルの解決方法（比べるもの・勝敗の逆転）
 - `battleLockedByConstraint`（fn）：globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 - `timedAllFlashLocked`（fn）：プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
-- `timedFlashLocked`（fn）：期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
+- `timedFlashLocked`（fn）：期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか。
 - `magicUseBanKind`（fn）：このマジックが使用禁止なら、その理由の軸（色かコストか）。色とコストの両方に掛かるときは色を返す
 - `magicColorBanned`（fn）：期間つき効果で、このマジックの色・コストが使用禁止か（cantUseMagicForPid。手札・手元・トラッシュなど使用元は問わない）
 - `timedMagicLocked`（fn）：期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない。
@@ -1259,6 +1259,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fchangeCostAs`（fn）
 - `SummonCandidateContext`（型）
 - `summonFromHandFreeCandidateMatches`（fn）
+- `effectSummonPayable`（fn）：効果召喚の支払い（固定額1等）＋維持コア＋通行料を、リザーブとフィールドのコアで払えるか。
 - `summonZones`（fn）
 - `summonZoneCards`（fn）
 - `noFreeSummonForPidDenial`（fn）：F30-2（BSC30-002-1）：期間つきの「コストを支払わずに召喚できない」（noFreeSummonForPid）の判定。
@@ -1894,6 +1895,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `BudgetPick`（型）
 - `pickWithinBudget`（fn）：選び終えたら選んだ id、選択待ちで止めたら null を返す
+
+## server/src/logic/actions/chooseActionMode.ts
+
+- `modeHasDestroyTarget`（fn）：モードの先頭が相手への destroy のとき、破壊できる対象が1つでもあるか。destroy 以外は判定せず true（＝従来どおり先頭）
+- `modeNeedsEventTarget`（fn）：モードの中にイベント対象を名指しするアクション（eventTargetOnly）があるか。
 
 ## server/src/logic/actions/chooseOneCost.ts
 

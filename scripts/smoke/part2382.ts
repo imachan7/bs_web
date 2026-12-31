@@ -1154,7 +1154,7 @@ console.log("=== BS53-X04 戻らない／手札耐性＋フラッシュ無償召
     const host6 = putOnField(s6, "p1", VANILLA, 1)
     host6.kourinOrigins = ["BS53-X04"]
     const opp6 = putOnField(s6, "p2", VANILLA, 1)
-    resolveAction(s6, "p2", opp6, { type: "return", to: "hand", count: 1, filter: { name: "ロクケラトプス" } })
+    resolveAction(s6, "p2", opp6, { type: "return", to: "hand", count: 1, filter: { nameContains: "ロクケラトプス" } })
     drain(s6)
     assert(s6.players.p1.hand.includes(VANILLA), "Q8429: 煌臨したスピリットは手札に戻る")
     assert(!s6.players.p1.hand.includes("BS53-X04") && s6.players.p1.trashCards.includes("BS53-X04"), "Q8429: 煌臨元のX04は戻らず破棄される")
@@ -1201,7 +1201,7 @@ console.log("=== BS53-X04 戻らない／手札耐性＋フラッシュ無償召
     putOnField(s9, "p1", "BS53-X04", 1)
     const vanilla9 = putOnField(s9, "p1", VANILLA, 1)
     const opp9 = putOnField(s9, "p2", VANILLA, 1)
-    resolveAction(s9, "p2", opp9, { type: "return", to: "hand", count: 1, pierce: { stoppedOnlyBy: [] }, filter: { name: "ロクケラトプス" } })
+    resolveAction(s9, "p2", opp9, { type: "return", to: "hand", count: 1, pierce: { stoppedOnlyBy: [] }, filter: { nameContains: "ロクケラトプス" } })
     drain(s9, [vanilla9.instanceId])
     assert(s9.players.p1.hand.includes(VANILLA), "Q27201前提: 防げない戻しで通常のスピリットは戻る")
     resolveAction(s9, "p2", opp9, { type: "return", to: "hand", count: 1, pierce: { stoppedOnlyBy: [] }, filter: { family: "醒皇" } })
