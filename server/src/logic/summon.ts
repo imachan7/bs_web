@@ -3,7 +3,7 @@ import { applySummonHandCost } from "./summonHandCost"
 import { createSummoned } from "./summonInstance"
 import { takeFromTrash } from "./zones/trash"
 import { costSpendableField } from "./coreGate"
-import { instKind, cardHasFamily, hasGlobalConstraint, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { instKind, cardHasFamily, hasGlobalConstraint, trashCardNameMatches, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { braveCombinableWithHost, braveCombineCandidates } from "../../../shared/summon"
 import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
@@ -42,7 +42,7 @@ import { askSummonMillCount } from "./summonMillCost"
 import { triggerCounterFree } from "../../../shared/rules/triggerCounterFree"
 import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "../../../shared/rules/keywordSummonPayRewrite"
 import { cardHasColor, handSummonCostPayable, hasKeyword, instColors, instIsVanilla, isOnFieldAnyZone, matchesCostFilter } from "../../../shared/rules"
-import { isSpiritCard, matchesPick } from "./actions/revealAction"
+import { grantedZoneNames, isSpiritCard, matchesPick } from "./actions/revealAction"
 import { resolveTensho } from "./keywords/tensho"
 import { placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "./soulCore"
 import { tryTrashReturnOnShoraiSummon } from "./keywords/shorai"
@@ -1574,12 +1574,17 @@ export function summonFromHandFreeCandidateMatches(
     }
     // symbolCount：手札のカードの印刷シンボル数がちょうど一致するもののみ
     if (action.symbolCount !== undefined && candidate.symbol.length !== action.symbolCount) return false
-    // nameIncludes：カード名にこの文字列を含むもののみ（BS05ペンタン帝国）
-    if (action.nameIncludes !== undefined && !candidate.name.includes(action.nameIncludes)) return false
-    if (action.nameExcludes !== undefined && candidate.name.includes(action.nameExcludes)) return false
-    if (action.namePair !== undefined && !action.namePair.some((n) => !(action.namePairUsed ?? []).includes(n) && candidate.name.includes(n))) return false
+    // nameIncludes：カード名にこの文字列を含むもののみ（BS05ペンタン帝国）。付与名（nameAsGrant）込みで見る。
+    // トラッシュは trashNameAs も読む trashCardNameMatches を通す（共有版 summonGate.ts と同じ判定）
+    const candidateGrantedNames = grantedZoneNames(state, owner, candidateId)
+    const candidateNameIncludes = (needle: string): boolean =>
+        (zone === "trash" ? trashCardNameMatches(candidateId, needle, state) : candidate.name.includes(needle)) ||
+        candidateGrantedNames.some((g) => g.includes(needle))
+    if (action.nameIncludes !== undefined && !candidateNameIncludes(action.nameIncludes)) return false
+    if (action.nameExcludes !== undefined && candidateNameIncludes(action.nameExcludes)) return false
+    if (action.namePair !== undefined && !action.namePair.some((n) => !(action.namePairUsed ?? []).includes(n) && candidateNameIncludes(n))) return false
     // nameExcludesSelf（26系【Fチェンジ】の「異なるカード名」）：発生源自身のカード名を含む＝同じカード名のものを候補から外す
-    if (action.nameExcludesSelf === true && self && candidate.name.includes(getCard(self.cardId).name)) return false
+    if (action.nameExcludesSelf === true && self && candidateNameIncludes(getCard(self.cardId).name)) return false
     // maxCostFromOwnTrashCores：コスト上限が「自分のトラッシュにあるコアの数」（BS02ディバインウィンド）
     if (action.maxCostFromOwnTrashCores && candidateCost > player.trashCores) return false
     // keywordFilter：このキーワードエントリを静的に持つカードのみ（summonFromTrashFreeと同型。BS08雷帝竜騎レイブリッツ＝転召持ち）
