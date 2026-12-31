@@ -126,19 +126,20 @@ export type EffectDefSelfSummon =
           uniqueByName?: never
       }
     | {
-          // 「自分のライフが減ったとき、召喚できる」（手札のカード自身。ownLifeLost の列に並ぶ。2026-12-23 ユーザー確認）。
-          // 原因は省略すると意味が変わるので必須：any＝原因を問わない／opponent＝相手による減少（アタックでも効果でも）／opponentSpirit＝相手のスピリット（アタックでも効果でも。アルティメットは含まない）によるものだけ
+          // 「自分のライフが減ったとき、召喚できる」（このカード自身。ownLifeLost の列に並ぶ。2026-12-23 ユーザー確認）。
+          // 原因とゾーンは省略すると意味が変わるので必須：any＝原因を問わない／opponent＝相手による減少（アタックでも効果でも）／opponentSpirit＝相手のスピリット（アタックでも効果でも。アルティメットは含まない）によるものだけ。
+          // zones＝このカードがある場所（手札／トラッシュ。F3435-31・PB02-G08 はトラッシュ限定）
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "ownLifeLost"
           pay: EffectPay
           cause: "any" | "opponent" | "opponentSpirit"
+          zones: ("hand" | "trash")[]
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定（省略＝いつでも）
           condition?: { ownLifeAtMost: number } // 減った後のライフがこの数以下のときだけ
           thenOnEffectLoss?: EffectAction // 召喚したとき、効果で自分のライフが減っていたら続けて行う処理（BS46-062）
           keywordActivatedFilter?: never
-          zones?: never
           attackerFilter?: never
           returnAttackerAsCost?: never
           oncePerEvent?: never

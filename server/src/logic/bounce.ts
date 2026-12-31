@@ -293,6 +293,17 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
                 items.push(item)
             }
         }
+        // 「相手のスピリット/アルティメットがフィールドを離れるとき」（F3435-32・PB02-G08 Q18280）。
+        // 手札・手元・デッキへ戻るときだけ（バースト・除外・トラッシュは含まない）。移す前の列で集めるので、
+        // 解決する時点で戻し待機でなくなっていればガードで空振りする。同時に戻るグループにつき1回
+        if ((w.to === "hand" || w.to === "tegamoto" || w.to === "deckTop" || w.to === "deckBottom") && (cardType === "spirit" || cardType === "ultimate")) {
+            fireFieldEventTriggers(state, opponentOf(m.pid), "opponentSpiritLeftField", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, {
+                returnEvent: event,
+                eventTargetIds: [m.inst.instanceId],
+                families: grantedFamilies(state, m.pid, m.inst),
+                costs: instAllCosts(m.inst),
+            }, undefined, undefined, undefined, true, items)
+        }
         if (w.to !== "hand") continue
         fireFieldEventTriggers(state, m.pid, "ownSpiritReturnedToHand", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { byOpponentEffect: w.byOpponent === true, ...suppressSelfInfo }, undefined, undefined, undefined, true, items)
         // 「**相手の**スピリットが手札に戻ったとき」を書けるように、両者のフィールド発生源にも配る（subjectSide で主体の陣営を絞る）

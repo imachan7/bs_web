@@ -460,6 +460,9 @@
         "kind": "freeSummonFromHand",
         "pay": "free",
         "event": "ownLifeLost",
+        "zones": [
+          "hand"
+        ],
         "cause": "any",
         "levels": null,
         "phaseTurn": {
