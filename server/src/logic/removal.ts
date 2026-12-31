@@ -960,6 +960,21 @@ function collectDestroyTriggers(
         // 消滅の主体だけ、消滅待機の出来事を渡す（解決時の待機ガード用。破壊の主体には付けない）
         ...(inst.waiting?.kind === "vanish" ? { vanishEvent: inst.waiting.event } : {}),
     }, undefined, undefined, undefined, undefined, items)
+    // 「相手のスピリット/アルティメットがフィールドを離れるとき」（F3435-32・PB02-G08 Q18280・Q18281）。
+    // 破壊・消滅の待機の列の中で、離れる側から見た相手のフィールドへ集める。「フィールドに残る」と
+    // 同じ列に並ぶので、順番はターンプレイヤーが決め、先に残る効果を解決したらガードで空振りする。
+    // 消滅して除外される形（vanishTo:"excluded"）は含まない（Q18280 の列挙に無い）。
+    // コスト支払いの消滅は anySpiritVanished と同じく COST_PAYMENT の束へ遅らせる（下の vanishWaiting の段で合流）
+    const leftFieldLate: CollectedTrigger[] = []
+    if (vanishWaiting?.vanishTo !== "excluded") {
+        const lateVanish = vanishWaiting?.ownerAction === true && vanishWaiting.effectId === undefined
+        fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritLeftField", { pid: ownerPid, inst }, colors, undefined, undefined, {
+            ...(vanishWaiting !== undefined ? { vanishEvent: vanishWaiting.event } : {}),
+            eventTargetIds: [inst.instanceId],
+            families,
+            costs: instAllCosts(inst),
+        }, undefined, undefined, undefined, true, lateVanish ? leftFieldLate : items, lateVanish ? true : undefined)
+    }
     // 「自分のコア除去効果で相手のスピリットが消滅したとき」（BS24-064）。消滅の待機に載せた原因の側のフィールドで発火する。
     // 誘発は消滅の列の中で解決するので、解決する時点で待機が残っているかは fieldEventTriggers のガードが見る
     if (vanishWaiting?.coreRemoval !== undefined) {
@@ -987,6 +1002,7 @@ function collectDestroyTriggers(
         // が誤って全件空振りさせる（BS27-071 ジュデッカ）。バッチの中で解決する誘発には付ける
         collectAnySpiritVanished(state, ownerPid, inst, { event: vanishWaiting.event, ownerAction, byAwaken: vanishWaiting.byAwaken === true, vanishedByOpponent }, late ?? items, late !== undefined)
         if (late !== undefined) {
+            late.push(...leftFieldLate)
             const leftTrigger = state.battle?.battleOpponentLeftTrigger
             const directedOpps = state.battle?.directedOpponents
             if (leftTrigger && directedOpps && directedOpps.includes(inst.instanceId)) {

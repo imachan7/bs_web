@@ -2813,7 +2813,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `presentMagicUsedHandCards`（fn）：マジック本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（Q5582・Q19638）
 - `magicUsedHandItems`（fn）：自分のマジック使用の効果発揮後に手札から召喚できるカードすべて（Q5581・Q5582・Q19638）。
 - `tryFreeSummonOnHandDiscard`（fn）：手札のカード自身が持つ「〜の効果で手札から破棄されるとき/破棄されたとき、〜召喚できる」。
-- `lifeReducedHandItems`（fn）：自分のライフが減ったとき（ownLifeLost の列）、手札の「コストを支払わずに召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
+- `lifeReducedHandItems`（fn）：自分のライフが減ったとき（ownLifeLost の列）、手札／トラッシュの「召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
 - `bounceableOppSpiritsForHandCard`（fn）
 - `applyHandFreeSummon`（fn）：確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
 - `continueZoneFreeSummonCandidates`（fn）：候補列の先頭から提示・召喚を続ける。別の選択待ちが立っていたら、その解決後に続ける

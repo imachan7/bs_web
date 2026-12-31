@@ -1486,6 +1486,9 @@
         "pay": "free",
         "levels": null,
         "event": "ownLifeLost",
+        "zones": [
+          "hand"
+        ],
         "cause": "opponentSpirit"
       },
       {
