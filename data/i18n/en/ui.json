@@ -1605,5 +1605,10 @@
   "{0}はブロックされていません。": " {0} is unblocked.",
   "{0}と同時にアタックするスピリットを選んでください": "Choose a Spirit to attack together with {0}",
   "1枚でアタック": "Attack alone",
-  "これでアタック": "Attack with selected"
+  "これでアタック": "Attack with selected",
+  "素材{0}": "Mat {0}",
+  "素{0}": "M{0}",
+  "置いたカード（素材）": "Placed Cards (Material)",
+  "このターン獲得中": "Gained this turn",
+  "このターンの間、{0}枚の効果とシンボルを得ている（押すと一覧）": "Gaining effects & symbols from {0} card(s) this turn (click to view)"
 }

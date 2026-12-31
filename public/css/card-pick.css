@@ -137,6 +137,7 @@
     overflow-wrap: anywhere;
 }
 #game .card-pick-effect-name { font-weight: 700; }
+#game .card-pick-effect-note { color: #fbbf24; font-weight: 700; margin-bottom: 2px; }
 #game .card-pick-hint { color: var(--text-muted); }
 #game .card-pick-foot { display: flex; flex-wrap: wrap; gap: 6px; }
 #game #choice-options .card-pick-foot > button { flex: 1 1 30%; min-width: 0; min-height: 44px; margin: 0; }

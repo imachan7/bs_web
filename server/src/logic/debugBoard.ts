@@ -10,6 +10,7 @@ import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { CARD_DB, createInstance, getCard } from "./GameState"
 import { refreshLevelAsOverrides } from "./EffectModules"
 import { attachBrave } from "./brave"
+import { lendSpiritCard } from "./actions/gainPlacedSpiritEffects"
 import { clearDeckFaceUp } from "./zones/deckFaceUp"
 import type { CardData, CardInstance, GameState, Phase, PlayerId } from "../type"
 
@@ -25,6 +26,7 @@ export interface DebugInstance {
     deckSideCores?: number // この個体のデッキの横のコア（CB01-X04）
     braves?: DebugBraveSpec[] // 合体させるブレイヴ（スピリット・アルティメット・創界神ネクサス。attachBrave を通すので合体時の誘発も起きる）
     tenshin?: CardInstance["tenshin"] // 【転神】中の状態（画面点検・試作用）
+    lentSpiritCards?: string[] // このターンの間、効果とシンボルを得ているスピリットカード（SJ19-02 の画面点検用）
 }
 
 export interface DebugPlayerBoard {
@@ -127,6 +129,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         const err =
             checkCardIds(spec.field?.spirits?.map((s) => s.cardId), `${pid}のフィールド（スピリット）`) ??
             checkCardIds(spec.field?.spirits?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
+            checkCardIds(spec.field?.spirits?.flatMap((s) => s.lentSpiritCards ?? []), `${pid}のフィールド（得ているカード）`) ??
             checkCardIds(spec.field?.ultimates?.map((s) => s.cardId), `${pid}のフィールド（アルティメット）`) ??
             checkCardIds(spec.field?.ultimates?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
             checkCardIds(spec.field?.nexuses?.map((s) => s.cardId), `${pid}のフィールド（ネクサス）`) ??
@@ -224,6 +227,10 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         p.turnVirtualInstances = []
         p.gameVirtualInstances = []
         delete p.tempHandKeywordGrants
+        ;(spec.field?.spirits ?? []).forEach((s, i) => {
+            const host = p.field.spirits[i]!
+            for (const cardId of s.lentSpiritCards ?? []) lendSpiritCard(state, pid, host, cardId, host.cardId)
+        })
     }
     refreshLevelAsOverrides(state)
     state.log.push("【デバッグ】盤面を差し替えました。")

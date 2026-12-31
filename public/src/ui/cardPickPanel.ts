@@ -223,6 +223,7 @@ function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement {
     if (id) {
         const card = master(id)
         if (!source) box.append(el("div", "card-pick-effect-name", cardName(card)))
+        if (!source && picked?.effectNote !== undefined) box.append(el("div", "card-pick-effect-note", trMessage(picked.effectNote)))
         const text = el("div", "")
         text.innerHTML = effectInlineHtml((source ? sourceText(source) : cardText(card)) || tr`効果なし`, escapeHtml, card.colors)
         box.append(text)
