@@ -1,0 +1,1698 @@
+[
+  {
+    "cardId": "PX19-02",
+    "name": "白銀のゼロ",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔白〕〔白＆アルティメット〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリット/アルティメットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：4】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔ターンに1回、このネクサスのコア4個をボイドに置く〕このバトルの間、自分の白1色のスピリット/アルティメット1体は、本来のコストが6以下の相手のスピリット/アルティメットからブロックされない。\n【神域】\nLv2\nこのネクサスに白のシンボル1つを追加する。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "white"
+        },
+        {
+          "cardType": "ultimate",
+          "color": "white"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "PX19-02-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "onlyColor": "white",
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "whileTargetMatches": {
+              "onlyColor": "white",
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxPrintedCost": 6
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "PX19-02-e2",
+        "kind": "symbolAddGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "white",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "PX19-03",
+    "name": "疾風のゼロ",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔緑〕〔緑＆アルティメット〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリット/アルティメットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア4個をボイドに置く〕相手のスピリット/アルティメット1体を疲労させる。\nまたは、自分の緑1色のスピリット/アルティメット1体を回復させる。\n【神域】\nLv2\nこのネクサスに緑のシンボル1つを追加する。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "green"
+        },
+        {
+          "cardType": "ultimate",
+          "color": "green"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "PX19-03-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "chooseActionMode",
+            "viableOnly": true,
+            "modes": [
+              {
+                "label": "相手のスピリット/アルティメット1体を疲労させる",
+                "actions": [
+                  {
+                    "type": "exhaust",
+                    "count": 1,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "label": "自分の緑1色のスピリット/アルティメット1体を回復させる",
+                "actions": [
+                  {
+                    "type": "refresh",
+                    "count": 1,
+                    "filter": {
+                      "onlyColor": "green",
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "PX19-03-e2",
+        "kind": "symbolAddGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "green",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "PX19-04",
+    "name": "紫電のゼロ",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X,PX",
+    "limited": false,
+    "effect": "《神託》〔紫〕〔紫＆アルティメット〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリット/アルティメットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕自分のトラッシュにあるコスト3の紫1色のスピリットカード/アルティメットカード1枚を、コストを支払わずに召喚する。\nこの効果で《神託》は発揮されない。\n【神域】\nLv2\nこのネクサスに紫シンボル1つを追加する。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "purple"
+        },
+        {
+          "cardType": "ultimate",
+          "color": "purple"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "PX19-04-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "count": 1,
+            "pay": "free",
+            "skipOracle": true,
+            "pick": {
+              "cardType": [
+                "spirit",
+                "ultimate"
+              ],
+              "cost": 3,
+              "onlyColor": [
+                "purple"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "PX19-04-e2",
+        "kind": "symbolAddGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "purple",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "PX19-05",
+    "name": "紺碧のゼロ",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔青〕〔青＆アルティメット〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリット/アルティメットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕コスト5以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したとき、ボイドからコア1個を自分の青1色のスピリット/アルティメット/ネクサスに置く。\n【神域】\nLv2\nこのネクサスに青のシンボル1つを追加する。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "blue"
+        },
+        {
+          "cardType": "ultimate",
+          "color": "blue"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "PX19-05-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "cost": {
+                    "max": 5
+                  },
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastDestroyedCount",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "anyField": true,
+                  "target": "one",
+                  "count": 1,
+                  "filter": {
+                    "onlyColor": "blue",
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "PX19-05-e2",
+        "kind": "symbolAddGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "blue",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "PX19-06",
+    "name": "閃光のゼロ",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔黄〕〔黄＆アルティメット〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリット/アルティメットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：1】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア1個をボイドに置く〕このターンの間、相手のスピリット/アルティメット1体をBP-2000する。\nこの効果でBP0になったとき破壊し、自分はデッキから1枚ドローする。\n【神域】\nLv2\nこのネクサスに黄のシンボル1つを追加する。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "yellow"
+        },
+        {
+          "cardType": "ultimate",
+          "color": "yellow"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "PX19-06-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 2000,
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "onlyRecordNewlyZero": true
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "lastTargetMatches": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                },
+                "then": {
+                  "type": "sequence",
+                  "keepScope": true,
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "bpZeroDestroy": true,
+                      "count": 1,
+                      "all": true,
+                      "filter": {
+                        "lastTarget": true,
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ]
+                      }
+                    },
+                    {
+                      "type": "draw",
+                      "count": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "PX19-06-e2",
+        "kind": "symbolAddGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "yellow",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "PB01-H01",
+    "name": "紫乃宮 まゐ",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔星竜/無魔/魔影〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：1】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア1個をボイドに置く〕このターンの間、系統：「星竜」/「無魔」/「魔影」を持つ自分のスピリット1体をBP+5000する。\n【神域】\nLv2『自分のアタックステップ』\nカード名に「ヴルム」を含む自分のスピリットがBPを比べ相手のスピリット/アルティメットだけを破壊したとき、相手のライフのコア1個を相手のリザーブに置く。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "星竜",
+            "無魔",
+            "魔影"
+          ]
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "PB01-H01-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "turn",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": [
+                "星竜",
+                "無魔",
+                "魔影"
+              ],
+              "kinds": [
+                "spirit"
+              ]
+            },
+            "content": [
+              {
+                "type": "bp",
+                "amount": 5000
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "PB01-H01-e2",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "ownSpiritBattleWon",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "subjectFilter": {
+          "nameContains": "ヴルム",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "partnerFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "action": {
+          "type": "opponentLifeToReserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB01-H02",
+    "name": "黒田 環奈",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X,PB",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔家臣/主君＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕自分のトラッシュにある系統：「家臣」/「主君」を持つスピリットカード1枚を手札に戻せる。\nそうしたとき、相手のスピリット/アルティメット1体を手札に戻す。\n【神域】\nLv2『自分のエンドステップ』\n相手の手札が6枚以上のとき、相手は、相手の手札を4枚になるように破棄する。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "家臣",
+            "主君"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "PB01-H02-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "hand",
+                "count": 1,
+                "optional": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "family": [
+                    "家臣",
+                    "主君"
+                  ]
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastMoved",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "return",
+                  "to": "hand",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "PB01-H02-e2",
+        "kind": "step",
+        "ability": "domain",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "opponentHand",
+            "atLeast": 6
+          },
+          "then": {
+            "type": "discard",
+            "from": "hand",
+            "side": "opponent",
+            "downTo": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB01-H03",
+    "name": "マイサンシャイン",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔歌鳥/遊精/想獣/四道/呪鬼〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕系統：「歌鳥」/「遊精」/「想獣」/「四道」/「呪鬼」を持つコスト3以下の自分のスピリット1体を回復させる。\n【神域】\nLv2『お互いのアタックステップ』\n自分がマジックカードを使用したとき、相手のスピリット/アルティメット1体を手札に戻せる。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "歌鳥",
+            "遊精",
+            "想獣",
+            "四道",
+            "呪鬼"
+          ]
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "PB01-H03-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "family": [
+                "歌鳥",
+                "遊精",
+                "想獣",
+                "四道",
+                "呪鬼"
+              ],
+              "cost": {
+                "max": 3
+              },
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "PB01-H03-e2",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "ownMagicUsed",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB02-G01",
+    "name": "空の大怪獣ラドン（1964）",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト4(赤2緑1)】\n(この効果は手札から使用できる)\n相手のネクサス1つを破壊する。\nこの効果で破壊したとき、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードはオープンして手元に置く。\nカード名に「ゴジラ」/「呉爾羅」を含む自分のスピリット/創界神ネクサスがあるとき、手元に置かずに、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "PB02-G01-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "red",
+            "red",
+            "green"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1,
+              "drawPerDestroyed": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "anyOf": [
+                  {
+                    "count": {
+                      "ownSpirits": {
+                        "nameContains": [
+                          "ゴジラ",
+                          "呉爾羅"
+                        ]
+                      }
+                    },
+                    "atLeast": 1
+                  },
+                  {
+                    "count": {
+                      "grandwalkers": {
+                        "side": "own",
+                        "nameIncludes": "ゴジラ"
+                      }
+                    },
+                    "atLeast": 1
+                  },
+                  {
+                    "count": {
+                      "grandwalkers": {
+                        "side": "own",
+                        "nameIncludes": "呉爾羅"
+                      }
+                    },
+                    "atLeast": 1
+                  }
+                ]
+              },
+              "then": {
+                "type": "chooseActionMode",
+                "modes": [
+                  {
+                    "label": "手元に置かずにコストを支払わずに召喚する",
+                    "actions": [
+                      {
+                        "type": "redirectUsedMagic",
+                        "to": "summonFree"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "オープンして手元に置く",
+                    "actions": [
+                      {
+                        "type": "redirectUsedMagic",
+                        "to": "tegamoto"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "else": {
+                "type": "redirectUsedMagic",
+                "to": "tegamoto"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB02-G03",
+    "name": "暴竜アンギラス（1968）",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは緑としても扱う。\nLv1･Lv2･Lv3\n疲労状態のこのスピリットは、相手のスピリット/ネクサスの効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nバトル終了時、カード名に「ゴジラ」/「呉爾羅」を含む自分のスピリット/創界神ネクサスがあれば、ターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "PB02-G03-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "green"
+        ]
+      },
+      {
+        "id": "PB02-G03-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfRested": true
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "PB02-G03-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "PB02-G03-e3b",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "PB02-G03-e3b",
+          "cond": {
+            "anyOf": [
+              {
+                "count": {
+                  "ownSpirits": {
+                    "nameContains": [
+                      "ゴジラ",
+                      "呉爾羅"
+                    ]
+                  }
+                },
+                "atLeast": 1
+              },
+              {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "nameIncludes": "ゴジラ"
+                  }
+                },
+                "atLeast": 1
+              },
+              {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "nameIncludes": "呉爾羅"
+                  }
+                },
+                "atLeast": 1
+              }
+            ]
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB02-G07",
+    "name": "インファント島の守護神モスラ（1966）",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "怪虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつをこのスピリットと、カード名に「ゴジラ」/「呉爾羅」を含む自分のスピリット/創界神ネクサス1つに置く。\nLv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、ボイドからコア1個をこのスピリットに置くことで、疲労状態でフィールドに残る。\nLv2『自分のアタックステップ』\n相手のバーストは発動できない。",
+    "effects": [
+      {
+        "id": "PB02-G07-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "chooseActionMode",
+              "viableOnly": true,
+              "modes": [
+                {
+                  "label": "カード名に「ゴジラ」/「呉爾羅」を含む自分のスピリットにボイドからコア1個を置く",
+                  "actions": [
+                    {
+                      "type": "placeCores",
+                      "from": "void",
+                      "to": "spirit",
+                      "target": "one",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "spirit"
+                        ],
+                        "nameContains": [
+                          "ゴジラ",
+                          "呉爾羅"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "カード名に「ゴジラ」を含む自分の創界神ネクサスにボイドからコア1個を置く",
+                  "actions": [
+                    {
+                      "type": "placeGrandwalkerCores",
+                      "pick": {
+                        "side": "own",
+                        "nameIncludes": "ゴジラ"
+                      },
+                      "from": "void",
+                      "count": 1,
+                      "share": "one"
+                    }
+                  ]
+                },
+                {
+                  "label": "カード名に「呉爾羅」を含む自分の創界神ネクサスにボイドからコア1個を置く",
+                  "actions": [
+                    {
+                      "type": "placeGrandwalkerCores",
+                      "pick": {
+                        "side": "own",
+                        "nameIncludes": "呉爾羅"
+                      },
+                      "from": "void",
+                      "count": 1,
+                      "share": "one"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB02-G07-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": "leave",
+        "optional": true,
+        "cost": {
+          "voidOneToSelf": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "PB02-G07-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "noBurstActivation"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB02-G09",
+    "name": "神の化身 呉爾羅",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "創界神",
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god",
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このネクサス/スピリットは創界神ネクサス対象の効果しか受けない。\nこのネクサス/スピリットには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔「ゴジラ」〕\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスのシンボルは赤としても扱う。\n【転神：4】\nLv1･Lv2『自分のアタックステップ開始時』\n〔このネクサスのコア4個をボイドに置く〕このターンの間、このネクサスは、Lv1/Lv2BPが20000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\n【神域】\nLv2『相手のアタックステップ』\nBP6000以下の相手のスピリット/アルティメットがアタックしたとき、そのスピリット/アルティメットを破壊する。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "nameIncludes": "ゴジラ"
+        }
+      ],
+      "limit": null
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "PB02-G09-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ],
+        "symbolOnly": true,
+        "ability": null
+      },
+      {
+        "id": "PB02-G09-e2",
+        "kind": "step",
+        "ability": null,
+        "keyword": "tenshin",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "tenshin",
+            "bp": 20000,
+            "until": "turn"
+          }
+        }
+      },
+      {
+        "id": "PB02-G09-e3",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ],
+          "maxBp": 6000
+        },
+        "selfMode": "source",
+        "attackerAsTarget": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "eventTargetOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB02-G10",
+    "name": "放射熱線",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "自分のカード名に「ゴジラ」を含むスピリットの効果でデッキからオープンされたか、自分のカード名：「神の化身 呉爾羅」の効果でトラッシュに置かれたこのカードは手札に加えられる。\nそうしたとき、ボイドからコア1個を自分のカード名：「神の化身 呉爾羅」に置く。\nフラッシュ：\nBP8000以下の相手のスピリット/アルティメット1体を破壊する。\nさらに、カード名に「ゴジラ」/「呉爾羅」を含む自分のスピリット/創界神ネクサスがあるとき、BP12000以上の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "PB02-G10-e1a",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardType": "spirit",
+          "cardNameIncludes": "ゴジラ"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true,
+        "thenIfAdded": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "name": "神の化身 呉爾羅"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one"
+        }
+      },
+      {
+        "id": "PB02-G10-e1b",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardName": "神の化身 呉爾羅"
+        },
+        "alsoOracle": true,
+        "alsoFromRevealed": true,
+        "optional": true,
+        "then": "returnThisToHand",
+        "thenIfAddedFromTrash": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "name": "神の化身 呉爾羅"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one"
+        }
+      },
+      {
+        "id": "PB02-G10-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 8000,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "anyOf": [
+                  {
+                    "count": {
+                      "ownSpirits": {
+                        "nameContains": [
+                          "ゴジラ",
+                          "呉爾羅"
+                        ]
+                      }
+                    },
+                    "atLeast": 1
+                  },
+                  {
+                    "count": {
+                      "grandwalkers": {
+                        "side": "own",
+                        "nameIncludes": "ゴジラ"
+                      }
+                    },
+                    "atLeast": 1
+                  },
+                  {
+                    "count": {
+                      "grandwalkers": {
+                        "side": "own",
+                        "nameIncludes": "呉爾羅"
+                      }
+                    },
+                    "atLeast": 1
+                  }
+                ]
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "minBp": 12000,
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
