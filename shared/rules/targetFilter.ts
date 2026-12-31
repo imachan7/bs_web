@@ -17,7 +17,7 @@ import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
 import { instanceHasSoulCore } from "./soulCore"
 import { instIsKourin } from "./kourin"
-import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, trashCardEffectsDisabled } from "./constraints"
+import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, heavyArmorColorsOf, trashCardEffectsDisabled } from "./constraints"
 import { isImajinBrave } from "./imajin"
 import { isSagaBrave } from "./sagaBrave"
 import { isTrashWaiting } from "./waiting"
@@ -429,14 +429,15 @@ export function maxCostAsSelfLimit(self: CardInstance, v: true | { plus: number 
 // self 相対の軸を、ActionCtx なしで self の個体から数値の軸へ解決する（block.ts／GameEngine 用。クライアントも通る）。
 // コストは normalizeFilter（印刷コスト1個）と違い、付与コスト込みの総当たり：「どれかのコスト同士が条件を満たせば一致」
 // （shared/block.ts の旧 costAtMostAttacker・GameEngine の旧 noRestWhenBlockingCost と同じ見方）
-export function resolveSelfRelative(filter: ResolvedTargetFilter, self: CardInstance): ResolvedTargetFilter {
-    const { maxCostAsSelf, maxCostAsSelfIgnoringBraves, sameCostAsSelf, costNotSameAsSelf, maxLevelAsSelf, ...rest } = filter
+export function resolveSelfRelative(filter: ResolvedTargetFilter, self: CardInstance, board?: Board): ResolvedTargetFilter {
+    const { maxCostAsSelf, maxCostAsSelfIgnoringBraves, sameCostAsSelf, costNotSameAsSelf, maxLevelAsSelf, sameHeavyArmorColorAs, ...rest } = filter
     const out: ResolvedTargetFilter = rest
     if (maxCostAsSelf) out.cost = { ...out.cost, max: maxCostAsSelfLimit(self, maxCostAsSelf) }
     if (maxCostAsSelfIgnoringBraves) out.costIgnoringBraves = { max: Math.max(...instAllCosts(self)) }
     if (sameCostAsSelf) out.cost = { ...out.cost, in: instAllCosts(self) }
     if (costNotSameAsSelf) out.cost = { ...out.cost, notIn: [...(out.cost?.notIn ?? []), ...instAllCosts(self)] }
     if (maxLevelAsSelf) out.level = Array.from({ length: currentLevel(self).level }, (_, i) => i + 1)
+    if (sameHeavyArmorColorAs) out.colorAny = heavyArmorColorsOf(self, board)
     return out
 }
 

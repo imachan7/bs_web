@@ -279,7 +279,7 @@ function buildSummonOption(
     const need = cost + minLvCores
     const millSpec = !isFaceDown && payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
-    const hasPrelude = !isFaceDown && payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId).length > 0
+    const hasPrelude = !isFaceDown && payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId, undefined, zone === "hand" ? "hand" : "tegamoto").length > 0
     const minCostWithMill = hasPrelude
         ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}) })
         : maxMill > 0

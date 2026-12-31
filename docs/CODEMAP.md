@@ -1267,20 +1267,25 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `SummonPreludeEffect`（型）
 - `SummonPreludeEntry`（型）
+- `SummonPreludeFromZone`（型）
 - `SummonPreludeSpec`（型）
 - `activeSummonPreludes`（fn）：プレイヤー pid が cardId を召喚するときに発動する summonPrelude の一覧（手札の自身効果→場の発生源の順）
 - `preludeExhaustCause`（fn）：召喚前の疲労効果（BS39-023 等）の ExhaustCause を組み立てる（軽減判定と実行で同じ原因を使う）
 - `summonPreludeExhaustEffective`（fn）：選んだ相手が「この効果で疲労する」か（すでに疲労済み・装甲・相手の効果で疲労しない等で防がれるなら false＝軽減0）
 - `summonPreludeSpecs`（fn）：各 summonPrelude 効果の候補個体・選べる数・案内文を1か所で組み立てる（画面とサーバー共用）
 - `preludeTargetOf`（fn）
+- `preludeCoreAllocationsOf`（fn）
 - `validateSummonPreludeTargets`（fn）：preludeTargets の妥当性検証（候補に入っているか・数の範囲・重複なし）
 - `preludeTargetKey`（fn）
+- `summonPreludeSetCost`（fn）：選んだ preludeTargets によって召喚コストを置き換える値（reduceBy.kind:"setCost"。無ければ undefined）
+- `freeSummonPreludeSetCost`（fn）：効果による手札召喚の事前判定向け：onFreeSummon:"ask" で選べる setCost 型の召喚前代価があればその最小コストを返す
 - `summonPreludeReduction`（fn）：選んだ preludeTargets によって下がる召喚コストの合計
 - `summonPreludeDestroyIds`（fn）：召喚前の破壊対象として選ばれた自分のスピリットの ID 集合
 - `summonPreludeReturnedCores`（fn）：召喚前の破壊によってリザーブに戻るコア数（通常コアとソウルコア有無）
 - `boardAfterPreludeDestroy`（fn）：破壊対象を盤面から除いた浅いコピー（破壊が支払いより先のため、軽減シンボルは破壊後の盤面で数える）
 - `SummonCostWithPreludeOpts`（型）
 - `summonCostWithPrelude`（fn）：preludeTargets を反映した召喚コスト（破壊後の盤面で軽減を計算し、軽減後コストから prelude 分を引く。余分コストは下回らない）
+- `defaultGrandwalkerCoreAllocations`（fn）：takeGrandwalkerCores の既定配分（先頭候補から requiredCores 個を割り振る。事前見積もり・AI向け）
 - `minCostWithSummonPrelude`（fn）：手札使用可否の事前見積もり用（handUsageOptions）：最大軽減を選んだときの最小コスト
 - `validateSummonPreludeForSummon`（fn）：validateSummon 向け：preludeTargets の検証・破壊対象と paySources の重複確認・返還コア・軽減後コスト計算をまとめて返す
 
@@ -2373,6 +2378,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/braveLeaveReplace.ts
 
 - `braveMayGoToTegamoto`（fn）
+
+## server/src/logic/braveOperations.ts
+
+- `doCombineBrave`（fn）：メインステップの任意合体（docs/design/BRAVE.md §6.4）
+- `doDetachBrave`（fn）：メインステップの任意分離（§6.4）。コアの支払いは detachBraveVoluntary が行う
+- `doExchangeBrave`（fn）：メインステップのブレイヴの交換（BRAVE.md §6.4.1）。スピリット状態を経ずに付け直すので、コアは動かさない。
+- `doSwapImajinSlot`（fn）：メインステップの異魔神ブレイヴ左右入れ替え（Q576）。実処理は brave.ts の swapImajinSlots
 
 ## server/src/logic/braveTargetGate.ts
 
@@ -4048,6 +4060,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `prepareSummonPreludeBeforeMove`（fn）：盤面を動かす前に、summonPrelude で疲労させる相手がコストを払って防げるかを確認し、
 - `resolvePreludeDiscardCardIds`（fn）：召喚コスト支払い直前に、選んだ preludeTargets の破壊・疲労を解決する（破壊は同時）。
 - `executeSummonPreludes`（fn）
+- `FREE_PRELUDE_OPT_PAY`（const）
+- `FREE_PRELUDE_OPT_SKIP`（const）
+- `askFreeSummonPrelude`（fn）：効果による手札召喚の共通入口（summonFreeFromHandIndex）向け：onFreeSummon:"ask" の summonPrelude を確認する
+- `resolveFreeSummonPreludeStep`（fn）：freeSummonPreludeStepInternal の再開処理：確認承諾後に相手の創界神ネクサスからコア配分を選び、召喚を再開する
 
 ## server/src/logic/summonSurcharge.ts
 
@@ -4621,7 +4637,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/gameAction.ts
 
-- `SummonPreludeTarget`（型）：召喚コスト支払い前の効果（kind:"summonPrelude"）で破壊・疲労させる対象
+- `SummonPreludeTarget`（型）：召喚コスト支払い前の効果（kind:"summonPrelude"）で破壊・疲労させる対象／創界神ネクサスからのコア配分
 - `GameAction`（型）
 
 ## server/src/types/gameState.ts

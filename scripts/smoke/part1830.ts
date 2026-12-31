@@ -221,7 +221,7 @@ console.log("=== 7. F3 018 トラッシュ戻して軽減召喚（画面spec→�
     const s = game("f3", true)
     s.players.p1.trashCards = [DESTROYAH, DESTROYAH, VANILLA, MAGIC]
     s.players.p1.hand = [DESTROYAH]
-    const specs = summonPreludeSpecs(s, "p1", DESTROYAH)
+    const specs = summonPreludeSpecs(s, "p1", DESTROYAH, undefined, "hand")
     assert(specs.length === 1 && specs[0]!.op === "moveCards" && specs[0]!.candidateIds.length === 2, `F3: spec候補2枚 (${JSON.stringify(specs.map((x) => x.candidateIds))})`)
     const reserveBefore = s.players.p1.reserve
     handleAction(s, "p1", {
@@ -246,7 +246,7 @@ console.log("=== 7. F3 018 トラッシュ戻して軽減召喚（画面spec→�
     lock.players.p1.trashCards = [DESTROYAH, DESTROYAH]
     lock.players.p1.hand = [DESTROYAH]
     put(lock, "p2", "BS18-048", 1)
-    assert(summonPreludeSpecs(lock, "p1", DESTROYAH).length === 0, "F3: 効果で手札を増やせないときは、トラッシュから戻す選択が出ない")
+    assert(summonPreludeSpecs(lock, "p1", DESTROYAH, undefined, "hand").length === 0, "F3: 効果で手札を増やせないときは、トラッシュから戻す選択が出ない")
     // アタック時
     const s3 = game("018-attack", true)
     const me = put(s3, "p1", DESTROYAH, 3)

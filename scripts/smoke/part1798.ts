@@ -204,10 +204,10 @@ console.log("=== 4b. N3 (field): BS39-023-e1 装甲：緑は候補に残るが�
     s.players.p1.soulCore = { zone: "removed" }
     startAttackFlash(s, "p2", oppAtk.instanceId)
 
-    const specs = summonPreludeSpecs(s, "p1", SOKU)
+    const specs = summonPreludeSpecs(s, "p1", SOKU, undefined, "hand")
     assert(specs.length === 1 && specs[0]!.candidateIds.includes(armored.instanceId), "装甲持ちの相手は候補に残る")
     const target = [{ effectId: "BS39-023-e1", sourceInstanceId: crown.instanceId, instanceIds: [armored.instanceId] }]
-    assert(summonPreludeReduction(s, "p1", SOKU, target) === 0, "装甲：緑で疲労しない相手を選んでも軽減は0")
+    assert(summonPreludeReduction(s, "p1", SOKU, target, undefined, "hand") === 0, "装甲：緑で疲労しない相手を選んでも軽減は0")
 
     const errShort = handleAction(s, "p1", { type: "summon", mode: { kind: "soku" }, handIndex: 0, preludeTargets: target })
     assert(errShort !== null, "装甲持ちを選んで払えないときは断られる")

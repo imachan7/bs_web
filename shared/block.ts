@@ -611,7 +611,7 @@ export function unblockableReason(
             // 期間つき unblockable が fromMaxBpSelf を from.maxBp に畳んで AND になるのと同じ読みで、
             // 「このスピリットのBP以下の相手のスピリットから」（BSC24-029-2）・「コアの数以下の相手のスピリットから」（CB09-045-3）の種別絞り込みに使う
             const filterOk =
-                c.filter === undefined || matchesTarget(board, blockerPid, blockerInst, resolveSelfRelative(c.filter, attackerInst), attackerInst.instanceId)
+                c.filter === undefined || matchesTarget(board, blockerPid, blockerInst, resolveSelfRelative(c.filter, attackerInst, board), attackerInst.instanceId)
             const bpOk = !c.fromMaxBpSelf || effectiveBp(board, blockerPid, blockerInst) <= effectiveBp(board, attackerPid, attackerInst)
             const coresOk = !c.fromMaxCoresSelf || blockerInst.cores <= attackerInst.cores
             if ((c.filter !== undefined || c.fromMaxBpSelf || c.fromMaxCoresSelf) && filterOk && bpOk && coresOk) {
