@@ -1,5 +1,6 @@
 // スピリットを手札・デッキに戻す（バウンス）：戻す待機・「戻るとき／戻ったとき」の誘発・まとめての移動
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "../../../shared/rules/cardSelfImmunity"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay, reviveOnReturnRedirect } from "./bounceGate"
@@ -641,7 +642,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "hand"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "hand"))
                 if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
-                if (!isTokenCard(inst.cardId)) player.hand.push(inst.cardId, ...movingOrigins)
+                if (!isTokenCard(inst.cardId)) player.hand.push(zoneCardId(inst), ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}は手札に戻った。`)
                 emitEvent(state, {
                     type: "returnToHand",
@@ -652,7 +653,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 })
             } else if (pb.to === "burst") {
                 // 呼び出し側が「バーストが未セット」を確認済み。セット通知（ownBurstSet）は移動を全部済ませたあと fireBounceTriggers で出す
-                player.burst = inst.cardId
+                player.burst = zoneCardId(inst)
                 player.burstSet = true
                 delete player.burstRevealedCardId
                 if (kourinOrigins.length > 0) player.trashCards.push(...kourinOrigins)
@@ -661,13 +662,13 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "tegamoto"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "tegamoto"))
                 if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
-                if (!isTokenCard(inst.cardId)) player.tegamoto.push(inst.cardId, ...movingOrigins)
+                if (!isTokenCard(inst.cardId)) player.tegamoto.push(zoneCardId(inst), ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}はオープンして手元に置かれた。`)
             } else if (pb.to === "excluded") {
-                if (!isTokenCard(inst.cardId)) player.excludedCards.push(inst.cardId, ...kourinOrigins)
+                if (!isTokenCard(inst.cardId)) player.excludedCards.push(zoneCardId(inst), ...kourinOrigins)
                 log(state, `${prefix}${player.name}の${name}はゲームから除外された。`)
             } else if (pb.to === "trash") {
-                if (!isTokenCard(inst.cardId)) player.trashCards.push(inst.cardId, ...kourinOrigins)
+                if (!isTokenCard(inst.cardId)) player.trashCards.push(zoneCardId(inst), ...kourinOrigins)
                 log(state, `${prefix}${player.name}の${name}はトラッシュに置かれた。`)
             } else {
                 const top = pb.to === "deckTop"
@@ -675,7 +676,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "deck"))
                 if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
                 if (!isTokenCard(inst.cardId)) {
-                    const cards = [inst.cardId, ...movingOrigins]
+                    const cards = [zoneCardId(inst), ...movingOrigins]
                     const srcColors = state.currentEffectSource?.colors
                     if (!top && pb.sourcePid === pid && srcColors !== undefined && cards.some((id) => getCard(id).effects.some((e) => e.kind === "onDeckBottomToTegamoto" && srcColors.includes(e.byColor)))) {
                         pushDeckBottomWithTegamotoOffer(state, pid, cards, pb.sourcePid, srcColors, "field")

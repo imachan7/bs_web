@@ -1131,6 +1131,9 @@
               "from": "trash",
               "count": 1,
               "dest": "hand",
+              "pick": {
+                "cardType": "spirit"
+              },
               "onlyEventCard": true,
               "optional": true
             },

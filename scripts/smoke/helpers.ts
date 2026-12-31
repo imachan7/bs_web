@@ -1,6 +1,7 @@
 // ゲームエンジンの簡易動作確認スクリプト（npm run smoke で実行）
 // ソケットを介さず、エンジンを直接叩いて一連の流れを検証する
 import { nexusInstances } from "../../shared/rules/grandwalker"
+import { isBackFace } from "../../shared/rules/cardFace"
 import {
     createGame as engineCreateGame,
     createInstance,
@@ -364,6 +365,59 @@ if (process.env.BS_DEBUG_CHECKS === "1") {
     })
 }
 
+// 場の外の置き場に裏の面のカード番号が入っていないか（転醒編 Q1262・Q1293）
+export function checkNoBackFaceOffField(state: GameState): string | null {
+    const isBack = (id: string): boolean => {
+        try {
+            return isBackFace(getCard(id))
+        } catch {
+            return false
+        }
+    }
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const p = state.players[pid]
+        const arrays: [string, readonly string[]][] = [
+            ["デッキ", p.deck],
+            ["手札", p.hand],
+            ["トラッシュ", p.trashCards],
+            ["除外", p.excludedCards],
+            ["手元", p.tegamoto],
+            ["裏向き手元", p.tegamotoFaceDown],
+            ["フィールドに置かれたカード", p.kimeraCards],
+        ]
+        for (const [zoneName, list] of arrays) {
+            for (const id of list) {
+                if (isBack(id)) return `${pid}の${zoneName}に裏の面のカード番号がある: ${id}`
+            }
+        }
+        if (p.burst !== null && isBack(p.burst)) {
+            return `${pid}のバーストに裏の面のカード番号がある: ${p.burst}`
+        }
+        const fieldInsts = [
+            ...p.field.spirits,
+            ...p.field.ultimates,
+            ...nexusInstances(p),
+            ...p.field.combinedBraves,
+            ...p.field.magics,
+        ]
+        for (const inst of fieldInsts) {
+            for (const id of inst.kourinOrigins ?? []) {
+                if (isBack(id)) return `${pid}の${inst.instanceId}の煌臨元に裏の面のカード番号がある: ${id}`
+            }
+            for (const id of inst.underCards ?? []) {
+                if (isBack(id)) return `${pid}の${inst.instanceId}の下に裏の面のカード番号がある: ${id}`
+            }
+        }
+    }
+    for (const d of state.pendingReviveDestinations ?? []) {
+        if (isBack(d.cardId)) return `${d.pid}の復活行き先待ちに裏の面のカード番号がある: ${d.cardId}`
+    }
+    if (state.pendingChoice?.reviveDestination && isBack(state.pendingChoice.reviveDestination.cardId)) {
+        return `復活行き先選択に裏の面のカード番号がある: ${state.pendingChoice.reviveDestination.cardId}`
+    }
+    return null
+}
+
 function checkInvariants(state: GameState, before: number, label: string): void {
     reportMutationAfterSuspend(label)
     reportNegativeCores(label)
@@ -386,6 +440,11 @@ function checkInvariants(state: GameState, before: number, label: string): void 
     if (soulProblem) {
         invariantViolations++
         console.error(`  ❌ [ソウルコア] ${soulProblem}（${label}）`)
+    }
+    const backFaceProblem = checkNoBackFaceOffField(state)
+    if (backFaceProblem) {
+        invariantViolations++
+        console.error(`  ❌ [場の外の裏面] ${backFaceProblem}（${label}）`)
     }
 }
 

@@ -1,5 +1,6 @@
 // ネクサスの破壊（removal.ts から移設。removal.ts が再エクスポートする）
 import { instColors } from "../../../shared/rules"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -52,7 +53,7 @@ export function destroyNexus(
     inst.waiting = { kind: "destroy", event: inst.instanceId, ...(instanceHasSoulCore(state, inst) ? { soulCoreAtLeave: true as const } : {}) } // 控えだけ（ネクサス自身の誘発は fieldEvent 経由で、この印を読む節はまだ無い）
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は破壊された。`)
     // 直近に破壊されたネクサスを記録する（「その破壊されたネクサス」を参照する効果用）
-    state.lastDestroyedNexus = { pid: ownerPid, cardId: inst.cardId }
+    state.lastDestroyedNexus = { pid: ownerPid, cardId: zoneCardId(inst) }
     const effectActorPid = context?.sourceType !== undefined ? context.sourcePid : undefined
     const effectId = context?.effectId ?? state.currentEffectSource?.effectId
     if (effectId !== undefined && inst.waiting.kind === "destroy") {
@@ -187,7 +188,7 @@ export function commitPendingNexusDestruction(
     const left = takeNexusOffField(state, ownerPid, inst.instanceId, () => { soulToReserve = true })
     delete inst.waiting
     if (left === undefined) return false
-    player.trashCards.push(inst.cardId)
+    player.trashCards.push(zoneCardId(inst))
     if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
     return true
 }

@@ -1,5 +1,6 @@
 // 合体条件が後から厳しくなったときの強制分離（BS21-X06「合体条件をコスト7以上にする」。2026-11-06 ユーザー確認）
 import { isWaiting } from "../../../shared/rules/waiting"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { activeConstraints, boardResistanceAgainst, braveExtraMinCostFor, bravesOf, instEffectsSuppressed, isVanillaCard, matchesBraveCondition, battlers } from "../../../shared/rules"
 import { braveCompositeOf, refreshLevelAsOverrides } from "./state/continuous"
@@ -141,7 +142,7 @@ export function trashSpiritStateBravesWhenForbidden(state: GameState): boolean {
         for (const brave of [...player.field.spirits]) {
             if (getCard(brave.cardId).type !== "brave" || isWaiting(brave)) continue
             leaveField(state, pid, brave, () => { soulToReservePids.push(pid) }, false)
-            player.trashCards.push(brave.cardId)
+            player.trashCards.push(zoneCardId(brave))
             log(state, `${player.name}の${getCard(brave.cardId).name}は、ブレイヴをスピリット状態にできないためトラッシュに置かれた。`)
             trashed = true
         }

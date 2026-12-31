@@ -1,5 +1,6 @@
 // マジックの無効化（magicNegate）
 import { takeNexusOffField } from "../nexusZone"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { repeatAccelAfter, takeAccelGrants } from "../keywords/accel"
 import { resolveAccelBody } from "../keywords/accelUse"
@@ -469,7 +470,7 @@ export function payMagicNegate(
             player.field.magics.splice(idx, 1)
             soulCoreLeavesField(player, inst2, "reserve", () => { soulToReserve = true })
             player.reserve += inst2.cores
-            player.excludedCards.push(inst2.cardId)
+            player.excludedCards.push(zoneCardId(inst2))
         }
         log(state, `${sourceName}：フィールドの${picked.map((c) => getCard(c.cardId).name).join("と")}をゲームから除外した。`)
         if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
@@ -611,7 +612,7 @@ export function payMagicNegate(
             player.field.spirits.splice(asSpirit, 1)
         }
         if (asSpirit >= 0 || takeNexusOffField(state, pid, inst.instanceId, () => { soulToReserve = true })) {
-            player.deck.push(inst.cardId)
+            player.deck.push(zoneCardId(inst))
             log(state, `${getCard(inst.cardId).name}はデッキの下に戻った。`)
         }
         if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])

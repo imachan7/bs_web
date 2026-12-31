@@ -2,6 +2,7 @@
 // 【アクセル】とは別枠（CB04 Q13063）：手元には置かず、本文と派生効果を解決し終えた後に
 // 破棄するか条件に合う自分のスピリットと回復状態で入れ替える。
 import { flashEffectDenied } from "../../../../shared/rules/flashUse"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { chargeEffectFlashUse } from "../flashUseTax"
 import { handAbilityEffectiveCost } from "../../../../shared/cost"
 import { changeOppReservePayAmount, changePayFromOppReserveEffect, changePayFromOppReserveKey, effectResolutionColors } from "../../../../shared/rules/handAbilityCost"
@@ -277,7 +278,7 @@ function performChangeSwap(
             attachBrave(state, pid, target, createInstance(oldCardId, state.turn, 0))
             log(state, `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}は手札に戻らず${card.name}に合体した。`)
         } else {
-            player.hand.push(oldCardId)
+            player.hand.push(zoneCardId({ cardId: oldCardId }))
             log(state, `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}を手札に戻した。`)
         }
     } else {
@@ -549,7 +550,7 @@ const changeSwapInternalHandler: ActionHandler<"changeSwapInternal"> = (ctx, act
             attachBrave(state, owner, host, createInstance(braveCardId, state.turn, 0))
             log(state, `${getCard(braveCardId).name}は手札に戻らず${getCard(host.cardId).name}に合体した。`)
         } else {
-            player.hand.push(braveCardId)
+            player.hand.push(zoneCardId({ cardId: braveCardId }))
             log(state, `${getCard(braveCardId).name}は手札に戻った。`)
         }
         return

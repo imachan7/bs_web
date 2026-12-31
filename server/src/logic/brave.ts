@@ -1,6 +1,7 @@
 // ブレイヴの合体・分離と、ホストが場を離れるときにブレイヴを残すかの確認（docs/design/BRAVE.md §2.3・§6・§12.5）
 
 import { restedByKind } from "../../../shared/rules/braveKind"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { canTakeBattleRole, setBattler } from "./battler"
 import { coreRemovalAllowed } from "./coreGate"
 import type { CardInstance, DestroyContext, EffectAction, GameState, PaySource, PlayerId, ResumeFrame } from "../type"
@@ -395,8 +396,8 @@ export function resumeBraveDestroy(state: GameState, frame: BraveDestroyFrame): 
             queueBraveOnlyLeave(state, ownerPid, b, excludedSources.length > 0 ? "excluded" : "trash")
             queued = true
         } else if (excludedSources.length > 0) {
-            placeCardsExcludedByDestroyedVanished(state, ownerPid, [b.cardId], excludedSources)
-        } else player.trashCards.push(b.cardId)
+            placeCardsExcludedByDestroyedVanished(state, ownerPid, [zoneCardId(b)], excludedSources)
+        } else player.trashCards.push(zoneCardId(b))
     }
     refreshLevelAsOverrides(state)
     if (queued) flushBraveKeeps(state)
@@ -427,7 +428,7 @@ function takeCombinedBraveOut(state: GameState, ownerPid: PlayerId, host: CardIn
 export function returnCombinedBraveToHand(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, byOpponent: boolean): void {
     const player = state.players[ownerPid]
     if (takeCombinedBraveOut(state, ownerPid, host, brave, "hand", byOpponent)) return
-    player.hand.push(brave.cardId)
+    player.hand.push(zoneCardId(brave))
     refreshLevelAsOverrides(state)
     log(state, `${player.name}の${getCard(host.cardId).name}のブレイヴ「${getCard(brave.cardId).name}」は手札に戻った。`)
 }
@@ -438,7 +439,7 @@ export function returnCombinedBraveToHand(state: GameState, ownerPid: PlayerId, 
 export function returnCombinedBraveToDeckBottom(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, byOpponent: boolean): void {
     const player = state.players[ownerPid]
     if (takeCombinedBraveOut(state, ownerPid, host, brave, "deckBottom", byOpponent)) return
-    player.deck.push(brave.cardId)
+    player.deck.push(zoneCardId(brave))
     refreshLevelAsOverrides(state)
     const name = getCard(brave.cardId).name
     log(state, `${player.name}の${getCard(host.cardId).name}のブレイヴ「${name}」はデッキの一番下に戻った。`)
@@ -449,7 +450,7 @@ export function returnCombinedBraveToDeckBottom(state: GameState, ownerPid: Play
 export function returnCombinedBraveToDeckTop(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, byOpponent: boolean): void {
     const player = state.players[ownerPid]
     if (takeCombinedBraveOut(state, ownerPid, host, brave, "deckTop", byOpponent)) return
-    player.deck.unshift(brave.cardId)
+    player.deck.unshift(zoneCardId(brave))
     onDeckInsertAt(player, 0, 1)
     refreshLevelAsOverrides(state)
     const name = getCard(brave.cardId).name
@@ -811,38 +812,39 @@ const DEST_LABEL: Record<Exclude<BraveLeaveDest, object>, string> = { trash: "�
 function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardInstance; dest?: BraveLeaveDest; wasAttacker?: boolean; wasBlocker?: boolean; hostInstanceId?: string; keptIds?: string[] }, how: string): void {
     const player = state.players[entry.pid]
     const dest = entry.dest ?? "trash"
-    const cardId = entry.brave.cardId
+    const name = getCard(entry.brave.cardId).name
+    const zoneId = zoneCardId(entry.brave)
     if (typeof dest === "object" && dest.kind === "kourinOrigin") {
         const destHost = battlers(player).find((s) => s.instanceId === dest.hostInstanceId)
         if (destHost) {
-            destHost.kourinOrigins = [...(destHost.kourinOrigins ?? []), cardId]
+            destHost.kourinOrigins = [...(destHost.kourinOrigins ?? []), zoneId]
             refreshLevelAsOverrides(state)
-            log(state, `${player.name}の${getCard(cardId).name}は、${how}${getCard(destHost.cardId).name}の煌臨元カードになった。`)
+            log(state, `${player.name}の${name}は、${how}${getCard(destHost.cardId).name}の煌臨元カードになった。`)
         } else {
-            player.trashCards.push(cardId)
-            log(state, `${player.name}の${getCard(cardId).name}は、${how}トラッシュに置かれた。`)
+            player.trashCards.push(zoneId)
+            log(state, `${player.name}の${name}は、${how}トラッシュに置かれた。`)
         }
     } else if (dest === "hand") {
-        player.hand.push(cardId)
-        log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
+        player.hand.push(zoneId)
+        log(state, `${player.name}の${name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
         notifyHandGained(state, entry.pid, 1)
     } else if (dest === "tegamoto") {
-        player.tegamoto.push(cardId)
-        log(state, `${player.name}の${getCard(cardId).name}は、${how}オープンして${DEST_LABEL[dest]}に置かれた。`)
+        player.tegamoto.push(zoneId)
+        log(state, `${player.name}の${name}は、${how}オープンして${DEST_LABEL[dest]}に置かれた。`)
     } else if (dest === "deckTop") {
         const at = entry.hostInstanceId === undefined ? 0 : Math.min(1, player.deck.length) // ブレイヴだけが戻るときは一番上
-        player.deck.splice(at, 0, cardId)
+        player.deck.splice(at, 0, zoneId)
         onDeckInsertAt(player, at, 1)
-        log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
+        log(state, `${player.name}の${name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
     } else if (dest === "deckBottom") {
-        player.deck.push(cardId)
-        log(state, `${player.name}の${getCard(cardId).name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
+        player.deck.push(zoneId)
+        log(state, `${player.name}の${name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
     } else if (dest === "excluded") {
         // 行き先は「残す」確認の前に決まっている。誘発の発生源は置く時点で数え直す
-        placeCardsExcludedByDestroyedVanished(state, entry.pid, [cardId], destroyedVanishedExcludedSources(state, entry.pid, "brave"))
+        placeCardsExcludedByDestroyedVanished(state, entry.pid, [zoneId], destroyedVanishedExcludedSources(state, entry.pid, "brave"))
     } else {
-        player.trashCards.push(cardId)
-        log(state, `${player.name}の${getCard(cardId).name}は、${how}トラッシュに置かれた。`)
+        player.trashCards.push(zoneId)
+        log(state, `${player.name}の${name}は、${how}トラッシュに置かれた。`)
     }
     // 残したブレイヴが2つ以上なら、どれでバトルを継続するかを持ち主に聞く（#869）
     maybeAskBattleContinue(state, { ...entry, wasAttacker: entry.wasAttacker ?? false, wasBlocker: entry.wasBlocker ?? false }, false)

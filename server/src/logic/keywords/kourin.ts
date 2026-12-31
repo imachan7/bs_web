@@ -5,6 +5,7 @@
 // 手札から押す《煌臨》も効果による《煌臨》も、その回の重ね方（KourinMode）を
 // 引数で受け取る同じ手順（doKourinByMode → stackKourin）を通る（§4.5）
 import { settleSummonExtraCostAnswer } from "../summonCostRules"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import type { SummonExtraCostAnswer } from "../../type"
 import { FROM_HAND, tegamotoUseFrom } from "../../../../shared/rules/handCardTax"
@@ -542,7 +543,7 @@ function takeExtraOriginCards(state: GameState, pid: PlayerId, picks: KourinExtr
             if (!leaveField(state, pid, inst, () => { soulToReserve = true }, true, "reserve")) continue
             if (state.battle && isAttacking(state, inst.instanceId)) clearAttacker(state.battle, inst.instanceId)
             if (state.battle?.blockerInstanceId === inst.instanceId) clearBlockers(state.battle)
-            added.push(inst.cardId, ...subOrigins)
+            added.push(zoneCardId(inst), ...subOrigins)
             if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
         } else if (p.fieldKind === "nexus") {
             const idx = player.field.nexuses.findIndex((n) => n.instanceId === p.instanceId)
@@ -556,7 +557,7 @@ function takeExtraOriginCards(state: GameState, pid: PlayerId, picks: KourinExtr
                 player.reserve += inst.cores
                 inst.cores = 0
             }
-            added.push(inst.cardId, ...subOrigins)
+            added.push(zoneCardId(inst), ...subOrigins)
             if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
         } else {
             const inst = findFieldMagic(player, p.instanceId)
@@ -568,7 +569,7 @@ function takeExtraOriginCards(state: GameState, pid: PlayerId, picks: KourinExtr
                 player.reserve += inst.cores
                 inst.cores = 0
             }
-            added.push(inst.cardId)
+            added.push(zoneCardId(inst))
             if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
         }
     }
@@ -1106,7 +1107,8 @@ function stackKourin(
     takeKourinCardFromZone(state, pid, kourinCardId, mode)
     const scope = currentRecordScope(state)
     const oldCardId = target.cardId
-    target.kourinOrigins = [oldCardId, ...addedExtraOrigins, ...(target.kourinOrigins ?? [])]
+    const originCardId = zoneCardId(target)
+    target.kourinOrigins = [originCardId, ...addedExtraOrigins, ...(target.kourinOrigins ?? [])]
     target.cardId = kourinCardId
     relocateKourinTarget(state, pid, target)
     // 効果による《煌臨》の続き（「この効果で《煌臨》したとき」BS41-045）が if{last} で読めるよう記録する
@@ -1140,7 +1142,7 @@ function stackKourin(
                     targetInstanceId: target.instanceId,
                     fromLife,
                     ...(noOwnBurst ? { noOwnBurst } : {}),
-                    originCardId: oldCardId,
+                    originCardId,
                     stackedOnto,
                     ...(originFreeSummonEffectId !== undefined ? { originFreeSummonEffectId } : {}),
                     ...(deferTriggers ? { deferTriggers } : {}),
@@ -1149,7 +1151,7 @@ function stackKourin(
             },
         ])
     } else {
-        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, oldCardId, stackedOnto, originFreeSummonEffectId, noOwnBurst, deferTriggers)
+        finishKourinAfterSeparate(state, pid, target.instanceId, fromLife, originCardId, stackedOnto, originFreeSummonEffectId, noOwnBurst, deferTriggers)
     }
 
     passFlash(state, pid)
