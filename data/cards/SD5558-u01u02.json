@@ -1,0 +1,2596 @@
+[
+  {
+    "cardId": "SD55-002",
+    "name": "道化竜メルトドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサス1つを破壊でき、破壊したとき、自分のトラッシュにあるソウルコア以外のコア3個をリザーブに置く。\nLv3『自分のエンドステップ』\n自分はデッキから、手札が4枚になるまでドローする。",
+    "effects": [
+      {
+        "id": "SD55-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "trash",
+                "to": "reserve",
+                "count": 3,
+                "excludeSoulCore": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD55-002-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          3
+        ],
+        "action": {
+          "type": "draw",
+          "count": 0,
+          "fillTo": 4
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD55-004",
+    "name": "道化竜ドラゴ・フランケリー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nコア1個以下の相手のスピリット1体を破壊でき、破壊したとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD55-004-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxCores": 1
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD55-004-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxCores": 1
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD56-002",
+    "name": "はなさかドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "雄将",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "自分のバーストをセットしている間、手札にあるこのカードをコスト4にする。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにあるカード名に「ハジメ」を含むカード1枚か、カード名：「はなさかドラゴン」以外の系統：「覇皇」/「雄将」を持つ赤/白のカード1枚を手札に戻す。\nLv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそれが系統：「覇皇」とバースト効果を持つカードのとき、バースト条件を無視して発動できる。\n残ったカードは手札に加える。",
+    "effects": [
+      {
+        "id": "SD56-002-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "mode": "set",
+        "setTo": 4,
+        "scope": "self",
+        "condition": {
+          "ownBurstSet": true
+        }
+      },
+      {
+        "id": "SD56-002-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "anyOf": [
+              {
+                "nameIncludes": "ハジメ"
+              },
+              {
+                "family": [
+                  "覇皇",
+                  "雄将"
+                ],
+                "color": [
+                  "red",
+                  "white"
+                ],
+                "nameExcludes": "はなさかドラゴン"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD56-002-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "activateBurstIgnoringCondition",
+              "from": "revealed",
+              "filter": {
+                "family": "覇皇",
+                "hasBurst": true
+              },
+              "optional": true
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD56-RV001",
+    "name": "オードラン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "雄将",
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「ハジメ」を含むカード1枚と、カード名：「オードラン」以外の系統：「覇皇」/「雄将」を持つカード1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2『自分のメインステップ』\nこのスピリットに白シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "SD56-RV001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "nameIncludes": "ハジメ"
+                },
+                {
+                  "family": [
+                    "覇皇",
+                    "雄将"
+                  ],
+                  "nameExcludes": "オードラン"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD56-RV001-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "color": "white",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD56-RV003",
+    "name": "ワン・ケンゴー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "雄将",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットの色とシンボルは白としても扱う。\nLv1･Lv2･Lv3\n自分のバーストをセットしている間、このスピリットを最高Lvとして扱う。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nさらに、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD56-RV003-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "white"
+        ]
+      },
+      {
+        "id": "SD56-RV003-e2",
+        "kind": "levelAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "treatAs": "max",
+        "condition": {
+          "ownBurstSet": true
+        }
+      },
+      {
+        "id": "SD56-RV003-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "directAttack",
+              "optional": true,
+              "constraint": {
+                "type": "canDirectAttack",
+                "targetFilter": "any"
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD56-RV006",
+    "name": "英雄皇の神剣",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "覇皇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のバーストをセットしたとき、BP7000以下の相手のスピリット1体を破壊するか、自分はデッキから1枚ドローする。\nこの効果はターンに1回しか使えない。\nLv2\n自分のスピリットすべてをBP+3000する。\nさらに、系統：「覇皇」/「雄将」を持つ自分のスピリットがアタックしている間、相手は効果でアタックステップを終了できない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "SD56-RV006-e1",
+        "kind": "fieldEvent",
+        "event": "ownBurstSet",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "BP7000以下の相手のスピリット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxBp": 7000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "自分はデッキから1枚ドローする",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD56-RV006-e2a",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 3000
+        }
+      },
+      {
+        "id": "SD56-RV006-e2b",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "family": [
+              "覇皇",
+              "雄将"
+            ]
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD56-X01",
+    "name": "超覇王ロード・ドラゴン・セイバーX",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "white"
+    ],
+    "cost": 10,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "覇皇",
+      "戦竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nその後、自分のトラッシュにあるカード名に「ロード・ドラゴン」を含むコスト9以下のカード1枚をデッキの下に戻すことで、自分のライフが5になるように、ボイドからコアを置く。\nLv2･Lv3『自分のアタックステップ』\n系統：「覇皇」を持つ自分のスピリットがアタックしている間、相手は、相手のライフのコア1個をトラッシュに置かなければ、マジックカード/【アクセル】を使用できない。",
+    "effects": [
+      {
+        "id": "SD56-X01-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "deckBottom",
+                "count": 1,
+                "pick": {
+                  "nameIncludes": "ロード・ドラゴン",
+                  "cost": {
+                    "max": 9
+                  }
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 0,
+                "fillTo": 5
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD56-X01-e2",
+        "kind": "effectTax",
+        "levels": [
+          2,
+          3
+        ],
+        "on": "magicOrAccel",
+        "blocksUse": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "ownAttackerMatches": {
+            "family": "覇皇"
+          }
+        },
+        "cost": {
+          "type": "removeCores",
+          "side": "own",
+          "from": [
+            "life"
+          ],
+          "to": "trash",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-001",
+    "name": "ロクテンヘイ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "white"
+    ],
+    "family": [
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の創界神ネクサスカードの「天魔」1枚と、カード名：「ロクテンヘイ」以外の系統：「天魔王」/「魔影」/「機巧」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『自分のメインステップ』\nこのスピリットに赤シンボルと白シンボル1つずつを追加する。",
+    "effects": [
+      {
+        "id": "SD57-001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "cardType": "nexus",
+                  "nexusKind": "grandwalker",
+                  "nameIncludes": "天魔"
+                },
+                {
+                  "cardType": "spirit",
+                  "family": [
+                    "天魔王",
+                    "魔影",
+                    "機巧"
+                  ],
+                  "nameExcludes": "ロクテンヘイ"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD57-001-e2a",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "red",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      },
+      {
+        "id": "SD57-001-e2b",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "white",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-002",
+    "name": "ロクテンハヤブサ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "green",
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "樹魔",
+      "霊獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつを、自分の紫のスピリット2体に置くか、ボイドからコア2個を自分の2色以上の創界神ネクサスに置く。\nこの効果はターンに1回しか使えない。\nLv2\nこのスピリットの色とシンボルは紫としても扱う。",
+    "effects": [
+      {
+        "id": "SD57-002-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "SD57-002-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "ボイドからコア1個ずつを、自分の紫のスピリット2体に置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "count": 1,
+                  "targets": 2,
+                  "filter": {
+                    "color": "purple",
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "ボイドからコア2個を、自分の2色以上の創界神ネクサスに置く",
+              "actions": [
+                {
+                  "type": "placeGrandwalkerCores",
+                  "pick": {
+                    "side": "own",
+                    "minColors": 2
+                  },
+                  "from": "void",
+                  "count": 2,
+                  "share": "one"
+                }
+              ]
+            }
+          ]
+        },
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "SD57-002-e3",
+        "kind": "colorAs",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "purple"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-003",
+    "name": "ロクテンヘッド",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "white"
+    ],
+    "family": [
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の「天魔」1枚と、カード名：「オワリノ世界」1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2\nこのスピリットのシンボルは赤/緑/白/黄/青としても扱う。\nLv2\n自分の手札にあるカード名：「天魔王ゴッド・ゼクス」すべてをコスト6にする。",
+    "effects": [
+      {
+        "id": "SD57-003-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "nameIncludes": "天魔"
+                },
+                {
+                  "name": "オワリノ世界"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD57-003-e2",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "symbolOnly": true,
+        "colors": [
+          "red",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "SD57-003-e3",
+        "kind": "costMod",
+        "levels": [
+          2
+        ],
+        "mode": "set",
+        "setTo": 6,
+        "zones": [
+          "hand"
+        ],
+        "fromHandOnly": true,
+        "cardName": "天魔王ゴッド・ゼクス"
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-004",
+    "name": "ロクテン・コンジュラー",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "white"
+    ],
+    "family": [
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\n【連鎖：条件《赤/白シンボル》】\n(自分の赤/白シンボルがあるとき、下の同じ色の効果を続けて発揮する)\n[赤]：相手のネクサス1つを破壊できる。\n[白]：相手のスピリット1体を手札に戻す。\nLv2･Lv3\nこのスピリットのシンボルは赤/白としても扱う。",
+    "effects": [
+      {
+        "id": "SD57-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "red"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "nexus": "only",
+                "count": 1,
+                "upTo": true
+              }
+            },
+            {
+              "type": "if",
+              "rensa": true,
+              "cond": {
+                "count": {
+                  "ownColorSymbols": "white"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "return",
+                "to": "hand",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "keyword": "rensa"
+      },
+      {
+        "id": "SD57-004-e2",
+        "kind": "colorAs",
+        "levels": [
+          2,
+          3
+        ],
+        "symbolOnly": true,
+        "colors": [
+          "red",
+          "white"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-005",
+    "name": "天魔王ウェポンズ",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n自分はデッキから1枚ドローする。\n合体条件：天魔王/魔影＆コスト4以上\n【合体中】\nカード名に「ゴッド・ゼクス」を含むスピリットとの合体中、このスピリットのシンボルは赤/紫/緑/白/黄/青としても扱う。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "天魔王/魔影＆コスト4以上",
+    "braveKind": "normal",
+    "effects": [
+      {
+        "id": "SD57-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "SD57-005-e2",
+        "kind": "colorAs",
+        "levels": null,
+        "whileCombined": true,
+        "symbolOnly": true,
+        "nameIncludes": "ゴッド・ゼクス",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      }
+    ],
+    "braveCondition": [
+      {
+        "family": "天魔王",
+        "minCost": 4
+      },
+      {
+        "family": "魔影",
+        "minCost": 4
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-RV002",
+    "name": "犀ボーグ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "機獣",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nこの効果はターンに1回しか使えない。\nLv1･Lv2\nこのスピリットの色とシンボルは赤としても扱う。\nLv2\nこのスピリットの色とシンボルは紫としても扱う。",
+    "effects": [
+      {
+        "id": "SD57-RV002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        },
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "SD57-RV002-e2",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "SD57-RV002-e3",
+        "kind": "colorAs",
+        "levels": [
+          2
+        ],
+        "colors": [
+          "purple"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-RV003",
+    "name": "ギュウキ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "yellow"
+    ],
+    "family": [
+      "妖戒",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは、マジックカードとしても扱う。\nトラッシュにあるこのカードは、カード名に「ゴッド・ゼクス」を含む自分のスピリットが召喚されたとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったとき破壊し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "SD57-RV003-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "SD57-RV003-e2",
+        "kind": "trashReturnOnNameSummoned",
+        "on": [
+          "summoned"
+        ],
+        "levels": null,
+        "nameIncludes": "ゴッド・ゼクス",
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "SD57-RV003-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "destroy",
+                    "bpZeroDestroy": true,
+                    "count": 1,
+                    "all": true,
+                    "filter": {
+                      "lastTarget": true
+                    }
+                  },
+                  {
+                    "type": "draw",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-RV005",
+    "name": "魔王刃",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "purple",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\n自分のシンボルの色1色につき、相手のスピリット/アルティメットのコア1個をリザーブに置く。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット1体をデッキの下に戻す。\nさらに、お互いのアタックステップなら、自分の赤/紫/黄シンボルがあれば、自分はデッキから1枚ドローし、自分の緑/白/青シンボルがあれば、ボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "SD57-RV005-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "thenPay": "flash",
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1,
+          "countCounter": "ownSymbolColors",
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD57-RV005-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "anyOf": [
+                  {
+                    "ownAttackStepNow": true
+                  },
+                  {
+                    "opponentAttackStepNow": true
+                  }
+                ]
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "if",
+                    "cond": {
+                      "anyOf": [
+                        {
+                          "count": {
+                            "ownColorSymbols": "red"
+                          },
+                          "atLeast": 1
+                        },
+                        {
+                          "count": {
+                            "ownColorSymbols": "purple"
+                          },
+                          "atLeast": 1
+                        },
+                        {
+                          "count": {
+                            "ownColorSymbols": "yellow"
+                          },
+                          "atLeast": 1
+                        }
+                      ]
+                    },
+                    "then": {
+                      "type": "draw",
+                      "count": 1
+                    }
+                  },
+                  {
+                    "type": "if",
+                    "cond": {
+                      "anyOf": [
+                        {
+                          "count": {
+                            "ownColorSymbols": "green"
+                          },
+                          "atLeast": 1
+                        },
+                        {
+                          "count": {
+                            "ownColorSymbols": "white"
+                          },
+                          "atLeast": 1
+                        },
+                        {
+                          "count": {
+                            "ownColorSymbols": "blue"
+                          },
+                          "atLeast": 1
+                        }
+                      ]
+                    },
+                    "then": {
+                      "type": "placeCores",
+                      "from": "void",
+                      "to": "spirit",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "spirit"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-003",
+    "name": "［スクールバンド］ジャンヌ・ドラニエス「Dr」",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック/セイクリッドソーズ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「Vo」/「Gt」/「Key」/「Ba」を含むカード1枚か、「レイ・オーバ」1枚を手札に加える。\n残ったカードはデッキの上か下だけに戻す。\nLv3\nこのスピリットの効果でデッキからオープンされたカード名：「プロデューサーアレックス」1枚を手札に加える。",
+    "team": [
+      "トワイライトゴシック",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "id": "SD58-003-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "nameIncludes": [
+                  "Vo",
+                  "Gt",
+                  "Key",
+                  "Ba",
+                  "レイ・オーバ"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-003-e2",
+        "kind": "openedExtraToHand",
+        "levels": [
+          3
+        ],
+        "opener": "self",
+        "pick": {
+          "name": "プロデューサーアレックス"
+        },
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-004",
+    "name": "［スクールバンド］フォンニーナ「Dr」",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「Vo」/「Gt」/「Key」/「Ba」を含むカード1枚か、カード名に「プロデューサー」を含むカード1枚を手札に加える。\n残ったカードはデッキの上か下だけに戻す。\nLv2『自分のメインステップ』\nこのスピリットに黄シンボル1つを追加する。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "SD58-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "nameIncludes": [
+                  "Vo",
+                  "Gt",
+                  "Key",
+                  "Ba",
+                  "プロデューサー"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-004-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "color": "yellow",
+        "count": 1,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-005",
+    "name": "［スクールバンド］グリーフィア・ダルク「Key」",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ/セイクリッドソーズ】\nLv1･Lv2･Lv3『このスピリットの召喚時』\nカード名に「スクールバンド」を含む自分のスピリット1体につきコア1個を、相手のスピリット1体からリザーブに置く(最大3個)。\nLv2･Lv3\nカード名に「Gt」/「Key」/「Dr」を含む自分のスピリットすべてに“『このスピリットのアタック時』自分はデッキから1枚ドローする”を与える。\nこの効果は重複しない。",
+    "team": [
+      "シャイニーハーツ",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "id": "SD58-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownSpirits": {
+                "nameContains": "スクールバンド"
+              }
+            },
+            "atLeast": 3
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "one",
+            "count": 3,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "else": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "one",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            },
+            "countCounter": {
+              "ownSpirits": {
+                "nameContains": "スクールバンド"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "SD58-005-e2",
+        "kind": "effectGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": [
+            "Gt",
+            "Key",
+            "Dr"
+          ]
+        },
+        "uniqueByName": true,
+        "granted": {
+          "trigger": "onAttack",
+          "action": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-010",
+    "name": "［スクールバンド］セイクレア・メトゥーム「Vo/Gt」",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：「バンド」/「セイクレア」》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\n【チーム：グランシエスタ/アブソリューツ】\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nこのターンの間、相手のスピリット1体をBP-10000し、BP0になったとき破壊する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのターンの間、相手のスピリット1体をBP-5000し、BP0になったとき破壊する。",
+    "team": [
+      "グランシエスタ",
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "SD58-010-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "nameContains": [
+            "バンド",
+            "セイクレア"
+          ]
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "SD58-010-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "bpZeroDestroy": true,
+              "count": 1,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-010-e2b",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 10000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "bpZeroDestroy": true,
+              "count": 1,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-010-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "bpZeroDestroy": true,
+              "count": 1,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-010-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "bpZeroDestroy": true,
+              "count": 1,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-CP01",
+    "name": "プロデューサーアレックス",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "創界神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "《神託》〔詩姫＆コスト3以上〕(召喚/煌臨での神託はステップに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア4個をボイドに置く〕自分の手札にあるコスト6以下のスピリットカードの「スクールバンド」1枚を、1コスト支払って召喚できる。\nこの効果で《神託》は発揮されない。\n【神域】\nLv2\n自分のスピリットの「Vo」すべては、ブロックされず、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残せる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": "詩姫",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": {
+        "per": "step",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "effects": [
+      {
+        "id": "SD58-CP01-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": {
+              "fixed": 1
+            },
+            "count": 1,
+            "optional": true,
+            "skipOracle": true,
+            "pick": {
+              "cardType": "spirit",
+              "nameIncludes": "スクールバンド",
+              "cost": {
+                "max": 6
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "SD58-CP01-e2a",
+        "kind": "constraintGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "Vo"
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      },
+      {
+        "id": "SD58-CP01-e2b",
+        "kind": "reviveOnDestroy",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "nameContains": "Vo"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "optional": true,
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-X01",
+    "name": "［スクールバンド］レイ・オーバ「Vo/Gt」",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ/セイクリッドソーズ】\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分の手札にある、カード名に「Key」/「Ba」/「Dr」を含むカード1枚を、コストを支払わずに召喚/配置できる。\nそうしたとき、自分はデッキの下から1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nカード名に「スクールバンド」/「レイ・オーバ」を含む自分のスピリット1体につき、相手のスピリット/アルティメット1体をデッキの下に戻す。",
+    "team": [
+      "シャイニーハーツ",
+      "セイクリッドソーズ"
+    ],
+    "effects": [
+      {
+        "id": "SD58-X01-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summonOrPlace",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "nameIncludes": [
+                  "Key",
+                  "Ba",
+                  "Dr"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "last": {}
+                  },
+                  {
+                    "self": {
+                      "level": [
+                        1,
+                        2,
+                        3
+                      ]
+                    }
+                  }
+                ]
+              },
+              "then": {
+                "type": "draw",
+                "count": 1,
+                "from": "bottom"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-X01-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summonOrPlace",
+              "pay": "free",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "nameIncludes": [
+                  "Key",
+                  "Ba",
+                  "Dr"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "last": {}
+                  },
+                  {
+                    "self": {
+                      "level": [
+                        1,
+                        2,
+                        3
+                      ]
+                    }
+                  }
+                ]
+              },
+              "then": {
+                "type": "draw",
+                "count": 1,
+                "from": "bottom"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-X01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "nameContains": [
+                "スクールバンド",
+                "レイ・オーバ"
+              ]
+            }
+          },
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-X02",
+    "name": "［スクールバンド］ディアナ・フルール「Key」",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック/シャイニーハーツ】\n【バースト：相手のスピリット/アルティメットのアタック後】\nこのカードをコストを支払わずに召喚する。\nその後、ボイドからコア2個を系統：「制服」を持つ自分のスピリットに置く。\nLv2･Lv3\n自分のスピリットの「Vo」/「フルール」すべてに“このスピリットは、相手のスピリット/ネクサスの効果を受けない”を与える。",
+    "team": [
+      "トワイライトゴシック",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "SD58-X02-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 2,
+              "spread": true,
+              "filter": {
+                "family": "制服"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-X02-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": [
+            "Vo",
+            "フルール"
+          ]
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      }
+    ]
+  }
+]
