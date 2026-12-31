@@ -5,6 +5,7 @@ import { DECK_MIN_SIZE } from "../../../../data/constants"
 import { cardStore } from "./cards.svelte"
 import { showToast } from "./toast.svelte"
 import { deckCopyLimit, MAX_COPIES } from "../../../../shared/deckLimit"
+import { deckCardNameKey } from "../../../../shared/rules/cardFace"
 import { cardName, tr } from "../../../../shared/i18n"
 
 
@@ -12,10 +13,13 @@ export const deck = $state({ name: "" })
 export const deckCards = new SvelteMap<string, number>()
 
 const byId = $derived(new Map(cardStore.cards.map((c) => [c.cardId, c])))
-// 同名の別 cardId は、サーバーと同じく一番厳しい上限を採る
+// 同名の別 cardId は、サーバーと同じく一番厳しい上限を採る（両面カードは表＋裏の名前で区別する）
 const limitByName = $derived.by(() => {
     const m = new Map<string, number>()
-    for (const c of cardStore.cards) m.set(c.name, Math.min(m.get(c.name) ?? Infinity, deckCopyLimit(c)))
+    for (const c of cardStore.cards) {
+        const key = deckCardNameKey(c)
+        m.set(key, Math.min(m.get(key) ?? Infinity, deckCopyLimit(c)))
+    }
     return m
 })
 
@@ -30,22 +34,24 @@ export function deckTotal(): number {
 }
 
 // 同名カードのデッキ内合計枚数（cardId が違っても同名なら合算する）
-export function nameCount(name: string): number {
+export function nameCount(nameKey: string): number {
     let sum = 0
     for (const [id, count] of deckCards) {
-        if (byId.get(id)?.name === name) sum += count
+        const c = byId.get(id)
+        if (c && deckCardNameKey(c) === nameKey) sum += count
     }
     return sum
 }
 
-export function nameLimit(name: string): number {
-    return limitByName.get(name) ?? MAX_COPIES
+export function nameLimit(nameKey: string): number {
+    return limitByName.get(nameKey) ?? MAX_COPIES
 }
 
 // 追加できない理由（できるなら null）。トーストと＋ボタンの無効化で共有する
 export function addBlockReason(card: CardData): string | null {
     if (card.limited) return tr`${cardName(card)} は禁止カードのためデッキに入れられません`
-    if (nameCount(card.name) >= nameLimit(card.name)) return tr`同名カードは${nameLimit(card.name)}枚までです（${cardName(card)}）`
+    const key = deckCardNameKey(card)
+    if (nameCount(key) >= nameLimit(key)) return tr`同名カードは${nameLimit(key)}枚までです（${cardName(card)}）`
     return null
 }
 
@@ -77,13 +83,14 @@ export function validateDeck(): string[] {
             continue
         }
         total += count
-        byName.set(card.name, (byName.get(card.name) ?? 0) + count)
-        if (!displayByName.has(card.name)) displayByName.set(card.name, cardName(card))
+        const key = deckCardNameKey(card)
+        byName.set(key, (byName.get(key) ?? 0) + count)
+        if (!displayByName.has(key)) displayByName.set(key, cardName(card))
         if (card.limited) errors.push(tr`禁止カードが含まれています: ${cardName(card)}`)
     }
-    for (const [name, count] of byName) {
-        const limit = nameLimit(name)
-        if (count > limit) errors.push(tr`同名カードが${limit}枚を超えています: ${displayByName.get(name) ?? name}（${count}枚）`)
+    for (const [key, count] of byName) {
+        const limit = nameLimit(key)
+        if (count > limit) errors.push(tr`同名カードが${limit}枚を超えています: ${displayByName.get(key) ?? key}（${count}枚）`)
     }
     if (total < DECK_MIN_SIZE) errors.push(tr`デッキは${DECK_MIN_SIZE}枚以上必要です（現在${total}枚）`)
     return errors

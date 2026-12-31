@@ -9,12 +9,13 @@ import { placeSoulCoreOnSummoned, wouldDeplete } from "../soulCore"
 import { destroySpirit } from "../removal"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
 import { isTokenCard } from "../../../../shared/cardDb"
+import { isBackFace } from "../../../../shared/rules/cardFace"
 
 // standard 版（26系）の語彙（types/standardAction.ts）
 const spawnTokenHandler: ActionHandler<"spawnToken"> = (ctx, action) => {
     const { state, owner, sourceName } = ctx
     const player = state.players[owner]
-    const card = [...CARD_DB.values()].find((c) => isTokenCard(c.cardId) && c.name === action.token)
+    const card = [...CARD_DB.values()].find((c) => !isBackFace(c) && isTokenCard(c.cardId) && c.name === action.token)
     if (!card) {
         log(state, `${sourceName}：トークン「${action.token}」のカードが見つからない。`)
         return
