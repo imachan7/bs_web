@@ -667,6 +667,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerPaySourcesAvailable`（fn）：takeGrandwalkerCores の支払い元ごとの取れるコア数と合計。起動可否の判定（payResolve）と実際の支払い（grandwalker/cores）が同じ関数を…
 - `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 - `grandwalkerCoreTotal`（fn）：条件に合う創界神ネクサス上のコアの合計（EffectCounter と AuraCounter の grandwalkerCores 軸が共用する）
+- `effectiveSelf`（fn）：発生源が合体中のブレイヴなら合体先を self として返す（通常はそのまま source）
 - `grandwalkersCondMet`（fn）：「条件に合う創界神ネクサスがある間」（levelAs の condition）。発生源が合体中のブレイヴなら合体先を self にする（checkAuraCondition と同じ…
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
 - `heavyExhaustableGrandwalkers`（fn）：heavyExhaust の alsoGrandwalkers の候補。疲労状態は対象にでき、重疲労状態は外す。
