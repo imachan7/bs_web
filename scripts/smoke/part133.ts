@@ -16,7 +16,8 @@ import type { GameState, PlayerId } from "./helpers"
 import { loadAllCards } from "../../data/loadCards"
 
 // 対象にできるスピリットを制限する filter は minSymbols（BS04のシンボル2つ以上を要求する6枚）・
-// nameContains（BS07の「勇者」を含むスピリット）・family（BS07ニードルショットの「剣獣」）のみ。
+// nameContains（BS07の「勇者」を含むスピリット。BS52-CP10 の「ジーク」/「ヴルム」のような配列は
+// どれか1つを含めばよいので、先頭の文字列でアタッカーを選ぶ）・family（BS07ニードルショットの「剣獣」）のみ。
 // color は既定のアタッカー（BS01-001 ゴラドン）と同じ赤だけ通す（BS25-072）。
 // それ以外の filter が現れたらこのパートの前提が崩れるので、下の列挙で検出して落とす
 interface FlashBpEntry {
@@ -68,7 +69,8 @@ for (const c of cards) {
         // vanilla 指定（BS12-083マジックランプ＝「効果の記述を持たないスピリット1体をBP+」）も同様に
         // 対象外にする（専用の検証はpart293が持つ）
         if (filterKeys.includes("vanilla")) continue
-        const nameContains = filter?.["nameContains"]
+        const nameContainsRaw = filter?.["nameContains"]
+        const nameContains = typeof nameContainsRaw === "string" ? nameContainsRaw : Array.isArray(nameContainsRaw) ? nameContainsRaw.find((x) => typeof x === "string") : undefined
         const family = filter?.["family"]
         entries.push({
             cardId: c.cardId,
@@ -76,7 +78,7 @@ for (const c of cards) {
             eid: String(e["id"] ?? c.cardId),
             amount: Number(bp.amount ?? 0),
             minSymbols: Number(filter?.["minSymbols"] ?? 1),
-            ...(typeof nameContains === "string" ? { nameContains } : {}),
+            ...(nameContains !== undefined ? { nameContains } : {}),
             ...(typeof family === "string" ? { family } : {}),
         })
     }

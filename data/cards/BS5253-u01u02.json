@@ -114,20 +114,16 @@
        "from": "revealed",
        "count": 1,
        "dest": "hand",
-       "pick": {
-        "name": "導きの少女ヴィーナ"
-       }
-      },
-      {
-       "type": "moveCards",
-       "from": "revealed",
-       "count": 1,
-       "dest": "hand",
-       "pick": {
-        "nameNotContains": "パイオニア",
-        "family": "起幻",
-        "color": "red"
-       }
+       "picks": [
+        {
+         "name": "導きの少女ヴィーナ"
+        },
+        {
+         "nameNotContains": "パイオニア",
+         "family": "起幻",
+         "color": "red"
+        }
+       ]
       },
       {
        "type": "moveCards",
@@ -941,23 +937,19 @@
        "from": "revealed",
        "count": 1,
        "dest": "hand",
-       "pick": {
-        "name": "創界神デメテール"
-       }
-      },
-      {
-       "type": "moveCards",
-       "from": "revealed",
-       "count": 1,
-       "dest": "hand",
-       "pick": {
-        "nameNotContains": "ゴッドシーカー",
-        "family": [
-         "起幻",
-         "化神"
-        ],
-        "color": "yellow"
-       }
+       "picks": [
+        {
+         "name": "創界神デメテール"
+        },
+        {
+         "nameNotContains": "ゴッドシーカー",
+         "family": [
+          "起幻",
+          "化神"
+         ],
+         "color": "yellow"
+        }
+       ]
       },
       {
        "type": "moveCards",
@@ -2005,11 +1997,10 @@
       "type": "takeGrandwalkerCores",
       "pick": {
        "side": "own",
-       "color": "yellow",
-       "combinedWithSagaBrave": true
+       "self": true
       },
       "count": 2,
-      "share": "spread",
+      "share": "one",
       "to": "void"
      }
     }
@@ -2184,26 +2175,16 @@
     "action": {
      "type": "if",
      "cond": {
-      "anyOf": [
-       {
-        "count": {
-         "grandwalkers": {
-          "side": "own",
-          "nameIncludes": "弾"
-         }
-        },
-        "atLeast": 1
-       },
-       {
-        "count": {
-         "grandwalkers": {
-          "side": "own",
-          "nameIncludes": "ダン"
-         }
-        },
-        "atLeast": 1
+      "count": {
+       "grandwalkers": {
+        "side": "own",
+        "nameIncludes": [
+         "弾",
+         "ダン"
+        ]
        }
-      ]
+      },
+      "atLeast": 1
      },
      "then": {
       "type": "destroy",
@@ -2256,26 +2237,16 @@
       {
        "type": "if",
        "cond": {
-        "anyOf": [
-         {
-          "count": {
-           "grandwalkers": {
-            "side": "own",
-            "nameIncludes": "弾"
-           }
-          },
-          "atLeast": 1
-         },
-         {
-          "count": {
-           "grandwalkers": {
-            "side": "own",
-            "nameIncludes": "ダン"
-           }
-          },
-          "atLeast": 1
+        "count": {
+         "grandwalkers": {
+          "side": "own",
+          "nameIncludes": [
+           "弾",
+           "ダン"
+          ]
          }
-        ]
+        },
+        "atLeast": 1
        },
        "then": {
         "type": "draw",
@@ -2471,70 +2442,30 @@
        }
       },
       {
-       "type": "chooseActionMode",
-       "viableOnly": true,
-       "modes": [
-        {
-         "label": "カード名に「魔ゐ」を含む自分の創界神ネクサスのコア1個をボイドに置くことで、相手の創界神ネクサスのコア2個をボイドに置く",
-         "actions": [
-          {
-           "type": "pay",
-           "confirmAtResolve": true,
-           "cost": {
-            "type": "takeGrandwalkerCores",
-            "pick": {
-             "side": "own",
-             "nameIncludes": "魔ゐ"
-            },
-            "to": "void",
-            "count": 1,
-            "share": "one"
-           },
-           "then": {
-            "type": "takeGrandwalkerCores",
-            "pick": {
-             "side": "opponent"
-            },
-            "to": "void",
-            "count": 2,
-            "share": "spread"
-           }
-          }
+       "type": "pay",
+       "confirmAtResolve": true,
+       "cost": {
+        "type": "takeGrandwalkerCores",
+        "pick": {
+         "side": "own",
+         "nameIncludes": [
+          "魔ゐ",
+          "まゐ"
          ]
         },
-        {
-         "label": "カード名に「まゐ」を含む自分の創界神ネクサスのコア1個をボイドに置くことで、相手の創界神ネクサスのコア2個をボイドに置く",
-         "actions": [
-          {
-           "type": "pay",
-           "confirmAtResolve": true,
-           "cost": {
-            "type": "takeGrandwalkerCores",
-            "pick": {
-             "side": "own",
-             "nameIncludes": "まゐ"
-            },
-            "to": "void",
-            "count": 1,
-            "share": "one"
-           },
-           "then": {
-            "type": "takeGrandwalkerCores",
-            "pick": {
-             "side": "opponent"
-            },
-            "to": "void",
-            "count": 2,
-            "share": "spread"
-           }
-          }
-         ]
+        "to": "void",
+        "count": 1,
+        "share": "one"
+       },
+       "then": {
+        "type": "takeGrandwalkerCores",
+        "pick": {
+         "side": "opponent"
         },
-        {
-         "label": "発揮しない",
-         "actions": []
-        }
-       ]
+        "to": "void",
+        "count": 2,
+        "share": "spread"
+       }
       }
      ]
     }

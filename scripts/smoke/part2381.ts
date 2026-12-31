@@ -598,7 +598,7 @@ console.log("=== BS52-CP06 スピリット合体中導魔破棄でLv1/2戻し／
     assert(!s2.players.p1.hand.includes(DOMA5), "CP06-e2: 同ターン2回目は不発")
 }
 
-console.log("=== BS52-CP07 スピリット合体中BP-10000でBP0デッキ下／神域光導をホストコア2個で手札へ・自効果離脱不発 ===")
+console.log("=== BS52-CP07 スピリット合体中BP-10000でBP0デッキ下／神域光導を合体先コア2個だけで手札へ・合体先コア1個では払えない・自効果離脱不発 ===")
 {
     const s = game("cp07")
     const host = putOnField(s, "p1", KODO5, 1) // コスト5（合体条件コスト4以上）
@@ -631,6 +631,32 @@ console.log("=== BS52-CP07 スピリット合体中BP-10000でBP0デッキ下／
     resolveAction(s3, "p1", own, { type: "destroy", count: 1, filter: { kinds: ["spirit"], family: "光導" } })
     drain(s3)
     assert(!s3.players.p1.hand.includes(KODO5) && gw3.cores === 4, "CP07-e2: 自分の効果で離れたときは不発")
+    // 黄の神話ブレイヴ合体中の創界神が2つあっても、払うのは合体先の「このネクサス」だけ
+    const s4 = game("cp07-two-hosts", true)
+    const gw4 = putOnField(s4, "p1", YELLOW_GW, 6)
+    combine(s4, "p1", gw4, "BS52-CP07")
+    const other4 = putOnField(s4, "p1", YELLOW_GW, 6)
+    combine(s4, "p1", other4, "BS52-CP06")
+    const ally4 = putOnField(s4, "p1", KODO5, 1)
+    const opp4 = putOnField(s4, "p2", VANILLA, 1)
+    s4.phase = "attack"
+    resolveAction(s4, "p2", opp4, { type: "destroy", count: 1, filter: { kinds: ["spirit"], family: "光導" } })
+    drain(s4, [ally4.instanceId])
+    assert(s4.players.p1.hand.includes(KODO5), "CP07-e2: 創界神2つでも光導を手札へ")
+    assert(gw4.cores === 4 && other4.cores === 6, "CP07-e2: 合体先だけが2個減り、もう片方は減らない")
+    // 合体先のコアが1個しか無ければ、もう片方にコアがあっても払えない
+    const s5 = game("cp07-host-one-core", true)
+    const gw5 = putOnField(s5, "p1", YELLOW_GW, 1)
+    combine(s5, "p1", gw5, "BS52-CP07")
+    const other5 = putOnField(s5, "p1", YELLOW_GW, 6)
+    combine(s5, "p1", other5, "BS52-CP06")
+    const ally5 = putOnField(s5, "p1", KODO5, 1)
+    const opp5 = putOnField(s5, "p2", VANILLA, 1)
+    s5.phase = "attack"
+    resolveAction(s5, "p2", opp5, { type: "destroy", count: 1, filter: { kinds: ["spirit"], family: "光導" } })
+    drain(s5, [ally5.instanceId])
+    assert(!s5.players.p1.hand.includes(KODO5) && s5.players.p1.trashCards.includes(KODO5), "CP07-e2: 合体先コア1個では払えず手札に戻らない")
+    assert(gw5.cores === 1 && other5.cores === 6, "CP07-e2: 払えないときはどちらのコアも減らない")
 }
 
 console.log("=== BS52-CP08 スピリット合体中スピリット破棄でバトル中相手手札使用不可・マジック破棄可／神域トラッシュ凍結 ===")
@@ -724,7 +750,7 @@ console.log("=== BS52-CP11 メイン2ドロー+オープンbrave手札・残り�
     assert(gw.cores === 3, "CP11-e2: 破壊した数だけ創界神にコア")
 }
 
-console.log("=== BS52-CP12 トラッシュから超星召喚で手札へ／フラッシュ魔ゐ・まゐ枝と名前なし後半不発 ===")
+console.log("=== BS52-CP12 トラッシュから超星召喚で手札へ／フラッシュ魔ゐ・まゐどちらでも払う確認1つと名前なし後半不発 ===")
 {
     const s = game("cp12-trash", true)
     s.players.p1.trashCards = ["BS52-CP12"]
@@ -743,7 +769,7 @@ console.log("=== BS52-CP12 トラッシュから超星召喚で手札へ／フ�
     if (s2.priorityPlayer !== "p1") act(s2, s2.priorityPlayer, { type: "pass" })
     s2.players.p1.hand = ["BS52-CP12"]
     assert(act(s2, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "CP12: フラッシュ使用")
-    drain(s2, ["魔ゐ", target.instanceId])
+    drain(s2, [target.instanceId])
     assert(target.cores === 1, "CP12-e2: 相手スピリットのコア1個をリザーブへ")
     assert(mai.cores === 1 && oppGw.cores === 1, "CP12-e2: 魔ゐコア1個で相手創界神コア2個をボイドへ")
     const s3 = game("cp12-mai2", true)
@@ -757,8 +783,8 @@ console.log("=== BS52-CP12 トラッシュから超星召喚で手札へ／フ�
     if (s3.priorityPlayer !== "p1") act(s3, s3.priorityPlayer, { type: "pass" })
     s3.players.p1.hand = ["BS52-CP12"]
     assert(act(s3, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "CP12: まゐ枝フラッシュ")
-    drain(s3, ["まゐ"])
-    assert(mai2.cores === 1 && oppGw3.cores === 1, "CP12-e2: まゐ枝でも相手創界神コア2個をボイドへ")
+    drain(s3)
+    assert(mai2.cores === 1 && oppGw3.cores === 1, "CP12-e2: まゐでも相手創界神コア2個をボイドへ")
     const s4 = game("cp12-none", true)
     const oppGw4 = putOnField(s4, "p2", DAN_GW, 3)
     putOnField(s4, "p2", VANILLA, 2)
