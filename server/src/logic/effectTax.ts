@@ -21,6 +21,7 @@ import { moveSoulCoreWithTrigger } from "./soulCorePlaced"
 import { checkExhaustOnCoreChange } from "./state/exhaust"
 import { checkNexusDeplete, destroySpirit } from "./removal"
 import { recordLifeLoss, settleLifeZero } from "./lifeGate"
+import { takeLifeCores } from "./lifeCores"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 
 type Tax = {
@@ -51,9 +52,17 @@ function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTax
     }
     for (const r of timedPlayerRules(state, payer)) {
         if (r.type !== "effectTaxForPid") continue
-        if (r.on !== on && !(r.on === "magicOrAccel" && (on === "magic" || on === "accel"))) continue
-        // Q25624：手札が相手の効果を受けない状態では、その手札のマジック/アクセルに期間税は掛からない
-        if ((on === "magic" || on === "accel") && opts?.from?.zone === "hand" && handImmuneFor(state, payer, "magic")) continue
+        const matchesOn =
+            r.on === on ||
+            (r.on === "magicOrAccel" && (on === "magic" || on === "accel")) ||
+            (r.on === "handOrTegamotoCard" && opts?.from !== undefined && opts.from.zone !== "trash" && (on === "magic" || on === "accel"))
+        if (!matchesOn) continue
+        // Q25624・Q17226：手札が相手の効果を受けない状態では、その手札のマジック/アクセルに期間税は掛からない
+        if ((on === "magic" || on === "accel") && opts?.from?.zone === "hand" && handImmuneFor(state, payer, r.on === "handOrTegamotoCard" ? r.sourceType : "magic")) continue
+        if (r.on === "handOrTegamotoCard" && opts?.from !== undefined && opts.from.zone !== "hand") {
+            const faceDown = opts.from.zone === "tegamotoFaceDown"
+            if (tegamotoImmuneFor(state, payer, opponentOf(payer), faceDown ? { kind: "card", faceDown: true } : { kind: "card", cardId: opts.from.cardId ?? "", faceDown: false })) continue
+        }
         costs.push({ cost: r.cost, source: r.source ?? "効果", ...(r.blocksUse ? { blocksUse: true as const } : {}) })
     }
     const opp = opponentOf(payer)
@@ -142,6 +151,9 @@ function describeTaxCost(cost: EffectAction, printed: number, isCostPay?: true):
     }
     if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "life" && cost.to === "reserve" && typeof cost.count === "number") {
         return { phrase: `ライフのコア${cost.count}個をリザーブに置か`, verb: { prompt: "置き", accept: "置く" } }
+    }
+    if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "life" && cost.to === "trash" && typeof cost.count === "number") {
+        return { phrase: `ライフのコア${cost.count}個をトラッシュに置か`, verb: { prompt: "置き", accept: "置く" } }
     }
     if (cost.type === "removeCores" && cost.from?.length === 1 && cost.from[0] === "spirit" && cost.to === "void" && typeof cost.count === "number") {
         return { phrase: `自分のスピリットのコア${cost.count}個をボイドに置か`, verb: { prompt: "置き", accept: "置く" } }
@@ -352,13 +364,42 @@ function paySoulCoreHandTax(state: GameState, pid: PlayerId, sources: string[]):
     }
 }
 
+// F5558-2（SD55-008）：手札/手元のカードを使用するときのライフ→トラッシュの代価を払う
+function payLifeToTrashHandTax(state: GameState, pid: PlayerId, count: number, sources: string[]): void {
+    const player = state.players[pid]
+    const availLife = soulCoreToTrashBlocked(state, pid) && player.soulCore?.zone === "life" ? Math.max(0, player.life - 1) : player.life
+    const n = Math.min(count, availLife)
+    if (n <= 0) return
+    const { taken, soulToReserve } = takeLifeCores(state, pid, n, "trash", { soulFromLife: false })
+    if (taken <= 0) return
+    player.trashCores += taken
+    log(state, `${player.name}は${sources.join("・")}の効果により、ライフのコア${taken}個をトラッシュに置いた。`)
+    recordLifeLoss(state, pid, taken, null, "cost")
+    if (settleLifeZero(state, pid) !== "lost") {
+        fireLifeLostTriggers(
+            state,
+            pid,
+            {
+                lifeReduced: taken,
+                ...(soulToReserve ? { soulCoreToReserve: true as const } : {}),
+                lifeLossCause: { pid, kind: "cost", sourceInst: null },
+            },
+            "ownFirst",
+        )
+    }
+}
+
 // 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06・CB09-064）および
-// 期間つきスピリットカード効果税（zoneSpiritEffectTax。BS50-072）を支払う。
+// 期間つきスピリットカード効果税（zoneSpiritEffectTax。BS50-072）および
+// 期間つき手札/手元カード使用税（effectTaxForPid on:"handOrTegamotoCard"。F5558-2・SD55-008）を支払う。
 // マジックと【アクセル】は withEffectTax 経由で支払うため、それ以外（召喚・配置・チェンジ・煌臨・手札効果・入れ替え・手札バースト）が呼ぶ
 export function payHandCardUseTax(state: GameState, pid: PlayerId, from: UseFrom, usage: HandCardTaxUsage, reserveKeep = 0, paySources?: PaySource[]): void {
-    const { total, costTotal, soulCore, sources, costSources } = handCardUseTax(state, pid, from, usage)
+    const { total, costTotal, soulCore, lifeToTrash, sources, costSources, lifeSources } = handCardUseTax(state, pid, from, usage)
     if (soulCore) {
         paySoulCoreHandTax(state, pid, sources)
+    }
+    if (lifeToTrash > 0) {
+        payLifeToTrashHandTax(state, pid, lifeToTrash, lifeSources)
     }
     if (total > 0) {
         const player = state.players[pid]

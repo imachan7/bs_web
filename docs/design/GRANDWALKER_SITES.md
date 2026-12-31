@@ -74,7 +74,7 @@
 | `server/src/logic/actions/control.ts` | 3 |
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
-| `server/src/logic/actions/destroy.ts` | 16 |
+| `server/src/logic/actions/destroy.ts` | 11 |
 | `server/src/logic/actions/exhaustRefresh.ts` | 2 |
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 7 |
@@ -89,8 +89,10 @@
 | `server/src/logic/actions/soulCoreEffects.ts` | 2 |
 | `server/src/logic/actions/voidGainedCores.ts` | 1 |
 | `server/src/logic/brave.ts` | 2 |
+| `server/src/logic/braveConditionGate.ts` | 1 |
 | `server/src/logic/debugBoard.ts` | 3 |
 | `server/src/logic/exhaustGate.ts` | 1 |
+| `server/src/logic/flip.ts` | 3 |
 | `server/src/logic/handSwap.ts` | 2 |
 | `server/src/logic/keywords/change.ts` | 1 |
 | `server/src/logic/keywords/fuuinGate.ts` | 1 |

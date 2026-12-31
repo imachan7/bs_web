@@ -10,6 +10,7 @@ import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepE
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
 import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
+import { voidKaihouPlacedCoresInternalHandler } from "../kaihouCoreSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
@@ -33,6 +34,8 @@ import { attackOwnSideTriggerHandler } from "../attackOwnSide"
 import { finishAttackStepStart } from "../PhaseManager"
 import { braveSwapNegateDecideHandler } from "./braveSwapNegate"
 import { kourinNegateDecideHandler } from "./kourinNegate"
+import countActions from "../count"
+import flipActions from "../flip"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
@@ -245,6 +248,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...gainPlacedSpiritEffects,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     resolveOwnSoulCoreToReserve: resolveOwnSoulCoreToReserveHandler,
+    voidKaihouPlacedCoresInternal: voidKaihouPlacedCoresInternalHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     swapWithHandInternal: swapWithHandInternalHandler,
     resolveHandSwapOnEvent: resolveHandSwapOnEventHandler,
@@ -277,6 +281,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...millInterruptHandlers,
     ...mirrorSteps,
     ...keywordPresent,
+    ...countActions,
+    ...flipActions,
 }
 
 export default ACTION_HANDLERS

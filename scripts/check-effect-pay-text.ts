@@ -120,7 +120,7 @@ function collectFromEffects(effects: unknown): {
                 entryFixed.push({ kind, pay: rec.pay })
             } else if ((kind === "openedBy" || kind === "onMilledFromDeck") && typeof rec.placePay === "object" && rec.placePay !== null && "fixed" in rec.placePay) {
                 entryFixed.push({ kind, pay: rec.placePay })
-            } else if (kind === "flashSummonFromHand" && typeof rec.fixedCost === "number") {
+            } else if ((kind === "flashSummonFromHand" || kind === "flashSummonFromTrash") && typeof rec.fixedCost === "number") {
                 entryFixed.push({ kind, pay: { fixed: rec.fixedCost } })
             } else if (
                 kind === "reviveOnDestroy" &&

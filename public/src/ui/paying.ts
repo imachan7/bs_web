@@ -4,7 +4,7 @@ import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCo
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
-import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, grandwalkerPayCoresAvailable, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, reserveOrGrandwalkerEffect, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates, type GrandwalkerPayEntry, type ReserveOrGrandwalkerEffect } from "../../../shared/rules"
+import { activeFlashSummonFromTrash, battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, grandwalkerPayCoresAvailable, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, reserveOrGrandwalkerEffect, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates, type GrandwalkerPayEntry, type ReserveOrGrandwalkerEffect } from "../../../shared/rules"
 import { master } from "../renderer"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
 import { changeOppReservePayAllowance } from "../../../shared/rules/handAbilityCost"
@@ -90,10 +90,14 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
         fromTrash &&
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
+    const flashTrashPermit = fromTrash && view.isFlashTiming ? activeFlashSummonFromTrash(view, view.you, cardId) : null
+    const fixedFlashTrashCost = flashTrashPermit?.payRequirement === "fixed" ? flashTrashPermit.fixedCost : undefined
     const cost = paying.payAllCost !== undefined
         ? paying.payAllCost
         : paying.altSummonNexusInstanceIds || isFreeFlashTrash
           ? 0
+          : fixedFlashTrashCost !== undefined
+            ? fixedFlashTrashCost
           : isSoulSoku || isSoulCoreToTrash
             ? 1 + summonSurcharge(view, view.you, card, false, [], undefined)
             : isFlashGwPay

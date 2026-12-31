@@ -365,6 +365,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     resolveSoulCoreTrashedAfterEffect: () => true,
     // resolveOwnSoulCoreToReserve：内部専用
     resolveOwnSoulCoreToReserve: () => true,
+    // voidKaihouPlacedCoresInternal：内部専用（F5253-1）
+    voidKaihouPlacedCoresInternal: () => true,
     // fireSoulDrives：発揮できる他のアルティメットが1体以上いなければ発動できない（Q19438・確定規則）
     fireSoulDrives: (state, owner, self, action) =>
         action.type === "fireSoulDrives" && fireSoulDrivesHasCandidate(state, owner, action, self),

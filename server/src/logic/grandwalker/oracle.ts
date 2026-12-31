@@ -140,8 +140,8 @@ export function oracleMagicUseItems(state: GameState, pid: PlayerId, cardId: str
     return out
 }
 
-// ネクサスを配置したとき：配置した創界神ネクサス自身の「3枚」と、〔ネクサス〕を条件に持つほかの創界神ネクサスの分
-export function oracleDeployItems(state: GameState, pid: PlayerId, placed: CardInstance, placedTogether: string[]): FieldEventExtraItem[] {
+// 創界神ネクサス自身の「配置時／裏返ったとき」のデッキ3枚《神託》だけを集める（転醒で裏返った創界神ネクサスは他神の arrival《神託》を誘発しない。Q1294・Q8279）
+export function oracleSelfDeployItems(state: GameState, pid: PlayerId, placed: CardInstance): FieldEventExtraItem[] {
     const { grandwalkers } = state.players[pid].field
     const name = getCard(placed.cardId).name
     const self =
@@ -150,7 +150,12 @@ export function oracleDeployItems(state: GameState, pid: PlayerId, placed: CardI
         state.players[pid].deck.length > 0 &&
         !oracleTurnLimitReached(state, pid, placed) &&
         !grandwalkers.some((gw) => gw !== placed && getCard(gw.cardId).name === name)
-    return [...(self ? [itemOf(state, pid, placed, { type: "oracleDeploy" })] : []), ...oracleArrivalItems(state, pid, [placed], "deploy", placedTogether)]
+    return self ? [itemOf(state, pid, placed, { type: "oracleDeploy" })] : []
+}
+
+// ネクサスを配置したとき：配置した創界神ネクサス自身の「3枚」と、〔ネクサス〕を条件に持つほかの創界神ネクサスの分
+export function oracleDeployItems(state: GameState, pid: PlayerId, placed: CardInstance, placedTogether: string[]): FieldEventExtraItem[] {
+    return [...oracleSelfDeployItems(state, pid, placed), ...oracleArrivalItems(state, pid, [placed], "deploy", placedTogether)]
 }
 
 // fireFieldEventTriggers を通さない列（召喚・配置）へ積む形

@@ -1,5 +1,5 @@
 // 対象選択の絞り込み軸 TargetFilter（どのアクションの filter にも書ける共通の軸）
-import { Color, FamilyFilter, EffectCounter, TriggerEvent, Keyword } from "../type"
+import { Color, FamilyFilter, EffectCounter, TriggerEvent, Keyword, SymbolMark } from "../type"
 
 // ---- 対象選択の絞り込み軸（TargetFilter） ----
 //
@@ -21,6 +21,7 @@ export interface TargetFilter {
     onlyColor?: Color | Color[] // 今の色がちょうどこの1色だけ（配列＝そのいずれか1色だけ。合体ブレイヴの色・付与された色込みの instColors で判定。BS32-056-3「赤1色」Q20554・CB05-027-2「緑1色/紫1色」）
     minColors?: number // 今の色の種類数がこれ以上（colorAs や合体ブレイヴの色込みの instColors で判定。Q16779）
     reductionColorsAtLeast?: number // 軽減シンボルの色数（6色のみ、究極シンボル等は数えない：Q22719）がこれ以上（BS34-068-2）
+    reductionSymbol?: SymbolMark // カードの軽減シンボルにこのシンボル（"god" を含む）を持つ（BS52-005-2）
     colorNotIn?: Color[] // 並べた色以外の色を1つでも持つ（「指定されなかった色のスピリット」）
     declared?: "match" | "except" // declare の then の中だけで書く。解決前に color／family／cost／colorNotIn へ置き換わる（DECLARE_UNIFY §1）
     family?: FamilyFilter // 系統（配列＝いずれかでOR。付与系統も考慮）
@@ -56,6 +57,7 @@ export interface TargetFilter {
     cores?: number // 実際に置かれているコア数がこれと一致する（BS05ドラグノ爆弾兵：コア1個）
     minCores?: number // 実際に置かれているコア数がこれ以上
     originallyNexus?: true // カードデータの種別がネクサスの個体だけ（いまスピリットとして扱われているネクサス。26RBS02-X18「本来はネクサスの自分のスピリット」）
+    face?: "front" | "back" | "any" // 両面カード（転醒カード）の面による絞り込み（front=転醒前、back=転醒後、any=両面カードすべて）。Lvや効果の有無でなくカードの face 欄で決まる（Q1273・Q1275）
     tenshinOnly?: true // 【転神】している創界神ネクサスだけ（isTenshin で判定。WSB-7・BS49-078・BS49-RV007）
     imajinOnly?: true // 異魔神ブレイヴだけ（braveKind＝isImajinBrave で判定。系統を書き換えられても維持される。Q29235・BS38-RVX06）
     maxCores?: number // 実際に置かれているコア数がこれ以下（cores＝完全一致とは別軸。BS03水龍王リヴァイア：コアが3個以下）

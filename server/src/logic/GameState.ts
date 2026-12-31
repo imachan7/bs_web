@@ -22,6 +22,7 @@ import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import { cardPickViewFor } from "./cardPickView"
 import { choiceEffectDefId } from "./effectNotice"
 import { finishAttackOwnSideBattle } from "./attackOwnSide"
+import { countOf } from "./count"
 import type {
     CardData,
     CardInstance,
@@ -230,6 +231,7 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore =
         reserve: INITIAL_RESERVE,
         trashCores: 0,
         deckSideCores: 0,
+        count: 0,
         deck,
         hand,
         trashCards: [],
@@ -1515,7 +1517,7 @@ function fieldView(player: PlayerState, hideOwn: boolean): PlayerView["field"] {
 }
 
 // 誰に送ってもよい欄だけ。本人にだけ返す欄は ownPlayerFields に足す（観戦者・相手への隠し忘れを防ぐ。docs/design/SPECTATE.md）
-function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerView {
+function publicPlayerView(player: PlayerState, burstRevealed: boolean, count: number): PlayerView {
     const faceUp = deckFaceUpEntries(player)
     const deckTopFaceUpCardId = faceUp[0]?.index === 0 ? faceUp[0].cardId : undefined
     return {
@@ -1525,6 +1527,7 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         reserve: player.reserve,
         trashCores: player.trashCores,
         deckSideCores: player.deckSideCores + (player.deckSideToReserveCores ?? 0),
+        count,
         deckCount: player.deck.length,
         ...(deckTopFaceUpCardId !== undefined ? { deckTopFaceUpCardId } : {}),
         ...(faceUp.length > 0 ? { deckFaceUpCards: faceUp } : {}),
@@ -1580,7 +1583,7 @@ function ownPlayerFields(player: PlayerState, opponent: PlayerState): Partial<Pl
 
 function playerViewFor(state: GameState, pid: PlayerId, viewer: Viewer): PlayerView {
     const player = state.players[pid]
-    const view = publicPlayerView(player, burstRevealedOf(state, pid))
+    const view = publicPlayerView(player, burstRevealedOf(state, pid), countOf(state, pid))
     if (viewer.kind === "player") {
         return viewer.pid === pid ? { ...view, ...ownPlayerFields(player, state.players[pid === "p1" ? "p2" : "p1"]) } : view
     }

@@ -216,8 +216,9 @@ export function detachBraveByOwnerChoice(state: GameState, ownerPid: PlayerId, h
         log(state, `${getCard(host.cardId).name}は分離できなかった。`)
         return
     }
-    // 異魔神ブレイヴが別のスピリットとも合体しているときは、もう1体からも分離してスピリット状態にする（Q5791）
-    for (const h of hostsOf(player, brave)) {
+    // 異魔神ブレイヴが別のスピリットとも合体しているときは、もう1体からも分離してスピリット状態にする（Q5791）。
+    // 転醒でネクサスになった直後のホストも braveRefs を確実に落とす（Q1291）
+    for (const h of new Set([host, ...hostsOf(player, brave)])) {
         h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
         if (h.braveRefs.length === 0) delete h.braveRefs
     }

@@ -94,7 +94,7 @@ const HELD_EVENTS = new Set<string>([
     "ownLifeLost", "ownLifeDamaged", "opponentLifeLost", "onLifeReduced", "ownChimeiMilled", "ownSpiritReducedLife",
     "opponentDeckMilled", "ownDeckMilled", "ownDeckMillPrevented", "ownUltimateDeckMilledMagic",
     "ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "anySpiritCombined", "ownEffectOpenedDeck",
-    "ownBurstSet", "ownBurstDiscardedByOpponent", "ownTensho", "soulCorePlaced", "onTenshoTarget", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "onDeploy", "ownOraclePlaced", "anyGrandwalkerSkill", "anyChangeResolved", "ownTenshin", "ownKeywordActivated", "ownKeywordResolved", "ownHyohekiUsed", "ownBunshinPlaced",
+    "ownBurstSet", "ownBurstDiscardedByOpponent", "ownTensho", "soulCorePlaced", "onTenshoTarget", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "onDeploy", "ownOraclePlaced", "anyGrandwalkerSkill", "anyChangeResolved", "ownTenshin", "ownKeywordActivated", "ownKeywordResolved", "ownHyohekiUsed", "ownBunshinPlaced", "ownCountIncreased", "ownFlipped", "onFlip",
 ])
 
 // 効果の中なら、いま解決している効果の id（効果の外・勝敗決定後は undefined ＝その場で解決する）

@@ -231,6 +231,7 @@ export type EffectDefTrigger =
           ignoreOpponentActivationBan?: true // セットしているこのバーストは相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
           alsoOnWhileSetImmune?: ("opponentAttacked")[] // 自身の burstSetImmunity が相手の効果に対して有効な間、追加のバースト条件でも発動できる（F1012-12・CB10-030・Q13880）。条件は burstSetImmunity 側にだけ書く
           alsoOnOwnAttack?: { subjectFilter: ResolvedTargetFilter } // セットしているこのカードは、subjectFilter に合う自分のスピリットがアタックしたときバースト条件を無視して発動できる（CB10-009-1・Q13829）
+          alsoOnOwnCountAtLeast?: number // セットしているこのカードは、自分のカウントが増えたときN以上なら、バースト条件を無視して発動できる（転醒編。Q8181：場の効果をすべて解決した後）
           alsoOnOpponentAttackStepStart?: { opponentSpiritsAtLeast: number } // セットしているこのカードは、相手のアタックステップ開始時に相手のスピリットが指定体数以上いれば、バースト条件を無視して発動できる（F1012-34・CB12-X01・Q14088）
       }
     | {
@@ -406,6 +407,7 @@ export type EffectDefTrigger =
           eventSourceAsTarget?: true // coresGainedFromVoid・opponentDeckMilled 限定。アクションの対象を「その効果を発揮した発生源の個体」（eventInfo.sourceInstanceId）にする。場にいなければ対象なしで不発（BS18-001・BS31-X06-2）
           alsoOracle?: true // coresGainedFromVoid：《神託》でも発火
           nexusKind?: "grandwalker" // ownNexusDeployed：創界神のみ
+          flippedTypes?: ("spirit" | "nexus" | "ultimate" | "brave")[] // ownFlipped 限定：裏返る前の面のカード種別（Q8267・Q8417・Q8436）
           byOpponentSpiritEffectOnly?: true // ownSpiritDestroyed 限定。DestroyContext.sourceType=="spirit" かつ sourcePid が持ち主と異なるとき
           refreshSourceTypeFilter?: CardType[] // anySpiritRefreshed 限定。回復させた効果の発生源種別（配列＝OR）
           keywordActivatedFilter?: Keyword | Keyword[] // ownKeywordActivated／ownKeywordResolved／beforeKeywordPay／ownKeywordPresented 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku／hogeki／shinka／choshinka）と突合する（#1567。配列はOR。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）

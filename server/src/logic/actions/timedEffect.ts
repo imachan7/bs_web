@@ -806,7 +806,7 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c.type === "playerRule")
         .map((c) => resolvePlayerRuleContent(state, c))
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c !== null)
-        .map((c) => (c.rule.type === "effectTaxForPid" && c.rule.source === undefined ? { ...c, rule: { ...c.rule, source: sourceName } } : c))
+        .map((c) => (c.rule.type === "effectTaxForPid" && c.rule.source === undefined ? { ...c, rule: { ...c.rule, source: sourceName, ...(c.rule.on === "handOrTegamotoCard" && ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}) } } : c))
         .map((c) => (c.rule.type === "lifeGuard" && c.rule.sourceSelf === true && self ? { ...c, rule: { ...c.rule, sourceInstanceId: self.instanceId } } : c))
         .map((c) => (c.rule.type === "burstPreEffectForPid" && c.rule.source === undefined ? { ...c, rule: { ...c.rule, source: sourceName, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}), ...(self ? { sourceInstanceId: self.instanceId } : {}), ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}), ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}) } } : c))
     if (rules.length === 0) return

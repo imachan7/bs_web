@@ -27,6 +27,7 @@ export interface BoardPlayer {
     id: PlayerId
     name: string // 対戦画面のプレイヤー名（CardData.onlyUsableBy が読む）
     life: number
+    count?: number // カウントエリアのコア数（公開情報。PlayerState / PlayerView ともに持つ）
     reserve: number
     trashCores: number
     // デッキの枚数（中身は隠匿情報だが枚数は公開情報。PlayerView は常に持つ。
