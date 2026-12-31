@@ -2373,6 +2373,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `braveMayGoToTegamoto`（fn）
 
+## server/src/logic/braveOperations.ts
+
+- `doCombineBrave`（fn）：メインステップの任意合体（docs/design/BRAVE.md §6.4）
+- `doDetachBrave`（fn）：メインステップの任意分離（§6.4）。コアの支払いは detachBraveVoluntary が行う
+- `doExchangeBrave`（fn）：メインステップのブレイヴの交換（BRAVE.md §6.4.1）。スピリット状態を経ずに付け直すので、コアは動かさない。
+- `doSwapImajinSlot`（fn）：メインステップの異魔神ブレイヴ左右入れ替え（Q576）。実処理は brave.ts の swapImajinSlots
+
 ## server/src/logic/braveTargetGate.ts
 
 - `affectableBraves`（fn）：候補を数える用（probing）：ホストが受けるなら、受けるブレイヴを返す。ホストが受けなければ空
