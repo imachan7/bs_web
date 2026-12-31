@@ -64,6 +64,7 @@ const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreSte
 
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
+    "P19-17": "「ことで」は onMilledFromDeck の payGrandwalkerCore（PR19-1）。神託で置かれた直後に「コア1個をボイドに置いて手札に加えるか」を対話では必ず聞き、断ればトラッシュに残る（zones/mill.ts）",
     "BS44-X07": "「ことで」は【神技：2】の中。【神技】はまだ作っていない（card-notes.json に未実装と書いてある）。作ったらこの行を消す",
     "BS42-060": "「ことで」は煌臨時・アタック時の moveKourinOrigin（optional:true。トラッシュの天霊を煌臨元カードとして追加するか対話では必ず聞き、断ればブロック不可は付かない）。pay の moveKourinOrigin は煌臨元から動かす形専用で、追加する形は sequence＋if lastMoved で書く",
     "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",

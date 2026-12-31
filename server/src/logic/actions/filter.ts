@@ -129,7 +129,7 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxLv1BpOfLast, sameFamilyAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameHeavyArmorColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCoresPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxLv1BpOfLast, sameFamilyAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, maxBpAsLastTarget, sameIceWallColorAs, sameHeavyArmorColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCoresPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
 
     // ソウルコアの置き先／移し元への参照は pay が束縛してから解決する。束縛されずに来たものは対象なし
@@ -349,6 +349,7 @@ export function normalizeFilter(
         resolved.maxBp = lv1.bp
     }
 
+
     // self の実効BP。発生源が場にいない文脈（マジック等）では self が null になりうる
     const selfBp = ctx.self ? effectiveBp(ctx.state, ctx.owner, ctx.self) : undefined
 
@@ -366,6 +367,18 @@ export function normalizeFilter(
 
     // ソウルコアを置いた先の実効BP以下（BS32-062-2）。置き先が場を離れていたら対象なし。
     // 解決時点の実効BPで見る（置いたことで上がったレベル・BPも含む）
+if (maxBpAsLastTarget) {
+        const lastId = lastTargetsOf(ctx.state)[0]
+        let bp: number | undefined
+        for (const pid of ["p1", "p2"] as const) {
+            const f = ctx.state.players[pid].field
+            const inst = [...f.spirits, ...f.ultimates].find((x) => x.instanceId === lastId)
+            if (inst) bp = effectiveBp(ctx.state, pid, inst)
+        }
+        if (bp === undefined) return SELF_REQUIRED
+        resolved.maxBp = resolved.maxBp === undefined ? bp : Math.min(resolved.maxBp, bp)
+    }
+
     if (maxBpOfInstance !== undefined) {
         let bp: number | undefined
         for (const pid of ["p1", "p2"] as const) {

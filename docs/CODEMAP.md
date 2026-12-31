@@ -1049,6 +1049,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `canActivateBurstIgnoringConditionShared`（fn）
 
+## shared/rules/payDesignate.ts
+
+- `designatePayableShared`（fn）
+
 ## shared/rules/payMoveCards.ts
 
 - `moveCardCandidatesShared`（fn）
