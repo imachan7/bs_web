@@ -2567,7 +2567,7 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
 }
 
 // 神話ブレイヴの必須の欄（nexusBraveCondition・whileCombined の hostKinds）と効果文の見出しを照らす（docs/design/SAGA_BRAVE.md §5.2）
-const GRANDWALKER_PICK_KEYS = new Set(["side", "self", "name", "nameIncludes", "family", "color", "onlyColor", "minCores", "maxCores", "notSelf", "excludeName"])
+const GRANDWALKER_PICK_KEYS = new Set(["side", "self", "name", "nameIncludes", "family", "color", "onlyColor", "minColors", "minCores", "maxCores", "notSelf", "excludeName"])
 const BRAVE_HOST_KINDS = new Set(["spirit", "ultimate", "grandwalker"])
 
 function checkSagaBrave(id: string, c: Extract<CardData, { braveKind: "saga" }>, add: (cardId: string, message: string) => void): void {
