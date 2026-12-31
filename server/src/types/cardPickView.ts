@@ -13,7 +13,8 @@ export interface CardPickView {
     audience: CardPickAudience
     // key は resolveChoice の答えにそのまま使う値（選択肢の文字・位置・instanceId）。cardId が null なら裏向き
     // note は、同じカードを見分けるための短い文字（「コア3個」など）。あれば置き場の印の代わりに出す
-    cards: { key: string; cardId: string | null; zone: CardPickZone; enabled: boolean; note?: string }[]
+    // effectNote は、カードを押したときの効果欄の先頭に1行添える注意書き
+    cards: { key: string; cardId: string | null; zone: CardPickZone; enabled: boolean; note?: string; effectNote?: string }[]
     others: string[] // カードの付かない選択肢（「配置しない」など）。断るボタンと同じ段に出し、押したらそのまま答えになる
     mode: { kind: "one" } | { kind: "many"; min: number; max: number } | { kind: "order" }
     decline: string | null // 断るボタンの文字。null＝断れない

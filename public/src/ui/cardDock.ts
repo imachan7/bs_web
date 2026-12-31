@@ -275,6 +275,7 @@ export function installCardDock(
     for (const id of ["my-spirits", "my-nexuses"]) {
         $(id).addEventListener("click", (e) => {
             if (!mobile.matches || !uiIsFree()) return
+            if ((e.target as HTMLElement).closest("[data-kourin-origins], [data-kimera-material]")) return
             const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-instance-id]")
             if (!card || passing) return
             // アタックできる個体でも、起動能力（【オンステージ】等）が同時に出ているときは欄で選ばせる
@@ -287,6 +288,7 @@ export function installCardDock(
     // 相手の3つ以上合体したカードも、押したときに下の欄で合体中ブレイヴの一覧を見せる（#985）
     $("opp-spirits").addEventListener("click", (e) => {
         if (!mobile.matches || !uiIsFree()) return
+        if ((e.target as HTMLElement).closest("[data-kourin-origins], [data-kimera-material]")) return
         const card = (e.target as HTMLElement).closest<HTMLElement>(".card[data-instance-id]")
         if (!card || card.classList.contains("clickable") || braveStackOf(card).length < 3) return
         e.stopPropagation()

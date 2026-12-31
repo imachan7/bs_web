@@ -8074,6 +8074,12 @@ function auditCardPick(f) {
   for (const e of panel.querySelectorAll(".card-pick-src-name, .card-pick-ask, .card-pick-foot button")) {
     if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`文字が切れる: ${e.textContent.slice(0, 24)}`)
   }
+  for (const z of panel.querySelectorAll(".card-pick-zone")) {
+    const zr = z.getBoundingClientRect()
+    if (zr.width === 0) continue
+    const lh = parseFloat(f.contentWindow.getComputedStyle(z).lineHeight) || 15
+    if (z.scrollWidth > z.clientWidth + 1 || zr.height > lh * 1.4) out.push(`選ぶ欄の印が折り返し・はみ出し: ${z.textContent.slice(0, 24)}`)
+  }
   if (!panel.querySelector(".card-pick-src-name")?.textContent || !panel.querySelector(".card-pick-effect")?.textContent) out.push("何の効果か分からない")
   return out
 }
@@ -8456,6 +8462,36 @@ function audit(f) {
   }
   const sv = d.querySelector(".stepper-value")
   if (sv) for (const x of rs) if (overlap(x.vr, visRect(sv))) out.push(`数とボタンが重なる: ${x.t}`)
+  // 場のカードの状態の札が、同じカードの Lv・BP・コア数・コスト・シンボル・ソウルコアと重なっていないか（CARD_UI §3 の2）
+  const hit1 = (p, q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1
+  for (const card of d.querySelectorAll("#my-spirits .card[data-instance-id], #opp-spirits .card[data-instance-id], #my-nexuses .card[data-instance-id], #opp-nexuses .card[data-instance-id]")) {
+    if (!card.offsetParent) continue
+    const side = card.closest("#opp-spirits, #opp-nexuses") ? "相手" : "自分"
+    for (const b of card.querySelectorAll(":scope > .state-badges > .state-badge")) {
+      const br = b.getBoundingClientRect()
+      if (br.width < 1 || br.height < 1 || w.getComputedStyle(b).visibility === "hidden") continue
+      const label = (b.dataset.label || b.textContent || "").trim()
+      for (const [q, n, mode] of [[".stats", "Lv・BP", "text"], [".cores", "コア", "text"], [".cost-badge", "コスト", "text"], [".symbols .sym-icon, .symbols .sym-count", "シンボル", "box"], [".soul-core-badge", "ソウルコア", "box"]]) {
+        let hit = false
+        for (const e of card.querySelectorAll(q)) {
+          if (w.getComputedStyle(e).visibility === "hidden") continue
+          if (mode === "box") {
+            const er = e.getBoundingClientRect()
+            if (er.width >= 1 && er.height >= 1 && hit1(br, er)) { hit = true; break }
+          } else {
+            const t = d.createRange()
+            t.selectNodeContents(e)
+            if ([...t.getClientRects()].some((p) => {
+              if (p.width < 1 || p.height < 1) return false
+              const pad = p.height > 6 ? 2 : 0
+              return hit1(br, { left: p.left, right: p.right, top: p.top + pad, bottom: p.bottom - pad })
+            })) { hit = true; break }
+          }
+        }
+        if (hit) out.push(`状態の札の重なり: ${side}${card.dataset.cardId}の${label} × ${n}`)
+      }
+    }
+  }
   // ---- 決まりの検査（#971） ----
   // 同じ列のボタンは高さをそろえる：親要素が同じで縦位置が重なるものを同じ行とみなし、高さの差が2pxを超えたら報告
   const byParent = new Map()
@@ -9834,6 +9870,235 @@ SCENES.push({
     c.notes.push("セット中バーストのフラッシュ発動→置き先振り分け→召喚 OK（相手画面に中身なし）")
   },
 })
+
+// 置いたカード（SJ19-02 キマイラガン・SJ19-03 カオス）の画面点検（a〜f）
+const KIMERA_MATS_2 = ["BS38-RVX01", "BS35-X03"]
+const KIMERA_MATS_3 = ["BS38-RVX01", "BS35-X03", "BS44-X01"]
+SCENES.push(
+  {
+    id: "placedCardsA",
+    name: "置いたカード a：自分の場にキマイラガンとカオス、素材2枚",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        kimeraCards: KIMERA_MATS_2,
+        field: {
+          spirits: [{ cardId: "SJ19-02", cores: 4 }, { cardId: FILL[0], cores: 2 }],
+          nexuses: [],
+          grandwalkers: [{ cardId: "SJ19-03", cores: 4 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SJ19-02"] [data-kimera-material]')
+      await waitSel(c.A, '#my-nexuses .card[data-card-id="SJ19-03"] [data-kimera-material]')
+      if (c.A.querySelector(`#my-spirits .card[data-card-id="${FILL[0]}"] [data-kimera-material]`)) {
+        throw new Error("無関係なスピリットに素材の札が出ている")
+      }
+      c.notes.push("キマイラガン・カオスのみに素材2の札が表示 OK")
+    },
+  },
+  {
+    id: "placedCardsB",
+    name: "置いたカード b：素材の一覧を開いたところ",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        kimeraCards: KIMERA_MATS_2,
+        field: {
+          spirits: [{ cardId: "SJ19-02", cores: 4 }],
+          nexuses: [],
+          grandwalkers: [{ cardId: "SJ19-03", cores: 4 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SJ19-02"] [data-kimera-material]')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SJ19-02"] [data-kimera-material]')
+      await waitSel(c.A, "#kourin-origins-panel .card")
+      const cards = c.A.querySelectorAll("#kourin-origins-panel .card")
+      if (cards.length !== 2) throw new Error(`素材一覧の枚数が2ではない: ${cards.length}`)
+      c.notes.push("素材の一覧モーダル（2枚）表示 OK")
+    },
+  },
+  {
+    id: "placedCardsC",
+    name: "置いたカード c：界放で選んでいるところ（Lv4 のキマイラガン）",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        hand: [],
+        kimeraCards: KIMERA_MATS_3,
+        field: {
+          spirits: [{ cardId: "SJ19-02", cores: 13 }],
+          nexuses: [],
+          grandwalkers: [{ cardId: "SJ19-03", cores: 4 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await press(c.A, "アタックステップへ", 900)
+      for (let i = 0; i < 10; i++) {
+        if (c.A.querySelector("#choice-options .card-pick-card")) break
+        const btns = [...c.A.querySelectorAll("#choice-options button")].filter(vis)
+        if (btns.length >= 2) {
+          btns[0].click()
+          await sleep(600)
+          continue
+        }
+        await sleep(300)
+      }
+      await waitSel(c.A, "#choice-options .card-pick-card")
+      await clickSel(c.A, "#choice-options .card-pick-card")
+      await waitSel(c.A, "#choice-options .card-pick-effect-note")
+      const note = c.A.querySelector("#choice-options .card-pick-effect-note")?.textContent || ""
+      if (!note.includes("Lv4")) throw new Error(`Lv4非発揮の案内が出ていない: ${note}`)
+      c.notes.push(`界放のカード選択と非発揮案内 OK（${note}）`)
+    },
+  },
+  {
+    id: "placedCardsD",
+    name: "置いたカード d：同名2枚を両方得た後と、その一覧を開いたところ",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        kimeraCards: ["BS38-RVX01", "BS38-RVX01"],
+        field: {
+          spirits: [{ cardId: "SJ19-02", cores: 4, lentSpiritCards: ["BS38-RVX01", "BS38-RVX01"] }],
+          nexuses: [],
+          grandwalkers: [{ cardId: "SJ19-03", cores: 4 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SJ19-02"] [data-kimera-material].is-gained')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SJ19-02"] [data-kimera-material].is-gained')
+      await waitSel(c.A, "#kourin-origins-panel .card")
+      const cards = c.A.querySelectorAll("#kourin-origins-panel .card")
+      const tags = c.A.querySelectorAll("#kourin-origins-panel .kimera-gained-tag")
+      if (cards.length !== 2 || tags.length !== 2) throw new Error(`同名2枚獲得の表示が違う: cards=${cards.length} tags=${tags.length}`)
+      c.notes.push("明るい素材2の札と一覧（同名2枚とも獲得中印）OK")
+    },
+  },
+  {
+    id: "placedCardsE",
+    name: "置いたカード e：相手の場のキマイラガンに素材3枚（獲得中）とカオス",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+      opp: base({
+        kimeraCards: KIMERA_MATS_3,
+        field: {
+          spirits: [{ cardId: "SJ19-02", cores: 4, lentSpiritCards: ["BS38-RVX01"] }],
+          nexuses: [],
+          grandwalkers: [{ cardId: "SJ19-03", cores: 4 }],
+        },
+      }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#opp-spirits .card[data-card-id="SJ19-02"] [data-kimera-material].is-gained')
+      await waitSel(c.A, '#opp-nexuses .card[data-card-id="SJ19-03"] [data-kimera-material]:not(.is-gained)')
+      c.notes.push("相手の場のキマイラガン（明るい素材3）とカオス（通常の素材3）表示 OK")
+    },
+  },
+  {
+    id: "placedCardsF",
+    name: "置いたカード f：疲労したキマイラガン、合体しているキマイラガン",
+    turn: "me",
+    phase: "main",
+    board: () => ({
+      me: base({
+        kimeraCards: KIMERA_MATS_2,
+        field: {
+          spirits: [
+            { cardId: "SJ19-02", cores: 4, isRested: true, lentSpiritCards: ["BS38-RVX01"] },
+            { cardId: "SJ19-02", cores: 4, braves: [BRAVE1], lentSpiritCards: ["BS35-X03"] },
+          ],
+          nexuses: [],
+          grandwalkers: [{ cardId: "SJ19-03", cores: 4 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#my-spirits .card.rested[data-card-id="SJ19-02"] [data-kimera-material].is-gained')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SJ19-02"] .brave-combined')
+      c.notes.push("疲労・合体キマイラガンの明るい素材2表示 OK")
+    },
+  },
+  {
+    id: "placedCardsG",
+    name: "置いたカード g：3枚置いて1枚だけ得ているキマイラガンと、その一覧",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        kimeraCards: ["BS38-RVX01", "BS38-RVX01", "BS35-X03"],
+        field: {
+          spirits: [{ cardId: "SJ19-02", cores: 4, lentSpiritCards: ["BS38-RVX01"] }],
+          nexuses: [],
+          grandwalkers: [{ cardId: "SJ19-03", cores: 4 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SJ19-02"] [data-kimera-material].is-gained')
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SJ19-02"] [data-kimera-material].is-gained')
+      await waitSel(c.A, "#kourin-origins-panel .card")
+      const cards = c.A.querySelectorAll("#kourin-origins-panel .card")
+      const tags = c.A.querySelectorAll("#kourin-origins-panel .kimera-gained-tag")
+      if (cards.length !== 3 || tags.length !== 1) throw new Error(`3枚中1枚獲得の表示が違う: cards=${cards.length} tags=${tags.length}`)
+      c.notes.push("3枚中1枚獲得（同名2枚のうち1枚だけ先頭に獲得中印）OK")
+    },
+  },
+  {
+    id: "placedCardsH",
+    name: "置いたカード h：置いたカード0枚だが得ているキマイラガンと、引き継いだスピリット",
+    turn: "me",
+    phase: "attack",
+    board: () => ({
+      me: base({
+        kimeraCards: [],
+        field: {
+          spirits: [
+            { cardId: "SJ19-02", cores: 4, lentSpiritCards: ["BS38-RVX01", "BS35-X03"] },
+            { cardId: "BS39-XX01", cores: 3, kourinOrigins: ["SJ19-02"], lentSpiritCards: ["BS38-RVX01"] },
+          ],
+          nexuses: [],
+          grandwalkers: [{ cardId: "SJ19-03", cores: 4 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await waitSel(c.A, '#my-spirits .card[data-card-id="SJ19-02"] [data-kimera-material].is-gained')
+      await waitSel(c.A, '#my-spirits .card[data-card-id="BS39-XX01"] [data-kimera-material].is-gained')
+      const kBadge = c.A.querySelector('#my-spirits .card[data-card-id="SJ19-02"] [data-kimera-material].is-gained')
+      const iBadge = c.A.querySelector('#my-spirits .card[data-card-id="BS39-XX01"] [data-kimera-material].is-gained')
+      if (kBadge?.textContent?.trim() !== "素材2" || iBadge?.textContent?.trim() !== "素材1") {
+        throw new Error(`獲得枚数の表示が違う: ${kBadge?.textContent} / ${iBadge?.textContent}`)
+      }
+      if (c.A.querySelector('#my-nexuses .card[data-card-id="SJ19-03"] [data-kimera-material]')) {
+        throw new Error("素材0枚のカオスに札が出ている")
+      }
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SJ19-02"] [data-kimera-material].is-gained')
+      await waitSel(c.A, "#kourin-origins-panel .card")
+      const tags = c.A.querySelectorAll("#kourin-origins-panel .kimera-gained-tag")
+      if (tags.length !== 2) throw new Error(`素材0枚・獲得2の一覧が違う: tags=${tags.length}`)
+      c.notes.push("素材0枚・獲得2キマイラガン＋煌臨引き継ぎスピリット（素材1）OK")
+    },
+  },
+)
 
 // ---- 画面 ----
 if (window.registerFieldOpsScenes) window.registerFieldOpsScenes(SCENES, { SIZES, sleep, vis, isMobile, find, waitSel, press, pressOpt, clickSel, base, spirits, post })
