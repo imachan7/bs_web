@@ -14,6 +14,7 @@ const GATE_TYPES = new Set([
     "skipDrawStep",
     "magicNegate",
     "castKourinOriginMagic", // kourinOriginMagic.ts が破棄する煌臨元マジックの選択（「発揮しない」含む）を対話では必ず出す（BS43-057-3）
+    "reduceCoresToTotal", // reduceCoresToTotal.ts が代価の事前判定＋対象変更確認→代価支払いを通す（CB10-XX01・Q13967）
 ])
 // EffectDef の kind
 const GATE_KINDS = new Set([
@@ -24,6 +25,7 @@ const GATE_KINDS = new Set([
     "targetNegateByHandDiscard",
     "targetNegateByExhaust",
     "targetNegateByBraveSwap", // targetNegate.ts が手元と入れ替えるブレイヴ（使わない含む）を対話で必ず聞く（F1012-30・CB12-023）
+    "targetNegateByKourin", // targetNegate.ts が手札から《煌臨》するか（使わない含む）を対話で必ず聞く（F0911-18・CB09-064）
     "targetNegateByTegamotoToHand", // targetNegate.ts が手元から戻すカード（使わない含む）を対話で必ず聞く（F47-10・BS47-045）
     "exhaustPreventByPay",
     "coreFloorByPay",

@@ -689,10 +689,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/handCardTax.ts
 
+- `HandCardTaxUsage`（型）：手札・手元のカードの使用税を掛けるときの使い方の種別。呼び出し元が必ず明示する（省略不可）
+- `zoneSpiritEffectTaxFor`（fn）：G50-22（BS50-072：Q7971・Q7972）：プレイヤー対象の期間つきスピリットカード効果税。重複しない（最大値1回分）
 - `FROM_HAND`（const）
 - `tegamotoUseFrom`（fn）：手元（表向き・裏向き）から使うカードの場所。裏向きは中身が分からないので cardId を持たない
+- `canPaySoulCoreTax`（fn）：相手の[ソウルコア]を相手のトラッシュに置く使用税（F0911-19。CB09-064）を払えるか。
 - `handCardUseTax`（fn）
-- `handCardUseTaxDenial`（fn）：画面（handUsageOptions）とサーバーが共用する判定。reserveUsed はカード自身の使用コスト・維持コア等でリザーブから使う個数
+- `handCardUseTaxDenial`（fn）：画面（handUsageOptions）とサーバーが共用する判定。
 
 ## shared/rules/handGate.ts
 
@@ -1939,6 +1942,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ChoshinkaPresentResult`（型）
 - `resolveChoshinkaPresent`（fn）：① 召喚するカードを手札から選んで提示する → ② ownKeywordPresented を解決 → ③④へ進む
 
+## server/src/logic/actions/kourinNegate.ts
+
+- `kourinNegateDecideHandler`（const）
+
 ## server/src/logic/actions/legacyMoves.ts
 
 - `LegacyMoveAction`（型）：移行前の型（データには残っていない。旧データ・テストの期待値を読むためだけに残す）
@@ -2594,11 +2601,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicUseTaxDenial`（fn）：blocksUse なマジック使用税（BS35-X02-1・BS42-077-2）：払えなければマジックカード自体を使用できない
 - `accelUseTaxDenial`（fn）：blocksUse な【アクセル】使用税（BS42-077-2・Q20628）：払えなければ【アクセル】自体を使用できない
 - `blocksUseReserveTaxCount`（fn）：blocksUse なリザーブ→トラッシュ課税（BS42-077-2）の合計コア数。カード自身の使用コストと合算して払えるか検証する
-- `reserveTaxPayDenial`（fn）：blocksUse なリザーブ→トラッシュ課税を使用コストと合算して検証する（Q20628）
+- `reserveTaxPayDenial`（fn）：blocksUse なリザーブ→トラッシュ課税・[ソウルコア]→トラッシュ課税を使用コストと合算して検証する（Q20628・Q13782）
 - `withEffectTax`（fn）：払わせる必要がある税の分だけ pay で包んだ action を返す（無ければ元のまま）。
 - `withDeckMillTax`（fn）：デッキ破棄への税（on:"deckMill"）。破棄する側（payer）が相手のデッキを破棄する action を pay で包む。
 - `hasDeckMillTax`（const）
-- `payHandCardUseTax`（fn）：手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）をリザーブからトラッシュへ支払う。
+- `payZoneSpiritEffectTax`（fn）：G50-22（BS50-072）：手札・手元のスピリットカードの効果発揮に対するコスト支払い（フィールドのコアからも払える）。
+- `payHandCardUseTax`（fn）：手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06・CB09-064）および
+- `registerZoneSpiritEffectTax`（fn）：G50-22（BS50-072：Q7971・Q7972）：期間つきスピリットカード効果税をプレイヤー対象で登録する
 
 ## server/src/logic/effectUltimateSummonToll.ts
 
@@ -4059,6 +4068,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveSwapHostBraves`（fn）：targetNegateByBraveSwap（F1012-30・CB12-023）：発生源に合体しているブレイヴの一覧
 - `braveSwapTegamotoCandidates`（fn）：targetNegateByBraveSwap：手元（表向きのみ・裏向き不可）にある、このスピリットに合体できるブレイヴカードの添字一覧（Q14078）
 - `executeBraveSwapNegate`（fn）：targetNegateByBraveSwap の支払い＋入れ替え実行。召喚ではないため『召喚時』も「召喚したとき」も起きず、追加コアも置かない（Q14082・Q14083）
+- `targetNegateKourinCandidates`（fn）：targetNegateByKourin（F0911-18・CB09-064）：対象になった自分のスピリットに手札から《煌臨》できるカード一覧。
+- `executeKourinNegate`（fn）：targetNegateByKourin の実行。重ねる処理は doKourinByMode（stackKourin）を通し、
 - `tryPayableTargetNegate`（fn）：コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
 - `askTargetNegateIfNeeded`（fn）：対話中に守る側へ「コストを払って効果を受けないか」を聞く。聞いて中断したら true
 
@@ -4308,7 +4319,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/zones/trash.ts
 
-- `TrashTakeBy`（型）：{ effectOf }＝誰の効果で動かすか（保護を見る）。rule＝効果の対象にしない動き（《継召》のコストとして除外する・使ったマジックを場に残す）
+- `TrashTakeBy`（型）：{ effectOf, sourceCardId }＝誰のどのカードの効果で動かすか（保護を見る）。rule＝効果の対象にしない動き（《継召》のコストとして除外する・使ったマジック…
 - `trashTakeableByEffect`（fn）：効果がトラッシュから動かせるカードか（候補を作るときに使う。選ばせてから取り出せない、を避けるため）
 - `takeFromTrash`（fn）：index のカードを取り出して返す。無い・保護されていて取り出せないときは null（トラッシュはそのまま。保護のときはログを出す）
 

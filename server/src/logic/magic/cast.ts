@@ -507,7 +507,7 @@ export function doCastMagic(
     }
     if (fromTrash) {
         const shifted = (exReductionTrashIndices ?? []).filter((idx) => idx < handIndex).length
-        takeFromTrash(state, pid, handIndex - shifted, { effectOf: pid })
+        takeFromTrash(state, pid, handIndex - shifted, { effectOf: pid, sourceCardId: cardId })
     } else if (fromTegamotoFaceDown) {
         player.tegamotoFaceDown.splice(handIndex, 1)
     } else if (fromTegamoto) {

@@ -205,9 +205,10 @@ export function doHandSwapWithField(
 ): string | null {
     const checked = handSwapCheck(state, pid, handIndex, effectId, targetInstanceId)
     if (typeof checked === "string") return checked
-    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND)
+    const swapUsage = getCard(state.players[pid].hand[handIndex]!).type === "spirit" ? "spiritEffect" : "normal"
+    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND, swapUsage, 0)
     if (handTaxErr) return handTaxErr
-    payHandCardUseTax(state, pid, FROM_HAND)
+    payHandCardUseTax(state, pid, FROM_HAND, swapUsage)
 
     const player = state.players[pid]
     const cardId = player.hand[handIndex]!
@@ -396,7 +397,7 @@ function applySwapSelfWithZone(
     } else if (zone === "trash") {
         const idx = player.trashCards.indexOf(cardId)
         if (idx === -1) return
-        if (takeFromTrash(state, pid, idx, { effectOf: pid }) === null) return
+        if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: inst.cardId }) === null) return
     } else {
         unknownCondition("applySwapSelfWithZone.zone", zone)
         return
@@ -426,7 +427,7 @@ export const swapSelfWithZoneHandler: ActionHandler<"swapSelfWithZone"> = (ctx, 
         if (!canSwapWithFieldSpirit(state, owner, self, {}, { sourceCardId, isChange: false, oldDest: zone })) continue
         const list = zone === "hand" ? player.hand : player.trashCards
         for (const cardId of list) {
-            if (zone === "trash" && (!trashTakeableByEffect(state, cardId, owner, owner) || cardSelfCantReturnOrSwap(cardId, "trash", "swap"))) continue
+            if (zone === "trash" && (!trashTakeableByEffect(state, cardId, owner, owner, sourceCardId) || cardSelfCantReturnOrSwap(cardId, "trash", "swap"))) continue
             if (!matchesPick(cardId, action.pick, undefined, sourceCardId, state, owner, zone === "hand" ? "hand" : "other")) continue
             const key = `${zone}:${cardId}`
             if (seen.has(key)) continue

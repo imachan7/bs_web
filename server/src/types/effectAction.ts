@@ -424,6 +424,7 @@ export type EffectAction =
  | { type: "replaceNextOwnSteps"; from: ("core" | "main" | "attack")[]; to: "draw" } // FP18-16（PX18-02）：次の自分のターンの指定ステップを別のステップに変更する予約（Q18547/Q18549/Q18551）
  | { type: "extraAttackStepAfterStart" } // G47-25（BS47-X08）：スタートステップ終了後に追加でアタックステップを1回だけ行う予約（Q22947/Q22948）
  | { type: "setKeywordTurnLimit"; keyword: Keyword; max: number } // F5054-5（SD52-001-2）：このターンの間、指定キーワード（【換装】等）のターン使用上限を max 回（現在の上限との大きい方）にする（Q17129・Q17130）
+ | { type: "reduceCoresToTotal"; side: "opponent"; keep: number; zones: ("grandwalker" | "field" | "reserve" | "trash")[]; to: "void"; pierce?: Pierce; cost?: Extract<EffectAction, { type: "moveCards" }>; costPaid?: Runtime<true>; redirectedFieldId?: Runtime<string>; keptSlots?: Runtime<Record<string, number>>; picked?: Runtime<PickedTargets>; choosing?: Runtime<true>; protectChecked?: Runtime<true> } // CB10-XX01【タイムベント】：創界神ネクサス/フィールド/リザーブ/トラッシュのコアを合計 keep 個になるように相手が選んでボイドに置く（[ソウルコア]は必ず残る・Q13965〜Q13967）
  | AccelAction
  | UseChangeFreeAction
  | BorrowedEffectAction

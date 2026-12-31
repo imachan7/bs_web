@@ -82,6 +82,7 @@
 | `server/src/logic/actions/pay.ts` | 4 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
+| `server/src/logic/actions/reduceCoresToTotal.ts` | 3 |
 | `server/src/logic/actions/removeCores.ts` | 11 |
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
@@ -118,8 +119,9 @@
 | `shared/rules/fieldNameCount.ts` | 1 |
 | `shared/rules/filterNormalize.ts` | 1 |
 | `shared/rules/grandwalker.ts` | 2 |
+| `shared/rules/handCardTax.ts` | 1 |
 | `shared/rules/handSwap.ts` | 2 |
-| `shared/rules/handUsage.ts` | 5 |
+| `shared/rules/handUsage.ts` | 6 |
 | `shared/rules/kourin.ts` | 2 |
 | `shared/rules/level.ts` | 3 |
 | `shared/rules/payMoveSoulCore.ts` | 1 |
@@ -234,11 +236,18 @@
 | :-- | :-- | :-- | :-- |
 | `ownHandDiscardModFor` | `for (const source of [...battlers(player), ...player.field.nexuses]) {` | 発生源・個体を探す | `nexusInstances` |
 
+### shared/rules/handCardTax.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `handCardUseTaxDenial` | `player.field.nexuses.find(…)` | コア | 足さない（支払い元に選べるのはスピリットとネクサスだけ） |
+
 ### shared/rules/handUsage.ts
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `trashMagicOptions` | `[...battlers(player), ...player.field.nexuses].reduce((s, sp) => s + sp.cores, 0)` | コア | 足さない（コストに使えるコア。ほかの使用の選択肢と同じ） |
+| 手札の使用に掛かる代価の支払い元（12-31） | `[...battlers(player), ...player.field.nexuses].reduce(…)` | コア | 足さない（創界神ネクサスのコアはコストに使えない） |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
@@ -947,6 +956,14 @@
 | `sourcesOf` | `else if (f === "field") for (const i of [...player.field.nexuses, ...(action.excludeUltimate ? player.field.spirits : battlers(playe` | コア | 足さない |
 | `gatherPayable` | `if (!self \|\| ![...battlers(p), ...p.field.nexuses].includes(self)) return false` | 発生源・個体を探す | `nexusInstances` |
 | `place` | `else if (self && [...battlers(player), ...player.field.nexuses].includes(self)) {` | 発生源・個体を探す | `nexusInstances` |
+
+### server/src/logic/actions/reduceCoresToTotal.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `total4ZoneCores` | `for (const nx of p.field.nexuses) total += nx.cores` | コア | 足す（zones に "grandwalker" があるとき、grandwalkers を別に数える） |
+| `collectAffectedSlots` | `for (const nx of p.field.nexuses) addInst("nexus", nx)` | コア | 足す（同上） |
+| `reduceCoresToTotalHandler` | `oppPlayer.field.nexuses.map((n) => n.instanceId)` | 個体を探す | 足す（同上） |
 
 ### server/src/logic/actions/removeCores.ts
 

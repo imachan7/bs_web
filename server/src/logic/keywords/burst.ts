@@ -543,7 +543,7 @@ function returnTrashOnOwnBurstActivated(state: GameState, pid: PlayerId, trashBe
         if (!hit) continue
         if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) continue
         noteCoverage(hit, "trashReturnOnOwnBurstActivated")
-        if (takeFromTrash(state, pid, i, { effectOf: pid }) === null) continue
+        if (takeFromTrash(state, pid, i, { effectOf: pid, sourceCardId: cardId }) === null) continue
         player.hand.push(cardId)
         log(state, `トラッシュの${card.name}は手札に戻った。`)
     }
@@ -659,7 +659,7 @@ export function burstActivationBlocked(
             (getCard(burstCardId).effects.some((e) => e.kind === "burst" && e.ignoreOpponentActivationBan === true) ||
                 burstCardIgnoresEffects(state, holderPid, burstCardId, opponentOf(holderPid), trashLimit))) ||
         (origin === "tegamotoFaceDown" && tegamotoImmuneFor(state, holderPid, opponentOf(holderPid), { kind: "card", faceDown: true })) ||
-        (origin === "trash" && isTrashCardProtected(burstCardId, state, holderPid, opponentOf(holderPid)))
+        (origin === "trash" && isTrashCardProtected(burstCardId, state, holderPid, opponentOf(holderPid), null))
     // この効果の解決をきっかけに条件を満たす相手のバーストだけを抑止（F10。2026-12-14 ユーザー確認）
     if (!ignoreOppBan && eventInfo?.burstForbiddenFor === holderPid) return true
     // 相手の noBurstActivationByEvent／ByColor／burstOnlyOwnFieldSymbolColors
@@ -1446,7 +1446,7 @@ export function declareBurst(state: GameState, record: DeclaredBurst): void {
         // 別のカードの効果で発動したとき（BS28-040・BS34-054）や allowFromTrashOnOpponentAttack（BS50-049）は、この権利を使わない
         const player = state.players[record.pid]
         const index = player.trashCards.indexOf(record.cardId)
-        if (index !== -1) takeFromTrash(state, record.pid, index, { effectOf: record.pid })
+        if (index !== -1) takeFromTrash(state, record.pid, index, { effectOf: record.pid, sourceCardId: record.cardId })
         const oncePerGame = getCard(record.cardId).effects.some((e) => e.kind === "burst" && e.allowFromTrash?.oncePerGameByName === true)
         if (oncePerGame) {
             const name = getCard(record.cardId).name

@@ -1,11 +1,12 @@
 // 対象になるときコストを払って効果を受けない耐性（kind:"targetNegateByHandDiscard"・kind:"targetNegateByExhaust"）の判定と確認。
 // probing（候補列挙）では払わない＝対象にはなる。実際に適用する1点だけ守る側へ確認して防ぐ。
 import { instKind } from "../../../shared/rules/level"
-import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
+import type { CardInstance, CardType, EffectAction, EffectDef, GameState, KourinMode, PlayerId } from "../type"
 import type { EffectAttempt, Resistance } from "../../../shared/rules"
-import { battlers, bravesOf, canDiscardHand, cantCombineWithBrave, costExhaustLocked, effectSources, hostsOf, instColors, isImajinBrave, matchesBraveCondition, matchesFamilyFilter, matchesTarget, matchingImajinSlots } from "../../../shared/rules"
+import { battlers, bravesOf, canDiscardHand, cantCombineWithBrave, costExhaustLocked, effectSources, handCardBanned, hostsOf, instColors, isImajinBrave, matchesBraveCondition, matchesFamilyFilter, matchesTarget, matchingImajinSlots, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { costPayPlan } from "../../../shared/rules/coreGate"
 import { cardHasFamily } from "../../../shared/rules/keywordState"
+import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { effectSourceTypeMatches } from "../../../shared/rules/resistance"
 import { exhaustBoardResistance, exhaustDenial, type ExhaustCause } from "./exhaustGate"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -13,6 +14,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
 import { createInstance, currentLevel, getCard, log, noteMissedPayAsk } from "./GameState"
 import { attachBrave } from "./brave"
+import { doKourinByMode } from "./keywords/kourin"
 import { payAutoPlan } from "./payCost"
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { exhaustSpirit } from "./state/exhaust"
@@ -167,6 +169,48 @@ export function executeBraveSwapNegate(
     return true
 }
 
+type KourinNegateEffect = Extract<EffectDef, { kind: "targetNegateByKourin" }>
+
+// targetNegateByKourin（F0911-18・CB09-064）：対象になった自分のスピリットに手札から《煌臨》できるカード一覧。
+// 条件はカード自身の kourin 定義を kourinCheckCard で見る（Q13773）。[ソウルコア]は treatAsPlaced（Q13774）。
+// すでに発揮して持続している効果には使えない（Q13778）。手札使用禁止・手札効果無効中は聞かない
+export function targetNegateKourinCandidates(
+    state: GameState,
+    targetOwnerPid: PlayerId,
+    target: CardInstance,
+): { cardId: string; effect: KourinNegateEffect }[] {
+    if (instKind(target) !== "spirit") return []
+    if (state.currentEffectSource?.alreadyActivated === true) return []
+    const player = state.players[targetOwnerPid]
+    const seen = new Set<string>()
+    const out: { cardId: string; effect: KourinNegateEffect }[] = []
+    for (const cardId of player.hand) {
+        if (seen.has(cardId)) continue
+        const effect = getCard(cardId).effects.find((e): e is KourinNegateEffect => e.kind === "targetNegateByKourin")
+        if (!effect) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, targetOwnerPid, cardId) !== null) continue
+        const mode: KourinMode = { from: "hand", soul: effect.soul, condition: "asPrinted", timing: "byEffect" }
+        if (typeof kourinCheckCard(state, targetOwnerPid, cardId, mode, target.instanceId) === "string") continue
+        seen.add(cardId)
+        out.push({ cardId, effect })
+    }
+    return out
+}
+
+// targetNegateByKourin の実行。重ねる処理は doKourinByMode（stackKourin）を通し、
+// 重ねた後に起きる誘発は対象指定の効果の解決が終わってから解決する（deferTriggers: true）
+export function executeKourinNegate(
+    state: GameState,
+    targetOwnerPid: PlayerId,
+    target: CardInstance,
+    cardId: string,
+): "done" | "pending" | "failed" {
+    const effect = getCard(cardId).effects.find((e): e is KourinNegateEffect => e.kind === "targetNegateByKourin")
+    if (!effect) return "failed"
+    const mode: KourinMode = { from: "hand", soul: effect.soul, condition: "asPrinted", timing: "byEffect" }
+    return doKourinByMode(state, targetOwnerPid, cardId, target.instanceId, mode, () => {}, undefined, true)
+}
+
 // コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
 export function tryPayableTargetNegate(
     state: GameState,
@@ -283,6 +327,18 @@ export function tryPayableTargetNegate(
                 `${getCard(source.cardId).name}：${player.name}は手札${effect.discardCount}枚を破棄し、${getCard(target.cardId).name}は効果を受けなかった。`,
             )
             return { category: "paidNegate", label: "手札を破棄して効果を受けなかった" }
+        }
+    }
+    const kourinCands = targetNegateKourinCandidates(state, targetOwnerPid, target)
+    if (kourinCands.length > 0) {
+        const first = kourinCands[0]!
+        if (state.interactiveTargets) {
+            noteMissedPayAsk(`${getCard(first.cardId).name}：${getCard(target.cardId).name}を対象にする効果（${attempt.op}）が払う確認を通らず適用された`)
+            return null
+        }
+        noteCoverage(first.effect, "targetNegateByKourin")
+        if (executeKourinNegate(state, targetOwnerPid, target, first.cardId) === "done") {
+            return { category: "paidNegate", label: "《煌臨》して効果を受けなかった" }
         }
     }
     return null
@@ -455,6 +511,38 @@ export function askTargetNegateIfNeeded(
             )
             return true
         }
+    }
+    const kourinCands = targetNegateKourinCandidates(state, targetOwnerPid, target)
+    if (kourinCands.length > 0) {
+        for (const c of kourinCands) noteCoverage(c.effect, "targetNegateByKourin")
+        const optionLabels =
+            kourinCands.length === 1
+                ? ["煌臨する"]
+                : kourinCands.map((c) => `${getCard(c.cardId).name}を煌臨する`)
+        const prompt =
+            kourinCands.length === 1
+                ? `${sourceName}の効果から${getCard(target.cardId).name}を守るために手札の${getCard(kourinCands[0]!.cardId).name}を《煌臨》しますか？`
+                : `${sourceName}の効果から${getCard(target.cardId).name}を守るために手札から《煌臨》するカードを選んでください`
+        requestChoice(
+            state,
+            attempt.actorPid,
+            prompt,
+            [],
+            false,
+            {
+                type: "kourinNegateDecide",
+                stage: "pick",
+                targetInstanceId: target.instanceId,
+                candidateCardIds: kourinCands.map((c) => c.cardId),
+                optionLabels,
+                resume,
+            },
+            self,
+            "option",
+            [...optionLabels, "効果を受ける"],
+            targetOwnerPid,
+        )
+        return true
     }
     return false
 }

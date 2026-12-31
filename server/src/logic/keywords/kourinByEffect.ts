@@ -112,7 +112,7 @@ export function kourinByEffectCandidates(
         const list = zone === "hand" ? player.hand : zone === "tegamoto" ? player.tegamoto : player.trashCards
         for (let i = 0; i < list.length; i++) {
             const cardId = list[i]!
-            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner, owner)) continue
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner, owner, sourceCardId ?? self?.cardId ?? null)) continue
             const costAs = zoneCardCostAs(state, owner, getCard(cardId), zone)
             if (!matchesPick(cardId, action.card.pick, costAs, sourceCardId ?? self?.cardId, state, owner)) continue
             const targetIds = validTargetsForCard(state, owner, self, eventTargetId, action, zone, cardId)

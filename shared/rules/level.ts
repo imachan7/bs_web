@@ -231,8 +231,23 @@ export function trashCardGrantedImmune(board: Board, trashOwnerPid: PlayerId, ca
 // **トラッシュにあるカードを対象にする効果は、候補を絞り込む箇所でこれを1つ呼ぶこと**
 // （noTrashRecoveryのように各ハンドラ冒頭へ個別に書くと、書き忘れの経路が残る。
 // BS10-108ルナティックシール：from:"any"＝自分の効果からも守られる。BS46-028：from:"opponent"＝相手の効果だけ受けない・Q7459）
-export function isTrashCardProtected(cardId: string, board: Board, trashOwnerPid: PlayerId, effectOwnerPid: PlayerId): boolean {
+export function isTrashCardProtected(
+    cardId: string,
+    board: Board,
+    trashOwnerPid: PlayerId,
+    effectOwnerPid: PlayerId,
+    sourceCardId: string | null,
+): boolean {
     if (trashFrozen(board, trashOwnerPid, cardId)) return true
+    if (
+        timedPlayerRules(board, trashOwnerPid).some(
+            (r) =>
+                r.type === "trashCardsImmuneForPid" &&
+                !(effectOwnerPid === trashOwnerPid && sourceCardId !== null && card(sourceCardId).name === r.exceptOwnCardName),
+        )
+    ) {
+        return true
+    }
     return cardSelfImmuneInZone(board, trashOwnerPid, cardId, "trash", effectOwnerPid) || trashCardGrantedImmune(board, trashOwnerPid, cardId, effectOwnerPid)
 }
 

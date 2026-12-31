@@ -23,7 +23,7 @@ import {
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
 import { trashMagicConditionDenial } from "./trashMagic"
-import { FROM_HAND, handCardUseTax, handCardUseTaxDenial, tegamotoUseFrom, type UseFrom } from "./handCardTax"
+import { FROM_HAND, handCardUseTax, handCardUseTaxDenial, tegamotoUseFrom, type HandCardTaxUsage, type UseFrom } from "./handCardTax"
 import { oncePerTurnByNameDenial } from "./magicUse"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
@@ -735,28 +735,57 @@ export function handUsageOptions(
 function applyHandCardUseTax(board: Board, pid: PlayerId, cardId: string, options: HandUsageOption[], fieldCores: number, from: UseFrom): void {
     const player = board.players[pid]
     const reserve = player.reserve
-    const { total: handTax } = handCardUseTax(board, pid, from)
-    if (handTax <= 0) return
+    const isSpiritCard = card(cardId).type === "spirit"
     for (const opt of options) {
         if (opt.denial !== null || (!opt.usable && !opt.usableField)) continue
+        const usage: HandCardTaxUsage =
+            !isSpiritCard || opt.kind === "magic" || (opt.kind === "summon" && opt.mode.kind === "normal")
+                ? "normal"
+                : "spiritEffect"
+        const { total: handTax, costTotal, soulCore, sources } = handCardUseTax(board, pid, from, usage)
+        if (handTax <= 0 && costTotal <= 0 && !soulCore) continue
         // 【チェンジ】のコストを相手のリザーブから払えるぶん（CB08）は、自分の負担に数えない
         const oppPay = opt.label === "チェンジ" ? Math.min(opt.need, changeOppReservePayAllowance(board, pid, card(cardId))) : 0
+        const kourinNeedsSoul = opt.kind === "kourin" && opt.action.payLifeToVoid !== true && opt.action.payTargetCore !== true
         const extraReserveUsed =
-            opt.kind === "kourin" &&
-            opt.action.payLifeToVoid !== true &&
-            opt.action.payTargetCore !== true &&
-            player.soulCore?.zone === "reserve"
+            kourinNeedsSoul && player.soulCore?.zone === "reserve"
                 ? 1
-                : Math.max(0, opt.minNeed - oppPay - fieldCores)
-        const taxDenial = handCardUseTaxDenial(board, pid, extraReserveUsed, from)
+                : opt.kind === "summon" && opt.reserveOnly === true
+                  ? Math.max(0, opt.minNeed - oppPay)
+                  : Math.max(0, opt.minNeed - oppPay - fieldCores)
+        const cardCoreNeed =
+            opt.kind === "kourin"
+                ? kourinNeedsSoul
+                    ? 1
+                    : 0
+                : Math.max(0, opt.minNeed - oppPay)
+        const taxDenial = handCardUseTaxDenial(board, pid, extraReserveUsed, from, usage, cardCoreNeed, {
+            usesSoulCore: kourinNeedsSoul,
+        })
         if (taxDenial !== null) {
             opt.denial = taxDenial
             opt.usable = false
             opt.usableField = false
         } else {
-            const needWithTax = opt.need - oppPay + handTax
-            opt.usable = reserve >= needWithTax
-            opt.usableField = !opt.usable && reserve - extraReserveUsed >= handTax && reserve + fieldCores >= needWithTax
+            const availReserve = soulCore && player.soulCore?.zone === "reserve" ? Math.max(0, reserve - 1) : reserve
+            const availField = soulCore && player.soulCore?.zone === "instance" ? Math.max(0, fieldCores - 1) : fieldCores
+            const needWithTax = opt.need - oppPay + handTax + costTotal
+            const costFieldCores =
+                costTotal > 0
+                    ? Math.max(
+                          availField,
+                          Math.max(
+                              0,
+                              [...battlers(player), ...player.field.nexuses].reduce((sum, i) => sum + i.cores, 0) -
+                                  (soulCore && player.soulCore?.zone === "instance" ? 1 : 0),
+                          ),
+                      )
+                    : availField
+            opt.usable = availReserve >= needWithTax
+            opt.usableField = !opt.usable && availReserve - extraReserveUsed >= handTax && availReserve + costFieldCores >= needWithTax
+            if (!opt.usable && !opt.usableField && soulCore) {
+                opt.denial = `${sources[0] ?? "効果"}の効果により、[ソウルコア]をトラッシュに置くとコアが足りません`
+            }
         }
     }
 }

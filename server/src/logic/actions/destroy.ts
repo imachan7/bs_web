@@ -1610,7 +1610,7 @@ const reviveLastDestroyedNexusHandler: ActionHandler<"reviveLastDestroyedNexus">
             delete pending.waiting
         } else {
             // 破壊が確定した後（既にトラッシュへ行っている）経路への保険
-            if (takeFromTrash(state, owner, trashIndex, { effectOf: owner }) === null) return
+            if (takeFromTrash(state, owner, trashIndex, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self?.cardId ?? null }) === null) return
             const revived = createInstance(last.cardId, state.turn, 0)
             placeNexusOnField(player, revived)
             notifyNexusDeployed(state, owner, revived)

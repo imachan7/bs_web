@@ -19,7 +19,7 @@ export function returnTrashOnOwnKeywordSpiritDestroyed(state: GameState, pid: Pl
         if (!hit) continue
         if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) continue
         noteCoverage(hit, "trashReturnOnOwnKeywordSpiritDestroyed")
-        if (takeFromTrash(state, pid, i, { effectOf: pid }) === null) continue
+        if (takeFromTrash(state, pid, i, { effectOf: pid, sourceCardId: cardId }) === null) continue
         player.hand.push(cardId)
         log(state, `トラッシュの${card.name}は手札に戻った。`)
     }

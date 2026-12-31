@@ -248,7 +248,7 @@ function zoneSourceCandidates(
     for (const zone of source.from) {
         const arr = zone === "hand" ? player.hand : player.trashCards
         arr.forEach((cardId, index) => {
-            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner, owner)) return
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner, owner, ctx.sourceCardId ?? self?.cardId ?? null)) return
             if (matchesPick(cardId, source.pick, undefined, self?.cardId, state, owner)) {
                 out.push({ zone, index, cardId })
             }
@@ -284,7 +284,7 @@ function milledSourceCandidates(
     const eligible = millEventIndices(trash, remainingMilledIds)
     const out: IndexCand[] = []
     trash.forEach((cardId, index) => {
-        if (eligible.has(index) && trashTakeableByEffect(state, cardId, owner, owner) && matchesPick(cardId, source.pick, undefined, self?.cardId, state, owner)) {
+        if (eligible.has(index) && trashTakeableByEffect(state, cardId, owner, owner, ctx.sourceCardId ?? self?.cardId ?? null) && matchesPick(cardId, source.pick, undefined, self?.cardId, state, owner)) {
             out.push({ index, cardId })
         }
     })
@@ -701,7 +701,7 @@ function stepAdd(step: AddStepState): void {
         log(state, `${sourceName}：${state.players[owner].name}はオープンした${getCard(addedCardId).name}を${getCard(destHost.cardId).name}の下に煌臨元カードとして追加した。`)
     } else if (picked.kind === "milled") {
         const player = state.players[owner]
-        const removed = takeFromTrash(state, owner, picked.index, { effectOf: owner })
+        const removed = takeFromTrash(state, owner, picked.index, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self?.cardId ?? null })
         if (removed === null) {
             finishAdd(state, movedCardIds, destHostIds, doneCount === 0)
             return
@@ -719,7 +719,7 @@ function stepAdd(step: AddStepState): void {
         log(state, `${sourceName}：${player.name}は破棄した${getCard(addedCardId).name}を${getCard(destHost.cardId).name}の下に煌臨元カードとして追加した。`)
     } else {
         const player = state.players[owner]
-        const removed = picked.zone === "trash" ? takeFromTrash(state, owner, picked.index, { effectOf: owner }) : (player.hand.splice(picked.index, 1)[0] ?? null)
+        const removed = picked.zone === "trash" ? takeFromTrash(state, owner, picked.index, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self?.cardId ?? null }) : (player.hand.splice(picked.index, 1)[0] ?? null)
         if (removed === null) {
             finishAdd(state, movedCardIds, destHostIds, doneCount === 0)
             return

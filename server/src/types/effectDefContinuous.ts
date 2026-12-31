@@ -282,6 +282,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "targetNegateByKourin" // 手札にあるこのカードは、自分のスピリットが相手の効果の対象になるとき、[ソウルコア]をトラッシュに置いたものとして、そのスピリットに《煌臨》できる。そうしたとき、このスピリットはその効果を受けない（F0911-18・CB09-064・Q13773〜Q13781）
+          soul: "treatAsPlaced"
+      }
+    | {
+          id: string
           kind: "targetNegateByTegamotoToHand" // 発生源自身が相手の効果を受けるとき、自分の手元の指定系統カードを手札に戻すことでその効果を受けない（F47-10。BS47-045。Q7598-Q7603）
           // targeted だけでなく area（全体BP-など）も対象にする。probing では払わず、適用直前に守る側へ確認する（非対話は自動払い）
           levels: number[] | null

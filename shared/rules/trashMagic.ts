@@ -10,7 +10,7 @@ import { matchesTarget } from "./targetFilter"
 
 export function trashMagicConditionDenial(board: Board, pid: PlayerId, cardId: string): string | null {
     if (trashCardEffectsDisabled(board, cardId, pid)) return "トラッシュのカードの効果は発揮しません"
-    if (isTrashCardProtected(cardId, board, pid, pid)) return "トラッシュのカードは効果を受けません"
+    if (isTrashCardProtected(cardId, board, pid, pid, cardId)) return "トラッシュのカードは効果を受けません"
     const m = card(cardId)
     const entries = magicEffectsOf(m, board, pid).filter((e) => e.timing === "flash" && e.allowFromTrash !== undefined)
     if (entries.length === 0) return "トラッシュから使用できません"

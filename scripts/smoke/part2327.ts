@@ -214,8 +214,8 @@ console.log("=== 6. 手札使用税（handCardTax）はトラッシュからの�
     const atkErr = handleAction(s, "p2", { type: "attack", instanceId: tiga.instanceId })
     assert(atkErr === null, `6: ティガのアタックが通る（error=${atkErr ?? ""}）`)
     assert(s.isFlashTiming && (s.priorityPlayer as PlayerId) === "p1", "6: 相手アタック時のフラッシュ優先権が p1 にある")
-    assert(handCardUseTax(s, "p1", { zone: "hand" }).total === 2, "6: 手札からの使用には2コア税が掛かる")
-    assert(handCardUseTax(s, "p1", { zone: "trash" }).total === 0, "6: トラッシュからの使用には手札税が掛からない")
+    assert(handCardUseTax(s, "p1", { zone: "hand" }, "normal").total === 2, "6: 手札からの使用には2コア税が掛かる")
+    assert(handCardUseTax(s, "p1", { zone: "trash" }, "normal").total === 0, "6: トラッシュからの使用には手札税が掛からない")
     assert(handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) !== null, "6: リザーブ5では手札使用は不可（コスト5＋税2）")
 
     const err = handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash", fromTrash: true })

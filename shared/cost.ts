@@ -1382,6 +1382,19 @@ function ownFamilySpiritCostAdjust(board: Board, pid: PlayerId, cardData: CardDa
         const raw = (e.per ?? 0) * n
         total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
     }
+    for (const e of selfSummonCostNotes(board, pid, cardData, "perOwnTrashCards", viaSoryo)) {
+        const n = board.players[pid].trashCards.filter((id) => {
+            const c = card(id)
+            if (e.familyAll !== undefined && !e.familyAll.every((f) => cardHasFamily(board, pid, c, f))) return false
+            if (e.family !== undefined) {
+                const fams = Array.isArray(e.family) ? e.family : [e.family]
+                if (!fams.some((f) => cardHasFamily(board, pid, c, f))) return false
+            }
+            return true
+        }).length
+        const raw = (e.per ?? 0) * n
+        total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
+    }
     return total
 }
 
