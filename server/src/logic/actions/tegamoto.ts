@@ -6,7 +6,8 @@ import type { CardInstance, EffectAction, EffectDef, GameState, OptionCard, Play
 import { getCard, log, opponentOf } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
 import { cardHasFamily, handCardBanned, handCardSelfImmune, handImmuneFor, instColors, isMagicCard, magicEffectsOf, tegamotoCardsBanned } from "../../../../shared/rules"
-import { notifyHandPlacedToTegamotoOrTrash, queueHandReduced } from "../fieldEventTriggers"
+import { queueHandReduced } from "../fieldEventTriggers"
+import { notifyHandPlacedToTegamotoByEffect } from "../handDiscardSelf"
 import { effectMagicUseDenial, runAfterMagicUse, useMagicByEffect } from "../magic/effectUse"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
 import { magicEffectConditionFailure } from "../magic/resolve"
@@ -363,7 +364,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
         }
         log(state, `${sourceName}：${oppPlayer.name}の手札「${movedIds.map((id) => getCard(id).name).join("、")}」を${oppPlayer.name}の手元に置いた。`)
         queueHandReduced(state, opp, movedIds.length)
-        notifyHandPlacedToTegamotoOrTrash(state, opp, movedIds)
+        notifyHandPlacedToTegamotoByEffect(state, opp, movedIds, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
         return
     }
     const player = state.players[owner]
@@ -376,8 +377,11 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
     )
     const finish = (ids: string[]): void => {
         recordMoved(state, ids)
-        if (ids.length === 0) log(state, `${sourceName}：手元に置かなかった。`)
-        else notifyHandPlacedToTegamotoOrTrash(state, owner, ids)
+        if (ids.length === 0) {
+            log(state, `${sourceName}：手元に置かなかった。`)
+            return
+        }
+        notifyHandPlacedToTegamotoByEffect(state, owner, ids, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
     }
     if (chosenCardIndex !== undefined) {
         const cardId = player.hand[chosenCardIndex]

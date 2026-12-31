@@ -25,7 +25,7 @@ import { resolveMoveCardsDownToOrLess } from "./moveCardsDownTo"
 import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { placeDenial, summonDenial } from "../summonGate"
-import { notifyHandDiscardedByEffect, notifyHandGained, notifyHandPlacedToTegamotoOrTrash, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
+import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
@@ -43,6 +43,7 @@ import { friendCostOverridePick, keywordRevealCost, openedByEntries, resolveKeyw
 import type { OpenedByEntry } from "../keywords/openedBy"
 import { noteCoverage } from "../../../../shared/coverage"
 import { ownHandDiscardModFor } from "./drawDiscard"
+import { commitDiscardedHandCards, notifyHandPlacedToTegamotoByEffect } from "../handDiscardSelf"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import type { ResolvedTargetFilter } from "../../type"
 import { runMoveFromRevealedPerCardDests } from "./moveCardsPerCard"
@@ -341,7 +342,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             const handDone = done.filter((_, i) => doneFrom[i] === "hand")
             if (handDone.length > 0) {
                 queueHandReduced(state, pid, handDone.length)
-                notifyHandDiscardedByEffect(state, pid, handDone, ctx.owner, ctx.srcInstanceId)
+                commitDiscardedHandCards(state, pid, handDone, { effectOwnerPid: ctx.owner, srcType: ctx.srcType, srcInstanceId: ctx.srcInstanceId, sourceCardId: ctx.sourceCardId, toTegamotoByField: false, tryFreeSummon: false, alreadyInTrash: true })
             }
         }
         if (action.dest === "summon") flushSummonBatch(state, pid)
@@ -1617,10 +1618,12 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 if (res.committed.length > 0) log(state, `${player.name}は手元「${res.committed.map((id) => getCard(id).name).join("、")}」を破棄した。`)
                 return
             }
-            player.trashCards.push(...movedIds)
-            log(state, `${player.name}は手札${names}を破棄した。`)
             if (effectiveFrom(action) === "hand") {
-                notifyHandDiscardedByEffect(state, zonePid, movedIds, owner, ctx.srcInstanceId)
+                log(state, `${player.name}は手札${names}を破棄した。`)
+                commitDiscardedHandCards(state, zonePid, movedIds, { effectOwnerPid: owner, srcType: ctx.srcType, srcInstanceId: ctx.srcInstanceId, sourceCardId: ctx.sourceCardId, toTegamotoByField: false, tryFreeSummon: false })
+            } else {
+                player.trashCards.push(...movedIds)
+                log(state, `${player.name}は手札${names}を破棄した。`)
             }
             return
         }
@@ -1644,13 +1647,13 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         if (action.dest === "tegamoto") {
             player.tegamoto.push(...movedIds)
             log(state, `${player.name}は${names}を手元に置いた。`)
-            if (effectiveFrom(action) === "hand") notifyHandPlacedToTegamotoOrTrash(state, zonePid, movedIds)
+            if (effectiveFrom(action) === "hand") notifyHandPlacedToTegamotoByEffect(state, zonePid, movedIds, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
             return
         }
         if (action.dest === "tegamotoFaceDown") {
             player.tegamotoFaceDown.push(...movedIds)
             log(state, `${player.name}は${action.from === "revealed" ? "" : "手札"}${movedIds.length}枚を裏向きで手元に置いた。`)
-            if (effectiveFrom(action) === "hand") notifyHandPlacedToTegamotoOrTrash(state, zonePid, movedIds)
+            if (effectiveFrom(action) === "hand") notifyHandPlacedToTegamotoByEffect(state, zonePid, movedIds, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
             return
         }
         if (action.dest === "kimeraCards") { player.kimeraCards.push(...movedIds); log(state, `${player.name}は${names}をオープンしてフィールドに置いた。`); return }

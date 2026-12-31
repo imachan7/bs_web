@@ -12,6 +12,7 @@ import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAct
 import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
 import { voidKaihouPlacedCoresInternalHandler } from "../kaihouCoreSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
+import { offerHandDiscardSelfToTegamotoHandler, onHandDiscardedOrToTegamotoInternalHandler } from "../handDiscardSelf"
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
@@ -267,6 +268,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,
+    onHandDiscardedOrToTegamotoInternal: onHandDiscardedOrToTegamotoInternalHandler,
+    offerHandDiscardSelfToTegamoto: offerHandDiscardSelfToTegamotoHandler,
     onSelfPutToTrashByEffectInternal: onSelfPutToTrashByEffectInternalHandler,
     onExcludedByDestroyedVanishedInternal: onExcludedByDestroyedVanishedInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,

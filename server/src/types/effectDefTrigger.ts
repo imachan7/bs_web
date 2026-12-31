@@ -22,6 +22,8 @@ export type PartnerFilter = ResolvedTargetFilter | (Omit<ResolvedTargetFilter, "
 // battleWon の勝者のカード名の絞り込み。部分一致（winnerNameContains）と完全一致（winnerName。「[カード名]」。BSC29-005-2）は同時に書けない
 type BattleWinnerName = { winnerNameContains?: undefined } | { winnerName?: undefined }
 
+export type OwnHandEffectSource = { ownSpiritNameContains: string } | { ownCardName: string }
+
 export type EffectDefTrigger =
     | {
           id: string
@@ -724,6 +726,22 @@ export type EffectDefTrigger =
           levels: null
           optional: boolean
           action: EffectAction
+      }
+    | {
+          id: string
+          kind: "onHandDiscardedOrToTegamoto" // F5253-34（BS53-059）：手札にあるこのカードが自分の指定発生源の効果で破棄されたか手元に置かれたとき、action を実行する
+          levels: null
+          bySources: OwnHandEffectSource[]
+          oncePerTurnByName: boolean
+          optional: boolean
+          action: EffectAction
+      }
+    | {
+          id: string
+          kind: "handDiscardSelfToTegamoto" // F5253-35（BS53-061・062）：手札にあるこのカードが自分の指定発生源の効果で破棄されるとき、トラッシュに置くかわりに手元に置ける
+          levels: null
+          bySources: OwnHandEffectSource[]
+          optional: true
       }
     | {
           // F47-28（BSC32-002-2）：このカードが効果によって from の領域からトラッシュに置かれたとき、

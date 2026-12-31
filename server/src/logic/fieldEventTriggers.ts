@@ -13,6 +13,7 @@ import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems } from "./summonOnOpponentAction"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
+import { handDiscardedOrToTegamotoItems, type HandDiscardSourceMeta } from "./handDiscardSelf"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
 import { markPays } from "./actions/pay"
@@ -1626,11 +1627,25 @@ export function notifyHandDiscardedByEffect(
     discardedCardIds: string[],
     effectOwnerPid: PlayerId | null,
     sourceInstanceId?: string,
+    putToTrashCardIds?: string[],
+    sourceMeta?: HandDiscardSourceMeta,
 ): void {
     if (discardedCardIds.length < 1 || state.winner) return
     // F47-28：破棄されたカード自身の「効果によって手札からトラッシュに置かれたとき」も同じ入口で拾う
-    notifyCardsPutToTrashByEffect(state, pid, discardedCardIds.map((cardId) => ({ cardId, from: "hand" as const })))
-    const extraItems = handDiscardedOpponentEffectItems(state, pid, discardedCardIds)
+    const trashedIds = putToTrashCardIds ?? discardedCardIds
+    if (trashedIds.length > 0) {
+        notifyCardsPutToTrashByEffect(state, pid, trashedIds.map((cardId) => ({ cardId, from: "hand" as const })))
+    }
+    // トラッシュのかわりに手元に置かれても「手札から破棄された」ことに変わりはない（Q8403・Q8405）。トラッシュに置かれた分は上で知らせている
+    if (trashedIds.length < discardedCardIds.length) {
+        const rest = [...discardedCardIds]
+        for (const id of trashedIds) rest.splice(rest.indexOf(id), 1)
+        notifyHandPlacedToTegamotoOrTrash(state, pid, rest)
+    }
+    const extraItems = [
+        ...handDiscardedOpponentEffectItems(state, pid, discardedCardIds),
+        ...handDiscardedOrToTegamotoItems(state, pid, discardedCardIds, effectOwnerPid, sourceInstanceId, sourceMeta),
+    ]
     fireFieldEventTriggers(
         state,
         pid,

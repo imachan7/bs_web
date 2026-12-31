@@ -2531,7 +2531,7 @@ function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) =>
             add(c.cardId, `if の共有キー "${key}" を使うエントリ同士で then が違う（『アタック/破壊時』共有は同じ中身のはず。FP18-3）`)
         }
     }
-    const selfNullKinds = new Set(["handActivated", "magic", "burst", "onHandDiscardedByOpponentEffect", "onSelfPutToTrashByEffect"])
+    const selfNullKinds = new Set(["handActivated", "magic", "burst", "onHandDiscardedByOpponentEffect", "onHandDiscardedOrToTegamoto", "onSelfPutToTrashByEffect"])
     for (const e of c.effects as unknown as Record<string, unknown>[]) {
         const action = e["action"] as Record<string, unknown> | undefined
         if (e["oncePerTurn"] === true && action?.["type"] === "if" && typeof action["oncePerTurn"] === "string") {

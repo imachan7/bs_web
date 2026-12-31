@@ -12,7 +12,8 @@ import { unknownCondition } from "../../../../shared/unknownCondition"
 import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import { emitEvent, requestCardChoice, requestChoice, resolveAction } from "../EffectModules"
-import { fireFieldEventTriggers, notifyHandPlacedToTegamotoOrTrash, queueHandReduced } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
+import { notifyHandPlacedToTegamotoByEffect } from "../handDiscardSelf"
 import { currentLevel, findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
 import { keywordActivatedHandItems } from "../handFreeSummon"
 import { MAGIC_REPEAT_OPTIONS } from "../magic/resolve"
@@ -170,7 +171,6 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
             log(state, `${sourceName}：手元に置かなかった。`)
             return
         }
-        notifyHandPlacedToTegamotoOrTrash(state, owner, ids)
         const drawCount = ids.length * (action.drawPerPlaced ?? 0)
         const accels = ids.filter((id) => findUsableAccelEntry(state, owner, id) !== undefined && accelNeedsCostDenial(getCard(id), 0) === null)
         const after: EffectAction[] = []
@@ -194,6 +194,7 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
         queueHandReduced(state, owner, 1)
         emitEvent(state, { type: "reveal", pid: owner, cardIds: [cardId] })
         log(state, `${player.name}は${getCard(cardId).name}をオープンして手元に置いた。`)
+        notifyHandPlacedToTegamotoByEffect(state, owner, [cardId], owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
         const next = [...placed, cardId]
         if (next.length >= action.upTo) {
             finishPlacement(next)
@@ -242,6 +243,7 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
     queueHandReduced(state, owner, ids.length)
     emitEvent(state, { type: "reveal", pid: owner, cardIds: [...ids] })
     log(state, `${player.name}は「${ids.map((id) => getCard(id).name).join("、")}」をオープンして手元に置いた。`)
+    notifyHandPlacedToTegamotoByEffect(state, owner, ids, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
     finishPlacement([...placed, ...ids])
 }
 

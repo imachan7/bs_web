@@ -257,6 +257,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             if (action.from === "deck") return action.countCounter === undefined && action.downTo === undefined && action.until === undefined
             if ("pick" in action && action.pick !== undefined && (action.side !== "own" || pickUnsupported(action.pick))) return false
             if (action.side === "either") return true
+            if (action.weighted !== undefined) return action.forcedTargetPid === undefined && !pickUnsupported(action.weighted.pick)
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
             // 相手の手札内容を読む形は Board に無い
             if (action.cardTypeFilter !== undefined && action.side !== "own") return false
@@ -505,6 +506,24 @@ function discardPayableShared(
             return handCount + tegCount >= 1
         }
         if (handImmune) return false
+        if (action.weighted !== undefined) {
+            if (!canDiscardHand(board, pid)) return false
+            const mod = ownHandDiscardModFor(board, pid, srcColors, srcType, ctx?.effectSource)
+            const need = action.count - mod
+            if (need <= 0) return false
+            if (visibleHand === null) return handSizeOf(p) >= need
+            const weightAllowed = Math.ceil(action.count / action.weighted.weight) - mod > 0
+            let sum = 0
+            for (const id of visibleHand) {
+                const isW = matchesPick(id, action.weighted.pick, undefined, undefined, board, owner)
+                if (isW) {
+                    if (weightAllowed) sum += action.weighted.weight
+                } else {
+                    sum += 1
+                }
+            }
+            return sum >= need
+        }
         if (action.downToOrLess !== undefined) {
             if (pid !== owner && visibleHand !== null && !visibleHand.some((id) => !handCardSelfImmune(board, pid, id))) return false
             return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
