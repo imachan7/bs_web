@@ -32,6 +32,7 @@ import { millInterruptHandlers } from "../millInterrupt"
 import { attackOwnSideTriggerHandler } from "../attackOwnSide"
 import { finishAttackStepStart } from "../PhaseManager"
 import { braveSwapNegateDecideHandler } from "./braveSwapNegate"
+import { kourinNegateDecideHandler } from "./kourinNegate"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
@@ -76,6 +77,7 @@ import destroyOwnBrave from "./destroyOwnBrave"
 import tegamoto from "./tegamoto"
 import tensho from "./tensho"
 import timedEffect from "./timedEffect"
+import atLater from "./atLater"
 import trashRecover from "./trashRecover"
 import surchargePay from "./surchargePay"
 import deckActions from "./deckActions"
@@ -188,6 +190,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...tegamoto,
     ...tensho,
     ...timedEffect,
+    ...atLater,
     ...trashRecover,
     ...surchargePay,
     ...deckActions,
@@ -266,6 +269,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     attackOwnSideTrigger: attackOwnSideTriggerHandler,
     attackStepStartAfterBurst: (ctx) => finishAttackStepStart(ctx.state),
     braveSwapNegateDecide: braveSwapNegateDecideHandler,
+    kourinNegateDecide: kourinNegateDecideHandler,
     ...millInterruptHandlers,
     ...mirrorSteps,
     ...keywordPresent,

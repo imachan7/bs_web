@@ -24,6 +24,7 @@ const GATE_KINDS = new Set([
     "targetNegateByHandDiscard",
     "targetNegateByExhaust",
     "targetNegateByBraveSwap", // targetNegate.ts が手元と入れ替えるブレイヴ（使わない含む）を対話で必ず聞く（F1012-30・CB12-023）
+    "targetNegateByKourin", // targetNegate.ts が手札から《煌臨》するか（使わない含む）を対話で必ず聞く（F0911-18・CB09-064）
     "targetNegateByTegamotoToHand", // targetNegate.ts が手元から戻すカード（使わない含む）を対話で必ず聞く（F47-10・BS47-045）
     "exhaustPreventByPay",
     "coreFloorByPay",
