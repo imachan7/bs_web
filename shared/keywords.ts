@@ -158,6 +158,8 @@ export const KEYWORD_REGISTRY = {
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
     // BS43-X02。挙動は kind:"coreCap"（相手スピリットのコア上限2個・超過分はリザーブへ。Q7025〜Q7026・Q7032・Q30234）
     kokuuiki: { label: "虚空域", grant: "labelOnly", labeled: true, vfx: { caption: "相手スピリットのコアを2個以下に制限", color: "#8A4FBF", style: "curse" } },
+    // BS52〜BS53（裏の7枚）。挙動は kind:"kongenKaiki"（logic/kongenKaiki.ts。TENSEI.md §6・Q1369〜Q1372・Q31613）
+    kongenKaiki: { label: "根幻回帰", grant: "labelOnly", vfx: { caption: "相手の効果で離れるとき裏返して配置", color: "#5A8CC8", style: "awaken" } },
     // BS43-X01。挙動は activated（flashBattle・selfAttacking）の pay（煌臨元「ジークフリード」無償召喚）→ライフ→リザーブ
     koryuha: { label: "煌龍覇", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元を召喚しライフを削る", color: "#D93B3B", style: "clash" } },
     // BS40-CP01〜03。挙動は kind:"kourinSoulToLife"（《煌臨》の[ソウルコア]をライフに置ける。KOURIN.md §6 F5）

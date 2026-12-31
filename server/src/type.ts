@@ -406,10 +406,14 @@ export type SagaBraveEffectDef =
     | (EffectDef & { whileCombined: WhileCombined; hostKinds: ("spirit" | "ultimate")[] })
     | (EffectDef & { whileCombined: WhileCombined; hostKinds: BraveHostKind[]; ability: "skill" | "domain" | null })
     | (EffectDef & { whileCombined?: undefined })
-// 裏のカードだけに書ける効果（『このスピリット/ネクサスの転醒時』など。TENSEI.md §4）
+// 裏のカードだけに書ける効果（『このスピリット/ネクサスの転醒時』・【根幻回帰】。TENSEI.md §4・§6）
 export type BackFaceEffectDef = EffectDef
 type NonBackTriggerEvent = Exclude<TriggerEvent, "onFlip">
-type NonBackEffectDef<E> = E extends { kind: "triggered" } ? Omit<E, "trigger"> & { trigger: NonBackTriggerEvent } : E
+type NonBackEffectDef<E> = E extends { kind: "kongenKaiki" }
+    ? never
+    : E extends { kind: "triggered" }
+      ? Omit<E, "trigger"> & { trigger: NonBackTriggerEvent }
+      : E
 // Omit を共用体の枝ごとに分配する（Face 等の判別共用体を潰さないため）
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 // 両面カードの裏面は reduction: [] のみ許可し、裏以外のカード（通常・表）には裏専用の効果（trigger:"onFlip"）を書けなくする

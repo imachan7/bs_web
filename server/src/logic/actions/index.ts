@@ -37,6 +37,7 @@ import { kourinNegateDecideHandler } from "./kourinNegate"
 import countActions from "../count"
 import flipActions from "../flip"
 import rebirthActions from "../rebirth"
+import kongenKaikiActions from "../kongenKaiki"
 import { rebirthNexusVanishCommitInternalHandler } from "../nexusVanish"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
@@ -286,6 +287,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...countActions,
     ...flipActions,
     ...rebirthActions,
+    ...kongenKaikiActions,
     rebirthNexusVanishCommitInternal: rebirthNexusVanishCommitInternalHandler,
 }
 
