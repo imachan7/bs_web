@@ -34,7 +34,7 @@ import { hasOwnAllNormalCorePay, kourinCheck } from "./kourin"
 import { tegamotoGrantedAllows } from "./tegamotoUseGrant"
 import { oppReservePayAllowance } from "./oppReservePay"
 import { changeOppReservePayAllowance } from "./handAbilityCost"
-import { minCostWithSummonPrelude, summonPreludeSpecs } from "./summonPrelude"
+import { minCostWithSummonPrelude, summonPreludeSpecs, type SummonOrigin } from "./summonPrelude"
 import {
     checkHandFlashTimingError,
     checkMainTimingError,
@@ -279,9 +279,10 @@ function buildSummonOption(
     const need = cost + minLvCores
     const millSpec = !isFaceDown && payAllCost === undefined && reserveOnlyLabel === undefined && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") ? selfMillDeckSpec(board, pid, m, false, zone) : null
     const maxMill = millSpec ? Math.min(millSpec.maxCount, deckCountOf(player)) : 0
-    const hasPrelude = !isFaceDown && payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId, undefined, zone === "hand" ? "hand" : "tegamoto").length > 0
+    const summonOrigin: SummonOrigin = { zone, index }
+    const hasPrelude = payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId, summonOrigin).length > 0
     const minCostWithMill = hasPrelude
-        ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}) })
+        ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, summonOrigin, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}) })
         : maxMill > 0
           ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill)
           : cost

@@ -18,13 +18,20 @@ import { matchesPick } from "./cardPick"
 export type { SummonPreludeTarget }
 export type SummonPreludeEffect = Extract<EffectDef, { kind: "summonPrelude" }>
 
+// 召喚するカードの出どころ（どの置き場の何番目か。#2559）。
+// 手元の番号を手札の番号として読み替えないため、置き場と番号を組で運ぶ。
+// handCopyIndex はサーバーが手元のカードを手札末尾へ一時的に写したときの、その写しの手札内位置
+// （破棄候補から写しだけを外し、本物の手札の同名カードは候補に残すため）
+export type SummonOrigin =
+    | { zone: "hand"; index: number }
+    | { zone: "tegamoto"; index: number; handCopyIndex?: number }
+    | { zone: "tegamotoFaceDown"; index: number; handCopyIndex?: number }
+
 export type SummonPreludeEntry = {
     effect: SummonPreludeEffect
     sourceInstanceId: string | null
     sourceCardId: string
 }
-
-export type SummonPreludeFromZone = "hand" | "tegamoto" | "other"
 
 export type SummonPreludeSpec = {
     effectId: string
@@ -45,12 +52,14 @@ export type SummonPreludeSpec = {
 }
 
 // プレイヤー pid が cardId を召喚するときに発動する summonPrelude の一覧（手札の自身効果→場の発生源の順）
-export function activeSummonPreludes(board: Board, pid: PlayerId, cardId: string, fromZone: SummonPreludeFromZone): SummonPreludeEntry[] {
+export function activeSummonPreludes(board: Board, pid: PlayerId, cardId: string, origin?: SummonOrigin): SummonPreludeEntry[] {
     const summoned = card(cardId)
     const out: SummonPreludeEntry[] = []
-    for (const effect of summoned.effects) {
+    // 裏向きの手元にある間は、そのカード自身の「手元にある間」効果は使えない（Q653）。
+    // 場の発生源の効果（scope:"field"）は召喚するカードの置き場と関係ないのでそのまま
+    for (const effect of origin?.zone === "tegamotoFaceDown" ? [] : summoned.effects) {
         if (effect.kind !== "summonPrelude" || effect.scope !== "self") continue
-        if (effect.fromHandOnly === true && fromZone !== "hand") continue
+        if (effect.fromHandOnly === true && origin?.zone !== "hand") continue
         out.push({ effect, sourceInstanceId: null, sourceCardId: cardId })
     }
     for (const source of effectSources(board, pid)) {
@@ -130,16 +139,10 @@ export function summonPreludeExhaustEffective(
 
 // 各 summonPrelude 効果の候補個体・選べる数・案内文を1か所で組み立てる（画面とサーバー共用）
 // 候補が0体の効果は選ぶ必要がないため含めない（BS39-023：相手がいなければ通常どおり）
-export function summonPreludeSpecs(
-    board: Board,
-    pid: PlayerId,
-    cardId: string,
-    summoningHandIndex: number | undefined,
-    fromZone: SummonPreludeFromZone,
-): SummonPreludeSpec[] {
+export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string, origin?: SummonOrigin): SummonPreludeSpec[] {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const specs: SummonPreludeSpec[] = []
-    for (const entry of activeSummonPreludes(board, pid, cardId, fromZone)) {
+    for (const entry of activeSummonPreludes(board, pid, cardId, origin)) {
         const { effect, sourceInstanceId, sourceCardId } = entry
         const action = effect.action
         const { sourceCard, sourceColors, sourceInst } = preludeSourceInfo(board, pid, sourceCardId, sourceInstanceId)
@@ -292,7 +295,7 @@ export function summonPreludeSpecs(
             }
             if (!canDiscardHand(board, pid)) continue
             const hand = board.players[pid].hand ?? []
-            const skipIndex = summoningHandIndex ?? hand.indexOf(cardId)
+            const skipIndex = origin === undefined ? hand.indexOf(cardId) : origin.zone === "hand" ? origin.index : (origin.handCopyIndex ?? -1)
             const candidates = hand.flatMap((_, i) => (i === skipIndex ? [] : [`hand:${i}`]))
             if (candidates.length === 0) continue
             const rawMax = typeof action.count === "number" ? action.count : candidates.length
@@ -387,10 +390,9 @@ export function validateSummonPreludeTargets(
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
-    summoningHandIndex: number | undefined,
-    fromZone: SummonPreludeFromZone,
+    origin?: SummonOrigin,
 ): string | null {
-    const specs = summonPreludeSpecs(board, pid, cardId, summoningHandIndex, fromZone)
+    const specs = summonPreludeSpecs(board, pid, cardId, origin)
     if (targets !== undefined) {
         const seenKeys = new Set<string>()
         for (const t of targets) {
@@ -460,10 +462,10 @@ export function summonPreludeSetCost(
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
-    fromZone: SummonPreludeFromZone,
+    origin?: SummonOrigin,
 ): number | undefined {
     let result: number | undefined
-    for (const spec of summonPreludeSpecs(board, pid, cardId, undefined, fromZone)) {
+    for (const spec of summonPreludeSpecs(board, pid, cardId, origin)) {
         if (spec.reduceBy.kind !== "setCost") continue
         const satisfied =
             spec.op === "takeGrandwalkerCores"
@@ -478,7 +480,7 @@ export function summonPreludeSetCost(
 // 効果による手札召喚の事前判定向け：onFreeSummon:"ask" で選べる setCost 型の召喚前代価があればその最小コストを返す
 export function freeSummonPreludeSetCost(board: Board, pid: PlayerId, cardId: string): number | undefined {
     let result: number | undefined
-    for (const spec of summonPreludeSpecs(board, pid, cardId, undefined, "hand")) {
+    for (const spec of summonPreludeSpecs(board, pid, cardId, { zone: "hand", index: -1 })) {
         if (spec.effect.onFreeSummon !== "ask" || spec.reduceBy.kind !== "setCost") continue
         result = result === undefined ? spec.reduceBy.cost : Math.min(result, spec.reduceBy.cost)
     }
@@ -491,12 +493,12 @@ export function summonPreludeReduction(
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
-    preventedKeys: ReadonlySet<string> | undefined,
-    fromZone: SummonPreludeFromZone,
+    preventedKeys?: ReadonlySet<string>,
+    origin?: SummonOrigin,
 ): number {
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     let total = 0
-    for (const spec of summonPreludeSpecs(board, pid, cardId, undefined, fromZone)) {
+    for (const spec of summonPreludeSpecs(board, pid, cardId, origin)) {
         if (spec.reduceBy.kind === "setCost") continue
         const ids = preludeTargetOf(spec, targets)
         if (ids.length === 0) continue
@@ -540,10 +542,10 @@ export function summonPreludeDestroyIds(
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
-    fromZone: SummonPreludeFromZone,
+    origin?: SummonOrigin,
 ): Set<string> {
     const out = new Set<string>()
-    for (const spec of summonPreludeSpecs(board, pid, cardId, undefined, fromZone)) {
+    for (const spec of summonPreludeSpecs(board, pid, cardId, origin)) {
         if (spec.op !== "destroy" || spec.side !== "own") continue
         for (const id of preludeTargetOf(spec, targets)) out.add(id)
     }
@@ -556,9 +558,9 @@ export function summonPreludeReturnedCores(
     pid: PlayerId,
     cardId: string,
     targets: SummonPreludeTarget[] | undefined,
-    fromZone: SummonPreludeFromZone,
+    origin?: SummonOrigin,
 ): { normal: number; soul: boolean } {
-    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets, fromZone)
+    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets, origin)
     if (destroyIds.size === 0) return { normal: 0, soul: false }
     const player = board.players[pid]
     let normal = 0
@@ -602,12 +604,13 @@ export type SummonCostWithPreludeOpts = {
     costOverride?: number
     millDeckCount?: number
     preventedKeys?: ReadonlySet<string>
+    summonOrigin?: SummonOrigin
 }
 
-function preludeFromZoneOf(opts: SummonCostWithPreludeOpts): SummonPreludeFromZone {
-    if (opts.origin === "tegamoto" || opts.origin === "tegamotoFaceDown") return "tegamoto"
-    if (opts.origin === "deck" || opts.origin === "trash" || opts.fromHand === false) return "other"
-    return "hand"
+// 出どころが渡されていないとき：手札からの召喚として呼ばれていれば手札（番号は不明）、それ以外は置き場なし（手札限定の効果は出ない）
+function preludeOriginOf(opts: SummonCostWithPreludeOpts): SummonOrigin | undefined {
+    if (opts.summonOrigin !== undefined) return opts.summonOrigin
+    return opts.origin === undefined && opts.fromHand !== false ? { zone: "hand", index: -1 } : undefined
 }
 
 // preludeTargets を反映した召喚コスト（破壊後の盤面で軽減を計算し、軽減後コストから prelude 分を引く。余分コストは下回らない）
@@ -619,10 +622,10 @@ export function summonCostWithPrelude(
     opts: SummonCostWithPreludeOpts = {},
 ): number {
     const cardData = card(cardId)
-    const fromZone = preludeFromZoneOf(opts)
-    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets, fromZone)
+    const origin = preludeOriginOf(opts)
+    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets, origin)
     const afterBoard = boardAfterPreludeDestroy(board, pid, destroyIds)
-    const setCost = summonPreludeSetCost(board, pid, cardId, targets, fromZone)
+    const setCost = summonPreludeSetCost(board, pid, cardId, targets, origin)
     const mergedCostOverride =
         setCost === undefined
             ? opts.costOverride
@@ -644,7 +647,7 @@ export function summonCostWithPrelude(
         false,
         opts.millDeckCount ?? 0,
     )
-    const discount = summonPreludeReduction(board, pid, cardId, targets, opts.preventedKeys, fromZone)
+    const discount = summonPreludeReduction(board, pid, cardId, targets, opts.preventedKeys, origin)
     if (discount <= 0) return eff
     const surcharge = summonSurcharge(afterBoard, pid, cardData, false, [], undefined)
     return Math.max(surcharge, eff - discount)
@@ -672,8 +675,8 @@ export function minCostWithSummonPrelude(
     cardId: string,
     opts: SummonCostWithPreludeOpts = {},
 ): number {
-    const fromZone = preludeFromZoneOf(opts)
-    const specs = summonPreludeSpecs(board, pid, cardId, undefined, fromZone)
+    const origin = preludeOriginOf(opts)
+    const specs = summonPreludeSpecs(board, pid, cardId, origin)
     if (specs.length === 0) return summonCostWithPrelude(board, pid, cardId, undefined, opts)
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const bestTargets: SummonPreludeTarget[] = []
@@ -740,18 +743,17 @@ export function validateSummonPreludeForSummon(
     targets: SummonPreludeTarget[] | undefined,
     paySources: PaySource[] | undefined,
     costOpts: SummonCostWithPreludeOpts,
-    summoningHandIndex?: number,
+    origin?: SummonOrigin,
 ): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; cost: number } {
-    const fromZone = preludeFromZoneOf(costOpts)
-    const error = validateSummonPreludeTargets(board, pid, cardId, targets, summoningHandIndex, fromZone)
+    const error = validateSummonPreludeTargets(board, pid, cardId, targets, origin)
     if (error) return { error }
-    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets, fromZone)
+    const destroyIds = summonPreludeDestroyIds(board, pid, cardId, targets, origin)
     if (destroyIds.size > 0 && (paySources ?? []).some((src) => destroyIds.has(src.instanceId))) {
         return { error: "召喚前の破壊対象に選んだスピリットは支払い元に使えません" }
     }
     return {
         destroyIds,
-        returned: summonPreludeReturnedCores(board, pid, cardId, targets, fromZone),
-        cost: summonCostWithPrelude(board, pid, cardId, targets, costOpts),
+        returned: summonPreludeReturnedCores(board, pid, cardId, targets, origin),
+        cost: summonCostWithPrelude(board, pid, cardId, targets, { ...costOpts, ...(origin !== undefined ? { summonOrigin: origin } : {}) }),
     }
 }

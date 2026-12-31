@@ -1,7 +1,7 @@
 // ゾーンにあるカードの絞り込み（CardPick）と、ゾーン名の付与判定（#1529 PR2）。
 // 手札は自分の分だけ Board に入る。相手の手札内容を読む形は payResolve の supported 判定で落とす。
 import type { CardData, CardPick, CardType, Color, Keyword, PlayerId } from "../../server/src/type"
-import type { Board } from "../board"
+import { tegamotoFaceDownCountOf, type Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { trashCardCostAs } from "../cost"
@@ -164,6 +164,17 @@ export function matchesPick(
     if (pick.hasAccel !== undefined && cardHasAccel(c) !== pick.hasAccel) return false
     if (pick.burstEvent !== undefined && !c.effects.some((e) => e.kind === "burst" && e.event === pick.burstEvent)) return false
     return true
+}
+
+// 手元にある pick に合うカードの枚数（EffectCounter・AuraCounter・costMod で共有する 1 か所。#2559）。
+// 絞り込みが無い「手元のカード1枚につき」は裏向きの手元も枚数に入る（Q650）。
+// 種類・名前・色・系統・コスト等で絞るときは、裏向きの中身を参照できないので数えない（Q650）
+export function countTegamotoCards(board: Board, pid: PlayerId, pick: CardPick): number {
+    const player = board.players[pid]
+    const faceUp = player.tegamoto.filter((id) => matchesPick(id, pick, undefined, undefined, board, pid)).length
+    // __eid は coverage:effects がカードデータに足す計測用の印なので絞り込みとして読まない（CI の COV_OUT 実行で空の pick にも付く）
+    const unfiltered = Object.entries(pick).every(([k, v]) => k === "__eid" || v === undefined)
+    return unfiltered ? faceUp + tegamotoFaceDownCountOf(player) : faceUp
 }
 
 // トラッシュにある pick に合うカードの枚数（EffectCounter と AuraCounter で共有する 1 か所）。
