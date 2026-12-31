@@ -287,7 +287,7 @@ console.log("=== §4 コアの上限（Q22925）と、増やしたことにな�
     const limited = copyCard(APOLLON, "part1993-limit", { coreLimit: 1 } as Partial<CardData>)
     const s = game("limit")
     const gw = put(s, "p1", limited, 0)
-    assert(addGrandwalkerCores(s, gw, 3, "試し") === 1 && gw.cores === 1, "《神託》以外で3個置いても、上限の1個まで")
+    assert(addGrandwalkerCores(s, gw, 3, "試し", "p1") === 1 && gw.cores === 1, "《神託》以外で3個置いても、上限の1個まで")
     summon(s, MON)
     assert(gw.cores === 1, "《神託》でも上限を超えない")
     gw.cores = 0

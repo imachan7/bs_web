@@ -461,6 +461,7 @@ function redesignateCandidates(state: GameState, resume: CoreRemoveRedirectResum
             const needed = resume.mode === "spread" ? 1 : typeof count === "number" ? count : 1
             if (inst.cores - leave < needed) continue
             if (count === "toLowerLevel" && inst.cores <= leave) continue
+            if (count === "toSelfCores" && inst.cores <= Math.max(leave, origSelf?.cores ?? 0)) continue
             const allowed = coreRemovalAllowed(state, {
                 ownerPid: pid,
                 target: inst,

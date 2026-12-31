@@ -290,9 +290,9 @@ function checkPlaceCoresAxes(
             return
         }
         const a = node as { type?: unknown; from?: unknown; to?: unknown; count?: unknown; target?: unknown; filter?: { kinds?: unknown }; orReserve?: unknown; orTrash?: unknown; kind?: unknown; flashActivate?: { turn?: unknown; cost?: unknown } }
-        // burst の flashActivate（G51-4）：kind:"burst" にだけ、turn:"opponent" と cost つきで書く
-        if (a.flashActivate !== undefined && (a.kind !== "burst" || a.flashActivate.turn !== "opponent" || a.flashActivate.cost === undefined)) {
-            add(c.cardId, `flashActivate は kind:"burst" に turn:"opponent" と cost つきで書く（G51-4）`)
+        // burst の flashActivate（G51-4・F5253-25）：kind:"burst" にだけ、turn:"own"|"opponent" と cost つきで書く
+        if (a.flashActivate !== undefined && (a.kind !== "burst" || (a.flashActivate.turn !== "opponent" && a.flashActivate.turn !== "own") || a.flashActivate.cost === undefined)) {
+            add(c.cardId, `flashActivate は kind:"burst" に turn:"own"|"opponent" と cost つきで書く（G51-4・F5253-25）`)
         }
         if (a.type === "placeCores") {
             // orTrash（G51-5）：orReserve と併用不可（型でも書けない）。from:"void"・to:"spirit"・数値 count の形だけ

@@ -4,7 +4,7 @@ import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instN
 import { grandwalkerCorePlacementBlocked, hasGlobalConstraint } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
-import { grandwalkerCoreCapacity, grandwalkerCoreGainAllowance, matchesGrandwalker } from "../../../../shared/rules/grandwalker"
+import { grandwalkerCoreCapacity, grandwalkerCoreGainAllowance, grandwalkerVoidCoreGainBlocked, matchesGrandwalker } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CollectedTrigger } from "../blockDeclared"
 import type { CardInstance, CardPick, EffectDef, GameState, Oracle, PlayerId } from "../../type"
@@ -38,9 +38,10 @@ function coreRoom(gw: CardInstance): number {
 
 // 創界神ネクサスの上のコアを増やす所は、《神託》でもほかの効果でも必ずここを通す。実際に増えた数を返す。
 // 上限は《神託》以外にも効く（Q22925）。「ボイドからコアを増やした」ことにはならないので（Q609・Q610・Q623）、増加の記録も誘発も起こさない
-export function addGrandwalkerCores(state: GameState, gw: CardInstance, count: number, sourceName: string): number {
+export function addGrandwalkerCores(state: GameState, gw: CardInstance, count: number, sourceName: string, fromVoidBy: PlayerId | null): number {
     if (grandwalkerCorePlacementBlocked(state)) return 0
     const gwOwner: PlayerId = state.players.p1.field.grandwalkers.includes(gw) ? "p1" : "p2"
+    if (fromVoidBy !== null && grandwalkerVoidCoreGainBlocked(state, gwOwner, gw, fromVoidBy)) return 0
     const capAllowance = grandwalkerCoreGainAllowance(state, gwOwner, gw)
     const added = Math.min(count, coreRoom(gw), capAllowance)
     if (added <= 0) return 0
@@ -94,7 +95,7 @@ function oracleTurnLimitReached(state: GameState, pid: PlayerId, gw: CardInstanc
 }
 
 function canReceive(state: GameState, pid: PlayerId, gw: CardInstance, kind: OracleArrivalKind): boolean {
-    if (!oracleActive(state, pid, gw) || grandwalkerCoreCapacity(state, pid, gw) <= 0 || grandwalkerCorePlacementBlocked(state) || oracleTurnLimitReached(state, pid, gw)) return false
+    if (!oracleActive(state, pid, gw) || grandwalkerCoreCapacity(state, pid, gw) <= 0 || grandwalkerCorePlacementBlocked(state) || grandwalkerVoidCoreGainBlocked(state, pid, gw, pid) || oracleTurnLimitReached(state, pid, gw)) return false
     const once = onceKey(state, oracleOf(gw), kind)
     return once === null || !isOnceUsed(state, pid, gw, { id: once }, "triggeredUsedTurn")
 }
@@ -183,7 +184,7 @@ const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
     const once = onceKey(state, oracleOf(self), action.kind)
     if (once !== null) claimOnce(state, owner, self, { id: once }, "triggeredUsedTurn")
     claimOnce(state, owner, self, ORACLE_ANY, "triggeredUsedTurn")
-    const added = addGrandwalkerCores(state, self, 1, `${name}《神託》`)
+    const added = addGrandwalkerCores(state, self, 1, `${name}《神託》`, owner)
     if (added > 0) {
         emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: [...action.fromInstanceIds], toInstanceId: self.instanceId, count: added })
         for (const w of ["p1", "p2"] as PlayerId[]) {
@@ -235,7 +236,7 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
             claimOnce(state, owner, self, ORACLE_ANY, "triggeredUsedTurn")
             const srcName = getCard(replacer.inst.cardId).name
             // 置き換えて置くコアはアルテミスの泉の効果で置くもの（Q623：coresGainedFromVoid は出さない）
-            const added = addGrandwalkerCores(state, self, replacer.effect.count, srcName)
+            const added = addGrandwalkerCores(state, self, replacer.effect.count, srcName, owner)
             if (added > 0) {
                 emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: [replacer.inst.instanceId], toInstanceId: self.instanceId, count: added })
             }
@@ -264,7 +265,7 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
     const placed = placeDeckTopToTrash(state, owner, count)
     log(state, `${player.name}は${name}の《神託》で、デッキの上から${placed.map((id) => getCard(id).name).join("、")}をトラッシュに置いた。`)
     const hits = placed.filter((id) => oracleOf(self).targets.some((pick) => matchesPick(id, oraclePickFor(id, pick), undefined, undefined, state, owner))).length
-    const added = addGrandwalkerCores(state, self, hits, `${name}《神託》`)
+    const added = addGrandwalkerCores(state, self, hits, `${name}《神託》`, owner)
     if (added > 0) {
         emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: "trash", toInstanceId: self.instanceId, count: added })
         for (const w of ["p1", "p2"] as PlayerId[]) {

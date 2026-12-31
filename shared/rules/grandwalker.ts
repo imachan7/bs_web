@@ -283,6 +283,17 @@ export function grandwalkerCoreGainAllowance(board: Board, gwOwner: PlayerId, gw
     return remaining
 }
 
+// F5253-26（BS53-012・Q8311・Q29697）：actorPid が効果でボイドからこの創界神ネクサスにコアを増やせない状態か。
+// プレイヤー対象の制約なので耐性では防げず、創界神へのコア+1（《神託》・効果配置）も含む
+export function grandwalkerVoidCoreGainBlocked(board: Board, gwOwner: PlayerId, gw: CardInstance, actorPid: PlayerId): boolean {
+    return hasGlobalConstraint(board, "noVoidCoreGainByEffect", (effect, srcPid) => {
+        const c = effect.constraint
+        if (c.type !== "noVoidCoreGainByEffect" || c.grandwalkerWithoutFamily === undefined) return false
+        if (srcPid === actorPid) return false
+        return !matchesFamilyFilter(board, gwOwner, gw, c.grandwalkerWithoutFamily)
+    })
+}
+
 // この創界神ネクサスに今置けるコア数（カードの coreLimit と grandwalkerCoreGainCap の小さい方）
 export function grandwalkerCoreCapacity(board: Board, gwOwner: PlayerId, gw: CardInstance): number {
     return Math.min(grandwalkerCoreRoom(gw), grandwalkerCoreGainAllowance(board, gwOwner, gw))

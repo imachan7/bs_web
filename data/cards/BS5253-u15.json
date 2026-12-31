@@ -1,0 +1,239 @@
+[
+  {
+    "cardId": "BS53-010",
+    "name": "グリーンフラッシュドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "界渡",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ『自分のアタックステップ』\nセットしているこのカードは、カード名に「アポロ」を含む自分のスピリットのコア2個をトラッシュに置くことで、バースト条件を無視して発動する。\n【バースト：相手による自分のスピリット破壊後】\n自分のトラッシュにある系統：「星竜」を持つカード1枚を手札に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "BS53-010-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "flashActivate": {
+          "turn": "own",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "spirit"
+            ],
+            "to": "trash",
+            "target": "one",
+            "count": 2,
+            "filter": {
+              "nameContains": "アポロ",
+              "minCores": 2
+            }
+          }
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "family": "星竜"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-012",
+    "name": "キャメロット・ルーク",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」で破棄されるこのカードは、トラッシュに置かれる前に、コストを支払わずに召喚できる。\nさらに、このターンの間、自分のデッキは破棄されない。\nLv1･Lv2\nこのスピリットは相手の効果で破壊されず、相手は、相手の効果でボイドからリザーブ/スピリット/系統：「起幻」を持たない創界神ネクサスにコアを増やせない。",
+    "effects": [
+      {
+        "id": "BS53-012-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true,
+        "beforeTrash": true,
+        "thenProtectDeckThisTurn": true
+      },
+      {
+        "id": "BS53-012-e2a",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS53-012-e2b",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noVoidCoreGainByEffect",
+          "side": "opponent",
+          "to": [
+            "reserve",
+            "spirit"
+          ],
+          "grandwalkerWithoutFamily": "起幻"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-020",
+    "name": "冥府騎士レヴァンジル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のスピリット1体のコアをこのスピリットと同じ数になるようにリザーブに置く。\nLv1･Lv2\nこのスピリットが相手の効果で破壊されたとき、自分は、相手の手札2枚を内容を見ないで破棄する。",
+    "effects": [
+      {
+        "id": "BS53-020-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": "toSelfCores"
+        }
+      },
+      {
+        "id": "BS53-020-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "selfOnly": true,
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "opponent",
+          "count": 2,
+          "random": true
+        }
+      }
+    ]
+  }
+]
