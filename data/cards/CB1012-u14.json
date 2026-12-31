@@ -48,6 +48,9 @@
               }
             },
             {
+              "type": "settleDerived"
+            },
+            {
               "type": "redirectUsedMagic",
               "to": "deckBottom",
               "onlyFromTrash": true,
