@@ -335,6 +335,7 @@ const RECORD_CONSUMER_KEYS = new Set([
     "lastTarget",
     "sameCostAsLastTarget",
     "sameNameAsLastTarget",
+    "maxBpAsLastTarget",
     "lastTargetMatches",
     "lastCombined",
     "lastEmptied",
@@ -505,6 +506,7 @@ const LAST_TARGETS_KEYS = new Set([
     "sameCostAsLastTarget",
     "sameNameAsLastTarget",
     "maxLv1BpOfLastTarget",
+    "maxBpAsLastTarget",
     "lastTargetMatches",
     "combineToLastTarget",
 ])

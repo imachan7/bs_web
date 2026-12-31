@@ -1229,7 +1229,7 @@ function judgePay(
     const minProbe = c.type === "takeGrandwalkerCores" ? 1 : 0
     while (max >= minProbe && !withMovedProbe(max, thenOk)) max--
     if (max < minProbe) return { cost: c, reason: thenReason() ?? "条件を満たさない" }
-    c = c.type === "moveCards" || c.type === "takeGrandwalkerCores" ? { ...c, count: max } : ({ ...c, anyMax: max } as EffectAction)
+    c = (c.type === "moveCards" && c.dest !== "kimeraCards") || c.type === "takeGrandwalkerCores" ? { ...c, count: max } : ({ ...c, anyMax: max } as EffectAction)
     return { cost: c, reason: null }
 }
 

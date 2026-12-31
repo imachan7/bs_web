@@ -405,11 +405,11 @@ async function reachPressScene(
         checkReverse(el, el.dataset["option"] ?? "", { option: el.dataset["option"] })
     }
     for (const el of document.querySelectorAll<HTMLElement>("#choice-options .card-pick-card:not(.is-off)")) {
-        const pc = (view as { pendingChoice?: { kind?: string; orderPick?: unknown; keepZonePick?: unknown } }).pendingChoice
+        const pc = (view as { pendingChoice?: { kind?: string; orderPick?: unknown; keepZonePick?: unknown; options?: string[] } }).pendingChoice
         if (pc?.orderPick) break
         const key = el.dataset["pickKey"] ?? ""
         el.scrollIntoView({ inline: "center", block: "nearest" })
-        checkReverse(el, el.textContent?.trim() ?? "", pc?.kind === "card" ? { cardIndex: Number(key) } : pc?.kind === "target" && (!pc.keepZonePick || el.dataset["pickZone"] === "field") ? { instanceId: key } : { option: key })
+        checkReverse(el, el.textContent?.trim() ?? "", pc?.kind === "card" ? { cardIndex: Number(key) } : pc?.kind === "target" && (!pc.keepZonePick || !(pc.options ?? []).includes(key)) ? { instanceId: key } : { option: key })
     }
     // 場・手札の光りは支払い中のコア割り当てでも付くので、対象選択／手札選択のときだけ見る
     const pcKind = (view as { pendingChoice?: { kind?: string; cardZone?: string; orderPick?: unknown } }).pendingChoice

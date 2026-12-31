@@ -23,6 +23,7 @@ export function countCards(state: GameState): number {
             p.excludedCards.length +
             p.tegamoto.length +
             p.tegamotoFaceDown.length +
+            p.kimeraCards.length +
             p.field.spirits.length +
             p.field.ultimates.length +
             // スピリットの下に裏向きで置いたカード（BS19-X02）。フィールド走査の対象ではないが

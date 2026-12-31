@@ -19,6 +19,7 @@ const VERBS: Record<Dest, string> = {
     tegamotoFaceDown: "裏向きで手元に置く",
     exMark: "EXシンボルとして扱う",
     fieldMagic: "フィールドに置く",
+    kimeraCards: "フィールドに置く",
     excluded: "除外する",
     activateBurst: "発動する",
     kourinOrigin: "下に足す",

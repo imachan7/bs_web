@@ -39,6 +39,7 @@ export interface DebugPlayerBoard {
     deckFaceUp?: number[] // デッキの中で表向きの位置（0始まり。deck と一緒に書く）
     tegamoto?: string[]
     tegamotoFaceDown?: string[]
+    kimeraCards?: string[]
     burst?: string | null // セットしておくバーストのカードID（null で外す）
     soulCore?: "reserve" | "trash" | "life" | null // ソウルコアの位置（省略時は現状維持。life は【封印中】の表示確認用、null で無し）
     field?: {
@@ -117,6 +118,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             ["除外", spec.excludedCards],
             ["手元", spec.tegamoto],
             ["裏向きの手元", spec.tegamotoFaceDown],
+            ["フィールドに置いたカード", spec.kimeraCards],
             ["バースト", spec.burst ? [spec.burst] : undefined],
         ] as const) {
             const err = checkCardIds(ids, `${pid}の${zone}`)
@@ -183,6 +185,9 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         }
         if (spec.tegamotoFaceDown !== undefined) {
             p.tegamotoFaceDown = [...spec.tegamotoFaceDown]
+        }
+        if (spec.kimeraCards !== undefined) {
+            p.kimeraCards = [...spec.kimeraCards]
         }
         if (spec.burst !== undefined) {
             p.burst = spec.burst
