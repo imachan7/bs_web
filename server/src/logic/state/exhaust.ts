@@ -13,6 +13,9 @@ import { exhaustBoardResistance, exhaustCauseActor, exhaustDenial, type ExhaustC
 import { heavyExhaustConversionSource } from "../../../../shared/rules/exhaustGate"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { collectExhaustedRebirths, collectOwnRefreshedRebirths, resolveWithRebirths } from "../rebirth"
+import type { CollectedTrigger } from "../blockDeclared"
+import { randomId } from "../../../../shared/randomId"
 import { fireGrandwalkerRefreshed, isGrandwalkerInst, isNonTenshinGrandwalker } from "../grandwalker/refreshEvents"
 import { effectSources, instAllCosts, instColors, instFamilies, instHasColor, refreshBlocked, refreshBlockedByMark } from "../../../../shared/rules"
 
@@ -296,7 +299,11 @@ export function fireRefreshedSideEvents(
     // 【転神】していない創界神ネクサスは、スピリットの回復の出来事を起こさない（創界神ネクサスの回復は refreshSpirit が別に出す）
     if (isNonTenshinGrandwalker(state, ownerPid, inst)) return
     // フィールドイベント「自分のスピリットが回復したとき」（ownSpiritExhaustedの対。BS13-024武神獣ディアル・ユキムラLv2）
-    fireFieldEventTriggers(state, ownerPid, "ownSpiritRefreshed", { pid: ownerPid, inst })
+    // Q23098：リフレッシュステップ（sourceType なし）では《転醒》できない。ブロックか効果での回復だけ
+    const rebirths: CollectedTrigger[] = []
+    if (sourceType !== undefined) collectOwnRefreshedRebirths(state, ownerPid, inst, rebirths, `refresh:${inst.instanceId}:${randomId()}`)
+    resolveWithRebirths(state, "ownSpiritRefreshed", rebirths, (collect) =>
+        fireFieldEventTriggers(state, ownerPid, "ownSpiritRefreshed", { pid: ownerPid, inst }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, collect))
     // 両陣営から見える版（anySpiritAttackedと同じ形。BS14-085賛美するパイプオルガンLv2：
     // 「スピリット/マジックの効果で回復した赤/緑/白/青のスピリットすべてを破壊する」＝両陣営が対象）
     const selfOverride = { pid: ownerPid, inst }
@@ -328,10 +335,14 @@ export function fireExhaustedTriggers(
     cause: ExhaustCause,
 ): void {
     const colors = instColors(inst)
-    for (const ev of exhaustedEvents(ownerPid, inst, cause)) {
-        if (state.winner) return
-        fireFieldEventTriggers(state, ev.pid, ev.event, { pid: ownerPid, inst }, colors, undefined, undefined, ev.info)
-    }
+    const rebirths: CollectedTrigger[] = []
+    collectExhaustedRebirths(state, ownerPid, inst, rebirths, `exhaust:${inst.instanceId}:${randomId()}`)
+    resolveWithRebirths(state, "ownSpiritExhausted", rebirths, (collect) => {
+        for (const ev of exhaustedEvents(ownerPid, inst, cause)) {
+            if (state.winner) return
+            fireFieldEventTriggers(state, ev.pid, ev.event, { pid: ownerPid, inst }, colors, undefined, undefined, ev.info, undefined, undefined, undefined, undefined, collect)
+        }
+    })
 }
 
 // 疲労で発火するフィールドイベントの一覧（発火する側・イベント・付帯情報）。アタック宣言はこれを同時発揮の列に積む（attackDeclared.ts）

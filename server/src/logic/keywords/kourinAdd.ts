@@ -13,6 +13,7 @@ import { isWaiting } from "../../../../shared/rules/waiting"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { clearAttacker, clearBlockers } from "../battler"
 import { detachBravesOnLeave } from "../brave"
+import { notifyTrashGained } from "../rebirth"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { findInstanceAnywhere, getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { recordMoved, recordTargets } from "../record"
@@ -81,7 +82,9 @@ export function addFieldCardAsKourinOrigin(
     if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
     // 裏向きのカードは煌臨元カードではない（Q1042）ので持ち主のトラッシュへ送る
     if (card.underCards && card.underCards.length > 0) {
-        player.trashCards.push(...card.underCards)
+        const trashedUnder = [...card.underCards]
+        player.trashCards.push(...trashedUnder)
+        notifyTrashGained(state, ownerPid, trashedUnder)
         delete card.underCards
     }
     // 下にあった煌臨元カードも一緒に一番下へ移る（Q1040）。分身は表にして足す（Q7034）

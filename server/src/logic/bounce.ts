@@ -7,6 +7,7 @@ import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay, reviveOnR
 import type { Pierce } from "../../../shared/rules/pierce"
 import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { collectBounceStayItems, suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
+import { collectBounceLeaveRebirths, notifyTrashGained } from "./rebirth"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { effectSources, instKind, battlers } from "../../../shared/rules"
@@ -488,6 +489,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
         // 順番を決め（Q18281）、対話なしでは今までどおり「残る」が先に解決する
         items.unshift(...collectBounceStayItems(state, fresh, event), ...leftFieldItems)
     }
+    collectBounceLeaveRebirths(state, fresh, items, `bounce:${event}`)
     mergeCollectedByKey(state, items)
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,
@@ -633,6 +635,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             if (inst.bunshinOf !== undefined) {
                 // Q788：手札・デッキ・バーストには入らず、元のカードが表向きでトラッシュへ。「手札に戻ったとき」の誘発も起きない
                 player.trashCards.push(inst.bunshinOf)
+                notifyTrashGained(state, pid, [inst.bunshinOf])
                 log(state, `${prefix}${player.name}の分身スピリットは場を離れ、元のカードがトラッシュに置かれた。`)
                 continue
             }
@@ -643,7 +646,10 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             if (pb.to === "hand") {
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "hand"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "hand"))
-                if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
+                if (blockedOrigins.length > 0) {
+                    player.trashCards.push(...blockedOrigins)
+                    notifyTrashGained(state, pid, blockedOrigins)
+                }
                 if (!isTokenCard(inst.cardId)) player.hand.push(zoneCardId(inst), ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}は手札に戻った。`)
                 emitEvent(state, {
@@ -658,25 +664,38 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 player.burst = zoneCardId(inst)
                 player.burstSet = true
                 delete player.burstRevealedCardId
-                if (kourinOrigins.length > 0) player.trashCards.push(...kourinOrigins)
+                if (kourinOrigins.length > 0) {
+                    player.trashCards.push(...kourinOrigins)
+                    notifyTrashGained(state, pid, kourinOrigins)
+                }
                 log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
             } else if (pb.to === "tegamoto") {
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "tegamoto"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "tegamoto"))
-                if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
+                if (blockedOrigins.length > 0) {
+                    player.trashCards.push(...blockedOrigins)
+                    notifyTrashGained(state, pid, blockedOrigins)
+                }
                 if (!isTokenCard(inst.cardId)) player.tegamoto.push(zoneCardId(inst), ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}はオープンして手元に置かれた。`)
             } else if (pb.to === "excluded") {
                 if (!isTokenCard(inst.cardId)) player.excludedCards.push(zoneCardId(inst), ...kourinOrigins)
                 log(state, `${prefix}${player.name}の${name}はゲームから除外された。`)
             } else if (pb.to === "trash") {
-                if (!isTokenCard(inst.cardId)) player.trashCards.push(zoneCardId(inst), ...kourinOrigins)
+                if (!isTokenCard(inst.cardId)) {
+                    const trashed = [zoneCardId(inst), ...kourinOrigins]
+                    player.trashCards.push(...trashed)
+                    notifyTrashGained(state, pid, trashed)
+                }
                 log(state, `${prefix}${player.name}の${name}はトラッシュに置かれた。`)
             } else {
                 const top = pb.to === "deckTop"
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "deck"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "deck"))
-                if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
+                if (blockedOrigins.length > 0) {
+                    player.trashCards.push(...blockedOrigins)
+                    notifyTrashGained(state, pid, blockedOrigins)
+                }
                 if (!isTokenCard(inst.cardId)) {
                     const cards = [zoneCardId(inst), ...movingOrigins]
                     const srcColors = state.currentEffectSource?.colors
