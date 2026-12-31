@@ -1,6 +1,7 @@
 // スピリット／ネクサスの除去。EffectModules.ts / triggers.ts と相互 import の関係にある（破壊は誘発を発火し、誘発は破壊を呼ぶ）。
 // CommonJS の循環 require で安全に動く（関数宣言はホイストされ、呼び出しは対戦処理中）。EffectModules.ts がここの export を再エクスポートしている
 import { battleBlockerIds } from "../type"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { forgetBounceSource } from "./bounce"
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
@@ -1363,19 +1364,20 @@ export function commitPendingDestruction(
         }
     } else if (!token) {
         const kourinOrigins = takeKourinOrigins(inst)
+        const cardIdForZone = zoneCardId(inst)
         if (toDeckBottom) {
-            returnCardsToDeckWithOrder(state, ownerPid, state.currentEffectSource?.pid ?? ownerPid, [inst.cardId, ...kourinOrigins], false)
+            returnCardsToDeckWithOrder(state, ownerPid, state.currentEffectSource?.pid ?? ownerPid, [cardIdForZone, ...kourinOrigins], false)
         } else if (toHand) {
-            player.hand.push(inst.cardId, ...kourinOrigins)
+            player.hand.push(cardIdForZone, ...kourinOrigins)
             const causeCardId = handRedirectByWaiting?.sourceCardId ?? handRedirectSource!.cardId
             const causeColors = handRedirectSource !== undefined ? instColors(handRedirectSource) : getCard(causeCardId).colors
             queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(causeCardId).type, causeColors })
             log(state, `${player.name}の${getCard(inst.cardId).name}はトラッシュではなく手札に戻った。`)
         } else if (toExcluded) {
             // 煌臨元カードもホストの行き先に追随して除外され、本来のコストは1枚ずつ見る（Q26196）
-            placeCardsExcludedByDestroyedVanished(state, ownerPid, [...kourinOrigins, inst.cardId], excludedSources)
+            placeCardsExcludedByDestroyedVanished(state, ownerPid, [...kourinOrigins, cardIdForZone], excludedSources)
         } else {
-            player.trashCards.push(...kourinOrigins, inst.cardId)
+            player.trashCards.push(...kourinOrigins, cardIdForZone)
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
             trashed = true
         }

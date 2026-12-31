@@ -1,4 +1,5 @@
 // ネクサスを手札・デッキへ戻す
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import type { GameState, PlayerId } from "../type"
 import { emitEvent } from "./EffectModules"
 import { notifyHandGained } from "./fieldEventTriggers"
@@ -17,7 +18,7 @@ export function returnNexusToHand(
     let soulToReserve = false
     const inst = takeNexusOffField(state, ownerPid, instanceId, () => { soulToReserve = true })
     if (!inst) return
-    player.hand.push(inst.cardId)
+    player.hand.push(zoneCardId(inst))
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は手札に戻った。`)
     emitEvent(state, { type: "returnToHand", pid: ownerPid, cardName: getCard(inst.cardId).name, instanceId: inst.instanceId })
     notifyHandGained(state, ownerPid, 1)
@@ -34,7 +35,7 @@ export function returnNexusToDeckBottom(
     let soulToReserve = false
     const inst = takeNexusOffField(state, ownerPid, instanceId, () => { soulToReserve = true })
     if (!inst) return
-    player.deck.push(inst.cardId)
+    player.deck.push(zoneCardId(inst))
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はデッキの下に戻った。`)
     if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
 }
@@ -49,7 +50,7 @@ export function returnNexusToDeckTop(
     let soulToReserve = false
     const inst = takeNexusOffField(state, ownerPid, instanceId, () => { soulToReserve = true })
     if (!inst) return
-    player.deck.unshift(inst.cardId)
+    player.deck.unshift(zoneCardId(inst))
     onDeckInsertAt(player, 0, 1)
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はデッキの上に戻った。`)
     if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])

@@ -1,5 +1,6 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { ownBurstDiscardBlocked } from "../../../shared/rules/constraints"
@@ -194,9 +195,9 @@ export function finishReviveAfterSummon(
         soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
         player.reserve += inst.cores
         if (redirect) {
-            returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [inst.cardId, ...kourinOrigins], false)
+            returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [zoneCardId(inst), ...kourinOrigins], false)
         } else {
-            player.hand.push(inst.cardId, ...kourinOrigins)
+            player.hand.push(zoneCardId(inst), ...kourinOrigins)
             notifyHandGained(state, ownerPid, 1)
         }
         detachBravesOnLeave(state, ownerPid, inst, false, "hand")
@@ -1306,7 +1307,7 @@ export function tryReviveOnDestroy(
             if (replacedBurst !== null) {
                 player.trashCards.push(replacedBurst)
             }
-            player.burst = inst.cardId
+            player.burst = zoneCardId(inst)
             player.burstSet = true
             delete player.burstRevealedCardId
             // 押し出された旧バーストも「自分でバーストをセットするときに破棄」（Q25570）なので手札に戻せる確認を出す
@@ -1325,16 +1326,16 @@ export function tryReviveOnDestroy(
             // handOrDeckTop の対話モードは行き先が決まるまでどのゾーンにも入れない（手札を経由すると手札が増えた誘発が起きる）。
             // 破壊処理の途中では中断できないので、確認は handleAction の末尾で出す
             if (handBlocked) {
-                returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [inst.cardId, ...kourinOrigins], true)
+                returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [zoneCardId(inst), ...kourinOrigins], true)
                 log(state, `${player.name}の${getCard(inst.cardId).name}は、手札が増やせないためデッキの上に置かれた。`)
             } else if ("handOrDeckTop" in revived && state.interactiveTargets) {
-                ;(state.pendingReviveDestinations ??= []).push({ pid: ownerPid, cardId: inst.cardId, ...(redirect ? { bounceRedirect: true as const } : {}) })
+                ;(state.pendingReviveDestinations ??= []).push({ pid: ownerPid, cardId: zoneCardId(inst), ...(redirect ? { bounceRedirect: true as const } : {}) })
                 if (kourinOrigins.length > 0) player.hand.push(...kourinOrigins)
             } else if (redirect) {
-                returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [inst.cardId, ...kourinOrigins], false)
+                returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [zoneCardId(inst), ...kourinOrigins], false)
                 redirected = true
             } else {
-                player.hand.push(inst.cardId, ...kourinOrigins)
+                player.hand.push(zoneCardId(inst), ...kourinOrigins)
                 notifyHandGained(state, ownerPid, 1)
             }
             // 器AT：braveStay指定時は、通常の「残す」確認（コア支払い）を経ずに無償・強制で残す
@@ -1351,7 +1352,7 @@ export function tryReviveOnDestroy(
             const kourinOrigins = takeKourinOrigins(inst)
             soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
-            player.tegamoto.push(inst.cardId, ...kourinOrigins)
+            player.tegamoto.push(zoneCardId(inst), ...kourinOrigins)
             detachBravesOnLeave(state, ownerPid, inst, false, "tegamoto")
         } else if ("toTrash" in revived) {
             removeFromField(state, ownerPid, inst)
@@ -1359,7 +1360,7 @@ export function tryReviveOnDestroy(
             const kourinOrigins = takeKourinOrigins(inst)
             soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
-            player.trashCards.push(inst.cardId, ...kourinOrigins)
+            player.trashCards.push(zoneCardId(inst), ...kourinOrigins)
             detachBravesOnLeave(state, ownerPid, inst, false, "trash")
         } else {
             stayOnFieldRevived(state, ownerPid, inst, "keepState" in revived ? inst.isRested === true : revived.rested)

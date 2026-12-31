@@ -1,5 +1,6 @@
 // 【バースト】のセットと発動
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { attackingIds, isAttacking } from "../../../../shared/rules/battleSides"
 import { handGainDenial } from "../handGate"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -904,8 +905,10 @@ function burstRecord(
 ): DeclaredBurst {
     // destroyedAsTarget：破壊された個体はもう場に無く、トラッシュには cardId でしか残らないので、
     // instanceId ではなく **cardId** を渡す（受け手は recoverMagicFromTrash の onlyBurstDestroyedCard）
-    const destroyedCardId = effect.destroyedAsTarget ? selfOverride?.cardId : undefined
-    const destroyedCardIds = effect.destroyedAsTarget ? (eventInfo?.destroyedCardIds ?? (destroyedCardId !== undefined ? [destroyedCardId] : undefined)) : undefined
+    const destroyedCardId = effect.destroyedAsTarget && selfOverride?.cardId !== undefined ? zoneCardId({ cardId: selfOverride.cardId }) : undefined
+    const destroyedCardIds = effect.destroyedAsTarget
+        ? (eventInfo?.destroyedCardIds?.map((id) => zoneCardId({ cardId: id })) ?? (destroyedCardId !== undefined ? [destroyedCardId] : undefined))
+        : undefined
     const alsoDraw = effect.alsoDrawIfDestroyedColor !== undefined && (eventColors ?? []).includes(effect.alsoDrawIfDestroyedColor)
     // 破壊後バーストのコストが1つの値に決まらない（同時破壊で複数体・値違い）ときは、発動者が使う値を1つ選ぶ
     // （対話：選択肢／非対話：最大値）

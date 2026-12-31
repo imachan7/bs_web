@@ -2,6 +2,7 @@
 // キーワードごとの処理は keywords/（【バースト】は keywords/burst.ts）、デッキ破棄は zones/mill.ts、疲労・回復は state/exhaust.ts、
 // 継続効果の再計算は state/continuous.ts、対象の選び方と選択待ちの発行は targeting.ts、召喚時の誘発と無償召喚は summon.ts に分けてある。
 import { effectiveOpponentMinBonus } from "../../../shared/rules/levelCostOrder"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { takeNexusOffField } from "./nexusZone"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
@@ -450,7 +451,7 @@ export function tryOwnLifeFloorByCost(state: GameState, pid: PlayerId): boolean 
             if (!entryActive(state, pid, source, effect, level)) continue
             let soulToReserve = false
             takeNexusOffField(state, pid, source.instanceId, () => { soulToReserve = true })
-            player.trashCards.push(source.cardId)
+            player.trashCards.push(zoneCardId(source))
             player.life = effect.constraint.floor
             log(
                 state,

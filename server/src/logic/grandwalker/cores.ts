@@ -2,6 +2,7 @@
 // 増やす所は必ず addGrandwalkerCores（上限 coreLimit を守り、「ボイドからコアを増やした」誘発は出さない。Q609・Q610・Q623）、
 // 減らす所は必ず takeCoresFromGrandwalker の1か所に通す。
 import { coreZoneChoiceId } from "../../../../shared/rules/activation"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { withKaihouVoidCount } from "../../../../shared/rules/kaihou"
 import { grandwalkerCorePlacementBlocked, lifeLossAllowed } from "../../../../shared/rules/constraints"
 import { coreRemovalAllowed, normalCoresOn, normalTrashOf } from "../../../../shared/rules/coreGate"
@@ -898,7 +899,7 @@ export function leaveGrandwalkerToTrash(
         gwPlayer.reserve += 1
     }
     gw.cores = 0
-    gwPlayer.trashCards.push(gw.cardId)
+    gwPlayer.trashCards.push(zoneCardId(gw))
     log(
         state,
         `${sourceName}：${gwPlayer.name}の${getCard(gw.cardId).name}を破壊した。` +
