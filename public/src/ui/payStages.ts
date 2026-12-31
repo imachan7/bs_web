@@ -1072,7 +1072,7 @@ export function payStageHeading(v: GameView, pay: PayingState): string {
         return master(id).effects.some((e) => e.id === effectId && isChangeEntry(e)) ? tr`チェンジ：${name}` : tr`アクセル：${name}`
     }
     if (pay.forMeisai !== undefined && pay.forMeisai.placing !== true) return pay.forMeisai.effectCost ? tr`効果のコスト：${name}` : tr`【迷彩】のコスト：${name}`
-    if (pay.fromTrash === true) return master(id).type === "nexus" ? tr`トラッシュから配置：${name}` : tr`トラッシュから召喚：${name}`
+    if (pay.fromTrash === true) return pay.asMagic === true ? tr`トラッシュから使用：${name}` : master(id).type === "nexus" ? tr`トラッシュから配置：${name}` : tr`トラッシュから召喚：${name}`
     if (pay.asMagic === true || master(id).type === "magic") return tr`マジック使用：${name}`
     return tr`${payVerb(v, pay)}：${name}`
 }

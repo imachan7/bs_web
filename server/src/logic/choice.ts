@@ -1282,6 +1282,7 @@ function resolveChoiceInner(
                 continuation.timing,
                 magicEntries,
                 continuation.fromTegamotoFaceDown,
+                continuation.fromTrash,
             )
             if (error) return error
         } else if (continuation.kind === "effectUse") {
@@ -1339,6 +1340,7 @@ function resolveChoiceInner(
             info.timing,
             undefined,
             info.fromTegamotoFaceDown,
+            info.fromTrash,
         )
         if (error) return error
         if (state.winner) return null
@@ -1845,9 +1847,9 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "attackDeclared") {
             if (frame.burstSetSummon === undefined) {
-                // immediateOn の続き：セット中カードの召喚宣言はまだ聞いていない
+                // immediateOn／トラッシュアタック時バーストの続き：残りの宣言確認へ進む
                 const attacker = findCombatant(state.players[frame.attackerPid], frame.attackerInstanceId)
-                if (attacker && state.battle) continueAttackDeclared(state, frame.attackerPid, attacker, frame.directed, frame.exhausted)
+                if (attacker && state.battle) continueAttackDeclared(state, frame.attackerPid, attacker, frame.directed, frame.exhausted, undefined, frame.trashBurstRemaining)
             } else {
                 resolveAttackTriggers(
                     state,

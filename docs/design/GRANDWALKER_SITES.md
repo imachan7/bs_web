@@ -121,7 +121,7 @@
 | `shared/rules/grandwalker.ts` | 2 |
 | `shared/rules/handCardTax.ts` | 1 |
 | `shared/rules/handSwap.ts` | 2 |
-| `shared/rules/handUsage.ts` | 5 |
+| `shared/rules/handUsage.ts` | 6 |
 | `shared/rules/kourin.ts` | 2 |
 | `shared/rules/level.ts` | 3 |
 | `shared/rules/payMoveSoulCore.ts` | 1 |
@@ -246,6 +246,7 @@
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
+| `trashMagicOptions` | `[...battlers(player), ...player.field.nexuses].reduce((s, sp) => s + sp.cores, 0)` | コア | 足さない（コストに使えるコア。ほかの使用の選択肢と同じ） |
 | 手札の使用に掛かる代価の支払い元（12-31） | `[...battlers(player), ...player.field.nexuses].reduce(…)` | コア | 足さない（創界神ネクサスのコアはコストに使えない） |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
 | `defaultFieldCores` | `return [...battlers(player), ...player.field.nexuses]` | コア | 足さない |

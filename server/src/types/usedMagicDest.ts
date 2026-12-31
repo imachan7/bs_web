@@ -65,6 +65,15 @@ export type UsedMagicDestAction =
           magicUseId?: Runtime<string>
       }
     | {
+          // トラッシュから使用したマジックの効果発揮後、デッキの下に戻す。
+          // orHandIf を満たすときはデッキの下に戻すかわりに手札に戻せる（任意）
+          type: "redirectUsedMagic"
+          to: "deckBottom"
+          onlyFromTrash?: true
+          orHandIf?: { ownAttackerMatches: TargetFilter }
+          magicUseId?: Runtime<string>
+      }
+    | {
           type: "redirectUsedMagic"
           to: "summonFree"
           includeFieldPlaced?: true

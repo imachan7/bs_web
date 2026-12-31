@@ -763,6 +763,7 @@ export interface PendingChoice {
         paySources?: PaySource[]
         fromTegamoto?: boolean
         fromTegamotoFaceDown?: true
+        fromTrash?: true
         // 《継召》：確認をはさんでも選択が消えないよう、やり直しの doCastMagic へ運ぶ
         exReductionTrashIndices?: number[]
         // リザーブの[ソウルコア]での支払いも同じく引き継ぐ
@@ -784,6 +785,7 @@ export interface PendingChoice {
                   paySources?: PaySource[]
                   fromTegamoto?: boolean
                   fromTegamotoFaceDown?: true
+                  fromTrash?: true
                   freeChoice?: boolean
                   exReductionTrashIndices?: number[]
                   paySoulCoreFromReserve?: boolean
@@ -1040,6 +1042,9 @@ export type ResumeFrame =
           // セット中カードの召喚宣言（burstSetSummonOnAttack）の確認を済ませた記録。無い＝まだ聞いていない
           // （immediateOn の続きではここから聞く）。declared:false＝断った／宣言しなかった
           burstSetSummon?: { cardId: string; effectId: string; declared: boolean }
+          // トラッシュからの相手アタック時バースト（allowFromTrashOnOpponentAttack）の残り候補。
+          // undefined＝まだ聞いていない／[]＝すべて確認済み
+          trashBurstRemaining?: string[]
       }
     | {
           kind: "turnStart" // ターン開始処理（start→core→draw前→ドロー→refresh→main）の続き。

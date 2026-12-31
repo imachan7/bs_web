@@ -43,6 +43,7 @@ import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
 import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, type GrandwalkerPayEntry } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
+import { trashMagicConditionDenial } from "../../../shared/rules/trashMagic"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
@@ -963,6 +964,7 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
 
 // マジック使用の「コア支払い以外」の可否判定（validateCastMagic と viewFor の handUseDenials が共用）
 export function castMagicNonPaymentDenial(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", taxFrom: UseFrom = FROM_HAND, paySources?: PaySource[], paidWithSoulCore?: boolean): string | null {
+    if (taxFrom.zone === "trash" && useTiming !== "flash") return "トラッシュからはフラッシュ効果のみ使用できます"
     const fromTegamoto = taxFrom.zone !== "hand"
     const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, taxFrom.zone === "hand", taxFrom)
     if (restricted) return restricted
@@ -1016,18 +1018,19 @@ export function validateCastMagic(
     useSoulCoreOnly?: boolean,
     timing?: "main" | "flash",
     fromTegamotoFaceDown?: boolean,
+    fromTrash?: boolean,
 ): string | null {
     const player = state.players[pid]
     const anyTegamoto = fromTegamoto === true || fromTegamotoFaceDown === true
-    const cardId = fromTegamotoFaceDown ? player.tegamotoFaceDown[handIndex] : fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
-    if (cardId === undefined) return anyTegamoto ? "手元にカードがありません" : "手札にカードがありません"
+    const cardId = fromTrash ? player.trashCards[handIndex] : fromTegamotoFaceDown ? player.tegamotoFaceDown[handIndex] : fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : anyTegamoto ? "手元にカードがありません" : "手札にカードがありません"
     const card = getCard(cardId)
-    const taxFrom: UseFrom = fromTegamotoFaceDown ? tegamotoUseFrom(true, cardId) : fromTegamoto ? tegamotoUseFrom(false, cardId) : FROM_HAND
-    // 手札に限った使用禁止は、手元からの使用には掛からない（Q2592 と同じ考え方。#528）。裏向きの手元は自身の手元耐性が働かない（Q653）
-    const bannedMagic = fromTegamotoFaceDown ? tegamotoCardsBanned(state, pid, undefined, true) : fromTegamoto ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
+    const taxFrom: UseFrom = fromTrash ? { zone: "trash" } : fromTegamotoFaceDown ? tegamotoUseFrom(true, cardId) : fromTegamoto ? tegamotoUseFrom(false, cardId) : FROM_HAND
+    // 手札に限った使用禁止は、手元・トラッシュからの使用には掛からない（Q2592 と同じ考え方。#528）。裏向きの手元は自身の手元耐性が働かない（Q653）
+    const bannedMagic = fromTrash ? trashMagicConditionDenial(state, pid, cardId) : fromTegamotoFaceDown ? tegamotoCardsBanned(state, pid, undefined, true) : fromTegamoto ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
     if (bannedMagic) return bannedMagic
     // 裏向きの手元では「マジックカードとしても扱う」等の効果が働かないため、本来のマジックカードのみ使用可（Q655）
-    if (fromTegamotoFaceDown ? card.type !== "magic" : !isMagicCard(card, fromTegamoto ? "tegamoto" : "hand", state, pid)) return "マジックカードではありません"
+    if (fromTegamotoFaceDown ? card.type !== "magic" : !isMagicCard(card, fromTrash ? "trash" : fromTegamoto ? "tegamoto" : "hand", state, pid)) return "マジックカードではありません"
 
     if (targetInstanceId !== undefined) {
         const exists =
@@ -1056,8 +1059,8 @@ export function validateCastMagic(
         }
     }
 
-    const useTiming = magicUseTiming(card, !!state.battle, timing, state, pid)
-    if (useTiming === null) return timing === "main" ? "フラッシュタイミングではメイン効果を使用できません" : "このマジックにはその効果がありません"
+    const useTiming = fromTrash ? (timing === "main" ? null : magicUseTiming(card, !!state.battle, "flash", state, pid)) : magicUseTiming(card, !!state.battle, timing, state, pid)
+    if (useTiming === null) return fromTrash && timing === "main" ? "トラッシュからはフラッシュ効果のみ使用できます" : timing === "main" ? "フラッシュタイミングではメイン効果を使用できません" : "このマジックにはその効果がありません"
     if (fromTegamoto === true) {
         const tegOpt = tegamotoUsageOptions(state, pid, handIndex).find((o) => o.kind === "magic" && o.timing === useTiming)
         if (tegOpt?.denial !== undefined && tegOpt.denial !== null) return tegOpt.denial
@@ -1074,6 +1077,7 @@ export function validateCastMagic(
         const candidates = exTrashReductionCandidateIndices(state, pid, card)
         const seen = new Set<number>()
         for (const idx of exReductionTrashIndices) {
+            if (fromTrash && idx === handIndex) return "使用するカード自身は《継召》の軽減に使えません"
             if (!candidates.includes(idx)) return "指定したトラッシュのカードは《継召》の軽減に使えません"
             if (seen.has(idx)) return "同じカードを重複して指定しています"
             seen.add(idx)
@@ -1109,7 +1113,7 @@ export function validateCastMagic(
     // doCastMagic と同じ候補の最初の1つで割り引く
     const magicAssist = magicPayAssistCandidates(state, pid)[0]
     const magicAssistDiscount = magicAssist ? magicAssist.discount : 0
-    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !anyTegamoto, false, fromTegamotoFaceDown ? "tegamotoFaceDown" : undefined, undefined, true) - magicAssistDiscount)
+    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !anyTegamoto && !fromTrash, false, fromTrash ? "trash" : fromTegamotoFaceDown ? "tegamotoFaceDown" : undefined, undefined, true) - magicAssistDiscount)
     // requiresSoulCorePayment（BS31-101-2）：使う timing のエントリにあれば、支払いに[ソウルコア]が必須
     if (!useSoulCoreOnly && useEntries.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) {
         const soulError = soulCorePaymentError({ cost: magicCost, paySoulCoreFromReserve, paySources, soulCore: player.soulCore })

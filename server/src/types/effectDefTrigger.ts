@@ -218,6 +218,7 @@ export type EffectDefTrigger =
           allowFromHand?: { cond: { ownTrashHas: CardPick }; oncePerTurnByName: true } // 条件を満たす間、手札にあるこのバーストを同名ターン1回で発動できる（BS45-055・Q7377・Q7381）
           allowFromTegamotoFaceDown?: { oncePerTurnByName: true } // 手元にある裏向きのこのカードがバースト条件を満たしたとき、同名ターン1回で発動できる（BS49-023・Q7784〜Q7787）
           allowFromTrash?: { oncePerGameByName: true } // トラッシュにあるこのカードがバースト条件を満たしたとき、ゲーム中に1回（プレイヤー・カード名ごと）発動できる（F1012-11・CB10-029・Q13874〜Q13878）
+          allowFromTrashOnOpponentAttack?: { attackerFilter: ResolvedTargetFilter } // トラッシュにあるこのカードは、条件に合う相手のスピリットがアタックしたとき、バースト条件を無視して発動できる（Q7947〜Q7949）
           colorlessWhenVia?: "kido" // 指定の経路で発動したとき、このバースト効果と thenPay のフラッシュ/メイン効果まで発生源の色を空にする（Q25468）
           alsoDrawIfDestroyedColor?: Color // ownSpiritDestroyed 限定。「さらに」＝同時。destroyedColorFilter と違い action 全体は止めない
           returnSelfToHandAfter?: true // finishBurstActivation の既定の行き先（トラッシュ）を上書きし、「その後」に手札へ戻す

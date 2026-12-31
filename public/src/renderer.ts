@@ -6,7 +6,7 @@ import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
-import { hasUsableTrashAccel, hasUsableTrashKourin, type HandUsageOption } from "../../shared/rules/handUsage"
+import { hasUsableTrashAccel, hasUsableTrashKourin, hasUsableTrashMagic, type HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
 import { battlers } from "../../shared/rules/level"
 import { summonPayOffOptions } from "../../shared/summonPayOff"
@@ -1701,7 +1701,7 @@ export function render(view: GameView, ui: UiState): void {
     const trashBtn = $("btn-toggle-trash")
     trashBtn.classList.toggle(
         "usable",
-        (view.trashSummonable?.length ?? 0) > 0 || (view.trashDeployable?.length ?? 0) > 0 || (!spectating && (hasUsableTrashAccel(view, you) || hasUsableTrashKourin(view, you))),
+        (view.trashSummonable?.length ?? 0) > 0 || (view.trashDeployable?.length ?? 0) > 0 || (!spectating && (hasUsableTrashAccel(view, you) || hasUsableTrashKourin(view, you) || hasUsableTrashMagic(view, you))),
     )
     const exBadge = trashBtn.querySelector<HTMLDivElement>(".count-badge.ex-badge")
     if (myTrashExCount > 0) {
