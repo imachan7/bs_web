@@ -1263,7 +1263,7 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
-function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true, mode: "summon" | "change" | "magic" = "summon"): {
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true, mode: "summon" | "deploy" | "change" | "magic" = "summon"): {
     bonuses: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[]
     extraUnits: SymbolMark[][]
     excludeIds: Set<string>
@@ -1271,7 +1271,11 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
     const bonuses: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[] = []
     const extraUnits: SymbolMark[][] = []
     const excludeIds = new Set<string>()
-    if (mode !== "magic" && cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return { bonuses, extraUnits, excludeIds }
+    if (mode === "deploy") {
+        if (cardData.type !== "nexus") return { bonuses, extraUnits, excludeIds }
+    } else if (mode !== "magic" && cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") {
+        return { bonuses, extraUnits, excludeIds }
+    }
     // BS29-070【スピリットソウル】無効化（suppressSpiritSoul）：両陣営の発生源を見て、有効な上限の最大値を取る。
     // 上限以下のコストのスピリットの symbolWhenSummoning は「無いものとして扱う」（Q22651。自分の側にも効く）
     let suppressMax: number | undefined
@@ -1281,7 +1285,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
         }
         return false
     })
-    const forSummonArg: boolean | "change" = mode === "change" ? "change" : mode === "summon"
+    const forSummonArg: boolean | "change" = mode === "change" ? "change" : mode === "summon" || mode === "deploy"
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -1295,7 +1299,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             if (effect.minCost !== undefined && cardData.cost < effect.minCost) continue
             // pick.cardType を書かないエントリは従来どおりスピリットだけ（ブレイヴ・アルティメットへ効かせるには cardType を明示する。changePick 指定の【チェンジ】使用時はカード種別を問わない）
             const activePick = mode === "change" && effect.changePick !== undefined ? effect.changePick : effect.pick
-            if (mode !== "magic" && cardData.type !== "spirit" && !(activePick?.cardType !== undefined) && !(mode === "change" && effect.changePick !== undefined)) continue
+            if (mode !== "magic" && mode !== "deploy" && cardData.type !== "spirit" && !(activePick?.cardType !== undefined || activePick?.anyOf !== undefined) && !(mode === "change" && effect.changePick !== undefined)) continue
             if (activePick && !cardMatchesSummonPick(cardData, activePick, board, pid)) continue
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
@@ -1518,7 +1522,8 @@ export function effectiveCost(
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
             // 極・神の枠はそのシンボルと、シンボルを足す効果だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
             const fromHandExact = fromHand && origin === undefined
-            const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact, isMagicUse ? "magic" : "summon")
+            const symMode = isMagicUse ? "magic" : cardData.type === "nexus" ? "deploy" : "summon"
+            const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact, symMode)
             const excludeIds = symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
             const useKeyword = flashOwnCost !== undefined ? flashSummonKeyword(board, pid, cardData.cardId, flashZone) : undefined
             const bonusOf = (color: SymbolMark): number => symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0)
