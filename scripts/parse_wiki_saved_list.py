@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 
 COLOR = {"赤": "red", "紫": "purple", "緑": "green", "白": "white", "黄": "yellow", "青": "blue"}
 SYMBOL = {**COLOR, "極": "ultimate", "神": "god"}  # 神＝創界神ネクサスのシンボル（どの色にも使える軽減ではなく、神だけを数える別の印）
@@ -123,6 +124,10 @@ def parse_card(block):
     limit_m = re.search(r'<span class="LimitCnt">(.*?)</span>', name_html, re.S)
     name_html = re.sub(r'<span class="LimitCnt">.*?</span>', "", name_html, flags=re.S)
     name = text(re.sub(r"<rt>.*?</rt>", "", name_html, flags=re.S))
+    # 名前に「/」があると Wiki は後ろを英語名の欄に分けてしまう（SD58 の「Vo/Gt」）。リンク先のページ名から戻す
+    link = re.search(r'index\.php\?([^"&]+)"', name_html)
+    if link and name.count("「") != name.count("」"):
+        name = urllib.parse.unquote(link.group(1))
     category = text(cell(block, "カテゴリ"))
     card_type = TYPE.get(category)
     if card_type is None:
