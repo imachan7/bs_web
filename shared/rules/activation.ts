@@ -583,7 +583,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
             const list = zone === "hand" ? (player.hand ?? []) : (player.trashCards ?? [])
             return list.some(
                 (cardId) =>
-                    !(zone === "trash" && (isTrashCardProtected(cardId, board, pid, pid) || cardSelfCantReturnOrSwap(cardId, "trash", "swap"))) &&
+                    !(zone === "trash" && (isTrashCardProtected(cardId, board, pid, pid, source.cardId) || cardSelfCantReturnOrSwap(cardId, "trash", "swap"))) &&
                     matchesPick(cardId, action.pick, undefined, source.cardId, board, pid, zone === "hand" ? "hand" : "other"),
             )
         })
@@ -617,7 +617,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
         const player = board.players[pid]
         const hasTrash = (player.trashCards ?? []).some(
             (cardId) =>
-                !isTrashCardProtected(cardId, board, pid, pid) &&
+                !isTrashCardProtected(cardId, board, pid, pid, source.cardId) &&
                 (action.pick === undefined || matchesPick(cardId, action.pick, undefined, source.cardId, board, pid, "other")),
         )
         if (!hasTrash) return false

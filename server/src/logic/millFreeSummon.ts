@@ -103,7 +103,7 @@ export function applySpiritMillFreeSummon(
     }
     const { placedFromField: placed, soulMaintain } = paid
     if (!paySummonBurstDiscardToll(state, info.pid, card, "trash", undefined)) return
-    if (takeFromTrash(state, info.pid, index, { effectOf: info.pid }) === null) return
+    if (takeFromTrash(state, info.pid, index, { effectOf: info.pid, sourceCardId: info.cardId }) === null) return
     // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（ダイレクトブレイヴ時は 0 コア）
     const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
     player.reserve -= cores - placed - (soulMaintain ? 1 : 0)

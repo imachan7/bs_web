@@ -46,7 +46,7 @@ const handlers = {
                 const trashIndices: number[] = []
                 for (let i = 0; i < player.trashCards.length; i++) {
                     const cardId = player.trashCards[i]!
-                    if (isTrashCardProtected(cardId, state, owner, owner)) continue
+                    if (isTrashCardProtected(cardId, state, owner, owner, self.cardId)) continue
                     if (action.pick !== undefined && !matchesPick(cardId, action.pick, undefined, self.cardId, state, owner, "other")) continue
                     trashIndices.push(i)
                 }
@@ -74,7 +74,7 @@ const handlers = {
                 }
                 host = hostCandidates[0]!
             }
-            const cardId = takeFromTrash(state, owner, cardIdx, { effectOf: owner })
+            const cardId = takeFromTrash(state, owner, cardIdx, { effectOf: owner, sourceCardId: self.cardId })
             if (cardId === null) return
             ;(host.underCards ??= []).push(cardId)
             log(state, `${sourceName}：トラッシュのカード1枚を裏向きで${getCard(host.cardId).name}の下に置いた。`)

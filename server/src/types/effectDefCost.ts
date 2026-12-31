@@ -467,7 +467,7 @@ export type EffectDefCost =
           levels: null
           // setCost＝総コストを setTo にする（そこから軽減できる）。oncePerTurnName＝同じカード名でターンに1回（この注記で setTo になった状態で召喚したら1回。2026-10-10 ユーザー確認）
           // soulCoreToTrash＝フィールド／リザーブの[ソウルコア]をトラッシュに置くことでコストを支払わずに召喚できる（F47-12。BS47-050。Q7608：通常召喚）
-          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "perAllFieldCards" | "setCost" | "millDeckUpTo" | "soulCoreToTrash"
+          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "perAllFieldCards" | "perOwnTrashCards" | "setCost" | "millDeckUpTo" | "soulCoreToTrash"
           side?: "own" | "both" // perAllFieldCards 用："both"＝お互いのフィールドにあるカードすべて（FCB08-24・CB08-XX01-1）
           from?: "hand" | "tegamoto" // 指定時はその領域から召喚するときだけ有効（BS37-023：手元／BS47-060：手札）
           effectSummonOnly?: true // 効果で召喚するときだけ有効（BS47-060「手札にあるこのカードを効果で召喚するとき、コスト2にする」。通常召喚・対象選択のコスト判定には効かない Q7620）
@@ -482,6 +482,7 @@ export type EffectDefCost =
           setTo?: number
           oncePerTurnName?: true
           family?: FamilyFilter
+          familyAll?: string[] // perOwnTrashCards 用：書いた系統をすべて持つカードのみ
           per?: number
           maxCount?: number
           maxTotal?: number

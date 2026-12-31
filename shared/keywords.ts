@@ -307,6 +307,8 @@ export const KEYWORD_REGISTRY = {
     // 転召の判定はカード静的エントリのみ
     tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
     tenshokaihou: { label: "天照界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E6A635", style: "awaken" } },
+    // CB10-XX01。挙動は triggered（onAttack）の reduceCoresToTotal（Q13965〜Q13967）
+    timeVent: { label: "タイムベント", grant: "labelOnly", labeled: true, vfx: { caption: "相手コアを4個残しボイドへ", color: "#D4AF37", style: "curse" } },
     // BSC35。挙動は triggered（onAttack）の timedEffect（symbolAdd liveCounter）＋discard（burst）
     tomodachiKara: { label: "トモダチカラ", grant: "labelOnly", labeled: true, vfx: { caption: "星麗の数でシンボル追加", color: "#E0679A", style: "radiance" } },
     // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）

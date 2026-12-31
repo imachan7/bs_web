@@ -120,7 +120,7 @@ export function resolveExcludeWithFaceDown(
     let committed: string[] = []
     if (at >= 0 && at < faceUpEntries.length) {
         const picked = faceUpEntries[at]!
-        const cardId = picked.zone === "trash" ? takeFromTrash(state, zonePid, picked.index, { effectOf: owner }) : zoneOf(player, picked.zone).splice(picked.index, 1)[0]
+        const cardId = picked.zone === "trash" ? takeFromTrash(state, zonePid, picked.index, { effectOf: owner, sourceCardId: self?.cardId ?? null }) : zoneOf(player, picked.zone).splice(picked.index, 1)[0]
         if (cardId != null) {
             if (picked.zone === "tegamoto") {
                 const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", [{ cardId, faceDown: false }], sourceName, srcMeta)

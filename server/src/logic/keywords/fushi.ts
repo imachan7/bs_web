@@ -211,7 +211,7 @@ export function applyFushiSummon(
         if (asked) return
     }
     if (!paySummonBurstDiscardToll(state, info.pid, card, "trash", undefined)) return
-    if (takeFromTrash(state, info.pid, index, { effectOf: info.pid }) === null) return
+    if (takeFromTrash(state, info.pid, index, { effectOf: info.pid, sourceCardId: info.cardId }) === null) return
     payVoidToll(state, info.pid, card, undefined)
     let placedFromField = 0
     let soulMaintain = placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"
