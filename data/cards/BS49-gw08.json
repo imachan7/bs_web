@@ -36,6 +36,7 @@
       {
         "id": "BS49-025-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "levels": null,
         "phaseTurn": {
           "phase": "attack",

@@ -253,6 +253,7 @@
       {
         "id": "BS52-011-e1",
         "kind": "flashSummonFromTrash",
+        "flashEffect": true,
         "levels": null,
         "phaseTurn": {
           "phase": "attack",

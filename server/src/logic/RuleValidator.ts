@@ -41,7 +41,7 @@ import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, type GrandwalkerPayEntry } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonEntryIsFlashEffect, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, type GrandwalkerPayEntry } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { trashMagicConditionDenial } from "../../../shared/rules/trashMagic"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
@@ -340,8 +340,10 @@ export function validateSummon(
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
     } else {
-        // フラッシュ中の【神速】／【ソウル神速】／flashSummonFromHand 召喚：優先権・lockFlash は validateHandFlash に共有
-        const flashError = validateHandFlash(state, pid, undefined, !fromTegamoto)
+        // フラッシュ中の【神速】／【ソウル神速】／flashSummonFromHand 召喚：優先権・lockFlash は validateHandFlash に共有。
+        // 「フラッシュ効果を使えない」で止まるかはエントリの flashEffect で決まる（見出しの無い BS53-X04 だけ止まらない。Q8430）
+        const notFlashEffect = mode.kind === "flashSummon" && !flashSummonEntryIsFlashEffect(cardId, mode.effectId)
+        const flashError = validateHandFlash(state, pid, undefined, !fromTegamoto, notFlashEffect)
         if (flashError) return flashError
     }
 
@@ -866,8 +868,8 @@ function validateSummonHandDiscard(
 
 // バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
 // 優先権を持つプレイヤーのみ／lockFlash 適用中は使えない
-export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: CardType, fromHand = true): string | null {
-    return checkHandFlashTimingError(state, pid, cardType, fromHand)
+export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: CardType, fromHand = true, notFlashEffect = false): string | null {
+    return checkHandFlashTimingError(state, pid, cardType, fromHand, undefined, notFlashEffect)
 }
 
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。

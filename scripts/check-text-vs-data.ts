@@ -64,6 +64,7 @@ interface RuleDef {
     label: string
     pattern: RegExp
     matchHeader?: true
+    matchHeaderOrBody?: true // 見出しと本文の両方を対象にする（見出しの有無そのものを見る規則）
     check: (block: TextBlock, matchedSentence: string, entries: CardEffect[], card: Card) => { entryId: string; detail: string } | null
 }
 
@@ -897,6 +898,24 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "flash-summon-effect-heading",
+        label: "フラッシュ召喚（flashSummonFromHand／flashSummonFromTrash）の flashEffect は見出しと一致する：見出しに「フラッシュ」があれば true（フラッシュ効果）、見出しが無く「フラッシュタイミングで」とだけあれば false（BS53-X04 Q8430・CB10-067）",
+        pattern: /フラッシュ/,
+        matchHeaderOrBody: true,
+        check: (block, sentence, entries) => {
+            const flashSummon = entries.filter((e) => e.kind === "flashSummonFromHand" || e.kind === "flashSummonFromTrash")
+            if (flashSummon.length === 0) return null
+            const headingFlash = /(^|\n)フラッシュ(?!タイミング)/.test(block.header ?? "")
+            if (headingFlash) {
+                const bad = flashSummon.find((e) => e.flashEffect !== true)
+                return bad ? { entryId: bad.id, detail: "見出しに「フラッシュ」があるのに flashEffect:true でない（「フラッシュ効果を使えない」で止まらなくなる）" } : null
+            }
+            if (!sentence.includes("フラッシュタイミングで")) return null
+            const bad = flashSummon.find((e) => e.flashEffect !== false)
+            return bad ? { entryId: bad.id, detail: "見出しが無く「フラッシュタイミングで」とだけあるのに flashEffect:false でない（フラッシュ効果ではない）" } : null
+        },
+    },
+    {
         name: "last-spirit-includes-brave",
         label: "場から破壊した/戻したものを「スピリット」と見る条件は、スピリット状態のブレイヴも入れる（cond.last の cardType は [\"spirit\", \"brave\"]）",
         pattern: /スピリット/,
@@ -956,7 +975,7 @@ export function runCheck(cardFilter: string | null = null): Hit[] {
             const sentences = cleaned.split(/[。\n]+/).map((s) => s.trim()).filter(Boolean)
 
             for (const rule of RULES) {
-                const targets = rule.matchHeader ? (block.header ? [block.header] : []) : sentences
+                const targets = rule.matchHeaderOrBody ? [...(block.header ? [block.header] : []), ...sentences] : rule.matchHeader ? (block.header ? [block.header] : []) : sentences
                 for (const sentence of targets) {
                     if (!rule.pattern.test(sentence)) continue
                     const res = rule.check(block, sentence, entries, card)

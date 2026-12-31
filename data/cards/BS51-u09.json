@@ -383,6 +383,7 @@
       {
         "id": "BS51-074-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "levels": null,
         "payment": "normal",
         "fixedCost": 1,

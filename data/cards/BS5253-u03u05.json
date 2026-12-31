@@ -1,0 +1,3721 @@
+[
+  {
+    "cardId": "BS52-RV001",
+    "name": "リザドエッジ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 0,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv2･Lv3『自分のアタックステップ』\n系統：「起幻」を持つ自分の赤のスピリットすべては、相手の効果でフィールドから手札/デッキに戻るとき、疲労状態でフィールドに残ることができる。",
+    "effects": [
+      {
+        "id": "BS52-RV001-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "起幻",
+          "color": "red"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "handOrDeck",
+        "returnOnly": true,
+        "optional": true,
+        "revived": {
+          "rested": true
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-RV007",
+    "name": "選ばれし探索者アレックス",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "遊撃隊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "セットしている/トラッシュにあるこのカードは、一切の効果を受けない。\n【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nその後、このバトルが終了したとき、アタックステップを終了する。\nLv1･Lv2\nこのスピリットのシンボルは赤/紫/緑/黄/青としても扱う。\nLv1･Lv2『自分のメインステップ』\n〔ターンに1回：同名〕このスピリットを疲労させることで、自分はデッキから1枚ドローするか、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS52-RV007-e1",
+        "kind": "burstSetImmunity",
+        "from": "any"
+      },
+      {
+        "id": "BS52-RV007-e2",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "BS52-RV007-e3",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst"
+            },
+            {
+              "type": "endAttackStepAfterBattle"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-RV007-e4",
+        "kind": "colorAs",
+        "symbolOnly": true,
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS52-RV007-e5",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "デッキから1枚ドローする",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "ボイドからコア1個をこのスピリットに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-X02",
+    "name": "冥府骸騎士アジャクシオン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "天渡",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、コアが0個の間、相手の効果を受けない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットのコアが0個のとき、このスピリットは回復できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nブロックされたとき、このスピリットの色を無色として扱い、ブロックした相手のスピリットを破壊する。",
+    "effects": [
+      {
+        "id": "BS52-X02-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfSpiritCores": {
+            "atMost": 0
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      },
+      {
+        "id": "BS52-X02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "selfCores",
+            "atMost": 0
+          },
+          "optional": true,
+          "oncePerTurn": "BS52-X02-e2-refresh",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS52-X02-e3",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "heading": "attack",
+        "eventTarget": "use",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "このスピリットの色を無色として扱い、ブロックした相手のスピリットを破壊する",
+              "colorless": true,
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "eventTargetOnly": true,
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-001",
+    "name": "フターゴリザード",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 1,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "爬獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv2『自分のアタックステップ』\n系統：「醒皇」を持つ自分のスピリットすべてをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS53-001-e1",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "醒皇",
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "amount": 5000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-003",
+    "name": "イグナイト・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手の創界神ネクサスのコア1個をボイドに置くことで、BP10000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS53-003-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "opponent"
+            },
+            "to": "void",
+            "count": 1,
+            "share": "one"
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 10000,
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-005",
+    "name": "幻炎龍クリムゾン・ミラージュ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「起幻」を持つ赤1色のカード1枚につき、BP7000以下の相手のスピリット1体を破壊する。\nオープンしたカード1枚を手札に加え、残ったカードは破棄する。\nLv2『このスピリットのアタック時』\n相手のネクサス1つを破壊することで、このスピリットをBP+3000する。",
+    "effects": [
+      {
+        "id": "BS53-005-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": {
+                "revealed": {
+                  "family": "起幻",
+                  "onlyColor": [
+                    "red"
+                  ]
+                }
+              },
+              "filter": {
+                "maxBp": 7000,
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-005-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "destroy",
+            "nexus": "only",
+            "count": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "target": "self",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 3000
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-006",
+    "name": "ドラグノ重装兵",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\n相手のスピリットがアタックしたとき、自分のデッキを上から1枚破棄することで、このスピリットのBP以下の相手のスピリット1体を破壊する。\nLv2『お互いのアタックステップ』\nカード名に「ドラグノ」を含む自分のスピリットすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "BS53-006-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectSide": "opponent",
+        "phase": "attack",
+        "turn": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "discard",
+            "from": "deck",
+            "side": "own",
+            "count": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": "selfBp",
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS53-006-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "nameContains": "ドラグノ",
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-009",
+    "name": "機導大将軍ムラマサ・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "天渡",
+      "主君",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【起導：全色】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]をトラッシュに置くことで、自分のSバースト1つをただちに発動させる。\nそうしたとき、このバトル終了時、系統：「主君」を持つ自分のスピリット1体につき、相手のライフのコア1個をリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\n自分の手札にあるバースト効果を持つカード1枚をセットできる。\nさらに、ターンに1回、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "BS53-009-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kido",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "trash"
+          },
+          "then": {
+            "type": "activateBurstIgnoringCondition",
+            "from": "set",
+            "filter": {
+              "hasSBurst": true
+            },
+            "via": "kido",
+            "then": {
+              "type": "atBattleEnd",
+              "withSelf": true,
+              "requireSelfEntryActive": true,
+              "action": {
+                "type": "lifeCrush",
+                "count": 1,
+                "countCounter": {
+                  "ownSpirits": {
+                    "family": "主君"
+                  }
+                },
+                "dest": "reserve"
+              }
+            },
+            "thenLevels": [
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-009-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "setBurstFromHand",
+              "ask": true
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "BS53-009-e2-refresh",
+              "optional": true,
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-013",
+    "name": "キャメロット・ナイトX",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【不死：コスト6/8】『お互いのアタックステップ』\nトラッシュにあるこのカードは、コスト6/8の自分のスピリットが破壊されたとき召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n手札から召喚していたとき、自分はデッキから1枚ドローできる。",
+    "effects": [
+      {
+        "id": "BS53-013-e1",
+        "kind": "keyword",
+        "keyword": "fushi",
+        "levels": null,
+        "triggerCosts": [
+          6,
+          8
+        ]
+      },
+      {
+        "id": "BS53-013-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "condition": {
+          "selfSummonedFrom": "hand"
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-014",
+    "name": "パイオニア 吸血鬼アンジィ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「導きの少女ヴィーナ」1枚と、カード名に「パイオニア」を含まない、系統：「起幻」を持つ紫のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\n相手の創界神ネクサスすべてのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS53-014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "導きの少女ヴィーナ"
+                },
+                {
+                  "nameNotContains": "パイオニア",
+                  "family": "起幻",
+                  "color": "purple"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-014-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "opponentNexusSymbolsZero",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-015",
+    "name": "冥府術師ドミナス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "天渡",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるカード名：「創界神ディオニュソス」1枚を手札に戻す。\nLv1･Lv2『自分のアタックステップ』\nコアが0個の自分のスピリットがアタックしたとき、相手のスピリットのコア1個をリザーブに置く。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS53-015-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "name": "創界神ディオニュソス"
+          }
+        }
+      },
+      {
+        "id": "BS53-015-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "subjectSide": "own",
+        "subjectFilter": {
+          "cores": 0,
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "uniqueByName": true,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-019",
+    "name": "闇騎士ランスロットX",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット破壊後】\n自分のトラッシュにある紫のカード1枚を手札に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\n【不死：コスト6】『お互いのアタックステップ』\nトラッシュにあるこのカードは、コスト6の自分のスピリットが破壊されたとき召喚できる。\nLv1･Lv2『このスピリットの召喚/アタック時』\n疲労状態のコスト6以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS53-019-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "color": "purple"
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-019-e2",
+        "kind": "keyword",
+        "keyword": "fushi",
+        "levels": null,
+        "triggerCosts": [
+          6
+        ]
+      },
+      {
+        "id": "BS53-019-e3a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "cost": {
+                "max": 6
+              },
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS53-019-e3b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "cost": {
+                "max": 6
+              },
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-022",
+    "name": "竜騎士アルベール",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nカード名に「竜騎士」/「龍騎皇」を含む自分のスピリット1体につき、相手のスピリットすべてのコア1個ずつをリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\n相手のトラッシュの[ソウルコア]以外のコア1個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS53-022-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "all",
+          "count": 1,
+          "countCounter": {
+            "ownSpirits": {
+              "nameContains": [
+                "竜騎士",
+                "龍騎皇"
+              ]
+            }
+          },
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-022-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "trash"
+          ],
+          "to": "void",
+          "count": 1,
+          "soulCore": {
+            "exclude": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-023",
+    "name": "五線獣アルパスコア",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の緑のスピリットの効果でデッキからオープンされたこのカードは、自分の手札が5枚以下のとき、手札に加えられる。\nフラッシュ【音速】『お互いのアタックステップ』\n手札にあるこのカードは、召喚コストを、自分のリザーブから支払うか、自分の赤/緑の創界神ネクサスからボイドに支払って召喚できる。\nLv1･Lv2『相手によるこのスピリットの破壊時』\n自分の手札にある効果名に「音速」を含む効果を持つスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BS53-023-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "green",
+          "cardType": "spirit"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true,
+        "handAtMost": 5
+      },
+      {
+        "id": "BS53-023-e2",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "keyword": "onsoku",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOrGrandwalker",
+        "grandwalkerPay": {
+          "pick": {
+            "side": "own",
+            "color": [
+              "red",
+              "green"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-023-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "selfOnly": true,
+        "byOpponentOnly": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "optional": true,
+          "pick": {
+            "cardType": "spirit",
+            "keywordNameContains": "音速"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-024",
+    "name": "シールド・ビートル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "刃虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」で破棄されるこのカードは、トラッシュに置かれる前に、コストを支払わずに召喚できる。\nさらに、このターンの間、自分のデッキは破棄されない。\nLv1･Lv2\nこのスピリットは相手の効果で破壊されず、お互い、赤/紫/青のアルティメット/ブレイヴ/ネクサス/マジックの効果でドローできない。",
+    "effects": [
+      {
+        "id": "BS53-024-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true,
+        "beforeTrash": true,
+        "thenProtectDeckThisTurn": true
+      },
+      {
+        "id": "BS53-024-e2a",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS53-024-e2b",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDrawByEffectSource",
+          "colors": [
+            "red",
+            "purple",
+            "blue"
+          ],
+          "sourceTypes": [
+            "ultimate",
+            "brave",
+            "nexus",
+            "magic"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-026",
+    "name": "ラケット・ハミバ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『相手のターン』\n相手は、アルティメットカード/コスト3のスピリットカードを召喚するとき、疲労状態で召喚する。",
+    "effects": [
+      {
+        "id": "BS53-026-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null
+      },
+      {
+        "id": "BS53-026-e2a",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "opponent",
+        "constraint": {
+          "type": "summonExhausted",
+          "opponentOnly": true,
+          "cardTypes": [
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "BS53-026-e2b",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "opponent",
+        "constraint": {
+          "type": "summonExhausted",
+          "opponentOnly": true,
+          "cardTypes": [
+            "spirit"
+          ],
+          "costFilter": {
+            "min": 3,
+            "max": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-036",
+    "name": "シールド・ラーテル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "相手の「デッキ破棄効果」で破棄されるこのカードは、トラッシュに置かれる前に、コストを支払わずに召喚できる。\nさらに、このターンの間、自分のデッキは破棄されない。\nLv1･Lv2\nこのスピリットは相手の効果で破壊されず、自分のデッキは破棄されない。",
+    "effects": [
+      {
+        "id": "BS53-036-e1",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "opponentEffect",
+        "then": "summonThisSpiritFree",
+        "optional": true,
+        "beforeTrash": true,
+        "thenProtectDeckThisTurn": true
+      },
+      {
+        "id": "BS53-036-e2a",
+        "kind": "immunityGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS53-036-e2b",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "noDeckMill",
+          "side": "own"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-037",
+    "name": "ダイヤモンド・ベタ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "空魚"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【重装甲：赤/青】\nこのスピリットは、相手の赤/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv1･Lv2･Lv3\n自分の手札が5枚以下の間、自分の手札は相手の効果を受けない。\nLv2･Lv3『相手のアタックステップ』\nコスト5以下の相手のスピリットがアタックしたとき、このスピリットは回復し、ボイドからコア1個をこのスピリットに置ける。",
+    "effects": [
+      {
+        "id": "BS53-037-e1",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "red",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS53-037-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "ownHandAtMost": 5
+        },
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      },
+      {
+        "id": "BS53-037-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "cost": {
+            "max": 5
+          },
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "phase": "attack",
+        "turn": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self"
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-039",
+    "name": "天照機巧・第六位イシコリドメ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "天渡",
+      "家臣",
+      "機巧"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【Sバースト：相手の効果によって相手の手札が増えた後】\nこのターンの間、系統：「主君」を持つ自分のスピリットすべては、相手によって破壊されない。\nさらに、【起導】でこのバーストが発動していたら、このバトルの間、系統：「主君」/「家臣」を持つ自分のスピリット1体は白シンボル1つを追加され、ブロックされない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS53-039-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "sBurst": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": {
+                "family": "主君"
+              },
+              "content": [
+                {
+                  "type": "effectIndestructible",
+                  "by": "opponent"
+                },
+                {
+                  "type": "noBpCompareDestroy"
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "burstActivatedVia": "kido"
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "side": "own",
+                    "count": 1,
+                    "filter": {
+                      "family": [
+                        "主君",
+                        "家臣"
+                      ]
+                    },
+                    "content": [
+                      {
+                        "type": "symbolAdd",
+                        "color": "white",
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "type": "timedEffect",
+                    "duration": "battle",
+                    "side": "own",
+                    "count": 1,
+                    "filter": {
+                      "lastTarget": true
+                    },
+                    "content": [
+                      {
+                        "type": "unblockable"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-039-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-047",
+    "name": "パイオニア 力天使ファナエル",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「導きの少女ヴィーナ」1枚と、カード名に「ゴッドシーカー」/「パイオニア」を含まない、系統：「起幻」を持つ黄のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\n相手の創界神ネクサスすべてのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS53-047-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "導きの少女ヴィーナ"
+                },
+                {
+                  "nameNotContains": [
+                    "ゴッドシーカー",
+                    "パイオニア"
+                  ],
+                  "family": "起幻",
+                  "color": "yellow"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-047-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "opponentNexusSymbolsZero",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-055",
+    "name": "WBSレスラー クライド",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\nターンに1回、自分はデッキから2枚ドローできる。\nそうしたとき、自分は手札2枚か、手札にあるカード名に「WBS」を含むスピリットカード1枚を破棄する。\nLv1･Lv2\nカード名に「WBS」を含む自分のスピリットすべては、相手の効果でフィールドを離れるとき、自分の手札1枚を破棄することで、疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS53-055-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS53-055-e1",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 2
+              },
+              {
+                "type": "chooseActionMode",
+                "modes": [
+                  {
+                    "label": "手札2枚を破棄する",
+                    "actions": [
+                      {
+                        "type": "discard",
+                        "from": "hand",
+                        "side": "own",
+                        "count": 2,
+                        "pick": {
+                          "nameNotContains": "WBS"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "手札にあるカード名に「WBS」を含むスピリットカード1枚を破棄する",
+                    "actions": [
+                      {
+                        "type": "discard",
+                        "from": "hand",
+                        "side": "own",
+                        "count": 1,
+                        "pick": {
+                          "cardType": "spirit",
+                          "nameIncludes": "WBS"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-055-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS53-055-e1",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 2
+              },
+              {
+                "type": "chooseActionMode",
+                "modes": [
+                  {
+                    "label": "手札2枚を破棄する",
+                    "actions": [
+                      {
+                        "type": "discard",
+                        "from": "hand",
+                        "side": "own",
+                        "count": 2,
+                        "pick": {
+                          "nameNotContains": "WBS"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "label": "手札にあるカード名に「WBS」を含むスピリットカード1枚を破棄する",
+                    "actions": [
+                      {
+                        "type": "discard",
+                        "from": "hand",
+                        "side": "own",
+                        "count": 1,
+                        "pick": {
+                          "cardType": "spirit",
+                          "nameIncludes": "WBS"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-055-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "nameContains": "WBS",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "optional": true,
+        "cost": {
+          "handDiscardOne": true
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-060",
+    "name": "WBSレスラー シュリア",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札を好きなだけ破棄できる。\nそうしたとき、破棄したカード1枚につき、ブレイヴのコストを無視して、コスト6以下の相手のスピリット1体を破壊する。\nLv2『このスピリットのアタック/破壊時』\n自分の手元にあるカード名に「WBS」を含むスピリットカード1枚を、2コスト支払って召喚できる。",
+    "effects": [
+      {
+        "id": "BS53-060-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "trash",
+              "count": "all",
+              "upTo": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": "lastMoved",
+              "filter": {
+                "costIgnoringBraves": {
+                  "max": 6
+                },
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-060-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "tegamoto",
+          "dest": "summon",
+          "pay": {
+            "fixed": 2
+          },
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "WBS"
+          }
+        }
+      },
+      {
+        "id": "BS53-060-e2b",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "tegamoto",
+          "dest": "summon",
+          "pay": {
+            "fixed": 2
+          },
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "WBS"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-065",
+    "name": "龍の聖剣",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ』\n系統：「起幻」と「魔影」を持つコスト3以上の自分のスピリットがアタックしたとき、自分はデッキから1枚ドローする。\nLv2\n自分の赤/紫のスピリットが相手の効果で破壊されたとき、自分の手札1枚を破棄することで、そのスピリット1体を疲労状態でフィールドに残す。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS53-065-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "familyAll": [
+            "起幻",
+            "魔影"
+          ],
+          "cost": {
+            "min": 3
+          },
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS53-065-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "optional": true,
+        "filter": {
+          "color": [
+            "red",
+            "purple"
+          ],
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "cost": {
+          "handDiscardOne": true
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-067",
+    "name": "ネクサスハザード",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\nフラッシュ：\n相手のネクサス1つを破壊することで、自分はデッキから1枚ドローする。\nさらに、相手のネクサスが3つ以上あるとき、相手のネクサス1つを破壊できる。",
+    "effects": [
+      {
+        "id": "BS53-067-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS53-067-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "minus": [
+                "allNexuses",
+                "ownNexuses"
+              ]
+            },
+            "atLeast": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "pay",
+                "cost": {
+                  "type": "destroy",
+                  "nexus": "only",
+                  "count": 1
+                },
+                "then": {
+                  "type": "draw",
+                  "count": 1
+                }
+              },
+              {
+                "type": "if",
+                "optional": true,
+                "then": {
+                  "type": "destroy",
+                  "nexus": "only",
+                  "count": 1
+                }
+              }
+            ]
+          },
+          "else": {
+            "type": "pay",
+            "cost": {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            "then": {
+              "type": "draw",
+              "count": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-075",
+    "name": "ポムポムポムボム",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\nフラッシュ：\n系統：「起幻」を持つ自分のスピリット/ネクサス合計2つにつき、相手のアルティメット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS53-075-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS53-075-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "countCounter": {
+            "div": [
+              {
+                "ownFieldCards": {
+                  "family": "起幻"
+                }
+              },
+              2
+            ]
+          },
+          "filter": {
+            "kinds": [
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-CP02",
+    "name": "「憂鬱の魔王」ベールフェゴル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "ミニオン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n相手の手札/手元にあるスピリットカードすべてのコストを+3する。\nこの効果は重複しない。\nLv2･Lv3『このスピリットのアタック時』\n自分のトラッシュにあるカード名：「「憂鬱の魔王」ベールフェゴル」以外の紫1色のスピリットカード1枚を、2コスト支払って召喚できる。\nただし、『このスピリットの召喚時』効果は発揮されない。",
+    "effects": [
+      {
+        "id": "BS53-CP02-e1",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "side": "opponent",
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "cardType": "spirit",
+        "amount": 3,
+        "beforeReduction": true,
+        "uniqueByName": true
+      },
+      {
+        "id": "BS53-CP02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pay": {
+            "fixed": 2
+          },
+          "skipOnSummon": true,
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "onlyColor": [
+              "purple"
+            ],
+            "nameExcludes": "「憂鬱の魔王」ベールフェゴル"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-CP04",
+    "name": "「百獣」ヴァイスレーベ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "機獣",
+      "ミニオン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ』\n相手のスピリットは、可能ならブロックする。\nLv2･Lv3『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個をトラッシュに置き、相手のネクサスすべてをデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS53-CP04-e1",
+        "kind": "mustBlockGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own"
+      },
+      {
+        "id": "BS53-CP04-e2",
+        "kind": "triggered",
+        "trigger": "onBattleWin",
+        "heading": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "lifeCrush",
+              "count": 1,
+              "dest": "trash"
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "nexus": "only",
+              "all": true
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-CP05",
+    "name": "「双龍頭領」アオバ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 9,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "想獣",
+      "ミニオン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の黄1色のスピリットカード2枚までを手札に加える。\n残ったカードはデッキの下に戻す。\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\n自分の手札にある黄1色のスピリットカード1枚を召喚することで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS53-CP05-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 2,
+              "upTo": true,
+              "pick": {
+                "cardType": "spirit",
+                "onlyColor": [
+                  "yellow"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-CP05-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "cost",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "onlyColor": [
+                "yellow"
+              ]
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-CP06",
+    "name": "「深海の主」アレシャンド",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "海首",
+      "ミニオン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のフィールド/リザーブの[ソウルコア]以外のコア3個までをボイドに置くことで、ボイドに置いたコア1個につき、自分の手札/手元にあるスピリットカード1枚を、コストを支払わずに召喚する。\nただし、『このスピリットの召喚時』効果は発揮されない。\nLv2『このスピリットのアタック時』\n相手のスピリット1体を手元に置く。",
+    "effects": [
+      {
+        "id": "BS53-CP06-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "void",
+            "target": "spread",
+            "count": "any",
+            "anyMax": 3,
+            "soulCore": {
+              "exclude": true
+            }
+          },
+          "then": {
+            "type": "summon",
+            "from": "hand",
+            "alsoFrom": "tegamoto",
+            "count": 1,
+            "countCounter": "lastCores",
+            "skipOnSummon": true
+          }
+        }
+      },
+      {
+        "id": "BS53-CP06-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "tegamoto",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-CP09",
+    "name": "アイリエッタ・ラッシュ",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "コードマン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔コスト3以上〕(このネクサスに置けるコアは最大5個)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：3】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕自分のライフが5以下のとき、自分のトラッシュの[ソウルコア]以外のコア1個をライフに置く。\n【神域】\nLv2\n自分が系統：「ミニオン」を持つカードを召喚するとき、このネクサスを疲労させることで、自分のリザーブから2コストまでを支払ったものとして扱う。\nこの効果はターンに1回しか使えない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": 5,
+    "effects": [
+      {
+        "id": "BS53-CP09-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "ownLifeAtMost": 5
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "trash",
+            "to": "life",
+            "count": 1,
+            "excludeSoulCore": true
+          }
+        }
+      },
+      {
+        "id": "BS53-CP09-e2",
+        "kind": "payAssistByExhaust",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "cost": 2,
+        "via": "any",
+        "summonedFamily": "ミニオン",
+        "oncePerTurn": true,
+        "onceScope": "name"
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    }
+  },
+  {
+    "cardId": "BS53-CP10",
+    "name": "アッシュ・クロード",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "コードマン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔コスト3以上〕(このネクサスに置けるコアは最大5個)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：5】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア5個をボイドに置く〕コスト7以下の相手のスピリット1体をデッキの下に戻す。\n【神域】\nLv2\n自分が系統：「ミニオン」を持つカードを召喚するとき、このネクサスを疲労させることで、自分のリザーブから2コストまでを支払ったものとして扱う。\nこの効果はターンに1回しか使えない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": 5,
+    "effects": [
+      {
+        "id": "BS53-CP10-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 5
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 7
+              },
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS53-CP10-e2",
+        "kind": "payAssistByExhaust",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "cost": 2,
+        "via": "any",
+        "summonedFamily": "ミニオン",
+        "oncePerTurn": true,
+        "onceScope": "name"
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    }
+  },
+  {
+    "cardId": "BS53-CP11",
+    "name": "ノノイン・ニルオン",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "詩姫",
+      "コードマン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔コスト3以上〕(このネクサスに置けるコアは最大5個)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕自分のスピリット1体を回復させる。\n【神域】\nLv2\n自分のスピリットすべては、Lv1の相手のスピリットからブロックされない。\nさらに、系統：「ミニオン」を持つ自分のスピリットすべては、Lv2の相手のスピリットからブロックされない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": 5,
+    "effects": [
+      {
+        "id": "BS53-CP11-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS53-CP11-e2a",
+        "kind": "constraintGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "level": [
+              1
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-CP11-e2b",
+        "kind": "constraintGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "ミニオン"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "level": [
+              2
+            ]
+          }
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    }
+  },
+  {
+    "cardId": "BS53-CP12",
+    "name": "ヒナリア・ダーケンド",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "コードマン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔コスト3以上〕(このネクサスに置けるコアは最大5個)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：4】\nLv1･Lv2\nフラッシュ『相手のアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕このバトルの間、ブレイヴのコストを無視して、コスト6以下の相手のスピリットのアタックでは、自分のライフは減らない。\n【神域】\nLv2\n自分のスピリットがアタックしたとき、相手のスピリットのコア1個をリザーブに置く。\n系統：「ミニオン」を持つ自分のスピリットがアタックしたとき、この効果でリザーブに置かれるコアすべてはトラッシュに置かれる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": 5,
+    "effects": [
+      {
+        "id": "BS53-CP12-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "side": "own",
+            "content": [
+              {
+                "type": "playerRule",
+                "rule": {
+                  "type": "lifeGuard",
+                  "from": "attack",
+                  "max": 0,
+                  "source": {
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "costIgnoringBraves": {
+                      "max": 6
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-CP12-e2a",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "levels": [
+          2
+        ],
+        "subjectFilter": {
+          "familyExclude": "ミニオン",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-CP12-e2b",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "levels": [
+          2
+        ],
+        "subjectFilter": {
+          "family": "ミニオン",
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    }
+  },
+  {
+    "cardId": "BS53-RV005",
+    "name": "オリンピアの天使ファレグ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「起幻」を持つ自分のスピリット1体につき、このターンの間、相手のスピリット1体はブロックできない。\nLv2･Lv3【聖命】『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS53-RV005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1,
+          "countCounter": {
+            "ownFamily": "起幻"
+          },
+          "content": [
+            {
+              "type": "cantBlock"
+            }
+          ],
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-RV005-e2a",
+        "kind": "keyword",
+        "keyword": "seimei",
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS53-RV005-e2b",
+        "kind": "triggered",
+        "trigger": "onLifeDealt",
+        "heading": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-RV006",
+    "name": "帝釈天将インドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 12,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 18000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 26000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカードを召喚するとき、自分の手元の系統：「起幻」と「闘神」を持つスピリットカード1枚につき、このカードのコストを-2する。\nLv1･Lv2『このスピリットの召喚時』\nブレイヴのコストを無視して、コスト合計10まで相手のスピリットを好きなだけ破壊する。\nLv2『このスピリットのアタック時』\nこのスピリットのコスト以下の相手のスピリット1体を破壊することで、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS53-RV006-e1",
+        "kind": "costMod",
+        "levels": null,
+        "scope": "self",
+        "beforeReduction": true,
+        "amount": -2,
+        "amountCounter": {
+          "ownTegamotoCards": {
+            "cardType": "spirit",
+            "familyAll": [
+              "起幻",
+              "闘神"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-RV006-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": "any",
+          "budget": {
+            "by": "costIgnoringBraves",
+            "amount": 10
+          },
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-RV006-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxCostAsSelf": true,
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-X04",
+    "name": "零騎女王クイン・フローレス",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このカード/スピリットは、お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない。\n手札にあるこのカードは相手の効果を受けず、自分のトラッシュに系統：「起幻」を持つ白1色のカードが3枚以上あるとき、相手のアタックステップのフラッシュタイミングでコストを支払わずに召喚できる。\nそうしたとき、このターンの間、このスピリットは相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのスピリットをBP+5000し、ターンに1回、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "BS53-X04-e1",
+        "kind": "selfCantReturnOrSwap",
+        "zones": [
+          "field",
+          "trash",
+          "tegamoto"
+        ],
+        "to": [
+          "hand",
+          "deck",
+          "swap"
+        ]
+      },
+      {
+        "id": "BS53-X04-e2a",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "hand"
+        ],
+        "from": "opponent"
+      },
+      {
+        "id": "BS53-X04-e2b",
+        "kind": "flashSummonFromHand",
+        "flashEffect": false,
+        "levels": null,
+        "payment": "free",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "condition": {
+          "count": {
+            "ownTrashCards": {
+              "family": "起幻",
+              "onlyColor": [
+                "white"
+              ]
+            }
+          },
+          "atLeast": 3
+        },
+        "then": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "target": "self",
+          "content": [
+            {
+              "type": "immune",
+              "from": "opponent"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-X04-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "BS53-X04-e3-refresh",
+              "optional": true,
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-X04-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "BS53-X04-e3-refresh",
+              "optional": true,
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

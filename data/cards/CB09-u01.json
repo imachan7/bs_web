@@ -3271,6 +3271,7 @@
       {
         "id": "CB09-072-e2",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "from": "tegamoto",
         "levels": null,
         "phaseTurn": {

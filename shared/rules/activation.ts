@@ -1043,8 +1043,8 @@ export function placedCoresForSummon(
 // ② 相手の継続効果 kind:"flashLockWhileAttackingFamily"（BS07ウィリアンスラッシュ）：
 //    相手の指定系統スピリットがアタックしている間だけ効く
 // cardType＝使おうとしている手札のカードの種別（cardType 指定のロックは、渡された種別と一致するときだけ掛かる）
-export function isFlashLockedFor(board: Board, pid: PlayerId, cardType?: CardType, fromHand = true, cardId?: string): boolean {
-    if (timedFlashLocked(board, pid, fromHand, cardId)) return true
+export function isFlashLockedFor(board: Board, pid: PlayerId, cardType?: CardType, fromHand = true, cardId?: string, ignoreAllFlash = false): boolean {
+    if (timedFlashLocked(board, pid, fromHand, cardId, ignoreAllFlash)) return true
     const attackerIdList = attackingIds(board)
     if (attackerIdList.length === 0) return false
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"

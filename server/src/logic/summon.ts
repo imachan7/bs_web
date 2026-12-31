@@ -344,7 +344,10 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         refreshLevelAsOverrides(state)
         if (isOnFieldAnyZone(state.players[pid], inst.instanceId)) {
             const flashEntry = getCard(inst.cardId).effects.find((e) => e.kind === "flashSummonFromHand" && e.id === flashSummonEffectId && e.then !== undefined)
-            if (flashEntry && flashEntry.kind === "flashSummonFromHand" && flashEntry.then !== undefined) {
+            // 「相手のスピリットすべては効果を発揮できない」の下では、召喚できても
+            // 「そうしたとき」の後半は発揮しない（BS53-X04 Q8431）
+            const effectsDisabled = inst.effectsDisabledContinuous === true || inst.timedEffectsDisabled === true
+            if (!effectsDisabled && flashEntry && flashEntry.kind === "flashSummonFromHand" && flashEntry.then !== undefined) {
                 noteCoverage(flashEntry, "flashSummonFromHand")
                 resolveAction(state, pid, inst, flashEntry.then, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, undefined, paidWithSoulCore)
                 if (state.pendingChoice) {

@@ -71,7 +71,8 @@
 | `server/src/logic/PhaseManager.ts` | 7 |
 | `server/src/logic/actions/battleFlow.ts` | 1 |
 | `server/src/logic/actions/bounce.ts` | 13 |
-| `server/src/logic/actions/control.ts` | 3 |
+| `server/src/logic/actions/chooseActionMode.ts` | 1 |
+| `server/src/logic/actions/control.ts` | 2 |
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
 | `server/src/logic/actions/destroy.ts` | 11 |
@@ -823,11 +824,16 @@
 | `returnAllMatchingToDeck` | `for (const n of state.players[targetPid].field.nexuses) {` | 対象にする | 足さない |
 | `returnDestroyedSelfToHand` | `if (player.field.nexuses.includes(self)) {` | 発生源・個体を探す | `nexusInstances` |
 
-### server/src/logic/actions/control.ts
+### server/src/logic/actions/chooseActionMode.ts
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `modeHasDestroyTarget` | `return (first.nexus === "only" ? field.nexuses : field.spirits).some((i) => matchesTarget(ctx.state, ctx.opp, i, f` | 対象にする | 足さない |
+
+### server/src/logic/actions/control.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
 | `simultaneousReturnHandler` | `const nexus = state.players[opp].field.nexuses.find((n) => n.instanceId === id)` | 対象にする | 足さない |
 | `simultaneousHandler` | `const nexus = state.players[t.pid].field.nexuses.find((n) => n.instanceId === t.instanceId)` | 対象にする | 足さない |
 | `summonBurstCardFreeHandler` | `player.field.nexuses.push(inst)` | 配置・離脱 | `nexusZone.ts` の共通関数 |

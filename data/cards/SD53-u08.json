@@ -37,6 +37,7 @@
       {
         "id": "SD53-001-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "keyword": "buryokuKainyu",
         "levels": null,
         "phaseTurn": {
@@ -165,6 +166,7 @@
       {
         "id": "SD53-002-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "keyword": "buryokuKainyu",
         "levels": null,
         "phaseTurn": {
@@ -303,6 +305,7 @@
       {
         "id": "SD53-003-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "keyword": "buryokuKainyu",
         "levels": null,
         "phaseTurn": {
@@ -502,6 +505,7 @@
       {
         "id": "SD53-X01-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "keyword": "buryokuKainyu",
         "levels": null,
         "phaseTurn": {

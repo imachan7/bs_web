@@ -318,6 +318,7 @@
    {
     "id": "BS52-020-e2",
     "kind": "flashSummonFromHand",
+    "flashEffect": true,
     "keyword": "onsoku",
     "levels": null,
     "phaseTurn": {

@@ -11698,6 +11698,7 @@
       {
         "id": "BS39-X03-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "keyword": "raishinsoku",
         "levels": null,
         "phaseTurn": {
