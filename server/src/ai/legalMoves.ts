@@ -17,7 +17,7 @@ import { changeFreeCandidates } from "../logic/keywords/change"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
 import { hasOwnAllNormalCorePay, kourinCheck, kourinWouldDeplete } from "../../../shared/rules/kourin"
-import { defaultGrandwalkerCoreAllocations, summonPreludeExhaustEffective, summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { defaultGrandwalkerCoreAllocations, summonPreludeExhaustEffective, summonPreludeSpecs, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { instBaseCost } from "../../../shared/rules/level"
 import type { ActionCtx } from "../logic/actions/types"
 import type { CardData, EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
@@ -319,10 +319,10 @@ function bestMillDeckCount(state: GameState, pid: PlayerId, card: CardData, zone
 }
 
 // 強制の summonPrelude（BS39-023：相手の疲労）の対象を選ぶ。回復状態のコスト降順、足りなければ疲労状態から補う
-function mandatoryPreludeTargets(state: GameState, pid: PlayerId, cardId: string, fromZone: "hand" | "tegamoto"): SummonPreludeTarget[] {
+function mandatoryPreludeTargets(state: GameState, pid: PlayerId, cardId: string, origin?: SummonOrigin): SummonPreludeTarget[] {
     const oppPid = opponentOf(pid)
     const out: SummonPreludeTarget[] = []
-    for (const spec of summonPreludeSpecs(state, pid, cardId, undefined, fromZone)) {
+    for (const spec of summonPreludeSpecs(state, pid, cardId, origin)) {
         if (spec.optional || spec.minCount <= 0) continue
         const targetPid = spec.side === "own" ? pid : oppPid
         const spirits = state.players[targetPid].field.spirits
@@ -344,8 +344,8 @@ function mandatoryPreludeTargets(state: GameState, pid: PlayerId, cardId: string
 }
 
 // 任意の summonPrelude（BS39-040：漂精の破壊）で、破壊する体数を 1..maxCount と増やした候補を順に返す（コストの低い漂精から選ぶ）
-function optionalPreludeTargetSets(state: GameState, pid: PlayerId, cardId: string, base: SummonPreludeTarget[], fromZone: "hand" | "tegamoto"): SummonPreludeTarget[][] {
-    const optSpecs = summonPreludeSpecs(state, pid, cardId, undefined, fromZone).filter((s) => s.optional && s.maxCount > 0)
+function optionalPreludeTargetSets(state: GameState, pid: PlayerId, cardId: string, base: SummonPreludeTarget[], origin?: SummonOrigin): SummonPreludeTarget[][] {
+    const optSpecs = summonPreludeSpecs(state, pid, cardId, origin).filter((s) => s.optional && s.maxCount > 0)
     if (optSpecs.length === 0) return []
     const spec = optSpecs[0]!
     if (spec.op === "takeGrandwalkerCores") {
@@ -396,6 +396,7 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
     // validateSummon は手元の召喚も「手札末尾へ一時的に写した添字 + fromTegamoto: true」で検証する（tegamotoSummon.ts と同じ形）
     if (isTegamoto) player.hand.push(cardId)
     const checkIndex = isTegamoto ? player.hand.length - 1 : index
+    const summonOrigin: SummonOrigin = isTegamoto ? { zone: "tegamoto", index, handCopyIndex: checkIndex } : { zone: "hand", index }
     const fromTegamotoArg = isTegamoto ? true : undefined
     const tegamotoField = isTegamoto ? { fromTegamoto: true as const } : {}
     try {
@@ -404,15 +405,15 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             const needSoulForCond = card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, zone, true)
             const soulAsTwo = hasSummonSoulCoreAsTwo(state, pid, card)
             const paySoulRes = (needSoulForCond || soulAsTwo) && soulCoreInReserve(player) ? (true as const) : undefined
-            const basePrelude = mandatoryPreludeTargets(state, pid, cardId, isTegamoto ? "tegamoto" : "hand")
+            const basePrelude = mandatoryPreludeTargets(state, pid, cardId, summonOrigin)
             let chosenPrelude: SummonPreludeTarget[] | undefined = basePrelude.length > 0 ? basePrelude : undefined
             const makeCheck = (pt: SummonPreludeTarget[] | undefined) => (lv: number, ps?: PaySource[]) =>
-                validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt)
+                validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined)
             let checkSummon = makeCheck(chosenPrelude)
             let summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
             // 漂精を破壊しなくても払えるなら破壊しない。払えない場合のみ最小限の破壊を試す
             if (summonOpts.length === 0) {
-                for (const pt of optionalPreludeTargetSets(state, pid, cardId, basePrelude, isTegamoto ? "tegamoto" : "hand")) {
+                for (const pt of optionalPreludeTargetSets(state, pid, cardId, basePrelude, summonOrigin)) {
                     const tryCheck = makeCheck(pt)
                     const tryOpts = payLevels(state, pid, levelsDesc, true, tryCheck)
                     if (tryOpts.length > 0) {
@@ -463,10 +464,10 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             }
         } else {
             const millDeckCount = bestMillDeckCount(state, pid, card, zone)
-            const basePrelude = mandatoryPreludeTargets(state, pid, cardId, isTegamoto ? "tegamoto" : "hand")
+            const basePrelude = mandatoryPreludeTargets(state, pid, cardId, summonOrigin)
             const pt = basePrelude.length > 0 ? basePrelude : undefined
             // ブレイヴは「スピリットとして単体で出す」手と「自分のスピリットに合体させて出す」手（ダイレクトブレイヴ）がある。
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt))) {
+            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined))) {
                 moves.push({
                     action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
@@ -474,8 +475,8 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
                 })
             }
             for (const hostId of braveCombineCandidates(state, pid, cardId, { fromHand: !isTegamoto })) {
-                const hostName = getCard(battlers(player).find((sp) => sp.instanceId === hostId)!.cardId).name
-                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt))) {
+                const hostName = getCard(allBraveHosts(player).find((h) => h.instanceId === hostId)!.cardId).name
+                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined))) {
                     moves.push({
                         action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
                         reason: `${card.name}を${hostName}に合体させて召喚`,
@@ -629,24 +630,27 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             const fdMode = state.isFlashTiming ? summonModesFor(state, pid, cardId, "tegamotoFaceDown").find((d) => d.mode.kind === "flashSummon")?.mode : undefined
             player.hand.push(cardId)
             const tempIndex = player.hand.length - 1
+            // 場の発生源の召喚前効果は裏向き手元からの召喚でも発動する（自身の効果は出ない。Q653）
+            const fdPrelude = mandatoryPreludeTargets(state, pid, cardId, { zone: "tegamotoFaceDown", index: faceDownIndex, handCopyIndex: tempIndex })
+            const fdPt = fdPrelude.length > 0 ? fdPrelude : undefined
             try {
                 for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) =>
-                    validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, fdMode, undefined, undefined, undefined, true),
+                    validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, fdMode, fdPt, undefined, undefined, true, undefined, faceDownIndex),
                 )) {
                     moves.push({
-                        action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, ...(fdMode ? { mode: fdMode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}) },
+                        action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, ...(fdMode ? { mode: fdMode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(fdPt ? { preludeTargets: fdPt } : {}) },
                         reason: `${card.name}を裏向きの手元からLv${o.level}で${fdMode ? "フラッシュ" : ""}召喚`,
                         added: true,
                     })
                 }
                 if (card.type === "brave") {
                     for (const hostId of braveCombineCandidates(state, pid, cardId)) {
-                        const hostName = getCard(battlers(player).find((sp) => sp.instanceId === hostId)!.cardId).name
+                        const hostName = getCard(allBraveHosts(player).find((h) => h.instanceId === hostId)!.cardId).name
                         for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) =>
-                            validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true),
+                            validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, undefined, fdPt, undefined, undefined, true, undefined, faceDownIndex),
                         )) {
                             moves.push({
-                                action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                                action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(fdPt ? { preludeTargets: fdPt } : {}) },
                                 reason: `${card.name}を裏向きの手元から${hostName}に直接合体`,
                                 added: true,
                             })

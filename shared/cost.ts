@@ -18,7 +18,7 @@ import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
 import { flashSummonCostAs, flashSummonFixedCost, flashSummonKeyword, flashSummonOwnCost, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
-import { hasTriggeredEffect, matchesPick } from "./rules/cardPick"
+import { countTegamotoCards, hasTriggeredEffect } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
@@ -73,7 +73,7 @@ function countCostModCounter(board: Board, pid: PlayerId, counter: EffectCounter
             return countedSpirits(board.players[pid]).filter((s) => cardNameContains(s, counter.ownNameIncludes)).length
         }
         if ("ownTegamotoCards" in counter) {
-            return board.players[pid].tegamoto.filter((id) => matchesPick(id, counter.ownTegamotoCards, undefined, undefined, board, pid)).length
+            return countTegamotoCards(board, pid, counter.ownTegamotoCards)
         }
     }
     return 0

@@ -787,9 +787,18 @@ function activatableAbilitiesOf(
         if (e.action.type === "chooseActionMode" && !hasSelectableActionMode(board, pid, host, e.action)) {
             continue
         }
-        // コスト省略時は追加コストなし（BS08帝竜騎サイクル）
+        // コスト省略時は追加コストなし（BS08帝竜騎サイクル）。ただし pay の中に支払いがある形は、
+        // 同じカードの別の起動効果と選択肢で区別できるよう支払いの中身を文言に出す
+        // （SD54-009 クシャトリヤのコア1個／3個、BS35-X01 の通常コア／[ソウルコア]）
         if (e.cost === undefined) {
-            out.push({ effectId: e.id, costLabel: "効果を発動" })
+            const payCost = e.action.type === "pay" ? e.action.cost : undefined
+            const costLabel =
+                payCost?.type === "moveSoulCore"
+                    ? "[ソウルコア]を払って効果を発動"
+                    : payCost?.type === "removeCores" && payCost.target === "self" && typeof payCost.count === "number"
+                      ? `このスピリットのコア${payCost.count}個をトラッシュに置いて効果を発動`
+                      : "効果を発動"
+            out.push({ effectId: e.id, costLabel })
             continue
         }
         if ("exhaustSelf" in e.cost) {

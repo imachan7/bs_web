@@ -226,6 +226,15 @@ export function matchEffectSections(
         if (byTiming.length > 0) candidates = byTiming
     }
 
+    // 4b. 起動効果のステップ・手番の明示（phaseTurn）。同じ Lv・同じ「フラッシュ」見出しが
+    // 2つあるカード（SD54-009 クシャトリヤ：『お互いのアタックステップ』と『自分のアタックステップ』）は、
+    // ここで分けないとどちらの節か決まらず、選択肢の文言が同じになって区別できない
+    if (entry.kind === "activated" && entry.phaseTurn !== undefined && candidates.length > 1) {
+        const phaseWords = phaseHeadingWords(entry.phaseTurn.phase, entry.phaseTurn.turn)
+        const byPhase = candidates.filter((s) => phaseWords.some((w) => s.heading.includes(w)))
+        if (byPhase.length > 0) candidates = byPhase
+    }
+
     // 5. 見出しの Lv（完全一致 → 指定 Lv をすべて含む最小範囲 → Lv 指定なし）
     const levels = "levels" in entry ? entry.levels : null
     if (Array.isArray(levels) && levels.length > 0) {
@@ -253,6 +262,20 @@ export function matchEffectSections(
     }
 
     return candidates
+}
+
+// 起動効果の選択肢に出す見出しと本文。節が1つに決まるときだけ返し、決まらないときは null
+// （推測で1節を選ぶと、違う効果の文言で選ばせることになる）
+export function effectSectionChoiceText(
+    card: CardData,
+    effectId: string,
+): { heading: string; body: string } | null {
+    const entry = card.effects.find((e) => e.id === effectId)
+    if (entry === undefined) return null
+    const matched = matchEffectSections(card, entry, { stripReminders: true })
+    if (matched.length !== 1) return null
+    const section = matched[0]!
+    return { heading: section.headingLines.join(" "), body: section.body }
 }
 
 // 効果エントリに対応する表示用の節テキスト。1つに決まらないときは候補の節をすべてつないで返す

@@ -8,6 +8,7 @@ import { settleSummonExtraCostAnswer } from "../summonCostRules"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import type { SummonExtraCostAnswer } from "../../type"
 import { FROM_HAND, tegamotoUseFrom } from "../../../../shared/rules/handCardTax"
+import { clearUsedRecordsOnCardSwap } from "../oncePerTurn"
 import { noteCoverage } from "../../../../shared/coverage"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -140,19 +141,9 @@ export function returnCardsToDeckWithOrder(
     })
 }
 
-function clearOldCardFields(target: CardInstance): void {
+function clearOldCardFields(target: CardInstance, oldCardId: string): void {
     // 煌臨元のカードに紐づくターン1回等の使用済み記録・常時マーク・再帰ガードだけを外す（Q1038・Q1039）
-    delete target.activatedUsedTurn
-    delete target.triggeredUsedTurn
-    delete target.triggeredUsedCount
-    delete target.stepUsedTurn
-    delete target.magicNegateUsedTurn
-    delete target.reviveOnDestroyUsedTurn
-    delete target.reviveOnDestroyUsedCount
-    delete target.sokuFreeSummonUsedTurn
-    delete target.magicFreeUseTurn
-    delete target.magicFreeUseCount
-    delete target.kyoshuUsed
+    clearUsedRecordsOnCardSwap(target, oldCardId)
     delete target.noOnSummon
     delete target.noRefreshTargetInstanceId
     delete target.deckSideCores
@@ -1126,7 +1117,7 @@ function stackKourin(
     const mine = kourins[pid] ?? []
     mine.push({ cardId: kourinCardId })
     kourins[pid] = mine
-    clearOldCardFields(target)
+    clearOldCardFields(target, oldCardId)
     clearCardSwapTimedEffects(state, target.instanceId)
     log(state, `${player.name}は${getCard(oldCardId).name}に${getCard(kourinCardId).name}を《煌臨》した。`)
     const kourinFrom: "hand" | "tegamoto" | "trash" | "other" =

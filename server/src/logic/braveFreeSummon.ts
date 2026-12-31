@@ -31,7 +31,13 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
     if (state.winner || state.phase !== "main" || state.turnPlayer !== pid || state.isFlashTiming) return undefined
     if (action.substituteInstanceId !== undefined || action.altSummonNexusInstanceIds !== undefined || (action.level ?? 1) > 1) return undefined
     const player = state.players[pid]
-    const cardId = action.fromTegamoto ? player.tegamoto[action.handIndex] : player.hand[action.handIndex]
+    // どの置き場の何番目かを明示して読む（裏向き手元の番号を手札の番号として読み替えない。#2559）
+    const origin = action.fromTegamotoFaceDown
+        ? ({ zone: "tegamotoFaceDown", index: action.handIndex } as const)
+        : action.fromTegamoto
+          ? ({ zone: "tegamoto", index: action.handIndex } as const)
+          : ({ zone: "hand", index: action.handIndex } as const)
+    const cardId = origin.zone === "tegamotoFaceDown" ? player.tegamotoFaceDown[origin.index] : origin.zone === "tegamoto" ? player.tegamoto[origin.index] : player.hand[origin.index]
     if (cardId === undefined || getCard(cardId).type !== "brave") return undefined
     const source = braveFreeSource(state, pid)
     if (source === null) return undefined
@@ -55,7 +61,7 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
             sokuFreeChoice: {
                 handIndex: action.handIndex,
                 braveFree: true,
-                ...(action.fromTegamoto ? { fromTegamoto: true as const } : {}),
+                ...(origin.zone === "tegamotoFaceDown" ? { fromTegamotoFaceDown: true as const } : origin.zone === "tegamoto" ? { fromTegamoto: true as const } : {}),
                 ...(action.level !== undefined ? { level: action.level } : {}),
                 ...(action.paySources !== undefined ? { paySources: action.paySources } : {}),
                 ...(action.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: action.braveTargetInstanceId } : {}),
@@ -67,8 +73,9 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
     }
 
     let handIndex = action.handIndex
-    if (action.fromTegamoto) {
-        player.tegamoto.splice(action.handIndex, 1)
+    if (origin.zone !== "hand") {
+        if (origin.zone === "tegamotoFaceDown") player.tegamotoFaceDown.splice(origin.index, 1)
+        else player.tegamoto.splice(origin.index, 1)
         player.hand.push(cardId)
         handIndex = player.hand.length - 1
     }
