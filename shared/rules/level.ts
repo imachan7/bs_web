@@ -785,6 +785,28 @@ export function instColors(inst: CardInstance): Color[] {
     return [...colors]
 }
 
+// 合体しているブレイヴから与えられる色を除いた、合体元自身の今の色（F3435-28・SJ19-04）。
+// Q21836：「合体元のスピリット」はブレイヴから与えられる色・【合体中】効果を無視して参照する。
+// Q21837：合体元自身が色付与で2色以上なら1色の枝は発揮しない（自身への付与は数える）。
+// instColors との違いは braveComposite（合体ブレイヴの印刷色と、ブレイヴ個体に付いた付与色）を読まないことだけ。
+// 合体中ブレイヴの colorAs whileCombined がホストへ直接書く形は現プールに無い
+// （SD48-X02-e2 は symbolOnly・創界神ホストのみ）ため、その形が来たら出どころの記録が要る
+export function instColorsIgnoringBraves(inst: CardInstance): Color[] {
+    if (inst.colorless) return []
+    const ov = effectiveColorOverride(inst)
+    if (ov !== undefined) return [...ov]
+    const colors = new Set<Color>(card(inst.cardId).colors)
+    for (const c of inst.timedColors) colors.add(c)
+    for (const c of inst.colorsAsContinuous ?? []) colors.add(c)
+    for (const c of inst.colorOnlyAsContinuous ?? []) colors.add(c)
+    return [...colors]
+}
+
+// 合体元自身がちょうどこの1色か（F3435-28）。triggered condition・if cond・magicFreeGrant の3か所が共用する
+export function hostOnlyColorIgnoringBraves(inst: CardInstance, color: Color): boolean {
+    return isOnlyColor(instColorsIgnoringBraves(inst), color)
+}
+
 // inst（pid のスピリット）が、継続の kind:"colorlessGrant"（期間の指定なしの「色を無いものとして扱う」）で
 // 無色になるか。「アタックしている」かどうかは見ない＝呼び出し側が attackerInstanceId で見る。
 // 指定アタックは宣言の時点（まだ state.battle が無い）で判定するため、ここには混ぜない
