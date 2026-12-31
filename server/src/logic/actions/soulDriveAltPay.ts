@@ -1,7 +1,7 @@
 // FP18-4（LM18-10 大牙 和巳）：【ソウルドライブ】の[ソウルコア]除外を代替支払いできる自分の場の効果（Q24483〜Q24485）
 import type { CardData, CardInstance, EffectAction, GameState, PlayerId } from "../../type"
 import { noteCoverage } from "../../../../shared/coverage"
-import { effectSources, hostsOf, isAttacking, matchesTarget } from "../../../../shared/rules"
+import { effectSources, isAttacking, matchesTarget, selfHostOf } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { currentLevel, getCard, log } from "../GameState"
 import { grandwalkerTakeableCores, isGrandwalkerSkillEntry } from "../../../../shared/rules/grandwalker"
@@ -21,7 +21,7 @@ export function soulDriveAltPayCandidates(
     const player = state.players[owner]
     const out: SoulDriveAltPayCandidate[] = []
     for (const src of effectSources(state, owner)) {
-        const host = src.braveCombined === true ? (hostsOf(player, src)[0] ?? src) : src
+        const host = selfHostOf(player, src)
         const lv = currentLevel(host).level
         for (const e of getCard(src.cardId).effects) {
             if (e.kind !== "soulDriveAltPay") continue

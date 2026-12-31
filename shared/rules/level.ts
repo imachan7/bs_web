@@ -1110,6 +1110,16 @@ export function hostsOf(player: BoardPlayer, brave: CardInstance): CardInstance[
     )
 }
 
+// 効果文の「このスピリット」が指す実体の一覧。合体中のブレイヴは合体先ホスト（異魔神は最大2体）、それ以外は自身1体
+export function selfHostsOf(player: BoardPlayer, inst: CardInstance): CardInstance[] {
+    return inst.braveCombined === true ? hostsOf(player, inst) : [inst]
+}
+
+// 効果文の「このスピリット」が指す代表1体（合体中ブレイヴで合体先が無ければ自身にフォールバック）
+export function selfHostOf(player: BoardPlayer, inst: CardInstance): CardInstance {
+    return inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+}
+
 // 個体を持つ側。スピリット・アルティメット・創界神ネクサスのどれにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既定）
 export function battlerOwnerOf(board: Board, inst: CardInstance): PlayerId {
     return battlers(board.players.p1).includes(inst) || board.players.p1.field.grandwalkers.includes(inst) ? "p1" : "p2"

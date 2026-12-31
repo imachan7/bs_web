@@ -4,7 +4,7 @@
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
 // コストを払って防ぐ耐性（円卓）は probing では防がない。迷彩は払えなければ候補から外れるので、
 // autoPayPlan で払えるかだけを見る（払う副作用はサーバーの適用点だけ）。
-import { effectiveSelf, grandwalkersCondMet, nexusInstances, nexusKindRules } from "./grandwalker"
+import { grandwalkersCondMet, nexusInstances, nexusKindRules } from "./grandwalker"
 import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
@@ -13,7 +13,7 @@ import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEff
 import { autoPayPlan } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
-import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, instBaseCost, instColors, instCostWithoutBraves, instHasColor, isOnlyColor } from "./level"
+import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, instBaseCost, instColors, instCostWithoutBraves, instHasColor, isOnlyColor, selfHostOf } from "./level"
 import { instanceSymbolCount } from "./symbols"
 import { matchesFamilyFilter } from "./keywordState"
 import type { Pierce } from "./pierce"
@@ -539,7 +539,7 @@ function hasOwnNexusIndestructible(board: Board, ownerPid: PlayerId, target: Car
             if (!entryActive(board, ownerPid, inst, effect, level)) continue
             if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
             if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
-            if (effect.constraint.selfOnly === true && target.instanceId !== effectiveSelf(board, ownerPid, inst).instanceId) continue
+            if (effect.constraint.selfOnly === true && target.instanceId !== selfHostOf(board.players[ownerPid], inst).instanceId) continue
             if (q.actorPid === ownerPid) continue
             if (effect.constraint.sourceColors !== undefined || effect.constraint.sourceTypes !== undefined) {
                 if (q.actorPid === undefined || q.actorPid === ownerPid) continue

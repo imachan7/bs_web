@@ -2,7 +2,7 @@
 // flushBounces で新しく待機に入った個体（fresh）を集めた直後、行き先選択・順番選択より前に1体ずつ持ち主へ確認する。
 // 選択待ちと再開は bounceRedirectChoice.ts と同じく bounceRedirectFlush フレームを使う
 import { restedByKind } from "../../../shared/rules/braveKind"
-import { canDiscardHand, cardHasColor, cardIsType, effectSources, hostsOf, instColors, matchesTarget } from "../../../shared/rules"
+import { canDiscardHand, cardHasColor, cardIsType, effectSources, hostsOf, instColors, matchesTarget, selfHostsOf } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
@@ -209,7 +209,7 @@ function findBounceStayOffer(
             }
         }
         for (const source of effectSources(state, ownerPid)) {
-            if (suppressSelf && (source.instanceId === inst.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === inst.instanceId)))) continue
+            if (suppressSelf && (source.instanceId === inst.instanceId || selfHostsOf(state.players[ownerPid], source).some((h) => h.instanceId === inst.instanceId))) continue
             const sourceLevel = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownAll" || effect.optional !== true) continue

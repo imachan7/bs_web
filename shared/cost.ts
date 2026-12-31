@@ -3,7 +3,7 @@ import { countAllFieldCards } from "./rules/allFieldCards"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
-import { hostsOf, instKind, instColors } from "./rules/level"
+import { hostsOf, instKind, instColors, selfHostOf } from "./rules/level"
 import { isAttacking } from "./rules/battleSides"
 import { noteCoverage } from "./coverage"
 import { unknownCondition } from "./unknownCondition"
@@ -665,7 +665,7 @@ function costModAddConditionMet(
     } else if ("grandwalkers" in cond) {
         // BS50-079【神域】：発生源が合体中のブレイヴなら、合体先の創界神を self と見る（immunityCondition と同じ）
         if (source === null) return false
-        const host = source.braveCombined === true ? (hostsOf(board.players[pid], source)[0] ?? source) : source
+        const host = selfHostOf(board.players[pid], source)
         return matchingGrandwalkers(board, pid, cond.grandwalkers, host).length > 0
     } else if ("ownFamilyCountAtLeast" in cond) {
         // 魔力満ちる泉：発生源の持ち主のフィールドに指定系統のスピリットがcount体以上のときのみ
