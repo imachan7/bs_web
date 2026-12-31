@@ -1320,6 +1320,18 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         }
                         continue
                     }
+                    if ("target" in effect && effect.target === "allGrandwalkers") {
+                        if (state.phase !== effect.phaseTurn.phase) continue
+                        if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
+                        if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
+                        for (const targetPid of ["p1", "p2"] as const) {
+                            for (const gw of state.players[targetPid].field.grandwalkers) {
+                                noteCoverage(effect, "nexusSymbolControl")
+                                gw.symbolColorLockedContinuous = effect.symbol
+                            }
+                        }
+                        continue
+                    }
                     if (effect.turn === "own" && state.turnPlayer !== pid) continue
                     const srcInfo = {
                         pid,

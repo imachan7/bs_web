@@ -168,6 +168,7 @@ export type TriggerEvent =
     | "onRefreshed" // このスピリットが回復したとき（疲労状態から回復状態になった瞬間。リフレッシュステップ・効果による回復のいずれからも発火。BS07神凰兵フェニックス・ゴレム）
     | "onTenshoTarget" // このスピリットが【転召】の対象（生贄）になったとき（dumpAllCoresTenshoの唯一の解決点から発火。tenshoCoreSubstituteで疲労を選んだ場合も含め必ず発火する。BS08天使オリフィア）
     | "onKourin" // 『このスピリットの煌臨時』（BS39-XX01。KOURIN.md §2：召喚時の経路には乗せない）
+    | "onFlip" // 『このスピリット/ネクサスの転醒時』（転醒編。TENSEI.md §3・§4。裏のカードのデータにしか書けない）
     | "onLeaveField" // 「このスピリットがフィールドを離れるとき」（破壊・消滅・バウンス・陣営不問。G46-10・BS46-072）
     | "onBlockerGone" // このスピリットのアタックをブロックしたスピリット/アルティメットが消滅/破壊されたとき、アタックしたスピリットが発揮する（G50-3・BS50-010。Q7901〜Q7903）
 
@@ -405,14 +406,22 @@ export type SagaBraveEffectDef =
     | (EffectDef & { whileCombined: WhileCombined; hostKinds: ("spirit" | "ultimate")[] })
     | (EffectDef & { whileCombined: WhileCombined; hostKinds: BraveHostKind[]; ability: "skill" | "domain" | null })
     | (EffectDef & { whileCombined?: undefined })
+// 裏のカードだけに書ける効果（『このスピリット/ネクサスの転醒時』など。TENSEI.md §4）
+export type BackFaceEffectDef = EffectDef
+type NonBackTriggerEvent = Exclude<TriggerEvent, "onFlip">
+type NonBackEffectDef<E> = E extends { kind: "triggered" } ? Omit<E, "trigger"> & { trigger: NonBackTriggerEvent } : E
 // Omit を共用体の枝ごとに分配する（Face 等の判別共用体を潰さないため）
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
-// 裏面は軽減シンボルを持てない（CardData に置くと { ...card, reduction: [...] } のスプレッドが共用体と衝突するため、データ検査側の型で縛る）
-type EnforceBackReduction<T> = T extends { face: "back" } ? Omit<T, "reduction"> & { reduction: [] } : T
+// 両面カードの裏面は reduction: [] のみ許可し、裏以外のカード（通常・表）には裏専用の効果（trigger:"onFlip"）を書けなくする
+type EnforceBackFace<T> = T extends { face: "back" }
+    ? Omit<T, "reduction"> & { reduction: [] }
+    : T extends { effects: (infer E)[] }
+      ? Omit<T, "effects"> & { effects: NonBackEffectDef<E>[] }
+      : T
 // カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
-// 神話ブレイヴの whileCombined 効果だけ hostKinds が必須。両面カードの裏面は reduction: [] のみ許可。
+// 神話ブレイヴの whileCombined 効果だけ hostKinds が必須。両面カードの裏面は reduction: [] のみ許可、裏以外は trigger:"onFlip" を禁止。
 // CardData の側に書くと effects が複数種類の配列の union になり、effects.find(...) の絞り込みが全カードで効かなくなるので、データの検査だけがこの形で見る
-export type CardDataSource = EnforceBackReduction<
+export type CardDataSource = EnforceBackFace<
     | Exclude<CardData, { nexusKind: "grandwalker" } | { braveKind: "saga" }>
     | (DistributiveOmit<Extract<CardData, { nexusKind: "grandwalker" }>, "effects"> & { effects: GrandwalkerEffectDef[] })
     | (DistributiveOmit<Extract<CardData, { braveKind: "saga" }>, "effects"> & { effects: SagaBraveEffectDef[] })
@@ -580,6 +589,7 @@ export type PlayerRuleDef =
     | { type: "noBurstEffectForPid"; cost?: { min: number; max: number }; cardType?: CardType; declared?: "match" } // バースト効果の解決だけが飛ぶ（発動は成立し、カードはトラッシュへ行く。誘発も起きる）。cost は印刷コスト、cardType は種別で比べ、いずれも省略時はすべてのバースト。declared は declare の then の中だけ（cost または cardType に置き換わる。PB18-U02 Q18386〜Q18389）
     | { type: "cantUseMagicForPid"; colors?: Color[] | "event" | "paid"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; maxCost?: number; maxCostFromLastDestroyedTarget?: true; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。maxCost は印刷コストがこの値以下のマジックを禁じる（maxCostFromLastDestroyedTarget:true は直前 destroy で破壊対象にした個体の破壊時点コストへ解決し、0体ならルールを積まない。CB01 FC1-5b・Q12856）。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）。"paid"は pay の then の中だけ（bindPaidValues が払った個体の場での色へ置き換える。Q20954）
     | { type: "effectTaxForPid"; on: "magic" | "burst" | "magicOrAccel"; cost: EffectAction; source?: string; blocksUse?: true } // blocksUse＝払えなければ使用自体できない（BS48-088。magicOrAccel と併用） // 課された側が使うマジック／発動するバーストの効果は、cost を支払わなければ発揮できない（使用・発動は成立する。effectTax.ts）。source は確認文に出す税の発生源名で、timedEffect が置くときに埋める（カードデータには書かない）
+    | { type: "effectTaxForPid"; on: "handOrTegamotoCard"; cost: EffectAction; blocksUse: true; source?: string; sourceType?: CardType } // F5558-2（SD55-008 Q17226）：期間中、手札/手元のすべてのカードを使用するときに cost を支払わなければ使用できない（source・sourceType は timedEffect が置くときに埋める）
     | { type: "burstPreEffectForPid"; action: EffectAction; source?: string; sourceCardId?: string; sourceInstanceId?: string; sourceColors?: Color[]; sourceType?: CardType } // このプレイヤーがバーストを発動するとき、その効果の解決前に、掛けた側の効果として action を強制で解決する（B35-12・BSC35-X03 Q12434・Q12435。払えなくても可能な限り解決し、バーストは発動する。effectTax と違い発揮を止めない。source 系は timedEffect が置くときに埋める。カードデータには書かない。包みは logic/burstPreEffect.ts）
     | { type: "destroyBpThresholdBonusForPid"; amount: number } // このプレイヤーの「BP破壊効果」（数値指定）の上限を amount 足す。発生源の持ち主が効果で破壊するときだけ（相手の効果には乗らない）。metric が bp の数値指定のみ（Q23817・CB11-019）
     | { type: "ignoreUnblockableForPid" } // このプレイヤーのスピリットは「ブロックされない」効果を持つスピリットもブロックできる
@@ -617,6 +627,7 @@ export interface PlayerView {
     id: PlayerId
     name: string
     life: number
+    count: number // カウントエリアのコア数（転醒編。公開情報なので両者分をそのまま配信する）
     reserve: number
     trashCores: number
     deckSideCores: number // デッキの横に置かれたコア（BS12-078）。公開情報なので両者分を配信する

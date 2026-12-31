@@ -738,10 +738,10 @@ function matchBurstForEvent(
     event: FieldEvent,
     selfOverride: { pid: PlayerId; cardId?: string } | undefined,
     eventColors: Color[] | undefined,
-    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType; fromKourin?: true },
+    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType; fromKourin?: true; countAfter?: number },
     fromHand = false,
     targetInstanceId?: string,
-): { effect: Extract<EffectDef, { kind: "burst" }>; alsoOnSource?: NonNullable<DeclaredBurst["alsoOnSource"]> } | undefined {
+): { effect: Extract<EffectDef, { kind: "burst" }>; alsoOnSource?: NonNullable<DeclaredBurst["alsoOnSource"]>; ignoreCondition?: true } | undefined {
     const direct = getCard(burstCardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.event === event,
     )
@@ -794,6 +794,16 @@ function matchBurstForEvent(
                 )
                 if (selfAttackAlso) return { effect: selfAttackAlso }
             }
+        }
+        // 転醒編（SD55-009・012 等・Q8181）：セットしているこのカードは、自分のカウントが増えたときN以上ならバースト条件を無視して発動できる
+        if (event === "ownCountIncreased" && eventInfo?.countAfter !== undefined) {
+            const countAlso = getCard(burstCardId).effects.find(
+                (be): be is Extract<EffectDef, { kind: "burst" }> =>
+                    be.kind === "burst" &&
+                    be.alsoOnOwnCountAtLeast !== undefined &&
+                    eventInfo.countAfter! >= be.alsoOnOwnCountAtLeast,
+            )
+            if (countAlso) return { effect: countAlso, ignoreCondition: true }
         }
         const burstColors = getCard(burstCardId).colors
         for (const src of effectSources(state, holderPid)) {
@@ -901,7 +911,7 @@ function burstRecord(
         summonedByEffectId?: string
     } | undefined,
     origin: "set" | "uHand" | "hand" | "trash" | "tegamotoFaceDown",
-    extra?: { cardOwnerPid?: PlayerId; stayInTrash?: true; ownTrashActivation?: true; alsoOnSource?: DeclaredBurst["alsoOnSource"] },
+    extra?: { cardOwnerPid?: PlayerId; stayInTrash?: true; ownTrashActivation?: true; alsoOnSource?: DeclaredBurst["alsoOnSource"]; ignoreCondition?: true },
 ): DeclaredBurst {
     // destroyedAsTarget：破壊された個体はもう場に無く、トラッシュには cardId でしか残らないので、
     // instanceId ではなく **cardId** を渡す（受け手は recoverMagicFromTrash の onlyBurstDestroyedCard）
@@ -924,6 +934,7 @@ function burstRecord(
         ...(extra?.stayInTrash ? { stayInTrash: true as const } : {}),
         ...(extra?.ownTrashActivation ? { ownTrashActivation: true as const } : {}),
         ...(extra?.alsoOnSource !== undefined ? { alsoOnSource: extra.alsoOnSource } : {}),
+        ...(extra?.ignoreCondition ? { ignoreCondition: true as const } : {}),
         ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
         ...(destroyedCardId !== undefined ? { destroyedCardId } : {}),
         ...(destroyedCardIds !== undefined ? { destroyedCardIds } : {}),
@@ -1003,6 +1014,7 @@ export function fireBurstOnEvent(
         summonSourceType?: CardType
         summonedInstanceId?: string
         summonedByEffectId?: string
+        countAfter?: number
     },
     setCardId?: string | null, // 確認を後回しにした経路だけ渡る（EventBurstCheck.setCardId）
 ): void {
@@ -1028,7 +1040,7 @@ export function fireBurstOnEvent(
         }
         const matched = matchBurstForEvent(state, holderPid, burstCardId, event, selfOverride, eventColors, eventInfo, false, targetInstanceId)
         if (!matched) continue
-        const { effect, alsoOnSource } = matched
+        const { effect, alsoOnSource, ignoreCondition } = matched
         if (burstActivationBlocked(state, holderPid, burstCardId, "set", effect.event, eventInfo)) continue
         // destroyedMinBp は発動の条件ではなく効果の条件。満たさなくても発動はでき、適用の時点で不発になる（applyDeclaredBurst）
         // 効果の条件（condition）・発揮できない・税は、適用の時点で判定する（applyDeclaredBursts）
@@ -1043,7 +1055,7 @@ export function fireBurstOnEvent(
             targetInstanceId,
             eventInfo,
             "set",
-            alsoOnSource !== undefined ? { alsoOnSource } : undefined,
+            alsoOnSource !== undefined || ignoreCondition ? { ...(alsoOnSource !== undefined ? { alsoOnSource } : {}), ...(ignoreCondition ? { ignoreCondition } : {}) } : undefined,
         )
         const distinctCosts = [...new Set(eventInfo?.costs ?? [])]
         noteCoverage(effect, "burst")
@@ -1054,7 +1066,7 @@ export function fireBurstOnEvent(
             // その宣言は今回は提示しない簡略化（1事象につき先着1件。docs/design/BURST.md）
             return
         }
-        if (negateBurstActivation(state, holderPid, burstCardId, { kind: "card", origin: "set", ignoreCondition: false })) continue
+        if (negateBurstActivation(state, holderPid, burstCardId, { kind: "card", origin: "set", ignoreCondition: ignoreCondition === true })) continue
         declareBurst(state, record)
     }
 }

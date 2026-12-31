@@ -246,3 +246,4 @@ export type InternalAction =
  | { type: "applyProvocationUseInternal"; pid: PlayerId; cardId: string; atAttackStart?: true; endTurnIfDeclined?: true; flashTaxPaid?: true } // 内部専用。G7-3：プロボケイション／マジックロープでフラッシュ効果の代価を払った後に使用する
  | { type: "castMoveCardFlashInternal"; pid: PlayerId; from: import("./moveCardsAction").MoveCardsAction["from"] | "burst"; cardId: string; origin?: "trash"; flashTaxPaid?: true } // 内部専用。G7-3：moveCards（castWithCost）でフラッシュ効果の代価を払った後に使用する
  | { type: "kourinStackFlashInternal"; pid: PlayerId; instanceId: string; cardId: string; mode: KourinMode; flashTaxPaid?: true } // 内部専用。G7-3：revive cost.kourinStack でフラッシュ効果の代価を払った後に《煌臨》で重ねる
+ | { type: "flipAfterSeparateInternal"; flippedFrom: CardInstance } // 内部専用。flipCard の手順3（ブレイヴ分離）の選択待ち解決後に手順4〜6（最低Lv消滅・カウント・誘発）を再開する

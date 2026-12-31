@@ -9,6 +9,7 @@ import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import type { CardInstance, CardType, Color, EffectCounter, GameState, PlayerId, ResolvedTargetFilter } from "../type"
 import { imajinPartnerHost, battlers, combatants, countedSpirits, fieldCandidates, findCombatantAny, isAttacking, isMagicCard } from "../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } from "./GameState"
+import { countOf } from "./count"
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
 import { countSymbols, handPlusTegamotoSizeOf, ownCardsWithColorCount, tegamotoSizeOf } from "../../../shared/rules/symbols"
@@ -33,6 +34,7 @@ export function countEffectCounter(
     treatOwnLifeAs?: number,
 ): number {
     const opp = opponentOf(owner)
+    if (counter === "ownCount") return countOf(state, owner)
     if (counter === "ownAttacksThisTurn") return state.turnPlayer === owner ? state.attacksThisTurn : 0
     if (counter === "readyEnemies") {
         return countSpiritsWeighted(state, owner, opp, (s) => !s.isRested, sourceType)

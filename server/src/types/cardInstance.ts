@@ -178,7 +178,7 @@ export interface CardInstance {
     symbolsOverrideContinuous?: (SymbolMark | { anyOf: Color[] })[] // 継続的な「シンボルを◯個に固定する」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（kind:"symbolFix"。{ anyOf } は1つのシンボルで複数色のどれとしても扱う形の写し：BS34-039 × P17-06）。instanceSymbolCount / countSymbols が、カード静的なsymbolの代わりにこちらを見る（BS08海底に眠りし古代都市）
     symbolsZeroContinuous?: true // 継続的な「シンボルは0になる」上書き（globalConstraint:"imajinSymbolsZero"。BS41-081-1）。refreshLevelAsOverrides が毎回再計算し、symbolsOf と braveCompositeOf が読む
     symbolsBorrowedAwayContinuous?: true // 相手の nexusSymbolControl（G45-18・BS45-085）により、このネクサスのシンボルが相手のシンボルとして扱われている印。持ち主のシンボル数からは除き、相手の borrowedSymbolsContinuous に載せる
-    symbolColorLockedContinuous?: Color // 相手の nexusSymbolControl（WSB-11・BS49-084 Q20691〜Q20694）により、この創界神ネクサスのシンボル色がこの1色に固定され、他の効果でシンボルの色を変更・追加できない印（カード自身の色は変えない）
+    symbolColorLockedContinuous?: Color | "god" // nexusSymbolControl（WSB-11・BS49-084 Q20691〜Q20694／F5558-1・SD55-003 Q17223・Q17224・Q28715）により、この創界神ネクサスのシンボルがこの色または無色の神シンボルに固定され、他の効果でシンボルの色を変更・追加できない印（カード自身の色は変えない）
     symbolsAddedContinuous?: (SymbolMark | { anyOf: Color[] })[] // 継続的な「シンボルを追加する」（kind:"symbolAddGrant"。BS12初出。{ anyOf } は1つのシンボルで複数色のどれとしても扱う形：P17-06）。symbolsOverrideContinuousと異なり**加算**で、固定値が有る個体でも固定値+追加分になる。instanceSymbolCount / countSymbols の両方がこの配列の長さぶんを加算する
     symbolsAddedForSummonReduction?: { color: SymbolMark | { anyOf: Color[] }; pick?: CardPick }[] // 召喚の軽減計算の間だけの継続的なシンボル追加（G47-7・BS47-039）。pick があるときは召喚中のカードが pick に合うときだけ加算する
     alsoCostsWhenDestroyed?: number[] // 「破壊されたとき、このコストとしても扱う」値（kind:"alsoCostGrant" の whenDestroyedOnly。【不死】の引き金コスト判定だけが読む。BS11-064 闇の聖剣Lv1）
