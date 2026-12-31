@@ -1308,8 +1308,10 @@ export function canPayResolveShared(
             if (action.target === "self") {
                 return self !== null && [...battlers(board.players[owner]), ...nexusInstances(board.players[owner])].some((s) => s.instanceId === self.instanceId)
             }
-            if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(board, owner, action, srcType, ctx) >= (action.count ?? 1)
-            return action.count === "any" || destroyCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= (action.count ?? 1)
+            // 「N体まで」は候補1体で成立する（P19-16 の50体まで。return の upTo と同じ）
+            const need = action.upTo === true ? 1 : typeof action.count === "number" ? action.count : 1
+            if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(board, owner, action, srcType, ctx) >= need
+            return action.count === "any" || destroyCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= need
         }
         case "return": {
             if (action.to === "tegamoto") {
