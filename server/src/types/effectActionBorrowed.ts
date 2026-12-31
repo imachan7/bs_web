@@ -11,8 +11,8 @@ export type BorrowedEffectAction =
     // asSelf:true のときは発生源（このスピリット/このカード）自身の効果として発揮する（FCB08-14：CB08-051/053/070/X06）
     | {
           type: "fireLastMovedTrigger"
-          trigger: "onAttack" | "onSummon"
-          source?: "lastMoved" | "lastDestroyed" | "tegamoto"
+          trigger: "onAttack" | "onSummon" | ("onAttack" | "onSummon")[]
+          source?: "lastMoved" | "lastDestroyed" | "tegamoto" | "trash" | "ownField"
           pick?: CardPick
           asSelf?: true
           includeCompoundTriggers?: true

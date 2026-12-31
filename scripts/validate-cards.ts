@@ -27,6 +27,7 @@ import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
 import { loadAllCards } from "../data/loadCards"
+import { findUnknownCardNames } from "./check-card-name-refs"
 import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
 import {
     KEYWORD_ENTRY_AXES,
@@ -286,8 +287,16 @@ function checkPlaceCoresAxes(
             for (const x of node) walk(x)
             return
         }
-        const a = node as { type?: unknown; from?: unknown; to?: unknown; count?: unknown; target?: unknown; filter?: { kinds?: unknown } }
+        const a = node as { type?: unknown; from?: unknown; to?: unknown; count?: unknown; target?: unknown; filter?: { kinds?: unknown }; orReserve?: unknown; orTrash?: unknown; kind?: unknown; flashActivate?: { turn?: unknown; cost?: unknown } }
+        // burst の flashActivate（G51-4）：kind:"burst" にだけ、turn:"opponent" と cost つきで書く
+        if (a.flashActivate !== undefined && (a.kind !== "burst" || a.flashActivate.turn !== "opponent" || a.flashActivate.cost === undefined)) {
+            add(c.cardId, `flashActivate は kind:"burst" に turn:"opponent" と cost つきで書く（G51-4）`)
+        }
         if (a.type === "placeCores") {
+            // orTrash（G51-5）：orReserve と併用不可（型でも書けない）。from:"void"・to:"spirit"・数値 count の形だけ
+            if (a.orTrash !== undefined && (a.orReserve !== undefined || a.from !== "void" || a.to !== "spirit" || typeof a.count !== "number")) {
+                add(c.cardId, `placeCores orTrash は orReserve と併用できず、from:"void"・to:"spirit"・数値 count で書く（G51-5）`)
+            }
             const froms = Array.isArray(a.from) ? a.from : [a.from]
             if (froms.includes("void") && (Array.isArray(a.from) || a.to === "self" || a.count === "any")) {
                 add(
@@ -824,9 +833,14 @@ function checkFilterAxes(
                 from.length > 0 &&
                 from.every((z) => z === "hand" || z === "tegamoto" || z === "trash") &&
                 new Set(from).size === from.length
+            const soul = obj["soul"]
+            const soulOk =
+                obj["kourinKind"] === "super"
+                    ? !!soul && typeof soul === "object" && "toOwnSpirit" in soul && typeof (soul as Record<string, unknown>)["toOwnSpirit"] === "object"
+                    : ["trash", "exclude"].includes(String(soul))
             const bad =
-                !["trash", "exclude"].includes(String(obj["soul"])) ||
-                !["spirit", "ultimate"].includes(String(obj["onto"])) ||
+                !soulOk ||
+                !["spirit", "ultimate", "spiritOrUltimate"].includes(String(obj["onto"])) ||
                 !filter || typeof filter !== "object" || "kinds" in filter ||
                 !windowOk ||
                 !fromOk ||
@@ -845,9 +859,16 @@ function checkFilterAxes(
         if (obj["kind"] === "kourinOntoGrant") {
             const grant = obj["grant"] as Record<string, unknown> | undefined
             const phaseTurn = grant?.["phaseTurn"] as Record<string, unknown> | string | undefined
+            const allowTiming = grant?.["allowTiming"]
+            const phaseTurnOk =
+                phaseTurn === "any" ||
+                (typeof phaseTurn === "object" &&
+                    phaseTurn !== null &&
+                    typeof phaseTurn["phase"] === "string" &&
+                    ["own", "opponent", "both"].includes(String(phaseTurn["turn"])))
             const bad =
                 !grant ||
-                !["nexus", "self", "restrictCard", "ignoreCondition", "fieldMagic"].includes(String(grant["onto"])) ||
+                !["nexus", "self", "restrictCard", "ignoreCondition", "fieldMagic", "ownAllNormalCorePay"].includes(String(grant["onto"])) ||
                 // ignoreCondition（F6）は cardFilter 必須（制限なしも {}）で filter は書かない。
                 // fieldMagic（F3435-11）は requireReserveCore: true 必須で filter/cardFilter は書かない。他は filter 必須
                 (grant["onto"] === "ignoreCondition"
@@ -855,17 +876,28 @@ function checkFilterAxes(
                     : grant["onto"] === "fieldMagic"
                       ? grant["requireReserveCore"] !== true || grant["filter"] !== undefined || grant["cardFilter"] !== undefined
                       : typeof grant["filter"] !== "object" || grant["filter"] === null || grant["cardFilter"] !== undefined) ||
-                // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須
-                // （制限なしも "any" / 0 / null。他の onto には書かない。#2007 u08）
+                // onto:"self" は phaseTurn / minCores / conditionIgnoreWhen 全部必須（制限なしも "any" / 0 / null）。
+                // allowTiming は onto:"self" かつ phaseTurn !== "any" のときだけ "main" | "flash" 可（F0911-10）。
+                // onto:"ownAllNormalCorePay" は phaseTurn 必須で minCores/conditionIgnoreWhen/allowTiming 不可（F0911-2）
                 (grant["onto"] === "self"
-                    ? !(phaseTurn === "any" || (typeof phaseTurn === "object" && phaseTurn !== null &&
-                          typeof phaseTurn["phase"] === "string" &&
-                          ["own", "opponent", "both"].includes(String(phaseTurn["turn"])))) ||
-                      typeof grant["minCores"] !== "number" || (grant["minCores"] as number) < 0 ||
-                      !(grant["conditionIgnoreWhen"] === null ||
-                          (typeof grant["conditionIgnoreWhen"] === "object" && grant["conditionIgnoreWhen"] !== null))
-                    : grant["phaseTurn"] !== undefined || grant["minCores"] !== undefined ||
-                      grant["conditionIgnoreWhen"] !== undefined)
+                    ? !phaseTurnOk ||
+                      typeof grant["minCores"] !== "number" ||
+                      (grant["minCores"] as number) < 0 ||
+                      !(
+                          grant["conditionIgnoreWhen"] === null ||
+                          (typeof grant["conditionIgnoreWhen"] === "object" && grant["conditionIgnoreWhen"] !== null)
+                      ) ||
+                      (allowTiming !== undefined &&
+                          (phaseTurn === "any" || (allowTiming !== "main" && allowTiming !== "flash")))
+                    : grant["onto"] === "ownAllNormalCorePay"
+                      ? !phaseTurnOk ||
+                        grant["minCores"] !== undefined ||
+                        grant["conditionIgnoreWhen"] !== undefined ||
+                        allowTiming !== undefined
+                      : grant["phaseTurn"] !== undefined ||
+                        grant["minCores"] !== undefined ||
+                        grant["conditionIgnoreWhen"] !== undefined ||
+                        allowTiming !== undefined)
             if (bad) add(cardId, `${effectId} の kourinOntoGrant の grant の形が不正（KOURIN.md §4.2）`)
         }
         if (obj["kind"] === "kourinSoulByHandDiscard") {
@@ -1068,7 +1100,7 @@ function checkFilterAxes(
                 ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
                     (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
             if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
-                const validSingleKeys = new Set(["side", "color", "onlyColor", "cardType", "family", "cardName", "grandwalkerNameIncludes", "grandwalkerSkillName", "nexusKind"])
+                const validSingleKeys = new Set(["side", "color", "onlyColor", "cardType", "family", "cardName", "cardNameIncludes", "grandwalkerNameIncludes", "grandwalkerSkillName", "nexusKind"])
                 const srcObj = value as Record<string, unknown>
                 if ("anyOf" in srcObj) {
                     for (const k of Object.keys(srcObj)) {
@@ -1096,7 +1128,7 @@ function checkFilterAxes(
                         }
                     }
                 }
-            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per") && !(obj["kind"] === "symbolWhenSummoningSelf" && key === "target") && !(key === "from" && "perTarget" in obj && "stayKinds" in obj)) {
+            } else if (FILTER_FIELD_NAMES.has(key) && !(obj["type"] === "activateBurstIgnoringCondition" && key === "filter") && !(obj["type"] === "invokeFieldMagicEffect" && key === "filter") && !(obj["type"] === "bpMinus" && key === "per") && !(obj["kind"] === "symbolWhenSummoningSelf" && key === "target") && !(key === "from" && "perTarget" in obj && "stayKinds" in obj)) {
                 if (value && typeof value === "object" && !Array.isArray(value)) {
                     checkFilterObject(cardId, effectId, key, value as Record<string, unknown>, add)
                 } else if (Array.isArray(value)) {
@@ -1783,7 +1815,7 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                 }
                 // まとめて残すときの支払いは revivePickMany.ts だけが払う。書けるコストはそこにあるものだけ（12-25 に手札の破棄が払われていなかった）
                 if ("reviveGroupAll" in obj) {
-                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash" && k !== "exhaustSelf")
+                    const unpaid = Object.keys((obj.cost ?? {}) as Record<string, unknown>).filter((k) => k !== "opponentMillCount" && k !== "handDiscardOne" && k !== "fieldOrReserveOneToTrash" && k !== "exhaustSelf" && k !== "sourceCoresToTrash" && k !== "action")
                     if (unpaid.length > 0) add(c.cardId, `${where} の reviveGroupAll は cost の ${unpaid.join("・")} を払わない（revivePickMany.ts に支払いを足してから使う）`)
                 }
                 // alsoOnReturn は行き先の範囲を必須の値で書く（leave＝手札・手元・デッキ・除外、handOrDeck＝手札・デッキ、hand＝手札だけ。Q17032）
@@ -2035,10 +2067,10 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             add(c.cardId, `${effectId} の ${where} の type "${String(value)}" は型に無い（読み手の分岐に当たらず、制約・内容が無言で消える）`)
         }
     }
-    const walk = (node: unknown, effectId: string): void => {
+    const walk = (node: unknown, effectId: string, parentKey?: string): void => {
         if (!node || typeof node !== "object") return
         if (Array.isArray(node)) {
-            for (const x of node) walk(x, effectId)
+            for (const x of node) walk(x, effectId, parentKey)
             return
         }
         const obj = node as Record<string, unknown>
@@ -2073,6 +2105,18 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     constraint["battle"] === undefined &&
                     constraint["by"] === undefined &&
                     constraint["leaveAtLeast"] === undefined
+                const isCb12Shape =
+                    constraint["armorChecked"] === true &&
+                    constraint["side"] === "opponent" &&
+                    constraint["exceptSoulCore"] === true &&
+                    filter !== undefined &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["includeGrandwalkers"] === undefined &&
+                    constraint["exceptKeywordNameContains"] === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
                 const isBsc35Shape =
                     constraint["includeNexuses"] === true &&
                     constraint["armorChecked"] === true &&
@@ -2096,7 +2140,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     constraint["battle"] === undefined &&
                     constraint["by"] === undefined &&
                     constraint["leaveAtLeast"] === undefined
-                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape) {
+                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape && !isCb12Shape) {
                     add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers）の軸の組み合わせが不正`)
                 }
             }
@@ -2249,6 +2293,12 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
         if (obj["type"] === "takeGrandwalkerCores" && obj["to"] === "lastSummonedBurstSelf" && obj["countCounter"] !== "lastSummonedCount") {
             add(c.cardId, `${effectId} の takeGrandwalkerCores to:"lastSummonedBurstSelf" には countCounter:"lastSummonedCount" が要る（C-16）`)
         }
+        if (obj["type"] === "takeGrandwalkerCores" && obj["alsoFromReserve"] === true) {
+            const pick = obj["pick"] as Record<string, unknown> | undefined
+            if (obj["share"] !== "spread" || obj["to"] !== "ownSpirit" || pick?.["side"] !== "own") {
+                add(c.cardId, `${effectId} の takeGrandwalkerCores alsoFromReserve:true は to:"ownSpirit"・share:"spread"・pick.side:"own" だけ（G50-31）`)
+            }
+        }
         if (obj["type"] === "timedEffect" && Array.isArray(obj["content"])) {
             for (const x of obj["content"]) {
                 if (!x || typeof x !== "object") continue
@@ -2263,11 +2313,16 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const isGrandwalkerPick =
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
+                    obj["type"] === "useGrandwalkerTenshin" ||
                     obj["type"] === "grandwalkerCoreFloorByOpponent" ||
-                    obj["kind"] === "oracleDeployReplace") ||
+                    obj["kind"] === "oracleDeployReplace" ||
+                    // refreshGrandwalkers（G50-12）：pick は GrandwalkerPick（side・tenshin・excludeName を持つ）
+                    obj["type"] === "refreshGrandwalkers") ||
                     (typeof obj["count"] === "number" && obj["to"] === "void") ||
                     // removeCores.repeatByGrandwalkerPay（C-19）：pick は GrandwalkerPick。中身は repeat 枝の検査が見る
-                    (typeof obj["max"] === "number" && obj["to"] === "void" && obj["share"] === "spread")) &&
+                    (typeof obj["max"] === "number" && obj["to"] === "void" && obj["share"] === "spread") ||
+                    // flashSummonFromHand.grandwalkerPay（#2525【音速】）：pick は GrandwalkerPick
+                    parentKey === "grandwalkerPay") &&
                 key === "pick"
             const isPickField = (PICK_FIELD_NAMES.has(key) && !isGrandwalkerPick) || (key === "filter" && (obj["type"] === "activateBurstIgnoringCondition" || obj["type"] === "invokeFieldMagicEffect"))
             if (isPickField && value && typeof value === "object") {
@@ -2279,7 +2334,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     checkPickObject(c.cardId, effectId, key, value as Record<string, unknown>, add)
                 }
             }
-            walk(value, effectId)
+            walk(value, effectId, key)
         }
     }
     walk(c.effects, c.cardId)
@@ -2445,10 +2500,26 @@ function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) =>
             add(c.cardId, `if の共有キー "${key}" を使うエントリ同士で then が違う（『アタック/破壊時』共有は同じ中身のはず。FP18-3）`)
         }
     }
+    const selfNullKinds = new Set(["handActivated", "magic", "burst", "onHandDiscardedByOpponentEffect", "onSelfPutToTrashByEffect"])
     for (const e of c.effects as unknown as Record<string, unknown>[]) {
         const action = e["action"] as Record<string, unknown> | undefined
         if (e["oncePerTurn"] === true && action?.["type"] === "if" && typeof action["oncePerTurn"] === "string") {
             add(c.cardId, `${String(e["id"])} にエントリの oncePerTurn と if の共有キーが両方ある（二重のターン1回）`)
+        }
+        if (typeof e["kind"] === "string" && selfNullKinds.has(e["kind"])) {
+            const checkSelfNullOnce = (node: unknown): void => {
+                if (Array.isArray(node)) {
+                    for (const item of node) checkSelfNullOnce(item)
+                    return
+                }
+                if (!node || typeof node !== "object") return
+                const o = node as Record<string, unknown>
+                if ((o["type"] === "if" || o["type"] === "pay") && typeof o["oncePerTurn"] === "string" && o["onceScope"] !== "name") {
+                    add(c.cardId, `${String(e["id"])}（${String(e["kind"])}）は発生源の個体が無いので、${String(o["type"])}.oncePerTurn には onceScope: "name" が必須`)
+                }
+                for (const v of Object.values(o)) checkSelfNullOnce(v)
+            }
+            checkSelfNullOnce(action)
         }
     }
 }
@@ -2787,7 +2858,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // maxPerTurn（「ターンにN回まで」）も名前スコープで数えるので onceScope との併用を許す（BS20-X01）
             // uTriggerHitReplace（BS29-X07-3）の onceScope:"name" は、kind 自身の実装（logic/uTrigger.ts）が
             // oncePerTurn.ts で数えるので、汎用の oncePerTurn/maxPerTurn 併用は要らない
-            if (e.kind !== "uTriggerHitReplace" && e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.oncePerTurnPerSubject !== true && e.maxPerTurn === undefined))) {
+            if (e.kind !== "uTriggerHitReplace" && e.kind !== "trashSummonAtStep" && e.onceScope !== undefined && (e.onceScope !== "name" || (e.oncePerTurn !== true && e.oncePerTurnPerSubject !== true && e.maxPerTurn === undefined))) {
                 add(id, `onceScope は oncePerTurn: true・oncePerTurnPerSubject: true・maxPerTurn と併用する "name" のみ（${String(e.id)}）`)
             }
             if (typeof e.id === "string") {
@@ -2805,6 +2876,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (
                 e.kind === "freeSummonFromHand" ||
                 e.kind === "freeSummonFromHandOnDiscarded" ||
+                e.kind === "grantSummonOnHandDiscarded" ||
                 e.kind === "freeSummonFromHandOnOwnSummoned" ||
                 e.kind === "freeSummonFromHandOnOwnDeckMill" ||
                 e.kind === "trashSummonOnNameSummoned" ||
@@ -2922,7 +2994,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced" && (typeof (e as { typeTag?: unknown }).typeTag !== "string" || !Array.isArray((e as { zones?: unknown }).zones) || (e as { uniqueByName?: unknown }).uniqueByName !== true)) {
                 add(id, `freeSummonFromHand event:"ownFieldMagicPlaced" の typeTag / zones / uniqueByName:true が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined" && e.event !== "anyChangeResolved"))) {
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined" && e.event !== "anyChangeResolved" && e.event !== "ownSoulCoreToReserve"))) {
                 add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {
@@ -2958,6 +3030,12 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 e.eventTarget !== "ignore"
             ) {
                 add(id, `eventTarget（"use" | "ignore"）が未指定: ${String(e.id)}`)
+            }
+            if (e.kind === "triggered" && (e as Record<string, unknown>)["alsoOnSwapFrom"] !== undefined) {
+                const zones = (e as Record<string, unknown>)["alsoOnSwapFrom"]
+                if (e.trigger !== "onSummon" || !Array.isArray(zones) || zones.length === 0) {
+                    add(id, `alsoOnSwapFrom は trigger:"onSummon" に空でない配列でのみ書ける: ${String(e.id)}`)
+                }
             }
             // 『』カテゴリと trigger の一致（SEMANTICS_AUDIT.md §3.17）
             if (e.kind === "triggered" && e.trigger && !QUOTE_MISMATCH_KNOWN.has(e.id ?? "")) {
@@ -3111,7 +3189,7 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06"])
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013"])
 const AWAITING_MIGRATION = new Set<string>(["tenshin"])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
@@ -3175,7 +3253,8 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
                     (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined)))
                     || (a["type"] === "destroyBrave" && a["side"] === undefined && a["allHosts"] !== true && a["allBraves"] !== true && a["recordHost"] !== true)
-                    || (a["type"] === "removeOneOfAnyType" && a["mode"] === "destroy" && Array.isArray(a["types"]) && a["types"].length === 1 && a["types"][0] === "brave" && a["imajinOnly"] !== true && a["maxBpFromSelf"] !== true && a["sameColorAsEventSubject"] !== true && a["colors"] === undefined && (a["count"] === undefined || a["count"] === 1) && a["all"] !== true)
+                    || (a["type"] === "removeOneOfAnyType" && a["mode"] === "destroy" && Array.isArray(a["types"]) && ((a["types"].length === 1 && a["types"][0] === "brave") || (a["types"].length === 2 && a["types"].includes("spirit") && a["types"].includes("nexus"))) && a["imajinOnly"] !== true && a["maxBpFromSelf"] !== true && a["sameColorAsEventSubject"] !== true && a["colors"] === undefined && (a["count"] === undefined || a["count"] === 1) && a["countCounter"] === undefined && a["all"] !== true)
+                    || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "removeOneOfAnyType" && thenObj["mode"] === "destroy" && Array.isArray(thenObj["types"]) && ((thenObj["types"].length === 1 && thenObj["types"][0] === "brave") || (thenObj["types"].length === 2 && thenObj["types"].includes("spirit") && thenObj["types"].includes("nexus"))) && thenObj["imajinOnly"] !== true && thenObj["maxBpFromSelf"] !== true && thenObj["sameColorAsEventSubject"] !== true && thenObj["colors"] === undefined && (thenObj["count"] === undefined || thenObj["count"] === 1) && thenObj["countCounter"] === undefined && thenObj["all"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroyBrave" && thenObj["side"] === undefined && thenObj["allHosts"] !== true && thenObj["allBraves"] !== true && thenObj["recordHost"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["nexus"] === "only" && thenObj["side"] === undefined && typeof thenObj["count"] === "number" && thenObj["filter"] === undefined && thenObj["eachFilter"] === undefined && thenObj["countCounter"] === undefined && thenObj["anySide"] !== true && thenObj["chooserIsTarget"] !== true && thenObj["upTo"] !== true && thenObj["lowestCost"] !== true && thenObj["highestCost"] !== true && thenObj["highestCores"] !== true && thenObj["kindSwitch"] === undefined && thenObj["levelFilter"] === undefined)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "destroy" && thenObj["all"] === true && !thenObj["nexus"])
@@ -3306,6 +3385,7 @@ function main(): void {
     issues.push(...findBadSimultaneous(cards))
     issues.push(...findUnmarkedBpZeroDestroy(cards))
     issues.push(...findStagingReductionMismatches(cards))
+    issues.push(...findUnknownCardNames(cards))
     if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
 
     for (const a of findUnusedActions(cards)) {

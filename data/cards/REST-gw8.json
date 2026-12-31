@@ -1,0 +1,778 @@
+[
+  {
+    "cardId": "BS50-RV011",
+    "name": "タービュランス",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\nこのターンの間、系統：「爪鳥」を持つ自分のスピリット/アルティメットすべてに“『このスピリット/アルティメットのアタック時』相手は、バースト効果を発揮できない”を与える。\nフラッシュ：\nこのターンの間、スピリット/アルティメット1体をBP+2000する。",
+    "effects": [
+      {
+        "id": "BS50-RV011-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "all": true,
+          "filter": {
+            "family": "爪鳥",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "content": [
+            {
+              "type": "grantTrigger",
+              "trigger": "onAttack",
+              "action": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "side": "opponent",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "noBurstEffectForPid"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS50-RV011-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "both",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "content": [
+            {
+              "type": "bp",
+              "amount": 2000
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-CP01",
+    "name": "裁きの神剣リ・ジェネシス",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "god",
+      "god",
+      "god"
+    ],
+    "family": [
+      "剣刃",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red",
+      "god"
+    ],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このカードは自分の手札にあるスピリットカード1枚を ゲームから除外しなければ召喚できない。\nフラッシュ：\n【アクセル：コスト3(神2)】\n(この効果は手札から使用できる)\n相手の創界神ネクサス1つのコア3個をボイドに置く。\nこの効果発揮後、このカードはオープンして手元に置く。\n合体条件：コスト8以上",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 10000
+      }
+    ],
+    "braveConditionText": "コスト8以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 8
+    },
+    "effects": [
+      {
+        "id": "BS51-CP01-e1",
+        "kind": "summonExtraDiscard",
+        "levels": null,
+        "count": 1,
+        "cardType": "spirit",
+        "dest": "exclude"
+      },
+      {
+        "id": "BS51-CP01-e2",
+        "kind": "handActivated",
+        "keyword": "accel",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "god",
+            "god"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "grandwalker"
+              ],
+              "target": "one",
+              "count": 3,
+              "to": "void"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-CP06",
+    "name": "蒼海の大剣メイルシュトロム",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "剣刃",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "フラッシュ：\n【アクセル：コスト2(1)】\n(この効果は手札から使用できる)\nこのターンの間、自分のスピリットすべての「相手へのデッキ破棄/除外効果」の枚数を+1枚する。\nこの効果発揮後、このカードはオープンして手元に置く。\n合体条件：コスト5以上\n【合体中】【強襲：2】『このスピリットのアタック時』\nこのスピリットは、ターンに2回まで、自分のネクサス1つを疲労させることで回復する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS51-CP06-e1",
+        "kind": "handActivated",
+        "keyword": "accel",
+        "timing": "flash",
+        "cost": {
+          "pay": 2,
+          "reduction": [
+            "blue"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "side": "own",
+              "duration": "turn",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "deckMillBonus",
+                    "amount": 1,
+                    "sourceFilter": {
+                      "fieldSpiritOnly": true
+                    },
+                    "alsoExclude": true
+                  }
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS51-CP06-e2",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 2,
+        "levels": null,
+        "whileCombined": true
+      },
+      {
+        "id": "BS51-CP06-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-053",
+    "name": "パワーダイザー ダイザーモード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "機人",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、カード名に「フォーゼ」を含む自分のスピリットが召喚されたか、手札から入れ替わったとき、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をカード名に「フォーゼ」を含む自分のスピリット/創界神ネクサスに置ける。\nそうしたとき、相手のスピリット1体を手札に戻す。\nLv2\nフラッシュ『お互いのアタックステップ』\nこのスピリットを手札に戻すことで、自分の手札にあるカード名に「モジュール」を含むカード1枚を、コストを支払わずに召喚する。",
+    "effects": [
+      {
+        "id": "CB10-053-e1a",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritSummoned",
+        "pay": "free",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": "フォーゼ"
+        },
+        "summonedBy": "any",
+        "zones": [
+          "hand"
+        ]
+      },
+      {
+        "id": "CB10-053-e1b",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritSwappedIn",
+        "pay": "free",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": "フォーゼ"
+        },
+        "fromZone": "hand",
+        "zones": [
+          "hand"
+        ]
+      },
+      {
+        "id": "CB10-053-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "「フォーゼ」を含む自分のスピリット1体にコア1個を置く",
+              "actions": [
+                {
+                  "type": "sequence",
+                  "actions": [
+                    {
+                      "type": "placeCores",
+                      "from": "void",
+                      "to": "spirit",
+                      "count": 1,
+                      "filter": {
+                        "kinds": [
+                          "spirit"
+                        ],
+                        "nameContains": "フォーゼ"
+                      }
+                    },
+                    {
+                      "type": "if",
+                      "cond": {
+                        "count": "lastPlacedCores",
+                        "atLeast": 1
+                      },
+                      "then": {
+                        "type": "return",
+                        "to": "hand",
+                        "count": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "「フォーゼ」を含む自分の創界神ネクサス1つにコア1個を置く",
+              "actions": [
+                {
+                  "type": "sequence",
+                  "actions": [
+                    {
+                      "type": "placeGrandwalkerCores",
+                      "pick": {
+                        "side": "own",
+                        "nameIncludes": "フォーゼ"
+                      },
+                      "from": "void",
+                      "count": 1,
+                      "share": "one"
+                    },
+                    {
+                      "type": "if",
+                      "cond": {
+                        "count": "lastGrandwalkerCores",
+                        "atLeast": 1
+                      },
+                      "then": {
+                        "type": "return",
+                        "to": "hand",
+                        "count": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-053-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "count": 1,
+            "pay": "free",
+            "pick": {
+              "nameIncludes": "モジュール"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-014",
+    "name": "ホースオルフェノク 激情態",
+    "type": "spirit",
+    "colors": [
+      "purple",
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：赤/紫＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n相手の創界神ネクサス1つのコア2個をボイドに置ける。\nそうしたとき、ターンに1回、このスピリットは回復する。\nLv2･Lv3『このスピリットのアタック時』\nシンボル1つの相手のスピリット1体を破壊する。\nこの効果で破壊したとき、このバトルの間、このスピリットに紫のシンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "CB12-014-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "color": [
+            "red",
+            "purple"
+          ],
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB12-014-e2a",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "opponent",
+                "minCores": 2
+              },
+              "to": "void",
+              "count": 2,
+              "share": "one"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastGrandwalkerCores",
+                "atLeast": 2
+              },
+              "oncePerTurn": "CB12-014-e2",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB12-014-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "opponent",
+                "minCores": 2
+              },
+              "to": "void",
+              "count": 2,
+              "share": "one"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastGrandwalkerCores",
+                "atLeast": 2
+              },
+              "oncePerTurn": "CB12-014-e2",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB12-014-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "symbolCount": 1
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "battle",
+                "endsOnCardSwap": true,
+                "target": "self",
+                "content": [
+                  {
+                    "type": "symbolAdd",
+                    "color": "purple",
+                    "count": 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB12-CP03",
+    "name": "変身!! 仮面ライダーゼロワン",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "創界神",
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 5,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔「ゼロワン」/「バルカン」/「バルキリー」＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：3】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕相手のスピリット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\n【神域】\nLv2『自分のアタックステップ』\n疲労状態の相手のスピリット/アルティメットすべての[ソウルコア]以外のコアは、取り除けない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "CB12-CP03-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "heavyExhaust",
+            "pierce": null,
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "CB12-CP03-e2",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "coresProtected",
+          "side": "opponent",
+          "filter": {
+            "rested": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "armorChecked": true,
+          "exceptSoulCore": true
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "nameIncludes": [
+            "ゼロワン",
+            "バルカン",
+            "バルキリー"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    }
+  }
+]

@@ -3,20 +3,24 @@
 import { canDiscardHand, cardHasFamily, fieldInstanceAnyZone, instColors, isOnFieldAnyZone } from "../../../shared/rules"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
-import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../type"
-import { getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
+import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId } from "../type"
+import { findBattler, getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { unpayableReason } from "./actions/pay"
 import { coreGainAllowance, coreGainBlocked, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "./coreGainCap"
+import { coreRemovalAllowed } from "./coreGate"
 import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
 import { handGainDenial } from "./handGate"
+import { checkNexusDeplete } from "./nexusVanish"
+import { destroySpirit } from "./removal"
 import { summonPayPlan } from "./summonCores"
 import { summonDenial } from "./summonGate"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
-import { moveSoulCore, normalTrashOf, soulCoreInReserve } from "./soulCore"
+import { moveSoulCore, normalCoresOn, normalTrashOf, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
+import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { trashUnderCards } from "./zones/underCards"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "./lifeGate"
@@ -26,6 +30,8 @@ import { zoneCardCostAs } from "../../../shared/cost"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { matchesPick } from "./actions/revealAction"
 import { doKourinByMode } from "./keywords/kourin"
+import { canPayEffectFlashTax, chargeEffectFlashUse } from "./flashUseTax"
+import type { ActionHandler } from "./actions/types"
 
 type ReviveDef = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
@@ -489,6 +495,7 @@ export function payOwnLifeOneToSelf(state: GameState, ownerPid: PlayerId, inst: 
 export function kourinStackCandidates(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: ReviveDef): number[] {
     const mode = effect.cost?.kourinStack
     if (!mode) return []
+    if (!canPayEffectFlashTax(state, ownerPid)) return []
     return state.players[ownerPid].hand.flatMap((id, i) => {
         if (mode.pick && !matchesPick(id, mode.pick, zoneCardCostAs(state, ownerPid, getCard(id), "hand"), undefined, state, ownerPid)) {
             return []
@@ -502,9 +509,78 @@ export function kourinStackCandidates(state: GameState, ownerPid: PlayerId, inst
 // cost.kourinStack の重ねる手順。待機（破壊・戻し）を解いて同じ状態で残ったあとに、
 // 通常の《煌臨》と同じ手順（doKourinByMode）で重ねる。『煌臨時』も「《煌臨》したとき」も通常どおり起きる（BS40-052-2）
 export function applyKourinStack(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: ReviveDef, cardId: string): void {
-    if (!effect.cost?.kourinStack) return
-    const result = doKourinByMode(state, ownerPid, cardId, inst.instanceId, effect.cost.kourinStack, () => {})
+    const mode = effect.cost?.kourinStack
+    if (!mode) return
+    const tax = chargeEffectFlashUse(state, ownerPid, {
+        paid: false,
+        again: { type: "kourinStackFlashInternal", pid: ownerPid, instanceId: inst.instanceId, cardId, mode, flashTaxPaid: true },
+        selfInstanceId: inst.instanceId,
+    })
+    if (tax !== "go") return
+    const result = doKourinByMode(state, ownerPid, cardId, inst.instanceId, mode, () => {})
     if (result === "failed") {
         log(state, `${getCard(cardId).name}は《煌臨》できなくなったため、重ねなかった。`)
     }
+}
+
+export const kourinStackFlashInternalHandler: ActionHandler<"kourinStackFlashInternal"> = (ctx, action) => {
+    const { state } = ctx
+    const inst = fieldInstanceAnyZone(state.players[action.pid], action.instanceId)
+    if (!inst) return
+    const result = doKourinByMode(state, action.pid, action.cardId, inst.instanceId, action.mode, () => {})
+    if (result === "failed") {
+        log(state, `${getCard(action.cardId).name}は《煌臨》できなくなったため、重ねなかった。`)
+    }
+}
+
+// cost.sourceCoresToTrash の支払い可否と支払い本体（revive.ts・revivePickMany.ts・bounceStayChoice.ts で共用）。
+// Q13863（F1012-8）：revived.keepState で発生源自身も残す側に含まれるときは、支払った後のコアが Lv1 コスト以上でなければ払えない
+export function canPaySourceCoresToTrash(
+    state: GameState,
+    ownerPid: PlayerId,
+    source: CardInstance | undefined,
+    effect: ReviveDef,
+    sourceIncludedInRevived: boolean,
+): string | null {
+    const need = effect.cost?.sourceCoresToTrash
+    if (need === undefined) return null
+    if (!source) return "コアが足りない"
+    const player = state.players[ownerPid]
+    const payable = soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, source) : source.cores
+    if (payable < need) return "コアが足りない"
+    if (coreRemovalAllowed(state, { ownerPid, target: source, amount: need, cause: "cost", actorPid: ownerPid }) < need) return "コアが足りない"
+    if ("keepState" in effect.revived && sourceIncludedInRevived && source.cores - need < instMinLevelCores(source)) return "コアが足りない"
+    return null
+}
+
+export function paySourceCoresToTrash(
+    state: GameState,
+    ownerPid: PlayerId,
+    source: CardInstance | undefined,
+    effect: ReviveDef,
+    sourceIncludedInRevived: boolean,
+): boolean {
+    const need = effect.cost?.sourceCoresToTrash
+    if (need === undefined) return true
+    if (!source || canPaySourceCoresToTrash(state, ownerPid, source, effect, sourceIncludedInRevived) !== null) return false
+    const player = state.players[ownerPid]
+    if (soulCoreOnInstance(player, source.instanceId) && normalCoresOn(player, source) < need) {
+        moveSoulCore(player, { zone: "trash" })
+    }
+    source.cores -= need
+    player.trashCores += need
+    checkNexusDeplete(state, ownerPid, source, ownerPid)
+    if (!sourceIncludedInRevived && source.waiting === undefined && findBattler(player, source.instanceId) && wouldDeplete(state, ownerPid, source)) {
+        destroySpirit(state, ownerPid, source.instanceId, "deplete")
+    }
+    return true
+}
+
+// 破壊・消滅（revive.ts）と、手札・デッキ等へ戻るとき（bounceStayChoice.ts）で同じ判定を使う
+export function matchesRevivePhaseTurn(state: GameState, ownerPid: PlayerId, phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }): boolean {
+    if (!phaseTurn) return true
+    if (phaseTurn.phase !== undefined && state.phase !== phaseTurn.phase) return false
+    if (phaseTurn.turn === "own" && ownerPid !== state.turnPlayer) return false
+    if (phaseTurn.turn === "opponent" && ownerPid === state.turnPlayer) return false
+    return true
 }

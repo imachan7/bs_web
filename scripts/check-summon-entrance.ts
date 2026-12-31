@@ -13,8 +13,8 @@ const ALLOW: Record<string, string> = {
     "server/src/logic/trashSummon.ts:doTrashSummon": "トラッシュからの通常召喚。クライアントの支払いシートが置くコアを選ぶ",
     "server/src/logic/setNexus.ts:doSetNexus": "通常配置。クライアントの支払いシートが置くコアを選ぶ",
     // 召喚でない（新規に置くコアがない。合体・分離・領域移動・同一個体の扱い変更）
-    "server/src/logic/GameEngine.ts:doCombineBrave": "場のブレイヴの合体。ブレイヴ上のコアはホストへ移る",
-    "server/src/logic/GameEngine.ts:doExchangeBrave": "ブレイヴの付け替え。新規に置くコアはない",
+    "server/src/logic/braveOperations.ts:doCombineBrave": "場のブレイヴの合体。ブレイヴ上のコアはホストへ移る",
+    "server/src/logic/braveOperations.ts:doExchangeBrave": "ブレイヴの付け替え。新規に置くコアはない",
     "server/src/logic/PhaseManager.ts:applyAttackStepNexusAsSpirit": "ネクサスのスピリット化。同一個体の領域移動でコアは既存のまま",
     "server/src/logic/PhaseManager.ts:revertAttackStepNexusAsSpirit": "スピリット化の解除。同一個体の領域移動",
     "server/src/logic/PhaseManager.ts:resetPerTurnPlayerState": "ターン開始時の戻し。同一個体の領域移動",
@@ -36,6 +36,7 @@ const ALLOW: Record<string, string> = {
     "server/src/logic/keywords/change.ts:changeSwapInternalHandler": "【チェンジ】合体。召喚でない（Q1114）",
     "server/src/logic/keywords/change.ts:performChangeSwap": "【チェンジ】合体。召喚でない（Q1114）",
     "server/src/logic/keywords/souten.ts:applySoutenCombine": "【装填】合体。召喚でない",
+    "server/src/logic/targetNegate.ts:executeBraveSwapNegate": "手元のブレイヴとの入れ替え（F1012-30・CB12-023）。召喚でなく追加コアも置かない（Q14082・Q14083）",
     "server/src/logic/summonPlacement.ts:placeSummonedOnField": "配置の共通部品。呼ぶ側が askSummonCores で聞く",
     // 独自の選択待ちで数・出どころを聞く
     "server/src/logic/actions/summonRepeat.ts:summonAll": "同時有償召喚。独自 askLevels＋askCostPay で聞く（共通化は #2359）",

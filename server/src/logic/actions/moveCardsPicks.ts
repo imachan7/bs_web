@@ -151,7 +151,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
     const requireAll = "requireAllPicks" in action && action.requireAllPicks === true
 
     // alsoFrom つき（例：手札/トラッシュにある〜LとRを1枚ずつ召喚。FCB08-9・CB08-039）
-    if (action.dest === "summon" && action.alsoFrom !== undefined && action.alsoFrom !== "burst" && (from === "hand" || from === "trash" || from === "tegamoto")) {
+    if (action.dest === "summon" && action.alsoFrom !== undefined && action.alsoFrom !== "burst" && !Array.isArray(action.alsoFrom) && (from === "hand" || from === "trash" || from === "tegamoto")) {
         const primaryZ: "hand" | "trash" | "tegamoto" = from
         const alsoZ: "hand" | "trash" | "tegamoto" = action.alsoFrom
         const primaryArr = zoneOf(state, pid, primaryZ)
@@ -365,7 +365,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
             return
         }
         const denial = from === "trash" || from === "deck" || from === "tegamoto"
-            ? handGainDenial(state, { pid: zonePid, from, cause: "effect", actorPid: owner, srcColors: ctx.srcColors })
+            ? handGainDenial(state, { pid: zonePid, ...(from === "trash" ? { from, cardId: null } : { from }), cause: "effect", actorPid: owner, srcColors: ctx.srcColors })
             : null
         if (denial) {
             recordMoved(state, [])

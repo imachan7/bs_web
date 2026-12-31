@@ -54,7 +54,7 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
             if (bare !== undefined) found.nameOnly.set(key, `${label}「${bare}」`)
         },
     }, parseShard(process.env.SMOKE_SHARD))
-    assert(seen > 0, `選択待ちを調べた（${seen}件）`)
+    if (process.env.FIRE_ONLY === undefined) assert(seen > 0, `選択待ちを調べた（${seen}件）`) // 数枚だけ発火させるときは選択待ちが出ないこともある
     assert(misaligned.size === 0, `optionCards は options と同じ数（ずれ: ${[...misaligned].join(" ")}）`)
     for (const [kind, what] of [["noSource", "発生源の分からない選択待ち"], ["nameOnly", "カード名だけの選択肢"]] as const) {
         const added = [...found[kind]].filter(([key]) => !(key in baseline[kind]))

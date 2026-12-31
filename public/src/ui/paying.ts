@@ -4,7 +4,7 @@ import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCo
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
-import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates } from "../../../shared/rules"
+import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, grandwalkerPayCoresAvailable, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, reserveOrGrandwalkerEffect, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates, type GrandwalkerPayEntry, type ReserveOrGrandwalkerEffect } from "../../../shared/rules"
 import { master } from "../renderer"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
 import { changeOppReservePayAllowance } from "../../../shared/rules/handAbilityCost"
@@ -30,9 +30,14 @@ export function payableFieldCores(view: GameView, cardId: string, zone: "hand" |
     if (allowed !== null && allowed.size === 0) return 0
     // コアの下限（天守閣・マサムネなど）で取れないぶんは数えない。下限の判定はサーバーにしか無いので
     // GameView.costRemovalAllowed（[ソウルコア]込みの取り除ける合計）を使う（#743・#1279）
-    return [...battlers(player), ...player.field.nexuses]
+    const field = [...battlers(player), ...player.field.nexuses]
         .filter((i) => allowed === null || allowed.has(i.instanceId))
         .reduce((sum, i) => sum + (view.costRemovalAllowed?.[i.instanceId] ?? view.costSpendable?.[i.instanceId] ?? i.cores), 0)
+    // 【音速】（#2525）：創界神ネクサスのコアは召喚コスト（余分コストを除く）まで支払いに数える（Q1026・Q1028）
+    const onsoku = zone === "tegamotoFaceDown" ? undefined : reserveOrGrandwalkerEffect(view, view.you, cardId, zone)
+    if (onsoku === undefined) return field
+    const summonCostPart = Math.max(0, effectiveCost(view, view.you, card, false, [], false, true, false, zone === "tegamoto" ? "tegamoto" : undefined) - summonSurcharge(view, view.you, card, false, [], undefined))
+    return field + Math.min(grandwalkerPayCoresAvailable(view, view.you, onsoku.grandwalkerPay.pick), summonCostPart)
 }
 
 // 1個体から支払いに使える通常コアの数。[ソウルコア]（専用ボタンで払う）と、コアの下限（GameView.costSpendable。#743）で取れないぶんを除く
@@ -220,7 +225,7 @@ export interface PayingState {
     // 起点はブロックするスピリット。block（instanceId＋paySources）を送る
     forBlock?: { instanceId: string; targetAttackerInstanceId?: string; need: number; fieldNeed?: number } // need＝合計（blockPayCost＋fieldCoreToTrash）、fieldNeed＝うちフィールドのコアでしか払えない分（BS25-015）
     // 支払いの7つ目の起点：**アタックの追加コスト**（制約 attackPayToll。26RSD06-011）。起点はアタックするスピリット。attack（instanceId＋paySources）を送る
-    forAttack?: { instanceId: string; need: number; targetSpiritInstanceId?: string; coAttackerInstanceId?: string }
+    forAttack?: { instanceId: string; need: number; targetSpiritInstanceId?: string; coAttackerInstanceIds?: string[] }
     // 支払いの6つ目の起点：**【迷彩：N】のコスト**（PendingChoice.meisaiPay）。起点は指定しようとしている相手のスピリット。
     // resolveChoice（option＋paySources＋paySoulCoreFromReserve）を送る
     forMeisai?: { option: string; cardId: string; need: number; effectCost?: true; placing?: true; costNeed?: number; optionIndex?: number } // effectCost：効果の「Nコスト支払う」（PendingChoice.effectCostPay）。表示文言だけ違う。placing：効果による召喚の置くコア（自動でも確定ボタンまで送らない）
@@ -395,6 +400,26 @@ export function payingShinsokuAssistDiscount(view: GameView, paying: PayingState
     return (paying.shinsokuAssistInstanceIds ?? []).reduce((sum, id) => sum + (candidates.get(id) ?? 0), 0)
 }
 
+// 【音速】（#2525）の支払い中か。①コスト段で創界神ネクサスを押した分（costAssigned のうち候補の個体）が
+// 創界神支払いになり、残り計算（payingStageFilled）にもそのまま入る
+export function payingOnsokuEntry(view: GameView, paying: PayingState): ReserveOrGrandwalkerEffect | undefined {
+    if (paying.asMagic === true || paying.fromTrash === true || paying.forChoiceCardIndex !== undefined || paying.mode?.kind !== "flashSummon") return undefined
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return undefined
+    const entry = reserveOrGrandwalkerEffect(view, view.you, cardId, paying.fromTegamoto === true ? "tegamoto" : "hand")
+    return entry !== undefined && paying.mode.effectId === entry.id ? entry : undefined
+}
+
+// ①コスト段で創界神ネクサスに割り当てた分（payingShinsokuAssistDiscount と並ぶ肩代わり額）
+export function payingGrandwalkerAssigned(view: GameView, paying: PayingState): GrandwalkerPayEntry[] {
+    const entry = payingOnsokuEntry(view, paying)
+    if (entry === undefined) return []
+    const candidateIds = new Set(grandwalkerPayCandidates(view, view.you, entry.grandwalkerPay.pick).map((i) => i.instanceId))
+    return Object.entries(paying.costAssigned ?? {})
+        .filter(([id, n]) => candidateIds.has(id) && n > 0)
+        .map(([instanceId, count]) => ({ instanceId, count }))
+}
+
 
 // 相手リザーブから召喚コストに充当できる上限（BS36-016-2）。効果が無い／対象外の支払いでは0。
 // 【ソウル神速】は handUsageOptions と同じく対象外（コストが[ソウルコア]1個の形のため）
@@ -530,6 +555,11 @@ export function payingPreludeReturnedCores(view: GameView, paying: PayingState):
     return summonPreludeReturnedCores(view, view.you, cardId, paying.preludeTargets, payingSummonOrigin(paying))
 }
 
+// 召喚の追加コストの手札が「破棄」ではなく「ゲームから除外」か
+export function extraCostExcludes(card: CardData): boolean {
+    return card.effects.some((e) => e.kind === "summonExtraDiscard" && e.dest === "exclude")
+}
+
 // 召喚のために破棄する手札（kind:"summonExtraDiscard"（X13-12）と、手札の破棄で払うフラッシュ召喚（SD41-002））。
 // exceptIndex＝召喚するカード自身（手札から出すとき）。flashFree＝いまコストを払わないフラッシュ召喚で出そうとしているか
 export function summonExtraDiscardPlan(view: GameView, card: CardData, exceptIndex: number | null, flashFree: boolean): { count: number; eligible: number[] } | null {
@@ -550,6 +580,6 @@ export function summonExtraExcludePlan(view: GameView, card: CardData, reservedT
     const reserved = new Set(reservedTrashIndices ?? [])
     const trash = view.players[view.you].trashCards
     const eligible = trash.flatMap((id, i) =>
-        !reserved.has(i) && !isTrashCardProtected(id, view, view.you, view.you) && matchesPick(id, extra.pick, undefined, card.cardId, view, view.you) ? [i] : [])
+        !reserved.has(i) && !isTrashCardProtected(id, view, view.you, view.you, card.cardId) && matchesPick(id, extra.pick, undefined, card.cardId, view, view.you) ? [i] : [])
     return { count: extra.count, eligible }
 }

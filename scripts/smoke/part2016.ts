@@ -658,7 +658,7 @@ console.log("=== 15. summonFreeFromTrashIndex / takeFromTrash で相手の効果
     summonFreeFromTrashIndex(sOpp, "p2", "テスト", 0, { byEffectActorPid: "p1" })
     assert(sOpp.players.p2.trashCards.includes(BS46_028), "相手の効果による summonFreeFromTrashIndex では BS46-028 はトラッシュに残る")
     assert(!sOpp.players.p2.field.spirits.some((sp) => sp.cardId === BS46_028), "相手の効果による summonFreeFromTrashIndex では BS46-028 は召喚されない")
-    assert(takeFromTrash(sOpp, "p2", 0, { effectOf: "p1" }) === null, "takeFromTrash({ effectOf: 相手 }) は BS46-028 を取り出せない")
+    assert(takeFromTrash(sOpp, "p2", 0, { effectOf: "p1", sourceCardId: null }) === null, "takeFromTrash({ effectOf: 相手 }) は BS46-028 を取り出せない")
 
     // 自分の効果（byEffectActorPid なし）では p2 のトラッシュの BS46-028 を召喚できる
     const sOwn = game("bs46-028-trash-summon-own")

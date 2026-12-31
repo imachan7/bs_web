@@ -1,5 +1,5 @@
 // smoke パート371（プレイヤーに掛かる「このターンの間」の制約：timedEffect の内容 playerRule。移したカードデータを直接解決する）
-import { assert, createGame, getCard, resolveAction, playerHas } from "./helpers"
+import { assert, createGame, createInstance, getCard, handleAction, resolveAction, playerHas } from "./helpers"
 import type { EffectAction, PlayerId } from "../../server/src/type"
 import { ALL_CARDS } from "../../server/src/logic/GameState"
 import { checkEntryBaseline } from "./entryBaseline"
@@ -52,6 +52,7 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     deckMillBonus: "p1",
     deckMillToExclude: "p1",
     noSoulCoreToTrash: "p2",
+    trashCardsImmuneForPid: "p1",
 }
 
 function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {
@@ -81,6 +82,14 @@ console.log("=== 1. 移したカードデータ15か所が、正しい制約を�
         // ウルトラセブンは直前に破壊したスピリットのコストを読むので、単独では置かない（part1968）
         if (cardId === "BS11-060" || cardId === "BS26-045" || cardId === "BS17-083" || cardId === "BS18-078" || cardId === "BS18-X06" || cardId === "BSC25-X05" || cardId === "CB01-042") continue
         const s = createGame("p371", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "blue" })
+        // 「このバトルの間」はバトル外では置かれない
+        if (action.duration === "battle") {
+            s.phase = "attack"
+            s.turn = 3
+            const attacker = createInstance("BS01-002", s.turn, 1)
+            s.players.p1.field.spirits.push(attacker)
+            assert(handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "バトルを始める")
+        }
         resolveAction(s, "p1", null, action)
         // 「次の相手のターン」の制約は相手のターンになってから効く
         if (action.duration === "nextOpponentTurn") s.turnPlayer = "p2"

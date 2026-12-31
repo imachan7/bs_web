@@ -25,10 +25,11 @@ import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { canDiscardHand, timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
-import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive } from "./effectStop"
+import { braveHostAccepts, combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, type BraveHostEffect } from "./effectStop"
 import { bravesOf, cardHasColor, cardHasKourin, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
+import { countTrashCards } from "./cardPick"
 
 // ---- キーワード・系統の状態判定（盤面の付与効果を考慮する） ----
 
@@ -39,16 +40,12 @@ export function hostKindOf(board: Board, ownerPid: PlayerId, inst: CardInstance)
 }
 
 // ブレイヴ側の誘発エントリ（triggered・step）の hostKinds 判定（キーワード版と同じ意味。Q20486・#882）。
-// 判定はここ1か所に置き、誘発を集める所（triggers.ts の fireTrigger・fireCombinedAttackTrigger、
-// stepTriggers.ts の fireStepTriggers）から呼ぶ。src（エントリを持つ個体）からホストを引き、
-// ホストの種別が hostKinds に含まれるときだけ真。『このブレイヴの召喚時』のように src 自身が
-// 主体の誘発でもホストで判定する（直接合体した先の種別）。ホストが居ない（合体していない）ときは偽
-export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: CardInstance, hostKinds: readonly import("../../server/src/type").BraveHostKind[]): boolean {
+// src（エントリを持つ個体）からホストを引く。『このブレイヴの召喚時』のように src 自身が主体の誘発でも
+// ホストで判定し（直接合体した先の種別）、ホストが居ない（合体していない）ときは偽
+export function braveHostKindMatches(board: Board, ownerPid: PlayerId, src: CardInstance, effect: BraveHostEffect): boolean {
+    if (effect.hostKinds === undefined) return true
     const host = hostsOf(board.players[ownerPid], src)[0]
-    if (host === undefined) return false
-    const kind = hostKindOf(board, ownerPid, host)
-    // 【転神】中の創界神ネクサスは spirit と grandwalker の両方に当たる（Q1179・Q1205・Q20677）。ultimate には当たらない（Q1189）
-    return hostKinds.includes(kind) || (kind === "grandwalker" && host.tenshin !== undefined && hostKinds.includes("spirit"))
+    return host !== undefined && braveHostAccepts(board, ownerPid, host, src, effect)
 }
 
 // kind:"keyword" の condition 判定。selfHasSoulCore はホスト（inst）に置かれている間、
@@ -552,8 +549,9 @@ export function familiesSuppressed(board: Board, inst: CardInstance): boolean {
 function countFlashSummonCounter(
     board: Board,
     pid: PlayerId,
-    counter: NonNullable<Extract<EffectDef, { kind: "flashSummonFromHand" }>["condition"]>["count"] & {},
+    counter: NonNullable<Extract<EffectDef, { kind: "flashSummonFromHand"; condition?: object }>["condition"]>["count"] & {},
 ): number | null {
+    if ("ownTrashCards" in counter) return countTrashCards(board, pid, counter.ownTrashCards)
     switch (counter.side) {
         case "own":
         case "opponent":

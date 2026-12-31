@@ -6489,7 +6489,7 @@
           1,
           2
         ],
-        "ownMainStepOnly": true,
+        "phaseTurn": { "phase": "main", "turn": "own" },
         "pick": {
           "cardType": "spirit",
           "family": "成長期"
@@ -6574,7 +6574,7 @@
           1,
           2
         ],
-        "ownMainStepOnly": true,
+        "phaseTurn": { "phase": "main", "turn": "own" },
         "mode": "alsoColors",
         "color": [
           "red",

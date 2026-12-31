@@ -1,0 +1,113 @@
+[
+  {
+    "cardId": "BS51-059",
+    "name": "ヴィシュナーガ・カルキ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードを召喚するとき、相手の創界神ネクサスのコア3個をボイドに置くことで、このカードをコスト5にする。\nLv1･Lv2･Lv3【重装甲：赤/緑/黄】\nこのスピリットは、相手の赤/緑/黄のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv3『自分のアタックステップ』\n【重装甲】を持つ自分のスピリットすべては、そのスピリットの【重装甲】で指定された色の相手のスピリット/アルティメットからブロックされない。",
+    "effects": [
+      {
+        "id": "BS51-059-e1",
+        "kind": "summonPrelude",
+        "scope": "self",
+        "levels": null,
+        "fromHandOnly": true,
+        "onFreeSummon": "ask",
+        "action": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
+          "count": 3,
+          "share": "spread",
+          "to": "void",
+          "optional": true
+        },
+        "reduceBy": {
+          "kind": "setCost",
+          "cost": 5
+        }
+      },
+      {
+        "id": "BS51-059-e2",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "colors": [
+          "red",
+          "green",
+          "yellow"
+        ],
+        "levels": [
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "id": "BS51-059-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "keyword": "heavyArmor"
+        },
+        "constraint": {
+          "type": "unblockableBy",
+          "opponentOnly": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "sameHeavyArmorColorAs": true
+          }
+        }
+      }
+    ]
+  }
+]

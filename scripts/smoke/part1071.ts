@@ -45,12 +45,12 @@ console.log("=== 場を離れる ===")
     const { s, p, sp, ult } = board()
     ult.cores = 3
     p.reserve = 0
-    assert(leaveField(s, "p1", ult), "アルティメットが場から抜ける")
+    assert(leaveField(s, "p1", ult, () => {}), "アルティメットが場から抜ける")
     assert(p.field.ultimates.length === 0 && p.field.spirits.length === 1 && p.field.spirits[0] === sp, "ultimates だけが空になり spirits は変わらない")
     assert(p.reserve === 3, "乗っていたコアはリザーブへ")
-    assert(!leaveField(s, "p1", ult), "もう場にいない個体は何も動かさない")
+    assert(!leaveField(s, "p1", ult, () => {}), "もう場にいない個体は何も動かさない")
     assert(p.reserve === 3, "二重に加算されない")
-    assert(leaveField(s, "p1", sp) && p.field.spirits.length === 0, "スピリットも同じ入口で抜ける")
+    assert(leaveField(s, "p1", sp, () => {}) && p.field.spirits.length === 0, "スピリットも同じ入口で抜ける")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1071）")

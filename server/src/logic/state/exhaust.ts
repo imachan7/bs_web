@@ -2,7 +2,7 @@
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { trashCardEffectsDisabled, battlers, pierces } from "../../../../shared/rules"
+import { trashCardEffectsDisabled, battlers, pierces, type Pierce } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, CardType, GameState, PlayerId } from "../../type"
 import { currentLevel, getCard, log, opponentOf, requestTrashReturn } from "../GameState"
@@ -13,6 +13,7 @@ import { exhaustBoardResistance, exhaustCauseActor, exhaustDenial, type ExhaustC
 import { heavyExhaustConversionSource } from "../../../../shared/rules/exhaustGate"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireGrandwalkerRefreshed, isGrandwalkerInst, isNonTenshinGrandwalker } from "../grandwalker/refreshEvents"
 import { effectSources, instAllCosts, instColors, instFamilies, instHasColor, refreshBlocked, refreshBlockedByMark } from "../../../../shared/rules"
 
 // コアを置いた履歴を記録する（召喚時の維持コア配置は呼ばない Q11719）。
@@ -221,12 +222,19 @@ export function heavyExhaustSpirit(
     cause: ExhaustCause,
 ): void {
     if (isTrashWaiting(inst) || inst.heavyRested) return
+    // 【転神】していない創界神ネクサスはネクサスの疲労として扱い、スピリットの疲労の誘発を起こさない
+    const asNexus = isNonTenshinGrandwalker(state, ownerPid, inst)
     const wasRested = inst.isRested
-    if (!wasRested) exhaustSpirit(state, ownerPid, inst, cause)
+    if (!wasRested) (asNexus ? exhaustNexus : exhaustSpirit)(state, ownerPid, inst, cause)
     if (!inst.isRested) return
-    if (wasRested && exhaustBlocked(state, ownerPid, inst, cause)) return
+    const blocked = (): boolean =>
+        asNexus
+            ? (exhaustDenial(state, { ownerPid, target: inst, cause }) ?? exhaustBoardResistance(state, ownerPid, inst, cause)) !== null
+            : exhaustBlocked(state, ownerPid, inst, cause)
+    if (wasRested && blocked()) return
     inst.heavyRested = true
-    if (wasRested) notifySpiritExhausted(state, ownerPid, inst, cause)
+    if (wasRested) (asNexus ? fireExhaustedTriggers : notifySpiritExhausted)(state, ownerPid, inst, cause)
+    if (asNexus) return
     const { actorPid: causePid, sourceType: causeType } = exhaustCauseActor(cause)
     if (cause.kind === "effect" && causeType !== undefined && causePid !== ownerPid) returnTrashOnHeavyExhaust(state, causePid)
 }
@@ -257,10 +265,10 @@ export function refreshSpirit(
     ownerPid: PlayerId,
     inst: CardInstance,
     sourceType?: CardType,
-    deferSideEvents?: boolean,
+    opts: { deferSideEvents?: true; pierce?: Pierce } = {},
 ): boolean {
     // 回復を止めるもの全部（判定は shared/rules/cantRefresh.ts の refreshBlocked が1か所で見る）
-    if (refreshBlocked(state, ownerPid, inst, sourceType)) return false
+    if (refreshBlocked(state, ownerPid, inst, sourceType, opts.pierce)) return false
     if (!inst.isRested) return false
     // 重疲労は疲労状態へ1段戻るだけ（回復したことにはならないので誘発もしない）
     if (inst.heavyRested) {
@@ -269,8 +277,11 @@ export function refreshSpirit(
         return false
     }
     inst.isRested = false
-    fireTrigger(state, ownerPid, inst, "onRefreshed")
-    if (!deferSideEvents) fireRefreshedSideEvents(state, ownerPid, inst, sourceType)
+    if (!isNonTenshinGrandwalker(state, ownerPid, inst)) fireTrigger(state, ownerPid, inst, "onRefreshed")
+    if (opts.deferSideEvents !== true) {
+        if (isGrandwalkerInst(state, ownerPid, inst)) fireGrandwalkerRefreshed(state, ownerPid, inst)
+        fireRefreshedSideEvents(state, ownerPid, inst, sourceType)
+    }
     return true
 }
 
@@ -282,6 +293,8 @@ export function fireRefreshedSideEvents(
     inst: CardInstance,
     sourceType?: CardType,
 ): void {
+    // 【転神】していない創界神ネクサスは、スピリットの回復の出来事を起こさない（創界神ネクサスの回復は refreshSpirit が別に出す）
+    if (isNonTenshinGrandwalker(state, ownerPid, inst)) return
     // フィールドイベント「自分のスピリットが回復したとき」（ownSpiritExhaustedの対。BS13-024武神獣ディアル・ユキムラLv2）
     fireFieldEventTriggers(state, ownerPid, "ownSpiritRefreshed", { pid: ownerPid, inst })
     // 両陣営から見える版（anySpiritAttackedと同じ形。BS14-085賛美するパイプオルガンLv2：

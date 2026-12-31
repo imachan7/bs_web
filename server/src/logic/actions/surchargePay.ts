@@ -7,6 +7,8 @@ import { summonSurcharge } from "../../../../shared/cost"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { getCard, pushSameEffectContinuation } from "../GameState"
 import { millForSummonCost } from "../summonMillCost"
+import { settleSummonExtraCostAnswer } from "../summonCostRules"
+import { doPlayerSummonAction } from "../playerSummon"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { resolveAskedSummonConditionExhaustChoice } from "../summonGate"
 import { resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
@@ -36,10 +38,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
             : action.ultimateTollChoice
     if (action.lifeTollChoice === "asked" && ctx.chosenOption !== LIFE_TOLL_OPT_PAY) return
     const lifeTollChoice = action.lifeTollChoice === "asked" ? ("paid" as const) : action.lifeTollChoice
-    const extraExcludeTrashIndices =
-        action.askingExtraExclude === true && ctx.chosenCardIndex !== undefined
-            ? [...(action.extraExcludeTrashIndices ?? []), ctx.chosenCardIndex]
-            : action.extraExcludeTrashIndices
+    const costAnswer = settleSummonExtraCostAnswer(action, ctx.chosenCardIndex)
     const grandwalkerPaySourceId = action.grandwalkerPaySourceId === "asked" ? ctx.targetInstanceId : action.grandwalkerPaySourceId
     const opts = {
         surchargeBatch: true as const,
@@ -47,7 +46,8 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(conditionExhaustChoice !== undefined ? { conditionExhaustChoice } : {}),
         ...(ultimateTollChoice !== undefined ? { ultimateTollChoice } : {}),
         ...(lifeTollChoice !== undefined ? { lifeTollChoice } : {}),
-        ...(extraExcludeTrashIndices !== undefined ? { extraExcludeTrashIndices } : {}),
+        ...(costAnswer.extraExcludeTrashIndices !== undefined ? { extraExcludeTrashIndices: costAnswer.extraExcludeTrashIndices } : {}),
+        ...(costAnswer.handCostIndices !== undefined ? { handCostIndices: costAnswer.handCostIndices } : {}),
         ...(grandwalkerPaySourceId !== undefined ? { grandwalkerPaySourceId } : {}),
         ...(action.paidAsIf !== undefined ? { paidAsIf: action.paidAsIf } : {}),
         ...(action.reserveOnly ? { reserveOnly: true as const } : {}),
@@ -75,6 +75,9 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
         ...(action.byEffectActorPid !== undefined ? { byEffectActorPid: action.byEffectActorPid } : {}),
         ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
+        ...(action.presentedSummonGrants !== undefined && action.presentedSummonGrants.length > 0 ? { presentedSummonGrants: action.presentedSummonGrants } : {}),
+        ...(action.freePreludeDone ? { freePreludeDone: true as const } : {}),
+        ...(action.preludeTargets !== undefined ? { preludeTargets: action.preludeTargets } : {}),
     }
     if (action.zone === "hand" || action.zone === "tegamoto" || action.zone === "tegamotoFaceDown") {
         const summonFromZone = action.zone === "hand" ? summonFreeFromHandIndex : action.zone === "tegamotoFaceDown" ? summonFreeFromTegamotoFaceDownIndex : summonFreeFromTegamotoIndex
@@ -108,14 +111,20 @@ const trashSummonPaidInternalHandler: ActionHandler<"trashSummonPaidInternal"> =
         applySpiritMillFreeSummon(
             ctx.state,
             info,
-            action.braveChoice === "asked" ? undefined : true,
+            action.braveChoice === "asked" || action.askingExtraExclude || action.askingHandCost ? undefined : true,
             action.placeCores,
             action.placeSoulCore,
             braveChoice,
+            settleSummonExtraCostAnswer(action, ctx.chosenCardIndex),
         )
     } else {
         applyFushiSummon(ctx.state, { ...info, ...(action.freeNexusInstanceId !== undefined ? { freeNexusInstanceId: action.freeNexusInstanceId } : {}) }, action.via === "fushiFree" ? true : undefined, true, action.placeCores, action.placeSoulCore)
     }
+}
+
+const summonTrashHandCostInternalHandler: ActionHandler<"summonTrashHandCostInternal"> = (ctx, action) => {
+    const { handCostIndices } = settleSummonExtraCostAnswer(action, ctx.chosenCardIndex)
+    doPlayerSummonAction(ctx.state, ctx.owner, { ...action.summon, ...(handCostIndices !== undefined ? { handCostIndices } : {}) })
 }
 
 const summonMillChooseInternalHandler: ActionHandler<"summonMillChooseInternal"> = (ctx, action) => {
@@ -136,6 +145,7 @@ const summonMillChooseInternalHandler: ActionHandler<"summonMillChooseInternal">
 const handlers = {
     summonFreeIndexInternal: summonFreeIndexInternalHandler,
     trashSummonPaidInternal: trashSummonPaidInternalHandler,
+    summonTrashHandCostInternal: summonTrashHandCostInternalHandler,
     summonMillChooseInternal: summonMillChooseInternalHandler,
 } satisfies Partial<ActionRegistry>
 

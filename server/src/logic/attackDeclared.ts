@@ -5,6 +5,7 @@ import { payCoresToTrash } from "./soulCore"
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import type { CardInstance, EventBurstCheck, GameState, PlayerId, TriggerRecollect } from "../type"
 import { findCombatant } from "../../../shared/rules/tenshin"
+import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTriggers, resolveInOrder, suspend } from "./GameState"
 import { eventBurstsFrame, fireEventBursts, fireFieldEventTriggers, fireTrigger, instColors } from "./EffectModules"
 import { consumeNextAttackTimedEffects } from "./state/continuous"
@@ -13,6 +14,7 @@ import { instKind, attackEffectsTollActive, instAllCosts } from "../../../shared
 import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { offerImmediateBurst } from "./keywords/burstImmediate"
+import { offerTrashBurstOnOpponentAttack } from "./keywords/burstTrashOnAttack"
 import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems } from "./handFreeSummon"
 import { handSwapOnEventItems } from "./keywords/kansou"
 import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
@@ -30,13 +32,15 @@ export function collectAttackTriggers(
     directed: boolean,
     checks?: EventBurstCheck[],
     exhausted = true,
-    coInst?: CardInstance,
-    coExhausted = false,
+    coInsts: readonly CardInstance[] = [],
+    coExhaustedIds?: readonly string[],
 ): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     const attackers: { inst: CardInstance; exhausted: boolean }[] = []
     if (inst !== undefined) attackers.push({ inst, exhausted })
-    if (coInst !== undefined) attackers.push({ inst: coInst, exhausted: coExhausted })
+    for (const co of coInsts) {
+        attackers.push({ inst: co, exhausted: coExhaustedIds !== undefined ? coExhaustedIds.includes(co.instanceId) : co.isRested })
+    }
     if (attackers.length === 0) return items
 
     // 2体同時アタック（BS49-X08）：2枚の『このスピリットのアタック時』等を1つの列に並べて
@@ -45,10 +49,30 @@ export function collectAttackTriggers(
         const cur = a.inst
         // 手札の「アタックしたそのスピリットに《煌臨》で重ねられる」（BS43-033-2）も同じ列に並ぶ
         items.push(...ownSpiritAttackedHandKourinItems(state, pid, cur))
-        items.push(...ownSpiritAttackedHandFreeSummonItems(state, pid, cur))
+        const handFreeSummons = ownSpiritAttackedHandFreeSummonItems(state, pid, cur)
+        items.push(...handFreeSummons)
         items.push(...handSwapOnEventItems(state, pid, cur, "ownSpiritAttackOrBlock"))
         collectTrashReturnOnEvent(state, { event: "ownSpiritAttack", pid, subject: cur }, items)
-        fireTrigger(state, pid, cur, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, items)
+        const hasReturnAttackerSummon = handFreeSummons.some(
+            (x) => x.frame.kind === "action" && x.frame.action.type === "resolveHandFreeSummon" && x.frame.action.returnAttackerAsCost === true,
+        )
+        const onAttackItems: CollectedTrigger[] = []
+        fireTrigger(state, pid, cur, "onAttack", undefined, undefined, undefined, undefined, undefined, undefined, onAttackItems)
+        if (hasReturnAttackerSummon) {
+            // アタックしたスピリットを手札に戻して召喚する効果を先に解決したら、手札に戻ったスピリットの『アタック時』は発揮しない（Q13721・Q13734）
+            for (const item of onAttackItems) {
+                const origRun = item.run
+                item.run = () => {
+                    const activeInst = findBattler(state.players[pid], cur.instanceId)
+                    if (activeInst === undefined || isReturnWaiting(activeInst)) return
+                    origRun()
+                }
+                if (item.frame.kind === "action") {
+                    item.frame = { ...item.frame, requiresActiveOnFieldOf: cur.instanceId }
+                }
+            }
+        }
+        items.push(...onAttackItems)
         if (!directed) fireTrigger(state, pid, cur, "onBattleStart", "attacker", undefined, undefined, undefined, undefined, undefined, items)
         const colors = instColors(cur)
         // 自分のアルティメットがバトルしたとき（BS24-053）。『バトル時』と同じ地点・同じ条件で発火する
@@ -100,11 +124,11 @@ export function collectAttackTriggers(
 }
 
 // 相手アタック誘発召喚（opponentBattlerAttacked）の候補を宣言時点で確定する（【粉砕】前。Q8053・S10）
-export function recordOpponentAttackSummonCandidates(state: GameState, pid: PlayerId, inst: CardInstance, coInst?: CardInstance): void {
-    if (state.battle) state.battle.opponentAttackSummonCandidates = opponentBattlerAttackedCandidates(state, pid, inst, coInst)
+export function recordOpponentAttackSummonCandidates(state: GameState, pid: PlayerId, inst: CardInstance, coInsts: readonly CardInstance[] = []): void {
+    if (state.battle) state.battle.opponentAttackSummonCandidates = opponentBattlerAttackedCandidates(state, pid, inst, coInsts)
 }
 
-export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: CardInstance, directed: boolean, exhausted = true, coExhausted = false): void {
+export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: CardInstance, directed: boolean, exhausted = true, coExhaustedIds?: string[]): void {
     // BS20-072 Lv2（attackEffectsToll）：アタッカーの『アタック時』より先に支払いを聞く（2026-11-05 ユーザー確認）。
     // 応答したらこの関数をやり直すので、聞いたかどうかを BattleState に印して二度聞きを防ぐ
     const battle = state.battle
@@ -135,27 +159,55 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
     // アタック宣言の時点で付与される予約（BS27-059-3）はアタック時効果より前に反映する（2026-12-04 ユーザー確認）
     delete inst.burstsDiscardedBySelf
     consumeNextAttackTimedEffects(state, pid, inst)
-    const coInst = battle?.coAttackerInstanceId ? findCombatant(state.players[pid], battle.coAttackerInstanceId) : undefined
-    if (coInst) {
+    const coInsts = (battle?.coAttackerInstanceIds ?? [])
+        .map((id) => findCombatant(state.players[pid], id))
+        .filter((s): s is CardInstance => s !== undefined)
+    for (const coInst of coInsts) {
         delete coInst.burstsDiscardedBySelf
         consumeNextAttackTimedEffects(state, pid, coInst)
     }
-    offerImmediateBurst(state, pid, inst, coInst)
+    offerImmediateBurst(state, pid, inst, coInsts)
     if (state.winner) return
     if (state.pendingChoice) {
         pushResumeFrames(state, [{ kind: "attackDeclared", attackerPid: pid, attackerInstanceId: inst.instanceId, directed, exhausted }])
         return
     }
-    continueAttackDeclared(state, pid, inst, directed, exhausted, coExhausted)
+    continueAttackDeclared(state, pid, inst, directed, exhausted, coExhaustedIds)
 }
 
 // 「ただちに」発動するバーストの後、アタック時効果の列を集める前に
-// セット中カード自身の召喚宣言（burstSetSummonOnAttack）を聞く（Q17015）。
+// トラッシュからの相手アタック時バースト宣言（allowFromTrashOnOpponentAttack・Q7949）と
+// セット中カード自身の召喚宣言（burstSetSummonOnAttack・Q17015）を聞く。
 // immediateOn の続き（attackDeclared フレーム）からもここへ来る
-export function continueAttackDeclared(state: GameState, pid: PlayerId, inst: CardInstance, directed: boolean, exhausted: boolean, coExhausted?: boolean): void {
+export function continueAttackDeclared(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    directed: boolean,
+    exhausted: boolean,
+    coExhaustedIds?: string[],
+    trashBurstRemaining?: string[],
+): void {
     if (state.winner) return
-    const coInst = state.battle?.coAttackerInstanceId ? findCombatant(state.players[pid], state.battle.coAttackerInstanceId) : undefined
-    const offer = offerBurstSetSummon(state, pid, inst, coInst)
+    const coInsts = (state.battle?.coAttackerInstanceIds ?? [])
+        .map((id) => findCombatant(state.players[pid], id))
+        .filter((s): s is CardInstance => s !== undefined)
+    if (trashBurstRemaining === undefined || trashBurstRemaining.length > 0) {
+        const trashRes = offerTrashBurstOnOpponentAttack(state, pid, inst, coInsts, trashBurstRemaining)
+        if (state.winner) return
+        if (trashRes !== null) {
+            pushResumeFrames(state, [{
+                kind: "attackDeclared",
+                attackerPid: pid,
+                attackerInstanceId: inst.instanceId,
+                directed,
+                exhausted,
+                trashBurstRemaining: trashRes.remaining,
+            }])
+            return
+        }
+    }
+    const offer = offerBurstSetSummon(state, pid, inst, coInsts)
     if (offer.kind === "asked") {
         pushResumeFrames(state, [{
             kind: "attackDeclared",
@@ -163,6 +215,7 @@ export function continueAttackDeclared(state: GameState, pid: PlayerId, inst: Ca
             attackerInstanceId: inst.instanceId,
             directed,
             exhausted,
+            trashBurstRemaining: [],
             burstSetSummon: { cardId: offer.cardId, effectId: offer.effectId, declared: false },
         }])
         return
@@ -174,7 +227,7 @@ export function continueAttackDeclared(state: GameState, pid: PlayerId, inst: Ca
         directed,
         exhausted,
         offer.kind === "declared" ? { cardId: offer.cardId, effectId: offer.effectId } : undefined,
-        coExhausted,
+        coExhaustedIds,
     )
 }
 
@@ -186,16 +239,17 @@ export function resolveAttackTriggers(
     directed: boolean,
     exhausted: boolean,
     declaredBurstSetSummon?: { cardId: string; effectId: string },
-    coExhausted?: boolean,
+    coExhaustedIds?: string[],
 ): void {
     if (!state.battle) return
     const inst = findCombatant(state.players[pid], attackerInstanceId)
-    const coId = state.battle.coAttackerInstanceId
-    const coInst = coId !== undefined ? findCombatant(state.players[pid], coId) : undefined
-    if (!inst && !coInst) return
-    const coExh = coExhausted ?? (coInst !== undefined && coInst.isRested)
+    const coInsts = (state.battle.coAttackerInstanceIds ?? [])
+        .map((id) => findCombatant(state.players[pid], id))
+        .filter((s): s is CardInstance => s !== undefined)
+    if (!inst && coInsts.length === 0) return
+    const coExhIds = coExhaustedIds ?? coInsts.filter((c) => c.isRested).map((c) => c.instanceId)
     const checks: EventBurstCheck[] = []
-    const items = collectAttackTriggers(state, pid, inst, directed, checks, exhausted, coInst, coExh)
+    const items = collectAttackTriggers(state, pid, inst, directed, checks, exhausted, coInsts, coExhIds)
     // 宣言済みのセット中カード召喚は列の1項目として並ぶ（順番はターンプレイヤー。Q17015）。
     // 集め直し（collectAttackTriggers）には入れないので、解決中にセットした同名は出ない（Q17016）
     if (declaredBurstSetSummon !== undefined) {
@@ -206,14 +260,15 @@ export function resolveAttackTriggers(
     items.push(...opponentBattlerAttackedItems(state, state.battle.opponentAttackSummonCandidates ?? []))
     // 1つ解決するたびに集め直す（#1090）。すでに出た効果は firedKeys で二度出さず、
     // 宣言時点でフィールドに無かったカードの効果は足さない
+    const coNotExhaustedIds = coInsts.filter((c) => !coExhIds.includes(c.instanceId)).map((c) => c.instanceId)
     const recollect: TriggerRecollect = {
         kind: "attack",
         attackerPid: pid,
         attackerInstanceId: inst?.instanceId ?? attackerInstanceId,
-        ...(coInst !== undefined ? { coAttackerInstanceId: coInst.instanceId } : {}),
+        ...(coInsts.length > 0 ? { coAttackerInstanceIds: coInsts.map((c) => c.instanceId) } : {}),
         directed,
         ...(!exhausted ? { attackerNotExhausted: true as const } : {}),
-        ...(!coExh ? { coAttackerNotExhausted: true as const } : {}),
+        ...(coNotExhaustedIds.length > 0 ? { coAttackerNotExhaustedIds: coNotExhaustedIds } : {}),
         firedKeys: items.flatMap((i) => (i.firedKey !== undefined ? [i.firedKey] : [])),
         presentAtDeclare: presentAtDeclare(state),
     }

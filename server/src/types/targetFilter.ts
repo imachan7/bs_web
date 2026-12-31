@@ -40,12 +40,14 @@ export interface TargetFilter {
     minLevel?: number // currentLevel がこれ以上（levelの完全一致とは別軸。BS13-023マウンテン・セイカイLv1-3：「Lv2以上の自分のスピリットすべて」）
     keyword?: Keyword | Keyword[] // 配列はOR。 指定キーワード持ち（一時付与・継続付与も考慮）
     keywordNameContains?: string // 効果名（キーワード名）にこの文字列を含む効果を持つ（BS38 F10：Q6154・Q6171・Q6173。《神速封印》等の派生名も含め、通常《封印》とは区別する）
+    keywordNameExcludes?: string // 効果名（キーワード名）にこの文字列を含む効果を持たない（keywordNameContains の否定。CB09【クロックアップ】Q1199）
     vanilla?: boolean // true＝効果の記述を持たない／false＝持つ
     minSymbols?: number // シンボル数がこれ以上
     symbolCount?: number // シンボル数が**これと完全一致**（minSymbols＝以上とは別軸。「シンボル1つを持つ相手のスピリット」「シンボル2つを持つ相手の合体スピリット」。instanceSymbolCountで判定＝合体しているブレイヴのシンボルも数える。BS12初出）
     excludeSelf?: boolean // 発生源自身を対象から外す
     kinds?: ("spirit" | "ultimate")[] // 対象にする場の個体の種別。省略時は ["spirit"]（「スピリット」と書いた効果はアルティメットに当たらない。ULTIMATE_PLAN B1）。印刷が「スピリット/アルティメット」「アルティメット」のときだけ書く
     hasSoulCore?: boolean // [ソウルコア]が置かれている(true)/置かれていない(false)（部品 B。対象選択・fieldEvent の主語・数の条件は同じ filter を通るので1か所で効く）
+    receivingKeywordImmunity?: Keyword[] // 指定キーワード（【ソロパート】/【デュエットパート】等）の immunityGrant が今この個体に掛かっているものだけ（B35-5・BSC35-035）。判定は与え側の掛かり具合で見る（shared/rules/immunity.ts の receivingKeywordImmunity。個体に印は書かないので、与え側の[ソウルコア]が無くなれば外れる）。配列＝いずれかでOR
     kourin?: boolean // 【煌臨中】(true)/【煌臨中】ではない(false)（F2。判定は shared/rules/kourin.ts の instIsKourin。裏向き underCards は数えない Q1041・Q1042）
     onKourinFiredThisTurn?: boolean // このターン『このスピリットの煌臨時』効果を発揮した(true)/発揮していない(false)個体（CardInstance.onKourinFiredTurn === board.turn。LM17-02 等）
     shinkaiho?: boolean // 真界放状態/真界放していない（26系《真界放》。true=《真界放》のLv（常にLv2）に現在いる個体、false=いない個体。《真界放》マーカー自体が無いカードは常にfalse側。instInShinkaihoStateで判定。コアの内訳は問わない 2026-10-07 ユーザー裁定）
@@ -96,13 +98,14 @@ export interface TargetFilter {
     notMaxLevel?: true // 現在のLvがそのカードの最高Lv未満（「最高Lvではない」。BSC24-052-1）
     isMaxLevel?: true // 現在のLvがそのカードの最高Lv以上（「最高Lvの〜」。BSC25-032 双頭魔神。Q20944）
     maxCostLastMagic?: true // 直前に使ったマジック（GameState.lastMagicUsed）の**印刷コスト（軽減前）**以下。記録が無ければ対象なし（P033・P076。2026-10-31 ユーザー確認）
-    maxCostAsSelf?: true // self と同じかそれ以下のコスト（sameCostAsSelfの以下版）。normalizeFilter が cost 軸（max）へ解決する。self がいなければ対象なし（BS10-X06天蠍神騎スコル・スピア＝「このスピリットのコスト以下の相手」）
+    maxCostAsSelf?: true | { plus: number } // self と同じかそれ以下のコスト（sameCostAsSelfの以下版）。{plus} は self のコスト＋plus 以下（BS51-10thX03「このスピリットのコスト以下…この効果の上限を+10」）。normalizeFilter が cost 軸（max）へ解決する。self がいなければ対象なし（BS10-X06天蠍神騎スコル・スピア＝「このスピリットのコスト以下の相手」）
     maxCostAsSelfIgnoringBraves?: true // ブレイヴのコストを無視して self のコスト以下（normalizeFilter が costIgnoringBraves: { max } へ解決。self 側は合体ブレイヴ込みの今のコスト＝CB02-052-2）
     lowerBpThanSelf?: true // self の実効BPより低い（同じBPは含まない。BS26-008 皇帝龍カイゼルドラゴン【合体時】Lv2：「このスピリットよりBPの低い」）。matchesTarget が selfInstanceId の個体の実効BPと比べる（self が場に無ければ対象なし）
     battleOpponentMatches?: TargetFilter // いまのバトルでこの個体の相手側（アタッカーならブロッカー、ブロッカーならアタッカー）が絞り込みに合う（BS26-019 プロキワン：「アルティメットとバトルしている自分のスピリット」）。相手側の判定は matchesTarget の再帰で行う
     notHasTrigger?: TriggerEvent // hasTrigger の否定。指定トリガーの誘発効果を現在のレベルで持たないもの（BS26-X08 宝瓶星鎧ブレイヴアクエリアス：『このブレイヴの召喚時』効果を持たないブレイヴ）
     lowerCostThanSelf?: true // self のコストより低い（同じコストは含まない。maxCostAsSelf の未満版）。normalizeFilter が cost 軸（max）へ解決する。self がいなければ対象なし（BS20-061近衛機メッセンジャー【合体時】＝「このスピリットよりコストの低い自分のスピリット」。self が合体スピリットなら instAllCosts でブレイヴ込みのコストになる）
     sameIceWallColorAs?: true // self（＝この効果を解決するときの基準インスタンス。fieldEvent ではイベント対象＝アタックしたスピリット等）が持つ【氷壁】の色（iceWallColorsOfで判定。複数色ならOR）のいずれかを持つもの。normalizeFilter が colorAny 軸へ解決する。self がいない／【氷壁】の色を持たなければ対象なし（BS16-036氷聖女ジャンヌダルク【合体時】：「そのスピリットが持つ【氷壁】と同じ色の相手のスピリット」）
+    sameHeavyArmorColorAs?: true // self が持つ【重装甲】の色（heavyArmorColorsOfで判定。付与・合体ブレイヴ含む。複数色ならOR）のいずれかを持つもの。normalizeFilter・resolveSelfRelative が colorAny 軸へ解決する
     sameColorAsSelf?: true // self の今の色（合体しているブレイヴの色も含む）のどれかを持つもの。normalizeFilter が colorAny 軸へ解決する。self がいなければ対象なし
     maxLv1BpOfSelf?: true // self（sameCostAsSelfと同じ意味＝fieldEventではイベント対象。召喚されたスピリット等）の**カードのLv1BP**（実効BPでなく印刷値。levels配列のlevel:1のbp）以下。normalizeFilter が maxBp 軸へ解決する。self がいなければ対象なし（BS10-080炎の結晶石Lv2＝「そのスピリットのLv1BP以下の相手のスピリット」）
     sameCostAsLast?: true // 直前に動いたカード（logic/record.ts）の先頭と同じコスト。記録が空なら対象なし
@@ -137,6 +140,7 @@ export interface TargetFilter {
     combinedWithSagaBrave?: true // 神話ブレイヴ（braveKind: "saga"）と合体している個体だけ（系統「神話」では決めない。Q29236）
     symbolless?: true // 現在シンボル数が0の個体だけ（ブレイヴ自身のシンボル0判定等。BS36 F1）
     braveInSpiritState?: true // **スピリット状態のブレイヴ**だけ（＝カード種別がブレイヴで、合体せず field.spirits にいる個体）。
+    sagaOnly?: true // 神話ブレイヴだけ（braveKind＝isSagaBrave で判定。系統「神話」では決めない。Q29236）。braveInSpiritState と組んで「スピリット状態の神話ブレイヴ」
     // BS10-083 魔星輝く古戦場Lv2／BS10-086 巨星望む大樹／BS10-X06 天蠍神騎スコル・スピア
     hasBurst?: boolean // カードの effects に kind:"burst" を持つものだけ（docs/design/BURST.md）。false指定時は**持たない**ものだけ（BS15-034ミブロック・ジーナス：「バースト効果を持たない相手のスピリット」）
     hasAccel?: true // アクセルを持つものだけ（effects に kind:"handActivated" で cost に pay を持つ節がある。判定は shared/rules/targetFilter.ts の cardHasAccel。false形は無い。#1514）
@@ -147,6 +151,7 @@ export interface TargetFilter {
     maxBpPerOwn?: { per: TargetFilter; amount: number } // maxBp と併用。per に合う自分のスピリット（発生源自身も含む）1体につき maxBp に amount を足す（normalizeFilter が解決。26RBS02-X12「ブロック時効果を持つ自分のスピリット1体につき、指定するBPを+1000する」）
     maxBpPer?: { counter: EffectCounter; amount: number } // maxBp と併用。counter の数×amount を maxBp に足す（normalizeFilter が解決。26RBS03-X01「この継召で除外した〜EXシンボル1つにつき、指定するBPを+2000する」）
     maxCostPer?: { counter: EffectCounter; amount: number } // cost.max と併用。counter の数×amount を cost.max に足す（normalizeFilter が解決。26RSD06-013「破壊したネクサスのコスト1につき、指定するコストを+1する」＝lastNexusCost）
+    maxCoresPer?: { counter: EffectCounter; amount: number } // maxCores と併用。counter の数×amount を maxCores に足す（normalizeFilter が解決。F0911-12・CB09-042-2「自分のフィールドにあるカード名：『セルメダル』の枚数以下のコアの相手のスピリット1体を破壊する」）
     maxCostPerOwn?: { per: TargetFilter; amount: number; includeNexus?: true } // cost.max と併用。per に合う自分のスピリット（includeNexus 指定時はネクサスも。per.kinds に "ultimate" を書けばアルティメットも。発生源自身も含む）1つにつき cost.max に amount を足す（26RCB01-071「自分のスピリット/ネクサス1つにつき、指定するコストを+1する」）
     sameCostAsLastTarget?: true // 直前に指定した自分のスピリット（lastTargetsOf の先頭）と同じ印刷コスト。normalizeFilter が cost 軸へ解決する（P058）
     sameNameAsLastTarget?: true // 直前の対象（lastTargetsOf の先頭）と同じカード名。normalizeFilter が nameIs 軸へ解決する（BS31-103-1。「として扱う」名も一致）

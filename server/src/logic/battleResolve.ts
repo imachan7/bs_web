@@ -85,18 +85,19 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false, resu
         return
     }
 
-    // 2体同時アタックで両方ともブロックされなかったとき：どちらのシンボルからライフを減らすかを
-    // ターンプレイヤーが選び、2体ぶん続けて減らす（Q23001）。「ライフ減少後」のバーストは2体目のあとに1回だけ（Q23006）
-    if (attackers.length === 2 && !unblockedFired && state.battle.coAttackLifeQueue === undefined) {
+    // 同時アタックで2体以上ともブロックされなかったとき：どのシンボルからライフを減らすかを
+    // ターンプレイヤーが選び、続けて減らす（Q23001）。「ライフ減少後」のバーストは全員のあとに1回だけ（Q23006）
+    if (attackers.length >= 2 && !unblockedFired && state.battle.coAttackLifeQueue === undefined) {
         state.battle.coAttackDeferredLifeBursts = []
         if (state.interactiveTargets) {
+            const ids = attackers.map((a) => a.instanceId)
             requestChoice(
                 state,
                 attackerPid,
                 "先に相手のライフを減らすスピリットを選んでください",
-                [attackers[0]!.instanceId, attackers[1]!.instanceId],
+                ids,
                 false,
-                { type: "chooseCoAttackLifeOrderInternal", attackerPid, ids: [attackers[0]!.instanceId, attackers[1]!.instanceId] },
+                { type: "chooseCoAttackLifeOrderInternal", attackerPid, ids },
                 attackers[0]!,
                 "target",
                 undefined,
@@ -104,7 +105,7 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false, resu
             )
             return
         }
-        state.battle.coAttackLifeQueue = [attackers[1]!.instanceId]
+        state.battle.coAttackLifeQueue = attackers.slice(1).map((a) => a.instanceId)
         resolveLifeDamageFor(state, attackerPid, attackers[0]!, false, false)
         return
     }
@@ -115,25 +116,29 @@ export function resolveLifeDamage(state: GameState, unblockedFired = false, resu
     resolveLifeDamageFor(state, attackerPid, attacker, unblockedFired, false)
 }
 
-// 2体ともブロックされなかった同時アタックで、先にライフを減らすスピリットを選んだあとの再開（BS49-X08・Q23001）
+// 同時アタックでブロックされなかった複数体のうち、先にライフを減らすスピリットを選んだあとの再開（BS49-X08・BS50-X03・Q23001）
 export const chooseCoAttackLifeOrderInternalHandler: ActionHandler<"chooseCoAttackLifeOrderInternal"> = (ctx, action) => {
     const { state, targetInstanceId } = ctx
     if (!state.battle) return
-    const firstId = targetInstanceId === action.ids[1] ? action.ids[1] : action.ids[0]
-    const secondId = firstId === action.ids[0] ? action.ids[1] : action.ids[0]
-    state.battle.coAttackLifeQueue = [secondId]
+    const firstId = targetInstanceId !== undefined && action.ids.includes(targetInstanceId) ? targetInstanceId : action.ids[0]!
+    const restIds = action.ids.filter((id) => id !== firstId)
+    const coOnly = action.coAttackerLifeOnly === true
+    state.battle.coAttackLifeQueue = restIds
     const first = findCombatant(state.players[action.attackerPid], firstId)
     if (first) {
-        resolveLifeDamageFor(state, action.attackerPid, first, false, false)
+        resolveLifeDamageFor(state, action.attackerPid, first, false, coOnly)
         return
     }
-    const second = findCombatant(state.players[action.attackerPid], secondId)
-    state.battle.coAttackLifeQueue = []
-    if (second) {
-        resolveLifeDamageFor(state, action.attackerPid, second, false, false)
+    const aliveRest = restIds
+        .map((id) => findCombatant(state.players[action.attackerPid], id))
+        .filter((s): s is CardInstance => s !== undefined)
+    state.battle.coAttackLifeQueue = aliveRest.slice(1).map((s) => s.instanceId)
+    if (aliveRest[0]) {
+        resolveLifeDamageFor(state, action.attackerPid, aliveRest[0], false, coOnly)
         return
     }
-    clearBattle(state)
+    if (coOnly) compareBattle(state)
+    else clearBattle(state)
 }
 
 function resolveLifeDamageFor(
@@ -149,7 +154,19 @@ function resolveLifeDamageFor(
     const coFlag = coAttackerLifeOnly ? { coAttackerLifeOnly: true as const } : {}
 
     if (!unblockedFired) {
-        fireTrigger(state, attackerPid, attacker, "onUnblocked", "attacker")
+        // 「ブロックされなかったとき」（本人）と場の ownSpiritUnblocked（BSC34-X06-3）を1つの列にして解決する。
+        // 解決の形はブロック宣言の列（blockDeclared.ts）と同じ。選択待ちの再開は下の step -1 が受け持つので二重には起きない
+        const items: CollectedTrigger[] = []
+        fireTrigger(state, attackerPid, attacker, "onUnblocked", "attacker", undefined, undefined, undefined, undefined, undefined, items)
+        fireFieldEventTriggers(state, attackerPid, "ownSpiritUnblocked", { pid: attackerPid, inst: attacker }, instColors(attacker), undefined, undefined, undefined, undefined, undefined, undefined, undefined, items)
+        if (items.length > 0) {
+            resolveInOrder(state, items, {
+                skip: (i) => i.skip?.() === true,
+                resolve: (i) => i.run(),
+                frame: (i) => i.frame,
+                askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+            })
+        }
         if (state.winner) return
         if (state.pendingChoice) {
             // step -1：onUnblocked の選択待ちのあと、ライフ減少の判定から続ける
@@ -345,7 +362,7 @@ function finishNormalLifeDamage(
     const actualVictimPid = victimPid ?? defenderPid
     const redirected = actualVictimPid !== defenderPid
     const victim = state.players[actualVictimPid]
-    const { taken: dealt, soulTaken } = takeLifeCores(state, actualVictimPid, want, dest, { soulFromLife })
+    const { taken: dealt, soulTaken, soulToReserve } = takeLifeCores(state, actualVictimPid, want, dest, { soulFromLife })
     recordLifeLoss(state, actualVictimPid, dealt, attacker, redirected ? "effect" : "attack", redirected ? defenderPid : attackerPid)
     if (dest === "redirectedVoid") {
         if (soulTaken) victim.reserve += 1
@@ -381,7 +398,7 @@ function finishNormalLifeDamage(
                 : `${victim.name}はライフで受けた。ライフ-${dealt}（残り${victim.life}）`,
         )
     }
-    afterLifeDamage(state, attackerPid, attacker, dealt, redirected ? actualVictimPid : undefined, coAttackerLifeOnly)
+    afterLifeDamage(state, attackerPid, attacker, dealt, redirected ? actualVictimPid : undefined, coAttackerLifeOnly, soulToReserve)
 }
 
 // アタックによるライフ減少の[ソウルコア]選択からの再開専用（Q990・Q22728）
@@ -434,6 +451,7 @@ function afterLifeDamage(
     dealt: number,
     victimPid?: PlayerId,
     coAttackerLifeOnly = false,
+    soulCoreToReserve = false,
 ): void {
     const { defenderPid } = battleSides(state)
     const loserPid = victimPid ?? defenderPid
@@ -458,6 +476,7 @@ function afterLifeDamage(
         lifeTriggers,
         ...(loserPid !== defenderPid ? { loserPid } : {}),
         ...(coAttackerLifeOnly ? { coAttackerLifeOnly: true as const } : {}),
+        ...(soulCoreToReserve ? { soulCoreToReserve: true as const } : {}),
     })
 }
 
@@ -487,21 +506,33 @@ function driveLifeDamageResolution(state: GameState, frame: LifeDamageResolveFra
         // - 2体ともブロックされなかったとき：残りの1体がキューにあれば先にそのライフ減少へ進み、
         //   両方終わった後に保留していた「ライフ減少後」バーストを1回だけ聞く（Q23001・Q23006）
         if (step === 5) {
-            if (frame.coAttackerLifeOnly) {
-                applyDeclaredBursts(state, true)
-                if (state.pendingChoice) {
-                    pushResumeFrames(state, [{ ...frame, step }])
-                    return
-                }
-                if (!state.winner && state.battle) compareBattle(state)
-                return
-            }
+            const coOnly = frame.coAttackerLifeOnly === true
             if ((state.battle?.coAttackLifeQueue?.length ?? 0) > 0) {
-                const nextId = state.battle!.coAttackLifeQueue!.shift()!
+                const remainingIds = state.battle!.coAttackLifeQueue!
+                state.battle!.coAttackLifeQueue = []
                 if (!state.winner) {
-                    const nextAttacker = findCombatant(state.players[frame.attackerPid], nextId)
-                    if (nextAttacker) {
-                        resolveLifeDamageFor(state, frame.attackerPid, nextAttacker, false, false)
+                    const alive = remainingIds
+                        .map((id) => findCombatant(state.players[frame.attackerPid], id))
+                        .filter((s): s is CardInstance => s !== undefined)
+                    if (alive.length >= 2 && state.interactiveTargets) {
+                        const ids = alive.map((a) => a.instanceId)
+                        requestChoice(
+                            state,
+                            frame.attackerPid,
+                            "次に相手のライフを減らすスピリットを選んでください",
+                            ids,
+                            false,
+                            { type: "chooseCoAttackLifeOrderInternal", attackerPid: frame.attackerPid, ids, ...(coOnly ? { coAttackerLifeOnly: true as const } : {}) },
+                            alive[0]!,
+                            "target",
+                            undefined,
+                            state.turnPlayer,
+                        )
+                        return
+                    }
+                    if (alive[0]) {
+                        state.battle!.coAttackLifeQueue = alive.slice(1).map((a) => a.instanceId)
+                        resolveLifeDamageFor(state, frame.attackerPid, alive[0], false, coOnly)
                         return
                     }
                 }
@@ -509,7 +540,7 @@ function driveLifeDamageResolution(state: GameState, frame: LifeDamageResolveFra
             if ((state.battle?.coAttackDeferredLifeBursts?.length ?? 0) > 0) {
                 const rawChecks = state.battle!.coAttackDeferredLifeBursts!
                 delete state.battle!.coAttackDeferredLifeBursts
-                // Q23006: 2体分のライフ減少後に「ライフ減少後」バーストを1回だけ確認する（同一 pid の減少量を合算）
+                // Q23006: 複数体分のライフ減少後に「ライフ減少後」バーストを1回だけ確認する（同一 pid の減少量を合算）
                 const merged: typeof rawChecks = []
                 for (const c of rawChecks) {
                     const prev = merged.find((m) => m.pid === c.pid && m.event === c.event)
@@ -526,6 +557,15 @@ function driveLifeDamageResolution(state: GameState, frame: LifeDamageResolveFra
                     pushResumeFrames(state, [{ ...frame, step }])
                     return
                 }
+            }
+            if (coOnly) {
+                applyDeclaredBursts(state, true)
+                if (state.pendingChoice) {
+                    pushResumeFrames(state, [{ ...frame, step }])
+                    return
+                }
+                if (!state.winner && state.battle) compareBattle(state)
+                return
             }
             applyDeclaredBursts(state, true)
             if (state.pendingChoice) {
@@ -611,7 +651,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         if (f.lifeTriggers && lossCause.pid !== loserPid) fireFieldEventTriggers(state, loserPid, "ownLifeDamaged", undefined, undefined, redirected ? undefined : attacker.instanceId, undefined, { causeType: lossCause.sourceType, lifeReduced: f.dealt, lifeLossCause: lossCause }, undefined, undefined, undefined, true)
         if (f.lifeTriggers) {
             const deferCoAttackBurst = state.battle?.coAttackDeferredLifeBursts !== undefined
-            fireFieldEventTriggers(state, loserPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, lifeLossCause: lossCause }, undefined, undefined, undefined, deferCoAttackBurst ? true : undefined)
+            fireFieldEventTriggers(state, loserPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, ...(f.soulCoreToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: lossCause }, undefined, undefined, undefined, deferCoAttackBurst ? true : undefined)
             if (deferCoAttackBurst) {
                 state.battle!.coAttackDeferredLifeBursts!.push({
                     pid: loserPid,
@@ -802,6 +842,10 @@ function recordBlockerTrashCost(state: GameState, defenderPid: PlayerId): void {
 // ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
 // ブロッカーが場を離れてバトルが不成立になったときの終わり方（resolveBattle の冒頭と、解決時の誘発の後で共有）
 function endBattleWithoutBlocker(state: GameState, attackerPid: PlayerId, blockerPid: PlayerId, attacker: CardInstance | undefined): void {
+    if (attacker && state.battle?.treatAsUnblocked?.includes("blockerDestroyed")) {
+        resolveLifeDamage(state)
+        return
+    }
     // フラッシュ②の間にブロッカーが場を離れてバトルが不成立になった場合も、このバトルは
     // ここで終わる。生存しているアタッカーの『バトル終了時』誘発は発火する（26系【地鳴】。
     // 減算記録はこの時点で確定させる＝ブロッカーがトラッシュに無ければ減らない）
@@ -831,6 +875,38 @@ function battlersOf(state: GameState) {
     return { attackerPid, defenderPid, blockerPid, attacker, blocker: blockers[0], blockers }
 }
 
+// ブロックされなかった同時アタッカー全員（1〜2体）のライフ減少を開始する（true＝開始した）
+function startCoAttackersLifeDamage(state: GameState, attackerPid: PlayerId, coAttackerLifeOnly: boolean): boolean {
+    if (!state.battle || state.battle.coAttackerLifeDone) return false
+    const coAttackers = (state.battle.coAttackerInstanceIds ?? [])
+        .map((id) => findCombatant(state.players[attackerPid], id))
+        .filter((s): s is CardInstance => s !== undefined)
+    if (coAttackers.length === 0) return false
+    state.battle.coAttackerLifeDone = true
+    if (coAttackers.length >= 2) {
+        state.battle.coAttackDeferredLifeBursts = []
+        if (state.interactiveTargets) {
+            const ids = coAttackers.map((a) => a.instanceId)
+            requestChoice(
+                state,
+                attackerPid,
+                "先に相手のライフを減らすスピリットを選んでください",
+                ids,
+                false,
+                { type: "chooseCoAttackLifeOrderInternal", attackerPid, ids, ...(coAttackerLifeOnly ? { coAttackerLifeOnly: true as const } : {}) },
+                coAttackers[0]!,
+                "target",
+                undefined,
+                state.turnPlayer,
+            )
+            return true
+        }
+        state.battle.coAttackLifeQueue = coAttackers.slice(1).map((a) => a.instanceId)
+    }
+    resolveLifeDamageFor(state, attackerPid, coAttackers[0]!, false, coAttackerLifeOnly)
+    return true
+}
+
 // ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
 // 前半（ここ）は「バトル解決時」誘発（TIMING_CHART ＞５の前）まで。BP比較以降は compareBattle
 export function resolveBattle(state: GameState): void {
@@ -838,16 +914,9 @@ export function resolveBattle(state: GameState): void {
     const { attackerPid, defenderPid, blockerPid, attacker, blocker, blockers } = battlersOf(state)
 
     if (!attacker || !blocker) {
-        // 2体同時アタックでブロックされた側（またはブロッカー）がフラッシュ中に場を離れても、
-        // ブロックされなかったもう1体が残っていればその分のライフ減少は行う
-        const coAttacker = state.battle.coAttackerInstanceId
-            ? findCombatant(state.players[attackerPid], state.battle.coAttackerInstanceId)
-            : undefined
-        if (coAttacker && !state.battle.coAttackerLifeDone) {
-            state.battle.coAttackerLifeDone = true
-            resolveLifeDamageFor(state, attackerPid, coAttacker, false, false)
-            return
-        }
+        // 同時アタックでブロックされた側（またはブロッカー）がフラッシュ中に場を離れても、
+        // ブロックされなかった残りのアタッカーがいればその分のライフ減少は行う
+        if (startCoAttackersLifeDamage(state, attackerPid, false)) return
         endBattleWithoutBlocker(state, attackerPid, blockerPid, attacker)
         return
     }
@@ -947,17 +1016,10 @@ export function resumeBattleCompare(state: GameState): void {
 function compareBattle(state: GameState): void {
     if (!state.battle) return
     const { attackerPid, defenderPid, blockerPid, attacker, blocker, blockers } = battlersOf(state)
-    // 2体同時アタックで1体がブロックされたとき（Q23002・Q23007）：
-    // ステップ5の中で「ブロックされなかったもう1体のライフ減少（および派生効果・バースト）」を先に解決し、
+    // 同時アタックで1体がブロックされたとき（Q23002・Q23007）：
+    // ステップ5の中で「ブロックされなかった残りのアタッカーのライフ減少（および派生効果・バースト）」を先に解決し、
     // その結果のBPと場の残り方を見てからステップ6の破壊へ進む
-    const coAttacker = state.battle.coAttackerInstanceId
-        ? findCombatant(state.players[attackerPid], state.battle.coAttackerInstanceId)
-        : undefined
-    if (coAttacker && !state.battle.coAttackerLifeDone) {
-        state.battle.coAttackerLifeDone = true
-        resolveLifeDamageFor(state, attackerPid, coAttacker, false, true)
-        return
-    }
+    if (startCoAttackersLifeDamage(state, attackerPid, true)) return
     if (!attacker || !blocker) {
         if (!state.winner && state.battle.tosshin?.nextTargetId !== undefined) {
             fireQueuedDestroyBursts(state)
@@ -1523,8 +1585,8 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
             recordBlockerTrashCost(state, blockerPid)
             const survivingAttacker = findCombatant(state.players[attackerPid], f.attackerInstanceId)
             if (survivingAttacker) fireBattleEndFor(state, attackerPid, survivingAttacker, "attacker", f.blockerInstanceId)
-            const coId = state.battle?.coAttackerInstanceId
-            if (!state.winner && coId !== undefined && coId !== f.attackerInstanceId) {
+            for (const coId of state.battle?.coAttackerInstanceIds ?? []) {
+                if (state.winner || coId === f.attackerInstanceId) continue
                 const survivingCo = findCombatant(state.players[attackerPid], coId)
                 if (survivingCo) fireBattleEndFor(state, attackerPid, survivingCo, "attacker")
             }
@@ -1546,8 +1608,8 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
         case 12: {
             destroyMarkedAtBattleEnd(state)
             resolveKoboOnBattleEnd(state, attackerPid, attacker)
-            const coId = state.battle?.coAttackerInstanceId
-            if (coId !== undefined && coId !== attacker.instanceId) {
+            for (const coId of state.battle?.coAttackerInstanceIds ?? []) {
+                if (coId === attacker.instanceId) continue
                 const coInst = findCombatant(state.players[attackerPid], coId)
                 if (coInst) resolveKoboOnBattleEnd(state, attackerPid, coInst)
             }
@@ -1591,14 +1653,18 @@ export function endBattleNow(state: GameState): void {
     const coBlocker = blockerIds[1] !== undefined ? findCombatant(state.players[blockerPid], blockerIds[1]) : undefined
     if (!attacker || !blocker) {
         if (attacker) fireBattleEndFor(state, attackerPid, attacker, "attacker", blockerIds[0])
-        const coAttacker = battle.coAttackerInstanceId ? findCombatant(state.players[attackerPid], battle.coAttackerInstanceId) : undefined
-        if (coAttacker && !state.winner) fireBattleEndFor(state, attackerPid, coAttacker, "attacker")
+        const coAttackers = (battle.coAttackerInstanceIds ?? [])
+            .map((id) => findCombatant(state.players[attackerPid], id))
+            .filter((s): s is CardInstance => s !== undefined)
+        for (const coAttacker of coAttackers) {
+            if (!state.winner) fireBattleEndFor(state, attackerPid, coAttacker, "attacker")
+        }
         if (blocker && !state.winner) fireBattleEndFor(state, blockerPid, blocker, "blocker", battle.attackerInstanceId)
         if (coBlocker && !state.winner) fireBattleEndFor(state, blockerPid, coBlocker, "blocker", battle.attackerInstanceId)
         resolveBattleEndActions(state)
         destroyMarkedAtBattleEnd(state)
         resolveKoboOnBattleEnd(state, attackerPid, attacker)
-        if (coAttacker) resolveKoboOnBattleEnd(state, attackerPid, coAttacker)
+        for (const coAttacker of coAttackers) resolveKoboOnBattleEnd(state, attackerPid, coAttacker)
         clearBattle(state)
         return
     }

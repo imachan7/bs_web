@@ -16,6 +16,7 @@ import { resolveAction } from "./EffectModules"
 import { levelStillMet } from "./levelRecheck"
 import { withWaitingEvent, currentLevel, findBattler, findInstanceAnywhere, getCard, opponentOf } from "./GameState"
 import { findSpiritAny } from "./EffectModules"
+import { findCombatant } from "../../../shared/rules/tenshin"
 
 export type BattleWinner = { pid: PlayerId; instanceId: string; role: "attacker" | "blocker" }
 
@@ -28,14 +29,18 @@ export function collectBattleOutcomeTriggers(
     // 同時破壊バッチ全体で共有する重複排除の鍵（【連刃】で敗者が2体いても勝者側の誘発は1回だけ。Q936）
     seen?: Set<string>,
 ): void {
-    const winnerInst = findBattler(state.players[winner.pid], winner.instanceId)
+    const winnerInst = findCombatant(state.players[winner.pid], winner.instanceId)
     if (!winnerInst) return
     const raw: CollectedTrigger[] = []
     fireTrigger(state, winner.pid, winnerInst, "onBattleWin", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
-    fireTrigger(state, winner.pid, winnerInst, "onBattleDestroy", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
-    fireBattleWonTriggers(state, winner.pid, winnerInst, winner.role, loser, raw)
-    collectTrashReturnOnBattleWon(state, winner.pid, winnerInst, loser, raw)
-    fireFieldEventTriggers(state, winner.pid, "ownSpiritBattleWon", { pid: winner.pid, inst: winnerInst }, instColors(winnerInst), loser.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, raw)
+    // 【転神】の創界神ネクサスが勝ったときは、与えられた『BPを比べ〜だけを破壊したとき』（onBattleWin）だけを拾う（BS51-RV012）。
+    // ほかの勝利の誘発は、公開済みのカードの挙動を変えないため出さないままにしている
+    if (findBattler(state.players[winner.pid], winner.instanceId) !== undefined) {
+        fireTrigger(state, winner.pid, winnerInst, "onBattleDestroy", winner.role, undefined, undefined, undefined, undefined, undefined, raw, undefined, undefined, loser.instanceId)
+        fireBattleWonTriggers(state, winner.pid, winnerInst, winner.role, loser, raw)
+        collectTrashReturnOnBattleWon(state, winner.pid, winnerInst, loser, raw)
+        fireFieldEventTriggers(state, winner.pid, "ownSpiritBattleWon", { pid: winner.pid, inst: winnerInst }, instColors(winnerInst), loser.instanceId, undefined, undefined, undefined, undefined, undefined, undefined, raw)
+    }
     // 勝者側は同じ勝者・同じエントリで1回だけ（敗者側は敗者ごとに集める）
     const winnerItems = raw.filter((item) => {
         if (seen === undefined) return true
@@ -299,4 +304,36 @@ export function collectNormalBattleOpponentLeftTriggers(
             }
         }
     }
+}
+
+export type CapturedBlockerGone = { blockerPid: PlayerId; blockerInstanceId: string; items: CollectedTrigger[] }
+
+// ブロックした相手のスピリット/アルティメットが消滅/破壊される確定直前に、アタッカーが持つ onBlockerGone（BS50-010【激突X】等）を捕捉する。
+// 同じ BP で相打ちになった場合でも、確定前に捕捉した効果を引数で運ぶことで失わずに解決できる（Q7903）。
+// 確定後にブロックした側がフィールドに残っていたら（復活など）発火させない（finishDestroyBatch の collectLeftByOwnCause と同じ時点）
+export function captureBlockerGoneTriggers(
+    state: GameState,
+    candidates: readonly { pid: PlayerId; inst: CardInstance }[],
+): CapturedBlockerGone[] {
+    const battle = state.battle
+    if (!battle) return []
+    const { attackerPid, defenderPid } = battleSides(state)
+    if (attackerPid === defenderPid) return []
+    const attacker = findBattler(state.players[attackerPid], battle.attackerInstanceId)
+    if (!attacker) return []
+    const captured: CapturedBlockerGone[] = []
+    for (const { pid, inst } of candidates) {
+        if (pid !== defenderPid) continue
+        if (inst.waiting?.kind !== "destroy" && inst.waiting?.kind !== "vanish") continue
+        if (getCard(inst.cardId).type === "nexus") continue
+        const isBlocker =
+            battle.blockerInstanceId === inst.instanceId ||
+            battle.coBlockerInstanceId === inst.instanceId ||
+            battle.directedOpponents?.includes(inst.instanceId) === true
+        if (!isBlocker) continue
+        const items: CollectedTrigger[] = []
+        fireTrigger(state, attackerPid, attacker, "onBlockerGone", "attacker", undefined, undefined, undefined, undefined, undefined, items, undefined, undefined, inst.instanceId)
+        if (items.length > 0) captured.push({ blockerPid: pid, blockerInstanceId: inst.instanceId, items })
+    }
+    return captured
 }

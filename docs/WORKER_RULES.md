@@ -78,12 +78,11 @@
 
 ## 完了条件
 ```
-npm run typecheck && npm run validate:cards && npm run validate:notes && npm run validate:gaps && npm run validate:size && npm run validate:rules && npm run codemap:check && npm run build:client
+npm run typecheck && npm run validate:cards && npm run validate:text && npm run validate:notes && npm run validate:gaps && npm run validate:size && npm run validate:rules && npm run codemap:check && npm run build:client
 npx tsx scripts/smoke/partN.ts && npx tsx scripts/smoke/part197.ts && npx tsx scripts/smoke/part160.ts && npm run validate:candidates
 scripts/self-review.sh
 ```
-- **`self-review.sh` を回せないときは、目視で済ませず「回せなかった」と報告に書く**（12-18、Gemini の道具の一覧が古く、2回とも目視で済ませて共通の処理の変更を見落とした）。
-- **最後に `scripts/self-review.sh` を回す**（過去の不具合の形を自分の変更から拾う）。出たものは1件ずつ、当たるなら直し、当たらないなら理由を「自己点検」欄に書く。0件でも「自己点検：0件」と書く。
+- **最後に `scripts/self-review.sh` を回す**（過去の不具合の形を自分の変更から拾う）。出たものは1件ずつ、当たるなら直し、当たらないなら理由を「自己点検」欄に書く。0件でも「自己点検：0件」と書く。回せないときは目視で済ませず「回せなかった」と書く（12-18）。
 - part197（全 fieldEvent の発火）・part160（継続効果の計測点）・validate:candidates（候補に待機中が混ざらないか）は、CI で何度も落ちた検査なので自分でも回す。
 - export を足したら `npm run codemap`、カード効果を実装したら `npm run gaps:update`。
 - カードデータの型検査は、触ったファイルだけなら `npm run validate:types -- <ファイル...>`（複数・カンマ区切り・glob・`--changed` 可）で数秒で回る。型定義（`server/src/type.ts`・`server/src/types/`）を変えた場合は指定なしで全体を回す（#1268）。
@@ -92,6 +91,7 @@ scripts/self-review.sh
 - **カードを足す PR は、取り込み中の編のまとめ用ブランチへ出す（main へ出さない）**。十二神皇編は `feat/twelve-gods-cards`。main は揃った弾だけ（12-19）。まとめ用ブランチへの PR でも CI が走る（全 smoke は CI に任せてよい）。
 
 ## 報告（PR 本文。表で最大30行）
+- **設計文書に書かれた条件と Q 番号を1つずつ並べ、対応するテストの場面を書く。** 無いものは「未実装」か「未テスト」と書く（12-30 に、設計に Q 番号つきで書いた条件が抜けたまま「検査は全部通った」と報告された）
 - 変更したファイルと、何をどこに足したか
 - カード効果なら、効果文を1節ずつ並べ、対応する effects エントリと判定（実装済み／未実装）の表
 - テスト：足した場面、直しを戻すと落ちたか、完了条件の結果

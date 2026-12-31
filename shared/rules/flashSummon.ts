@@ -1,13 +1,17 @@
 // フラッシュタイミングでの手札召喚（【神速】／【ソウル神速】／flashSummonFromHand）の共通判定。
 // サーバー（RuleValidator・GameEngine）とクライアント（hand・play・paying・payStages・payInput）が同じ式を使う
-import type { CardData, CardInstance, Color, Keyword, PaySource, PlayerId } from "../../server/src/type"
+import type { CardData, CardInstance, Color, EffectDef, Keyword, PaySource, PlayerId } from "../../server/src/type"
+import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { sokuPayableInstanceIds } from "./activation"
-import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
+import { isAttacking } from "./battleSides"
+import { ownHandKeyword, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
 import { normalCoresOn } from "./coreGate"
 import { matchingGrandwalkers } from "./grandwalker"
 import { activeFlashSummonFromHand, hasHandKeywordGrant } from "./keywordState"
+import { matchesTarget } from "./targetFilter"
+import { combatants } from "./tenshin"
 
 export type FlashHandSummonKind = "soku" | "soulSoku" | "flashEffect"
 
@@ -160,6 +164,72 @@ export function flashSummonGrandwalkerPaySources(
     return { effectId: entry.id, count, to, sources }
 }
 
+// 【音速】（#2525・BS51-031・037・038）：召喚コストをリザーブか pick に合う創界神ネクサスのコア（ボイド行き）で支払う形。
+// 操作（GameAction.grandwalkerPay）の検証・合計・候補はここ1か所で見る（サーバー・画面・召喚可否判定で共有）
+export interface GrandwalkerPayEntry {
+    instanceId: string
+    count: number
+}
+
+export type ReserveOrGrandwalkerEffect = Extract<EffectDef, { kind: "flashSummonFromHand"; payment: "reserveOrGrandwalker" }>
+
+// いま有効な【音速】のエントリ（無ければ undefined）
+export function reserveOrGrandwalkerEffect(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
+): ReserveOrGrandwalkerEffect | undefined {
+    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+    return entry?.payment === "reserveOrGrandwalker" ? entry : undefined
+}
+
+// 創界神支払いの合計（RuleValidator・GameEngine・summonPrelude・画面が同じ式を使う）
+export function grandwalkerPayTotal(pay: GrandwalkerPayEntry[] | undefined): number {
+    return (pay ?? []).reduce((sum, e) => sum + e.count, 0)
+}
+
+// 【音速】でフィールドのコアを使える上限：置くコア（Q1026）と余分コスト（Q1028）まで。
+// 召喚コストには使えない。判定（RuleValidator）と再支払い（summonPrelude）が同じ式を使う（#2538）
+export function onsokuFieldCoreCap(maintainCores: number, surcharge: number): number {
+    return maintainCores + surcharge
+}
+
+// pick に合う創界神ネクサスのうち、通常コアを持つもの（[ソウルコア]はボイドに置けないので数えない。Q22727）
+export function grandwalkerPayCandidates(board: Board, pid: PlayerId, pick: ReserveOrGrandwalkerEffect["grandwalkerPay"]["pick"]): CardInstance[] {
+    return matchingGrandwalkers(board, pid, pick)
+        .filter((m) => normalCoresOn(board.players[m.pid], m.inst) > 0)
+        .map((m) => m.inst)
+}
+
+// pick に合う創界神ネクサスから支払える通常コアの合計
+export function grandwalkerPayCoresAvailable(board: Board, pid: PlayerId, pick: ReserveOrGrandwalkerEffect["grandwalkerPay"]["pick"]): number {
+    return matchingGrandwalkers(board, pid, pick).reduce((sum, m) => sum + normalCoresOn(board.players[m.pid], m.inst), 0)
+}
+
+// 創界神支払いの指定の検証。cap＝余分コストを除く召喚コスト（Q1028：余分コストは創界神のコアで払えない）
+export function validateGrandwalkerPay(
+    board: Board,
+    pid: PlayerId,
+    pick: ReserveOrGrandwalkerEffect["grandwalkerPay"]["pick"],
+    pay: GrandwalkerPayEntry[] | undefined,
+    cap: number,
+): string | null {
+    if (pay === undefined || pay.length === 0) return null
+    const candidates = new Map(matchingGrandwalkers(board, pid, pick).map((m) => [m.inst.instanceId, m]))
+    const seen = new Set<string>()
+    for (const entry of pay) {
+        if (seen.has(entry.instanceId)) return "同じ創界神ネクサスを重複して指定しています"
+        seen.add(entry.instanceId)
+        if (!Number.isInteger(entry.count) || entry.count < 1) return "創界神ネクサスから支払うコア数が不正です"
+        const cand = candidates.get(entry.instanceId)
+        if (cand === undefined) return "指定した創界神ネクサスはこの召喚コストの支払いに使えません"
+        if (entry.count > normalCoresOn(board.players[cand.pid], cand.inst)) return "創界神ネクサスのコアが足りません"
+    }
+    if (grandwalkerPayTotal(pay) > cap) return "創界神ネクサスのコアで支払えるのは召喚コストまでです（余分コストは支払えません）"
+    return null
+}
+
 // フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
 export function flashSummonKeyword(
     board: Board,
@@ -193,5 +263,36 @@ export function isSokuHandSummon(board: Board, pid: PlayerId, cardId: string): b
 
 export function isSoulSokuSummon(board: Board, pid: PlayerId, cardId: string): boolean {
     return flashHandSummonKind(board, pid, cardId) === "soulSoku"
+}
+
+// F1012-20（BSC20-006／CB04-034／CB10-067）：トラッシュにあるカード自身が持つフラッシュ召喚（kind:"flashSummonFromTrash"）の
+// いま有効なエントリを返す。サーバー（trashSummon.ts）とクライアントUI（play.ts）が同じ関数を見る
+export function activeFlashSummonFromTrash(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+): Extract<EffectDef, { kind: "flashSummonFromTrash" }> | null {
+    if (!board.isFlashTiming) return null
+    if (board.battle && board.priorityPlayer !== pid) return null
+    if (trashCardEffectsDisabled(board, cardId, pid)) return null
+    const me = board.players[pid]
+    for (const effect of card(cardId).effects) {
+        if (effect.kind !== "flashSummonFromTrash") continue
+        if (board.phase !== effect.phaseTurn.phase) continue
+        if (effect.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
+        if (effect.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
+        if (effect.ownBattler !== undefined) {
+            if (!board.battle) continue
+            const blockerIds = battleBlockerIds(board.battle)
+            const battlerOk = combatants(me).some(
+                (b) =>
+                    (isAttacking(board, b.instanceId) || blockerIds.includes(b.instanceId)) &&
+                    matchesTarget(board, pid, b, effect.ownBattler!),
+            )
+            if (!battlerOk) continue
+        }
+        return effect
+    }
+    return null
 }
 

@@ -28,6 +28,7 @@ import { declareBurstSetSummon } from "./burstSetSummon"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
+import { hasPendingFramesOfEffect } from "./derivedSettle"
 import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
 import { attackStepSkippedFor, instColors } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
@@ -86,8 +87,10 @@ import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doPlayerSummonAction } from "./playerSummon"
 import { LIFE_TOLL_OPT_PAY } from "./lifeToll"
-import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, doAttack, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit } from "./GameEngine"
+import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, doAttack, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, runDeclaredFlashUse } from "./GameEngine"
+import { answerFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
+import { finishActivateSetBurst } from "./flashBurstAction"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { newRecordScope, recordTargets } from "./record"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
@@ -137,6 +140,10 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
         const inst = findInstanceAnywhere(state, decline.revertOnce.instanceId)
         if (inst) revertOncePerTurn(state, inst, decline.revertOnce.effectId)
         revertDestroyGroupUsage(state, decline.revertOnce.instanceId, decline.revertOnce.effectId)
+        if (decline.revertOnce.oncePerGameName) {
+            const gp = state.players[decline.revertOnce.oncePerGameName.pid]
+            if (gp.usedOncePerGameNames) gp.usedOncePerGameNames = gp.usedOncePerGameNames.filter((n) => n !== decline.revertOnce!.oncePerGameName!.name)
+        }
     }
     if (decline.kyoshu) {
         const inst = findInstanceAnywhere(state, decline.kyoshu.instanceId)
@@ -208,10 +215,17 @@ export function doResolveChoice(
     state: GameState,
     ...rest: Parameters<typeof resolveChoiceInner> extends [GameState, ...infer R] ? R : never
 ): string | null {
+    if (state.pendingChoice?.flashTax) {
+        const [pid, instanceId, option, , paySources, soul] = rest
+        const error = answerFlashTax(state, pid, state.pendingChoice, { instanceId, option, paySources, soul: soul === true }, runDeclaredFlashUse)
+        if (error !== null || state.pendingChoice) return error
+        return finishChoiceResolution(state, pid)
+    }
     const prev = state.flashEffect
     if (state.pendingChoice?.flashEffect) state.flashEffect = true
     const prevBurst = state.resumeBurst
     if (state.pendingChoice?.burst) state.resumeBurst = state.pendingChoice.burst
+    if (state.pendingChoice?.alreadyActivated) state.resumeAlreadyActivated = true
     if (state.pendingChoice?.effectId !== undefined) state.resumeEffectId = state.pendingChoice.effectId
     if (state.pendingChoice?.effectDefId !== undefined) state.resumeEffectDefId = state.pendingChoice.effectDefId
     // 確認・対象選択のあとに効果コストの支払い待ちが立ったら、「ターンに1回」の巻き戻し情報を引き継ぐ（#1118）
@@ -227,6 +241,7 @@ export function doResolveChoice(
     } finally {
         delete state.resumeEffectId
         delete state.resumeEffectDefId
+        delete state.resumeAlreadyActivated
         if (prevBurst) state.resumeBurst = prevBurst
         else delete state.resumeBurst
         if (prev) state.flashEffect = true
@@ -268,7 +283,7 @@ function resolveChoiceInner(
         if (!pending.bounceRedirectOrder && !pending.returnMoveOrder) {
             state.pendingChoice = null
             const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
-            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, order, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, order, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
             if (state.winner) return null
             return finishChoiceResolution(state, pending.actorPid ?? pending.pid)
         }
@@ -586,7 +601,7 @@ function resolveChoiceInner(
         const picked = [...info.pickedHandIndices, cardIndex]
         const error =
             info.mode === "attack"
-                ? doAttack(state, info.attackerPid, info.instanceId, info.targetSpiritInstanceId, info.paySources, info.paySoulCoreFromReserve, info.allowRested === true, picked, undefined, info.coAttackerInstanceId)
+                ? doAttack(state, info.attackerPid, info.instanceId, info.targetSpiritInstanceId, info.paySources, info.paySoulCoreFromReserve, info.allowRested === true, picked, undefined, info.coAttackerInstanceIds)
                 : doActivateAbility(state, info.attackerPid, info.instanceId, info.effectId!, undefined, picked)
         if (error) return error
         if (state.winner) return null
@@ -625,9 +640,18 @@ function resolveChoiceInner(
         const info = pending.handFreeSummon
         state.pendingChoice = null
         if (option !== undefined) {
-            applyHandFreeSummon(state, option === TRASH_SUMMON_OPTION && info.trashCardId !== undefined ? { ...info, cardId: info.trashCardId, zone: "trash" } : info)
+            const chosen = option === TRASH_SUMMON_OPTION && info.trashCardId !== undefined ? { ...info, cardId: info.trashCardId, zone: "trash" as const } : info
+            // 効果の途中（続きが残っている）で聞いた召喚：召喚時効果などの派生は、元の効果が終わってから解決する
+            const effectId = pending.effectId !== undefined && hasPendingFramesOfEffect(state, pending.effectId) ? pending.effectId : undefined
+            const card = getCard(chosen.cardId)
+            if (effectId !== undefined) state.currentEffectSource = { pid: chosen.pid, type: card.type, colors: card.colors, cardId: card.cardId, effectId }
+            try {
+                applyHandFreeSummon(state, chosen)
+            } finally {
+                if (effectId !== undefined) delete state.currentEffectSource
+            }
         } else {
-            log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : "手札"}から召喚しなかった。`)
+            log(state, `${getCard(info.cardId).name}：${info.zone === "trash" ? "トラッシュ" : info.zone === "tegamotoFaceDown" ? "裏向きの手元" : "手札"}から召喚しなかった。`)
             declineHandFreeSummon(state, info)
         }
         if (state.winner) return null
@@ -885,7 +909,7 @@ function resolveChoiceInner(
         log(state, `${getCard(info.targetCardId).name}の【迷彩】：${state.players[info.pid].name}は${info.need}コストを支払った。`)
         state.meisaiPaidFor = info.targetInstanceId
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -914,6 +938,9 @@ function resolveChoiceInner(
         const chosenAt = (pending.options ?? []).indexOf(option)
         const placeCores = info.keepByOption?.[chosenAt]
         const keep = (placeCores ?? info.keep ?? 0) + (info.tollKeep ?? 0)
+        const fieldCap = info.fieldCapByOption?.[chosenAt]
+        if (fieldCap !== undefined && (paySources ?? []).reduce((sum, src) => sum + src.count, 0) > fieldCap) return "【音速】ではフィールドのコアを召喚コストに使えません（置くコアと余分コストにだけ使えます）"
+        if (fieldCap !== undefined && (paySources ?? []).some((src) => state.players[info.pid].field.grandwalkers.some((g) => g.instanceId === src.instanceId))) return "創界神ネクサスのコアは召喚コストの支払いにだけ使えます"
         // 後で置くコア（keep）もフィールドから払える。フィールドから置くコアに回したぶんはいったんリザーブへ戻し、続きがリザーブから置く
         // 召喚で置くコアを含む支払い（keep あり）は、選択肢・判定と同じ summonPayPlan で払う（味方を消滅させる払い方も含む）
         const requireSoul = info.requireSoulCore === true
@@ -921,7 +948,7 @@ function resolveChoiceInner(
         // 選択が消えるため、手動の支払いとして扱い、再開アクションへ placeSoulCore で運ぶ（#1428）
         const placeSoulFromReserve = placeSoulCoreFromReserve === true && keep >= 1 && state.players[info.pid].soulCore?.zone === "reserve"
         if (placeSoulCoreFromReserve === true && soul) return "[ソウルコア]はコストと置くコアの両方には使えません"
-        const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep, placeCores ?? info.keep ?? 0) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep, (placeCores ?? info.keep ?? 0) >= 1)) : null
+        const auto = paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false ? (info.keep !== undefined ? summonPayPlan(state, info.pid, info.need + keep, info.reserveOnly === true, requireSoul, info.sourceKeep, placeCores ?? info.keep ?? 0, fieldCap) : costPayPlan(state, info.pid, info.need + keep, info.sourceKeep, (placeCores ?? info.keep ?? 0) >= 1, fieldCap)) : null
         if (paySources === undefined && !soul && !placeSoulFromReserve && placeSoulCoreFromReserve !== false && auto === null) return "コアが足りません"
         const plan = auto ?? { paySources: (keep >= 1 ? fieldSoulToPlacedWhenFree(paySources, info.need) : paySources) ?? [], soulFromReserve: soul }
         if (requireSoul) {
@@ -955,7 +982,7 @@ function resolveChoiceInner(
             placeCores === undefined && !placeSoulCore && !soulForCost
                 ? pending.action
                 : ({ ...pending.action, ...(placeCores !== undefined ? { placeCores } : {}), ...(placeSoulCore ? { placeSoulCore: true as const } : {}), ...(soulForCost ? { paidWithSoulCore: true as const } : {}) } as typeof pending.action)
-        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true), pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, resume, info.targetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore === true || soul || plan.paySources.some((s) => s.includeSoulCore === true), pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -1238,6 +1265,7 @@ function resolveChoiceInner(
                 continuation.timing,
                 magicEntries,
                 continuation.fromTegamotoFaceDown,
+                continuation.fromTrash,
             )
             if (error) return error
         } else if (continuation.kind === "effectUse") {
@@ -1295,6 +1323,7 @@ function resolveChoiceInner(
             info.timing,
             undefined,
             info.fromTegamotoFaceDown,
+            info.fromTrash,
         )
         if (error) return error
         if (state.winner) return null
@@ -1443,6 +1472,16 @@ function resolveChoiceInner(
                 if (pending.burstThenPay) {
                     // バーストのthenPay：確認どおりコストを支払ってから発揮する（docs/design/BURST.md）
                     const info = pending.burstThenPay
+                    if (info.timing === "flash") {
+                        const res = chargeEffectFlashUse(state, info.pid, {
+                            paid: false,
+                            again: { type: "burstThenPayFlash", pid: info.pid, cardId: info.cardId, cost: info.cost, action: pending.action, ...(info.drawn !== undefined ? { drawn: info.drawn } : {}), ...(info.colorless ? { colorless: true as const } : {}), flashTaxPaid: true },
+                            selfInstanceId: null,
+                            sourceCardId: info.cardId,
+                            needAfterCores: info.cost,
+                        })
+                        if (res !== "go") return finishChoiceResolution(state, pending.pid)
+                    }
                     payMagicCostThenResolve(state, info.pid, info.cardId, info.cost, pending.action, {
                         drawnSeed: info.drawn,
                         usedVia: "burst",
@@ -1469,20 +1508,20 @@ function resolveChoiceInner(
                         }
                     }
                     delete state.effectFizzled
-                    resolveAction(state, actor, self, pending.action, pending.confirmTargetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+                    resolveAction(state, actor, self, pending.action, pending.confirmTargetInstanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
                     // 発動を選んだがコストを払えず不発だった＝発揮していないので「ターンに1回」を戻す（2026-09-16）
                     if (state.effectFizzled) revertActivatedIfSkipped(state, pending)
                     delete state.effectFizzled
                 }
             } else {
-                resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+                resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
             }
         } else if (pending.resolveOnSkip) {
-            resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+            resolveAction(state, actor, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
         } else {
             const name = pending.sourceCardId !== undefined ? getCard(pending.sourceCardId).name : self ? getCard(self.cardId).name : "効果"
             log(state, pending.confirm ? `${name}：効果を発動しなかった。` : `${name}：選択しなかった。`)
-            if (pending.declineAction) resolveAction(state, actor, self, pending.declineAction, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+            if (pending.declineAction) resolveAction(state, actor, self, pending.declineAction, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
             // 「〜できる」を断った＝発揮していないので「ターンに1回」を戻す（2026-09-16）
             revertActivatedIfSkipped(state, pending)
         }
@@ -1500,11 +1539,11 @@ function resolveChoiceInner(
         state.pendingChoice = null
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
         if (cardIndex !== undefined) {
-            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, cardIndex, pending.sourceCardId, paySources, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, paySoulCoreFromReserve, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, cardIndex, pending.sourceCardId, paySources, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, paySoulCoreFromReserve, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
         } else if (pending.resolveOnSkip) {
             // 「選び終わったら後処理がある」効果（BS08堕天使ミカファール：破棄した枚数ぶんドローする）。
             // スキップ＝「もう選ばない」の合図なので、cardIndex なしで action をもう一度解決させる
-            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+            resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
         } else {
             // 起動能力から出た選択をやめた＝発揮しなかった扱いにして、同じターンにもう一度起動できるようにする
             revertActivatedIfSkipped(state, pending)
@@ -1520,7 +1559,7 @@ function resolveChoiceInner(
         }
         state.pendingChoice = null
         const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, option, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
         if (state.winner) return null
         return finishChoiceResolution(state, pending.actorPid ?? pending.pid)
     }
@@ -1536,11 +1575,11 @@ function resolveChoiceInner(
     const self = pending.selfInstanceId ? findInstanceAnywhere(state, pending.selfInstanceId) ?? null : null
 
     if (instanceId !== undefined) {
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, instanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, instanceId, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
     } else if (pending.resolveOnSkip) {
         // 「選び終わったら後処理がある」効果（予算内で好きなだけ破壊するトグル選択）。
         // スキップ＝「これで確定」の合図なので、対象なしで action をもう一度解決させる
-        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill)
+        resolveAction(state, pending.actorPid ?? pending.pid, self, pending.action, undefined, pending.effectSource?.colors, pending.effectSource?.type, undefined, undefined, pending.sourceCardId, undefined, undefined, pending.effectSource?.instanceId, pending.effectSource?.usedVia, pending.effectSource?.paidWithSoulCore, pending.effectSource?.soulCoreAtLeave, undefined, pending.effectSource?.treatOwnLifeAs, undefined, pending.effectSource?.burstTrackId, undefined, undefined, undefined, undefined, pending.effectSource?.fromGrandwalkerSkill, undefined, undefined, pending.effectSource?.denyBurstEffect)
     } else {
         log(state, `${pending.sourceCardId !== undefined ? getCard(pending.sourceCardId).name : self ? getCard(self.cardId).name : "効果"}：対象を選ばなかった。`)
     }
@@ -1617,6 +1656,13 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
                 : (eff as { id: string; onceScope?: "name" })
         if (!claimOnce(state, owner, src, claimEff, slot)) return
     }
+    // 「ゲームに1回：同名」（step の oncePerGameByName）は消化時に枠を取る。取れなければ空振り（CB09-CP03）
+    if (frame.onceRevert?.oncePerGameName !== undefined) {
+        const { pid: gamePid, name: gameName } = frame.onceRevert.oncePerGameName
+        const names = state.players[gamePid].usedOncePerGameNames ?? []
+        if (names.includes(gameName)) return
+        state.players[gamePid].usedOncePerGameNames = [...names, gameName]
+    }
     // logText：ステップ誘発の「〜の効果が発動した」を、再開経路でも同じ位置に残す
     if (frame.logText !== undefined) log(state, frame.logText)
     claimGroupOnce(state, frame.groupOnce)
@@ -1642,7 +1688,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
             frame.action,
             frameSelf,
             frame.onceClaim !== undefined
-                ? { instanceId: frame.onceClaim.instanceId, effectId: frame.onceClaim.key ?? frame.onceClaim.effectId }
+                ? { instanceId: frame.onceClaim.instanceId, effectId: frame.onceClaim.key ?? frame.onceClaim.effectId, ...(frame.onceRevert?.oncePerGameName !== undefined ? { oncePerGameName: frame.onceRevert.oncePerGameName } : {}) }
                 : frame.onceRevert !== undefined
                   ? frame.onceRevert
                 : frame.grantId !== undefined && frame.selfInstanceId !== null
@@ -1670,6 +1716,8 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     const prevBurst = state.resumeBurst
     if (frame.burst) state.resumeBurst = frame.burst
     else delete state.resumeBurst
+    if (frame.alreadyActivated) state.resumeAlreadyActivated = true
+    else delete state.resumeAlreadyActivated
     if (frame.effectId !== undefined) state.resumeEffectId = frame.effectId
     else delete state.resumeEffectId
     if (frame.effectDefId !== undefined) state.resumeEffectDefId = frame.effectDefId
@@ -1700,6 +1748,9 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         frame.millInterruptChecked,
         undefined,
         frame.fromGrandwalkerSkill,
+        undefined,
+        undefined,
+        frame.denyBurstEffect,
     )
     if (frame.clearBurstTrackId !== undefined && state.kidoBurstRemovedCounts !== undefined) {
         delete state.kidoBurstRemovedCounts[frame.clearBurstTrackId]
@@ -1707,6 +1758,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     }
     delete state.resumeEffectId
     delete state.resumeEffectDefId
+    delete state.resumeAlreadyActivated
     if (prevBurst) state.resumeBurst = prevBurst
     else delete state.resumeBurst
 }
@@ -1736,6 +1788,11 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         // 外側の破壊の確定より後ろに入った。2026-11-15）
         state.resumeInsertAt = 0
         setWaitingEvent(state, undefined)
+        if (frame.kind === "declaredFlashUse") {
+            const error = runDeclaredFlashUse(state, frame.pid, frame.action)
+            if (error !== null) log(state, error)
+            continue
+        }
         if (frame.kind === "placeSummon") {
             // 【転召】の対象選択で中断していた召喚の続き。維持コアを置いて場に出し、召喚時効果へ進む
             placeSummonedSpirit(state, frame.pid, frame.inst, frame.reserveDelta, frame.logText, frame.cardName, frame.braveTargetInstanceId, frame.placeSoul === true ? true : undefined, frame.paidWithSoulCore, frame.bySokuAction, frame.soulCoreTrashed, frame.flashSummonEffectId, frame.paidOriginalCost, frame.exhaust)
@@ -1773,9 +1830,9 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "attackDeclared") {
             if (frame.burstSetSummon === undefined) {
-                // immediateOn の続き：セット中カードの召喚宣言はまだ聞いていない
+                // immediateOn／トラッシュアタック時バーストの続き：残りの宣言確認へ進む
                 const attacker = findCombatant(state.players[frame.attackerPid], frame.attackerInstanceId)
-                if (attacker && state.battle) continueAttackDeclared(state, frame.attackerPid, attacker, frame.directed, frame.exhausted)
+                if (attacker && state.battle) continueAttackDeclared(state, frame.attackerPid, attacker, frame.directed, frame.exhausted, undefined, frame.trashBurstRemaining)
             } else {
                 resolveAttackTriggers(
                     state,
@@ -1852,6 +1909,11 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "eventBursts") {
             fireEventBursts(state, frame.checks)
+            continue
+        }
+        if (frame.kind === "activateSetBurst") {
+            // セット中バーストのフラッシュ発動（flashActivate）：発動コストの支払いが終わったので条件無視で発動する
+            finishActivateSetBurst(state, frame.pid, frame.cardId)
             continue
         }
         runActionFrame(state, pid, frame)

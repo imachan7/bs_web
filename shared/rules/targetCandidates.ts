@@ -4,23 +4,23 @@
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
 // コストを払って防ぐ耐性（円卓）は probing では防がない。迷彩は払えなければ候補から外れるので、
 // autoPayPlan で払えるかだけを見る（払う副作用はサーバーの適用点だけ）。
-import { nexusInstances, nexusKindRules } from "./grandwalker"
+import { effectiveSelf, grandwalkersCondMet, nexusInstances, nexusKindRules } from "./grandwalker"
 import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
-import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, timedContentsOn, uTriggerDestroyBpBonusOn } from "./constraints"
+import { activeConstraints, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, timedContentsOn, timedPlayerRules, uTriggerDestroyBpBonusOn } from "./constraints"
 import { autoPayPlan } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
-import { battlers, bravesOf, currentLevel, displayLevel, effectSources, instBaseCost, instCostWithoutBraves, instHasColor } from "./level"
+import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, instBaseCost, instColors, instCostWithoutBraves, instHasColor, isOnlyColor } from "./level"
 import { instanceSymbolCount } from "./symbols"
 import { matchesFamilyFilter } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { pierces } from "./pierce"
 import { grantedPierceFor } from "./pierceGrant"
 import { boardResistanceAgainst, combinePierce, effectSourceTypeMatches, hasNexusEffectImmunity, type EffectAttempt, type Resistance } from "./resistance"
-import { effectiveBp } from "./bp"
+import { countAuraCounter, effectiveBp } from "./bp"
 import { cardNameContains, fieldCandidates, matchesTarget, type KindsFilter } from "./targetFilter"
 import { canBeTargeted, isTrashWaiting, isWaiting } from "./waiting"
 import { bounceDenial } from "./bounceGate"
@@ -230,9 +230,14 @@ function findSourceOnBoard(board: Board, instanceId: string | undefined): CardIn
     return undefined
 }
 
-// destroyBpThresholdBonus.sourceColor の判定（サーバー・画面の3か所が共用）。
-// 発生源の個体が分かれば今の色（colorAs 込み）、分からなければ発生源カードの色で見る
-export function destroyBonusSourceColorOk(color: Color | undefined, sourceInst: CardInstance | null | undefined, sourceCardId: string | undefined): boolean {
+// destroyBpThresholdBonus.sourceColor / sourceOnlyColor の判定（サーバー・画面の共用）。
+// 発生源の個体が分かれば今の色（colorAs 込み）、分からなければ発生源カードの色で見る。
+// onlyColor は「その1色だけ」（多色は false）。呼び出し元は必ず両方を渡す（渡し忘れを型で止める）
+function destroyBonusSourceColorOk(color: Color | undefined, onlyColor: Color | undefined, sourceInst: CardInstance | null | undefined, sourceCardId: string | undefined): boolean {
+    if (onlyColor !== undefined) {
+        const colors = sourceInst ? instColors(sourceInst) : sourceCardId !== undefined ? card(sourceCardId).colors : undefined
+        if (colors === undefined || !isOnlyColor(colors, onlyColor)) return false
+    }
     if (color === undefined) return true
     if (sourceInst) return instHasColor(sourceInst, color)
     return sourceCardId !== undefined && card(sourceCardId).colors.includes(color)
@@ -281,7 +286,7 @@ function destroyBpBonusEntryMatches(
             if (!ok) return false
         }
     }
-    if (!destroyBonusSourceColorOk(effect.sourceColor, sourceInst, sourceCardId ?? ctx?.effectSource?.cardId)) return false
+    if (!destroyBonusSourceColorOk(effect.sourceColor, effect.sourceOnlyColor, sourceInst, sourceCardId ?? ctx?.effectSource?.cardId)) return false
     if (effect.sourceScope === "self" && sourceInst?.instanceId !== source.instanceId) return false
     if (effect.sourceScope === "excludeSelf" && sourceInst?.instanceId === source.instanceId) return false
     const resolvedCid = sourceInst?.cardId ?? sourceCardId ?? ctx?.effectSource?.cardId
@@ -304,40 +309,56 @@ function destroyBpBonusEntryMatches(
     ) {
         return false
     }
+    // 条件に合う創界神ネクサスがあるとき（RV005：自分の「地竜」の上限は、この合体先の創界神ネクサスにコア3個以上のとき）
+    if (effect.condition !== undefined && "grandwalkers" in effect.condition && !grandwalkersCondMet(board, ownerPid, source, effect.condition.grandwalkers)) return false
     return entryActive(board, ownerPid, source, effect, level)
 }
 
-export function destroyBpThresholdBonusFor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): number {
+// 発生源の持ち主の「BP◯以下／コスト◯以下を破壊する」判定の閾値ボーナス合計（kind:"destroyBpThresholdBonus"）。
+// 数値の上限に乗るかは destroyBpBonusEntryMatches が決め、ここでは量（amount × amountCounter）を足す。
+// activationLevel は発動時点のLv（支払い後にLvが下がる【神技】。Q24230）。ctx は発生源の名前・色を個体で読めないときだけ使う。
+function destroyBonusTotal(
+    board: Board,
+    ownerPid: PlayerId,
+    metric: "bp" | "cost",
+    srcType: CardType | undefined,
+    numeric: boolean,
+    sourceCardId: string | undefined,
+    sourceInst: CardInstance | null | undefined,
+    ctx: PayJudgeContext | undefined,
+    activationLevel: number | undefined,
+): number {
     let total = 0
-    for (const source of effectSources(board, ownerPid)) {
-        const level = currentLevel(source).level
+    for (const source of effectSourcesWithTrash(board, ownerPid)) {
+        const curLv = currentLevel(source).level
+        const level = source.instanceId === sourceInst?.instanceId && activationLevel !== undefined ? Math.max(curLv, activationLevel) : curLv
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus") continue
-            if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "bp", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
+            if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, metric, srcType, numeric, sourceCardId, sourceInst, ctx)) continue
             noteCoverage(effect, "destroyBpThresholdBonus")
-            total += effect.amount
+            total += effect.amountCounter !== undefined ? effect.amount * countAuraCounter(board, ownerPid, effect.amountCounter, source, srcType) : effect.amount
+        }
+    }
+    // 期間つきの「数値指定のBP破壊の上限を+N」（CB11-019 の【神技】。効果で破壊する側のプレイヤーに掛かる。相手の効果には乗らない）
+    if (metric === "bp" && numeric) {
+        for (const rule of timedPlayerRules(board, ownerPid)) {
+            if (rule.type === "destroyBpThresholdBonusForPid") total += rule.amount
         }
     }
     return total
 }
 
+export function destroyBpThresholdBonusFor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext, activationLevel?: number): number {
+    return destroyBonusTotal(board, ownerPid, "bp", srcType, numeric, sourceCardId, sourceInst, ctx, activationLevel)
+}
+
 export function destroyCostThresholdBonusFor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): number {
-    let total = 0
-    for (const source of effectSources(board, ownerPid)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "destroyBpThresholdBonus") continue
-            if (!destroyBpBonusEntryMatches(board, ownerPid, source, effect, level, "cost", srcType, numeric, sourceCardId, sourceInst, ctx)) continue
-            noteCoverage(effect, "destroyBpThresholdBonus")
-            total += effect.amount
-        }
-    }
-    return total
+    return destroyBonusTotal(board, ownerPid, "cost", srcType, numeric, sourceCardId, sourceInst, ctx, undefined)
 }
 
 export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): Pierce | undefined {
     let result: Pierce | undefined
-    for (const source of effectSources(board, ownerPid)) {
+    for (const source of effectSourcesWithTrash(board, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus" || effect.pierce === undefined) continue
@@ -509,14 +530,17 @@ function hasIndestructibleConstraint(board: Board, ownerPid: PlayerId, inst: Car
 
 function hasOwnNexusIndestructible(board: Board, ownerPid: PlayerId, target: CardInstance, q: DestroyDenialQuery): boolean {
     const player = board.players[ownerPid]
-    for (const inst of [...battlers(player), ...nexusInstances(player)]) {
+    const targetIsGrandwalker = !nexusKindRules(target.cardId).takesNexusEffects
+    for (const inst of [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]) {
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownNexusIndestructible") continue
+            if (targetIsGrandwalker && effect.constraint.selfOnly !== true) continue
             if (!entryActive(board, ownerPid, inst, effect, level)) continue
             if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
             if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
-            if (effect.constraint.selfOnly === true && target.instanceId !== inst.instanceId) continue
+            if (effect.constraint.selfOnly === true && target.instanceId !== effectiveSelf(board, ownerPid, inst).instanceId) continue
+            if (q.actorPid === ownerPid) continue
             if (effect.constraint.sourceColors !== undefined || effect.constraint.sourceTypes !== undefined) {
                 if (q.actorPid === undefined || q.actorPid === ownerPid) continue
                 if (effect.constraint.sourceColors !== undefined && !effect.constraint.sourceColors.some((c) => (q.sourceColors ?? []).includes(c))) continue
@@ -556,15 +580,17 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
     ) {
         return "破壊耐性"
     }
-    if (card(q.target.cardId).type !== "nexus" || !nexusKindRules(q.target.cardId).takesNexusEffects) return null
-    if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
-    const nexusPierce = q.pierce
-    if (
-        q.cause === "effect" &&
-        (hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
-            (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}), ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}), ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}) }) !== null))
-    ) {
-        return "効果を受けない状態"
+    if (card(q.target.cardId).type !== "nexus") return null
+    if (nexusKindRules(q.target.cardId).takesNexusEffects) {
+        if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
+        const nexusPierce = q.pierce
+        if (
+            q.cause === "effect" &&
+            (hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
+                (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}), ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}), ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}) }) !== null))
+        ) {
+            return "効果を受けない状態"
+        }
     }
     return hasOwnNexusIndestructible(board, q.ownerPid, q.target, q) ? "破壊耐性" : null
 }

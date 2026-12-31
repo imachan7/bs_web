@@ -20,6 +20,7 @@ import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
 import { isResolvedKeyword, wrapKeywordResolved } from "./keywords/keywordResolved"
 import { isRepeatableKeyword, wrapKeywordAction } from "./keywords/keywordRepeat"
 import { stampMoveKourinOriginKeyword } from "./keywords/kourinAdd"
+import { wrapAikatsuOnstagePick } from "./keywords/aikatsuOnstage"
 import { bindGrantSourceToAction, type GrantSourceRef } from "./keywords/souha"
 import type {
     CardInstance, EffectAction, EffectDef, GameState, PlayerId,
@@ -158,9 +159,22 @@ export { resolveMagicEffects, MAGIC_REPEAT_OPTIONS, applyMagicRepeatChoice } fro
 // バーストの効果による、owner 側の召喚か（burstSummonOnly の判定。BS17-044）
 // 【フレンド】【増食】の解決の包み。もう1度（keywordRepeat。§4.2 D）が外側、
 // 解決完了の出来事（ownKeywordResolved。§4.2 F）が内側で、出来事は発揮1回ごとに起こる
-function wrapKeywordResolution(action: EffectAction, keyword: Keyword | undefined, inst: CardInstance): EffectAction {
-    const withKw = stampMoveKourinOriginKeyword(action, keyword)
-    const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(withKw, keyword, inst.instanceId) : withKw
+function wrapTenkaihouActivated(action: EffectAction, inst: CardInstance): EffectAction {
+    const notify: EffectAction = { type: "keywordActivatedInternal", keyword: "tenkaihou", source: structuredClone(inst), effectId: "" }
+    if (action.type === "sequence" && action.actions.length > 0 && action.actions[0]?.type === "takeGrandwalkerCores") {
+        const [first, ...rest] = action.actions
+        return {
+            type: "sequence",
+            actions: [first!, { type: "if", cond: { count: "lastGrandwalkerCores", atLeast: 1 }, then: notify }, ...rest],
+        }
+    }
+    return { type: "sequence", actions: [action, notify] }
+}
+
+function wrapKeywordResolution(state: GameState, owner: PlayerId, action: EffectAction, keyword: Keyword | undefined, inst: CardInstance): EffectAction {
+    const withKw = wrapAikatsuOnstagePick(state, owner, stampMoveKourinOriginKeyword(action, keyword), keyword, inst)
+    const withTenkaihou = keyword === "tenkaihou" ? wrapTenkaihouActivated(withKw, inst) : withKw
+    const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(withTenkaihou, keyword, inst.instanceId) : withTenkaihou
     return isRepeatableKeyword(keyword) ? wrapKeywordAction(inner, keyword, inst) : inner
 }
 
@@ -185,6 +199,7 @@ export function fireSummonTrigger(
     skipLifeToll = false,
     takeover?: SummonEffectRef, // 相手から引き取った効果を、この個体の召喚時効果として発揮する（P17-17）
     paidCost?: boolean, // コストを支払って召喚した（軽減0支払い・1コスト支払い召喚も含む。無償召喚は除く。BS44-048）
+    allowWhileWaiting?: boolean, // 場を離れる誘発の中身として fireEffect(ofSelf, onSummon) が呼ぶときだけ待機中を通す（CB12-008 Q14042）
 ): void {
     if (takeover !== undefined) onlyEffectIds = [takeover.effectId]
     // globalConstraint "noSummonTriggerByCost"（BS08共鳴する音叉の塔）：コストが低いスピリットの
@@ -207,16 +222,19 @@ export function fireSummonTrigger(
             ...(paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
             ...(paidOriginalCost ? { paidOriginalCost: true as const } : {}),
             ...(takeover !== undefined ? { takeover } : {}),
+            ...(allowWhileWaiting === true ? { allowWhileWaiting: true as const } : {}),
         }
         const gate = checkSummonEffectLifeToll(state, owner, selfInstance, false, resumeAction)
         if (gate !== "proceed") return
     }
     // F49-11（BS49-024-3）：自身の効果で召喚したスピリットの『召喚時』効果で相手のバーストを発動できない
     const suppressOppBurst = summonEffectSuppressesOpponentBurst(state, owner, selfInstance)
+    const waitLevel = selfInstance.waiting?.kind === "vanish" ? selfInstance.waiting.levelAtVanish : undefined
+    const summonLevel = waitLevel ?? currentLevel(selfInstance).level
     // 召喚時効果の中で別のスピリットが召喚されたら積み重ねる。選択待ちで止まったら、handleAction の事後フックが内側から順に閉じる
-    ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level: currentLevel(selfInstance).level, cost: getCard(selfInstance.cardId).cost, colors: instColors(selfInstance), ...(suppressOppBurst ? { suppressOpponentBurst: true as const } : {}) })
+    ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level: summonLevel, cost: getCard(selfInstance.cardId).cost, colors: instColors(selfInstance), ...(suppressOppBurst ? { suppressOpponentBurst: true as const } : {}) })
     state.resolvingSummonTriggerPid = owner
-    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, takeover, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, paidOriginalCost, undefined, undefined, paidCost, suppressOppBurst)
+    fireTrigger(state, owner, selfInstance, "onSummon", undefined, undefined, byFushi, undefined, undefined, onlyEffectIds, undefined, takeover, byBurst, undefined, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, paidOriginalCost, undefined, undefined, paidCost, suppressOppBurst, allowWhileWaiting)
     if (!state.pendingChoice) {
         delete state.resolvingSummonTriggerPid
         finishSummonEffect(state)
@@ -296,6 +314,17 @@ export function revertDestroyGroupUsage(state: GameState, instanceId: string, ef
     if (at !== -1) g.used.splice(at, 1)
 }
 
+// 「フィールドを離れるとき」の誘発。相手によって離れたかは2通りある：
+// byOpponentEffect＝相手の効果だけ／byOpponent＝相手の効果とバトルの BP 比べ（Q14064）
+export function fireLeaveField(
+    state: GameState,
+    owner: PlayerId,
+    inst: CardInstance,
+    opts: { byOpponentEffect: boolean; byOpponent: boolean; collect?: CollectedTrigger[]; asCard?: { cardId: string; level: number } | undefined },
+): void {
+    fireTrigger(state, owner, inst, "onLeaveField", undefined, undefined, undefined, opts.byOpponentEffect, undefined, undefined, opts.collect, opts.asCard, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, opts.byOpponent)
+}
+
 export function fireTrigger(
     state: GameState,
     owner: PlayerId,
@@ -322,9 +351,11 @@ export function fireTrigger(
     stackedOnto?: StackedOntoInfo, // onKourin限定：重ねる直前の重ね先の情報（IfCond.stackedOnto を適用直前に真偽へ解決する。BS42-036-2 等）
     paidCost?: boolean, // onSummon：コストを支払って召喚した（BS44-048）
     suppressOpponentBurst?: boolean, // F49-11（BS49-024-3）：この誘発効果で相手のバーストを発動できない
+    allowWhileWaiting?: boolean, // 場を離れる誘発の中身として fireEffect(ofSelf, onSummon) が呼ぶときだけ待機中を通す（CB12-008 Q14042）
+    leftByOpponent?: boolean, // onLeaveField限定：相手の効果かバトルで離れたか（condition.selfLeftByOpponent。byOpponent はバトルを含まないので別に渡す）
 ): void {
     // 待機状態のカードは、場を離れることに関係する誘発しか発揮できない（PENDING_STATE.md §3 P4）
-    if (!canFireWhileWaiting(selfInstance, event)) return
+    if (!allowWhileWaiting && !canFireWhileWaiting(selfInstance, event)) return
     const related = isLeaveRelatedTrigger(event)
     // 「持つ効果すべては発揮されない」を受けている個体（BS07ルナースラッシュ／BS03ゴーレムクラフトで
     // スピリット化されたネクサス）は誘発も出さない。期間つきの「誘発・起動・Uトリガーだけを発揮しない」
@@ -370,7 +401,7 @@ export function fireTrigger(
         // ブレイヴ側の hostKinds（合体先の種別が合うときだけ発揮。キーワード版と同じ意味。Q20486・#882）。
         // 判定は braveHostKindMatches の1か所。src が合体ブレイヴならそのホストで、『このブレイヴの
         // 召喚時』のように src 自身が主体の誘発でも src のホスト（直接合体した先）で判定する
-        if (effect.hostKinds !== undefined && !braveHostKindMatches(state, owner, src, effect.hostKinds)) return false
+        if (!braveHostKindMatches(state, owner, src, effect)) return false
         // 器BS16：fromHandOnly（trigger:"onDeploy"限定。BS16-062／BS16-064）
         if (effect.fromHandOnly && !fromHand) return false
         // trigger:"onSummon"限定：バースト効果そのものが起こした召喚のみ（BS17-044）
@@ -412,6 +443,7 @@ export function fireTrigger(
                 targetInstanceId,
                 byFushi,
                 byOpponent,
+                leftByOpponent,
                 blockedByDirectedTarget,
                 paidOriginalCost,
                 paidCost,
@@ -534,7 +566,7 @@ export function fireTrigger(
         }
             const actOf = (a: EffectAction): EffectAction => {
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
-                const wrapped = withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+                const wrapped = withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
                 return suppressOpponentBurst === true ? { type: "suppressOpponentBurst", action: wrapped } : wrapped
             }
             state.resumeEffectDefId = effect.id
@@ -608,7 +640,7 @@ export function fireTrigger(
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
-        const innerRaw = withSummonEffect(wrapKeywordResolution(withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+        const innerRaw = withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
         const raw = suppressOpponentBurst === true ? { type: "suppressOpponentBurst" as const, action: innerRaw } : innerRaw
         return {
             kind: "action",
@@ -804,7 +836,7 @@ export function fireCombinedAttackTrigger(
                     firesAt(e, event, sideOf(event, "attacker"), rewrites) &&
                     e.whileCombined !== undefined &&
                     entryActive(state, owner, brave, e, currentLevel(brave).level, host) &&
-                    (e.hostKinds === undefined || braveHostKindMatches(state, owner, brave, e.hostKinds)),
+                    braveHostKindMatches(state, owner, brave, e),
             )
             .map((effect) => ({ effect: wrapWithRepeat(state, owner, host, brave, effect) as typeof effect, src: brave })),
     )
@@ -932,7 +964,7 @@ function collectGrantedTriggerActions(
                                 keyword: e.keyword,
                             })
                         ) continue
-                        actions.push({ action: wrapKeywordResolution(e.action, e.keyword, selfInstance) })
+                        actions.push({ action: wrapKeywordResolution(state, owner, e.action, e.keyword, selfInstance) })
                         noteCoverage(effect, "effectGrant")
                     }
                 }
@@ -954,9 +986,11 @@ function collectGrantedTriggerActions(
                 // 付与誘発のターン1回（BS29-X01。Q5189）：受け手個体ごとに、付与エントリの id をキーに記録する。
                 // 使用済みなら候補に出さない（記録と巻き戻しは解決側＝fireTrigger の resolveGranted／grantedFrame）
                 if (isOnceUsed(state, owner, selfInstance, { id: effect.id }, "triggeredUsedTurn")) continue
-                actions.push({ action: wrapKeywordResolution(boundAction, body, selfInstance), grantId: effect.id, grantSource })
+                noteCoverage(effect, "effectGrant")
+                actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantId: effect.id, grantSource })
             } else {
-                actions.push({ action: wrapKeywordResolution(boundAction, body, selfInstance), grantSource })
+                noteCoverage(effect, "effectGrant")
+                actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantSource })
             }
         }
     }

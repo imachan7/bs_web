@@ -7703,7 +7703,7 @@
           1,
           2
         ],
-        "ownMainStepOnly": true,
+        "phaseTurn": { "phase": "main", "turn": "own" },
         "fromHandOnly": true,
         "color": "red",
         "count": 2,

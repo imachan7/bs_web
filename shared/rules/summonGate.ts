@@ -14,7 +14,7 @@ import { cantSummonByCostDenial, effectiveCost, zoneCardCostAs } from "../cost"
 import { braveCombinableWithHost, braveCombineCandidates } from "../summon"
 import { countSpiritsWeighted } from "./bp"
 import { isSpiritCard, matchesPick } from "./cardPick"
-import { canExhaustNexus, costExhaustLocked, timedPlayerRules, timedPlayerRulesWithOwner, trashFrozen } from "./constraints"
+import { canExhaustNexus, costExhaustLocked, selfIsAttacking, timedPlayerRules, timedPlayerRulesWithOwner, trashFrozen } from "./constraints"
 import { tegamotoCardsBanned } from "./tegamotoBan"
 import { boardResistanceAgainst, hasNexusEffectImmunity } from "./resistance"
 import { isWaiting } from "./waiting"
@@ -23,8 +23,9 @@ import { entryActive } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
+import { freeSummonPreludeSetCost } from "./summonPrelude"
 import { lifeTollSummonDenial } from "./lifeToll"
-import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard } from "./level"
+import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard, trashCardGrantedImmune } from "./level"
 import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
@@ -106,6 +107,7 @@ export function globalConstraintsOf(board: Board, pid: PlayerId, type: string, w
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== type) continue
             if (!entryActive(board, pid, inst, effect, level)) continue
+            if (effect.whileSelfAttacking === true && !selfIsAttacking(board, pid, inst)) continue
             out.push({ effect, inst })
         }
     }
@@ -326,7 +328,7 @@ export function isTrashReturnToDeckBlocked(
         for (const { effect, inst: blockInst } of globalConstraintsOf(board, p, "noReturnAllTrashToDeck", true)) {
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) continue
-            const cardImmune = cardSelfImmuneInZone(board, zonePid, cardId, "trash", p)
+            const cardImmune = cardSelfImmuneInZone(board, zonePid, cardId, "trash", p) || trashCardGrantedImmune(board, zonePid, cardId, p)
             let sourceImmune = false
             if (sourceInst !== null && sourceInst !== undefined) {
                 const blockCard = cardDataOf(blockInst.cardId)
@@ -579,7 +581,8 @@ function handSummonCostPayableForPay(board: Board, pid: PlayerId, cardData: Card
     const toll = summonVoidToll(board, cardData, pid, undefined)
     // 合体先候補があるブレイヴは合体召喚（維持コア0）で出せる（keywordRewritePayable と同じ形。#2529）
     const maintain = cardData.type === "brave" && !spiritStateOnly && braveCombineCandidates(board, pid, cardData.cardId).length > 0 ? 0 : summonMinCores(board, pid, cardData)
-    return voidTollPayable(board, pid, toll) && p.reserve + costSpendableField(board, pid) >= maintain + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + toll
+    const preludeCost = freeSummonPreludeSetCost(board, pid, cardData.cardId)
+    return voidTollPayable(board, pid, toll) && p.reserve + costSpendableField(board, pid) >= maintain + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, preludeCost, undefined, true) - paid) + toll
 }
 
 export function summonFromHandFreeCandidateMatches(
@@ -667,8 +670,10 @@ function keywordRewritePayable(
     self: CardInstance | null,
     zone: SummonZone,
 ): boolean {
+    const preludeCost = zone === "hand" && pay === "cost" ? freeSummonPreludeSetCost(board, owner, candidate.cardId) : undefined
     const { cost } = resolveEffectPay(board, owner, candidate, pay, {
         fromHand: zone === "hand",
+        ...(preludeCost !== undefined ? { costOverride: preludeCost } : {}),
         effectSummon: true,
         effectSourceColors: self ? card(self.cardId).colors : [],
         summonSuppression: undefined,

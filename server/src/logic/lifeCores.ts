@@ -4,7 +4,7 @@
 import { noteCoverage } from "../../../shared/coverage"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../type"
-import { activeConstraints, coresToOpponentReserveGoToTrash, hasGlobalConstraint, hostsOf, isAttacking, timedPlayerRules } from "../../../shared/rules"
+import { activeConstraints, coresToOpponentReserveGoToTrash, hasGlobalConstraint, hostsOf, isAttacking, timedContentsFor, timedPlayerRules } from "../../../shared/rules"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { stampSoulCorePlaced } from "./soulCore"
 import { requestChoice } from "./targeting"
@@ -85,6 +85,11 @@ export function lifeCoresRedirectDest(
     if (globalDest === "redirectedVoid") return "redirectedVoid"
     if (source !== null && source.pid !== victimPid && activeConstraints(state, source.pid, source.inst).some((c) => c.type === "lifeDamageToVoid")) {
         return "redirectedVoid"
+    }
+    if (effectSource !== undefined) {
+        const timedTo = timedContentsFor(state, victimPid).flatMap((c) => (c.type === "lifeDamageCoresTo" && c.alsoByEffect === true ? [c.to] : [])).at(-1)
+        if (timedTo === "void") return "redirectedVoid"
+        if (timedTo === "trash") return "trash"
     }
     if (
         effectSource !== undefined &&
@@ -180,7 +185,7 @@ export function takeLifeCores(
     n: number,
     dest: LifeCoreDest,
     opts?: { soulFromLife?: boolean; toInstanceId?: string },
-): { taken: number; soulTaken: boolean } {
+): { taken: number; soulTaken: boolean; soulToReserve: boolean } {
     if (dest === "instance" && opts?.toInstanceId === undefined) {
         throw new Error('takeLifeCores: dest:"instance" には toInstanceId が必須')
     }
@@ -222,7 +227,8 @@ export function takeLifeCores(
             player.soulCore = { zone: dest }
         }
     }
-    return { taken, soulTaken }
+    const soulToReserve = soulTaken && (dest === "reserve" || dest === "redirectedVoid")
+    return { taken, soulTaken, soulToReserve }
 }
 
 // 置き先の個体を場から探す（soulCoreOn の写し用。場にいない個体へ置く経路では写しは付けられない）

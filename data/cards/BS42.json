@@ -3603,7 +3603,7 @@
           1,
           2
         ],
-        "ownMainStepOnly": true,
+        "phaseTurn": { "phase": "main", "turn": "own" },
         "pick": {
           "cardType": [
             "spirit",

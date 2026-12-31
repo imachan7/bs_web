@@ -1,0 +1,570 @@
+[
+  {
+    "cardId": "CB09-018",
+    "name": "仮面ライダーキックホッパー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n【チェンジ：コスト5[赤][赤][赤]】\n(この効果は手札から使用できる)\nBP6000以下の相手のスピリット1体を破壊する。\nカード名に「ザビー」/「パンチ」を含む自分のスピリットがいたら、この効果を5回発揮する。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以下の自分のスピリットと回復状態で入れ替える。\nバトル中ならバトルを続ける。",
+    "effects": [
+      {
+        "id": "CB09-018-e1",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "red",
+            "red",
+            "red"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "if",
+            "cond": {
+              "count": {
+                "ownSpirits": {
+                  "nameContains": [
+                    "ザビー",
+                    "パンチ"
+                  ]
+                }
+              },
+              "atLeast": 1
+            },
+            "then": {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 6000
+              },
+              "repeatCount": 5
+            },
+            "else": {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 6000
+              }
+            }
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "max": 6
+              }
+            },
+            "state": "refreshed"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-020",
+    "name": "仮面ライダーウォズギンガファイナリー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：仮面＆コスト4以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\nBP10000以下の相手のスピリット1体を破壊する。\nさらに、カード名に「ウォズ」を含むスピリットに《煌臨》していたとき、相手のスピリット/ネクサス1つを破壊する。\nLv2･Lv3『自分のアタックステップ』\nカード名に「ジオウ」/「ゲイツ」/「ウォズ」を含むコスト6以上の自分のスピリットのバトル終了時、相手のライフのコア1個を相手のリザーブに置く。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "CB09-020-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "仮面",
+          "cost": {
+            "min": 4
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "CB09-020-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "stackedOnto": {
+                  "kind": "spirit",
+                  "nameContains": "ウォズ"
+                }
+              },
+              "then": {
+                "type": "removeOneOfAnyType",
+                "mode": "destroy",
+                "types": [
+                  "spirit",
+                  "nexus"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB09-020-e2b",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "stackedOnto": {
+                  "kind": "spirit",
+                  "nameContains": "ウォズ"
+                }
+              },
+              "then": {
+                "type": "removeOneOfAnyType",
+                "mode": "destroy",
+                "types": [
+                  "spirit",
+                  "nexus"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB09-020-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBattleEnded",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": [
+            "ジオウ",
+            "ゲイツ",
+            "ウォズ"
+          ],
+          "cost": {
+            "min": 6
+          }
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-033",
+    "name": "スコーピオン・ゾディアーツ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "光導",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv1･Lv2『相手によるこのスピリットの消滅/破壊時』\n自分はデッキから1枚ドローする。\nその後、このスピリットを ゲームから除外する。",
+    "effects": [
+      {
+        "id": "CB09-033-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB09-033-e2a",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "excludeFromGame",
+              "target": "self"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB09-033-e2b",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "selfVanishedByOpponent": true
+        },
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "excludeFromGame",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-XX01",
+    "name": "仮面ライダー鎧武 極アームズ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 10,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "仮面",
+      "主君"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "このカードの【チェンジ】の軽減シンボルは赤/紫/緑/白/青としても扱う。\nフラッシュ：\n【チェンジ：コスト7[黄][黄][黄][黄]】\n(この効果は手札から使用できる)\nLv1/Lv2/Lv3の相手のスピリット1体ずつをデッキの下に戻す。\nこの効果発揮後、このカードを破棄するか、系統：「仮面」を持つコスト6以上の自分のスピリットと回復状態で入れ替える。\n本来のコストが7のスピリットと入れ替わっていたとき、自分のアタックステップなら、相手のライフのコア1個をリザーブに置く。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n2コスト支払うことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB09-XX01-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "on": [
+          "change"
+        ],
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "blue"
+        ]
+      },
+      {
+        "id": "CB09-XX01-e2",
+        "kind": "handActivated",
+        "keyword": "change",
+        "timing": "flash",
+        "cost": {
+          "pay": 7,
+          "reduction": [
+            "yellow",
+            "yellow",
+            "yellow",
+            "yellow"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "change",
+          "then": {
+            "type": "returnEach",
+            "parts": [
+              {
+                "to": "deckBottom",
+                "filter": {
+                  "level": [
+                    1
+                  ]
+                }
+              },
+              {
+                "to": "deckBottom",
+                "filter": {
+                  "level": [
+                    2
+                  ]
+                }
+              },
+              {
+                "to": "deckBottom",
+                "filter": {
+                  "level": [
+                    3
+                  ]
+                }
+              }
+            ]
+          },
+          "swap": {
+            "filter": {
+              "family": "仮面",
+              "cost": {
+                "min": 6
+              }
+            },
+            "state": "refreshed"
+          },
+          "afterSwap": {
+            "replacedFilter": {
+              "minPrintedCost": 7,
+              "maxPrintedCost": 7
+            },
+            "action": {
+              "type": "if",
+              "cond": {
+                "ownAttackStepNow": true
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 1,
+                "dest": "reserve"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "CB09-XX01-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "CB09-XX01-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  }
+]

@@ -8,6 +8,7 @@ import { markNexusBounce } from "../returnMoveOrder"
 import { bounceDenial } from "../bounceGate"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { payMagicCostThenResolve } from "../magic/payThenResolve"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -28,6 +29,7 @@ import { destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets }
 import { matchesPick } from "./revealAction"
 import { withBoundCount } from "../eventCards"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
+import { pickDestroySpiritOrNexusForSimultaneous, supportedDestroySpiritOrNexus } from "./simultaneousDestroySpiritOrNexus"
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { markPays, viableModeIndexes } from "./pay"
@@ -48,7 +50,7 @@ import { suppressionContextFromEffect } from "../../../../shared/rules/summonSup
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
-import { claimOnce, isOnceUsed, markOnceUsed } from "../oncePerTurn"
+import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceNameUsed, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, lastMovedOf, newRecordScope, recordMoved } from "../record"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
@@ -913,8 +915,8 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         a.highestCores !== true &&
         a.kindSwitch === undefined
     const supported = (a: EffectAction): boolean => {
-        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedDestroyAnyBrave(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
-        if (supportedDestroyBrave(a) || supportedDestroyAnyBrave(a)) return true
+        if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedDestroyAnyBrave(a.then) || supportedDestroySpiritOrNexus(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
+        if (supportedDestroyBrave(a) || supportedDestroyAnyBrave(a) || supportedDestroySpiritOrNexus(a)) return true
         if (a.type !== "destroy") return false
         if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
         if (a.nexus === "only") return supportedNexusDestroy(a)
@@ -1146,6 +1148,9 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         }
         return false
     }
+    // 相手のスピリット/ネクサスどちらか1つを選ぶ（F0911-6・CB09-020-2）
+    const pickDestroySpiritOrNexus = (): boolean =>
+        pickDestroySpiritOrNexusForSimultaneous(ctx, action, picked, () => picked[pickIdx++], targets, nexusTargets, add, choiceExtra)
     for (const a of action.actions) {
         if (a.type === "if") {
             if (!ifCondMet(ctx, a.cond)) continue
@@ -1163,6 +1168,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
             }
             if (a.then.type === "destroyBrave" && pickDestroyBrave(a.then)) return
             if (supportedDestroyAnyBrave(a.then) && pickDestroyAnyBrave()) return
+            if (supportedDestroySpiritOrNexus(a.then) && pickDestroySpiritOrNexus()) return
             continue
         }
         if (a.type === "destroyBrave") {
@@ -1171,6 +1177,10 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         }
         if (supportedDestroyAnyBrave(a)) {
             if (pickDestroyAnyBrave()) return
+            continue
+        }
+        if (supportedDestroySpiritOrNexus(a)) {
+            if (pickDestroySpiritOrNexus()) return
             continue
         }
         if (a.type !== "destroy" || a.target === "self") continue
@@ -1262,7 +1272,12 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
     // cond を省いた if は then を必ず解決する（oncePerTurn の枠だけを付けたいとき。BS22-X04）
     const met = ifCondMet(ctx, cond, action.rensaSymbolSnapshot)
     const onceSpec = action.oncePerTurn !== undefined ? { id: action.oncePerTurn, ...(action.onceScope ? { onceScope: action.onceScope } : {}) } : undefined
-    if (met && onceSpec !== undefined && self !== null && isOnceUsed(state, owner, self, onceSpec, "triggeredUsedTurn")) {
+    // 発生源の個体が無いとき（【チェンジ】の then など）は、カード名の枠だけを数える
+    const onceNameCard = self === null && onceSpec?.onceScope === "name" ? ctx.sourceCardId : undefined
+    const onceUsed =
+        onceSpec !== undefined &&
+        (self !== null ? isOnceUsed(state, owner, self, onceSpec, "triggeredUsedTurn") : onceNameCard !== undefined && isOnceNameUsed(state, owner, onceNameCard, onceSpec.id))
+    if (met && onceUsed) {
         log(state, `${sourceName}：このターンはすでに使っている。`)
         return
     }
@@ -1282,6 +1297,7 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
         log(state, `${sourceName}：このターンはすでに使っている。`)
         return
     }
+    if (met && onceSpec !== undefined && onceNameCard !== undefined) markOnceNameUsed(state, owner, onceNameCard, onceSpec.id)
     // 共有キーの枠を取ったあと pay が不発になったら枠を戻す（LM18-05・FP18-3）
     const rawBranch = met ? action.then : action.else
     const boundBranch = met && rawBranch !== undefined ? bindLastMovedOnly(rawBranch, lastMovedOf(state)) : rawBranch
@@ -1543,18 +1559,49 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
         return
     }
     const defender = state.players[found.pid]
-    if (chosenCardIndex !== undefined && chosenCardIndex < defender.hand.length) {
-        const discarded = defender.hand.splice(chosenCardIndex, 1)
-        defender.trashCards.push(...discarded)
-        notifyCardsPutToTrashByEffect(state, found.pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
-        const names = discarded.map((id) => getCard(id).name).join("、")
-        log(
-            state,
-            `${action.sourceName}：${defender.name}は手札「${names}」を破棄し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
-        )
-        state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "手札を破棄して効果を受けなかった" }
-        const onceSrc = action.once && findInstanceAnywhere(state, action.once.sourceInstanceId)
-        if (action.once && onceSrc) markOnceUsed(state, found.pid, onceSrc, { id: action.once.effectId }, "triggeredUsedTurn")
+    const prevChosen = action.chosenIndices ?? []
+    if (chosenCardIndex !== undefined && chosenCardIndex < defender.hand.length && !prevChosen.includes(chosenCardIndex)) {
+        const nextChosen = [...prevChosen, chosenCardIndex]
+        if (nextChosen.length < action.discardCount) {
+            const remainingIndices = defender.hand.map((_, i) => i).filter((i) => !nextChosen.includes(i))
+            if (remainingIndices.length > 0) {
+                requestCardChoice(
+                    state,
+                    ctx.owner,
+                    `${action.sourceName}：破棄する手札を選んでください（${nextChosen.length + 1}/${action.discardCount}枚目・選ばなければ効果を受けます）`,
+                    "hand",
+                    remainingIndices,
+                    true,
+                    { ...action, chosenIndices: nextChosen },
+                    ctx.self,
+                    false,
+                    true,
+                    found.pid,
+                )
+                return
+            }
+        }
+        if (nextChosen.length >= action.discardCount) {
+            const sortedDesc = [...nextChosen].sort((a, b) => b - a)
+            const discarded: string[] = []
+            for (const idx of sortedDesc) {
+                const [id] = defender.hand.splice(idx, 1)
+                if (id !== undefined) discarded.push(id)
+            }
+            discarded.reverse()
+            defender.trashCards.push(...discarded)
+            notifyCardsPutToTrashByEffect(state, found.pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
+            const names = discarded.map((id) => getCard(id).name).join("、")
+            log(
+                state,
+                `${action.sourceName}：${defender.name}は手札「${names}」を破棄し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,
+            )
+            state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: true, label: "手札を破棄して効果を受けなかった" }
+            const onceSrc = action.once && findInstanceAnywhere(state, action.once.sourceInstanceId)
+            if (action.once && onceSrc) markOnceUsed(state, found.pid, onceSrc, { id: action.once.effectId }, "triggeredUsedTurn")
+        } else {
+            state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
+        }
     } else {
         state.payNegateDecision = { targetInstanceId: action.targetInstanceId, paid: false }
     }
@@ -1655,7 +1702,7 @@ const BURST_MAGIC_FREE_MAIN_LABEL = "コストを支払わずにメイン効果�
 const BURST_MAGIC_FREE_FLASH_LABEL = "コストを支払わずにフラッシュ効果を発揮する"
 const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> = (ctx, action) => {
     const { state, owner, chosenOption } = ctx
-    if (chosenOption === undefined) return
+    if (chosenOption === undefined && action.flashTaxMode === undefined) return
     const card = getCard(action.cardId)
     const magicEntry = (timing: "main" | "flash") =>
         card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === timing)
@@ -1665,24 +1712,22 @@ const burstMagicFreeOrThenPayHandler: ActionHandler<"burstMagicFreeOrThenPay"> =
         // 経路は "burst"（バースト発動時の無償発揮。BS29-078 の if が ctx.usedVia で読む）
         resolveAction(state, owner, null, withMagicSlot(entry.action, entry.timing), undefined, action.colorless ? [] : magicEffectiveColors(state, owner, card, true), "magic", undefined, undefined, action.cardId, undefined, undefined, undefined, "burst")
     }
-    if (chosenOption === BURST_MAGIC_FREE_MAIN_LABEL) {
-        resolveFree(magicEntry("main"))
-        return
-    }
-    if (chosenOption === BURST_MAGIC_FREE_FLASH_LABEL) {
-        resolveFree(magicEntry("flash"))
+    const chargeFlash = (mode: "freeFlash" | "payFlash", needAfterCores?: number): boolean =>
+        chargeEffectFlashUse(state, owner, { paid: action.flashTaxPaid === true, again: { ...action, flashTaxPaid: true, flashTaxMode: mode }, selfInstanceId: null, sourceCardId: action.cardId, ...(needAfterCores !== undefined ? { needAfterCores } : {}) }) === "go"
+    if (chosenOption === BURST_MAGIC_FREE_MAIN_LABEL) return resolveFree(magicEntry("main"))
+    if (action.flashTaxMode === "freeFlash" || chosenOption === BURST_MAGIC_FREE_FLASH_LABEL) {
+        if (chargeFlash("freeFlash")) resolveFree(magicEntry("flash"))
         return
     }
     if (action.payTiming === undefined || action.payCost === undefined) return
     const entry = magicEntry(action.payTiming)
-    if (entry) {
-        payMagicCostThenResolve(state, owner, action.cardId, action.payCost, withMagicSlot(entry.action, entry.timing), {
-            drawnSeed: action.drawn,
-            usedVia: "burst",
-            ...(action.colorless ? { colorless: true as const } : {}),
-            announceBurstMagicEffect: { pid: owner, cardId: action.cardId, timing: action.payTiming },
-        })
-    }
+    if (!entry || (action.payTiming === "flash" && !chargeFlash("payFlash", action.payCost))) return
+    payMagicCostThenResolve(state, owner, action.cardId, action.payCost, withMagicSlot(entry.action, entry.timing), {
+        drawnSeed: action.drawn,
+        usedVia: "burst",
+        ...(action.colorless ? { colorless: true as const } : {}),
+        announceBurstMagicEffect: { pid: owner, cardId: action.cardId, timing: action.payTiming },
+    })
 }
 
 const remainOnFieldSelfHandler: ActionHandler<"remainOnFieldSelf"> = (ctx, action) => {
@@ -1744,6 +1789,20 @@ const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ct
     unknownCondition("suppressOpponentBurst.condTiming", timing)
 }
 
+const denyBurstEffectHandler: ActionHandler<"denyBurstEffect"> = (ctx, action) => {
+    const prev = ctx.denyBurstEffect
+    let next: PlayerId | "both"
+    if (action.side === "both") next = "both"
+    else if (action.side === "own") next = ctx.owner
+    else if (action.side === "opponent") next = ctx.opp
+    else {
+        unknownCondition("denyBurstEffect.side", action.side)
+        return
+    }
+    const merged: PlayerId | "both" = prev === undefined || prev === next ? next : "both"
+    ctx.resolve(action.action, { denyBurstEffect: merged })
+}
+
 const suppressOpponentEffectsAndBurstsInternalHandler: ActionHandler<"suppressOpponentEffectsAndBurstsInternal"> = (ctx, action) => {
     const slot = ctx.state.derivedItems?.find((d) => d.effectId === action.effectId)
     if (slot !== undefined) {
@@ -1799,7 +1858,7 @@ const handlers = {
         }, leftField ? [inst] : undefined, keywordActivatedHandItems(ctx.state, ctx.owner, action.keyword))
     },
     remainOnFieldSelf: remainOnFieldSelfHandler,
-    reviveFinishInternal: (ctx, action) => finishReviveAfterSummon(ctx.state, ctx.owner, action),
+    reviveFinishInternal: (ctx, action) => finishReviveAfterSummon(ctx.state, ctx.owner, action, (cond) => ifCondMet(ctx, cond)),
     reviveDestroyedByHandSummonInternal: (ctx, action) => {
         const inst = findInstanceAnywhere(ctx.state, action.targetInstanceId)
         if (!inst || !isTrashWaiting(inst)) return
@@ -1892,6 +1951,7 @@ const handlers = {
         }
     },
     suppressOpponentBurst: suppressOpponentBurstHandler,
+    denyBurstEffect: denyBurstEffectHandler,
     deferredEventBurstInternal: (ctx, action) => fireEventBursts(ctx.state, [action.check]),
     suppressOpponentEffectsAndBurstsInternal: suppressOpponentEffectsAndBurstsInternalHandler,
     flushDeferredEventBurstsInternal: flushDeferredEventBurstsInternalHandler,

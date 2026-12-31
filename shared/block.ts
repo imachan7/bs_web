@@ -8,6 +8,7 @@ import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type
 import type { Board } from "./board"
 import { coreRemovalAllowed, normalCoresOn, normalReserveOf } from "./rules/coreGate"
 import { battleSides } from "./rules/battleSides"
+import { countAuraCounter } from "./rules/bp"
 import { blockSelfCoreTollCheck, selfCoreToVoidToll, soulCoreToTrashBlocked } from "./rules/constraints"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
@@ -592,6 +593,8 @@ export function unblockableReason(
             if (c.opponentOnly && blockerPid === attackerPid) continue
             // 「相手のスピリットが1体もいない間」だけ効く条件（BS25-059）。ブロック宣言のたびに見直す
             if (c.whileOpponentSpiritsNone === true && countedSpirits(board.players[attackerPid === "p1" ? "p2" : "p1"]).length > 0) continue
+            // 「数えた値が atLeast 以上の間」だけ効く（BSC34-013-3。ブロック宣言のたびに見直す）。数えるのはアタッカー側の陣営
+            if (c.activeWhile !== undefined && countAuraCounter(board, attackerPid, c.activeWhile.count, attackerInst) < c.activeWhile.atLeast) continue
             if (c.fromLowerLevelSelf && !(currentLevel(blockerInst).level < currentLevel(attackerInst).level)) continue
             if (c.fromMaxCostSelf && !(Math.min(...instAllCosts(blockerInst)) <= Math.max(...instAllCosts(attackerInst)))) continue
             if (c.fromMaxCoresSelf && !(blockerInst.cores <= attackerInst.cores)) continue
@@ -604,13 +607,14 @@ export function unblockableReason(
             // filter が無い unblockableBy は「すべてにブロックされない」（require* は有効かどうかの条件で、ブロッカーの絞り込みではない）。__eid は coverage:effects が足す計測用の印
             // 「[ソウルコア]が置かれていないスピリットにブロックされない」は filter:{hasSoulCore:false} で書く（部品 B）
             if (Object.keys(c).every((k) => k === "type" || k === "__eid" || k.startsWith("require"))) return "このスピリットはブロックされません"
-            // filter と fromMaxBpSelf を併記したら両方に合うブロッカーだけを止める（AND）。
+            // filter と fromMaxBpSelf / fromMaxCoresSelf を併記したら両方に合うブロッカーだけを止める（AND）。
             // 期間つき unblockable が fromMaxBpSelf を from.maxBp に畳んで AND になるのと同じ読みで、
-            // 「このスピリットのBP以下の相手のスピリットから」（BSC24-029-2）の種別絞り込みに使う
+            // 「このスピリットのBP以下の相手のスピリットから」（BSC24-029-2）・「コアの数以下の相手のスピリットから」（CB09-045-3）の種別絞り込みに使う
             const filterOk =
-                c.filter === undefined || matchesTarget(board, blockerPid, blockerInst, resolveSelfRelative(c.filter, attackerInst), attackerInst.instanceId)
+                c.filter === undefined || matchesTarget(board, blockerPid, blockerInst, resolveSelfRelative(c.filter, attackerInst, board), attackerInst.instanceId)
             const bpOk = !c.fromMaxBpSelf || effectiveBp(board, blockerPid, blockerInst) <= effectiveBp(board, attackerPid, attackerInst)
-            if ((c.filter !== undefined || c.fromMaxBpSelf) && filterOk && bpOk) {
+            const coresOk = !c.fromMaxCoresSelf || blockerInst.cores <= attackerInst.cores
+            if ((c.filter !== undefined || c.fromMaxBpSelf || c.fromMaxCoresSelf) && filterOk && bpOk && coresOk) {
                 return "このスピリットはこの相手にブロックされません"
             }
             if (c.exceptHighestBpSpirit) {

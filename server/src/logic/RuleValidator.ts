@@ -1,12 +1,14 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { FROM_HAND, tegamotoUseFrom, type UseFrom } from "../../../shared/rules/handCardTax"
+import { nexusCostZone, nexusSourceCard, nexusUseFrom, type SetNexusSource } from "./nexusSource"
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { borrowedFlashAttackEntry, hasSelectableActionMode } from "../../../shared/rules/activation"
 import { attackingIds, battleSides, isAttacking } from "../../../shared/rules/battleSides"
-import { canCoAttackPair } from "../../../shared/rules/coAttack"
+import { canCoAttackGroup } from "../../../shared/rules/coAttack"
 import { instEffectsSuppressed } from "../../../shared/rules/level"
-import { grandwalkerSkillBlockedFor, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
-import { combatants, findCombatant } from "../../../shared/rules/tenshin"
+import { grandwalkerSkillBlockedFor, grandwalkerTenshinBlockedFor, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+import { combatants, containsTenshinAction, findCombatant } from "../../../shared/rules/tenshin"
 
 import { } from "../../../shared/rules/endStepLock"
 import { attackStepUnavailable } from "../../../shared/rules/attackStepGate"
@@ -14,7 +16,7 @@ import { nextStep } from "../../../shared/rules/stepOrder"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { magicUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
-import { nexusMillPayAmount, setNexusOriginCards, type SetNexusOrigin } from "./nexusPay"
+import { nexusMillPayAmount } from "./nexusPay"
 import { normalLifeOf } from "./lifeCores"
 import type { SummonOrigin, SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { validateSummonPreludeAndCost } from "./summonPrelude"
@@ -39,8 +41,9 @@ import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, coreIntakeRefused, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, type GrandwalkerPayEntry } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
+import { trashMagicConditionDenial } from "../../../shared/rules/trashMagic"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { battleSwapSummonCheck, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
@@ -53,7 +56,7 @@ import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
 import { boardResistanceAgainst, flashUseDenial, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
-import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
+import { cantCombineWithBrave, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 
 import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, onceNameKey, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
@@ -212,6 +215,7 @@ export function validateSummon(
     payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
     extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude" の追加コストでトラッシュから除外するカード（CB06-041）
     fromTegamotoFaceDown?: boolean, // 裏向きの手元から召喚する（Q649・Q653〜Q658）
+    grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：召喚コストのうち創界神ネクサスのコアをボイドに置いて支払う分
     tegamotoIndex?: number, // 手元／裏向き手元での元の位置（handIndex は手札末尾の写しの位置。#2559）
 ): string | null {
     const player = state.players[pid]
@@ -220,6 +224,7 @@ export function validateSummon(
     const card = getCard(cardId)
     const banned = fromTegamotoFaceDown === true ? tegamotoCardsBanned(state, pid, undefined, true) : fromTegamoto === true ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
     if (banned) return banned
+    const summonUseFrom = fromTegamotoFaceDown === true ? tegamotoUseFrom(true, cardId) : fromTegamoto === true ? tegamotoUseFrom(false, cardId) : FROM_HAND
     // ブレイヴは単体で場に出すと**スピリットとして扱われる**ので、どちらもここを通る（§1.1）
     if (!isSummonableCardType(card.type)) return "スピリットカードではありません"
 
@@ -234,7 +239,7 @@ export function validateSummon(
         if (host === undefined) return "合体先のスピリットが自分のフィールドにいません"
         if (getCard(host.cardId).type === "brave") return "スピリット状態のブレイヴにはブレイヴを合体できません"
         if (!canCombineBraveCount(state, pid, host, cardId)) return "そのスピリットには既にブレイヴが合体しています"
-        if (activeConstraints(state, pid, host).some((c) => c.type === "cantCombine")) return "そのスピリットは合体できません"
+        if (cantCombineWithBrave(state, pid, host, cardId)) return "そのスピリットは合体できません"
         if (isCombineBanned(state, pid, host, cardId, undefined, fromTegamoto !== true)) return "効果により、合体できません"
         const condOk = isImajinBrave(cardId)
             ? matchingImajinSlots(state, pid, host, cardId, hostAvailableImajinSlots(host)).length > 0
@@ -289,6 +294,12 @@ export function validateSummon(
     }
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
     const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
+    // 【音速】（#2525）：この方式で召喚するときだけ創界神支払い（grandwalkerPay）を受け付ける
+    const onsokuEntry = mode.kind === "flashSummon" ? reserveOrGrandwalkerEffect(state, pid, cardId, flashZone) : undefined
+    const isOnsoku = onsokuEntry !== undefined && mode.kind === "flashSummon" && mode.effectId === onsokuEntry.id
+    if (!isOnsoku && grandwalkerPay !== undefined && grandwalkerPay.length > 0) {
+        return "この召喚では創界神ネクサスのコアで召喚コストを支払えません"
+    }
     const flashSummon = mode.kind !== "normal" && !isSoulCoreToTrash
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
@@ -496,7 +507,17 @@ export function validateSummon(
     if (exactAssistDiscount > 0 && shinsokuDiscount > costBeforeAssist) {
         return "支払うコストを超える数のネクサスは疲労させられません"
     }
-    const cost = Math.max(0, costBeforeAssist - shinsokuDiscount)
+    // 【音速】の創界神支払い分は payAssistByExhaust の肩代わりと同じ所で召喚コストから引く。
+    // 上限は余分コストを除く召喚コスト（Q1028。肩代わりで減った分も除く）
+    let grandwalkerPaid = 0
+    if (isOnsoku) {
+        const surcharge = summonSurcharge(state, pid, card, false, [], undefined)
+        const cap = Math.max(0, costBeforeAssist - surcharge - shinsokuDiscount)
+        const gwError = validateGrandwalkerPay(state, pid, onsokuEntry.grandwalkerPay.pick, grandwalkerPay, cap)
+        if (gwError) return gwError
+        grandwalkerPaid = grandwalkerPayTotal(grandwalkerPay)
+    }
+    const cost = Math.max(0, costBeforeAssist - shinsokuDiscount - grandwalkerPaid)
     if (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)) {
         // 代替コスト・無償化は召喚コストに[ソウルコア]を使用できない（Q5624）
         if (sokuFree || altSummon !== null || isFlashFree) return "召喚条件を満たしていません"
@@ -589,6 +610,19 @@ export function validateSummon(
     if (paySources?.some((s) => s.soulCoreToMaintain === true) && maintain < 1) {
         return "このカードはコアを置かないため[ソウルコア]を維持コアにできません"
     }
+    if (isOnsoku) {
+        // フィールドのコアは召喚コストに使えず、置くコアと余分コストにだけ使える（Q1026・Q1028）。
+        // 創界神ネクサスのコアは grandwalkerPay でだけ払う（paySources に混ぜない）
+        const surcharge = summonSurcharge(state, pid, card, false, [], undefined)
+        const fieldPaid = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
+        if (fieldPaid > onsokuFieldCoreCap(maintain, surcharge)) {
+            return "【音速】ではフィールドのコアを召喚コストに使えません（置くコアと余分コストにだけ使えます）"
+        }
+        const gwIds = new Set(player.field.grandwalkers.map((g) => g.instanceId))
+        if ((paySources ?? []).some((src) => gwIds.has(src.instanceId))) {
+            return "創界神ネクサスのコアは召喚コストの支払いにだけ使えます"
+        }
+    }
     // doSummon と同じ関数で枚数を出すので、検証と実行がズレない
     const discardError = validateSummonHandDiscard(state, pid, handIndex, cost, discardHandIndices)
     if (discardError) return discardError
@@ -623,7 +657,12 @@ export function validateSummon(
     if (toll > 0) {
         if (reserveAfterDestroyForTax - reserveUsedForTax < toll || normalReserveOf(player) + preludeReturned.normal < toll) return `リザーブのコアが足りず、ボイドに${toll}個置けません`
     }
-    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll)
+    const taxUsage = card.type === "spirit" && mode.kind !== "normal" ? "spiritEffect" : "normal"
+    const cardCoreNeed = Math.max(0, soulSokuBase + cost - discardPaid - soulDiscount - oppPaid + maintain + toll)
+    const handTaxErr = handCardUseTaxDenial(state, pid, reserveUsedForTax + toll, summonUseFrom, taxUsage, cardCoreNeed, {
+        paySources: effectivePaySources,
+        usesSoulCore: reserveSoulUsed || isSoulCoreToTrash,
+    })
     if (handTaxErr) return handTaxErr
     return null
 }
@@ -669,27 +708,9 @@ export function validateResshinsokuSummon(state: GameState, pid: PlayerId, handI
     // 【烈神速】は召喚するカードの効果なので、黒き聖杯の上限が掛かる（Q22409。アルティメットも対象）
     if (coreGainAllowed(state, { pid, from: "trash", to: "reserve", count: player.trashCores, srcType: card.type, srcColors: card.colors }) < player.trashCores) return "効果により、トラッシュのコアすべてを置けません"
     if (!canPayFreeSummonSurcharge(state, pid, card, 0, false, false, undefined, card.colors, undefined)) return "相手の効果による召喚の追加コストを払えません"
-    const handTaxErr = handCardUseTaxDenial(state, pid, 0)
+    const handTaxErr = handCardUseTaxDenial(state, pid, 0, FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal", 0)
     if (handTaxErr) return handTaxErr
     return summonDenial(state, { pid, cardId, from: "hand", cause: "normal", flash: true })
-}
-
-export function validateSwapSoulCore(state: GameState, pid: PlayerId, fromInstanceId: string, toInstanceId: string): string | null {
-    if (state.battle || state.phase !== "main" || state.turnPlayer !== pid) {
-        return "メインステップの自分のターンにしか交換できません"
-    }
-    const player = state.players[pid]
-    if (fromInstanceId === toInstanceId) return "同じ個体同士では交換できません"
-    const from = findBattler(player, fromInstanceId) ?? findNexus(player, fromInstanceId)
-    const to = findBattler(player, toInstanceId) ?? findNexus(player, toInstanceId)
-    if (!from || !to) return "自分のスピリット/アルティメット/ネクサスが見つかりません"
-    if (!soulCoreOnInstance(player, fromInstanceId)) return "[ソウルコア]が載った個体を選んでください"
-    if (to.cores - (soulCoreOnInstance(player, toInstanceId) ? 1 : 0) < 1) return "通常コア1個以上が置かれた個体と交換できます"
-    // 「コアを取り除けない」は、プレイヤーの操作でも取り除けない。交換にも効く
-    if (coreRemovalAllowed(state, { ownerPid: pid, target: from, amount: 1, cause: "player", actorPid: pid, soulMode: "soulOnly" }) < 1 || coreRemovalAllowed(state, { ownerPid: pid, target: to, amount: 1, cause: "player", actorPid: pid, soulMode: "normalOnly" }) < 1) {
-        return "コアを取り除けない個体とは交換できません"
-    }
-    return null
 }
 
 // 召喚／配置のレベル指定を検証する（未指定＝Lv1は常に有効）。
@@ -697,7 +718,7 @@ export function validateSummonCores(state: GameState, pid: PlayerId, card: CardD
     if (cores === undefined) return null
     const min = summonMinCores(state, pid, card)
     if (!Number.isInteger(cores) || cores < min) return `置くコアは${min}個以上の整数で指定してください`
-    if (cores > 0 && !nexusKindRules(card.cardId).coresMovable) return `${card.name}は、配置するときにコアを置けません`
+    if (cores > 0 && cardCoreIntakeSelfOnly(card.cardId)) return `${card.name}は、配置するときにコアを置けません`
     return null
 }
 
@@ -706,14 +727,14 @@ export function validateSummonLevel(card: CardData, level?: number): string | nu
     if (!Number.isInteger(level) || level < 1) return "レベルの指定が不正です"
     const cores = coresForLevel(card, level)
     if (cores === null) return `${card.name}にLv${level}はありません`
-    if (cores > 0 && !nexusKindRules(card.cardId).coresMovable) return `${card.name}は、配置するときにコアを置けません`
+    if (cores > 0 && cardCoreIntakeSelfOnly(card.cardId)) return `${card.name}は、配置するときにコアを置けません`
     return null
 }
 
 export function validateSetNexus(
     state: GameState,
     pid: PlayerId,
-    handIndex: number,
+    source: SetNexusSource,
     paySources?: PaySource[],
     level?: number,
     millPay?: number,
@@ -721,24 +742,21 @@ export function validateSetNexus(
     placeSoulCoreFromReserve?: boolean,
     cores?: number,
     reserveOneCorePay?: boolean,
-    origin: SetNexusOrigin = "hand", // handIndex の出どころ（#2544。summon の手元経路と揃える）
 ): string | null {
     const timing = checkMainTiming(state, pid)
     if (timing) return timing
     const player = state.players[pid]
-    const cardId = setNexusOriginCards(player, origin)[handIndex]
-    if (cardId === undefined) return origin === "hand" ? "手札にカードがありません" : "手元にカードがありません"
+    const found = nexusSourceCard(state, pid, source)
+    if ("error" in found) return found.error
+    const cardId = found.cardId
     const card = getCard(cardId)
-    const bannedNexus = origin === "tegamotoFaceDown" ? tegamotoCardsBanned(state, pid, undefined, true) : origin === "tegamoto" ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
-    if (bannedNexus) return bannedNexus
-    const onlyByNexus = onlyUsableDenial(state, pid, cardId)
-    if (onlyByNexus) return onlyByNexus
     if (card.type !== "nexus") return "ネクサスカードではありません"
 
-    const cost = effectiveCost(state, pid, card, false, [], false, true, false, origin === "hand" ? undefined : origin)
+    const cost = effectiveCost(state, pid, card, false, [], false, true, false, nexusCostZone(source))
     const placeError = validateSummonLevel(card, level) ?? validateSummonCores(state, pid, card, cores)
     if (placeError) return placeError
     const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
+    if (maintain > 0 && cardCoreIntakeSelfOnly(card.cardId)) return `${card.name}は、配置するときにコアを置けません` // Q23821: Lv1コスト増等で1個以上要る配置は不可
     // BS42-095 トランプオブパイレーツ：リザーブのコア1個をトラッシュに置くことでコストを支払わずに配置
     if (reserveOneCorePay === true) {
         if (!canPayNexusCostByReserveOneCore(state, pid)) return "リザーブのコア1個でコストを支払わずに配置できる効果がありません"
@@ -778,10 +796,15 @@ export function validateSetNexus(
         const label = millPaid > 0 ? "置くコア" : "コスト+置くコア"
         return payError === "コアが足りません" ? `コアが足りません（${label}で${costNeed + maintain}個必要）` : payError
     }
-    const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
-    // 手札のカード使用税は手札からの配置だけ（手元への拡張はまとめ用ブランチ側の作業。#2544）
-    const handTaxErr = origin === "hand" ? handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField)) : null
-    if (handTaxErr) return handTaxErr
+    const useFrom = nexusUseFrom(source, cardId)
+    if (useFrom !== undefined) {
+        const fromField = (paySources ?? []).reduce((sum, s) => sum + s.count, 0)
+        const handTaxErr = handCardUseTaxDenial(state, pid, Math.max(0, costNeed + maintain - fromField), useFrom, "normal", costNeed + maintain, {
+            paySources,
+            usesSoulCore: paySoulCoreFromReserve === true || placeSoulCoreFromReserve === true,
+        })
+        if (handTaxErr) return handTaxErr
+    }
     return null
 }
 
@@ -849,7 +872,8 @@ export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: Ca
 
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 // 場の効果の制限・カード自身の「自分のターンでは使えない」「ターンに1回」・使用条件（RULES_BATSPI_WIKI §6。#510）
-export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash" | "zeroCounter" | "paidZeroCounter", paySources?: PaySource[], fromHand = false): string | null {
+// taxFrom：使用税を見るときの使うカードの場所（省略時は fromHand が true なら手札）
+export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash" | "zeroCounter" | "paidZeroCounter", paySources?: PaySource[], fromHand = false, taxFrom?: UseFrom): string | null {
     const onlyBy = onlyUsableDenial(state, pid, card.cardId)
     if (onlyBy) return onlyBy
     // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
@@ -938,20 +962,19 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
         if (onceErr) return onceErr
     }
     // blocksUse なマジック使用税（BS35-X02-1）：支払えなければマジックカード自体を使用できない（Q5825 の手札耐性は magicUseTaxDenial 内で判定）
-    const taxDenial = magicUseTaxDenial(state, pid, fromHand)
+    const taxDenial = magicUseTaxDenial(state, pid, taxFrom ?? (fromHand ? FROM_HAND : undefined))
     if (taxDenial) return taxDenial
     return null
 }
 
 // マジック使用の「コア支払い以外」の可否判定（validateCastMagic と viewFor の handUseDenials が共用）
-export function castMagicNonPaymentDenial(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", fromTegamoto = false, paySources?: PaySource[], paidWithSoulCore?: boolean): string | null {
-    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, !fromTegamoto)
+export function castMagicNonPaymentDenial(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", taxFrom: UseFrom = FROM_HAND, paySources?: PaySource[], paidWithSoulCore?: boolean): string | null {
+    if (taxFrom.zone === "trash" && useTiming !== "flash") return "トラッシュからはフラッシュ効果のみ使用できます"
+    const fromTegamoto = taxFrom.zone !== "hand"
+    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, taxFrom.zone === "hand", taxFrom)
     if (restricted) return restricted
     const allMagicEffects = magicEffectsOf(card, state, pid)
     const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
-    if (state.phase === "main" && card.effects.some((e) => e.kind === "castRestriction" && e.notInMainStep)) {
-        return "このカードはメインステップでは使用できない"
-    }
     const windowDenial = magicUseWindowDenial(state, pid, card.cardId, useTiming)
     if (windowDenial) return windowDenial
     if (state.battle) {
@@ -1000,17 +1023,19 @@ export function validateCastMagic(
     useSoulCoreOnly?: boolean,
     timing?: "main" | "flash",
     fromTegamotoFaceDown?: boolean,
+    fromTrash?: boolean,
 ): string | null {
     const player = state.players[pid]
     const anyTegamoto = fromTegamoto === true || fromTegamotoFaceDown === true
-    const cardId = fromTegamotoFaceDown ? player.tegamotoFaceDown[handIndex] : fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
-    if (cardId === undefined) return anyTegamoto ? "手元にカードがありません" : "手札にカードがありません"
+    const cardId = fromTrash ? player.trashCards[handIndex] : fromTegamotoFaceDown ? player.tegamotoFaceDown[handIndex] : fromTegamoto ? player.tegamoto[handIndex] : player.hand[handIndex]
+    if (cardId === undefined) return fromTrash ? "トラッシュにカードがありません" : anyTegamoto ? "手元にカードがありません" : "手札にカードがありません"
     const card = getCard(cardId)
-    // 手札に限った使用禁止は、手元からの使用には掛からない（Q2592 と同じ考え方。#528）。裏向きの手元は自身の手元耐性が働かない（Q653）
-    const bannedMagic = fromTegamotoFaceDown ? tegamotoCardsBanned(state, pid, undefined, true) : fromTegamoto ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
+    const taxFrom: UseFrom = fromTrash ? { zone: "trash" } : fromTegamotoFaceDown ? tegamotoUseFrom(true, cardId) : fromTegamoto ? tegamotoUseFrom(false, cardId) : FROM_HAND
+    // 手札に限った使用禁止は、手元・トラッシュからの使用には掛からない（Q2592 と同じ考え方。#528）。裏向きの手元は自身の手元耐性が働かない（Q653）
+    const bannedMagic = fromTrash ? trashMagicConditionDenial(state, pid, cardId) : fromTegamotoFaceDown ? tegamotoCardsBanned(state, pid, undefined, true) : fromTegamoto ? tegamotoCardsBanned(state, pid, cardId) : handCardBanned(state, pid, cardId)
     if (bannedMagic) return bannedMagic
     // 裏向きの手元では「マジックカードとしても扱う」等の効果が働かないため、本来のマジックカードのみ使用可（Q655）
-    if (fromTegamotoFaceDown ? card.type !== "magic" : !isMagicCard(card, fromTegamoto ? "tegamoto" : "hand", state, pid)) return "マジックカードではありません"
+    if (fromTegamotoFaceDown ? card.type !== "magic" : !isMagicCard(card, fromTrash ? "trash" : fromTegamoto ? "tegamoto" : "hand", state, pid)) return "マジックカードではありません"
 
     if (targetInstanceId !== undefined) {
         const exists =
@@ -1039,8 +1064,8 @@ export function validateCastMagic(
         }
     }
 
-    const useTiming = magicUseTiming(card, !!state.battle, timing, state, pid)
-    if (useTiming === null) return timing === "main" ? "フラッシュタイミングではメイン効果を使用できません" : "このマジックにはその効果がありません"
+    const useTiming = fromTrash ? (timing === "main" ? null : magicUseTiming(card, !!state.battle, "flash", state, pid)) : magicUseTiming(card, !!state.battle, timing, state, pid)
+    if (useTiming === null) return fromTrash && timing === "main" ? "トラッシュからはフラッシュ効果のみ使用できます" : timing === "main" ? "フラッシュタイミングではメイン効果を使用できません" : "このマジックにはその効果がありません"
     if (fromTegamoto === true) {
         const tegOpt = tegamotoUsageOptions(state, pid, handIndex).find((o) => o.kind === "magic" && o.timing === useTiming)
         if (tegOpt?.denial !== undefined && tegOpt.denial !== null) return tegOpt.denial
@@ -1048,7 +1073,7 @@ export function validateCastMagic(
     const allMagicEffects = magicEffectsOf(card, state, pid)
     const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
     const paidWithSoulCore = useSoulCoreOnly === true || paySoulCoreFromReserve === true || (paySources ?? []).some((src) => src.includeSoulCore === true)
-    const nonPayErr = castMagicNonPaymentDenial(state, pid, card, useTiming, anyTegamoto, paySources, paidWithSoulCore)
+    const nonPayErr = castMagicNonPaymentDenial(state, pid, card, useTiming, taxFrom, paySources, paidWithSoulCore)
     if (nonPayErr) return nonPayErr
 
     // 《継召》のEXシンボル除外軽減（validateSummon と同じ検証）：候補はトラッシュのEXシンボル持ちカードに限り、
@@ -1057,6 +1082,7 @@ export function validateCastMagic(
         const candidates = exTrashReductionCandidateIndices(state, pid, card)
         const seen = new Set<number>()
         for (const idx of exReductionTrashIndices) {
+            if (fromTrash && idx === handIndex) return "使用するカード自身は《継召》の軽減に使えません"
             if (!candidates.includes(idx)) return "指定したトラッシュのカードは《継召》の軽減に使えません"
             if (seen.has(idx)) return "同じカードを重複して指定しています"
             seen.add(idx)
@@ -1092,7 +1118,7 @@ export function validateCastMagic(
     // doCastMagic と同じ候補の最初の1つで割り引く
     const magicAssist = magicPayAssistCandidates(state, pid)[0]
     const magicAssistDiscount = magicAssist ? magicAssist.discount : 0
-    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !anyTegamoto, false, fromTegamotoFaceDown ? "tegamotoFaceDown" : undefined, undefined, true) - magicAssistDiscount)
+    const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !anyTegamoto && !fromTrash, false, fromTrash ? "trash" : fromTegamotoFaceDown ? "tegamotoFaceDown" : undefined, undefined, true) - magicAssistDiscount)
     // requiresSoulCorePayment（BS31-101-2）：使う timing のエントリにあれば、支払いに[ソウルコア]が必須
     if (!useSoulCoreOnly && useEntries.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) {
         const soulError = soulCorePaymentError({ cost: magicCost, paySoulCoreFromReserve, paySources, soulCore: player.soulCore })
@@ -1102,57 +1128,7 @@ export function validateCastMagic(
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
         : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
     if (payError) return payError
-    return reserveTaxPayDenial(state, pid, "magic", !anyTegamoto, magicCost, paySources, useSoulCoreOnly)
-}
-
-export function validateMoveCore(
-    state: GameState,
-    pid: PlayerId,
-    instanceId: string,
-    direction: "add" | "remove",
-    confirmDeplete?: true,
-    // [ソウルコア]を動かすメインステップ操作（docs/design/SOULCORE.md §1.4の自由なコア移動の一部。
-    // add=リザーブの[ソウルコア]をこの個体へ、remove=この個体の[ソウルコア]をリザーブへ）
-    soulCore?: boolean,
-): string | null {
-    const timing = checkMainTiming(state, pid)
-    if (timing) return timing
-    const player = state.players[pid]
-    // ネクサスもレベルを上げ下げできる。ネクサスの Lv1 は全カード0コアのため、維持コア判定でそのまま0まで戻せる
-    const inst = findBattler(player, instanceId) ?? findNexus(player, instanceId)
-    if (!inst) return "対象のカードが見つかりません"
-    if (direction === "add" && coreIntakeRefused(inst)) return "このカードには、このカード自身の効果以外ではコアを置けません"
-    if (soulCore) {
-        // [ソウルコア]の移動検証: 通常コアの数値は不動のため reserve/cores の検証は不要。
-        // 取り除くと維持コアを割るときは通常コアと同じ confirmDeplete の確認が要る
-        if (direction === "add") {
-            if (!soulCoreInReserve(player)) return "リザーブに[ソウルコア]がありません"
-        } else {
-            if (!soulCoreOnInstance(player, instanceId)) return "この個体に[ソウルコア]がありません"
-            if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: 1, cause: "player", actorPid: pid, soulMode: "soulOnly" }) < 1) return "このカードのコアは取り除けません"
-            if (inst.cores - 1 < instMinLevelCores(inst) && !confirmDeplete) {
-                return "維持コア（Lv1）を下回るため[ソウルコア]を取り除けません"
-            }
-        }
-        return null
-    }
-    if (direction === "add") {
-        if (player.reserve < 1) return "リザーブにコアがありません"
-        // 案B-inside: リザーブに[ソウルコア]しか無いなら通常の＋では動かせない（魂＋を使う）
-        if (normalReserveOf(player) < 1) return "リザーブに[ソウルコア]しかありません"
-    } else {
-        if (inst.cores < 1) return "コアが置かれていません"
-        if (inst.cores - (soulCoreOnInstance(player, instanceId) ? 1 : 0) < 1) return "このカードには[ソウルコア]しか置かれていません"
-        // プレイヤーの操作でも、取り除けない系の禁止・バトル中の保護・下限が効く（2026-08-25 / 10-30 ユーザー確認）
-        if (coreRemovalAllowed(state, { ownerPid: pid, target: inst, amount: 1, cause: "player", actorPid: pid, soulMode: "normalOnly" }) < 1) return "このカードのコアは取り除けません"
-        const need = instMinLevelCores(inst)
-        // confirmDeplete：維持コア割れを承知のうえで取り除く（doMoveCore がそのスピリットを消滅させる）。
-        // クライアントが確認を取ってからこのフラグを立てる（2026-08-23 ユーザー要望）
-        if (inst.cores - 1 < need && !confirmDeplete) {
-            return "維持コア（Lv1）を下回るためコアを取り除けません"
-        }
-    }
-    return null
+    return reserveTaxPayDenial(state, pid, "magic", taxFrom, magicCost, paySources, useSoulCoreOnly, paySoulCoreFromReserve)
 }
 
 export function validateActivateAbility(
@@ -1188,6 +1164,7 @@ export function validateActivateAbility(
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
     // FW1-9（BS48-072）：相手の効果で【神技】が発揮できない間は拒否する（画面のボタンと同じ判定。【神域】は止めない）
     if ((effect as { ability?: string }).ability === "skill" && grandwalkerSkillBlockedFor(state, pid)) return "効果により【神技】は発揮できません"
+    if (containsTenshinAction(effect.action) && grandwalkerTenshinBlockedFor(state, pid)) return "効果により【転神】は発揮できません"
     const host = brave && !borrowed ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0] : inst
     if (!host) return "合体先のスピリットが見つかりません"
     const level = currentLevel(host).level
@@ -1377,8 +1354,8 @@ export function validateAttack(
     allowRested = false,
     // 持ち主自身への強制アタック（FW1-17・BS48-X10）：自分のターン判定・疲労判定・先頭アタック順だけを飛ばし、他のアタック不可条件は通常どおり見る
     attackOwnSide = false,
-    // 2体同時アタック（BS49-X08）の2体目
-    coAttackerInstanceId?: string,
+    // 同時アタック（BS49-X08・BS50-X03）の2体目以降
+    coAttackerInstanceIds?: string[],
 ): string | null {
     if (!attackOwnSide && state.turnPlayer !== pid) return "自分のターンではありません"
     if (state.phase !== "attack") return "アタックステップではありません"
@@ -1386,12 +1363,16 @@ export function validateAttack(
     if (state.battle) return "バトルの解決中です"
     const inst = findCombatant(state.players[pid], instanceId)
     if (!inst) return "対象のスピリットが見つかりません"
-    let coInst: CardInstance | undefined
-    if (coAttackerInstanceId !== undefined) {
+    const coIds = coAttackerInstanceIds?.filter((id) => id !== "") ?? []
+    const coInsts: CardInstance[] = []
+    if (coIds.length > 0) {
         if (attackOwnSide) return "この効果では同時アタックできません"
-        coInst = findCombatant(state.players[pid], coAttackerInstanceId)
-        if (!coInst) return "同時アタックする2体目のスピリットが見つかりません"
-        const coErr = canCoAttackPair(state, pid, inst, coInst)
+        for (const coId of coIds) {
+            const co = findCombatant(state.players[pid], coId)
+            if (!co) return "同時アタックするスピリットが見つかりません"
+            coInsts.push(co)
+        }
+        const coErr = canCoAttackGroup(state, pid, inst, coInsts)
         if (coErr) return coErr
     }
     if (!allowRested && !attackOwnSide && inst.isRested) return "疲労しているためアタックできません"
@@ -1399,7 +1380,7 @@ export function validateAttack(
     if (currentLevel(inst).level < 1) return "レベル1未満のためアタックできません"
     const first = ignoreAttackOrder || attackOwnSide
         ? undefined
-        : battlers(state.players[pid]).find((s) => s.instanceId !== instanceId && s.instanceId !== coAttackerInstanceId && mustAttackFirst(state, s) && mustAttackNow(state, pid, s))
+        : battlers(state.players[pid]).find((s) => s.instanceId !== instanceId && !coIds.includes(s.instanceId) && mustAttackFirst(state, s) && mustAttackNow(state, pid, s))
     if (first) return `${getCard(first.cardId).name}がこのステップの最初にアタックしなければなりません`
     if (instSingleCoreCantAct(state, pid, inst)) {
         return "コア1個しか置いていないスピリットはアタックできません"
@@ -1423,17 +1404,17 @@ export function validateAttack(
         return "自分のフィールドのスピリットが少ないためアタックできません"
     }
     // F31-9：手札破棄が要るアタックは、破棄できる手札が足りなければ宣言できない（破棄自体は doAttack）
-    const handDiscard = attackHandDiscardRequirement(state, pid, inst, coInst)
+    const handDiscard = attackHandDiscardRequirement(state, pid, inst, coInsts)
     if (handDiscard.eligibleHandIndices.length < handDiscard.count) {
         return "手札を破棄できないためアタックできません"
     }
     // アタックにはリザーブのコア1個の支払いが要る。リザーブが空ならアタック不可（支払い自体は GameEngine.doAttack が自動で行う）
-    const toll = attackTollTotal(state, pid, inst, coInst)
-    const payToll = attackPayTollCount(state, pid, inst, coInst)
+    const toll = attackTollTotal(state, pid, inst, coInsts)
+    const payToll = attackPayTollCount(state, pid, inst, coInsts)
     if (toll > 0 && reservePayableToTrash(state, pid) < toll - payToll) {
         return `リザーブのコアが${String(toll - payToll)}個ないためアタックできません`
     }
-    const selfErr = validateAttackSelfCoreToll(state, pid, inst, coInst)
+    const selfErr = validateAttackSelfCoreToll(state, pid, inst, coInsts)
     if (selfErr) return selfErr
     // attackPayToll（26RSD06-011）はフィールドのコアも含めて払える（2026-10-11 ユーザー確認）。
     // paySources 省略時はリザーブだけで払う（AI・旧クライアント）
@@ -1447,7 +1428,7 @@ export function validateAttack(
             if (fromSelf && inst.cores - fromSelf.count < instMinLevelCores(inst)) {
                 return "アタックするスピリットの維持コアを支払いに使うことはできません"
             }
-            if (coInst) {
+            for (const coInst of coInsts) {
                 const fromCo = paySources.find((s) => s.instanceId === coInst.instanceId)
                 if (fromCo && coInst.cores - fromCo.count < instMinLevelCores(coInst)) {
                     return "アタックするスピリットの維持コアを支払いに使うことはできません"

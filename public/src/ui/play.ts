@@ -1,6 +1,7 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
+import type { GrandwalkerPayEntry } from "../../../shared/rules/flashSummon"
 import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, combatants, findCombatant, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
@@ -9,9 +10,9 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 import { canBlockAttacker, canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
-import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingStageNeeds, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
+import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingOnsokuEntry, payingStageNeeds, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
 import { extraExcludeHasChoice, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
-import { canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
+import { activeFlashSummonFromTrash, canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { braveCombineCandidates, canBattleSwapSummon, isSummonableCardType } from "../../../shared/summon"
 import { blockFieldCoreTollCount, blockPayCost } from "../../../shared/block"
@@ -37,8 +38,8 @@ export function confirmExtraCost(action: GameAction): boolean {
     if (!view) return true
     if (action.type === "attack" || action.type === "block") {
         // このスピリット／アルティメット自身のコアを置く支払い（BS27-013）。維持コアを割れば消滅することも先に知らせる
-        // 同時アタックでは2枚それぞれが自分のコアを置く
-        const ids = [action.instanceId, ...(action.type === "attack" && action.coAttackerInstanceId !== undefined ? [action.coAttackerInstanceId] : [])]
+        // 同時アタックでは複数枚それぞれが自分のコアを置く
+        const ids = [action.instanceId, ...(action.type === "attack" && action.coAttackerInstanceIds !== undefined ? action.coAttackerInstanceIds : [])]
         for (const own of combatants(view.players[view.you]).filter((s) => ids.includes(s.instanceId))) {
             const self = (action.type === "attack" ? attackSelfCoreToll : blockSelfCoreToll)(view, view.you, own)
             if (self > 0) {
@@ -50,11 +51,14 @@ export function confirmExtraCost(action: GameAction): boolean {
         }
     }
     if (action.type === "attack") {
-        const inst = findCombatant(view.players[view.you], action.instanceId)
-        const co = findCombatant(view.players[view.you], action.coAttackerInstanceId)
-        const toll = inst ? attackTollTotal(view, view.you, inst, co) - (action.paySources ? attackPayTollCount(view, view.you, inst, co) : 0) : 0
+        const v = view
+        const inst = findCombatant(v.players[v.you], action.instanceId)
+        const cos = (action.coAttackerInstanceIds ?? [])
+            .map((id) => findCombatant(v.players[v.you], id))
+            .filter((c): c is NonNullable<typeof c> => c !== undefined)
+        const toll = inst ? attackTollTotal(v, v.you, inst, cos) - (action.paySources ? attackPayTollCount(v, v.you, inst, cos) : 0) : 0
         // F31-9：手札破棄が要るアタックも宣言前に確認する（破棄する1枚はサーバーの選択待ちで選ぶ）
-        const discard = inst ? attackHandDiscardRequirement(view, view.you, inst, co).count : 0
+        const discard = inst ? attackHandDiscardRequirement(v, v.you, inst, cos).count : 0
         if (inst && discard > 0) {
             const name = cardName(master(inst.cardId))
             if (!window.confirm(tr`${name}のアタックには、手札${discard}枚を破棄する必要があります。\n\n破棄してアタックしますか？`)) return false
@@ -143,6 +147,7 @@ export function sendPlay(
     payAllCost?: number, // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額
     extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude"（CB06-041）：召喚の追加コストでゲームから除外するトラッシュのカード
     fromTegamotoFaceDown?: boolean, // handIndex は裏向き手元の添字（S3）
+    grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：創界神ネクサスのコアをボイドに置いて払う召喚コスト分
 ): void {
     const tg = fromTegamotoFaceDown === true ? { fromTegamotoFaceDown: true as const } : fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -172,6 +177,7 @@ export function sendPlay(
             ...(useOptionalCost !== undefined ? { useOptionalCost } : {}),
             ...(payAllCost !== undefined ? { payAllCost } : {}),
             ...(oppReserveCores !== undefined ? { oppReserveCores } : {}),
+            ...(grandwalkerPay !== undefined && grandwalkerPay.length > 0 ? { grandwalkerPay } : {}),
         })
     } else if (effectiveType === "nexus") {
         send({ type: "setNexus", handIndex, ...tg, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
@@ -240,8 +246,12 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
     const isFreeFlashTrash =
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
-    // 支払いも上に置くコアもリザーブだけ（CB04-034）
-    const reserveOnlyTrash = view.isFlashTiming && card.effects.some((e) => e.kind === "flashSummonFromTrash" && e.payRequirement === "reserveOnly")
+    // サーバーと同じ activeFlashSummonFromTrash で支払い方式を決める（CB04-034 reserveOnly／CB10-067 normal／BSC20-006 soulCore）
+    const flashTrash = activeFlashSummonFromTrash(view, view.you, cardId)
+    const reserveOnlyTrash = flashTrash?.payRequirement === "reserveOnly"
+    const normalPayTrash =
+        flashTrash?.payRequirement === "normal" ||
+        (view.isFlashTiming && card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "normal"))
     // 手札の破棄で払う召喚（SD41-002）：支払いの欄を開く前に、破棄する手札を選ぶ（手札から出すときと同じ選び方）
     const discardPlan = summonExtraDiscardPlan(view, card, null, isFreeFlashTrash)
     if (discardPlan !== null && extraDiscard === undefined && discardPlan.eligible.length > discardPlan.count) {
@@ -275,7 +285,7 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
         fromTrash: true,
         ...(discardPlan !== null ? { extraDiscardHandIndices: extraDiscard ?? discardPlan.eligible.slice(0, discardPlan.count) } : {}),
         ...(excludePlan !== null ? { extraExcludeTrashIndices: extraExclude ?? (pickAutoSummonExtraExclude(view, view.you, card, excludePlan.eligible, excludePlan.count) ?? excludePlan.eligible) } : {}),
-        ...(reserveOnlyTrash ? { reserveOnlySummon: true as const } : isFreeFlashTrash ? {} : { requiresSoulCore: true as const }),
+        ...(reserveOnlyTrash ? { reserveOnlySummon: true as const } : (isFreeFlashTrash || normalPayTrash) ? {} : { requiresSoulCore: true as const }),
         assigned: {},
         discardHandIndices: [],
         millPay: 0,
@@ -285,6 +295,35 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
     const needs = payingStageNeeds(view, ui.paying)
     const soulInReserve = view.players[view.you].soulCore?.zone === "reserve"
     if (soulInReserve && needs.cost >= 1) ui.paying.useSoulCore = true
+    fillReserve(view, ui.paying)
+    rerender()
+}
+
+// トラッシュ一覧の「配置」ボタンから支払い画面を開く（F1012-22：CB10-071-1 の deployFromTrash）
+export function startTrashDeploy(trashIndex: number): void {
+    if (!view || view.pendingChoice) return
+    if (!view.trashDeployable?.includes(trashIndex)) return
+    const cardId = view.players[view.you].trashCards[trashIndex]
+    if (cardId === undefined) return
+    ui.targeting = null
+    ui.awakenTarget = null
+    ui.battleSwapSummon = null
+    ui.braveSummonSelect = null
+    ui.altSummonSelect = null
+    ui.exReductionSelect = null
+    ui.soulCoreOnlySelect = null
+    ui.magicConfirm = null
+    ui.soulSwapSelect = null
+    ui.combineBrave = null
+    ui.paying = {
+        handIndex: trashIndex,
+        fromTrash: true,
+        assigned: {},
+        discardHandIndices: [],
+        millPay: 0,
+        shinsokuAssistInstanceIds: [],
+    }
+    initStagedPay(view, ui.paying, { forceCostStage: true, levelChoosable: true, empty: true })
     fillReserve(view, ui.paying)
     rerender()
 }
@@ -639,6 +678,13 @@ export function onBurstSetClick(handIndex: number, fromTegamoto?: true): void {
     send({ type: "setBurst", handIndex, ...(fromTegamoto ? { fromTegamoto: true as const } : {}) })
 }
 
+// セット中バーストの「発動する」ボタン（flashActivate。G51-4）。押した要素がそのボタンなら発動を送る
+export function onActivateSetBurstClick(t: HTMLElement): boolean {
+    if (!t.closest("[data-activate-set-burst]")) return false
+    send({ type: "activateSetBurst" })
+    return true
+}
+
 export function onHandAbilityClick(handIndex: number, effectId: string): void {
     if (!view) return
     const cardId = view.players[view.you].hand?.[handIndex]
@@ -693,6 +739,26 @@ export function onTrashAccelClick(trashIndex: number, effectId: string): void {
     ui.soulSwapSelect = null
     ui.combineBrave = null
     ui.paying = { handIndex: trashIndex, fromTrash: true, forHandAbility: { effectId, need: cost }, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
+    initStagedPay(view, ui.paying, { forceCostStage: true })
+    rerender()
+}
+
+// トラッシュから直接使うマジック（allowFromTrash）。支払いUIへ入る
+export function onTrashMagicClick(trashIndex: number): void {
+    if (!view) return
+    const cardId = view.players[view.you].trashCards[trashIndex]
+    if (cardId === undefined) return
+    ui.targeting = null
+    ui.awakenTarget = null
+    ui.battleSwapSummon = null
+    ui.braveSummonSelect = null
+    ui.altSummonSelect = null
+    ui.exReductionSelect = null
+    ui.soulCoreOnlySelect = null
+    ui.magicConfirm = null
+    ui.soulSwapSelect = null
+    ui.combineBrave = null
+    ui.paying = { handIndex: trashIndex, fromTrash: true, asMagic: true, assigned: {}, discardHandIndices: [], millPay: 0, shinsokuAssistInstanceIds: [] }
     initStagedPay(view, ui.paying, { forceCostStage: true })
     rerender()
 }
@@ -755,7 +821,7 @@ export function chooseBraveSummon(choice: string): void {
 }
 
 // 《煌臨》の対象（煌臨元スピリット）を選ばせる
-function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true, fromTrash?: true): void {
+function openKourinSelect(handIndex: number, cardId: string, candidateIds: string[], fromTegamoto?: true, fromTrash?: true, payLifeToVoid?: true, payTargetCore?: true): void {
     if (!view) return
     ui.targeting = null
     ui.awakenTarget = null
@@ -775,8 +841,26 @@ function openKourinSelect(handIndex: number, cardId: string, candidateIds: strin
         cardId,
         candidateIds,
         ...(fromTrash ? { fromTrash: true as const } : fromTegamoto ? { fromTegamoto: true as const } : {}),
+        ...(payTargetCore ? { payTargetCore: true as const } : payLifeToVoid ? { payLifeToVoid: true as const } : {}),
     }
     rerender()
+}
+
+// ui.kourinSelect から送信する kourin 操作を組み立てる（通常／手元／トラッシュ／ライフ払い／煌臨元コア払い）
+export function buildKourinAction(sel: NonNullable<typeof ui.kourinSelect>, targetInstanceId: string): GameAction {
+    if (sel.fromTrash) {
+        return { type: "kourin", handIndex: sel.handIndex, targetInstanceId, fromTrash: true, ...(sel.payTargetCore ? { payTargetCore: true as const } : {}) }
+    }
+    if (sel.payTargetCore) {
+        return { type: "kourin", handIndex: sel.handIndex, targetInstanceId, ...(sel.fromTegamoto ? { fromTegamoto: true as const } : {}), payTargetCore: true }
+    }
+    return {
+        type: "kourin",
+        handIndex: sel.handIndex,
+        targetInstanceId,
+        ...(sel.fromTegamoto ? { fromTegamoto: true as const } : {}),
+        ...(sel.payLifeToVoid ? { payLifeToVoid: true as const } : {}),
+    }
 }
 
 // トラッシュから直接《煌臨》する（SD45-CP01）。手札／手元と同じ対象選択へ入る
@@ -786,7 +870,7 @@ export function onTrashKourinClick(trashIndex: number): void {
     if (cardId === undefined) return
     const opt = trashKourinOptions(view, view.you, trashIndex).find((o) => o.usable)
     if (!opt) return
-    openKourinSelect(trashIndex, cardId, opt.candidateIds, undefined, true)
+    openKourinSelect(trashIndex, cardId, opt.candidateIds, undefined, true, undefined, opt.action.payTargetCore)
 }
 
 // 共有の handUsageOptions / tegamotoUsageOptions / tegamotoFaceDownUsageOptions から選ばれた1項目を実行する（PC 確認欄・スマホドック・単独押下の共通口）
@@ -807,7 +891,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
     } else if (opt.kind === "handSwap") {
         send(opt.action)
     } else if (opt.kind === "kourin") {
-        openKourinSelect(handIndex, card.cardId, opt.candidateIds, fromTegamoto)
+        openKourinSelect(handIndex, card.cardId, opt.candidateIds, fromTegamoto, undefined, opt.action.payLifeToVoid, opt.action.payTargetCore)
     } else if (opt.kind === "setBurst") {
         onBurstSetClick(handIndex, fromTegamoto)
     } else {
@@ -1072,10 +1156,20 @@ export function onMySpiritClick(instanceId: string): void {
     // （対象は相手スピリット。プレイヤーへアタックは専用ボタン、キャンセルは対象選択をやめるボタン）
     if (ui.directedAttack !== null || ui.blockTarget !== null || ui.extraDiscardPick !== null) return
     if (ui.coAttack !== null) {
-        const { attackerInstanceId, targetSpiritInstanceId, candidateIds } = ui.coAttack
+        const { attackerInstanceId, coAttackerInstanceIds, targetSpiritInstanceId, candidateIds } = ui.coAttack
         if (!candidateIds.includes(instanceId)) return
+        const v = view
+        const nextCoIds = [...coAttackerInstanceIds, instanceId]
+        const first = findCombatant(v.players[v.you], attackerInstanceId)
+        const nextCoInsts = nextCoIds.map((id) => findCombatant(v.players[v.you], id)).filter((c): c is NonNullable<typeof c> => c !== undefined)
+        const nextCandidates = first ? coAttackCandidatesFor(v, v.you, first, nextCoInsts).map((s) => s.instanceId) : []
+        if (nextCandidates.length > 0) {
+            ui.coAttack = { attackerInstanceId, coAttackerInstanceIds: nextCoIds, candidateIds: nextCandidates, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) }
+            rerender()
+            return
+        }
         ui.coAttack = null
-        sendAttack(attackerInstanceId, targetSpiritInstanceId, instanceId)
+        sendAttack(attackerInstanceId, targetSpiritInstanceId, nextCoIds)
         return
     }
 
@@ -1083,7 +1177,10 @@ export function onMySpiritClick(instanceId: string): void {
     if (ui.paying !== null) {
         if (togglePayPreludeByInstance(instanceId, "own")) return
         const clicked = findCombatant(view.players[view.you], instanceId)
-        if (clicked && !nexusKindRules(clicked.cardId).coresMovable) {
+        // 【音速】（#2525）の支払い中は候補の創界神ネクサス（転神中含む）を押して割り当てられる
+        const onsokuEntry = payingOnsokuEntry(view, ui.paying)
+        const onsokuCandidate = onsokuEntry !== undefined && view.players[view.you].field.grandwalkers.some((g) => g.instanceId === instanceId)
+        if (clicked && !nexusKindRules(clicked.cardId).coresMovable && !onsokuCandidate) {
             showToast(tr`創界神ネクサスのコアは移動できず、支払いにも使えません`)
             return
         }
@@ -1233,23 +1330,25 @@ function sendBlock(instanceId: string, targetAttackerInstanceId?: string): void 
 }
 
 // アタックの追加コスト（attackPayToll）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る（ブロックと同じ。2026-10-11 ユーザー確認）
-// coAttackerInstanceId：同時にアタックするもう1枚（null＝1枚でアタックすると決めた。省略＝選べるなら聞く）
-export function sendAttack(instanceId: string, targetSpiritInstanceId?: string, coAttackerInstanceId?: string | null): void {
+// coAttackerInstanceIds：同時にアタックする2体目以降（空配列＝1枚でアタックすると決めた。省略＝選べるなら聞く）
+export function sendAttack(instanceId: string, targetSpiritInstanceId?: string, coAttackerInstanceIds?: string[]): void {
     const inst = view ? findCombatant(view.players[view.you], instanceId) : undefined
-    if (view && inst && coAttackerInstanceId === undefined) {
+    if (view && inst && coAttackerInstanceIds === undefined) {
         const candidateIds = coAttackCandidatesFor(view, view.you, inst).map((s) => s.instanceId)
         if (candidateIds.length > 0) {
             ui.directedAttack = null
-            ui.coAttack = { attackerInstanceId: instanceId, candidateIds, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) }
+            ui.coAttack = { attackerInstanceId: instanceId, coAttackerInstanceIds: [], candidateIds, ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}) }
             rerender()
             return
         }
     }
+    const coIds = coAttackerInstanceIds !== undefined && coAttackerInstanceIds.length > 0 ? coAttackerInstanceIds : undefined
     const extra = {
         ...(targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId } : {}),
-        ...(typeof coAttackerInstanceId === "string" ? { coAttackerInstanceId } : {}),
+        ...(coIds !== undefined ? { coAttackerInstanceIds: coIds } : {}),
     }
-    const need = view && inst ? attackPayTollCount(view, view.you, inst, findCombatant(view.players[view.you], coAttackerInstanceId ?? undefined)) : 0
+    const coInsts = view && coIds ? coIds.map((id) => findCombatant(view!.players[view!.you], id)).filter((c): c is NonNullable<typeof c> => c !== undefined) : []
+    const need = view && inst ? attackPayTollCount(view, view.you, inst, coInsts) : 0
     if (view && need > 0) {
         const me = view.players[view.you]
         const soulSelectable = me.soulCore !== null && me.soulCore.zone !== "trash" && me.soulCore.zone !== "removed"

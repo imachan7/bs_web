@@ -12,11 +12,12 @@ import { instKind, battlers } from "../../../shared/rules"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { pushDeckBottomWithTegamotoOffer } from "./zones/deckBottomToTegamoto"
 import type { CardInstance, CardType, GameState, PlayerId, ResumeFrame } from "../type"
-import { currentLevel, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, findBattler } from "./GameState"
+import type { BounceRedirectThen } from "../types/cardInstance"
+import { currentLevel, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, findBattler, findNexus } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import { mergeCollectedByKey } from "./derivedSettle"
-import { fireTrigger } from "./triggers"
+import { fireLeaveField } from "./triggers"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { recordLeftCost } from "./record"
 import { isTokenCard } from "../../../shared/cardDb"
@@ -25,10 +26,12 @@ import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin
 import { runKourinLeaveSummon } from "./keywords/kourinLeaveSummon"
 import { instAllCosts, instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
 import { randomId } from "../../../shared/randomId"
-import { emitEvent, leavingCoresPartialCount, requestChoice } from "./EffectModules"
+import { emitEvent, leavingCoresPartialCount, requestChoice, resolveAction } from "./EffectModules"
 import { soulCoreOnInstance } from "./soulCore"
 import { returnByOpponentHandItems } from "./handFreeSummon"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { grantedFamilies } from "./removal"
+import { byOpponentSpiritOf } from "./leaveCause"
 
 // **その場では移さず、バウンス待機状態にするだけ**（バトスピ Wiki「バウンスについて」）。
 // 「手札に戻ったとき」の誘発と実際の移動は、戻す効果の解決が終わってから
@@ -110,11 +113,17 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
     let dest = to === "hand" && bouncesToDeckTop(state) ? "deckTop" as const : to
     const redirected = to === "hand" && bounceRedirectToDeckBottom(state, ownerPid, inst)
     if (redirected) dest = "deckBottom"
+    let redirectThen: BounceRedirectThen | undefined
     if (to !== "burst" && srcPid !== undefined && srcPid !== ownerPid) {
-        dest = reviveOnReturnRedirect(state, ownerPid, inst, to, bounceSuppressLeaveEffects) ?? dest
+        const red = reviveOnReturnRedirect(state, ownerPid, inst, to, bounceSuppressLeaveEffects)
+        if (red !== null) {
+            dest = red.dest
+            redirectThen = red.then
+        }
     }
     const negatedDuringMark = inst.negatedDuringAction === true || battlers(player).some((s) => s.negatedDuringAction === true)
-    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.burst === true && srcPid !== undefined && srcPid !== ownerPid ? { byOpponentBurst: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}), ...(state.currentEffectSource?.cardId !== undefined ? { sourceCardId: state.currentEffectSource.cardId } : {}), ...(state.currentEffectSource?.effectDefId !== undefined ? { sourceEffectDefId: state.currentEffectSource.effectDefId } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(bounceSuppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}), ...(negatedDuringMark ? { negatedDuringMark: true as const } : {}), ...(orderOpts?.coresToTrash !== undefined ? { coresToTrash: orderOpts.coresToTrash } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
+    const bySpirit = byOpponentSpiritOf(state, ownerPid, undefined)
+    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(bySpirit !== undefined ? { byOpponentSpirit: bySpirit } : {}), ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.burst === true && srcPid !== undefined && srcPid !== ownerPid ? { byOpponentBurst: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}), ...(state.currentEffectSource?.cardId !== undefined ? { sourceCardId: state.currentEffectSource.cardId } : {}), ...(state.currentEffectSource?.effectDefId !== undefined ? { sourceEffectDefId: state.currentEffectSource.effectDefId } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(bounceSuppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}), ...(negatedDuringMark ? { negatedDuringMark: true as const } : {}), ...(orderOpts?.coresToTrash !== undefined ? { coresToTrash: orderOpts.coresToTrash } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(redirectThen !== undefined ? { redirectThen } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -352,6 +361,11 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
             items,
         )
     }
+    for (const m of fresh) {
+        const w = m.inst.waiting
+        if (w?.kind !== "return" || w.byOpponentSpirit === undefined || getCard(m.inst.cardId).type === "nexus") continue
+        fireFieldEventTriggers(state, opponentOf(m.pid), "opponentSpiritLeftByOwnSpirit", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, { causeFamilies: w.byOpponentSpirit.families }, undefined, undefined, undefined, true, items)
+    }
     // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットが手札/デッキ戻し・除外等でフィールドを離れたとき
     const burstLeaveSides = new Set<PlayerId>()
     for (const m of fresh) {
@@ -418,7 +432,8 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             return
         }
     }
-    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[] }[] = []
+    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; redirectThen?: BounceRedirectThen }[] = []
+    const seenRedirectThenKeys = new Set<string>()
     const rank = (inst: CardInstance): number => {
         if (inst.waiting?.kind === "return" && inst.waiting.rank !== undefined) return inst.waiting.rank
         if (!order) return 0
@@ -491,7 +506,8 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                     log(state, `デッキの下に戻る${getCard(inst.cardId).name}のコア${trashCount}個は、リザーブではなくトラッシュに置かれた。`)
                 }
             }
-            if (!leaveField(state, pid, inst, true, coreDest)) continue // 下のカードの破棄（BS19-X02）・[ソウルコア]退避を含む
+            let soulCoreToReserve = false
+            if (!leaveField(state, pid, inst, () => { soulCoreToReserve = true }, true, coreDest)) continue // 下のカードの破棄（BS19-X02）・[ソウルコア]退避を含む
             // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1）。残すかの確認は全員を移し終えてから出す
             // （途中で確認の中断を立てると、その後の移動で盤面が変わる。smoke part778 の場面25）
             // 振り替え（bounceRedirect）はスピリット/アルティメットだけが対象なので、合体ブレイヴの行き先は手札のまま
@@ -567,15 +583,25 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                     ...(sourceName !== undefined ? { sourceName } : {}),
                 })
             }
+            let redirectThenForMoved: BounceRedirectThen | undefined
+            if (pb.redirectThen !== undefined) {
+                const key = `${pb.redirectThen.pid}:${pb.redirectThen.sourceInstanceId}:${pb.redirectThen.effectId}`
+                if (!seenRedirectThenKeys.has(key)) {
+                    seenRedirectThenKeys.add(key)
+                    redirectThenForMoved = pb.redirectThen
+                }
+            }
             moved.push({
                 pid,
                 inst,
                 to: pb.to,
                 ...(pb.byOpponent ? { byOpponent: true as const } : {}),
                 ...(pb.suppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}),
+                ...(soulCoreToReserve ? { soulCoreToReserve: true as const } : {}),
                 ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}),
                 ...(pb.sourceType !== undefined ? { sourceType: pb.sourceType } : {}),
                 ...(pb.extraSourceTypes !== undefined ? { extraSourceTypes: pb.extraSourceTypes } : {}),
+                ...(redirectThenForMoved !== undefined ? { redirectThen: redirectThenForMoved } : {}),
             })
         }
     }
@@ -611,7 +637,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
 // 移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
 export function fireBounceTriggers(
     state: GameState,
-    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true }[],
+    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; redirectThen?: BounceRedirectThen }[],
     from: number,
 ): void {
     for (let i = from; i < moved.length; i++) {
@@ -621,17 +647,32 @@ export function fireBounceTriggers(
             fireFieldEventTriggers(state, m.pid, "ownBurstSet")
             fireFieldEventTriggers(state, opponentOf(m.pid), "opponentBurstSet")
         }
+        if (!state.winner && m.redirectThen !== undefined) {
+            const rt = m.redirectThen
+            delete m.redirectThen
+            const src = findBattler(state.players[rt.pid], rt.sourceInstanceId) ?? findNexus(state.players[rt.pid], rt.sourceInstanceId) ?? null
+            const srcCard = getCard(rt.sourceCardId)
+            resolveAction(state, rt.pid, src, rt.action, undefined, src ? instColors(src) : srcCard.colors, src ? instKind(src) : srcCard.type, undefined, undefined, rt.sourceCardId, undefined, undefined, rt.sourceInstanceId)
+            if (state.pendingChoice) {
+                pushResumeFrames(state, [{ kind: "bounceFlush", moved, index: i }])
+                return
+            }
+        }
         if (!state.winner && m.suppressLeaveEffects !== true && getCard(m.inst.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onLeaveField")) {
             const asCard = { cardId: m.inst.cardId, level: currentLevel(m.inst).level }
             // Q8051・Q8055（BS51-020・023）：相手の効果で手札・手元・デッキに戻るか、除外されるとき true
             const leftByOpponentEffect = m.byOpponent === true && (m.to === "hand" || m.to === "tegamoto" || m.to === "deckTop" || m.to === "deckBottom" || m.to === "excluded")
             if (state.pendingChoice) {
                 const leaveItems: CollectedTrigger[] = []
-                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, leaveItems, asCard)
+                fireLeaveField(state, m.pid, m.inst, { byOpponentEffect: leftByOpponentEffect, byOpponent: leftByOpponentEffect, collect: leaveItems, asCard })
                 if (leaveItems.length > 0) pushResumeFrames(state, leaveItems.map((x) => x.frame))
             } else {
-                fireTrigger(state, m.pid, m.inst, "onLeaveField", undefined, undefined, undefined, leftByOpponentEffect, undefined, undefined, undefined, asCard)
+                fireLeaveField(state, m.pid, m.inst, { byOpponentEffect: leftByOpponentEffect, byOpponent: leftByOpponentEffect, asCard })
             }
+        }
+        if (!state.winner && m.soulCoreToReserve === true) {
+            delete m.soulCoreToReserve
+            resolveOwnSoulCoreToReserveHandItems(state, [m.pid])
         }
         if (state.pendingChoice) {
             if (i + 1 < moved.length) {

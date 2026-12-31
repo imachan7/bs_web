@@ -12,6 +12,7 @@ import type { ActionCtx, ActionHandler } from "../actions/types"
 import { heldEffectId, holdDerived } from "../derivedSettle"
 import { getCard, log, suspend } from "../GameState"
 import { askCostPay } from "../summonSurcharge"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import { findUsableAccelEntry, openAccelEntries, usableAccelEntries, runAccelUse, type HandActivatedDef } from "./accelUse"
 
 export type DeclareRevealedAccelAction = Extract<EffectAction, { type: "declareRevealedAccel" }>
@@ -199,6 +200,8 @@ function resolveRevealedAccel(
     entryId: string,
     accelEffectId: string,
     paidCost?: number,
+    flashTaxPaid = false,
+    flashTaxDeclined = false,
 ): void {
     const card = getCard(cardId)
     const entry = revealedAccelEntry(cardId)
@@ -206,6 +209,10 @@ function resolveRevealedAccel(
     const trash = (reason: string): void => {
         state.players[pid].trashCards.push(cardId)
         log(state, `${card.name}：${reason}ため、【アクセル】は発揮されず、このカードは破棄された。`)
+    }
+    if (flashTaxDeclined) {
+        trash("フラッシュ効果の代価を支払わなかった")
+        return
     }
     if (entry === undefined || entry.id !== entryId || accel === undefined || !("pay" in accel.cost)) {
         trash("使用できる【アクセル】がなかった")
@@ -231,6 +238,21 @@ function resolveRevealedAccel(
         if (plan === null) {
             trash("使用コストを支払えなかった")
             return
+        }
+        if (accel.timing === "flash") {
+            const tax = chargeEffectFlashUse(state, pid, {
+                paid: flashTaxPaid,
+                again: { type: "resolveRevealedAccel", pid, cardId, entryId, accelEffectId, flashTaxPaid: true },
+                onDecline: { type: "resolveRevealedAccel", pid, cardId, entryId, accelEffectId, flashTaxDeclined: true },
+                selfInstanceId: null,
+                sourceCardId: cardId,
+                needAfterCores: cost,
+            })
+            if (tax === "asked") return
+            if (tax === "cannot") {
+                trash("フラッシュ効果の代価を支払えなかった")
+                return
+            }
         }
         // 対話ではどのコアから払うかを聞く（断る選択肢は無い。宣言済みのため）
         if (
@@ -264,7 +286,7 @@ function resolveRevealedAccel(
 }
 
 const resolveRevealedAccelHandler: ActionHandler<"resolveRevealedAccel"> = (ctx, action) => {
-    resolveRevealedAccel(ctx.state, action.pid, action.cardId, action.entryId, action.accelEffectId, action.paidCost)
+    resolveRevealedAccel(ctx.state, action.pid, action.cardId, action.entryId, action.accelEffectId, action.paidCost, action.flashTaxPaid === true, action.flashTaxDeclined === true)
 }
 
 const handlers = {

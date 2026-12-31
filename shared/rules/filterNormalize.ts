@@ -7,10 +7,11 @@ import type { CardInstance, PlayerId, ResolvedTargetFilter, TargetFilter } from 
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { effectiveBp } from "./bp"
+import { heavyArmorColorsOf } from "./armor"
 import { iceWallColorsOf, matchesFamilyFilter } from "./keywordState"
 import { battlers, currentLevel, instAllCosts, instColors } from "./level"
 import { grantedTargetKinds } from "./targetKindsGrant"
-import { matchesTarget } from "./targetFilter"
+import { matchesTarget, maxCostAsSelfLimit } from "./targetFilter"
 import { combatants, countedSpirits } from "./tenshin"
 
 export const SELF_REQUIRED = Symbol("selfRequired")
@@ -81,6 +82,7 @@ export function normalizeFilterForPay(
         lowerCostThanSelf,
         maxLv1BpOfSelf,
         sameIceWallColorAs,
+        sameHeavyArmorColorAs,
         sameColorAsSelf,
         maxBpPerOwn,
         maxCostPerOwn,
@@ -112,7 +114,7 @@ export function normalizeFilterForPay(
     }
     if (maxCostAsSelf) {
         if (!self) return SELF_REQUIRED
-        resolved.cost = { max: Math.max(...instAllCosts(self)) }
+        resolved.cost = { max: maxCostAsSelfLimit(self, maxCostAsSelf) }
     }
     if (maxCostAsSelfIgnoringBraves) {
         if (!self) return SELF_REQUIRED
@@ -125,6 +127,12 @@ export function normalizeFilterForPay(
     if (sameIceWallColorAs) {
         if (!self) return SELF_REQUIRED
         const colors = iceWallColorsOf(board, owner, self)
+        if (colors.length === 0) return SELF_REQUIRED
+        resolved.colorAny = colors
+    }
+    if (sameHeavyArmorColorAs) {
+        if (!self) return SELF_REQUIRED
+        const colors = heavyArmorColorsOf(self, board)
         if (colors.length === 0) return SELF_REQUIRED
         resolved.colorAny = colors
     }

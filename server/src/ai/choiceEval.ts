@@ -32,6 +32,7 @@ const opponentOf = (pid: PlayerId): PlayerId => (pid === "p1" ? "p2" : "p1")
 const POSITIVE_TARGET_ACTIONS = new Set([
     "refresh",
     "refreshOwnNexus",
+    "refreshGrandwalkers",
     "placeCores",
     "grantKeywordThisTurn",
     "negateOwnBlockConstraint",

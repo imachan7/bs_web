@@ -19,6 +19,8 @@ import { normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve } from "../
 import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { summonFreeFromKourinOrigin } from "../summon"
 import { summonDenial } from "../summonGate"
+import { settleSummonExtraCostAnswer } from "../summonCostRules"
+import type { SummonExtraCostAnswer } from "../../type"
 
 export interface KourinLeaveItem {
     pid: PlayerId
@@ -44,8 +46,9 @@ interface DriveState {
         sourceName: string
         nextStage: "hostPick" | "origin"
         braveChoice?: BraveCombineChoice
-    }
+    } & SummonExtraCostAnswer
     chosenOption?: string
+    costAnswerIndex?: number
     braveAnswerId?: string
     placeCores?: number
     placeSoulCore?: true
@@ -131,6 +134,7 @@ function drive(state: GameState, ds: DriveState): boolean {
     let deploy = ds.deploy
     let chosenOption = ds.chosenOption
     let braveAnswerId = ds.braveAnswerId
+    let costAnswerIndex = ds.costAnswerIndex
     let placeCores = ds.placeCores
     let placeSoulCore = ds.placeSoulCore
 
@@ -172,6 +176,7 @@ function drive(state: GameState, ds: DriveState): boolean {
                     ...(s.skipOnSummon ? { skipOnSummon: true as const } : {}),
                     ...(s.originIndex !== undefined ? { originIndex: s.originIndex } : {}),
                     effectSourceColors,
+                    extraCost: settleSummonExtraCostAnswer(s, costAnswerIndex),
                 },
                 (progress) =>
                     makeInternalAction(items, "summon", {
@@ -181,10 +186,12 @@ function drive(state: GameState, ds: DriveState): boolean {
                         summon: {
                             ...s,
                             ...(progress.braveChoice !== undefined ? { braveChoice: progress.braveChoice } : {}),
+                            ...progress.extraCost,
                         },
                     }),
             )
             braveAnswerId = undefined
+            costAnswerIndex = undefined
             placeCores = undefined
             placeSoulCore = undefined
             if (result === "pending") return true
@@ -481,6 +488,7 @@ const handlers = {
             ...(action.deploy !== undefined ? { deploy: action.deploy } : {}),
             ...(ctx.chosenOption !== undefined ? { chosenOption: ctx.chosenOption } : {}),
             ...(ctx.targetInstanceId !== undefined ? { braveAnswerId: ctx.targetInstanceId } : {}),
+            ...(ctx.chosenCardIndex !== undefined ? { costAnswerIndex: ctx.chosenCardIndex } : {}),
             ...(action.placeCores !== undefined ? { placeCores: action.placeCores } : {}),
             ...(action.placeSoulCore !== undefined ? { placeSoulCore: action.placeSoulCore } : {}),
         })

@@ -22,14 +22,15 @@ import {
     summonSurcharge,
 } from "../cost"
 import { handBurstEffectDenial } from "../handBurstEffect"
-import { handCardUseTax, handCardUseTaxDenial } from "./handCardTax"
+import { trashMagicConditionDenial } from "./trashMagic"
+import { FROM_HAND, handCardUseTax, handCardUseTaxDenial, tegamotoUseFrom, type HandCardTaxUsage, type UseFrom } from "./handCardTax"
 import { oncePerTurnByNameDenial } from "./magicUse"
 import { summonModesFor, type SummonMode, type SummonModeDef } from "./summonModes"
 import { handSwapCheck } from "./handSwap"
 import { presentHandAbilityDenial } from "./presentHandAbility"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { isChangeEntry } from "./targetFilter"
-import { kourinCheck } from "./kourin"
+import { hasOwnAllNormalCorePay, kourinCheck } from "./kourin"
 import { tegamotoGrantedAllows } from "./tegamotoUseGrant"
 import { oppReservePayAllowance } from "./oppReservePay"
 import { changeOppReservePayAllowance } from "./handAbilityCost"
@@ -69,7 +70,7 @@ import {
     zoneSpiritEffectsDisabled,
 } from "../rules"
 import { braveCombineCandidates, canBattleSwapSummon } from "../summon"
-import { flashSummonCostAs, flashSummonFixedCost, flashSummonOwnCost, isFlashFreeSummon } from "./flashSummon"
+import { flashSummonCostAs, flashSummonFixedCost, flashSummonOwnCost, grandwalkerPayCoresAvailable, isFlashFreeSummon, reserveOrGrandwalkerEffect } from "./flashSummon"
 import { setBurstDenial } from "./setBurst"
 import { summonCostAllOptions } from "./summonCostAll"
 
@@ -207,9 +208,14 @@ function defaultFieldCores(board: Board, pid: PlayerId, cardData: CardData, zone
             .reduce((sum, i) => sum + i.cores, 0)
     }
     const allowed = flashSummonPayableInstanceIds(board, pid, cardData.cardId, zone)
-    return [...battlers(player), ...player.field.nexuses]
+    const field = [...battlers(player), ...player.field.nexuses]
         .filter((i) => allowed === null || allowed.has(i.instanceId))
         .reduce((sum, i) => sum + i.cores, 0)
+    // 【音速】（#2525）：創界神ネクサスのコアは召喚コスト（余分コストを除く）まで支払いに数える（Q1026・Q1028）
+    const onsoku = reserveOrGrandwalkerEffect(board, pid, cardData.cardId, zone)
+    if (onsoku === undefined) return field
+    const summonCostPart = Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, false, zone === "tegamoto" ? "tegamoto" : undefined) - summonSurcharge(board, pid, cardData, false, [], undefined))
+    return field + Math.min(grandwalkerPayCoresAvailable(board, pid, onsoku.grandwalkerPay.pick), summonCostPart)
 }
 
 interface HandOnlySummonExtras {
@@ -329,10 +335,17 @@ function buildSummonOption(
               (isSoulSoku || isSoulCoreToTrash
                   ? soulInReserve && reserve - 1 >= soulSokuSurcharge + minLvCores
                   : reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction))
+    // 【音速】（#2525）：召喚コスト分はリザーブ＋創界神ネクサスのコアで賄えなければならない（フィールドのコアでは払えない Q1026）
+    const onsokuEntry = modeDef?.payment === "reserveOrGrandwalker" ? reserveOrGrandwalkerEffect(board, pid, cardId, zone) : undefined
+    const onsokuPayable =
+        onsokuEntry === undefined ||
+        reserve + grandwalkerPayCoresAvailable(board, pid, onsokuEntry.grandwalkerPay.pick) >=
+            Math.max(0, minCostWithMill - summonSurcharge(board, pid, m, false, [], undefined) - altCostReduction - soulAnyDiscount)
     const usableField =
         reserveOnlyLabel === undefined &&
         denial === null &&
         !usable &&
+        onsokuPayable &&
         (isSoulSoku
             ? soulSokuReady &&
               reserve + soulSokuAliasCores - 1 >= minLvCores &&
@@ -371,13 +384,13 @@ function buildSummonOption(
     }
 }
 
-// マジック使用の項目を組み立てる（handUsageOptions・tegamotoUsageOptions・tegamotoFaceDownUsageOptions で共有）
+// マジック使用の項目を組み立てる（handUsageOptions・tegamotoUsageOptions・tegamotoFaceDownUsageOptions・trashMagicOptions で共有）
 function buildMagicOptions(
     board: Board,
     pid: PlayerId,
     index: number,
     m: CardData,
-    zone: "hand" | "tegamoto" | "tegamotoFaceDown",
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash",
     fieldCores: number,
     pendingDenial: string | null,
     handOnlyDenial: string | null,
@@ -385,7 +398,7 @@ function buildMagicOptions(
     const player = board.players[pid]
     const cardId = m.cardId
     const isHand = zone === "hand"
-    const costOrigin = zone === "tegamoto" ? "tegamoto" : zone === "tegamotoFaceDown" ? "tegamotoFaceDown" : undefined
+    const costOrigin = zone === "tegamoto" ? "tegamoto" : zone === "tegamotoFaceDown" ? "tegamotoFaceDown" : zone === "trash" ? "trash" : undefined
     const inFlash = !!board.battle && board.isFlashTiming && board.priorityPlayer === pid
     const reserve = player.reserve
     const soulInReserve = player.soulCore?.zone === "reserve"
@@ -413,24 +426,34 @@ function buildMagicOptions(
     const soulSurcharge = soulCoreOnlyReady ? magicSurcharge(board, pid, m) : 0
     const normalRes = reserve - (soulInReserve ? 1 : 0)
 
-    const choosable = !inFlash && magicTimingChoosable(m, board, pid)
-    const specs: { timing: "main" | "flash"; label: string }[] = choosable
-        ? [
-              { timing: "main", label: "メイン効果を使う" },
-              { timing: "flash", label: "フラッシュ効果を使う" },
-          ]
-        : [
-              {
-                  timing: magicUseTiming(m, !!board.battle, undefined, board, pid) ?? (hasFlashMagic ? "flash" : "main"),
-                  label: m.type !== "magic" ? (inFlash ? "フラッシュ効果を使う" : "マジックとして使う") : "使う",
-              },
-          ]
+    const choosable = zone !== "trash" && !inFlash && magicTimingChoosable(m, board, pid)
+    const specs: { timing: "main" | "flash"; label: string }[] =
+        zone === "trash"
+            ? [{ timing: "flash", label: "使う" }]
+            : choosable
+              ? [
+                    { timing: "main", label: "メイン効果を使う" },
+                    { timing: "flash", label: "フラッシュ効果を使う" },
+                ]
+              : [
+                    {
+                        timing: magicUseTiming(m, !!board.battle, undefined, board, pid) ?? (hasFlashMagic ? "flash" : "main"),
+                        label: m.type !== "magic" ? (inFlash ? "フラッシュ効果を使う" : "マジックとして使う") : "使う",
+                    },
+                ]
 
     return specs.map((spec) => {
+        const mainFlashLocked =
+            !board.battle &&
+            spec.timing === "flash" &&
+            (hasMagicRestriction(board, pid, "noFlashAll", isHand) || hasMagicRestriction(board, pid, "noFlashOpponent", isHand))
+                ? "このターン、マジックカードのフラッシュ効果を使用できません"
+                : null
         const timingDenial = board.battle
             ? checkHandFlashTimingError(board, pid, isHand ? "magic" : undefined, isHand) ??
               (hasFlashMagic ? null : "このマジックはフラッシュタイミングで使用できません")
             : checkMainTimingError(board, pid) ??
+              mainFlashLocked ??
               (hasMainMagic || hasFlashMagic || m.type === "magic" ? null : "このマジックはメインステップでは使用できません")
         const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "magic", timing: spec.timing })] ?? null
         const denial = commonDenial ?? magicUseWindowDenial(board, pid, cardId, spec.timing) ?? timingDenial ?? serverDenial
@@ -451,7 +474,7 @@ function buildMagicOptions(
                 type: "castMagic",
                 handIndex: index,
                 timing: spec.timing,
-                ...(zone === "tegamoto" ? { fromTegamoto: true as const } : zone === "tegamotoFaceDown" ? { fromTegamotoFaceDown: true as const } : {}),
+                ...(zone === "trash" ? { fromTrash: true as const } : zone === "tegamoto" ? { fromTegamoto: true as const } : zone === "tegamotoFaceDown" ? { fromTegamotoFaceDown: true as const } : {}),
             },
         }
     })
@@ -656,7 +679,7 @@ export function handUsageOptions(
         const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
         options.push({
             kind: "kourin",
-            label: "煌臨",
+            label: kourinEff.kourinKind === "super" ? "超煌臨" : "煌臨",
             denial,
             usable: denial === null,
             usableField: false,
@@ -666,38 +689,108 @@ export function handUsageOptions(
             candidateIds,
             action: { type: "kourin", handIndex, targetInstanceId: candidateIds[0] ?? "" },
         })
-    }
-
-    // 手札のカード使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）。
-    // 召喚・配置・マジック・【アクセル】・【チェンジ】・《煌臨》・手札効果のすべてに1か所で共通判定を掛ける
-    const { total: handTax } = handCardUseTax(board, pid)
-    if (handTax > 0) {
-        for (const opt of options) {
-            if (opt.denial !== null || (!opt.usable && !opt.usableField)) continue
-            // 【チェンジ】のコストを相手のリザーブから払えるぶん（CB08）は、自分の負担に数えない
-            const oppPay = opt.label === "チェンジ" ? Math.min(opt.need, changeOppReservePayAllowance(board, pid, card(cardId))) : 0
-            const extraReserveUsed =
-                opt.kind === "kourin" && player.soulCore?.zone === "reserve"
-                    ? 1
-                    : Math.max(0, opt.minNeed - oppPay - fieldCores)
-            const taxDenial = handCardUseTaxDenial(board, pid, extraReserveUsed)
-            if (taxDenial !== null) {
-                opt.denial = taxDenial
-                opt.usable = false
-                opt.usableField = false
-            } else {
-                const needWithTax = opt.need - oppPay + handTax
-                opt.usable = reserve >= needWithTax
-                opt.usableField = !opt.usable && reserve - extraReserveUsed >= handTax && reserve + fieldCores >= needWithTax
-            }
+        if (kourinEff.altPayLifeToVoid !== undefined && kourinEff.altPayLifeToVoid.from === "hand") {
+            const checkedLife = kourinCheck(board, pid, handIndex, undefined, "hand", true)
+            const denialLife = pendingDenial ?? (typeof checkedLife === "string" ? checkedLife : null)
+            const candidateIdsLife = typeof checkedLife === "string" ? [] : checkedLife.candidates.map((c) => c.instanceId)
+            options.push({
+                kind: "kourin",
+                label: "煌臨(ライフ)",
+                denial: denialLife,
+                usable: denialLife === null,
+                usableField: false,
+                cost: 0,
+                need: 0,
+                minNeed: 0,
+                candidateIds: candidateIdsLife,
+                action: { type: "kourin", handIndex, targetInstanceId: candidateIdsLife[0] ?? "", payLifeToVoid: true },
+            })
+        }
+        if (hasOwnAllNormalCorePay(board, pid, cardId)) {
+            const checkedCore = kourinCheck(board, pid, handIndex, undefined, "hand", undefined, true)
+            const denialCore = pendingDenial ?? (typeof checkedCore === "string" ? checkedCore : null)
+            const candidateIdsCore = typeof checkedCore === "string" ? [] : checkedCore.candidates.map((c) => c.instanceId)
+            options.push({
+                kind: "kourin",
+                label: "煌臨(コア)",
+                denial: denialCore,
+                usable: denialCore === null,
+                usableField: false,
+                cost: 0,
+                need: 0,
+                minNeed: 0,
+                candidateIds: candidateIdsCore,
+                action: { type: "kourin", handIndex, targetInstanceId: candidateIdsCore[0] ?? "", payTargetCore: true },
+            })
         }
     }
 
+    applyHandCardUseTax(board, pid, cardId, options, fieldCores, FROM_HAND)
     return options
 }
 
 // 手元のカードで今できる使い方の一覧を返す（手元パネルの光り・クリック選択・サーバー受付で共有）。
 // 手札専用の制約・使い方（handCardBanned・handActivated・handBurstEffect・battleSwapSummon・altSummonFromHand・烈神速）は呼ばない
+// 手札・手元のカードの使用税（effectTax on:"handCard", blocksUse:true。FP18-12・PB18-U06）を、使い方の一覧の各選択肢に掛ける。
+// 手札と手元（表向き・裏向き）で同じ判定を通す（from で場所を渡す）
+function applyHandCardUseTax(board: Board, pid: PlayerId, cardId: string, options: HandUsageOption[], fieldCores: number, from: UseFrom): void {
+    const player = board.players[pid]
+    const reserve = player.reserve
+    const isSpiritCard = card(cardId).type === "spirit"
+    for (const opt of options) {
+        if (opt.denial !== null || (!opt.usable && !opt.usableField)) continue
+        const usage: HandCardTaxUsage =
+            !isSpiritCard || opt.kind === "magic" || (opt.kind === "summon" && opt.mode.kind === "normal")
+                ? "normal"
+                : "spiritEffect"
+        const { total: handTax, costTotal, soulCore, sources } = handCardUseTax(board, pid, from, usage)
+        if (handTax <= 0 && costTotal <= 0 && !soulCore) continue
+        // 【チェンジ】のコストを相手のリザーブから払えるぶん（CB08）は、自分の負担に数えない
+        const oppPay = opt.label === "チェンジ" ? Math.min(opt.need, changeOppReservePayAllowance(board, pid, card(cardId))) : 0
+        const kourinNeedsSoul = opt.kind === "kourin" && opt.action.payLifeToVoid !== true && opt.action.payTargetCore !== true
+        const extraReserveUsed =
+            kourinNeedsSoul && player.soulCore?.zone === "reserve"
+                ? 1
+                : opt.kind === "summon" && opt.reserveOnly === true
+                  ? Math.max(0, opt.minNeed - oppPay)
+                  : Math.max(0, opt.minNeed - oppPay - fieldCores)
+        const cardCoreNeed =
+            opt.kind === "kourin"
+                ? kourinNeedsSoul
+                    ? 1
+                    : 0
+                : Math.max(0, opt.minNeed - oppPay)
+        const taxDenial = handCardUseTaxDenial(board, pid, extraReserveUsed, from, usage, cardCoreNeed, {
+            usesSoulCore: kourinNeedsSoul,
+        })
+        if (taxDenial !== null) {
+            opt.denial = taxDenial
+            opt.usable = false
+            opt.usableField = false
+        } else {
+            const availReserve = soulCore && player.soulCore?.zone === "reserve" ? Math.max(0, reserve - 1) : reserve
+            const availField = soulCore && player.soulCore?.zone === "instance" ? Math.max(0, fieldCores - 1) : fieldCores
+            const needWithTax = opt.need - oppPay + handTax + costTotal
+            const costFieldCores =
+                costTotal > 0
+                    ? Math.max(
+                          availField,
+                          Math.max(
+                              0,
+                              [...battlers(player), ...player.field.nexuses].reduce((sum, i) => sum + i.cores, 0) -
+                                  (soulCore && player.soulCore?.zone === "instance" ? 1 : 0),
+                          ),
+                      )
+                    : availField
+            opt.usable = availReserve >= needWithTax
+            opt.usableField = !opt.usable && availReserve - extraReserveUsed >= handTax && availReserve + costFieldCores >= needWithTax
+            if (!opt.usable && !opt.usableField && soulCore) {
+                opt.denial = `${sources[0] ?? "効果"}の効果により、[ソウルコア]をトラッシュに置くとコアが足りません`
+            }
+        }
+    }
+}
+
 export function tegamotoUsageOptions(
     board: Board,
     pid: PlayerId,
@@ -741,7 +834,7 @@ export function tegamotoUsageOptions(
         const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
         options.push({
             kind: "kourin",
-            label: "煌臨",
+            label: kourinEff.kourinKind === "super" ? "超煌臨" : "煌臨",
             denial,
             usable: denial === null,
             usableField: false,
@@ -751,6 +844,23 @@ export function tegamotoUsageOptions(
             candidateIds,
             action: { type: "kourin", handIndex: tegamotoIndex, targetInstanceId: candidateIds[0] ?? "", fromTegamoto: true },
         })
+        if (hasOwnAllNormalCorePay(board, pid, cardId)) {
+            const checkedCore = kourinCheck(board, pid, tegamotoIndex, undefined, "tegamoto", undefined, true)
+            const denialCore = pendingDenial ?? (typeof checkedCore === "string" ? checkedCore : null)
+            const candidateIdsCore = typeof checkedCore === "string" ? [] : checkedCore.candidates.map((c) => c.instanceId)
+            options.push({
+                kind: "kourin",
+                label: "煌臨(コア)",
+                denial: denialCore,
+                usable: denialCore === null,
+                usableField: false,
+                cost: 0,
+                need: 0,
+                minNeed: 0,
+                candidateIds: candidateIdsCore,
+                action: { type: "kourin", handIndex: tegamotoIndex, targetInstanceId: candidateIdsCore[0] ?? "", fromTegamoto: true, payTargetCore: true },
+            })
+        }
     }
 
     // 4. 手元からの【チェンジ】（FCB08-20・CB08-074 BOARD：tegamotoUseGrant 付与）
@@ -811,6 +921,7 @@ export function tegamotoUsageOptions(
         })
     }
 
+    applyHandCardUseTax(board, pid, cardId, options, fieldCores, tegamotoUseFrom(false, cardId))
     return options
 }
 
@@ -851,6 +962,7 @@ export function tegamotoFaceDownUsageOptions(
         )
     }
 
+    applyHandCardUseTax(board, pid, cardId, options, fieldCores, tegamotoUseFrom(true, cardId))
     return options
 }
 
@@ -941,10 +1053,10 @@ export function trashKourinOptions(
     const checked = kourinCheck(board, pid, trashIndex, undefined, "trash")
     const denial = pendingDenial ?? (typeof checked === "string" ? checked : null)
     const candidateIds = typeof checked === "string" ? [] : checked.candidates.map((c) => c.instanceId)
-    return [
+    const opts: Extract<HandUsageOption, { kind: "kourin" }>[] = [
         {
             kind: "kourin",
-            label: "煌臨",
+            label: kourinEff.kourinKind === "super" ? "超煌臨" : "煌臨",
             denial,
             usable: denial === null,
             usableField: false,
@@ -955,12 +1067,55 @@ export function trashKourinOptions(
             action: { type: "kourin", handIndex: trashIndex, targetInstanceId: candidateIds[0] ?? "", fromTrash: true },
         },
     ]
+    if (hasOwnAllNormalCorePay(board, pid, cardId)) {
+        const checkedCore = kourinCheck(board, pid, trashIndex, undefined, "trash", undefined, true)
+        const denialCore = pendingDenial ?? (typeof checkedCore === "string" ? checkedCore : null)
+        const candidateIdsCore = typeof checkedCore === "string" ? [] : checkedCore.candidates.map((c) => c.instanceId)
+        opts.push({
+            kind: "kourin",
+            label: "煌臨(コア)",
+            denial: denialCore,
+            usable: denialCore === null,
+            usableField: false,
+            cost: 0,
+            need: 0,
+            minNeed: 0,
+            candidateIds: candidateIdsCore,
+            action: { type: "kourin", handIndex: trashIndex, targetInstanceId: candidateIdsCore[0] ?? "", fromTrash: true, payTargetCore: true },
+        })
+    }
+    return opts
 }
 
 export function hasUsableTrashKourin(board: Board, pid: PlayerId, ctx?: HandUsageContext): boolean {
     const trash = board.players[pid].trashCards
     for (let i = 0; i < trash.length; i++) {
         if (trashKourinOptions(board, pid, i, ctx).some((o) => o.usable)) return true
+    }
+    return false
+}
+
+// トラッシュから自身の効果でフラッシュ使用できるマジック（allowFromTrash）の選択肢一覧
+export function trashMagicOptions(
+    board: Board,
+    pid: PlayerId,
+    trashIndex: number,
+    ctx?: HandUsageContext,
+): Extract<HandUsageOption, { kind: "magic" }>[] {
+    const player = board.players[pid]
+    const cardId = player.trashCards[trashIndex]
+    if (!cardId) return []
+    const m = card(cardId)
+    if (!magicEffectsOf(m, board, pid).some((e) => e.timing === "flash" && e.allowFromTrash !== undefined)) return []
+    const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
+    const fieldCores = [...battlers(player), ...player.field.nexuses].reduce((s, sp) => s + sp.cores, 0)
+    return buildMagicOptions(board, pid, trashIndex, m, "trash", fieldCores, pendingDenial, trashMagicConditionDenial(board, pid, cardId))
+}
+
+export function hasUsableTrashMagic(board: Board, pid: PlayerId): boolean {
+    const trash = board.players[pid].trashCards
+    for (let i = 0; i < trash.length; i++) {
+        if (trashMagicOptions(board, pid, i).some((o) => o.usable || o.usableField)) return true
     }
     return false
 }

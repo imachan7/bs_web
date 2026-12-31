@@ -103,6 +103,12 @@ console.log("=== 1. [ソウルコア]の扱い25マス（KOURIN.md §4.1 の表�
         keep: [true, true, true, false, false],
         // トラッシュに置いたものとして：トラッシュ・除外にあってもできる
         treatAsPlaced: [true, true, true, true, true],
+        // トラッシュに置くかわりにライフのコア1個をボイドに置く：トラッシュ・除外にあるとできない（Q13911）
+        lifeToVoid: [true, true, true, false, false],
+        // トラッシュに置くかわりに煌臨元の通常コア1個をトラッシュに置く：トラッシュ・除外にあるとできない（Q13665・Q13671）
+        targetCoreToTrash: [true, true, true, false, false],
+        // 《超煌臨》：リザーブ・トラッシュの[ソウルコア]を自分のスピリットに置く（Q1082・Q8169）
+        toSpirit: [false, true, false, true, false],
     }
     const moveTo: Record<KourinSoulTreatment, string | null> = {
         trash: "trash",
@@ -110,6 +116,9 @@ console.log("=== 1. [ソウルコア]の扱い25マス（KOURIN.md §4.1 の表�
         life: "life",
         keep: null,
         treatAsPlaced: null,
+        lifeToVoid: null,
+        targetCoreToTrash: null,
+        toSpirit: "spirit",
     }
     for (const treatment of Object.keys(expected) as KourinSoulTreatment[]) {
         places.forEach((place, i) => {

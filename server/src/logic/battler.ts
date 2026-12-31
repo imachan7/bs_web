@@ -5,10 +5,15 @@ import type { BattleState, CardInstance, GameState, PlayerId } from "../type"
 
 export type BattleRole = "attacker" | "coAttacker" | "blocker" | "coBlocker"
 type Writable = { -readonly [K in keyof BattleState]: BattleState[K] }
-const FIELD = { attacker: "attackerInstanceId", coAttacker: "coAttackerInstanceId", blocker: "blockerInstanceId", coBlocker: "coBlockerInstanceId" } as const
 
 export function battleRoleOf(state: GameState, instanceId: string): BattleRole | null {
-    return (["attacker", "coAttacker", "blocker", "coBlocker"] as const).find((r) => state.battle?.[FIELD[r]] === instanceId) ?? null
+    const b = state.battle
+    if (!b) return null
+    if (b.attackerInstanceId === instanceId) return "attacker"
+    if (b.coAttackerInstanceIds?.includes(instanceId)) return "coAttacker"
+    if (b.blockerInstanceId === instanceId) return "blocker"
+    if (b.coBlockerInstanceId === instanceId) return "coBlocker"
+    return null
 }
 
 // 「スピリット状態でもアタックできる」（BS38-RVX06）を受けている異魔神ブレイヴは、アタックだけ引き継げる
@@ -20,31 +25,46 @@ export function canTakeBattleRole(state: GameState, pid: PlayerId, inst: CardIns
 // 入れられなければ false（バトルは今のまま続く）
 export function setBattler(state: GameState, pid: PlayerId, inst: CardInstance, role: BattleRole): boolean {
     if (!state.battle || !canTakeBattleRole(state, pid, inst, role)) return false
-    ;(state.battle as Writable)[FIELD[role]] = inst.instanceId
+    const b = state.battle as Writable
+    if (role === "attacker") {
+        b.attackerInstanceId = inst.instanceId
+    } else if (role === "coAttacker") {
+        const cur = [...(b.coAttackerInstanceIds ?? [])]
+        if (!cur.includes(inst.instanceId)) cur.push(inst.instanceId)
+        b.coAttackerInstanceIds = cur
+    } else if (role === "blocker") {
+        b.blockerInstanceId = inst.instanceId
+    } else {
+        b.coBlockerInstanceId = inst.instanceId
+    }
     return true
 }
 
 export function clearAttacker(battle: BattleState, instanceId?: string): void {
     const b = battle as Writable
-    if (instanceId !== undefined && b.coAttackerInstanceId === instanceId) {
-        delete b.coAttackerInstanceId
+    if (instanceId !== undefined && b.coAttackerInstanceIds?.includes(instanceId)) {
+        const rest = b.coAttackerInstanceIds.filter((id) => id !== instanceId)
+        if (rest.length > 0) b.coAttackerInstanceIds = rest
+        else delete b.coAttackerInstanceIds
         return
     }
     if (instanceId === undefined || b.attackerInstanceId === instanceId) {
-        if (b.blockerInstanceId === null && b.coAttackerInstanceId !== undefined) {
-            b.attackerInstanceId = b.coAttackerInstanceId
-            delete b.coAttackerInstanceId
+        if (b.blockerInstanceId === null && b.coAttackerInstanceIds && b.coAttackerInstanceIds.length > 0) {
+            const [next, ...rest] = b.coAttackerInstanceIds
+            b.attackerInstanceId = next!
+            if (rest.length > 0) b.coAttackerInstanceIds = rest
+            else delete b.coAttackerInstanceIds
         } else {
             b.attackerInstanceId = ""
         }
     }
 }
 
-// 2体同時アタックの2体目がブロック・指定アタック・【連刃】の当事者になったとき、attackerInstanceId に入れ替える。2体目でなければ何もしない
+// 同時アタックの2体目以降がブロック・指定アタック・【連刃】の当事者になったとき、attackerInstanceId に入れ替える。該当しなければ何もしない
 export function promoteToAttacker(battle: BattleState, instanceId: string): void {
-    if (battle.coAttackerInstanceId !== instanceId) return
+    if (!battle.coAttackerInstanceIds?.includes(instanceId)) return
     const b = battle as Writable
-    b.coAttackerInstanceId = b.attackerInstanceId
+    b.coAttackerInstanceIds = battle.coAttackerInstanceIds.map((id) => (id === instanceId ? battle.attackerInstanceId : id))
     b.attackerInstanceId = instanceId
 }
 

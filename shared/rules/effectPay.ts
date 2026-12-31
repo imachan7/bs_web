@@ -23,6 +23,7 @@ type EffectPayCommonOpts = {
     fullReduction?: boolean
     origin?: "deck" | "trash" | "tegamoto"
     millDeckCount?: number
+    costOverride?: number
     paidAsIf?: number
     lastMovedCount?: number
     summonSuppression: SummonSuppressionContext | undefined
@@ -98,7 +99,7 @@ export function resolveEffectPay(
             opts.fromHand ?? true,
             opts.fullReduction === true,
             opts.origin,
-            undefined,
+            opts.costOverride,
             false,
             opts.effectSummon ?? false,
             opts.millDeckCount ?? 0,
@@ -122,7 +123,7 @@ export function resolveEffectPay(
             opts.fromHand ?? true,
             false,
             opts.origin,
-            undefined,
+            opts.costOverride,
             false,
             false,
             0,

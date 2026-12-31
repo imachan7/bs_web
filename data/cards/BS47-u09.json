@@ -90,7 +90,7 @@
                         {
                             "type": "if",
                             "cond": {
-                                "revealedAddedToHand": true
+                                "revealedAddedToHand": "any"
                             },
                             "then": {
                                 "type": "sequence",
@@ -230,7 +230,7 @@
                         {
                             "type": "if",
                             "cond": {
-                                "revealedAddedToHand": true
+                                "revealedAddedToHand": "any"
                             },
                             "then": {
                                 "type": "removeCores",
@@ -368,7 +368,7 @@
                         {
                             "type": "if",
                             "cond": {
-                                "revealedAddedToHand": true
+                                "revealedAddedToHand": "any"
                             },
                             "oncePerTurn": "BS47-042-e2",
                             "then": {
@@ -514,7 +514,7 @@
                         {
                             "type": "if",
                             "cond": {
-                                "revealedAddedToHand": true
+                                "revealedAddedToHand": "any"
                             },
                             "then": {
                                 "type": "timedEffect",

@@ -1,5 +1,6 @@
 // バトル進行・配置系のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
+import { withKaihouVoidCount } from "../../../../shared/rules/kaihou"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { placeNexusOnField } from "../nexusZone"
@@ -16,6 +17,7 @@ import { summonBatchPaidInternalHandler } from "./summonResume"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { fireOwnSpiritReducedLife } from "../handFreeSummon"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { lifeCoresRedirectDest, lifeSoulInclusionDecision, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
 import { SUMMON_ZONE_LABEL, summonFromHandFreeCandidateMatches, summonFreeFromTegamotoIndex, summonZoneCards, summonZones, type SummonZone } from "../summon"
@@ -82,8 +84,10 @@ const battleLoserCoresToVoidHandler: ActionHandler<"battleLoserCoresToVoid"> = (
         if (inst.cores === 0) return
         log(state, `${sourceName}：${getCard(inst.cardId).name}の上のコア${inst.cores}個はボイドに置かれた。`)
         // 案B-inside: [ソウルコア]はボイドへ行けないためリザーブへ退避させてから通常コアをボイドへ
-        soulCoreLeavesField(state.players[pid], inst)
+        let soulToReserve = false
+        soulCoreLeavesField(state.players[pid], inst, "reserve", () => { soulToReserve = true })
         inst.cores = 0
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
         return
     }
     // 案B-inside: リザーブの[ソウルコア]はボイドへ行けないため、取り除けるのは通常コアぶんまで
@@ -323,8 +327,9 @@ const swapBattlerHandler: ActionHandler<"swapBattler"> = (ctx, action) => {
         return
 }
 
-const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
+const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, rawAction) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
+    const action = withKaihouVoidCount(state, owner, self, rawAction)
         // 相手のライフのコアをリザーブへ（doTakeLife と同様の処理）。ライフ0以下で勝敗が決まる
         const player = state.players[opp]
         // countCounter指定時はcount×EffectCounterの値を個数として使う（BS08メテオストーム）
@@ -403,7 +408,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             finishHandLifeGuardThenPay(state, thenPay)
             return
         }
-        const { taken: dealt, soulTaken } = takeLifeCores(state, opp, effectiveAllowed, dest, { soulFromLife: soulDecision })
+        const { taken: dealt, soulTaken, soulToReserve } = takeLifeCores(state, opp, effectiveAllowed, dest, { soulFromLife: soulDecision })
         if (dealt <= 0) {
             log(state, `${sourceName}：${player.name}のライフはこれ以上減らせなかった。`)
             finishNoCrush()
@@ -435,7 +440,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, action) => {
             // ownLifeLost と同じ扱い（#885 A）：効果の中なら誘発を出口まで遅らせる。
             // バーストは ownLifeLost 側の1回だけ（skipBurst。#887 指摘）
             fireFieldEventTriggers(state, opp, "ownLifeDamaged", undefined, undefined, undefined, undefined, { ...(srcType !== undefined ? { causeType: srcType } : {}), lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType, sourceInst: self } }, undefined, undefined, undefined, true)
-            fireLifeLostTriggers(state, opp, { lifeReduced: dealt, lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType, sourceInst: self } }, "opponentFirst")
+            fireLifeLostTriggers(state, opp, { lifeReduced: dealt, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid: owner, kind: "effect", sourceType: srcType, sourceInst: self } }, "opponentFirst")
             // アルティメットの効果によるライフ減少も同じ出来事で流す（BS28-X06。主体がアルティメットなので subjectFilter.kinds に ultimate を書いたエントリだけが反応する）
             if ((srcType === "spirit" || srcType === "ultimate") && self) fireOwnSpiritReducedLife(state, owner, self)
             if ((srcType === "spirit" || srcType === "ultimate") && self && !state.winner) fireTrigger(state, owner, self, "onLifeReduced")
@@ -457,7 +462,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             const c = getCard(cardId)
             // colors 省略時は色を問わない（SD02-006 鼬の暗殺者ウィゼーブ）
             if (c.type !== "nexus" || placeDenial(cardId, false) !== null) return false
-            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner, owner)) return false
+            if (zone === "trash" && !trashTakeableByEffect(state, cardId, owner, owner, ctx.sourceCardId ?? self?.cardId ?? null)) return false
             if (action.nameContains !== undefined && !c.name.includes(action.nameContains)) return false
             return action.colors === undefined || action.colors.some((col) => cardHasColor(c, col))
         }
@@ -476,7 +481,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             }
             if (placeCores === undefined && askSummonCores(state, owner, getCard(cardId), 0, { ...action, deployIndex: idx })) return true
             if (zone === "hand") zoneCards.splice(idx, 1)
-            else if (takeFromTrash(state, owner, idx, { effectOf: owner }) === null) return false
+            else if (takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self?.cardId ?? null }) === null) return false
             const maintain = placeCores ?? summonMinCores(state, owner, getCard(cardId))
             // 選んだ数はリザーブから置く。選ばない経路は従来どおり（リザーブを減らさない）
             const soul = soulAmongPlaced(placeCores)
@@ -568,7 +573,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                                 player.hand.splice(entry.index, 1)
                                 removed.add(entry)
                             }
-                        } else if (takeFromTrash(state, owner, entry.index, { effectOf: owner }) === entry.cardId) {
+                        } else if (takeFromTrash(state, owner, entry.index, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self?.cardId ?? null }) === entry.cardId) {
                             removed.add(entry)
                         }
                         if (!removed.has(entry)) refundDrawn(entry)
@@ -1101,7 +1106,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
                 // 「〜まで」「〜できる」だけが選ばずに終われる。【オンステージ】のような必須の1枚は候補がある限り選ばせる
                 const optionalPick = action.upTo === true || action.declinable === true || action.cancelable === true
                 const matchesInZone = (candidateId: string, zone: SummonZone): boolean =>
-                    (zone !== "trash" || !isTrashCardProtected(candidateId, state, owner, owner)) && matchesCardId(candidateId, zone)
+                    (zone !== "trash" || !isTrashCardProtected(candidateId, state, owner, owner, ctx.sourceCardId ?? self?.cardId ?? null)) && matchesCardId(candidateId, zone)
                 const indicesInZone = (zone: SummonZone): number[] => {
                     const cards = summonZoneCards(state, owner, zone)
                     const idxs: number[] = []

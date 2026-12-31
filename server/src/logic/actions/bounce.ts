@@ -18,6 +18,7 @@ import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexu
 import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, hasBounceImmunity, heavyArmorColorsOf, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers, pierces } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { instBaseCost, instCostWithoutBraves } from "../../../../shared/rules/level"
 import { attemptOf, effectivePierceFor, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { lastMovedOf, recordMoved } from "../record"
@@ -30,10 +31,11 @@ import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kouri
 import { runKourinLeaveSummon } from "../keywords/kourinLeaveSummon"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { returnEachKindToDeck } from "./returnEachKind"
-import { withOpponentEffectsNegated } from "./negateDuringResolve"
+import { resolveNegateDuringResolve, withOpponentEffectsNegated } from "./negateDuringResolve"
 import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/targetCandidates"
 import { returnFromTegamotoOrField } from "./returnTegamotoOrField"
-import { returnSelfToTegamoto, returnSelfToTrash, returnToTegamotoHandler } from "./returnToTegamoto"
+import { returnSelfToExcluded, returnSelfToTegamoto, returnSelfToTrash, returnToTegamotoHandler } from "./returnToTegamoto"
+import { returnDeckBottomWithArea } from "./returnWithArea"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
 
@@ -348,7 +350,9 @@ function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction,
 
 const returnToHandHandler = (ctx: ActionCtx, action: HandReturn): void => {
     if (action.negateOpponentEffectsDuringResolve === true) {
-        withOpponentEffectsNegated(ctx, () => returnToHandBody(ctx, action, true))
+        const neg = resolveNegateDuringResolve(ctx, action)
+        if (neg === null) return
+        withOpponentEffectsNegated(ctx, neg.excludedIds, () => returnToHandBody(ctx, neg.action, true))
         flushBounces(ctx.state)
         return
     }
@@ -922,7 +926,7 @@ function returnAllTargetsToHand(
                 // 場のスピリットのコストを条件にする判定なので、道化師クランの付与コストも見る
                 if (!instMatchesCostFilter(s, action.costFilter)) return false
                 if (!matchesTarget(state, pid, s, filter, self?.instanceId)) return false
-                if (isResisted(state, pid, s, attemptOf(ctx, "bounce", "area", pierceOpt))) return false
+                if (boardResistanceAgainst(state, pid, s, attemptOf(ctx, "bounce", "area", pierceOpt)) !== null) return false
                 return true
             }, filter)) list.push({ pid, s, instanceId: s.instanceId })
         }
@@ -1009,7 +1013,7 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
             if (ordered.includes(s.instanceId)) continue
             // 付け替えで絞られた後は、絞った一覧だけを順番の対象にする
             if (action.picked !== undefined && !firstPass && !action.picked.ids.includes(s.instanceId)) continue
-            const resisted = resistanceAgainst(state, targetPid, s, attemptOf(ctx, "bounce", "area", pierceOpt))
+            const resisted = boardResistanceAgainst(state, targetPid, s, attemptOf(ctx, "bounce", "area", pierceOpt))
             if (resisted) {
                 if (logResisted) {
                     log(state, `${getCard(s.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
@@ -1169,9 +1173,11 @@ function returnOpponentBurstToDeckBottom(ctx: ActionCtx, action: DeckReturnActio
 
 const returnToDeckBottomHandler = (ctx: ActionCtx, action: DeckReturnAction): void => {
     if (action.to === "deckBottom" && action.negateOpponentEffectsDuringResolve === true) {
+        const neg = resolveNegateDuringResolve(ctx, action)
+        if (neg === null) return
         let pendingFlush: string[] | undefined
-        withOpponentEffectsNegated(ctx, () => {
-            pendingFlush = returnToDeckBottomBody(ctx, action, true)
+        withOpponentEffectsNegated(ctx, neg.excludedIds, () => {
+            pendingFlush = returnToDeckBottomBody(ctx, neg.action, true)
         })
         if (pendingFlush !== undefined) flushBounces(ctx.state, pendingFlush)
         return
@@ -1403,6 +1409,9 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
                 ids.push(t.instanceId)
             }
         }
+        if (action.to === "deckBottom" && action.withArea !== undefined) {
+            return returnDeckBottomWithArea(ctx, action, action.withArea, ids, pool, anyCount, deferFlush)
+        }
         if (ids.length === 0) {
             // 「N体まで」で0体を選んだときも、直前の記録を0枚で更新する（lastMoved を数える後続が前の効果の枚数を読まないように）
             if (action.upTo === true || anyCount) recordMoved(state, [])
@@ -1563,7 +1572,8 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
         if (!self) return
         const player = state.players[owner]
         const blocked = (from: "field" | "trash"): boolean => {
-            if (!handGainDenial(state, { pid: owner, from, cause: "effect", srcColors: ctx.srcColors })) return false
+            const q = { pid: owner, cause: "effect" as const, srcColors: ctx.srcColors }
+            if (!handGainDenial(state, from === "trash" ? { ...q, from, cardId: self.cardId } : { ...q, from })) return false
             log(state, `${sourceName}：手札に加えられないため発動しなかった。`)
             return true
         }
@@ -1584,7 +1594,8 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
                 }
             }
             const redirected = bounceRedirectToDeckBottom(state, owner, self)
-            if (leaveField(state, owner, self, false)) {
+            let soulToReserve = false
+            if (leaveField(state, owner, self, () => { soulToReserve = true }, false)) {
                 detachBravesOnLeave(state, owner, self, false, "hand") // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1。残さないなら手札へ §6.3.2）
             }
             // 破壊待機の、合体していたブレイヴ（ブレイヴだけの破壊。brave.ts の destroyCombinedBraves）：
@@ -1608,13 +1619,14 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
                 }
             }
             if (handGained > 0) notifyHandGained(state, owner, handGained)
+            if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
             return
         }
         // 破壊以外の経路（既にトラッシュへ送られている場合）への保険
         const idx = player.trashCards.lastIndexOf(self.cardId)
         if (idx >= 0) {
             if (blocked("trash")) return
-            if (takeFromTrash(state, owner, idx, { effectOf: owner }) === null) return
+            if (takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self.cardId }) === null) return
             player.hand.push(self.cardId)
             log(state, `${getCard(self.cardId).name}は手札に戻った。`)
             notifyHandGained(state, owner, 1)
@@ -1640,17 +1652,19 @@ function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
                     return
                 }
             }
-            if (leaveField(state, owner, self, false)) {
+            let soulToReserve = false
+            if (leaveField(state, owner, self, () => { soulToReserve = true }, false)) {
                 detachBravesOnLeave(state, owner, self, false, "deckTop")
             }
             delete self.waiting
             const kourinOrigins = takeKourinOrigins(self)
             returnCardsToDeckWithOrder(state, owner, owner, [self.cardId, ...kourinOrigins], true)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
+            if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
             return
         }
         const idx = player.trashCards.lastIndexOf(self.cardId)
-        if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner }) !== null) {
+        if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self.cardId }) !== null) {
             player.deck.unshift(self.cardId)
             onDeckInsertAt(player, 0, 1)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
@@ -1919,6 +1933,7 @@ const handlers = {
                         ? returnSelfToTrash(ctx)
                         : returnToDeckBottomHandler(ctx, action),
         ),
+    excludeFromGame: (ctx) => returnSelfToExcluded(ctx),
     returnEach: returnEachHandler,
     returnToHandEachHeavyArmorColor: returnToHandEachHeavyArmorColorHandler,
     returnToBurst: returnToBurstHandler,

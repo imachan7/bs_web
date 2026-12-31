@@ -32,8 +32,9 @@ export interface GameState {
     attackStepSeq?: number // F47-14（BS47-081）：アタックステップ開始ごとにインクリメントする通し番号（追加アタックステップを区別）
     extraMainStep?: true // BS15-X04 Lv2 で行っている追加のメインステップ中。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
     secondMainStep?: true // 第2メインステップ中（アタックステップの後にもう一度行うメインステップ。先攻1ターン目を除く全ターンに存在。2026-10-06）。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
+    skipCoreStepNow?: true // 追加ターンでコアステップを行えない印（advanceTurnPlayer が立て、コアステップ終了時に消費する）
     skipMainStepNow?: true // リフレッシュステップで skipMainStep を使い切った＝このターンのメインステップ区間を飛ばす（区間が消費する）
-    extraTurns?: { pid: PlayerId; skipMainStep?: true }[] // このターンの後に行う追加ターンの列（積んだ順。extraTurnAfterThis が積み、advanceTurnPlayer が先頭から消費）
+    extraTurns?: { pid: PlayerId; skipSteps?: ("core" | "main")[]; by: { pid: PlayerId; kinds: ("spirit" | "grandwalker")[] } }[] // このターンの後に行う追加ターンの列（積んだ順。extraTurnAfterThis が積み、advanceTurnPlayer が先頭から消費）
     isExtraTurn?: true // 現在進行中のターンが効果で追加されたターンか（advanceTurnPlayer が設定・解除。F48-1・BS48-010）
     cancelNextExtraTurnCount?: number // F48-6 ①（BS48-040-1）：次の追加ターンを打ち消す回数（extraTurn.ts の予約入口で1つ消費）
     lastRegularTurnPlayer?: PlayerId // 追加ではないターンを最後に行った人（追加ターンに入るときに書き、列が空になって次のふつうのターンへ進むときに消す。Q19560）
@@ -51,11 +52,12 @@ export interface GameState {
     // ターンプレイヤーを交代せずアタックステップへ戻す。**一度使ったら消す**（同じターンに何度も戻らないため）。
     // ⚠️ この位置より後ろでリセットするとターン終了時の一時状態（tempBpBuff 等）が消えてしまうので、
     // 分岐はリセット群より前でなければならない
+    levelCostOrder?: string[] // Lvコストを変える効果が働き始めた順（shared/rules/levelCostOrder.ts）
     timedEffects: TimedRecord[] // 期間つき効果の記録（docs/design/TIMED_EFFECTS.md）。ターン終了・バトル終了で until に応じて消える
     endStepLocks: EndStepLock[] // エンドステップを数える封印（BS10-108 ルナティックシール）。**ターン終了でリセットしない**
     effectHandBans?: { ownerPid: PlayerId; targetPid: PlayerId; rootEffectId: string; sourceType: CardType }[] // 解決中の効果が終わるまで相手の手札使用を禁じる記録（CB05-056-e2 Q23760）
     turnEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; atEndStep?: true; selfInstanceId?: string }[] // atTurnEnd（atEndStep の印つきはエンドステップで解決し、atTurnEnd の処理では飛ばす。selfInstanceId があれば生存中のその個体を self として解決し、離れていたら空振り）
-    battleEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; sourceType?: CardType; sourceColors?: Color[]; fromAccel?: true; selfInstanceId?: string; onlyIfBlocked?: true; grantSource?: { instanceId: string; effectId: string }; selfEntrySource?: { instanceId: string; cardId: string; effectId: string }; deferredKey?: string }[] // atBattleEnd の予約。バトル終了時の段（resolveBattleEndActions）が解決して空にする（BS24-103）。deferredKey＝発生源個体と効果エントリの組。バトル途中で参加者のカードが変わったときの集め直し（#2245）で、宣言時に予約済みのものを二重に出さないために使う
+    battleEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; sourceType?: CardType; sourceColors?: Color[]; fromAccel?: true; selfInstanceId?: string; onlyIfBlocked?: true; grantSource?: { instanceId: string; effectId: string }; selfEntrySource?: { instanceId: string; cardId: string; effectId: string }; lastInstanceIds?: string[]; deferredKey?: string }[] // atBattleEnd の予約。バトル終了時の段（resolveBattleEndActions）が解決して空にする（BS24-103）。lastInstanceIds＝withLast の予約で運ぶ対象の instanceId の並び（解決時に直前の対象として読み直す。CB10-064）。deferredKey＝発生源個体と効果エントリの組。バトル途中で参加者のカードが変わったときの集め直し（#2245）で、宣言時に予約済みのものを二重に出さないために使う
     battleResolveActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; deferredKey?: string }[] // atBattleResolve の予約。バトル解決の先頭（resolveBattleResolveActions）が解決して空にする。バトル解決を待たずにバトルが終わったときは clearBattle が捨てる（BS25-X05）
     blocksThisTurn: number // このターンのブロック宣言の回数（「このターンの最初のブロック」＝何回目のアタックかに関わらず1回目。Q4528）
     attacksThisTurn: number // このターンに宣言されたアタックの回数（doAttackで加算・ターン終了でリセット）。「ターンの最初のアタック」判定に使う（BS04ダックル／燃えさかる戦場Lv2）
@@ -104,11 +106,13 @@ export interface GameState {
     // （fieldEvent.sourceColorFilter）。ドローステップのドローやコアステップのコア置きのような
     // **効果によらない**動きでは undefined のままなので、それだけで「効果によるものか」を区別できる。
     // 詳細は docs/design/EFFECT_SOURCE_CONTEXT.md
-    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string; deferOpponentBursts?: true } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
+    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; alreadyActivated?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string; deferOpponentBursts?: true; denyBurstEffect?: PlayerId | "both" } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
     // 直近の coresGainedFromVoid で増えたコアの置き場所（voidGainedCores が読む）。同じ効果で両陣営に増えたときは後のもの
     lastCoresGained?: { gainerPid: PlayerId; places: { where: "reserve" | "life" | "instance"; instanceId?: string; n: number }[] }
     // 選択待ち・再開フレームから再開した直後の解決だけが読む。バースト効果の文脈を resolveAction に戻すための橋
     resumeBurst?: { pid: PlayerId; cardId: string }
+    // 解決中の効果がすでに発揮しているもの（予約）である印。resumeBurst と同じ橋で、最初の resolveAction が引き継いで消す
+    resumeAlreadyActivated?: true
     // 中断した効果の effectId。再開した最初の resolveAction が引き継ぐ（resumeBurst と同じ橋。引き継いだら消す）
     resumeEffectId?: string
     // 次に解決（または確認）する効果の、カードの効果の番号（EffectDef.id）。効果の入口と再開が立て、resolveAction か suspend が読んで消す。画面の「何の効果か」にだけ使う
@@ -126,7 +130,7 @@ export interface GameState {
     lastOpponentSummonEffect?: { cardId: string; level: number } // opponentSummonEffectResolved の発火時に記録（replayOpponentSummonEffect が読む。召喚した個体が場を離れていても残る）
     // 召喚時効果を発揮中のスピリット。召喚時効果の中で別のスピリットが召喚されると積み重なる（末尾が内側）。resolved＝召喚時効果を実際に発揮した（BURST.md §10 C）。
     // 以前は1つだけ持ち、外側を退避して戻す形で、内側が選択待ちで止まると外側が消えた（#437 F4）
-    summonEffectSources?: { pid: PlayerId; instanceId: string; cardId?: string; level?: number; cost: number; colors: Color[]; triggerKind?: "onSummon" | "onKourin"; resolved?: true; suppressOpponentBurst?: true }[]
+    summonEffectSources?: { pid: PlayerId; instanceId: string; cardId?: string; level?: number; cost: number; colors: Color[]; triggerKind?: "onSummon" | "onKourin"; resolved?: true; suppressOpponentBurst?: true; denyBurstEffect?: PlayerId | "both" }[]
     resolvingSummonTriggerPid?: PlayerId // スピリットの『このスピリットの召喚時』効果を解決している間だけ立つ、その発生源の持ち主
     // （fireSummonTrigger が設定し、選択待ちで中断した場合は残して handleAction の事後フックがクリアする。
     // ConstraintDef.immuneToOpponentSummonEffects を isEffectBlocked が判定するために使う。BS05リトルナイト・ランスロットLv3）
@@ -167,6 +171,7 @@ export interface GameState {
         vanishedByOpponent?: true // 破壊でなく相手による消滅（alsoOnVanishByOpponent のバースト用。BSC15-005）
         destroyedBp: number
         forbiddenBy?: PlayerId // この破壊でバーストを発動できるのはこのプレイヤーだけ（BS24-099）
+        burstEffectDeniedFor?: PlayerId | "both" // denyBurstEffect によりこの破壊/消滅をきっかけにしたバーストの効果を発揮できないプレイヤー（CB12-018）
         setCardId: string | null // トラッシュに置かれた時点で持ち主がセットしていたバースト（EventBurstCheck.setCardId と同じ）
         trashCountBefore?: number // 破壊でトラッシュへ移す直前の持ち主のトラッシュ枚数（Q7172・Q7181：宣言時点で同時破壊のカードはまだトラッシュにない）
     }[]
@@ -211,12 +216,14 @@ export interface GameState {
     // mayTegamoto＝行き先のかわりに手元に置ける（braveLeaveReplace）。
     // dest＝残さないときの行き先（合体していたスピリットと同じ領域。省略はトラッシュ。BRAVE.md §6.3.2）。picked＝持ち主が「これから決める」と選んだ項目
     // 使用中のマジック（効果と派生効果を解決し終えるまで、手札にもトラッシュにも無い。logic/magic/inUse.ts）。dest＝トラッシュ以外の行き先。id＝各使用の一意ID（同名2連発や割り込み使用を取り違えないため）。fieldInstanceId＝場に置かれたマジックの個体ID
-    magicsInUse?: { id: string; pid: PlayerId; cardId: string; dest?: "hand" | "field" | "tegamoto" | "summoned" | "deckBottom" | "burstSet" | "excluded"; fieldInstanceId?: string; isChange?: true }[]
+    magicsInUse?: { id: string; pid: PlayerId; cardId: string; fromTrash?: true; dest?: "hand" | "field" | "tegamoto" | "summoned" | "deckBottom" | "burstSet" | "excluded"; fieldInstanceId?: string; isChange?: true }[]
     pendingBraveKeeps?: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasCoAttacker?: boolean; wasBlocker: boolean; wasCoBlocker?: boolean; forced?: true; noKeep?: true; mayTegamoto?: true; dest?: BraveLeaveDest; picked?: true; remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>; hostInstanceId?: string; keptIds?: string[] }[]
     // 破壊されたスピリットのコアの行き先待ち（destroyedCoresToSelf。BS20-X01）。ブレイヴを残す確認より先に決着させる。
     // options＝行き先の instanceId か "trash"/"void"/"reserve"。chooser＝選ぶプレイヤー（候補のみなら持ち主、トラッシュ/ボイド行きとの衝突ならターンプレイヤー）
     pendingCoreDestinations?: { chooser: PlayerId; ownerPid: PlayerId; cores: number; options: string[] }[]
     resumeStack: ResumeFrame[] // 中断した処理の再開情報。先頭から順に消化する（docs/design/RESUME_STACK.md）
+    flashTaxSettled?: PlayerId | undefined // shared/board.ts
+    awakenTaxPaidFor?: string | undefined
     resumeInsertAt: number // 「今回の中断で積まれた領域の末尾」を指す挿入位置。
     // 中断が始まるたび（pendingChoice を立てるたび）に 0 へ戻す。
     // **単純な push / unshift ではどちらも解決順が壊れる**：1回の中断では内側の層から外側の層へ順に
@@ -270,7 +277,7 @@ export interface GameState {
     millCountThisTurnBrave?: Record<PlayerId, number> // millCountThisTurn のうちブレイヴの効果によるもの（millCap の sourceTypes 用）
     millCountThisTurnMutual: Record<PlayerId, number> // 器AM：このターンに各プレイヤーが**誰の効果であっても**デッキを破棄された累計枚数（ターン終了でリセット。globalConstraint "millCap" の mutual用。millCountThisTurnとは別集計＝相手効果限定の既存カードを巻き込まない。BS13-026キグナ・スワンMk-II）
     battleAttackerRef?: CardInstance // 今のバトルのアタッカーの**実体参照**（GameViewには含めない＝サーバー内部のみ）。
-    battleCoAttackerRef?: CardInstance // 2体同時アタック（BS49-X08）の2体目のアタッカーの実体参照（【光芒】用）
+    battleCoAttackerRefs?: CardInstance[] // 同時アタック（BS49-X08・BS50-X03）の2体目以降のアタッカーの実体参照（【光芒】用）
     // アタッカーが場を離れてバトルが終わるとき、＞７の【光芒】判定に cardId とコア数が要るため保持する。
     // 場から取り除かれた後でもオブジェクト参照からは読み取れる（resolveBattle が attacker を
     // ローカル変数で持ち回っているのと同じ考え方）。clearBattle で消す
@@ -286,7 +293,8 @@ export interface GameState {
     lastEmptiedSpirits?: Record<string, number> // 枠ごとの、直前の removeCores の解決でコアが0個になった体数（logic/record.ts。EffectCounter "lastEmptiedSpirits" が読む）
     lastMovedSoulCoreToTrash?: Record<string, boolean> // 枠ごとの、直前の removeCores の解決で[ソウルコア]をトラッシュに置いたか（logic/record.ts。IfCond.lastMovedSoulCoreToTrash が読む。BSC25-020）
     lastAllTargetedDiscarded?: Record<string, boolean> // 枠ごとの、直前の全破棄で対象になったカード（1枚以上）をすべて破棄できたか（logic/record.ts。IfCond.lastAllTargetedDiscarded が読む。BS49-064 Q7828〜Q7830）
-    lastRevealedAddedToHand?: Record<string, boolean> // 枠ごとの、直前の revealOpen でオープンしたカードが手札に加わったか（openedBy 経由も含む。logic/record.ts。IfCond.revealedAddedToHand が読む。BS47【星読】Q7548）
+    lastRevealedAddedToHand?: Record<string, boolean> // 枠ごとの、直前の revealOpen でオープンしたカードが手札に加わったか（openedBy 経由も含む。logic/record.ts。IfCond.revealedAddedToHand "any" が読む。BS47【星読】Q7548）
+    lastRevealedAddedToHandByThisEffect?: Record<string, boolean> // 枠ごとの、直前の revealOpen でオープンしたカードをこの効果自身で手札に加えたか（logic/record.ts。IfCond.revealedAddedToHand "thisEffect" が読む。B35-1・BSC35-001 Q12355）
     lastNexusCost?: Record<string, number> // 枠ごとの、直前に破壊した自分のネクサスの印刷コスト（logic/record.ts。ほかの破壊が lastMoved を書き換えても残る）
     lastDestroyedCount?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた体数（logic/record.ts）
     lastDestroyedSymbols?: Record<string, number> // 枠ごとの直前の破壊で実際に破壊できた個体のシンボル数合計（logic/record.ts）

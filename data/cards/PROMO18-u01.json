@@ -1048,7 +1048,7 @@
             {
               "type": "if",
               "cond": {
-                "revealedAddedToHand": true
+                "revealedAddedToHand": "any"
               },
               "then": {
                 "type": "discard",
@@ -2227,7 +2227,7 @@
         ],
         "color": "blue",
         "count": 2,
-        "ownMainStepOnly": true,
+        "phaseTurn": { "phase": "main", "turn": "own" },
         "pick": {
           "cardType": "spirit",
           "nameIncludes": "ウルトラマン"

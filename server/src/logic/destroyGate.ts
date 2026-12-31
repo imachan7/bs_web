@@ -2,7 +2,7 @@
 //
 // 「破壊されない」は対象に取られることを防がない（Q1711・2026-10-30）。選択肢には出し、破壊の時点で止める。
 // コストの破壊だけは、全部払えるときだけ払えるので候補から外す（呼び出し側が cause:"cost" で聞く）
-import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+import { effectiveSelf, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { activeConstraints, boardResistanceAgainst, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, hasNexusEffectImmunity, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
@@ -22,12 +22,14 @@ function hasOwnNexusIndestructible(
     context?: DestroyContext,
 ): boolean {
     const player = state.players[ownerPid]
-    const instances = [...battlers(player), ...nexusInstances(player)]
+    const instances = [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]
+    const targetIsGrandwalker = target !== undefined && !nexusKindRules(target.cardId).takesNexusEffects
     for (const inst of instances) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint") continue
             if (effect.constraint.type !== "ownNexusIndestructible") continue
+            if (targetIsGrandwalker && effect.constraint.selfOnly !== true) continue
             if (!entryActive(state, ownerPid, inst, effect, level)) continue
             // colors（BS09-062ノルンの泉Lv2＝白/黄のネクサスだけ）：対象が分からないときは守らない側に倒す
             if (effect.constraint.colors !== undefined) {
@@ -39,10 +41,10 @@ function hasOwnNexusIndestructible(
                 if (!target) continue
                 if (!cardNameContains(target, effect.constraint.nameIncludes)) continue
             }
-            // selfOnly（BS28-068）：守るのはエントリを持つインスタンス自身だけ。対象が分からないときは守らない側に倒す
+            // selfOnly（BS28-068／BS51-083）：守るのはエントリを持つインスタンス自身（合体中ブレイヴなら合体先）だけ。対象が分からないときは守らない側に倒す
             if (effect.constraint.selfOnly === true) {
                 if (!target) continue
-                if (target.instanceId !== inst.instanceId) continue
+                if (target.instanceId !== effectiveSelf(state, ownerPid, inst).instanceId) continue
             }
             // 相手の効果による破壊だけを防ぐ（自分の効果・コストによる破壊は防がない）
             if (context?.sourcePid === ownerPid) continue
@@ -83,17 +85,19 @@ export function hasOwnNexusBounceProtection(
     dest: "hand" | "deck" = "hand",
 ): boolean {
     const player = state.players[ownerPid]
-    const instances = [...battlers(player), ...nexusInstances(player)]
+    const instances = [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]
+    const targetIsGrandwalker = !nexusKindRules(target.cardId).takesNexusEffects
     for (const inst of instances) {
         const level = currentLevel(inst).level
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint") continue
             if (effect.constraint.type !== "ownNexusIndestructible") continue
+            if (targetIsGrandwalker && effect.constraint.selfOnly !== true) continue
             if (dest === "hand" ? effect.constraint.alsoBounce !== true : effect.constraint.alsoDeckReturn !== true) continue
             if (!entryActive(state, ownerPid, inst, effect, level)) continue
             if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
             if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
-            if (effect.constraint.selfOnly === true && target.instanceId !== inst.instanceId) continue
+            if (effect.constraint.selfOnly === true && target.instanceId !== effectiveSelf(state, ownerPid, inst).instanceId) continue
             // 「相手の効果で」：発生源が持ち主自身なら守らない。発生源が分からないときは守らない側に倒す
             if (!context || context.sourcePid === undefined) continue
             if (context.sourcePid === ownerPid) continue
@@ -164,26 +168,28 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
     ) {
         return "破壊耐性"
     }
-    if (getCard(q.target.cardId).type !== "nexus" || !nexusKindRules(q.target.cardId).takesNexusEffects) return null
-    if (hasGlobalConstraint(state, "nexusIndestructible")) return "破壊耐性"
-    if (
-        q.cause === "effect" &&
-        (hasNexusEffectImmunity(state, q.actorPid, q.sourceType, q.extraSourceTypes ?? state.currentEffectSource?.extraSourceTypes, q.extraSourceTypes !== undefined ? undefined : state.currentEffectSource?.burst) ||
-            (q.actorPid !== undefined &&
-                boardResistanceAgainst(state, q.ownerPid, q.target, {
-                    op: "destroy",
-                    scope: "area",
-                    actorPid: q.actorPid,
-                    ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),
-                    ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
-                    ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}),
-                    ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
-                    ...(srcInstId !== undefined ? { sourceInstanceId: srcInstId } : {}),
-                    ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
-                    ...(q.pierce !== undefined ? { pierce: q.pierce } : {}),
-                }) !== null))
-    ) {
-        return "効果を受けない状態"
+    if (getCard(q.target.cardId).type !== "nexus") return null
+    if (nexusKindRules(q.target.cardId).takesNexusEffects) {
+        if (hasGlobalConstraint(state, "nexusIndestructible")) return "破壊耐性"
+        if (
+            q.cause === "effect" &&
+            (hasNexusEffectImmunity(state, q.actorPid, q.sourceType, q.extraSourceTypes ?? state.currentEffectSource?.extraSourceTypes, q.extraSourceTypes !== undefined ? undefined : state.currentEffectSource?.burst) ||
+                (q.actorPid !== undefined &&
+                    boardResistanceAgainst(state, q.ownerPid, q.target, {
+                        op: "destroy",
+                        scope: "area",
+                        actorPid: q.actorPid,
+                        ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),
+                        ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+                        ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}),
+                        ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}),
+                        ...(srcInstId !== undefined ? { sourceInstanceId: srcInstId } : {}),
+                        ...(state.currentEffectSource?.burst === true ? { burst: true } : {}),
+                        ...(q.pierce !== undefined ? { pierce: q.pierce } : {}),
+                    }) !== null))
+        ) {
+            return "効果を受けない状態"
+        }
     }
     const context: DestroyContext = {
         ...(q.actorPid !== undefined ? { sourcePid: q.actorPid } : {}),

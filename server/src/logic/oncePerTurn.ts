@@ -2,6 +2,7 @@
 // 「ターンに1回、Aする。」は個体ごと（既定）、「Aする。この効果はターンに1回しか使えない。」は
 // プレイヤーごと・カード名ごと（onceScope:"name"。2026-10-01 ユーザー提供のルール）
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { sagaOnceHost } from "../../../shared/rules/sagaBrave"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { getCard } from "./GameState"
 
@@ -35,7 +36,9 @@ export function ownerPidOfInstance(state: GameState, inst: CardInstance): Player
 export function isOnceUsed(state: GameState, pid: PlayerId, inst: CardInstance, effect: OnceEffect, slot: OnceSlot): boolean {
     if (effect.onceScope === "name") return state.players[pid].onceByNameUsed?.[onceNameKey(inst.cardId, effect.id)] === state.turn
     if (slot === "magicNegateUsedTurn") return inst.magicNegateUsedTurn === state.turn
-    return inst[slot]?.[effect.id] === state.turn
+    if (inst[slot]?.[effect.id] === state.turn) return true
+    const sh = sagaOnceHost(state.players[pid], inst, effect.id)
+    return sh !== undefined && sh.host[slot]?.[sh.key] === state.turn
 }
 
 // 「ターンにN回まで」（maxPerTurn）。このターンに発揮した回数
@@ -68,6 +71,8 @@ export function markOnceUsed(state: GameState, pid: PlayerId, inst: CardInstance
         inst.magicNegateUsedTurn = state.turn
     } else {
         inst[slot] = { ...(inst[slot] ?? {}), [effect.id]: state.turn }
+        const sh = sagaOnceHost(state.players[pid], inst, effect.id)
+        if (sh !== undefined) sh.host[slot] = { ...(sh.host[slot] ?? {}), [sh.key]: state.turn }
     }
 }
 
@@ -89,10 +94,20 @@ export function revertOnceUsed(state: GameState, inst: CardInstance, effectId: s
         if (used) delete used[onceNameKey(inst.cardId, effectId)]
     } else if (slot === "magicNegateUsedTurn") {
         delete inst.magicNegateUsedTurn
-    } else if (inst[slot]) {
-        const rest = { ...inst[slot] }
-        delete rest[effectId]
-        inst[slot] = rest
+    } else {
+        if (inst[slot]) {
+            const rest = { ...inst[slot] }
+            delete rest[effectId]
+            inst[slot] = rest
+        }
+        // 神話ブレイヴの合体先に付けた記録も消す（markOnceUsed と対）
+        const pid = ownerPidOfInstance(state, inst)
+        const sh = pid !== undefined ? sagaOnceHost(state.players[pid], inst, effectId) : undefined
+        if (sh !== undefined && sh.host[slot]) {
+            const rest = { ...sh.host[slot] }
+            delete rest[sh.key]
+            sh.host[slot] = rest
+        }
     }
 }
 

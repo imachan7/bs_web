@@ -2,6 +2,7 @@
 import type { ProfileAs } from "./cardInstance"
 import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectCounter, EffectPay, FamilyFilter, GlobalConstraintDef, GrandwalkerPick, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
+import type { EffectDefLifeGuard } from "./effectDefLifeGuard"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { SelfSoulCoreToTrashRewriteDef } from "./effectDefSoulCoreRewrite"
 import type { DateRange } from "../../../shared/rules/dateRange"
@@ -15,6 +16,7 @@ export type EffectDefContinuous =
           whileCombined?: WhileCombined
           aura: AuraDef
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurnで貸した効果）からだけ有効（2026-08-24）
+          whileInTegamoto?: true // 手元にある間だけ働き、場では効かない（entryActive が inTegamoto と排他に判定。BS50-055）
           whileOwnBurstSet?: true
           uniqueByName?: true // 〔重複不可〕：同じカード名の発生源は対象1体につき1回分だけ効く
       }
@@ -246,6 +248,7 @@ export type EffectDefContinuous =
           discardCount: number
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
+          whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ有効（CB10-X04・F1012-27。判定は共通の entryActive）
           oncePerTurn?: true // ターンに1回（個体ごと）。払って防いだときだけ消費する
           target?: "self" // 発生源自身が対象になるときだけ
       }
@@ -269,6 +272,19 @@ export type EffectDefContinuous =
                 bySourceTypes: CardType[]
             }
       ))
+    | {
+          id: string
+          kind: "targetNegateByBraveSwap" // 【合体中】発生源自身が相手の効果の対象になるとき、固定コストを払ってこのスピリットのブレイヴ1つと手元の合体できるブレイヴカード1枚を入れ替えることで、その効果を受けない（F1012-30・CB12-023・Q14074〜Q14083）
+          levels: number[] | null
+          target: "self" // 省略不可（発生源自身のみ）
+          whileCombined: true // 【合体中】のみ有効（entryActive が判定）
+          pay: number // 支払う固定コスト（省略不可）
+      }
+    | {
+          id: string
+          kind: "targetNegateByKourin" // 手札にあるこのカードは、自分のスピリットが相手の効果の対象になるとき、[ソウルコア]をトラッシュに置いたものとして、そのスピリットに《煌臨》できる。そうしたとき、このスピリットはその効果を受けない（F0911-18・CB09-064・Q13773〜Q13781）
+          soul: "treatAsPlaced"
+      }
     | {
           id: string
           kind: "targetNegateByTegamotoToHand" // 発生源自身が相手の効果を受けるとき、自分の手元の指定系統カードを手札に戻すことでその効果を受けない（F47-10。BS47-045。Q7598-Q7603）
@@ -335,6 +351,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 【連鎖】の継続効果（Q774）。condition を無視させる効果が rensa だけを見る
           phase?: Phase
           turn?: "own" | "opponent" | "both" // opponentCantAttackByCostのopponentは「相手のアタックステップ」
+          unnegatable?: true // 「この効果は無効にされない」：効果無効化を受けてもこの制約だけ残る（CB12-028 Q23822）
       }
     | {
           id: string
@@ -713,6 +730,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "aikatsuOnstagePickChange" // 自分の【アイカツオンステージ】で手元に置くカードの条件を、元の pick と並べて選べる形で pick へ変更できる（B35-13・BSC35-XA01 Q12438。発揮するスピリットと同じカード名を含むカードは変更先に含めない。判定と書き換えは logic/keywords/aikatsuOnstage.ts 1か所）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          pick: { cardType: "spirit"; familyAll: string[] } // 変更先は系統をすべて持つスピリットカードだけ（ほかの軸は書けない）
+      }
+    | {
+          id: string
           kind: "allTeams" // cardHasTeamが全チームに当たる。カード単体で見る場所だけ
           levels: null
       }
@@ -853,6 +877,7 @@ export type EffectDefContinuous =
           target: "self" | "ownNexusesAll" | "opponentNexusesAll" | "ownSpiritsAll" | "ownSpiritsByKeyword" | "ownSpiritsByFamily" | "ownSpiritsVanilla" | "opponentSpiritsAll" | "opponentBlockersOfOwnKeyword" // ByKeyword＝keywordFilter 一致（Lv不問）／ByFamily＝familyFilter のどれか／Vanilla＝効果の記述を持たないスピリット
           treatAs: number | "max" | "coresScaled" | { plus: number } | "source" // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。"source"=発生源の現在Lv。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
           costMinFilter?: number
+          subjectEmptiedByDomain?: string // このカード名の【神域】の Lv1コスト固定で、コア0個になっているスピリットだけ（BS51-078）
           subjectFilter?: ResolvedTargetFilter // 対象個体ごとの絞り込み（matchesTarget で判定。BS32-053-1 は hasSoulCore）。⚠️ Lv で変わる軸（BP 等）を入れると Lv 扱いの計算が循環するため書かない
           subjectCondition?: { ownSpiritSameColorWithFamily: FamilyFilter } // 対象個体ごとの条件。対象と色を1色以上共有する指定系統の自分のスピリットがいる間だけ効く（BS34-061-2）
           nameContains?: string
@@ -871,6 +896,7 @@ export type EffectDefContinuous =
               | { anyFieldHasColorSpirit: Color } // 自分か相手のどちらかのフィールドに指定色のスピリットがいる間
               | { ownFieldHasFamily: string }
               | { ownSpiritCountBelowOpponent: true } // 自分のスピリット数が相手より少ない間
+              | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある間（matchingGrandwalkers。発生源が合体中のブレイヴなら合体先を self にする。084-3 など）
               | { ownSpiritMatches: ResolvedTargetFilter } // 発生源自身も数える
               | { ownBurstSet: true }
               | { ownLifeAtLeast: number }
@@ -913,11 +939,22 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "kaihouVoidCount" // 自分の、カード名が cardName のカードの【界放】（keyword）でボイドに置くコアの数を count にする。upTo なら0〜count個から持ち主が選ぶ（Q8026）。読み口は shared/rules/kaihou.ts
+          levels: number[] | null
+          cardName: string
+          keyword: "tenkaihou" | "yamikaihou"
+          count: number
+          upTo?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          whileInTrash?: true
+      }
+    | {
+          id: string
           kind: "destroyBpThresholdBonus" // ブレイヴ自身・ネクサスの効果には効かない（Q22378〜Q22382）
           levels: number[] | null
           whileCombined?: WhileCombined // 【合体中】効果用（F5054-18・SD53-011-3）
           amount: number
-          amountCounter?: EffectCounter // 指定時は amount × countEffectCounter(amountCounter) を加算する（G46-2・BS46-010）
+          amountCounter?: AuraCounter // 指定時は amount × countAuraCounter(amountCounter) を加算する（BS46-010・BS51-RV005。共有側 destroyBonusTotal が数える）
           metric?: "cost" // 指定時はBPでなくコスト破壊効果の上限に加算する（数値指定の上限だけ。BS34-051-1。Q5707）
           forUltimate?: true // アルティメットの効果（合体中のブレイヴ側の効果も、合体アルティメット1体として）の、数値で書かれた上限だけに乗る。省略時はスピリット・マジックの効果にだけ乗る（SD26-006）
           sourceTypes?: (CardType | "grandwalker")[] // 乗る発生源の種別（BS32-007-2 は ["spirit"]、009-3 は ["spirit","brave","magic"]、SD44-CP01 は ["spirit","grandwalker","magic"]）。"grandwalker" と通常 "nexus" は区別する。書いたエントリは数値で指定された上限だけに乗る。省略時は従来どおりスピリット・マジック（forUltimate ならアルティメット）
@@ -928,8 +965,10 @@ export type EffectDefContinuous =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS34-002-2）
           pierce?: Pierce // 対象の「BP破壊効果」が防げない耐性（BS34-002-2・BS45-003・Q5627〜Q5628・Q7310〜Q7312）
           sourceColor?: Color // 発生源（効果を発揮するスピリット）がこの色を持つときだけ（P16-10-1「自分の赤のスピリットの」）。省略時は色を問わない（既存のエントリの意味は変えない）
+          sourceOnlyColor?: Color // 発生源の今の色がこの1色だけのときだけ（BS50-074「赤1色のスピリット」。赤を含む多色は対象外）
           whileInTegamoto?: true // 手元にある間だけ効き、場では効かない（entryActive が inTegamoto と排他に判定。BS42-001・008）
-          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } // entryActive が読む
+          whileInTrash?: true // トラッシュにある間だけ効き、場・手元では効かない（entryActive が inTrash と排他に判定。G50-1・BS50-001等。Q7889）
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } | { grandwalkers: GrandwalkerPick } // entryActive が読むのは前の2つ。grandwalkers は発生源（合体中はホスト）の創界神ネクサス側で判定（BS51-RV005：このネクサスにコア3個以上）
       }
     | {
           id: string
@@ -964,7 +1003,7 @@ export type EffectDefContinuous =
           spiritLevels: LevelDef[]
           cantCombine?: true // スピリットとして扱う間は合体できない（Q5974：BS36-XX02）
       }
-    | {
+    | ({
           id: string
           kind: "colorAs" // target:"ownAll"は持ち主のスピリットすべて、"bothAllFields"は両陣営のスピリット/アルティメット/ネクサスすべて
           levels: number[] | null
@@ -975,13 +1014,21 @@ export type EffectDefContinuous =
           target?: "self" | "ownAll" | "ownNexusesAll" | "bothAllFields" | "ownGrandwalkers" // 省略時は"self"
           familyFilter?: FamilyFilter // target:"ownGrandwalkers" 等で系統を絞る（G46-25・BS46-X09/X12）
           replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）
-          symbolOnly?: true // シンボルのみ（F3435-27・Q18137）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
           lentOnly?: boolean
           name?: string
           nameIncludes?: string
           turn?: "own" | "opponent"
-      }
+      } & (
+          | {
+                symbolOnly?: true // シンボルのみ（F3435-27・Q18137）
+                colorOnly?: never
+            }
+          | {
+                colorOnly?: true // カードの色だけ（シンボルの色には足さない。Q23053）
+                symbolOnly?: never
+            }
+      ))
     | {
           id: string
           kind: "colorFromTegamotoBraves" // 自分の手元にあるブレイヴカードの色すべてをこのスピリットの色として得る（シンボル色は変えない。Q6294。N4・BS39-X04）
@@ -1003,6 +1050,7 @@ export type EffectDefContinuous =
     | {
           id: string
           kind: "effectGrant" // 持ち主の対象スピリットに付与
+          keyword?: Keyword // 表示・保持判定用のキーワードラベル（BS50-010【激突X】。Q7901）
           levels: number[] | null
           target: "ownAll"
           includeSelf?: true // 絞り込み条件（familyFilter 等）に一致しない発生源自身も含めて付与する（BS49-009-2）
@@ -1079,6 +1127,14 @@ export type EffectDefContinuous =
           kind: "trashNameAs"
           levels: null
           name: string
+      }
+    | {
+          id: string
+          kind: "fieldCountAsName" // F0911-12（CB09-042-3）：対象（side・targetKinds）すべてを、持ち主のフィールドにあるカード名：「name」としても数えられる。countOwnFieldByName が読む（この効果を受けないスピリット/ネクサスは数えない。Q13737）
+          levels: number[] | null
+          name: string
+          side: "own" | "opponent" | "both"
+          targetKinds: ("spirit" | "nexus")[]
       }
     | {
           id: string
@@ -1305,6 +1361,7 @@ export type EffectDefContinuous =
           id: string
           kind: "bpMinusBonus" // 自分の「BP-効果」の減少量に amount を足す（【強化】ではない。BS48-095・BS49-055・BS51-092。読み手は shared/rules/kyoka.ts の bpMinusBonusTotal 1か所で、【強化】の数・opponentKyokaSuppressed には掛からない）
           levels: number[] | null
+          whileCombined?: WhileCombined // 合体中だけ効く（BS51-RV008。読み手は entryActive の合体ゲート）
           amount: number
           condition?: AuraCondition
       }
@@ -1349,81 +1406,7 @@ export type EffectDefContinuous =
           colors: Color[] // 対象スピリットの色（どれか1色でも合えば対象。多色が2回発揮されないよう配列1エントリで書く）
           turn?: "own" | "opponent" // 発生源の持ち主基準（『自分のターン』＝own）
       }
-    | {
-          id: string
-          kind: "lifeDamageMillGuard" // 持ち主のライフが相手のアタックで減るとき、デッキ上1枚を破棄し、matchに一致すればライフが減らない
-          // 「〜できる」は自動適用の簡略化
-          levels: number[] | null
-          match: { color?: Color; cardType: CardType }
-          keepToHandIfType?: CardType // 守れたかに関わらず手札に加える
-          keepToHandIfKeyword?: Keyword
-          attackerFilter?: { maxLevel?: number; keywordExclude?: Keyword }
-          turn?: "own" | "opponent"
-      }
-    | {
-          id: string
-          kind: "tegamotoLifeDamageGuard" // 相手の効果で自分のライフが減るとき、手元のこのカードを破棄することでその1回のライフ減少を無効にする（BS37-049・055・CP03。Q6031・Q6038・Q6093）
-          zone?: "fieldMagic" // フィールドに置かれているこのカードを破棄する形（BS48-092。省略時は手元）
-      }
-    | {
-          id: string
-          kind: "beforeOwnLifeDamagedFromHand" // 相手の効果で自分のライフが減るとき、手札にあるこのカードを破棄することでその1回のライフ減少量を maxDamage 以下に抑える（BS38-073。Q25489）
-          mode?: never
-          cause?: never // 召喚枝専用の軸。破棄枝は相手の効果限定で固定
-          from?: never // 召喚枝専用の軸。破棄枝は手札固定
-          maxDamage: number // 0＝減らない、1＝1しか減らない
-          thenPay: "flash" | "main" | "none" | { summonSelf: Exclude<EffectPay, "free">; skipOracle?: true } | { action: EffectAction } // 破棄後、コストを支払って自身のマジック効果を発揮するか、固定コスト等で自身を召喚するか、続きのアクションをそのまま発揮するか（G47-8・BS47-040・FW1-5 BS48-036）
-      }
-    | {
-          id: string
-          kind: "beforeOwnLifeDamagedFromHand" // 相手によって自分のライフが1度に minLoss 以上減るとき、このカードを pay で召喚することでその1回のライフ減少を防ぐ（BS44-048・SD46-X03。Q7227〜Q7229・Q17028）
-          mode: "summon"
-          cause: "opponentEffect" | "opponentAny" // opponentEffect＝相手の効果限定（アタック不可）、opponentAny＝アタック・効果のどちらでも
-          from: "hand" | "handOrTegamoto" // このカードの置き場
-          minLoss: number
-          pay: Exclude<EffectPay, "free"> // 例: { fixed: 1 }
-          ownTrashMonoColor?: Color // 自分のトラッシュが指定色1色のカードのみ（空不可・多色不可。Q7228）
-      }
-    | {
-          id: string
-          kind: "freeMagicOnLifeLoss" // 手札にあるこのマジックカードは、自分のライフが1度に minLoss 以上減るとき、コストを支払わずに使用できる（BS41-091。Q29691）
-          levels: null
-          minLoss: number
-      }
-    | {
-          id: string
-          kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、自分のデッキを上から millCount 枚破棄することでそのライフ減少を無効にする（BS35-X04-2。アタック・効果の両方。Q5832）
-          levels: number[] | null
-          millCount: number
-          cost?: never
-          byAttackOnly?: true
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-      }
-    | {
-          id: string
-          kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、このスピリットをデッキの下に戻すことでそのライフ減少を無効にする（BSC28-041-1。Q12068）
-          levels: number[] | null
-          cost: "selfToDeckBottom"
-          millCount?: never
-          byAttackOnly?: true
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-      }
-    | {
-          id: string
-          kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、このスピリットの煌臨元カード1枚を破棄することでそのライフ減少を無効にする（SD39-008-3。同時に何点減っても1枚：Q16866）
-          levels: number[] | null
-          cost: "discardSelfKourinOrigin"
-          millCount?: never
-          byAttackOnly?: true
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-      }
-    | {
-          id: string
-          kind: "lifeLossReveal" // 相手によって自分のライフが減るとき、デッキ上1枚をオープンし、pick に合えば自分のライフは減らない。オープンしたカードは手札に加える（BS43-086-2。Q22840：重複しない）
-          levels: number[]
-          pick: CardPick
-          noStack: true
-      }
+    | EffectDefLifeGuard
     | {
           id: string
           kind: "attackTriggersAsBlockGrant"
@@ -1465,6 +1448,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "flashUseTax" // 相手プレイヤーがフラッシュ効果を使うとき払う代価。解決時でなく宣言のときに払う（Q13785）
+          levels: number[] | null
+          heading: "attackOrBlock" // 『このスピリットのアタック/ブロック時』
+          tax: Extract<import("./timedContent").FlashTax, { type: "cores" }>
+      }
+    | {
+          id: string
           kind: "effectTax" // cost（相手視点で解決する）を支払わなければ効果を発揮できない（blocksUse 指定時はカードを使用できない）
           levels: number[] | null
           on: "magic" | "burst" | "deckMill" | "accel" | "magicOrAccel" | "handCard" // deckMill＝このカードの持ち主のデッキを破棄する効果（破棄する側が払う。084）。handCard＝相手の手札のカードの使用すべて（召喚・配置・マジック・アクセル・チェンジ・煌臨・手札効果。FP18-12・PB18-U06）
@@ -1475,6 +1465,7 @@ export type EffectDefContinuous =
           heading?: "attack" // 『このスピリットのアタック時』：発生源（合体中はホスト）がアタックしている間だけ有効
           condition?: AuraCondition // 発生源が有効になる盤面条件（BS35-X02-1：自分の合体スピリットがアタックしている間）
           blocksUse?: true // 払えなければ使用自体を禁止し、使用宣言後は任意に断れない（BS35-X02-1・BS42-077-2）
+          alsoTegamoto?: true // on:"handCard" と併用。手元（表向き・裏向き）から使うカードにも掛ける（BS50-080。耐性は tegamotoImmuneFor で見る）
       }
     | {
           id: string
@@ -1497,22 +1488,6 @@ export type EffectDefContinuous =
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           oncePerTurn: true
-      }
-    | {
-          id: string
-          kind: "lifeDamageNegate" // 発生源の持ち主のライフが減らない
-          levels: number[] | null
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-      }
-    | {
-          id: string
-          kind: "lifeDamageReplace" // 減ったライフは「ライフの減少」として後続を通す
-          levels: number[] | null
-          target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
-          familyFilter?: FamilyFilter
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-          noLifeReduction?: true // action がライフを動かさない置換（ドロー等）の印。提示は action 自身の成立条件で見て、実行したらライフは1つも減らない（BS29-005。Q5110・Q5111）。省略時＝action 自身が相手のライフを減らす形（BS17-051）
-          action: EffectAction
       }
     | {
           id: string
@@ -1547,6 +1522,7 @@ export type EffectDefContinuous =
           requireHostBraveFamily?: string
           hostName?: string
           hostNameContains?: string
+          hostOnlyColor?: Color // hostName／hostNameContains と一緒に書く。合体先の今の色（合体中のブレイヴの色も含む）がこの1色だけのときだけ数えない（BS50-079・Q20705）
       }
     | {
           id: string
@@ -1642,6 +1618,14 @@ export type EffectDefContinuous =
           levels: number[] | null
           fromHandOnly: true
           optional: true
+      }
+    | {
+          id: string
+          kind: "ownHandDiscardToTegamoto" // 自分の手札を条件に合う自分の効果で破棄するとき、破棄するカードすべてを破棄したものとしてオープンして手元に置ける（F51-17・BS51-040-1）
+          levels: number[] | null
+          optional: true
+          oncePerGameByName: true
+          bySources: ({ cardName: string } | { cardType: "spirit"; family: FamilyFilter })[]
       }
     | {
           id: string

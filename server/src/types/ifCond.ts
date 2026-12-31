@@ -33,7 +33,7 @@ export type IfCond =
     | { lastTargetsShareBrave: true }
     | { lastMovedSoulCoreToTrash: true }
     | { lastAllTargetedDiscarded: true } // F49-23（BS49-064 Q7828〜Q7830）：直前の全破棄（handAndTegamoto count:"all"）で対象になったカード（1枚以上）をすべて破棄できた
-    | { revealedAddedToHand: true } // 直前の revealOpen でオープンしたカードが手札に加わった（openedBy 経由の回収も含む。BS47【星読】Q7548）
+    | { revealedAddedToHand: "any" | "thisEffect" } // 直前の revealOpen でオープンしたカードが手札に加わった。"any"＝openedBy 経由の回収も含む（BS47【星読】Q7548）。"thisEffect"＝この効果自身の moveCards／残りの手札行きで加えたときだけ（オープンされたカード自身の効果・場の継続効果の追加回収では真にならない。B35-1・BSC35-001 Q12355）。発生源の区別は値で必須にし、書き忘れ・true のままでは型と validate:types が落ちる
     | { braveBothSlots: TargetFilter }
     | { burstDestroyed: BurstDestroyedCond }
     | { allOf: IfCond[] }
@@ -102,7 +102,7 @@ export type IfCond =
     | { burstActivatedVia: "kido" }
     | { lifeReducedAtLeast: number } // ライフ減少の出来事で減ったライフがN以上（withLifeReducedCount が適用の直前に真偽へ解決。BS42-046-1）
     | { burstEventCountAtLeast: number } // バーストのきっかけで1度に増えた枚数がN以上（別々の効果で1枚ずつ増えた分は合算しない Q7058。withBurstEventCount が適用の直前に真偽へ解決。BS43-X04-e1）
-    | { stackedOnto: { kind: "spirit" | "brave"; family?: string; nameContains?: string; whileKourin?: true; allColors?: Color[]; maxCost?: number } } // 『煌臨時』（『召喚/煌臨時』含む）：重ねる直前の重ね先の種類・系統（付与含む）・カード名・色（allColors：合体ブレイヴ込みの instColors。CB05-X05 Q13256〜Q13258）・【煌臨中】だったか・コスト（maxCost：合体ブレイヴ込みの instBaseCost。CB06-068）が合うか。重ね先の情報は煌臨時誘発の引数で運び、withStackedOnto が適用の直前に真偽へ解決する（召喚時は偽。BS42-036-2・045-2・RV005-2）
+    | { stackedOnto: { kind: "spirit" | "brave"; family?: string; team?: string; nameContains?: string; whileKourin?: true; allColors?: Color[]; maxCost?: number } } // 『煌臨時』（『召喚/煌臨時』含む）：重ねる直前の重ね先の種類・系統（付与含む）・カード名・色（allColors：合体ブレイヴ込みの instColors。CB05-X05 Q13256〜Q13258）・【煌臨中】だったか・コスト（maxCost：合体ブレイヴ込みの instBaseCost。CB06-068）が合うか。重ね先の情報は煌臨時誘発の引数で運び、withStackedOnto が適用の直前に真偽へ解決する（召喚時は偽。BS42-036-2・045-2・RV005-2）
     | { ownTegamotoSameCostAtLeast: number } // 自分の手元にコストが同じカードがN枚以上ある（BS42-054-1）
     | { burstColor: Color } // burstColor＝発動したバーストのカードがその色を含む（BS33-025-2。ownBurstActivated／opponentBurstActivated の発火時に eventInfo.burstColors で渡し、bindEventAction が真偽に解決する。解決前の誤用は偽）。このスピリット（合体スピリットならブレイヴ込み）がその色のシンボルを持つとき。uTriggerHitCost＝ヒットした札のコストの条件（【クリティカルヒット】。uTrigger の withUTriggerHits が置く時点で allOf:[]／anyOf:[] の真偽に解決する）。uTriggerHitCard＝ヒットした札の絞り込み（BS28-082。withCounterHitCost が置く時点で allOf:[]／anyOf:[] の真偽に解決する。ヒットした札が分からない再入は偽）
 
@@ -115,6 +115,7 @@ export type StackedOntoInfo = {
     kind: CardType
     cardId: string
     families: string[]
+    teams: string[] // 印刷のチーム＋付与されたチーム（instTeams）。【アブソリューツ】の判定（BSC35-005-3）
     names: string[]
     colors: Color[]
     cost: number

@@ -1,7 +1,7 @@
 // 《神託》（docs/design/GRANDWALKER.md §4）。条件はカードの oracle に書き、いつ・何個置くかはここだけに書く。
 // 誘発は『召喚時』『煌臨時』『配置時』と同じ列に並べ、順番はターンプレイヤーが決める（Q24312）
 import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instNonContinuousEffectsSuppressed, nexusEffectsStopped } from "../../../../shared/rules"
-import { grandwalkerCorePlacementBlocked } from "../../../../shared/rules/constraints"
+import { grandwalkerCorePlacementBlocked, hasGlobalConstraint } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { grandwalkerCoreCapacity, grandwalkerCoreGainAllowance, matchesGrandwalker } from "../../../../shared/rules/grandwalker"
@@ -85,8 +85,16 @@ function onceKey(state: GameState, oracle: Oracle, kind: OracleArrivalKind): str
     return oracle.limit.per === "turn" ? "oracle" : `oracle:${state.phase}`
 }
 
+// 《神託》をしたら、制約の有無によらずこの記録を付ける（BS51-049・Q8086。制約が後から出ても、そのターンに済んでいれば数える）
+const ORACLE_ANY = { id: "oracleAny" }
+
+// 相手の《神託》はターンに1回（BS51-049-e2）。制約の持ち主が gw の持ち主の相手で、このネクサスが今ターン既に《神託》していれば不可
+function oracleTurnLimitReached(state: GameState, pid: PlayerId, gw: CardInstance): boolean {
+    return isOnceUsed(state, pid, gw, ORACLE_ANY, "triggeredUsedTurn") && hasGlobalConstraint(state, "opponentOracleOncePerTurn", (_e, sourcePid) => sourcePid !== pid)
+}
+
 function canReceive(state: GameState, pid: PlayerId, gw: CardInstance, kind: OracleArrivalKind): boolean {
-    if (!oracleActive(state, pid, gw) || grandwalkerCoreCapacity(state, pid, gw) <= 0 || grandwalkerCorePlacementBlocked(state)) return false
+    if (!oracleActive(state, pid, gw) || grandwalkerCoreCapacity(state, pid, gw) <= 0 || grandwalkerCorePlacementBlocked(state) || oracleTurnLimitReached(state, pid, gw)) return false
     const once = onceKey(state, oracleOf(gw), kind)
     return once === null || !isOnceUsed(state, pid, gw, { id: once }, "triggeredUsedTurn")
 }
@@ -140,6 +148,7 @@ export function oracleDeployItems(state: GameState, pid: PlayerId, placed: CardI
         grandwalkers.includes(placed) &&
         oracleActive(state, pid, placed) &&
         state.players[pid].deck.length > 0 &&
+        !oracleTurnLimitReached(state, pid, placed) &&
         !grandwalkers.some((gw) => gw !== placed && getCard(gw.cardId).name === name)
     return [...(self ? [itemOf(state, pid, placed, { type: "oracleDeploy" })] : []), ...oracleArrivalItems(state, pid, [placed], "deploy", placedTogether)]
 }
@@ -168,6 +177,7 @@ const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
     }
     const once = onceKey(state, oracleOf(self), action.kind)
     if (once !== null) claimOnce(state, owner, self, { id: once }, "triggeredUsedTurn")
+    claimOnce(state, owner, self, ORACLE_ANY, "triggeredUsedTurn")
     const added = addGrandwalkerCores(state, self, 1, `${name}《神託》`)
     if (added > 0) {
         emitEvent(state, { type: "coreFlow", pid: owner, reason: "oracle", fromInstanceIds: [...action.fromInstanceIds], toInstanceId: self.instanceId, count: added })
@@ -201,7 +211,7 @@ function activeOracleDeployReplacer(
 const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
     const { state, owner, self } = ctx
     const player = state.players[owner]
-    if (self === null || !player.field.grandwalkers.includes(self) || !oracleActive(state, owner, self) || player.deck.length === 0) return
+    if (self === null || !player.field.grandwalkers.includes(self) || !oracleActive(state, owner, self) || player.deck.length === 0 || oracleTurnLimitReached(state, owner, self)) return
     const name = getCard(self.cardId).name
     // 解決時点で同名の創界神ネクサスが既にあるときも、トラッシュ置き・置き換えのどちらもできない
     if (player.field.grandwalkers.some((gw) => gw !== self && getCard(gw.cardId).name === name)) return
@@ -217,6 +227,7 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
         }
         if (ctx.chosenOption === optReplace || (!state.interactiveTargets && ctx.chosenOption === undefined)) {
             noteCoverage(replacer.effect, "oracleDeployReplace")
+            claimOnce(state, owner, self, ORACLE_ANY, "triggeredUsedTurn")
             const srcName = getCard(replacer.inst.cardId).name
             // 置き換えて置くコアはアルテミスの泉の効果で置くもの（Q623：coresGainedFromVoid は出さない）
             const added = addGrandwalkerCores(state, self, replacer.effect.count, srcName)
@@ -243,6 +254,7 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
         requestActivationConfirm(state, owner, `${name}《神託》：デッキの上から${count}枚をトラッシュに置きますか？`, { ...action, confirmed: true }, self, undefined, undefined, "置く")
         return
     }
+    claimOnce(state, owner, self, ORACLE_ANY, "triggeredUsedTurn")
     // デッキの破棄ではないので millDeck を通さない（Q614）
     const placed = placeDeckTopToTrash(state, owner, count)
     log(state, `${player.name}は${name}の《神託》で、デッキの上から${placed.map((id) => getCard(id).name).join("、")}をトラッシュに置いた。`)

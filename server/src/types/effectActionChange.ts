@@ -1,6 +1,6 @@
 // 【チェンジ】を効果で使用するアクション型
 import type { CardPick } from "./cardPick"
-import type { EffectAction } from "./effectAction"
+import type { EffectAction, Runtime } from "./effectAction"
 
 // 使う【チェンジ】のある場所。kourinOrigin＝煌臨元からデッキの下に戻して使う（FCB06-22）
 export type ChangeFromZone = "hand" | "revealed" | "tegamoto" | "kourinOrigin"
@@ -18,6 +18,8 @@ export type UseChangeFreeAction = {
     swapMode: ChangeSwapMode
     fixedCost?: number
     then?: EffectAction
+    flashTaxPaid?: Runtime<true>
+    flashTaxPickedIndex?: Runtime<number>
 } & (
     | { from: "hand"; discardRestBeforeUse?: never }
     | { from: "revealed"; discardRestBeforeUse: true } // 使う1枚を決めたら、使用する前に残りを破棄する（Q13109）

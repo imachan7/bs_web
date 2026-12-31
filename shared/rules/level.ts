@@ -1,4 +1,6 @@
 // キーワードの定義・レベルと BP・ブレイヴの合成・盤面の位置（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { instIsKourin } from "./kourin"
+import { sumAfter } from "./levelCostOrder"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./grandwalker"
 import { KEYWORD_REGISTRY, type KeywordGrantForm } from "../keywords"
 import { isTrashWaiting } from "./waiting"
@@ -22,7 +24,8 @@ import { deckCountOf, type Board, type BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
-import { activeConstraints, braveBpBonusZeroFor, braveConditionIgnored, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashFrozen } from "./constraints"
+import { activeConstraints, braveBpBonusZeroFor, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "./constraints"
+import { braveConditionIgnored } from "./braveIgnore"
 import { tegamotoEffectsBanned } from "./tegamotoBan"
 import { resolveSourceCosts } from "./immunity"
 import { effectiveColorOverride, grantedColorsOf, instanceSymbolCount, instanceSymbolUnits } from "./symbols"
@@ -31,7 +34,7 @@ import { LABELED_KEYWORDS, cardFamilies, cardHasKeywordNameContaining, spiritHas
 import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
-import { combinedGateOk, effectActiveOnBoard, effectStoppedFor } from "./effectStop"
+import { combinedGateOk, effectActiveOnBoard, effectStoppedFor, entryActive } from "./effectStop"
 import { matchesPick } from "./cardPick"
 import { checkAuraCondition } from "./bp"
 
@@ -199,15 +202,53 @@ export function isVanillaCard(cardData: CardData): boolean {
     return cardData.effect === ""
 }
 
-// トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashFrozen）か。
-// フィールドの状態・現在Lvと無関係にカード静的なデータだけで判定する（effectSources経由ではない＝
-// トラッシュのカードはそもそも場にいないため、effectActiveOn等のレベル判定が使えない）。
+const checkingTrashImmunePids = new Set<PlayerId>()
+
+// F1012-23（CB10-071 Lv2）：場の globalConstraint:"trashCardImmuneForPid" により、自分のトラッシュの条件に合うカードが相手の効果を受けないか
+export function trashCardGrantedImmune(board: Board, trashOwnerPid: PlayerId, cardId: string, effectOwnerPid: PlayerId): boolean {
+    if (effectOwnerPid === trashOwnerPid) return false
+    if (checkingTrashImmunePids.has(trashOwnerPid)) return false
+    checkingTrashImmunePids.add(trashOwnerPid)
+    try {
+        for (const source of effectSources(board, trashOwnerPid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint") continue
+                if (effect.constraint.type !== "trashCardImmuneForPid") continue
+                if (!entryActive(board, trashOwnerPid, source, effect, level)) continue
+                if (!matchesPick(cardId, effect.constraint.pick, undefined, source.cardId, board, trashOwnerPid, "other")) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
+        }
+        return false
+    } finally {
+        checkingTrashImmunePids.delete(trashOwnerPid)
+    }
+}
+
+// トラッシュにあるこのカードが、効果を受けない（kind:"cardSelfImmunity" zones:["trash"] または trashCardImmuneForPid または trashFrozen）か。
 // **トラッシュにあるカードを対象にする効果は、候補を絞り込む箇所でこれを1つ呼ぶこと**
 // （noTrashRecoveryのように各ハンドラ冒頭へ個別に書くと、書き忘れの経路が残る。
 // BS10-108ルナティックシール：from:"any"＝自分の効果からも守られる。BS46-028：from:"opponent"＝相手の効果だけ受けない・Q7459）
-export function isTrashCardProtected(cardId: string, board: Board, trashOwnerPid: PlayerId, effectOwnerPid: PlayerId): boolean {
+export function isTrashCardProtected(
+    cardId: string,
+    board: Board,
+    trashOwnerPid: PlayerId,
+    effectOwnerPid: PlayerId,
+    sourceCardId: string | null,
+): boolean {
     if (trashFrozen(board, trashOwnerPid, cardId)) return true
-    return cardSelfImmuneInZone(board, trashOwnerPid, cardId, "trash", effectOwnerPid)
+    if (
+        timedPlayerRules(board, trashOwnerPid).some(
+            (r) =>
+                r.type === "trashCardsImmuneForPid" &&
+                !(effectOwnerPid === trashOwnerPid && sourceCardId !== null && card(sourceCardId).name === r.exceptOwnCardName),
+        )
+    ) {
+        return true
+    }
+    return cardSelfImmuneInZone(board, trashOwnerPid, cardId, "trash", effectOwnerPid) || trashCardGrantedImmune(board, trashOwnerPid, cardId, effectOwnerPid)
 }
 
 // トラッシュにあるこのカードが、持ち主の指定ステップ開始時に手札へ戻るか（kind:"trashReturnAtStep"）。
@@ -234,6 +275,12 @@ export function isBurstSetImmune(
     if (found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) return false
     if (found.ownDeckAtLeast !== undefined && deckCountOf(board.players[holderPid]) < found.ownDeckAtLeast) return false
     if (found.auraCondition !== undefined && !checkAuraCondition(board, holderPid, found.auraCondition)) return false
+    if (
+        found.ownSpiritNameIncludes !== undefined &&
+        !board.players[holderPid].field.spirits.some((s) => found.ownSpiritNameIncludes!.some((sub) => cardNameContains(s, sub)))
+    ) {
+        return false
+    }
     noteCoverage(found, "burstSetImmunity")
     return true
 }
@@ -290,6 +337,13 @@ export function instHasNoEffectsExceptAccel(inst: CardInstance): boolean {
 // EffectModules.fireTrigger の4か所。片方だけを直接見ると、もう一方の軸が無言ですり抜ける）
 export function instEffectsSuppressed(inst: CardInstance): boolean {
     return inst.effectsDisabledContinuous === true || inst.timedEffectsDisabled === true || inst.negatedDuringAction === true || inst.asSpiritThisTurn !== undefined
+}
+
+// 「この効果は無効にされない」（unnegatable: true）は効果無効化に対してだけ残る。
+// 変身（asSpiritThisTurn）は無効化ではないので残さない（P16-16-1・CB12-028 Q23822）
+export function effectSurvivesSuppression(inst: CardInstance, effect: { unnegatable?: true }): boolean {
+    if (!instEffectsSuppressed(inst)) return true
+    return inst.asSpiritThisTurn === undefined && effect.unnegatable === true
 }
 
 // この個体が「誘発・起動・Uトリガーだけを発揮しない」状態か（TimedContent effectsDisabled の exceptContinuous：BS28-082）。
@@ -385,6 +439,42 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         // 手元にある間だけ働く継続効果（whileInTegamoto:true。BS38-RV012 等）。entryActive が inTegamoto と排他に判定するため場の効果とは混ざらない
         ...tegamotoSources,
     ]
+}
+
+const whileInTrashCache = new Map<string, boolean>()
+
+function hasWhileInTrashEffect(cardId: string): boolean {
+    const cached = whileInTrashCache.get(cardId)
+    if (cached !== undefined) return cached
+    const hit = card(cardId).effects.some((e) => "whileInTrash" in e && e.whileInTrash === true)
+    whileInTrashCache.set(cardId, hit)
+    return hit
+}
+
+// effectSources に、トラッシュにある間だけ働く継続効果（whileInTrash:true。G50-1・BS50-001等）の仮想発生源を足す。
+// effectSources 自体は重くしないため変えず、whileInTrash を読む箇所（destroyBpThresholdBonus の読み口）だけがここを通る
+export function effectSourcesWithTrash(board: Board, pid: PlayerId): CardInstance[] {
+    const player = board.players[pid]
+    const trashSources: CardInstance[] = []
+    for (let idx = 0; idx < player.trashCards.length; idx++) {
+        const cardId = player.trashCards[idx]!
+        if (!hasWhileInTrashEffect(cardId)) continue
+        if (trashCardEffectsDisabled(board, cardId, pid)) continue
+        trashSources.push({
+            instanceId: `trash:${pid}:${idx}:${cardId}`,
+            cardId,
+            cores: 0,
+            isRested: false,
+            summonedTurn: 0,
+            tempBpBuff: 0,
+            immuneToOpponentThisTurn: false,
+            blockConstraintNegatedThisTurn: false,
+            tempAlsoCosts: [],
+            timedColors: [],
+            inTrash: true,
+        })
+    }
+    return trashSources.length === 0 ? effectSources(board, pid) : [...effectSources(board, pid), ...trashSources]
 }
 
 // 場のネクサス1つの効果が止められているか。常在効果は effectSources が外すが、誘発・ステップ効果は
@@ -631,9 +721,10 @@ export function isOnlyColor(colors: Color[], allowed: Color | Color[]): boolean 
 // import の循環は増えない（#937 論点1）
 export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board, pid?: PlayerId): boolean {
     if (pick.cardType !== undefined && !([] as string[]).concat(pick.cardType).includes(c.type)) return false
-    if (pick.family !== undefined || pick.familyExclude !== undefined) {
+    if (pick.family !== undefined || pick.familyAll !== undefined || pick.familyExclude !== undefined) {
         const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : (c.family ?? [])
         if (pick.family !== undefined && !([] as string[]).concat(pick.family).some((f) => fams.includes(f))) return false
+        if (pick.familyAll !== undefined && !pick.familyAll.every((f) => fams.includes(f))) return false
         if (pick.familyExclude !== undefined && ([] as string[]).concat(pick.familyExclude).some((f) => fams.includes(f))) return false
     }
     if (pick.cost !== undefined && !matchesCostFilter(c.cost, typeof pick.cost === "number" ? { min: pick.cost, max: pick.cost } : pick.cost)) return false
@@ -700,7 +791,7 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
             // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
             if (role === "blocker" && effect.whileBattling !== true) continue
             if (effect.phaseTurn && (board.phase !== effect.phaseTurn.phase || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue
-            if (effect.whileKourin === true && (src.kourinOrigins?.length ?? 0) === 0) continue
+            if (effect.whileKourin === true && !instIsKourin(src)) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(src).level) || !combinedBraveEntryOk(src, effect) || !combinedGateOk(board, pid, src, effect)) continue
             // 合体中のブレイヴの「このスピリット」は合体スピリット（ホスト）
             const candidates = effect.subjectFilter?.kinds ? battlers(player) : player.field.spirits
@@ -1166,7 +1257,10 @@ export function instLevels(inst: CardInstance): LevelDef[] {
     return adjustedLevels(levels, {
         bonus: inst.levelCostBonusContinuous ?? 0,
         lv1Lock: inst.levelCostLv1LockContinuous,
-        set: inst.levelCostSetContinuous,
+        set: inst.levelCostSetContinuous && {
+            ...inst.levelCostSetContinuous,
+            after: inst.levelCostSetContinuous.order === undefined ? 0 : sumAfter(inst.levelCostAddsContinuous, inst.levelCostSetContinuous.order),
+        },
         bonusByLevel: inst.levelCostBonusByLevelContinuous,
         minByLevel: inst.levelCostMinByLevelContinuous,
     })
@@ -1183,7 +1277,7 @@ export function adjustedLevels(
     mod: {
         bonus: number
         lv1Lock: number | undefined
-        set: { level: number; value: number } | undefined
+        set: { level: number; value: number; after?: number } | undefined // after＝最低Lvを固定した後に働き始めた増減
         bonusByLevel?: Record<number, number> | undefined
         minByLevel?: Record<number, number> | undefined
     },
@@ -1198,17 +1292,18 @@ export function adjustedLevels(
         return floor !== undefined ? Math.max(floor, raw) : raw
     }
     const minLv = levels.find((lv) => lv.cores === minCores)
+    const minSetValue = set === undefined ? 0 : Math.max(0, set.value + (set.after ?? 0))
     const lv1Cost =
         lv1Lock ??
         (set !== undefined && minLv !== undefined && set.level === minLv.level
-            ? set.value
+            ? minSetValue
             : minLv !== undefined
               ? calcCores(minLv)
               : minCores + bonus)
     return levels.map((lv) => {
         if (lv1Lock !== undefined && lv.cores === minCores) return { ...lv, cores: lv1Lock }
         if (set !== undefined && lv.level === set.level) {
-            return { ...lv, cores: minLv !== undefined && lv.level === minLv.level ? set.value : Math.max(set.value, lv1Cost) }
+            return { ...lv, cores: minLv !== undefined && lv.level === minLv.level ? minSetValue : Math.max(set.value, lv1Cost) }
         }
         const c = calcCores(lv)
         return { ...lv, cores: lv.cores === minCores ? c : Math.max(c, lv1Cost) }

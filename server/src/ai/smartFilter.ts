@@ -93,6 +93,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "maxCostAsSelfIgnoringBraves",
     "lowerCostThanSelf",
     "sameIceWallColorAs",
+    "sameHeavyArmorColorAs",
     "sameColorAsSelf",
     "maxLv1BpOfSelf",
     "sameCostAsLast",
@@ -110,6 +111,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "maxBpPerOwn",
     "maxBpPer",
     "maxCostPer",
+    "maxCoresPer",
     "maxCostPerOwn",
     "sameCostAsLastTarget",
     "maxBpOfPaidDestination",
@@ -140,7 +142,7 @@ function moveUsesSoulCore(view: GameView, me: PlayerId, move: AiMove): boolean {
 function resolveSpellInfo(view: GameView, me: PlayerId, move: AiMove): SpellInfo | null {
     const mine = view.players[me]
     if (move.action.type === "castMagic") {
-        const cardId = move.action.fromTegamotoFaceDown ? mine.tegamotoFaceDown?.[move.action.handIndex] : move.action.fromTegamoto ? mine.tegamoto[move.action.handIndex] : mine.hand?.[move.action.handIndex]
+        const cardId = move.action.fromTrash ? mine.trashCards[move.action.handIndex] : move.action.fromTegamotoFaceDown ? mine.tegamotoFaceDown?.[move.action.handIndex] : move.action.fromTegamoto ? mine.tegamoto[move.action.handIndex] : mine.hand?.[move.action.handIndex]
         if (!cardId) return null
         const card = getCard(cardId)
         const timing = magicUseTiming(card, !!view.battle, move.action.timing) ?? "flash"
@@ -465,6 +467,9 @@ function matchingOpponentTargets(
                 "hand",
                 exhaustPierce,
             )
+            if (x.alsoGrandwalkers) {
+                return [...units, ...pickFrom(theirs.field.grandwalkers, "exhaust", canExhaust, "hand", exhaustPierce)]
+            }
             if (x.nexus === "also") {
                 return [...units, ...pickFrom(theirs.field.nexuses, "exhaust", canExhaust, "hand", exhaustPierce)]
             }
@@ -599,7 +604,7 @@ function isPureBpPlus(leaves: Record<string, any>[], bpPlus: number): boolean {
 }
 
 function isRefreshNode(x: Record<string, any>): boolean {
-    return x.type === "refresh" || x.type === "refreshOwnNexus"
+    return x.type === "refresh" || x.type === "refreshOwnNexus" || x.type === "refreshGrandwalkers"
 }
 
 function isPureRefresh(leaves: Record<string, any>[]): boolean {

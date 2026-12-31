@@ -509,9 +509,9 @@ console.log("=== #35, #36 summonPrelude pick.cardType / pick.keywordNameContains
     s.turnPlayer = "p1"
     putSpirit(s, "p1", "BS39-023", 1)
     putSpirit(s, "p2", VANILLA, 1)
-    assert(summonPreludeSpecs(s, "p1", "BS01-053").length > 0, "#35/#36 BS39-023 神速スピリット召喚は対象")
-    assert(summonPreludeSpecs(s, "p1", VANILLA).length === 0, "#36 BS39-023 神速なしスピリットは対象外")
-    assert(summonPreludeSpecs(s, "p1", "BS10-061").length === 0, "#35 BS39-023 ブレイヴは対象外")
+    assert(summonPreludeSpecs(s, "p1", "BS01-053", { zone: "hand", index: -1 }).length > 0, "#35/#36 BS39-023 神速スピリット召喚は対象")
+    assert(summonPreludeSpecs(s, "p1", VANILLA, { zone: "hand", index: -1 }).length === 0, "#36 BS39-023 神速なしスピリットは対象外")
+    assert(summonPreludeSpecs(s, "p1", "BS10-061", { zone: "hand", index: -1 }).length === 0, "#35 BS39-023 ブレイヴは対象外")
 }
 
 console.log("=== #37 symbolFix condition.selfHasSoulCore (BS39-063-e2) ===")

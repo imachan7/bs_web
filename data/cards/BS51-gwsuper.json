@@ -1,0 +1,416 @@
+[
+  {
+    "cardId": "BS51-10thX04",
+    "name": "超龍騎神グラン・サジット・ノヴァ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 12,
+    "reduction": [
+      "god",
+      "god",
+      "god",
+      "god",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "超星",
+      "光導"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 16000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 21000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 32000
+      }
+    ],
+    "symbol": [
+      "god",
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X,10thX",
+    "limited": false,
+    "effect": "フラッシュ《超煌臨：煌臨中》『お互いのアタックステップ』\n自分のリザーブ/トラッシュの[ソウルコア]を系統：「超星」/「光導」を持つスピリットに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\nターンに1回、このスピリットは回復できる。\nさらに、このスピリットの煌臨元に「サジット」があるとき、自分のアタックステップなら、相手のライフのコア2個までをボイドに置ける。\nLv2･Lv3『このスピリットのアタック時』\n最もBPの高い相手のスピリット/アルティメット1体を破壊できる。",
+    "effects": [
+      {
+        "id": "BS51-10thX04-e1",
+        "kind": "kourin",
+        "levels": null,
+        "kourinKind": "super",
+        "from": [
+          "hand"
+        ],
+        "onto": "spirit",
+        "window": {
+          "turn": "both",
+          "phase": "attack",
+          "timing": "flash"
+        },
+        "soul": {
+          "toOwnSpirit": {
+            "family": [
+              "超星",
+              "光導"
+            ]
+          }
+        },
+        "filter": {
+          "kourin": true
+        }
+      },
+      {
+        "id": "BS51-10thX04-e2a",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS51-10thX04-e2",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": {
+                        "selfKourinOrigins": {
+                          "nameIncludes": "サジット"
+                        }
+                      },
+                      "atLeast": 1
+                    },
+                    {
+                      "ownAttackStepNow": true
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "if",
+                  "optional": true,
+                  "then": {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                },
+                "else": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": {
+                        "selfKourinOrigins": {
+                          "nameIncludes": "サジット"
+                        }
+                      },
+                      "atLeast": 1
+                    },
+                    {
+                      "ownAttackStepNow": true
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "lifeCrush",
+                  "count": 2,
+                  "upTo": true,
+                  "dest": "void"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-10thX04-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS51-10thX04-e2",
+          "optional": true,
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": {
+                        "selfKourinOrigins": {
+                          "nameIncludes": "サジット"
+                        }
+                      },
+                      "atLeast": 1
+                    },
+                    {
+                      "ownAttackStepNow": true
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "if",
+                  "optional": true,
+                  "then": {
+                    "type": "refresh",
+                    "target": "self"
+                  }
+                },
+                "else": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": {
+                        "selfKourinOrigins": {
+                          "nameIncludes": "サジット"
+                        }
+                      },
+                      "atLeast": 1
+                    },
+                    {
+                      "ownAttackStepNow": true
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "lifeCrush",
+                  "count": 2,
+                  "upTo": true,
+                  "dest": "void"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-10thX04-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "highestBp": true,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-X01",
+    "name": "天照龍神グラン・テラス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "化神",
+      "主君",
+      "武竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 17000
+      },
+      {
+        "level": 4,
+        "cores": 6,
+        "bp": 23000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《神煌臨：主君＆コスト6以上》『自分のターン』\n自分の[ソウルコア]をトラッシュに置くか、自分の創界神ネクサスのコア1個をスピリットに置くことで、対象の自分のスピリットに手札から重ねる。\n【天照界放：1】\nLv1･Lv2･Lv3･Lv4『このスピリットのアタック時』\nBP20000以下の相手のスピリット1体を破壊する。\nまたは、自分のカード名：「創界神アマテラス」のコア1個をこのスピリットに置くことで、このバトルの間、相手のスピリット/アルティメットすべての効果を発揮させず、相手のスピリット/アルティメット1体をデッキの下に戻す。\nこの効果は相手の効果では防げない。\nそうしたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS51-X01-e1",
+        "kind": "kourin",
+        "levels": null,
+        "kourinKind": {
+          "type": "god",
+          "coreTo": "anySpirit"
+        },
+        "from": [
+          "hand"
+        ],
+        "onto": "spirit",
+        "window": {
+          "turn": "own",
+          "phase": "any",
+          "timing": "flash"
+        },
+        "soul": "trash",
+        "filter": {
+          "family": [
+            "主君"
+          ],
+          "cost": {
+            "min": 6
+          }
+        }
+      },
+      {
+        "id": "BS51-X01-e2",
+        "kind": "triggered",
+        "keyword": "tenshokaihou",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own",
+              "name": "創界神アマテラス"
+            },
+            "to": "self",
+            "count": 1,
+            "share": "one"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "pierce": {
+                  "stoppedOnlyBy": []
+                },
+                "withArea": {
+                  "type": "timedEffect",
+                  "content": [
+                    {
+                      "type": "effectsDisabled"
+                    }
+                  ],
+                  "duration": "battle",
+                  "all": true,
+                  "side": "opponent",
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  },
+                  "pierce": {
+                    "stoppedOnlyBy": []
+                  }
+                }
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastMoved",
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            ]
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "maxBp": 20000
+            }
+          }
+        }
+      }
+    ]
+  }
+]

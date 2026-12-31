@@ -8,8 +8,10 @@ export interface GrandwalkerPick {
     color?: Color | Color[] // 「赤の」「赤/青の」。指定色のどれかを含めばよい
     onlyColor?: Color[] // 「赤1色の」「赤1色/緑1色の」。どれか1色だけのもの
     minColors?: number // 「6色の」など、今の色の種類数がこれ以上（G45-24・BS45-10thX03）
-    family?: string // 「系統：「オリン」を持つ」
+    family?: string | string[] // 「系統：「オリン」を持つ」。配列はどれか1つを持てばよい（甲竜／インディーダ）
     name?: string // 「カード名：「創界神ゼウス」」完全一致
+    excludeName?: string // 完全一致で除く（天翔ける創界神アレックス以外＝BS50-CP01 の【神技】）
+    tenshin?: true // 【転神】している創界神ネクサスだけ（isTenshin）
     nameIncludes?: string // 「カード名に「プロデューサー」を含む」
     minCores?: number
     maxCores?: number // 「コアが4個以上置かれている」「コア3個以下の」
@@ -42,13 +44,12 @@ export type GrandwalkerAction =
           // 再入用（内部専用）：破棄済みカードに召喚時効果が2つ以上あり、どれを発揮するか選んだあとの再開
           discardedCardId?: Runtime<string>
       }
-    | {
+    | ({
           type: "placeGrandwalkerCores"
           pick: GrandwalkerPick
           from: GrandwalkerCoreFrom
           count: number | "all"
           countCounter?: EffectCounter
-          share: GrandwalkerCoreShare
           orSelf?: true // 発生源自身（スピリット）も置き先の候補に含める（「このスピリットか自分の紫の創界神ネクサスに置く」。BS44-X02）
           optional?: true // 「〜置ける」の任意実行（SD44-X02）
           upTo?: true // 最大 count 個まで（1〜上限から選ぶ。G47-15・BS47-083）
@@ -57,7 +58,12 @@ export type GrandwalkerAction =
           chosenAmount?: Runtime<number>
           spreadRemaining?: Runtime<number>
           movedSoFar?: Runtime<number>
-      }
+          chosenHosts?: Runtime<string[]> // share:"each" で置き先を1つずつ選んでいる途中の個体 id（内部専用。hosts を決めるまで）
+      } & (
+          // hosts＝置き先の創界神ネクサスの数（share:"each" のみ）。候補がこの数より多いときだけ持ち主が1つずつ選ぶ
+          | { share: "each"; hosts?: number }
+          | { share: "one" | "spread"; hosts?: never }
+      ))
     | ({
           type: "takeGrandwalkerCores"
           pick: GrandwalkerPick
@@ -73,9 +79,11 @@ export type GrandwalkerAction =
           spreadPicked?: Runtime<Record<string, number>>
           movedSoFar?: Runtime<number>
           destSpiritId?: Runtime<string>
+          reserveSoulTakeCount?: Runtime<number>
       } & (
-          | { to: "ownSpirit"; destFilter?: TargetFilter } // destFilter＝コアを置く自分のスピリットの絞り込み（FCB07-16・CB07-CP01/CP03）
-          | { to: Exclude<GrandwalkerCoreTo, "ownSpirit">; destFilter?: never }
+          | { to: "ownSpirit"; destFilter?: TargetFilter; alsoFromReserve?: true; kaihouVoid?: never } // destFilter＝コアを置く自分のスピリットの絞り込み（FCB07-16・CB07-CP01/CP03）。alsoFromReserve＝同じ支払いで自分のリザーブのコアも混ぜて使える（G50-31・BS50-10thX03-4）
+          | { to: "void"; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: "tenkaihou" | "yamikaihou" } // kaihouVoid は【界放】でボイドに置く数（ボイドに置く所だけ書ける）
+          | { to: Exclude<GrandwalkerCoreTo, "ownSpirit" | "void">; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: never }
       ))
     | {
           type: "useGrandwalkerSkill"
@@ -94,14 +102,36 @@ export type GrandwalkerAction =
           replaceUltimateWithSpirit?: true // 【神域】の文の「アルティメット」を「スピリット」に読み替えて発揮する（LM18-04）
           targetGrandwalkerId?: Runtime<string> // 直前の pay（takeGrandwalkerCores share:"one"）で選んだ創界神ネクサス（内部専用）
       }
+    | (
+          | {
+                // 形①：同名ごとに残す（BS46-023）。残す個体は効果を使った側が選ぶ
+                type: "destroyGrandwalker"
+                side: "opponent" | "own" | "any" // 対象にする陣営（BS46-023: "opponent"）
+                keepPerName: number // 同名の創界神ネクサスごとに残す個数（BS46-023: 1）
+                optional: boolean // 「破壊できる」の任意実行（BS46-023: true）
+                count?: never
+                filter?: never
+                // 再入用（内部専用）
+                confirmed?: Runtime<true>
+                keptIds?: Runtime<string[]>
+            }
+          | {
+                // 形②：候補から使った側が count 個を選んで破壊する（BS50-XX02【神技：3】の【転神】中の相手の創界神ネクサス1つ）
+                type: "destroyGrandwalker"
+                side: "opponent" | "own" | "any"
+                count: 1
+                filter: { tenshinOnly?: true } // 候補の絞り込み（【転神】している創界神ネクサスだけ）
+                keepPerName?: never
+                optional?: never
+                keptIds?: never
+            }
+      )
     | {
-          type: "destroyGrandwalker"
-          side: "opponent" | "own" | "any" // 対象にする陣営（BS46-023: "opponent"）
-          keepPerName: number // 同名の創界神ネクサスごとに残す個数（残す個体は効果を使った側が選ぶ。BS46-023: 1）
-          optional: boolean // 「破壊できる」の任意実行（BS46-023: true）
-          // 再入用（内部専用）
-          confirmed?: Runtime<true>
-          keptIds?: Runtime<string[]>
+          type: "useGrandwalkerTenshin" // 持ち主が、合う創界神ネクサスごとに【転神】を発揮するか確かめて発揮する（BS51-026-2・Q8061）
+          pick: GrandwalkerPick
+          // 再入用（内部専用）：「いいえ」と答えた個体・発揮を承認された個体の id（残りの個体に続けて聞くために運ぶ）
+          declined?: Runtime<string[]>
+          acceptedId?: Runtime<string>
       }
     | {
           type: "tenshin" // 【転神】：この創界神ネクサスをスピリットとしても扱う印を付ける（docs/design/SAGA_BRAVE.md §3。Q1170〜Q1193）

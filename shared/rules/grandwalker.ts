@@ -1,5 +1,6 @@
 // ネクサスの種類（普通・創界神）が共通して持つ決まり。カードの効果ではなくルールなので、効果を無効にされても変わらない（Q632）。
 // 種類を足すときはここに1行足す。カードの effects や個別の処理には書かない
+import { isTenshin } from "./tenshin"
 import type { CardInstance, EffectAction, EffectDef, GrandwalkerCoreTo, GrandwalkerEffectDef, GrandwalkerPick, GrandwalkerSkillDiscount, NexusKind, PlayerId } from "../../server/src/type"
 import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
@@ -7,13 +8,13 @@ import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
 import { isSagaBrave } from "./sagaBrave"
 import { countTegamotoCards } from "./cardPick"
-import { grandwalkerCoresProtected, normalCoresOn } from "./coreGate"
-import { globalConstraintWindowOpen, hasGlobalConstraint, soulCoreToTrashBlocked } from "./constraints"
+import { grandwalkerCoresProtected, normalCoresOn, normalReserveOf } from "./coreGate"
+import { globalConstraintWindowOpen, hasGlobalConstraint, soulCoreToTrashBlocked, timedPlayerRules } from "./constraints"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
-import { bravesOf, currentLevel, effectSources, hasAtLeastColors, instColors, isOnlyColor } from "./level"
+import { bravesOf, currentLevel, effectSources, hasAtLeastColors, hostsOf, instColors, isOnlyColor } from "./level"
 import { cardNameContains, cardNameIs } from "./targetFilter"
-import { isWaiting } from "./waiting"
+import { canBeTargeted, isWaiting } from "./waiting"
 
 export interface NexusKindRules {
     // 場の置き場。「ネクサス」を対象にする効果・【強襲】・コアの支払いは field.nexuses だけを見るので、
@@ -155,6 +156,7 @@ export function grandwalkerSkillCost(
             if (!entryActive(board, pid, src, e, srcLv)) continue
             if (e.name !== undefined && !cardNameIs(self, e.name)) continue
             if (e.colors !== undefined && !e.colors.some((c) => instColors(self).includes(c))) continue
+            if (e.hostOnly && !hostsOf(board.players[pid], src).some((h) => h.instanceId === self.instanceId)) continue
             if (e.condition !== undefined && !checkAuraCondition(board, pid, e.condition, src)) continue
             if (e.phaseTurn !== undefined) {
                 if (board.phase !== e.phaseTurn.phase) continue
@@ -162,7 +164,7 @@ export function grandwalkerSkillCost(
                 if (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
             }
             noteCoverage(e, "grandwalkerSkillCostMod")
-            cost = Math.max(0, cost + e.delta)
+            cost = Math.max(Math.min(cost, e.min ?? 0), cost + e.delta)
         }
     }
     if (discount !== undefined) {
@@ -240,9 +242,16 @@ export function canPayGrandwalkerSkill(
     forTenshin = false,
 ): boolean {
     const player = board.players[pid]
+    if (forTenshin && grandwalkerTenshinBlockedFor(board, pid)) return false
     const cost = grandwalkerSkillCost(board, pid, self, printed, undefined, discount, forTenshin)
     if (exactPrintedCount === true && cost !== printed) return false
     return player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId) && grandwalkerSkillPayableCores(board, pid, self) >= cost
+}
+
+// 期間つき（BS50-094-2 の playerRule "grandwalkerTenshinCantActivateForPid"）：pid の創界神ネクサスすべてが【転神】を発揮できないか。
+// 払えるかの判定（canPayGrandwalkerSkill の forTenshin）の1か所で見る
+export function grandwalkerTenshinBlockedFor(board: Board, pid: PlayerId): boolean {
+    return timedPlayerRules(board, pid).some((r) => r.type === "grandwalkerTenshinCantActivateForPid")
 }
 
 // この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）
@@ -295,7 +304,7 @@ function grandwalkerCoreFloorByOpponent(board: Board, gwOwner: PlayerId, gw: Car
                 const pick = e.constraint.pick
                 if (pick.side === "own" && gwOwner !== sourcePid) continue
                 if (pick.side === "opponent" && gwOwner === sourcePid) continue
-                if (!matchesGrandwalker(board, gwOwner, gw, pick, src)) continue
+                if (!matchesGrandwalker(board, gwOwner, gw, pick, effectiveSelf(board, sourcePid, src))) continue
                 noteCoverage(e, "globalConstraint")
                 if (e.constraint.floor > maxFloor) maxFloor = e.constraint.floor
             }
@@ -314,12 +323,37 @@ export function grandwalkerTakeableCores(board: Board, gwOwner: PlayerId, gw: Ca
     return floor > 0 ? Math.max(0, Math.min(base, gw.cores - floor)) : base
 }
 
+// takeGrandwalkerCores の alsoFromReserve:true で、リザーブから to へ動かせるコア数（G50-31・BS50-10thX03-4）。
+// placeCores でリザーブからスピリットに置く既存の扱いと同じく、ボイド／ソウルコアトラッシュ禁止時以外は[ソウルコア]も含める
+export function reserveTakeableForGrandwalkerPay(board: Board, owner: PlayerId, to: GrandwalkerCoreTo): number {
+    const player = board.players[owner]
+    if (to === "void" || (to === "ownTrash" && soulCoreToTrashBlocked(board, owner))) return normalReserveOf(player)
+    return player.reserve
+}
+
+// takeGrandwalkerCores の支払い元ごとの取れるコア数と合計。起動可否の判定（payResolve）と実際の支払い（grandwalker/cores）が同じ関数を呼ぶ（G50-31）
+export function grandwalkerPaySourcesAvailable(
+    board: Board,
+    owner: PlayerId,
+    action: Extract<EffectAction, { type: "takeGrandwalkerCores" }>,
+    self?: CardInstance | null,
+    effectSource?: EffectSourceContext,
+): { matches: { pid: PlayerId; inst: CardInstance }[]; takeables: number[]; reserveAvail: number; total: number } {
+    const matches = matchingGrandwalkers(board, owner, action.pick, self)
+    const takeables = matches.map((m) => grandwalkerTakeableCores(board, m.pid, m.inst, action.to, owner, effectSource))
+    const reserveAvail = action.alsoFromReserve === true ? reserveTakeableForGrandwalkerPay(board, owner, action.to) : 0
+    const total = takeables.reduce((a, b) => a + b, 0) + reserveAvail
+    return { matches, takeables, reserveAvail, total }
+}
+
 // 創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInstance, pick: GrandwalkerPick, self?: CardInstance | null): boolean {
     if (isWaiting(inst)) return false
     if (pick.self === true && (self == null || inst.instanceId !== self.instanceId)) return false
     if (pick.excludeSelf === true && self != null && inst.instanceId === self.instanceId) return false
     if (pick.eventTarget === true) return false
+    if (pick.tenshin === true && !isTenshin(inst)) return false
+    if (pick.excludeName !== undefined && cardNameIs(inst, pick.excludeName)) return false
     if (pick.instanceIn !== undefined && !pick.instanceIn.includes(inst.instanceId)) return false
     const colors = instColors(inst)
     if (pick.color !== undefined) {
@@ -338,6 +372,21 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
     return true
 }
 
+// 条件に合う創界神ネクサス上のコアの合計（EffectCounter と AuraCounter の grandwalkerCores 軸が共用する）
+export function grandwalkerCoreTotal(board: Board, pid: PlayerId, pick: GrandwalkerPick): number {
+    return matchingGrandwalkers(board, pid, pick).reduce((sum, m) => sum + m.inst.cores, 0)
+}
+
+// 発生源が合体中のブレイヴなら合体先を self として返す（通常はそのまま source）
+export function effectiveSelf(board: Board, pid: PlayerId, source: CardInstance): CardInstance {
+    return source.braveCombined === true ? (hostsOf(board.players[pid], source)[0] ?? source) : source
+}
+
+// 「条件に合う創界神ネクサスがある間」（levelAs の condition）。発生源が合体中のブレイヴなら合体先を self にする（checkAuraCondition と同じ読み）
+export function grandwalkersCondMet(board: Board, pid: PlayerId, source: CardInstance, pick: GrandwalkerPick): boolean {
+    return matchingGrandwalkers(board, pid, pick, effectiveSelf(board, pid, source)).length > 0
+}
+
 // 置く・使う・数える・いるの全部が読む共通の絞り込み
 export function matchingGrandwalkers(board: Board, pid: PlayerId, pick: GrandwalkerPick, self?: CardInstance | null): { pid: PlayerId; inst: CardInstance }[] {
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
@@ -349,6 +398,12 @@ export function matchingGrandwalkers(board: Board, pid: PlayerId, pick: Grandwal
         }
     }
     return out
+}
+
+// heavyExhaust の alsoGrandwalkers の候補。疲労状態は対象にでき、重疲労状態は外す。
+// 耐性の判定はサーバーと支払い判定で持つ情報が違うので呼び元が渡す
+export function heavyExhaustableGrandwalkers(board: Board, pid: PlayerId, resisted: (gw: CardInstance) => boolean): CardInstance[] {
+    return board.players[pid].field.grandwalkers.filter((g) => !g.heavyRested && canBeTargeted(board, g) && !resisted(g))
 }
 
 export interface GrandwalkerAbilityEntry {
@@ -421,10 +476,13 @@ export function isGrandwalkerSkillEffect(
     return c.effects.some((e) => e.id === effectDefId && e.kind === "activated" && (e as GrandwalkerEffectDef).ability === "skill")
 }
 
-// FW1-9（BS48-072）：pid の創界神ネクサスの【神技】が、相手の globalConstraint
-// "opponentGrandwalkerSkillCantActivate" で発揮できない状態か（【神域】は止めない）。
+// FW1-9（BS48-072）：pid の創界神ネクサスの【神技】が発揮できない状態か（【神域】・【転神】は止めない）。
+// 継続効果（相手の globalConstraint "opponentGrandwalkerSkillCantActivate"）と
+// 期間つき（B35-8・BSC35-039 の playerRule "grandwalkerSkillCantActivateForPid"）の両方をここ1か所で見る。
+// すでに発揮している【神技】の持続効果は消えない（Q26222。発揮の入口だけを止める）。
 // 画面のボタン（activation.ts）とサーバー検証（RuleValidator・useGrandwalkerSkill）が同じ判定を使う
 export function grandwalkerSkillBlockedFor(board: Board, pid: PlayerId): boolean {
+    if (timedPlayerRules(board, pid).some((r) => r.type === "grandwalkerSkillCantActivateForPid")) return true
     return hasGlobalConstraint(
         board,
         "opponentGrandwalkerSkillCantActivate",

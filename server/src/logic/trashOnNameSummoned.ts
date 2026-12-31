@@ -202,13 +202,13 @@ export function returnTrashOnNameSummoned(
                 trashReturnOnNameSummonedMatches(state, pid, e, summoned, paidCost, event),
         )
         if (!hit) continue
-        if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) continue
+        if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) continue
         noteCoverage(hit, "trashReturnOnNameSummoned")
         if (hit.optional) {
             optionalEntries.push({ cardId, ...(hit.oncePerTurn ? { onceEffectId: hit.id } : {}) })
             continue
         }
-        if (takeFromTrash(state, pid, i, { effectOf: pid }) === null) continue
+        if (takeFromTrash(state, pid, i, { effectOf: pid, sourceCardId: cardId }) === null) continue
         if (hit.oncePerTurn) markOnceNameUsed(state, pid, cardId, hit.id)
         player.hand.push(cardId)
         log(state, `トラッシュの${card.name}は手札に戻った。`)

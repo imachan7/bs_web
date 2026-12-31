@@ -16,8 +16,8 @@ import { validateAwaken } from "../logic/keywords/awaken"
 import { changeFreeCandidates } from "../logic/keywords/change"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
-import { kourinCheck, kourinWouldDeplete } from "../../../shared/rules/kourin"
-import { summonPreludeExhaustEffective, summonPreludeSpecs, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { hasOwnAllNormalCorePay, kourinCheck, kourinWouldDeplete } from "../../../shared/rules/kourin"
+import { defaultGrandwalkerCoreAllocations, summonPreludeExhaustEffective, summonPreludeSpecs, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { instBaseCost } from "../../../shared/rules/level"
 import type { ActionCtx } from "../logic/actions/types"
 import type { CardData, EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
@@ -27,6 +27,8 @@ import { normalReserveOf, soulCoreInReserve } from "../logic/soulCore"
 import { summonConditionIgnoreNeedsSoulCore } from "../logic/summonGate"
 import { getCard } from "../logic/GameState"
 import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
+import { trashDeployableIndices } from "../logic/setNexus"
+import { trashMagicOptions } from "../../../shared/rules/handUsage"
 import { counterCandidates, counterCardOf, counterEntryOf, magicCounterCost } from "../logic/uTriggerCounter"
 import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
@@ -35,19 +37,9 @@ import { summonCostAllOptions } from "../../../shared/rules/summonCostAll"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
 import { isMagicCard } from "../../../shared/rules"
 import { isEffectPayPaid, isValidEffectPay, resolveEffectPay } from "../../../shared/rules/effectPay"
-import {
-    validateActivateAbility,
-    validateAttack,
-    validateBlock,
-    validateCastMagic,
-    validateEndTurn,
-    validateMoveCore,
-    validatePass,
-    validateSetBurst,
-    validateSetNexus,
-    validateSummon,
-    validateTakeLife,
-} from "../logic/RuleValidator"
+import { validateActivateAbility, validateAttack, validateBlock, validateCastMagic, validateEndTurn, validatePass, validateSetBurst, validateSetNexus, validateSummon, validateTakeLife } from "../logic/RuleValidator"
+import { validateMoveCore } from "../logic/manualCoreMove"
+import { validateActivateSetBurst } from "../logic/flashBurstAction"
 import { validateCombineBrave, validateExchangeBrave, validateSwapImajinSlot, validateDetachBrave } from "../logic/validateBrave"
 import {
     activatableAbilities,
@@ -356,6 +348,19 @@ function optionalPreludeTargetSets(state: GameState, pid: PlayerId, cardId: stri
     const optSpecs = summonPreludeSpecs(state, pid, cardId, origin).filter((s) => s.optional && s.maxCount > 0)
     if (optSpecs.length === 0) return []
     const spec = optSpecs[0]!
+    if (spec.op === "takeGrandwalkerCores") {
+        const allocs = defaultGrandwalkerCoreAllocations(spec)
+        if (allocs.length === 0) return []
+        return [[
+            ...base,
+            {
+                effectId: spec.effectId,
+                ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+                instanceIds: [],
+                coreAllocations: allocs,
+            },
+        ]]
+    }
     const targetPid = spec.side === "own" ? pid : opponentOf(pid)
     const spirits = state.players[targetPid].field.spirits
     const byLowCost = [...spec.candidateIds].sort((a, b) => {
@@ -403,7 +408,7 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             const basePrelude = mandatoryPreludeTargets(state, pid, cardId, summonOrigin)
             let chosenPrelude: SummonPreludeTarget[] | undefined = basePrelude.length > 0 ? basePrelude : undefined
             const makeCheck = (pt: SummonPreludeTarget[] | undefined) => (lv: number, ps?: PaySource[]) =>
-                validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, isTegamoto ? index : undefined)
+                validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined)
             let checkSummon = makeCheck(chosenPrelude)
             let summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
             // 漂精を破壊しなくても払えるなら破壊しない。払えない場合のみ最小限の破壊を試す
@@ -462,7 +467,7 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             const basePrelude = mandatoryPreludeTargets(state, pid, cardId, summonOrigin)
             const pt = basePrelude.length > 0 ? basePrelude : undefined
             // ブレイヴは「スピリットとして単体で出す」手と「自分のスピリットに合体させて出す」手（ダイレクトブレイヴ）がある。
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, isTegamoto ? index : undefined))) {
+            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined))) {
                 moves.push({
                     action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
@@ -471,7 +476,7 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             }
             for (const hostId of braveCombineCandidates(state, pid, cardId, { fromHand: !isTegamoto })) {
                 const hostName = getCard(allBraveHosts(player).find((h) => h.instanceId === hostId)!.cardId).name
-                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, isTegamoto ? index : undefined))) {
+                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined))) {
                     moves.push({
                         action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
                         reason: `${card.name}を${hostName}に合体させて召喚`,
@@ -494,14 +499,14 @@ function nexusMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "tega
     if (card.type !== "nexus") return
     const originField = zone === "tegamotoFaceDown" ? { fromTegamotoFaceDown: true as const } : zone === "tegamoto" ? { fromTegamoto: true as const } : {}
     const levelsDesc = card.levels.map((l) => l.level).sort((a, b) => b - a)
-    for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, index, ps, lv, undefined, undefined, undefined, undefined, undefined, zone))) {
+    for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, { from: zone, index }, ps, lv))) {
         moves.push({
             action: { type: "setNexus", handIndex: index, ...originField, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
             reason: `${card.name}を${zone === "tegamotoFaceDown" ? "裏向きの手元から" : zone === "tegamoto" ? "手元から" : ""}Lv${o.level}で配置`,
             ...(o.added || zone !== "hand" ? { added: true as const } : {}),
         })
     }
-    for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, index, ps, lv, undefined, undefined, undefined, undefined, true, zone))) {
+    for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, { from: zone, index }, ps, lv, undefined, undefined, undefined, undefined, true))) {
         moves.push({
             action: { type: "setNexus", handIndex: index, ...originField, level: o.level, reserveOneCorePay: true, ...(o.paySources ? { paySources: o.paySources } : {}) },
             reason: `${card.name}をリザーブ1コアでLv${o.level}配置`,
@@ -630,7 +635,7 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
             const fdPt = fdPrelude.length > 0 ? fdPrelude : undefined
             try {
                 for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) =>
-                    validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, fdMode, fdPt, undefined, undefined, true, faceDownIndex),
+                    validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, fdMode, fdPt, undefined, undefined, true, undefined, faceDownIndex),
                 )) {
                     moves.push({
                         action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, ...(fdMode ? { mode: fdMode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(fdPt ? { preludeTargets: fdPt } : {}) },
@@ -642,7 +647,7 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                     for (const hostId of braveCombineCandidates(state, pid, cardId)) {
                         const hostName = getCard(allBraveHosts(player).find((h) => h.instanceId === hostId)!.cardId).name
                         for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) =>
-                            validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, undefined, fdPt, undefined, undefined, true, faceDownIndex),
+                            validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, undefined, fdPt, undefined, undefined, true, undefined, faceDownIndex),
                         )) {
                             moves.push({
                                 action: { type: "summon", handIndex: faceDownIndex, fromTegamotoFaceDown: true, level: o.level, braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(fdPt ? { preludeTargets: fdPt } : {}) },
@@ -877,11 +882,30 @@ function trashSummonMoves(state: GameState, pid: PlayerId): AiMove[] {
     return moves
 }
 
+// トラッシュから配置（kind:"deployFromTrash"。F1012-22）：配置できるネクサスごとに配置手を列挙
+function trashDeployMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const moves: AiMove[] = []
+    for (const trashIndex of trashDeployableIndices(state, pid)) {
+        const card = getCard(state.players[pid].trashCards[trashIndex]!)
+        const levelsDesc = card.levels.map((l) => l.level).sort((a, b) => b - a)
+        for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSetNexus(state, pid, { from: "trash", index: trashIndex }, ps, lv))) {
+            moves.push({
+                action: { type: "setNexus", from: "trash", trashIndex, level: o.level, ...(o.paySources ? { paySources: o.paySources } : {}) },
+                reason: `トラッシュから${card.name}をLv${o.level}で配置`,
+                ...(o.added ? { added: true as const } : {}),
+            })
+        }
+    }
+    return moves
+}
+
 function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
     const moves = [
         ...handMoves(state, pid),
         ...kourinMoves(state, pid),
         ...trashSummonMoves(state, pid),
+        ...trashDeployMoves(state, pid),
+        ...trashMagicMoves(state, pid),
         ...abilityMoves(state, pid),
         ...combineBraveMoves(state, pid),
         ...braveManipulationMoves(state, pid),
@@ -976,19 +1000,51 @@ function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
             if (seen.has(cardId)) continue
             seen.add(cardId)
             const checked = kourinCheck(state, pid, handIndex, undefined, from)
-            if (typeof checked === "string") continue
-            const cardName = getCard(cardId).name
-            for (const cand of checked.candidates) {
-                if (kourinWouldDeplete(state, pid, cardId, cand, { from, soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
-                moves.push({
-                    action:
-                        from === "trash"
-                            ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTrash: true }
-                            : from === "tegamoto"
-                              ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTegamoto: true }
-                              : { type: "kourin", handIndex, targetInstanceId: cand.instanceId },
-                    reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
-                })
+            if (typeof checked !== "string") {
+                const cardName = getCard(cardId).name
+                for (const cand of checked.candidates) {
+                    if (kourinWouldDeplete(state, pid, cardId, cand, { from, soul: "asPrinted", condition: "asPrinted", timing: "asPrinted" })) continue
+                    moves.push({
+                        action:
+                            from === "trash"
+                                ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTrash: true }
+                                : from === "tegamoto"
+                                  ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTegamoto: true }
+                                  : { type: "kourin", handIndex, targetInstanceId: cand.instanceId },
+                        reason: `${cardName}を${getCard(cand.cardId).name}に煌臨`,
+                    })
+                }
+            }
+            if (from === "hand" && state.players[pid].life > 1) {
+                const checkedLife = kourinCheck(state, pid, handIndex, undefined, "hand", true)
+                if (typeof checkedLife !== "string") {
+                    const cardName = getCard(cardId).name
+                    for (const cand of checkedLife.candidates) {
+                        if (kourinWouldDeplete(state, pid, cardId, cand, { from: "hand", soul: "lifeToVoid", condition: "asPrinted", timing: "asPrinted" })) continue
+                        moves.push({
+                            action: { type: "kourin", handIndex, targetInstanceId: cand.instanceId, payLifeToVoid: true },
+                            reason: `${cardName}をライフ1で${getCard(cand.cardId).name}に煌臨`,
+                        })
+                    }
+                }
+            }
+            if (hasOwnAllNormalCorePay(state, pid, cardId)) {
+                const checkedCore = kourinCheck(state, pid, handIndex, undefined, from, undefined, true)
+                if (typeof checkedCore !== "string") {
+                    const cardName = getCard(cardId).name
+                    for (const cand of checkedCore.candidates) {
+                        if (kourinWouldDeplete(state, pid, cardId, cand, { from, soul: "targetCoreToTrash", condition: "asPrinted", timing: "asPrinted" })) continue
+                        moves.push({
+                            action:
+                                from === "trash"
+                                    ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTrash: true, payTargetCore: true }
+                                    : from === "tegamoto"
+                                      ? { type: "kourin", handIndex, targetInstanceId: cand.instanceId, fromTegamoto: true, payTargetCore: true }
+                                      : { type: "kourin", handIndex, targetInstanceId: cand.instanceId, payTargetCore: true },
+                            reason: `${cardName}をコア1で${getCard(cand.cardId).name}に煌臨`,
+                        })
+                    }
+                }
             }
         }
     }
@@ -996,8 +1052,42 @@ function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
 }
 
 // フラッシュタイミング（優先権を持っているとき）。パスは常に候補に入れる
+// トラッシュから自身の効果でフラッシュ使用できるマジック（allowFromTrash。F1012-25・CB10-077）
+function trashMagicMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const player = state.players[pid]
+    const moves: AiMove[] = []
+    const seen = new Set<string>()
+    for (let i = 0; i < player.trashCards.length; i++) {
+        const cardId = player.trashCards[i]!
+        if (seen.has(cardId)) continue
+        const opt = trashMagicOptions(state, pid, i).find((o) => o.usable || o.usableField)
+        if (!opt) continue
+        seen.add(cardId)
+        const card = getCard(cardId)
+        const cast = (check: (ps?: PaySource[]) => string | null): { paySources?: PaySource[] } | null => {
+            if (check() === null) return {}
+            const ps = fieldPaid(state, pid, check)
+            return ps ? { paySources: ps } : null
+        }
+        const o = cast((ps) => validateCastMagic(state, pid, i, undefined, ps, undefined, undefined, undefined, undefined, "flash", undefined, true))
+        if (o) {
+            moves.push({
+                action: { type: "castMagic", handIndex: i, fromTrash: true, timing: "flash", ...(o.paySources ? { paySources: o.paySources } : {}) },
+                reason: `${card.name}をトラッシュから使用`,
+                tags: magicTags(cardId, "flash"),
+                added: true,
+            })
+        }
+    }
+    return moves
+}
+
 function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
-    const moves = [...handMoves(state, pid), ...kourinMoves(state, pid), ...trashSummonMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
+    const moves = [...handMoves(state, pid), ...kourinMoves(state, pid), ...trashSummonMoves(state, pid), ...trashMagicMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
+    // セット中バーストのフラッシュ発動（flashActivate。G51-4）。可否はサーバー検証と同じ判定
+    if (validateActivateSetBurst(state, pid) === null) {
+        moves.push({ action: { type: "activateSetBurst" }, reason: "セット中バーストをフラッシュで発動" })
+    }
     if (validatePass(state, pid) === null) {
         moves.push({ action: { type: "pass" }, reason: "フラッシュをパス" })
     }

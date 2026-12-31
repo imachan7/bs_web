@@ -2,6 +2,7 @@
 // 【アクセル】とは別枠（CB04 Q13063）：手元には置かず、本文と派生効果を解決し終えた後に
 // 破棄するか条件に合う自分のスピリットと回復状態で入れ替える。
 import { flashEffectDenied } from "../../../../shared/rules/flashUse"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import { handAbilityEffectiveCost } from "../../../../shared/cost"
 import { changeOppReservePayAmount, changePayFromOppReserveEffect, changePayFromOppReserveKey, effectResolutionColors } from "../../../../shared/rules/handAbilityCost"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -232,7 +233,7 @@ function performChangeSwap(
     const afterSwapMatches = afterSwap !== undefined && matchesTarget(state, pid, target, afterSwap.replacedFilter)
     const combineBraveAfterSwap = shouldCombineAfterChangeSwapAsBrave(state, pid, target, cardId)
     redirectMagicInUse(state, pid, cardId, "field", target.instanceId)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, combineBraveAfterSwap ? "stayForCombine" : "hand")
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, combineBraveAfterSwap ? "stayForCombine" : "hand", fromZone)
     if (combineBraveAfterSwap) {
         const canCombine = braveCombineCandidates(state, pid, oldCardId).includes(target.instanceId)
         if (canCombine) {
@@ -456,6 +457,7 @@ export function runChangeUse(
                 passFlash: effect.timing === "flash" && input.passFlash !== undefined,
                 ...(outerEffectId !== undefined ? { outerEffectId } : {}),
             },
+            effect.timing === "flash",
             undefined,
             mode.from,
         )
@@ -605,7 +607,9 @@ const useChangeFreeHandler: ActionHandler<"useChangeFree"> = (ctx, action) => {
         const origins = self.kourinOrigins
         const labelOf = (i: number) => `${i + 1}. ${getCard(origins[i]!).name}`
         let index: number | undefined
-        if (chosenOption !== undefined) {
+        if (action.flashTaxPickedIndex !== undefined) {
+            index = action.flashTaxPickedIndex
+        } else if (chosenOption !== undefined) {
             index = candidates.find((i) => labelOf(i) === chosenOption)
         } else if (state.interactiveTargets && (action.optional || candidates.length > 1)) {
             suspend(state, {
@@ -624,13 +628,23 @@ const useChangeFreeHandler: ActionHandler<"useChangeFree"> = (ctx, action) => {
         }
         if (index === undefined || !candidates.includes(index)) return
         const cardId = origins[index]!
+        const entry = changeEntryOf(cardId)!
+        if (entry.timing === "flash") {
+            const tax = chargeEffectFlashUse(state, owner, {
+                paid: action.flashTaxPaid === true,
+                again: { ...action, flashTaxPaid: true, flashTaxPickedIndex: index },
+                selfInstanceId: self.instanceId,
+                sourceCardId: cardId,
+            })
+            if (tax !== "go") return
+        }
         origins.splice(index, 1)
         if (origins.length === 0) delete self.kourinOrigins
         state.players[owner].deck.push(cardId)
-        runChangeUse(state, owner, { from: "kourinOrigin", pay: "free", swapMode: action.swapMode }, { cardId, effect: changeEntryOf(cardId)!, index })
+        runChangeUse(state, owner, { from: "kourinOrigin", pay: "free", swapMode: action.swapMode }, { cardId, effect: entry, index })
         return
     }
-    if (chosenCardIndex === undefined && state.interactiveTargets && (action.optional || candidates.length > 1)) {
+    if (action.flashTaxPickedIndex === undefined && chosenCardIndex === undefined && state.interactiveTargets && (action.optional || candidates.length > 1)) {
         requestCardChoice(
             state,
             owner,
@@ -644,11 +658,22 @@ const useChangeFreeHandler: ActionHandler<"useChangeFree"> = (ctx, action) => {
         )
         return
     }
-    const index = chosenCardIndex ?? candidates[0]!
+    const index = action.flashTaxPickedIndex ?? chosenCardIndex ?? candidates[0]!
     if (!candidates.includes(index)) return
     const cardId = (action.from === "hand" ? state.players[owner].hand : state.revealedCards!.cardIds)[index]!
+    const entry = changeEntryOf(cardId)!
+    if (entry.timing === "flash") {
+        const tax = chargeEffectFlashUse(state, owner, {
+            paid: action.flashTaxPaid === true,
+            again: { ...action, flashTaxPaid: true, flashTaxPickedIndex: index },
+            selfInstanceId: self ? self.instanceId : null,
+            sourceCardId: cardId,
+            ...(action.fixedCost !== undefined ? { needAfterCores: action.fixedCost } : {}),
+        })
+        if (tax !== "go") return
+    }
     const payMode = action.fixedCost !== undefined ? ({ fixed: action.fixedCost } as const) : ("free" as const)
-    runChangeUse(state, owner, { from: action.from, pay: payMode, swapMode: action.swapMode }, { cardId, effect: changeEntryOf(cardId)!, index })
+    runChangeUse(state, owner, { from: action.from, pay: payMode, swapMode: action.swapMode }, { cardId, effect: entry, index })
     if (action.then !== undefined && !state.winner) {
         if (state.pendingChoice) {
             pushResumeFrames(state, [

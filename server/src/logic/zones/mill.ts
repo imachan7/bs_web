@@ -316,7 +316,11 @@ export function millDeck(
         // 器BS16：then:"destroyMillSource"（BS16-002パイルドラコ）は**破棄された瞬間**に発揮し、
         // その回の破棄の残りを打ち切る。byOpponentのときだけ判定する（自分自身のミルでは発火しない）
         if (byOpponent) {
-            const stops = getCard(cardId).effects.some(
+            // 「破棄されたとき」はトラッシュで発揮するので、トラッシュの効果を使えない間は残りの破棄も止まらない（Q12320）。
+            // トラッシュに置かれる前に発揮するもの（beforeTrash）は止まらずに働く（Q6491・Q25546）
+            const trashOff = trashCardEffectsDisabled(state, cardId, pid)
+            const usable = getCard(cardId).effects.filter((e) => !trashOff || ("beforeTrash" in e && e.beforeTrash === true))
+            const stops = usable.some(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.then === "destroyMillSource" &&
@@ -325,16 +329,17 @@ export function millDeck(
             if (stops) break
             // thenProtectDeckThisTurn（ミノガメン・執事ペンタン）は召喚の成否・確認より先、破棄された瞬間に効く。
             // 残りの破棄はその場で止まる（2026-10-03 ユーザー確認 SEMANTICS_AUDIT §3.22）
-            const protects = getCard(cardId).effects.some(
+            const protectEntry = usable.find(
                 (e) =>
                     e.kind === "onMilledFromDeck" &&
                     e.by !== "source" &&
-                    e.thenProtectDeckThisTurn === true &&
+                    (e.thenProtectDeckThisTurn === true || ("thenProtectDeckGame" in e && e.thenProtectDeckGame === true)) &&
                     (e.by !== "opponentSpiritEffect" || effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)),
             )
-            if (protects) {
-                recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" })
-                log(state, `${player.name}：このターンの間、デッキは相手の効果で破棄されない。`)
+            if (protectEntry !== undefined) {
+                const untilGame = "thenProtectDeckGame" in protectEntry && protectEntry.thenProtectDeckGame === true
+                recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" }, untilGame ? "game" : "turn")
+                log(state, `${player.name}：この${untilGame ? "ゲーム" : "ターン"}の間、デッキは相手の効果で破棄されない。`)
                 break
             }
             const fieldProtects = effectSources(state, pid).some((source) =>
@@ -404,21 +409,21 @@ export function millDeck(
 // kind:"milledMagicToTegamoto"（BS06混迷する魔法実験場Lv2）：破棄されたマジックカードを
 // トラッシュから手元(tegamoto)へ移し、手札同様に使用できるものとして記録する
 export function collectMilledMagicToTegamoto(state: GameState, pid: PlayerId, milled: string[]): void {
-    const active = effectSources(state, pid).some((source) =>
+    const activeSource = effectSources(state, pid).find((source) =>
         getCard(source.cardId).effects.some(
             (e) =>
                 e.kind === "milledMagicToTegamoto" &&
                 entryActive(state, pid, source, e, currentLevel(source).level),
         ),
     )
-    if (!active || trashFrozen(state)) return
+    if (!activeSource || trashFrozen(state)) return
     const player = state.players[pid]
     const moved: string[] = []
     for (const cardId of milled) {
         if (!isMagicCard(getCard(cardId), "trash", state, pid)) continue
         const idx = player.trashCards.lastIndexOf(cardId)
         if (idx === -1) continue // onMilledFromDeck が先に取り除いたカード
-        if (takeFromTrash(state, pid, idx, { effectOf: pid }) === null) continue
+        if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: activeSource.cardId }) === null) continue
         noteCoverage(effectSources(state, pid).flatMap((s) => getCard(s.cardId).effects).find((e) => e.kind === "milledMagicToTegamoto"), "milledMagicToTegamoto")
         player.tegamoto.push(cardId)
         moved.push(getCard(cardId).name)
@@ -534,14 +539,14 @@ export function payDeckMillNegateCost(
 ): void {
     const player = state.players[pid]
     if ("ownLifeToReserve" in effect.cost) {
-        const { taken: paid } = takeLifeCores(state, pid, effect.cost.ownLifeToReserve, "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
+        const { taken: paid, soulToReserve } = takeLifeCores(state, pid, effect.cost.ownLifeToReserve, "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
         recordLifeLoss(state, pid, paid, source, "cost")
         player.reserve += paid
         log(
             state,
             `${getCard(source.cardId).name}：${player.name}はライフのコア${paid}個をリザーブに置き、デッキの破棄を無効にした。（残りライフ${player.life}）`,
         )
-        if (paid > 0 && settleLifeZero(state, pid) !== "lost") fireLifeLostTriggers(state, pid, { lifeReduced: paid, lifeLossCause: { pid, kind: "cost", sourceInst: source } }, "ownFirst")
+        if (paid > 0 && settleLifeZero(state, pid) !== "lost") fireLifeLostTriggers(state, pid, { lifeReduced: paid, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid, kind: "cost", sourceInst: source } }, "ownFirst")
     } else {
         exhaustSpirit(state, pid, source, { kind: "cost", actorPid: pid, sourceType: undefined })
         log(state, `${getCard(source.cardId).name}：${player.name}はこのスピリットを疲労させ、デッキの破棄を無効にした。`)
@@ -752,9 +757,9 @@ export function resolveMilledFromDeck(
             // （onlyAlsoByUTrigger）でも同じ形で解決する
             if (effect.then === "returnThisToHand") {
                 noteCoverage(effect, "onMilledFromDeck")
-                if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) {
+                if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) {
                     log(state, `${player.name}は手札を増やせないため、${getCard(cardId).name}はトラッシュに残った。`)
-                } else if (takeFromTrash(state, pid, idx, { effectOf: pid }) !== null) {
+                } else if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: cardId }) !== null) {
                     const name = getCard(cardId).name
                     player.hand.push(cardId)
                     log(state, `${player.name}の${name}は、デッキからトラッシュに置かれたため手札に戻った。`)
@@ -762,7 +767,7 @@ export function resolveMilledFromDeck(
                 break
             }
             if (effect.then === "deployThisNexusFree" && placeDenial(cardId, false) !== null) break
-            if (takeFromTrash(state, pid, idx, { effectOf: pid }) === null) break
+            if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: cardId }) === null) break
             noteCoverage(effect, "onMilledFromDeck")
             const name = getCard(cardId).name
             if (effect.then === "deployThisNexusFree") {
@@ -800,7 +805,7 @@ export type OfferTrashToHandAction = Extract<EffectAction, { type: "offerTrashTo
 function trashToHandAvailable(state: GameState, pid: PlayerId, cardId: string): boolean {
     if (trashFrozen(state)) return false
     if (!state.players[pid].trashCards.includes(cardId)) return false
-    return handGainDenial(state, { pid, from: "trash", cause: "effect" }) === null
+    return handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId }) === null
 }
 
 function trashToTegamotoAvailable(state: GameState, pid: PlayerId, cardId: string): boolean {
@@ -808,12 +813,16 @@ function trashToTegamotoAvailable(state: GameState, pid: PlayerId, cardId: strin
     return state.players[pid].trashCards.includes(cardId)
 }
 
-function trashSummonFixedAvailable(state: GameState, pid: PlayerId, cardId: string, fixed: number): boolean {
+function trashSummonAvailable(state: GameState, pid: PlayerId, cardId: string, pay: { fixed: number } | "free"): boolean {
     if (trashFrozen(state) || trashCardEffectsDisabled(state, cardId, pid)) return false
     if (!state.players[pid].trashCards.includes(cardId)) return false
-    if (summonDenial(state, { pid, cardId, from: "trash", cause: "effect", paid: true }) !== null) return false
+    const isPaid = pay !== "free"
+    if (summonDenial(state, { pid, cardId, from: "trash", cause: "effect", ...(isPaid ? { paid: true as const } : {}) }) !== null) return false
     const card = getCard(cardId)
-    const { cost } = resolveEffectPay(state, pid, card, { fixed }, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined })
+    const cost =
+        pay === "free"
+            ? 0
+            : resolveEffectPay(state, pid, card, pay, { fromHand: false, origin: "trash", effectSummon: true, effectSourceColors: card.colors, summonSuppression: undefined }).cost
     const maintain = summonMinCores(state, pid, card)
     const toll = summonVoidToll(state, card, pid, undefined)
     return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
@@ -832,14 +841,14 @@ function trashPlaceFixedAvailable(state: GameState, pid: PlayerId, cardId: strin
 
 // 自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、
 // onMilledFromDeck (by:"source") に合うものを集めて任意の手札回収・自己召喚・強制回収/配置へ渡す（BS44-086/088/092・BS45-034・BS46-091・BSC32-009等。Q614・Q7353・Q25559・Q25600・Q28146）
-// fromZone:"revealed"（オープン後の破棄）は alsoFromRevealed:true を持つ効果だけを候補にする（確定規則 Q256）
+// fromZone:"revealed"（オープン後の破棄）は alsoFromRevealed:true、"hand"（手札から破棄された後）は alsoFromHandDiscard:true を持つ効果だけを候補にする（確定規則 Q256）
 export function offerMilledSourceToHand(
     state: GameState,
     pid: PlayerId,
     placedCardIds: string[],
     source: DeckEffectSourceInfo,
     fromOracle: boolean,
-    fromZone: "deck" | "revealed",
+    fromZone: "deck" | "revealed" | "hand",
 ): void {
     const items: OfferTrashToHandAction["items"] = []
     for (const cardId of placedCardIds) {
@@ -848,10 +857,11 @@ export function offerMilledSourceToHand(
             if (effect.kind !== "onMilledFromDeck" || effect.by !== "source") continue
             if (fromOracle ? !effect.alsoOracle : "oracleOnly" in effect && effect.oracleOnly === true) continue
             if (fromZone === "revealed" && !("alsoFromRevealed" in effect && effect.alsoFromRevealed === true)) continue
+            if (fromZone === "hand" && !("alsoFromHandDiscard" in effect && effect.alsoFromHandDiscard === true)) continue
             if (!matchesDeckEffectSource(state, pid, effect.source, source)) continue
             if (effect.then === "summonThis") {
-                if (!trashSummonFixedAvailable(state, pid, cardId, effect.pay.fixed)) continue
-                items.push({ pid, cardId, effectId: effect.id, summonPayFixed: effect.pay.fixed })
+                if (!trashSummonAvailable(state, pid, cardId, effect.pay)) continue
+                items.push({ pid, cardId, effectId: effect.id, summonPay: effect.pay })
                 break
             }
             if ("placePay" in effect && effect.placePay) {
@@ -896,8 +906,8 @@ export function stepOfferTrashToHand(
     chosenOption?: string,
 ): void {
     const itemAvailable = (item: OfferTrashToHandAction["items"][number]): boolean =>
-        item.summonPayFixed !== undefined
-            ? trashSummonFixedAvailable(state, item.pid, item.cardId, item.summonPayFixed)
+        item.summonPay !== undefined
+            ? trashSummonAvailable(state, item.pid, item.cardId, item.summonPay)
             : item.placePayFixed !== undefined
               ? trashToHandAvailable(state, item.pid, item.cardId) || trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)
               : item.dest === "tegamoto"
@@ -910,15 +920,23 @@ export function stepOfferTrashToHand(
         if (idx === -1) return
         const card = getCard(item.cardId)
         const entry = card.effects.find((e) => e.kind === "onMilledFromDeck" && e.id === item.effectId)
-        if (item.summonPayFixed !== undefined) {
-            if (!trashSummonFixedAvailable(state, item.pid, item.cardId, item.summonPayFixed)) return
+        if (item.summonPay !== undefined) {
+            if (!trashSummonAvailable(state, item.pid, item.cardId, item.summonPay)) return
             if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
-            summonFreeFromTrashIndex(state, item.pid, card.name, idx, { effectPay: { fixed: item.summonPayFixed }, effectSourceColors: card.colors })
+            summonFreeFromTrashIndex(
+                state,
+                item.pid,
+                card.name,
+                idx,
+                item.summonPay === "free"
+                    ? { effectSourceColors: card.colors }
+                    : { effectPay: item.summonPay, effectSourceColors: card.colors },
+            )
             return
         }
         if (item.placePayFixed !== undefined && mode === "placeNexus") {
             if (!trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)) return
-            if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
+            if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid, sourceCardId: item.cardId }) === null) return
             if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
             resolveAction(state, item.pid, null, {
                 type: "revealApplyOne",
@@ -931,7 +949,7 @@ export function stepOfferTrashToHand(
         }
         if (item.dest === "tegamoto") {
             if (!trashToTegamotoAvailable(state, item.pid, item.cardId)) return
-            if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
+            if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid, sourceCardId: item.cardId }) === null) return
             if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
             resolveAction(state, item.pid, null, {
                 type: "revealApplyOne",
@@ -945,7 +963,7 @@ export function stepOfferTrashToHand(
             return
         }
         if (!trashToHandAvailable(state, item.pid, item.cardId)) return
-        if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid }) === null) return
+        if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid, sourceCardId: item.cardId }) === null) return
         if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
         player.hand.push(item.cardId)
         notifyHandGained(state, item.pid, 1, item.pid)
@@ -980,7 +998,7 @@ export function stepOfferTrashToHand(
                 }
             } else {
                 const accept =
-                    prev.summonPayFixed !== undefined
+                    prev.summonPay !== undefined
                         ? chosenOption === "召喚する"
                         : prev.dest === "tegamoto"
                           ? chosenOption === "手元に置く"
@@ -1058,13 +1076,17 @@ export function stepOfferTrashToHand(
             continue
         }
         if (state.interactiveTargets) {
-            const isSummon = item.summonPayFixed !== undefined
+            const isSummon = item.summonPay !== undefined
             const isTegamoto = item.dest === "tegamoto"
+            const summonText =
+                item.summonPay === "free"
+                    ? `${getCard(item.cardId).name}：トラッシュに置かれたこのカードをコストを支払わずに召喚しますか？`
+                    : `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを${item.summonPay?.fixed}コスト支払って召喚しますか？`
             requestChoice(
                 state,
                 item.pid,
                 isSummon
-                    ? `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを${item.summonPayFixed}コスト支払って召喚しますか？`
+                    ? summonText
                     : isTegamoto
                       ? `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手元に置きますか？`
                       : `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手札に加えますか？`,

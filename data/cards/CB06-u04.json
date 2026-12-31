@@ -970,7 +970,8 @@
     "effects": [
       {
         "id": "CB06-065-e1",
-        "kind": "trashSummonAtEndStep",
+        "kind": "trashSummonAtStep",
+        "step": "end",
         "turn": "both",
         "pay": {
           "fixed": 3

@@ -525,6 +525,16 @@ console.log("=== 6. BS47-XX02 創界神マナカ（G47-28・Q22959〜Q22961） =
     resolveAction(s, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" }, undefined, ["red"], "spirit")
     assert(s.players.p2.field.spirits.length === 0, "バースト効果で相手スピリット破壊")
     assert(s.players.p2.life === 4, `G47-28: バースト離場で相手ライフ-1 (${s.players.p2.life})`)
+    // バースト効果で破壊しても、フィールドに残ったら発揮しない（Q23045 と同じ規則）
+    const s3 = game("xx02-e3-remain")
+    put(s3, "p1", CXX2, 6)
+    placeBurst(s3, "p1", BURST_DESTROY)
+    const remain = put(s3, "p2", "BS40-RV009", 5)
+    s3.players.p2.life = 5
+    toAttackPhase(s3)
+    resolveAction(s3, "p2", null, { type: "lifeCrush", count: 1, dest: "reserve" }, undefined, ["red"], "spirit")
+    assert(s3.players.p1.burst === null, "前提：バーストを発動した")
+    assert(s3.players.p2.field.spirits.includes(remain) && s3.players.p2.life === 5, `残ったら不発（ライフ${s3.players.p2.life}）`)
     // 非バースト効果による破壊では発火しない（Lv2別ゲームで確認）
     const s2 = game("xx02-e3-nonburst")
     put(s2, "p1", CXX2, 6) // Lv2

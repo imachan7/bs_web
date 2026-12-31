@@ -11,6 +11,10 @@ import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { effectiveCost } from "../../../shared/cost"
 import { battlers, effectSources, handCardBanned, tegamotoCardsBanned, flashUseDenial, timedContentsFor, timedFlashLocked } from "../../../shared/rules"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
+import { grandwalkerCoresProtected } from "../../../shared/rules/coreGate"
+import { normalCoresOn } from "./soulCore"
+import { takeCoresFromGrandwalker } from "./grandwalker/cores"
+import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
@@ -22,6 +26,7 @@ import { applyMoveKourinOrigin } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { inUseOf } from "./magic/inUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
+import { canPayEffectFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"
 import { placeMagicCardOnField } from "./zones/fieldMagic"
 import { summonDenial } from "./summonGate"
@@ -112,12 +117,28 @@ type GuardCandidate =
           label: string
       }
     | {
+          kind: "grandwalkerCores"
+          source: CardInstance
+          effect: Extract<ReturnType<typeof getCard>["effects"][number], { kind: "lifeDamageDeckMillGuard"; cost: "grandwalkerCores" }>
+          name: string
+          label: string
+      }
+    | {
           kind: "setBurst"
           cardId: string
           effect: Extract<EffectDef, { kind: "burst" }>
           name: string
           label: string
       }
+
+// 【神域】の支払いは【神技】ではないので、N を変える効果・振り替えは掛けない。[ソウルコア]はボイドに置けない（Q22727）
+function canPayDomainCores(state: GameState, pid: PlayerId, self: CardInstance, count: number): boolean {
+    return (
+        state.players[pid].field.grandwalkers.some((g) => g.instanceId === self.instanceId) &&
+        !grandwalkerCoresProtected(state, pid, self, pid, "cost") &&
+        normalCoresOn(state.players[pid], self) >= count
+    )
+}
 
 // blocked には、守る効果はあるのにデッキを破棄できず使えない理由を入れる（何も出ないと不具合に見える。2026-12-23 報告）
 function guardCandidates(
@@ -229,6 +250,12 @@ function guardCandidates(
                 if (effect.phaseTurn.turn === "own" && targetPid !== state.turnPlayer) continue
                 if (effect.phaseTurn.turn === "opponent" && targetPid === state.turnPlayer) continue
             }
+            if (effect.cost === "grandwalkerCores") {
+                if (isOnceUsed(state, targetPid, source, effect, "triggeredUsedTurn")) continue
+                if (!canPayDomainCores(state, targetPid, source, effect.count)) continue
+                list.push({ kind: "grandwalkerCores", source, effect, name: data.name, label: `${data.name}：このネクサスのコア${effect.count}個をボイドに置いてライフを守る` })
+                continue
+            }
             if (effect.cost === "selfToDeckBottom") {
                 if (!battlers(player).some((s) => s.instanceId === source.instanceId)) continue
                 if (bounceDenial(state, targetPid, source, "deckBottom", true) !== null) continue
@@ -326,6 +353,35 @@ function applyGuardCandidate(
     if (c.kind === "freeMagic") {
         const cardId = player.hand[c.index]
         if (cardId === undefined) return { kind: "none" }
+        const res = chargeEffectFlashUse(state, targetPid, {
+            paid: false,
+            again: { type: "freeMagicOnLifeLossUse", pid: targetPid, cardId, flashTaxPaid: true },
+            selfInstanceId: null,
+            sourceCardId: cardId,
+        })
+        if (res === "cannot") return { kind: "none" }
+        if (res === "asked") {
+            if (negateCtx?.cause === "effect" && negateCtx.effectAction !== undefined && negateCtx.actorPid !== undefined) {
+                pushResumeFrames(state, [
+                    { kind: "action", actorPid: negateCtx.actorPid, selfInstanceId: negateCtx.selfInstanceId ?? null, action: withoutGuardDecided(negateCtx.effectAction) },
+                ])
+            } else if (negateCtx?.cause === "attack" && negateCtx.attackerPid !== undefined && negateCtx.attackerInstanceId !== undefined) {
+                pushResumeFrames(state, [
+                    {
+                        kind: "action",
+                        actorPid: negateCtx.attackerPid,
+                        selfInstanceId: negateCtx.attackerInstanceId,
+                        action: {
+                            type: "applyAttackLifeDamageGuardInternal",
+                            attackerPid: negateCtx.attackerPid,
+                            attackerInstanceId: negateCtx.attackerInstanceId,
+                            usedExcludeRecordIds: negateCtx.usedExcludeRecordIds,
+                        },
+                    },
+                ])
+            }
+            return { kind: "asked" }
+        }
         noteCoverage(c.effect, "freeMagicOnLifeLoss")
         player.hand.splice(c.index, 1)
         log(state, `${player.name}は手札の${c.name}をコストを支払わずに使用した。`)
@@ -337,7 +393,7 @@ function applyGuardCandidate(
         if (cardId === undefined) return { kind: "none" }
         // 手元から自身を破棄して発揮する効果も手元の使用（Q7866 の手元版）。効果発揮前に割り込む
         if (negateCtx !== undefined) {
-            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index, "tegamoto")
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, false, c.index, "tegamoto")
             if (res === "asked") return { kind: "asked" }
             if (res === "negated") return { kind: "proceed" }
         }
@@ -365,7 +421,7 @@ function applyGuardCandidate(
         const cardId = (c.zone === "hand" ? player.hand : player.tegamoto)[c.index]
         if (cardId === undefined) return { kind: "none" }
         if (negateCtx !== undefined) {
-            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index, c.zone)
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, false, c.index, c.zone)
             if (res === "asked") return { kind: "asked" }
             if (res === "negated") return { kind: "proceed" }
         }
@@ -397,7 +453,7 @@ function applyGuardCandidate(
         const cardId = player.hand[c.index]
         if (cardId === undefined) return { kind: "none" }
         if (negateCtx !== undefined) {
-            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, c.index)
+            const res = tryOfferHandUseNegate(state, targetPid, cardId, { ...negateCtx, candidateLabel: c.label }, false, c.index)
             if (res === "asked") return { kind: "asked" }
             if (res === "negated") return { kind: "proceed" }
         }
@@ -437,6 +493,14 @@ function applyGuardCandidate(
         if (!negateBurstActivation(state, targetPid, c.cardId, { kind: "declare", record })) {
             declareBurst(state, record)
         }
+        return { kind: "guarded" }
+    }
+    if (c.kind === "grandwalkerCores") {
+        if (isOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn") || !canPayDomainCores(state, targetPid, c.source, c.effect.count)) return { kind: "none" }
+        noteCoverage(c.effect, "lifeDamageDeckMillGuard")
+        markOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn")
+        takeCoresFromGrandwalker(state, targetPid, c.source, c.effect.count, "void", targetPid, null, `${c.name}の【神域】`)
+        log(state, `${player.name}は${c.name}のコア${c.effect.count}個をボイドに置き、ライフの減少を防いだ。`)
         return { kind: "guarded" }
     }
     if (c.kind === "selfToDeckBottom") {
@@ -501,6 +565,8 @@ function guardCardOf(state: GameState, pid: PlayerId, c: GuardCandidate): Option
             return { cardId: c.cardId, zone: "hand", note: "使用する" }
         case "deckMill":
             return { cardId: c.source.cardId, zone: "field", note: `デッキ${c.effect.millCount}枚を破棄` }
+        case "grandwalkerCores":
+            return { cardId: c.source.cardId, zone: "field", note: `コア${c.effect.count}個をボイドに置く` }
         case "selfToDeckBottom":
             return { cardId: c.source.cardId, zone: "field", note: "デッキの下に戻す" }
         case "discardSelfKourinOrigin":
@@ -799,7 +865,7 @@ export function resolveAttackLifeDamageGuardChoice(
     return { kind: "proceed", usedExcludeRecordIds: used }
 }
 
-function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay, chosenOption: string | undefined): void {
+function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay, chosenOption: string | undefined, flashTaxPaid = false): void {
     const { pid, cardId } = thenPay
     if (state.winner) return
     const card = getCard(cardId)
@@ -864,11 +930,11 @@ function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay
     const entry = card.effects.find((e): e is Extract<EffectDef, { kind: "magic" }> => e.kind === "magic" && e.timing === timing)
     if (!entry) return
     const cost = effectiveCost(state, pid, card, false, [], false, false)
-    if (!canPayMagicCost(state, pid, cost)) {
+    if (!canPayMagicCost(state, pid, cost) || (timing === "flash" && !flashTaxPaid && !canPayEffectFlashTax(state, pid, cost))) {
         log(state, `${card.name}：コストのコアが足りないため発揮しなかった。`)
         return
     }
-    if (state.interactiveTargets && chosenOption === undefined) {
+    if (state.interactiveTargets && chosenOption === undefined && !flashTaxPaid) {
         const timingLabel = timing === "main" ? "メイン" : "フラッシュ"
         requestChoice(
             state,
@@ -883,6 +949,16 @@ function runHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGuardThenPay
             pid,
         )
         return
+    }
+    if (timing === "flash") {
+        const res = chargeEffectFlashUse(state, pid, {
+            paid: flashTaxPaid,
+            again: { type: "handLifeGuardThenPay", pid, cardId, timing, flashTaxPaid: true },
+            selfInstanceId: null,
+            sourceCardId: cardId,
+            needAfterCores: cost,
+        })
+        if (res !== "go") return
     }
     payMagicCostThenResolve(state, pid, cardId, cost, entry.action, { usedVia: "handLifeGuard" })
 }
@@ -906,7 +982,20 @@ export function finishHandLifeGuardThenPay(state: GameState, thenPay: HandLifeGu
 
 // beforeOwnLifeDamagedFromHand（BS38-073 / G47-8 BS47-040）で手札から破棄した直後、コストを支払ってフラッシュ/メイン効果を発揮または自身を召喚する
 export const handLifeGuardThenPayHandler: ActionHandler<"handLifeGuardThenPay"> = (ctx, action) => {
-    runHandLifeGuardThenPay(ctx.state, action, ctx.chosenOption)
+    runHandLifeGuardThenPay(ctx.state, action, ctx.chosenOption, action.flashTaxPaid === true)
+}
+
+export const freeMagicOnLifeLossUseHandler: ActionHandler<"freeMagicOnLifeLossUse"> = (ctx, action) => {
+    const { state } = ctx
+    const player = state.players[action.pid]
+    const index = player.hand.indexOf(action.cardId)
+    if (index === -1) return
+    const data = getCard(action.cardId)
+    const effect = data.effects.find((e): e is Extract<EffectDef, { kind: "freeMagicOnLifeLoss" }> => e.kind === "freeMagicOnLifeLoss")
+    if (effect) noteCoverage(effect, "freeMagicOnLifeLoss")
+    player.hand.splice(index, 1)
+    log(state, `${player.name}は手札の${data.name}をコストを支払わずに使用した。`)
+    useMagicByEffect(state, action.pid, action.cardId, "flash", false, undefined, false, undefined, undefined, true)
 }
 
 // BSC33-056 の除外判定の後、「その後、このカードを自分のフィールドに置ける」。

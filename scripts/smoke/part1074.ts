@@ -5,7 +5,7 @@ import type { GameState } from "./helpers"
 import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
 import { evaluateBoard } from "../../server/src/ai/boardEval"
 import { pickBestMove } from "../../server/src/ai/evaluate"
-import { validateMoveCore } from "../../server/src/logic/RuleValidator"
+import { validateMoveCore } from "../../server/src/logic/manualCoreMove"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 const ULT = "BS24-062" // アルティメット・ダークウィッチ

@@ -1,4 +1,5 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
+import { grantedZoneNames } from "./cardPick"
 import { nexusInstances, referencedNexuses } from "./grandwalker"
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
@@ -15,8 +16,10 @@ import { isEndStepLocked } from "./endStepLock"
 import { checkAuraCondition, countAuraCounter, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
+import { isSagaBrave } from "./sagaBrave"
+import { braveConditionIgnored } from "./braveIgnore"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { instKind, hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { instKind, hostsOf, hasKeyword, instColors, bravesOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
@@ -59,6 +62,14 @@ export function activeConstraints(
     return activeConstraintsWithSource(board, pid, inst, fromOpponent).map((e) => e.constraint)
 }
 
+// このホストに、このブレイヴを合体できないか（cantCombine の読み所はすべてここを通る）。
+// onlySagaBrave の絞り込みがあるときは神話ブレイヴだけ通す（BS50-013）
+export function cantCombineWithBrave(board: Board, pid: PlayerId, host: CardInstance, braveCardId: string): boolean {
+    return activeConstraints(board, pid, host).some(
+        (c) => c.type === "cantCombine" && (c.onlySagaBrave !== true || !isSagaBrave(braveCardId)),
+    )
+}
+
 export function activeConstraintsWithSource(
     board: Board,
     pid: PlayerId,
@@ -67,8 +78,6 @@ export function activeConstraintsWithSource(
 ): ConstraintWithSource[] {
     // 「持つ効果すべては発揮されない」個体は自前制約と原則の継続付与を止めるが、変身・アタック許可系（asSpiritCantCombine/allowImajinAttack/noExhaustOnAttack）は残す（BS38-RVX06）
     const selfSuppressed = instEffectsSuppressed(inst)
-    // 「この効果は無効にされない」（unnegatable）は効果無効化に対してだけ残る。変身（asSpiritThisTurn）は無効化ではないので残さない
-    const negatedOnly = selfSuppressed && inst.asSpiritThisTurn === undefined
     const level = currentLevel(inst).level
     // 合体しているブレイヴの constraint も、ホストが出す制約としてここに合流させる
     // （合体スピリットは1体として振る舞う。BS10バズーカ・アームズ：canBlockUnblockable）
@@ -78,7 +87,7 @@ export function activeConstraintsWithSource(
                 .effects.filter(
                     (e) =>
                         e.kind === "constraint" &&
-                        (!selfSuppressed || (negatedOnly && e.unnegatable === true)) &&
+                        effectSurvivesSuppression(inst, e) &&
                         effectActiveOnBoard(board, pid, src, e, src === inst ? level : currentLevel(src).level, inst) &&
                         (e.whileSpirit !== true || src === inst) &&
                         // whileOwnBurstSet：発生源の持ち主が自分のバーストをセットしている間だけ有効（docs/design/BURST.md）
@@ -557,18 +566,6 @@ export function cantSpiritStateBrave(board: Board, pid: PlayerId): boolean {
     return false
 }
 
-// ホストが braveCardId の合体条件を無視できるか（ignoreBraveCondition の色・系統の絞りまで見る）。
-// matchesBraveCondition の無視判定と braveExtraMinCostFor が同じ読みを共有する（片方だけ直すとずれる）
-export function braveConditionIgnored(board: Board, hostOwnerPid: PlayerId, host: CardInstance, braveCardId: string): boolean {
-    return activeConstraints(board, hostOwnerPid, host).some(
-        (c) =>
-            c.type === "ignoreBraveCondition" &&
-            (c.braveColor === undefined || cardHasColor(card(braveCardId), c.braveColor)) &&
-            (c.braveFamily === undefined || [c.braveFamily].flat().some((f) => card(braveCardId).family.includes(f))) &&
-            (c.braveSymbolless !== true || card(braveCardId).symbol.length === 0),
-    )
-}
-
 // globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足される「コストN以上」。
 // 元の条件に加えて満たす必要がある（2026-11-06 ユーザー確認）。複数の発生源があれば最も高い値。
 // そのブレイヴの合体条件を無視できるホストは元の条件ごと無視するので足さない。braveCardId 省略時は
@@ -594,51 +591,6 @@ export function braveExtraMinCostFor(
         }
     }
     return found
-}
-
-// globalConstraint "coresToOpponentReserveGoToTrash"（BS12-X02魔羯邪神シュタイン・ボルグLv2-3）:
-// 「スピリット/ブレイヴ/マジックの効果で相手のリザーブに置かれるコアすべては相手のトラッシュに置かれる」。
-// targetPid は「コアが向かうプレイヤー」。targetPid から見て発生源が「相手」である側だけを見る（両陣営の発生源が効く＝主語なし）。
-// sourceType（コア移動を引き起こした効果の種別）がspirit/brave/magicのいずれでもなければ判定するまでもなく false
-// （ネクサスの効果・undefined＝バトル敗北や場を離れるとき等のルール処理は対象外）
-export function coresToOpponentReserveGoToTrash(
-    board: Board,
-    targetPid: PlayerId,
-    sourceType: CardType | undefined,
-    source?: { pid?: PlayerId; inst?: CardInstance | null; cardId?: string; instanceId?: string },
-): boolean {
-    if (sourceType !== "spirit" && sourceType !== "brave" && sourceType !== "magic") return false
-    for (const owner of ["p1", "p2"] as PlayerId[]) {
-        if (owner === targetPid) continue
-        for (const inst of effectSources(board, owner)) {
-            for (const effect of card(inst.cardId).effects) {
-                if (effect.kind !== "globalConstraint") continue
-                if (effect.constraint.type !== "coresToOpponentReserveGoToTrash") continue
-                if (!entryActive(board, owner, inst, effect, currentLevel(inst).level)) continue
-                if (effect.phase !== undefined && board.phase !== effect.phase) continue
-                if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === owner)) continue
-                const src = effect.constraint.source
-                if (src === "self") {
-                    // 合体しているブレイヴの効果も「このスピリットの効果」（合体スピリットは1体）
-                    const ids = [inst, ...bravesOf(board.players[owner], inst)].map((x) => x.instanceId)
-                    const sourceId = source?.instanceId ?? source?.inst?.instanceId
-                    if (sourceId === undefined || !ids.includes(sourceId)) continue
-                } else if (src !== undefined) {
-                    if (src.side === "own" && source?.pid !== owner) continue
-                    if (sourceType !== src.type) continue
-                    if (source?.inst !== undefined && source.inst !== null) {
-                        if (!matchesFamilyFilter(board, owner, source.inst, src.family)) continue
-                    } else if (source?.cardId !== undefined) {
-                        if (!card(source.cardId).family.includes(src.family)) continue
-                    } else {
-                        continue
-                    }
-                }
-                return true
-            }
-        }
-    }
-    return false
 }
 
 // リフレッシュステップで合体していないスピリットを1体しか回復できないか（両陣営の発生源を見る。回復の禁止は cantRefresh.ts）
@@ -866,8 +818,8 @@ export function instCantBlockByCost(board: Board, inst: CardInstance): boolean {
 // アタックするとき、持ち主のリザーブのコア1個を持ち主のトラッシュに置かなければアタックできない。
 // instCantAttackByCostと同じ両陣営走査だが、こちらは「不可」でなく「要求」を返す判定なので専用関数にする
 // （BS13-043鳥人イカロッシュ）
-export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance, coInst?: CardInstance): number {
-    const targets = coInst ? [inst, coInst] : [inst]
+export function instAttackRequiresCoreToll(board: Board, attackerPid: PlayerId, inst: CardInstance, coInsts?: readonly CardInstance[]): number {
+    const targets = coInsts && coInsts.length > 0 ? [inst, ...coInsts] : [inst]
     const counted = new Set<string>()
     let total = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -985,9 +937,9 @@ export function selfCoreToVoidToll(board: Board, actorPid: PlayerId, inst: CardI
 
 // attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
 // 〔重複不可〕は同じカード名の発生源を1回分に数える
-export function attackPayTollCount(board: Board, attackerPid: PlayerId, inst: CardInstance, coInst?: CardInstance): number {
+export function attackPayTollCount(board: Board, attackerPid: PlayerId, inst: CardInstance, coInsts?: readonly CardInstance[]): number {
     const sourcePid: PlayerId = attackerPid === "p1" ? "p2" : "p1"
-    const levels = coInst ? [currentLevel(inst).level, currentLevel(coInst).level] : [currentLevel(inst).level]
+    const levels = coInsts && coInsts.length > 0 ? [currentLevel(inst).level, ...coInsts.map((c) => currentLevel(c).level)] : [currentLevel(inst).level]
     const counted = new Set<string>()
     let total = 0
     for (const source of effectSources(board, sourcePid)) {
@@ -1011,8 +963,8 @@ export function attackPayTollCount(board: Board, attackerPid: PlayerId, inst: Ca
 }
 
 // アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
-export function attackTollTotal(board: Board, attackerPid: PlayerId, inst: CardInstance, coInst?: CardInstance): number {
-    return instAttackRequiresCoreToll(board, attackerPid, inst, coInst) + attackPayTollCount(board, attackerPid, inst, coInst)
+export function attackTollTotal(board: Board, attackerPid: PlayerId, inst: CardInstance, coInsts?: readonly CardInstance[]): number {
+    return instAttackRequiresCoreToll(board, attackerPid, inst, coInsts) + attackPayTollCount(board, attackerPid, inst, coInsts)
 }
 
 // 器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
@@ -1031,6 +983,19 @@ export function instCantAttackByFewOwnSpirits(board: Board, attackerPid: PlayerI
         }
     }
     return false
+}
+
+// BS51-X09（Q23051）：発生源の持ち主自身に効く「カード名に exceptNameContains を含まないカードは手札に戻せない」
+export function ownCantReturnFromTrashToHand(board: Board, pid: PlayerId, cardId: string): boolean {
+    const names = [card(cardId).name, ...grantedZoneNames(board, pid, cardId)]
+    return effectSources(board, pid).some((inst) =>
+        card(inst.cardId).effects.some((effect) =>
+            effect.kind === "globalConstraint" &&
+            effect.constraint.type === "ownCantReturnFromTrashToHand" &&
+            !names.some((n) => n.includes((effect.constraint as { exceptNameContains: string }).exceptNameContains)) &&
+            entryActive(board, pid, inst, effect, currentLevel(inst).level),
+        ),
+    )
 }
 
 // 器BO：globalConstraint "opponentCantReturnFromTrashToHand"。pid は「トラッシュから手札に戻そうとしている本人」。
@@ -1320,7 +1285,7 @@ export function handReductionVoidFor(board: Board, cardData: CardData, summonerP
     return kept
 }
 
-export { hasMagicImmunity, hasBounceImmunity, cantBounceActive, hasDestroyImmunity, hasTimedEffectDestroyImmunity } from "./immunity"
+export { hasMagicImmunity, hasBounceImmunity, cantBounceActive, hasDestroyImmunity, hasTimedEffectDestroyImmunity, ownBounceImmunityNegated, ownBounceImmunityNegatedForPid } from "./immunity"
 
 // この個体にいま掛かっている期間つき効果の内容（docs/design/TIMED_EFFECTS.md）。1体指定と「すべて」の両方を追加順に返す。
 // 「すべて」は判定のたびに照合するので、効果の解決後に場に出たスピリットにも効く（2026-09-24 ユーザー確認）
@@ -1337,6 +1302,13 @@ export function timedContentsOn(board: Board, inst: CardInstance): TimedContent[
 export function uTriggerDestroyBpBonusOn(board: Board, inst: CardInstance | undefined): number {
     if (inst === undefined) return 0
     return timedContentsOn(board, inst).reduce((n, c) => (c.type === "uTriggerDestroyBpBonus" ? n + c.amount : n), 0)
+}
+
+// 「ネクサスすべて」「創界神ネクサスすべて」に掛ける期間つきルールの、対象になる置き場。ネクサスに掛けるルールでなければ undefined
+export function nexusRuleZone(player: Board["players"][PlayerId], content: Board["timedEffects"][number]["content"]): CardInstance[] | undefined {
+    const c = content.find((x) => (x.type === "level" || x.type === "levelCostUp") && x.nexus !== undefined)
+    if (c === undefined) return undefined
+    return c.type === "level" && c.nexus === "grandwalker" ? player.field.grandwalkers : player.field.nexuses
 }
 
 // 記録を出した側（ownerPid）が要る判定のために、当たった記録そのものを記録順で返す
@@ -1356,7 +1328,6 @@ export function timedRecordsOn(
     // アルティメットも当たる：kinds の絞り込みは matchesTarget（既定は spirit のみ）が担うので、
     // kinds に ultimate を含まない既存の記録の到達範囲は変わらない（BS29-051-3/051-4 が初の「すべて」＋ultimate 記録）。
     const isSpirit = board.players[pid].field.spirits.includes(inst)
-    const isNexus = board.players[pid].field.nexuses.includes(inst)
     const isUltimate = board.players[pid].field.ultimates.includes(inst)
     return board.timedEffects.filter((r) => {
         // N10：その個体への適用だけ無効化された記録は当たらない
@@ -1370,10 +1341,10 @@ export function timedRecordsOn(
             : t.kind === "braveHost"
               ? bravesOf(board.players[pid], inst).some((b) => b.instanceId === t.braveInstanceId)
               : t.kind === "rule" &&
-                (r.content.some((c) => (c.type === "levelCostUp" || c.type === "level") && c.nexus === true) ? isNexus : isSpirit || isUltimate) &&
+                (nexusRuleZone(board.players[pid], r.content)?.includes(inst) ?? (isSpirit || isUltimate)) &&
                 (t.pid === undefined || t.pid === pid) &&
                 matchesTarget(board, pid, inst, t.filter, t.selfInstanceId) &&
-                (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}) }))
+                (!resist || continuousEffectReaches(board, pid, inst, { pid: r.ownerPid, type: r.sourceType, colors: r.sourceColors, ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}), ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}), ...(r.pierce !== undefined ? { pierce: r.pierce } : {}) }))
     })
 }
 

@@ -1,0 +1,502 @@
+[
+  {
+    "cardId": "BSC35-001",
+    "name": "［スターフェス］ラビィ・ダーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から1枚オープンできる。\nそのカードが、系統：「星麗」を持つカードか、黄1色の創界神ネクサスカードのとき手札に加える。\n残ったカードはデッキの上に戻す。\nこの効果でカードを手札に加えたとき、ボイドからコア1個をこのスピリットに置く。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "anyOf": [
+                  {
+                    "family": "星麗"
+                  },
+                  {
+                    "onlyColor": [
+                      "yellow"
+                    ],
+                    "cardType": "nexus",
+                    "nexusKind": "grandwalker"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTop",
+              "count": "all"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "revealedAddedToHand": "thisEffect"
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-008",
+    "name": "［スターフェス］ジャンヌ・ドラニエス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 9,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：トワイライトゴシック】\n【バースト：相手の効果によって相手の手札が増えた後】\n相手の手札が5枚以上のとき、相手の手札1枚につきコア1個を、相手のスピリット1体からトラッシュに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3【デュエットパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「レイ・オーバ」/「ジャンヌ・ドラニエス」すべては、相手の効果で破壊されない。",
+    "team": [
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-008-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "opponentHand",
+            "atLeast": 5
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "spirit"
+                ],
+                "target": "one",
+                "count": 1,
+                "countCounter": "opponentHand",
+                "to": "trash"
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BSC35-008-e2",
+        "kind": "immunityGrant",
+        "keyword": "duetPart",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "レイ・オーバ",
+          "ジャンヌ・ドラニエス"
+        ],
+        "against": "destroy",
+        "by": "opponent",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-009",
+    "name": "［スターフェス］リアス・ウロヴォルン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/トワイライトゴシック】\nLv1･Lv2･Lv3【デュエットパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「リオル・ティーダ」/「リアス・ウロヴォルン」すべては、相手の効果で破壊されない。\nLv3\n〔重複不可〕【プリティアニマルズ】か系統：「星麗」を持つ自分のスピリットが召喚されたとき、相手のスピリットのコア1個をリザーブに置く。",
+    "team": [
+      "プリティアニマルズ",
+      "トワイライトゴシック"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-009-e1",
+        "kind": "immunityGrant",
+        "keyword": "duetPart",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "リオル・ティーダ",
+          "リアス・ウロヴォルン"
+        ],
+        "against": "destroy",
+        "by": "opponent",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      },
+      {
+        "id": "BSC35-009-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          3
+        ],
+        "uniqueByName": true,
+        "subjectFilter": {
+          "anyOf": [
+            {
+              "team": "プリティアニマルズ"
+            },
+            {
+              "family": "星麗"
+            }
+          ]
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "count": 1,
+          "target": "spread",
+          "to": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-010",
+    "name": "［スターフェス］リオル・ティーダ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/シャイニーハーツ】\nLv1･Lv2･Lv3【デュエットパート】\nこのスピリットに[ソウルコア]が置かれている間、自分の「リオル・ティーダ」/「リアス・ウロヴォルン」すべては、相手の効果で破壊されない。\nLv2･Lv3『自分のメインステップ』\nこのスピリット以外の系統：「星麗」を持つ自分のスピリット1体を疲労させることで、自分はデッキから1枚ドローする。\nこの効果はターンに1回しか使えない。",
+    "team": [
+      "プリティアニマルズ",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-010-e1",
+        "kind": "immunityGrant",
+        "keyword": "duetPart",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "nameIncludes": [
+          "リオル・ティーダ",
+          "リアス・ウロヴォルン"
+        ],
+        "against": "destroy",
+        "by": "opponent",
+        "condition": {
+          "selfHasSoulCore": true
+        }
+      },
+      {
+        "id": "BSC35-010-e2",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "family": "星麗",
+              "excludeSelf": true
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BSC35-013",
+    "name": "［スターフェス］ネガズボッ子",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [
+      "星麗",
+      "詩姫",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：グランシエスタ】\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「プロデューサーアルテミス」1枚か、【グランシエスタ】を持つスピリットカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv2\nお互いの創界神ネクサスの「アルテミス」1つにつき、このスピリットをBP+5000する。",
+    "team": [
+      "グランシエスタ"
+    ],
+    "effects": [
+      {
+        "id": "BSC35-013-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "anyOf": [
+                  {
+                    "name": "プロデューサーアルテミス"
+                  },
+                  {
+                    "cardType": "spirit",
+                    "team": "グランシエスタ"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BSC35-013-e2",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 5000,
+          "counter": {
+            "grandwalkers": {
+              "side": "any",
+              "nameIncludes": "アルテミス"
+            }
+          }
+        }
+      }
+    ]
+  }
+]

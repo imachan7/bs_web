@@ -23,15 +23,34 @@ const summonFreeFromTrashIndexInternalHandler: ActionHandler<"summonFreeFromTras
 // 「手札に戻せる」の確認（ask）に「戻す」と答えたとき／再開スタックから確認を出すときの解決（内部専用）
 const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal"> = (ctx, action) => {
     const { state, owner } = ctx
+    // 使用済みなら確認も出さない（同名2枚が同じステップに集まったときの2枚目。Q13885・Q25560）
+    if (action.onceEffectId !== undefined && isOnceNameUsed(state, owner, action.cardId, action.onceEffectId)) return
+    // 「手札に戻せる」（optional）の確認。matchByName / includeFieldMagics の分岐でも聞く（BS50-071）。
+    // 承諾後の解決は ask を外した同じ action で行うので、同名の選択はそのまま続く
+    if (action.ask && state.interactiveTargets && ctx.chosenCardIndex === undefined) {
+        const { ask: _ask, ...rest } = action
+        suspend(state, {
+            pid: owner,
+            kind: "option",
+            prompt: `トラッシュの${getCard(action.cardId).name}を手札に戻しますか？`,
+            candidates: [],
+            options: ["戻す"],
+            optional: true,
+            confirm: true,
+            action: rest,
+            selfInstanceId: null,
+            sourceCardId: action.cardId,
+        })
+        return
+    }
     if (action.includeFieldMagics) {
         const card = getCard(action.cardId)
-        if (action.onceEffectId !== undefined && isOnceNameUsed(state, owner, action.cardId, action.onceEffectId)) return
         const player = state.players[owner]
         const matches = (id: string): boolean => (action.matchByName ? getCard(id).name === card.name : id === action.cardId)
         const fieldIndices = player.field.magics.map((m, i) => (matches(m.cardId) ? i : -1)).filter((i) => i !== -1)
         const trashIndices = player.trashCards.map((id, i) => (matches(id) ? i : -1)).filter((i) => i !== -1)
         const fieldDenied = fieldIndices.length > 0 && handGainDenial(state, { pid: owner, from: "fieldMagic", cause: "effect" }) !== null
-        const trashDenied = trashIndices.length > 0 && handGainDenial(state, { pid: owner, from: "trash", cause: "effect" }) !== null
+        const trashDenied = trashIndices.length > 0 && handGainDenial(state, { pid: owner, from: "trash", cause: "effect", cardId: action.cardId }) !== null
         const usableField = fieldDenied ? [] : fieldIndices
         const usableTrash = trashDenied ? [] : trashIndices
         if (usableField.length === 0 && usableTrash.length === 0) {
@@ -75,7 +94,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
         const pickIdx = usableTrash.find((i) => player.trashCards[i] === action.cardId) ?? usableTrash[0]!
         const pickedId = player.trashCards[pickIdx]!
         if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
-        if (takeFromTrash(state, owner, pickIdx, { effectOf: owner }) === null) return
+        if (takeFromTrash(state, owner, pickIdx, { effectOf: owner, sourceCardId: action.cardId }) === null) return
         player.hand.push(pickedId)
         log(state, `${getCard(pickedId).name}はトラッシュから手札に戻った。`)
         notifyHandGained(state, owner, 1)
@@ -83,8 +102,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
     }
     if (action.matchByName) {
         const card = getCard(action.cardId)
-        if (action.onceEffectId !== undefined && isOnceNameUsed(state, owner, action.cardId, action.onceEffectId)) return
-        if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect" })) {
+        if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect", cardId: action.cardId })) {
             log(state, `${card.name}は、効果によって手札が増やせないためトラッシュに残った。`)
             return
         }
@@ -115,7 +133,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
         }
         const pickedId = player.trashCards[pickIdx]!
         if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
-        if (takeFromTrash(state, owner, pickIdx, { effectOf: owner }) === null) return
+        if (takeFromTrash(state, owner, pickIdx, { effectOf: owner, sourceCardId: action.cardId }) === null) return
         player.hand.push(pickedId)
         log(state, `${getCard(pickedId).name}はトラッシュから手札に戻った。`)
         notifyHandGained(state, owner, 1)
@@ -141,11 +159,11 @@ const takeLastHandler: ActionHandler<"takeLast"> = (ctx, action) => {
         summonFreeFromTrashIndex(state, owner, sourceName, idx, { ...(action.skipOnSummon ? { skipOnSummon: true as const } : {}), effectSourceColors: srcColors })
         return
     }
-    if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect" })) {
+    if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect", cardId })) {
         log(state, `${sourceName}：効果によって手札が増やせないため、${getCard(cardId).name}はトラッシュに残った。`)
         return
     }
-    if (takeFromTrash(state, owner, idx, { effectOf: owner }) === null) return
+    if (takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? ctx.self?.cardId ?? null }) === null) return
     player.hand.push(cardId)
     log(state, `${player.name}は${sourceName}の効果で${getCard(cardId).name}を手札に戻した。`)
     notifyHandGained(state, owner, 1)

@@ -1,19 +1,22 @@
-// 手札からのネクサスの配置（メインステップの「ネクサスの配置」）。効果による配置は actions の deployNexus。
+// ネクサスの通常配置（メインステップの「ネクサスの配置」。手札・トラッシュ共通）。効果による配置は actions の deployNexus。
+import { noteCoverage } from "../../../shared/coverage"
 import { placeNexusOnField } from "./nexusZone"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { createInstance, getCard, log, placedCoresForSummon, pushResumeFrames, summonLevelCostBonus, summonLv1Lock } from "./GameState"
 import { placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "./soulCore"
-import { fireNexusDeployed, fieldSoulToPlacedWhenFree, millDeck, payCostWithSoul } from "./EffectModules"
-import { effectiveCost, validateSetNexus } from "./RuleValidator"
-import { nexusMillPayAmount, setNexusOriginCards, type SetNexusOrigin } from "./nexusPay"
+import { autoPayPlan, fieldSoulToPlacedWhenFree, fireNexusDeployed, millDeck, payCostWithSoul } from "./EffectModules"
+import { checkMainTiming, effectiveCost, validateSetNexus } from "./RuleValidator"
+import { nexusMillPayAmount } from "./nexusPay"
+import { nexusCostZone, nexusUseFrom, nexusZoneCards, type SetNexusSource } from "./nexusSource"
+import { takeFromTrash } from "./zones/trash"
 import { payHandCardUseTax } from "./effectTax"
 
 export function doSetNexus(
     state: GameState,
     pid: PlayerId,
-    handIndex: number,
+    source: SetNexusSource,
     paySources?: PaySource[],
     level?: number,
     millPay?: number,
@@ -21,17 +24,15 @@ export function doSetNexus(
     placeSoulCoreFromReserve?: boolean, // リザーブの[ソウルコア]を維持コアとして配置したネクサスに置く
     cores?: number,
     reserveOneCorePay?: boolean, // BS42-095：リザーブのコア1個をトラッシュに置いてコストを支払わずに配置
-    origin: SetNexusOrigin = "hand", // handIndex の出どころ（#2544）
 ): string | null {
-    const error = validateSetNexus(state, pid, handIndex, paySources, level, millPay, paySoulCoreFromReserve, placeSoulCoreFromReserve, cores, reserveOneCorePay, origin)
+    const error = validateSetNexus(state, pid, source, paySources, level, millPay, paySoulCoreFromReserve, placeSoulCoreFromReserve, cores, reserveOneCorePay)
     if (error) return error
 
     const player = state.players[pid]
-    const zoneCards = setNexusOriginCards(player, origin)
-    const cardId = zoneCards[handIndex]
-    if (cardId === undefined) return origin === "hand" ? "手札にカードがありません" : "手元にカードがありません"
+    const cardId = nexusZoneCards(player, source.from)[source.index]
+    if (cardId === undefined) return "カードがありません"
     const card = getCard(cardId)
-    const cost = effectiveCost(state, pid, card, false, [], false, true, false, origin === "hand" ? undefined : origin)
+    const cost = effectiveCost(state, pid, card, false, [], false, true, false, nexusCostZone(source))
     // レベル指定があればそのレベルぶんのコアを置いて配置する（省略時はLv1。ネクサスのLv1は0コアが多い）。《真界放》の waiver 配置は doSummon と同じ
     const maintain = placedCoresForSummon(card, level, { placeSoulCoreFromReserve, cores, levelCostBonus: summonLevelCostBonus(state, pid, card), lv1Lock: summonLv1Lock(state, pid, card) })
 
@@ -52,9 +53,16 @@ export function doSetNexus(
     const placeSoulOnNexus = mustPlaceSoul || ((placeSoulCoreFromReserve === true || soulFromFieldToMaintainNexus || autoPlaceSoulNexus) && maintain >= 1 && soulCoreInReserve(player))
     // -1調整はリザーブ由来のときだけ（doSummonと同じ理由）
     player.reserve -= maintain - placedFromField - (placeSoulOnNexus && !soulFromFieldToMaintainNexus ? 1 : 0)
-    if (origin === "hand") payHandCardUseTax(state, pid)
-    zoneCards.splice(handIndex, 1)
-    if (origin === "hand") queueHandReduced(state, pid, 1)
+    const useFrom = nexusUseFrom(source, cardId)
+    if (useFrom !== undefined) payHandCardUseTax(state, pid, useFrom, "normal")
+    if (source.from === "trash") {
+        const deployEff = card.effects.find((e) => e.kind === "deployFromTrash")
+        if (deployEff) noteCoverage(deployEff, "deployFromTrash")
+        takeFromTrash(state, pid, source.index, "rule")
+    } else {
+        nexusZoneCards(player, source.from).splice(source.index, 1)
+        if (source.from === "hand") queueHandReduced(state, pid, 1)
+    }
 
     const nexusInst = createInstance(cardId, state.turn, maintain)
     placeNexusOnField(player, nexusInst)
@@ -63,7 +71,8 @@ export function doSetNexus(
     }
     const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
     const levelNote = level !== undefined && level > 1 ? `Lv${level}で` : soulWaiverNote
-    log(state, `${player.name}は${card.name}を${levelNote}配置した。（コスト${cost}）`)
+    const fromNote = source.from === "trash" ? "トラッシュから" : ""
+    log(state, `${player.name}は${fromNote}${card.name}を${levelNote}配置した。（コスト${cost}）`)
     // 『このネクサスの配置時』と「自分のネクサスが配置されたとき」を発火する。
     // 2026-08-28 発覚：以前はここで onSummon を発火しておらず、ネクサスの『配置時』効果が実戦で一度も発揮されなかった。
     // ownSpiritSummoned のフィールドイベントは field.spirits だけが対象でネクサスには意図的に効かないため、スピリットとは別の経路
@@ -90,4 +99,70 @@ export function doSetNexus(
         }
     }
     return null
+}
+
+// いまトラッシュから配置できるネクサスカードのインデックス列（GameView.trashDeployable。本人にだけ返す。F1012-22）
+export function trashDeployableIndices(state: GameState, pid: PlayerId): number[] {
+    if (state.winner || state.pendingChoice) return []
+    if (checkMainTiming(state, pid) !== null) return []
+    const player = state.players[pid]
+    const result: number[] = []
+    player.trashCards.forEach((cardId, i) => {
+        const card = getCard(cardId)
+        if (card.type !== "nexus" || !card.effects.some((e) => e.kind === "deployFromTrash")) return
+        const src: SetNexusSource = { from: "trash", index: i }
+        if (validateSetNexus(state, pid, src) === null) {
+            result.push(i)
+            return
+        }
+        const cost = effectiveCost(state, pid, card)
+        const maintain = placedCoresForSummon(card, undefined, {
+            levelCostBonus: summonLevelCostBonus(state, pid, card),
+            lv1Lock: summonLv1Lock(state, pid, card),
+        })
+        const need = cost + maintain
+        const plan = autoPayPlan(state, pid, need, false, "lv1", undefined, false)
+        if (plan && plan.paySources.length > 0 && validateSetNexus(state, pid, src, plan.paySources) === null) {
+            result.push(i)
+            return
+        }
+        if (soulCoreInReserve(player)) {
+            if (validateSetNexus(state, pid, src, undefined, undefined, undefined, true) === null) {
+                result.push(i)
+                return
+            }
+            const sPlan = autoPayPlan(state, pid, Math.max(0, need - 1), false, "lv1", undefined, false)
+            if (sPlan && sPlan.paySources.length > 0 && validateSetNexus(state, pid, src, sPlan.paySources, undefined, undefined, true) === null) {
+                result.push(i)
+                return
+            }
+        }
+        const soul = player.soulCore
+        if (soul !== null && soul.zone === "instance") {
+            const soulHost: PaySource = { instanceId: soul.instanceId, count: 1, includeSoulCore: true }
+            if (validateSetNexus(state, pid, src, [soulHost]) === null) {
+                result.push(i)
+                return
+            }
+            const sPlan = autoPayPlan(state, pid, Math.max(0, need - 1), false, "lv1", undefined, false)
+            if (sPlan) {
+                const paySources = sPlan.paySources.map((s) => ({ ...s }))
+                const existing = paySources.find((s) => s.instanceId === soul.instanceId)
+                if (existing) {
+                    existing.count += 1
+                    existing.includeSoulCore = true
+                } else {
+                    paySources.push(soulHost)
+                }
+                if (validateSetNexus(state, pid, src, paySources) === null) {
+                    result.push(i)
+                    return
+                }
+            }
+        }
+        if (validateSetNexus(state, pid, src, undefined, undefined, undefined, undefined, undefined, undefined, true) === null) {
+            result.push(i)
+        }
+    })
+    return result
 }

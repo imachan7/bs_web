@@ -1,8 +1,9 @@
 // 覚醒・起動能力・指定アタック・維持コア・フラッシュのロック・代替召喚（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillPayableCores, grandwalkerTakeableCores, matchingGrandwalkers, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
+import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerTenshinBlockedFor, grandwalkerSkillCost, grandwalkerSkillPayableCores, grandwalkerTakeableCores, matchingGrandwalkers, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
 import { battlers } from "./level"
+import { sagaOnceHost } from "./sagaBrave"
 import { combatants, containsTenshinAction } from "./tenshin"
 import { activatedConditionsDenial } from "./activatedCondition"
 import { canSwapWithFieldSpirit, swapWithHandCheck } from "./handSwap"
@@ -11,6 +12,7 @@ import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage } from "../coverage"
 import { attackingIds } from "./battleSides"
+import { freeSummonPreludeSetCost } from "./summonPrelude"
 
 import type {
     ConstraintDef,
@@ -32,13 +34,12 @@ import { effectiveCost } from "../cost"
 import { braveCombineCandidates, combineOwnBraveCandidates } from "../summon"
 import { summonVoidToll, voidTollPayable } from "./summonToll"
 import { summonMinCores } from "./summonLevelCost"
-import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, soulCoreToTrashBlocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
+import { uTriggerDestroyBpBonusOn, activeConstraints, activeConstraintsWithSource, cantCombineWithBrave, canDiscardHand, canExhaustNexus, cantBounceActive, costExhaustLocked, handCardBanned, soulCoreToTrashBlocked, hasGlobalConstraint, zoneSpiritEffectsDisabled, mustBeAttackTargetIds, timedFlashLocked, timedKeywords, timedPlayerRules } from "./constraints"
 import { flashUseDenial } from "./flashUse"
 import { cardFamilies, cardHasFamily, hasContinuousKeywordGrant, matchesFamilyFilter, spiritHasKeyword } from "./keywordState"
 import type { Pierce } from "./pierce"
-import { combinePierce } from "./resistance"
-import { cardNameContains, fieldCandidates, matchesTarget } from "./targetFilter"
-import { destroyBonusSourceColorOk } from "./targetCandidates"
+import { fieldCandidates, matchesTarget } from "./targetFilter"
+import { destroyBpIgnoresSuperArmor, destroyBpThresholdBonusFor, destroyCostThresholdBonusFor } from "./targetCandidates"
 import { instanceSymbolCount } from "./symbols"
 import { boardResistanceAgainst, type EffectAttempt } from "./resistance"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
@@ -376,7 +377,7 @@ export function summonExhausted(
 }
 
 export function canAwaken(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
-    if (flashUseDenial(board, ownerPid)) return false
+    if (flashUseDenial(board, ownerPid, inst.instanceId)) return false
     const level = currentLevel(inst).level
     // 【超覚醒】は【覚醒】を含む（KEYWORD_INCLUDES）。コアを集める操作自体は同じで、
     // 違うのは「置いたとき回復する」の1点だけ（GameEngine.doAwaken が見る）
@@ -495,8 +496,7 @@ export function grandwalkerSkills(
     }
     const candidates = [
         ...grandwalkerAbilities(board.players[pid], inst, "skill").map((x) => ({ ...x, kind: "skill" as const })),
-        ...card(inst.cardId)
-            .effects.filter((e) => e.kind === "activated" && containsTenshinAction(e.action))
+        ...(grandwalkerTenshinBlockedFor(board, pid) ? [] : card(inst.cardId).effects).filter((e) => e.kind === "activated" && containsTenshinAction(e.action))
             .map((effect) => ({ source: inst, effect, kind: "tenshin" as const })),
     ]
     return candidates.flatMap(({ source, effect: e, kind }) => {
@@ -527,13 +527,13 @@ export function activatableAbility(
 // 発生源（スピリット状態のイリテバン）に合体させられる自分のスピリット状態のブレイヴ。
 // 合体条件は発生源をスピリットとして見る（コスト4。2026-10-16 ユーザー確認）
 export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self: CardInstance, opts?: { alsoCombinedBraves?: true; braveFamily?: FamilyFilter }): CardInstance[] {
-    if ((self.braveRefs ?? []).length > 0 || activeConstraints(board, pid, self).some((c) => c.type === "cantCombine")) return []
+    if ((self.braveRefs ?? []).length > 0) return []
     // 候補の集め方（系統の絞り・スピリット状態＋alsoCombinedBraves なら合体中）は combineOwnBrave と同じ
     // （shared/summon.ts の combineOwnBraveCandidates。「塊」の除外もそちらが持つ）。
     // ここでは発生源自身を合体先として、合体条件でさらに絞る
     // （合体条件は付け替えでも無視できない＝Q5136。発生源自身の無視は matchesBraveCondition が読む）
     return combineOwnBraveCandidates(board, pid, opts ?? {}).filter(
-        (sp) => sp.instanceId !== self.instanceId && matchesBraveCondition(board, pid, self, sp.cardId),
+        (sp) => sp.instanceId !== self.instanceId && !cantCombineWithBrave(board, pid, self, sp.cardId) && matchesBraveCondition(board, pid, self, sp.cardId),
     )
 }
 
@@ -583,7 +583,7 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
             const list = zone === "hand" ? (player.hand ?? []) : (player.trashCards ?? [])
             return list.some(
                 (cardId) =>
-                    !(zone === "trash" && (isTrashCardProtected(cardId, board, pid, pid) || cardSelfCantReturnOrSwap(cardId, "trash", "swap"))) &&
+                    !(zone === "trash" && (isTrashCardProtected(cardId, board, pid, pid, source.cardId) || cardSelfCantReturnOrSwap(cardId, "trash", "swap"))) &&
                     matchesPick(cardId, action.pick, undefined, source.cardId, board, pid, zone === "hand" ? "hand" : "other"),
             )
         })
@@ -611,6 +611,21 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     if (action.type === "refresh" && action.target === undefined && typeof action.count === "number" && !action.all && action.filter === undefined && action.anySide !== true && action.countCounter === undefined && !action.eventTargetOnly) {
         return board.players[pid].field.spirits.filter((s) => !isWaiting(s) && s.instanceId !== excludedId).length >= action.count
     }
+    // トラッシュのカードを条件に合う自分のスピリットの下に裏向きで置く起動効果（F51-13・BS51-030-2）：
+    // 置くカードか置き先スピリットが1つも無ければ起動できない
+    if (action.type === "placeUnderSelf" && action.from === "trash") {
+        const player = board.players[pid]
+        const hasTrash = (player.trashCards ?? []).some(
+            (cardId) =>
+                !isTrashCardProtected(cardId, board, pid, pid, source.cardId) &&
+                (action.pick === undefined || matchesPick(cardId, action.pick, undefined, source.cardId, board, pid, "other")),
+        )
+        if (!hasTrash) return false
+        if (action.hostFilter !== undefined) {
+            return player.field.spirits.some((s) => !isWaiting(s) && matchesTarget(board, pid, s, action.hostFilter, source.instanceId))
+        }
+        return true
+    }
     // 発生源自身を条件に合う自分のスピリットの下に煌臨元カードとして足す起動効果（BS41-X04-3）：足す先がいなければ起動できない
     if (action.type === "moveKourinOrigin" && action.source.from === "self" && action.dest.to === "kourinOrigin" && typeof action.dest.host === "object" && "choose" in action.dest.host) {
         const hostFilter = action.dest.host.choose
@@ -626,59 +641,18 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     // ソウルコアの置き先のBP以下（BS32-062-2）は置いた後の盤面で決まる。組の判定はサーバーの pay が行う
     if (filter.maxBpOfPaidDestination || filter.paidDestination || filter.maxBpOfInstance !== undefined) return true
     const srcKind = card(source.cardId).type
-    const isGwSource = srcKind === "nexus" && card(source.cardId).nexusKind === "grandwalker"
     let pierce: Pierce | undefined
     if (filter.maxBp !== undefined && (srcKind === "spirit" || srcKind === "ultimate" || srcKind === "nexus")) {
-        // forUltimate の欄はアルティメットの効果で数値の上限のときだけ。destroyBpThresholdBonusFor と同じ条件
         const numeric = typeof action.filter?.maxBp === "number"
-        const srcName = card(source.cardId).name
-        for (const s of effectSources(board, pid)) {
-            const lv = currentLevel(s).level
-            for (const e of card(s.cardId).effects) {
-                if (e.kind !== "destroyBpThresholdBonus" || (e.metric ?? "bp") !== "bp" || !entryActive(board, pid, s, e, lv)) continue
-                if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
-                if (e.cardName !== undefined && srcName !== e.cardName) continue
-                if (e.nameContains !== undefined && !cardNameContains(source, e.nameContains)) continue
-                if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
-                if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
-                if (e.sourceScope === "self" && s.instanceId !== source.instanceId) continue
-                if (e.sourceScope === "excludeSelf" && s.instanceId === source.instanceId) continue
-                if (
-                    e.sourceTypes !== undefined
-                        ? (isGwSource ? e.sourceTypes.includes("grandwalker") : e.sourceTypes.includes(srcKind)) && numeric
-                        : e.forUltimate
-                          ? srcKind === "ultimate" && numeric
-                          : srcKind === "spirit"
-                ) {
-                    filter.maxBp += e.amount
-                    if (e.pierce !== undefined) pierce = combinePierce(pierce, e.pierce)
-                }
-            }
-        }
+        filter.maxBp += destroyBpThresholdBonusFor(board, pid, srcKind, numeric, source.cardId, source)
+        pierce = destroyBpIgnoresSuperArmor(board, pid, srcKind, numeric, source.cardId, source)
         // uTriggerDestroyBpBonus（期間つき。SJ14-27-3）も同じ条件で足す
         if ((srcKind === "ultimate" || srcKind === "spirit") && numeric) filter.maxBp += uTriggerDestroyBpBonusOn(board, source)
     }
     const hasNumericMaxCost = filter.cost?.max !== undefined && typeof action.filter?.cost?.max === "number"
     const hasNumericMaxCostIgBrave = typeof filter.costIgnoringBraves === "object" && filter.costIgnoringBraves.max !== undefined && typeof action.filter?.costIgnoringBraves === "object" && typeof action.filter.costIgnoringBraves.max === "number"
     if ((hasNumericMaxCost || hasNumericMaxCostIgBrave) && (srcKind === "spirit" || srcKind === "ultimate")) {
-        const srcName = card(source.cardId).name
-        let costBonus = 0
-        for (const s of effectSources(board, pid)) {
-            const lv = currentLevel(s).level
-            for (const e of card(s.cardId).effects) {
-                if (e.kind !== "destroyBpThresholdBonus" || e.metric !== "cost" || !entryActive(board, pid, s, e, lv)) continue
-                if (e.phaseTurn !== undefined && (board.phase !== e.phaseTurn.phase || (e.phaseTurn.turn === "own" && board.turnPlayer !== pid) || (e.phaseTurn.turn === "opponent" && board.turnPlayer === pid))) continue
-                if (e.cardName !== undefined && srcName !== e.cardName) continue
-                if (e.nameContains !== undefined && !cardNameContains(source, e.nameContains)) continue
-                if (e.sourceFamily !== undefined && !matchesFamilyFilter(board, pid, source, e.sourceFamily)) continue
-                if (!destroyBonusSourceColorOk(e.sourceColor, source, undefined)) continue
-                if (e.sourceScope === "self" && s.instanceId !== source.instanceId) continue
-                if (e.sourceScope === "excludeSelf" && s.instanceId === source.instanceId) continue
-                if (e.sourceTypes !== undefined ? e.sourceTypes.includes(srcKind) : e.forUltimate ? srcKind === "ultimate" : srcKind === "spirit") {
-                    costBonus += e.amount
-                }
-            }
-        }
+        const costBonus = destroyCostThresholdBonusFor(board, pid, srcKind, true, source.cardId, source)
         if (costBonus > 0 && hasNumericMaxCost && filter.cost?.max !== undefined) filter.cost = { ...filter.cost, max: filter.cost.max + costBonus }
         if (costBonus > 0 && hasNumericMaxCostIgBrave && typeof filter.costIgnoringBraves === "object" && filter.costIgnoringBraves.max !== undefined) {
             filter.costIgnoringBraves = { ...filter.costIgnoringBraves, max: filter.costIgnoringBraves.max + costBonus }
@@ -788,7 +762,8 @@ function activatableAbilitiesOf(
                 e.onceScope === "name"
                     ? board.players[pid].onceByNameUsed?.[card(source.cardId).name + e.id.slice(e.id.lastIndexOf("-e"))]
                     : source.activatedUsedTurn?.[e.id]
-            if (used === board.turn) continue
+            const sh = sagaOnceHost(board.players[pid], source, e.id)
+            if (used === board.turn || (sh !== undefined && sh.host.activatedUsedTurn?.[sh.key] === board.turn)) continue
         }
         // 「ステップに1回」（oncePerAttackStep）：triggered と記録（triggeredUsedAttackStep）を共用する（F50-11・BS50-046）
         if (e.oncePerAttackStep === true && source.triggeredUsedAttackStep?.[e.id] === (board.attackStepSeq ?? 0)) continue
@@ -1001,7 +976,8 @@ export function handSummonCostPayable(board: Board, pid: PlayerId, cardData: Car
     const toll = summonVoidToll(board, cardData, pid, undefined)
     // 合体先候補があるブレイヴは合体召喚（維持コア0）で出せる（keywordRewritePayable と同じ形。#2529）
     const maintain = cardData.type === "brave" && !spiritStateOnly && braveCombineCandidates(board, pid, cardData.cardId).length > 0 ? 0 : summonMinCores(board, pid, cardData)
-    return voidTollPayable(board, pid, toll) && p.reserve + fieldCores >= maintain + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + toll
+    const preludeCost = freeSummonPreludeSetCost(board, pid, cardData.cardId)
+    return voidTollPayable(board, pid, toll) && p.reserve + fieldCores >= maintain + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, preludeCost, undefined, true) - paid) + toll
 }
 
 // 画面側の「払いに使える場のコアの数」。サーバーが GameView.costRemovalAllowed（[ソウルコア]込みの

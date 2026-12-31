@@ -9,16 +9,27 @@ import { randomId } from "../../../../shared/randomId"
 
 export type MagicInUseEntry = NonNullable<GameState["magicsInUse"]>[number]
 
-export function beginMagicUse(state: GameState, pid: PlayerId, cardId: string, opts?: { isChange?: true }): string {
+export function beginMagicUse(state: GameState, pid: PlayerId, cardId: string, opts?: { isChange?: true; fromTrash?: true }): string {
     const id = randomId()
-    ;(state.magicsInUse ??= []).push({ id, pid, cardId, ...(opts?.isChange === true ? { isChange: true as const } : {}) })
+    ;(state.magicsInUse ??= []).push({
+        id,
+        pid,
+        cardId,
+        ...(opts?.isChange === true ? { isChange: true as const } : {}),
+        ...(opts?.fromTrash === true ? { fromTrash: true as const } : {}),
+    })
     claimCostForMagic(state)
     return id
 }
 
 // 解決が選択待ちで止まっていれば、トラッシュへ置くのを再開スタックに積む（使用は解決の外側の層なので、
 // 残りのエントリ・派生効果のフレームより後に解決される。RESUME_STACK §3）
-export function finishMagicUseOrDefer(state: GameState, magicUseId?: string): void {
+export function finishMagicUseOrDefer(state: GameState, magicUseId?: string, opts?: { negated?: true }): void {
+    // 無効にされた【チェンジ】は「効果発揮後」にならず anyChangeResolved を起こさない（F0911-4・CB09-014）
+    if (opts?.negated === true && magicUseId !== undefined) {
+        const entry = state.magicsInUse?.find((e) => e.id === magicUseId)
+        if (entry) delete entry.isChange
+    }
     if (!state.pendingChoice) settleMagicCost(state)
     if (state.pendingChoice) {
         pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, action: { type: "finishMagicUse", ...(magicUseId !== undefined ? { magicUseId } : {}) } }])

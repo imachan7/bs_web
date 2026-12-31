@@ -133,6 +133,7 @@ export interface CardInstance {
     timedEffectsDisabled?: true // TimedContent effectsDisabled の写し（applyTimedCopies だけが作り直す）
     timedEffectsDisabledExceptContinuous?: true // TimedContent effectsDisabled（exceptContinuous）の写し。誘発・起動・Uトリガーだけを止める（BS28-082。applyTimedCopies だけが作り直す）
     timedVanillaAs?: true // TimedContent vanillaAs の写し（applyTimedCopies だけが作り直す）
+    timedCountsAsKourin?: true // TimedContent countsAsKourin の写し（applyTimedCopies だけが作り直す。instIsKourin が読む）
     timedCostSetTo?: number // このターンの間の「コストNとして扱う」（timedEffects の cost.setTo の写し。costAsContinuous より優先。instBaseCost が読む）
     timedCostDelta?: number // このターンの間のコストの増減（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）。shared/rules.ts の instCostDelta が読む
     // **tempAlsoCosts とは別物**：あちらは「そのコストとしても扱う」（元のコストも残る）、こちらは増減（元のコストは残らない）
@@ -144,7 +145,8 @@ export interface CardInstance {
     levelCostBonusContinuous?: number // 継続的な「Lvコストを+Nする」。各レベルに必要なコア数がこの数だけ増える（維持コア＝Lv1のコストも上がるので、下回った個体は消滅する）。EffectModules.refreshLevelAsOverridesが毎回再計算し、shared/rules.instLevels が反映する（BS09-017蛇凰神バァラルLv2-3。2026-08-14 ユーザー確認）
     levelCostOpponentMinBonusContinuous?: number // 上の最低Lv維持コアに相手側の levelCostMod／levelCostUp が足した合計（維持コア割れ消滅が相手の効果によるものか判定する。Q6610・Q6611。refreshLevelAsOverrides が毎回再計算する）
     levelCostLv1LockContinuous?: number // 継続的な「Lv1コストを◯にする。この効果以外でLv1コストは変更されない」（F7。BSC17-X02-3）。最低Lvのコストをこの値に固定し、levelCostBonusContinuous では変えない。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
-    levelCostSetContinuous?: { level: number; value: number } // 継続的な「Lv◯コストを◯にする」（P16-06-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
+    levelCostAddsContinuous?: { order: number; amount: number; byOpponent?: true }[] // 最低Lvコストへの増減を、働き始めた順番つきで（shared/rules/levelCostOrder.ts）
+    levelCostSetContinuous?: { level: number; value: number; order?: number; domainName?: string } // domainName＝固定した【神域】の発生源のカード名 // 継続的な「Lv◯コストを◯にする」（P16-06-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelCostBonusByLevelContinuous?: Record<number, number> // 特定Lvだけの継続的なLvコスト増減の合計（F21。BS40-068-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelCostMinByLevelContinuous?: Record<number, number> // 特定LvだけのLvコスト下限（F21。BS40-068-2「ただし、Lvコストは0にならない」＝下限1。Q22795）。複数重なったときは大きい方を採る
     levelAsContinuous?: number // 継続的な「Lv◯として扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（ナイフ投げのジャグリーン／トパーズの流星）
@@ -234,6 +236,7 @@ export interface CardInstance {
     asSpiritContinuousSource?: true // kind:"nexusAsSpiritDuringAttackStep" で変換された個体。発生源がLv低下や離脱で効果を失った瞬間にネクサスへ戻す（Q28703）
     asSpiritCantCombine?: true // 上の変換で合体不可（Q5974：青の起源龍パンゲア）。activeConstraints が cantCombine を返す
     inTegamoto?: true // 手元にある間だけ働く継続効果の仮想発生源（effectSources が player.tegamoto から生成。entryActive が whileInTegamoto と突合）
+    inTrash?: true // トラッシュにある間だけ働く継続効果の仮想発生源（effectSourcesWithTrash が player.trash から生成。entryActive が whileInTrash と突合）
     // （kind:"nexusAsSpiritDuringAttackStep"。BS13-048古代戦艦アルゴ・ゴレムLv2）。中身はasSpiritThisTurnと同型の
     // 上書きをそのまま流用する（instBaseCost/instFamilies/instLevels/instEffectsSuppressed/instIsVanillaは
     // asSpiritThisTurnの有無だけを見るのでそのまま効く）。戻すタイミングだけがこのフラグの有無で分岐する:
@@ -273,6 +276,14 @@ export interface CardInstance {
     // 戦う処理（shared/rules/tenshin.ts）だけから読む。ターンの終わり・バトルの終わり（until:"battle"）・離脱で消す
 }
 
+export type BounceRedirectThen = {
+    pid: PlayerId
+    sourceInstanceId: string
+    sourceCardId: string
+    effectId: string
+    action: EffectAction
+}
+
 // kind は「何を待っているか」。destroy・vanish（維持コア割れ）はトラッシュ、return は to の場所へ移る。
 // byOpponent：vanish は相手の効果で消滅した（byOpponentVanishOnly が読む）、return は相手の効果で戻される
 export type WaitingState =
@@ -280,11 +291,11 @@ export type WaitingState =
     // context：その破壊の発生源など（「フィールドに残る」の判定と、破壊時効果の条件が読む）。
     // skipRevive：「フィールドに残る」を見ない（復活を断った後の破壊）。
     // burstInfo：破壊後バースト用に、破壊直前（まだ場にいてコアも乗っている時点）で確定させた値。トラッシュ行きの確定で読む
-    | { kind: "destroy"; event: string; context?: DestroyContext; skipRevive?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; nexus?: DerivedNexusDestroy; soulCoreAtLeave?: true; burstTrackId?: string; byOpponentBurst?: true; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true; leaveCause?: LeaveCause; redirectToHand?: { sourceCardId: string }; redirectToDeckBottom?: true } // soulCoreAtLeave＝待機に入る時点で[ソウルコア]が置かれていた（BS31-021-1。列の action に写して if の selfHasSoulCore だけが読む。instanceHasSoulCore は変えない。#1138）。firedOpponentLeaveTrigger＝待機中に相手起因の破壊時効果を発揮した（SD34-011 Lv2）。kourinLeaveDone＝離れる直前の煌臨元召喚（KOURIN.md §5）を済ませた印。redirectToHand＝待機中の行き先を手札へ変える（F3435-24・BSC35-XXA01）。redirectToDeckBottom＝破壊した側の継続効果でトラッシュのかわりにデッキの下へ戻す（F5054-10・SD52-012）
-    | { kind: "vanish"; event: string; byOpponent?: true; vanishTo?: "excluded"; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; usedVia?: string; sourceInstanceId?: string; sourceCardId?: string; sourceFamilies?: string[] }; ownerAction?: true; byAwaken?: true; levelAtVanish?: number; soulCoreAtLeave?: true; burstTrackId?: string; byOpponentBurst?: true; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true; leaveCause?: LeaveCause; redirectToHand?: { sourceCardId: string } } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）。firedOpponentLeaveTrigger＝待機中に相手起因の消滅時効果を発揮した（SD34-011 Lv2）
+    | { kind: "destroy"; event: string; byOpponentSpirit?: { families: string[] }; context?: DestroyContext; skipRevive?: true; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; nexus?: DerivedNexusDestroy; soulCoreAtLeave?: true; burstTrackId?: string; byOpponentBurst?: true; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true; leaveCause?: LeaveCause; redirectToHand?: { sourceCardId: string }; redirectToDeckBottom?: true; burstEffectDeniedFor?: PlayerId | "both" } // soulCoreAtLeave＝待機に入る時点で[ソウルコア]が置かれていた（BS31-021-1。列の action に写して if の selfHasSoulCore だけが読む。instanceHasSoulCore は変えない。#1138）。firedOpponentLeaveTrigger＝待機中に相手起因の破壊時効果を発揮した（SD34-011 Lv2）。kourinLeaveDone＝離れる直前の煌臨元召喚（KOURIN.md §5）を済ませた印。redirectToHand＝待機中の行き先を手札へ変える（F3435-24・BSC35-XXA01）。redirectToDeckBottom＝破壊した側の継続効果でトラッシュのかわりにデッキの下へ戻す（F5054-10・SD52-012）。burstEffectDeniedFor＝denyBurstEffect で待機に入った印（CB12-018）
+    | { kind: "vanish"; event: string; byOpponentSpirit?: { families: string[] }; byOpponent?: true; vanishTo?: "excluded"; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; usedVia?: string; sourceInstanceId?: string; sourceCardId?: string; sourceFamilies?: string[] }; ownerAction?: true; byAwaken?: true; levelAtVanish?: number; soulCoreAtLeave?: true; burstTrackId?: string; byOpponentBurst?: true; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true; leaveCause?: LeaveCause; redirectToHand?: { sourceCardId: string }; burstEffectDeniedFor?: PlayerId | "both" } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）。firedOpponentLeaveTrigger＝待機中に相手起因の消滅時効果を発揮した（SD34-011 Lv2）。burstEffectDeniedFor＝denyBurstEffect で消滅待機に入った印（CB12-018）
     // resolving＝誘発の列を始めた（flushBounces が付ける）。列が選択待ちで止まっている間に flushBounces がもう一度呼ばれても、列を始め直さない
     // rank：効果の中で控えた「移す順番」（好きな順にデッキへ戻す）。出口で流すときに order へ戻す
-    | { kind: "return"; event: string; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; byOpponentBurst?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string; sourceCardId?: string; sourceEffectDefId?: string; braveCantRemain?: true; suppressLeaveEffects?: true; negatedDuringMark?: true; coresToTrash?: true | number; coresToTrashSoul?: boolean; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; orderAfterTriggers?: true; orderChooser?: PlayerId; skipDeckOrderPick?: true; kourinLeaveDone?: true; depleted?: true } // bounceRedirect＝手札行きがデッキの上/下/除外へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。skipDeckOrderPick＝戻す順を既にまとめて決定済みなので煌臨元込みの個別順番選択を挟まない（BS43-X04）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）。depleted＝戻す待機中に維持コア割れで消滅した印（Q1120・Q1123・CB02_PARTS 決まったこと #1）。suppressLeaveEffects＝この戻しで戻るスピリット自身の効果を発揮させない（F49-16・BS49-RV004）。negatedDuringMark＝negateOpponentEffectsDuringResolve 中に待機へ入った印（解除後の flushBounces で非任意の残る効果を再判定する。Q17164）
+    | { kind: "return"; event: string; byOpponentSpirit?: { families: string[] }; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; byOpponentBurst?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string; sourceCardId?: string; sourceEffectDefId?: string; braveCantRemain?: true; suppressLeaveEffects?: true; negatedDuringMark?: true; coresToTrash?: true | number; coresToTrashSoul?: boolean; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; redirectThen?: BounceRedirectThen; orderAfterTriggers?: true; orderChooser?: PlayerId; skipDeckOrderPick?: true; kourinLeaveDone?: true; depleted?: true } // bounceRedirect＝手札行きがデッキの上/下/除外へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。redirectThen＝reviveOnReturnRedirect が行き先を変えた後に実行する付随効果（F51-24・BS51-063-1）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。skipDeckOrderPick＝戻す順を既にまとめて決定済みなので煌臨元込みの個別順番選択を挟まない（BS43-X04）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）。depleted＝戻す待機中に維持コア割れで消滅した印（Q1120・Q1123・CB02_PARTS 決まったこと #1）。suppressLeaveEffects＝この戻しで戻るスピリット自身の効果を発揮させない（F49-16・BS49-RV004）。negatedDuringMark＝negateOpponentEffectsDuringResolve 中に待機へ入った印（解除後の flushBounces で非任意の残る効果を再判定する。Q17164）
 
 // 効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
 export type DerivedDestroy = {

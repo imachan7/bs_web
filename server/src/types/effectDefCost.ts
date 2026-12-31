@@ -1,5 +1,5 @@
 // 効果の定義のうち、コスト・軽減・支払い方を変えるもの
-import type { AuraCondition, AuraCounter, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined, BraveHostKind } from "../type"
 import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
@@ -17,7 +17,7 @@ export type EffectDefCost =
           changePick?: CardPick // on に "change" を含み、召喚時と【チェンジ】使用時で対象条件が異なるときに指定する（FCB08-3・CB08-017-e2）
           condition?: { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ有効（entryActive が判定）
           fromHandOnly?: true // 手札から召喚するときだけ追加する（BS31-062-1）
-          ownMainStepOnly?: true
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定のステップ・ターンでのみ有効（CB10-019・旧 ownMainStepOnly）
           opponentSpiritVanishedThisTurn?: true // このターンに相手のスピリットが消滅（維持コア割れ）していたときだけ有効（state.spiritVanishedThisTurn）
           toOwnSpiritsCost?: number // 追加先を「コストNの自分のスピリットすべて」にする。該当する個体ごとに count 個ぶん足す（召喚中の軽減計算にだけ効く）
           toOwnSpiritsFamily?: FamilyFilter // 追加先を「この系統を持つ自分のスピリットすべて」にする（toOwnSpiritsCost の系統版。BS24-085）
@@ -44,11 +44,12 @@ export type EffectDefCost =
       ))
     | {
           id: string
-          kind: "symbolWhenSummoningSelf" // このカード自身が召喚されるとき（領域を問わない）、条件に合う自分の場のカードすべてに指定色のシンボルを追加する（BS45-X02 魔界七将デストロードRV）
+          kind: "symbolWhenSummoningSelf" // このカード自身が召喚されるとき、条件に合う自分の場のカードすべてに指定色のシンボルを追加する（BS45-X02・BS50-036）
           levels: null
+          fromHandOnly?: true // 手札から召喚するときだけ有効（BS50-036）
           color: Color
           count: number
-          target: { cardType: "spirit"; nameContains: string }
+          target: { cardType: "spirit"; nameContains: string } | { cardType: "spirit"; family: FamilyFilter }
       }
     | {
           id: string
@@ -124,15 +125,18 @@ export type EffectDefCost =
           id: string
           kind: "summonPrelude" // 召喚コスト支払いの前に既存 EffectAction を1つ解決し、その結果で召喚するカードのコストを下げる（N3：BS39-023-1・BS39-040-1）
           action: EffectAction
+          onFreeSummon: "ask" | "skip" // 効果による無償召喚（summonFreeFromHandIndex）で使うか（必須）
           reduceBy:
               | { kind: "perCount"; amount: number } // 解決で実際に動いた/破壊した対象1つにつき -amount（BS39-040-1）
               | { kind: "targetCost"; perCost: number; source: "exhausted" | "destroyed" } // 解決で実際に疲労させた／破壊した対象のコスト1につき -perCost（BS39-023-1・CB01-052-1）
               | { kind: "fixed"; amount: number } // 解決が成立したとき固定で -amount（BS43-RV004-1）
+              | { kind: "setCost"; cost: number } // 解決が成立したとき召喚コストを cost にする（軽減前・costMod の setTo と同じ順）
       } & (
           // 手札/手元の召喚するカード自身の効果（levels は null 固定、pick・phaseTurn は持たない）
           | {
                 scope: "self"
                 levels: null
+                fromHandOnly?: true // 「手札にあるこのカードを召喚するとき」（手元・トラッシュ・デッキからの召喚では働かない）
             }
           // 場の発生源が持ち主の召喚に掛ける効果（levels と pick 必須、phaseTurn・oncePerTurn は任意）
           | {
@@ -201,6 +205,7 @@ export type EffectDefCost =
           levels: null
           count: number
           cardType?: CardType
+          dest?: "exclude" // 「ゲームから除外しなければ」。破棄ではないので、手札が破棄されたときの誘発は起きない
       }
     | {
           id: string
@@ -245,6 +250,7 @@ export type EffectDefCost =
           asSurcharge?: true // 余分のコストとして扱う：軽減の後に足し、「コストを支払わずに」の召喚でも払う（COST_MODEL §11。summonSurcharge が読む）
           alsoAccel?: true // cardType:"magic" と併用。【アクセル】の使用時にも同じ加算を掛ける（asSurcharge:true は余分コスト F48-14・BS48-094、通常加算は手札耐性を尊重 F5054-17・SD53-010/015・Q21672・Q26649）
           effectSummonOnly?: true // 効果による召喚だけ（通常召喚には掛からない）
+          hasTrigger?: "onSummon" // 対象カードが『このスピリット/アルティメットの召喚時』の誘発効果を持つものだけ（BS51-073-2。Q8115。判定は cardPick の hasTriggeredEffect）
           fromHandOnly?: true // 「手札にある」カードだけ（トラッシュ・デッキから使うカードには効かない。BS31-059-2）
           zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 加算が効くゾーン。未指定は全ゾーン（従来どおり。BSC23-049-1）
           costIn?: number[] // 対象カードの印刷のコストがこの一覧のどれか
@@ -260,6 +266,7 @@ export type EffectDefCost =
               | { opponentFieldColorsAtLeast: number } // 相手フィールドの色の種類数がこれ以上
               | { soulCoreIn: SoulCoreZoneCond } // [ソウルコア]が指定の場所にある間だけ（#1553）
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（F25・BS35-083-2）
+              | { grandwalkers: GrandwalkerPick } // 創界神の条件。発生源が合体中のブレイヴなら合体先の創界神を self と見る（BS50-079）
               | { ownAttackerMatches: TargetFilter } // 絞り込みに合う自分のスピリット/アルティメットがアタックしている間だけ（F48-14・BS48-094）
       }
     | {
@@ -300,6 +307,8 @@ export type EffectDefCost =
           cardTypeFilter?: CardType // 対象カードの種別
           fromHandOnly?: true // 手札にあるカードだけ
           zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 置き換えが効くゾーン
+          nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ（G34-11）
+          lentOnly?: true // 仮想発生源（lendSelfThisTurn で貸したもの）からのみ有効（G34-11）
       }
     | {
           id: string
@@ -373,6 +382,10 @@ export type EffectDefCost =
           includeTenshin?: true // 【転神】で指定されたコアの数にも効かせる（省略時は【神技】のみ。WSB-13・BS49-086）
           delta: number // 増減値（例: -1, +3。必須）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // ステップ限定（省略時は限定なし）
+          whileCombined?: true // ブレイヴの【合体中】（hostKinds・ability と一緒に書く）
+          hostKinds?: readonly BraveHostKind[]
+          hostOnly?: true // 発生源のブレイヴの合体先の創界神ネクサスだけ（side:"own" のみ）
+          min?: number // この効果で下げられる下限（side:"own" のみ。もとから下回る数は上げない）
       }
     | {
           id: string
@@ -422,6 +435,7 @@ export type EffectDefCost =
           colors?: Color[] // scope:"self" のとき複数色を1エントリで書く
           scope?: "self" // 手札のこのカード自身の軽減シンボルに効く（場に無くても発揮。selfOnly の reductionGrant と同じ扱い）
           accelAlso?: true // scope:"self" 限定。「このカード/【アクセル】の軽減シンボルは〜としても扱う」（BS48-XX01。handAbilityEffectiveCost が読む）
+          on?: ("summon" | "change")[] // scope:"self" 限定。どのコストの軽減に効くか（省略時は召喚のみ。F0911-26・CB09-XX01-1 は ["change"]）
           cardColor?: Color
           cardTypes?: CardType[]
           familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。BS39-061-2）
@@ -453,7 +467,7 @@ export type EffectDefCost =
           levels: null
           // setCost＝総コストを setTo にする（そこから軽減できる）。oncePerTurnName＝同じカード名でターンに1回（この注記で setTo になった状態で召喚したら1回。2026-10-10 ユーザー確認）
           // soulCoreToTrash＝フィールド／リザーブの[ソウルコア]をトラッシュに置くことでコストを支払わずに召喚できる（F47-12。BS47-050。Q7608：通常召喚）
-          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "perAllFieldCards" | "setCost" | "millDeckUpTo" | "soulCoreToTrash"
+          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "perAllFieldCards" | "perOwnTrashCards" | "setCost" | "millDeckUpTo" | "soulCoreToTrash"
           side?: "own" | "both" // perAllFieldCards 用："both"＝お互いのフィールドにあるカードすべて（FCB08-24・CB08-XX01-1）
           from?: "hand" | "tegamoto" // 指定時はその領域から召喚するときだけ有効（BS37-023：手元／BS47-060：手札）
           effectSummonOnly?: true // 効果で召喚するときだけ有効（BS47-060「手札にあるこのカードを効果で召喚するとき、コスト2にする」。通常召喚・対象選択のコスト判定には効かない Q7620）
@@ -468,6 +482,7 @@ export type EffectDefCost =
           setTo?: number
           oncePerTurnName?: true
           family?: FamilyFilter
+          familyAll?: string[] // perOwnTrashCards 用：書いた系統をすべて持つカードのみ
           per?: number
           maxCount?: number
           maxTotal?: number
@@ -572,12 +587,23 @@ export type EffectDefCost =
           keyword: "accel" | "change" // どのキーワードに効くか（必須）
           levels: number[] | null
           mode: "delta"
+          scope?: never
           delta: number
           cardColor?: Color // 指定時はこの色を持つカードにのみ適用
           familyFilter?: FamilyFilter // 指定時はこの系統を持つカードにのみ適用
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
           heading?: "attack" // 『このスピリットのアタック時』：発生源（合体中はホスト）がアタックしている間だけ有効
+      }
+    | {
+          id: string
+          kind: "accelCostMod" // 手札のこのカード自身の【アクセル】/【チェンジ】の総コストを自分の手元の枚数に応じて増減する（F0911-17・CB09-061）
+          keyword: "accel" | "change"
+          levels: null
+          mode: "delta"
+          scope: "self"
+          perOwnTegamoto: { each: number; max: number }
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string
@@ -588,6 +614,10 @@ export type EffectDefCost =
           scope?: never
           cost: number
           reduction: Color[]
+          nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ（G34-11）
+          cardTypeFilter?: CardType // 対象カードの種別（G34-11）
+          zones?: ("hand" | "tegamoto")[] // 置き換えが効くゾーン。未指定は手札だけ（G34-11）
+          lentOnly?: true // 仮想発生源（lendSelfThisTurn で貸したもの）からのみ有効（G34-11）
           cardColor?: Color // 指定時はこの色を持つカードにのみ適用
           familyFilter?: FamilyFilter // 指定時はこの系統を持つカードにのみ適用
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
@@ -641,10 +671,32 @@ export type EffectDefCost =
       }
     | {
           id: string
-          kind: "flashSummonFromTrash" // トラッシュにあるこのカード自身を、phaseTurn のフラッシュタイミングで召喚コストを通常どおり支払って召喚できる（N1。BSC20-006-1）。道そのものは GameAction "summonFromTrash"（logic/trashSummon.ts）を共用する
+          kind: "flashSummonFromTrash" // トラッシュにあるこのカード自身を、phaseTurn のフラッシュタイミングで召喚コストを支払って召喚できる（N1。BSC20-006-1）。道そのものは GameAction "summonFromTrash"（logic/trashSummon.ts）を共用する
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
-          payRequirement: "soulCore" | "reserveOnly" // soulCore＝召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）。reserveOnly＝支払いと上に置くコアはリザーブからだけ（CB04-034-1）
+          ownBattler?: ResolvedTargetFilter // 指定時は、自分のバトルしているスピリット（アタック/ブロック両方）がこの絞り込みに合う間だけ有効（F1012-20）
+          payRequirement: "soulCore" // 召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）
+      }
+    | {
+          id: string
+          kind: "flashSummonFromTrash" // 支払いと上に置くコアはリザーブからだけ（CB04-034-1）
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          ownBattler?: ResolvedTargetFilter
+          payRequirement: "reserveOnly"
+      }
+    | {
+          id: string
+          kind: "flashSummonFromTrash" // 通常の召喚コスト支払い（[ソウルコア]必須でもリザーブのみでもない。Q21061・F1012-20・CB10-067-1）
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          ownBattler?: ResolvedTargetFilter
+          payRequirement: "normal"
+      }
+    | {
+          id: string
+          kind: "deployFromTrash" // F1012-22（CB10-071-1）：トラッシュにあるこのネクサスカード自身を、自分のメインステップに通常コスト（軽減あり）で配置できる（GameAction "setNexus" from:"trash"）
+          levels: null
       }
     | {
           id: string
@@ -672,6 +724,10 @@ export type EffectDefCost =
           kind: "suppressOpponentSpiritsDuringSummon" // 場の発生源による召喚時相手スピリット効果封じ（宣言時〜召喚完了まで。召喚完了後の召喚時効果封じ等は止めない：CB05-056-e2 Q23758〜Q23760・BSC33-CP02-e3 Q23684〜Q23687）
           levels: number[]
           turn?: "own" | "opponent" | "both"
-          scope: { byKeywords: Keyword[] } | { byOwnSpiritFamilyFree: string }
+          phase?: Phase // 指定時はこのステップ中だけ（B35-6・BSC35-036『自分のアタックステップ』は phase:"attack"＋turn:"own"）
+          // byOwnSpiritFamilyEffectSummon＝系統を持つ自分のスピリットが効果でスピリットカードを召喚するとき全般
+          // （コストを支払う効果召喚を含む。B35-6・BSC35-036 Q23689〜Q23691。《煌臨》は召喚ではないので含めず、
+          // 通常の召喚にも働かない。すでに発揮している効果は止めず、召喚完了後は相手効果が働く）
+          scope: { byKeywords: Keyword[] } | { byOwnSpiritFamilyFree: string } | { byOwnSpiritFamilyEffectSummon: string }
           banOpponentHandUntilEffectEnd?: true // Q23760：その効果発揮後まで、相手は手札のカードを使用できない（CB05-056-e2）
       }

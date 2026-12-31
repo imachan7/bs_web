@@ -6,6 +6,7 @@ import { card } from "../cardDb"
 import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, hostsOf, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
+import { ultimateAttackAsSpiritAllowed } from "./braveIgnore"
 import type { AuraCondition } from "../../server/src/types/auraCondition"
 import type { SoulCoreZoneCond } from "../../server/src/types/soulCoreCond"
 import { checkAuraCondition } from "./bp"
@@ -138,6 +139,7 @@ export function entryActive(
     effect: {
         levels: number[] | null
         whileInTegamoto?: true
+        whileInTrash?: true
         whileCombined?: WhileCombined
         hostKinds?: readonly BraveHostKind[]
         whileKourin?: true
@@ -156,6 +158,7 @@ export function entryActive(
     host?: CardInstance,
 ): boolean {
     if (Boolean(effect.whileInTegamoto) !== (source.inTegamoto === true)) return false
+    if (Boolean(effect.whileInTrash) !== (source.inTrash === true)) return false
     if (!effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(source, effect)) return false
     if (!combinedGateOk(board, pid, source, effect, host)) return false
@@ -193,11 +196,40 @@ export function continuousNegatedFor(board: Board, inst: CardInstance, sourceIns
 // 合体アルティメットとしては扱われない）。"left"/"right" は異魔神ブレイヴの左右合体時（Q566）。
 // host が渡っていればそのホストの該当枠、無ければいずれかのホストの該当枠で合体しているかで判定する。
 // 直接チェックを書く場所はここを通すこと
+export interface BraveHostEffect {
+    hostKinds?: readonly BraveHostKind[]
+    trigger?: string
+    heading?: string
+    whileSelfAttacking?: true
+    constraint?: { type: string; role?: string }
+}
+
+function isAttackEffect(effect: BraveHostEffect): boolean {
+    return (
+        effect.trigger === "onAttack" ||
+        effect.heading === "attack" ||
+        effect.whileSelfAttacking === true ||
+        (effect.constraint?.type === "battleLockWhileBattling" && effect.constraint.role === "attacker")
+    )
+}
+
+// 合体先の host が、ブレイヴの効果の hostKinds に当たるか。【転神】中の創界神ネクサスは spirit と grandwalker の
+// 両方に当たり（Q1179・Q1205・Q20677）、ultimate には当たらない（Q1189）。
+// ultimate 向けのアタック時効果は、ultimateAttackAsSpirit を持つスピリットにも当たる
+export function braveHostAccepts(board: Board, pid: PlayerId, host: CardInstance, brave: CardInstance, effect: BraveHostEffect): boolean {
+    const kinds = effect.hostKinds
+    if (kinds === undefined) return true
+    const field = board.players[pid].field
+    if (field.grandwalkers.some((g) => g.instanceId === host.instanceId)) return kinds.includes("grandwalker") || (host.tenshin !== undefined && kinds.includes("spirit"))
+    if (field.ultimates.some((u) => u.instanceId === host.instanceId)) return kinds.includes("ultimate")
+    return kinds.includes("spirit") || (kinds.includes("ultimate") && isAttackEffect(effect) && ultimateAttackAsSpiritAllowed(board, pid, host, brave.cardId))
+}
+
 export function combinedGateOk(
     board: Board,
     pid: PlayerId,
     inst: CardInstance,
-    effect: { whileCombined?: WhileCombined; hostKinds?: readonly BraveHostKind[] },
+    effect: BraveHostEffect & { whileCombined?: WhileCombined },
     host?: CardInstance,
 ): boolean {
     const wc = effect.whileCombined
@@ -208,14 +240,7 @@ export function combinedGateOk(
     if (wc === undefined) return true
     if (effect.hostKinds !== undefined && card(inst.cardId).type === "brave") {
         const p = board.players[pid]
-        // 【転神】中の創界神ネクサスは spirit と grandwalker の両方に当たる（Q1179・Q1205）。ultimate には当たらない（Q1189）
-        const hostMatches = (h: CardInstance): boolean => {
-            if (p.field.grandwalkers.some((g) => g.instanceId === h.instanceId)) {
-                return effect.hostKinds!.includes("grandwalker") || (h.tenshin !== undefined && effect.hostKinds!.includes("spirit"))
-            }
-            const k: BraveHostKind = p.field.ultimates.some((u) => u.instanceId === h.instanceId) ? "ultimate" : "spirit"
-            return effect.hostKinds!.includes(k)
-        }
+        const hostMatches = (h: CardInstance): boolean => braveHostAccepts(board, pid, h, inst, effect)
         if (host !== undefined && host.instanceId !== inst.instanceId) {
             if (!hostMatches(host)) return false
         } else {
@@ -308,7 +333,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "trashReturnOnOwnBurstActivated",
     "trashReturnOnBattleWon",
     "trashReturnOnEvent",
-    "trashSummonAtEndStep",
+    "trashSummonAtStep",
     "trashSummonOnNameSummoned",
     "handDrawStepBonus",
     "freeSummonFromHand",

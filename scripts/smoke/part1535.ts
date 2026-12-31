@@ -1,5 +1,4 @@
 // smoke パート1535（BSC20_24 u42：BSC24-048〜052、F57 burstDestroyed.nameContains・F58 TargetFilter.notMaxLevel）
-import { activateBurstCard } from "../../server/src/logic/keywords/burst"
 import {
     assert,
     createGame,
@@ -11,6 +10,7 @@ import {
     refreshLevelAsOverrides,
     runTurnStart,
 } from "./helpers"
+import { activateBurstCard } from "../../server/src/logic/keywords/burst"
 import type { GameState, PlayerId } from "./helpers"
 
 const LAVA = "BSC24-048" // 溶岩熱線（赤・マジック・コスト5）

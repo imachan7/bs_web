@@ -2,7 +2,8 @@
 // 防がれた場合は支払いを選び直して召喚を再開する
 import type { ActionHandler, ActionRegistry } from "./types"
 import { doPlayerSummonAction } from "../playerSummon"
-import type { SummonPreludeResolution } from "../summonPrelude"
+import { resolveFreeSummonPreludeStep, type SummonPreludeResolution } from "../summonPrelude"
+import { resolveAction } from "../EffectModules"
 import { summonMinCores } from "../GameState"
 import { getCard } from "../GameState"
 
@@ -48,4 +49,12 @@ const summonPreludeResumeInternalHandler: ActionHandler<"summonPreludeResumeInte
     doPlayerSummonAction(state, pid, action.summon, resolution)
 }
 
-export default { summonPreludeResumeInternal: summonPreludeResumeInternalHandler } satisfies Partial<ActionRegistry>
+const freeSummonPreludeStepInternalHandler: ActionHandler<"freeSummonPreludeStepInternal"> = (ctx, action) => {
+    const resume = resolveFreeSummonPreludeStep(ctx.state, ctx.owner, action, ctx.chosenOption, ctx.targetInstanceId)
+    if (resume !== null) resolveAction(ctx.state, ctx.owner, ctx.self, resume)
+}
+
+export default {
+    summonPreludeResumeInternal: summonPreludeResumeInternalHandler,
+    freeSummonPreludeStepInternal: freeSummonPreludeStepInternalHandler,
+} satisfies Partial<ActionRegistry>

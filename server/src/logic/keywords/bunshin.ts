@@ -13,6 +13,7 @@ import { recordTimed, requestChoice, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { moveSoulCore, normalReserveOf, soulCoreInReserve, wouldDeplete } from "../soulCore"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { leaveField, removeFromField } from "../leaveField"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { isTokenCard } from "../../../../shared/cardDb"
@@ -255,17 +256,20 @@ const flipBunshinHandler: ActionHandler<"flipBunshin"> = (ctx, action) => {
     }
     const original = picked.bunshinOf!
     const card = getCard(original)
-    leaveField(state, owner, picked)
+    let soulToReserve = false
+    leaveField(state, owner, picked, () => { soulToReserve = true })
     log(state, `${sourceName}：${player.name}は分身スピリットを表にした（${card.name}）。`)
     if (card.type !== "spirit") {
         player.trashCards.push(original)
         log(state, `${sourceName}：${card.name}はスピリットカードではないため破棄された。`)
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
         return
     }
     // 別の公開が進行中でも公開ゾーンを上書きせず末尾へ積む（revealApplyOne の fromRevealed は末尾から抜く）
     if (state.revealedCards) state.revealedCards.cardIds.push(original)
     else state.revealedCards = { pid: owner, cardIds: [original] }
     ctx.resolve({ type: "revealApplyOne", cardId: original, srcPid: owner, fromRevealed: true, dest: "summon", summonedFrom: "field" })
+    if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
 }
 
 const handlers = { bunshin: bunshinHandler, bunshinStack: bunshinStackHandler, bunshinSeparate: bunshinSeparateHandler, flipBunshin: flipBunshinHandler } satisfies Partial<ActionRegistry>

@@ -1105,6 +1105,14 @@ export function fieldCardEl(
         if (ui.braveSummonSelect !== null && ui.braveSummonSelect.candidateIds.includes(inst.instanceId)) {
             el.classList.add("targetable")
         }
+        // 【音速】（#2525）の支払い中は、候補の創界神ネクサスをスピリットのコアと同じ操作で押せる
+        if (ui.paying !== null) {
+            const split = paySourceSplitOf(ui.paying, inst.instanceId)
+            const normals = usableOn(view, ui.paying, inst)
+            syncPayDelta(el, cores, inst.cores, split, "field")
+            if (split.normal < normals) el.classList.add("targetable", "clickable")
+            return el
+        }
         const note = coreLockedNote(view, ui.paying !== null)
         if (note !== null) el.dataset.coreNote = note
         if (ui.paying === null) for (const btn of [...skillButtons(view, inst, mobile.matches), ...domainButtons(view, inst)]) offer(el, btn, (b) => cardActions(el).appendChild(b))
@@ -1278,7 +1286,7 @@ export function fieldCardEl(
             return el
         }
         if (ui.coAttack !== null || ui.blockTarget !== null) {
-            if (inst.instanceId === (ui.coAttack?.attackerInstanceId ?? ui.blockTarget?.blockerInstanceId)) el.classList.add("choice-selected")
+            if (inst.instanceId === (ui.coAttack?.attackerInstanceId ?? ui.blockTarget?.blockerInstanceId) || ui.coAttack?.coAttackerInstanceIds.includes(inst.instanceId)) el.classList.add("choice-selected")
             else if (ui.coAttack?.candidateIds.includes(inst.instanceId)) el.classList.add("targetable", "clickable")
             return el
         }

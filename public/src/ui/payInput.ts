@@ -3,7 +3,7 @@ import type { GameView, PaySource } from "../../../server/src/type"
 import { tr } from "../../../shared/i18n"
 import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
-import { payingAltPay, payingOppReserveMax, spendableNormals } from "./paying"
+import { payingAltPay, payingGrandwalkerAssigned, payingOnsokuEntry, payingOppReserveMax, spendableNormals } from "./paying"
 import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummon, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores } from "../../../shared/rules"
 import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
@@ -80,7 +80,7 @@ export function submitPaying(): void {
             placeSoulCoreFromReserve: pay.placeSoulCore === true, // 「置かない」も明示する（省略は自動配置になる。#1721）
         }
         if (pay.forBlock !== undefined) send({ type: "block", instanceId: pay.forBlock.instanceId, ...(pay.forBlock.targetAttackerInstanceId !== undefined ? { targetAttackerInstanceId: pay.forBlock.targetAttackerInstanceId } : {}), ...payment })
-        else if (pay.forAttack !== undefined) send({ type: "attack", instanceId: pay.forAttack.instanceId, ...(pay.forAttack.coAttackerInstanceId !== undefined ? { coAttackerInstanceId: pay.forAttack.coAttackerInstanceId } : {}), ...(pay.forAttack.targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId: pay.forAttack.targetSpiritInstanceId } : {}), ...payment })
+        else if (pay.forAttack !== undefined) send({ type: "attack", instanceId: pay.forAttack.instanceId, ...(pay.forAttack.coAttackerInstanceIds !== undefined && pay.forAttack.coAttackerInstanceIds.length > 0 ? { coAttackerInstanceIds: pay.forAttack.coAttackerInstanceIds } : {}), ...(pay.forAttack.targetSpiritInstanceId !== undefined ? { targetSpiritInstanceId: pay.forAttack.targetSpiritInstanceId } : {}), ...payment })
         else send({ type: "resolveChoice", option: pay.forMeisai!.option, ...payment })
         ui.paying = null
         return
@@ -124,6 +124,36 @@ export function submitPaying(): void {
             ui.paying = null
             return
         }
+        if (pay.asMagic === true) {
+            send({
+                type: "castMagic",
+                handIndex: pay.handIndex,
+                fromTrash: true,
+                timing: "flash",
+                ...(paySources.length > 0 ? { paySources } : {}),
+                ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+                ...(pay.exReductionTrashIndices && pay.exReductionTrashIndices.length > 0 ? { exReductionTrashIndices: pay.exReductionTrashIndices } : {}),
+            })
+            ui.paying = null
+            return
+        }
+        const trashCardId = view.players[view.you].trashCards[pay.handIndex]
+        if (trashCardId !== undefined && master(trashCardId).type === "nexus") {
+            send({
+                type: "setNexus",
+                from: "trash",
+                trashIndex: pay.handIndex,
+                ...(paySources.length > 0 ? { paySources } : {}),
+                ...(pay.level !== undefined ? { level: pay.level } : {}),
+                ...(pay.cores !== undefined ? { cores: pay.cores } : {}),
+                ...(pay.millPay > 0 ? { millPay: pay.millPay } : {}),
+                ...(pay.reserveOneCorePay === true ? { reserveOneCorePay: true } : {}),
+                ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+                ...(pay.placeSoulCore !== undefined ? { placeSoulCoreFromReserve: pay.placeSoulCore } : {}),
+            })
+            ui.paying = null
+            return
+        }
         send({
             type: "summonFromTrash",
             trashIndex: pay.handIndex,
@@ -146,7 +176,15 @@ export function submitPaying(): void {
         return
     }
     const card = master(cardId)
-    const paySources: PaySource[] = buildPaySources(view, pay.assigned, pay.soulPayInstanceId, pay.soulPayMode)
+    // 【音速】（#2525）：①で創界神ネクサスに割り当てた分は paySources でなく grandwalkerPay で送る
+    const grandwalkerPay = payingGrandwalkerAssigned(view, pay)
+    const assignedForSources = { ...pay.assigned }
+    for (const entry of grandwalkerPay) {
+        const left = (assignedForSources[entry.instanceId] ?? 0) - entry.count
+        if (left > 0) assignedForSources[entry.instanceId] = left
+        else delete assignedForSources[entry.instanceId]
+    }
+    const paySources: PaySource[] = buildPaySources(view, assignedForSources, pay.soulPayInstanceId, pay.soulPayMode)
     if (pay.forHandBurst === true) {
         send({
             type: "useHandBurstEffect",
@@ -202,12 +240,13 @@ export function submitPaying(): void {
         // 相手リザーブ払い（BS36-016-2）：使える場面では0も明示する（省略だとサーバーが不足分を自動充当する）
         payingOppReserveMax(view, pay) > 0 || (pay.oppReserveCores ?? 0) > 0 ? (pay.oppReserveCores ?? 0) : undefined,
         pay.mode,
-        pay.preludeTargets?.filter((t) => t.instanceIds.length > 0),
+        pay.preludeTargets?.filter((t) => t.instanceIds.length > 0 || (t.coreAllocations?.length ?? 0) > 0),
         pay.extraDiscardHandIndices && pay.extraDiscardHandIndices.length > 0 ? pay.extraDiscardHandIndices : undefined,
         pay.reserveOneCorePay === true ? true : undefined,
         pay.payAllCost,
         pay.extraExcludeTrashIndices && pay.extraExcludeTrashIndices.length > 0 ? pay.extraExcludeTrashIndices : undefined,
         pay.fromTegamotoFaceDown,
+        grandwalkerPay.length > 0 ? grandwalkerPay : undefined,
     )
     ui.paying = null
 }
@@ -356,6 +395,8 @@ export function assignPayCore(instanceId: string): void {
             : placedCoresForSummon(card, pay.level, { placeSoulCoreFromReserve: pay.placeSoulCore === true, cores: pay.cores, levelCostBonus: summonLevelCostBonus(view, view.you, card), lv1Lock: summonLv1Lock(view, view.you, card) })
     const assignedTotal = Object.values(pay.assigned).reduce((a, b) => a + b, 0)
     const already = pay.assigned[instanceId] ?? 0
+    // 【音速】（#2525）：段の無い支払いでもフィールドのコアは置くコア＋余分コストまで
+    if (payingOnsokuEntry(view, pay) !== undefined && assignedTotal >= maintain + summonSurcharge(view, view.you, card, false, [], undefined)) return
     // 代替コスト（手札破棄／デッキ破棄）で肩代わりしたぶん、コアで払う額が減る
     const alt = payingAltPay(view, pay)
     const need = cost + maintain - Math.min(alt.used, cost)

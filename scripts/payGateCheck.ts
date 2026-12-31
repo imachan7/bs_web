@@ -14,6 +14,7 @@ const GATE_TYPES = new Set([
     "skipDrawStep",
     "magicNegate",
     "castKourinOriginMagic", // kourinOriginMagic.ts が破棄する煌臨元マジックの選択（「発揮しない」含む）を対話では必ず出す（BS43-057-3）
+    "reduceCoresToTotal", // reduceCoresToTotal.ts が代価の事前判定＋対象変更確認→代価支払いを通す（CB10-XX01・Q13967）
 ])
 // EffectDef の kind
 const GATE_KINDS = new Set([
@@ -23,6 +24,8 @@ const GATE_KINDS = new Set([
     "summonEffectTakeover", // summonEffectTakeover.ts が召喚して引き取るかを必ず聞く（P17-17）
     "targetNegateByHandDiscard",
     "targetNegateByExhaust",
+    "targetNegateByBraveSwap", // targetNegate.ts が手元と入れ替えるブレイヴ（使わない含む）を対話で必ず聞く（F1012-30・CB12-023）
+    "targetNegateByKourin", // targetNegate.ts が手札から《煌臨》するか（使わない含む）を対話で必ず聞く（F0911-18・CB09-064）
     "targetNegateByTegamotoToHand", // targetNegate.ts が手元から戻すカード（使わない含む）を対話で必ず聞く（F47-10・BS47-045）
     "exhaustPreventByPay",
     "coreFloorByPay",
@@ -124,11 +127,18 @@ function countGates(node: unknown): number {
         if (obj["kind"] === "freeSummonFromHand" && (obj["returnAttackerAsCost"] === true || obj["event"] === "opponentKourinEffectResolved" || obj["event"] === "opponentExtraTurn")) n++
         // trashReturnAtStep の then（BS39-073-1）・cost（BS44-CP03-1）は stepTriggers.ts が pay で解決する
         if (obj["kind"] === "trashReturnAtStep" && (obj["then"] !== undefined || obj["cost"] !== undefined)) n++
-        // kourinOntoGrant の onto:"fieldMagic"（requireReserveCore:true。F3435-11 BSC34-X05）は、場のマジックを《煌臨》先に選びリザーブのコア数（stepper）を選ぶ手順そのものが関門になる
+        // kourinOntoGrant の onto:"fieldMagic"（requireReserveCore:true。F3435-11 BSC34-X05）や
+        // onto:"ownAllNormalCorePay"（F0911-2 CB09-006/010）は、選択手順・専用ボタンが関門になる
         if (obj["kind"] === "kourinOntoGrant") {
             const grant = obj["grant"] as Record<string, unknown> | undefined
             if (grant?.["onto"] === "fieldMagic" && grant?.["requireReserveCore"] === true) n++
+            if (grant?.["onto"] === "ownAllNormalCorePay") n++
         }
+        // kourin の altPayLifeToVoid（F1012-16 CB10-048）は、handUsageOptions が専用の「煌臨(ライフ)」ボタン（payLifeToVoid:true）を出すため関門を通る
+        if (obj["kind"] === "kourin" && obj["altPayLifeToVoid"] !== undefined) n++
+        // burst の flashActivate（G51-4・BS51-027）は、セット中バーストの「発動する」ボタンを押した時点で
+        // コスト支払いが決まる（押さなければ払わない）ので関門を通る
+        if (obj["kind"] === "burst" && obj["flashActivate"] !== undefined) n++
     }
     if (typeof obj["keyword"] === "string" && GATE_KEYWORDS.has(obj["keyword"])) n++
     for (const k of GATE_PARAMS) if (obj[k] !== undefined) n++

@@ -10,12 +10,13 @@ import { card } from "../cardDb"
 import { unknownConditionReason } from "../unknownCondition"
 import { braveBothSlotsMet } from "./imajin"
 import { isAttacking } from "./battleSides"
-import { countSpiritsWeighted } from "./bp"
+import { checkAuraCondition, countSpiritsWeighted, ownFieldNameIncludes } from "./bp"
+import { referencedNexuses } from "./grandwalker"
 import { matchesFamilyFilter } from "./keywordState"
 import { instHasColor, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownTeamAtLeast } from "./level"
 import { keishoExcludedTeamAtLeast, selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { refreshByEffectDenial } from "./cantRefresh"
-import { matchesTarget } from "./targetFilter"
+import { cardNameIs, matchesTarget } from "./targetFilter"
 import { findCombatant } from "./tenshin"
 
 // source＝効果を持つカード、host＝レベル・バトル参加・疲労を見るカード
@@ -94,11 +95,31 @@ export function activatedConditionDenial(
         if (!board.battle || board.turnPlayer !== pid) return "自分のスピリットのアタック中しか発動できません"
         const attackers = [
             findCombatant(board.players[pid], board.battle.attackerInstanceId),
-            ...(board.battle.coAttackerInstanceId ? [findCombatant(board.players[pid], board.battle.coAttackerInstanceId)] : []),
+            ...(board.battle.coAttackerInstanceIds ?? []).map((id) => findCombatant(board.players[pid], id)),
         ].filter((s): s is CardInstance => s !== undefined)
         return attackers.some((attacker) => matchesTarget(board, pid, attacker, cond.ownAttackerMatches, host.instanceId))
             ? null
             : "条件を満たす自分のスピリットがアタックしていません"
+    }
+    if ("ownNameCountAtMost" in cond) {
+        const { name, count } = cond.ownNameCountAtMost
+        const p = board.players[pid]
+        const fieldAll = [...p.field.spirits, ...p.field.ultimates, ...referencedNexuses(p), ...p.field.combinedBraves]
+        const matched = fieldAll.filter((inst) => cardNameIs(inst, name)).length
+        return matched <= count ? null : `自分のフィールドの「${name}」が${count}体以下のときしか発動できません`
+    }
+    if ("ownGrandwalkersAtMost" in cond) {
+        const count = cond.ownGrandwalkersAtMost
+        const n = board.players[pid].field.grandwalkers.length
+        return n <= count ? null : `自分の創界神ネクサスが${count}つ以下のときしか発動できません`
+    }
+    if ("ownFieldNameIncludes" in cond) {
+        return cond.ownFieldNameIncludes.every((name) => ownFieldNameIncludes(board, pid, { nameContains: name, kinds: ["spirit"] }))
+            ? null
+            : "条件となるカード名を含む自分のスピリットがそろっていません"
+    }
+    if ("count" in cond) {
+        return checkAuraCondition(board, pid, cond, source) ? null : "この効果は発動の条件を満たしていません"
     }
     const _exhaustive: never = cond
     return unknownConditionReason("activated", _exhaustive)

@@ -1,4 +1,4 @@
-// 発生源の継続効果によるオープン追加回収（kind:"openedExtraToHand"。F5054-8。SD52-004・SD54-002・SD54-013・BS49-042）
+// 発生源の継続効果によるオープン追加回収（kind:"openedExtraToHand"。F5054-8。SD52-004・SD54-002・SD54-013・BS49-042・BS51-033）
 // 有効判定はオープンした時点（revealOpen）で行い、結果を state.revealedCards.extraToHand に載せて運ぶ。
 // 元の効果の手札回収が終わった後、残りをデッキやトラッシュへ動かす直前（revealRest／flushRevealedCardsIfIdle）で解決する。
 import { noteCoverage } from "../../../../shared/coverage"
@@ -28,7 +28,7 @@ export function collectOpenedExtraToHand(
     const extraTypes =
         srcExtraTypes ??
         (state.currentEffectSource?.type === srcType ? state.currentEffectSource?.extraSourceTypes : undefined)
-    if (!effectSourceTypeMatches(["spirit"], srcType, extraTypes)) return []
+    const fromSpirit = effectSourceTypeMatches(["spirit"], srcType, extraTypes)
 
     const slots: RevealedExtraToHandSlot[] = []
     for (const src of effectSources(state, owner)) {
@@ -36,8 +36,11 @@ export function collectOpenedExtraToHand(
         const level = currentLevel(src).level
         for (const eff of srcCard.effects) {
             if (eff.kind !== "openedExtraToHand") continue
+            // opener:"ownEffect"（自分の効果すべて）はスピリットの効果に限らない。ほかの opener は従来どおりスピリットの効果だけ
+            if (eff.opener !== "ownEffect" && !fromSpirit) continue
             if (!entryActive(state, owner, src, eff, level)) continue
             if (eff.opener === "self" && (self === null || src.instanceId !== self.instanceId)) continue
+            if (eff.openerColor !== undefined && ctx.srcColors?.includes(eff.openerColor) !== true) continue
             if (eff.condition !== undefined && !checkAuraCondition(state, owner, eff.condition, src)) continue
             slots.push({
                 ownerPid: owner,
@@ -65,7 +68,7 @@ function takeOneToHand(state: GameState, zone: NonNullable<GameState["revealedCa
     zone.taken.push({ cardId, to: "hand" })
     state.players[slot.ownerPid].hand.push(cardId)
     recordSlotCoverage(slot)
-    recordRevealedAddedToHand(state, true)
+    recordRevealedAddedToHand(state, "other") // 場の継続効果の追加回収（B35-1）
     recordEffectHandGain(state, slot.ownerPid, 1)
     notifyHandGained(state, slot.ownerPid, 1)
     log(state, `${slot.sourceName}：${state.players[slot.ownerPid].name}は${getCard(cardId).name}を手札に加えた。`)
@@ -82,6 +85,46 @@ function matchingIndices(state: GameState, zone: NonNullable<GameState["revealed
         }
     }
     return out
+}
+
+// 選択待ちにする。afterAction（残りの処理）は最初の一度だけ積む。再開（openedExtraToHandPick）の runOpenedExtraToHand には渡さないので、2枚目以降で二重に積まれない
+function suspendPick(
+    state: GameState,
+    queue: RevealedExtraToHandSlot[],
+    slot: RevealedExtraToHandSlot,
+    cands: number[],
+    prompt: string,
+    opts: { optional: boolean; requeue: boolean; resolveOnSkip?: true },
+    afterAction?: EffectAction,
+    afterCtx?: ActionCtx,
+): void {
+    if (afterAction !== undefined && afterCtx !== undefined) {
+        pushSameEffectContinuation(state, [
+            {
+                kind: "action",
+                selfInstanceId: afterCtx.self ? afterCtx.self.instanceId : null,
+                actorPid: afterCtx.owner,
+                action: afterAction,
+                ...(afterCtx.srcColors !== undefined ? { sourceColors: afterCtx.srcColors } : {}),
+                ...(afterCtx.srcType !== undefined ? { sourceType: afterCtx.srcType } : {}),
+            },
+        ])
+    }
+    // 同じ控えをもう一度（count:"all"＋上限・count:"any"）。先頭に戻して、再開のときに続きから処理する
+    if (opts.requeue) queue.unshift(slot)
+    suspend(state, {
+        pid: slot.ownerPid,
+        kind: "card",
+        prompt,
+        candidates: [],
+        cardZone: "reveal",
+        cardIndices: cands,
+        optional: opts.optional,
+        // 「選ばない」もこの処理に渡す（count:"any" の終わり。渡さないと控えが残ったまま続きへ進む）
+        ...(opts.resolveOnSkip === true ? { resolveOnSkip: true as const } : {}),
+        action: { type: "openedExtraToHandPick", slot },
+        selfInstanceId: null,
+    })
 }
 
 // 残ったカードを動かす直前に、revealedCards.extraToHand を順に処理する。
@@ -110,34 +153,17 @@ export function runOpenedExtraToHand(
         const cands = matchingIndices(state, zone, slot)
         if (cands.length === 0) continue
 
-        if (slot.count === "all") {
+        // count:"any"（好きなだけ）：対話では候補が1枚でも1枚ずつ聞く。やめた（選ばない）ら、この控えは終わり
+        if (slot.count === "any" && state.interactiveTargets) {
+            suspendPick(state, zone.extraToHand, slot, cands, `${slot.sourceName}：手札に加えるカードを選んでください（好きなだけ。選ばなければ終わり）`, { optional: true, requeue: true, resolveOnSkip: true }, afterAction, afterCtx)
+            return true
+        }
+
+        if (slot.count === "all" || slot.count === "any") {
             const limit = capRem !== undefined ? Math.min(cands.length, capRem) : cands.length
             if (capRem !== undefined && cands.length > capRem && state.interactiveTargets) {
                 // 上限により選び分けが要るときは1枚ずつ聞く
-                if (afterAction !== undefined && afterCtx !== undefined) {
-                    pushSameEffectContinuation(state, [
-                        {
-                            kind: "action",
-                            selfInstanceId: afterCtx.self ? afterCtx.self.instanceId : null,
-                            actorPid: afterCtx.owner,
-                            action: afterAction,
-                            ...(afterCtx.srcColors !== undefined ? { sourceColors: afterCtx.srcColors } : {}),
-                            ...(afterCtx.srcType !== undefined ? { sourceType: afterCtx.srcType } : {}),
-                        },
-                    ])
-                }
-                zone.extraToHand.unshift(slot)
-                suspend(state, {
-                    pid: slot.ownerPid,
-                    kind: "card",
-                    prompt: `${slot.sourceName}：手札に加えるカードを選んでください（あと${capRem}枚）`,
-                    candidates: [],
-                    cardZone: "reveal",
-                    cardIndices: cands,
-                    optional: false,
-                    action: { type: "openedExtraToHandPick", slot },
-                    selfInstanceId: null,
-                })
+                suspendPick(state, zone.extraToHand, slot, cands, `${slot.sourceName}：手札に加えるカードを選んでください（あと${capRem}枚）`, { optional: false, requeue: true }, afterAction, afterCtx)
                 return true
             }
             const chosen = cands.slice(0, limit)
@@ -149,29 +175,7 @@ export function runOpenedExtraToHand(
 
         // count === 1：候補が2枚以上かつ対話なら持ち主が選ぶ
         if (cands.length >= 2 && state.interactiveTargets) {
-            if (afterAction !== undefined && afterCtx !== undefined) {
-                pushSameEffectContinuation(state, [
-                    {
-                        kind: "action",
-                        selfInstanceId: afterCtx.self ? afterCtx.self.instanceId : null,
-                        actorPid: afterCtx.owner,
-                        action: afterAction,
-                        ...(afterCtx.srcColors !== undefined ? { sourceColors: afterCtx.srcColors } : {}),
-                        ...(afterCtx.srcType !== undefined ? { sourceType: afterCtx.srcType } : {}),
-                    },
-                ])
-            }
-            suspend(state, {
-                pid: slot.ownerPid,
-                kind: "card",
-                prompt: `${slot.sourceName}：手札に加えるカードを選んでください`,
-                candidates: [],
-                cardZone: "reveal",
-                cardIndices: cands,
-                optional: false,
-                action: { type: "openedExtraToHandPick", slot },
-                selfInstanceId: null,
-            })
+            suspendPick(state, zone.extraToHand, slot, cands, `${slot.sourceName}：手札に加えるカードを選んでください`, { optional: false, requeue: false }, afterAction, afterCtx)
             return true
         }
         // 候補が1枚、または非対話（コスト最大・同コストは前）
@@ -190,9 +194,10 @@ export const openedExtraToHandPickHandler: ActionHandler<"openedExtraToHandPick"
     const { state, chosenCardIndex } = ctx
     const zone = state.revealedCards
     if (!zone) return
-    if (chosenCardIndex !== undefined && chosenCardIndex >= 0 && chosenCardIndex < zone.cardIds.length) {
-        takeOneToHand(state, zone, action.slot, chosenCardIndex)
-    }
-    // 同じスロットの続き（count:"all"＋上限）または次のスロットへ進む。afterAction は既に resumeStack に積んである
+    const took = chosenCardIndex !== undefined && chosenCardIndex >= 0 && chosenCardIndex < zone.cardIds.length
+    if (took) takeOneToHand(state, zone, action.slot, chosenCardIndex)
+    // count:"any" で「選ばない」＝この控えは終わり（先頭に戻してある同じ控えを捨てる）
+    else if (action.slot.count === "any") zone.extraToHand?.shift()
+    // 同じスロットの続き（count:"all"＋上限・count:"any"）または次のスロットへ進む。afterAction は既に resumeStack に積んである
     runOpenedExtraToHand(state)
 }

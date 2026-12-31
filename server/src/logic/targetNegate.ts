@@ -1,16 +1,21 @@
 // 対象になるときコストを払って効果を受けない耐性（kind:"targetNegateByHandDiscard"・kind:"targetNegateByExhaust"）の判定と確認。
 // probing（候補列挙）では払わない＝対象にはなる。実際に適用する1点だけ守る側へ確認して防ぐ。
 import { instKind } from "../../../shared/rules/level"
-import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
+import type { CardInstance, CardType, EffectAction, EffectDef, GameState, KourinMode, PlayerId } from "../type"
 import type { EffectAttempt, Resistance } from "../../../shared/rules"
-import { battlers, canDiscardHand, costExhaustLocked, effectSources, instColors, matchesFamilyFilter, matchesTarget, pierces } from "../../../shared/rules"
+import { battlers, bravesOf, canDiscardHand, cantCombineWithBrave, costExhaustLocked, effectSources, handCardBanned, hostsOf, instColors, isImajinBrave, matchesBraveCondition, matchesFamilyFilter, matchesTarget, matchingImajinSlots, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { costPayPlan } from "../../../shared/rules/coreGate"
 import { cardHasFamily } from "../../../shared/rules/keywordState"
+import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { effectSourceTypeMatches } from "../../../shared/rules/resistance"
 import { exhaustBoardResistance, exhaustDenial, type ExhaustCause } from "./exhaustGate"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
-import { currentLevel, getCard, log, noteMissedPayAsk } from "./GameState"
+import { createInstance, currentLevel, getCard, log, noteMissedPayAsk } from "./GameState"
+import { attachBrave } from "./brave"
+import { doKourinByMode } from "./keywords/kourin"
+import { payAutoPlan } from "./payCost"
 import { isOnceUsed, markOnceUsed } from "./oncePerTurn"
 import { exhaustSpirit } from "./state/exhaust"
 import { requestCardChoice, requestChoice } from "./targeting"
@@ -106,6 +111,106 @@ function exhaustNegateEntryMatches(effect: ExhaustNegateEffect, attempt: EffectA
     return effectSourceTypeMatches(effect.bySourceTypes, attempt.sourceType, attempt.extraSourceTypes)
 }
 
+// targetNegateByBraveSwap（F1012-30・CB12-023）：発生源に合体しているブレイヴの一覧
+export function braveSwapHostBraves(state: GameState, targetOwnerPid: PlayerId, source: CardInstance): CardInstance[] {
+    return bravesOf(state.players[targetOwnerPid], source)
+}
+
+// targetNegateByBraveSwap：手元（表向きのみ・裏向き不可）にある、このスピリットに合体できるブレイヴカードの添字一覧（Q14078）
+export function braveSwapTegamotoCandidates(state: GameState, targetOwnerPid: PlayerId, source: CardInstance): number[] {
+    const player = state.players[targetOwnerPid]
+    const out: number[] = []
+    for (let i = 0; i < player.tegamoto.length; i++) {
+        const cardId = player.tegamoto[i]!
+        if (getCard(cardId).type !== "brave") continue
+        if (cantCombineWithBrave(state, targetOwnerPid, source, cardId)) continue
+        const canCombine = isImajinBrave(cardId)
+            ? matchingImajinSlots(state, targetOwnerPid, source, cardId, ["left", "right"], true).length > 0
+            : matchesBraveCondition(state, targetOwnerPid, source, cardId, true)
+        if (canCombine) out.push(i)
+    }
+    return out
+}
+
+// targetNegateByBraveSwap の支払い＋入れ替え実行。召喚ではないため『召喚時』も「召喚したとき」も起きず、追加コアも置かない（Q14082・Q14083）
+export function executeBraveSwapNegate(
+    state: GameState,
+    targetOwnerPid: PlayerId,
+    source: CardInstance,
+    oldBrave: CardInstance,
+    tegamotoIndex: number,
+    pay: number,
+): boolean {
+    const player = state.players[targetOwnerPid]
+    if (tegamotoIndex < 0 || tegamotoIndex >= player.tegamoto.length) return false
+    const plan = costPayPlan(state, targetOwnerPid, pay, undefined, false)
+    if (plan === null) return false
+    payAutoPlan(state, targetOwnerPid, pay, 0, plan)
+    const [newCardId] = player.tegamoto.splice(tegamotoIndex, 1)
+    if (newCardId === undefined) return false
+    for (const h of hostsOf(player, oldBrave)) {
+        h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== oldBrave.instanceId)
+        if (h.braveRefs.length === 0) delete h.braveRefs
+    }
+    const cbAt = player.field.combinedBraves.findIndex((b) => b.instanceId === oldBrave.instanceId)
+    if (cbAt !== -1) player.field.combinedBraves.splice(cbAt, 1)
+    player.tegamoto.push(oldBrave.cardId)
+    const newBrave = createInstance(newCardId, state.turn, 0)
+    if (isImajinBrave(newCardId)) {
+        const slot = matchingImajinSlots(state, targetOwnerPid, source, newCardId)[0] ?? "left"
+        attachBrave(state, targetOwnerPid, source, newBrave, { slot })
+    } else {
+        attachBrave(state, targetOwnerPid, source, newBrave)
+    }
+    log(
+        state,
+        `${getCard(source.cardId).name}：${player.name}は${pay}コスト支払い、${getCard(oldBrave.cardId).name}と手元の${getCard(newCardId).name}を入れ替え、${getCard(source.cardId).name}は効果を受けなかった。`,
+    )
+    return true
+}
+
+type KourinNegateEffect = Extract<EffectDef, { kind: "targetNegateByKourin" }>
+
+// targetNegateByKourin（F0911-18・CB09-064）：対象になった自分のスピリットに手札から《煌臨》できるカード一覧。
+// 条件はカード自身の kourin 定義を kourinCheckCard で見る（Q13773）。[ソウルコア]は treatAsPlaced（Q13774）。
+// すでに発揮して持続している効果には使えない（Q13778）。手札使用禁止・手札効果無効中は聞かない
+export function targetNegateKourinCandidates(
+    state: GameState,
+    targetOwnerPid: PlayerId,
+    target: CardInstance,
+): { cardId: string; effect: KourinNegateEffect }[] {
+    if (instKind(target) !== "spirit") return []
+    if (state.currentEffectSource?.alreadyActivated === true) return []
+    const player = state.players[targetOwnerPid]
+    const seen = new Set<string>()
+    const out: { cardId: string; effect: KourinNegateEffect }[] = []
+    for (const cardId of player.hand) {
+        if (seen.has(cardId)) continue
+        const effect = getCard(cardId).effects.find((e): e is KourinNegateEffect => e.kind === "targetNegateByKourin")
+        if (!effect) continue
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, targetOwnerPid, cardId) !== null) continue
+        const mode: KourinMode = { from: "hand", soul: effect.soul, condition: "asPrinted", timing: "byEffect" }
+        if (typeof kourinCheckCard(state, targetOwnerPid, cardId, mode, target.instanceId) === "string") continue
+        seen.add(cardId)
+        out.push({ cardId, effect })
+    }
+    return out
+}
+
+// targetNegateByKourin の実行。重ねる処理は doKourinByMode（stackKourin）を通し、
+// 重ねた後に起きる誘発は対象指定の効果の解決が終わってから解決する（deferTriggers: true）
+export function executeKourinNegate(
+    state: GameState,
+    targetOwnerPid: PlayerId,
+    target: CardInstance,
+    cardId: string,
+): "done" | "pending" | "failed" {
+    const effect = getCard(cardId).effects.find((e): e is KourinNegateEffect => e.kind === "targetNegateByKourin")
+    if (!effect) return "failed"
+    const mode: KourinMode = { from: "hand", soul: effect.soul, condition: "asPrinted", timing: "byEffect" }
+    return doKourinByMode(state, targetOwnerPid, cardId, target.instanceId, mode, () => {}, undefined, true)
+}
+
 // コスト払い耐性（手札破棄／自身疲労）の適用判定。対話中は事前に聞いた答え（state.payNegateDecision）を読むだけ
 export function tryPayableTargetNegate(
     state: GameState,
@@ -127,7 +232,6 @@ export function tryPayableTargetNegate(
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "targetNegateByExhaust") {
-                if (attempt.scope !== "targeted") continue
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
                 if (effect.target === "self" && target.instanceId !== source.instanceId) continue
                 if (!exhaustNegateEntryMatches(effect, attempt)) continue
@@ -157,6 +261,22 @@ export function tryPayableTargetNegate(
                     )
                 }
                 return { category: "paidNegate", label: "疲労して効果を受けなかった" }
+            }
+            if (effect.kind === "targetNegateByBraveSwap") {
+                if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
+                if (effect.target === "self" && target.instanceId !== source.instanceId) continue
+                const hostBraves = braveSwapHostBraves(state, targetOwnerPid, source)
+                if (hostBraves.length === 0) continue
+                const tegamotoIndices = braveSwapTegamotoCandidates(state, targetOwnerPid, source)
+                if (tegamotoIndices.length === 0) continue
+                if (costPayPlan(state, targetOwnerPid, effect.pay, undefined, false) === null) continue
+                if (state.interactiveTargets) {
+                    noteMissedPayAsk(`${getCard(source.cardId).name}：${getCard(target.cardId).name}を対象にする効果（${attempt.op}）が払う確認を通らず適用された`)
+                    continue
+                }
+                noteCoverage(effect, "targetNegateByBraveSwap")
+                if (!executeBraveSwapNegate(state, targetOwnerPid, source, hostBraves[0]!, tegamotoIndices[0]!, effect.pay)) continue
+                return { category: "paidNegate", label: "ブレイヴを入れ替えて効果を受けなかった" }
             }
             if (effect.kind === "targetNegateByTegamotoToHand") {
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
@@ -190,7 +310,6 @@ export function tryPayableTargetNegate(
                 return { category: "paidNegate", label: "手元を手札に戻して効果を受けなかった" }
             }
             if (effect.kind !== "targetNegateByHandDiscard") continue
-            if (attempt.scope !== "targeted") continue
             if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
             if (!negateEntryMatches(state, targetOwnerPid, source, effect, target, attempt)) continue
             if (player.hand.length < effect.discardCount || !canDiscardHand(state, targetOwnerPid)) continue
@@ -208,6 +327,18 @@ export function tryPayableTargetNegate(
                 `${getCard(source.cardId).name}：${player.name}は手札${effect.discardCount}枚を破棄し、${getCard(target.cardId).name}は効果を受けなかった。`,
             )
             return { category: "paidNegate", label: "手札を破棄して効果を受けなかった" }
+        }
+    }
+    const kourinCands = targetNegateKourinCandidates(state, targetOwnerPid, target)
+    if (kourinCands.length > 0) {
+        const first = kourinCands[0]!
+        if (state.interactiveTargets) {
+            noteMissedPayAsk(`${getCard(first.cardId).name}：${getCard(target.cardId).name}を対象にする効果（${attempt.op}）が払う確認を通らず適用された`)
+            return null
+        }
+        noteCoverage(first.effect, "targetNegateByKourin")
+        if (executeKourinNegate(state, targetOwnerPid, target, first.cardId) === "done") {
+            return { category: "paidNegate", label: "《煌臨》して効果を受けなかった" }
         }
     }
     return null
@@ -228,7 +359,6 @@ export function askTargetNegateIfNeeded(
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "targetNegateByExhaust") {
-                if (attempt.scope !== "targeted" || pierces(attempt.pierce, null)) continue
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
                 if (effect.target === "self" && target.instanceId !== source.instanceId) continue
                 if (!exhaustNegateEntryMatches(effect, attempt)) continue
@@ -291,6 +421,37 @@ export function askTargetNegateIfNeeded(
                 )
                 return true
             }
+            if (effect.kind === "targetNegateByBraveSwap") {
+                if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
+                if (effect.target === "self" && target.instanceId !== source.instanceId) continue
+                const hostBraves = braveSwapHostBraves(state, targetOwnerPid, source)
+                if (hostBraves.length === 0) continue
+                const tegamotoIndices = braveSwapTegamotoCandidates(state, targetOwnerPid, source)
+                if (tegamotoIndices.length === 0) continue
+                if (costPayPlan(state, targetOwnerPid, effect.pay, undefined, false) === null) continue
+                noteCoverage(effect, "targetNegateByBraveSwap")
+                requestCardChoice(
+                    state,
+                    attempt.actorPid,
+                    `${sourceName}の効果から${getCard(target.cardId).name}を守るために${effect.pay}コスト支払って入れ替える手元のブレイヴを選んでください（選ばなければ効果を受けます）`,
+                    "tegamoto",
+                    tegamotoIndices,
+                    true,
+                    {
+                        type: "braveSwapNegateDecide",
+                        stage: "pickTegamoto",
+                        targetInstanceId: target.instanceId,
+                        pay: effect.pay,
+                        sourceName: getCard(source.cardId).name,
+                        resume,
+                    },
+                    self,
+                    false,
+                    true,
+                    targetOwnerPid,
+                )
+                return true
+            }
             if (effect.kind === "targetNegateByTegamotoToHand") {
                 if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
                 if (effect.target === "self" && target.instanceId !== source.instanceId) continue
@@ -323,15 +484,15 @@ export function askTargetNegateIfNeeded(
                 return true
             }
             if (effect.kind !== "targetNegateByHandDiscard") continue
-            if (attempt.scope !== "targeted" || pierces(attempt.pierce, null)) continue
             if (!entryActive(state, targetOwnerPid, source, effect, level)) continue
             if (!negateEntryMatches(state, targetOwnerPid, source, effect, target, attempt)) continue
             if (player.hand.length < effect.discardCount || !canDiscardHand(state, targetOwnerPid)) continue
             noteCoverage(effect, "targetNegateByHandDiscard")
+            const countHint = effect.discardCount > 1 ? `（1/${effect.discardCount}枚目）` : ""
             requestCardChoice(
                 state,
                 attempt.actorPid,
-                `${sourceName}の効果から${getCard(target.cardId).name}を守るために破棄する手札を選んでください（選ばなければ効果を受けます）`,
+                `${sourceName}の効果から${getCard(target.cardId).name}を守るために破棄する手札を選んでください${countHint}（選ばなければ効果を受けます）`,
                 "hand",
                 player.hand.map((_, i) => i),
                 true,
@@ -350,6 +511,38 @@ export function askTargetNegateIfNeeded(
             )
             return true
         }
+    }
+    const kourinCands = targetNegateKourinCandidates(state, targetOwnerPid, target)
+    if (kourinCands.length > 0) {
+        for (const c of kourinCands) noteCoverage(c.effect, "targetNegateByKourin")
+        const optionLabels =
+            kourinCands.length === 1
+                ? ["煌臨する"]
+                : kourinCands.map((c) => `${getCard(c.cardId).name}を煌臨する`)
+        const prompt =
+            kourinCands.length === 1
+                ? `${sourceName}の効果から${getCard(target.cardId).name}を守るために手札の${getCard(kourinCands[0]!.cardId).name}を《煌臨》しますか？`
+                : `${sourceName}の効果から${getCard(target.cardId).name}を守るために手札から《煌臨》するカードを選んでください`
+        requestChoice(
+            state,
+            attempt.actorPid,
+            prompt,
+            [],
+            false,
+            {
+                type: "kourinNegateDecide",
+                stage: "pick",
+                targetInstanceId: target.instanceId,
+                candidateCardIds: kourinCands.map((c) => c.cardId),
+                optionLabels,
+                resume,
+            },
+            self,
+            "option",
+            [...optionLabels, "効果を受ける"],
+            targetOwnerPid,
+        )
+        return true
     }
     return false
 }

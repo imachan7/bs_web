@@ -67,6 +67,7 @@ const FIELD_EVENT: Record<string, RegExp> = {
     ownTensho: /転召/,
     anySpiritRefreshed: /回復/,
     ownSpiritRefreshed: /回復/,
+    ownGrandwalkerRefreshed: /回復/,
     ownSpiritReturnedToHand: /手札/,
     ownSpiritReturned: /手札|デッキ/,
     anySpiritReturnedToHand: /手札/,

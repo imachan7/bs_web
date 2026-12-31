@@ -458,7 +458,7 @@ const RULES: RuleDef[] = [
             }
             const isCore = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*コア/.test(sentence)
             const isDestroy = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*破壊(?!された|した)/.test(sentence)
-            const isExhaust = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*疲労(?!した|状態)/.test(sentence)
+            const isExhaust = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*(?<!重)疲労(?!した|状態)/.test(sentence)
             const isReturn = /(?:スピリット\/アルティメット|アルティメット\/スピリット|スピリットかアルティメット)[^。、]*(?:手札に戻|デッキ[^。、]*戻)(?!った|るとき)/.test(sentence)
             for (const e of entries) {
                 if (isCore) {
@@ -861,6 +861,16 @@ const RULES: RuleDef[] = [
                 }
             }
             return null
+        },
+    },
+    {
+        name: "milled-before-trash",
+        label: "「破棄されるとき、トラッシュに置くかわりに」「トラッシュに置かれる前に」はトラッシュの効果を使えない間も働く（beforeTrash）。「破棄されたとき」「破棄されたこのカードは」は働かない",
+        pattern: /破棄効果」で破棄され|トラッシュに置かれたとき/,
+        check: (_block, sentence, entries) => {
+            const before = /トラッシュに置(?:くかわりに|かれる前に)/.test(sentence)
+            const bad = entries.find((e) => hasKeyVal(e, "kind", "onMilledFromDeck") && (hasKeyVal(e, "thenProtectDeckThisTurn", true) || hasKeyVal(e, "thenProtectDeckGame", true)) && hasKeyVal(e, "beforeTrash", true) !== before)
+            return bad ? { entryId: bad.id, detail: before ? "beforeTrash が無い" : "トラッシュで発揮する効果に beforeTrash が付いている" } : null
         },
     },
     {

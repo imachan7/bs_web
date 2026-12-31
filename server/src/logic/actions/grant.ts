@@ -1,6 +1,7 @@
 // 付与系（キーワード／色／系統／レベル置換など）のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { battlers } from "../../../../shared/rules/level"
+import { isAttacking } from "../../../../shared/rules/battleSides"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
@@ -636,7 +637,7 @@ const returnLastUsedMagicToHandHandler: ActionHandler<"returnLastUsedMagicToHand
         log(state, `${sourceName}：戻せるマジックがトラッシュになかった。`)
         return
     }
-    if (takeFromTrash(state, owner, idx, { effectOf: owner }) === null) return
+    if (takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? ctx.self?.cardId ?? null }) === null) return
     if (dest === "deckBottom") {
         player.deck.push(used.cardId)
         log(state, `${sourceName}：${getCard(used.cardId).name}をトラッシュからデッキの下に戻した。`)
@@ -882,7 +883,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                     player.trashCards.push(discarded)
                     queueHandReduced(state, owner, 1)
                     log(state, `${player.name}は手札の${getCard(discarded).name}を破棄し、${card.name}を手元に置かずに召喚する。`)
-                    notifyHandDiscardedByEffect(state, owner, [discarded], self?.instanceId)
+                    notifyHandDiscardedByEffect(state, owner, [discarded], owner, self?.instanceId)
                     tryFreeSummonOnHandDiscard(state, owner, discarded, srcType, owner)
                     if (state.pendingChoice) {
                         pushSameEffectContinuation(state, [
@@ -1041,6 +1042,39 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         // アクセルの効果発揮後（#1514）：手元に置かれたときだけ出来事を起こす。「〜することで」を
         // 断った場合はこのアクション自体に到達しないので出ない（Q1006）。マジックの手元置きでも出ない
         if (cardHasAccel(card)) ctx.resolve({ type: "accelActivated", cardId: entry.cardId })
+        return
+    }
+    // トラッシュから使用したマジックの効果発揮後、デッキの下に戻す。
+    // orHandIf を満たすときはデッキの下に戻すかわりに手札に戻せる（任意）。手札から使用したときは何もしない（通常のトラッシュ行き）
+    if (action.to === "deckBottom") {
+        if (action.onlyFromTrash === true && entry.fromTrash !== true) return
+        if (action.orHandIf !== undefined) {
+            const filter = normalizeFilter(ctx, { filter: action.orHandIf.ownAttackerMatches })
+            const attackerOk =
+                filter !== SELF_REQUIRED &&
+                state.battle !== null &&
+                battlers(player).some((inst) => isAttacking(state, inst.instanceId) && matchesTarget(state, owner, inst, filter))
+            const canToHand = attackerOk && !handGainDenial(state, { pid: owner, from: "other", cause: "effect" })
+            if (chosenOption === undefined && canToHand && state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：${card.name}をデッキの下に戻すかわりに、手札に戻しますか？`,
+                    [],
+                    false,
+                    action,
+                    self,
+                    "option",
+                    ["手札に戻す", "デッキの下に戻す"],
+                )
+                return
+            }
+            if (chosenOption === "手札に戻す" || (chosenOption === undefined && canToHand)) {
+                entry.dest = "hand"
+                return
+            }
+        }
+        entry.dest = "deckBottom"
         return
     }
     // to === "summonFree"（BS32-X05-2）：使ったそのカードだけを無償召喚する。

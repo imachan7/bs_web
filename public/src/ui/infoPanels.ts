@@ -8,7 +8,7 @@ import { attachCardArt, preserveImages } from "../cardArt"
 import { markMillCount, refreshMillTexts } from "./millCount"
 import { paySourceSplitOf } from "./paying"
 import { reservePayableNow } from "./payStages"
-import { hasUsableTrashAccel, hasUsableTrashKourin } from "../../../shared/rules/handUsage"
+import { hasUsableTrashAccel, hasUsableTrashKourin, hasUsableTrashMagic } from "../../../shared/rules/handUsage"
 import type { CardInstance, GameView, PlayerId } from "../../../server/src/type"
 import {
     attackingIds, battleSides,
@@ -20,6 +20,7 @@ import {
     currentLevel,
     effectiveBp,
     findCombatant,
+    flashSetBurstDenial,
     hasGlobalConstraint,
     instColors,
     instCostCantAct,
@@ -266,7 +267,7 @@ export function renderInfo(
         if (cls === "deck-n") markMillCount(span, "deck", pid, displayDeck, `${tr`デッキ`} `, lang() === "en" ? "" : "枚")
         if (cls === "trash-n") {
             markMillCount(span, "trash", pid, displayTrash, `${tr`トラッシュ`} `, lang() === "en" ? "" : "枚")
-            if (isSelf && !view.spectating && ((view.trashSummonable?.length ?? 0) > 0 || hasUsableTrashAccel(view, pid) || hasUsableTrashKourin(view, pid))) span.classList.add("usable")
+            if (isSelf && !view.spectating && ((view.trashSummonable?.length ?? 0) > 0 || (view.trashDeployable?.length ?? 0) > 0 || hasUsableTrashAccel(view, pid) || hasUsableTrashKourin(view, pid) || hasUsableTrashMagic(view, pid))) span.classList.add("usable")
         }
         next.appendChild(span)
     }
@@ -366,6 +367,18 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         el.appendChild(name)
         // 自分には何をセットしたかを絵で見せる（名前だけの黒い枠では、セットしているのが見えにくかった。2026-11-24 ユーザー指摘）。🔒 は相手には裏向きの印
         attachCardArt(el, burstCardId, cardName(m))
+        // セット中バーストをフラッシュで発動できる間だけ「発動する」を出す（flashActivate。G51-4）。
+        // 判定はサーバー検証・AI と同じ共有判定。選択待ちの間は押せないので出さない。
+        // 相手側の分岐では出さない（中身も使える旨も相手に見せない）
+        if (!view.spectating && !view.pendingChoice && flashSetBurstDenial(view, pid) === null) {
+            const btn = document.createElement("button")
+            btn.type = "button"
+            btn.className = "activate-badge burst-flash-activate"
+            btn.dataset.activateSetBurst = "1"
+            btn.textContent = tr`発動する`
+            btn.title = tr`セット中のバーストをフラッシュで発動する`
+            el.appendChild(btn)
+        }
     } else {
         // 相手のバースト：伏せてあることだけが公開情報。中身は絶対に出さない
         el.classList.add("burst-back")
@@ -390,8 +403,11 @@ export function renderBattle(view: GameView): void {
         return
     }
     const m = master(attacker.cardId)
-    const coAttacker = findCombatant(view.players[attackerPid], view.battle.coAttackerInstanceId)
-    const bp = effectiveBp(view, attackerPid, coAttacker && !view.battle.blockerInstanceId ? coAttacker : attacker)
+    const coAttackers = (view.battle.coAttackerInstanceIds ?? [])
+        .map((id) => findCombatant(view.players[attackerPid], id))
+        .filter((c): c is NonNullable<typeof c> => c !== undefined)
+    const lastCo = coAttackers[coAttackers.length - 1]
+    const bp = effectiveBp(view, attackerPid, lastCo && !view.battle.blockerInstanceId ? lastCo : attacker)
     const isDefender = view.you === defenderPid
     const hasPriority = view.priorityPlayer === view.you
     // ブロック宣言済みか（宣言後はフラッシュが再オープンされる）
@@ -410,10 +426,15 @@ export function renderBattle(view: GameView): void {
         }
     }
 
-    if (coAttacker && blocked) blockerText += tr`${cardName(master(coAttacker.cardId))}はブロックされていません。`
-    // 同時アタックでブロック前は「A（BP）とB（BP）」と2枚を並べる（下の文は `${atkName}（BP${bp}）` の形なので、2枚目を後ろに置く）
-    const pair = coAttacker && !blocked ? coAttacker : null
-    const atkName = pair ? tr`${cardName(m)}（BP${effectiveBp(view, attackerPid, attacker)}）と${cardName(master(pair.cardId))}` : cardName(m)
+    if (coAttackers.length > 0 && blocked) blockerText += tr`${coAttackers.map((c) => cardName(master(c.cardId))).join("・")}はブロックされていません。`
+    // 同時アタックでブロック前は全アタッカーを並べる（下の文は `${atkName}（BP${bp}）` の形なので、最後の1枚を後ろに置く）
+    const atkName =
+        coAttackers.length > 0 && !blocked && lastCo !== undefined
+            ? coAttackers.reduce(
+                  (acc, c, i) => tr`${acc}（BP${effectiveBp(view, attackerPid, i === 0 ? attacker : coAttackers[i - 1]!)}）と${cardName(master(c.cardId))}`,
+                  cardName(m),
+              )
+            : cardName(m)
     let message: string
     if (view.spectating) {
         message = spectateBattleText(view, tr`⚔ ${atkName}（BP${bp}）`, blockerText)

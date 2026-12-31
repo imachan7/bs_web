@@ -6921,7 +6921,7 @@
      "竜人",
      "星竜"
     ],
-    "ownMainStepOnly": true
+    "phaseTurn": { "phase": "main", "turn": "own" }
    },
    {
     "id": "BS24-085-e2",
@@ -7552,7 +7552,7 @@
     "toOwnSpiritsFamily": [
      "詩姫"
     ],
-    "ownMainStepOnly": true
+    "phaseTurn": { "phase": "main", "turn": "own" }
    }
   ]
  },

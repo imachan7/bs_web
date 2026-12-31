@@ -13,6 +13,7 @@ import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
 import type { CollectedTrigger } from "./blockDeclared"
 import { queueHandReduced, type FieldEventExtraItem } from "./fieldEventTriggers"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
+import { chargeEffectFlashUse } from "./flashUseTax"
 import { bounceableOppSpiritsForHandCard, canPayHandSummon, effectPayLabel, handSummonMinMaintain, resolveHandFreeSummon } from "./handFreeSummon"
 
 // 自分のスピリットの効果で相手のスピリット/アルティメットが消滅したとき、
@@ -140,13 +141,20 @@ export function resolveHandFreeMagicAsk(state: GameState, pid: PlayerId, cardId:
 }
 
 // 手札の無償使用マジックを使う（使用の制限を受け、無効化・使用時の誘発も通常の使用と同じ）
-export function useHandFreeMagic(state: GameState, pid: PlayerId, cardId: string, effectId: string): void {
+export function useHandFreeMagic(state: GameState, pid: PlayerId, cardId: string, effectId: string, flashTaxPaid = false): void {
     const player = state.players[pid]
     const handIndex = player.hand.indexOf(cardId)
     if (handIndex === -1) return
     const card = getCard(cardId)
     if (handCardBanned(state, pid, cardId) !== null) return
     if (effectMagicUseDenial(state, pid, card, "flash", undefined, true) !== null) return
+    const tax = chargeEffectFlashUse(state, pid, {
+        paid: flashTaxPaid,
+        again: { type: "resolveHandFreeMagic", pid, cardId, effectId, flashTaxPaid: true },
+        selfInstanceId: null,
+        sourceCardId: cardId,
+    })
+    if (tax !== "go") return
     const effect = card.effects.find((e) => e.kind === "freeMagicFromHandOnEvent" && e.id === effectId)
     if (effect) noteCoverage(effect, "freeMagicFromHandOnEvent")
     player.hand.splice(handIndex, 1)
@@ -157,6 +165,10 @@ export function useHandFreeMagic(state: GameState, pid: PlayerId, cardId: string
 
 export const resolveHandFreeMagicHandler: ActionHandler<"resolveHandFreeMagic"> = (ctx, action) => {
     const { state, chosenOption } = ctx
+    if (action.flashTaxPaid === true) {
+        useHandFreeMagic(state, action.pid, action.cardId, action.effectId, true)
+        return
+    }
     if (chosenOption === undefined) {
         resolveHandFreeMagicAsk(state, action.pid, action.cardId, action.effectId)
         return
@@ -496,12 +508,12 @@ export type OpponentBattlerAttackedCandidate = {
     occurrence: number
 }
 
-export function opponentBattlerAttackedCandidates(state: GameState, attackerPid: PlayerId, attacker: CardInstance, coAttacker?: CardInstance): OpponentBattlerAttackedCandidate[] {
+export function opponentBattlerAttackedCandidates(state: GameState, attackerPid: PlayerId, attacker: CardInstance, coAttackers: readonly CardInstance[] = []): OpponentBattlerAttackedCandidate[] {
     const pid = opponentOf(attackerPid)
     const player = state.players[pid]
     const candidates: OpponentBattlerAttackedCandidate[] = []
     const seen: Record<string, number> = {}
-    const targets = coAttacker ? [attacker, coAttacker] : [attacker]
+    const targets = [attacker, ...coAttackers]
     const scanZone = (zone: "hand" | "trash", cards: readonly string[]): void => {
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue

@@ -8,6 +8,7 @@ import type { CardInstance, CardType, GameState, PlayerId, SoulCoreLocation } fr
 import { findBattler, findNexus, opponentOf } from "./GameState"
 import { moveSoulCore } from "./soulCore"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 
 // 置かれた原因。effect のときは、その効果の持ち主・種別・発生源個体も引数で渡す
 // （「自分のスピリットの効果で」は causedByOwnEffect:"spirit" で絞る）
@@ -54,6 +55,7 @@ export function fireSoulCorePlaced(state: GameState, pid: PlayerId, to: SoulCore
         ...(cause.effectInstanceId !== undefined ? { sourceInstanceId: cause.effectInstanceId } : {}),
     }
     for (const fieldPid of [pid, opponentOf(pid)] as const) {
-        fireFieldEventTriggers(state, fieldPid, "soulCorePlaced", inst ? { pid, inst } : undefined, undefined, undefined, undefined, eventInfo)
+        const extra = to.zone === "reserve" && fieldPid === pid ? ownSoulCoreToReserveHandItems(state, pid) : undefined
+        fireFieldEventTriggers(state, fieldPid, "soulCorePlaced", inst ? { pid, inst } : undefined, undefined, undefined, undefined, eventInfo, undefined, extra)
     }
 }

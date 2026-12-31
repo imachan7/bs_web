@@ -34,10 +34,14 @@ export type ActivatedCondition =
     | { braveBothSlots: TargetFilter }
     | { ownLifeAtMost: number }
     | { ownAttackerMatches: ResolvedTargetFilter } // アタックしている自分のスピリット/アルティメット（【転神】含む）が絞り込みに合うとき（WSB-14・BS49-XX02）
+    | { ownNameCountAtMost: { name: string; count: number } } // F1012-9（CB10-024）：自分のフィールドの指定カード名（完全一致・名前扱い込み）が count 体以下のとき
+    | { ownGrandwalkersAtMost: number } // 自分の創界神ネクサスが count つ以下のとき（このネクサス自身も数える。BS51-XX03【神技：3】「自分の創界神ネクサスが2つ以下のとき」）
+    | { count: AuraCounter; atLeast: number } // 判定は checkAuraCondition の count 形と共用
+    | { ownFieldNameIncludes: string[] } // B35-10（BSC35-A009・A011）：自分のフィールドに、カード名に指定語のそれぞれを含む自分のスピリットがそろっているとき（部分一致・スピリット限定。判定は既存の ownFieldNameIncludes と共通）
 
 // flashSummonFromHand の条件（共有の flashSummonFromHandConditionMet が Board で評価する）。
 // count と atLeast は組で必須にし、Board で数えられるカウンタだけを許す（F12・BSC28-X05-1）
-export type FlashSummonCounter = { side: "own" | "opponent" | "any"; spirits: ResolvedTargetFilter } // side＝どちらの場を数えるか（own＝自分の場だけ、opponent＝相手の場だけ・F51-33 BS51-074、any＝自分と相手の両方の場・BSC26-042）
+export type FlashSummonCounter = { side: "own" | "opponent" | "any"; spirits: ResolvedTargetFilter } | { ownTrashCards: CardPick } // side＝どちらの場を数えるか（own＝自分の場だけ、opponent＝相手の場だけ・F51-33 BS51-074、any＝自分と相手の両方の場・BSC26-042）。ownTrashCards＝自分のトラッシュの pick に合うカードの枚数（既存の count/atLeast 形。BS50-013「トラッシュに系統：「地竜」を持つカードが3枚以上」）
 
 export type FlashSummonCondition = {
     ownLifeLostThisTurn?: true
@@ -111,6 +115,7 @@ type EffectDefBase =
           grandwalkers?: GrandwalkerPick // 指定時は条件に合う創界神ネクサスがある間だけ有効（G46-17・BS46-10thX01）
           ownDeckAtLeast?: number // 指定時は自分のデッキが指定枚数以上の間だけ有効（CB08-011）
           auraCondition?: AuraCondition // F3435-5（BSC34-015・BSC35-XA04）：指定時は AuraCondition を満たす間だけ有効（判定は checkAuraCondition を共用）
+          ownSpiritNameIncludes?: string[] // F1012-12（CB10-030）：自分のフィールドにカード名に指定語のいずれかを含むスピリットがいる間だけ有効（判定は cardNameContains）
       }
     | {
           id: string
@@ -142,6 +147,7 @@ type EffectDefBase =
           useCondition?: MagicCondition // 「この効果は〜ないと使えない」：使う前に見て、満たさなければ使用できない（解決の時点でも見る。2026-09-26 ユーザー確認）
           requiresSoulCorePayment?: true // 「コストの支払いに[ソウルコア]を使用していたら〜」：ソウルコアを使わない支払いでは何も起きないので、その支払い方では使用できない（BS31-101-2。判定は shared/cost.ts の soulCorePaymentError 1か所。#1138）
           colorless?: true | { condition: AuraCondition } // このマジックカードの色を無いものとして扱う（BS41-086・Q25536／条件付きは CB07-059・FCB07-14。shared/cost.ts の magicEffectiveColors の1か所だけで読む。軽減やコストの計算には効かない）
+          allowFromTrash?: { ownFieldHas: ResolvedTargetFilter } // トラッシュにあるこのマジックは、自分のフィールドに条件に合うスピリット等がいる間、フラッシュタイミングで使用できる（Q26305）
       }
     | {
           id: string
@@ -160,7 +166,7 @@ type EffectDefBase =
     | {
           id: string
           kind: "flashSummonFromHand" // 手札/手元のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
-          from?: "hand" | "tegamoto" | "handOrTegamotoFaceDown" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"。"handOrTegamotoFaceDown" は手札と裏向きの手元から召喚できる（BS49-X02・Q7853）
+          from?: "hand" | "tegamoto" | "handOrTegamotoFaceDown" | "handOrTrash" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"。"handOrTegamotoFaceDown" は手札と裏向きの手元から召喚できる（BS49-X02・Q7853）。"handOrTrash" は手札とトラッシュから通常コストで召喚できる（F1012-28・CB12-009）
           keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）
@@ -236,6 +242,29 @@ type EffectDefBase =
       }
     | {
           id: string
+          kind: "flashSummonFromHand"
+          keyword: "onsoku" // 【音速】（BS51-031・037・038。#2525）。【神速】としては扱わない
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          payment: "reserveOrGrandwalker" // 召喚コストはリザーブか、pick に合う創界神ネクサスのコアをボイドに置いて支払う（混ぜ払い可 Q1027）。フィールドのコアは召喚コストに使えず、置くコアと余分コストにだけ使える（Q1026・Q1028）
+          grandwalkerPay: { pick: GrandwalkerPick }
+          // 他の枝の欄はこの枝に書けない（#2525 の確定形）
+          from?: never
+          condition?: never
+          costAs?: never
+          fixedCost?: never
+          ownCost?: never
+          skipOracle?: never
+          requireOtherHandAtLeast?: never
+          orGrandwalkerCost?: never
+          alsoInMainReserveOnly?: never
+          discardHandCost?: never
+          then?: never
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          id: string
           kind: "jugekiCoreToVoid" // 発生源が場にありレベル有効の間、持ち主のスピリットの【呪撃】で破壊される相手スピリット上のコアをcount個ボイドへ
           levels: number[] | null
           count: number
@@ -277,15 +306,10 @@ type EffectDefBase =
           beforeSwap?: EffectAction // 入れ替える前に解決する効果（【NT-D】「このとき、〜」Q1246・Q17213・Q17215）。破壊等が不発でも入れ替えは行う
           then?: EffectAction // 入れ替えが成立した直後に解決する追加効果（005のバウンス・007の破壊）。省略＝追加効果なし
       }
-    | {
+    | ({
           id: string
-          kind: "kourin" // 《煌臨》／《神煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。kourinKind・soul・onto・filter・window は全部必須で、省略時の既定は無い）
+          kind: "kourin" // 《煌臨》／《神煌臨》／《超煌臨》：手札にあるこのカードを、条件に合う自分のスピリット／アルティメットに同じ状態で重ねる（KOURIN.md §4.5。kourinKind・soul・onto・filter・window は全部必須で、省略時の既定は無い）
           levels: null
-          kourinKind:
-              | "normal"
-              | { type: "god"; coreTo: "ownSpirit" | "anySpirit" }
-              | { type: "kuroto"; coreTo: "ownSpirit" | "anySpirit"; nexusNameContains: string } // "normal"＝《煌臨》、{ type:"god", coreTo }＝《神煌臨》（BS46-X01 は anySpirit、BS46-X05 は ownSpirit）、{ type:"kuroto", coreTo, nexusNameContains }＝《檀黎斗神煌臨》（CB08-045・Q13576：《神煌臨》としては扱わない）
-          soul: KourinSoulPrinted // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
           onto: KourinOnto // 重ねる先の種類。filter.kinds で重ねる先を決める書き方はしない
           filter: TargetFilter // 条件（色・系統・コスト等）
           window:
@@ -293,10 +317,33 @@ type EffectDefBase =
               | { phase: "main"; turn: "own"; timing: "main" } // timing はフラッシュ／ステップ開始時（BS43-010）／メイン（P17-06）。phase:"any"＝ステップを問わない（『自分のターン』BS43-X01）。省略しない（#2007 u08）
           from: ("hand" | "tegamoto" | "trash")[] // どの領域から《煌臨》できるか（必須。通常 ["hand"]、手元可 ["hand", "tegamoto"]、トラッシュ可 ["hand", "trash"]）
           fromCondition?: Partial<Record<"hand" | "tegamoto" | "trash", { ownLifeAtMost: number }>> // F51-32（BS51-028）：置き場所ごとの《煌臨》条件（例：{ trash: { ownLifeAtMost: 3 } }）
-          soulWhen?: { onto: ResolvedTargetFilter; soul: "keep" } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]をトラッシュに置かずに重ねられる（SD41-007-2）
+          soulWhen?: {
+              onto: ResolvedTargetFilter
+              soul: "keep" | "treatAsPlaced"
+              ignoreCondition?: true
+              ownLifeAtMost?: number
+              from?: "hand"
+          } // 指定条件の重ね先に《煌臨》するとき[ソウルコア]を置かずに（keep：SD41-007-2）／置いたものとして（treatAsPlaced：F0911-29 CB11-X01・X02）重ねられる。ignoreCondition＝この重ね方だけ条件（色・コスト）を無視、ownLifeAtMost＝自分のライフN以下のときだけ、from＝指定領域からのときだけ
+          extraOrigins?: {
+              zones: ("field" | "trash" | "hand" | "tegamoto")[]
+              slots: { nameContains: string }[]
+          } // F0911-7（CB09-030）：《煌臨》するとき、指定領域から各枠1枚ずつ（重複なし・重ね先と自身を除く）を下に重ねなければ《煌臨》できない
           ignoreConditionOnto?: TargetFilter // F47-1（BS47-012）：対象がこの絞り込みに合うとき、条件（filter）を無視して《煌臨》できる（種類・[ソウルコア]・タイミング・制限は残る。KOURIN.md §4.3）
           requireSummonCondition?: true // 【召喚/煌臨条件】：カードの summonCondition を《煌臨》の条件にも使う。召喚条件を無視する効果は煌臨には効かない（CB04-XX01）
-      }
+          altPayLifeToVoid?: { from: "hand"; noOwnBurst: boolean } // F1012-16（CB10-048）：手札にあるとき、[ソウルコア]をトラッシュに置くかわりに自分のライフのコア1個をボイドに置くことで《煌臨》できる（Q13911：[ソウルコア]がトラッシュに置ける状態でなければ不可。noOwnBurst＝この効果で自分のバーストは発動できない）
+      } & (
+          | {
+                kourinKind:
+                    | "normal"
+                    | { type: "god"; coreTo: "ownSpirit" | "anySpirit" }
+                    | { type: "kuroto"; coreTo: "ownSpirit" | "anySpirit"; nexusNameContains: string } // "normal"＝《煌臨》、{ type:"god", coreTo }＝《神煌臨》（BS46-X01 は anySpirit、BS46-X05 は ownSpirit）、{ type:"kuroto", coreTo, nexusNameContains }＝《檀黎斗神煌臨》（CB08-045・Q13576：《神煌臨》としては扱わない）
+                soul: "trash" | "exclude" // [ソウルコア]の払い方（トラッシュに置く／ゲームから除外する）
+            }
+          | {
+                kourinKind: "super" // 《超煌臨》（G51-24・BS51-10thX04）：toOwnSpirit とだけ組める
+                soul: { toOwnSpirit: TargetFilter }
+            }
+      ))
     | {
           id: string
           kind: "kourinOntoGrant" // 重ねる先の許可・制限（KOURIN.md §4.2。types/kourin.ts の KourinOntoGrant）。判定は shared/rules/kourin.ts の1関数が読む
@@ -356,6 +403,7 @@ type EffectDefBase =
           whileSelfAttacking?: true // アタックしている間に重ねられたときだけ発揮（BS42-X01-2）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『自分のアタックステップ』等の限定（BS45-030-3）
           stackedPick?: CardPick // 重ねた《煌臨》カードの絞り込み（BS45-030-3：コスト8の緑のスピリット）
+          stackedCountsAsKourin?: { duration: "turn" } // 召喚したとき、重ねた側のスピリットを duration の間【煌臨中】として扱う（G50-4・BS50-010-2。Q7906）
       }
     | {
           id: string

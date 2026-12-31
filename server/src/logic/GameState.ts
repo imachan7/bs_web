@@ -8,11 +8,12 @@ import { recordEffectDraw } from "./effectDrawStreak"
 import { keepSlotOnChoice, keepSlotOnFrame } from "./magic/slot"
 import { isGrantedEffectStillActive } from "./keywords/souha"
 import { isSelfEntryStillActive } from "./entryBinding"
-import { currentRecordScope } from "./record"
+import { currentRecordScope, newRecordScope, recordTargets } from "./record"
 import { costRemovalAllowedOn, costSpendableOn } from "./coreGate"
 import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summonGate"
 import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
+import { trashDeployableIndices } from "./setNexus"
 import { computeHandUseDenials } from "./handUseDenials"
 import { noteCoverage, noteInstance } from "../../../shared/coverage"
 import { globalConstraintsOf } from "../../../shared/rules/summonGate"
@@ -70,6 +71,7 @@ import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
 // 再エクスポートで名前を残す
+import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGate"
 import { battlers, bravesOf, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint, timedPlayerRules } from "../../../shared/rules"
 export { countSymbols, currentLevel }
 
@@ -427,14 +429,15 @@ export function setWaitingEvent(state: GameState, event: string | null | undefin
 export function suspend(state: GameState, choice: PendingChoice): void {
     const src = state.currentEffectSource
     const withSource: PendingChoice =
-        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.usedVia !== undefined || src.paidWithSoulCore === true || src.soulCoreAtLeave === true || src.treatOwnLifeAs !== undefined || src.burstTrackId !== undefined || src.fromGrandwalkerSkill !== undefined)
-            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.usedVia !== undefined ? { usedVia: src.usedVia } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}), ...(src.fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill: src.fromGrandwalkerSkill } : {}) } }
-            : choice.effectSource !== undefined && ((src?.usedVia !== undefined && choice.effectSource.usedVia === undefined) || (src?.paidWithSoulCore === true && choice.effectSource.paidWithSoulCore === undefined) || (src?.soulCoreAtLeave === true && choice.effectSource.soulCoreAtLeave === undefined) || (src?.treatOwnLifeAs !== undefined && choice.effectSource.treatOwnLifeAs === undefined) || (src?.burstTrackId !== undefined && choice.effectSource.burstTrackId === undefined) || (src?.fromGrandwalkerSkill !== undefined && choice.effectSource.fromGrandwalkerSkill === undefined))
-              ? { ...choice, effectSource: { ...choice.effectSource, ...(src?.usedVia !== undefined && choice.effectSource.usedVia === undefined ? { usedVia: src.usedVia } : {}), ...(src?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src?.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src?.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src?.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}), ...(src?.fromGrandwalkerSkill !== undefined && choice.effectSource.fromGrandwalkerSkill === undefined ? { fromGrandwalkerSkill: src.fromGrandwalkerSkill } : {}) } }
+        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.usedVia !== undefined || src.paidWithSoulCore === true || src.soulCoreAtLeave === true || src.treatOwnLifeAs !== undefined || src.burstTrackId !== undefined || src.fromGrandwalkerSkill !== undefined || src.denyBurstEffect !== undefined)
+            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.usedVia !== undefined ? { usedVia: src.usedVia } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}), ...(src.fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill: src.fromGrandwalkerSkill } : {}), ...(src.denyBurstEffect !== undefined ? { denyBurstEffect: src.denyBurstEffect } : {}) } }
+            : choice.effectSource !== undefined && ((src?.usedVia !== undefined && choice.effectSource.usedVia === undefined) || (src?.paidWithSoulCore === true && choice.effectSource.paidWithSoulCore === undefined) || (src?.soulCoreAtLeave === true && choice.effectSource.soulCoreAtLeave === undefined) || (src?.treatOwnLifeAs !== undefined && choice.effectSource.treatOwnLifeAs === undefined) || (src?.burstTrackId !== undefined && choice.effectSource.burstTrackId === undefined) || (src?.fromGrandwalkerSkill !== undefined && choice.effectSource.fromGrandwalkerSkill === undefined) || (src?.denyBurstEffect !== undefined && choice.effectSource.denyBurstEffect === undefined))
+              ? { ...choice, effectSource: { ...choice.effectSource, ...(src?.usedVia !== undefined && choice.effectSource.usedVia === undefined ? { usedVia: src.usedVia } : {}), ...(src?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src?.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src?.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src?.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}), ...(src?.fromGrandwalkerSkill !== undefined && choice.effectSource.fromGrandwalkerSkill === undefined ? { fromGrandwalkerSkill: src.fromGrandwalkerSkill } : {}), ...(src?.denyBurstEffect !== undefined && choice.effectSource.denyBurstEffect === undefined ? { denyBurstEffect: src.denyBurstEffect } : {}) } }
               : choice
     const withCard: PendingChoice = src?.cardId !== undefined && withSource.sourceCardId === undefined ? { ...withSource, sourceCardId: src.cardId } : withSource
     const withBurst: PendingChoice = src?.burst && src.cardId !== undefined && withCard.burst === undefined ? { ...withCard, burst: { pid: src.pid, cardId: src.cardId } } : withCard
-    const withScope = state.recordScope !== undefined && withBurst.recordScope === undefined ? { ...withBurst, recordScope: state.recordScope } : withBurst
+    const withActivated: PendingChoice = src?.alreadyActivated === true ? { ...withBurst, alreadyActivated: true } : withBurst
+    const withScope = state.recordScope !== undefined && withActivated.recordScope === undefined ? { ...withActivated, recordScope: state.recordScope } : withActivated
     const withLeave: PendingChoice = state.waitingEvent !== undefined && withScope.waitingEvent === undefined ? { ...withScope, waitingEvent: state.waitingEvent } : withScope
     const withEffect: PendingChoice = src?.effectId !== undefined && withLeave.effectId === undefined ? { ...withLeave, effectId: src.effectId } : withLeave
     const defId = withEffect.effectDefId ?? src?.effectDefId ?? state.resumeEffectDefId
@@ -520,7 +523,9 @@ export function stampResumeFrame(state: GameState, frame: ResumeFrame): ResumeFr
     const g3 = g2.kind === "action" && g2.soulCoreAtLeave === undefined && burst?.soulCoreAtLeave === true ? { ...g2, soulCoreAtLeave: true as const } : g2
     const g4 = g3.kind === "action" && g3.selfInstanceId === null && g3.treatOwnLifeAs === undefined && burst?.treatOwnLifeAs !== undefined ? { ...g3, treatOwnLifeAs: burst.treatOwnLifeAs } : g3
     const g5 = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
-    const g = g5.kind === "action" && g5.fromGrandwalkerSkill === undefined && burst?.fromGrandwalkerSkill !== undefined ? { ...g5, fromGrandwalkerSkill: burst.fromGrandwalkerSkill } : g5
+    const g6 = g5.kind === "action" && g5.fromGrandwalkerSkill === undefined && burst?.fromGrandwalkerSkill !== undefined ? { ...g5, fromGrandwalkerSkill: burst.fromGrandwalkerSkill } : g5
+    const g7 = g6.kind === "action" && g6.denyBurstEffect === undefined && burst?.denyBurstEffect !== undefined ? { ...g6, denyBurstEffect: burst.denyBurstEffect } : g6
+    const g = g7.kind === "action" && burst?.alreadyActivated === true ? { ...g7, alreadyActivated: true as const } : g7
     return keepSlotOnFrame(state, g.kind === "action" && g.effectDefId === undefined && burst?.effectDefId !== undefined ? { ...g, effectDefId: burst.effectDefId } : g)
 }
 
@@ -553,7 +558,7 @@ export function pushSameEffectContinuation(
 // すでに別の選択待ちが立っているときは、その後に確認が来るよう再開スタックへ積む
 export function requestTrashReturn(state: GameState, pid: PlayerId, cardId: string, onceEffectId?: string, prompt?: string): void {
     if (onceEffectId !== undefined && isOnceNameUsed(state, pid, cardId, onceEffectId)) return
-    if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) return // 発揮されないので確認も出さない
+    if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) return // 発揮されないので確認も出さない
     const base = { type: "trashReturnToHandInternal", cardId, ...(onceEffectId !== undefined ? { onceEffectId } : {}) } as const
     if (!state.interactiveTargets) {
         returnTrashCardToHand(state, pid, cardId, onceEffectId)
@@ -581,7 +586,7 @@ export function returnTrashCardToHand(state: GameState, pid: PlayerId, cardId: s
     const player = state.players[pid]
     const index = player.trashCards.indexOf(cardId)
     if (index === -1) return
-    if (handGainDenial(state, { pid, from: "trash", cause: "effect" })) {
+    if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId })) {
         log(state, `${getCard(cardId).name}は、効果によって手札が増やせないためトラッシュに残った。`)
         return
     }
@@ -589,7 +594,7 @@ export function returnTrashCardToHand(state: GameState, pid: PlayerId, cardId: s
         if (isOnceNameUsed(state, pid, cardId, onceEffectId)) return
         markOnceNameUsed(state, pid, cardId, onceEffectId)
     }
-    if (takeFromTrash(state, pid, index, { effectOf: pid }) === null) return
+    if (takeFromTrash(state, pid, index, { effectOf: pid, sourceCardId: cardId }) === null) return
     player.hand.push(cardId)
     log(state, `${getCard(cardId).name}はトラッシュから手札に戻った。`)
     notifyHandGained(state, pid, 1)
@@ -772,10 +777,13 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
 export function recollectNewTriggers(state: GameState, recollect: TriggerRecollect): CollectedTrigger[] {
     if (state.winner) return []
     const attacker = findInstanceAnywhere(state, recollect.attackerInstanceId)
-    const coAttacker = recollect.coAttackerInstanceId !== undefined ? findInstanceAnywhere(state, recollect.coAttackerInstanceId) : undefined
-    if (attacker === undefined && coAttacker === undefined) return []
+    const coAttackers = (recollect.coAttackerInstanceIds ?? [])
+        .map((id) => findInstanceAnywhere(state, id))
+        .filter((s): s is CardInstance => s !== undefined)
+    if (attacker === undefined && coAttackers.length === 0) return []
     let items: CollectedTrigger[]
     if (recollect.kind === "attack") {
+        const notExh = new Set(recollect.coAttackerNotExhaustedIds ?? [])
         items = collectAttackTriggers(
             state,
             recollect.attackerPid,
@@ -783,8 +791,8 @@ export function recollectNewTriggers(state: GameState, recollect: TriggerRecolle
             recollect.directed,
             undefined,
             recollect.attackerNotExhausted !== true,
-            coAttacker,
-            recollect.coAttackerNotExhausted !== true,
+            coAttackers,
+            coAttackers.filter((c) => !notExh.has(c.instanceId)).map((c) => c.instanceId),
         )
     } else {
         // 【連刃】ではブロッカーが2体いる。1体が場を離れても集め直しは止めない
@@ -815,8 +823,9 @@ export function recollectNewTriggers(state: GameState, recollect: TriggerRecolle
             continue
         }
         // 宣言時点でフィールドに無かったカードの効果は足さない（宣言後に直接合体させた
-        // ブレイヴの『アタック時』等。2026-12-12 ユーザー提供の裁定）
-        if (item.sourceInstanceId === undefined || !recollect.presentAtDeclare.includes(item.sourceInstanceId)) {
+        // ブレイヴや、入れ替えで場に出たカードの『アタック時』等。2026-12-12 裁定・Q13851/Q13852）
+        const srcInst = item.sourceInstanceId !== undefined ? findInstanceAnywhere(state, item.sourceInstanceId) : undefined
+        if (srcInst === undefined || !recollect.presentAtDeclare.includes(`${srcInst.instanceId}:${srcInst.cardId}`)) {
             item.unclaim?.()
             continue
         }
@@ -1007,7 +1016,16 @@ export function resolveBattleEndActions(state: GameState): void {
         if (r.onlyIfBlocked && state.battle?.blockerInstanceId == null) continue
         if (r.grantSource !== undefined && !isGrantedEffectStillActive(state, r.ownerPid, r.selfInstanceId, r.grantSource)) continue
         if (r.selfEntrySource !== undefined && !isSelfEntryStillActive(state, r.ownerPid, r.selfEntrySource)) continue
-        resolveAction(state, r.ownerPid, (r.selfInstanceId !== undefined ? findInstanceAnywhere(state, r.selfInstanceId) : undefined) ?? null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+        const selfInst = (r.selfInstanceId !== undefined ? findInstanceAnywhere(state, r.selfInstanceId) : undefined) ?? null
+        // withLast の予約は、運んできた対象の並びを直前の対象として読み直せる形で解決する（CB10-064）。
+        // 新しい記録の範囲で始めるので、解決が選択待ちで止まっても続きは同じ範囲を引き継ぐ
+        if (r.lastInstanceIds !== undefined) {
+            state.recordScope = newRecordScope()
+            recordTargets(state, r.lastInstanceIds)
+        }
+        state.resumeAlreadyActivated = true
+        resolveAction(state, r.ownerPid, selfInst, r.action, undefined, selfInst === null ? r.sourceColors : undefined, selfInst === null ? r.sourceType : undefined, undefined, undefined, r.sourceCardId)
+        delete state.resumeAlreadyActivated
         // 予約の解決が選択待ちで止まったら（分離した分身にコアを置く選ぶなど）、残りは同じ段の続きで解決する
         if (state.pendingChoice) {
             const rest = reserved.slice(i + 1)
@@ -1028,7 +1046,9 @@ export function resolveBattleResolveActions(state: GameState): void {
     for (let i = 0; i < reserved.length; i++) {
         const r = reserved[i]!
         if (state.winner) break
+        state.resumeAlreadyActivated = true
         resolveAction(state, r.ownerPid, null, r.action, undefined, undefined, undefined, undefined, undefined, r.sourceCardId)
+        delete state.resumeAlreadyActivated
         // 予約の解決が選択待ちで止まったら、残りは同じ段の続きで解決する
         if (state.pendingChoice) {
             const rest = reserved.slice(i + 1)
@@ -1036,6 +1056,22 @@ export function resolveBattleResolveActions(state: GameState): void {
             return
         }
     }
+}
+
+// 「このバトルの間、効果でアタックステップを終了できない」は、バトル終了時に終わらせる予約も止める（Q8005）。
+// 期間がバトルと一緒に消えるので、片付ける前にここで判定する
+function dropPreventedAttackStepEnd(state: GameState): void {
+    const reservations = state.endAttackStepReservations ?? []
+    if (reservations.length === 0) return
+    const rest = reservations.filter((r) => !attackStepEndBlockedByEffect(state, r.pid))
+    if (rest.length === reservations.length) return
+    if (rest.length > 0) {
+        state.endAttackStepReservations = rest
+        return
+    }
+    delete state.endAttackStepReservations
+    state.endAttackStepAfterBattle = false
+    log(state, "アタックステップを終了できない効果により、アタックステップは終了しない。")
 }
 
 // バトル状態を終了させる（GameEngine の通常解決・endBattle アクションの双方から使う共有ヘルパー）
@@ -1052,9 +1088,10 @@ export function clearBattle(state: GameState): void {
     const attackOwnSideReturn = state.battle?.attackOwnSide
         ? { pid: battleSides(state).attackerPid, id: state.battle.attackerInstanceId, sourceName: state.battle.attackOwnSide.sourceName }
         : null
+    dropPreventedAttackStepEnd(state)
     state.battle = null
     delete state.battleAttackerRef
-    delete state.battleCoAttackerRef
+    delete state.battleCoAttackerRefs
     state.timedEffects = state.timedEffects.filter(
         (r) => r.until !== "battle" && r.until !== "beforeBlock" && r.until !== "firstAttackBattle" && !(r.until === "attack" && r.target.kind === "instance" && attackerIds.includes(r.target.instanceId)),
     )
@@ -1662,12 +1699,14 @@ function ownGameFields(state: GameState, pid: PlayerId): Partial<GameView> {
     }
     const denials = computeHandUseDenials(state, pid)
     const trashSummonable = trashSummonableIndices(state, pid)
+    const trashDeployable = trashDeployableIndices(state, pid)
     const costSources = [...battlers(state.players[pid]), ...state.players[pid].field.nexuses]
     return {
         ...(endTurnBlockedReason !== null ? { endTurnBlockedReason } : {}),
         ...(denials !== undefined ? { handUseDenials: denials } : {}),
         ...(reqSoul.length > 0 ? { summonConditionRequiresSoulCore: reqSoul } : {}),
         ...(trashSummonable.length > 0 ? { trashSummonable } : {}),
+        ...(trashDeployable.length > 0 ? { trashDeployable } : {}),
         costSpendable: Object.fromEntries(costSources.map((i) => [i.instanceId, costSpendableOn(state, pid, i)])),
         costRemovalAllowed: Object.fromEntries(costSources.map((i) => [i.instanceId, costRemovalAllowedOn(state, pid, i)])),
     }
@@ -1713,6 +1752,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         you: viewer.kind === "player" ? viewer.pid : viewer.bottom,
         ...(viewer.kind === "spectator" ? { spectating: true as const } : {}),
         ...(ownPid !== null ? ownGameFields(state, ownPid) : {}),
+        awakenTaxPaidFor: state.awakenTaxPaidFor,
         timedEffects: state.timedEffects.map((r) =>
             r.target.kind === "player" && r.target.pid !== ownPid && r.content.some((c) => c.type === "playerRule" && c.rule.type === "handCostDeltaForPid" && c.rule.cardIds !== undefined)
                 ? {
@@ -1725,6 +1765,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
                   }
                 : r,
         ),
+        ...(state.levelCostOrder?.length ? { levelCostOrder: state.levelCostOrder } : {}),
         ...(state.extraMainStep ? { extraMainStep: true as const } : {}),
         ...(state.gx08ExtraMain ? { gx08ExtraMain: true as const } : {}),
         ...(state.inExtraAttackStep ? { inExtraAttackStep: true as const } : {}),

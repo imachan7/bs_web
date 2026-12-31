@@ -480,7 +480,10 @@ console.log("=== 6. SD53-X02：Lv2以上で2回まで回復（Lv1は1回）／�
     // スピリットカードのバースト効果だけが止まり、マジックのバーストは止まらない
     const sb = game("sd53-x02-burst-spirit")
     const xb = putSpirit(sb, "p1", EXIA_TR, 3)
-    fireTrigger(sb, "p1", xb, "onAttack")
+    sb.phase = "attack"
+    sb.turnPlayer = "p1"
+    sb.turn = Math.max(sb.turn, 3)
+    assert(handleAction(sb, "p1", { type: "attack", instanceId: xb.instanceId }) === null, "アタック")
     const hasSpiritBlock = sb.timedEffects.some((t) =>
         t.target.kind === "player" && t.target.pid === "p2" && t.content.some((c) => c.type === "playerRule" && c.rule.type === "noBurstEffectForPid" && c.rule.cardType === "spirit"),
     )

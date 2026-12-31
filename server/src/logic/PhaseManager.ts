@@ -5,6 +5,7 @@ import { clearAttacker } from "./battler"
 import { noteCoverage } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, Color, EffectDefTrigger, GameState, Phase, PlayerId, TimedRecord } from "../type"
+import { fireGrandwalkerRefreshed, isGrandwalkerInst, isNonTenshinGrandwalker } from "./grandwalker/refreshEvents"
 import { advanceTurnPlayer, extraTurnOrStepBlocked } from "./extraTurn"
 import { moveSoulCore, soulCoreInTrash } from "./soulCore"
 import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
@@ -15,7 +16,7 @@ import { ownAllBattlersNameIncludes } from "../../../shared/rules/level"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { emitReservedNotice } from "./effectNotice"
-import { applyDeclaredBursts } from "./keywords/burst"
+import { applyDeclaredBursts, fireOpponentAttackStepStartBurst } from "./keywords/burst"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { activeConstraints, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
 import { runCoreStepGainOrReplace, tryRepeatCoreStep } from "./coreStepControl"
@@ -124,6 +125,7 @@ function endStepScoped(state: GameState): void {
 
 // skipSteps の記録はメインステップの冒頭で消費するので、コア〜リフレッシュの区間では読むだけ
 function stepSkippedByRule(state: GameState, pid: PlayerId, step: "core" | "draw" | "refresh" | "main"): boolean {
+    if (step === "core" && state.skipCoreStepNow === true && pid === state.turnPlayer) return true
     return timedPlayerRules(state, pid).some((r) => r.type === "skipSteps" && r.steps.includes(step))
 }
 
@@ -203,6 +205,7 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
     // ループ中の回復で場が変わっても、ステップ開始時点の判定を使う
     const stepBlocked = new Set([...battlers(player), ...nexusInstances(player)].filter((i) => refreshBlockedByRule(state, pid, i, { by: "step" })).map((i) => i.instanceId))
     let firstRefreshed: CardInstance | undefined
+    const refreshedGrandwalkers: CardInstance[] = []
     for (const inst of [...battlers(player), ...nexusInstances(player)]) {
         // noRefresh（スクルディア Lv1-2 の自分自身）を持つスピリットはこのステップで回復しない
         if (activeConstraints(state, pid, inst).some((c) => c.type === "noRefresh")) continue
@@ -217,7 +220,10 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
         if (limits.onlyOneUncombined && !isNexus && !player.field.ultimates.includes(inst) && !instIsCombined(inst)) continue
         if (inst.isRested) refreshedInstanceIds.add(inst.instanceId)
         // 回復は refreshSpirit を通す（「このスピリットが回復したとき」＝onRefreshed を発火させる唯一の入口）
-        if (refreshSpirit(state, pid, inst, undefined, true) && !firstRefreshed) firstRefreshed = inst
+        if (refreshSpirit(state, pid, inst, undefined, { deferSideEvents: true })) {
+            if (isGrandwalkerInst(state, pid, inst)) refreshedGrandwalkers.push(inst)
+            if (!isNonTenshinGrandwalker(state, pid, inst) && !firstRefreshed) firstRefreshed = inst
+        }
     }
     // フィールドにある疲労状態のマジックカードも自分のリフレッシュステップで回復する（Q7748）
     for (const magic of player.field.magics) {
@@ -227,6 +233,7 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
         }
     }
     if (firstRefreshed && !state.winner) fireRefreshedSideEvents(state, pid, firstRefreshed)
+    for (const gw of refreshedGrandwalkers) if (!state.winner) fireGrandwalkerRefreshed(state, pid, gw)
 }
 
 // ターン開始処理のステップ列（start → core → draw → refresh → main）。
@@ -312,7 +319,9 @@ function turnStartSegments(state: GameState): (() => void)[] {
             fireStepTriggers(state, "core", undefined, "enter", "after")
         },
         // コアステップ④：2回目のコアステップの判定点（driveTurnStart が CORE_REPEAT_SEGMENT で処理）
-        () => {},
+        () => {
+            delete state.skipCoreStepNow
+        },
         // ドローステップ①：ドローより前に発火する効果（「ドローしないことで〜する」）。
         // ここで選択待ちになると、再開は**次の区間＝ドロー**からになるので、
         // 「発動を確認してからドローする／しない」が成立する（区間を分けているのはこのため）
@@ -925,6 +934,17 @@ export function toAttackPhase(state: GameState): void {
     log(state, `${state.players[state.turnPlayer].name}はアタックステップに移行した。`)
     // 器BJ：アタックステップ開始時に、対象のネクサスをスピリットとして扱う（BS13-048古代戦艦アルゴ・ゴレムLv2）
     applyAttackStepNexusAsSpirit(state)
+    // F1012-34（CB12-X01・Q14088）：開始時効果を1つも解決する前に、相手のアタックステップ開始時バーストの宣言を聞く
+    fireOpponentAttackStepStartBurst(state)
+    if (state.winner) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [{ kind: "action", selfInstanceId: null, actorPid: state.turnPlayer, action: { type: "attackStepStartAfterBurst" } }])
+        return
+    }
+    finishAttackStepStart(state)
+}
+
+export function finishAttackStepStart(state: GameState): void {
     fireStepTriggers(state, "attack")
     if (state.winner) return
     if (state.pendingChoice) {
@@ -1185,6 +1205,8 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
     delete state.oweSecondMain
     delete state.extraTurnStepsPending
     delete state.secondMainDone
+    delete state.skipCoreStepNow
+    delete state.skipMainStepNow
     // このターン限りのトリガー抑止（ユーサネイジア）もリセット
     // このターンのアタック回数（「最初のアタック」判定用）もリセット
     state.attacksThisTurn = 0

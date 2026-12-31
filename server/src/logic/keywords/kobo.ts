@@ -66,10 +66,10 @@ export function resolveKoboOnBattleEnd(
     const player = state.players[attackerPid]
     let recovered = 0
     for (const cardId of usedMagicCardIds) {
-        if (handGainDenial(state, { pid: attackerPid, from: "trash", cause: "effect" })) break
+        if (handGainDenial(state, { pid: attackerPid, from: "trash", cause: "effect", cardId: cardId })) continue
         const idx = player.trashCards.lastIndexOf(cardId)
         if (idx === -1) continue
-        if (takeFromTrash(state, attackerPid, idx, { effectOf: attackerPid }) === null) continue
+        if (takeFromTrash(state, attackerPid, idx, { effectOf: attackerPid, sourceCardId: attacker.cardId }) === null) continue
         player.hand.push(cardId)
         recovered++
         log(state, `【${keywordLabel}】${player.name}は${getCard(cardId).name}をトラッシュから手札に戻した。`)

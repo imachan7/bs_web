@@ -1,0 +1,362 @@
+[
+  {
+    "cardId": "CB12-011",
+    "name": "ゴ・ジャラジ・ダ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分は、相手の手札1枚を内容を見ないでオープンして相手の手元に置く。\nこの効果でコスト4以下のカードを置いたとき、自分はデッキから1枚ドローする。\nLv2･Lv3『相手のエンドステップ』\n相手の手元にあるカード1枚を指定する。\nそのカードのコスト以下の相手のスピリット/アルティメット1体を破壊できる。",
+    "effects": [
+      {
+        "id": "CB12-011-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "toTegamoto",
+              "side": "opponent",
+              "count": 1,
+              "random": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cost": {
+                    "max": 4
+                  }
+                }
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB12-011-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "toTegamoto",
+              "side": "opponent",
+              "count": 1,
+              "random": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cost": {
+                    "max": 4
+                  }
+                }
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB12-011-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "opponent",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designateTegamotoCard",
+              "side": "opponent"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "upTo": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxCostAsLast": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-071",
+    "name": "大天空寺の地下",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分のメインステップに配置できる。\nLv1･Lv2『このネクサスの配置時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「仮面」と「魔影」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nこの効果はターンに1回しか使えない。\nLv2\n自分のトラッシュにある系統：「仮面」と「魔影」を持つカードすべては相手の効果を受けない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB10-071-e1",
+        "kind": "deployFromTrash",
+        "levels": null
+      },
+      {
+        "id": "CB10-071-e2",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "familyAll": [
+                  "仮面",
+                  "魔影"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB10-071-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "trashCardImmuneForPid",
+          "pick": {
+            "familyAll": [
+              "仮面",
+              "魔影"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB10-073",
+    "name": "ミラーワールド",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2\n系統：「仮面」と「戦騎」を持つ自分のスピリットがいる間、このネクサスは相手の効果を受けない。\nLv2『自分のアタックステップ』\n系統：「仮面」と「戦騎」を持つ自分のスピリットがアタックしたとき、自分のデッキを上から1枚オープンできる。\nそのカードがカード名に「ベント」を含むマジックカードのとき、そのメイン/フラッシュ効果1つをコストを支払わずに発揮できる。\n残ったカードは手札に加える。\nこの効果は重複しない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB10-073-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "ownSpiritMatches": {
+            "familyAll": [
+              "仮面",
+              "戦騎"
+            ]
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      },
+      {
+        "id": "CB10-073-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "selfMode": "source",
+        "subjectFilter": {
+          "familyAll": [
+            "仮面",
+            "戦騎"
+          ]
+        },
+        "optional": true,
+        "uniqueByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "invokeFieldMagicEffect",
+              "source": "revealed",
+              "filter": {
+                "cardType": "magic",
+                "nameIncludes": "ベント"
+              },
+              "restTo": "hand"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

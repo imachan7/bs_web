@@ -5,7 +5,7 @@
 import { flashUseDenial } from "../../../shared/rules/flashUse"
 import { effectiveCost, exSymbolsOfTrashCard, exTrashReductionCandidateIndices, isOriginalSummonCost, soulCorePaymentError, summonSoulCoreDiscount } from "../../../shared/cost"
 import { noteCoverage} from "../../../shared/coverage"
-import { canDiscardHand, flashSummonFromHandConditionMet, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEffectsDisabled} from "../../../shared/rules"
+import { activeFlashSummonFromTrash, canDiscardHand, flashSummonFromHandConditionMet, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEffectsDisabled} from "../../../shared/rules"
 import { soulCoreToTrashBlocked, trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { entryActive} from "../../../shared/rules/effectStop"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
@@ -23,6 +23,7 @@ import { soulCoreInReserve} from "./soulCore"
 import { fireSummonSequence} from "./summon"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust, summonDenial } from "./summonGate"
 import { askPlayerSummonLifeToll, paySummonLifeToll } from "./lifeToll"
+import { applySummonHandCost, askSummonHandCostChoice } from "./summonHandCost"
 import { createSummoned} from "./summonInstance"
 import { applySummonExtraExclude, summonExtraExcludePlan } from "./summonCostRules"
 import { paySummonBurstDiscardToll, payVoidToll } from "./summonSurcharge"
@@ -73,16 +74,11 @@ function grantFor(state: GameState, pid: PlayerId, cardId: string, grants?: read
     return null
 }
 
-// トラッシュにあるこのカード自身が持つフラッシュ召喚許可（N1：BSC20-006-1／SD41-002。無ければ null）
+// トラッシュにあるこのカード自身が持つフラッシュ召喚許可（N1：BSC20-006-1／CB04-034-1／F1012-20 CB10-067-1／SD41-002。無ければ null）
 function selfFlashGrantFor(state: GameState, pid: PlayerId, cardId: string): FlashSummonFromTrash | FlashSummonFromHand | null {
+    const flashTrash = activeFlashSummonFromTrash(state, pid, cardId)
+    if (flashTrash !== null) return flashTrash
     for (const effect of getCard(cardId).effects) {
-        if (effect.kind === "flashSummonFromTrash") {
-            if (state.phase !== effect.phaseTurn.phase) continue
-            if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
-            if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
-            if (trashCardEffectsDisabled(state, cardId, pid)) return null
-            return effect
-        }
         if (effect.kind === "flashSummonFromHand" && effect.from === "handOrTrash") {
             if (effect.phaseTurn !== undefined) {
                 if (state.phase !== effect.phaseTurn.phase) continue
@@ -155,7 +151,27 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     const flashDenial = permit.kind === "trashSummonGrant" ? null : flashUseDenial(state, pid)
     if (flashDenial) return flashDenial
     const isFree = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free"
-    const reserveOnly = permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "reserveOnly"
+    const isNormalPay = permit.kind === "flashSummonFromHand" && permit.effect.payment === "normal"
+    let reserveOnly = false
+    let requireSoulCore = false
+    if (permit.kind === "flashSummonFromTrash") {
+        switch (permit.effect.payRequirement) {
+            case "reserveOnly":
+                reserveOnly = true
+                break
+            case "soulCore":
+                requireSoulCore = true
+                break
+            case "normal":
+                break
+            default: {
+                const _never: never = permit.effect
+                throw new Error(`未対応の flashSummonFromTrash.payRequirement: ${JSON.stringify(_never)}`)
+            }
+        }
+    } else if (!isFree && !isNormalPay) {
+        requireSoulCore = true
+    }
     if (reserveOnly && (opts.paySources ?? []).length > 0) return "このカードの召喚コストと上に置くコアは、リザーブからだけ使用できます"
     const discardCost = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free" ? (permit.effect.discardHandCost ?? 0) : 0
     // 召喚条件・召喚禁止は通常召喚として見る
@@ -173,7 +189,7 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     const excludePlan = summonExtraExcludePlan(state, pid, card, opts.extraExcludeTrashIndices, [trashIndex, ...(opts.exReductionTrashIndices ?? [])])
     if ("error" in excludePlan) return excludePlan.error
     const cost = isFree ? 0 : trashSummonCost(state, pid, card, exSymbols)
-    if (!isFree && !reserveOnly) {
+    if (requireSoulCore) {
         const soulError = soulCorePaymentError({ cost, paySoulCoreFromReserve: opts.paySoulCoreFromReserve, paySources: opts.paySources, soulCore: player.soulCore})
         if (soulError) return soulError
     }
@@ -222,6 +238,36 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
     return null
 }
 
+// 通常コスト支払い（[ソウルコア]必須なし・フィールドとリザーブから支払える）の候補を組み立てる。
+// F1012-28（flashSummonFromHand payment:"normal"）と F1012-20（flashSummonFromTrash payRequirement:"normal"）で共用する
+function normalTrashSummonPayment(
+    state: GameState,
+    pid: PlayerId,
+    trashIndex: number,
+    card: CardData,
+    maintain: number,
+    level?: number,
+): TrashSummonOptions | null {
+    const cost = trashSummonCost(state, pid, card, [])
+    const need = cost + maintain
+    const tries: TrashSummonOptions[] = [{ level }]
+    const plan = autoPayPlan(state, pid, need, false, "lv1", undefined, false)
+    if (plan) {
+        tries.push({
+            level,
+            ...(plan.paySources.length > 0 ? { paySources: plan.paySources } : {}),
+            ...(plan.soulFromReserve ? { paySoulCoreFromReserve: true } : {}),
+        })
+    }
+    if (soulCoreInReserve(state.players[pid])) {
+        tries.push({ level, paySoulCoreFromReserve: true })
+    }
+    for (const opts of tries) {
+        if (validateTrashSummon(state, pid, trashIndex, opts) === null) return opts
+    }
+    return null
+}
+
 // 支払い指定の候補を組み立て、validateTrashSummon を通る最初のものを返す（無ければ null）。
 // 一覧（trashSummonableIndices）と AI の合法手が共用する。自動支払いでは必須を満たせないため、
 // [ソウルコア]を含む指定を明示して組み立てる
@@ -245,10 +291,50 @@ export function trashSummonPayment(state: GameState, pid: PlayerId, trashIndex: 
         }
         return null
     }
+    if (permit.kind === "flashSummonFromHand" && permit.effect.payment === "normal") {
+        return normalTrashSummonPayment(state, pid, trashIndex, card, maintain, level)
+    }
     if (permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "reserveOnly") {
         // [ソウルコア]は、使わないと足りないときだけ使う
         const tries: TrashSummonOptions[] = [{ level }, { level, paySoulCoreFromReserve: true }]
         return tries.find((opts) => validateTrashSummon(state, pid, trashIndex, opts) === null) ?? null
+    }
+    if (permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "normal") {
+        // 通常の召喚コスト支払い（リザーブ優先→フィールドコア併用→必要なら[ソウルコア]使用）
+        const cost = trashSummonCost(state, pid, card, [])
+        const need = cost + maintain
+        const tries: TrashSummonOptions[] = [{ level }]
+        const plan = autoPayPlan(state, pid, need, false, "lv1", undefined, false)
+        if (plan && plan.paySources.length > 0) tries.push({ level, paySources: plan.paySources })
+        if (soulCoreInReserve(player)) {
+            const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, true)
+            tries.push({ level, paySoulCoreFromReserve: true })
+            tries.push({ level, placeSoulCoreFromReserve: true })
+            const sPlan = autoPayPlan(state, pid, cost - soulDiscount + maintain, false, "lv1", undefined, false)
+            if (sPlan && sPlan.paySources.length > 0) tries.push({ level, paySoulCoreFromReserve: true, paySources: sPlan.paySources })
+        }
+        const soul = player.soulCore
+        if (soul !== null && soul.zone === "instance") {
+            const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, true)
+            const sNeed = cost - soulDiscount + maintain
+            tries.push({ level, paySources: [{ instanceId: soul.instanceId, count: 1, includeSoulCore: true }] })
+            const sPlan = autoPayPlan(state, pid, sNeed - 1, false, "lv1", undefined, false)
+            if (sPlan) {
+                const paySources = sPlan.paySources.map((s) => ({ ...s }))
+                const host = paySources.find((s) => s.instanceId === soul.instanceId)
+                if (host) {
+                    host.count += 1
+                    host.includeSoulCore = true
+                } else {
+                    paySources.push({ instanceId: soul.instanceId, count: 1, includeSoulCore: true })
+                }
+                tries.push({ level, paySources })
+            }
+        }
+        for (const opts of tries) {
+            if (validateTrashSummon(state, pid, trashIndex, opts) === null) return opts
+        }
+        return null
     }
     const cost = trashSummonCost(state, pid, card, [])
     const soulDiscount = summonSoulCoreDiscount(state, pid, card, cost, true)
@@ -311,6 +397,8 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     // （操作そのものを resume に入れ、答えを載せてやり直す）
     if (askPlayerSummonLifeToll(state, pid, card, "trash", action)) return null
     if (askSummonConditionExhaustPick(state, pid, card, "trash", action)) return null
+    const handCost = askSummonHandCostChoice(state, pid, card, (picked) => ({ type: "summonTrashHandCostInternal", summon: action, handCostIndices: picked, askingHandCost: true }), action.handCostIndices)
+    if (handCost.status === "asked") return null
     const permit = activeTrashSummonPermit(state, pid, cardId)
     // 計測の検査（part160）は kind を文字列のまま探すので、分けて書く
     if (permit?.kind === "trashSummonGrant") noteCoverage(permit.effect, "trashSummonGrant")
@@ -382,6 +470,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     const { placedFromField, soulTrashed } = payCostWithSoul(state, pid, cost - soulDiscount, paySources, maintain, isFree ? false : opts.paySoulCoreFromReserve)
     if (!paySummonLifeToll(state, pid, card.cardId, { from: "trash", cause: "normal" })) return null
     paySummonConditionIgnoreByExhaust(state, pid, card, "trash", opts.conditionExhaustSourceId)()
+    applySummonHandCost(state, pid, card, handCost.indices)
     const inst = createSummoned(state, pid, cardId, maintain, "trash", "summon")
     const levelNote = opts.level !== undefined && opts.level > 1? `Lv${opts.level}で`: ""
     const logText = isFree

@@ -17,6 +17,7 @@ import { removeCores } from "./coreRemoval"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { noteCoverage, noteGrantedFrom } from "../../../shared/coverage"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { trashCardCostAs, zoneCardCostAs } from "../../../shared/cost"
@@ -29,7 +30,7 @@ import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import type { LifeCoreDest } from "./lifeCores"
 import { queueReviveConfirm, suspendReviveConfirm, suspendReviveCostOption, suspendReviveCostPick, suspendReviveLifeSoulChoice } from "./revivePrompt"
-import type { CardInstance, CardType, FamilyFilter, DestroyContext, EffectDef, GameState, Phase, PlayerId, ResolvedTargetFilter } from "../type"
+import type { CardInstance, CardType, FamilyFilter, DestroyContext, EffectDef, GameState, IfCond, Phase, PlayerId, ResolvedTargetFilter } from "../type"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { millAllowed, noteMilled } from "./zones/mill"
 import { trashUnderCards } from "./zones/underCards"
@@ -61,7 +62,7 @@ import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf } from "./reviveCostHelpers"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPaySourceCoresToTrash, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, matchesRevivePhaseTurn, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, paySourceCoresToTrash, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf } from "./reviveCostHelpers"
 import { unpayableReason } from "./actions/pay"
 
 type Revived = Extract<EffectDef, { kind: "reviveOnDestroy" }>["revived"]
@@ -166,6 +167,7 @@ export function finishReviveAfterSummon(
     state: GameState,
     ownerPid: PlayerId,
     action: { targetInstanceId: string; sourceInstanceId: string; effectId: string; rested: boolean; sourceName: string; mode?: "destroy" | "bounce" },
+    condMet: (cond: IfCond) => boolean,
 ): void {
     const player = state.players[ownerPid]
     const inst = findBattler(player, action.targetInstanceId) ?? nexusInstances(player).find((n) => n.instanceId === action.targetInstanceId)
@@ -177,13 +179,19 @@ export function finishReviveAfterSummon(
         : undefined
     if (effect && source) markReviveLimitUsed(state, ownerPid, effect, source)
     if (effect) noteCoverage(effect, "reviveOnDestroy")
+    // 何もせず戻る＝待機状態が残り、断ったときと同じく破壊・戻しの確定が元の行き先へ動かす
+    if (effect?.cost?.actionStaysIf !== undefined && !condMet(effect.cost.actionStaysIf)) {
+        log(state, `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果の条件を満たさず、フィールドに残れない。`)
+        return
+    }
     if (effect && "toHand" in effect.revived) {
         delete inst.waiting
         const redirect = bounceRedirectToDeckBottom(state, ownerPid, inst)
         removeFromField(state, ownerPid, inst)
         trashUnderCards(state, ownerPid, inst)
         const kourinOrigins = takeKourinOrigins(inst)
-        soulCoreLeavesField(player, inst)
+        let soulToReserve = false
+        soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
         player.reserve += inst.cores
         if (redirect) {
             returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [inst.cardId, ...kourinOrigins], false)
@@ -193,6 +201,7 @@ export function finishReviveAfterSummon(
         }
         detachBravesOnLeave(state, ownerPid, inst, false, "hand")
         log(state, `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${redirect ? "デッキの一番下に戻った" : "手札に戻った"}。`)
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
     } else if (isBounce) {
         delete inst.waiting
         if (effect && "rested" in effect.revived) inst.isRested = action.rested
@@ -362,14 +371,6 @@ export function tryReviveOnDestroy(
         return true
     }
 
-    const matchesPhaseTurn = (phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }): boolean => {
-        if (!phaseTurn) return true
-        // phase 省略＝ステップ不問（turn 条件だけ見る）
-        if (phaseTurn.phase !== undefined && state.phase !== phaseTurn.phase) return false
-        if (phaseTurn.turn === "own" && ownerPid !== state.turnPlayer) return false
-        if (phaseTurn.turn === "opponent" && ownerPid === state.turnPlayer) return false
-        return true
-    }
 
     // 復活のコストは効果の一部なので、発生源（ネクサス、無ければ破壊されたスピリット自身）の種類で破棄の制限に聞く
     const costSourceType = (source?: CardInstance): CardType => getCard((source ?? inst).cardId).type
@@ -481,14 +482,9 @@ export function tryReviveOnDestroy(
             source.isRested = true // 復活コスト（exhaustSelf）。入口を通さない（#1641 棚卸し）
             return true
         }
-        // 発生源自身のコアを払う（BS11-066 発見されし世界樹Lv2＝このネクサス上のコア3個）
+        // 発生源自身のコアを払う（BS11-066 発見されし世界樹Lv2・CB10-023 アクエリアス・ゾディアーツ）
         if (effect.cost?.sourceCoresToTrash !== undefined) {
-            const need = effect.cost.sourceCoresToTrash
-            const sourcePayable = source && soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, source) : source?.cores ?? 0
-            if (!source || sourcePayable < need || coreRemovalAllowed(state, { ownerPid: ownerPid, target: source, amount: need, cause: "cost", actorPid: ownerPid }) < need) return false
-            payCoresToTrash(player, need, source)
-            checkNexusDeplete(state, ownerPid, source, ownerPid)
-            return true
+            return paySourceCoresToTrash(state, ownerPid, source, effect, source !== undefined && source.instanceId === inst.instanceId)
         }
         if (effect.cost?.keepOneCoreRestToTrash) {
             const blocked = soulCoreToTrashBlocked(state, ownerPid)
@@ -653,9 +649,9 @@ export function tryReviveOnDestroy(
             // BS15共通器：thenHandIfNameIncludes（BS15-043ショーグンペンタン）。成立の可否と独立に、
             // カード名が一致すればトラッシュから手札へ移す（CONJUNCTION.md「さらに」）
             const handName = spec.deck === "own" ? spec.thenHandIfNameIncludes : undefined
-            if (handName !== undefined && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) && milled.name.includes(handName)) {
+            if (handName !== undefined && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: cardId }) && milled.name.includes(handName)) {
                 const idx = player.trashCards.lastIndexOf(cardId)
-                if (idx !== -1 && takeFromTrash(state, ownerPid, idx, { effectOf: ownerPid }) !== null) {
+                if (idx !== -1 && takeFromTrash(state, ownerPid, idx, { effectOf: ownerPid, sourceCardId: (source ?? inst).cardId }) !== null) {
                     player.hand.push(cardId)
                     notifyHandGained(state, ownerPid, 1)
                     log(state, `${player.name}は${milled.name}を手札に加えた。`)
@@ -735,11 +731,11 @@ export function tryReviveOnDestroy(
             if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, ownerPid, 1, "reserve")) {
                 return suspendReviveLifeSoulChoice(state, ownerPid, ownerPid, inst, effect, source, context, "reserve")
             }
-            const { taken } = takeLifeCores(state, ownerPid, 1, "reserve", { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
+            const { taken, soulToReserve } = takeLifeCores(state, ownerPid, 1, "reserve", { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
             recordLifeLoss(state, ownerPid, taken, inst, "cost")
             player.reserve += taken
             log(state, `${player.name}はライフのコア${taken}個を自分のリザーブに置いた。（残りライフ${player.life}）`)
-            if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "cost", sourceInst: inst } }, "ownFirst")
+            if (settleLifeZero(state, ownerPid) !== "lost") fireLifeLostTriggers(state, ownerPid, { lifeReduced: taken, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid: ownerPid, kind: "cost", sourceInst: inst } }, "ownFirst")
             return true
         }
         // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置く。判定・支払いは戻し経路と共用
@@ -808,7 +804,7 @@ export function tryReviveOnDestroy(
             const excludeSoul = voidGrant?.constraint.type === "lifeDamageToVoid" && voidGrant.constraint.excludeSoulCore === true
             const dest: LifeCoreDest = toVoid ? (excludeSoul ? "redirectedVoidOrTrash" : "redirectedVoid") : "trash"
             if (chosen?.soulFromLife === undefined && needsLifeSoulChoice(state, oppPid, 1, dest)) return suspendReviveLifeSoulChoice(state, ownerPid, oppPid, inst, effect, source, context, dest)
-            const { taken, soulTaken } = takeLifeCores(state, oppPid, 1, dest, { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
+            const { taken, soulTaken, soulToReserve } = takeLifeCores(state, oppPid, 1, dest, { ...(chosen?.soulFromLife ? { soulFromLife: true } : {}) })
             recordLifeLoss(state, oppPid, taken, inst, "cost")
             if (toVoid && soulTaken && excludeSoul) {
                 oppPlayer.trashCores += 1
@@ -823,7 +819,7 @@ export function tryReviveOnDestroy(
                 log(state, `${oppPlayer.name}はライフのコア${taken}個をトラッシュに置いた。（残りライフ${oppPlayer.life}）`)
             }
             // 王都は相手の効果で0になる瞬間も守る（コスト自体は支払われたうえで0を回避する）
-            if (settleLifeZero(state, oppPid) !== "lost") fireLifeLostTriggers(state, oppPid, { lifeReduced: taken, lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type, sourceInst: inst } }, "ownFirst")
+            if (settleLifeZero(state, oppPid) !== "lost") fireLifeLostTriggers(state, oppPid, { lifeReduced: taken, ...(soulToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: { pid: ownerPid, kind: "effect", sourceType: getCard(inst.cardId).type, sourceInst: inst } }, "ownFirst")
             return true
         }
         // BS14-X05神獣鳥アン・ズール：「自分のバースト1つを破棄することで」。
@@ -943,9 +939,9 @@ export function tryReviveOnDestroy(
         if (effect.cost?.trashCardsToHand) {
             // 自分のトラッシュにある pick に合うカードを手札に戻すことがコスト（count:"all" は PX14-05、数値は BS41-018）
             const spec = effect.cost.trashCardsToHand
-            if (handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" })) return false
+            if (handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: null })) return false
             const indices = player.trashCards.flatMap((id, i) =>
-                matchesPick(id, spec.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid) ? [i] : [],
+                matchesPick(id, spec.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid) && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: id }) ? [i] : [],
             )
             if (spec.count === "all") {
                 if (indices.length < spec.min) return false
@@ -1160,7 +1156,7 @@ export function tryReviveOnDestroy(
             return canPayOpponentMillCount(state, ownerPid, cost.opponentMillCount, costSourceType(source)) ? null : "相手のデッキが足りない"
         }
         if (cost.opponentUltimateCoreOneToReserve) return ultimateCoreCostCandidates(opponentOf(ownerPid), source).length === 0 ? "コアのある相手のアルティメットがいない" : null
-        if (cost.sourceCoresToTrash !== undefined) return !source || (soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, source) : source.cores) < cost.sourceCoresToTrash ? "コアが足りない" : null
+        if (cost.sourceCoresToTrash !== undefined) return canPaySourceCoresToTrash(state, ownerPid, source, effect, source !== undefined && source.instanceId === inst.instanceId)
         if (cost.oneCoreToVoid) return inst.cores <= 1 ? "コアが足りない" : null
         if (cost.oneCoreToTrash) return (soulCoreToTrashBlocked(state, ownerPid) ? normalCoresOn(player, inst) : inst.cores) <= 0 ? "コアが足りない" : null
         if (cost.reserveCoresToTrash !== undefined) return (soulCoreToTrashBlocked(state, ownerPid) ? normalReserveOf(player) : player.reserve) < cost.reserveCoresToTrash ? "リザーブのコアが足りない" : null
@@ -1226,8 +1222,8 @@ export function tryReviveOnDestroy(
         }
         if (cost.trashCardsToHand) {
             const need = cost.trashCardsToHand.count === "all" ? cost.trashCardsToHand.min : cost.trashCardsToHand.count
-            return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect" }) ||
-                player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHand!.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid)).length < need
+            return handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: null }) ||
+                player.trashCards.filter((id) => matchesPick(id, cost.trashCardsToHand!.pick, trashCardCostAs(state, ownerPid, getCard(id)), undefined, state, ownerPid) && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: id })).length < need
                 ? "トラッシュに戻せるカードがない"
                 : null
         }
@@ -1294,6 +1290,7 @@ export function tryReviveOnDestroy(
         // 復活が成立した＝**破壊待機状態が解除された**（TIMING_CHART.md §1.5）。
         // 印を消さないと、以後この個体は「疲労も回復もできず、破壊もされない」ままになる
         delete inst.waiting
+        let soulToReserve = false
         if ("toBurst" in revived) {
             // BS15-004ハンゾウ・シノビ・ドラゴン：トラッシュへ置かれる代わりに持ち主のバーストエリアへ
             // （placeBurstと同じ規則：既にセットしていたバーストはトラッシュへ押し出される。
@@ -1302,7 +1299,7 @@ export function tryReviveOnDestroy(
             removeFromField(state, ownerPid, inst)
             trashUnderCards(state, ownerPid, inst) // 場を離れるので下のカードは破棄（BS19-X02）
             moveKourinOriginsTo(state, ownerPid, inst, "trash")
-            soulCoreLeavesField(player, inst)
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
             detachBravesOnLeave(state, ownerPid, inst)
             const replacedBurst = player.burst
@@ -1323,7 +1320,7 @@ export function tryReviveOnDestroy(
             removeFromField(state, ownerPid, inst)
             trashUnderCards(state, ownerPid, inst) // 場を離れるので下のカードは破棄（BS19-X02）
             const kourinOrigins = takeKourinOrigins(inst)
-            soulCoreLeavesField(player, inst)
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
             // handOrDeckTop の対話モードは行き先が決まるまでどのゾーンにも入れない（手札を経由すると手札が増えた誘発が起きる）。
             // 破壊処理の途中では中断できないので、確認は handleAction の末尾で出す
@@ -1352,18 +1349,27 @@ export function tryReviveOnDestroy(
             removeFromField(state, ownerPid, inst)
             trashUnderCards(state, ownerPid, inst)
             const kourinOrigins = takeKourinOrigins(inst)
-            soulCoreLeavesField(player, inst)
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
             player.tegamoto.push(inst.cardId, ...kourinOrigins)
             detachBravesOnLeave(state, ownerPid, inst, false, "tegamoto")
+        } else if ("toTrash" in revived) {
+            removeFromField(state, ownerPid, inst)
+            trashUnderCards(state, ownerPid, inst)
+            const kourinOrigins = takeKourinOrigins(inst)
+            soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
+            player.reserve += inst.cores
+            player.trashCards.push(inst.cardId, ...kourinOrigins)
+            detachBravesOnLeave(state, ownerPid, inst, false, "trash")
         } else {
             stayOnFieldRevived(state, ownerPid, inst, "keepState" in revived ? inst.isRested === true : revived.rested)
         }
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
         return redirected
     }
 
     const revivedLabel = (revived: Revived, redirected = false): string =>
-        redirected ? "デッキの一番下に戻った" : "toBurst" in revived ? "バーストとしてセットされた" : "toTegamoto" in revived ? "オープンして手元に置かれた" : "toHand" in revived || "handOrDeckTop" in revived ? "手札に戻った" : "keepState" in revived ? "破壊時の状態のまま自分のフィールドに戻った" : `${revived.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った`
+        redirected ? "デッキの一番下に戻った" : "toBurst" in revived ? "バーストとしてセットされた" : "toTegamoto" in revived ? "オープンして手元に置かれた" : "toTrash" in revived ? "トラッシュに置かれた" : "toHand" in revived || "handOrDeckTop" in revived ? "手札に戻った" : "keepState" in revived ? "破壊時の状態のまま自分のフィールドに戻った" : `${revived.rested ? "疲労" : "回復"}状態で自分のフィールドに戻った`
 
     // 持ち主のフィールド（スピリット）に指定カード名を持つ個体が1体以上いるか
     // （BS05プリンセス・スノーホワイト：自分のフィールドに[ドワッフー・セブン]がいるとき）
@@ -1427,7 +1433,7 @@ export function tryReviveOnDestroy(
         if (!matchesRequireOwnFieldHasName(effect.requireOwnFieldHasName)) return false
         if (!matchesReviveCondition(effect.condition, source)) return false
         if (!matchesWhen(effect.when)) return false
-        if (!matchesPhaseTurn(effect.phaseTurn)) return false
+        if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) return false
         if (oncePerTurnBlocked(effect, source)) return false
         // 「〜できる」＝任意（optional）は、実対戦では持ち主に確認してから確定させる。
         // allowSuspend（destroySpirits のバッチ経由）なら**その場で**確認を出す。
@@ -1574,7 +1580,7 @@ export function tryReviveOnDestroy(
             if (effect.minFamilies !== undefined && getCard(inst.cardId).family.length < effect.minFamilies) continue
             if (!matchesReviveCondition(effect.condition, source)) continue
             if (!matchesWhen(effect.when)) continue
-            if (!matchesPhaseTurn(effect.phaseTurn)) continue
+            if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
             if (oncePerTurnBlocked(effect, source)) continue
             // collect：条件を満たしたのでここで拾う。適用はせず、次の発生源も見に行く
             if (collect) {

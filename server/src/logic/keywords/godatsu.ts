@@ -4,6 +4,7 @@
 // カードはトラッシュから移動せず（Q6304）、トラッシュのカードの効果を使えない効果が働いているときは発揮できない（Q6300）。
 
 import { flashEffectDenied } from "../../../../shared/rules/flashUse"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import { magicEffectiveColors } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { cardHasAccel, currentLevel, effectActiveAtLevel, effectSources, handImmuneFor, isMagicCard, soulCoreInZone, trashCardEffectsDisabled } from "../../../../shared/rules"
@@ -63,6 +64,7 @@ export function stripMoveFromTrash(action: EffectAction): EffectAction {
 
 export interface CastChoice {
     label: string
+    isFlash?: boolean
     run: (state: GameState, owner: PlayerId) => void
 }
 
@@ -81,7 +83,7 @@ export function collectCastChoices(state: GameState, owner: PlayerId, cardId: st
             resolveAction(state, owner, null, body, undefined, colors, "magic", undefined, undefined, card.cardId)
         }
         if (mainEntries.length > 0) choices.push({ label: "メイン効果を発揮する", run: runMagic(mainEntries, "メイン") })
-        if (flashEntries.length > 0) choices.push({ label: "フラッシュ効果を発揮する", run: runMagic(flashEntries, "フラッシュ") })
+        if (flashEntries.length > 0) choices.push({ label: "フラッシュ効果を発揮する", isFlash: true, run: runMagic(flashEntries, "フラッシュ") })
         return choices
     }
     if (allowAccel && card.type === "spirit") {
@@ -92,6 +94,7 @@ export function collectCastChoices(state: GameState, owner: PlayerId, cardId: st
             const timingLabel = entry.timing === "main" ? "メイン" : "フラッシュ"
             choices.push({
                 label: `【アクセル】（${timingLabel}）を発揮する${suffix}`,
+                isFlash: entry.timing === "flash",
                 run: (state, owner) => {
                     const srcType = entry.asSpiritEffect ? "spirit" : card.type
                     log(state, `${state.players[owner].name}は【強奪】で「${card.name}」の【アクセル】をコストを支払わずに発揮した。`)
@@ -110,6 +113,7 @@ function proceedToCast(
     cardId: string,
     allowAccel: boolean,
     chosenOption?: string,
+    flashTaxPaid = false,
 ): void {
     const card = getCard(cardId)
     // Q6300：トラッシュにあるカードの効果を使えない効果が働いていれば発揮できない
@@ -141,6 +145,21 @@ function proceedToCast(
     }
     const picked = chosenOption !== undefined ? choices.find((c) => c.label === chosenOption) : choices[0]
     if (!picked) return
+    if (picked.isFlash) {
+        const tax = chargeEffectFlashUse(state, owner, {
+            paid: flashTaxPaid,
+            again: {
+                type: "godatsuResume",
+                stage: "cast",
+                cardId,
+                ...(allowAccel ? { allowAccel: true as const } : {}),
+                flashTaxPaid: true,
+                flashTaxOption: picked.label,
+            },
+            selfInstanceId: self ? self.instanceId : null,
+        })
+        if (tax !== "go") return
+    }
     picked.run(state, owner)
 }
 
@@ -193,7 +212,7 @@ const godatsuHandler: ActionHandler<"godatsu"> = (ctx) => {
     recordMoved(state, [cardId])
     log(state, `${sourceName}の【強奪】：${oppPlayer.name}の手札「${getCard(cardId).name}」を破棄した。`)
     queueHandReduced(state, opp, 1)
-    notifyHandDiscardedByEffect(state, opp, [cardId], self?.instanceId)
+    notifyHandDiscardedByEffect(state, opp, [cardId], owner, self?.instanceId)
     proceedToCast(state, owner, self, cardId, allowAccel)
 }
 
@@ -215,13 +234,13 @@ const godatsuResumeHandler: ActionHandler<"godatsuResume"> = (ctx, action) => {
         recordMoved(state, [cardId])
         log(state, `${sourceName}の【強奪】：${oppPlayer.name}の手札「${getCard(cardId).name}」を破棄した。`)
         queueHandReduced(state, opp, 1)
-        notifyHandDiscardedByEffect(state, opp, [cardId], self?.instanceId)
+        notifyHandDiscardedByEffect(state, opp, [cardId], owner, self?.instanceId)
         proceedToCast(state, owner, self, cardId, allowAccel)
         return
     }
     if (action.stage === "cast") {
         if (action.cardId === undefined) return
-        proceedToCast(state, owner, self, action.cardId, allowAccel, chosenOption)
+        proceedToCast(state, owner, self, action.cardId, allowAccel, chosenOption ?? action.flashTaxOption, action.flashTaxPaid === true)
     }
 }
 

@@ -1,28 +1,28 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
+import { levelAsConditionMet, symbolAddGrantConditionMet, symbolFixConditionMet } from "./continuousConditions"
 import { checkFieldZones } from "./fieldZoneCheck"
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
-import { battleSides, isAttacking } from "../../../../shared/rules/battleSides"
-import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
-import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
+import { isAttacking } from "../../../../shared/rules/battleSides"
+import { selfHasSoulCore } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
 import { applyAttackStepNexusAsSpirit } from "../PhaseManager"
 import { bpWatched } from "../stepTriggers"
 import type { CardInstance, Color, EffectDef, SymbolMark, GameState, PlayerId, ResolvedTargetFilter, TimedContent, TimedRecord, PlayerRuleDef } from "../../type"
-import { unknownCondition } from "../../../../shared/unknownCondition"
-import { currentLevel, findInstanceAnywhere, getCard, opponentOf, rawLevel } from "../GameState"
+import { currentLevel, findInstanceAnywhere, getCard, nextInstanceSeq, opponentOf, rawLevel } from "../GameState"
 import { ownFieldSymbolColors } from "../../../../shared/cost"
-import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, entryConditionMet, whileEntryHolds } from "../../../../shared/rules/effectStop"
+import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyColorOverrides } from "./colorOverride"
 import { levelAsSnapshot, levelAsSnapshotEqual, type LevelAsSnapshot } from "./continuousSnapshot"
 import { applyProfileAsGrant } from "./profileAs"
+import { zeroBraveSymbolByHost } from "./braveSymbolByHost"
 import { applyLiveTimedSymbolAdds, applyTimedSymbolSets } from "./timedSymbols"
+import { withoutNegatedUnbounceable } from "./negatedUnbounceable"
 import { levelCostModCostIn } from "../../../../shared/rules/summonLevelCost"
+import { fieldLevelCostKey, recordLevelCostKey } from "../../../../shared/rules/levelCostOrder"
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
-import { matchesPick } from "../actions/revealAction"
 import {
-    checkAuraCondition,
     countSymbols,
     effectActiveOn,
     effectiveBp,
@@ -34,6 +34,7 @@ import {
     instAllCosts,
     instColors,
     instHasColor,
+    isOnlyColor,
     instHasCost,
     instanceSymbolCount,
     instanceSymbolFaces,
@@ -46,24 +47,16 @@ import {
     isImajinBrave,
     cardNameContains,
     cardNameIs,
-    isCombinedWithSymbollessBrave,
     matchesTarget, fieldCandidates,
     timedContentsOn,
     timedRecordsOn,
     matchesFamilyFilter,
-    spiritHasFamily,
     spiritHasKeyword,
     spiritHasKeywordOrLabel,
     bravesOf,
     braveCostAsFor,
     hostsOf,
     instIsCombined,
-    opponentFieldColorCount,
-    ownAllSpiritsHaveFamily,
-    ownAllUltimatesHaveFamily,
-    ownFieldOnlySelfAndNamed,
-    ownSymbolColorCount,
-    ownTeamAtLeast,
     spiritHasLabeledKeyword,
     LABELED_KEYWORDS,
     onlyColors,
@@ -72,7 +65,8 @@ import {
 } from "../../../../shared/rules"
 
 // 期間つき効果を一覧に記録する（docs/design/TIMED_EFFECTS.md）。一覧への追加はここだけにし、記録したら必ず個体の写しを作り直す
-export function recordTimed(state: GameState, record: TimedRecord): void {
+export function recordTimed(state: GameState, given: TimedRecord): void {
+    const record = withoutNegatedUnbounceable(state, given)
     const src = state.currentEffectSource
     const stamped: TimedRecord = {
         ...(src?.cardId !== undefined && record.sourceCardId === undefined ? { sourceCardId: src.cardId } : {}),
@@ -80,6 +74,7 @@ export function recordTimed(state: GameState, record: TimedRecord): void {
         ...(src?.colors !== undefined && record.sourceColors === undefined ? { sourceColors: src.colors } : {}),
         ...(src?.usedVia === "accel" && record.fromAccel === undefined ? { fromAccel: true as const } : {}),
         ...record,
+        ...(record.content.some((c) => c.type === "levelCostUp") ? { levelCostSeq: nextInstanceSeq() } : {}),
     }
     state.timedEffects.push(stamped)
     refreshLevelAsOverrides(state)
@@ -108,7 +103,26 @@ function grantImmune(state: GameState, inst: CardInstance, c: { against?: NonNul
     } else inst.immuneAgainstThisTurn = [...(inst.immuneAgainstThisTurn ?? []), ...c.against]
 }
 
-function applyTimedCopies(state: GameState): void {
+// 働き始めた順の番号。初めて見る鍵は末尾に足す。働かなくなった鍵は組み直しの最後に落とす
+function levelCostOrderIndex(state: GameState, key: string, seen: Set<string>): number {
+    const list = (state.levelCostOrder ??= [])
+    seen.add(key)
+    const i = list.indexOf(key)
+    return i >= 0 ? i : list.push(key) - 1
+}
+
+// 重なった「◯にする」は、同じLvなら後から働き始めた方を残す
+function setLevelCost(inst: CardInstance, set: { level: number; value: number }, order: number, domainName?: string): void {
+    const prev = inst.levelCostSetContinuous
+    if (prev?.order !== undefined && prev.level === set.level && prev.order > order) return
+    inst.levelCostSetContinuous = { ...set, order, ...(domainName !== undefined ? { domainName } : {}) }
+}
+
+function addLevelCostOrder(inst: CardInstance, order: number, amount: number, byOpponent: boolean): void {
+    ;(inst.levelCostAddsContinuous ??= []).push({ order, amount, ...(byOpponent ? { byOpponent: true as const } : {}) })
+}
+
+function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
     const all: CardInstance[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const field = state.players[pid].field
@@ -139,6 +153,7 @@ function applyTimedCopies(state: GameState): void {
             delete inst.timedEffectsDisabled
             delete inst.timedEffectsDisabledExceptContinuous
             delete inst.timedVanillaAs
+            delete inst.timedCountsAsKourin
             delete inst.timedAttackStepEffectsDisabled
             delete inst.hasCombinedBraveEffects
         }
@@ -175,12 +190,14 @@ function applyTimedCopies(state: GameState): void {
                 if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
                 else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
                 if (c.type === "vanillaAs") inst.timedVanillaAs = true
+                if (c.type === "countsAsKourin") inst.timedCountsAsKourin = true
                 if (c.type === "attackStepEffectsDisabled") (inst.timedAttackStepEffectsDisabled ??= []).push(c.turn)
                 if (c.type === "colorless") inst.colorless = true
                 if (c.type === "alsoCost" && !inst.tempAlsoCosts.includes(c.cost)) inst.tempAlsoCosts.push(c.cost)
                 if (c.type === "cost" && c.setTo !== undefined) inst.timedCostSetTo = c.setTo
                 else if (c.type === "cost") inst.timedCostDelta = (inst.timedCostDelta ?? 0) + c.amount
                 if (c.type === "levelCostUp") {
+                    if (r.levelCostSeq !== undefined) addLevelCostOrder(inst, levelCostOrderIndex(state, recordLevelCostKey(r.levelCostSeq), levelCostSeen), c.amount, instPid !== undefined && r.ownerPid !== instPid && c.amount > 0)
                     inst.levelCostBonusContinuous = (inst.levelCostBonusContinuous ?? 0) + c.amount
                     if (instPid !== undefined && r.ownerPid !== instPid && c.amount > 0) {
                         inst.levelCostOpponentMinBonusContinuous = (inst.levelCostOpponentMinBonusContinuous ?? 0) + c.amount
@@ -279,8 +296,8 @@ function applyTimedCopies(state: GameState): void {
 }
 
 // pid にこのターンの間の制約を掛ける（効果の中の「さらに、このターンの間〜」から書く）
-export function recordPlayerRule(state: GameState, pid: PlayerId, rule: PlayerRuleDef): void {
-    recordTimed(state, { content: [{ type: "playerRule", rule }], target: { kind: "player", pid }, until: "turn", ownerPid: pid })
+export function recordPlayerRule(state: GameState, pid: PlayerId, rule: PlayerRuleDef, until: "turn" | "game" = "turn"): void {
+    recordTimed(state, { content: [{ type: "playerRule", rule }], target: { kind: "player", pid }, until, ownerPid: pid })
 }
 
 // 1体を BP+（このターン／このバトルの間）。ownerPid＝効果を出した側
@@ -338,151 +355,22 @@ function soulCopyActivation(player: GameState["players"][PlayerId], source: Card
 // 種を消してから次周へ進む（発生源が離れた・Lv が上がって効果が止まった分が残らない）。
 const LEVEL_AS_REFRESH_MAX_PASSES = 8 // 揺れ続ける盤面では上限で止め、最後の周の結果を使う
 
-// kind:"symbolAddGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
-// 判定を書き忘れると型検査が落ちる。effect は【連鎖】の条件無視（count 軸）を見るために渡す。
-// selfHasSoulCore は entryActive を通らないため、ここで読む（SD30-X01-3）
-function symbolAddGrantConditionMet(
-    state: GameState,
-    pid: PlayerId,
-    source: CardInstance,
-    effect: Extract<EffectDef, { kind: "symbolAddGrant" }>,
-    cond: NonNullable<Extract<EffectDef, { kind: "symbolAddGrant" }>["condition"]>,
-): boolean {
-    const player = state.players[pid]
-    if ("ownFieldHasBraveInSpiritState" in cond) {
-        // BS13-006炎獣ファイオリックLv2-3：持ち主のフィールドにスピリット状態のブレイヴがいる間だけ有効
-        return player.field.spirits.some((sp) => getCard(sp.cardId).type === "brave")
-    } else if ("ownBurstSet" in cond) {
-        // BS16-063釣魂台：発生源の持ち主が自分のバーストエリアにカードをセットしている間だけ有効
-        return player.burstSet
-    } else if ("selfHasSoulCore" in cond) {
-        return selfHasSoulCore(state, source)
-    } else if ("soulCoreIn" in cond) {
-        return soulCoreInZone(state, pid, cond.soulCoreIn)
-    } else if ("ownHandAtMost" in cond) {
-        return player.hand.length <= cond.ownHandAtMost
-    } else if ("ownMagicUsedThisTurn" in cond) {
-        const pick = cond.ownMagicUsedThisTurn
-        return (state.magicIdsUsedThisTurn?.[pid] ?? []).some((id) => matchesPick(id, pick))
-    } else if ("combinedWithSymbollessBrave" in cond) {
-        // BS19-040【合体時】Lv3：発生源自身がシンボルを持たないブレイヴと合体している間だけ有効
-        return isCombinedWithSymbollessBrave(state, pid, source)
-    } else if ("keywordSpirit" in cond) {
-        return checkAuraCondition(state, pid, cond)
-    } else if ("grandwalkers" in cond) {
-        return checkAuraCondition(state, pid, cond, source)
-    } else if ("count" in cond) {
-        if (effect.keyword === "rensa" && rensaIgnoresCondition(state, pid, source)) return true
-        const v = countEffectCounter(state, pid, source, cond.count, undefined)
-        if (cond.atLeast !== undefined && v < cond.atLeast) return false
-        if (cond.atMost !== undefined && v > cond.atMost) return false
-        return true
-    }
-    const _exhaustive: never = cond
-    return unknownCondition("symbolAddGrant", _exhaustive)
-}
-
-// kind:"symbolFix" の condition 判定（BS35 F12）。末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
-function symbolFixConditionMet(
-    state: GameState,
-    pid: PlayerId,
-    source: CardInstance,
-    cond: NonNullable<Extract<EffectDef, { kind: "symbolFix" }>["condition"]>,
-): boolean {
-    const player = state.players[pid]
-    if ("ownBurstSet" in cond) {
-        return player.burstSet
-    } else if ("selfHasSoulCore" in cond) {
-        return selfHasSoulCore(state, source)
-    } else if ("soulCoreIn" in cond) {
-        return soulCoreInZone(state, pid, cond.soulCoreIn)
-    } else if ("ownSymbolColorsAtLeast" in cond) {
-        return ownSymbolColorCount(player) >= cond.ownSymbolColorsAtLeast
-    } else if ("ownFieldOnlySelfAndNamed" in cond) {
-        return ownFieldOnlySelfAndNamed(state, pid, source, cond.ownFieldOnlySelfAndNamed.nameContains)
-    } else if ("ownSpiritNameCountAtLeast" in cond) {
-        const { nameContains, count } = cond.ownSpiritNameCountAtLeast
-        let n = 0
-        for (const s of player.field.spirits) if (cardNameContains(s, nameContains)) n += 1
-        return n >= count
-    } else if ("ownSpiritNameAttacking" in cond) {
-        if (!state.battle || battleSides(state).attackerPid !== pid) return false
-        return player.field.spirits.some((s) => isAttacking(state, s.instanceId) && cardNameIs(s, cond.ownSpiritNameAttacking))
-    }
-    const _exhaustive: never = cond
-    return unknownCondition("symbolFix", _exhaustive)
-}
-
-// kind:"levelAs" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して判定を
-// 書き忘れると型検査が落ちる。effect は【連鎖】の条件無視（ownColorSymbolsAtLeast 軸）を
-// 見るために渡す。selfHasSoulCore は entryActive と同じ読み（entryConditionMet）でここでも
-// 判定する。sourceMinLevel／sourceLevels 指定時は entryActive を通らないため、ここで判定
-// しないとこの軸が黙って素通りする（現行データにその組み合わせは0枚。#1523 PR5 で塞いだ）
-function levelAsConditionMet(
-    state: GameState,
-    pid: PlayerId,
-    source: CardInstance,
-    effect: Extract<EffectDef, { kind: "levelAs" }>,
-    cond: NonNullable<Extract<EffectDef, { kind: "levelAs" }>["condition"]>,
-): boolean {
-    const player = state.players[pid]
-    if ("maxOwnSpirits" in cond) {
-        return player.field.spirits.length <= cond.maxOwnSpirits
-    } else if ("ownFieldHasFamily" in cond) {
-        // 鼠人チューリヒ：発生源の持ち主のフィールドに指定系統を持つスピリットがいる間有効
-        const family = cond.ownFieldHasFamily
-        return player.field.spirits.some((s) => spiritHasFamily(state, pid, s, family))
-    } else if ("ownSpiritCountBelowOpponent" in cond) {
-        // BS08ダークチュンポポLv2：自分のスピリットの体数が相手より少ない間だけ有効
-        return player.field.spirits.length < state.players[opponentOf(pid)].field.spirits.length
-    } else if ("ownSpiritMatches" in cond) {
-        const filter = cond.ownSpiritMatches
-        return fieldCandidates(player, filter).some((s) => matchesTarget(state, pid, s, filter, source.instanceId))
-    } else if ("ownBurstSet" in cond) {
-        // SD06-003ワン・ケンゴー：自分がバーストをセットしている間だけ有効
-        return player.burstSet
-    } else if ("ownLifeAtLeast" in cond) {
-        // BS15-016闇騎士ガウェイン：自分のライフが3以上の間だけ有効
-        return player.life >= cond.ownLifeAtLeast
-    } else if ("opponentTrashAtLeast" in cond) {
-        return state.players[opponentOf(pid)].trashCards.length >= cond.opponentTrashAtLeast
-    } else if ("ownAllSpiritsHaveFamily" in cond) {
-        return ownAllSpiritsHaveFamily(state, pid, cond.ownAllSpiritsHaveFamily)
-    } else if ("ownAllUltimatesHaveFamily" in cond) {
-        return ownAllUltimatesHaveFamily(state, pid, cond.ownAllUltimatesHaveFamily)
-    } else if ("ownTeamAtLeast" in cond) {
-        return ownTeamAtLeast(state, pid, cond.ownTeamAtLeast, getCard(source.cardId).type)
-    } else if ("opponentFieldColorsAtLeast" in cond) {
-        // BS15共通器：BS15-047パンクマウス
-        return opponentFieldColorCount(state, pid, cond.spiritsOnly === true) >= cond.opponentFieldColorsAtLeast
-    } else if ("ownColorSymbolsAtLeast" in cond) {
-        // 【連鎖：条件《青シンボル》】[青][青]：自分のフィールドの指定色のシンボルがN個以上の間だけ（BS25-X01-2）
-        return ownColorSymbolsMet(state, pid, source, effect, cond.ownColorSymbolsAtLeast)
-    } else if ("selfHasSoulCore" in cond) {
-        return entryConditionMet(state, pid, source, cond)
-    } else if ("anyFieldHasColorSpirit" in cond) {
-        // 斬竜刀のガイ：自分か相手のどちらかのフィールドに指定色のスピリットがいる間有効
-        const color = cond.anyFieldHasColorSpirit
-        const anySpirits = [...state.players.p1.field.spirits, ...state.players.p2.field.spirits]
-        return anySpirits.some((s) => instHasColor(s, color))
-    }
-    const _exhaustive: never = cond
-    return unknownCondition("levelAs", _exhaustive)
-}
-
 export function refreshLevelAsOverrides(state: GameState): void {
     checkFieldZones(state)
     let prev = levelAsSnapshot(state)
+    let levelCostSeen = new Set<string>()
     for (let pass = 0; pass < LEVEL_AS_REFRESH_MAX_PASSES; pass++) {
-        refreshLevelAsOverridesOnce(state, prev)
+        levelCostSeen = new Set<string>()
+        refreshLevelAsOverridesOnce(state, prev, levelCostSeen)
         const next = levelAsSnapshot(state)
         if (levelAsSnapshotEqual(prev, next)) break
         prev = next
     }
     if (state.phase === "attack") applyAttackStepNexusAsSpirit(state)
+    if (state.levelCostOrder !== undefined) state.levelCostOrder = state.levelCostOrder.filter((k) => levelCostSeen.has(k))
 }
 
-function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot): void {
+function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnapshot, levelCostSeen: Set<string>): void {
     const mutualSymbolGrants: { toPid: PlayerId; inst: CardInstance; color: Color }[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         delete state.players[pid].borrowedSymbolsContinuous
@@ -503,6 +391,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.levelCostOpponentMinBonusContinuous
             delete inst.levelCostLv1LockContinuous
             delete inst.levelCostSetContinuous
+            delete inst.levelCostAddsContinuous
             delete inst.levelCostBonusByLevelContinuous
             delete inst.levelCostMinByLevelContinuous
             delete inst.namesAsContinuous
@@ -547,7 +436,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
         }
     }
-    applyTimedCopies(state)
+    applyTimedCopies(state, levelCostSeen)
     // 前周の Lv 扱いと色の付与を種として戻す（連鎖の判定用。期間つきの写しの
     // 照合には混ぜないため applyTimedCopies の後）。色は今周に書かれた分を控えて
     // 走査の後で種と置き換える（種の古い色が今周の付与と混ざって残らないため）。
@@ -805,6 +694,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) return
         }
         if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) return
+        if (zeroBraveSymbolByHost(state, pid, source, effect)) return
         // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
         const symbolFixTargets = effect.target === "self" ? [source] : [...((effect.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []), ...((effect.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : [])]
         for (const spirit of symbolFixTargets) {
@@ -948,8 +838,13 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                             instanceId: source.instanceId,
                             cardId: source.cardId,
                         })
+                    const order = levelCostOrderIndex(state, fieldLevelCostKey(source.instanceId, effect.id), levelCostSeen)
                     const applyAmount = (target: typeof source, fromOpponent: boolean): void => {
                         if (effect.amount === undefined) return
+                        const minLv = getCard(target.cardId).levels[0]?.level
+                        if (effect.targetLevels === "all" || (minLv !== undefined && Array.isArray(effect.targetLevels) && effect.targetLevels.includes(minLv))) {
+                            addLevelCostOrder(target, order, effect.amount, fromOpponent && effect.amount > 0)
+                        }
                         if (effect.targetLevels === "all") {
                             target.levelCostBonusContinuous = (target.levelCostBonusContinuous ?? 0) + effect.amount
                             if (fromOpponent && effect.amount > 0) target.levelCostOpponentMinBonusContinuous = (target.levelCostOpponentMinBonusContinuous ?? 0) + effect.amount
@@ -966,7 +861,6 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                                 minMap[lv] = minMap[lv] === undefined ? effect.minCost : Math.max(minMap[lv]!, effect.minCost)
                             }
                         }
-                        const minLv = getCard(target.cardId).levels[0]?.level
                         if (fromOpponent && effect.amount > 0 && minLv !== undefined && effect.targetLevels.includes(minLv)) {
                             target.levelCostOpponentMinBonusContinuous = (target.levelCostOpponentMinBonusContinuous ?? 0) + effect.amount
                         }
@@ -975,7 +869,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (!continuousNegatedFor(state, source, source.instanceId, effect.id)) {
                             noteCoverage(effect, "levelCostMod")
                             applyAmount(source, false)
-                            if (effect.setLevel) source.levelCostSetContinuous = effect.setLevel
+                            if (effect.setLevel) setLevelCost(source, effect.setLevel, order)
                             if (effect.setLv1) {
                                 source.levelCostLv1LockContinuous =
                                     source.levelCostLv1LockContinuous === undefined
@@ -1033,7 +927,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (!reaches(targetPid, spirit)) continue
                         noteCoverage(effect, "levelCostMod")
                         applyAmount(spirit, effect.target === "opponentAll")
-                        if (effect.setLevel) spirit.levelCostSetContinuous = effect.setLevel
+                        if (effect.setLevel) setLevelCost(spirit, effect.setLevel, order, (effect as { ability?: string }).ability === "domain" ? getCard(source.cardId).name : undefined)
                         // setLv1（F7）：最低Lvのコスト固定。複数重なったら小さい方（決定的に）
                         if (effect.setLv1) {
                             spirit.levelCostLv1LockContinuous =
@@ -1193,6 +1087,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.name !== undefined && !cardNameIs(target, effect.name)) continue
                         if (effect.nameIncludes !== undefined && !cardNameContains(target, effect.nameIncludes)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
+                        if (effect.colorOnly === true) {
+                            target.colorOnlyAsContinuous = [...new Set([...(target.colorOnlyAsContinuous ?? []), ...effect.colors])]
+                            continue
+                        }
                         // symbolOnly はシンボルの色だけに足す（色そのものは変えない）
                         const colorDest = effect.symbolOnly === true ? (target.symbolColorsAsContinuous ??= []) : (target.colorsAsContinuous ??= [])
                         const writtenMap = effect.symbolOnly === true ? symbolColorsWritten : colorsWritten
@@ -1485,6 +1383,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         })
                     ) {
                         return false
+                    }
+                    if (effect.subjectEmptiedByDomain !== undefined) {
+                        const set = subject.levelCostSetContinuous
+                        if (subject.cores !== 0 || set?.domainName !== effect.subjectEmptiedByDomain || set.value !== 0) return false
                     }
                     if (effect.subjectRawLevels !== undefined && !effect.subjectRawLevels.includes(rawLevel(subject))) return false
                     if (effect.subjectFilter !== undefined && !matchesTarget(state, subjectPid, subject, effect.subjectFilter, source.instanceId)) return false
@@ -1864,10 +1766,10 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     cardId: source.cardId,
                 }
                 if (effect.constraint.target.includes("grandwalker")) {
-                    for (const gw of field.grandwalkers) {
-                        gw.symbolsZeroContinuous = true
-                    }
-                    if (field.grandwalkers.length > 0) noteCoverage(effect, "globalConstraint")
+                    const onlyColor = effect.constraint.grandwalkerOnlyColor
+                    const hit = field.grandwalkers.filter((gw) => onlyColor === undefined || isOnlyColor(instColors(gw), onlyColor))
+                    for (const gw of hit) gw.symbolsZeroContinuous = true
+                    if (hit.length > 0) noteCoverage(effect, "globalConstraint")
                 }
                 if (effect.constraint.target.includes("nexus")) {
                     for (const nx of normalNexuses) {

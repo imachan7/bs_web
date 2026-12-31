@@ -3,13 +3,34 @@ import type { EffectPay } from "./effectPay"
 import type { CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter } from "../type"
 
 export type EffectDefSelfSummon =
-    | {
+    | ({
           id: string
           kind: "freeSummonFromHandOnDiscarded" // 手札にあるこのカード自身の効果（破棄されるとき/されたときに召喚できる）
-          by: "opponentSpirit" | "opponent" | "ownEffect" | "any" | { ownGrandwalkerSkill: string } // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）／{ ownGrandwalkerSkill }＝自分の指定名創界神ネクサスの【神技】（G46-6・BS47-019）
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果（BS45-032-1）
           levels: null // 手札のカードにレベルは無いので常にnull
+      } & (
+          | {
+              zone?: never
+              alsoToDeck?: never
+              by: "opponentSpirit" | "opponent" | "ownEffect" | "any" | { ownGrandwalkerSkill: string } | { ownSpiritNameContains: string } // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）／{ ownGrandwalkerSkill }＝自分の指定名創界神ネクサスの【神技】（G46-6・BS47-019）
+            }
+          // 手札では働かない。裏向きの手元からトラッシュへ動く直前に聞く（zones/tegamotoLeave.ts）。
+          // alsoToDeck の「デッキに戻るとき」は、裏向きの手元をデッキへ戻す keepAndReturnRest が取り出す前に聞く
+          | {
+              zone: "tegamotoFaceDown"
+              by: "opponent"
+              alsoToDeck?: true
+            }
+      ))
+    | {
+          id: string
+          kind: "grantSummonOnHandDiscarded" // 場の発生源の継続効果：手札にある pick に合うカードが、系統 sourceFamily を持つ自分のスピリットの効果で手札から破棄されるとき、トラッシュに置くかわりに pay を支払って召喚できる（BS50-062-2）。読むのは handFreeSummon.ts の tryFreeSummonOnHandDiscard だけ
+          levels: number[] | null
+          turn: "own" // 発生源の持ち主のターンだけ
+          pick: CardPick // 破棄されるカードの絞り込み
+          sourceFamily: string // 破棄した自分のスピリットの系統（付与された系統も含む）
+          pay: EffectPay // 支払い方法（必須。無償も "free" と明示する）
       }
     | {
           id: string
@@ -68,6 +89,8 @@ export type EffectDefSelfSummon =
           attackerFilter?: ResolvedTargetFilter // ownAttackEnded 限定：アタック終了した自分のスピリットの絞り込み
           returnAttackerAsCost?: true // ownAttackEnded 限定：アタックしたそのスピリットを手札に戻すことをコストにする（BS34-XX02-1）
           oncePerEvent?: true // ownAttackEnded 限定：1回のアタック終了につき1枚まで召喚する
+          reducedOpponentLife?: true // ownAttackEnded 限定：アタックしたスピリットがこのバトルで相手のライフを減らし（アタック・そのスピリットの効果）、まだ場にいる（Q8002）
+          oncePerTurnByName?: true // ownAttackEnded 限定：「この効果はターンに1回しか使えない」（同名カード単位。断った分は数えない）
           phase?: Phase // ownMagicUsed 限定
           turn?: "own" | "opponent" // ownMagicUsed 限定（省略＝お互い）
           magicPick?: CardPick // ownMagicUsed 限定
@@ -142,7 +165,7 @@ export type EffectDefSelfSummon =
           zones: ("hand" | "tegamoto")[]
           keywordActivatedFilter?: never
           attackerFilter?: never
-          returnAttackerAsCost?: never
+          returnAttackerAsCost?: true // アタックしたそのスピリットを手札に戻すことをコストにする（F0911-9・CB09-038/039/042。Q13733〜Q13736）
           oncePerEvent?: never
           filter?: never
           byOpponent?: never
@@ -395,15 +418,15 @@ export type EffectDefSelfSummon =
           uniqueByName?: never
       }
     | {
-          // FCB08-2（CB08-014）：お互いのアタックステップに、お互いの【チェンジ】の効果発揮後、手札から召喚できる
+          // FCB08-2（CB08-014）・F0911-4（CB09-014）：お互いのアタックステップに、お互いの【チェンジ】の効果発揮後、手札/トラッシュから召喚できる
           id: string
           kind: "freeSummonFromHand"
           levels: null
           event: "anyChangeResolved"
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          zones: ("hand" | "trash")[] // 誘発するゾーン（必須。省略で手札にしない）
           pay: EffectPay
           keywordActivatedFilter?: never
-          zones?: never
           attackerFilter?: never
           returnAttackerAsCost?: never
           oncePerEvent?: never
@@ -553,6 +576,33 @@ export type EffectDefSelfSummon =
           phase?: never
           turn?: never
           magicPick?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          reviveOneDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
+          // CB09-037-1（Q13717・Q13718）：手札にあるこのカードは、指定ステップで自分のリザーブに[ソウルコア]が置かれたとき、pay で召喚できる。
+          // phaseTurn と pay は省略時の既定値を作らず必須にする
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownSoulCoreToReserve"
+          pay: EffectPay
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          keywordActivatedFilter?: never
+          zones?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
           reviveDestroyedIfName?: never
           reviveAllDestroyedOwn?: never
           reviveOneDestroyedOwn?: never

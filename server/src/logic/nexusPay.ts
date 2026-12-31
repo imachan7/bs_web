@@ -1,14 +1,6 @@
-// ネクサス配置の出どころと、配置コストの支払い方の決め方（validateSetNexus・doSetNexus 共用）
+// ネクサスの配置コストの支払い方の決め方（validateSetNexus・doSetNexus 共用）
 import { canPayNexusCostByMill } from "../../../shared/cost"
 import type { GameState, PaySource, PlayerId } from "../type"
-
-// 配置するネクサスの出どころ（手札・表の手元・裏の手元。#2544）
-export type SetNexusOrigin = "hand" | "tegamoto" | "tegamotoFaceDown"
-
-// 出どころの置き場を1か所で決める
-export function setNexusOriginCards(player: GameState["players"][PlayerId], origin: SetNexusOrigin): string[] {
-    return origin === "tegamotoFaceDown" ? player.tegamotoFaceDown : origin === "tegamoto" ? player.tegamoto : player.hand
-}
 
 // ネクサスの配置コストをデッキ破棄で支払う枚数を決める。
 // **コア払いとの併用はできない**（2026-08-24 ユーザー確認）。返る値は 0（全額コア）か cost（全額デッキ破棄）のみ。

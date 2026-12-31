@@ -50,9 +50,12 @@ export interface ActionCtx {
     paidWithSoulCore: boolean | undefined
     // 破壊／消滅の時点で発生源に[ソウルコア]が置かれていた（BS31-021-1。IfCond の selfHasSoulCore の枝だけが読む。paidWithSoulCore と同じ運び方）
     soulCoreAtLeave: boolean | undefined
+    // 消滅で発揮しない印（BSC34-X02-2）。removeCores の action から載せ、コア除去の原因（coreCauseOf）で消滅の判定まで運ぶ
+    suppressVanishedOwnEffects?: true | undefined
     suppressOpponentBurst?: boolean | undefined
     suppressOpponentBurstAfterCond?: IfCond | undefined
     deferOpponentBursts?: boolean | undefined
+    denyBurstEffect?: PlayerId | "both" | undefined
     treatOwnLifeAs?: number | undefined
     burstTrackId?: string | undefined
     fromGrandwalkerSkill?: string | undefined // 創界神ネクサスの【神技】で解決中（名前。G47-4・G47-6 の revealOpen と、IfCond の fromGrandwalkerSkill が読む）
@@ -86,6 +89,7 @@ export interface ResolveOpts {
     suppressOpponentBurst?: boolean | undefined
     suppressOpponentBurstAfterCond?: IfCond | undefined
     deferOpponentBursts?: boolean | undefined
+    denyBurstEffect?: PlayerId | "both" | undefined
     treatOwnLifeAs?: number | undefined
     burstTrackId?: string | undefined
     fromGrandwalkerSkill?: string | undefined

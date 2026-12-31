@@ -27,6 +27,7 @@ export const FIELD_EVENTS = [
     "ownNexusDestroyed", // 自分のネクサスが破壊されたとき、持ち主側のフィールドから発火（バウンスは対象外。シャークハンマー）
     "ownMagicUsed", // 自分がマジックの効果を使用したとき（resolveMagicの効果実行後に発火。緑芽吹く原野）
     "ownSpiritBlocked", // 自分のスピリットが相手のブロック宣言を受けたとき、持ち主のフィールド発生源から発火（targetInstanceId=ブロッカー。花の子リップ）
+    "ownSpiritUnblocked", // 自分のスピリットがアタックし、ブロックされずに解決されたとき（self＝アタックしたスピリット。持ち主のフィールド発生源から発火。onUnblocked と同じ地点・同じ列で解決する。BSC34-X06-3）
     "ownSpiritDeclaredBlock", // 自分のスピリットがブロックしたとき、持ち主のフィールド発生源から発火（self=ブロックしたスピリット自身。GameEngine.finishBlockDeclarationから発火。BS10-088天貫く塔の城）
     "anySpiritDeclaredBlock", // 両陣営どちらかのスピリットがブロックを宣言したとき（self=ブロックしたスピリット。BS14-083氷結した瀑布：バトル参加者のBPで判定するため、アタッカー側の anySpiritAttacked と対になる）
     "ownFunsaiMilled", // 自分のスピリットの【粉砕】が相手のデッキをトラッシュへ送ったとき（発火は粉砕解決ごとに1回。repeatPerCount指定時は実破棄枚数ぶんアクションを繰り返す）
@@ -34,6 +35,7 @@ export const FIELD_EVENTS = [
     "anyHandAdded", // 両陣営どちらかの手札にカードが加えられたとき（ドローステップ含む・notifyHandGainedから両フィールドへ発火。eventInfo.gainerPid＝増えた側、eventInfo.handCountAfter＝増えた後の手札枚数。N3・BS35-X06）
     "opponentHandReduced", // 持ち主から見て相手の手札からカードが離れたとき（queueHandReduced→fireQueuedHandReduced から発火。結果として枚数が減っていなくても・手札の使用でも発火：Q6301・Q6302。BS39-X06）
     "ownHandDiscardedByEffect", // お互いの効果によって自分の手札が破棄されたとき（notifyHandDiscardedByEffect から発火。カードの使用・召喚・配置等は含まない。BS38-065）
+    "ownHandOrTegamotoLostByOpponentEffect", // 相手の効果によって自分の手札か手元（裏向きを含む）のカードが破棄または除外されたとき（notifyHandDiscardedByEffect・commitTegamotoDiscardOrExclude・excludeCardsFromHand から発火。G50-11・BS50-044）
     "ownSpiritCoresRemovedByOpponent", // 自分のスピリット上のコアが相手の効果でリザーブ/トラッシュへ置かれたとき（eventCount=影響を受けた自分のスピリット数。極光の大地）
     "ownSpiritSummoned", // 自分のフィールドにスピリットが召喚されたとき（doSummonの召喚時効果・転召の解決後に発火）。**self には召喚されたスピリットが渡る**（selfOverride）ため、maxBpFromSelf で「召喚されたスピリットのBP以下」を表現できる（BS04七龍帝の玉座Lv2／鋼葉の樹林Lv2）
     "anySpiritSummoned", // 両陣営どちらかのスピリットが召喚されたとき、両者のフィールド発生源から発火（ownSpiritSummoned と同じ地点・同じ eventInfo。self には召喚されたスピリットが渡る。subjectSide で召喚された側を絞る）
@@ -78,6 +80,7 @@ export const FIELD_EVENTS = [
     "ownCombinedSpiritBattleEnded", // 自分の合体スピリットがバトルし、バトル終了時にまだ生存しているとき、ネクサス等の発生源から発火（GameEngineのonBattleEnd誘発と同じ地点。selfには生存している合体スピリット自身が渡る。BS10-086巨星望む大樹Lv2）
     "anyBraveSummoned", // **両陣営**どちらかのブレイヴが召喚されたとき（スピリット状態・合体を問わない）。発生源の持ち主から見て自分/相手いずれの召喚でも発火するため、エントリには必ずselfMode:"source"を付けて発生源自身を主体にする（BS12-061剣の誕生地Lv2）
     "ownBraveOnlyDestroyed", // 自分の合体スピリットのブレイヴだけが破壊されたとき（ホストは無傷。スピリット状態のブレイヴの破壊は含まない）、持ち主のフィールド発生源から発火（destroyCombinedBrave から。**self には破壊されたブレイヴが渡る**。この時点でブレイヴはトラッシュに置かれている）。BS19-093
+    "ownGrandwalkerRefreshed", // 自分の創界神ネクサスが回復したとき（持ち主のフィールド発生源から発火。**self には回復した創界神ネクサスが渡る**。スピリットの「回復したとき」とは別。【転神】中のものは両方起きる。refreshSpirit の入口と、リフレッシュステップの回復から発火。BS50-045-3）
     "ownSpiritRefreshed", // 自分のスピリットが回復したとき、持ち主のフィールド発生源から発火（refreshSpiritの唯一の入口から。**self には回復したスピリットが渡る**）。subjectFilter.excludeSelf と組み合わせて「[カード名]以外の」を表現する（BS13-024武神獣ディアル・ユキムラLv2）
     "anySpiritRefreshed", // 両陣営どちらかのスピリットが回復したとき、**両者の**フィールド発生源から発火する（anySpiritAttackedと同じ形。subjectSideで主体の陣営を絞る。selfには回復したスピリットが渡る。eventInfo.refreshSourceTypeで回復元の効果種別が分かる＝refreshSourceTypeFilterの判定に使う。BS14-085賛美するパイプオルガンLv2：「スピリット/マジックの効果で回復した〜すべてを破壊する」）
     "opponentSummonEffectResolved", // 相手の『このスピリット/ブレイヴの召喚時』効果が**実際に解決された**後（単なる召喚では発火しない。kind:"triggered" trigger:"onSummon" が現在のレベルで有効な状態で1件でもあるときに発火する簡略化。任意発動の未発動・条件不一致まではここでは見分けない。BURST.md）
@@ -92,6 +95,7 @@ export const FIELD_EVENTS = [
     "ownKeywordActivated",
     "anyFuuin", // 自分か相手の《封印》で[ソウルコア]がライフに置かれた後、両者のバースト判定へ渡す（PX16-01〜06。発火は keywords/fuuin.ts）
     "ownKeywordResolved", // 自分の【フレンド】【増食】のエントリの解決が終わったとき（残りの行き先まで済んだ後。1回目の「オープンできる」を断ったときは起こさない。#1567）。keywordActivatedFilter でキーワードを絞り、summonedOnly で「召喚したとき」だけに絞る。オープンした札・トラッシュに置かれた札は eventInfo で運ぶ。**self には発揮したスピリットが渡る**ので「このスピリットの【フレンド】で」は selfOnly で書く。その解決の途中で場に出た個体は発生源にならない（Q5952）
+    "ownEffectOpenedDeck", // 自分の効果（発生源＝self のスピリット・合体中のブレイヴはその効果）でデッキから1枚以上オープンしたとき（自分／相手どちらのデッキでも。バーストは除く）。出口まで遅らせる（derivedSettle の HELD_EVENTS）。eventInfo で発生源（sourceInstanceId）とオープンしたカードのコスト合計（openedCostTotal）を運ぶ。BS51-081 の効果
     "ownBunshinPlaced", // 自分の【分身】で分身スピリットが場に置かれたとき（召喚ではないので ownSpiritSummoned は起きない。Q789）。**self には置かれた分身スピリットが渡る**。BS23-019
     "opponentSpiritCoresToReserve", // 自分の効果（sourceTypes で種別を指定。省略時はスピリット/ブレイヴ）で、相手のスピリットのコアがリザーブに置かれたとき。**self にはコアを取られたスピリットが渡る**。取られた体ごとに発火する（BS22-058）
     "opponentSpiritCoresEmptied", // 自分のスピリット/ブレイヴの効果の解決で、相手のスピリットのコアが0個になったとき（効果1回の解決につき1回。2体同時に0個でも1回）。removeCores が、効果の持ち主のフィールドへ発火。**self にはコアが0個になったスピリットが渡る**（この時点で消滅済みのこともある）。BS20-017
@@ -108,6 +112,8 @@ export const FIELD_EVENTS = [
     "ownOraclePlaced", // 自分の創界神ネクサスを配置したときの《神託》で、デッキの上からトラッシュにカードを置いた後。**self にはその創界神ネクサスが渡る**。置いた札は eventInfo.oraclePlacedCardIds（placedPick で絞る）。デッキの破棄ではないので ownDeckMilled は出ない（Q614）
     "ownGrandwalkerCoresRemovedByOpponent", // 自分の創界神ネクサスのコアが相手の効果でボイドに置かれたとき（G47-2・BS47-013。takeCoresFromGrandwalker から発火。selfOverride はその創界神ネクサス、eventCount はボイドに置かれたコア数）
     "beforeKeywordPay", // キーワード付き pay 効果のコスト実行直前に割り込む（相手陣営の発生源も拾う。self は発揮したスピリット。FC2-1b。CB02-057-4 Q12996・Q12997）
+    "ownKeywordPresented", // 【超進化】で召喚するカードを提示したときに解決する効果（コスト実行より前。F0911-27。CB11-002・003・006・010・013 Q13971・Q13975・Q13980・Q13990・Q13997）
+    "opponentSpiritLeftByOwnSpirit", // フィールドにいる自分のスピリットの効果かバトルで、相手のスピリット/アルティメットが離れたとき（Q23045）
     "opponentSpiritLeftByOwnBurst", // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットがフィールドを離れたとき（破壊・消滅・手札/デッキ戻し・除外。同時離脱グループにつき1回）
     "opponentSpiritReturned", // 相手のスピリットが手札/デッキに戻ったとき（CB06-070）。発生源の絞り（source: { kind: "self" } | { kind: "ownSpirit" }）は必須。同じ効果で複数体戻しても1回
     "anyChangeResolved", // お互いの【チェンジ】の効果発揮後（入れ替え・破棄・手元置きを含め finishMagicUse 完了時。FCB08-2・CB08-014）。「自分の」は subjectSide:"own"（CB06-XX01・Q23778）

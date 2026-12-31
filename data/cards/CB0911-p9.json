@@ -1,0 +1,220 @@
+[
+  {
+    "cardId": "CB09-037",
+    "name": "仮面ライダーダークカブト ライダーフォーム",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、お互いのアタックステップで自分のリザーブに[ソウルコア]が置かれたとき、1コスト支払って召喚できる。\nLv1･Lv2･Lv3【クロックアップ】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のリザーブに置くことで、このスピリットは効果名に「クロックアップ」を含む効果を持つ相手のスピリット以外からブロックされない。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体を相手が破壊する。",
+    "effects": [
+      {
+        "id": "CB09-037-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSoulCoreToReserve",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "pay": {
+          "fixed": 1
+        }
+      },
+      {
+        "id": "CB09-037-e2",
+        "kind": "triggered",
+        "keyword": "clockUp",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveSoulCore",
+            "from": "self",
+            "to": "reserve"
+          },
+          "then": {
+            "type": "timedEffect",
+            "target": "self",
+            "duration": "battle",
+            "whileEntry": true,
+            "endsOnCardSwap": true,
+            "content": [
+              {
+                "type": "unblockable",
+                "opponentOnly": true,
+                "from": {
+                  "anyOf": [
+                    {
+                      "kinds": [
+                        "spirit"
+                      ],
+                      "keywordNameExcludes": "クロックアップ"
+                    },
+                    {
+                      "kinds": [
+                        "ultimate"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB09-037-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "chooserIsTarget": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB09-043",
+    "name": "ガメル（完全体）",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "完全体"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分のカード名：「ガメル」がアタックしたとき、そのスピリットを手札に戻すことで、コストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリットを破壊したとき、自分のトラッシュにあるカード名：「セルメダル」1枚のメイン/フラッシュ効果を、コストを支払わずにただちに発揮できる。\nLv2･Lv3『このスピリットのアタック時』\n自分のフィールドにあるカード名：「セルメダル」1枚につき、このスピリットをBP+3000する。",
+    "effects": [
+      {
+        "id": "CB09-043-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritAttacked",
+        "attackerName": "ガメル",
+        "zones": [
+          "hand"
+        ],
+        "pay": "free",
+        "returnAttackerAsCost": true
+      },
+      {
+        "id": "CB09-043-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "duringSelfAttack": true,
+        "optional": true,
+        "action": {
+          "type": "useAccel",
+          "from": "trash",
+          "as": "resolve",
+          "pay": "free",
+          "after": "stay",
+          "includeMagic": true,
+          "pick": {
+            "name": "セルメダル"
+          }
+        }
+      },
+      {
+        "id": "CB09-043-e3",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "heading": "attack",
+          "amountPer": 3000,
+          "counter": {
+            "ownFieldName": "セルメダル"
+          }
+        }
+      }
+    ]
+  }
+]

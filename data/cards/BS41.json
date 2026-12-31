@@ -41,6 +41,7 @@
         "by": "opponentEffect",
         "then": "summonThisSpiritFree",
         "optional": true,
+        "beforeTrash": true,
         "thenProtectDeckThisTurn": true
       },
       {
@@ -2328,6 +2329,7 @@
         "by": "opponentEffect",
         "then": "summonThisSpiritFree",
         "optional": true,
+        "beforeTrash": true,
         "thenProtectDeckThisTurn": true
       },
       {
@@ -3520,6 +3522,7 @@
         "by": "opponentEffect",
         "then": "summonThisSpiritFree",
         "optional": true,
+        "beforeTrash": true,
         "thenProtectDeckThisTurn": true
       },
       {
@@ -4680,6 +4683,7 @@
         "by": "opponentEffect",
         "then": "summonThisSpiritFree",
         "optional": true,
+        "beforeTrash": true,
         "thenProtectDeckThisTurn": true
       },
       {
@@ -8581,6 +8585,7 @@
         "by": "opponentEffect",
         "then": "castThisMagicFree",
         "optional": true,
+        "beforeTrash": true,
         "thenProtectDeckThisTurn": true
       }
     ]
@@ -9827,7 +9832,7 @@
         ],
         "color": "red",
         "count": 1,
-        "ownMainStepOnly": true,
+        "phaseTurn": { "phase": "main", "turn": "own" },
         "pick": {
           "cardType": "spirit",
           "nameIncludes": "ヴルム"

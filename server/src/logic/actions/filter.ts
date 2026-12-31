@@ -13,7 +13,7 @@
 import { referencedNexuses } from "../../../../shared/rules/grandwalker"
 import type { ResolvedTargetFilter, TargetFilter } from "../../type"
 import type { EffectAttempt, Pierce, PierceGrantCategory } from "../../../../shared/rules"
-import { combinePierce, effectiveBp, grantedPierceFor, iceWallColorsOf, instAllCosts, instColors, matchesFamilyFilter, matchesTarget, battlers } from "../../../../shared/rules"
+import { combinePierce, effectiveBp, grantedPierceFor, heavyArmorColorsOf, iceWallColorsOf, instAllCosts, instColors, matchesFamilyFilter, matchesTarget, battlers, maxCostAsSelfLimit } from "../../../../shared/rules"
 import { currentLevel, findInstanceAnywhere, getCard } from "../GameState"
 import type { ActionCtx } from "./types"
 import type { ExhaustCause } from "../exhaustGate"
@@ -91,7 +91,7 @@ export function exhaustCauseOf(
     }
 }
 
-export function coreCauseOf(ctx: ActionCtx, scope: "targeted" | "area"): CoreRemovalCause {
+export function coreCauseOf(ctx: ActionCtx, scope: "targeted" | "area", extra?: { pierce?: Pierce }): CoreRemovalCause {
     return {
         kind: "effect",
         actorPid: ctx.owner,
@@ -101,6 +101,8 @@ export function coreCauseOf(ctx: ActionCtx, scope: "targeted" | "area"): CoreRem
         sourceCardId: ctx.sourceCardId,
         extraSourceTypes: ctx.srcExtraTypes,
         scope,
+        ...(extra?.pierce !== undefined ? { pierce: extra.pierce } : {}),
+        ...(ctx.suppressVanishedOwnEffects === true ? { suppressVanishedOwnEffects: true as const } : {}),
     }
 }
 
@@ -127,7 +129,7 @@ export function normalizeFilter(
     const spec: TargetFilter = action.filter ?? {}
     // exactOptionalPropertyTypes 対応：BP系は下で条件付きに代入するため、いったん除いて展開する
     // バトル敗者参照の軸も、ここで既存の color / family 軸へ畳んでから matchesTarget に渡す
-    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxLv1BpOfLast, sameFamilyAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCostPerOwn, ...rest } = spec
+    const { maxBp, minBp, exactBp, excludeBattleLoser, onlyBattleLoser, sameColorAsBattleLoser, sameFamilyAsBattleLoser, sameFamilyAsDestroyed, sameFamilyAsLastDestroyed, sameFamilyAsHitCard, sameLevelAsBattleLoser, sameLevelAsSource, sameBpAsBattleLoser, lowerBpThanBattleLoser, sameCostAsEventTarget, maxCostAsEventTarget, sameCostAsLastTarget, sameNameAsLastTarget, maxBpOfPaidDestination, maxCostOfPaidSource, paidDestination, maxBpOfInstance, sameCostAsLast, sameCostAsAnyLast, maxCostAsLast, maxLv1BpOfLast, sameFamilyAsLast, maxCostAsOpenedTotal, maxCostAsBurstEvent, sameCostAsSelf, costNotSameAsSelf, costSameAsOwn, maxCostAsSelf, maxCostAsSelfIgnoringBraves, lowerCostThanSelf, maxCostLastMagic, maxLv1BpOfSelf, maxLv1BpOfLastTarget, sameIceWallColorAs, sameHeavyArmorColorAs, sameColorAsSelf, maxBpPerOwn, maxBpPer, maxCostPer, maxCoresPer, maxCostPerOwn, ...rest } = spec
     const resolved: ResolvedTargetFilter = { ...rest }
 
     // ソウルコアの置き先／移し元への参照は pay が束縛してから解決する。束縛されずに来たものは対象なし
@@ -276,7 +278,7 @@ export function normalizeFilter(
     if (maxCostAsSelf) {
         if (!ctx.self) return SELF_REQUIRED
         // 合体スピリットはブレイヴ込みの合計コストで見る（BS23-052 Q4576。lowerCostThanSelf と同じ）
-        resolved.cost = { max: Math.max(...instAllCosts(ctx.self)) }
+        resolved.cost = { max: maxCostAsSelfLimit(ctx.self, maxCostAsSelf) }
     }
 
     // ブレイヴのコストを無視して self のコスト以下（CB02-052-2。決まったこと：自分側は合体ブレイヴ込みの今のコスト、相手側のみブレイヴコスト無視）
@@ -303,6 +305,12 @@ export function normalizeFilter(
     if (sameIceWallColorAs) {
         if (!ctx.self) return SELF_REQUIRED
         const colors = iceWallColorsOf(ctx.state, ctx.owner, ctx.self)
+        if (colors.length === 0) return SELF_REQUIRED
+        resolved.colorAny = colors
+    }
+    if (sameHeavyArmorColorAs) {
+        if (!ctx.self) return SELF_REQUIRED
+        const colors = heavyArmorColorsOf(ctx.self, ctx.state)
         if (colors.length === 0) return SELF_REQUIRED
         resolved.colorAny = colors
     }
@@ -381,6 +389,10 @@ export function normalizeFilter(
 
     if (maxCostPer && resolved.cost?.max !== undefined) {
         resolved.cost = { ...resolved.cost, max: resolved.cost.max + maxCostPer.amount * countEffectCounter(ctx.state, ctx.owner, ctx.self, maxCostPer.counter, ctx.srcType) }
+    }
+
+    if (maxCoresPer && resolved.maxCores !== undefined) {
+        resolved.maxCores += maxCoresPer.amount * countEffectCounter(ctx.state, ctx.owner, ctx.self, maxCoresPer.counter, ctx.srcType)
     }
 
     if (maxCostPerOwn && resolved.cost?.max !== undefined) {

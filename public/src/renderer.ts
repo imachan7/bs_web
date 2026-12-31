@@ -7,7 +7,7 @@ import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
 import { effectSectionChoiceText } from "../../shared/rules/effectSectionMatch"
-import { hasUsableTrashAccel, hasUsableTrashKourin, type HandUsageOption } from "../../shared/rules/handUsage"
+import { hasUsableTrashAccel, hasUsableTrashKourin, hasUsableTrashMagic, type HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
 import { battlers } from "../../shared/rules/level"
 import { summonPayOffOptions } from "../../shared/summonPayOff"
@@ -55,7 +55,7 @@ import { renderPayStageSheet, renderHandPickBar, payStageHeading, effectSummonSh
 import { declineLabelOf } from "./ui/declineLabel"
 import { renderCoreAllocSheet, type CoreAlloc } from "./ui/coreAllocSheet"
 import { renderCoreSpreadDock } from "./ui/coreSpreadDock"
-import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, payingStageNeeds, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates } from "./ui/paying"
+import { payableFieldCores, payingIsCostOnly, payingNeed, payingRemaining, payingStageNeeds, PayingState, exReductionSymbolsFor, ExReductionGroup, exReductionPickedIndices, payingCardId, payingAltPay, payingShinsokuAssistCandidates, extraCostExcludes } from "./ui/paying"
 import { renderField } from "./ui/fieldCard"
 import { renderCardDock } from "./ui/cardDock"
 import { showsInSpiritZone } from "./ui/grandwalkerCard"
@@ -210,8 +210,8 @@ export interface UiState extends ChoiceFilterUi {
     paying: PayingState | null
     // 指定アタックモード：対象選択中のアタッカーと、選べる相手の条件
     directedAttack: { attackerInstanceId: string; filter: DirectAttackFilter } | null
-    // 2体同時アタック（BS49-X08）：1枚目を決めた後、一緒にアタックするもう1枚を選んでいる
-    coAttack: { attackerInstanceId: string; targetSpiritInstanceId?: string; candidateIds: string[] } | null
+    // 同時アタック（BS49-X08・BS50-X03）：1枚目を決めた後、一緒にアタックする2枚目以降を選んでいる
+    coAttack: { attackerInstanceId: string; coAttackerInstanceIds: string[]; targetSpiritInstanceId?: string; candidateIds: string[] } | null
     // 2体同時アタックを受けて、選んだブロッカーでどちらをブロックするかを選んでいる
     blockTarget: { blockerInstanceId: string; attackerIds: string[] } | null
     // 《継召》(kind:"exTrashReduction") と、召喚の追加コスト除外(kind:"summonExtraExclude"：CB06-041)で共用するトラッシュ除外カード選択モード
@@ -255,7 +255,7 @@ export interface UiState extends ChoiceFilterUi {
     // candidateIds は合体先に選べる自分のスピリット（braveCombineCandidates と同じ判定）
     combineBrave: { braveInstanceId: string; candidateIds: string[]; exchange?: true; fromHostInstanceId?: string; selfSwapHostId?: string } | null // exchange＝合体中のブレイヴの交換（§6.4.1）。fromHostInstanceId＝異魔神の左右合体で外す側。selfSwapHostId＝片方だけ合体中の異魔神で、自身をもう一度押すと左右入れ替えになるホスト
     // 《煌臨》の相手選択モード（KOURIN.md）：煌臨元のスピリットを選ぶ状態
-    kourinSelect: { handIndex: number; cardId: string; candidateIds: string[]; fromTegamoto?: true; fromTrash?: true } | null
+    kourinSelect: { handIndex: number; cardId: string; candidateIds: string[]; fromTegamoto?: true; fromTrash?: true; payLifeToVoid?: true; payTargetCore?: true } | null
     // 増減式の選択（PendingChoice.stepper）でいま表示している数。選択が変わったら null に戻す
     stepper: number | null
     // 【烈神速】の配分画面で、置き先に移した数（ui/coreAllocSheet.ts）
@@ -1012,7 +1012,12 @@ export function render(view: GameView, ui: UiState): void {
     // コアが足りていても支払いモードへ入る仕様（tryPlay）とセットで必要になる
     show("btn-confirm-pay", ui.paying !== null && ui.paying.step === undefined && payingRemaining(view, ui.paying) === 0)
     show("btn-attack-player", ui.coAttack !== null || (ui.directedAttack !== null && !ui.directedAttack.filter.onlyInstanceIds))
-    $("btn-attack-player").textContent = ui.coAttack !== null ? tr`1枚でアタック` : tr`プレイヤーへアタック`
+    $("btn-attack-player").textContent =
+        ui.coAttack !== null
+            ? ui.coAttack.coAttackerInstanceIds.length > 0
+                ? tr`これでアタック`
+                : tr`1枚でアタック`
+            : tr`プレイヤーへアタック`
     // カードから選ぶ欄は、何の効果か・何をするかを自分の中に出すので、案内の帯は重ねない
     const cardPick = myPendingChoice && !inPaySheet ? view.cardPick : undefined
     show("targeting-info", anyMode || (pendingChoiceActive && !cardPick))
@@ -1577,7 +1582,9 @@ export function render(view: GameView, ui: UiState): void {
         const name = cardName(master(cardId))
         $("targeting-info").textContent = optional === true
             ? tr`${name}の召喚：破棄してコストに充てる手札を選んでください（${picked.length}/${count}枚・0枚可）`
-            : count > 1
+            : extraCostExcludes(master(cardId))
+              ? tr`${name}の召喚：ゲームから除外する手札を選んでください（${picked.length}/${count}枚）`
+              : count > 1
               ? tr`${name}の召喚：破棄する手札を選んでください（${picked.length}/${count}枚）`
               : tr`${name}の召喚：破棄する手札を選んでください`
     } else if (ui.awakenSoulPick !== null) {
@@ -1725,7 +1732,7 @@ export function render(view: GameView, ui: UiState): void {
     const trashBtn = $("btn-toggle-trash")
     trashBtn.classList.toggle(
         "usable",
-        (view.trashSummonable?.length ?? 0) > 0 || (!spectating && (hasUsableTrashAccel(view, you) || hasUsableTrashKourin(view, you))),
+        (view.trashSummonable?.length ?? 0) > 0 || (view.trashDeployable?.length ?? 0) > 0 || (!spectating && (hasUsableTrashAccel(view, you) || hasUsableTrashKourin(view, you) || hasUsableTrashMagic(view, you))),
     )
     const exBadge = trashBtn.querySelector<HTMLDivElement>(".count-badge.ex-badge")
     if (myTrashExCount > 0) {

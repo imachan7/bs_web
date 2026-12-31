@@ -491,7 +491,7 @@ function moveSoulCoreToReserve(s: GameState, pid: PlayerId, inst?: { soulCoreOn?
     s.players.p1.hand.push(ZETTON, ZETTON)
     s.players.p1.reserve = 2 // 軽減なしでは払えないが、ゴモラ破壊(-4)＋1コア乗せなら払える
 
-    const preludes1 = activeSummonPreludes(s, "p1", ZETTON)
+    const preludes1 = activeSummonPreludes(s, "p1", ZETTON, { zone: "hand", index: -1 })
     assert(preludes1.length === 2, "052-1: ゼットン召喚に summonPrelude が効く（2枚とも候補に出る）")
     act(s, "p1", {
         type: "summon",
@@ -503,7 +503,7 @@ function moveSoulCoreToReserve(s: GameState, pid: PlayerId, inst?: { soulCoreOn?
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === ZETTON), "052-1: ゼットンが召喚できた")
 
     // 同ターン2回目は oncePerTurn により使えない
-    const preludes2 = activeSummonPreludes(s, "p1", ZETTON)
+    const preludes2 = activeSummonPreludes(s, "p1", ZETTON, { zone: "hand", index: -1 })
     assert(preludes2.length === 0, "052-1: 使ったターンは、2枚目のフューチャーアースも使えない（カード名ごとに1回）")
 }
 {

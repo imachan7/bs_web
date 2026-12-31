@@ -1,6 +1,7 @@
 // 効果文の「〜1つにつき」「〜の数」を数える（EffectModules.ts から切り出し。使う側は従来どおり EffectModules から import できる）
-import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
+import { grandwalkerCoreTotal, matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { countAllFieldCards } from "../../../shared/rules/allFieldCards"
+import { countOwnFieldByName } from "../../../shared/rules/fieldNameCount"
 import { isSagaBrave } from "../../../shared/rules/sagaBrave"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { noteCoverage } from "../../../shared/coverage"
@@ -10,8 +11,9 @@ import { imajinPartnerHost, battlers, combatants, countedSpirits, fieldCandidate
 import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } from "./GameState"
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
-import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf } from "../../../shared/rules/symbols"
+import { countSymbols, handPlusTegamotoSizeOf, ownCardsWithColorCount, tegamotoSizeOf } from "../../../shared/rules/symbols"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
+import { countSelfBraves } from "../../../shared/rules/bp"
 import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
@@ -86,7 +88,10 @@ export function countEffectCounter(
         return ownSpiritSymbolColorCount(state, owner, counter.ownSpiritSymbolColors)
     }
     if (counter === "boundCount") return 0
-    if (counter === "selfBraveCount") return self?.braveRefs?.length ?? 0
+    if (counter === "selfBraveCount") return countSelfBraves(state, owner, self)
+    if (typeof counter === "object" && "selfBraveCount" in counter) {
+        return countSelfBraves(state, owner, self, counter.selfBraveCount.nameContains)
+    }
     if (counter === "ownNexuses") return countNexusesWeighted(state, owner, undefined, sourceType)
     if (counter === "ownAllFieldCards") return countAllFieldCards(state, owner)
     if (counter === "bothAllFieldCards") return countAllFieldCards(state, "p1") + countAllFieldCards(state, "p2")
@@ -197,7 +202,7 @@ export function countEffectCounter(
         const found = matchingGrandwalkers(state, owner, counter.grandwalkers)
         return counter.distinctByName ? new Set(found.map((m) => getCard(m.inst.cardId).name)).size : found.length
     }
-    if (typeof counter === "object" && "grandwalkerCores" in counter) return matchingGrandwalkers(state, owner, counter.grandwalkerCores).reduce((sum, m) => sum + m.inst.cores, 0)
+    if (typeof counter === "object" && "grandwalkerCores" in counter) return grandwalkerCoreTotal(state, owner, counter.grandwalkerCores)
     if (counter === "lastEmptiedSpirits") return lastEmptiedSpiritsOf(state)
     if (counter === "lastDrawn") return lastDrawnCount(state)
     if (counter === "lastNexusCost") return lastNexusCostOf(state)
@@ -282,7 +287,7 @@ export function countEffectCounter(
     }
     // battlingOpponentCombinedSymbols：self が参加しているバトルの相手側が合体スピリットのときだけそのシンボル数
     if (counter === "battlingOpponentCombinedSymbols") {
-        if (!state.battle || !self || state.battle.coAttackerInstanceId === self.instanceId) return 0
+        if (!state.battle || !self || state.battle.coAttackerInstanceIds?.includes(self.instanceId)) return 0
         const otherId =
             state.battle.attackerInstanceId === self.instanceId
                 ? state.battle.blockerInstanceId
@@ -294,7 +299,7 @@ export function countEffectCounter(
     }
     // battlingOpponentSymbols：battlingOpponentCombinedSymbols の合体限定を外した版
     if (counter === "battlingOpponentSymbols") {
-        if (!state.battle || !self || state.battle.coAttackerInstanceId === self.instanceId) return 0
+        if (!state.battle || !self || state.battle.coAttackerInstanceIds?.includes(self.instanceId)) return 0
         const otherId =
             state.battle.attackerInstanceId === self.instanceId
                 ? state.battle.blockerInstanceId
@@ -319,6 +324,13 @@ export function countEffectCounter(
     }
     if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "opponentTegamotoCards" in counter || "selfKourinOrigins" in counter || "allFieldKourinOrigins" in counter || "ownFieldMagics" in counter) {
         return countZoneCards(state, owner, self, counter)
+    }
+    // { ownCardsWithColor }：自分のフィールド・トラッシュ等の、指定色を1色でも含むカードの枚数（G50-32・BS50-X01。Q7985）
+    if ("ownCardsWithColor" in counter) {
+        return ownCardsWithColorCount(state, owner, counter.ownCardsWithColor)
+    }
+    if ("ownFieldName" in counter) {
+        return countOwnFieldByName(state, owner, counter.ownFieldName)
     }
     if ("ownFieldCards" in counter) {
         const filter = counter.ownFieldCards as unknown as ResolvedTargetFilter

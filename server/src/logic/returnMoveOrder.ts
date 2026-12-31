@@ -1,6 +1,7 @@
 // ネクサスの戻す待機状態と、待機時誘発の解決後に戻される側が順番を決める選択（Q29480・BS32-029-2）。
 // removal.ts の行数上限を避けるため、待機ネクサスと誘発後の順番選択をここに分離する
 import { takeNexusOffField } from "./nexusZone"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, GameState, PendingChoice, PlayerId } from "../type"
 import { getCard, log, suspend } from "./GameState"
@@ -115,7 +116,8 @@ export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: 
     const sourceName = sourceNames.get(inst.instanceId)
     sourceNames.delete(inst.instanceId)
     const player = state.players[pid]
-    if (!takeNexusOffField(state, pid, inst.instanceId)) return true
+    let soulToReserve = false
+    if (!takeNexusOffField(state, pid, inst.instanceId, () => { soulToReserve = true })) return true
     delete inst.waiting
     const name = getCard(inst.cardId).name
     const prefix = sourceName !== undefined ? `${sourceName}：` : ""
@@ -129,6 +131,7 @@ export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: 
             instanceId: inst.instanceId,
             ...(sourceName !== undefined ? { sourceName } : {}),
         })
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
         return true
     }
     const top = to === "deckTop"
@@ -143,5 +146,6 @@ export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: 
         position: top ? "top" : "bottom",
         ...(sourceName !== undefined ? { sourceName } : {}),
     })
+    if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
     return true
 }

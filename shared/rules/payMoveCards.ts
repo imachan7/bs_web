@@ -7,7 +7,7 @@ import { zoneCardCostAs } from "../cost"
 import { grantedZoneNames, matchesPick } from "./cardPick"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
-import { canDiscardHand } from "./constraints"
+import { canDiscardHand, ownCantReturnFromTrashToHand } from "./constraints"
 import { grandwalkerPaySources, isEffectPayPaid } from "./effectPay"
 import { handGainCapFor, handGainDenial, ownHandDiscardModFor } from "./handGate"
 import { handImmuneFor } from "./handImmunity"
@@ -109,7 +109,8 @@ export function moveCardCandidatesShared(
                 (!action.onlyEventCard || id === targetInstanceId) &&
                 (!action.onlySelfCard || id === selfCardId) &&
                 (!action.onlyCardIds || action.onlyCardIds.includes(id)) &&
-                (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner)) &&
+                (from !== "trash" || !isTrashCardProtected(id, board, zonePid, owner, selfCardId ?? null)) &&
+                (from !== "trash" || action.dest !== "hand" || !ownCantReturnFromTrashToHand(board, zonePid, id)) &&
                 (from !== "trash" || (action.dest !== "deckTop" && action.dest !== "deckBottom") || !isTrashReturnToDeckBlocked(board, zonePid, id, owner)) &&
                 (from !== "tegamoto" || !tegamotoImmuneFor(board, zonePid, owner, { kind: "card", cardId: id, faceDown: false })) &&
                 (from !== "tegamotoFaceDown" || !tegamotoImmuneFor(board, zonePid, owner, { kind: "card", faceDown: true })),
@@ -151,7 +152,8 @@ export function moveCardsPayableShared(
         action.dest === "hand" &&
         action.alsoFrom === undefined
     ) {
-        if (handGainDenial(board, { pid: zonePid, from: action.from, cause: "effect", actorPid: owner, srcColors, srcType }, ctx?.effectSource)) {
+        const q = { pid: zonePid, cause: "effect" as const, actorPid: owner, srcColors, srcType }
+        if (handGainDenial(board, action.from === "trash" ? { ...q, from: action.from, cardId: null } : { ...q, from: action.from }, ctx?.effectSource)) {
             return false
         }
         const cap = handGainCapFor(board, { pid: zonePid, from: action.from, cause: "effect", srcType }, ctx?.effectSource)

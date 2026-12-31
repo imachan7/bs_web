@@ -1,8 +1,10 @@
 // カードを選んで動かす統合の器（旧 toHand／toDeck ほか「選ぶ＋送る」の type をここへ寄せる）
+import { deckMillBonusTotal } from "../deckMillBonus"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { battlers } from "../../../../shared/rules/level"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
+import { chargeEffectFlashUse } from "../flashUseTax"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, MoveCardsSummonAction, PlayerId } from "../../type"
 import { createInstance, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
@@ -15,7 +17,7 @@ import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { checkNexusDeplete } from "../removal"
 import { onDeckInsertAt, onDeckRemoveAt } from "../zones/deckFaceUp"
 import { excludeFromDeckCards } from "../zones/mill"
-import { moveDeckToTegamotoFaceDown, resolveExcludeTegamotoFaceDownOnly, resolveExcludeWithFaceDown } from "./tegamotoFaceDown"
+import { moveDeckToTegamotoFaceDown, resolveExcludeTegamotoFaceDownOnly, resolveExcludeWithFaceDown, resolveReturnTegamotoFaceDown } from "./tegamotoFaceDown"
 import type { FaceUpExcludeZone } from "./tegamotoFaceDown"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { beginMagicUse } from "../magic/inUse"
@@ -27,6 +29,7 @@ import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCos
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
+import { excludeCardsFromHand } from "../zones/handExclude"
 import { handGainCapRemaining, handGainDenial, pushHandAndRecord } from "../handGate"
 import { canDiscardHand } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
@@ -94,7 +97,11 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             if (res.committed.length > 0) log(state, `${state.players[ctx.owner].name}は${player.name}の${zoneLabel(effectiveFrom(action))}の${card.name}をゲームから除外した。`)
             return true
         }
-        player.excludedCards.push(cardId)
+        if (effectiveFrom(action) === "hand") {
+            excludeCardsFromHand(state, pid, ctx.owner, [cardId])
+        } else {
+            player.excludedCards.push(cardId)
+        }
         log(state, `${state.players[ctx.owner].name}は${player.name}の${zoneLabel(effectiveFrom(action))}の${card.name}をゲームから除外した。`)
         return true
     }
@@ -126,6 +133,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
             ...(action.keywordResolvedRecord !== undefined ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}) } : {}),
+            ...(action.presentedSummonGrants !== undefined && action.presentedSummonGrants.length > 0 ? { presentedSummonGrants: action.presentedSummonGrants } : {}),
         })
         return zone.length < before || state.pendingChoice !== null
     }
@@ -210,7 +218,10 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         log(state, `${sourceName}：このステップの間、トラッシュの${card.name}の${COLOR_LABELS[action.exColor]}シンボル1つを${COLOR_LABELS[action.exColor]}のEXシンボルとして扱う。`)
         return true
     }
-    if (action.dest === "cast" && action.pay === "cost") return castWithCost(ctx, pid, zone, j, effectiveFrom(action) === "trash" ? "trash" : undefined)
+    if (action.dest === "cast" && action.pay === "cost") {
+        const from = effectiveFrom(action)
+        return castWithCost(ctx, pid, from, zone, j, from === "trash" ? "trash" : undefined)
+    }
     if (action.dest === "placeNexus" && action.pay === "fieldCoresOnly") return deployByFieldCores(ctx, pid, zone, j, action.from === "hand" ? "hand" : "trash")
     // 配置／使用：オープンしたカードと同じ送り先の処理に渡す
     if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId, false, ctx.self)) return false
@@ -252,7 +263,7 @@ function deployByFieldCores(ctx: ActionCtx, pid: PlayerId, zone: string[], j: nu
 
 // トラッシュのマジックを、手札にあるときと同様にコストを支払って使用する（BS08堕天使ミカファールLv2-3）。
 // 支払い元はリザーブ＋フィールドのスピリット/ネクサス上のコア（手札から使うときと同じ。2026-08-24 ユーザー確認）
-function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number, origin?: "trash"): boolean {
+function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/moveCardsAction").MoveCardsAction["from"] | "burst", zone: string[], j: number, origin?: "trash", flashTaxPaid = false): boolean {
     const { state, sourceName } = ctx
     const player = state.players[pid]
     const cardId = zone[j]!
@@ -265,6 +276,20 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, zone: string[], j: number, 
         return false
     }
     const cost = effectiveCost(state, pid, card, false, [], false, true, false, origin)
+    if (timing === "flash") {
+        const tax = chargeEffectFlashUse(state, pid, {
+            paid: flashTaxPaid,
+            again: { type: "castMoveCardFlashInternal", pid, from, cardId, ...(origin !== undefined ? { origin } : {}), flashTaxPaid: true },
+            selfInstanceId: ctx.self ? ctx.self.instanceId : null,
+            sourceCardId: cardId,
+            needAfterCores: cost,
+        })
+        if (tax === "asked") return true
+        if (tax === "cannot") {
+            log(state, `${sourceName}：${card.name}を使用できなかった（フラッシュ効果を使うための代価を支払えません）。`)
+            return false
+        }
+    }
     // 支払い元の指定が無いときは払い方を聞く（対話）／自動で払う。払う間、カードは使用中に置く（magic/inUse.ts）
     if (!ctx.paySources && ctx.paySoulCoreFromReserve !== true) {
         if (!canPayMagicCost(state, pid, cost)) {
@@ -315,7 +340,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             const handDone = done.filter((_, i) => doneFrom[i] === "hand")
             if (handDone.length > 0) {
                 queueHandReduced(state, pid, handDone.length)
-                notifyHandDiscardedByEffect(state, pid, handDone, ctx.srcInstanceId)
+                notifyHandDiscardedByEffect(state, pid, handDone, ctx.owner, ctx.srcInstanceId)
             }
         }
         if (action.dest === "summon") flushSummonBatch(state, pid)
@@ -409,6 +434,11 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     )
     if ((action.count !== "all" && action.count !== undefined && action.count <= 0) || choosable.length === 0) {
         end()
+        return
+    }
+    // F0911-27：【超進化】で提示した1枚だけを召喚する（手札に同名カードが2枚あっても選び直さない）
+    if (isSummonMove(action) && action.presentedSingleCard === true) {
+        deliverAskingHost(choosable[0]!)
         return
     }
     // 支払いがあるときと「N枚まで」「〜できる」(optional)は候補1枚でも聞く（やめる・支払い元を選ぶ機会がここにしか無い）
@@ -527,7 +557,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         action = { ...action, directCombineAllowedHosts: battlers(state.players[owner]).map((b) => b.instanceId) }
     }
     const dest = action.dest
-    if (dest === "exMark" || dest === "tegamotoFaceDown") return
+    if (dest === "exMark") return
     if (action.pick === undefined && action.count === "all" && !(dest === "hand" && zone.declaredSummons !== undefined && zone.declaredSummons.length > 0)) {
         if (dest !== "deckTop" && dest !== "deckBottom" && dest !== "deckTopOrBottom" && dest !== "trash" && dest !== "hand" && dest !== "excluded") return
         // §4.2 E：キーワードの「残りを破棄」は、継続効果があれば pick に合うカードだけ行き先を置き換える
@@ -568,7 +598,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                                 sourceCardId: found.src.cardId,
                             })
                         }
-                        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: mod.dest, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
+                        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: mod.dest, addedByOtherEffect: true, ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) }) // 行き先の置き換えは継続効果の分（B35-1）
                         return
                     }
                 }
@@ -577,7 +607,11 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: dest, ...(action.orderBy !== undefined ? { orderBy: action.orderBy } : {}), ...("openedBurstDiscard" in action && action.openedBurstDiscard ? { openedBurstDiscard: true as const } : {}), ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}) })
         return
     }
-    if (dest === "deckTop" || dest === "deckTopOrBottom") return
+    if (dest === "deckTop" && action.pick === undefined && typeof action.count === "number" && action.upTo !== true) {
+        ctx.resolve({ type: "revealRest", destPid: zone.pid, rest: "deckTop", count: action.count })
+        return
+    }
+    if (dest === "deckTop" || dest === "deckTopOrBottom") throw new Error(`オープンしたカードを ${dest} へ戻す未対応の書き方: ${JSON.stringify(action)}`)
     // G47-4（BS47-030/032・Q7575）：創界神【神技】のオープン召喚と openedBy(withSkillSummon) の同時宣言・同時召喚
     if (isSummonMove(action) && tryGrandwalkerSkillOpenSummon(ctx, action, zone)) return
     // 【フレンド】/【増食】の召喚の選択（#1563）：条件の判定はオープン中のコストの扱い
@@ -594,7 +628,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         revealCostDeltas = mod.action.revealCostDeltas
         if (mod.consumedOption) chosenOptionForMove = undefined
     }
-    const applyOne = (cardId: string, hostId?: string, hostAsked?: true, override?: { dest: "hand" | "summon" | "placeNexus" | "trash"; exhausted?: true }): EffectAction => ({
+    const applyOne = (cardId: string, hostId?: string, hostAsked?: true, override?: { dest: "hand" | "summon" | "placeNexus" | "trash"; exhausted?: true; addedByOtherEffect?: true }): EffectAction => ({
         type: "revealApplyOne",
         cardId,
         srcPid: zone.pid,
@@ -619,6 +653,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         // 本体の召喚は §4.2 H（回復状態で召喚）の修飾を通す
         ...(override !== undefined ? (override.exhausted ? { exhausted: true as const } : {}) : isSummonMove(action) && summonExhaustedAfterMods(state, owner, self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
         ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
+        ...(override?.addedByOtherEffect ? { addedByOtherEffect: true as const } : {}),
         ...("openedBurstDiscard" in action && action.openedBurstDiscard ? { openedBurstDiscard: true as const } : {}),
         ...(override === undefined && isEffectPayPaid(action.pay) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus") ? { pay: action.pay } : {}),
         ...(override === undefined && isSummonMove(action) && action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
@@ -783,7 +818,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                 for (const s of choice.sends) if (s.entry !== undefined) noteCoverage(s.entry, "openedBy")
                 const frames = choice.sends.map((s) =>
                     s.entry !== undefined
-                        ? applyOne(zone.cardIds[s.index]!, undefined, undefined, { dest: s.dest, ...(s.exhausted ? { exhausted: true as const } : {}) })
+                        ? applyOne(zone.cardIds[s.index]!, undefined, undefined, { dest: s.dest, addedByOtherEffect: true, ...(s.exhausted ? { exhausted: true as const } : {}) }) // option 節はオープンされたカード自身の効果（B35-1）
                         : applyOne(zone.cardIds[s.index]!),
                 )
                 const together = frames.length >= 2
@@ -1395,9 +1430,13 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     // 手札へ戻す禁止は、トラッシュ・デッキ・手元から手札へのとき（配置／召喚には掛からない）
     const zonePidPre = action.side === "opponent" ? opp : owner
     const preFrom = action.from === "tegamotoFaceDown" ? "tegamoto" : action.from
-    const denial = (preFrom === "trash" || preFrom === "deck" || preFrom === "tegamoto") && action.dest === "hand" && action.alsoFrom === undefined ? handGainDenial(state, { pid: zonePidPre, from: preFrom, cause: "effect", actorPid: owner, srcColors: ctx.srcColors, srcType: ctx.srcType }) : null
+    const denial = (preFrom === "trash" || preFrom === "deck" || preFrom === "tegamoto") && action.dest === "hand" && action.alsoFrom === undefined ? handGainDenial(state, { pid: zonePidPre, ...(preFrom === "trash" ? { from: preFrom, cardId: null } : { from: preFrom }), cause: "effect", actorPid: owner, srcColors: ctx.srcColors, srcType: ctx.srcType }) : null
     if (denial) {
         log(state, `${sourceName}：${denial}ため発動しなかった。`)
+        return
+    }
+    if (!isSummonMove(action) && action.from === "tegamotoFaceDown" && action.dest === "hand") {
+        resolveReturnTegamotoFaceDown(state, owner, self, action, chosenOption, sourceName, recordMoved)
         return
     }
     // countCounter：一度だけ数え、countCounter を落とした action へ入り直す（選択の再入で数え直さない）
@@ -1432,7 +1471,11 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     const player = state.players[zonePid]
     // G47-19（BS47-CP05）：デッキの上からN枚をゲームから除外する（公開ゾーン excludedCards へ）
     if (!isSummonMove(action) && action.from === "deck" && action.dest === "excluded") {
-        const count = typeof action.count === "number" ? action.count : player.deck.length
+        const base = typeof action.count === "number" ? action.count : player.deck.length
+        // 「相手へのデッキ破棄/除外効果の枚数+n」（BS47-X09・BS51-CP06）。1枚以上のときだけ足すのは破棄と同じ（Q766）
+        const count = action.side === "opponent" && base >= 1
+            ? base + deckMillBonusTotal(state, owner, { ...(ctx.sourceCardId !== undefined ? { cardId: ctx.sourceCardId } : self ? { cardId: self.cardId } : {}), ...(self ? { inst: self } : {}) }, true)
+            : base
         if (count <= 0 || player.deck.length === 0) {
             recordMoved(state, [])
             if (player.deck.length === 0) log(state, `${sourceName}：${player.name}のデッキがなかった。`)
@@ -1573,6 +1616,9 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             }
             player.trashCards.push(...movedIds)
             log(state, `${player.name}は手札${names}を破棄した。`)
+            if (effectiveFrom(action) === "hand") {
+                notifyHandDiscardedByEffect(state, zonePid, movedIds, owner, ctx.srcInstanceId)
+            }
             return
         }
         // N4（BS36-X03-2・Q5943〜Q5946・BS43-XX01）：dest:"excluded"＝指定領域のカードをゲームから除外（公開ゾーン excludedCards へ）
@@ -1583,13 +1629,17 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 if (res.committed.length > 0) log(state, `${player.name}は手元の「${res.committed.map((id) => getCard(id).name).join("、")}」をゲームから除外した。`)
                 return
             }
-            player.excludedCards.push(...movedIds)
+            if (effectiveFrom(action) === "hand") {
+                excludeCardsFromHand(state, zonePid, owner, movedIds)
+            } else {
+                player.excludedCards.push(...movedIds)
+            }
             log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}の${names}をゲームから除外した。`)
             return
         }
         // F8①（BS29-062-1）：dest:"tegamoto"＝手元に置く（handGainDenial 判定より前に分岐。Q22579）
         if (action.dest === "tegamoto") { player.tegamoto.push(...movedIds); log(state, `${player.name}は${names}を手元に置いた。`); return }
-        if (action.dest === "tegamotoFaceDown") { player.tegamotoFaceDown.push(...movedIds); log(state, `${player.name}は手札${movedIds.length}枚を裏向きで手元に置いた。`); return }
+        if (action.dest === "tegamotoFaceDown") { player.tegamotoFaceDown.push(...movedIds); log(state, `${player.name}は${action.from === "revealed" ? "" : "手札"}${movedIds.length}枚を裏向きで手元に置いた。`); return }
         // F40（BSC23-018-2・BSC23-022-2）：dest:"fieldMagic"＝オープンしてフィールドに置く（Q11811・Q11815）
         if (action.dest === "fieldMagic") {
             for (const id of movedIds) player.field.magics.push(createInstance(id, state.turn, 0))
@@ -1599,7 +1649,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             return
         }
         const fromZone = effectiveFrom(action)
-        if (handGainDenial(state, { pid: zonePid, from: fromZone === "deck" ? "deck" : fromZone === "trash" ? "trash" : fromZone === "tegamoto" || fromZone === "tegamotoFaceDown" ? "tegamoto" : "other", cause: "effect", actorPid: owner, srcColors: ctx.srcColors, srcType: ctx.srcType })) {
+        if (handGainDenial(state, { pid: zonePid, ...(fromZone === "trash" ? { from: "trash" as const, cardId: null } : { from: fromZone === "deck" ? "deck" as const : fromZone === "tegamoto" || fromZone === "tegamotoFaceDown" ? "tegamoto" as const : "other" as const }), cause: "effect", actorPid: owner, srcColors: ctx.srcColors, srcType: ctx.srcType })) {
             zone.push(...movedIds)
             recordMoved(state, [])
             log(state, `${player.name}：効果によって手札が増やせないため、${names}は元の場所に残った。`)
@@ -1746,6 +1796,14 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         return
     }
     finish([...picked, ...candidates.reverse().slice(0, count - picked.length)])
+}
+
+export const castMoveCardFlashInternalHandler: ActionHandler<"castMoveCardFlashInternal"> = (ctx, action) => {
+    const player = ctx.state.players[action.pid]
+    const zone = zoneOf(player, action.from)
+    const idx = zone.indexOf(action.cardId)
+    if (idx === -1) return
+    castWithCost(ctx, action.pid, action.from, zone, idx, action.origin, action.flashTaxPaid === true)
 }
 
 const handlers = {

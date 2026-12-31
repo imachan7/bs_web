@@ -16,16 +16,16 @@ export function battleSides(board: Pick<Board, "turnPlayer" | "battle">): {
     }
 }
 
-// この個体が現在のバトルでアタックしているか（2体同時アタックの2体目も含む。BS49-X08）
+// この個体が現在のバトルでアタックしているか（同時アタックの2体目以降も含む。BS49-X08・BS50-X03）
 export function isAttacking(board: Pick<Board, "battle">, instanceId: string | undefined): boolean {
     const b = board.battle
     if (!b || !instanceId) return false
-    return b.attackerInstanceId === instanceId || b.coAttackerInstanceId === instanceId
+    return b.attackerInstanceId === instanceId || (b.coAttackerInstanceIds?.includes(instanceId) ?? false)
 }
 
-// 現在のバトルでアタックしている個体の instanceId 一覧（1〜2件）
+// 現在のバトルでアタックしている個体の instanceId 一覧（1〜3件）
 export function attackingIds(board: Pick<Board, "battle">): string[] {
     const b = board.battle
     if (!b) return []
-    return [b.attackerInstanceId, b.coAttackerInstanceId].filter((id): id is string => id !== undefined && id !== "")
+    return [b.attackerInstanceId, ...(b.coAttackerInstanceIds ?? [])].filter((id): id is string => id !== "")
 }

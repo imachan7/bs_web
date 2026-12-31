@@ -479,8 +479,8 @@ export function scoreTacticalMove(
     }
 
     if (action.type === "setNexus") {
-        const fromHand = !action.fromTegamoto && !action.fromTegamotoFaceDown
-        const cardId = action.fromTegamotoFaceDown ? mine.tegamotoFaceDown?.[action.handIndex] : action.fromTegamoto ? mine.tegamoto[action.handIndex] : mine.hand?.[action.handIndex]
+        const fromHand = action.from !== "trash" && !action.fromTegamoto && !action.fromTegamotoFaceDown
+        const cardId = action.from === "trash" ? mine.trashCards[action.trashIndex] : action.fromTegamotoFaceDown ? mine.tegamotoFaceDown?.[action.handIndex] : action.fromTegamoto ? mine.tegamoto[action.handIndex] : mine.hand?.[action.handIndex]
         if (!cardId) return 0
         const card = getCard(cardId)
         const minLv = Math.min(...card.levels.map((l) => l.level))

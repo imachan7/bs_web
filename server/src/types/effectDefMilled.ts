@@ -25,6 +25,8 @@ export type EffectDefMilled =
           optional?: true // summonThisSpiritFree 専用。非対話は自動召喚
           alsoByOpponentUTrigger?: true // 相手の【Uトリガー】でデッキからトラッシュに置かれたときも発揮（ULTIMATE_PLAN C2：Uトリガーはデッキ破棄ではないので、この欄が無い札は発揮しない）
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる
+          beforeTrash?: true // 効果文が「破棄されるとき、トラッシュに置くかわりに」「トラッシュに置かれる前に」のとき。トラッシュのカードの効果を使えない間もデッキを守る（Q6491・Q25546）。「破棄されたとき」「破棄されたこのカードは」は書かない（Q12320）
+          thenProtectDeckGame?: true // thenProtectDeckThisTurn と同じ時点で、ゲームの間デッキは相手の効果で破棄されなくなる（BSC34-002・005。Q12318〜Q12324。召喚を断っても残る）
           thenBlockAllDeckMillThisTurn?: true // then:"destroyMillSource" 専用。破壊解決後、このターンの間自分の効果も含めデッキは破棄されなくなる
       }
     | {
@@ -98,6 +100,7 @@ export type EffectDefMilled =
           alsoOracle: boolean
           oracleOnly?: true // 「《神託》で」だけに反応し、同じ創界神の【神技】などの効果では反応しない（alsoOracle:true と一緒に書く）
           alsoFromRevealed?: true // 「デッキから」が付かず、オープン後の破棄でも反応する形（BS46-091/092/094/095。Q25600）
+          alsoFromHandDiscard?: true // 手札から破棄されてトラッシュに置かれた後（発生源の【神技】で）も反応する形（BS50-024-1。G50-7）
           optional: true
           then: "returnThisToHand" | "placeThisToTegamoto"
           thenIfAddedFromTrash?: EffectAction
@@ -107,14 +110,14 @@ export type EffectDefMilled =
       }
     | {
           id: string
-          kind: "onMilledFromDeck" // 発生源絞り込み・トラッシュ自己召喚版（《神託》含む。BS45-034。Q7353）
+          kind: "onMilledFromDeck" // 発生源絞り込み・トラッシュ自己召喚版（《神託》含む。BS45-034・G50-2 BS50-001等。Q7353）
           levels: null
           by: "source"
           source: DeckEffectSourceFilter
           alsoOracle: boolean
           optional: true
           then: "summonThis"
-          pay: { fixed: number }
+          pay: { fixed: number } | "free"
           thenIfAddedFromTrash?: never
           thenAction?: never
           thenSummonThisSpiritFree?: never

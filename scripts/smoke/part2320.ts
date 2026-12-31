@@ -48,15 +48,15 @@ function game(seed: string) {
     assert(!me.isRested, "前提: 1回目は回復した")
     me.activatedUsedTurn = { "CB07-X01-e3": s.turn }
     me.kyoshuUsed = { turn: s.turn, count: 1 }
-    swapCardWithFieldSpirit(s, "p1", DONNER, me, "refreshed", "hand")
+    swapCardWithFieldSpirit(s, "p1", DONNER, me, "refreshed", "hand", "hand")
     me.isRested = true
     fireTrigger(s, "p1", me, "onAttack", "attacker")
     assert(me.isRested, "Q14041: 同じカードと入れ替えても、もう回復しない")
     assert(me.kyoshuUsed !== undefined, "【強襲】の回数も同じカードなら残る")
     // 別のカードの「ターンに1回」は、替わった後の分として新しく使える
-    swapCardWithFieldSpirit(s, "p1", VANILLA, me, "refreshed", "hand")
+    swapCardWithFieldSpirit(s, "p1", VANILLA, me, "refreshed", "hand", "hand")
     assert(me.kyoshuUsed === undefined, "別のカードに替わったら【強襲】の回数は数え直す")
-    swapCardWithFieldSpirit(s, "p1", DUKE, me, "refreshed", "hand")
+    swapCardWithFieldSpirit(s, "p1", DUKE, me, "refreshed", "hand", "hand")
     assert(isOnceUsed(s, "p1", me, { id: "CB07-X01-e3" }, "activatedUsedTurn"), "起動能力の「ターンに1回」も使用済みのまま")
     assert(!isOnceUsed(s, "p1", me, { id: "CB07-X01-e2" }, "triggeredUsedTurn"), "使っていない効果は使える")
 }

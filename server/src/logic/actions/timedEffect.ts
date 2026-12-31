@@ -2,9 +2,9 @@
 import { targetableSpirits } from "../targeting"
 import type { ActionHandler, ActionRegistry } from "./types"
 import type { AuraCounter, CardInstance, TimedRecord, CardType, Color, EffectAction, EffectCounter, GameState, PlayerId, ResolvedTargetFilter, SymbolMark } from "../../type"
-import { currentLevel, deferredKeyField, getCard, log, nextInstanceSeq, suspend } from "../GameState"
+import { currentLevel, getCard, log, nextInstanceSeq, suspend } from "../GameState"
 import { applyMagicBuffBonus, gateTargetedApply, recordBp, findSpiritAny, pickAnySideByBp, pickAnySideCandidates, resistanceAgainst, pickEnemyByBp, pickEnemyCandidates, pickOwnKeywordTarget, recordTimed, refreshLevelAsOverrides, requestChoice, tryInteractiveTargetChoice } from "../EffectModules"
-import { attackingIds, cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, isAttacking, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
+import { attackingIds, boardResistanceAgainst, cardIsType, KEYWORDS, activeBpAuraKeys, battlerOwnerOf, bravesOf, countAuraCounter, effectiveBp, fieldCandidates, imajinPartnerHost, isAttacking, symbolUnitsForInstance, symbolUnitToEntry, instBaseCost, instHasColor, isBpBuffSuppressed, matchesTarget, entryPrintedSides, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { countedAmount } from "../counted"
@@ -16,7 +16,9 @@ import { lastLeftCostOf, lastMovedOf, lastTargetsOf, recordTargets } from "../re
 import { bpMinusBonusTotal } from "../../../../shared/rules/kyoka"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { nexusRuleZone } from "../../../../shared/rules/constraints"
 import { isAllowedRuleCounter } from "./timedEffectCombo"
+import { registerZoneSpiritEffectTax } from "../effectTax"
 export { isAllowedRuleCounter, timedEffectComboError } from "./timedEffectCombo"
 
 type TimedEffect = Extract<EffectAction, { type: "timedEffect" }>
@@ -499,41 +501,50 @@ function placeRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Tim
         return
     }
     // 使った時点の対象を付け替えられる。付け替えた後はその個体だけに効き、後から出たスピリットには効かない（2026-11-19 ユーザー確認）。
-    // 個体の記録で置けない content（recorded 以外）が混ざるとき、およびネクサス対象のルール（nexus:true）は付け替えを聞かず、ルールのまま置く
-    const isNexusRule = action.content.some((c) => (c.type === "level" || c.type === "levelCostUp") && c.nexus === true)
-    if (!isNexusRule && action.content.every(isRecorded)) {
+    // ネクサス対象のルール（nexus:true）以外は、置く時点で相手側の対象に「払って受けない」確認を通し、払った個体だけをこの期間つきルールから外す（Q13953・Q7598）
+    const isNexusRule = nexusRuleZone(state.players[owner], action.content) !== undefined
+    let ruleFilter: ResolvedTargetFilter = filter
+    if (!isNexusRule && (action.content.every(isRecorded) || pid === undefined || pid === opp)) {
+        const areaAttempt = attemptOf(ctx, "other", "area", action.pierce !== undefined ? { pierce: action.pierce } : undefined)
         const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
-        const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
+        const settled = settleList(ctx, action, now, areaAttempt)
         if (settled === null) return
         // 付け替えたかは持ち主の答えで見る（該当が元から1体だけでも、付け替えたら後から出たものには効かない。
         // 付け替え先が条件不一致・耐性で受けられないときは settled が空になり誰にも効かない。Q956・Q957）
-        if (redirectedTargetId(ctx, action) !== undefined) {
+        if (action.content.every(isRecorded) && redirectedTargetId(ctx, action) !== undefined) {
             for (const s of settled) log(state, apply(state, owner, s, action, undefined, self))
             return
         }
+        const settledIds = new Set(settled.map((s) => s.instanceId))
+        const negatedIds = now
+            .filter((s) => !settledIds.has(s.instanceId) && battlers(state.players[opp]).includes(s) && boardResistanceAgainst(state, opp, s, areaAttempt) === null)
+            .map((s) => s.instanceId)
+        if (negatedIds.length > 0) ruleFilter = { ...filter, excludeInstanceIds: negatedIds }
     }
     if (action.content.some((c) => c.type === "level")) {
         // 耐性は記録時でなく、計算し直すたびに判定する（state/continuous.ts の applyTimedCopies）。後から耐性を得た／失った個体も正しくなる
         recordFrom(ctx, {
             content: action.content,
-            target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
+            target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter: ruleFilter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
             until: bpUntil(action),
             ownerPid: owner,
             ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
             ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}),
+            ...(action.pierce !== undefined ? { pierce: action.pierce } : {}),
         })
         const who = pid === undefined ? "お互いの" : `${state.players[pid].name}の`
         const lv = action.content.find((c): c is Extract<Content, { type: "level" }> => c.type === "level")!
-        const whoAll = lv.nexus ? `${who}ネクサスすべて` : filter.kinds?.includes("ultimate") ? `${who}スピリット／アルティメットすべて` : `${who}スピリットすべて`
+        const whoAll = lv.nexus ? (filter.nameIs !== undefined ? `${who}「${filter.nameIs}」すべて` : `${who}ネクサスすべて`) : filter.kinds?.includes("ultimate") ? `${who}スピリット／アルティメットすべて` : `${who}スピリットすべて`
         log(state, `${sourceName}：${action.duration === "battle" ? "このバトルの間" : "このターンの間"}、${whoAll}を${lv.max ? "最高Lv" : lv.min ? "最低Lv" : `Lv${lv.set}`}として扱う。`)
         return
     }
     recordFrom(ctx, {
         content: action.content,
-        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
+        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter: ruleFilter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
         until: action.duration,
         ownerPid: owner,
         ...(ctx.srcType ? { sourceType: ctx.srcType } : {}),
+        ...(action.pierce !== undefined ? { pierce: action.pierce } : {}),
     })
     // 全体対象のBP+マジックでも magicBuffBonus（「さらに対象をBP+」）は乗る（#1751）。
     // 対象は使った時点で条件に合う個体（ルール記録は後から出た個体にも効くが、ボーナスは使用時の対象だけ）
@@ -785,6 +796,11 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         log(state, `${sourceName}：この期間の制約は未対応のため発揮しなかった。`)
         return
     }
+    // バトル外で置いた「このバトルの間」は次のバトルまで残ってしまう
+    if (action.duration === "battle" && !state.battle) {
+        log(state, `${sourceName}：バトル中ではないため発揮しなかった。`)
+        return
+    }
     const pids: PlayerId[] = action.side === "both" ? bothSidesPids(state, ctx.srcType) : [action.side === "own" ? owner : opp]
     const rules = action.content
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c.type === "playerRule")
@@ -792,6 +808,7 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c !== null)
         .map((c) => (c.rule.type === "effectTaxForPid" && c.rule.source === undefined ? { ...c, rule: { ...c.rule, source: sourceName } } : c))
         .map((c) => (c.rule.type === "lifeGuard" && c.rule.sourceSelf === true && self ? { ...c, rule: { ...c.rule, sourceInstanceId: self.instanceId } } : c))
+        .map((c) => (c.rule.type === "burstPreEffectForPid" && c.rule.source === undefined ? { ...c, rule: { ...c.rule, source: sourceName, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}), ...(self ? { sourceInstanceId: self.instanceId } : {}), ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}), ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}) } } : c))
     if (rules.length === 0) return
     // 消費量（used）や解決時の手札（cardIds）を記録ごとに持つので、カードデータと両陣営で共有しない
     for (const pid of pids) {
@@ -1300,8 +1317,9 @@ function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], a
     // 指定は action に焼き込む（付け替えの確認を挟んでも、再入で選び直さない）
     const settledContent: Extract<Content, { type: "symbolLoss" }> = { type: "symbolLoss", symbol, ...(content.anySymbol ? { anySymbol: true as const } : {}) }
     const settledAction: TimedEffect = { ...action, content: [settledContent] }
+    const areaAttempt = attemptOf(ctx, "other", "area")
     const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (sp) => matchesTarget(state, p, sp, filter, self?.instanceId), filter))
-    const settled = settleList(ctx, settledAction, now, attemptOf(ctx, "other", "area"))
+    const settled = settleList(ctx, settledAction, now, areaAttempt)
     if (settled === null) return
     if (redirectedTargetId(ctx, settledAction) !== undefined) {
         const to = settled[0]
@@ -1311,9 +1329,14 @@ function placeSymbolLossRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], a
         }
         return
     }
+    const settledIds = new Set(settled.map((s) => s.instanceId))
+    const negatedIds = now
+        .filter((s) => !settledIds.has(s.instanceId) && battlers(state.players[opp]).includes(s) && boardResistanceAgainst(state, opp, s, areaAttempt) === null)
+        .map((s) => s.instanceId)
+    const ruleFilter = negatedIds.length > 0 ? { ...filter, excludeInstanceIds: negatedIds } : filter
     recordFrom(ctx, {
         content: [settledContent],
-        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
+        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter: ruleFilter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
         until: action.duration === "step" ? "step" : "turn",
         ownerPid: owner,
     })
@@ -1329,8 +1352,9 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
     const content = action.content.find((c): c is Extract<Content, { type: "symbolSet" }> => c.type === "symbolSet")
     if (!content) return
     const pid = rulePid(ctx, action.side)
+    const areaAttempt = attemptOf(ctx, "other", "area")
     const now = (pid === undefined ? [owner, opp] : [pid]).flatMap((p) => targetableSpirits(state, p, (s) => matchesTarget(state, p, s, filter, self?.instanceId), filter))
-    const settled = settleList(ctx, action, now, attemptOf(ctx, "other", "area"))
+    const settled = settleList(ctx, action, now, areaAttempt)
     if (settled === null) return
     const symUntil = action.duration === "battle" ? "battle" : action.duration === "step" ? "step" : action.duration === "nextOpponentStart" ? "nextOpponentStart" : "turn"
     const span = symUntil === "battle" ? "このバトルの間" : symUntil === "step" ? "このステップの間" : symUntil === "nextOpponentStart" ? "次の相手のスタートステップまで" : "このターンの間"
@@ -1342,10 +1366,15 @@ function placeSymbolSetRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
         }
         return
     }
+    const settledIds = new Set(settled.map((s) => s.instanceId))
+    const negatedIds = now
+        .filter((s) => !settledIds.has(s.instanceId) && battlers(state.players[opp]).includes(s) && boardResistanceAgainst(state, opp, s, areaAttempt) === null)
+        .map((s) => s.instanceId)
+    const ruleFilter = negatedIds.length > 0 ? { ...filter, excludeInstanceIds: negatedIds } : filter
     // symbolSet と一緒に書かれたほかの内容（effectIndestructible 等）も同じ対象・同じ付け替えで記録する
     recordFrom(ctx, {
         content: action.content,
-        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
+        target: { kind: "rule", ...(pid !== undefined ? { pid } : {}), filter: ruleFilter, ...(self ? { selfInstanceId: self.instanceId } : {}) },
         until: symUntil,
         ownerPid: owner,
     })
@@ -1410,7 +1439,20 @@ function placeDestroyedCoresTo(ctx: Parameters<ActionHandler<"timedEffect">>[0],
         log(state, `${sourceName}：バトル外のため不発。`)
         return
     }
-    const content = action.content.filter((c) => c.type === "destroyedCoresTo" || c.type === "lifeDamageCoresTo")
+    const content = action.content
+        .filter((c) => c.type === "destroyedCoresTo" || c.type === "lifeDamageCoresTo" || c.type === "sourceEffectCoresToTrash")
+        .map((c) =>
+            c.type === "sourceEffectCoresToTrash"
+                ? {
+                      ...c,
+                      ...(state.currentEffectSource?.effectDefId !== undefined
+                          ? { sourceEffectId: state.currentEffectSource.effectDefId }
+                          : self
+                            ? { sourceInstanceId: self.instanceId }
+                            : {}),
+                  }
+                : c,
+        )
     const pids: PlayerId[] = action.side === "both" ? ["p1", "p2"] : [action.side === "own" ? owner : opp]
     const withSource = content.some((c) => c.type === "destroyedCoresTo" && c.renjinOnly) && self ? { sourceInstanceId: self.instanceId } : {}
     for (const pid of pids) {
@@ -1419,13 +1461,45 @@ function placeDestroyedCoresTo(ctx: Parameters<ActionHandler<"timedEffect">>[0],
         else recordFrom(ctx, record)
     }
     const names = pids.map((p) => state.players[p].name).join("と")
-    const when = action.duration === "battle" ? "このバトルの間、" : ""
+    const when = action.duration === "battle" ? "このバトルの間、" : action.duration === "turn" ? "このターンの間、" : ""
     for (const c of content) {
+        if (c.type === "sourceEffectCoresToTrash") {
+            log(state, `${sourceName}：${when}この効果で${names}のリザーブに置かれるコアすべてはトラッシュに置かれる。`)
+            continue
+        }
         const to = c.to === "void" ? "ボイド" : "トラッシュ"
         log(state, c.type === "destroyedCoresTo"
             ? `${sourceName}：${when}破壊された${names}のスピリット上のコアは${to}に置かれる。`
             : `${sourceName}：${when}${names}がライフで受けたコアは${to}に置かれる。`)
     }
+}
+
+// G51-21（BS51-10thX01-4）：期間中、お互いのスピリット/アルティメット/通常ネクサスすべてのコアを移動できない（創界神ネクサスは含めない）
+function placeFieldCoresProtected(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
+    const { state, owner, opp, sourceName } = ctx
+    const content = action.content.filter((c) => c.type === "coresProtected" && "scope" in c && c.scope === "allField")
+    if (content.length === 0) return
+    const pids: PlayerId[] = action.side === "both" ? ["p1", "p2"] : [action.side === "own" ? owner : opp]
+    for (const pid of pids) {
+        recordFrom(ctx, { content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner })
+    }
+    const period = action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "battle" ? "このバトルの間" : "このターンの間"
+    log(state, `${sourceName}：${period}、スピリット/アルティメット/ネクサスすべてのコアは移動できない。`)
+}
+
+// G51-22（BS51-10thX02-4）：このターンの間、自分のマジックの効果発揮後、その効果をもう1度だけ発揮できる
+function placeMagicRepeat(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
+    const { state, owner, self, sourceName } = ctx
+    const content = action.content.filter((c) => c.type === "magicRepeat")
+    if (content.length === 0) return
+    recordFrom(ctx, {
+        content,
+        target: { kind: "player", pid: owner },
+        until: action.duration,
+        ownerPid: owner,
+        ...(self ? { sourceInstanceId: self.instanceId } : {}),
+    })
+    log(state, `${sourceName}：このターンの間、自分のマジックの効果発揮後、その効果をもう1度だけ発揮できる。`)
 }
 
 // 「次の相手のリフレッシュステップで、トラッシュのコアを◯個しか戻せない／◯個戻せない」：そのプレイヤーに掛かる記録
@@ -1517,7 +1591,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         return
     }
     // cantRefresh は「このターンの間」「ゲーム中」等でも書ける（個体に付き、効果による回復も止める）。次のリフレッシュ専用の扱いは nextRefresh だけ
-    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "game" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep"))
+    const nextOnly = (c: Content): boolean => (ONLY_NEXT_REFRESH as readonly string[]).includes(c.type) && !(c.type === "cantRefresh" && (action.duration === "turn" || action.duration === "game" || action.duration === "nextOpponentRefreshEnd" || action.duration === "nextOpponentAttackStep" || action.duration === "nextOpponentEndStep"))
     const nextRefreshImmune = action.duration === "nextRefresh" && action.content.every((c) => c.type === "immune")
     if ((action.duration === "nextRefresh") !== (nextRefreshImmune || action.content.every((c) => nextOnly(c) || (c.type === "playerRule" && (c.rule.type === "skipMainStep" || c.rule.type === "skipSteps"))))) {
         log(state, `${sourceName}：この期間と内容の組み合わせは未対応のため発揮しなかった。`)
@@ -1535,7 +1609,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         return
     }
     if (action.grandwalkerTarget !== undefined) {
-        const candidates = matchingGrandwalkers(state, owner, action.grandwalkerTarget).map((g) => g.inst)
+        const candidates = matchingGrandwalkers(state, owner, action.grandwalkerTarget, self).map((g) => g.inst)
         if (candidates.length === 0) {
             log(state, `${sourceName}：対象の創界神ネクサスがいなかった。`)
             return
@@ -1576,10 +1650,19 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeBraveZero(ctx, action)
         return
     }
-    if (action.content.some((c) => c.type === "destroyedCoresTo" || c.type === "lifeDamageCoresTo")) {
+    if (action.content.some((c) => c.type === "destroyedCoresTo" || c.type === "lifeDamageCoresTo" || c.type === "sourceEffectCoresToTrash")) {
         placeDestroyedCoresTo(ctx, action)
         return
     }
+    if (action.content.some((c) => c.type === "coresProtected" && "scope" in c && c.scope === "allField")) {
+        placeFieldCoresProtected(ctx, action)
+        return
+    }
+    if (action.content.some((c) => c.type === "magicRepeat")) {
+        placeMagicRepeat(ctx, action)
+        return
+    }
+    if (action.content.some((c) => c.type === "zoneSpiritEffectTax")) { registerZoneSpiritEffectTax(ctx.state, ctx.owner, ctx.opp, ctx.sourceName, action, (e) => recordFrom(ctx, e)); return }
     if (action.content.some((c) => c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")) {
         placeTrashCoreReturnCap(ctx, action)
         return
@@ -1839,79 +1922,8 @@ function placeAny(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: Time
     }
 }
 
-// atTurnEnd（BS16-068）：解決した時点ではactionを実行せず、state.turnEndActionsへ記録するだけ。
-// 実際の解決はPhaseManager.endTurnが「エンドステップの誘発の後・timedEffectsのuntil:"turn"を消す前」で行う
-const atTurnEndHandler: ActionHandler<"atTurnEnd"> = (ctx, action) => {
-    const { state, owner, sourceName, sourceCardId } = ctx
-    state.turnEndActions = [
-        ...(state.turnEndActions ?? []),
-        { ownerPid: owner, action: action.action, ...(sourceCardId !== undefined ? { sourceCardId } : {}) },
-    ]
-    log(state, `${sourceName}：このターン終了時に効果を発揮する。`)
-}
-
-// atEndStep：atTurnEnd と同じく記録だけ。印を付けておき、エンドステップの列で解決する（stepTriggers.collectAtEndStepActions）
-const atEndStepHandler: ActionHandler<"atEndStep"> = (ctx, action) => {
-    const { state, owner, sourceName, sourceCardId } = ctx
-    state.turnEndActions = [
-        ...(state.turnEndActions ?? []),
-        {
-            ownerPid: owner,
-            action: action.action,
-            atEndStep: true,
-            ...(sourceCardId !== undefined ? { sourceCardId } : {}),
-            ...(action.withSelf && ctx.self ? { selfInstanceId: ctx.self.instanceId } : {}),
-        },
-    ]
-    log(state, `${sourceName}：このターンのエンドステップに効果を発揮する。`)
-}
-
-// atBattleEnd：記録だけ。バトル終了時の段（resolveBattleEndActions）が解決する（BS24-103）。バトルの外で使われたときは予約しない
-const atBattleEndHandler: ActionHandler<"atBattleEnd"> = (ctx, action) => {
-    const { state, owner, sourceName, sourceCardId } = ctx
-    if (!state.battle) {
-        log(state, `${sourceName}：バトルの外ではバトル終了時の効果は予約できない。`)
-        return
-    }
-    state.battleEndActions = [
-        ...(state.battleEndActions ?? []),
-        {
-            ownerPid: owner,
-            action: action.action,
-            ...(sourceCardId !== undefined ? { sourceCardId } : {}),
-            ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}),
-            ...(ctx.srcColors !== undefined ? { sourceColors: [...ctx.srcColors] } : {}),
-            ...(ctx.usedVia === "accel" ? { fromAccel: true as const } : {}),
-            ...(action.withSelf && ctx.self ? { selfInstanceId: ctx.self.instanceId } : {}),
-            ...(action.onlyIfBlocked ? { onlyIfBlocked: true as const } : {}),
-            ...(action.grantSource !== undefined ? { grantSource: action.grantSource } : {}),
-            ...(action.selfEntrySource !== undefined ? { selfEntrySource: action.selfEntrySource } : {}),
-            ...deferredKeyField(ctx),
-        },
-    ]
-    log(state, `${sourceName}：このバトルの終了時に効果を発揮する。`)
-}
-
-// atBattleResolve：記録だけ。バトル解決の先頭（resolveBattleResolveActions）が解決する（BS25-X05）。バトルの外で使われたときは予約しない
-const atBattleResolveHandler: ActionHandler<"atBattleResolve"> = (ctx, action) => {
-    const { state, owner, sourceName, sourceCardId } = ctx
-    if (!state.battle) {
-        log(state, `${sourceName}：バトルの外ではバトル解決時の効果は予約できない。`)
-        return
-    }
-    state.battleResolveActions = [
-        ...(state.battleResolveActions ?? []),
-        { ownerPid: owner, action: action.action, ...(sourceCardId !== undefined ? { sourceCardId } : {}), ...deferredKeyField(ctx) },
-    ]
-    log(state, `${sourceName}：このバトルの解決時に効果を発揮する。`)
-}
-
 const handlers = {
     timedEffect: timedEffectHandler,
-    atTurnEnd: atTurnEndHandler,
-    atEndStep: atEndStepHandler,
-    atBattleEnd: atBattleEndHandler,
-    atBattleResolve: atBattleResolveHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

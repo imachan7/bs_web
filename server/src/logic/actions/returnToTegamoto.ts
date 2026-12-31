@@ -13,7 +13,11 @@ import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { recordMoved } from "../record"
 import { flushBouncesAfterOrder, returnSpiritToTegamoto, returnSpiritToTrash } from "../bounce"
 import { leaveField } from "../leaveField"
+import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
+import { leavesNothingBehind } from "../keywords/bunshin"
 import { takeKourinOrigins } from "../keywords/kourin"
+import { runKourinLeaveSummon } from "../keywords/kourinLeaveSummon"
+import { pushSameEffectContinuation } from "../GameState"
 import { ownSideBounceCandidates } from "./bounce"
 
 export function returnSelfToTegamoto(ctx: ActionCtx): void {
@@ -22,7 +26,8 @@ export function returnSelfToTegamoto(ctx: ActionCtx): void {
     const player = state.players[owner]
     // 破壊・消滅待機中（BS42-051-2）：待機を解いて手元へ移す（コアはリザーブ、合体ブレイヴは残すか手元へ。Q6743・Q6744）
     if (isTrashWaiting(self)) {
-        const left = leaveField(state, owner, self, false)
+        let soulToReserve = false
+        const left = leaveField(state, owner, self, () => { soulToReserve = true }, false)
         delete self.waiting
         const kourinOrigins = takeKourinOrigins(self)
         player.tegamoto.push(self.cardId, ...kourinOrigins)
@@ -30,6 +35,7 @@ export function returnSelfToTegamoto(ctx: ActionCtx): void {
         recordMoved(state, [self.cardId])
         // 合体ブレイヴの行き先は選択待ちになるので、本体を移し終えてから聞く
         if (left) detachBravesOnLeave(state, owner, self, false, "tegamoto")
+        if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
         return
     }
     // 場に健在な個体（効果による手元置き）：通常の戻す手順（markBounce → flushBounces）を通す
@@ -38,7 +44,7 @@ export function returnSelfToTegamoto(ctx: ActionCtx): void {
         return
     }
     const idx = player.trashCards.lastIndexOf(self.cardId)
-    if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner }) !== null) {
+    if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self.cardId }) !== null) {
         player.tegamoto.push(self.cardId)
         log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
         recordMoved(state, [self.cardId])
@@ -52,6 +58,41 @@ export function returnSelfToTrash(ctx: ActionCtx): void {
     if (battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId)) {
         if (returnSpiritToTrash(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
     }
+}
+
+// 発生源自身をゲームから除外する（F0911-8・CB09-033-2・Q13710・Q13711）。
+// 破壊・消滅待機中だけ。待機状態を解いてトラッシュではなく公開ゾーン excludedCards へ移す（コアはリザーブへ、合体ブレイヴは残すか除外へ）
+export function returnSelfToExcluded(ctx: ActionCtx): void {
+    const { state, owner, self, sourceName } = ctx
+    if (!self || !isTrashWaiting(self)) return
+    const player = state.players[owner]
+    if (self.waiting?.kourinLeaveDone !== true && self.bunshinOf === undefined && (self.kourinOrigins?.length ?? 0) > 0) {
+        if (runKourinLeaveSummon(state, [{ pid: owner, instanceId: self.instanceId, byOpponentEffect: false }])) {
+            pushSameEffectContinuation(state, [
+                {
+                    kind: "action",
+                    selfInstanceId: self.instanceId,
+                    action: { type: "excludeFromGame", target: "self" },
+                    actorPid: owner,
+                    ...(sourceName !== undefined ? { sourceName } : {}),
+                },
+            ])
+            return
+        }
+    }
+    let soulToReserve = false
+    const left = leaveField(state, owner, self, () => { soulToReserve = true }, true)
+    delete self.waiting
+    const kourinOrigins = takeKourinOrigins(self)
+    if (self.bunshinOf !== undefined) {
+        player.excludedCards.push(self.bunshinOf)
+    } else if (!leavesNothingBehind(self)) {
+        player.excludedCards.push(self.cardId, ...kourinOrigins)
+    }
+    log(state, `${getCard(self.cardId).name}はゲームから除外された。`)
+    recordMoved(state, [self.cardId])
+    if (left) detachBravesOnLeave(state, owner, self, false, "excluded")
+    if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
 }
 
 // 相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）

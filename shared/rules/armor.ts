@@ -239,6 +239,7 @@ export function hasCostArmorAgainst(
 // hasHeavyArmorAgainstと同じ元データを「含むか」ではなく「一覧」で返す版。BS13-030リーサルウェポンドラゴン：
 // 「このスピリットが持つ【重装甲】と同じ色」を色ごとに1体ずつ選ぶために使う。重複除去して返す）
 export function heavyArmorColorsOf(inst: CardInstance, board?: Board): Color[] {
+    if (instEffectsSuppressed(inst)) return []
     const level = currentLevel(inst).level
     const colors: Color[] = []
     for (const e of card(inst.cardId).effects) {
@@ -247,6 +248,12 @@ export function heavyArmorColorsOf(inst: CardInstance, board?: Board): Color[] {
         for (const c of e.colors ?? []) if (!colors.includes(c)) colors.push(c)
     }
     for (const c of inst.heavyArmorColorsGranted ?? []) if (!colors.includes(c)) colors.push(c)
+    if (board !== undefined) {
+        for (const k of timedKeywords(board, inst)) {
+            if (k.keyword !== "heavyArmor") continue
+            for (const c of k.colors ?? []) if (!colors.includes(c)) colors.push(c)
+        }
+    }
     return colors
 }
 

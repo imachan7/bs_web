@@ -9,12 +9,14 @@ import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems } from "./summonOnOpponentAction"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
 import { markPays } from "./actions/pay"
+import { presentedCardNameMatches } from "./actions/keywordPresent"
 import { matchesPick } from "./actions/revealAction"
 import { withBurstCost, withEventCards, withEventSubjectCost, withFieldEventCount, withLifeReducedCount, withOpenedCostTotal } from "./eventCards"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, Keyword, PlayerId, ResolvedTargetFilter } from "../type"
@@ -272,6 +274,8 @@ export function fireFieldEventTriggers(
         effectOwnerPid?: PlayerId
         // この出来事をきっかけに条件を満たすバーストの発動を止める対象陣営（F10）
         burstForbiddenFor?: PlayerId
+        // この出来事をきっかけに条件を満たすバーストの効果発揮だけを止める対象陣営（CB12-018 Q14058）
+        burstEffectDeniedFor?: PlayerId | "both"
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
         causePid?: PlayerId
         causeType?: CardType
@@ -315,6 +319,8 @@ export function fireFieldEventTriggers(
         kourinKind?: "normal" | "god"
         // event: "ownSoutenCombined" 限定：【装填】で合体したブレイヴの個体ID（soutenBraveIsSelf が読む。F30-10）
         soutenBraveInstanceId?: string
+        // event: "ownKeywordPresented" 限定：提示したカードのID（F0911-27）
+        presentedCardId?: string
         // event: "ownSpiritDestroyed" 限定：破壊した効果の発生源の種別（opponentEffectSourceTypes の判定に使う）
         destroySourceType?: CardType
         destroyExtraSourceTypes?: CardType[]
@@ -331,6 +337,8 @@ export function fireFieldEventTriggers(
         // event: "ownSpiritSummoned" 限定：この召喚を起こした効果の発生源の個体ID（bySelfEffectOnly が読む。BS45-008-3）
         effectSourceInstanceId?: string
         families?: string[]
+        // event: "opponentSpiritLeftByOwnSpirit" 限定：原因の自分のスピリットの系統（causeFamilies が読む）
+        causeFamilies?: string[]
         magicCost?: number
         magicTiming?: "main" | "flash"
         // event: "ownTensho" 限定：【転召】の犠牲になったスピリットのカード名（nameIncludesの判定に使う。BS08魔界七将アスモディオス）
@@ -382,6 +390,8 @@ export function fireFieldEventTriggers(
         // event: "ownBurstDiscardedByOpponent" 限定：破棄されたバーストの cardId（activateBurstIgnoringCondition の from:"discarded" へ bindEventAction が結ぶ。BS28-040）。
         // event: "ownHandDiscardedByEffect" では破棄された手札の cardId 一覧（discardedPick が読む。BS43-064-2）
         discardedCardIds?: string[]
+        // event: "ownHandOrTegamotoLostByOpponentEffect" 限定：相手の効果で破棄/除外された手札・手元の cardId 一覧（lostPick が読む。G50-11・BS50-044）
+        lostCardIds?: string[]
         // event: "ownSpiritDestroyed" / "opponentSpiritDestroyed" 限定：この同時破壊グループで破壊された個体すべての instanceId
         // （target:"destroyedGroup" の return へ bindEventAction が結ぶ。BS29-070。state には書かず、発火時の引数で運ぶ）
         destroyedGroupIds?: string[]
@@ -434,6 +444,8 @@ export function fireFieldEventTriggers(
         lifeLossByNoOwnBurst?: boolean
         // event: "ownLifeLost"／"ownLifeDamaged"／"opponentLifeLost" 限定：ライフ減少の原因の持ち主と種別（byOpponentEffectOnly・byAttackOnly が読む）
         lifeLossCause?: LifeLossCause
+        // event: "ownLifeLost" 限定：このライフ減少で[ソウルコア]がリザーブへ置かれた（CB09-037-1）
+        soulCoreToReserve?: true
         // event: "soulCorePlaced" 限定：[ソウルコア]の持ち主・置き先・原因（部品 G）。
         // subjectSide は持ち主で判定し、効果の持ち主・種別は causePid／causeType、発生源個体は sourceInstanceId で運ぶ
         soulCoreOwnerPid?: PlayerId
@@ -469,6 +481,7 @@ export function fireFieldEventTriggers(
     // 当然もう無いものは、遅らせる側がこの欄を付けない。runActionFrame は付いていれば無条件に見る
     skipVanishGuard?: true,
 ): void {
+    delete state.flashTaxSettled
     const player = state.players[pid]
     // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。lendSelfThisTurn。
     // BS05ソウルクラッシュ）も含める。「誰が誘発効果を出しているか」を問うA分類の走査
@@ -530,6 +543,7 @@ export function fireFieldEventTriggers(
                 const subjectId = selfOverride?.inst.instanceId ?? eventInfo?.pendingDestructionOf
                 if (selfTarget.instanceId !== subjectId) continue
             }
+            if (effect.causeFamilies !== undefined && !effect.causeFamilies.some((f) => eventInfo?.causeFamilies?.includes(f))) continue
             // soutenBraveIsSelf：このブレイヴ自身が【装填】で合体したときだけ（F30-10。ホストでなくブレイヴ個体同士を比べる）
             if (effect.soutenBraveIsSelf && (eventInfo?.soutenBraveInstanceId === undefined || inst.instanceId !== eventInfo.soutenBraveInstanceId)) continue
             // 自分自身が召喚された／《煌臨》したときは発揮しない。すでに場にいるときに発揮する効果のため
@@ -706,6 +720,11 @@ export function fireFieldEventTriggers(
             if (effect.millSourceOnAttackOnly && eventInfo?.byOnAttackEffect !== true) continue
             if (effect.milledPick !== undefined && !(eventInfo?.milledCardIds ?? []).some((id) => matchesPick(id, effect.milledPick!, undefined, inst.cardId, state, pid))) continue
             if (effect.discardedPick !== undefined && !(eventInfo?.discardedCardIds ?? []).some((id) => matchesPick(id, effect.discardedPick!, undefined, inst.cardId, state, pid))) continue
+            const lostMatchedCount =
+                effect.lostPick !== undefined
+                    ? (eventInfo?.lostCardIds ?? []).filter((id) => matchesPick(id, effect.lostPick!, undefined, inst.cardId, state, pid)).length
+                    : undefined
+            if (lostMatchedCount !== undefined && lostMatchedCount === 0) continue
             if (effect.stackedPick !== undefined && (eventInfo?.kourinCardId === undefined || !matchesPick(eventInfo.kourinCardId, effect.stackedPick, undefined, inst.cardId, state, pid))) continue
             if (effect.kourinKind !== undefined && eventInfo?.kourinKind !== effect.kourinKind) continue
             if (effect.millSourceFilter !== undefined) {
@@ -775,9 +794,11 @@ export function fireFieldEventTriggers(
             }
             if (effect.destroyedByOwn && (selfOverride === undefined || isVanishWaiting(selfOverride.inst) || !eventInfo?.byOpponentEffect)) continue
             if (effect.killerFilter !== undefined) {
-                if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
+                if (selfOverride === undefined) continue
+                if (isVanishWaiting(selfOverride.inst) && !firesOnVanish(effect)) continue
                 if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
-                const killer = findInstanceAnywhere(state, eventInfo.killerInstanceId)
+                const rawKiller = findInstanceAnywhere(state, eventInfo.killerInstanceId)
+                const killer = rawKiller?.braveCombined === true ? (hostsOf(player, rawKiller)[0] ?? rawKiller) : rawKiller
                 if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter, inst.instanceId)) continue
             }
             if (effect.killerIsSelf) {
@@ -919,10 +940,14 @@ export function fireFieldEventTriggers(
             ) {
                 continue
             }
-            // event: "ownKeywordActivated" / "ownKeywordResolved" / "beforeKeywordPay" 限定：発揮されたキーワードで絞る（配列＝OR）
+            // event: "ownKeywordActivated" / "ownKeywordResolved" / "beforeKeywordPay" / "ownKeywordPresented" 限定：発揮されたキーワードで絞る（配列＝OR）
             if (effect.keywordActivatedFilter !== undefined) {
                 const wanted = Array.isArray(effect.keywordActivatedFilter) ? effect.keywordActivatedFilter : [effect.keywordActivatedFilter]
                 if (eventInfo?.keyword === undefined || !wanted.includes(eventInfo.keyword)) continue
+            }
+            // event: "ownKeywordPresented" 限定：提示したカードのカード名が完全一致（F0911-27）
+            if (effect.presentedName !== undefined && (eventInfo?.presentedCardId === undefined || !presentedCardNameMatches(state, pid, eventInfo.presentedCardId, effect.presentedName))) {
+                continue
             }
             // event: "ownKeywordActivated"（keyword:"accel" 等）限定：使ったカードを印刷の色・系統等で絞る（Q6714）
             if (effect.cardPick !== undefined && (eventInfo?.keywordCardId === undefined || !matchesPick(eventInfo.keywordCardId, effect.cardPick, undefined, inst.cardId, state, pid))) {
@@ -1044,13 +1069,15 @@ export function fireFieldEventTriggers(
                 if (repeatTimes <= 0) continue
             } else if (effect.repeatPerCount) {
                 repeatTimes =
-                    effect.countMode === "cores" && eventInfo?.coresRemoved !== undefined
-                        ? eventInfo.coresRemoved
-                        : effect.countMode === "funsaiSpirits"
-                          ? (state.lastFunsai?.spirits ?? 0)
-                          : eventCount
-                            ? eventCount
-                            : 1
+                    lostMatchedCount !== undefined
+                        ? lostMatchedCount
+                        : effect.countMode === "cores" && eventInfo?.coresRemoved !== undefined
+                          ? eventInfo.coresRemoved
+                          : effect.countMode === "funsaiSpirits"
+                            ? (state.lastFunsai?.spirits ?? 0)
+                            : eventCount
+                              ? eventCount
+                              : 1
             }
             // 同時破壊グループ：2体以上が同時に破壊されても、他カードの「破壊されたとき」は
             // グループにつき1回だけ（perDestroyed 指定は対象外。公式Q&A Q22359。fix/destroyed-trigger-once）。
@@ -1174,7 +1201,7 @@ export function fireFieldEventTriggers(
     // S3（opponentSummonEffectResolved の fromKourin:true）と同じ時点の列に並ぶ
     const extras =
         event === "ownLifeLost"
-            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause)]
+            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause), ...(eventInfo?.soulCoreToReserve === true ? ownSoulCoreToReserveHandItems(state, pid) : [])]
             : event === "opponentSummonEffectResolved" && eventInfo?.fromKourin === true && eventInfo?.summonSourceType === "spirit"
               ? [...(extraItems ?? []), ...opponentKourinEffectResolvedHandItems(state, pid)]
               : event === "anyChangeResolved"
@@ -1356,21 +1383,35 @@ export function fireFieldEventTriggers(
     // （同じ減少で2回聞かないため。断ると宣言済みの重複防止が効かないので、2回目は出てしまう。
     // #887 指摘）。ownLifeDamaged の誘発はそれでも出口まで遅らせる（下の holdFor は
     // skipBurst とは無関係に HELD_EVENTS＋効果の中で決める）
-    const burstCheck = (): EventBurstCheck =>
-        event === "ownLifeLost"
-            ? { pid, event: "ownLifeDamaged", ...(eventInfo !== undefined ? { info: eventInfo } : {}) }
-            : {
-                  pid,
-                  event,
-                  ...(selfOverride ? { subject: { pid: selfOverride.pid, cardId: selfOverride.inst.cardId } } : {}),
-                  ...(eventColors !== undefined ? { colors: eventColors } : {}),
-                  ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
-                  ...(event === "opponentHandAdded"
-                      ? { info: { ...eventInfo, ...(eventCount !== undefined ? { count: eventCount } : {}), byOpponentEffect: eventInfo?.byOpponentEffect ?? (state.currentEffectSource !== undefined && state.currentEffectSource.pid !== pid) } }
-                      : eventInfo !== undefined
-                        ? { info: eventInfo }
-                        : {}),
-              }
+    const mergedBurstEffectDeniedFor = (): PlayerId | "both" | undefined => {
+        const a = eventInfo?.burstEffectDeniedFor
+        const b = state.currentEffectSource?.denyBurstEffect
+        if (a === undefined) return b
+        if (b === undefined || a === b) return a
+        return "both"
+    }
+    const burstCheck = (): EventBurstCheck => {
+        const deniedFor = mergedBurstEffectDeniedFor()
+        const withDenied = (base: EventBurstCheck["info"]): EventBurstCheck["info"] =>
+            deniedFor !== undefined ? { ...base, burstEffectDeniedFor: deniedFor } : base
+        if (event === "ownLifeLost") {
+            const info = withDenied(eventInfo)
+            return { pid, event: "ownLifeDamaged", ...(info !== undefined ? { info } : {}) }
+        }
+        const info = withDenied(
+            event === "opponentHandAdded"
+                ? { ...eventInfo, ...(eventCount !== undefined ? { count: eventCount } : {}), byOpponentEffect: eventInfo?.byOpponentEffect ?? (state.currentEffectSource !== undefined && state.currentEffectSource.pid !== pid) }
+                : eventInfo,
+        )
+        return {
+            pid,
+            event,
+            ...(selfOverride ? { subject: { pid: selfOverride.pid, cardId: selfOverride.inst.cardId } } : {}),
+            ...(eventColors !== undefined ? { colors: eventColors } : {}),
+            ...(targetInstanceId !== undefined ? { targetInstanceId } : {}),
+            ...(info !== undefined ? { info } : {}),
+        }
+    }
     // 効果の中の出来事は、出来事の時点で誘発を集め、効果の出口でまとめて解決する（derivedSettle.ts）。
     // skipBurst は末尾のバースト判定だけを飛ばす印で、遅らせるかどうかとは無関係にする
     // （#887 指摘：lifeCrush の ownLifeDamaged はバーストを聞かずに遅らせる必要がある。
@@ -1401,10 +1442,19 @@ export function fireFieldEventTriggers(
                 ...((event === "ownSpiritExhausted" || event === "anySpiritExhausted") && e.extra === undefined && e.effect.oncePerSimultaneousExhaust === true
                     ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}`, ...(bindInfo?.eventTargetIds !== undefined ? { subjectIds: bindInfo.eventTargetIds } : {}) }
                     : {}),
+                // 1つの効果で創界神ネクサスを2つ以上回復させても1回（BS50-045-3）
+                ...(event === "ownGrandwalkerRefreshed" && e.extra === undefined ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
+                // 同時に離れた分は1回
+                ...(event === "opponentSpiritLeftByOwnSpirit" && e.extra === undefined ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
                 // 1回の支払いで2体以上が消滅しても1回（効果の外の支払いは destroyGroup が無い）
                 ...(event === "anySpiritVanished" && e.extra === undefined && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
-                // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）：1項目に束ね、subjectIds に個体IDを集める
-                ...((event === "ownNexusDestroyed" || event === "ownSpiritDestroyed") && e.extra === undefined && e.effect.alsoOnVanishByOpponent === true
+                // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）、および
+                // waitingEventSubjects で同時破壊／消滅の体数を1回で数える opponentSpiritDestroyed（CB12-028-e2）：1項目に束ね、subjectIds に個体IDを集める
+                // 「1体につき」（perDestroyed）は束ねない（BS36-X02 の同時破壊・同時消滅）
+                ...(e.extra === undefined &&
+                e.effect.perDestroyed !== true &&
+                (((event === "ownNexusDestroyed" || event === "ownSpiritDestroyed") && e.effect.alsoOnVanishByOpponent === true) ||
+                    (event === "opponentSpiritDestroyed" && e.effect.alsoOnVanish === true && hasWaitingEventSubjects(e.effect.action)))
                     ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}`, ...(bindInfo?.eventTargetIds !== undefined ? { subjectIds: bindInfo.eventTargetIds } : {}) }
                     : {}),
             })
@@ -1509,11 +1559,34 @@ export function notifyHandGained(
     }
 }
 
+// 相手の効果で自分の手札/手元（裏向きを含む）のカードが破棄または除外されたとき（G50-11・BS50-044）。
+// 1回の解決につき1度起こし、対象カードの一覧を引数で渡す
+export function notifyHandOrTegamotoLostByOpponentEffect(state: GameState, pid: PlayerId, lostCardIds: string[]): void {
+    if (lostCardIds.length < 1 || state.winner) return
+    fireFieldEventTriggers(
+        state,
+        pid,
+        "ownHandOrTegamotoLostByOpponentEffect",
+        undefined,
+        undefined,
+        undefined,
+        lostCardIds.length,
+        { lostCardIds },
+    )
+}
+
 // お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
 // 破棄の経路（drawDiscard／moveCards の dest:"trash"／起動コスト／強奪 等）から呼ぶ。手札の使用・召喚・配置等は含まない
+// effectOwnerPid は必須（効果の持ち主がいないコスト支払い等は null を明示）。相手の効果なら ownHandOrTegamotoLostByOpponentEffect も起こす。
 // 破棄したカードと発生源は引数で渡す（state に書いて後で読む形にしない。BS43-064-2 の
 // discardedPick／bySelfEffectOnly が読む。発生源が分からない経路は undefined で、bySelfEffectOnly は不発に倒す）
-export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, discardedCardIds: string[], sourceInstanceId?: string): void {
+export function notifyHandDiscardedByEffect(
+    state: GameState,
+    pid: PlayerId,
+    discardedCardIds: string[],
+    effectOwnerPid: PlayerId | null,
+    sourceInstanceId?: string,
+): void {
     if (discardedCardIds.length < 1 || state.winner) return
     // F47-28：破棄されたカード自身の「効果によって手札からトラッシュに置かれたとき」も同じ入口で拾う
     notifyCardsPutToTrashByEffect(state, pid, discardedCardIds.map((cardId) => ({ cardId, from: "hand" as const })))
@@ -1533,6 +1606,9 @@ export function notifyHandDiscardedByEffect(state: GameState, pid: PlayerId, dis
         undefined,
         extraItems.length > 0 ? extraItems : undefined,
     )
+    if (effectOwnerPid !== null && effectOwnerPid !== pid) {
+        notifyHandOrTegamotoLostByOpponentEffect(state, pid, discardedCardIds)
+    }
 }
 
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。
@@ -1813,6 +1889,15 @@ function withDiscardedCard(action: EffectAction, cardId: string | undefined): Ef
         return out
     }
     return bind(action) as EffectAction
+}
+
+function hasWaitingEventSubjects(v: unknown): boolean {
+    if (v === null || typeof v !== "object") return false
+    if (Array.isArray(v)) return v.some(hasWaitingEventSubjects)
+    const o = v as Record<string, unknown>
+    const cc = o.countCounter as Record<string, unknown> | undefined
+    if (cc && cc.waitingEventSubjects !== undefined) return true
+    return Object.values(o).some(hasWaitingEventSubjects)
 }
 
 export function bindEventTargets(action: EffectAction, ids: string[] | undefined, vanished?: boolean): EffectAction {

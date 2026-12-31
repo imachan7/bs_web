@@ -4,9 +4,11 @@ import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { attemptOf } from "./filter"
 import { emitEvent, flushBounces, isResisted, markBounce, refreshLevelAsOverrides } from "../EffectModules"
-import { getCard, log, pushResumeFrames, suspend } from "../GameState"
+import { getCard, log, pushResumeFrames, pushSameEffectContinuation, suspend } from "../GameState"
+import { continueZoneFreeSummonCandidates } from "../handFreeSummon"
 import { markNexusBounce } from "../returnMoveOrder"
 import { redirectedTargetId, settleTargets } from "../designation"
+import { discardHandAndTegamotoAll } from "./drawDiscard"
 import { askRedirectOrKagemusha, kourinOriginRedirectCandidates } from "../kagemusha"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
@@ -14,7 +16,7 @@ import { canBeTargeted, isWaiting } from "../../../../shared/rules/waiting"
 import { isTokenCard } from "../../../../shared/cardDb"
 import { hostsOf, nonGrandwalkerCombinedBraves } from "../../../../shared/rules"
 import { targetableNexuses, targetableSpirits } from "../targeting"
-import { takeTegamotoFaceDownForDeckBottom } from "../zones/tegamotoLeave"
+import { faceDownSummonOnLeave, takeTegamotoFaceDownForDeckBottom } from "../zones/tegamotoLeave"
 import type { CardInstance } from "../../type"
 import type { InternalAction } from "../../types/internalAction"
 import type { EffectAttempt } from "../../../../shared/rules"
@@ -55,10 +57,11 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     const player = state.players[targetPid]
     const attempt = attemptOf(ctx, "bounce", "area")
 
-    const useHand = action.zones.includes("hand")
-    const useTegamoto = action.zones.includes("tegamoto")
-    const useField = action.zones.includes("field")
-    const useGrandwalker = action.zones.includes("grandwalker")
+    const zones: readonly ("hand" | "tegamoto" | "field" | "grandwalker")[] = action.zones
+    const useHand = zones.includes("hand")
+    const useTegamoto = zones.includes("tegamoto")
+    const useField = zones.includes("field")
+    const useGrandwalker = zones.includes("grandwalker")
 
     // Q7048：「自分の手札は相手の効果を受けない」なら手札は指定もできず戻りもしない
     const handImmune = useHand && targetPid !== owner && handImmuneFor(state, targetPid, srcType)
@@ -83,6 +86,20 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     let keptHandIndices = [...(action.keptHandIndices ?? [])]
     let keptTegamotoIndices = [...(action.keptTegamotoIndices ?? [])]
     let keptTegamotoFaceDownIndices = [...(action.keptTegamotoFaceDownIndices ?? [])]
+
+    // 裏向きの手元からの召喚を聞き終えた：召喚で増えたカードは指定の後に出たので戻さず、手元の位置はずれているので引き直す
+    if (typeof action.faceDownSummon === "object") {
+        const { fieldBefore, keptCards } = action.faceDownSummon
+        keptFieldIds.push(...selectableFieldIds.filter((id) => !fieldBefore.includes(id)))
+        const kept = [...keptCards]
+        keptTegamotoFaceDownIndices = player.tegamotoFaceDown.flatMap((cardId, i) => {
+            const at = kept.indexOf(cardId)
+            if (at === -1) return []
+            kept.splice(at, 1)
+            return [i]
+        })
+        action = { ...action, faceDownSummon: "done" }
+    }
 
     // 再入時：今回選んだ1枚を反映する（まだ指定段階のとき）
     if (action.kourinPhase === undefined && !action.restNonFieldDone) {
@@ -181,12 +198,17 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         }
     }
 
+    if (action.to === "trash") {
+        discardHandAndTegamotoAll(ctx, targetPid, { hand: keptHandIndices, tegamoto: keptTegamotoIndices, tegamotoFaceDown: keptTegamotoFaceDownIndices })
+        return
+    }
+
     // Step 2: フィールドの【煌空蝉】・【影武者】による対象の付け替え（Q7042・Q7049）
     let fieldLimitIds: string[] | undefined =
-        chosenOrder !== undefined && action.picked?.redirectedTo !== undefined ? action.picked.ids : undefined
+        (chosenOrder !== undefined || action.faceDownSummon !== undefined) && action.picked?.redirectedTo !== undefined ? action.picked.ids : undefined
     let redirectDone = false
 
-    if (!action.restNonFieldDone && useField && chosenOrder === undefined) {
+    if (!action.restNonFieldDone && useField && chosenOrder === undefined && action.faceDownSummon === undefined) {
         // 2a: 指定された側（keptFieldIds）に【煌空蝉】があるか（Q7042 前段）
         if (action.kourinPhase === undefined) {
             const keptKourin = state.interactiveTargets
@@ -253,7 +275,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             movableHandIndices.push(i)
         }
     }
-    if (immuneHandIds.length > 0 && chosenOrder === undefined) {
+    if (immuneHandIds.length > 0 && chosenOrder === undefined && action.faceDownSummon === undefined) {
         log(state, `${sourceName}：${player.name}は相手の効果を受けない手札「${immuneHandIds.map((id) => getCard(id).name).join("、")}」を公開し、手札に残した。`)
     }
     const movableTegamotoIndices = selectableTegamotoIndices.filter(
@@ -317,6 +339,41 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         items.push({ kind: "nexus", key: `field:${inst.instanceId}`, inst, cardId: inst.cardId })
     }
 
+    const settledAction = {
+        ...action,
+        keptFieldIds,
+        keptHandIndices,
+        keptTegamotoIndices,
+        keptTegamotoFaceDownIndices,
+        kourinPhase: "rest" as const,
+        ...(fieldLimitIds !== undefined
+            ? {
+                  picked: {
+                      ids: fieldLimitIds,
+                      passed: [],
+                      failed: [],
+                      settled: true as const,
+                      ...(fieldLimitIds[0] !== undefined ? { redirectedTo: fieldLimitIds[0] } : {}),
+                  },
+              }
+            : {}),
+    }
+
+    // 「裏向きで手元にあるこのカードは、相手の効果でデッキに戻るとき、召喚できる」。戻る順番を決める前に持ち主へ聞く
+    if (targetPid !== owner && action.faceDownSummon === undefined && chosenOrder === undefined) {
+        const offers = movableTegamotoFaceDownIndices.map((i) => player.tegamotoFaceDown[i]!).filter((id) => faceDownSummonOnLeave(state, targetPid, id, "deck"))
+        if (offers.length > 0) {
+            const next = {
+                ...settledAction,
+                faceDownSummon: { fieldBefore: selectableFieldIds, keptCards: keptTegamotoFaceDownIndices.map((i) => player.tegamotoFaceDown[i]!) },
+            }
+            continueZoneFreeSummonCandidates(state, offers.map((cardId) => ({ pid: targetPid, cardId, zone: "tegamotoFaceDown" as const, pay: "free" as const, summonAllCandidates: true as const })))
+            if (state.pendingChoice) pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self?.instanceId ?? null, actorPid: owner, action: next }])
+            else ctx.resolve(next)
+            return
+        }
+    }
+
     // Q7044：手札・手元・フィールドの戻る予定カード全部を1回の選択で好きな順番に並べる
     if (chosenOrder === undefined && state.interactiveTargets && items.length >= 2) {
         suspend(state, {
@@ -329,25 +386,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                 cardIds: items.map((x) => x.cardId),
             },
             optional: false,
-            action: {
-                ...action,
-                keptFieldIds,
-                keptHandIndices,
-                keptTegamotoIndices,
-                keptTegamotoFaceDownIndices,
-                kourinPhase: "rest",
-                ...(fieldLimitIds !== undefined
-                    ? {
-                          picked: {
-                              ids: fieldLimitIds,
-                              passed: [],
-                              failed: [],
-                              settled: true as const,
-                              ...(fieldLimitIds[0] !== undefined ? { redirectedTo: fieldLimitIds[0] } : {}),
-                          },
-                      }
-                    : {}),
-            },
+            action: settledAction,
             selfInstanceId: self ? self.instanceId : null,
         })
         return

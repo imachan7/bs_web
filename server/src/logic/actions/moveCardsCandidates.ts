@@ -1,4 +1,5 @@
 // moveCards の候補と支払いの判定（どのカードを選べるか・払えるか。動かす処理は moveCards.ts）
+import { ownCantReturnFromTrashToHand } from "../../../../shared/rules/constraints"
 import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { cardSelfCantReturnOrSwap } from "../../../../shared/rules/cardSelfImmunity"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
@@ -22,6 +23,7 @@ import { payCost } from "../EffectModules"
 import { handGainDenial, moveCardsHandGainBlocked } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"
+import { freeSummonPreludeSetCost } from "../../../../shared/rules/summonPrelude"
 import { selfMillDeckSpec, zoneCardCostAs } from "../../../../shared/cost"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
@@ -213,7 +215,8 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                 (action.dest !== "summon" || ((getCard(id).type === "spirit" || getCard(id).type === "brave" || getCard(id).type === "ultimate") && !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : effectiveFrom(action) === "burst" ? "burst" : "trash", cause: "effect", mayCombine: true, ...(effectiveFrom(action) === "burst" ? { viaBurstAction: true as const } : {}), ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(state.currentEffectSource === undefined && selfInstance ? { effectSource: { pid: owner, type: getCard(selfInstance.cardId).type, cardId: selfInstance.cardId, instanceId: selfInstance.instanceId } } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }))) &&
                 (action.dest !== "placeNexus" || placeDenial(id, isPaidMove(action)) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
-                (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner)) &&
+                (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner, selfCardId ?? selfInstance?.cardId ?? null)) &&
+                (effectiveFrom(action) !== "trash" || action.dest !== "hand" || !ownCantReturnFromTrashToHand(state, zonePid, id)) &&
                 (effectiveFrom(action) !== "tegamoto" || !tegamotoImmuneFor(state, zonePid, owner, { kind: "card", cardId: id, faceDown: false })) &&
                 (effectiveFrom(action) !== "tegamotoFaceDown" || !tegamotoImmuneFor(state, zonePid, owner, { kind: "card", faceDown: true })) &&
                 ((effectiveFrom(action) !== "trash" && effectiveFrom(action) !== "tegamoto") ||
@@ -324,11 +327,13 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
         const reducible = isEffectPayReducible(action.pay)
         const millSpec = reducible ? selfMillDeckSpec(state, pid, card, soryo, origin ?? (srcFrom === "hand" ? "hand" : "other")) : null
         const maxMill = millSpec ? Math.min(millSpec.maxCount, player.deck.length) : 0
+        const preludeCost = srcFrom === "hand" && action.pay === "cost" ? freeSummonPreludeSetCost(state, pid, card.cardId) : undefined
         const { cost } = resolveEffectPay(state, pid, card, action.pay, {
             viaSoryo: soryo,
             fromHand: srcFrom === "hand",
             fullReduction: action.fullReduction === true,
             ...(origin !== undefined ? { origin } : {}),
+            ...(preludeCost !== undefined ? { costOverride: preludeCost } : {}),
             effectSummon: true,
             millDeckCount: maxMill,
             lastMovedCount: lastMovedCount(state),

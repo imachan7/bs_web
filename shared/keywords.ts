@@ -64,6 +64,8 @@ export const KEYWORD_REGISTRY = {
     buryokuKainyu: { label: "武力介入", grant: "labelOnly", labeled: true, vfx: { caption: "相手アタックステップに独自コストで召喚", color: "#2F80C7", style: "ambush" } },
     // CB07-056（FCB07-1）。Lv2フラッシュの起動効果（手札スピリット破棄→そのLv1BP以下の相手スピリット/アルティメット破壊）
     cardSlash: { label: "カードスラッシュ", grant: "labelOnly", labeled: true, vfx: { caption: "手札を破棄しLv1BP以下を破壊", color: "#E05232", style: "crush" } },
+    // CB09〜。挙動は triggered（onAttack）の pay（自身手札戻し）→ sequence（手札から指定名を無償召喚＋BP5000以下の相手すべて破壊。Q1194〜Q1198）
+    castOff: { label: "キャストオフ", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻しライダーフォームを無償召喚", color: "#E05232", style: "speed" } },
     // 挙動は handActivated（action.type:"change"）＋keywords/change.ts。SD42（Q1137〜Q1144）。【アクセル】とは別枠
     change: { label: "チェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "効果発揮後に入れ替え", color: "#E05232", style: "speed" } },
     // 26系。triggered（onBattleEnd）の keyword ラベル
@@ -78,6 +80,8 @@ export const KEYWORD_REGISTRY = {
     choyaku: { label: "跳躍", grant: "labelOnly", labeled: true, vfx: { caption: "バウンスでライフ減＆コアブースト", color: "#5EB870", style: "speed" } },
     // 宣言レコードを持つが Lv 条件を尊重するため labeled:true
     clash: { label: "激突", grant: "engine", labeled: true, vfx: { caption: "相手は可能ならブロック", color: "#D9432F", style: "clash" } },
+    // CB09〜。挙動は triggered（onAttack）の pay（自身のソウルコアをリザーブへ）→ timedEffect（unblockable。whileEntry:true・endsOnCardSwap:true。Q1199〜Q1201）
+    clockUp: { label: "クロックアップ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを戻しクロックアップ以外を突破", color: "#3A9BDC", style: "speed" } },
     // BS14-062 等の参照側のみ（所持カードはプールに存在しない）
     daifunsai: { label: "大粉砕", grant: "paired", vfx: { caption: "大規模デッキ破棄", color: "#3695E6", style: "crush" } },
     // BS41-X06。挙動は triggered（onKourin）の moveKourinOrigin（field nexus→spread kourinOrigin）＋destroy
@@ -90,6 +94,8 @@ export const KEYWORD_REGISTRY = {
     dokuba: { label: "毒刃", grant: "labelOnly", labeled: true, vfx: { caption: "相手の下に札を仕込む", color: "#8A4FBF", style: "ambush" } },
     // 挙動は globalConstraint（battleLockWhileBattling lock:"handCards"、braveBothSlots 神皇）と CP01 の consecutiveAttack。表示だけの印
     doubleDrive: { label: "ダブルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "左右に神皇が合体しているときの効果", color: "#C9A227", style: "speed" } },
+    // BSC35。挙動は immunityGrant（condition selfHasSoulCore・nameIncludes 2名。【ソロパート】と同じ仕組み）
+    duetPart: { label: "デュエットパート", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアで2名を守る", color: "#E0679A", style: "shield" } },
     // 挙動は triggered（destroy＋directAttack→atBattleEnd onlyIfBlocked の lifeCrush destroyedThisBattle。Q6272）
     ensouha: { label: "炎走破", grant: "labelOnly", labeled: true, vfx: { caption: "破壊＆指定アタック後にライフ減少", color: "#E05232", style: "crush" } },
     // P17-EXG01〜06（Q18056〜Q18096）。挙動は activated（oncePerGameByKeyword:"exDrive"＋pay excludeDeckAndTrash）
@@ -103,6 +109,8 @@ export const KEYWORD_REGISTRY = {
     fushi: { label: "不死", grant: "labelOnly", vfx: { caption: "トラッシュからの蘇生", color: "#8C4CC2", style: "soul" } },
     // 挙動は moveSoulCore to:"life"（Q988）＋keywords/fuuin.ts（#1503）。派生《神速封印》等もこのラベル（Q992）
     fuuin: { label: "封印", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアをライフに置く", color: "#E6A635", style: "soul" } },
+    // BS50-010（Q7901）。挙動は effectGrant（onAttack の opponentMustBlock と onBlockerGone の lifeCrush）。表示だけ。【激突】とは別枠
+    gekitotsuX: { label: "激突X", grant: "labelOnly", labeled: true, vfx: { caption: "相手は可能ならブロックし、消滅/破壊でライフ減少", color: "#D9432F", style: "clash" } },
     // 挙動は triggered（onAttack/onBlock）の godatsu（keywords/godatsu.ts。Q6299〜Q6304）
     godatsu: { label: "強奪", grant: "labelOnly", labeled: true, vfx: { caption: "相手の手札のマジックを奪って発揮", color: "#2F80C7", style: "ambush" } },
     // BSC33。挙動は triggered（onAttack）の pay（自身を手札に戻す）→ moveCards（系統「神衣装」指定名を1コスト召喚。Q12277・Q12278）
@@ -116,6 +124,8 @@ export const KEYWORD_REGISTRY = {
     // BS40（SD37-X01）。【砲撃】とは別枠（KEYWORD_INCLUDES に入れない。Q16845）。挙動は triggered の revealOpen＋lifeCrush
     hogekiZeroshiki: { label: "砲撃零式", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨中オープンしてライフ減少", color: "#E05232", style: "crush" } },
     hyoheki: { label: "氷壁", grant: "paired", vfx: { caption: "相手マジック無効", color: "#88C5E8", style: "shield" } },
+    // CB09-009。挙動は triggered（onAttack・ライフ3以下）の swapSelfWithZone（手札の指定名と回復状態で入れ替え。Q13669）
+    hyperCastOff: { label: "ハイパーキャストオフ", grant: "labelOnly", labeled: true, vfx: { caption: "ハイパーフォームと回復状態で入れ替え", color: "#E6A635", style: "awaken" } },
     // 相手のスタートステップの step エントリ＋action:"ikkidachi"（keywords/ikkidachi.ts）
     ikkidachi: { label: "一騎打", grant: "labelOnly", labeled: true, vfx: { caption: "相手が指定してBP比べ", color: "#D9432F", style: "clash" } },
     // CB05（FC5-1）。handActivated（cost:{present:true}・turn:"own"）の pay（成熟期2体手札戻し→自身を無償召喚）。Q1162〜Q1163
@@ -183,11 +193,14 @@ export const KEYWORD_REGISTRY = {
     // 26系。triggered（onBattleEnd）の keyword ラベル
     kyoso: { label: "響走", grant: "labelOnly", labeled: true, vfx: { caption: "疾走連動", color: "#32A663", style: "speed" } },
     levelup: { label: "レベルアップ", grant: "labelOnly", labeled: true, vfx: { caption: "レベル上限解放", color: "#E2B857", style: "awaken" } },
+    // BSC35。挙動は constraintGrant（condition selfInBattle）＋triggered（onAttack/onBlock）の refresh
+    loveMeZone: { label: "ラブミーゾーン", grant: "labelOnly", labeled: true, vfx: { caption: "バトル中2名を守り相方を回復", color: "#E0679A", style: "shield" } },
     // 26系。activated（flashBattle）の keyword ラベル
     majutsu: { label: "魔述", grant: "labelOnly", labeled: true, vfx: { caption: "魔導詠唱", color: "#D9B042", style: "radiance" } },
     // kobo.ts の hasKeywordAtLevel が継続付与も見る
     makobo: { label: "魔光芒", grant: "engine", vfx: { caption: "魔力のマジック回収", color: "#B57AE0", style: "radiance" } },
     // 26系。kind:"meisai"（tryMeisaiToll で実適用時のみ支払い）
+    meikaihou: { label: "冥界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#8C4CC2", style: "awaken" } },
     meisai: { label: "迷彩", grant: "labelOnly", labeled: true, vfx: { caption: "対象選択耐性", color: "#6A9E7D", style: "shield" } },
     // SD51-X02。挙動は activated（flash）の chooseActionMode（疲労破壊／赤・紫の創界神コア2個を自身に置き無色でブレイヴ全破壊）。【界放】とは別枠
     mekkaihou: { label: "滅界放", grant: "labelOnly", labeled: true, vfx: { caption: "赤/紫の創界神のコアを置いて発揮", color: "#9B4DCA", style: "awaken" } },
@@ -203,6 +216,8 @@ export const KEYWORD_REGISTRY = {
     nazofuuin: { label: "謎封印", grant: "labelOnly", labeled: true, vfx: { caption: "リザーブのソウルコアとライフを入れ替える", color: "#E6A635", style: "soul" } },
     // SD54（F5054-21）。挙動は swapWithHand（refreshed:true・phaseTurn:"any"・beforeSwap・keyword:"ntd"）。Q1246〜Q1259
     ntd: { label: "NT-D", grant: "labelOnly", labeled: true, vfx: { caption: "シンボル2つ以上の場で回復入れ替え", color: "#E05232", style: "awaken" } },
+    // BS51（#2525）。挙動は flashSummonFromHand（payment:"reserveOrGrandwalker"）。【神速】としては扱わない（Q1026〜Q1028）
+    onsoku: { label: "音速", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアでフラッシュ召喚", color: "#3FA7A0", style: "speed" } },
     // 起動効果（activated の attackInstead）に付ける
     onstage: { label: "オンステージ", grant: "labelOnly", labeled: true, vfx: { caption: "入れ替えて召喚", color: "#D4A64A", style: "speed" } },
     // SD52（Q1213〜Q1218）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない
@@ -258,10 +273,13 @@ export const KEYWORD_REGISTRY = {
     soku: { label: "神速", grant: "labelOnly", vfx: { caption: "手札から急襲召喚", color: "#2FA85A", style: "ambush" } },
     // BSC23。挙動は immunityGrant（condition selfHasSoulCore）
     soloPart: { label: "ソロパート", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアで同名を守る", color: "#E0679A", style: "shield" } },
+    // BSC35。挙動は immunityGrant（condition selfHasSoulCore・destroy/bounce。【ソロパート】とは別名）
+    soloStage: { label: "ソロステージ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアで同名を守る", color: "#E0679A", style: "shield" } },
     // 26系。triggered（onSummon）の keyword ラベル
     soryo: { label: "操霊", grant: "labelOnly", labeled: true, vfx: { caption: "冥界の霊力操作", color: "#8A4EC2", style: "curse" } },
     // 挙動は keywords/souha.ts（directAttack→atBattleEnd onlyIfBlocked requireGrantActive の lifeCrush selfSymbols。Q16800〜Q16805）
     souha: { label: "走破", grant: "labelOnly", labeled: true, vfx: { caption: "指定アタック後にシンボル数ぶんライフ減少", color: "#E05232", style: "crush" } },
+    soukaihou: { label: "創界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E6C245", style: "awaken" } },
     // BS33。挙動は pay moveSoulCore to:"removed"＋keywords/soulDrive.ts（ownKeywordActivated）
     soulDrive: { label: "ソウルドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを除外して発揮", color: "#E6A635", style: "soul" } },
     // Q16765：通常コア不可／Q16766：【神速】としては扱わない
@@ -288,6 +306,11 @@ export const KEYWORD_REGISTRY = {
     tenshin: { label: "転神", grant: "labelOnly", labeled: true, vfx: { caption: "スピリットとしても扱う", color: "#E6A635", style: "awaken" } },
     // 転召の判定はカード静的エントリのみ
     tensho: { label: "転召", grant: "labelOnly", vfx: { caption: "魂の継承召喚", color: "#C78B36", style: "soul" } },
+    tenshokaihou: { label: "天照界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E6A635", style: "awaken" } },
+    // CB10-XX01。挙動は triggered（onAttack）の reduceCoresToTotal（Q13965〜Q13967）
+    timeVent: { label: "タイムベント", grant: "labelOnly", labeled: true, vfx: { caption: "相手コアを4個残しボイドへ", color: "#D4AF37", style: "curse" } },
+    // BSC35。挙動は triggered（onAttack）の timedEffect（symbolAdd liveCounter）＋discard（burst）
+    tomodachiKara: { label: "トモダチカラ", grant: "labelOnly", labeled: true, vfx: { caption: "星麗の数でシンボル追加", color: "#E0679A", style: "radiance" } },
     // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）
     tosshin: { label: "突進", grant: "labelOnly", labeled: true, vfx: { caption: "最低コストを指定し連鎖ブロック", color: "#2F80C7", style: "clash" } },
     // SD53。挙動は triggered の pay（自身手札戻し）→ moveCards（トラッシュから指定名を無償召喚。Q1240〜Q1245）
@@ -296,11 +319,14 @@ export const KEYWORD_REGISTRY = {
     triggerCounter: { label: "トリガーカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" } },
     // BS28。挙動は keywords/burst.ts
     uHand: { label: "Uハンド", grant: "labelOnly", vfx: { caption: "手札からバースト発動", color: "#E6A635", style: "awaken" } },
+    // BS50〜。挙動は pay（cost: takeGrandwalkerCores to:"self"）→ lifeCrush（kaihouVoid）。【天界放】とは別枠
+    yamikaihou: { label: "闇界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#6B4FA0", style: "awaken" } },
     // BS42-X03 ほか。挙動は globalConstraint の keyword ラベル。条件は ownCardsOnlyColor（Q6804〜Q6810）
     yamiOugiJigoku: { label: "闇奥義・地獄", grant: "labelOnly", labeled: true, vfx: { caption: "指定色カードのみで相手を封じる", color: "#4E8F56", style: "curse" } },
     // BS42-X02。挙動は triggered の keyword ラベル。条件は ownCardsOnlyColor（field+tegamoto）
     yamiOugiTengoku: { label: "闇奥義・天獄", grant: "labelOnly", labeled: true, vfx: { caption: "紫のカードのみでライフを奪う", color: "#7B4BA8", style: "curse" } },
     // マジックは kind:"magic" timing:"zeroCounter" に付与（logic/zeroCounter.ts）
+    zennoukaihou: { label: "全能界放", grant: "labelOnly", labeled: true, vfx: { caption: "全能の創界神のコアを置いて発揮", color: "#E6C245", style: "awaken" } },
     zeroCounter: { label: "ゼロカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "無償召喚に割り込む", color: "#7A9CC6", style: "speed" } },
     // 26系。起動効果（activated）の keyword ラベル
     zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },

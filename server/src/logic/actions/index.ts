@@ -9,6 +9,7 @@ import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
+import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
@@ -21,11 +22,17 @@ import { openedDirectCombineSummonStepHandler } from "../keywords/openedDirectCo
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { resolveHandSwapOnEventHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler, chooseCoAttackLifeOrderInternalHandler } from "../battleResolve"
-import { handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
+import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
+import { burstThenPayFlashHandler } from "../keywords/burst"
+import { applyProvocationUseInternalHandler } from "../magic/cast"
+import { kourinStackFlashInternalHandler } from "../reviveCostHelpers"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
 import { attackOwnSideTriggerHandler } from "../attackOwnSide"
+import { finishAttackStepStart } from "../PhaseManager"
+import { braveSwapNegateDecideHandler } from "./braveSwapNegate"
+import { kourinNegateDecideHandler } from "./kourinNegate"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
@@ -34,6 +41,7 @@ import braveActions from "./braveActions"
 import burstActivate from "./burstActivate"
 import bounce from "./bounce"
 import keepAndReturnRest from "./keepAndReturnRest"
+import reduceCoresToTotal from "./reduceCoresToTotal"
 import buff from "./buff"
 import control from "./control"
 import coreGain from "./coreGain"
@@ -50,6 +58,7 @@ import loseGame from "./loseGame"
 import gameRestart from "./gameRestart"
 import mill from "./mill"
 import pay from "./pay"
+import keywordPresent from "./keywordPresent"
 import chooseOneCost from "./chooseOneCost"
 import peekHand from "./peekHand"
 import revealHandGroups from "./revealHandGroups"
@@ -69,10 +78,11 @@ import destroyOwnBrave from "./destroyOwnBrave"
 import tegamoto from "./tegamoto"
 import tensho from "./tensho"
 import timedEffect from "./timedEffect"
+import atLater from "./atLater"
 import trashRecover from "./trashRecover"
 import surchargePay from "./surchargePay"
 import deckActions from "./deckActions"
-import moveCards from "./moveCards"
+import moveCards, { castMoveCardFlashInternalHandler } from "./moveCards"
 import designate from "./designate"
 import token from "./token"
 import uTrigger from "./uTrigger"
@@ -86,6 +96,7 @@ import fuuin from "../keywords/fuuin"
 import grandwalkerCores from "../grandwalker/cores"
 import grandwalkerSkill from "../grandwalker/skill"
 import tenshin from "../grandwalker/tenshin"
+import grandwalkerTenshinUse from "../grandwalker/useTenshin"
 import oracle from "../grandwalker/oracle"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
@@ -94,11 +105,13 @@ import revealedAccel from "../keywords/revealedAccel"
 import change from "../keywords/change"
 import keywordRepeat from "../keywords/keywordRepeat"
 import onstage from "../keywords/onstage"
+import burstPreEffect from "../burstPreEffect"
 import keywordSummonPayRewrite from "../keywords/keywordSummonPayRewrite"
 import ikkidachi from "../keywords/ikkidachi"
 import tosshin from "../keywords/tosshin"
 import godatsu from "../keywords/godatsu"
 import invokeFieldMagic from "./invokeFieldMagic"
+import designateTegamoto from "./designateTegamoto"
 import declare from "./declare"
 import fireEffect from "./fireEffect"
 import forcedBlock from "./forcedBlock"
@@ -130,6 +143,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...burstActivate,
     ...bounce,
     ...keepAndReturnRest,
+    ...reduceCoresToTotal,
     ...buff,
     ...control,
     ...coreGain,
@@ -178,6 +192,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...tegamoto,
     ...tensho,
     ...timedEffect,
+    ...atLater,
     ...trashRecover,
     ...surchargePay,
     ...deckActions,
@@ -193,6 +208,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...fuuin,
     ...grandwalkerCores,
     ...grandwalkerSkill,
+    ...grandwalkerTenshinUse,
     ...tenshin,
     ...oracle,
     ...keywordResolved,
@@ -202,11 +218,13 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...change,
     ...keywordRepeat,
     ...onstage,
+    ...burstPreEffect,
     ...keywordSummonPayRewrite,
     ...ikkidachi,
     ...tosshin,
     ...godatsu,
     ...invokeFieldMagic,
+    ...designateTegamoto,
     ...declare,
     ...fireEffect,
     ...forcedBlock,
@@ -224,6 +242,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...moveCoresFromSpirit,
     ...gainTegamotoImajinSide,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
+    resolveOwnSoulCoreToReserve: resolveOwnSoulCoreToReserveHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     swapWithHandInternal: swapWithHandInternalHandler,
     resolveHandSwapOnEvent: resolveHandSwapOnEventHandler,
@@ -231,6 +250,11 @@ const ACTION_HANDLERS: ActionRegistry = {
     swapSelfWithZone: swapSelfWithZoneHandler,
     swapSelfWithZoneInternal: swapSelfWithZoneInternalHandler,
     handLifeGuardThenPay: handLifeGuardThenPayHandler,
+    freeMagicOnLifeLossUse: freeMagicOnLifeLossUseHandler,
+    burstThenPayFlash: burstThenPayFlashHandler,
+    applyProvocationUseInternal: applyProvocationUseInternalHandler,
+    castMoveCardFlashInternal: castMoveCardFlashInternalHandler,
+    kourinStackFlashInternal: kourinStackFlashInternalHandler,
     lifeGuardPlaceSelfOnField: lifeGuardPlaceSelfOnFieldHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
@@ -245,8 +269,12 @@ const ACTION_HANDLERS: ActionRegistry = {
     openedExtraToHandPick: openedExtraToHandPickHandler,
     openedDirectCombineSummonStep: openedDirectCombineSummonStepHandler,
     attackOwnSideTrigger: attackOwnSideTriggerHandler,
+    attackStepStartAfterBurst: (ctx) => finishAttackStepStart(ctx.state),
+    braveSwapNegateDecide: braveSwapNegateDecideHandler,
+    kourinNegateDecide: kourinNegateDecideHandler,
     ...millInterruptHandlers,
     ...mirrorSteps,
+    ...keywordPresent,
 }
 
 export default ACTION_HANDLERS

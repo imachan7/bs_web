@@ -1,0 +1,395 @@
+[
+  {
+    "cardId": "BS51-031",
+    "name": "音獣エイトーンラビット",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "天渡",
+      "遊精",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の緑のスピリットの効果でデッキからオープンされたこのカードは、自分の手札が5枚以下のとき、手札に加えられる。\nフラッシュ【音速】『お互いのアタックステップ』\n手札にあるこのカードは、召喚コストを、自分のリザーブから支払うか、自分の赤/緑の創界神ネクサスからボイドに支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS51-031-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "green",
+          "cardType": "spirit"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true,
+        "handAtMost": 5
+      },
+      {
+        "id": "BS51-031-e2",
+        "kind": "flashSummonFromHand",
+        "keyword": "onsoku",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOrGrandwalker",
+        "grandwalkerPay": {
+          "pick": {
+            "side": "own",
+            "color": [
+              "red",
+              "green"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-031-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        },
+        "optional": false
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-037",
+    "name": "五線獣ディアースコア",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の緑のスピリットの効果でデッキからオープンされたこのカードは、自分の手札が5枚以下のとき、手札に加えられる。\nフラッシュ【音速】『お互いのアタックステップ』\n手札にあるこのカードは、召喚コストを、自分のリザーブから支払うか、自分の赤/緑の創界神ネクサスからボイドに支払って召喚できる。\nLv1･Lv2･Lv3『相手のアタックステップ』\nこのスピリットは「ブロックされない」効果を持つ相手のスピリットすべてをブロックできる。",
+    "effects": [
+      {
+        "id": "BS51-037-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "green",
+          "cardType": "spirit"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true,
+        "handAtMost": 5
+      },
+      {
+        "id": "BS51-037-e2",
+        "kind": "flashSummonFromHand",
+        "keyword": "onsoku",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOrGrandwalker",
+        "grandwalkerPay": {
+          "pick": {
+            "side": "own",
+            "color": [
+              "red",
+              "green"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-037-e3",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canBlockUnblockable"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-038",
+    "name": "五線獣バッファロースコア",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "god"
+    ],
+    "family": [
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の緑のスピリットの効果でデッキからオープンされたこのカードは、自分の手札が5枚以下のとき、手札に加えられる。\nフラッシュ【音速】『お互いのアタックステップ』\n手札にあるこのカードは、召喚コストを、自分のリザーブから支払うか、自分の赤/緑の創界神ネクサスからボイドに支払って召喚できる。\nLv1-2『このスピリットの召喚時』\n疲労状態の相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS51-038-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "green",
+          "cardType": "spirit"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true,
+        "handAtMost": 5
+      },
+      {
+        "id": "BS51-038-e2",
+        "kind": "flashSummonFromHand",
+        "keyword": "onsoku",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "reserveOrGrandwalker",
+        "grandwalkerPay": {
+          "pick": {
+            "side": "own",
+            "color": [
+              "red",
+              "green"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS51-038-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "rested": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS51-041",
+    "name": "四分音獣ノーツジラフ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：遊精＆コスト3以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nこのターンの間、【音速】を持つ自分のスピリットすべては、相手によって破壊されたとき、手札に戻る。\nLv2･Lv3『自分のアタックステップ』\n【転神】している自分の赤/緑の創界神ネクサスすべてをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS51-041-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "遊精",
+          "cost": {
+            "min": 3
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS51-041-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "lendSelfThisTurn"
+        }
+      },
+      {
+        "id": "BS51-041-e3",
+        "kind": "reviveOnDestroy",
+        "levels": null,
+        "lentOnly": true,
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "filter": {
+          "keyword": "onsoku"
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "revived": {
+          "toHand": true
+        }
+      },
+      {
+        "id": "BS51-041-e4",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "tenshinOnly": true,
+            "color": [
+              "red",
+              "green"
+            ]
+          },
+          "amount": 5000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          },
+          "alsoGrandwalkers": true
+        }
+      }
+    ]
+  }
+]

@@ -5,6 +5,7 @@ import { normalCoresOn } from "../../../../shared/rules/coreGate"
 import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
+import { sagaOnceHost } from "../../../../shared/rules/sagaBrave"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import type { CardData, CardInstance, Color, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { executeActivatedEffect } from "../activateAbility"
@@ -185,7 +186,8 @@ function usableGrandwalkerSkillEntries(
                     e.onceScope === "name"
                         ? state.players[pid].onceByNameUsed?.[srcCard.name + e.id.slice(e.id.lastIndexOf("-e"))]
                         : source.activatedUsedTurn?.[e.id]
-                if (used === state.turn) continue
+                const sh = sagaOnceHost(state.players[pid], source, e.id)
+                if (used === state.turn || (sh !== undefined && sh.host.activatedUsedTurn?.[sh.key] === state.turn)) continue
             }
             if (e.maxPerTurn !== undefined) {
                 const used =
@@ -605,8 +607,9 @@ const discardAndFireSummonAsSkillHandler: ActionHandler<"discardAndFireSummonAsS
 // 普通の手札破棄と同じ入口（手札が減った・効果で破棄された・トラッシュに置かれた）を、召喚時効果を解決した後に通す（Q22920）
 function notifySkillDiscard(state: GameState, owner: PlayerId, cardId: string, sourceInstanceId: string | undefined): void {
     queueHandReduced(state, owner, 1)
-    notifyHandDiscardedByEffect(state, owner, [cardId], sourceInstanceId)
-    tryFreeSummonOnHandDiscard(state, owner, cardId, "nexus", owner)
+    notifyHandDiscardedByEffect(state, owner, [cardId], null, sourceInstanceId)
+    const source = { actorPid: owner, instance: sourceInstanceId !== undefined ? (findInstanceAnywhere(state, sourceInstanceId) ?? null) : null }
+    tryFreeSummonOnHandDiscard(state, owner, cardId, "nexus", owner, source)
 }
 
 const finishHandDiscardNotifyInternalHandler: ActionHandler<"finishHandDiscardNotifyInternal"> = (ctx, action) => {

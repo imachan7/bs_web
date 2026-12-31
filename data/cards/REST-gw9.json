@@ -1,0 +1,198 @@
+[
+  {
+    "cardId": "BS50-X02",
+    "name": "月魄鬼神スメラギンガ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "化神",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのカードは、系統：「魔影」/「妖戒」を持つ自分のスピリットが相手によって破壊されたとき、コストを支払わずに召喚できる。\n【天界放：2】\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の紫/黄の創界神ネクサスのコア2個をこのスピリットに置ける。\nそうしたとき、相手のフィールド/リザーブの[ソウルコア]を相手のトラッシュに置き、相手のフィールドのコア3個を相手のリザーブに置く。\nさらに、自分の黄シンボルがあるとき、このスピリットはブロックされない。",
+    "effects": [
+        {"id": "BS50-X02-e1", "kind": "freeSummonFromHand", "zones": ["hand"], "event": "ownSpiritDestroyed", "pay": "free", "levels": null, "cause": {"destroyed": "opponent", "vanished": "none"}, "filter": {"kinds": ["spirit"], "family": ["魔影", "妖戒"]}},
+        {"id": "BS50-X02-e2", "kind": "triggered", "keyword": "tenkaihou", "trigger": "onAttack", "levels": [1, 2, 3], "optional": false, "action": {"type": "sequence", "actions": [{"type": "takeGrandwalkerCores", "pick": {"side": "own", "color": ["purple", "yellow"]}, "count": 2, "to": "self", "share": "spread", "optional": true}, {"type": "if", "cond": {"count": "lastGrandwalkerCores", "atLeast": 2}, "then": {"type": "sequence", "actions": [{"type": "moveSoulCore", "side": "opponent", "from": ["field", "reserve"], "to": "trash"}, {"type": "removeCores", "side": "opponent", "from": ["field"], "to": "reserve", "target": "spread", "count": 3}, {"type": "if", "cond": {"count": {"ownColorSymbols": "yellow"}, "atLeast": 1}, "then": {"type": "timedEffect", "duration": "battle", "target": "self", "content": [{"type": "unblockable"}]}}]}}]}}
+    ]
+  },
+  {
+    "cardId": "BS50-X04",
+    "name": "維持神龍トリヴィ・クラマ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "god",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《神煌臨：甲竜＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くか、自分の創界神ネクサスのコア1個を自分のスピリットに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨/アタック時』\n相手のスピリット/バースト1つを手札に戻すことで、このスピリットは回復する。\nこの効果は「フィールドに残る」効果以外では防げない。\nLv3【重装甲：赤/白/黄/青】\nこのスピリットは、相手の赤/白/黄/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。",
+    "effects": [
+        {"id": "BS50-X04-e1", "kind": "kourin", "from": ["hand"], "kourinKind": {"type": "god", "coreTo": "ownSpirit"}, "levels": null, "soul": "trash", "onto": "spirit", "filter": {"family": "甲竜", "cost": {"min": 5}}, "window": {"phase": "attack", "turn": "both", "timing": "flash"}},
+        {"id": "BS50-X04-e2a", "kind": "triggered", "trigger": "onKourin", "levels": [1, 2, 3], "optional": true, "action": {"type": "chooseActionMode", "viableOnly": true, "modes": [{"label": "相手のスピリット1体を手札に戻す", "actions": [{"type": "pay", "cost": {"type": "return", "to": "hand", "pierce": {"stoppedOnlyBy": []}, "count": 1, "filter": {"kinds": ["spirit"]}}, "then": {"type": "refresh", "target": "self", "pierce": {"stoppedOnlyBy": []}}}]}, {"label": "相手のバースト1つを手札に戻す", "actions": [{"type": "pay", "cost": {"type": "discard", "from": "burst", "side": "opponent", "dest": "hand", "count": 1, "pierce": {"stoppedOnlyBy": []}}, "then": {"type": "refresh", "target": "self", "pierce": {"stoppedOnlyBy": []}}}]}]}},
+        {"id": "BS50-X04-e2b", "kind": "triggered", "trigger": "onAttack", "levels": [1, 2, 3], "optional": true, "action": {"type": "chooseActionMode", "viableOnly": true, "modes": [{"label": "相手のスピリット1体を手札に戻す", "actions": [{"type": "pay", "cost": {"type": "return", "to": "hand", "pierce": {"stoppedOnlyBy": []}, "count": 1, "filter": {"kinds": ["spirit"]}}, "then": {"type": "refresh", "target": "self", "pierce": {"stoppedOnlyBy": []}}}]}, {"label": "相手のバースト1つを手札に戻す", "actions": [{"type": "pay", "cost": {"type": "discard", "from": "burst", "side": "opponent", "dest": "hand", "count": 1, "pierce": {"stoppedOnlyBy": []}}, "then": {"type": "refresh", "target": "self", "pierce": {"stoppedOnlyBy": []}}}]}]}},
+        {"id": "BS50-X04-e3", "kind": "keyword", "keyword": "heavyArmor", "levels": [3], "colors": ["red", "white", "yellow", "blue"]}
+    ]
+  },
+  {
+    "cardId": "BS50-X05",
+    "name": "妖戒帝エンオウ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "化神",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのカードは、系統：「魔影」/「妖戒」を持つ自分のスピリットが相手のライフを減らしたバトルの終了時、コストを支払わずに召喚できる。\nこの効果はターンに1回しか使えない。\n【天界放：1】\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分の紫/黄の創界神ネクサスのコア1個をこのスピリットに置ける。\nそうしたとき、このターンの間、相手のスピリット1体はブロックできない。\nさらに、自分の紫シンボルがあるとき、このバトルの間、相手は効果でアタックステップを終了できない。",
+    "effects": [
+        {"id": "BS50-X05-e1", "kind": "freeSummonFromHand", "zones": ["hand"], "event": "ownAttackEnded", "pay": "free", "levels": null, "attackerFilter": {"kinds": ["spirit"], "family": ["魔影", "妖戒"]}, "reducedOpponentLife": true, "oncePerTurnByName": true},
+        {"id": "BS50-X05-e2a", "kind": "triggered", "keyword": "tenkaihou", "trigger": "onSummon", "levels": [1, 2, 3], "optional": false, "action": {"type": "sequence", "actions": [{"type": "takeGrandwalkerCores", "pick": {"side": "own", "color": ["purple", "yellow"]}, "count": 1, "to": "self", "share": "spread", "optional": true}, {"type": "if", "cond": {"count": "lastGrandwalkerCores", "atLeast": 1}, "then": {"type": "sequence", "actions": [{"type": "timedEffect", "duration": "turn", "side": "opponent", "count": 1, "filter": {"kinds": ["spirit"]}, "content": [{"type": "cantBlock"}]}, {"type": "if", "cond": {"count": {"ownColorSymbols": "purple"}, "atLeast": 1}, "then": {"type": "timedEffect", "duration": "battle", "side": "own", "content": [{"type": "playerRule", "rule": {"type": "attackStepEndPrevented", "byEffectOf": "opponent"}}]}}]}}]}},
+        {"id": "BS50-X05-e2b", "kind": "triggered", "keyword": "tenkaihou", "trigger": "onAttack", "levels": [1, 2, 3], "optional": false, "action": {"type": "sequence", "actions": [{"type": "takeGrandwalkerCores", "pick": {"side": "own", "color": ["purple", "yellow"]}, "count": 1, "to": "self", "share": "spread", "optional": true}, {"type": "if", "cond": {"count": "lastGrandwalkerCores", "atLeast": 1}, "then": {"type": "sequence", "actions": [{"type": "timedEffect", "duration": "turn", "side": "opponent", "count": 1, "filter": {"kinds": ["spirit"]}, "content": [{"type": "cantBlock"}]}, {"type": "if", "cond": {"count": {"ownColorSymbols": "purple"}, "atLeast": 1}, "then": {"type": "timedEffect", "duration": "battle", "side": "own", "content": [{"type": "playerRule", "rule": {"type": "attackStepEndPrevented", "byEffectOf": "opponent"}}]}}]}}]}}
+    ]
+  },
+  {
+    "cardId": "BS50-X07",
+    "name": "三龍宝剣 エンシェントキャリバー",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "god",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "合体条件：古竜＆コスト5以上/創造\n【スピリット合体中】『このスピリットのアタック時』\nブロックされたとき、相手のライフのコア1個を相手のリザーブに置く。\n系統：「化神」/「創造」を持つスピリットとの合体中、この効果でリザーブに置くコアを+1個する。\n合体条件：赤＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア3個以上〕このネクサスの【神技】で指定されたコアの数を-1個する(0にならない)。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveConditionText": "古竜＆コスト5以上/創造",
+    "nexusBraveConditionText": "赤＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": [{ "family": "古竜", "minCost": 5 }, { "family": "創造" }],
+    "nexusBraveCondition": { "side": "own", "color": "red" },
+    "effects": [
+        {"id": "BS50-X07-e1", "kind": "triggered", "trigger": "onBlocked", "heading": "attack", "eventTarget": "ignore", "levels": null, "whileCombined": true, "hostKinds": ["spirit"], "optional": false, "action": {"type": "if", "cond": {"self": {"family": ["化神", "創造"]}}, "then": {"type": "lifeCrush", "count": 2, "dest": "reserve"}, "else": {"type": "lifeCrush", "count": 1, "dest": "reserve"}}},
+        {"id": "BS50-X07-e2", "kind": "grandwalkerSkillCostMod", "levels": null, "whileCombined": true, "hostKinds": ["grandwalker"], "ability": "domain", "hostOnly": true, "delta": -1, "min": 1, "phaseTurn": {"phase": "attack", "turn": "own"}, "condition": {"grandwalkers": {"side": "own", "self": true, "minCores": 3}}}
+    ]
+  }
+]

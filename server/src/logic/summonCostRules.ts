@@ -1,8 +1,9 @@
 // 概念: 手札からの召喚コストを「このターン1枚だけ」変える期間つき効果の使い切り（BS23-003・084）。コストの計算側は shared/cost.ts・shared/rules/activation.ts
 import { noteCoverage } from "../../../shared/coverage"
 import { canDiscardHand } from "../../../shared/rules"
+import { applySummonHandCost, askSummonHandCostChoice, summonHandCostNeed } from "./summonHandCost"
 import { extraExcludeCountSum, extraExcludeHasChoice, extraExcludeSatisfies, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
-import type { CardData, EffectAction, GameState, PlayerId, PlayerRuleDef } from "../type"
+import type { CardData, EffectAction, GameState, PlayerId, PlayerRuleDef, SummonExtraCostAnswer } from "../type"
 import { getCard, log, suspend } from "./GameState"
 import { matchesPick } from "./actions/revealAction"
 import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
@@ -47,13 +48,9 @@ export function summonExtraDiscardPlan(state: GameState, pid: PlayerId, handInde
     const ok = (i: number) => i !== handIndex && hand[i] !== undefined && (cardType === undefined || getCard(hand[i]!).type === cardType) && !(costDiscardIndices ?? []).includes(i)
     const picked = indices ?? hand.map((_, i) => i).filter(ok).slice(-count)
     if (picked.length !== count || new Set(picked).size !== picked.length || !picked.every(ok)) {
-        return { error: `手札の${cardType === "spirit" ? "スピリット" : ""}カード${count}枚を破棄しなければ召喚できません` }
+        return { error: `手札の${cardType === "spirit" ? "スピリット" : ""}カード${count}枚を${summonHandCostNeed(card)?.exclude ? "ゲームから除外し" : "破棄し"}なければ召喚できません` }
     }
     return { indices: picked }
-}
-
-export function noteSummonExtraDiscard(card: CardData): void {
-    noteCoverage(card.effects.find((e) => e.kind === "summonExtraDiscard"), "summonExtraDiscard")
 }
 
 // summonExtraExclude（CB06-041 Q13349・Q13350）：召喚の追加コストとしてトラッシュからゲームから除外できる候補のインデックス
@@ -69,7 +66,7 @@ export function summonExtraExcludeCandidates(
     const reserved = new Set(reservedTrashIndices ?? [])
     const eligible = trash
         .map((_, i) => i)
-        .filter((i) => !reserved.has(i) && trash[i] !== undefined && trashTakeableByEffect(state, trash[i]!, pid, pid) && matchesPick(trash[i]!, extra.pick, undefined, card.cardId, state, pid))
+        .filter((i) => !reserved.has(i) && trash[i] !== undefined && trashTakeableByEffect(state, trash[i]!, pid, pid, card.cardId) && matchesPick(trash[i]!, extra.pick, undefined, card.cardId, state, pid))
     return { count: extra.count, eligible }
 }
 
@@ -153,7 +150,7 @@ export function applySummonExtraExclude(state: GameState, pid: PlayerId, card: C
     noteSummonExtraExclude(card)
     const excludedIds: string[] = []
     for (const i of [...excludeIndices].sort((a, b) => b - a)) {
-        const removed = takeFromTrash(state, pid, i, { effectOf: pid })
+        const removed = takeFromTrash(state, pid, i, { effectOf: pid, sourceCardId: card.cardId })
         if (removed !== null) {
             player.excludedCards.push(removed)
             excludedIds.push(removed)
@@ -166,3 +163,40 @@ export function applyAutoSummonExtraExclude(state: GameState, pid: PlayerId, car
     const plan = summonExtraExcludePlan(state, pid, card)
     if ("indices" in plan && plan.indices.length > 0) applySummonExtraExclude(state, pid, card, plan.indices)
 }
+
+// 効果による召喚の追加コスト（トラッシュの除外 → 手札）の共通の入口。支払いとカードの移動より前に
+// settle → ask の順で呼び、召喚が確定したところで pay を呼ぶ。答えは action に載せて運ぶ
+export function settleSummonExtraCostAnswer<T extends SummonExtraCostAnswer>(action: T, chosenCardIndex: number | undefined): T {
+    if (chosenCardIndex === undefined || (!action.askingExtraExclude && !action.askingHandCost)) return action
+    const { askingExtraExclude, askingHandCost, ...rest } = action
+    return {
+        ...rest,
+        ...(askingExtraExclude ? { extraExcludeTrashIndices: [...(action.extraExcludeTrashIndices ?? []), chosenCardIndex] } : {}),
+        ...(askingHandCost ? { handCostIndices: [...(action.handCostIndices ?? []), chosenCardIndex] } : {}),
+    } as T
+}
+
+export function askSummonExtraCosts(
+    state: GameState,
+    pid: PlayerId,
+    card: CardData,
+    carried: SummonExtraCostAnswer,
+    buildResume: (answer: SummonExtraCostAnswer) => EffectAction,
+    selfInstanceId: string | null = null,
+    reservedTrashIndices?: readonly number[],
+): SummonExtraCostAnswer | "asked" {
+    const trash = askSummonExtraExcludeChoice(state, pid, card, (picked) => buildResume({ extraExcludeTrashIndices: picked, askingExtraExclude: true }), selfInstanceId, carried.extraExcludeTrashIndices, reservedTrashIndices)
+    if (trash.status === "asked") return "asked"
+    const trashAnswer = trash.indices.length > 0 ? { extraExcludeTrashIndices: trash.indices } : {}
+    const hand = askSummonHandCostChoice(state, pid, card, (picked) => buildResume({ ...trashAnswer, handCostIndices: picked, askingHandCost: true }), carried.handCostIndices)
+    if (hand.status === "asked") return "asked"
+    return { ...trashAnswer, ...(hand.indices.length > 0 ? { handCostIndices: hand.indices } : {}) }
+}
+
+// removedTrashIndex／removedHandIndex＝召喚するカード自身を先に抜いた位置（後ろの添字を1つ詰める）
+export function paySummonExtraCosts(state: GameState, pid: PlayerId, card: CardData, answer: SummonExtraCostAnswer, removed: { trash?: number; hand?: number } = {}): void {
+    const shift = (indices: number[], at: number | undefined): number[] => (at === undefined ? indices : indices.map((i) => (i > at ? i - 1 : i)))
+    applySummonExtraExclude(state, pid, card, shift(answer.extraExcludeTrashIndices ?? [], removed.trash))
+    applySummonHandCost(state, pid, card, answer.handCostIndices && shift(answer.handCostIndices, removed.hand))
+}
+
