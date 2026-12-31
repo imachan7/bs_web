@@ -396,7 +396,7 @@ console.log("=== BS52-041 召喚時破棄が導魔ならデッキ下ドロー／
     putOnField(s2, "p1", "BS52-041", 2)
     s2.players.p1.trashCards = [DOMA, VANILLA]
     const opp = putOnField(s2, "p2", VANILLA, 1)
-    resolveAction(s2, "p2", opp, { type: "moveCards", from: "trash", count: 1, dest: "exclude", side: "opponent", pick: { family: "導魔" } })
+    resolveAction(s2, "p2", opp, { type: "moveCards", from: "trash", count: 1, dest: "excluded", side: "opponent", pick: { family: "導魔" } })
     drain(s2)
     assert(s2.players.p1.trashCards.includes(DOMA), "041-e2: トラッシュの導魔は相手効果を受けない")
 }
