@@ -153,13 +153,13 @@
     border-bottom: 2px solid #0fa396;
 }
 
-/* 《転醒》：最後の1文字（醒）だけ赤、手前は黒の札。左が橙・右が青の輪が札の後ろを回る。条件は右に続く赤から青への帯 */
+/* 《転醒》：2枚の札が並んだ形。手前（転）は黒から青、最後の1文字（醒）は赤から黒。左が橙・右が水色の輪が札の後ろを回る。条件は右に続く赤から青への帯 */
 .kwb-rebirth {
     position: relative;
     z-index: 0;
-    padding: 0 .28em;
+    padding: 0 .12em 0 .28em;
     margin: 0 .5em 0 .4em;
-    letter-spacing: 0;
+    letter-spacing: .16em;
     color: #fff;
 }
 .kwb-rebirth::before,
@@ -173,12 +173,13 @@
     inset: -.16em -.42em;
     border-radius: 50%;
     border: .17em solid;
-    border-color: #2f8fe8 #2f8fe8 #f0552a #f0552a;
+    border-color: #35b8ea #35b8ea #f08a2c #f08a2c;
 }
 .kwb-rebirth::after {
     z-index: -1;
     inset: 0;
-    background: linear-gradient(100deg, #0c0c0c calc(100% - 1.32em), #e0141f calc(100% - 1.28em));
+    --split: calc(100% - 1.36em);
+    background: linear-gradient(94deg, #000 .25em, #0b55b4 calc(var(--split) - .06em), #fff calc(var(--split) - .05em) calc(var(--split) + .03em), #e60c1c calc(var(--split) + .04em) calc(var(--split) + .5em), #000 calc(100% - .1em));
     border: 1px solid #fff;
     border-radius: 2px;
 }
