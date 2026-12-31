@@ -464,8 +464,8 @@ console.log("=== 6. SD48-X02-e2 & WS-4: 創界神合体中【神域】シンボ�
         `【神域】で創界神ネクサスのシンボルが6色扱い（${gw.symbolColorsAsContinuous?.join(",")}）`,
     )
     assert(
-        (gw.colorsAsContinuous ?? []).every((c) => c === "red") && gw.colorOnlyAsContinuous === undefined,
-        `【神域】ではネクサス自体の色に赤以外は付かない（colorsAsContinuous=${gw.colorsAsContinuous?.join(",") ?? "なし"}）`,
+        gw.colorsAsContinuous === undefined && gw.colorOnlyAsContinuous === undefined,
+        `【神域】ではネクサス自体の色は付かない（colorsAsContinuous=${gw.colorsAsContinuous?.join(",") ?? "なし"}）`,
     )
 
     // 別色のカード（紫 BS01-031・緑 BS01-056・黄 BS48-RV011）の軽減に使えることを実コストで確認
@@ -488,7 +488,7 @@ console.log("=== 6. SD48-X02-e2 & WS-4: 創界神合体中【神域】シンボ�
     detachBraveByEffect(s, "p1", gw, br)
     // アポローン自身の「シンボルは赤としても扱う」もシンボル側の枠に入る（#2599）ので、分離後は赤だけが残る
     assert(
-        (gw.symbolColorsAsContinuous ?? []).every((c) => c === "red") && gw.symbolColorsAsContinuous?.includes("red") === true,
+        JSON.stringify(gw.symbolColorsAsContinuous) === JSON.stringify(["red"]),
         `分離後はシンボル6色扱いが消えて赤だけ残る（${gw.symbolColorsAsContinuous?.join(",")}）`,
     )
     assert(effectiveCost(s, "p1", purpleCard) === purpleCard.cost, "分離後は紫カードが軽減されない")
