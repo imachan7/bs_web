@@ -32,6 +32,7 @@ import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } fro
 import { pickDestroySpiritOrNexusForSimultaneous, supportedDestroySpiritOrNexus } from "./simultaneousDestroySpiritOrNexus"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { markPays, viableModeIndexes } from "./pay"
+import { applyOncePerGameMode, modeAllowedOncePerGame } from "./oncePerGameMode"
 import { unpayableLine } from "./payReason"
 import { redirectedTargetId, settleList } from "../designation"
 import { endBattleNow } from "../battleResolve"
@@ -73,7 +74,8 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
             (m) =>
                 (m.cond === undefined || ifCondMet(ctx, m.cond)) &&
                 (m.oncePerTurnInstance === undefined || self?.usedOncePerTurnModes?.[m.oncePerTurnInstance] !== state.turn) &&
-                (m.oncePerGameInstance === undefined || !self?.usedOncePerGameModes?.includes(m.oncePerGameInstance)),
+                (m.oncePerGameInstance === undefined || !self?.usedOncePerGameModes?.includes(m.oncePerGameInstance)) &&
+                modeAllowedOncePerGame(state, owner, self, ctx.sourceCardId, m),
         )
         if (eligible.length === 0) {
             log(state, `${sourceName}：選べる効果がなかった。`)
@@ -96,6 +98,7 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
                     self.usedOncePerGameModes.push(mode.oncePerGameInstance)
                 }
             }
+            const modeActions = applyOncePerGameMode(state, owner, self, ctx.sourceCardId, mode)
             log(state, `${sourceName}：「${mode.label}」を選んだ。`)
             const modeColors = mode.colorless === true ? [] : srcColors
             // 単一モードで中がイベント対象を名指しするときだけ、誘発の対象を引き継ぐ（BS52-X02）
@@ -106,7 +109,7 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
             // 積まずに break していたため、モードの後半が永久に失われていた
             // （ヴィクトリーファイアで「スピリット1体とネクサス1つ」を選ぶと、
             // スピリットの対象選択で中断してネクサスが壊れなかった。2026-08-17）
-            resolveInOrder(state, mode.actions, {
+            resolveInOrder(state, modeActions, {
                 resolve: (a) => ctx.resolve(a, {
                     ...(mode.colorless === true ? { sourceColors: [] } : {}),
                     ...(passTarget !== undefined ? { targetInstanceId: passTarget } : {}),

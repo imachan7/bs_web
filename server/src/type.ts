@@ -619,6 +619,7 @@ export type PlayerRuleDef =
     | { type: "forbidSoulCoreKourin" } // G46-31（BS46-XX01）：このターンの間、このプレイヤーは[ソウルコア]を使って《煌臨》できない（Q19523：創界神ネクサスのコアを使った《神煌臨》は可／Q19524：「置かずに」は不可、「置いたものとして」は可）
     | { type: "noSoulCoreToTrash" } // WSB-5（BS49-034-2）：このターンの間、このプレイヤーは[ソウルコア]を自身のトラッシュに置けない（コスト支払い・効果移動・《煌臨》すべて。判定は shared/rules/constraints.ts の soulCoreToTrashBlocked 1か所）
     | { type: "trashCardsImmuneForPid"; exceptOwnCardName: string } // このゲームの間、このプレイヤーのトラッシュにあるカードすべては、自分の exceptOwnCardName 以外の一切の効果を受けない（自分の効果も受けない。判定は shared/rules/level.ts の isTrashCardProtected 1か所）
+    | { type: "symbolsZeroForPid"; targets: ("spirit" | "nexus" | "grandwalker")[] } // F5253-10（BS52-045）：期間中、このプレイヤーの targets のシンボルをすべて0にする。発生源の効果を受けなくなった個体は refreshLevelAsOverrides で即座に戻る（Q8226）
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----

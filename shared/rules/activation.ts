@@ -1135,6 +1135,7 @@ export function hasSelectableActionMode(
         (m) =>
             (m.oncePerTurnInstance === undefined || host.usedOncePerTurnModes?.[m.oncePerTurnInstance] !== board.turn) &&
             (m.oncePerGameInstance === undefined || !host.usedOncePerGameModes?.includes(m.oncePerGameInstance)) &&
+            (m.oncePerGameByName !== true || !(board.players[pid].usedOncePerGameNames ?? []).includes(card(host.cardId).name)) &&
             (m.cond === undefined || actionModeCondMetShared(board, pid, host, m.cond)),
     )
 }

@@ -68,6 +68,7 @@ import { deckCardNameKey, isBackFace } from "../../../shared/rules/cardFace"
 import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
+import { drawHandTriggersSuppressedFor } from "../../../shared/rules/drawTriggerGate"
 import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "./handGate"
 import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
@@ -1275,16 +1276,22 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // 同期的に初期化済みでもあり、fireFieldEventTriggersはフィールドが空でも安全に何もしない）。
     // eventCount=count：repeatPerCount指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
     // （BS08マンゴース：相手がドローしたカード1枚につき系統「剣獣」を1体回復）
-    fireFieldEventTriggers(state, opponentOf(pid), "opponentDrew", undefined, undefined, undefined, count)
+    const causeType = !fromDrawStep ? (sourceType ?? state.currentEffectSource?.type) : undefined
+    const causeExtraTypes = !fromDrawStep ? (extraSourceTypes ?? (sourceType === undefined || state.currentEffectSource?.type === sourceType ? state.currentEffectSource?.extraSourceTypes : undefined)) : undefined
+    const causePid = !fromDrawStep ? state.currentEffectSource?.pid : undefined
+    // F5253-11（BS52-052 Lv2）：自分の青1色スピリットの効果ドロー時、相手の「ドローしたとき/手札が増えたとき」効果を発揮させない（バーストは止めない Q8233・耐性貫通 Q8234）
+    const suppressedPid = !fromDrawStep ? drawHandTriggersSuppressedFor(state, causePid, causeType, causeExtraTypes, state.currentEffectSource?.colors) : undefined
+    if (suppressedPid !== opponentOf(pid)) {
+        fireFieldEventTriggers(state, opponentOf(pid), "opponentDrew", undefined, undefined, undefined, count)
+    }
     // フィールドイベント誘発「自分がドローしたとき」（BS24-088万本槍の古戦場Lv2・BS41-X02黒龍神ゼオ・デュラム）。
     // eventCount=count：repeatPerCount 指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
     // （repeatPerCount を書かない BS24-088 は1回のドローで複数枚引いても発火は1回。Q22566）。opponentDrew と同じ再帰注意がここにも当てはまる
-    fireFieldEventTriggers(state, pid, "ownDrew", undefined, undefined, undefined, count)
+    if (suppressedPid !== pid) {
+        fireFieldEventTriggers(state, pid, "ownDrew", undefined, undefined, undefined, count)
+    }
     // フィールドイベント誘発「相手が**効果で**ドローしたとき」（ドローステップの枚数増減は含まない。#26。BS13-067光導く巨塔Lv2・BS35-078）
-    if (!fromDrawStep) {
-        const causeType = sourceType ?? state.currentEffectSource?.type
-        const causeExtraTypes = extraSourceTypes ?? (sourceType === undefined || state.currentEffectSource?.type === sourceType ? state.currentEffectSource?.extraSourceTypes : undefined)
-        const causePid = state.currentEffectSource?.pid
+    if (!fromDrawStep && suppressedPid !== opponentOf(pid)) {
         fireFieldEventTriggers(
             state,
             opponentOf(pid),
@@ -1298,7 +1305,7 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     }
     // フィールドイベント誘発「相手の手札にカードが加えられたとき」（犬人マードック／英雄の喪失）
     const resolvedBurstForbiddenFor = typeof burstForbiddenFor === "function" ? burstForbiddenFor() : burstForbiddenFor
-    notifyHandGained(state, pid, count, undefined, resolvedBurstForbiddenFor)
+    notifyHandGained(state, pid, count, undefined, resolvedBurstForbiddenFor, undefined, suppressedPid)
 }
 
 // コア数のみによる素のレベル判定（levelAsContinuous / levelOverrideThisTurn による上書きは無視する）。

@@ -820,7 +820,14 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
             }
             return { ...c, rule: { ...c.rule } }
         })
-        const record = { content: perPid, target: { kind: "player" as const, pid }, until: action.duration, ownerPid: owner }
+        const record = {
+            content: perPid,
+            target: { kind: "player" as const, pid },
+            until: action.duration,
+            ownerPid: owner,
+            ...(self ? { sourceInstanceId: self.instanceId } : {}),
+            ...(action.pierce !== undefined ? { pierce: action.pierce } : {}),
+        }
         // whileEntry：置いたエントリが有効（Lv・合体）な間だけ効く（BS26-045 の「Lv2・Lv3 で合体している間」）
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)

@@ -254,3 +254,5 @@ export type GlobalConstraintDef =
     | { type: "allowCoAttack"; family: string; maxSymbols: number } // BS49-X08 創界神アレス【神域】：自分のアタックステップに、指定系統かつシンボル maxSymbols 個以下の自分のスピリット2体で同時にアタックできる（Q22997〜Q23013）
     | { type: "coAttackCountOverride"; grandwalkerName: string; max: number } // BS50-X03 Lv2：指定名の自分の創界神ネクサスの Lv2【神域】（allowCoAttack）が有効な間、同時アタックできる体数を max 体までに増やす（Q7995）
     | { type: "openedReturnToDeckToTrash"; sourceFamily: FamilyFilter } // F51-31（BS51-X06 Lv2）：発生源の持ち主の、sourceFamily の系統を持つスピリットの効果で相手のデッキからオープンされてデッキに戻るカードを、デッキに戻さずトラッシュに置く（Q8152。デッキ破棄の耐性は見ない）。判定は logic/openedReturnToTrash.ts
+    | { type: "kaihouCoreAsPlaced"; keywords: ("tenshokaihou" | "tenkaihou")[] } // F5253-9（BS52-036 Lv2）：発生源の持ち主の指定界放キーワードが発揮するとき、指定されたコアを自分のスピリットに置いたものとして発揮できる（コアは1つも動かさない。創界神ネクサスが無くても可。Q8218）。読み口は shared/rules/kaihou.ts
+    | { type: "suppressOpponentDrawHandTriggers"; onlyColor: Color; sourceType: "spirit" } // F5253-11（BS52-052 Lv2）：発生源の持ち主の onlyColor 1色の sourceType の効果でドローしたとき、相手は「ドローしたとき/手札が増えたとき」効果を発揮できない（バースト条件は止めない Q8233・プレイヤー対象のため耐性では防げない Q8234）

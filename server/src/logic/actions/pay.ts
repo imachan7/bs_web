@@ -77,6 +77,8 @@ import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { handGainDenial } from "../../../../shared/rules/handGate"
+import { kaihouCoreTreatedAsPaid } from "../../../../shared/rules/kaihou"
+import { resolveKaihouPayAsPlaced } from "./payKaihou"
 import { isBurstSetDiscardImmune } from "../../../../shared/rules/level"
 import { pierces } from "../../../../shared/rules/pierce"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
@@ -1098,10 +1100,11 @@ function judgePay(
         c = rest.length === 0 ? { type: "noop" } : { ...c, actions: rest }
     }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, c)
+    const kaihouPaidAsIf = kaihouCoreTreatedAsPaid(state, owner, c)
     const canPaySoulRewrite = canPaySelfSoulCoreRewrite(state, owner, self, c, soulPaidAsIf)
     const gwSkillPaidAsIf = action.grandwalkerCoresTreatedAsPaid === true && c.type === "grandwalkerCores"
     // 「Nコスト支払う」はリザーブ＋フィールドのコアから払える。疲労で肩代わりできるネクサスがあれば、その分は払う数から引く
-    if (soulPaidAsIf || gwSkillPaidAsIf) {
+    if (soulPaidAsIf || gwSkillPaidAsIf || kaihouPaidAsIf) {
         // コアを置いたものとして扱うのでコストの成立判定は不要
     } else if (isReserveToll(c)) {
         const assist = effectCostDiscountNexus(state, owner, self?.cardId)
@@ -1646,7 +1649,9 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
     if (kyoshuKw !== undefined && cost.type === "exhaust") cost = { ...cost, viaKyoshu: true }
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaid(state, owner, self, cost)
     const gwSkillPaidAsIf = action.grandwalkerCoresTreatedAsPaid === true && cost.type === "grandwalkerCores"
-    let tollCovered = soulPaidAsIf || gwSkillPaidAsIf
+    const kaihouRes = resolveKaihouPayAsPlaced(ctx, action, cost, unpayableReason(state, owner, self, cost, srcColors, srcType) === null)
+    if (kaihouRes === "paused") return
+    let tollCovered = soulPaidAsIf || gwSkillPaidAsIf || kaihouRes === "paid"
     if (soulPaidAsIf) log(state, `${sourceName}：ソウルコアをトラッシュに置いたものとして効果を発揮した。`)
     // 強襲の支払い方を決める。払える方法が複数あれば option 選択で聞き、答えは kyoshuPayVia で運ぶ。
     // 非対話時は通常のネクサス疲労を優先し、払えなければ先頭の代替を使う。
