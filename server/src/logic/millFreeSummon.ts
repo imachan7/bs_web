@@ -18,17 +18,17 @@ import { fireSummonSequence, resolveTensho } from "./EffectModules"
 // 召喚できる。さらに、このターンの間、自分のデッキは破棄されない」。「できる」＝任意なので確認を出す
 // （非対話は自動で召喚する。fushiSummonと同じ形）。破棄されたその瞬間にしか呼ばれない
 // （BS13_PLAN.md §1 #27＝トラッシュに残っていてもあとから召喚はできない）
-export function spiritMillFreeSummonOrConfirm(state: GameState, ownerPid: PlayerId, trashIndex: number): void {
+export function spiritMillFreeSummonOrConfirm(state: GameState, ownerPid: PlayerId, trashIndex: number, beforeTrash?: true): void {
     const cardId = state.players[ownerPid].trashCards[trashIndex]
     if (cardId === undefined) return
     const millCard = getCard(cardId)
-    if (summonDenial(state, { pid: ownerPid, cardId, from: "trash", cause: "effect" }) !== null) return
+    if (summonDenial(state, { pid: ownerPid, cardId, from: "trash", cause: "effect", ...(beforeTrash ? { beforeTrash: true as const } : {}) }) !== null) return
     if (!canPayFreeSummonSurcharge(state, ownerPid, millCard, 0, false, false, undefined, millCard.colors, undefined)) {
         log(state, `${getCard(cardId).name}：転召の祭壇などの余分のコストを払えず、召喚できなかった。`)
         return
     }
     if (!state.interactiveTargets) {
-        applySpiritMillFreeSummon(state, { pid: ownerPid, cardId, trashIndex })
+        applySpiritMillFreeSummon(state, { pid: ownerPid, cardId, trashIndex, ...(beforeTrash ? { beforeTrash: true as const } : {}) })
         return
     }
     suspend(state, {
@@ -39,7 +39,7 @@ export function spiritMillFreeSummonOrConfirm(state: GameState, ownerPid: Player
         options: ["召喚する"],
         optional: true,
         confirm: true,
-        spiritMillFreeSummon: { pid: ownerPid, cardId, trashIndex },
+        spiritMillFreeSummon: { pid: ownerPid, cardId, trashIndex, ...(beforeTrash ? { beforeTrash: true as const } : {}) },
         action: { type: "noop" },
         selfInstanceId: null,
     })
@@ -73,6 +73,7 @@ export function applySpiritMillFreeSummon(
             cardId: info.cardId,
             trashIndex: index,
             braveChoice: "asked" as const,
+            ...(info.beforeTrash ? { beforeTrash: true as const } : {}),
         }
         if (askBraveCombineChoice(state, info.pid, info.cardId, askResume, null, { sourceName: card.name, sourceCardId: info.cardId })) return
     }
@@ -85,6 +86,7 @@ export function applySpiritMillFreeSummon(
         cardId: info.cardId,
         trashIndex: index,
         ...(braveChoice !== undefined ? { braveChoice } : {}),
+        ...(info.beforeTrash ? { beforeTrash: true as const } : {}),
     } as const
     const extraCost = askSummonExtraCosts(state, info.pid, card, carried, (answer) => ({ ...askResume, ...answer }), null, [index])
     if (extraCost === "asked") return
@@ -103,7 +105,7 @@ export function applySpiritMillFreeSummon(
     }
     const { placedFromField: placed, soulMaintain } = paid
     if (!paySummonBurstDiscardToll(state, info.pid, card, "trash", undefined)) return
-    if (takeFromTrash(state, info.pid, index, { effectOf: info.pid, sourceCardId: info.cardId }) === null) return
+    if (takeFromTrash(state, info.pid, index, { effectOf: info.pid, sourceCardId: info.cardId, ...(info.beforeTrash ? { beforeTrash: true as const } : {}) }) === null) return
     // 召喚コストは無料だが、Lv1 に要るコアは通常の召喚と同じくリザーブから置く（ダイレクトブレイヴ時は 0 コア）
     const cores = soulMaintain ? maintain : Math.min(maintain - placed, player.reserve) + placed
     player.reserve -= cores - placed - (soulMaintain ? 1 : 0)

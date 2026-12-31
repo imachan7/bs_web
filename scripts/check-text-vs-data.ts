@@ -869,7 +869,7 @@ const RULES: RuleDef[] = [
         pattern: /破棄効果」で破棄され|トラッシュに置かれたとき/,
         check: (_block, sentence, entries) => {
             const before = /トラッシュに置(?:くかわりに|かれる前に)/.test(sentence)
-            const bad = entries.find((e) => hasKeyVal(e, "kind", "onMilledFromDeck") && (hasKeyVal(e, "thenProtectDeckThisTurn", true) || hasKeyVal(e, "thenProtectDeckGame", true)) && hasKeyVal(e, "beforeTrash", true) !== before)
+            const bad = entries.find((e) => hasKeyVal(e, "kind", "onMilledFromDeck") && !hasKeyVal(e, "interceptBeforeTrash", true) && hasKeyVal(e, "beforeTrash", true) !== before)
             return bad ? { entryId: bad.id, detail: before ? "beforeTrash が無い" : "トラッシュで発揮する効果に beforeTrash が付いている" } : null
         },
     },

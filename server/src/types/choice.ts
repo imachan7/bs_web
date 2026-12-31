@@ -640,6 +640,14 @@ export interface PendingChoice {
         pid: PlayerId
         cardId: string
         trashIndex: number // resolveMilledFromDeck が splice する前のトラッシュ内位置
+        beforeTrash?: true // トラッシュに置くかわりに召喚する（BS41 の4枚。Q6491。トラッシュ凍結では止めない）
+    }
+    milledMagicFreeCast?: {
+        // BS41-092「トラッシュに置かれる前に、コストを支払わずにフラッシュ効果を発揮できる」の確認待ち。
+        // spiritMillFreeSummon と同じく**action は解決しない**。断ればトラッシュに残る
+        pid: PlayerId
+        cardId: string
+        beforeTrash?: true // トラッシュに置かれる前に発揮する（Q25546。トラッシュ凍結では止めない）
     }
     triggerOrder?: {
         // 同時に発揮する**誘発**のうち「どれから解決するか」の選択待ち。

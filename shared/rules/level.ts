@@ -237,8 +237,11 @@ export function isTrashCardProtected(
     trashOwnerPid: PlayerId,
     effectOwnerPid: PlayerId,
     sourceCardId: string | null,
+    // トラッシュに置かれる前に発揮する効果（beforeTrash。Q6491・Q25546）は、トラッシュ凍結だけは受けない。
+    // カード自身のトラッシュ耐性など、それ以外の保護は今までどおり受ける
+    beforeTrash?: true,
 ): boolean {
-    if (trashFrozen(board, trashOwnerPid, cardId)) return true
+    if (beforeTrash !== true && trashFrozen(board, trashOwnerPid, cardId)) return true
     if (
         timedPlayerRules(board, trashOwnerPid).some(
             (r) =>

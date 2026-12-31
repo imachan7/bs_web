@@ -4312,6 +4312,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payDeckMillNegateCost`（fn）：無効化のコスト（ライフのコアN個を持ち主のリザーブへ）を支払い、無効になった旨をログに出す。
 - `applyDeckMillNegate`（fn）：保留していた「デッキ破棄の無効化」の確認で、承認されたときの処理。
 - `declineDeckMillNegate`（fn）：同上、断られたときの処理。見送っていた破棄をここで行う（skipNegate で確認の再入を防ぐ）
+- `applyMilledMagicFreeCast`（fn）：破棄されたマジックをコストを支払わずに発揮する（then:"castThisMagicFree"）。
 - `resolveMilledFromDeck`（fn）：破棄されたカードのうち kind:"onMilledFromDeck" を持つものを解決する。
 - `OfferTrashToHandAction`（型）
 - `offerMilledSourceToHand`（fn）：自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、
