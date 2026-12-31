@@ -13,6 +13,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { createInstance, draw, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "../GameState"
 import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
+import { notifyTrashGained } from "../rebirth"
 import { burstCardIgnoresEffects, fireDiscardedBurstCheck, tryBurstReturnOnSelfDiscard } from "../keywords/burst"
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, drawEffectBonusFor, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
@@ -498,6 +499,7 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     player.burstSet = false
     delete player.burstRevealedCardId
     player.trashCards.push(cardId)
+    notifyTrashGained(state, pid, [cardId])
     recordMoved(state, [cardId])
     log(state, `${sourceName}：${player.name}のバーストを破棄した。`)
     // 「セットしている自分のバーストが相手によって破棄されたとき」（BS28）。自分の効果・自分のコストでの破棄では出ない。

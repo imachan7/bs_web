@@ -20,6 +20,7 @@ import { summonPayPlan } from "./summonCores"
 import { effectiveCost } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { askNextPickMany } from "./revivePickMany"
+import { collectSpiritLeaveRebirths, notifyTrashGained } from "./rebirth"
 import type { BurstDestroyedMember, CardInstance, CardType, Color, EventBurstCheck, FamilyFilter, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
 import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
@@ -1014,6 +1015,15 @@ function collectDestroyTriggers(
             holdDerived(state, COST_PAYMENT, late)
         }
     }
+    collectSpiritLeaveRebirths(state, ownerPid, inst, {
+        byOpponentEffect,
+        byBattle,
+        bySpiritEffect,
+        bpCompare: dctx?.bpCompare === true,
+        suppressOwnEffects: dctx?.suppressOwnEffects === true,
+        ...(killerPid !== undefined ? { killerPid } : {}),
+        ...(killerInstanceId !== undefined ? { killerInstanceId } : {}),
+    }, items, `leave:${inst.instanceId}`)
     if (battleWinner) collectBattleOutcomeTriggers(state, ownerPid, inst, battleWinner, items, battleOutcomeSeen)
     // 【連刃】で破壊した相手スピリット1体につき（BS31-X01-3）。敗者ごとに同じ項目が集まるので seen で1回にする
     const renjinDestroyed = destroyContextOf(inst)?.renjinDestroyed
@@ -1380,6 +1390,7 @@ export function commitPendingDestruction(
             placeCardsExcludedByDestroyedVanished(state, ownerPid, [...kourinOrigins, cardIdForZone], excludedSources)
         } else {
             player.trashCards.push(...kourinOrigins, cardIdForZone)
+            notifyTrashGained(state, ownerPid, [...kourinOrigins, cardIdForZone])
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
             trashed = true
         }

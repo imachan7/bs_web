@@ -20,6 +20,7 @@ import { handSwapOnEventItems } from "./keywords/kansou"
 import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
 import { opponentBattlerAttackedCandidates, opponentBattlerAttackedItems } from "./summonOnOpponentAction"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
+import { collectAttackRebirths } from "./rebirth"
 
 // アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 // 集め直し（#1090）でも同じものを呼ぶ。バースト判定は宣言時に1回だけなので、checks を渡した
@@ -120,6 +121,14 @@ export function collectAttackTriggers(
             }
         }
     }
+    collectAttackRebirths(
+        state,
+        pid,
+        attackers.map((a) => a.inst),
+        attackers.filter((a) => a.exhausted).map((a) => a.inst),
+        items,
+        `attack:${inst?.instanceId ?? attackers[0]?.inst.instanceId ?? "none"}`,
+    )
     return items
 }
 

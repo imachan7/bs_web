@@ -62,6 +62,7 @@ export function isFlashDeclaration(state: GameState, pid: PlayerId, action: Game
         case "swapImajinSlot":
         case "attack":
         case "block":
+        case "rebirthFlash":
         case "takeLife":
         case "pass":
         case "nextPhase":

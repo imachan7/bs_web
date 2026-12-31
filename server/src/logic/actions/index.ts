@@ -36,6 +36,8 @@ import { braveSwapNegateDecideHandler } from "./braveSwapNegate"
 import { kourinNegateDecideHandler } from "./kourinNegate"
 import countActions from "../count"
 import flipActions from "../flip"
+import rebirthActions from "../rebirth"
+import { rebirthNexusVanishCommitInternalHandler } from "../nexusVanish"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
@@ -283,6 +285,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...keywordPresent,
     ...countActions,
     ...flipActions,
+    ...rebirthActions,
+    rebirthNexusVanishCommitInternal: rebirthNexusVanishCommitInternalHandler,
 }
 
 export default ACTION_HANDLERS
