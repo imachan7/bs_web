@@ -615,6 +615,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `FlashHandSummonKind`（型）
 - `flashHandSummonKind`（fn）：【ソウル神速】（Q16766）や flashSummonFromHand（【雷神速】Q6291・【神速封印】Q16829）は
 - `isShinsokuNamedFlashSummon`（fn）：flashSummonFromHand が効果名に「神速」を含む効果（《神速封印》等）か（Q22778）
+- `flashSummonEntryIsFlashEffect`（fn）：flashSummonFromHand のエントリがフラッシュ効果か（見出しに「フラッシュ」があるか）。
 - `hasShinsokuNamedEffect`（fn）：効果名に「神速」を含む効果（【神速】【ソウル神速】【烈神速】【雷神速】《神速封印》）を持つか（Q26205。効果文の本文中の言及は含めない）
 - `mainStepReservePayableIds`（fn）：メインステップで神速・神速封印を選んだとき、リザーブ扱いで支払えるフィールド個体IDの集合（BS39-062・Q22778）
 - `soulSokuPayError`（fn）：【ソウル神速】の[ソウルコア]配置と支払い元チェック（sokuPaySourceGrant の shinsokuName 例外を含む。Q22778）
