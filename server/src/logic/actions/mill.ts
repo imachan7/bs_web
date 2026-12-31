@@ -193,7 +193,7 @@ const resolveDeferredMilledHandler: ActionHandler<"resolveDeferredMilled"> = (ct
 }
 
 const offerTrashToHandHandler: ActionHandler<"offerTrashToHand"> = (ctx, action) => {
-    stepOfferTrashToHand(ctx.state, ctx.owner, action, ctx.chosenOption)
+    stepOfferTrashToHand(ctx.state, ctx.owner, action, ctx.chosenOption, ctx.targetInstanceId)
 }
 
 const placeDeckTopToTrashHandler: ActionHandler<"placeDeckTopToTrash"> = (ctx, action) => {

@@ -87,7 +87,7 @@ export type EffectDefOpenedBy =
                 optional: true
                 pay?: never
                 handAtMost?: number // オープンされた時点の持ち主の手札枚数の上限（Q8071）
-                oncePerTurnByName?: never
+                oncePerTurnByName?: true // カード名ごとにターンに1回（召喚の枝と同じ onceByNameUsed。PR19-2 P19-22）
                 thenIfAdded?: EffectAction // 手札に加えた／配置した直後に解決する追加アクション（G46-15。BS46-091/092/094/095）
             }
           | {

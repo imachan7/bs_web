@@ -24,6 +24,8 @@ import { fireFieldEventTriggers, fireNexusDeployed, notifyHandGained } from "../
 import { handGainDenial } from "../handGate"
 import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
 import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
+import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import type { GrandwalkerPick } from "../../type"
 import { exhaustSpirit } from "../state/exhaust"
 import { emitEvent, recordPlayerRule, requestChoice, resolveAction, summonFreeFromTrashIndex } from "../EffectModules"
 import { isDeckMillConvertedToExclude } from "../deckMillBonus"
@@ -840,6 +842,13 @@ function trashToHandAvailable(state: GameState, pid: PlayerId, cardId: string): 
     return handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId }) === null
 }
 
+// PR19-1：手札回収の支払い先（pick に合う自分の創界神ネクサスで、ボイドへ取れるコアがあるもの）
+function payGrandwalkerCandidates(state: GameState, pid: PlayerId, pick: GrandwalkerPick): { pid: PlayerId; inst: CardInstance }[] {
+    return matchingGrandwalkers(state, pid, pick).filter(
+        (m) => grandwalkerTakeableCores(state, m.pid, m.inst, "void", pid, state.currentEffectSource) >= 1,
+    )
+}
+
 function trashToTegamotoAvailable(state: GameState, pid: PlayerId, cardId: string): boolean {
     if (trashFrozen(state)) return false
     return state.players[pid].trashCards.includes(cardId)
@@ -913,10 +922,12 @@ export function offerMilledSourceToHand(
                 break
             }
             if (!trashToHandAvailable(state, pid, cardId)) continue
+            if (effect.payGrandwalkerCore !== undefined && payGrandwalkerCandidates(state, pid, effect.payGrandwalkerCore).length === 0) continue
             items.push({
                 pid,
                 cardId,
                 effectId: effect.id,
+                ...(effect.payGrandwalkerCore !== undefined ? { payGrandwalkerPick: effect.payGrandwalkerCore } : {}),
                 ...(effect.thenIfAddedFromTrash !== undefined ? { thenAction: effect.thenIfAddedFromTrash } : {}),
             })
             break
@@ -936,6 +947,7 @@ export function stepOfferTrashToHand(
     owner: PlayerId,
     action: OfferTrashToHandAction,
     chosenOption?: string,
+    targetInstanceId?: string,
 ): void {
     const itemAvailable = (item: OfferTrashToHandAction["items"][number]): boolean =>
         item.summonPay !== undefined
@@ -944,9 +956,10 @@ export function stepOfferTrashToHand(
               ? trashToHandAvailable(state, item.pid, item.cardId) || trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)
               : item.dest === "tegamoto"
                 ? trashToTegamotoAvailable(state, item.pid, item.cardId)
-                : trashToHandAvailable(state, item.pid, item.cardId)
+                : trashToHandAvailable(state, item.pid, item.cardId) &&
+                  (item.payGrandwalkerPick === undefined || payGrandwalkerCandidates(state, item.pid, item.payGrandwalkerPick).length > 0)
 
-    const moveOne = (item: OfferTrashToHandAction["items"][number], mode?: "hand" | "placeNexus"): void => {
+    const moveOne = (item: OfferTrashToHandAction["items"][number], mode?: "hand" | "placeNexus", payTargetId?: string): void => {
         const player = state.players[item.pid]
         const idx = player.trashCards.lastIndexOf(item.cardId)
         if (idx === -1) return
@@ -995,6 +1008,19 @@ export function stepOfferTrashToHand(
             return
         }
         if (!trashToHandAvailable(state, item.pid, item.cardId)) return
+        if (item.payGrandwalkerPick !== undefined) {
+            const cands = payGrandwalkerCandidates(state, item.pid, item.payGrandwalkerPick)
+            const chosen = cands.find((m) => m.inst.instanceId === payTargetId) ?? cands[0]
+            if (chosen === undefined) return
+            resolveAction(state, item.pid, null, {
+                type: "takeGrandwalkerCores",
+                pick: { ...item.payGrandwalkerPick, instanceIn: [chosen.inst.instanceId] },
+                to: "void",
+                count: 1,
+                share: "one",
+            }, undefined, card.colors, card.type, undefined, undefined, item.cardId)
+            if (state.pendingChoice) return
+        }
         if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid, sourceCardId: item.cardId }) === null) return
         if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
         player.hand.push(item.cardId)
@@ -1034,9 +1060,30 @@ export function stepOfferTrashToHand(
                         ? chosenOption === "召喚する"
                         : prev.dest === "tegamoto"
                           ? chosenOption === "手元に置く"
-                          : chosenOption === "手札に加える"
+                          : chosenOption === "手札に加える" || (prev.payGrandwalkerPick !== undefined && targetInstanceId !== undefined)
                 if (accept) {
-                    moveOne(prev)
+                    // 支払い先の創界神が複数あるときは持ち主が選ぶ（PR19-1）
+                    if (prev.payGrandwalkerPick !== undefined && targetInstanceId === undefined && state.interactiveTargets) {
+                        const cands = payGrandwalkerCandidates(state, prev.pid, prev.payGrandwalkerPick)
+                        if (cands.length > 1) {
+                            requestChoice(
+                                state,
+                                prev.pid,
+                                `${getCard(prev.cardId).name}：コア1個をボイドに置く自分の創界神ネクサスを選んでください`,
+                                cands.map((m) => m.inst.instanceId),
+                                false,
+                                { type: "offerTrashToHand", items: action.items, cursor: action.cursor },
+                                null,
+                                "target",
+                                undefined,
+                                prev.pid,
+                                undefined,
+                                { sourceCardId: prev.cardId },
+                            )
+                            return
+                        }
+                    }
+                    moveOne(prev, undefined, targetInstanceId)
                     if (state.pendingChoice) {
                         if (action.cursor < action.items.length) {
                             pushSameEffectContinuation(state, [{
@@ -1121,7 +1168,9 @@ export function stepOfferTrashToHand(
                     ? summonText
                     : isTegamoto
                       ? `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手元に置きますか？`
-                      : `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手札に加えますか？`,
+                      : item.payGrandwalkerPick !== undefined
+                        ? `${getCard(item.cardId).name}：自分の創界神ネクサスのコア1個をボイドに置いて、トラッシュに置かれたこのカードを手札に加えますか？`
+                        : `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手札に加えますか？`,
                 [],
                 false,
                 { type: "offerTrashToHand", items: action.items, cursor: i + 1 },
