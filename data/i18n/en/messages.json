@@ -3223,5 +3223,7 @@
   "【ゼロカウンター】": "[Zero Counter]",
   "{0}（召喚されたスピリット1体をデッキの下に戻す）": "{0} (return 1 summoned Spirit to the bottom of the deck)",
   "条件を満たせなくなった": "the condition could no longer be met",
-  "ステップが終了した": "the step ended"
+  "ステップが終了した": "the step ended",
+  "{0} ✕": "{0} ✕",
+  "{0}の効果は、今のLv{1}では働きません": "Effects at {0} do not work at current Lv{1}"
 }

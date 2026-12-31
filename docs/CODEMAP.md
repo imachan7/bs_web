@@ -1953,6 +1953,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireEffectHasCandidate`（fn）：候補判定（マジックの使用可否 targetMissing と共用）：自分のスピリットのうち、この fireEffect で発揮させられる効果を持つものがいるか
 - `groupEffects`（fn）
 
+## server/src/logic/actions/gainPlacedSpiritEffects.ts
+
+- `lendSpiritCard`（fn）：スピリットカード1枚のシンボルと効果すべてを、このターンの間 host に得させる（画面点検の盤面 debugBoard も同じものを使う）
+
 ## server/src/logic/actions/invokeFieldMagic.ts
 
 - `invokeFieldMagicCandidates`（fn）
@@ -5279,6 +5283,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `hideKourinOriginsModal`（fn）
 - `showKourinOriginsModal`（fn）
+- `showKimeraCardsModal`（fn）
+- `tryOpenStateModal`（fn）
 
 ## public/src/ui/lobby.ts
 

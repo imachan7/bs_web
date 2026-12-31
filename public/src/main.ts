@@ -36,7 +36,7 @@ import { createAiPacer } from "./ui/aiPacing"
 import { randomId } from "../../shared/randomId"
 import { checkRegulation, isNoRegulation, regulationLabel, regulationProblems, type Regulation } from "../../shared/rules/regulation"
 import { currentRegulation, installRegulationUi, setBanlistApiData } from "./ui/regulation"
-import { hideKourinOriginsModal, showKourinOriginsModal } from "./ui/kourinOriginsModal"
+import { hideKourinOriginsModal, tryOpenStateModal } from "./ui/kourinOriginsModal"
 import { installSpectate, offerSpectate, sideWord, spectateRow, type SpectateTableRow } from "./ui/spectate"
 
 // socket.io クライアントは /socket.io/socket.io.js から読み込まれる
@@ -995,8 +995,8 @@ function closestData(
     e: Event,
     attr: string,
 ): HTMLElement | null {
-    // 盤面・手札・選択肢の操作はどれもここで押した物を調べるので、観戦中の操作はここと send で止まる（閲覧の煌臨元だけ通す）
-    if (view?.spectating && attr !== "data-kourin-origins") return null
+    // 盤面・手札・選択肢の操作はどれもここで押した物を調べるので、観戦中の操作はここと send で止まる
+    if (view?.spectating) return null
     return (e.target as HTMLElement).closest<HTMLElement>(`[${attr}]`)
 }
 
@@ -1236,11 +1236,7 @@ async function init(): Promise<void> {
     }
 
     byId("my-spirits").addEventListener("click", (e) => {
-        const kourinBadge = closestData(e, "data-kourin-origins")
-        if (kourinBadge && view) {
-            showKourinOriginsModal(view, String(kourinBadge.dataset.kourinOrigins))
-            return
-        }
+        if (tryOpenStateModal(view, e.target)) return
         if (cardButtonAction(e.target as HTMLElement)) return
         // 《煌臨》の対象選択中：候補のスピリットをクリックすると煌臨する
         // ブレイヴの召喚方法の選択中：枠の付いた合体先を押すのは「〇〇に合体」のボタンと同じ
@@ -1291,17 +1287,14 @@ async function init(): Promise<void> {
     })
 
     byId("opp-spirits").addEventListener("click", (e) => {
-        const kourinBadge = closestData(e, "data-kourin-origins")
-        if (kourinBadge && view) {
-            showKourinOriginsModal(view, String(kourinBadge.dataset.kourinOrigins))
-            return
-        }
+        if (tryOpenStateModal(view, e.target)) return
         const el = closestData(e, "data-instance-id")
         if (el) onOppSpiritClick(String(el.dataset.instanceId))
     })
 
         // ネクサスは通常操作の対象外だが、pendingChoiceの候補になる場合と支払いモード中はコア割り当て対象になる
     byId("my-nexuses").addEventListener("click", (e) => {
+        if (tryOpenStateModal(view, e.target)) return
         if (cardButtonAction(e.target as HTMLElement)) return
         const el = closestData(e, "data-instance-id")
         if (!el) return
@@ -1360,6 +1353,7 @@ async function init(): Promise<void> {
     }
 
     byId("opp-nexuses").addEventListener("click", (e) => {
+        if (tryOpenStateModal(view, e.target)) return
         const el = closestData(e, "data-instance-id")
         if (el) tryResolveChoice(String(el.dataset.instanceId))
     })
