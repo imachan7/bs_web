@@ -8,6 +8,7 @@ import type { CardInstance, DestroyContext, EffectAction, GameState, PaySource, 
 import type { CollectedTrigger } from "./blockDeclared"
 import type { BraveLeaveDest } from "../types/gameState"
 import { notifyHandGained } from "./fieldEventTriggers"
+import { notifyTrashGained } from "./rebirth"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { committedSummonReserve, consumeBraveHostChoice, findInstanceAnywhere, getCard, log, instMinLevelCores, noteMissedBraveHostAsk, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
@@ -398,7 +399,11 @@ export function resumeBraveDestroy(state: GameState, frame: BraveDestroyFrame): 
             queued = true
         } else if (excludedSources.length > 0) {
             placeCardsExcludedByDestroyedVanished(state, ownerPid, [zoneCardId(b)], excludedSources)
-        } else player.trashCards.push(zoneCardId(b))
+        } else {
+            const zid = zoneCardId(b)
+            player.trashCards.push(zid)
+            notifyTrashGained(state, ownerPid, [zid])
+        }
     }
     refreshLevelAsOverrides(state)
     if (queued) flushBraveKeeps(state)
@@ -823,6 +828,7 @@ function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardIn
             log(state, `${player.name}の${name}は、${how}${getCard(destHost.cardId).name}の煌臨元カードになった。`)
         } else {
             player.trashCards.push(zoneId)
+            notifyTrashGained(state, entry.pid, [zoneId])
             log(state, `${player.name}の${name}は、${how}トラッシュに置かれた。`)
         }
     } else if (dest === "hand") {
@@ -845,6 +851,7 @@ function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardIn
         placeCardsExcludedByDestroyedVanished(state, entry.pid, [zoneId], destroyedVanishedExcludedSources(state, entry.pid, "brave"))
     } else {
         player.trashCards.push(zoneId)
+        notifyTrashGained(state, entry.pid, [zoneId])
         log(state, `${player.name}の${name}は、${how}トラッシュに置かれた。`)
     }
     // 残したブレイヴが2つ以上なら、どれでバトルを継続するかを持ち主に聞く（#869）

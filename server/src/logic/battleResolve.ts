@@ -5,7 +5,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireOwnSpiritReducedLife } from "./handFreeSummon"
-import { fireOpponentLifeLost } from "./lifeReducedTriggers"
+import { fireOpponentLifeLost, fireOwnLifeLost } from "./lifeReducedTriggers"
 import { lifeCoresRedirectDest, needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { attackLifeDamageGuardDecision, resolveAttackLifeDamageGuardChoice } from "./tegamotoLifeGuard"
 import { requestChoice } from "./targeting"
@@ -21,6 +21,7 @@ import { reserveBlockerDestroyByEntries } from "./battleEndDestroy"
 import { destroyCombinedBrave } from "./brave"
 import { destroyDenial } from "./destroyGate"
 import { tryShoraiOnBattleEnd } from "./keywords/shorai"
+import { collectSelfBattleEndRebirths, resolveWithRebirths } from "./rebirth"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
@@ -653,7 +654,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         if (f.lifeTriggers && lossCause.pid !== loserPid) fireFieldEventTriggers(state, loserPid, "ownLifeDamaged", undefined, undefined, redirected ? undefined : attacker.instanceId, undefined, { causeType: lossCause.sourceType, lifeReduced: f.dealt, lifeLossCause: lossCause }, undefined, undefined, undefined, true)
         if (f.lifeTriggers) {
             const deferCoAttackBurst = state.battle?.coAttackDeferredLifeBursts !== undefined
-            fireFieldEventTriggers(state, loserPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, ...(f.soulCoreToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: lossCause }, undefined, undefined, undefined, deferCoAttackBurst ? true : undefined)
+            fireOwnLifeLost(state, loserPid, { lifeReduced: f.dealt, ...(f.soulCoreToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: lossCause }, { skipBurst: deferCoAttackBurst })
             if (deferCoAttackBurst) {
                 state.battle!.coAttackDeferredLifeBursts!.push({
                     pid: loserPid,
@@ -709,7 +710,10 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
 // バトル参加者のバトル終了時。ブロックの有無・ブロッカーが離れたかを問わず通す（アタックした時点でバトル。2026-11-27 ユーザー確認。TIMING_CHART §1.9）
 function fireBattleEndFor(state: GameState, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker", opponentId?: string): void {
     const blockedByDirected = role === "attacker" && state.battle?.blockedByDirectedTarget === true
-    fireTrigger(state, pid, inst, "onBattleEnd", role, opponentId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, role === "attacker", blockedByDirected)
+    const rebirths: CollectedTrigger[] = []
+    collectSelfBattleEndRebirths(state, pid, inst, rebirths, `battleEnd:${inst.instanceId}`)
+    resolveWithRebirths(state, "onBattleEnd", rebirths, (collect) =>
+        fireTrigger(state, pid, inst, "onBattleEnd", role, opponentId, undefined, undefined, undefined, undefined, collect, undefined, undefined, undefined, undefined, undefined, role === "attacker", blockedByDirected))
     fireFieldEventTriggers(state, pid, "ownSpiritBattleEnded", { pid, inst }, instColors(inst), inst.instanceId)
     if (instIsCombined(inst)) {
         fireFieldEventTriggers(state, pid, "ownCombinedSpiritBattleEnded", { pid, inst }, instColors(inst), inst.instanceId)

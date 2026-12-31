@@ -2,6 +2,7 @@
 import { takeNexusOffField } from "../nexusZone"
 import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
+import { notifyTrashGained } from "../rebirth"
 import { repeatAccelAfter, takeAccelGrants } from "../keywords/accel"
 import { resolveAccelBody } from "../keywords/accelUse"
 import { costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
@@ -827,6 +828,7 @@ function discardNegatedHandCard(state: GameState, casterPid: PlayerId, cardId: s
     if (idx < 0) return
     zoneCards.splice(idx, 1)
     player.trashCards.push(cardId)
+    notifyTrashGained(state, casterPid, [cardId])
     if (useZone === "hand") queueHandReduced(state, casterPid, 1)
     log(state, `${player.name}の${getCard(cardId).name}は効果を発揮せずにトラッシュに置かれた。`)
 }
