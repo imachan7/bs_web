@@ -1084,6 +1084,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `designatePayableShared`（fn）
 - `designateThenDestroyPayableShared`（fn）：designate の直後に「指定した個体の実効BP以下を破壊する」（filter.maxBpAsLastTarget）が続く形の成立判定。
 
+## shared/rules/payDiscard.ts
+
+- `discardPayableShared`（fn）
+
 ## shared/rules/payEffectCost.ts
 
 - `effectCostDiscountNexusShared`（fn）：「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
