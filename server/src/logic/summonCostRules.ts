@@ -66,7 +66,7 @@ export function summonExtraExcludeCandidates(
     const reserved = new Set(reservedTrashIndices ?? [])
     const eligible = trash
         .map((_, i) => i)
-        .filter((i) => !reserved.has(i) && trash[i] !== undefined && trashTakeableByEffect(state, trash[i]!, pid, pid) && matchesPick(trash[i]!, extra.pick, undefined, card.cardId, state, pid))
+        .filter((i) => !reserved.has(i) && trash[i] !== undefined && trashTakeableByEffect(state, trash[i]!, pid, pid, card.cardId) && matchesPick(trash[i]!, extra.pick, undefined, card.cardId, state, pid))
     return { count: extra.count, eligible }
 }
 
@@ -150,7 +150,7 @@ export function applySummonExtraExclude(state: GameState, pid: PlayerId, card: C
     noteSummonExtraExclude(card)
     const excludedIds: string[] = []
     for (const i of [...excludeIndices].sort((a, b) => b - a)) {
-        const removed = takeFromTrash(state, pid, i, { effectOf: pid })
+        const removed = takeFromTrash(state, pid, i, { effectOf: pid, sourceCardId: card.cardId })
         if (removed !== null) {
             player.excludedCards.push(removed)
             excludedIds.push(removed)

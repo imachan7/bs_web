@@ -82,6 +82,7 @@
 | `server/src/logic/actions/pay.ts` | 4 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
+| `server/src/logic/actions/reduceCoresToTotal.ts` | 3 |
 | `server/src/logic/actions/removeCores.ts` | 11 |
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
@@ -954,6 +955,14 @@
 | `sourcesOf` | `else if (f === "field") for (const i of [...player.field.nexuses, ...(action.excludeUltimate ? player.field.spirits : battlers(playe` | コア | 足さない |
 | `gatherPayable` | `if (!self \|\| ![...battlers(p), ...p.field.nexuses].includes(self)) return false` | 発生源・個体を探す | `nexusInstances` |
 | `place` | `else if (self && [...battlers(player), ...player.field.nexuses].includes(self)) {` | 発生源・個体を探す | `nexusInstances` |
+
+### server/src/logic/actions/reduceCoresToTotal.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `total4ZoneCores` | `for (const nx of p.field.nexuses) total += nx.cores` | コア | 足す（zones に "grandwalker" があるとき、grandwalkers を別に数える） |
+| `collectAffectedSlots` | `for (const nx of p.field.nexuses) addInst("nexus", nx)` | コア | 足す（同上） |
+| `reduceCoresToTotalHandler` | `oppPlayer.field.nexuses.map((n) => n.instanceId)` | 個体を探す | 足す（同上） |
 
 ### server/src/logic/actions/removeCores.ts
 

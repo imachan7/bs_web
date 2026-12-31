@@ -601,6 +601,7 @@ export type PlayerRuleDef =
     | { type: "deckMillToExclude"; sourceFilter: { cardType: "spirit"; family: string[] } } // G47-23（BS47-X06）：このターンの間、指定系統を持つ自分のスピリットの「相手へのデッキ破棄効果」を「相手へのデッキ除外効果」とし、対象のカードをゲームから除外する（Q7651〜Q7656）
     | { type: "forbidSoulCoreKourin" } // G46-31（BS46-XX01）：このターンの間、このプレイヤーは[ソウルコア]を使って《煌臨》できない（Q19523：創界神ネクサスのコアを使った《神煌臨》は可／Q19524：「置かずに」は不可、「置いたものとして」は可）
     | { type: "noSoulCoreToTrash" } // WSB-5（BS49-034-2）：このターンの間、このプレイヤーは[ソウルコア]を自身のトラッシュに置けない（コスト支払い・効果移動・《煌臨》すべて。判定は shared/rules/constraints.ts の soulCoreToTrashBlocked 1か所）
+    | { type: "trashCardsImmuneForPid"; exceptOwnCardName: string } // このゲームの間、このプレイヤーのトラッシュにあるカードすべては、自分の exceptOwnCardName 以外の一切の効果を受けない（自分の効果も受けない。判定は shared/rules/level.ts の isTrashCardProtected 1か所）
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----

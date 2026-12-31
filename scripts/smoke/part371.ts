@@ -52,6 +52,7 @@ const EXPECTED: Record<string, PlayerId | "both"> = {
     deckMillBonus: "p1",
     deckMillToExclude: "p1",
     noSoulCoreToTrash: "p2",
+    trashCardsImmuneForPid: "p1",
 }
 
 function collect(): { cardId: string; entryId: string; action: Extract<EffectAction, { type: "timedEffect" }> }[] {

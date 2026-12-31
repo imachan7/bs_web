@@ -14,6 +14,7 @@ const GATE_TYPES = new Set([
     "skipDrawStep",
     "magicNegate",
     "castKourinOriginMagic", // kourinOriginMagic.ts が破棄する煌臨元マジックの選択（「発揮しない」含む）を対話では必ず出す（BS43-057-3）
+    "reduceCoresToTotal", // reduceCoresToTotal.ts が代価の事前判定＋対象変更確認→代価支払いを通す（CB10-XX01・Q13967）
 ])
 // EffectDef の kind
 const GATE_KINDS = new Set([

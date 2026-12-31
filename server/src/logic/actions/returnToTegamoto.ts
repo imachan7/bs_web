@@ -44,7 +44,7 @@ export function returnSelfToTegamoto(ctx: ActionCtx): void {
         return
     }
     const idx = player.trashCards.lastIndexOf(self.cardId)
-    if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner }) !== null) {
+    if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self.cardId }) !== null) {
         player.tegamoto.push(self.cardId)
         log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
         recordMoved(state, [self.cardId])
