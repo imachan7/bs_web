@@ -87,7 +87,7 @@ function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: C
         const options = pc.options ?? []
         const shown = pc.optionCards ?? []
         if (shown.every((c) => c === null)) return null
-        const cards = shown.flatMap((c, i) => (c === null ? [] : [{ key: options[i]!, cardId: c.cardId, zone: c.zone, enabled: true, ...(c.note !== undefined ? { note: c.note } : {}), ...(c.effectNote !== undefined ? { effectNote: c.effectNote } : {}) }]))
+        const cards = shown.flatMap((c, i) => (c === null ? [] : [{ key: options[i]!, cardId: c.cardId, zone: c.zone, enabled: true, ...(c.note !== undefined ? { note: c.note } : {}), ...(c.effectNote !== undefined ? { effectNote: c.effectNote } : {}), ...(c.rebirth !== undefined ? { rebirth: c.rebirth } : {}) }]))
         return { cards, mode: { kind: "one" }, others: options.filter((_, i) => shown[i] === null) }
     }
     // 相手の手元から選ぶ待ちは、候補にカードの番号が入っている（actions/drawDiscard.ts）

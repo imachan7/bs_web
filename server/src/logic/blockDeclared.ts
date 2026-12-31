@@ -23,6 +23,7 @@ import { activeConstraintsWithSource, blockersMustBeRestedActive } from "../../.
 import { matchesTarget, resolveSelfRelative } from "../../../shared/rules/targetFilter"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { handSwapOnEventItems } from "./keywords/kansou"
+import { collectBlockRebirths } from "./rebirth"
 
 // 収集モードで fireTrigger／fireFieldEventTriggers が積む1件。run は非対話時にその場で解決する用、
 // frame は解決順を聞いたあと／中断したときに残りを再開スタックへ積む用
@@ -165,6 +166,8 @@ export function collectBlockTriggers(
             if (added || blockerId === blockerIds[0]) checks?.push(...tmpChecks)
         }
     }
+    const allBlockers = [blocker, coBlocker].filter((b): b is CardInstance => b !== undefined)
+    collectBlockRebirths(state, pid, attackerPid, attacker, allBlockers, exhausted, items, `block:${instanceId}`)
     return items
 }
 

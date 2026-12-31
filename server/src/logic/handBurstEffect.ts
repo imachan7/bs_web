@@ -11,6 +11,7 @@ import { burstConditionMet, burstEffectBlocked, continueBurstActivation } from "
 import { fieldInstanceIdsOf } from "./GameState"
 import { payCost, resolveAction } from "./EffectModules"
 import { validatePaySources } from "./RuleValidator"
+import { notifyTrashGained } from "./rebirth"
 import { randomId } from "../../../shared/randomId"
 
 type BurstEntry = Extract<EffectDef, { kind: "burst" }>
@@ -20,6 +21,7 @@ type BurstEntry = Extract<EffectDef, { kind: "burst" }>
 export function resolveMagicBurstEffect(state: GameState, pid: PlayerId, cardId: string): void {
     if (!getCard(cardId).effects.some((e) => e.kind === "burst")) return
     state.players[pid].trashCards.push(cardId)
+    notifyTrashGained(state, pid, [cardId])
     fireMagicBurstEffect(state, pid, cardId)
 }
 

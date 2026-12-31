@@ -58,6 +58,7 @@ function wordIn(source: string, word: string): boolean {
 // 既知の漏れ（理由と issue を必ず書く。直ったらここから消す。消し忘れると検査が落ちる）
 const KNOWN_CLIENT_ACTION_GAPS: Record<string, string> = {
     handSwapWithField: "入れ替え（BS35-XX02）のクライアント入口が無い（#1718）",
+    rebirthFlash: "フラッシュタイミングの《転醒》（BS52-034）のクライアント入口は転醒編の画面の段で追加する",
 }
 const KNOWN_CLIENT_FIELD_GAPS: Record<string, string> = {
     handCostIndices: "追加コストで払う手札は汎用選択UIで答え、サーバーがこの欄に載せて召喚をやり直す。クライアントが最初から送る経路は不要",

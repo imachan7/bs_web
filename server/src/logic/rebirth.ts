@@ -1,0 +1,1041 @@
+// 《転醒》の発動（転醒編4段目。docs/design/TENSEI.md §3・§4・§7）。
+// 既存の出来事の誘発列に、同じ持ち主の《転醒》を1項目へ束ねて並べる（Q1279：転醒は同時に使えない）。
+// コア移動は既存のコア操作（moveSoulCore／placeCores／takeCoresFromSpirit／moveSoulCoreWithTrigger）を通し、
+// 支払いは既存の pay を通す。裏返し本体は flip.ts の flipCard に任せる。
+import type { CardData, CardInstance, EffectAction, GameState, OptionCard, PlayerId, RebirthCores, RebirthDef, RebirthOptionInfo, RebirthPay, RebirthWhen } from "../type"
+import type { CollectedTrigger } from "./blockDeclared"
+import type { ActionCtx, ActionHandler, ActionRegistry } from "./actions/types"
+import {
+    battlers,
+    cardNameIs,
+    instColors,
+    instEffectsSuppressed,
+    instKind,
+    matchesTarget,
+    minLevelCores,
+    ownSymbolColorCount,
+} from "../../../shared/rules"
+import { matchesPick } from "./actions/revealAction"
+import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
+import { effectStoppedFor } from "../../../shared/rules/effectStop"
+import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
+import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+import { isTrashWaiting } from "../../../shared/rules/waiting"
+import { randomId } from "../../../shared/randomId"
+import { countOf } from "./count"
+import { flipCard } from "./flip"
+import { currentLevel, findBattler, findNexus, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder } from "./GameState"
+import { placeCoresOnSpirit, requestChoice, resolveAction } from "./EffectModules"
+import { resolveCollected } from "./fieldEventTriggers"
+import { COST_PAYMENT, derivedHoldId, heldEffectId, holdDerived } from "./derivedSettle"
+import { unpayablePayReason } from "./actions/pay"
+import { canPayLife, lifeCostQuery } from "./lifeGate"
+import { moveSoulCore, moveSoulCoreAllowed, normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
+import { moveSoulCoreWithTrigger } from "./soulCorePlaced"
+import { checkNexusDeplete, destroySpirit, takeCoresFromSpirit } from "./removal"
+import { checkExhaustOnCoreChange, recordCorePlaced } from "./state/exhaust"
+import { passFlashPriority } from "./GameEngine"
+
+export type RebirthLeaveKind = "destroy" | "vanish" | "return"
+export type RebirthEntry = { instanceId: string; rebirthIndex: number; leaveKind?: RebirthLeaveKind }
+
+const DECLINE_REBIRTH = "転醒しない"
+const DECLINE_OWN_CORE = "コアを置かない"
+
+function findFieldInstance(state: GameState, pid: PlayerId, instanceId: string): CardInstance | undefined {
+    const player = state.players[pid]
+    return [...battlers(player), ...nexusInstances(player)].find((inst) => inst.instanceId === instanceId)
+}
+
+function allFieldInstances(state: GameState, pid: PlayerId): CardInstance[] {
+    const player = state.players[pid]
+    return [...battlers(player), ...nexusInstances(player)]
+}
+
+// RebirthPay を既存の pay アクションの cost へ直す。支払いが要らないときは null
+function rebirthPayCost(state: GameState, pid: PlayerId, pay: RebirthPay | null): EffectAction | null {
+    if (pay === null) return null
+    switch (pay.type) {
+        case "cost":
+            return { type: "removeCores", side: "own", from: ["field", "reserve"], target: "spread", to: "trash", count: pay.cost }
+        case "excludeOwnTrash":
+            return { type: "moveCards", from: "trash", dest: "excluded", count: pay.count, pick: pay.pick }
+        case "opponentLifeIfSymbolColors":
+            // 5色以上なら、かわりに相手のライフのコア1個をトラッシュに置く（SD57-TX01）
+            if (ownSymbolColorCount(state.players[pid]) < pay.minColors) return null
+            return { type: "lifeCrush", count: 1, dest: "trash" }
+        default: {
+            const _never: never = pay
+            throw new Error(`想定外の RebirthPay: ${JSON.stringify(_never)}`)
+        }
+    }
+}
+
+function canPayRebirth(state: GameState, pid: PlayerId, inst: CardInstance, pay: RebirthPay | null): boolean {
+    const cost = rebirthPayCost(state, pid, pay)
+    if (cost === null) return true
+    const payAction: Extract<EffectAction, { type: "pay" }> = {
+        type: "pay",
+        cost,
+        then: { type: "noop" },
+        costOnly: true,
+    }
+    return unpayablePayReason(state, pid, payAction, getCard(inst.cardId), inst) === null
+}
+
+function isRebirthBasicEligible(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    rebirth: RebirthDef,
+    leaveKind?: RebirthLeaveKind,
+): boolean {
+    const card = getCard(inst.cardId)
+    if (card.face !== "front") return false
+    if (countOf(state, pid) > rebirth.countMax) return false
+    // 消滅待機中はすでにコアが0なので、消滅直前のLv（levelAtVanish）で判定する（removal.ts と同じ）
+    const level =
+        leaveKind === "vanish" && inst.waiting?.kind === "vanish" && inst.waiting.levelAtVanish !== undefined
+            ? inst.waiting.levelAtVanish
+            : currentLevel(inst).level
+    if (!rebirth.levels.includes(level)) return false
+    // 効果を発揮できない状態では《転醒》も使えない（Q1306）
+    if (instEffectsSuppressed(inst) || effectStoppedFor(state, pid, card, inst)) return false
+    if (leaveKind !== undefined) {
+        if (inst.waiting?.kind !== leaveKind) return false
+        if (inst.waiting.kind === "return" && inst.waiting.suppressLeaveEffects === true) return false
+    } else {
+        if (isTrashWaiting(inst) || inst.waiting?.kind === "return") return false
+    }
+    return canPayRebirth(state, pid, inst, rebirth.pay)
+}
+
+// 自分のソウルコアを inst へ動かせるか（予測用・moveSoulCoreHandler と同じ判定）
+function canMoveSoulCoreToSelf(state: GameState, pid: PlayerId, inst: CardInstance): boolean {
+    const player = state.players[pid]
+    const soul = player.soulCore
+    if (soul === null || soulCoreOnInstance(player, inst.instanceId)) return false
+    if (!moveSoulCoreAllowed(soul, ["field", "reserve", "trash", "life"], "instance", inst.instanceId)) return false
+    if (soul.zone === "life") {
+        return player.life >= 1 && canPayLife(state, lifeCostQuery(pid, 1, inst))
+    }
+    if (soul.zone === "instance") {
+        const fromInst = findBattler(player, soul.instanceId) ?? findNexus(player, soul.instanceId)
+        if (!fromInst) return false
+        if (findBattler(player, fromInst.instanceId)) {
+            return (
+                coreRemovalAllowed(state, {
+                    ownerPid: pid,
+                    target: fromInst,
+                    amount: 1,
+                    cause: "effect",
+                    actorPid: pid,
+                    sourceType: getCard(inst.cardId).type,
+                    soulMode: "soulOnly",
+                }) >= 1
+            )
+        }
+    }
+    return true
+}
+
+interface OwnCoreSource {
+    key: string
+    label: string
+    cardId?: string
+    zone: "reserve" | "field"
+    instanceId?: string
+    isSoulCore: boolean
+    spare: number
+}
+
+function ownCoreSources(state: GameState, pid: PlayerId, self: CardInstance): OwnCoreSource[] {
+    const player = state.players[pid]
+    const frontType = getCard(self.cardId).type
+    const out: OwnCoreSource[] = []
+    if (normalReserveOf(player) > 0) {
+        out.push({ key: "reserve:normal", label: `リザーブ（通常コア${normalReserveOf(player)}個）`, zone: "reserve", isSoulCore: false, spare: Infinity })
+    }
+    if (soulCoreInReserve(player)) {
+        out.push({ key: "reserve:soul", label: "リザーブ（ソウルコア）", zone: "reserve", isSoulCore: true, spare: Infinity })
+    }
+    const fieldSources = [
+        ...nexusInstances(player).filter((inst) => nexusKindRules(inst.cardId).coresMovable),
+        ...battlers(player),
+    ].filter((inst) => inst.instanceId !== self.instanceId && !isTrashWaiting(inst))
+    const nameCounts = new Map<string, number>()
+    for (const src of fieldSources) {
+        const name = getCard(src.cardId).name
+        nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1)
+    }
+    const nameSeen = new Map<string, number>()
+    for (const src of fieldSources) {
+        const card = getCard(src.cardId)
+        const idx = (nameSeen.get(card.name) ?? 0) + 1
+        nameSeen.set(card.name, idx)
+        const baseName = (nameCounts.get(card.name) ?? 0) > 1 ? `${card.name}（${idx}）` : card.name
+        const isBattler = battlers(player).includes(src)
+        const spare = isBattler ? Math.max(0, src.cores - minLevelCores(card)) : src.cores
+        const normalCap = isBattler
+            ? coreRemovalAllowed(state, { ownerPid: pid, target: src, amount: 1, cause: "effect", actorPid: pid, sourceType: frontType, soulMode: "normalOnly" })
+            : normalCoresOn(player, src)
+        if (normalCap >= 1) {
+            out.push({
+                key: `field:${src.instanceId}:normal`,
+                label: `${baseName}（通常コア）`,
+                cardId: src.cardId,
+                zone: "field",
+                instanceId: src.instanceId,
+                isSoulCore: false,
+                spare,
+            })
+        }
+        if (soulCoreOnInstance(player, src.instanceId)) {
+            const soulCap = isBattler
+                ? coreRemovalAllowed(state, { ownerPid: pid, target: src, amount: 1, cause: "effect", actorPid: pid, sourceType: frontType, soulMode: "soulOnly" })
+                : src.cores
+            if (soulCap >= 1) {
+                out.push({
+                    key: `field:${src.instanceId}:soul`,
+                    label: `${baseName}（ソウルコア）`,
+                    cardId: src.cardId,
+                    zone: "field",
+                    instanceId: src.instanceId,
+                    isSoulCore: true,
+                    spare,
+                })
+            }
+        }
+    }
+    return out
+}
+
+function coresDescription(cores: RebirthCores): string {
+    switch (cores.type) {
+        case "none":
+            return "コア移動なし"
+        case "soulCore":
+            return "ソウルコアを置く"
+        case "ownCore":
+            return "フィールド/リザーブのコア1個を置ける"
+        case "voidCore":
+            return "ボイドからコア1個を置く"
+        case "allToReserve":
+            return "置かれているコアすべてをリザーブへ"
+        default: {
+            const _never: never = cores
+            throw new Error(`想定外の RebirthCores: ${JSON.stringify(_never)}`)
+        }
+    }
+}
+
+function payDescription(state: GameState, pid: PlayerId, pay: RebirthPay | null): string | null {
+    if (pay === null) return null
+    switch (pay.type) {
+        case "cost":
+            return `${pay.cost}コスト支払う`
+        case "excludeOwnTrash":
+            return `トラッシュのカード${pay.count}枚を除外`
+        case "opponentLifeIfSymbolColors":
+            return ownSymbolColorCount(state.players[pid]) >= pay.minColors
+                ? `相手のライフのコア1個をトラッシュへ（${pay.minColors}色以上）`
+                : null
+        default: {
+            const _never: never = pay
+            throw new Error(`想定外の RebirthPay: ${JSON.stringify(_never)}`)
+        }
+    }
+}
+
+function levelAndBpForBack(backCard: CardData, cores: number): { level: number; bp: number | null; willDeplete: boolean } {
+    if (backCard.type === "nexus") {
+        let level = 1
+        for (const lv of backCard.levels) {
+            if (cores >= lv.cores) level = lv.level
+        }
+        return { level, bp: null, willDeplete: false }
+    }
+    const minCores = Math.min(...backCard.levels.map((lv) => lv.cores))
+    if (cores < minCores) return { level: 0, bp: 0, willDeplete: true }
+    let matched = backCard.levels[0]!
+    for (const lv of backCard.levels) {
+        if (cores >= lv.cores) matched = lv
+    }
+    return { level: matched.level, bp: matched.bp, willDeplete: false }
+}
+
+function buildRebirthOptionInfo(state: GameState, pid: PlayerId, inst: CardInstance, rebirth: RebirthDef): RebirthOptionInfo {
+    const frontCard = getCard(inst.cardId)
+    if (frontCard.face !== "front") throw new Error(`裏返せないカードが転醒候補に入った: ${inst.cardId}`)
+    const backCard = getCard(frontCard.backFace)
+    let afterCores = inst.cores
+    switch (rebirth.cores.type) {
+        case "none":
+            break
+        case "soulCore":
+            if (canMoveSoulCoreToSelf(state, pid, inst)) afterCores += 1
+            break
+        case "ownCore":
+            if (ownCoreSources(state, pid, inst).length > 0) afterCores += 1
+            break
+        case "voidCore":
+            if (!coreGainBlocked(state, "void", "field", instColors(inst), pid)) afterCores += 1
+            break
+        case "allToReserve":
+            afterCores = 0
+            break
+        default: {
+            const _never: never = rebirth.cores
+            throw new Error(`想定外の RebirthCores: ${JSON.stringify(_never)}`)
+        }
+    }
+    const { level, bp, willDeplete } = levelAndBpForBack(backCard, afterCores)
+    return {
+        backCardId: frontCard.backFace,
+        afterLevel: level,
+        afterBp: bp,
+        coresText: coresDescription(rebirth.cores),
+        payText: payDescription(state, pid, rebirth.pay),
+        willDeplete,
+        instanceId: inst.instanceId,
+    }
+}
+
+// 同じ出来事・同じ持ち主の《転醒》を1項目へ束ねて列に入れる（Q1279）。
+// すでに同じ eventKey の束が列にあれば候補を合流させる
+function appendRebirthBundle(
+    state: GameState,
+    ownerPid: PlayerId,
+    reason: string,
+    matched: RebirthEntry[],
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    if (matched.length === 0) return
+    const key = `rebirth:${ownerPid}:${eventKey}`
+    const existing = items.find((i) => i.key === key)
+    if (existing && existing.frame.kind === "action" && existing.frame.action.type === "rebirthBundleInternal") {
+        const list = existing.frame.action.entries
+        for (const e of matched) {
+            if (!list.some((x) => x.instanceId === e.instanceId && x.rebirthIndex === e.rebirthIndex)) list.push(e)
+        }
+        return
+    }
+    const action: Extract<EffectAction, { type: "rebirthBundleInternal" }> = {
+        type: "rebirthBundleInternal",
+        reason,
+        entries: matched.map((e) => ({ ...e })),
+    }
+    items.push({
+        key,
+        firedKey: key,
+        label: `${state.players[ownerPid].name}の《転醒》（${reason}）`,
+        frame: { kind: "action", selfInstanceId: matched[0]!.instanceId, actorPid: ownerPid, action },
+        run: () => {
+            const first = findFieldInstance(state, ownerPid, matched[0]!.instanceId) ?? null
+            resolveAction(state, ownerPid, first, action)
+        },
+    })
+}
+
+// pid の場の表カードから、述語 pred を満たす《転醒》定義をすべて集める
+function matchFieldRebirths(
+    state: GameState,
+    pid: PlayerId,
+    pred: (inst: CardInstance, when: RebirthWhen, rebirth: RebirthDef) => boolean,
+    opts?: { excludeIds?: Set<string>; leaveKind?: RebirthLeaveKind; onlyInstances?: CardInstance[] },
+): RebirthEntry[] {
+    const out: RebirthEntry[] = []
+    const pool = opts?.onlyInstances ?? allFieldInstances(state, pid)
+    for (const inst of pool) {
+        if (opts?.excludeIds?.has(inst.instanceId)) continue
+        const card = getCard(inst.cardId)
+        if (card.face !== "front") continue
+        card.rebirth.forEach((rebirth, rebirthIndex) => {
+            if (!isRebirthBasicEligible(state, pid, inst, rebirth, opts?.leaveKind)) return
+            if (rebirth.when.some((w) => pred(inst, w, rebirth))) {
+                out.push({ instanceId: inst.instanceId, rebirthIndex, ...(opts?.leaveKind !== undefined ? { leaveKind: opts.leaveKind } : {}) })
+            }
+        })
+    }
+    return out
+}
+
+// 今ある誘発（fire）と《転醒》（rebirths）を、同じ出来事として解決する。
+// 《転醒》の候補が無ければ、今ある誘発を集めずにそのまま通す。集める形にすると、効果の途中で Lv が上がった誘発を拾う・
+// 効果の中でもその場で解決する（onBattleEnd）といった、集めない形だけの決まりが外れるため（2027-01-01 #2636 の CI）
+export function resolveWithRebirths(
+    state: GameState,
+    event: string,
+    rebirths: CollectedTrigger[],
+    fire: (collect?: CollectedTrigger[]) => void,
+): void {
+    if (rebirths.length === 0) {
+        fire()
+        return
+    }
+    const holdId = derivedHoldId(state, event)
+    if (holdId !== undefined) {
+        fire()
+        holdDerived(state, holdId, rebirths)
+        return
+    }
+    const items: CollectedTrigger[] = []
+    fire(items)
+    items.push(...rebirths)
+    if (state.winner) return
+    resolveInOrder(state, items, {
+        skip: (i) => i.skip?.() === true,
+        resolve: (i) => i.run(),
+        frame: (i) => i.frame,
+        askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+    })
+}
+
+// === 各きっかけからの収集入口（RebirthWhen の15種類） ===
+
+// 1・2・3・9（アタック宣言）：selfAttacks / ownAttacks（spirit・grandwalker）/ アタック疲労（exhausted。Q8202）
+export function collectAttackRebirths(
+    state: GameState,
+    attackerPid: PlayerId,
+    attackers: CardInstance[],
+    exhaustedAttackers: CardInstance[],
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    const attackerIds = new Set(attackers.map((a) => a.instanceId))
+    const ownMatched = matchFieldRebirths(state, attackerPid, (self, when) => {
+        if (when.on === "selfAttacks") {
+            if (!attackerIds.has(self.instanceId)) return false
+            return !when.requireOwnBurstSet || state.players[attackerPid].burst !== null
+        }
+        if (when.on === "ownAttacks") {
+            return attackers.some((atk) => {
+                if (when.kind === "spirit") {
+                    return instKind(atk) === "spirit" && matchesTarget(state, attackerPid, atk, when.filter, self.instanceId)
+                }
+                const atkCard = getCard(atk.cardId)
+                return atkCard.type === "nexus" && atkCard.nexusKind === "grandwalker" && cardNameIs(atk, when.name)
+            })
+        }
+        if (when.on === "exhausted" && when.side === "own") {
+            return exhaustedAttackers.some((ex) => matchesTarget(state, attackerPid, ex, when.filter, self.instanceId))
+        }
+        return false
+    })
+    appendRebirthBundle(state, attackerPid, "アタックしたとき", ownMatched, items, eventKey)
+    if (exhaustedAttackers.length > 0) {
+        const oppPid = opponentOf(attackerPid)
+        const oppMatched = matchFieldRebirths(state, oppPid, (self, when) => {
+            if (when.on !== "exhausted" || when.side !== "opponent") return false
+            return exhaustedAttackers.some((ex) => matchesTarget(state, oppPid, ex, when.filter, self.instanceId))
+        })
+        appendRebirthBundle(state, oppPid, "相手のスピリットが疲労したとき", oppMatched, items, eventKey)
+    }
+}
+
+// 14・9（ブロック宣言）：selfBlockedBy / ブロック疲労（exhausted。Q8343）
+export function collectBlockRebirths(
+    state: GameState,
+    blockerPid: PlayerId,
+    attackerPid: PlayerId,
+    attacker: CardInstance | undefined,
+    blockers: CardInstance[],
+    exhaustedBlockers: CardInstance[],
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    const attackerMatched = matchFieldRebirths(state, attackerPid, (self, when) => {
+        if (when.on === "selfBlockedBy" && attacker !== undefined && self.instanceId === attacker.instanceId) {
+            return blockers.some((b) => instKind(b) === "spirit" && b.cores >= when.minCores)
+        }
+        if (when.on === "exhausted" && when.side === "opponent" && blockerPid !== attackerPid) {
+            return exhaustedBlockers.some((ex) => matchesTarget(state, attackerPid, ex, when.filter, self.instanceId))
+        }
+        return false
+    })
+    appendRebirthBundle(state, attackerPid, "ブロックされたとき", attackerMatched, items, eventKey)
+    if (exhaustedBlockers.length > 0) {
+        const defenderMatched = matchFieldRebirths(state, blockerPid, (self, when) => {
+            if (when.on !== "exhausted" || when.side !== "own") return false
+            return exhaustedBlockers.some((ex) => matchesTarget(state, blockerPid, ex, when.filter, self.instanceId))
+        })
+        appendRebirthBundle(state, blockerPid, "疲労したとき", defenderMatched, items, eventKey)
+    }
+}
+
+// 4（ライフ減少）：lifeReduced（own / opponent / both）
+export function collectLifeReducedRebirths(
+    state: GameState,
+    loserPid: PlayerId,
+    sidePid: PlayerId,
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    const isOwn = sidePid === loserPid
+    const matched = matchFieldRebirths(state, sidePid, (_self, when) => {
+        if (when.on !== "lifeReduced") return false
+        return when.side === "both" || (isOwn ? when.side === "own" : when.side === "opponent")
+    })
+    appendRebirthBundle(state, sidePid, isOwn ? "自分のライフが減ったとき" : "相手のライフが減ったとき", matched, items, eventKey)
+}
+
+// 5（自分のライフ増加）：ownLifeIncreased（指定系統を持つ効果で増加）
+export function collectOwnLifeIncreasedRebirths(
+    state: GameState,
+    gainerPid: PlayerId,
+    sourceFamilies: readonly string[],
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    if (sourceFamilies.length === 0) return
+    const matched = matchFieldRebirths(state, gainerPid, (_self, when) => {
+        if (when.on !== "ownLifeIncreased") return false
+        return sourceFamilies.includes(when.family)
+    })
+    appendRebirthBundle(state, gainerPid, "自分のライフが増えたとき", matched, items, eventKey)
+}
+
+// 6・7・8（スピリット/アルティメットの破壊・消滅）：selfLeavesField / opponentSpiritGone / ownDestroysOpponent
+export function collectSpiritLeaveRebirths(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    opts: {
+        byOpponentEffect: boolean
+        byBattle: boolean
+        bySpiritEffect: boolean
+        bpCompare: boolean
+        suppressOwnEffects: boolean
+        killerPid?: PlayerId
+        killerInstanceId?: string
+    },
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    const vanishWaiting = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
+    const isVanish = vanishWaiting !== undefined
+    const byOppEffect = isVanish
+        ? vanishWaiting.byOpponent === true || (vanishWaiting.coreRemoval !== undefined && vanishWaiting.coreRemoval.actorPid !== ownerPid)
+        : opts.byOpponentEffect && !opts.byBattle && !opts.bpCompare
+    const byOpp = isVanish ? byOppEffect : opts.byOpponentEffect || opts.byBattle || opts.bpCompare
+    const killerInst = opts.killerPid !== undefined && opts.killerInstanceId !== undefined ? findBattler(state.players[opts.killerPid], opts.killerInstanceId) : undefined
+    const lateVanishOpp: CollectedTrigger[] | undefined =
+        vanishWaiting !== undefined && vanishWaiting.ownerAction === true && vanishWaiting.effectId === undefined ? [] : undefined
+    const leaveKind: RebirthLeaveKind = isVanish ? "vanish" : "destroy"
+    if (!opts.suppressOwnEffects && (byOpp || byOppEffect)) {
+        const selfMatched = matchFieldRebirths(
+            state,
+            ownerPid,
+            (_self, when) => {
+                if (when.on !== "selfLeavesField") return false
+                return when.by === "opponent" ? byOpp : byOppEffect
+            },
+            { leaveKind, onlyInstances: [inst] },
+        )
+        appendRebirthBundle(state, ownerPid, isVanish ? "消滅でフィールドを離れるとき" : "破壊でフィールドを離れるとき", selfMatched, items, eventKey)
+    }
+    if (instKind(inst) === "spirit") {
+        const oppPid = opponentOf(ownerPid)
+        const targetList = lateVanishOpp ?? items
+        const oppMatched = matchFieldRebirths(state, oppPid, (self, when) => {
+            if (when.on === "opponentSpiritGone") return true
+            if (
+                when.on === "ownDestroysOpponent" &&
+                !isVanish &&
+                opts.killerPid === oppPid &&
+                killerInst !== undefined &&
+                instKind(killerInst) === "spirit" &&
+                (opts.byBattle || opts.bySpiritEffect)
+            ) {
+                return matchesTarget(state, oppPid, killerInst, when.filter, self.instanceId)
+            }
+            return false
+        })
+        appendRebirthBundle(state, oppPid, isVanish ? "相手のスピリットが消滅したとき" : "相手のスピリットが破壊されたとき", oppMatched, targetList, eventKey)
+    }
+    if (lateVanishOpp !== undefined && lateVanishOpp.length > 0) holdDerived(state, COST_PAYMENT, lateVanishOpp)
+}
+
+// 6（ネクサスの破壊・消滅）：selfLeavesField
+export function collectNexusLeaveRebirths(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    leaveKind: "destroy" | "vanish",
+    byOpponentEffect: boolean,
+    suppressOwnEffects: boolean,
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    if (!byOpponentEffect || suppressOwnEffects) return
+    const matched = matchFieldRebirths(
+        state,
+        ownerPid,
+        (_self, when) => when.on === "selfLeavesField",
+        { leaveKind, onlyInstances: [inst] },
+    )
+    appendRebirthBundle(state, ownerPid, leaveKind === "vanish" ? "消滅でフィールドを離れるとき" : "破壊でフィールドを離れるとき", matched, items, eventKey)
+}
+
+// 6（手札・手元・デッキへの戻し／除外）：selfLeavesField（Q23094）
+export function collectBounceLeaveRebirths(
+    state: GameState,
+    fresh: { pid: PlayerId; inst: CardInstance }[],
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const targets = fresh
+            .filter((f) => f.pid === pid && f.inst.waiting?.kind === "return" && f.inst.waiting.byOpponent === true && f.inst.waiting.to !== "burst" && f.inst.waiting.suppressLeaveEffects !== true)
+            .map((f) => f.inst)
+        if (targets.length === 0) continue
+        const matched = matchFieldRebirths(
+            state,
+            pid,
+            (_self, when) => when.on === "selfLeavesField",
+            { leaveKind: "return", onlyInstances: targets },
+        )
+        appendRebirthBundle(state, pid, "フィールドを離れるとき", matched, items, eventKey)
+    }
+}
+
+// 9（効果・コストでの疲労）：exhausted
+export function collectExhaustedRebirths(
+    state: GameState,
+    exhaustedOwnerPid: PlayerId,
+    inst: CardInstance,
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    const ownMatched = matchFieldRebirths(state, exhaustedOwnerPid, (self, when) => {
+        if (when.on !== "exhausted" || when.side !== "own") return false
+        return matchesTarget(state, exhaustedOwnerPid, inst, when.filter, self.instanceId)
+    })
+    appendRebirthBundle(state, exhaustedOwnerPid, "疲労したとき", ownMatched, items, eventKey)
+    const oppPid = opponentOf(exhaustedOwnerPid)
+    const oppMatched = matchFieldRebirths(state, oppPid, (self, when) => {
+        if (when.on !== "exhausted" || when.side !== "opponent") return false
+        return matchesTarget(state, oppPid, inst, when.filter, self.instanceId)
+    })
+    appendRebirthBundle(state, oppPid, "相手のスピリットが疲労したとき", oppMatched, items, eventKey)
+}
+
+// 10（回復。リフレッシュステップは除く Q23098）：ownRefreshed
+export function collectOwnRefreshedRebirths(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    const matched = matchFieldRebirths(state, ownerPid, (self, when) => {
+        if (when.on !== "ownRefreshed") return false
+        return matchesTarget(state, ownerPid, inst, when.filter, self.instanceId)
+    })
+    appendRebirthBundle(state, ownerPid, "自分のスピリットが回復したとき", matched, items, eventKey)
+}
+
+// 11（バースト発動後）：ownBurstActivated
+export function collectOwnBurstActivatedRebirths(
+    state: GameState,
+    pid: PlayerId,
+    items: CollectedTrigger[],
+    eventKey: string,
+    excludeIds?: Set<string>,
+): void {
+    const matched = matchFieldRebirths(
+        state,
+        pid,
+        (_self, when) => when.on === "ownBurstActivated",
+        excludeIds !== undefined ? { excludeIds } : undefined,
+    )
+    appendRebirthBundle(state, pid, "自分のバースト発動後", matched, items, eventKey)
+}
+
+// 12（トラッシュにカードが増えた）：trashGained
+export function notifyTrashGained(state: GameState, pid: PlayerId, cardIds: readonly string[]): void {
+    if (cardIds.length === 0 || state.winner) return
+    const matched = matchFieldRebirths(state, pid, (self, when) => {
+        if (when.on !== "trashGained") return false
+        return cardIds.some((cardId) => matchesPick(cardId, when.pick, undefined, self.cardId, state, pid, self, "trash"))
+    })
+    if (matched.length === 0) return
+    const items: CollectedTrigger[] = []
+    appendRebirthBundle(state, pid, "トラッシュにカードが増えたとき", matched, items, `trash:${randomId()}`)
+    const held = heldEffectId(state)
+    if (held !== undefined) {
+        holdDerived(state, held, items)
+    } else if (state.pendingChoice) {
+        pushResumeFrames(state, items.map((i) => i.frame))
+    } else {
+        resolveCollected(state, items)
+    }
+}
+
+// 13（自分のアタックステップで相手のデッキからカードが破棄/除外された）：opponentDeckDiscarded
+export function collectOpponentDeckDiscardedRebirths(
+    state: GameState,
+    deckOwnerPid: PlayerId,
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    const actorPid = opponentOf(deckOwnerPid)
+    if (state.phase !== "attack" || state.turnPlayer !== actorPid) return
+    const matched = matchFieldRebirths(state, actorPid, (_self, when) => when.on === "opponentDeckDiscarded")
+    appendRebirthBundle(state, actorPid, "相手のデッキが破棄/除外されたとき", matched, items, eventKey)
+}
+
+// 14（このスピリットのバトル終了時）：selfBattleEnd
+export function collectSelfBattleEndRebirths(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    const matched = matchFieldRebirths(
+        state,
+        pid,
+        (_self, when) => when.on === "selfBattleEnd",
+        { onlyInstances: [inst] },
+    )
+    appendRebirthBundle(state, pid, "バトル終了時", matched, items, eventKey)
+}
+
+// 15（フラッシュタイミングの起動《転醒》。フラッシュ効果ではないのでフラッシュ効果使用禁止では止まらない）
+export function validateRebirthFlash(state: GameState, pid: PlayerId, instanceId: string): string | null {
+    if (state.winner) return "ゲームは終了しています"
+    if (state.pendingChoice) return "他の効果の解決中です"
+    if (state.phase !== "attack" || !state.isFlashTiming || !state.battle) return "アタックステップのフラッシュタイミングではありません"
+    if (state.priorityPlayer !== pid) return "優先権がありません"
+    const inst = findFieldInstance(state, pid, instanceId)
+    if (!inst) return "対象のカードがフィールドにありません"
+    const card = getCard(inst.cardId)
+    if (card.face !== "front") return "表の転醒カードではありません"
+    const idx = card.rebirth.findIndex((r) => r.when.some((w) => w.on === "flashTiming"))
+    if (idx === -1) return "フラッシュタイミングで使える《転醒》がありません"
+    if (!isRebirthBasicEligible(state, pid, inst, card.rebirth[idx]!)) return "《転醒》の条件を満たしていません"
+    return null
+}
+
+export function flashRebirthCandidates(state: GameState, pid: PlayerId): CardInstance[] {
+    if (state.winner || state.pendingChoice || state.phase !== "attack" || !state.isFlashTiming || !state.battle || state.priorityPlayer !== pid) {
+        return []
+    }
+    return allFieldInstances(state, pid).filter((inst) => validateRebirthFlash(state, pid, inst.instanceId) === null)
+}
+
+export function doRebirthFlash(state: GameState, pid: PlayerId, instanceId: string): string | null {
+    const err = validateRebirthFlash(state, pid, instanceId)
+    if (err) return err
+    const inst = findFieldInstance(state, pid, instanceId)!
+    const card = getCard(inst.cardId)
+    if (card.face !== "front") return "表の転醒カードではありません"
+    const rebirthIndex = card.rebirth.findIndex((r) => r.when.some((w) => w.on === "flashTiming"))
+    const entry: RebirthEntry = { instanceId: inst.instanceId, rebirthIndex }
+    resolveAction(state, pid, inst, {
+        type: "rebirthBundleInternal",
+        reason: "フラッシュタイミング",
+        entries: [entry],
+        chosen: entry,
+        stage: "pay",
+    })
+    passFlashPriority(state, pid)
+    return null
+}
+
+// === コア移動の実行（§4：既存のコア処理を呼ぶ） ===
+
+function placeOneCoreOnInstance(state: GameState, pid: PlayerId, inst: CardInstance): void {
+    if (findBattler(state.players[pid], inst.instanceId)) {
+        placeCoresOnSpirit(state, inst, 1, pid)
+    } else {
+        inst.cores += 1
+        recordCorePlaced(state, inst, true)
+    }
+}
+
+function executeOwnCoreMove(state: GameState, pid: PlayerId, inst: CardInstance, src: OwnCoreSource): void {
+    const player = state.players[pid]
+    const frontCard = getCard(inst.cardId)
+    if (src.isSoulCore) {
+        const fromInst = src.instanceId !== undefined ? (findBattler(player, src.instanceId) ?? findNexus(player, src.instanceId)) : undefined
+        moveSoulCoreWithTrigger(state, pid, { zone: "instance", instanceId: inst.instanceId }, {
+            by: "effect",
+            effectPid: pid,
+            effectType: frontCard.type,
+            effectInstanceId: inst.instanceId,
+        })
+        recordCorePlaced(state, inst, true)
+        checkExhaustOnCoreChange(state, pid, inst)
+        log(state, `${frontCard.name}：${src.label}を置いた。`)
+        if (fromInst) {
+            checkExhaustOnCoreChange(state, pid, fromInst, { viaEffect: true, isRemoval: true })
+            if (findBattler(player, fromInst.instanceId) && wouldDeplete(state, pid, fromInst)) {
+                destroySpirit(state, pid, fromInst.instanceId, "deplete")
+            } else {
+                checkNexusDeplete(state, pid, fromInst, pid)
+            }
+        }
+        return
+    }
+    if (src.zone === "reserve") {
+        if (normalReserveOf(player) < 1) return
+        player.reserve -= 1
+        placeOneCoreOnInstance(state, pid, inst)
+        log(state, `${frontCard.name}：リザーブからコア1個を置いた。`)
+        return
+    }
+    const fromInst = src.instanceId !== undefined ? (findBattler(player, src.instanceId) ?? findNexus(player, src.instanceId)) : undefined
+    if (!fromInst) return
+    if (findBattler(player, fromInst.instanceId)) {
+        const taken = takeCoresFromSpirit(state, pid, fromInst, 1, {
+            kind: "effect",
+            actorPid: pid,
+            sourceType: frontCard.type,
+            sourceColors: instColors(inst),
+            sourceInstanceId: inst.instanceId,
+            sourceCardId: inst.cardId,
+            extraSourceTypes: undefined,
+            scope: "targeted",
+        })
+        if (taken < 1) return
+        placeOneCoreOnInstance(state, pid, inst)
+        log(state, `${frontCard.name}：${getCard(fromInst.cardId).name}からコア1個を置いた。`)
+    } else if (normalCoresOn(player, fromInst) >= 1) {
+        fromInst.cores -= 1
+        placeOneCoreOnInstance(state, pid, inst)
+        log(state, `${frontCard.name}：${getCard(fromInst.cardId).name}からコア1個を置いた。`)
+        checkNexusDeplete(state, pid, fromInst, pid)
+    }
+}
+
+function executeAllToReserve(state: GameState, pid: PlayerId, inst: CardInstance): void {
+    const player = state.players[pid]
+    if (inst.cores <= 0) return
+    const total = inst.cores
+    // Q8277：「コアは取り除けない」を受けていてもすべてリザーブへ戻す
+    if (soulCoreOnInstance(player, inst.instanceId)) {
+        moveSoulCore(player, { zone: "reserve" })
+    }
+    if (inst.cores > 0) {
+        player.reserve += inst.cores
+        inst.cores = 0
+    }
+    log(state, `${getCard(inst.cardId).name}のコア${total}個をリザーブに置いた。`)
+}
+
+// === 束ねた《転醒》の解決ハンドラ ===
+
+function candidateOptionLabels(state: GameState, pid: PlayerId, valid: { entry: RebirthEntry; inst: CardInstance; rebirth: RebirthDef }[]): string[] {
+    const counts = new Map<string, number>()
+    for (const v of valid) {
+        const name = getCard(v.inst.cardId).name
+        counts.set(name, (counts.get(name) ?? 0) + 1)
+    }
+    const seen = new Map<string, number>()
+    return valid.map((v) => {
+        const name = getCard(v.inst.cardId).name
+        const idx = (seen.get(name) ?? 0) + 1
+        seen.set(name, idx)
+        return (counts.get(name) ?? 0) > 1 ? `${name}（${idx}）を転醒` : `${name}を転醒`
+    })
+}
+
+const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ctx, action) => {
+    const { state, owner: pid } = ctx
+    if (state.winner) return
+    const stage = action.stage ?? "pick"
+
+    if (stage === "pick") {
+        // 解決する時点で条件を満たす候補だけを残す（Q1279：場を離れた・カウント超過・裏返り済み・支払い不可を除外）
+        const valid: { entry: RebirthEntry; inst: CardInstance; rebirth: RebirthDef }[] = []
+        for (const entry of action.entries) {
+            const inst = findFieldInstance(state, pid, entry.instanceId)
+            if (!inst) continue
+            const card = getCard(inst.cardId)
+            if (card.face !== "front") continue
+            const rebirth = card.rebirth[entry.rebirthIndex]
+            if (!rebirth) continue
+            if (!isRebirthBasicEligible(state, pid, inst, rebirth, entry.leaveKind)) continue
+            valid.push({ entry, inst, rebirth })
+        }
+        if (valid.length === 0) return
+
+        const labels = candidateOptionLabels(state, pid, valid)
+        let chosenItem: { entry: RebirthEntry; inst: CardInstance; rebirth: RebirthDef } | undefined
+        if (ctx.chosenOption !== undefined) {
+            if (ctx.chosenOption === DECLINE_REBIRTH) return
+            const idx = labels.indexOf(ctx.chosenOption)
+            if (idx === -1) return
+            chosenItem = valid[idx]
+        } else if (state.interactiveTargets) {
+            const optionCards: (OptionCard | null)[] = valid.map((v) => {
+                const info = buildRebirthOptionInfo(state, pid, v.inst, v.rebirth)
+                const backName = getCard(info.backCardId).name
+                const bpPart = info.afterBp !== null ? ` / BP${info.afterBp}` : ""
+                const note = info.willDeplete ? `Lv0 / 消滅` : `Lv${info.afterLevel}${bpPart}`
+                const payPart = info.payText !== null ? ` / ${info.payText}` : ""
+                const depletePart = info.willDeplete ? "（コア不足で消滅）" : ""
+                return {
+                    cardId: v.inst.cardId,
+                    zone: "field",
+                    note,
+                    effectNote: `裏：${backName} / ${info.coresText}${payPart}${depletePart}`,
+                    rebirth: info,
+                }
+            })
+            requestChoice(
+                state,
+                pid,
+                `${action.reason}：転醒するカードを選んでください（転醒は同時に使えません）`,
+                [],
+                false,
+                action,
+                valid[0]!.inst,
+                "option",
+                [...labels, DECLINE_REBIRTH],
+                pid,
+                undefined,
+                { optionCards: [...optionCards, null], sourceCardId: valid[0]!.inst.cardId },
+            )
+            return
+        } else {
+            chosenItem = valid[0]
+        }
+        if (!chosenItem) return
+        rebirthBundleInternalHandler(
+            { ...ctx, chosenOption: undefined, self: chosenItem.inst },
+            { ...action, chosen: chosenItem.entry, stage: "pay" },
+        )
+        return
+    }
+
+    const chosen = action.chosen
+    if (!chosen) return
+    const inst = findFieldInstance(state, pid, chosen.instanceId)
+    if (!inst) return
+    const frontCard = getCard(inst.cardId)
+    if (frontCard.face !== "front") return
+    const rebirth = frontCard.rebirth[chosen.rebirthIndex]
+    if (!rebirth) return
+
+    if (stage === "pay") {
+        const payCost = rebirthPayCost(state, pid, rebirth.pay)
+        if (payCost !== null) {
+            const nextAction: Extract<EffectAction, { type: "rebirthBundleInternal" }> = { ...action, stage: "cores" }
+            ctx.resolve(
+                { type: "pay", cost: payCost, then: nextAction, costOnly: true },
+                { self: inst, sourceCardId: inst.cardId, sourceType: frontCard.type, sourceColors: instColors(inst) },
+            )
+            return
+        }
+        rebirthBundleInternalHandler({ ...ctx, chosenOption: undefined, self: inst }, { ...action, stage: "cores" })
+        return
+    }
+
+    if (stage === "cores") {
+        // フィールドを離れるとき（selfLeavesField）：裏返すことが決まったので待機を解き、離脱を取り消す（Q1299）
+        if (chosen.leaveKind !== undefined && inst.waiting?.kind === chosen.leaveKind) {
+            delete inst.waiting
+        }
+        const nextFlip: Extract<EffectAction, { type: "rebirthBundleInternal" }> = { ...action, stage: "flip" }
+        const queueFlipIfSuspended = (): boolean => {
+            if (state.winner) return true
+            if (state.pendingChoice) {
+                pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: nextFlip }])
+                return true
+            }
+            return false
+        }
+        switch (rebirth.cores.type) {
+            case "none":
+                break
+            case "soulCore": {
+                if (!soulCoreOnInstance(state.players[pid], inst.instanceId)) {
+                    ctx.resolve(
+                        { type: "moveSoulCore", from: ["field", "reserve", "trash", "life"], to: "instance", target: "self" },
+                        { self: inst, sourceCardId: inst.cardId, sourceType: frontCard.type, sourceColors: instColors(inst) },
+                    )
+                    if (queueFlipIfSuspended()) return
+                }
+                break
+            }
+            case "ownCore": {
+                const sources = ownCoreSources(state, pid, inst)
+                if (sources.length > 0) {
+                    if (ctx.chosenOption !== undefined) {
+                        if (ctx.chosenOption !== DECLINE_OWN_CORE) {
+                            const picked = sources.find((s) => s.label === ctx.chosenOption)
+                            if (picked) executeOwnCoreMove(state, pid, inst, picked)
+                        }
+                    } else if (state.interactiveTargets) {
+                        requestChoice(
+                            state,
+                            pid,
+                            `${frontCard.name}：転醒後カードに置くコア1個の取り元を選んでください`,
+                            [],
+                            false,
+                            action,
+                            inst,
+                            "option",
+                            [...sources.map((s) => s.label), DECLINE_OWN_CORE],
+                            pid,
+                            undefined,
+                            {
+                                optionCards: [
+                                    ...sources.map((s) => (s.cardId !== undefined ? { cardId: s.cardId, zone: "field" as const, note: s.isSoulCore ? "ソウルコア" : "通常コア" } : null)),
+                                    null,
+                                ],
+                                sourceCardId: inst.cardId,
+                            },
+                        )
+                        return
+                    } else {
+                        // 非対話では消滅を起こさない取り元（リザーブ優先→余りのある個体）を選ぶ
+                        const preferred = sources.find((s) => s.spare >= 1) ?? sources[0]!
+                        executeOwnCoreMove(state, pid, inst, preferred)
+                    }
+                    if (queueFlipIfSuspended()) return
+                }
+                break
+            }
+            case "voidCore": {
+                const allowed = takeCoreGainAllowance(state, pid, frontCard.type, "void", "field", 1, instColors(inst))
+                if (allowed >= 1) {
+                    placeOneCoreOnInstance(state, pid, inst)
+                    log(state, `${frontCard.name}：ボイドからコア1個を置いた。`)
+                }
+                break
+            }
+            case "allToReserve": {
+                executeAllToReserve(state, pid, inst)
+                break
+            }
+            default: {
+                const _never: never = rebirth.cores
+                throw new Error(`想定外の RebirthCores: ${JSON.stringify(_never)}`)
+            }
+        }
+        rebirthBundleInternalHandler({ ...ctx, chosenOption: undefined, self: inst }, nextFlip)
+        return
+    }
+
+    if (stage === "flip") {
+        // コア移動の途中で自身が場を離れていたら裏返せない
+        if (!findFieldInstance(state, pid, inst.instanceId)) return
+        if (getCard(inst.cardId).face !== "front") return
+        flipCard(state, pid, inst)
+        return
+    }
+
+    const _never: never = stage
+    throw new Error(`想定外の rebirth stage: ${String(_never)}`)
+}
+
+const handlers: Pick<ActionRegistry, "rebirthBundleInternal"> = {
+    rebirthBundleInternal: rebirthBundleInternalHandler,
+}
+
+export default handlers

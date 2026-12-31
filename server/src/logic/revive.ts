@@ -9,6 +9,7 @@ import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
 import { canPayCoresToLeaving, startCoresToLeavingForDestroy } from "./reviveCoreDistribute"
 import { applyExhaustAnyCost, exhaustAnyCostCandidates } from "./reviveExhaustAny"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
+import { notifyTrashGained } from "./rebirth"
 import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
@@ -829,6 +830,7 @@ export function tryReviveOnDestroy(
             if (player.burst === null) return false
             const discardedBurst = player.burst
             player.trashCards.push(discardedBurst)
+            notifyTrashGained(state, ownerPid, [discardedBurst])
             player.burst = null
             player.burstSet = false
             log(state, `${player.name}は${getCard(inst.cardId).name}のコストとして自分のバーストを破棄した。`)
@@ -1306,6 +1308,7 @@ export function tryReviveOnDestroy(
             const replacedBurst = player.burst
             if (replacedBurst !== null) {
                 player.trashCards.push(replacedBurst)
+                notifyTrashGained(state, ownerPid, [replacedBurst])
             }
             player.burst = zoneCardId(inst)
             player.burstSet = true
@@ -1360,7 +1363,9 @@ export function tryReviveOnDestroy(
             const kourinOrigins = takeKourinOrigins(inst)
             soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
-            player.trashCards.push(zoneCardId(inst), ...kourinOrigins)
+            const trashed = [zoneCardId(inst), ...kourinOrigins]
+            player.trashCards.push(...trashed)
+            notifyTrashGained(state, ownerPid, trashed)
             detachBravesOnLeave(state, ownerPid, inst, false, "trash")
         } else {
             stayOnFieldRevived(state, ownerPid, inst, "keepState" in revived ? inst.isRested === true : revived.rested)

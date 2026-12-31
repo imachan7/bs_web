@@ -8,6 +8,7 @@ import { resolveMagicEffects } from "../magic/resolve"
 import { kourinOriginResolvableMagicCandidates } from "../magic/targetRequirement"
 import { summonFreeFromTrashIndex } from "../summon"
 import { summonDenial } from "../summonGate"
+import { notifyTrashGained } from "../rebirth"
 
 const castKourinOriginMagicHandler: ActionHandler<"castKourinOriginMagic"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenOption } = ctx
@@ -41,6 +42,7 @@ const castKourinOriginMagicHandler: ActionHandler<"castKourinOriginMagic"> = (ct
     const origins = self.kourinOrigins ?? []
     origins.splice(origins.indexOf(cardId), 1)
     player.trashCards.push(cardId)
+    notifyTrashGained(state, owner, [cardId])
     const trashIndex = player.trashCards.length - 1
     log(state, `${player.name}は${sourceName}の煌臨元の${getCard(cardId).name}を破棄し、そのフラッシュ効果をコストを支払わずに発揮した。`)
     state.keishoExcludedCardIds = []

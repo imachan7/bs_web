@@ -4,6 +4,7 @@
 import { FROM_HAND, tegamotoUseFrom, type UseFrom } from "../../../../shared/rules/handCardTax"
 import { flashEffectDenied } from "../../../../shared/rules/flashUse"
 import { chargeEffectFlashUse } from "../flashUseTax"
+import { notifyTrashGained } from "../rebirth"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, hasMagicBanAll, oncePerTurnMagicLimitReached, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { accelNeedsCostDenial, accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
@@ -283,7 +284,10 @@ export function runAccelUse(
     } else if (mode.from === "revealed") {
         if (input.revealedIndex !== undefined) state.revealedCards?.cardIds.splice(input.revealedIndex, 1)
         // Q6757：発揮と同時に手元に置かずに破棄する（1枚に【アクセル】が2つあっても1つだけ発揮）
-        if (mode.after === "trash") player.trashCards.push(cardId)
+        if (mode.after === "trash") {
+            player.trashCards.push(cardId)
+            notifyTrashGained(state, pid, [cardId])
+        }
     } else if (mode.from !== "trash" && mode.from !== "opponentTrash" && mode.from !== "field" && mode.from !== "tegamoto") {
         unknownCondition("runAccelUse.from", mode.from)
         return
@@ -291,7 +295,7 @@ export function runAccelUse(
 
     // after:"asPrinted" のときは解決し終えるまで使用中（手元へ行かなければ finishMagicUseOrDefer でトラッシュへ。Q998・Q1006）。
     // フィールドの個体は場に残したまま解決し、最後に returnFieldAccelToTegamoto で手元へ送る（Q6819）
-    const magicUseId = mode.after === "asPrinted" && mode.from !== "field" ? beginMagicUse(state, pid, cardId) : undefined
+    const magicUseId = mode.after === "asPrinted" && mode.from !== "field" ? beginMagicUse(state, pid, cardId, mode.from === "trash" ? { fromTrash: true } : undefined) : undefined
     if (mode.as === "use") {
         recordAccelUsed(state, pid)
         if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)

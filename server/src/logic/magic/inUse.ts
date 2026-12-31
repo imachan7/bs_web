@@ -5,6 +5,7 @@ import type { ActionHandler } from "../actions/types"
 import { getCard, log, opponentOf, pushResumeFrames } from "../GameState"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
 import { claimCostForMagic, settleMagicCost } from "../derivedSettle"
+import { notifyTrashGained } from "../rebirth"
 import { randomId } from "../../../../shared/randomId"
 
 export type MagicInUseEntry = NonNullable<GameState["magicsInUse"]>[number]
@@ -64,6 +65,7 @@ function finishMagicUse(state: GameState, magicUseId?: string): void {
         log(state, `${getCard(entry.cardId).name}はデッキの下に戻った。`)
     } else {
         player.trashCards.push(entry.cardId)
+        if (entry.fromTrash !== true) notifyTrashGained(state, entry.pid, [entry.cardId])
     }
     if (entry.isChange === true && !state.winner) {
         for (const pid of [state.turnPlayer, opponentOf(state.turnPlayer)]) {
