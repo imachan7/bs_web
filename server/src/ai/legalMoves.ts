@@ -475,7 +475,7 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
                 })
             }
             for (const hostId of braveCombineCandidates(state, pid, cardId, { fromHand: !isTegamoto })) {
-                const hostName = getCard(battlers(player).find((sp) => sp.instanceId === hostId)!.cardId).name
+                const hostName = getCard(allBraveHosts(player).find((h) => h.instanceId === hostId)!.cardId).name
                 for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined))) {
                     moves.push({
                         action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
@@ -645,7 +645,7 @@ function handMoves(state: GameState, pid: PlayerId): AiMove[] {
                 }
                 if (card.type === "brave") {
                     for (const hostId of braveCombineCandidates(state, pid, cardId)) {
-                        const hostName = getCard(battlers(player).find((sp) => sp.instanceId === hostId)!.cardId).name
+                        const hostName = getCard(allBraveHosts(player).find((h) => h.instanceId === hostId)!.cardId).name
                         for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) =>
                             validateSummon(state, pid, tempIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, undefined, undefined, undefined, undefined, undefined, fdPt, undefined, undefined, true, undefined, faceDownIndex),
                         )) {
