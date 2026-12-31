@@ -480,6 +480,7 @@
             {
                 "id": "BS47-X08-e1",
                 "kind": "colorAs",
+                "symbolOnly": true,
                 "ability": null,
                 "levels": [
                     1,
@@ -609,6 +610,7 @@
             {
                 "id": "BS47-X09-e1",
                 "kind": "colorAs",
+                "symbolOnly": true,
                 "ability": null,
                 "levels": [
                     1,
@@ -914,6 +916,7 @@
             {
                 "id": "BS47-XX03-e2",
                 "kind": "colorAs",
+                "symbolOnly": true,
                 "ability": "domain",
                 "levels": [
                     2

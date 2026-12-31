@@ -306,6 +306,7 @@
    {
     "id": "SD27-004-e3",
     "kind": "colorAs",
+    "symbolOnly": true,
     "levels": [
      1,
      2,

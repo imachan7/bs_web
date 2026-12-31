@@ -500,6 +500,7 @@
       {
         "id": "CB08-044-e2",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           2,
           3

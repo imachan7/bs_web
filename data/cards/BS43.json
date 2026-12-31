@@ -7146,6 +7146,7 @@
       {
         "id": "BS43-071-e4",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2

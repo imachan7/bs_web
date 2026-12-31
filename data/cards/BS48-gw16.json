@@ -358,6 +358,7 @@
       {
         "id": "SD51-CP01-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2

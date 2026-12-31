@@ -530,6 +530,7 @@
       {
         "id": "BS48-X08-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2
@@ -660,6 +661,7 @@
       {
         "id": "BS48-X09-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2

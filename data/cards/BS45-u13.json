@@ -1295,6 +1295,7 @@
       {
         "id": "BS45-X08-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2
@@ -1422,6 +1423,7 @@
       {
         "id": "BS45-XX02-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2
