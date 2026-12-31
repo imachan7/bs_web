@@ -303,7 +303,7 @@ console.log("=== 9. 系統：光導（場の外でも）・P19-21 煌臨と合�
     const brave = putOnField(s, "p1", "BS16-060", 1)
     s.players.p1.field.spirits = s.players.p1.field.spirits.filter((x) => x.instanceId !== brave.instanceId)
     s.players.p1.field.combinedBraves.push(brave)
-    host.braveRefs = [brave]
+    host.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
     const blocker = putOnField(s, "p2", COST8, 1)
     assert(handleAction(s, "p1", { type: "nextPhase" }) === null, "9: アタックステップへ")
     assert(handleAction(s, "p1", { type: "attack", instanceId: host.instanceId }) === null, "9: 合体した詩姫がアタック")
