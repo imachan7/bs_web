@@ -1,5 +1,6 @@
 // 「手元に置く」（return の to:"tegamoto"）：発生源自身と、選んだスピリット/アルティメット
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { bounceDenial } from "../bounceGate"
@@ -30,7 +31,7 @@ export function returnSelfToTegamoto(ctx: ActionCtx): void {
         const left = leaveField(state, owner, self, () => { soulToReserve = true }, false)
         delete self.waiting
         const kourinOrigins = takeKourinOrigins(self)
-        player.tegamoto.push(self.cardId, ...kourinOrigins)
+        player.tegamoto.push(zoneCardId(self), ...kourinOrigins)
         log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
         recordMoved(state, [self.cardId])
         // 合体ブレイヴの行き先は選択待ちになるので、本体を移し終えてから聞く
@@ -43,9 +44,9 @@ export function returnSelfToTegamoto(ctx: ActionCtx): void {
         if (returnSpiritToTegamoto(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
         return
     }
-    const idx = player.trashCards.lastIndexOf(self.cardId)
+    const idx = player.trashCards.lastIndexOf(zoneCardId(self))
     if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self.cardId }) !== null) {
-        player.tegamoto.push(self.cardId)
+        player.tegamoto.push(zoneCardId(self))
         log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
         recordMoved(state, [self.cardId])
     }
@@ -87,7 +88,7 @@ export function returnSelfToExcluded(ctx: ActionCtx): void {
     if (self.bunshinOf !== undefined) {
         player.excludedCards.push(self.bunshinOf)
     } else if (!leavesNothingBehind(self)) {
-        player.excludedCards.push(self.cardId, ...kourinOrigins)
+        player.excludedCards.push(zoneCardId(self), ...kourinOrigins)
     }
     log(state, `${getCard(self.cardId).name}はゲームから除外された。`)
     recordMoved(state, [self.cardId])

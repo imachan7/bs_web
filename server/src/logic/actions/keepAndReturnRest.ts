@@ -1,6 +1,7 @@
 // 相手の手札・手元・フィールド（合体ブレイヴ個別可）から keep 枚を残すカードとして指定し、
 // 指定されなかったカードを自分が決めた順でデッキの下へ戻す（BS43-X04・Q7042・Q7044〜Q7050）
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { attemptOf } from "./filter"
 import { emitEvent, flushBounces, isResisted, markBounce, refreshLevelAsOverrides } from "../EffectModules"
@@ -328,12 +329,12 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         ...movableTegamotoIndices.map((index) => ({ kind: "tegamoto" as const, key: `tegamoto:${index}`, index, cardId: player.tegamoto[index]! })),
         ...movableTegamotoFaceDownIndices.map((index) => ({ kind: "tegamotoFaceDown" as const, key: `tegamotoFaceDown:${index}`, index, cardId: player.tegamotoFaceDown[index]! })),
         ...movableKimeraIndices.map((index) => ({ kind: "kimera" as const, key: `kimera:${index}`, index, cardId: player.kimeraCards[index]! })),
-        ...movableCombinedBraves.map((brave) => ({ kind: "combinedBrave" as const, key: `brave:${brave.instanceId}`, brave, cardId: brave.cardId })),
+        ...movableCombinedBraves.map((brave) => ({ kind: "combinedBrave" as const, key: `brave:${brave.instanceId}`, brave, cardId: zoneCardId(brave) })),
     ]
     const listedBraveIds = new Set(movableCombinedBraves.map((b) => b.instanceId))
     for (const inst of returnBattlers) {
         if (!isTokenCard(inst.cardId)) {
-            items.push({ kind: "battler", key: `field:${inst.instanceId}`, inst, cardId: inst.cardId })
+            items.push({ kind: "battler", key: `field:${inst.instanceId}`, inst, cardId: zoneCardId(inst) })
         }
         const origins = inst.kourinOrigins ?? []
         for (let oi = 0; oi < origins.length; oi++) {
@@ -346,16 +347,16 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                 const brave = player.field.combinedBraves.find((b) => b.instanceId === ref.instanceId)
                 if (brave && !isWaiting(brave)) {
                     listedBraveIds.add(brave.instanceId)
-                    items.push({ kind: "attachedBrave", key: `brave:${brave.instanceId}`, brave, cardId: brave.cardId })
+                    items.push({ kind: "attachedBrave", key: `brave:${brave.instanceId}`, brave, cardId: zoneCardId(brave) })
                 }
             }
         }
     }
     for (const inst of returnNexuses) {
-        items.push({ kind: "nexus", key: `field:${inst.instanceId}`, inst, cardId: inst.cardId })
+        items.push({ kind: "nexus", key: `field:${inst.instanceId}`, inst, cardId: zoneCardId(inst) })
     }
     for (const inst of returnGrandwalkers) {
-        items.push({ kind: "nexus", key: `field:${inst.instanceId}`, inst, cardId: inst.cardId })
+        items.push({ kind: "nexus", key: `field:${inst.instanceId}`, inst, cardId: zoneCardId(inst) })
     }
 
     const settledAction = {
@@ -448,7 +449,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             player.deck.push(item.cardId)
             nonFieldCardIds.push(item.cardId)
             if (item.kind === "combinedBrave") {
-                const name = getCard(item.cardId).name
+                const name = getCard(item.brave.cardId).name
                 log(state, `${sourceName}：${player.name}の合体ブレイヴ「${name}」はデッキの一番下に戻った。`)
                 emitEvent(state, { type: "returnToDeck", pid: targetPid, cardName: name, position: "bottom" })
             }
@@ -473,19 +474,19 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             if (item.kind === "battler") {
                 markedBattlerIds.add(item.inst.instanceId)
                 if (markBounce(state, targetPid, item.inst, "deckBottom", sourceName, { skipDeckOrderPick: true })) {
-                    if (!isTokenCard(item.inst.cardId)) fieldScheduledCardIds.push(item.inst.cardId)
+                    if (!isTokenCard(item.inst.cardId)) fieldScheduledCardIds.push(zoneCardId(item.inst))
                     for (const oid of item.inst.kourinOrigins ?? []) fieldScheduledCardIds.push(oid)
                     if (fieldLimitIds !== undefined && item.inst.braveRefs) {
                         for (const ref of item.inst.braveRefs) {
                             if (keptFieldIds.includes(ref.instanceId)) continue
                             const brave = player.field.combinedBraves.find((b) => b.instanceId === ref.instanceId)
-                            if (brave && !isWaiting(brave)) fieldScheduledCardIds.push(brave.cardId)
+                            if (brave && !isWaiting(brave)) fieldScheduledCardIds.push(zoneCardId(brave))
                         }
                     }
                 }
             } else {
                 if (markNexusBounce(state, targetPid, item.inst, "deckBottom")) {
-                    fieldScheduledCardIds.push(item.inst.cardId)
+                    fieldScheduledCardIds.push(zoneCardId(item.inst))
                 }
             }
         }

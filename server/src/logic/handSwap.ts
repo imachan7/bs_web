@@ -5,6 +5,7 @@
 // 煌臨元カードも元のスピリットと一緒に手札に戻す（Q1138）。
 // 入れ替え後のコア不足による消滅・合体条件喪失による分離は handleAction 末尾の settleRuleProcessing が担う。
 import { FROM_HAND } from "../../../shared/rules/handCardTax"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { clearUsedRecordsOnCardSwap } from "./oncePerTurn"
 import { noteCoverage } from "../../../shared/coverage"
 import { matchesPick } from "../../../shared/rules/cardPick"
@@ -46,6 +47,7 @@ export function swapCardWithFieldSpirit(
 ): { oldCardId: string } {
     const player = state.players[pid]
     const oldCardId = target.cardId
+    const oldZoneCardId = zoneCardId(target)
     // FCB08-19（CB08-072-2）：ネクサスを【チェンジ】の入れ替え対象にしたときはネクサス領域からスピリット領域へ移す（コア・ソウルコアは個体ごと引き継ぐ）
     const nexusIdx = player.field.nexuses.findIndex((n) => n.instanceId === target.instanceId)
     if (nexusIdx !== -1) {
@@ -53,10 +55,10 @@ export function swapCardWithFieldSpirit(
         player.field.spirits.push(target)
     }
     if (oldDest === "hand") {
-        player.hand.push(oldCardId)
+        player.hand.push(oldZoneCardId)
         moveKourinOriginsTo(state, pid, target, "hand")
     } else if (oldDest === "trash") {
-        player.trashCards.push(oldCardId)
+        player.trashCards.push(oldZoneCardId)
         moveKourinOriginsTo(state, pid, target, "trash")
     } else if (oldDest !== "stayForCombine") {
         unknownCondition("swapCardWithFieldSpirit.oldDest", oldDest)

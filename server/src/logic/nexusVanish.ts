@@ -2,6 +2,7 @@
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
 import { instColors } from "../../../shared/rules"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { wouldDeplete } from "./soulCore"
 import { takeNexusOffField } from "./nexusZone"
@@ -16,7 +17,7 @@ export function vanishNexus(state: GameState, ownerPid: PlayerId, instanceId: st
     const inst = takeNexusOffField(state, ownerPid, instanceId, () => { soulToReserve = true })
     if (!inst) return
     const colors = instColors(inst)
-    player.trashCards.push(inst.cardId)
+    player.trashCards.push(zoneCardId(inst))
     log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はLv1のコストを満たさなくなり消滅した。`)
     if (!deferTrigger && actorPid !== undefined && actorPid !== ownerPid && !state.winner) {
         fireFieldEventTriggers(

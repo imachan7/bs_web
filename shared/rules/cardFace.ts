@@ -1,9 +1,15 @@
 // 両面カード（転醒カード）の面判定とデッキ構築の同名キー（docs/design/TENSEI.md §2）。
-import type { CardData } from "../../server/src/type"
+import type { CardData, CardInstance } from "../../server/src/type"
 import { card } from "../cardDb"
 
 export function isBackFace(c: Pick<CardData, "face">): boolean {
     return c.face === "back"
+}
+
+// 場の1枚を場の外の置き場へ移す・探すときのカード番号。裏の面なら表の番号（frontFace）に戻す（Q1262・Q1293）。
+export function zoneCardId(inst: Pick<CardInstance, "cardId">, lookup: (cardId: string) => CardData = card): string {
+    const c = lookup(inst.cardId)
+    return c.face === "back" ? c.frontFace : inst.cardId
 }
 
 // デッキ構築時の同名判定キー（Q1264・Q542・Q544）。

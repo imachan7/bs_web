@@ -8,6 +8,7 @@ import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, has
 import { noteCoverage } from "../../../../shared/coverage"
 import { accelNeedsCostDenial, accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PaySource, PlayerId } from "../../type"
 import type { AccelUseAfter, AccelUseAs, AccelUsePay, UseAccelAction } from "../../types/effectActionAccel"
@@ -638,7 +639,7 @@ const returnFieldAccelToTegamotoHandler: ActionHandler<"returnFieldAccelToTegamo
         host.braveRefs = host.braveRefs.filter((r) => r.instanceId !== brave.instanceId)
         if (host.braveRefs.length === 0) delete host.braveRefs
     }
-    player.tegamoto.push(brave.cardId)
+    player.tegamoto.push(zoneCardId(brave))
     refreshLevelAsOverrides(state)
     log(state, `${sourceName}：${player.name}はフィールドの${getCard(brave.cardId).name}をオープンして手元に置いた。`)
     if (action.fireActivated === true) ctx.resolve({ type: "accelActivated", cardId: action.cardId })

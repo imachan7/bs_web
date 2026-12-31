@@ -1,5 +1,6 @@
 // ブロック成立後のバトル解決（BP比較・破壊・ライフ減少）と、中断されたバトル解決の再開
 import { battleRoleOf, setBattler } from "./battler"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
@@ -836,7 +837,7 @@ function recordBlockerTrashCost(state: GameState, defenderPid: PlayerId): void {
     if (cardId === undefined) return
     const card = getCard(cardId)
     if (card.type !== "spirit") return
-    if (state.players[defenderPid].trashCards.includes(cardId)) state.lastBattleBlockerTrashCost = card.cost
+    if (state.players[defenderPid].trashCards.includes(zoneCardId({ cardId }))) state.lastBattleBlockerTrashCost = card.cost
 }
 
 // ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）

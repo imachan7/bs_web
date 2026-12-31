@@ -913,6 +913,24 @@ const RULES: RuleDef[] = [
             return null
         },
     },
+    {
+        name: "burst-destroyed-spirit-card-pick",
+        label: "「このバースト発動時に…破壊された…スピリットカード」の onlyEventCard に pick.cardType:\"spirit\" があるか（表がネクサス等の両面カード除外・Q1302）",
+        pattern: /このバースト発動時に[^。]*破壊された[^。]*スピリットカード/,
+        check: (_block, _sentence, entries) => {
+            for (const e of entries) {
+                for (const n of collectNodes(e, (x) => x.onlyEventCard === true)) {
+                    const pick = n.pick as Record<string, unknown> | undefined
+                    const ct = pick?.cardType
+                    const hasSpirit = ct === "spirit" || (Array.isArray(ct) && ct.includes("spirit"))
+                    if (!hasSpirit) {
+                        return { entryId: e.id, detail: 'onlyEventCard:true なのに pick.cardType に "spirit" が無い（表がネクサス等の両面カードまで拾う）' }
+                    }
+                }
+            }
+            return null
+        },
+    },
 ]
 
 // ---- 走査 ----

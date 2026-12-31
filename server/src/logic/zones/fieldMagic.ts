@@ -12,6 +12,7 @@ import { notifyHandGained } from "../fieldEventTriggers"
 import { recordMoved } from "../record"
 import { notifyOwnFieldMagicPlaced } from "../handFreeSummon"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
@@ -64,7 +65,7 @@ export function trashFieldMagic(state: GameState, ownerPid: PlayerId, inst: Card
     const index = player.field.magics.findIndex((m) => m.instanceId === inst.instanceId)
     if (index === -1) return
     player.field.magics.splice(index, 1)
-    player.trashCards.push(inst.cardId)
+    player.trashCards.push(zoneCardId(inst))
     log(state, `${getCard(inst.cardId).name}は破棄され、${player.name}のトラッシュへ置かれた。`)
 }
 
@@ -115,7 +116,7 @@ export function returnFieldMagicToHand(state: GameState, zonePid: PlayerId, inst
     const before = player.field.magics.length
     player.field.magics = player.field.magics.filter((m) => m.instanceId !== inst.instanceId)
     if (player.field.magics.length === before) return false
-    player.hand.push(inst.cardId)
+    player.hand.push(zoneCardId(inst))
     log(state, `${getCard(inst.cardId).name}は${player.name}の手札に戻った。`)
     notifyHandGained(state, zonePid, 1)
     return true

@@ -1,5 +1,6 @@
 // バウンス（手札・デッキ上へ戻す）アクションのハンドラと候補数の判定
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { attackingIds } from "../../../../shared/rules/battleSides"
 import { targetableNexuses, targetableSpirits } from "../targeting"
 import { canBeTargeted, isReturnWaiting, isTrashWaiting, isWaiting } from "../../../../shared/rules/waiting"
@@ -1610,10 +1611,10 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
                 delete card.waiting
                 const kourinOrigins = takeKourinOrigins(card)
                 if (card === self && redirected) {
-                    returnCardsToDeckWithOrder(state, owner, owner, [card.cardId, ...kourinOrigins], false)
+                    returnCardsToDeckWithOrder(state, owner, owner, [zoneCardId(card), ...kourinOrigins], false)
                     log(state, `${getCard(card.cardId).name}はデッキの一番下に戻った。`)
                 } else {
-                    player.hand.push(card.cardId, ...kourinOrigins)
+                    player.hand.push(zoneCardId(card), ...kourinOrigins)
                     handGained += 1
                     log(state, `${getCard(card.cardId).name}は手札に戻った。`)
                 }
@@ -1623,11 +1624,11 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
             return
         }
         // 破壊以外の経路（既にトラッシュへ送られている場合）への保険
-        const idx = player.trashCards.lastIndexOf(self.cardId)
+        const idx = player.trashCards.lastIndexOf(zoneCardId(self))
         if (idx >= 0) {
             if (blocked("trash")) return
             if (takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self.cardId }) === null) return
-            player.hand.push(self.cardId)
+            player.hand.push(zoneCardId(self))
             log(state, `${getCard(self.cardId).name}は手札に戻った。`)
             notifyHandGained(state, owner, 1)
         }
@@ -1658,14 +1659,14 @@ function returnDestroyedSelfToDeckTop(ctx: ActionCtx): void {
             }
             delete self.waiting
             const kourinOrigins = takeKourinOrigins(self)
-            returnCardsToDeckWithOrder(state, owner, owner, [self.cardId, ...kourinOrigins], true)
+            returnCardsToDeckWithOrder(state, owner, owner, [zoneCardId(self), ...kourinOrigins], true)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
             if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
             return
         }
-        const idx = player.trashCards.lastIndexOf(self.cardId)
+        const idx = player.trashCards.lastIndexOf(zoneCardId(self))
         if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self.cardId }) !== null) {
-            player.deck.unshift(self.cardId)
+            player.deck.unshift(zoneCardId(self))
             onDeckInsertAt(player, 0, 1)
             log(state, `${getCard(self.cardId).name}はデッキの一番上に戻った。`)
         }

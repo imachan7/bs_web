@@ -339,6 +339,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/cardFace.ts
 
 - `isBackFace`（fn）
+- `zoneCardId`（fn）：場の1枚を場の外の置き場へ移す・探すときのカード番号。裏の面なら表の番号（frontFace）に戻す（Q1262・Q1293）。
 - `deckCardNameKey`（fn）：デッキ構築時の同名判定キー（Q1264・Q542・Q544）。
 
 ## shared/rules/cardPick.ts
