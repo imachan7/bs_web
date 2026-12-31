@@ -10,6 +10,7 @@
 import * as fs from "node:fs"
 import * as path from "node:path"
 import type { CardData } from "../server/src/type"
+import { assertValidCardFaces } from "./validateFaces"
 
 const CARDS_DIR = path.resolve(__dirname, "cards")
 
@@ -28,6 +29,7 @@ export function loadAllCards(): CardData[] {
         ) as CardData[]
         cards.push(...arr)
     }
+    assertValidCardFaces(cards)
     return cards
 }
 
@@ -37,7 +39,9 @@ export function loadReleasedCards(production = process.env.NODE_ENV === "product
     const cards = loadAllCards()
     if (!production) return cards
     const released = new Set(JSON.parse(fs.readFileSync(path.resolve(__dirname, "released-sets.json"), "utf-8")) as string[])
-    return cards.filter((c) => released.has(c.cardId.split("-")[0]!))
+    const filtered = cards.filter((c) => released.has(c.cardId.split("-")[0]!))
+    assertValidCardFaces(filtered)
+    return filtered
 }
 
 // 弾ごとに分けたまま返す（ファイル名 → カード配列）。

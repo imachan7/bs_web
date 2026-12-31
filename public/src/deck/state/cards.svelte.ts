@@ -1,6 +1,7 @@
 // カードと注記の読み込み。読み込み後は変わらないので、$state は読み込み完了の合図（loaded）だけに使う
 import type { CardData } from "../../../../server/src/type"
 import { isTokenCard, setCardLookup } from "../../../../shared/cardDb"
+import { isBackFace } from "../../../../shared/rules/cardFace"
 import { banlistsFromApi, setBanlists } from "../../../../shared/rules/regulation"
 import { assetUrl } from "../../assetUrl"
 import { buildMentionedFamilies } from "../logic/families"
@@ -46,15 +47,17 @@ export async function loadCards(): Promise<void> {
     try {
         const [, , res] = await Promise.all([notesPromise, banlistPromise, cardsPromise])
         if (!res.ok) throw new Error(String(res.status))
-        // トークンはデッキに入れられないので出さない
-        const cards = ((await res.json()) as CardData[]).filter((c) => !isTokenCard(c.cardId))
-        cards.sort((a, b) => a.cardId.localeCompare(b.cardId))
-        const cardMap = new Map(cards.map((c) => [c.cardId, c]))
+        const allCards = (await res.json()) as CardData[]
+        const allMap = new Map(allCards.map((c) => [c.cardId, c]))
+        // 表のカードから裏面の名前を引けるよう、参照先には裏面も含める（一覧・検索からは外す）
         setCardLookup((id) => {
-            const found = cardMap.get(id)
+            const found = allMap.get(id)
             if (!found) throw new Error(`存在しないカードID: ${id}`)
             return found
         })
+        // トークンと裏面はデッキに入れられないので出さない
+        const cards = allCards.filter((c) => !isTokenCard(c.cardId) && !isBackFace(c))
+        cards.sort((a, b) => a.cardId.localeCompare(b.cardId))
         cardStore.mentionedFamilies = buildMentionedFamilies(cards)
         cardStore.mentionedKeywords = buildMentionedKeywords(cards)
         cardStore.cards = cards

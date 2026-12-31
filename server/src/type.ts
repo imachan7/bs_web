@@ -42,6 +42,8 @@ export { KOURIN_MODE_AS_PRINTED } from "./types/kourin"
 import type { GrandwalkerPick } from "./types/grandwalkerAction"
 export type { GrandwalkerCoreFrom, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick, GrandwalkerSkillDiscount } from "./types/grandwalkerAction"
 export type { EffectPay } from "./types/effectPay"
+import type { Face } from "./types/cardFace"
+export type { Face, RebirthCores, RebirthDef, RebirthPay, RebirthWhen } from "./types/cardFace"
 
 // プレイヤーIDやステップ名を厳格に定義（タイポを防ぎます）
 // サーバー・クライアント両方から参照する共有型定義
@@ -394,7 +396,7 @@ export interface Oracle {
     // (召喚/煌臨での神託はターンに1回)。このネクサス自身を配置したときの分は数えない（Q622）。無ければ null
     limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy" | "magicUse")[] } | null
 }
-export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
+export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus) & Face
 // 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 export type GrandwalkerEffectDef = EffectDef & { ability: "skill" | "domain" | null }
 // 神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、
@@ -403,13 +405,18 @@ export type SagaBraveEffectDef =
     | (EffectDef & { whileCombined: WhileCombined; hostKinds: ("spirit" | "ultimate")[] })
     | (EffectDef & { whileCombined: WhileCombined; hostKinds: BraveHostKind[]; ability: "skill" | "domain" | null })
     | (EffectDef & { whileCombined?: undefined })
+// Omit を共用体の枝ごとに分配する（Face 等の判別共用体を潰さないため）
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+// 裏面は軽減シンボルを持てない（CardData に置くと { ...card, reduction: [...] } のスプレッドが共用体と衝突するため、データ検査側の型で縛る）
+type EnforceBackReduction<T> = T extends { face: "back" } ? Omit<T, "reduction"> & { reduction: [] } : T
 // カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
-// 神話ブレイヴの whileCombined 効果だけ hostKinds が必須。
+// 神話ブレイヴの whileCombined 効果だけ hostKinds が必須。両面カードの裏面は reduction: [] のみ許可。
 // CardData の側に書くと effects が複数種類の配列の union になり、effects.find(...) の絞り込みが全カードで効かなくなるので、データの検査だけがこの形で見る
-export type CardDataSource =
+export type CardDataSource = EnforceBackReduction<
     | Exclude<CardData, { nexusKind: "grandwalker" } | { braveKind: "saga" }>
-    | (Omit<Extract<CardData, { nexusKind: "grandwalker" }>, "effects"> & { effects: GrandwalkerEffectDef[] })
-    | (Omit<Extract<CardData, { braveKind: "saga" }>, "effects"> & { effects: SagaBraveEffectDef[] })
+    | (DistributiveOmit<Extract<CardData, { nexusKind: "grandwalker" }>, "effects"> & { effects: GrandwalkerEffectDef[] })
+    | (DistributiveOmit<Extract<CardData, { braveKind: "saga" }>, "effects"> & { effects: SagaBraveEffectDef[] })
+>
 
 // ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 // （案A-outside・2026-10-05 ユーザー確定）。通常のコア操作では絶対に動かず、

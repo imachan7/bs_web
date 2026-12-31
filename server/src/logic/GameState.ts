@@ -63,6 +63,7 @@ import { collectAttackTriggers } from "./attackDeclared"
 import { collectBlockTriggers } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { isTokenCard, setCardLookup } from "../../../shared/cardDb"
+import { deckCardNameKey, isBackFace } from "../../../shared/rules/cardFace"
 import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
@@ -162,10 +163,12 @@ export function shuffle<T>(array: T[]): T[] {
 export function validateDeckCards(cards: Record<string, number>, regulation: Regulation = NO_REGULATION): string | null {
     let total = 0
     const byName = new Map<string, number>()
+    const displayByName = new Map<string, string>()
     const nameLimit = new Map<string, number>()
     for (const [cardId, count] of Object.entries(cards)) {
         const card = CARD_DB.get(cardId)
         if (!card) return `存在しないカードIDが含まれています: ${cardId}`
+        if (isBackFace(card)) return `裏面のカードはデッキに入れられません: ${card.name}（${cardId}）`
         if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
             return `枚数が不正です: ${cardId} → ${String(count)}`
         }
@@ -175,14 +178,16 @@ export function validateDeckCards(cards: Record<string, number>, regulation: Reg
             return `禁止カードは入れられません: ${card.name}（${cardId}）`
         }
         total += count
-        byName.set(card.name, (byName.get(card.name) ?? 0) + count)
+        const key = deckCardNameKey(card)
+        byName.set(key, (byName.get(key) ?? 0) + count)
+        if (!displayByName.has(key)) displayByName.set(key, card.name)
         const limit = deckCopyLimit(card)
-        nameLimit.set(card.name, Math.min(nameLimit.get(card.name) ?? Infinity, limit))
+        nameLimit.set(key, Math.min(nameLimit.get(key) ?? Infinity, limit))
     }
-    for (const [name, count] of byName) {
-        const limit = nameLimit.get(name) ?? MAX_COPIES
+    for (const [key, count] of byName) {
+        const limit = nameLimit.get(key) ?? MAX_COPIES
         if (count > limit) {
-            return `同名カードは${limit}枚までです: ${name}（${count}枚）`
+            return `同名カードは${limit}枚までです: ${displayByName.get(key) ?? key}（${count}枚）`
         }
     }
     const regulationError = checkRegulation(cards, regulation)
