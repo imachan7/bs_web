@@ -276,6 +276,7 @@
       {
         "id": "BS49-067-e2",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2,

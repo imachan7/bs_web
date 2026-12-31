@@ -1111,6 +1111,7 @@
       {
         "id": "BS50-X12-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2

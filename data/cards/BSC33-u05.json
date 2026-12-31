@@ -52,6 +52,7 @@
       {
         "id": "BSC33-CP02-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "ability": null,
         "levels": [
           1,

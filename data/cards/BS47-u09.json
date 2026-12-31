@@ -1411,6 +1411,7 @@
             {
                 "id": "BS47-X07-e1",
                 "kind": "colorAs",
+                "symbolOnly": true,
                 "ability": null,
                 "levels": [
                     1,

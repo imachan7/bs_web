@@ -119,6 +119,7 @@ const DYNAMIC_FILTER_KEYS = new Set([
     "paidDestination",
     "maxBpOfInstance",
     "maxLv1BpOfLastTarget",
+    "maxBpAsLastTarget",
     "lastTarget",
     "eventTargets",
 ])

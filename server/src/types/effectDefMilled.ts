@@ -1,6 +1,7 @@
 // 効果の定義のうち、デッキから破棄されたときに起きる誘発（effectDefTrigger.ts から切り出し。validate:size 対策）
 import type { EffectAction } from "../type"
 import type { DeckEffectSourceFilter } from "./deckSourceFilter"
+import type { GrandwalkerPick } from "./grandwalkerAction"
 
 export type EffectDefMilled =
     | {
@@ -103,6 +104,7 @@ export type EffectDefMilled =
           alsoFromHandDiscard?: true // 手札から破棄されてトラッシュに置かれた後（発生源の【神技】で）も反応する形（BS50-024-1。G50-7）
           optional: true
           then: "returnThisToHand" | "placeThisToTegamoto"
+          payGrandwalkerCore?: GrandwalkerPick // 手札に加えるとき、pick に合う自分の創界神ネクサスのコア1個をボイドに置く（PR19-1 P19-17。払えない・払わないときはトラッシュに残る）
           thenIfAddedFromTrash?: EffectAction
           thenAction?: never
           thenSummonThisSpiritFree?: never
@@ -117,6 +119,7 @@ export type EffectDefMilled =
           alsoOracle: boolean
           optional: true
           then: "summonThis"
+          payGrandwalkerCore?: never
           pay: { fixed: number } | "free"
           thenIfAddedFromTrash?: never
           thenAction?: never
@@ -132,6 +135,7 @@ export type EffectDefMilled =
           alsoOracle: boolean
           optional: false
           then: ["returnThisToHand", "placeNexus"]
+          payGrandwalkerCore?: never
           placePay: { fixed: number }
           thenIfAddedFromTrash?: never
           thenAction?: never

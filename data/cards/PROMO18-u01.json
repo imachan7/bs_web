@@ -596,6 +596,7 @@
       {
         "id": "LM18-G01-e2",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2

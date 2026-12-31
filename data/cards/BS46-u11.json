@@ -748,6 +748,7 @@
       {
         "id": "BS46-X09-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "ability": null,
         "levels": [
           1,
@@ -914,6 +915,7 @@
       {
         "id": "BS46-X10-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "ability": null,
         "levels": [
           1,
@@ -1034,6 +1036,7 @@
       {
         "id": "BS46-X11-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "ability": null,
         "levels": [
           1,
@@ -1195,6 +1198,7 @@
       {
         "id": "BS46-X12-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "ability": null,
         "levels": [
           1,
