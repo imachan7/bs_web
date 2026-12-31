@@ -13,7 +13,7 @@ import { handGainCapFor, handGainDenial, ownHandDiscardModFor } from "./handGate
 import { handImmuneFor } from "./handImmunity"
 import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "./keywordSummonPayRewrite"
 import { battlers, isTrashCardProtected } from "./level"
-import { fchangeCostAs, isTrashReturnToDeckBlocked, placeDenial, summonDenial } from "./summonGate"
+import { effectSummonPayable, fchangeCostAs, isTrashReturnToDeckBlocked, placeDenial, summonDenial } from "./summonGate"
 import { opponentOf, type PayJudgeContext } from "./targetCandidates"
 import { cardNameIs, trashCardNameMatches } from "./targetFilter"
 
@@ -223,7 +223,25 @@ export function moveCardsPayableShared(
               (alsoList.includes("trash") ? moveCardCandidatesShared(board, owner, { ...action, from: "trash" }, undefined, undefined, ctx).length : 0)
             : primaryCands.length + alsoCandsList.reduce((sum, item) => sum + item.indices.length, 0) + alsoFieldMagicCount
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
-        if (found >= 1) return true
+        if (found >= 1) {
+            // 召喚をコストにする pay（BS53-CP05「召喚することで回復する」）は、候補がいるだけでは払えない。
+            // 召喚コスト＋維持コアを払える候補が1枚も無ければ成立しない（払えないのに then だけ解決しない）
+            if (action.dest !== "summon") return true
+            const zoneOf = (z: string): "hand" | "trash" | "tegamoto" => (z === "hand" ? "hand" : z === "trash" ? "trash" : "tegamoto")
+            const primaryZone = zoneCardsOf(board.players[zonePid], effectiveFrom(action), self?.cardId)
+            const candidates: { id: string; zone: "hand" | "trash" | "tegamoto" }[] = primaryCands
+                .map((j) => primaryZone[j])
+                .filter((id): id is string => id !== undefined)
+                .map((id) => ({ id, zone: zoneOf(effectiveFrom(action)) }))
+            for (const item of alsoCandsList) {
+                const zone = zoneCardsOf(board.players[zonePid], item.zone, self?.cardId)
+                for (const j of item.indices) {
+                    const id = zone[j]
+                    if (id !== undefined) candidates.push({ id, zone: zoneOf(item.zone) })
+                }
+            }
+            return candidates.some((c) => effectSummonPayable(board, owner, card(c.id), action.pay, self, c.zone))
+        }
         const rwKey = action.from === "hand" && action.dest === "summon" && action.pay === "free" ? keywordSummonPayRewriteKeyword(action.summonedBy) : null
         const rw = rwKey === "shinka" || rwKey === "choshinka" ? keywordSummonPayRewrite(board, owner, rwKey) : null
         return rw !== null && moveCardCandidatesShared(board, owner, { ...action, pay: rw.pay } as MoveCardsAction, undefined, self?.cardId, ctx).length >= 1

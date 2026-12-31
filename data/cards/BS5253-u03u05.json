@@ -308,11 +308,11 @@
                 {
                   "type": "destroy",
                   "count": 1,
+                  "eventTargetOnly": true,
                   "filter": {
                     "kinds": [
                       "spirit"
-                    ],
-                    "blocking": true
+                    ]
                   }
                 }
               ]
@@ -918,20 +918,16 @@
               "from": "revealed",
               "dest": "hand",
               "count": 1,
-              "pick": {
-                "name": "導きの少女ヴィーナ"
-              }
-            },
-            {
-              "type": "moveCards",
-              "from": "revealed",
-              "dest": "hand",
-              "count": 1,
-              "pick": {
-                "nameNotContains": "パイオニア",
-                "family": "起幻",
-                "color": "purple"
-              }
+              "picks": [
+                {
+                  "name": "導きの少女ヴィーナ"
+                },
+                {
+                  "nameNotContains": "パイオニア",
+                  "family": "起幻",
+                  "color": "purple"
+                }
+              ]
             },
             {
               "type": "moveCards",
@@ -1918,23 +1914,19 @@
               "from": "revealed",
               "dest": "hand",
               "count": 1,
-              "pick": {
-                "name": "導きの少女ヴィーナ"
-              }
-            },
-            {
-              "type": "moveCards",
-              "from": "revealed",
-              "dest": "hand",
-              "count": 1,
-              "pick": {
-                "nameNotContains": [
-                  "ゴッドシーカー",
-                  "パイオニア"
-                ],
-                "family": "起幻",
-                "color": "yellow"
-              }
+              "picks": [
+                {
+                  "name": "導きの少女ヴィーナ"
+                },
+                {
+                  "nameNotContains": [
+                    "ゴッドシーカー",
+                    "パイオニア"
+                  ],
+                  "family": "起幻",
+                  "color": "yellow"
+                }
+              ]
             },
             {
               "type": "moveCards",
@@ -2761,26 +2753,24 @@
           "turn": "own"
         },
         "action": {
-          "type": "sequence",
-          "actions": [
-            {
-              "type": "moveCards",
-              "from": "hand",
-              "dest": "summon",
-              "pay": "cost",
-              "count": 1,
-              "pick": {
-                "cardType": "spirit",
-                "onlyColor": [
-                  "yellow"
-                ]
-              }
-            },
-            {
-              "type": "refresh",
-              "target": "self"
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "pay": "cost",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "onlyColor": [
+                "yellow"
+              ]
             }
-          ]
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
         }
       }
     ]
@@ -2845,7 +2835,10 @@
             "to": "void",
             "target": "spread",
             "count": "any",
-            "anyMax": 3
+            "anyMax": 3,
+            "soulCore": {
+              "exclude": true
+            }
           },
           "then": {
             "type": "summon",
@@ -3257,6 +3250,9 @@
                   "from": "attack",
                   "max": 0,
                   "source": {
+                    "kinds": [
+                      "spirit"
+                    ],
                     "costIgnoringBraves": {
                       "max": 6
                     }

@@ -340,8 +340,9 @@ export function validateSummon(
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
     } else {
-        // フラッシュ中の【神速】／【ソウル神速】／flashSummonFromHand 召喚：優先権・lockFlash は validateHandFlash に共有
-        const flashError = validateHandFlash(state, pid, undefined, !fromTegamoto)
+        // フラッシュ中の【神速】／【ソウル神速】／flashSummonFromHand 召喚：優先権・lockFlash は validateHandFlash に共有。
+        // flashSummonFromHand の召喚はフラッシュ効果ではないので「フラッシュ効果を使えない」では止まらない（BS53-X04 Q8430）
+        const flashError = validateHandFlash(state, pid, undefined, !fromTegamoto, mode.kind === "flashSummon")
         if (flashError) return flashError
     }
 
@@ -866,8 +867,8 @@ function validateSummonHandDiscard(
 
 // バトル中に手札のカードを使うときの共通検証（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有。BS15_PLAN.md §7.2）。
 // 優先権を持つプレイヤーのみ／lockFlash 適用中は使えない
-export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: CardType, fromHand = true): string | null {
-    return checkHandFlashTimingError(state, pid, cardType, fromHand)
+export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: CardType, fromHand = true, notFlashEffect = false): string | null {
+    return checkHandFlashTimingError(state, pid, cardType, fromHand, undefined, notFlashEffect)
 }
 
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。

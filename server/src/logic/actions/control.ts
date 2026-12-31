@@ -84,6 +84,22 @@ function modeHasDestroyTarget(ctx: ActionCtx, first: EffectAction | undefined): 
     return true
 }
 
+// モードの中にイベント対象を名指しするアクション（eventTargetOnly）があるか。
+// 単一モードの chooseActionMode（BS52-X02「ブロックした相手のスピリットを破壊する」の無色枝）は
+// 選択ではないので、誘発が渡したイベント対象を中へ引き継がないと対象が消える。
+// 2択以上の使い方と、eventTargetOnly を持たない単一モード（CB12-X01 の破壊3体など）は
+// 従来どおり対象を渡さない（渡すと destroy が単体対象の枝に入ってしまう）
+function modeNeedsEventTarget(actions: EffectAction[]): boolean {
+    for (const a of actions) {
+        if ((a.type === "destroy" || a.type === "refresh") && a.eventTargetOnly === true) return true
+        if (a.type === "sequence" && modeNeedsEventTarget(a.actions)) return true
+        if (a.type === "pay" && (modeNeedsEventTarget([a.cost]) || modeNeedsEventTarget([a.then]))) return true
+        if (a.type === "if" && (modeNeedsEventTarget([a.then]) || (a.else !== undefined && modeNeedsEventTarget([a.else])))) return true
+        if (a.type === "chooseActionMode" && a.modes.some((m) => modeNeedsEventTarget(m.actions))) return true
+    }
+    return false
+}
+
 const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action) => {
     const { state, owner, self, sourceName, srcColors, srcType, chosenOption } = ctx
     // 枝ごとの条件（F8。BSC28-CP02-2）：満たさない枝は選択肢に出さない。
@@ -118,12 +134,19 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
             }
             log(state, `${sourceName}：「${mode.label}」を選んだ。`)
             const modeColors = mode.colorless === true ? [] : srcColors
+            // 単一モードで中がイベント対象を名指しするときだけ、誘発の対象を引き継ぐ（BS52-X02）
+            const passTarget = action.modes.length === 1 && ctx.targetInstanceId !== undefined && modeNeedsEventTarget(mode.actions)
+                ? ctx.targetInstanceId
+                : undefined
             // 選択待ちに入ったら**残りを再開スタックへ積む**（resolveInOrder が面倒を見る）。
             // 積まずに break していたため、モードの後半が永久に失われていた
             // （ヴィクトリーファイアで「スピリット1体とネクサス1つ」を選ぶと、
             // スピリットの対象選択で中断してネクサスが壊れなかった。2026-08-17）
             resolveInOrder(state, mode.actions, {
-                resolve: (a) => ctx.resolve(a, mode.colorless === true ? { sourceColors: [] } : undefined),
+                resolve: (a) => ctx.resolve(a, {
+                    ...(mode.colorless === true ? { sourceColors: [] } : {}),
+                    ...(passTarget !== undefined ? { targetInstanceId: passTarget } : {}),
+                }),
                 frame: (a) => ({
                     kind: "action" as const,
                     selfInstanceId: self ? self.instanceId : null,
@@ -132,6 +155,7 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
                     ...(modeColors !== undefined ? { sourceColors: modeColors } : {}),
                     ...(srcType !== undefined ? { sourceType: srcType } : {}),
                     ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+                    ...(passTarget !== undefined ? { targetInstanceId: passTarget } : {}),
                 }),
             })
         }

@@ -249,12 +249,13 @@ function buildSummonOption(
     const costOrigin = zone === "tegamoto" ? "tegamoto" : isFaceDown ? "tegamotoFaceDown" : undefined
     const myMainFree = checkMainTimingError(board, pid) === null
     const inFlash = !!board.battle && board.isFlashTiming && board.priorityPlayer === pid
-    const flashLocked = timedFlashLocked(board, pid, isHand)
     const reserve = player.reserve
     const soulInReserve = player.soulCore?.zone === "reserve"
     const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
 
     const mode: SummonMode = modeDef?.mode ?? { kind: "normal" }
+    // フラッシュ召喚はフラッシュ効果ではないので allFlash では止まらない（BS53-X04 Q8430。サーバー判定と揃える）
+    const flashLocked = timedFlashLocked(board, pid, isHand, undefined, mode.kind === "flashSummon")
     const reserveOnlyLabel = modeDef !== undefined && modeDef.payment === "reserveOnly" && !board.isFlashTiming ? modeDef.label : undefined
     const isSoulSoku = mode.kind === "soulSoku"
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"

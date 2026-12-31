@@ -1528,9 +1528,12 @@ export function timedAllFlashLocked(board: Board, pid: PlayerId): boolean {
     )
 }
 
-// 期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか
-export function timedFlashLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string): boolean {
-    if (timedAllFlashLocked(board, pid)) return true
+// 期間つき効果で、このバトルの間フラッシュで手札のカードを使えないか。
+// ignoreAllFlash＝「フラッシュ効果を使えない」（allFlash）だけを除く。手札からのフラッシュ召喚は
+// フラッシュ効果ではないので allFlash では止まらない（BS53-X04 Q8430）。「フラッシュで手札の
+// カードを使えない」（flash）は従来どおり止める
+export function timedFlashLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string, ignoreAllFlash = false): boolean {
+    if (!ignoreAllFlash && timedAllFlashLocked(board, pid)) return true
     return timedContentsFor(board, pid, fromHand, cardId).some((c) => c.type === "battleLock" && c.lock === "flash") || battleLockedByConstraint(board, pid, "flash", cardId, fromHand)
 }
 

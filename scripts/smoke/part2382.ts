@@ -23,7 +23,7 @@ import {
 } from "./helpers"
 import type { CardInstance, GameState, PlayerId } from "./helpers"
 import { instanceSymbolCount } from "../../shared/rules/symbols"
-import { hasGlobalConstraint, hasHeavyArmorAgainst, instHasColor } from "../../shared/rules"
+import { hasGlobalConstraint, hasHeavyArmorAgainst, instHasColor, timedAllFlashLocked } from "../../shared/rules"
 import { cardFamilies } from "../../shared/rules/keywordState"
 import { payAssistCandidates } from "../../shared/rules/activation"
 import { moveSoulCore } from "../../server/src/logic/soulCore"
@@ -206,6 +206,27 @@ console.log("=== BS52-X02 コア0で相手効果を受けない／アタック�
     drain(s2)
     assert(!fieldHas(s2, "p2", HEAVY_PURPLE), "X02-e3: 無色として扱い重装甲：紫のブロッカーを破壊")
     assert(instHasColor(me2, "purple"), "X02-e3: 解決後は紫に戻る（Q8262）")
+    // 【連刃】で2体にブロックされても、破壊対象はブロックした相手に固定で選択余地は無い
+    const s3 = game("x02-renjin", true)
+    const me3 = putOnField(s3, "p1", "BS52-X02", 5)
+    const b1 = putOnField(s3, "p2", VANILLA, 1)
+    const b2 = putOnField(s3, "p2", VANILLA, 1)
+    attackDeclare(s3, "p1", me3)
+    s3.battle!.renjin = { sourceInstanceId: me3.instanceId, seq: 1, sourceColors: ["purple"] }
+    assert(declareBlock(s3, "p2", b1.instanceId) === null, "X02: 1体目ブロック宣言")
+    handleAction(s3, "p2", { type: "resolveChoice", instanceId: b2.instanceId })
+    assert(s3.pendingChoice === null || (s3.pendingChoice.candidates ?? []).length === 0, "X02-e3: 破壊対象の選択は聞かれない")
+    drain(s3)
+    const remaining3 = s3.players.p2.field.spirits.map((x) => x.instanceId)
+    assert(!remaining3.includes(b1.instanceId) && remaining3.includes(b2.instanceId), "X02-e3: イベント対象のブロッカーだけ破壊される")
+    // アルティメットにブロックされたときは破壊しない（スピリットだけ）
+    const s4 = game("x02-ult-block", true)
+    const me4 = putOnField(s4, "p1", "BS52-X02", 5)
+    const ultBlocker = putOnField(s4, "p2", ULTIMATE, 1)
+    attackDeclare(s4, "p1", me4)
+    assert(declareBlock(s4, "p2", ultBlocker.instanceId) === null, "X02: アルティメットでブロック宣言")
+    drain(s4)
+    assert(fieldHas(s4, "p2", ULTIMATE), "X02-e3: ブロックしたアルティメットは破壊しない")
 }
 
 console.log("=== BS53-001 Lv2自分のアタックステップ、醒皇すべてBP+5000 ===")
@@ -332,6 +353,13 @@ console.log("=== BS53-014 召喚時オープン起幻・紫／Lv2相手創界神
     fireSummonTrigger(s, "p1", me)
     drain(s)
     assert(s.players.p1.hand.includes("BS53-013") && s.players.p1.trashCards.length === 2, "014-e1: 起幻・紫を手札へ、残り破棄")
+    // picks の2枠目に「パイオニア」を含む起幻・紫は入らない（枠が空ならその分は加えない）
+    const s3 = game("014-pioneer", true)
+    const me3 = putOnField(s3, "p1", "BS53-014", 1)
+    s3.players.p1.deck.unshift("BS53-014", VANILLA, VANILLA)
+    fireSummonTrigger(s3, "p1", me3)
+    drain(s3)
+    assert(s3.players.p1.hand.length === 0 && s3.players.p1.trashCards.length === 3, "014-e1: パイオニアを含む起幻・紫は手札に加えない")
     const s2 = game("014-lv2")
     putOnField(s2, "p1", "BS53-014", 2)
     const gw = putOnField(s2, "p2", DAN_GW, 0)
@@ -573,6 +601,12 @@ console.log("=== BS53-047 召喚時オープン起幻・黄／Lv2相手創界神
     fireSummonTrigger(s, "p1", me)
     drain(s)
     assert(s.players.p1.hand.includes("BS53-RV005") && s.players.p1.trashCards.length === 2, "047-e1: 起幻・黄を手札へ、残り破棄")
+    const s3 = game("047-pioneer", true)
+    const me3 = putOnField(s3, "p1", "BS53-047", 1)
+    s3.players.p1.deck.unshift("BS53-047", VANILLA, VANILLA)
+    fireSummonTrigger(s3, "p1", me3)
+    drain(s3)
+    assert(s3.players.p1.hand.length === 0 && s3.players.p1.trashCards.length === 3, "047-e1: パイオニアを含む起幻・黄は手札に加えない")
     const s2 = game("047-lv2")
     putOnField(s2, "p1", "BS53-047", 2)
     const gw = putOnField(s2, "p2", DAN_GW, 0)
@@ -604,6 +638,26 @@ console.log("=== BS53-055 召喚/アタック時2枚ドローしてWBS1枚破棄
     drain(s3, ["残る"])
     assert(fieldHas(s3, "p1", "BS53-060") && ally.isRested, "055-e2: 手札1枚破棄で疲労状態で残る")
     assert(s3.players.p1.hand.length === 0, "055-e2: 手札1枚を破棄")
+    // Q8396: Lv2「海帝国の秘宝」の下では WBS は破棄できず、WBS を含まない手札1枚を破棄する
+    const s4 = game("055-qa8396", true)
+    putOnField(s4, "p1", "BS28-071", 1)
+    const me4 = putOnField(s4, "p1", "BS53-055", 1)
+    s4.players.p1.hand = ["BS53-060", VANILLA]
+    attackDeclare(s4, "p1", me4)
+    assert(s4.players.p1.hand.includes("BS53-060"), "Q8396: WBSカードは破棄されない")
+    assert(s4.players.p1.trashCards.length === 1 && !s4.players.p1.trashCards.includes("BS53-060"), "Q8396: WBSを含まない手札1枚だけ破棄")
+    takeLifeAndResolve(s4, "p2")
+    drain(s4)
+    // Q8396: 手札が WBS カードだけなら、手札すべてを公開して破棄しない
+    const s5 = game("055-qa8396-only-wbs", true)
+    putOnField(s5, "p1", "BS28-071", 1)
+    const me5 = putOnField(s5, "p1", "BS53-055", 1)
+    s5.players.p1.hand = ["BS53-060"]
+    s5.players.p1.deck.unshift("BS53-060", "BS53-055")
+    attackDeclare(s5, "p1", me5)
+    assert(s5.players.p1.hand.length === 3 && s5.players.p1.trashCards.length === 0, "Q8396: WBSしか無ければ破棄しない")
+    takeLifeAndResolve(s5, "p2")
+    drain(s5)
 }
 
 console.log("=== BS53-060 召喚時手札破棄ぶんコスト6以下破壊／アタック・破壊時手元WBSを2コスト召喚 ===")
@@ -735,6 +789,24 @@ console.log("=== BS53-CP04 相手は可能ならブロック／BP比べで破壊
     assert(!fieldHas(s2, "p2", VANILLA), "CP04-e2: BPを比べ相手スピリットだけ破壊")
     assert(s2.players.p2.life === 4, "CP04-e2: 相手ライフのコア1個をトラッシュへ")
     assert(!fieldHas(s2, "p2", BLUE_NEXUS), "CP04-e2: 相手ネクサスすべてをデッキの下へ")
+    // Q8472: 【重装甲：白】だけならブロックしなくてよい（BS14-035 ラクーンガード Lv2【重装甲：白】）
+    assert(getCard("BS14-035").name === "ラクーンガード", "前提: BS14-035はラクーンガード")
+    const s3 = game("cp04-qa8472", true)
+    const me3 = putOnField(s3, "p1", "BS53-CP04", 1)
+    putOnField(s3, "p2", "BS14-035", 2)
+    attackDeclare(s3, "p1", me3)
+    assert(takeLifeAndResolve(s3, "p2") === null, "Q8472: 重装甲：白だけならライフで受けられる")
+    drain(s3)
+    assert(s3.players.p2.life === 4, "Q8472: ライフが減る")
+    // Q8472: 効果を受けるスピリットが1体でもいれば、どれかでブロックしなければならない
+    const s4 = game("cp04-qa8472-mixed", true)
+    const me4 = putOnField(s4, "p1", "BS53-CP04", 1)
+    putOnField(s4, "p2", "BS14-035", 2)
+    const blocker4 = putOnField(s4, "p2", VANILLA, 1)
+    attackDeclare(s4, "p1", me4)
+    assert(takeLifeAndResolve(s4, "p2") !== null, "Q8472: 効果を受けるスピリットがいればライフで受けられない")
+    assert(declareBlock(s4, "p2", blocker4.instanceId) === null, "Q8472: 効果を受けるスピリットでブロックできる")
+    drain(s4)
 }
 
 console.log("=== BS53-CP05 召喚時オープン黄1色2枚まで／フラッシュ黄1色召喚で回復 ===")
@@ -756,6 +828,43 @@ console.log("=== BS53-CP05 召喚時オープン黄1色2枚まで／フラッシ
     assert(fieldHas(s2, "p1", "BS53-047") && !me2.isRested, "CP05-e2: 黄1色を召喚して回復")
     takeLifeAndResolve(s2, "p2")
     drain(s2)
+    // 黄1色スピリットが手札に無ければ使えず、回復もしない
+    const s3 = game("cp05-no-yellow", true)
+    const me3 = putOnField(s3, "p1", "BS53-CP05", 2)
+    attackDeclare(s3, "p1", me3)
+    if (s3.priorityPlayer !== "p1") act(s3, s3.priorityPlayer, { type: "pass" })
+    s3.players.p1.hand = [VANILLA]
+    const err3 = act(s3, "p1", { type: "activateAbility", instanceId: me3.instanceId, effectId: "BS53-CP05-e2" })
+    drain(s3)
+    assert(err3 !== null && me3.isRested && !fieldHas(s3, "p1", VANILLA), "CP05-e2: 黄1色が無ければ使えず回復しない")
+    takeLifeAndResolve(s3, "p2")
+    drain(s3)
+    // 召喚コスト＋維持コアが足りなければ使えず、回復もしない
+    const s4 = game("cp05-no-cores", true)
+    const me4 = putOnField(s4, "p1", "BS53-CP05", 2)
+    s4.players.p1.reserve = 0
+    attackDeclare(s4, "p1", me4)
+    if (s4.priorityPlayer !== "p1") act(s4, s4.priorityPlayer, { type: "pass" })
+    s4.players.p1.hand = ["BS53-047"]
+    const err4 = act(s4, "p1", { type: "activateAbility", instanceId: me4.instanceId, effectId: "BS53-CP05-e2" })
+    drain(s4)
+    assert(err4 !== null && me4.isRested && !fieldHas(s4, "p1", "BS53-047"), "CP05-e2: コスト不足では使えず回復しない")
+    takeLifeAndResolve(s4, "p2")
+    drain(s4)
+    // Q8473: 支払いで Lv1 になっても回復する（BS02-051 チュンポポ：黄1色・コスト1）
+    assert(getCard("BS02-051").name === "チュンポポ" && getCard("BS02-051").colors.length === 1, "前提: BS02-051は黄1色")
+    const s5 = game("cp05-qa8473", true)
+    const me5 = putOnField(s5, "p1", "BS53-CP05", 2)
+    s5.players.p1.reserve = 1
+    attackDeclare(s5, "p1", me5)
+    if (s5.priorityPlayer !== "p1") act(s5, s5.priorityPlayer, { type: "pass" })
+    s5.players.p1.hand = ["BS02-051"]
+    assert(act(s5, "p1", { type: "activateAbility", instanceId: me5.instanceId, effectId: "BS53-CP05-e2" }) === null, "Q8473: フラッシュ起動")
+    drain(s5)
+    assert(fieldHas(s5, "p1", "BS02-051"), "Q8473: 黄1色を召喚する")
+    assert(me5.cores === 1 && !me5.isRested, "Q8473: 支払いでLv1になっても回復する")
+    takeLifeAndResolve(s5, "p2")
+    drain(s5)
 }
 
 console.log("=== BS53-CP06 召喚時コア2個をボイドに置いて手札・手元から召喚（召喚時なし）／アタック時手元へ ===")
@@ -775,6 +884,30 @@ console.log("=== BS53-CP06 召喚時コア2個をボイドに置いて手札・�
     assert(!fieldHas(s2, "p2", VANILLA) && s2.players.p2.tegamoto.includes(VANILLA), "CP06-e2: 相手スピリット1体を手元に置く")
     takeLifeAndResolve(s2, "p2")
     drain(s2)
+    // [ソウルコア]しか無ければコストを払えず、召喚もしない
+    const s3 = game("cp06-soul-only", true)
+    enableSoulCore(s3)
+    const me3 = putOnField(s3, "p1", "BS53-CP06", 1)
+    moveSoulCore(s3.players.p1, { zone: "instance", instanceId: me3.instanceId })
+    me3.cores = 1
+    s3.players.p1.reserve = 0
+    s3.players.p1.hand = ["BS53-014"]
+    fireSummonTrigger(s3, "p1", me3)
+    drain(s3)
+    assert(!fieldHas(s3, "p1", "BS53-014") && s3.players.p1.hand.includes("BS53-014"), "CP06-e1: ソウルコアしか無ければ召喚しない")
+    assert(s3.players.p1.soulCore?.zone === "instance", "CP06-e1: ソウルコアはボイドに置かれない")
+    // 通常コアと混ざっていても、コストとして置くのは通常コアだけ
+    const s4 = game("cp06-soul-mixed", true)
+    enableSoulCore(s4)
+    const me4 = putOnField(s4, "p1", "BS53-CP06", 2)
+    moveSoulCore(s4.players.p1, { zone: "instance", instanceId: me4.instanceId })
+    me4.cores = 2
+    s4.players.p1.reserve = 10
+    s4.players.p1.hand = ["BS53-014", "BS53-047"]
+    fireSummonTrigger(s4, "p1", me4)
+    drain(s4, [me4.instanceId])
+    assert(s4.players.p1.hand.length === 0, "CP06-e1: 通常コア2個ぶん召喚する")
+    assert(me4.cores === 1 && s4.players.p1.soulCore?.zone === "instance", "CP06-e1: ソウルコアは残る")
 }
 
 console.log("=== BS53-CP09 神技3でライフ回復／CP09＋CP10神域でミニオン召喚4コスト分、同名2つは1回だけ ===")
@@ -890,6 +1023,18 @@ console.log("=== BS53-CP12 神技4でコスト6以下アタックのライフを
     takeLifeAndResolve(s, "p1")
     drain(s)
     assert(s.players.p1.life === 5, "CP12-e1: コスト6以下のアタックではライフは減らない")
+    // コスト6以下のアルティメットのアタックには効かない（スピリットだけ）
+    const sUlt = game("cp12-ult", true)
+    const gwUlt = putOnField(sUlt, "p1", "BS53-CP12", 4)
+    const ultAttacker = putOnField(sUlt, "p2", ULTIMATE, 1)
+    assert(getCard(ULTIMATE).cost <= 6, "前提: アルティメットはコスト6以下")
+    attackDeclare(sUlt, "p2", ultAttacker)
+    if (sUlt.priorityPlayer !== "p1") act(sUlt, sUlt.priorityPlayer, { type: "pass" })
+    assert(act(sUlt, "p1", { type: "activateAbility", instanceId: gwUlt.instanceId, effectId: "BS53-CP12-e1" }) === null, "CP12-e1: 神技起動（対アルティメット）")
+    drain(sUlt)
+    takeLifeAndResolve(sUlt, "p1")
+    drain(sUlt)
+    assert(sUlt.players.p1.life === 4, "CP12-e1: コスト6以下アルティメットのアタックではライフが減る")
     const s2 = game("cp12-domain", true)
     putOnField(s2, "p1", "BS53-CP12", 4)
     const attacker2 = putOnField(s2, "p1", VANILLA, 1)
@@ -1004,6 +1149,64 @@ console.log("=== BS53-X04 戻らない／手札耐性＋フラッシュ無償召
     assert(declareBlock(s5, "p1", me5.instanceId) === null, "X04: ブロック宣言")
     drain(s5)
     assert(effectiveBp(s5, "p1", me5) === before5 + 5000 || !fieldHas(s5, "p2", VANILLA), "X04-e3b: ブロック時BP+5000")
+    // Q8429: 煌臨元になっているとき、煌臨したスピリットが手札に戻ると X04 は戻らず破棄される
+    const s6 = game("x04-qa8429", true)
+    const host6 = putOnField(s6, "p1", VANILLA, 1)
+    host6.kourinOrigins = ["BS53-X04"]
+    const opp6 = putOnField(s6, "p2", VANILLA, 1)
+    resolveAction(s6, "p2", opp6, { type: "return", to: "hand", count: 1, filter: { name: "ロクケラトプス" } })
+    drain(s6)
+    assert(s6.players.p1.hand.includes(VANILLA), "Q8429: 煌臨したスピリットは手札に戻る")
+    assert(!s6.players.p1.hand.includes("BS53-X04") && s6.players.p1.trashCards.includes("BS53-X04"), "Q8429: 煌臨元のX04は戻らず破棄される")
+    // Q8430: 「フラッシュ効果を使えない」の下でもフラッシュタイミングで召喚できる
+    const s7 = game("x04-qa8430", true)
+    s7.players.p1.trashCards = ["BS53-036", "BS53-036", "BS53-037"]
+    s7.players.p1.hand = ["BS53-X04"]
+    const attacker7 = putOnField(s7, "p2", VANILLA, 1)
+    attackDeclare(s7, "p2", attacker7)
+    resolveAction(s7, "p2", attacker7, { type: "timedEffect", duration: "battle", side: "opponent", content: [{ type: "battleLock", lock: "allFlash" }] })
+    drain(s7)
+    if (s7.priorityPlayer !== "p1") act(s7, s7.priorityPlayer, { type: "pass" })
+    assert(timedAllFlashLocked(s7, "p1"), "Q8430前提: フラッシュ効果を使えない状態")
+    const err7 = handleAction(s7, "p1", { type: "summon", handIndex: 0, mode: { kind: "flashSummon", effectId: "BS53-X04-e2b" } })
+    assert(err7 === null, `Q8430: フラッシュ効果を使えない下でも召喚できる（${err7 ?? ""}）`)
+    drain(s7)
+    assert(fieldHas(s7, "p1", "BS53-X04"), "Q8430: 場に出る")
+    takeLifeAndResolve(s7, "p1")
+    drain(s7)
+    // Q8431: 「相手のスピリットすべては効果を発揮できない」の下では耐性が発揮しない
+    const s8 = game("x04-qa8431", true)
+    s8.players.p1.trashCards = ["BS53-036", "BS53-036", "BS53-037"]
+    s8.players.p1.hand = ["BS53-X04"]
+    const ally8 = putOnField(s8, "p1", VANILLA, 1)
+    const attacker8 = putOnField(s8, "p2", VANILLA, 1)
+    resolveAction(s8, "p2", attacker8, { type: "timedEffect", duration: "turn", side: "opponent", all: true, content: [{ type: "effectsDisabled" }] })
+    drain(s8)
+    refreshLevelAsOverrides(s8)
+    assert(ally8.timedEffectsDisabled === true, "Q8431前提: 自分のスピリットの効果が発揮できない状態")
+    attackDeclare(s8, "p2", attacker8)
+    if (s8.priorityPlayer !== "p1") act(s8, s8.priorityPlayer, { type: "pass" })
+    const err8 = handleAction(s8, "p1", { type: "summon", handIndex: 0, mode: { kind: "flashSummon", effectId: "BS53-X04-e2b" } })
+    assert(err8 === null, `Q8431: 召喚自体はできる（${err8 ?? ""}）`)
+    drain(s8)
+    assert(fieldHas(s8, "p1", "BS53-X04"), "Q8431: 場に出る")
+    const opp8 = putOnField(s8, "p2", VANILLA, 1)
+    resolveAction(s8, "p2", opp8, { type: "destroy", count: 1, filter: { family: "醒皇" } })
+    drain(s8)
+    assert(!fieldHas(s8, "p1", "BS53-X04"), "Q8431: このターンの耐性は発揮せず破壊される")
+    takeLifeAndResolve(s8, "p1")
+    drain(s8)
+    // Q27201: 「防げない」戻し効果でも X04 は戻らない（戻らない効果自体は無効にできない）
+    const s9 = game("x04-qa27201", true)
+    putOnField(s9, "p1", "BS53-X04", 1)
+    const vanilla9 = putOnField(s9, "p1", VANILLA, 1)
+    const opp9 = putOnField(s9, "p2", VANILLA, 1)
+    resolveAction(s9, "p2", opp9, { type: "return", to: "hand", count: 1, pierce: { stoppedOnlyBy: [] }, filter: { name: "ロクケラトプス" } })
+    drain(s9, [vanilla9.instanceId])
+    assert(s9.players.p1.hand.includes(VANILLA), "Q27201前提: 防げない戻しで通常のスピリットは戻る")
+    resolveAction(s9, "p2", opp9, { type: "return", to: "hand", count: 1, pierce: { stoppedOnlyBy: [] }, filter: { family: "醒皇" } })
+    drain(s9)
+    assert(fieldHas(s9, "p1", "BS53-X04") && !s9.players.p1.hand.includes("BS53-X04"), "Q27201: 防げない戻しでもX04は手札に戻らない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2382）")
