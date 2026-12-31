@@ -9,7 +9,7 @@ import type { SummonMode } from "../../../shared/rules/summonModes"
 import { magicUseTiming } from "../../../shared/magicTiming"
 import { canBlockAttacker, canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
-import { summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { summonPreludeSpecs, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingOnsokuEntry, payingStageNeeds, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
 import { extraExcludeHasChoice, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
 import { activeFlashSummonFromTrash, canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
@@ -427,7 +427,8 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     // 手札破棄はどこまで代替で払うか、デッキ破棄はコアで払うかデッキで払うかをプレイヤーが選ぶ
     // （そのまま確定すれば従来どおり全額コア払いになる）
     const payOffAvailable = payAllCost === undefined && reserveOnlySummon !== true && !actAsMagic && isSummonableCardType(card.type) && summonPayOffOptions(view, view.you, card.cardId).length > 0
-    const preludeAvailable = fromTegamotoFaceDown !== true && payAllCost === undefined && !actAsMagic && altSummonNexusInstanceIds === undefined && substituteInstanceId === undefined && isSummonableCardType(card.type) && summonPreludeSpecs(view, view.you, card.cardId, undefined, fromTegamoto === true ? "tegamoto" : "hand").length > 0
+    const preludeOrigin: SummonOrigin = { zone: fieldZone, index: handIndex }
+    const preludeAvailable = payAllCost === undefined && !actAsMagic && altSummonNexusInstanceIds === undefined && substituteInstanceId === undefined && isSummonableCardType(card.type) && summonPreludeSpecs(view, view.you, card.cardId, preludeOrigin).length > 0
     const millDeckSpec = fromTegamotoFaceDown !== true && payAllCost === undefined && reserveOnlySummon !== true && !actAsMagic && !altSummonNexusInstanceIds && isSummonableCardType(card.type) ? selfMillDeckSpec(view, view.you, card, false, fromTegamoto === true ? "tegamoto" : "hand") : null
     const millDeckMax = millDeckSpec ? Math.min(millDeckSpec.maxCount, view.players[view.you].deckCount) : 0
     const shinsokuAssistAvailable =

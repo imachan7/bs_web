@@ -125,3 +125,17 @@ export function revertOncePerBattleUsed(state: GameState, inst: CardInstance, ef
     if (!state.activatedUsedBattle) return
     delete state.activatedUsedBattle[`${inst.instanceId}/${effectId}`]
 }
+
+// 《煌臨》・入れ替えでカードが替わっても同じスピリットなので、同じカードの「ターンに1回」は使用済みのまま（Q14041・Q14049）。
+// 効果 id で引く記録（activatedUsedTurn・triggeredUsedTurn・triggeredUsedCount・stepUsedTurn）は、別のカードの効果とは
+// 混ざらないので触らない。id を持たない記録だけ、別のカードに替わったときに外す
+export function clearUsedRecordsOnCardSwap(inst: CardInstance, oldCardId: string): void {
+    if (inst.cardId === oldCardId) return
+    delete inst.magicNegateUsedTurn
+    delete inst.reviveOnDestroyUsedTurn
+    delete inst.reviveOnDestroyUsedCount
+    delete inst.sokuFreeSummonUsedTurn
+    delete inst.magicFreeUseTurn
+    delete inst.magicFreeUseCount
+    delete inst.kyoshuUsed
+}

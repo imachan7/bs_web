@@ -6,6 +6,7 @@ import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
 import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
+import { effectSectionChoiceText } from "../../shared/rules/effectSectionMatch"
 import { hasUsableTrashAccel, hasUsableTrashKourin, hasUsableTrashMagic, type HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
 import { battlers } from "../../shared/rules/level"
@@ -1274,17 +1275,47 @@ export function render(view: GameView, ui: UiState): void {
         }
         show("choice-options", true)
     } else if (ui.abilitySelect) {
-        // 起動能力が複数ある個体：発生源ごとに1ボタン（#772）
+        // 起動能力が複数ある個体：1効果1ボタン（#772）。同じカードに起動効果が2つあると
+        // 「○○の効果（効果を発動）」が並んで区別できなかった（SD54-009 クシャトリヤ）ので、
+        // ボタンに見出し（タイミング）と効果文の本文を出す。節が1つに決まらないものは従来の文言
         const host = [...battlers(view.players[view.you]), ...nexusInstances(view.players[view.you])].find((s) => s.instanceId === ui.abilitySelect?.hostInstanceId)
         if (host) {
-            for (const [ability, sameSource] of activatableAbilities(view, view.you, host).map((a, _, all) => [a, all.filter((b) => b.instanceId === a.instanceId).length] as const)) {
+            const abilities = activatableAbilities(view, view.you, host)
+            const sourceOf = (a: (typeof abilities)[number]) =>
+                [...battlers(view.players[view.you]), ...nexusInstances(view.players[view.you]), ...view.players[view.you].field.combinedBraves].find(
+                    (s) => s.instanceId === (a.instanceId ?? host.instanceId),
+                )
+            // 英語の効果文は節の数が合わず別の節が出るため、節の文言は日本語のときだけ使う
+            const sections = abilities.map((a) => (lang() === "en" ? null : effectSectionChoiceText(master(sourceOf(a)?.cardId ?? host.cardId), a.effectId)))
+            const multiSource = new Set(abilities.map((a) => a.instanceId ?? host.instanceId)).size > 1
+            for (const [i, ability] of abilities.entries()) {
                 const sourceId = ability.instanceId ?? host.instanceId
-                const source = [...battlers(view.players[view.you]), ...view.players[view.you].field.combinedBraves].find((s) => s.instanceId === sourceId)
+                const source = sourceOf(ability)
+                const section = sections[i]
                 const b = document.createElement("button")
+                b.className = "ability-choice"
                 b.dataset.abilityPick = sourceId
                 b.dataset.effect = ability.effectId
-                b.textContent = tr`${cardName(master(source?.cardId ?? host.cardId))}の効果` + (sameSource > 1 ? `（${trMessage(ability.costLabel)}）` : "")
                 b.title = trMessage(ability.costLabel)
+                if (section === null || section === undefined) {
+                    b.textContent = tr`${cardName(master(source?.cardId ?? host.cardId))}の効果（${trMessage(ability.costLabel)}）`
+                } else {
+                    const head = document.createElement("span")
+                    head.className = "ability-choice-head"
+                    head.textContent = (multiSource ? `${cardName(master(source?.cardId ?? host.cardId))}：` : "") + trText(section.heading)
+                    const body = document.createElement("span")
+                    body.className = "ability-choice-body"
+                    body.textContent = trText(section.body)
+                    b.append(head, body)
+                    // 同じ節を指す2効果（BS35-X01：通常コア／[ソウルコア]で払う違いだけ）は支払いの文言で分ける
+                    const duplicated = sections.some((s, j) => j !== i && s?.heading === section.heading && s?.body === section.body)
+                    if (duplicated) {
+                        const cost = document.createElement("span")
+                        cost.className = "ability-choice-cost"
+                        cost.textContent = trMessage(ability.costLabel)
+                        b.appendChild(cost)
+                    }
+                }
                 choiceOptionsEl.appendChild(b)
             }
             const cancel = document.createElement("button")

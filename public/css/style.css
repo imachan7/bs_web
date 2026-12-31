@@ -2778,6 +2778,30 @@ button:active {
     overflow-y: auto;
 }
 
+/* ---- 起動効果の選択（abilitySelect）：見出し＋効果文で、どの効果かボタンで分かる形 ---- */
+#choice-options .ability-choice {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+    min-height: 44px;
+}
+#choice-options .ability-choice-head {
+    font-weight: 700;
+}
+#choice-options .ability-choice-body {
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    opacity: 0.92;
+}
+#choice-options .ability-choice-cost {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #F4D58D;
+}
+
 /* ---- 候補が多い選択肢（leadOptions）：一覧だけを縦スクロールし、検索欄と下端ボタンは常時表示 ---- */
 #choice-options.has-choice-scroll:not(.hidden) {
     display: flex;
