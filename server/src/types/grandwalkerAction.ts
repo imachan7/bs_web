@@ -12,13 +12,13 @@ export interface GrandwalkerPick {
     name?: string // 「カード名：「創界神ゼウス」」完全一致
     excludeName?: string // 完全一致で除く（天翔ける創界神アレックス以外＝BS50-CP01 の【神技】）
     tenshin?: true // 【転神】している創界神ネクサスだけ（isTenshin）
-    nameIncludes?: string // 「カード名に「プロデューサー」を含む」
+    nameIncludes?: string | string[] // 「カード名に「プロデューサー」を含む」。配列はどれか1つを含めばよい（「弾」/「ダン」。BS52-CP09）
     minCores?: number
     maxCores?: number // 「コアが4個以上置かれている」「コア3個以下の」
     level?: number
     combinedWithSagaBrave?: true // 神話ブレイヴ（braveKind:"saga"）と合体している創界神ネクサスだけ（SD48-X01。Q29236）
-    self?: true // 発生源のこの創界神ネクサス自身のみ（「このネクサスのコアを〜」「このネクサスにコアを置く」。BS47-X08・BS47-XX02）
-    excludeSelf?: true // 発生源のこの創界神ネクサス自身は除く（「自分の他の創界神ネクサスに置く」。BSC32-011）
+    self?: true // 発生源のこの創界神ネクサス自身のみ（「このネクサスのコアを〜」「このネクサスにコアを置く」。BS47-X08・BS47-XX02）。発生源が合体中のブレイヴなら合体先を指す（BS52-CP07）
+    excludeSelf?: true // 発生源のこの創界神ネクサス自身は除く（「自分の他の創界神ネクサスに置く」。BSC32-011）。合体中のブレイヴ発生源では合体先を除く
     eventTarget?: true // fieldEvent の対象になった創界神ネクサス（bindEventTargets が instanceIn へ結ぶ。未結合のまま読まれたら不一致）
     instanceIn?: Runtime<string[]> // 内部専用（bindEventTargets が eventTarget から結ぶ）
 }
