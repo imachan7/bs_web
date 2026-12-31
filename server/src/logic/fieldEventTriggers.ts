@@ -24,7 +24,7 @@ import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
 import { effectiveBp, receivesBpPlus, effectSources, instColors, instFamilies, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, selfHostOf, selfHostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
-import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
+import { effectActiveOnBoard, effectStoppedFor, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { isGrandwalkerSkillEntry } from "../../../shared/rules/grandwalker"
 import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
 import { claimOnce, isOnceUsed, markOnceUsed, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -526,6 +526,8 @@ export function fireFieldEventTriggers(
             continue
         }
         const card = getCard(inst.cardId)
+        // extraSources で渡された離脱待機個体も、効果発揮停止（F5558-3・Q24291 等）に掛かっていれば誘発しない
+        if (effectStoppedFor(state, pid, card, inst)) continue
         // 消滅待機の個体は、取り除き直前のLvでエントリの発揮判定をする（PENDING_STATE §1「消滅の待機は直前のLvで解決する」）
         const waitLevel = inst.waiting?.kind === "vanish" ? inst.waiting.levelAtVanish : undefined
         const level = waitLevel ?? currentLevel(inst).level

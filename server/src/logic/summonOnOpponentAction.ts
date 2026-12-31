@@ -15,6 +15,7 @@ import { queueHandReduced, type FieldEventExtraItem } from "./fieldEventTriggers
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { chargeEffectFlashUse } from "./flashUseTax"
 import { bounceableOppSpiritsForHandCard, canPayHandSummon, effectPayLabel, handSummonMinMaintain, resolveHandFreeSummon } from "./handFreeSummon"
+import { isOnceNameUsed, markOnceNameUsed, onceNameKey } from "./oncePerTurn"
 
 // 自分のスピリットの効果で相手のスピリット/アルティメットが消滅したとき、
 // 手札の「コストを支払わずに召喚できる」すべて（BS38-016）
@@ -121,9 +122,71 @@ export function opponentEffectSpiritSummonedHandMagicItems(state: GameState, hol
     return items
 }
 
+// 指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（離れた後。割り込みではない。Q26678）、
+// 手札の「コストを支払わずに使用できる」マジックすべて（F5558-21。SD58-014・Q26678・Q26679）
+export function ownSpiritLeftByOpponentHandMagicItems(
+    state: GameState,
+    holderPid: PlayerId,
+    leftSpiritFamilies: readonly string[],
+): CollectedTrigger[] {
+    const items: CollectedTrigger[] = []
+    const seenOnceNames = new Set<string>()
+    for (const cardId of state.players[holderPid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, holderPid, cardId) !== null) continue
+        const card = getCard(cardId)
+        const effect = card.effects.find(
+            (e) => e.kind === "freeMagicFromHandOnEvent" && e.event === "ownSpiritLeftByOpponent",
+        )
+        if (!effect || effect.kind !== "freeMagicFromHandOnEvent" || effect.event !== "ownSpiritLeftByOpponent") continue
+        const famMatch = Array.isArray(effect.subjectFamily)
+            ? effect.subjectFamily.some((f) => leftSpiritFamilies.includes(f))
+            : leftSpiritFamilies.includes(effect.subjectFamily)
+        if (!famMatch) continue
+        if (effect.oncePerTurnByName && isOnceNameUsed(state, holderPid, cardId, effect.id)) continue
+        if (effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) continue
+        if (effect.oncePerTurnByName) {
+            const nameKey = onceNameKey(cardId, effect.id)
+            if (seenOnceNames.has(nameKey)) continue
+            seenOnceNames.add(nameKey)
+        }
+        items.push({
+            key: `handFreeMagicOnOwnSpiritLeftByOpp:${holderPid}:${cardId}:${items.length}`,
+            label: `${card.name}（手札からのコスト不払い使用）`,
+            frame: {
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: holderPid,
+                action: { type: "resolveHandFreeMagic", pid: holderPid, cardId, effectId: effect.id },
+            },
+            run: () => resolveHandFreeMagicAsk(state, holderPid, cardId, effect.id),
+        })
+    }
+    return items
+}
+
+export function resolveOwnSpiritLeftByOpponentHandMagic(
+    state: GameState,
+    holderPid: PlayerId,
+    leftSpiritFamilies: readonly string[],
+): void {
+    const items = ownSpiritLeftByOpponentHandMagicItems(state, holderPid, leftSpiritFamilies)
+    if (items.length === 0) return
+    if (state.pendingChoice) {
+        pushResumeFrames(state, items.map((x) => x.frame))
+        return
+    }
+    resolveInOrder(state, items, {
+        resolve: (item) => item.run(),
+        frame: (item) => item.frame,
+        askOrder: { pid: holderPid, label: (item) => item.label, key: (item) => item.key },
+    })
+}
+
 // 手札の無償使用マジック1枚分の任意確認。使う場合は resolveHandFreeMagic ハンドラ（magic/effectUse.ts）が使用手続きへ進める
 export function resolveHandFreeMagicAsk(state: GameState, pid: PlayerId, cardId: string, effectId: string): void {
     if (!state.players[pid].hand.includes(cardId)) return
+    const effect = getCard(cardId).effects.find((e) => e.kind === "freeMagicFromHandOnEvent" && e.id === effectId)
+    if (effect?.kind === "freeMagicFromHandOnEvent" && effect.oncePerTurnByName === true && isOnceNameUsed(state, pid, cardId, effectId)) return
     if (state.interactiveTargets) {
         suspend(state, {
             pid,
@@ -146,6 +209,8 @@ export function useHandFreeMagic(state: GameState, pid: PlayerId, cardId: string
     const handIndex = player.hand.indexOf(cardId)
     if (handIndex === -1) return
     const card = getCard(cardId)
+    const effect = card.effects.find((e) => e.kind === "freeMagicFromHandOnEvent" && e.id === effectId)
+    if (effect?.kind === "freeMagicFromHandOnEvent" && effect.oncePerTurnByName === true && isOnceNameUsed(state, pid, cardId, effectId)) return
     if (handCardBanned(state, pid, cardId) !== null) return
     if (effectMagicUseDenial(state, pid, card, "flash", undefined, true) !== null) return
     const tax = chargeEffectFlashUse(state, pid, {
@@ -155,8 +220,10 @@ export function useHandFreeMagic(state: GameState, pid: PlayerId, cardId: string
         sourceCardId: cardId,
     })
     if (tax !== "go") return
-    const effect = card.effects.find((e) => e.kind === "freeMagicFromHandOnEvent" && e.id === effectId)
     if (effect) noteCoverage(effect, "freeMagicFromHandOnEvent")
+    if (effect?.kind === "freeMagicFromHandOnEvent" && effect.oncePerTurnByName === true) {
+        markOnceNameUsed(state, pid, cardId, effectId)
+    }
     player.hand.splice(handIndex, 1)
     queueHandReduced(state, pid, 1)
     log(state, `${player.name}は手札の${card.name}をコストを支払わずに使用した。`)

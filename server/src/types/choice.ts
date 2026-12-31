@@ -181,7 +181,7 @@ export type OptionCard = { cardId: string; zone: OptionCardZone; note?: string; 
 // 断ったとき・破棄できなかったときは resume で本来の発動を（確認済みとして）続ける
 export type BurstNegateResume =
     | { kind: "confirm"; original: PendingChoice; option: string }
-    | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string }
+    | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string; suppressionId?: string }
     | { kind: "declare"; record: DeclaredBurst }
 
 export interface BurstNegateInfo {
@@ -1109,12 +1109,13 @@ export type ResumeFrame =
     // trashBefore＝発動開始時点の持ち主のトラッシュ（trashReturnOnOwnBurstActivated 用。BSC15-003）。
     // origin は必須（handUse＝手札のバースト効果を発揮する操作で、発動ではない）。trashReturnOnly は
     // 場の『自分のバースト発動後』誘発の選択待ちで後回しにしたトラッシュ戻しだけを行う再開で、thenPay も後始末も無い
-    | { kind: "burstFinish"; stage: "finish" | "settle" | "handFollow" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; origin: BurstFinishOrigin; thenPay?: "main" | "flash"; colorless?: true; toHand?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; via?: "kido"; viaSourceType?: CardType; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; settleEffectId?: string; presentedHand?: PresentedHandCard[]; before: string[]; trashBefore?: string[]; handFollowCards?: string[]; trashReturnOnly?: never }
+    | { kind: "burstFinish"; stage: "finish" | "settle" | "handFollow" | "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; origin: BurstFinishOrigin; thenPay?: "main" | "flash"; colorless?: true; toHand?: true; cardOwnerPid?: PlayerId; stayInTrash?: true; via?: "kido"; viaSourceType?: CardType; conditionFailed?: true; drawBaseline?: number; burstEffectId?: string; settleEffectId?: string; presentedHand?: PresentedHandCard[]; before: string[]; trashBefore?: string[]; handFollowCards?: string[]; suppressionId?: string; trashReturnOnly?: never }
     | { kind: "burstFinish"; stage: "notify"; pid: PlayerId; cardId: string; actionType: EffectAction["type"]; before: string[]; trashBefore: string[]; trashReturnOnly: true }
+    | { kind: "clearBurstSuppression"; suppressionId: string }
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
-          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; redirectThen?: { pid: PlayerId; sourceInstanceId: string; sourceCardId: string; effectId: string; action: EffectAction } }[]
+          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; redirectThen?: { pid: PlayerId; sourceInstanceId: string; sourceCardId: string; effectId: string; action: EffectAction } }[]
           index: number
       }
     | {

@@ -1487,7 +1487,7 @@ export function canPayResolveShared(
         case "mirrorNextOpponentSteps":
             return true
         case "activateBurstIgnoringCondition":
-            return canActivateBurstIgnoringConditionShared(board, owner, action, ctx?.burstBlocked)
+            return canActivateBurstIgnoringConditionShared(board, owner, action, ctx?.burstBlocked, self)
         case "negateOpponentEffectsOnOwnOne":
             return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
         case "magicFreeUseFromHandOrTegamoto":

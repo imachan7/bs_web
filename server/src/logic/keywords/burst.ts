@@ -97,8 +97,18 @@ export function announceBurstActivation(state: GameState, pid: PlayerId, cardId:
 // どの段で選択待ちになっても、残りは再開スタックに積む。積まないと、選択の解決後に後始末をする処理が無く、
 // カードがバーストエリアに残ったままになる（2026-09-28 発覚）
 type BurstFinishFrame = Extract<ResumeFrame, { kind: "burstFinish" }>
+export function removeBurstEffectSuppression(state: GameState, id: string | undefined): void {
+    if (id === undefined || state.burstEffectSuppressions === undefined) return
+    const next = state.burstEffectSuppressions.filter((s) => s.id !== id)
+    if (next.length === 0) delete state.burstEffectSuppressions
+    else state.burstEffectSuppressions = next
+}
+
 export function continueBurstActivation(state: GameState, frame: BurstFinishFrame): void {
-    if (state.winner) return
+    if (state.winner) {
+        if (!frame.trashReturnOnly) removeBurstEffectSuppression(state, frame.suppressionId)
+        return
+    }
     if (state.pendingChoice) {
         pushResumeFrames(state, [frame])
         return
@@ -161,6 +171,13 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
         if (tryHandFollowBurstDeclarations(state, frame)) return
     }
     fireOwnBurstActivated(state, frame.pid, new Set(frame.before), frame.cardId, frame.trashBefore, frame.via, frame.viaSourceType, frame.presentedHand)
+    if (frame.suppressionId !== undefined) {
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [{ kind: "clearBurstSuppression", suppressionId: frame.suppressionId }])
+        } else {
+            removeBurstEffectSuppression(state, frame.suppressionId)
+        }
+    }
 }
 
 function findHandFollowBurstCards(state: GameState, pid: PlayerId, resolvedBurstCardId: string): string[] {
@@ -1608,12 +1625,13 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
 // 出来事の情報を読む効果（破壊されたスピリットの色・コスト、ライフを減らしたスピリット）は読む先を消して不発にする
 // 戻り値 false＝相手の「バーストを発動できない」で発動できなかった（バースト条件を無視してもカード自身の条件は残る。2026-10-23 ユーザー確認）
 // negateChecked：BS21-052 の無効化を断られた後の呼び直し
-export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, origin: BurstOrigin, ignoreCondition = false, negateChecked = false, via?: "kido", targetAll?: true, viaSourceType?: CardType, treatOwnLifeAs?: number, burstTrackId?: string): boolean {
+export function activateBurstCard(state: GameState, owner: PlayerId, cardId: string, origin: BurstOrigin, ignoreCondition = false, negateChecked = false, via?: "kido", targetAll?: true, viaSourceType?: CardType, treatOwnLifeAs?: number, burstTrackId?: string, suppressionId?: string): boolean {
     const player = state.players[owner]
     const card = getCard(cardId)
     const effect = card.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
     if (!effect) {
         player.trashCards.push(cardId)
+        removeBurstEffectSuppression(state, suppressionId)
         return true
     }
     if (onlyUsableDenial(state, owner, cardId)) return false
@@ -1621,7 +1639,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     noteCoverage(effect, "burst")
     player.burst = cardId
     player.burstSet = true
-    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", origin, ignoreCondition, ...(via !== undefined ? { via } : {}), ...(viaSourceType !== undefined ? { viaSourceType } : {}), ...(targetAll ? { targetAll: true as const } : {}), ...(treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}) })) return true
+    if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", origin, ignoreCondition, ...(via !== undefined ? { via } : {}), ...(viaSourceType !== undefined ? { viaSourceType } : {}), ...(targetAll ? { targetAll: true as const } : {}), ...(treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(suppressionId !== undefined ? { suppressionId } : {}) })) return true
     payBurstActivationFee(state, owner, cardId, origin)
     announceBurstActivation(state, owner, cardId)
     const blocked = burstEffectBlocked(state, owner, cardId)
@@ -1659,13 +1677,14 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     }
     let presentedHand: PresentedHandCard[] | undefined
     let settleEffectId: string | undefined
-    if (burstEffectId !== undefined) {
-        if (!state.pendingChoice && !hasPendingFramesOfEffect(state, burstEffectId)) {
-            presentedHand = settleEffectExit(state, owner, burstEffectId, {
+    const targetSettleId = burstEffectId ?? (suppressionId !== undefined ? state.currentEffectSource?.effectId : undefined)
+    if (targetSettleId !== undefined) {
+        if (!state.pendingChoice && !hasPendingFramesOfEffect(state, targetSettleId)) {
+            presentedHand = settleEffectExit(state, owner, targetSettleId, {
                 presentHand: () => presentBurstActivatedHandCards(state, owner, card),
             })
         } else {
-            settleEffectId = burstEffectId
+            settleEffectId = targetSettleId
         }
     }
     continueBurstActivation(state, {
@@ -1684,6 +1703,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
         ...(burstEffectId !== undefined ? { burstEffectId } : {}),
         ...(settleEffectId !== undefined ? { settleEffectId } : {}),
         ...(presentedHand !== undefined ? { presentedHand } : {}),
+        ...(suppressionId !== undefined ? { suppressionId } : {}),
         before: [...before],
         trashBefore,
     })

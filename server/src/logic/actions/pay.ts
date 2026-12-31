@@ -242,9 +242,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     // バースト条件を無視して発動：セット中のバーストが、filter の盤面に依らない軸（種類・名前など）に合うこと。
     // 払ったスピリットとの関係（maxCostAsPaid・sameColorAsPaid）は、pay が払う個体を選んで値に置き換えてから見る（payHandler）
-    activateBurstIgnoringCondition: (state, owner, _self, action) =>
+    activateBurstIgnoringCondition: (state, owner, self, action) =>
         action.type === "activateBurstIgnoringCondition" &&
-        canActivateBurstIgnoringConditionShared(state, owner, action, (burstCardId) => burstActivationBlockedFor(state, owner, burstCardId)),
+        canActivateBurstIgnoringConditionShared(state, owner, action, (burstCardId) => burstActivationBlockedFor(state, owner, burstCardId), self),
     // 【マイユニット】：発生源がフィールドにいて、並べられる自分のスピリットが count 体いること
     lineUp: (state, owner, self, action) => action.type === "lineUp" && canLineUp(state, owner, self, action),
     lendSelfThisTurn: () => true,

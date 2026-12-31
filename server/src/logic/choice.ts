@@ -21,7 +21,7 @@ import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { applyBurstDiscardFaceDownChoice, applyBurstHandSummon, applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
-import { activateBurstCard, applyDeclaredBursts, declareBurst } from "./keywords/burst"
+import { activateBurstCard, applyDeclaredBursts, declareBurst, removeBurstEffectSuppression } from "./keywords/burst"
 import { setKyoshuUsed } from "./keywords/kyoshu"
 import { continueAttackDeclared, resolveAttackDeclared, resolveAttackTriggers } from "./attackDeclared"
 import { declareBurstSetSummon } from "./burstSetSummon"
@@ -338,7 +338,7 @@ function resolveChoiceInner(
                 return finishChoiceResolution(state, pending.pid)
             }
             if (info.resume.kind === "card") {
-                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId, info.resume.suppressionId)
                 if (state.winner) return null
                 return finishChoiceResolution(state, pending.pid)
             }
@@ -358,7 +358,7 @@ function resolveChoiceInner(
                 return finishChoiceResolution(state, pending.pid)
             }
             if (info.resume.kind === "card") {
-                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId, info.resume.suppressionId)
                 if (state.winner) return null
                 return finishChoiceResolution(state, pending.pid)
             }
@@ -378,7 +378,7 @@ function resolveChoiceInner(
                 return finishChoiceResolution(state, pending.pid)
             }
             if (info.resume.kind === "card") {
-                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+                activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId, info.resume.suppressionId)
                 if (state.winner) return null
                 return finishChoiceResolution(state, pending.pid)
             }
@@ -399,7 +399,7 @@ function resolveChoiceInner(
             return finishChoiceResolution(state, pending.pid)
         }
         if (info.resume.kind === "card") {
-            activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId)
+            activateBurstCard(state, info.burstPid, info.cardId, info.resume.origin, info.resume.ignoreCondition, true, info.resume.via, info.resume.targetAll, info.resume.viaSourceType, info.resume.treatOwnLifeAs, info.resume.burstTrackId, info.resume.suppressionId)
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
@@ -1922,6 +1922,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "burstFinish") {
             continueBurstActivation(state, frame)
+            continue
+        }
+        if (frame.kind === "clearBurstSuppression") {
+            removeBurstEffectSuppression(state, frame.suppressionId)
             continue
         }
         if (frame.kind === "eventBursts") {

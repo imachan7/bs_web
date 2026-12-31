@@ -27,6 +27,7 @@ import { leaveField } from "./leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { runKourinLeaveSummon } from "./keywords/kourinLeaveSummon"
 import { instAllCosts, instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
+import { resolveOwnSpiritLeftByOpponentHandMagic } from "./summonOnOpponentAction"
 import { randomId } from "../../../shared/randomId"
 import { emitEvent, leavingCoresPartialCount, requestChoice, resolveAction } from "./EffectModules"
 import { soulCoreOnInstance } from "./soulCore"
@@ -543,7 +544,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             return
         }
     }
-    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; redirectThen?: BounceRedirectThen }[] = []
+    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; redirectThen?: BounceRedirectThen }[] = []
     const seenRedirectThenKeys = new Set<string>()
     const rank = (inst: CardInstance): number => {
         if (inst.waiting?.kind === "return" && inst.waiting.rank !== undefined) return inst.waiting.rank
@@ -618,6 +619,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 }
             }
             let soulCoreToReserve = false
+            const leftSpiritFamilies = instKind(inst) === "spirit" ? grantedFamilies(state, pid, inst) : undefined
             if (!leaveField(state, pid, inst, () => { soulCoreToReserve = true }, true, coreDest)) continue // 下のカードの破棄（BS19-X02）・[ソウルコア]退避を含む
             // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1）。残すかの確認は全員を移し終えてから出す
             // （途中で確認の中断を立てると、その後の移動で盤面が変わる。smoke part778 の場面25）
@@ -709,6 +711,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 ...(pb.byOpponent ? { byOpponent: true as const } : {}),
                 ...(pb.suppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}),
                 ...(soulCoreToReserve ? { soulCoreToReserve: true as const } : {}),
+                ...(leftSpiritFamilies !== undefined ? { leftSpiritFamilies } : {}),
                 ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}),
                 ...(pb.sourceType !== undefined ? { sourceType: pb.sourceType } : {}),
                 ...(pb.extraSourceTypes !== undefined ? { extraSourceTypes: pb.extraSourceTypes } : {}),
@@ -748,7 +751,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
 // 移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
 export function fireBounceTriggers(
     state: GameState,
-    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; redirectThen?: BounceRedirectThen }[],
+    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; redirectThen?: BounceRedirectThen }[],
     from: number,
 ): void {
     for (let i = from; i < moved.length; i++) {
@@ -784,6 +787,16 @@ export function fireBounceTriggers(
         if (!state.winner && m.soulCoreToReserve === true) {
             delete m.soulCoreToReserve
             resolveOwnSoulCoreToReserveHandItems(state, [m.pid])
+        }
+        if (
+            !state.winner &&
+            m.leftSpiritFamilies !== undefined &&
+            m.byOpponent === true &&
+            (m.to === "hand" || m.to === "tegamoto" || m.to === "deckTop" || m.to === "deckBottom")
+        ) {
+            const fams = m.leftSpiritFamilies
+            delete m.leftSpiritFamilies
+            resolveOwnSpiritLeftByOpponentHandMagic(state, m.pid, fams)
         }
         if (state.pendingChoice) {
             if (i + 1 < moved.length) {

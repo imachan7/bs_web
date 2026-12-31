@@ -563,12 +563,22 @@ export type EffectDefTrigger =
           event: "opponentEndStep"
           mode: KourinMode
       }
-    | {
+    | ({
           id: string
-          kind: "freeMagicFromHandOnEvent" // 手札にあるこのマジックカード自身の効果：相手の効果でスピリットが召喚されたとき、コストを支払わずに使用できる（BS43-090-1。召喚された側の『召喚時』と同じ列。Q25554）
+          kind: "freeMagicFromHandOnEvent" // 手札にあるこのマジックカード自身の効果：特定の出来事でコストを支払わずに使用できる（BS43-090-1・SD58-014）
           levels: null
-          event: "opponentEffectSpiritSummoned"
-      }
+      } & (
+          | {
+                event: "opponentEffectSpiritSummoned" // 相手の効果でスピリットが召喚されたとき（BS43-090-1。召喚された側の『召喚時』と同じ列。Q25554）
+                subjectFamily?: never
+                oncePerTurnByName?: never
+            }
+          | {
+                event: "ownSpiritLeftByOpponent" // 指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（F5558-21・SD58-014。離れた後に使う。Q26678・Q26679）
+                subjectFamily: FamilyFilter
+                oncePerTurnByName: true
+            }
+      ))
     | {
           id: string
           kind: "freeMagicOnStepStart" // 手札にあるこのカードは、『自分のメインステップ開始時』に、自分のトラッシュのコアすべて(最低1個以上)を自分のリザーブに置くことで、コストを支払わずに使用する（BS46-RV009〜RV012。F46-7）

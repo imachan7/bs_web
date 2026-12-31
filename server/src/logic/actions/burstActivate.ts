@@ -2,7 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, pushResumeFrames, pushSameEffectContinuation, suspend } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
-import { activateBurstCard, burstCardIgnoresEffects, canDeclareHandIgnoredBurst, declareDiscardedBurst, declareHandIgnoredBurst } from "../keywords/burst"
+import { activateBurstCard, burstCardIgnoresEffects, canDeclareHandIgnoredBurst, declareDiscardedBurst, declareHandIgnoredBurst, removeBurstEffectSuppression } from "../keywords/burst"
 import { withBurstColor } from "../fieldEventTriggers"
 import { sourceAtLevels } from "../levelRecheck"
 import { matchesPick } from "./revealAction"
@@ -285,7 +285,30 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         return
     }
     const trackId = needsTrack ? randomId() : undefined
-    if (!activateBurstCard(state, owner, cardId, "set", true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId)) {
+    let suppressionId: string | undefined
+    if (action.from === "set" && action.suppressOpponentUntilAfterBurst !== undefined) {
+        suppressionId = randomId()
+        const srcCard = sourceCardId !== undefined ? getCard(sourceCardId) : undefined
+        const sup = {
+            id: suppressionId,
+            stopperPid: owner,
+            cardTypes: action.suppressOpponentUntilAfterBurst.cardTypes,
+            maxCost: action.suppressOpponentUntilAfterBurst.maxCost,
+            ...(srcCard !== undefined
+                ? {
+                      source: {
+                          type: ctx.srcType ?? srcCard.type,
+                          colors: ctx.srcColors ?? srcCard.colors,
+                          ...(self ? { instanceId: self.instanceId } : {}),
+                          cardId: srcCard.cardId,
+                      },
+                  }
+                : {}),
+        }
+        state.burstEffectSuppressions = state.burstEffectSuppressions ? [...state.burstEffectSuppressions, sup] : [sup]
+    }
+    if (!activateBurstCard(state, owner, cardId, "set", true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId, suppressionId)) {
+        removeBurstEffectSuppression(state, suppressionId)
         log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
         return
     }
