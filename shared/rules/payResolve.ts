@@ -4,7 +4,7 @@
 // Board で読めない形（記録を読む軸・相手の手札内容・デッキ内容・バースト中身など）は
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
-import { nexusInstances } from "./grandwalker"
+import { matchesGrandwalkerDestroyFilter, nexusInstances } from "./grandwalker"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import { containsTenshinAction, isTenshin } from "./tenshin"
 import type {
@@ -940,10 +940,10 @@ export function canPayResolveShared(
         case "negateActiveMagicOrAccel":
             return true
         case "destroyGrandwalker": {
-            // 候補（side の創界神ネクサス。tenshinOnly なら【転神】中のもの）が1つも無ければ発揮できない（takeGrandwalkerCores と同じ。BS50-XX02）
+            // 候補（side の創界神ネクサス。filter に合うもの）が1つも無ければ発揮できない（takeGrandwalkerCores と同じ。BS50-XX02）
             if (action.count === undefined) return true
             const pids: PlayerId[] = action.side === "opponent" ? [opponentOf(owner)] : action.side === "own" ? [owner] : ["p1", "p2"]
-            return pids.some((pid) => board.players[pid].field.grandwalkers.some((g) => action.filter.tenshinOnly !== true || isTenshin(g)))
+            return pids.some((pid) => board.players[pid].field.grandwalkers.some((g) => matchesGrandwalkerDestroyFilter(board, pid, g, action.filter)))
         }
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self, self.instanceId))) return false

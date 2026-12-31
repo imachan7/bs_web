@@ -581,13 +581,29 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
         return "破壊耐性"
     }
     if (card(q.target.cardId).type !== "nexus") return null
+    const nexusPierce = q.pierce
+    if (
+        q.cause === "effect" &&
+        q.actorPid !== undefined &&
+        boardResistanceAgainst(board, q.ownerPid, q.target, {
+            op: "destroy",
+            scope: "area",
+            actorPid: q.actorPid,
+            ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),
+            ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+            ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}),
+            ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}),
+            ...(ctx?.effectSource?.burst === true ? { burst: true } : {}),
+            ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}),
+        }) !== null
+    ) {
+        return "効果を受けない状態"
+    }
     if (nexusKindRules(q.target.cardId).takesNexusEffects) {
         if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
-        const nexusPierce = q.pierce
         if (
             q.cause === "effect" &&
-            (hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
-                (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}), ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}), ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}) }) !== null))
+            hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst)
         ) {
             return "効果を受けない状態"
         }

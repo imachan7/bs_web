@@ -1,0 +1,518 @@
+[
+  {
+    "cardId": "SD56-RV004",
+    "name": "皇牙獣キンタローグ・ベアー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "覇皇",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリットの召喚/煌臨時』発揮後】\nBP10000以下の相手のスピリット2体か、系統：「起幻」を持たない相手の創界神ネクサス2つを破壊し、自分はデッキから1枚ドローする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『自分のアタックステップ』\n系統：「覇皇」/「雄将」を持つ自分のスピリットがアタックしたとき、そのスピリットのBP以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD56-RV004-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit"
+        ],
+        "alsoOnKourin": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "BP10000以下の相手のスピリット2体を破壊する",
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "count": 2,
+                      "filter": {
+                        "maxBp": 10000,
+                        "kinds": [
+                          "spirit"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "label": "系統：「起幻」を持たない相手の創界神ネクサス2つを破壊する",
+                  "actions": [
+                    {
+                      "type": "destroyGrandwalker",
+                      "side": "opponent",
+                      "count": 2,
+                      "filter": {
+                        "familyExclude": "起幻"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD56-RV004-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": [
+            "覇皇",
+            "雄将"
+          ],
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "subjectBp",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD56-RV005",
+    "name": "キジ・トリア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "雄将",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットの色とシンボルは赤としても扱う。\nLv1･Lv2\n自分のバーストをセットしている間、系統：「覇皇」/「雄将」を持つ自分のスピリット/創界神ネクサスすべては、相手のスピリット/ネクサスの効果を受けない。\nLv2『相手のアタックステップ開始時』\n自分の手札にあるバースト効果を持つカード1枚をセットするか、自分のバースト1つをオープンして手札に戻せる。",
+    "effects": [
+      {
+        "id": "SD56-RV005-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "SD56-RV005-e2a",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAll",
+        "condition": "hasOwnBurstSet",
+        "filter": {
+          "family": [
+            "覇皇",
+            "雄将"
+          ],
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "SD56-RV005-e2b",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAllGrandwalkers",
+        "condition": "hasOwnBurstSet",
+        "filter": {
+          "family": [
+            "覇皇",
+            "雄将"
+          ]
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "SD56-RV005-e3",
+        "kind": "step",
+        "step": "attack",
+        "turn": "opponent",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "自分の手札にあるバースト効果を持つカード1枚をセットする",
+              "actions": [
+                {
+                  "type": "setBurstFromHand"
+                }
+              ]
+            },
+            {
+              "label": "自分のバースト1つをオープンして手札に戻す",
+              "actions": [
+                {
+                  "type": "discard",
+                  "from": "burst",
+                  "side": "own",
+                  "dest": "hand",
+                  "count": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-RV001",
+    "name": "天魔王ゴッド・ゼクス -零ノ型-",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "white"
+    ],
+    "family": [
+      "天魔王"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\n【六天連鎖：条件《シンボル3色》】\n(自分のシンボルが3色あれば発揮する)\n系統：「起幻」を持たない相手の創界神ネクサス1つを破壊する。",
+    "effects": [
+      {
+        "id": "SD57-RV001-e1",
+        "kind": "triggered",
+        "keyword": "rokutenRensha",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownSymbolColors",
+                "atLeast": 3
+              },
+              "then": {
+                "type": "destroyGrandwalker",
+                "side": "opponent",
+                "count": 1,
+                "filter": {
+                  "familyExclude": "起幻"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-X01",
+    "name": "クィーン・お市",
+    "type": "spirit",
+    "colors": [
+      "purple",
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "機巧",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、自分の6色のスピリット/ネクサスがあるとき、2コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nこのターンの間、このスピリットの色を無色として扱い、相手のフィールドのコア2個をリザーブに置く。\nLv2･Lv3\nこのスピリットが相手によってフィールドを離れるとき、自分のトラッシュにある6色のスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "SD57-X01-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "ownSixColorSpiritOrNexus": true
+        },
+        "fixedCost": 2,
+        "payment": "normal"
+      },
+      {
+        "id": "SD57-X01-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "target": "self",
+              "content": [
+                {
+                  "type": "colorless",
+                  "keepSymbolColor": true
+                }
+              ]
+            },
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD57-X01-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "target": "self",
+              "content": [
+                {
+                  "type": "colorless",
+                  "keepSymbolColor": true
+                }
+              ]
+            },
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD57-X01-e3",
+        "kind": "triggered",
+        "trigger": "onLeaveField",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "selfLeftByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "pay": "free",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "exactColors": [
+              "red",
+              "purple",
+              "green",
+              "white",
+              "yellow",
+              "blue"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

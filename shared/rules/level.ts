@@ -758,7 +758,7 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board
 // ⚠️ colorless（色を無いものとして扱う写し）が立っている間は、
 //    付与色も含めて常に無色（false）を返す
 export function instHasColor(inst: CardInstance, color: Color): boolean {
-    if (inst.colorless) return false
+    if (inst.colorless || inst.colorlessColorOnly) return false
     const ov = effectiveColorOverride(inst)
     if (ov !== undefined) return ov.includes(color)
     if (cardHasColor(card(inst.cardId), color)) return true
@@ -773,7 +773,7 @@ export function instHasColor(inst: CardInstance, color: Color): boolean {
 // （多色カードは複数返る。付与色＝timedColors／colorsAsContinuous も含む）
 // colorless が立っている間は常に空配列（instHasColorと同じ扱い）
 export function instColors(inst: CardInstance): Color[] {
-    if (inst.colorless) return []
+    if (inst.colorless || inst.colorlessColorOnly) return []
     const ov = effectiveColorOverride(inst)
     if (ov !== undefined) return [...ov]
     const colors = new Set<Color>(card(inst.cardId).colors)
@@ -796,7 +796,7 @@ export function instColors(inst: CardInstance): Color[] {
 // 合体中ブレイヴの colorAs whileCombined がホストへ直接書く形は現プールに無い
 // （SD48-X02-e2 は symbolOnly・創界神ホストのみ）ため、その形が来たら出どころの記録が要る
 export function instColorsIgnoringBraves(inst: CardInstance): Color[] {
-    if (inst.colorless) return []
+    if (inst.colorless || inst.colorlessColorOnly) return []
     const ov = effectiveColorOverride(inst)
     if (ov !== undefined) return [...ov]
     const colors = new Set<Color>(card(inst.cardId).colors)

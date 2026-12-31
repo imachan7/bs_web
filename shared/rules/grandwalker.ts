@@ -1,10 +1,11 @@
 // ネクサスの種類（普通・創界神）が共通して持つ決まり。カードの効果ではなくルールなので、効果を無効にされても変わらない（Q632）。
 // 種類を足すときはここに1行足す。カードの effects や個別の処理には書かない
 import { isTenshin } from "./tenshin"
-import type { CardInstance, EffectAction, EffectDef, GrandwalkerCoreTo, GrandwalkerEffectDef, GrandwalkerPick, GrandwalkerSkillDiscount, NexusKind, PlayerId } from "../../server/src/type"
+import type { CardInstance, EffectAction, EffectDef, FamilyFilter, GrandwalkerCoreTo, GrandwalkerEffectDef, GrandwalkerPick, GrandwalkerSkillDiscount, NexusKind, PlayerId } from "../../server/src/type"
 import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
+import { unknownCondition } from "../unknownCondition"
 import { checkAuraCondition } from "./bp"
 import { isSagaBrave } from "./sagaBrave"
 import { countTegamotoCards } from "./cardPick"
@@ -488,4 +489,18 @@ export function grandwalkerSkillBlockedFor(board: Board, pid: PlayerId): boolean
         "opponentGrandwalkerSkillCantActivate",
         (effect, sourcePid) => sourcePid !== pid && globalConstraintWindowOpen(board, effect, sourcePid),
     )
+}
+
+// destroyGrandwalker 形② の候補絞り込み（payResolve と destroyGrandwalkerHandler の両方がここを通る）
+export function matchesGrandwalkerDestroyFilter(
+    board: Board,
+    pid: PlayerId,
+    gw: CardInstance,
+    filter: { tenshinOnly: true } | { familyExclude: FamilyFilter },
+): boolean {
+    if ("tenshinOnly" in filter) return isTenshin(gw)
+    if ("familyExclude" in filter) return !matchesFamilyFilter(board, pid, gw, filter.familyExclude)
+    const _exhaustive: never = filter
+    unknownCondition("destroyGrandwalker.filter", _exhaustive)
+    return false
 }

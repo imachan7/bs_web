@@ -80,7 +80,7 @@ export type TimedContent =
     | { type: "untargetableByOpponentMagic" } // 相手のマジックの効果では指定されない（constraint 同名の期間つき版。範囲効果は届く。26RBS01-119）
     | { type: "lifeCap"; max: number } // このスピリットがこのターンに記録を出した側のライフを減らせるのは合計maxまで（アタック・効果の両方。lifeDealtThisTurn で判定。2026-10-11 ユーザー確認：26RBS03-079）
     | { type: "noLifeDamage"; includeEffects?: true; forOpponent?: true } // このスピリットのアタックでは、記録を出した側（forOpponent 時は相手側）のライフが減らない。includeEffects＝そのスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）
-    | { type: "colorless" } // 色とシンボルを無いものとして扱う
+    | { type: "colorless"; keepSymbolColor?: true } // 色とシンボルを無いものとして扱う（keepSymbolColor:true は色だけ無色にしシンボルの色は残す。Q17272）
     | { type: "destroyedCoresTo"; to: "void" | "trash"; soleOnly?: true; byBattle?: true; renjinOnly?: true; designatedBlockerOnly?: true } // このプレイヤーのスピリット/アルティメットが破壊されたとき、コアをリザーブではなく to に置く（void＝ゲームから取り除く。【装甲】では防げない＝RULES_BATSPI_WIKI §6。renjinOnly＝【連刃】が立っていたバトルで発生源個体とBPを比べ破壊された個体だけ＝P15-08。designatedBlockerOnly＝指定アタックの指定先かつブロッカーとしてブロックした個体が破壊されたときだけ。消滅は対象外＝CB06-033 Q13332）
     | { type: "lifeDamageCoresTo"; to: "void" | "trash"; alsoByEffect?: true } // このプレイヤーがアタックで受けるライフ減少のコアを、リザーブではなく to に置く（プレイヤーに掛ける。読むのは battleResolve の applyNormalLifeDamage。alsoByEffect:true のときは効果によるライフ減少にも効く＝G50-30・BS50-10thX02-4）
     | { type: "sourceEffectCoresToTrash"; sourceInstanceId?: Runtime<string>; sourceEffectId?: Runtime<string> } // G50-30（BS50-10thX02-4）：この効果で相手のリザーブに置かれるコアを相手のトラッシュに置く（プレイヤーに掛ける。読むのは coresToOpponentReserveGoToTrash）
