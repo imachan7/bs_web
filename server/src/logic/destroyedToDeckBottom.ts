@@ -1,7 +1,7 @@
 // F5054-10（SD52-012 キラ・ヤマト）：このスピリット（または合体中ブレイヴの合体先）が破壊した相手のスピリット/アルティメットの
 // 行き先を、破壊時・離れる効果の解決後にトラッシュのかわりにデッキの下へ変える継続効果（globalConstraint "destroyedBySelfToDeckBottom"）の判定。
 // 対象を取らない行き先変更なので効果を受けない・デッキに戻らない効果では防げず、破壊後バーストも発動しない（Q21655〜Q21657）。
-import { bravesOf, globalConstraintWindowOpen, hasGlobalConstraint, hostsOf, instKind } from "../../../shared/rules"
+import { bravesOf, globalConstraintWindowOpen, hasGlobalConstraint, instKind, selfHostsOf } from "../../../shared/rules"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { battleRoleOf } from "./battler"
 
@@ -21,7 +21,7 @@ export function destroyedBySelfGoesToDeckBottom(
         if (effect.constraint.type !== "destroyedBySelfToDeckBottom") return false
         if (sourcePid !== destroyerPid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
         if (!effect.constraint.targetKinds.includes(targetKind)) return false
-        const hosts = sourceInst.braveCombined === true ? hostsOf(state.players[sourcePid], sourceInst) : [sourceInst]
+        const hosts = selfHostsOf(state.players[sourcePid], sourceInst)
         const matchedHost = hosts.find(
             (h) => h.instanceId === destroyerInstId || bravesOf(state.players[sourcePid], h).some((b) => b.instanceId === destroyerInstId),
         )

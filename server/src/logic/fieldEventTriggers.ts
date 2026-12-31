@@ -23,7 +23,7 @@ import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, 
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
-import { effectiveBp, receivesBpPlus, effectSources, instColors, instFamilies, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { effectiveBp, receivesBpPlus, effectSources, instColors, instFamilies, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, selfHostOf, selfHostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { isGrandwalkerSkillEntry } from "../../../shared/rules/grandwalker"
 import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
@@ -518,7 +518,7 @@ export function fireFieldEventTriggers(
         if (
             eventInfo?.suppressSelfInstanceId !== undefined &&
             (inst.instanceId === eventInfo.suppressSelfInstanceId ||
-                (inst.braveCombined === true && hostsOf(player, inst).some((h) => h.instanceId === eventInfo.suppressSelfInstanceId)))
+                selfHostsOf(player, inst).some((h) => h.instanceId === eventInfo.suppressSelfInstanceId))
         ) {
             continue
         }
@@ -539,7 +539,7 @@ export function fireFieldEventTriggers(
             // selfOnly：イベントの主体が発生源自身のときだけ（BS13-010 スカルザード・SJ14-14）。
             // 発生源が合体中のブレイヴなら「自身」はホスト（合体スピリットは1体。eventTargetIsSelf と同じ寄せ方。BS29-064）
             if (effect.selfOnly) {
-                const selfTarget = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const selfTarget = selfHostOf(player, inst)
                 const subjectId = selfOverride?.inst.instanceId ?? eventInfo?.pendingDestructionOf
                 if (selfTarget.instanceId !== subjectId) continue
             }
@@ -685,7 +685,7 @@ export function fireFieldEventTriggers(
             if (effect.bySelfEffectOnly) {
                 const causeId = event === "ownSpiritSummoned" ? eventInfo?.effectSourceInstanceId : eventInfo?.sourceInstanceId
                 if (causeId === undefined) continue
-                const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const host = selfHostOf(player, inst)
                 const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                 if (!ownEffectIds.has(causeId)) continue
             }
@@ -694,7 +694,7 @@ export function fireFieldEventTriggers(
                     if (eventInfo?.byOwnEffect !== true) continue
                     const causeId = eventInfo?.sourceInstanceId
                     if (causeId === undefined) continue
-                    const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                    const host = selfHostOf(player, inst)
                     const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                     if (!ownEffectIds.has(causeId)) continue
                 } else if (effect.source.kind === "ownSpirit") {
@@ -798,12 +798,12 @@ export function fireFieldEventTriggers(
                 if (isVanishWaiting(selfOverride.inst) && !firesOnVanish(effect)) continue
                 if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
                 const rawKiller = findInstanceAnywhere(state, eventInfo.killerInstanceId)
-                const killer = rawKiller?.braveCombined === true ? (hostsOf(player, rawKiller)[0] ?? rawKiller) : rawKiller
+                const killer = rawKiller !== undefined ? selfHostOf(player, rawKiller) : undefined
                 if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter, inst.instanceId)) continue
             }
             if (effect.killerIsSelf) {
                 if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
-                const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const host = selfHostOf(player, inst)
                 const ownKillerIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                 if (event === "ownSpiritDestroyed") {
                     // 自分のスピリットを自分の効果で破壊した場合（BSC24-010-2）。破壊の発生源個体は
@@ -816,7 +816,7 @@ export function fireFieldEventTriggers(
                 }
             }
             if (effect.bySelfCombinedBraveWhileCombinedEffect) {
-                const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const host = selfHostOf(player, inst)
                 const combinedBraveIds = new Set(bravesOf(player, host).map((b) => b.instanceId))
                 if (event === "opponentSpiritVanished") {
                     if (eventInfo?.causeType === undefined || eventInfo.sourceInstanceId === undefined) continue
@@ -865,7 +865,7 @@ export function fireFieldEventTriggers(
                 if (!ids.some((id) => eventInfo?.firstZeroIds?.includes(id))) continue
             }
             if (effect.duringSelfAttack) {
-                const selfAttacker = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const selfAttacker = selfHostOf(player, inst)
                 if (!isAttacking(state, selfAttacker.instanceId)) continue
             }
             // 「相手のスピリット/ネクサス/マジックの効果で破壊されたとき」（BS07の各色ネクサス6枚・BS12-023ウドウ）：
@@ -984,7 +984,7 @@ export function fireFieldEventTriggers(
             // 「このスピリット」はホスト（合体スピリット。1体として振る舞う）を指す（selfMode:"source"と同じ考え方。
             // BS14-068ストラスト【合体時】：「このスピリットが疲労したとき」＝ホストが疲労したとき）
             if (effect.eventTargetIsSelf) {
-                const selfTarget = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const selfTarget = selfHostOf(player, inst)
                 if (selfOverride?.inst.instanceId !== selfTarget.instanceId) continue
             }
             // ownTensho は主体（犠牲になったスピリット）が場に居ないので、subjectFilter でなく eventInfo.names で見る
@@ -1011,7 +1011,7 @@ export function fireFieldEventTriggers(
             // subjectBlockingSelf（SD29-X01-3）：主体が、発生源自身がアタッカーの今のバトルのブロッカーであるときだけ。
             // 合体中のブレイヴが発生源ならアタッカーはホスト。ブロック後のフラッシュでブロッカーが消滅しても当たる（Q16752）
             if (effect.subjectBlockingSelf) {
-                const selfAttacker = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const selfAttacker = selfHostOf(player, inst)
                 if (
                     selfOverride === undefined ||
                     state.battle?.attackerInstanceId !== selfAttacker.instanceId ||
@@ -1155,7 +1155,7 @@ export function fireFieldEventTriggers(
                   : targetInstanceId
         // inst が合体中のブレイヴ自身のときは、self はホスト（＝合体スピリット。1体として振る舞う）にする
         // （BS10鎧馬アルファズル・BS12-053オオヅツナナフシ：refresh{target:"self"} はホストの isRested を操作する必要がある）
-        const src = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+        const src = selfHostOf(player, inst)
         if (effect.selfMode === "source") {
             // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
             return { actionPid: pid, actionSelf: src, actionTargetId, srcColors: undefined, srcType: undefined, srcCardId: inst.cardId, srcInstanceId: inst.instanceId }
@@ -1314,7 +1314,7 @@ export function fireFieldEventTriggers(
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
                 const action = markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
-                const skillHost = e.inst.braveCombined === true ? (hostsOf(state.players[pid], e.inst)[0] ?? e.inst) : e.inst
+                const skillHost = selfHostOf(state.players[pid], e.inst)
                 const skillUsedVia = isGrandwalkerSkillEntry(state.players[pid], skillHost, e.inst, e.effect.id) ? "grandwalkerSkill" : undefined
                 resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, skillUsedVia, paidOf(e) ? true : undefined)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
@@ -1365,7 +1365,7 @@ export function fireFieldEventTriggers(
                 // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
                 sourceCardId: e.inst.cardId,
                 ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
-                ...(isGrandwalkerSkillEntry(state.players[pid], e.inst.braveCombined === true ? (hostsOf(state.players[pid], e.inst)[0] ?? e.inst) : e.inst, e.inst, e.effect.id) ? { usedVia: "grandwalkerSkill" } : {}),
+                ...(isGrandwalkerSkillEntry(state.players[pid], selfHostOf(state.players[pid], e.inst), e.inst, e.effect.id) ? { usedVia: "grandwalkerSkill" } : {}),
                 ...(paidOf(e) ? { paidWithSoulCore: true as const } : {}),
             }
         },

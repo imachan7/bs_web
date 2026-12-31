@@ -4,7 +4,7 @@ import { noteCoverage } from "../coverage"
 import type { CardInstance, PlayerId, TriggerEvent } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { currentLevel, effectSources, hostsOf } from "./level"
+import { currentLevel, effectSources, selfHostOf } from "./level"
 import { entryActive } from "./effectStop"
 import { ownColorSymbolsMet } from "./rensa"
 import { noOpponentTriggerByColor, timedContentsFor, timedContentsOn } from "./constraints"
@@ -26,7 +26,7 @@ export function isTriggerSuppressed(board: Board, ownerPid: PlayerId, event: Tri
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         const player = board.players[sourcePid]
         for (const inst of effectSources(board, sourcePid)) {
-            const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+            const host = selfHostOf(player, inst)
             const level = currentLevel(host).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "triggerSuppression") continue
