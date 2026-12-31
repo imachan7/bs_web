@@ -10,7 +10,7 @@ import { findInstanceAnywhere, getCard } from "./GameState"
 import { lastAllTargetedDiscardedOf, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 import type { CardPick, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
-import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
+import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, hostOnlyColorIgnoringBraves, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers } from "../../../shared/rules/grandwalker"
 import { findCombatant } from "../../../shared/rules/tenshin"
@@ -117,6 +117,8 @@ export function ifCondMet(
             )
           : "selfSymbolColor" in cond
           ? self !== null && combinedSpiritSymbolColors(state, owner, self).includes(cond.selfSymbolColor)
+          : "hostOnlyColorIgnoringBraves" in cond
+          ? self !== null && hostOnlyColorIgnoringBraves(self, cond.hostOnlyColorIgnoringBraves)
           : "braveBothSlots" in cond
           ? ((src) => src !== null && braveBothSlotsMet(state, owner, src, cond.braveBothSlots))(
                 ctx.srcInstanceId ? (findInstanceAnywhere(state, ctx.srcInstanceId) ?? self) : self,

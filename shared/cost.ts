@@ -3,7 +3,7 @@ import { countAllFieldCards } from "./rules/allFieldCards"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
-import { hostsOf, instKind, instColors, selfHostOf } from "./rules/level"
+import { hostOnlyColorIgnoringBraves, hostsOf, instKind, instColors, selfHostOf } from "./rules/level"
 import { isAttacking } from "./rules/battleSides"
 import { noteCoverage } from "./coverage"
 import { unknownCondition } from "./unknownCondition"
@@ -358,6 +358,24 @@ export function canPaySummonCostByHandDiscard(board: Board, pid: PlayerId): bool
     return false
 }
 
+// magicFreeGrant の絞り込み2軸（F3435-29 印刷コスト上限・F3435-28 合体元自身がちょうど1色）。
+// マジック側（findMagicFreeGrant）と【アクセル】側（findAccelFreeGrant）で同じ判定を通す。
+// 合体元の色は使う時点で見る（SJ19-04 黄枝「黄1色の間」）
+function magicFreeGrantNarrowingOk(
+    player: Board["players"][PlayerId],
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "magicFreeGrant" }>,
+    cardData: CardData,
+): boolean {
+    if (effect.maxCost !== undefined && cardData.cost > effect.maxCost) return false
+    if (effect.hostOnlyColorIgnoringBraves !== undefined) {
+        const hosts = source.braveCombined === true ? hostsForWhileCombined(player, source, effect.whileCombined) : [source]
+        // 印刷文は「合体元のスピリットが◯1色」なので、合体先がアルティメットなら成立しない
+        if (!hosts.some((h) => instKind(h) === "spirit" && hostOnlyColorIgnoringBraves(h, effect.hostOnlyColorIgnoringBraves!))) return false
+    }
+    return true
+}
+
 // マジック無償化（kind: "magicFreeGrant"）の判定。使用者pid自身のフィールドに、
 // レベル有効・色一致（またはscope一致）・phaseTurn一致の発生源があるかを調べる
 // （薔薇人バロッサ：自分のアタックステップに自分の黄マジックカードを無償化）。
@@ -422,6 +440,7 @@ export function findMagicFreeGrant(
             // scope と colorFilter の両方を持つ発生源（BS09-X39 アンブロシウス＝「黄のマジックすべて」）は、手札・手元の両方で色を見る
             if (isAllScope && effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) continue
             if (effect.typeTag !== undefined && !(cardData.typeTags ?? []).includes(effect.typeTag)) continue
+            if (!magicFreeGrantNarrowingOk(player, source, effect, cardData)) continue
             if (requireTegamotoScope) {
                 if (!isAllHandAndTegamoto) continue
             } else if (!isAllScope) {
@@ -483,6 +502,7 @@ export function findAccelFreeGrant(
             if (effect.kind !== "magicFreeGrant") continue
             if (effect.scope !== "allAccelHand" && effect.scope !== "allMagicAndAccelHand") continue
             if (!entryActive(board, pid, source, effect, level)) continue
+            if (!magicFreeGrantNarrowingOk(player, source, effect, cardData)) continue
             if (effect.oncePerBattle && board.battle?.oncePerBattleMagicFreeUsed?.includes(source.instanceId)) continue
             if (effect.oncePerStep && board.oncePerStepMagicFreeUsed?.includes(source.instanceId)) continue
             if (effect.phaseTurn) {

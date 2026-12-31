@@ -255,6 +255,8 @@ export const KEYWORD_REGISTRY = {
     shingun: { label: "神軍", grant: "labelOnly", labeled: true, vfx: { caption: "手札とトラッシュから召喚", color: "#8A4FBF", style: "awaken" } },
     // SD47-X03。挙動は triggered（onBattleEnd・heading:"attack"）の chooseActionMode（1コスト支払い／自緑創界神1コア移動→回復。Q17042）
     shinhishou: { label: "神飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時コストか創界神コアで回復", color: "#5EB870", style: "speed" } },
+    // SJ19-01。挙動は triggered（onBattleEnd・heading:"attack"）の pay 1コスト→refresh。【飛翔】【神飛翔】とは別枠
+    shinHishou: { label: "真・飛翔", grant: "labelOnly", labeled: true, vfx: { caption: "バトル終了時1コストで回復", color: "#5EB870", style: "speed" } },
     // SD46-X02。挙動は triggered（onAttack）の revealOpen 2→placeGrandwalkerCores→lifeCrush→手札回収。【砲撃】としては扱わない（Q17023・Q17024）
     shinhogeki: { label: "神砲撃", grant: "labelOnly", labeled: true, vfx: { caption: "封印中オープンして創界神コア+1＆ライフ減少", color: "#E05232", style: "crush" } },
     // CB02（FC2-1a）。step（attack開始時）の pay（自身手札戻し→手札無償召喚）。Q1120〜Q1126
@@ -265,6 +267,8 @@ export const KEYWORD_REGISTRY = {
     shinRenjin: { label: "真・連刃", grant: "labelOnly", vfx: { caption: "2体まで指定して同時にアタック", color: "#D9432F", style: "clash" } },
     // 【聖命】とは別枠（Q4903）
     shinseimei: { label: "神聖命", grant: "labelOnly", labeled: true, vfx: { caption: "ライフ回復", color: "#E0B642", style: "holy" } },
+    // SJ19-01。挙動は triggered（onAttack）の directAttack→atBattleEnd onlyIfBlocked の lifeCrush dest:"trash" selfSymbols。【走破】とは別枠（Q18793）
+    shinSouha: { label: "真・走破", grant: "labelOnly", labeled: true, vfx: { caption: "指定アタック後にシンボル数ぶんライフをトラッシュへ", color: "#E05232", style: "crush" } },
     // BS44〜。挙動は pay（cost: takeGrandwalkerCores to:"self"）。【界放】とは別枠（【界放】として扱わない）
     shoKaihou: { label: "小界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#D4A64A", style: "awaken" } },
     // BS25。宣言エントリの shoraiCosts＋keywords/shorai.ts
