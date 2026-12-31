@@ -381,7 +381,9 @@
               "dest": "placeNexus",
               "pick": {
                 "cardType": "nexus",
-                "onlyColor": "blue"
+                "onlyColor": [
+                  "blue"
+                ]
               }
             },
             {
