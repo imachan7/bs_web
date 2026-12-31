@@ -13,6 +13,7 @@ import { normalReserveOf, soulCoreInReserve, stampSoulCorePlaced } from "../soul
 import { fireSoulCorePlaced } from "../soulCorePlaced"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { notifyKaihouCoresPlaced } from "../kaihouCoreSummon"
+import { notifyOwnGrandwalkerDestroyed } from "../grandwalkerDestroyedSummon"
 import { hostsOf } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isTenshin } from "../../../../shared/rules/tenshin"
@@ -961,6 +962,7 @@ export function destroyOneGrandwalker(
     if (ok && !deferFlush) {
         refreshLevelAsOverrides(state)
         flushBraveKeeps(state)
+        notifyOwnGrandwalkerDestroyed(state, pid, m)
     }
     return ok
 }
@@ -977,15 +979,13 @@ function destroyGrandwalkerTargets(
     sourceCardId?: string,
     sourceInstanceId?: string,
 ): void {
-    let destroyed = false
-    for (const { pid, m } of targets) {
-        if (destroyOneGrandwalker(state, owner, pid, m, sourceName, sourceIsGrandwalker, sourceType, sourceColors, true, sourceCardId, sourceInstanceId)) {
-            destroyed = true
-        }
-    }
-    if (destroyed) {
+    const destroyed = targets.filter(({ pid, m }) =>
+        destroyOneGrandwalker(state, owner, pid, m, sourceName, sourceIsGrandwalker, sourceType, sourceColors, true, sourceCardId, sourceInstanceId),
+    )
+    if (destroyed.length > 0) {
         refreshLevelAsOverrides(state)
         flushBraveKeeps(state)
+        for (const { pid, m } of destroyed) notifyOwnGrandwalkerDestroyed(state, pid, m)
     }
 }
 

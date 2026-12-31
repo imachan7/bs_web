@@ -2818,6 +2818,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `usableGrandwalkerSkills`（fn）
 - `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払い（【転神】等）は then をそのまま返す
 
+## server/src/logic/grandwalkerDestroyedSummon.ts
+
+- `notifyOwnGrandwalkerDestroyed`（fn）：自分の創界神ネクサスが破壊されたとき、裏向きで手元にある ownGrandwalkerDestroyed を列に並べて解決する
+
 ## server/src/logic/grandwalkerSkillOpenSummon.ts
 
 - `tryGrandwalkerSkillOpenSummon`（fn）：moveRevealed から呼ばれる入口。公開ゾーンに【神技】同時召喚（withSkillSummon）の対象が1枚以上あるときだけ引き取る

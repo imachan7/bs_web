@@ -44,6 +44,7 @@ const GATE_KINDS = new Set([
     "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
     "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
     "tegamotoLifeDamageGuard", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS37-049・055・CP03）
+    "trashExcludeLifeLossReduce", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（F5253-4・BS52-013）
     "beforeOwnLifeDamagedFromHand", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS38-073）
     "freeMagicOnLifeLoss", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS41-091）
     "freeMagicOnStepStart", // handFreeSummon.ts が対話ありで確認を必ず出し、断れる（BS46-RV009〜RV012）

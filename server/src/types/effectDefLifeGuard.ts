@@ -20,6 +20,12 @@ export type EffectDefLifeGuard =
       }
     | {
           id: string
+          kind: "trashExcludeLifeLossReduce" // トラッシュにあるこのカードは、相手の効果で自分のライフが減るとき、ゲームから除外することで、その1回の減るコアの数を -reduceBy 個する（F5253-4・BS52-013。Q8183・Q8184）
+          levels: null
+          reduceBy: number
+      }
+    | {
+          id: string
           kind: "beforeOwnLifeDamagedFromHand" // 相手の効果で自分のライフが減るとき、手札にあるこのカードを破棄することでその1回のライフ減少量を maxDamage 以下に抑える（BS38-073。Q25489）
           mode?: never
           cause?: never // 召喚枝専用の軸。破棄枝は相手の効果限定で固定
