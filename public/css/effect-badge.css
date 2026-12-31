@@ -153,13 +153,14 @@
     border-bottom: 2px solid #0fa396;
 }
 
-/* 《転醒》：2枚の札が並んだ形。手前（転）は黒から青、最後の1文字（醒）は赤から黒。左が橙・右が水色の輪が札の後ろを回る。条件は右に続く赤から青への帯 */
+/* 《転醒》：札のまん中で分かれ、左は黒から青、右は赤から黒（《六天転醒》《零転醒》も文字数によらずまん中。SD57-TX01・CB13-004 の印刷）。
+   左が橙・右が水色の輪が札の後ろを回る。条件は右に続く赤から青への帯 */
 .kwb-rebirth {
     position: relative;
     z-index: 0;
-    padding: 0 .12em 0 .28em;
+    padding: 0 .28em;
     margin: 0 .5em 0 .4em;
-    letter-spacing: .16em;
+    letter-spacing: 0;
     color: #fff;
 }
 .kwb-rebirth::before,
@@ -178,8 +179,7 @@
 .kwb-rebirth::after {
     z-index: -1;
     inset: 0;
-    --split: calc(100% - 1.36em);
-    background: linear-gradient(94deg, #000 .25em, #0b55b4 calc(var(--split) - .06em), #fff calc(var(--split) - .05em) calc(var(--split) + .03em), #e60c1c calc(var(--split) + .04em) calc(var(--split) + .5em), #000 calc(100% - .1em));
+    background: linear-gradient(97deg, #000 6%, #0b55b4 47% 50%, #e60c1c 50% 62%, #000 95%);
     border: 1px solid #fff;
     border-radius: 2px;
 }
