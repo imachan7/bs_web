@@ -322,11 +322,20 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
             }
         }
         if (leftFieldItems.length === 0) {
-            for (const { inst } of fresh) {
+            // 集まらないと分かったら、待機から stayDeferred の印を外して今までの流れへ戻す。
+            // 印が残っていると、任意の「残る」を断った後の flushBounces がもう一度列へ入り、
+            // 集め直しの末に declined が消えて同じ確認を繰り返す。非任意の「残る」は印を外す前に適用する
+            for (const { pid, inst } of fresh) {
                 const w = inst.waiting
-                if (w?.kind === "return" && w.event === event) {
-                    delete w.resolving
+                if (w?.kind !== "return" || w.event !== event) continue
+                if (w.stayDeferred === true && w.byOpponent === true && w.to !== "burst" && reviveOnReturnStay(state, pid, inst, w.stayDeferredTo ?? w.to, w.suppressLeaveEffects === true)) {
+                    delete inst.waiting
+                    forgetBounceSource(inst.instanceId)
+                    continue
                 }
+                delete w.stayDeferred
+                delete w.stayDeferredTo
+                delete w.resolving
             }
             for (const pid of ["p1", "p2"] as PlayerId[]) {
                 const bw = state.players[pid].burstWaiting

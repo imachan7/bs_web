@@ -488,6 +488,9 @@ export function collectBounceStayItems(
             },
             run: () => runBounceStayItem(state, action.instanceId, event, action.sourceInstanceId, action.effectId),
             skip: () => {
+                // group は対象群をまとめて扱うので、先頭の1体が別の「残る」で先に残っても、
+                // その出来事で戻る待機がほかに残っていれば項目を消さない
+                if (group) return !fresh.some((m) => m.pid === offer.ownerPid && m.inst.waiting?.kind === "return" && m.inst.waiting.event === event)
                 const w = offer.inst.waiting
                 return !(w?.kind === "return" && w.event === event)
             },
