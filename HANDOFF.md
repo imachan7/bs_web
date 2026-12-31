@@ -34,7 +34,6 @@
 - 部品や共通の判定（合体数・耐性・【チェンジ】など）を変えたら、関係しそうな part だけでなく**全部の smoke を手元で回してから** PR を出す（2026-12-27、手元で一部しか回さず CI で5回落ちた）
 - レビューの手順：表は読む前に `python3 scripts/check-plan-quotes.py <表>`、データは効果文と1枚ずつ並べて読む、`validate:text`、`scripts/check-own-coverage.sh <JSON> <part>`、全テストは `COV_OUT=<ファイル> npm run smoke:quiet`（付けないと CI だけで落ちる part がある）
 - 創界神ネクサスの設計は [GRANDWALKER.md](./docs/design/GRANDWALKER.md)、《煌臨》・《神煌臨》は重ねた直後の入口が `keywords/souten.ts` の `resolvePostStackOriginEffects`
-- 未決：【封印】と同時のアタックで、【封印中】のアタック時が働くか（公式の回答が見つからない。SD47-CP01）
 - 小さい残り：お知らせの重複2件（【装甲】…／対戦が終わってトップに戻ったとき…）／`summonGate` の二重／第35〜42回改定の禁止ペア／大会の2段目以降／CI が約21分かかる
 
 ### 本番のメモリ（2026-12-27）
