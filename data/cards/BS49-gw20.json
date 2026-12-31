@@ -56,6 +56,7 @@
       {
         "id": "BS49-X08-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2

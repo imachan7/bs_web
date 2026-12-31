@@ -874,6 +874,29 @@ const RULES: RuleDef[] = [
         },
     },
     {
+        name: "color-as-symbol-only",
+        label: "「シンボルは◯としても扱う」は symbolOnly:true（カードの色は足さない。Q18137）。「色とシンボルは◯としても扱う」は symbolOnly を付けない",
+        pattern: /シンボル(?:と軽減シンボル)?は、?[^。]*としても扱う/,
+        check: (_block, sentence, entries) => {
+            // 手元・トラッシュのシンボルをフィールドにあるものとして扱う文は色の付与ではない
+            if (/フィールドにあるものとしても扱う/.test(sentence)) return null
+            // 軽減シンボルだけの文は reductionAlsoColor の担当（「シンボルと軽減シンボルは」は下で見る）
+            if (/軽減シンボルは/.test(sentence) && !/シンボルと軽減シンボルは/.test(sentence)) return null
+            const colorAs = entries.filter((e) => e.kind === "colorAs" && e.colorOnly !== true)
+            if (colorAs.length === 0) return null
+            if (/色とシンボルは/.test(sentence)) {
+                const bad = colorAs.find((e) => e.symbolOnly === true)
+                return bad ? { entryId: bad.id, detail: "「色とシンボルは◯としても扱う」なのに symbolOnly:true が付いている（色が足されない）" } : null
+            }
+            // 「シンボルは神／究極としても扱う」だけの文は alsoGodSymbol／alsoUltimateSymbol の担当で、
+            // colors は元の色の写しなので symbolOnly は要らない（CB10-017）
+            const granted = sentence.slice(sentence.indexOf("は") + 1)
+            if (!/[赤紫緑白黄青]/.test(granted)) return null
+            const bad = colorAs.find((e) => e.symbolOnly !== true)
+            return bad ? { entryId: bad.id, detail: "「シンボルは◯としても扱う」なのに symbolOnly:true が無く、カードの色まで足されている" } : null
+        },
+    },
+    {
         name: "last-spirit-includes-brave",
         label: "場から破壊した/戻したものを「スピリット」と見る条件は、スピリット状態のブレイヴも入れる（cond.last の cardType は [\"spirit\", \"brave\"]）",
         pattern: /スピリット/,

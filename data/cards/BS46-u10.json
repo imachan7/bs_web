@@ -1405,6 +1405,7 @@
       {
         "id": "BS46-XX02-e3",
         "kind": "colorAs",
+        "symbolOnly": true,
         "ability": "domain",
         "levels": [
           2

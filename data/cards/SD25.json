@@ -308,6 +308,7 @@
    {
     "id": "SD25-004-e2",
     "kind": "colorAs",
+    "symbolOnly": true,
     "levels": [
      1,
      2,

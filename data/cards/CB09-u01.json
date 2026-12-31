@@ -3970,6 +3970,7 @@
       {
         "id": "CB09-X06-e2",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2,

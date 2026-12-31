@@ -2013,6 +2013,7 @@
       {
         "id": "CB06-066-e2",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2
@@ -2631,6 +2632,7 @@
       {
         "id": "CB06-CP01-e2",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2

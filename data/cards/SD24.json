@@ -679,6 +679,7 @@
    {
     "id": "SD24-007-e2",
     "kind": "colorAs",
+    "symbolOnly": true,
     "levels": [
      1,
      2,
