@@ -124,6 +124,19 @@ export function submitPaying(): void {
             ui.paying = null
             return
         }
+        if (pay.asMagic === true) {
+            send({
+                type: "castMagic",
+                handIndex: pay.handIndex,
+                fromTrash: true,
+                timing: "flash",
+                ...(paySources.length > 0 ? { paySources } : {}),
+                ...(pay.useSoulCore === true ? { paySoulCoreFromReserve: true } : {}),
+                ...(pay.exReductionTrashIndices && pay.exReductionTrashIndices.length > 0 ? { exReductionTrashIndices: pay.exReductionTrashIndices } : {}),
+            })
+            ui.paying = null
+            return
+        }
         const trashCardId = view.players[view.you].trashCards[pay.handIndex]
         if (trashCardId !== undefined && master(trashCardId).type === "nexus") {
             send({

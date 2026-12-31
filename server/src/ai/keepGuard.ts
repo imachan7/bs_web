@@ -45,10 +45,11 @@ export function keepGuardPick(view: GameView, me: PlayerId, moves: AiMove[], opt
     const hand = view.players[me].hand ?? []
     const tegamoto = view.players[me].tegamoto ?? []
     const tegamotoFaceDown = view.players[me].tegamotoFaceDown ?? []
+    const trash = view.players[me].trashCards ?? []
     const mine = view.turnPlayer === me
     const kept = moves.filter((m) => {
         if (m.action.type !== "castMagic") return true
-        const cardId = m.action.fromTegamotoFaceDown ? tegamotoFaceDown[m.action.handIndex] : m.action.fromTegamoto ? tegamoto[m.action.handIndex] : hand[m.action.handIndex]
+        const cardId = m.action.fromTrash ? trash[m.action.handIndex] : m.action.fromTegamotoFaceDown ? tegamotoFaceDown[m.action.handIndex] : m.action.fromTegamoto ? tegamoto[m.action.handIndex] : hand[m.action.handIndex]
         if (!cardId) return true
         return !(wastedSpell(view, me, m) || (mine && (isStopFlash(cardId) || isGuardFlash(cardId))))
     })
