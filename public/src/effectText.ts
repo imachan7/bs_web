@@ -26,6 +26,8 @@ export type EffectBadgeKind =
     | "kourin-cond" // 《煌臨：条件》の条件（黒い帯に黄色の文字。札の右に続く）
     | "oracle" // 《神託》：緑の渦の札
     | "oracle-cond" // 《神託》〔条件〕の条件（黒地に緑の線の帯に黄色の文字。札の右に続く）
+    | "rebirth" // 《転醒》《零転醒》《六天転醒》：黒と赤の札を青と赤の輪で囲む
+    | "rebirth-cond" // 《転醒：条件》の条件（赤から青への帯に白い文字。注釈の「(転醒は同時に使えない)」も同じ帯に入る）
     | "change" // 【チェンジ】の札
     | "change-cost" // 【チェンジ：コスト4[赤]…】のコストと軽減シンボル（黒から赤への帯。札の右に続く）
 
@@ -39,8 +41,8 @@ export type EffectSegment =
 const BURST_HEAD = /^【S?バースト/
 const NEXT_BLOCK = /^(Lv[1-5]|フラッシュ|メイン|【)/
 const SUMMON_OR_DEPLOY = /(召喚|配置)する/g
-// 《煌臨》《神託》《封印》系は《》で書かれる。《赤シンボル》などほかの《》は札にしない
-const KEYWORD_BADGE = /【([^】]+)】|《(煌臨)(?:[：:]([^》]+))?》|《([^》]*封印[^》]*)》|《(神託)》((?:〔[^〕]*〕)+)?/g
+// 《煌臨》《神託》《転醒》《封印》系は《》で書かれる。《赤シンボル》などほかの《》は札にしない
+const KEYWORD_BADGE = /【([^】]+)】|《(煌臨)(?:[：:]([^》]+))?》|《([^》]*封印[^》]*)》|《(神託)》((?:〔[^〕]*〕)+)?|《((?:零|六天)?転醒)(?:[：:]([^》]+))?》(\(転醒は同時に使えない\))?/g
 const BRAVE_BADGE = /^(?:左|右)?合体[時中](?:\/(?:左|右)?合体[時中])*$/
 const UTRIGGER_BADGE = /^[WX]?Uトリガー$/
 
@@ -104,6 +106,12 @@ function splitKeywords(text: string, cardColors?: readonly Color[]): EffectSegme
         if (m[5] !== undefined) {
             out.push({ text: m[5], badge: "oracle" })
             if (m[6] !== undefined) out.push({ text: m[6], badge: "oracle-cond" })
+            last = m.index + m[0].length
+            continue
+        }
+        if (m[7] !== undefined) {
+            out.push({ text: m[7], badge: "rebirth" })
+            if (m[8] !== undefined) out.push({ text: m[8] + (m[9] ?? ""), badge: "rebirth-cond" })
             last = m.index + m[0].length
             continue
         }
