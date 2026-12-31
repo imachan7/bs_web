@@ -349,8 +349,10 @@ export function grandwalkerPaySourcesAvailable(
 // 創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInstance, pick: GrandwalkerPick, self?: CardInstance | null): boolean {
     if (isWaiting(inst)) return false
-    if (pick.self === true && (self == null || inst.instanceId !== self.instanceId)) return false
-    if (pick.excludeSelf === true && self != null && inst.instanceId === self.instanceId) return false
+    // 「このネクサス」は、発生源が合体中のブレイヴなら合体先の創界神ネクサス（useGrandwalkerSkill の target:"self" と同じ読み方。BS52-CP07）
+    const selfHost = self == null ? null : selfHostOf(board.players[gwPid], self)
+    if (pick.self === true && (selfHost === null || inst.instanceId !== selfHost.instanceId)) return false
+    if (pick.excludeSelf === true && selfHost !== null && inst.instanceId === selfHost.instanceId) return false
     if (pick.eventTarget === true) return false
     if (pick.tenshin === true && !isTenshin(inst)) return false
     if (pick.excludeName !== undefined && cardNameIs(inst, pick.excludeName)) return false
@@ -364,7 +366,10 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
     if (pick.minColors !== undefined && !hasAtLeastColors(colors, pick.minColors)) return false
     if (pick.family !== undefined && !matchesFamilyFilter(board, gwPid, inst, pick.family)) return false
     if (pick.name !== undefined && !cardNameIs(inst, pick.name)) return false
-    if (pick.nameIncludes !== undefined && !cardNameContains(inst, pick.nameIncludes)) return false
+    if (pick.nameIncludes !== undefined) {
+        const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]
+        if (!needles.some((n) => cardNameContains(inst, n))) return false
+    }
     if (pick.minCores !== undefined && inst.cores < pick.minCores) return false
     if (pick.maxCores !== undefined && inst.cores > pick.maxCores) return false
     if (pick.level !== undefined && currentLevel(inst).level !== pick.level) return false
