@@ -610,6 +610,32 @@ export type EffectDefSelfSummon =
           uniqueByName?: never
       }
     | {
+          // F5253-1（BS52-005-1・Q8173・Q8174）：相手の効果名に「界放」を含む効果で創界神ネクサスから指定されたコアが置かれたとき、
+          // 手札にあるこのカードを pay で召喚でき、そうしたとき、そのコアすべてをボイドに置く
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentKaihouCoresPlaced"
+          pay: EffectPay
+          zones: ("hand")[]
+          afterSummon: "voidPlacedCores"; then?: never
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          reviveOneDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
           // 「セットしているこのカードは、自分の◯◯がアタックしたとき、Nコスト支払って召喚できる。そうしたとき、〜」（SD46-005-1。Q17014〜Q17016）。
           // 宣言はアタック時効果の解決順を決める前に持ち主だけへ聞き、使うと宣言して初めてオープンする。
           // 断ればカード名・番号は相手に見せない。解決中に新しくセットした同名は同じアタックでは宣言できない。

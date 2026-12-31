@@ -144,7 +144,7 @@ function isInCurrentBattle(board: Board, inst: CardInstance): boolean {
     return board.battle !== null && (isAttacking(board, inst.instanceId) || board.battle.blockerInstanceId === inst.instanceId)
 }
 
-function effectSourceKeywordMatches(effectSource: EffectSourceContext | undefined, contains: string): boolean {
+export function effectSourceKeywordMatches(effectSource: EffectSourceContext | undefined, contains: string): boolean {
     if (effectSource?.cardId === undefined || effectSource.effectDefId === undefined) return false
     const def = card(effectSource.cardId).effects.find((e) => e.id === effectSource.effectDefId)
     if (def === undefined || !("keyword" in def) || def.keyword === undefined) return false
