@@ -115,6 +115,8 @@ console.log("=== 《》で書かれる《煌臨》《封印》系 ===")
 {
     const shape = (t: string) => effectLineSegments(t).flat().map((x) => (x.badge !== undefined ? `<${x.badge}:${x.text}>` : x.text)).join("")
     assert(shape("フラッシュ《煌臨：赤＆コスト5以上》『お互い") === "フラッシュ<kourin:煌臨><kourin-cond:赤＆コスト5以上>『お互い", "《煌臨：条件》は札と条件の2つ")
+    assert(shape("Lv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\nコスト5以上") === "Lv1<rebirth:転醒><rebirth-cond:自分のカウント5以下(転醒は同時に使えない)>コスト5以上", "《転醒：条件》は札と、注釈まで入った帯の2つ")
+    assert(shape("自分の【六天連鎖】/《六天転醒》の条件") === "自分の<keyword:六天連鎖>/<rebirth:六天転醒>の条件", "条件の無い《六天転醒》は札だけ")
     assert(shape("《煌臨》を持つ") === "<kourin:煌臨>を持つ", "条件の無い《煌臨》は札だけ")
     assert(shape("フラッシュ：\n【チェンジ：コスト3[赤][白]】").endsWith("<change:チェンジ><change-cost:コスト3>"), "【チェンジ：コスト】は札とコストの帯の2つ")
     assert(shape("【チェンジ】を持つ") === "<change:チェンジ>を持つ", "コストの無い【チェンジ】は札だけ")
