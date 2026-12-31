@@ -163,7 +163,7 @@ console.log("=== 2. 059-1 複数創界神からの1+2配分／合計2不足／�
     const gwB = putGw(sShort, "p2", OSIRIS, 1)
     sShort.players.p1.hand = [KALKI]
     sShort.players.p1.reserve = 6
-    const specsShort = summonPreludeSpecs(sShort, "p1", KALKI, 0, "hand")
+    const specsShort = summonPreludeSpecs(sShort, "p1", KALKI, { zone: "hand", index: 0 })
     assert(specsShort.length === 0, "相手創界神コア合計2個では召喚前代価が出ない")
     const errShort = handleAction(sShort, "p1", {
         type: "summon",
@@ -184,7 +184,7 @@ console.log("=== 2. 059-1 複数創界神からの1+2配分／合計2不足／�
     const ownGw = putGw(sOwn, "p1", APOLLO, 5)
     sOwn.players.p1.hand = [KALKI]
     sOwn.players.p1.reserve = 6
-    assert(summonPreludeSpecs(sOwn, "p1", KALKI, 0, "hand").length === 0, "自分の創界神だけでは候補が出ない")
+    assert(summonPreludeSpecs(sOwn, "p1", KALKI, { zone: "hand", index: 0 }).length === 0, "自分の創界神だけでは候補が出ない")
     const errOwn = handleAction(sOwn, "p1", {
         type: "summon",
         handIndex: 0,
@@ -203,10 +203,10 @@ console.log("=== 2. 059-1 複数創界神からの1+2配分／合計2不足／�
     const apollo1 = putGw(sProt, "p2", APOLLO, 1)
     sProt.players.p1.hand = [KALKI]
     sProt.players.p1.reserve = 6
-    assert(summonPreludeSpecs(sProt, "p1", KALKI, 0, "hand").length === 0, "保護分を除いて合計2個なら候補が出ない")
+    assert(summonPreludeSpecs(sProt, "p1", KALKI, { zone: "hand", index: 0 }).length === 0, "保護分を除いて合計2個なら候補が出ない")
     // アポローンを2コアに増やすと、ホルス1個＋アポローン2個＝合計3個で払える
     apollo1.cores = 2
-    const specsProtOk = summonPreludeSpecs(sProt, "p1", KALKI, 0, "hand")
+    const specsProtOk = summonPreludeSpecs(sProt, "p1", KALKI, { zone: "hand", index: 0 })
     assert(specsProtOk.length === 1, "ホルス1個＋アポローン2個＝3個なら候補が出る")
     const errHorusOver = handleAction(sProt, "p1", {
         type: "summon",
@@ -240,8 +240,8 @@ console.log("=== 2. 059-1 複数創界神からの1+2配分／合計2不足／�
     const tegaGw = putGw(sTega, "p2", APOLLO, 5)
     sTega.players.p1.tegamoto = [KALKI]
     sTega.players.p1.reserve = 7
-    assert(summonPreludeSpecs(sTega, "p1", KALKI, 0, "hand").length === 1, "手札からは候補が出る")
-    assert(summonPreludeSpecs(sTega, "p1", KALKI, 0, "tegamoto").length === 0, "手元からは fromHandOnly で候補が出ない")
+    assert(summonPreludeSpecs(sTega, "p1", KALKI, { zone: "hand", index: 0 }).length === 1, "手札からは候補が出る")
+    assert(summonPreludeSpecs(sTega, "p1", KALKI, { zone: "tegamoto", index: 0 }).length === 0, "手元からは fromHandOnly で候補が出ない")
     const errTegaPre = handleAction(sTega, "p1", {
         type: "summon",
         handIndex: 0,

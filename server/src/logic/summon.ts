@@ -886,7 +886,7 @@ export function summonFreeFromHandIndex(
     const reducible = isEffectPayReducible(effectPay)
     const srcColors: readonly Color[] = opts?.effectSourceColors ?? (opts?.sourceCardId !== undefined ? getCard(opts.sourceCardId).colors : [])
     const suppCtx = suppressionContextFromEffect(owner, isPaid, card, opts?.summonedBy, state.currentEffectSource)
-    const preludeSetCost = zone === "hand" && freePreludeTargets !== undefined && freePreludeTargets.length > 0 ? summonPreludeSetCost(state, owner, cardId, freePreludeTargets, "hand") : undefined
+    const preludeSetCost = zone === "hand" && freePreludeTargets !== undefined && freePreludeTargets.length > 0 ? summonPreludeSetCost(state, owner, cardId, freePreludeTargets, { zone: "hand", index: -1 }) : undefined
     const mergedCostOverride = opts?.costOverride === undefined ? preludeSetCost : preludeSetCost === undefined ? opts.costOverride : Math.min(opts.costOverride, preludeSetCost)
     const costAt = (n: number) =>
         payCostActive
@@ -1027,7 +1027,7 @@ export function summonFreeFromHandIndex(
     if (zone === "hand") queueHandReduced(state, owner, 1)
     paySummonExtraCosts(state, owner, card, extraCost, zone === "hand" ? { hand: handIndex } : {})
     if (zone === "hand" && freePreludeTargets !== undefined && freePreludeTargets.length > 0) {
-        executeSummonPreludes(state, owner, cardId, freePreludeTargets, 0, undefined, undefined, "hand")
+        executeSummonPreludes(state, owner, cardId, freePreludeTargets, 0, undefined, undefined, { zone: "hand", index: -1 })
     }
     if (voidToll > 0) payVoidToll(state, owner, card, suppCtx)
     // フィールドのコアはコスト優先で充当し、余りを置くコアへ回す（payCost が面倒を見る。
