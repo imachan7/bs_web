@@ -69,6 +69,8 @@ function hiddenFor(s: GameState, v: PlayerId): Set<string> {
         ...op.tegamoto,
         ...me.excludedCards,
         ...op.excludedCards,
+        ...me.kimeraCards,
+        ...op.kimeraCards,
         ...(s.revealedCards?.cardIds ?? []),
         // この選択の間にオープンされ、手札などへ動いたカード。二人とも見ているので、行き先の印つきで両方に見せる（part2090）
         ...(s.revealedCards?.taken ?? []).map((t) => t.cardId),

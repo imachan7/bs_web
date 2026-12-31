@@ -308,6 +308,8 @@ export function ownZoneCardColors(board: Board, pid: PlayerId, zones: ("field" |
                 ...p.field.magics,
             ]
             for (const inst of fieldCards) out.push(instColors(inst))
+            // オープンしてフィールドに置かれたスピリットカード（PLACED_SPIRIT_CARDS.md §2）も場のカードとして色と枚数に足す
+            for (const cardId of p.kimeraCards) out.push(card(cardId).colors)
         } else if (zone === "tegamoto") {
             for (const cardId of p.tegamoto) out.push(card(cardId).colors)
         } else {

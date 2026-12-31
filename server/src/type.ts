@@ -623,6 +623,7 @@ export interface PlayerView {
     tegamoto: string[] // 公開ゾーンのため自分/相手とも常に配信する
     tegamotoFaceDown: string[] | null // 裏向きの手元。自分のみ配列、相手は null
     tegamotoFaceDownCount: number // 裏向きの手元の枚数（公開情報）
+    kimeraCards: string[] // オープンしてフィールドに置かれたスピリットカード（公開情報のため自分/相手とも常に配信する）
     field: {
         spirits: CardInstance[]
         ultimates: CardInstance[]

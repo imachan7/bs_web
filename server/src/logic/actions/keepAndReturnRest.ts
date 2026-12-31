@@ -25,6 +25,7 @@ type ReturnItem =
     | { kind: "hand"; key: string; index: number; cardId: string }
     | { kind: "tegamoto"; key: string; index: number; cardId: string }
     | { kind: "tegamotoFaceDown"; key: string; index: number; cardId: string }
+    | { kind: "kimera"; key: string; index: number; cardId: string }
     | { kind: "combinedBrave"; key: string; brave: CardInstance; cardId: string }
     | { kind: "battler"; key: string; inst: CardInstance; cardId: string }
     | { kind: "origin"; key: string; hostInstanceId: string; cardId: string }
@@ -69,6 +70,8 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     const selectableTegamotoIndices = useTegamoto ? player.tegamoto.map((_, i) => i) : []
     // 裏向きの手元も手元のカード（Q650）。指定・枚数・戻しのすべてに入れる（#2555）
     const selectableTegamotoFaceDownIndices = useTegamoto ? player.tegamotoFaceDown.map((_, i) => i) : []
+    // オープンしてフィールドに置かれたスピリットカード（PLACED_SPIRIT_CARDS.md §2）。同名が2枚あっても番号で1枚ずつ選べる
+    const selectableKimeraIndices = useField ? player.kimeraCards.map((_, i) => i) : []
     const { battlerList, nexusList, combinedBraveList } = useField
         ? fieldSelectableCards(state, targetPid, attempt)
         : { battlerList: [], nexusList: [], combinedBraveList: [] }
@@ -86,6 +89,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     let keptHandIndices = [...(action.keptHandIndices ?? [])]
     let keptTegamotoIndices = [...(action.keptTegamotoIndices ?? [])]
     let keptTegamotoFaceDownIndices = [...(action.keptTegamotoFaceDownIndices ?? [])]
+    let keptKimeraIndices = [...(action.keptKimeraIndices ?? [])]
 
     // 裏向きの手元からの召喚を聞き終えた：召喚で増えたカードは指定の後に出たので戻さず、手元の位置はずれているので引き直す
     if (typeof action.faceDownSummon === "object") {
@@ -115,12 +119,15 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             } else if (chosenOption.startsWith("tegamoto:")) {
                 const idx = Number(chosenOption.slice(9))
                 if (selectableTegamotoIndices.includes(idx) && !keptTegamotoIndices.includes(idx)) keptTegamotoIndices.push(idx)
+            } else if (chosenOption.startsWith("kimera:")) {
+                const idx = Number(chosenOption.slice(7))
+                if (selectableKimeraIndices.includes(idx) && !keptKimeraIndices.includes(idx)) keptKimeraIndices.push(idx)
             }
         }
     }
 
-    const totalSelectable = selectableHandIndices.length + selectableTegamotoIndices.length + selectableTegamotoFaceDownIndices.length + selectableFieldIds.length
-    const alreadyPicking = keptFieldIds.length > 0 || keptHandIndices.length > 0 || keptTegamotoIndices.length > 0 || keptTegamotoFaceDownIndices.length > 0
+    const totalSelectable = selectableHandIndices.length + selectableTegamotoIndices.length + selectableTegamotoFaceDownIndices.length + selectableKimeraIndices.length + selectableFieldIds.length
+    const alreadyPicking = keptFieldIds.length > 0 || keptHandIndices.length > 0 || keptTegamotoIndices.length > 0 || keptTegamotoFaceDownIndices.length > 0 || keptKimeraIndices.length > 0
 
     // 指定できるカードが keep 枚以下なら全部残る
     if (!alreadyPicking && action.kourinPhase === undefined && !action.restNonFieldDone && totalSelectable <= action.keep) {
@@ -130,12 +137,13 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
 
     // Step 1: 残すカードを keep 枚になるまで指定する
     if (action.kourinPhase === undefined && !action.restNonFieldDone) {
-        const keptCount = keptFieldIds.length + keptHandIndices.length + keptTegamotoIndices.length + keptTegamotoFaceDownIndices.length
+        const keptCount = keptFieldIds.length + keptHandIndices.length + keptTegamotoIndices.length + keptTegamotoFaceDownIndices.length + keptKimeraIndices.length
         const remainingFieldIds = selectableFieldIds.filter((id) => !keptFieldIds.includes(id))
         const remainingHandIndices = selectableHandIndices.filter((i) => !keptHandIndices.includes(i))
         const remainingTegamotoIndices = selectableTegamotoIndices.filter((i) => !keptTegamotoIndices.includes(i))
         const remainingTegamotoFaceDownIndices = selectableTegamotoFaceDownIndices.filter((i) => !keptTegamotoFaceDownIndices.includes(i))
-        const remainingTotal = remainingFieldIds.length + remainingHandIndices.length + remainingTegamotoIndices.length + remainingTegamotoFaceDownIndices.length
+        const remainingKimeraIndices = selectableKimeraIndices.filter((i) => !keptKimeraIndices.includes(i))
+        const remainingTotal = remainingFieldIds.length + remainingHandIndices.length + remainingTegamotoIndices.length + remainingTegamotoFaceDownIndices.length + remainingKimeraIndices.length
 
         if (keptCount < action.keep && remainingTotal > 0) {
             const need = action.keep - keptCount
@@ -144,6 +152,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                     ...remainingHandIndices.map((i) => `hand:${i}`),
                     ...remainingTegamotoIndices.map((i) => `tegamoto:${i}`),
                     ...remainingTegamotoFaceDownIndices.map((i) => `tegamotoFaceDown:${i}`),
+                    ...remainingKimeraIndices.map((i) => `kimera:${i}`),
                 ]
                 suspend(state, {
                     pid: owner,
@@ -159,6 +168,8 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                         selectedTegamotoIndices: keptTegamotoIndices,
                         tegamotoFaceDownIndices: selectableTegamotoFaceDownIndices,
                         selectedTegamotoFaceDownIndices: keptTegamotoFaceDownIndices,
+                        kimeraIndices: selectableKimeraIndices,
+                        selectedKimeraIndices: keptKimeraIndices,
                         ownerPid: targetPid,
                     },
                     optional: false,
@@ -168,6 +179,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
                         keptHandIndices,
                         keptTegamotoIndices,
                         keptTegamotoFaceDownIndices,
+                        keptKimeraIndices,
                     },
                     selfInstanceId: self ? self.instanceId : null,
                 })
@@ -178,6 +190,11 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             for (const id of remainingFieldIds) {
                 if (left <= 0) break
                 keptFieldIds.push(id)
+                left--
+            }
+            for (const idx of remainingKimeraIndices) {
+                if (left <= 0) break
+                keptKimeraIndices.push(idx)
                 left--
             }
             for (const idx of remainingTegamotoIndices) {
@@ -217,7 +234,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             if (keptKourin.length > 0) {
                 askRedirectOrKagemusha(
                     ctx,
-                    { ...action, keptFieldIds, keptHandIndices, keptTegamotoIndices, keptTegamotoFaceDownIndices, kourinPhase: "kept" },
+                    { ...action, keptFieldIds, keptHandIndices, keptTegamotoIndices, keptTegamotoFaceDownIndices, keptKimeraIndices, kourinPhase: "kept" },
                     keptFieldIds,
                     [],
                     [],
@@ -246,7 +263,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             const { picked: _p, ...actionWithoutPicked } = action
             const actionForRest = isRestReentry
                 ? action
-                : { ...actionWithoutPicked, keptFieldIds, keptHandIndices, keptTegamotoIndices, keptTegamotoFaceDownIndices, kourinPhase: "rest" as const }
+                : { ...actionWithoutPicked, keptFieldIds, keptHandIndices, keptTegamotoIndices, keptTegamotoFaceDownIndices, keptKimeraIndices, kourinPhase: "rest" as const }
             const settled = settleTargets(ctx, actionForRest, restAllFieldIds, restAllFieldIds, attempt)
             if (settled === null) return
             const redirected = redirectedTargetId(ctx, actionForRest) !== undefined
@@ -284,6 +301,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     const movableTegamotoFaceDownIndices = selectableTegamotoFaceDownIndices.filter(
         (i) => !keptTegamotoFaceDownIndices.includes(i) && !tegamotoImmuneFor(state, targetPid, owner, { kind: "card", faceDown: true }),
     )
+    const movableKimeraIndices = fieldLimitIds !== undefined ? [] : selectableKimeraIndices.filter((i) => !keptKimeraIndices.includes(i))
     // フィールドが【煌空蝉】/【影武者】で別スピリット1体に付け替えられたときは、元の合体ブレイヴは戻さない
     const movableCombinedBraves =
         fieldLimitIds !== undefined
@@ -309,6 +327,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         ...movableHandIndices.map((index) => ({ kind: "hand" as const, key: `hand:${index}`, index, cardId: player.hand[index]! })),
         ...movableTegamotoIndices.map((index) => ({ kind: "tegamoto" as const, key: `tegamoto:${index}`, index, cardId: player.tegamoto[index]! })),
         ...movableTegamotoFaceDownIndices.map((index) => ({ kind: "tegamotoFaceDown" as const, key: `tegamotoFaceDown:${index}`, index, cardId: player.tegamotoFaceDown[index]! })),
+        ...movableKimeraIndices.map((index) => ({ kind: "kimera" as const, key: `kimera:${index}`, index, cardId: player.kimeraCards[index]! })),
         ...movableCombinedBraves.map((brave) => ({ kind: "combinedBrave" as const, key: `brave:${brave.instanceId}`, brave, cardId: brave.cardId })),
     ]
     const listedBraveIds = new Set(movableCombinedBraves.map((b) => b.instanceId))
@@ -345,6 +364,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         keptHandIndices,
         keptTegamotoIndices,
         keptTegamotoFaceDownIndices,
+        keptKimeraIndices,
         kourinPhase: "rest" as const,
         ...(fieldLimitIds !== undefined
             ? {
@@ -400,8 +420,8 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     // 移動開始前のデッキを控えておき、全移動完了後に「実際にデッキの下へ加わった分」だけを決めた順へ並べ直す
     const preDeck = [...player.deck]
     const nonFieldItems = orderedItems.filter(
-        (x): x is Extract<ReturnItem, { kind: "hand" | "tegamoto" | "tegamotoFaceDown" | "combinedBrave" }> =>
-            x.kind === "hand" || x.kind === "tegamoto" || x.kind === "tegamotoFaceDown" || x.kind === "combinedBrave",
+        (x): x is Extract<ReturnItem, { kind: "hand" | "tegamoto" | "tegamotoFaceDown" | "kimera" | "combinedBrave" }> =>
+            x.kind === "hand" || x.kind === "tegamoto" || x.kind === "tegamotoFaceDown" || x.kind === "kimera" || x.kind === "combinedBrave",
     )
     const nonFieldCardIds: string[] = []
 
@@ -409,11 +429,13 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         const handToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "hand" }> => x.kind === "hand").map((x) => x.index)
         const tegamotoToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "tegamoto" }> => x.kind === "tegamoto").map((x) => x.index)
         const tegamotoFaceDownToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "tegamotoFaceDown" }> => x.kind === "tegamotoFaceDown").map((x) => x.index)
+        const kimeraToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "kimera" }> => x.kind === "kimera").map((x) => x.index)
         const bravesToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "combinedBrave" }> => x.kind === "combinedBrave").map((x) => x.brave)
 
         for (const idx of [...handToRemove].sort((a, b) => b - a)) player.hand.splice(idx, 1)
         for (const idx of [...tegamotoToRemove].sort((a, b) => b - a)) player.tegamoto.splice(idx, 1)
         takeTegamotoFaceDownForDeckBottom(state, targetPid, tegamotoFaceDownToRemove)
+        for (const idx of [...kimeraToRemove].sort((a, b) => b - a)) player.kimeraCards.splice(idx, 1)
         for (const brave of bravesToRemove) {
             for (const host of hostsOf(player, brave)) {
                 host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
@@ -434,6 +456,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         if (bravesToRemove.length > 0) refreshLevelAsOverrides(state)
         if (handToRemove.length > 0) log(state, `${sourceName}：${player.name}の手札${handToRemove.length}枚をデッキの下に戻した。`)
         if (tegamotoToRemove.length + tegamotoFaceDownToRemove.length > 0) log(state, `${sourceName}：${player.name}の手元${tegamotoToRemove.length + tegamotoFaceDownToRemove.length}枚をデッキの下に戻した。`)
+        if (kimeraToRemove.length > 0) log(state, `${sourceName}：${player.name}のフィールドに置かれたカード${kimeraToRemove.length}枚をデッキの下に戻した。`)
     }
 
     // Step 4: フィールドのスピリット・アルティメット・ネクサスを共通の手順（待機・離れるときの効果・耐性）でデッキの下へ戻す。
@@ -480,7 +503,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
             fieldScheduledCardIds,
             desiredOrder: orderedItems.map((item) => ({
                 cardId: item.cardId,
-                kind: item.kind === "hand" || item.kind === "tegamoto" || item.kind === "tegamotoFaceDown" || item.kind === "combinedBrave" ? "nonField" : "field",
+                kind: item.kind === "hand" || item.kind === "tegamoto" || item.kind === "tegamotoFaceDown" || item.kind === "kimera" || item.kind === "combinedBrave" ? "nonField" : "field",
             })),
         }
 

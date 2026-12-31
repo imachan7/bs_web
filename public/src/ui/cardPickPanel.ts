@@ -87,10 +87,10 @@ export function isCardPicked(cp: CardPickView, key: string): boolean {
     return pickKey === keyOf(sending?.view ?? cp) && picks.includes(key)
 }
 
-function answerOf(view: GameView, cp: CardPickView, key: string): GameAction {
+function answerOf(view: GameView, _cp: CardPickView, key: string): GameAction {
     const pc = view.pendingChoice!
     if (pc.kind === "card") return { type: "resolveChoice", cardIndex: Number(key) }
-    if (pc.kind === "option" || (pc.keepZonePick && cp.cards.find((c) => c.key === key)?.zone !== "field")) return { type: "resolveChoice", option: key }
+    if (pc.kind === "option" || (pc.keepZonePick && (pc.options ?? []).includes(key))) return { type: "resolveChoice", option: key }
     return { type: "resolveChoice", instanceId: key }
 }
 

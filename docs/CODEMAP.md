@@ -4727,6 +4727,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MoveCardsSummonAction`（型）
 - `MoveCardsAlsoFromZone`（型）
 - `MoveCardsOtherAction`（型）
+- `MoveCardsKimeraAction`（型）：手札のスピリットカード1枚をオープンしてフィールドに置く（SJ19-03 創界神カオス。docs/design/PLACED_SPIRIT_CARDS.md §2）
 - `MoveCardsAction`（型）
 
 ## server/src/types/myUnitAction.ts
