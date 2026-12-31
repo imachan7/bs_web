@@ -10,7 +10,7 @@ import { getCard, log, pushResumeFrames } from "./GameState"
 import { addCount, countOf } from "./count"
 import { battleRoleOf, clearAttacker, clearBlockers } from "./battler"
 import { refreshLevelAsOverrides } from "./state/continuous"
-import { separateBravesLostCondition, separateBravesOverLimit } from "./braveConditionGate"
+import { separateBravesLostCondition, separateBravesOfFlippedNexus, separateBravesOverLimit } from "./braveConditionGate"
 import { destroySpirit } from "./removal"
 import { fireTrigger } from "./triggers"
 import { fireFieldEventTriggers, resolveCollected } from "./fieldEventTriggers"
@@ -29,7 +29,8 @@ function findFieldZone(state: GameState, pid: PlayerId, inst: CardInstance): Car
 // §3 手順3 の残り（分離の選択待ちが立ったら、手順4〜6 を再開フレームへ積んで止める）
 function runSeparateAndFinish(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance): boolean {
     refreshLevelAsOverrides(state)
-    separateBravesLostCondition(state)
+    separateBravesOfFlippedNexus(state, pid, inst)
+    if (!state.pendingChoice && !state.winner) separateBravesLostCondition(state)
     if (!state.pendingChoice && !state.winner) separateBravesOverLimit(state)
     if (state.winner) return false
     if (state.pendingChoice) {

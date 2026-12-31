@@ -33,6 +33,21 @@ export function separateBravesLostCondition(state: GameState): void {
     }
 }
 
+// 転醒でネクサス／創界神ネクサスになったホスト1枚だけを見て、合体できなくなったブレイヴを分離する（Q1291）。
+// 創界神ネクサスには、神話ブレイヴで合体条件を満たすものだけが残る。ほかの創界神ネクサスの合体は見ない
+// （「合体条件を無視して合体」などで付いているブレイヴまで外してしまうため。2027-01-01、全体で見る形にして part を4本落とした）
+export function separateBravesOfFlippedNexus(state: GameState, pid: PlayerId, host: CardInstance): void {
+    const player = state.players[pid]
+    const isGrandwalker = player.field.grandwalkers.includes(host)
+    if (!isGrandwalker && !player.field.nexuses.includes(host)) return
+    for (const brave of [...bravesOf(player, host)]) {
+        const keeps = isGrandwalker && !isExistingCombineBanned(state, pid, host, brave) && matchesNexusBraveCondition(state, pid, host, brave.cardId, true)
+        if (keeps) continue
+        detachBraveByOwnerChoice(state, pid, host, brave)
+        if (state.pendingChoice) return
+    }
+}
+
 function separateOnce(state: GameState): void {
     if (state.pendingChoice || state.winner) return
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -48,25 +63,6 @@ function separateOnce(state: GameState): void {
                 (brave) => isExistingCombineBanned(state, pid, host, brave) || !matchesWithout(state, pid, host, braves, brave, resisted),
             )
             for (const brave of lost) {
-                detachBraveByOwnerChoice(state, pid, host, brave)
-                if (state.pendingChoice) return
-            }
-        }
-        // 転醒で創界神ネクサスになったホスト：神話ブレイヴで合体条件を満たすものだけ残り、それ以外は分離（Q1291）
-        for (const host of player.field.grandwalkers) {
-            if ((host.braveRefs ?? []).length === 0 || isWaiting(host)) continue
-            const lost = bravesOf(player, host).filter(
-                (brave) => isExistingCombineBanned(state, pid, host, brave) || !matchesNexusBraveCondition(state, pid, host, brave.cardId, true),
-            )
-            for (const brave of lost) {
-                detachBraveByOwnerChoice(state, pid, host, brave)
-                if (state.pendingChoice) return
-            }
-        }
-        // 転醒で通常ネクサスになったホスト：合体できるブレイヴは無いのですべて分離（Q1291）
-        for (const host of player.field.nexuses) {
-            if ((host.braveRefs ?? []).length === 0 || isWaiting(host)) continue
-            for (const brave of bravesOf(player, host)) {
                 detachBraveByOwnerChoice(state, pid, host, brave)
                 if (state.pendingChoice) return
             }
