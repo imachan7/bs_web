@@ -1,0 +1,318 @@
+[
+  {
+    "cardId": "SD55-003",
+    "name": "道化竜ドヴェルグドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのメインステップ』\nお互いの創界神ネクサスすべてのシンボルを神として扱い、この効果以外でシンボルの色は変更されない。\nLv1\n系統：「道化」を持つコスト3の自分のスピリットすべては、アタックできず、相手の効果を受けない。\nLv2\n系統：「道化」を持つ自分のスピリットすべてをBP+3000する。",
+    "effects": [
+      {
+        "id": "SD55-003-e1",
+        "kind": "nexusSymbolControl",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "both"
+        },
+        "target": "allGrandwalkers",
+        "symbol": "god",
+        "lockColor": true
+      },
+      {
+        "id": "SD55-003-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "道化",
+          "cost": {
+            "min": 3,
+            "max": 3
+          },
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "SD55-003-e3",
+        "kind": "constraintGrant",
+        "levels": [
+          1
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "道化",
+          "cost": {
+            "min": 3,
+            "max": 3
+          },
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent"
+        }
+      },
+      {
+        "id": "SD55-003-e4",
+        "kind": "aura",
+        "levels": [
+          2
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "amount": 3000,
+          "filter": {
+            "family": "道化",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD55-008",
+    "name": "道化竜ギンガードラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "blue",
+      "god"
+    ],
+    "family": [
+      "起幻",
+      "道化"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手は、相手のライフのコア1個をトラッシュに置かなければ、手札/手元にあるカードを使用できない。\nLv2･Lv3『このスピリットのアタック時』\n自分のスピリット1体につき、このスピリットをBP+2000する。\nバトル終了時、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "SD55-008-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "effectTaxForPid",
+                "on": "handOrTegamotoCard",
+                "blocksUse": true,
+                "cost": {
+                  "type": "removeCores",
+                  "side": "own",
+                  "from": [
+                    "life"
+                  ],
+                  "to": "trash",
+                  "count": 1
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD55-008-e2",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "heading": "attack",
+          "target": "self",
+          "amountPer": 2000,
+          "counter": {
+            "ownSpiritsMatching": {}
+          }
+        }
+      },
+      {
+        "id": "SD55-008-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "action": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-RV004",
+    "name": "天魔王降臨",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ：\n自分のトラッシュにあるカード名に「ゴッド・ゼクス」を含むコスト10以下のスピリットカード1枚を、コストを支払わずに召喚する。\nまたは、自分の赤/紫/緑/白/黄/青のスピリットかネクサスがそれぞれ1つずつあるとき、自分のトラッシュにあるカード名に「ゴッド・ゼクス」を含むスピリットカードを、コストを支払わずに好きなだけ召喚する。",
+    "effects": [
+      {
+        "id": "SD57-RV004-e1",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "カード名に「ゴッド・ゼクス」を含むコスト10以下のスピリットカード1枚を召喚する",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "trash",
+                  "dest": "summon",
+                  "pay": "free",
+                  "count": 1,
+                  "pick": {
+                    "cardType": "spirit",
+                    "nameIncludes": "ゴッド・ゼクス",
+                    "cost": {
+                      "max": 10
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "label": "カード名に「ゴッド・ゼクス」を含むスピリットカードを好きなだけ召喚する",
+              "cond": {
+                "ownFieldDistinctColors": {
+                  "kinds": [
+                    "spirit",
+                    "nexus"
+                  ],
+                  "colors": [
+                    "red",
+                    "purple",
+                    "green",
+                    "white",
+                    "yellow",
+                    "blue"
+                  ]
+                }
+              },
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "trash",
+                  "dest": "summon",
+                  "pay": "free",
+                  "count": "all",
+                  "upTo": true,
+                  "pick": {
+                    "cardType": "spirit",
+                    "nameIncludes": "ゴッド・ゼクス"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

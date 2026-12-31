@@ -41,6 +41,7 @@ export type IfCond =
     | { last: CardPick }
     | { lastAll: CardPick }
     | { lastMatchesEach: CardPick[] } // F49-24（BS49-067 Q7835）：直前の移動（lastMoved）に、各 CardPick に重複なく1枚ずつ対応させられるカードが含まれる（両方の条件を満たすカードは片方として数える）
+    | { ownFieldDistinctColors: { kinds: ("spirit" | "nexus")[]; colors: Color[] } } // F5558-12（SD57-RV004 Q26673・Q26674）：自分のフィールドの kinds に該当する個体（ネクサスは創界神ネクサスを含む）を、colors の各色に重複なく1体/1つずつ割り当てられる（1体を2色分には数えない）
     | { lastCombined: true }
     | { lastEmptied: true }
     | { lastPlacedOnSelf: true }

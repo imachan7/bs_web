@@ -15,7 +15,7 @@ import { hostsForWhileCombined } from "./imajin"
 import { battlers, currentLevel, effectSources } from "./level"
 import { isAttacking } from "./battleSides"
 import { coreRemovalAllowed, costPayPlan, normalCoresOn, normalReserveOf } from "./coreGate"
-import { lifeLossAllowed, soulCoreToTrashBlocked } from "./constraints"
+import { lifeLossAllowed, soulCoreToTrashBlocked, timedPlayerRules } from "./constraints"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 
 // 手札・手元のカードの使用税を掛けるときの使い方の種別。呼び出し元が必ず明示する（省略不可）
@@ -64,6 +64,20 @@ function isSoulCoreTrashTax(cost: EffectAction): boolean {
     return cost.type === "moveSoulCore" && cost.side === undefined && cost.to === "trash"
 }
 
+function lifeTrashCoreCount(cost: EffectAction): number {
+    if (
+        cost.type === "removeCores" &&
+        cost.side === "own" &&
+        cost.from?.length === 1 &&
+        cost.from[0] === "life" &&
+        cost.to === "trash" &&
+        typeof cost.count === "number"
+    ) {
+        return cost.count
+    }
+    return 0
+}
+
 // 相手の[ソウルコア]を相手のトラッシュに置く使用税（F0911-19。CB09-064）を払えるか。
 // リザーブ・フィールド・ライフから置ける。ライフからはライフ減少の可否、場のスピリットからはコア除去の可否を既存の moveSoulCore と同じ条件で見る
 export function canPaySoulCoreTax(board: Board, pid: PlayerId): boolean {
@@ -99,13 +113,31 @@ export function handCardUseTax(
     pid: PlayerId,
     from: UseFrom,
     usage: HandCardTaxUsage,
-): { total: number; costTotal: number; soulCore: boolean; sources: string[]; costSources: string[] } {
+): { total: number; costTotal: number; soulCore: boolean; lifeToTrash: number; sources: string[]; costSources: string[]; lifeSources: string[] } {
     // トラッシュからの使用には手札・手元の使用税は掛からない
-    if (from.zone === "trash") return { total: 0, costTotal: 0, soulCore: false, sources: [], costSources: [] }
+    if (from.zone === "trash") return { total: 0, costTotal: 0, soulCore: false, lifeToTrash: 0, sources: [], costSources: [], lifeSources: [] }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     let total = 0
     let soulCore = false
+    let lifeToTrash = 0
     const sources: string[] = []
+    const lifeSources: string[] = []
+    for (const r of timedPlayerRules(board, pid)) {
+        if (r.type !== "effectTaxForPid" || r.on !== "handOrTegamotoCard") continue
+        if (from.zone === "hand") {
+            // Q17226：手札が相手の効果を受けないなら、手札のカードを使用するときの期間つき課税は受けない
+            if (handImmuneFor(board, pid, r.sourceType)) continue
+        } else {
+            const faceDown = from.zone === "tegamotoFaceDown"
+            const query = faceDown ? { kind: "card" as const, faceDown: true as const } : { kind: "card" as const, cardId: from.cardId ?? "", faceDown: false as const }
+            if (tegamotoImmuneFor(board, pid, opp, query)) continue
+        }
+        const cores = lifeTrashCoreCount(r.cost)
+        if (cores <= 0) continue
+        lifeToTrash += cores
+        const name = r.source ?? "効果"
+        if (!lifeSources.includes(name)) lifeSources.push(name)
+    }
     for (const source of effectSources(board, opp)) {
         const c = card(source.cardId)
         const level = currentLevel(source).level
@@ -154,7 +186,7 @@ export function handCardUseTax(
         }
     }
     const zoneTax = usage === "spiritEffect" ? zoneSpiritEffectTaxFor(board, pid) : { cost: 0, sources: [] }
-    return { total, costTotal: zoneTax.cost, soulCore, sources, costSources: zoneTax.sources }
+    return { total, costTotal: zoneTax.cost, soulCore, lifeToTrash, sources, costSources: zoneTax.sources, lifeSources }
 }
 
 // 画面（handUsageOptions）とサーバーが共用する判定。
@@ -171,8 +203,18 @@ export function handCardUseTaxDenial(
         usesSoulCore?: boolean | undefined
     },
 ): string | null {
-    const { total, costTotal, soulCore, sources, costSources } = handCardUseTax(board, pid, from, usage)
+    const { total, costTotal, soulCore, lifeToTrash, sources, costSources, lifeSources } = handCardUseTax(board, pid, from, usage)
     const player = board.players[pid]
+    if (lifeToTrash > 0) {
+        const availLife = soulCoreToTrashBlocked(board, pid) && player.soulCore?.zone === "life" ? Math.max(0, player.life - 1) : player.life
+        const lifeAfterSoulTax = soulCore && player.soulCore?.zone === "life" ? Math.max(0, availLife - 1) : availLife
+        if (
+            lifeAfterSoulTax < lifeToTrash ||
+            lifeLossAllowed(board, { pid, amount: lifeToTrash, cause: "cost", actorPid: pid }) < lifeToTrash
+        ) {
+            return `${lifeSources[0] ?? "効果"}の効果により、ライフのコアをトラッシュに置けないため${from.zone === "hand" ? "手札" : "手元"}のカードを使用できません`
+        }
+    }
     if (soulCore) {
         if (!canPaySoulCoreTax(board, pid)) {
             return `${sources[0] ?? "効果"}の効果により、[ソウルコア]をトラッシュに置けないため${from.zone === "hand" ? "手札" : "手元"}のカードを使用できません`
