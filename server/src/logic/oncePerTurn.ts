@@ -26,9 +26,10 @@ export function markOnceNameUsed(state: GameState, pid: PlayerId, cardId: string
 export function ownerPidOfInstance(state: GameState, inst: CardInstance): PlayerId | undefined {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const f = state.players[pid].field
-        if (f.spirits.includes(inst) || f.ultimates.includes(inst) || nexusInstances(state.players[pid]).includes(inst) || f.combinedBraves.includes(inst)) return pid
+        const lent = state.players[pid].turnVirtualInstances
+        if (f.spirits.includes(inst) || f.ultimates.includes(inst) || nexusInstances(state.players[pid]).includes(inst) || f.combinedBraves.includes(inst) || lent.includes(inst)) return pid
         const id = inst.instanceId
-        if ([...f.spirits, ...f.ultimates, ...nexusInstances(state.players[pid]), ...f.combinedBraves].some((x) => x.instanceId === id)) return pid
+        if ([...f.spirits, ...f.ultimates, ...nexusInstances(state.players[pid]), ...f.combinedBraves, ...lent].some((x) => x.instanceId === id)) return pid
     }
     return undefined
 }

@@ -60,7 +60,7 @@ import { handGainDenial } from "./handGate"
 import { returnOpponentCostCandidates } from "./reviveReturnOpponent"
 import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
-import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules, trashCardNameMatches } from "../../../shared/rules"
+import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, lentSpiritsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules, trashCardNameMatches } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
 import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPaySourceCoresToTrash, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, matchesRevivePhaseTurn, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, paySourceCoresToTrash, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf } from "./reviveCostHelpers"
 import { unpayableReason } from "./actions/pay"
@@ -1546,6 +1546,16 @@ export function tryReviveOnDestroy(
             if (effect.scope !== "self" || effect.whileCombined === undefined) continue
             if (!entryActive(state, ownerPid, brave, effect, braveLevel, inst)) continue
             if (tryEffect({ ...effect, levels: null }, getCard(brave.cardId).name, brave)) return true
+        }
+    }
+    // 置かれたスピリットカードから得た scope:"self" の reviveOnDestroy（SJ19-02）
+    for (const lent of lentSpiritsOf(state.players[ownerPid], inst)) {
+        const lentLevel = currentLevel(lent).level
+        for (const effect of getCard(lent.cardId).effects) {
+            if (effect.kind !== "reviveOnDestroy") continue
+            if (effect.scope !== "self") continue
+            if (!entryActive(state, ownerPid, lent, effect, lentLevel, inst)) continue
+            if (tryEffect({ ...effect, levels: null }, getCard(lent.cardId).name, lent)) return true
         }
     }
 

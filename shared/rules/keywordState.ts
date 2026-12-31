@@ -26,7 +26,7 @@ import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { canDiscardHand, timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { braveHostAccepts, combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, type BraveHostEffect } from "./effectStop"
-import { bravesOf, cardHasColor, cardHasKourin, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
+import { bravesOf, lentSpiritsOf, cardHasColor, cardHasKourin, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
 import { countTrashCards } from "./cardPick"
@@ -114,7 +114,7 @@ export function spiritHasKeyword(
         return true
     }
     if (
-        bravesOf(board.players[ownerPid], inst).some((src) =>
+        [...bravesOf(board.players[ownerPid], inst), ...lentSpiritsOf(board.players[ownerPid], inst)].some((src) =>
             card(src.cardId).effects.some(
                 (e) =>
                     e.kind === "keyword" &&
@@ -126,7 +126,8 @@ export function spiritHasKeyword(
                     (e.condition === undefined || keywordConditionMet(board, ownerPid, inst, e.condition)) &&
                     // 合体中のブレイヴのキーワードは【合体時】のものだけ（BRAVE.md §12 の #8）
                     combinedBraveEntryOk(src, e) &&
-                    combinedGateOk(board, ownerPid, src, e, inst),
+                    combinedGateOk(board, ownerPid, src, e, inst) &&
+                    (src.lentSpiritHostId === undefined || effectActiveAtLevel(e.levels, currentLevel(src).level)),
             ),
         )
     ) {
@@ -141,6 +142,7 @@ export function spiritHasKeyword(
 export function noteHeldKeyword(board: Board, ownerPid: PlayerId, inst: CardInstance, keyword: Keyword): void {
     noteKeyword(card(inst.cardId).effects, keyword, currentLevel(inst).level)
     for (const b of bravesOf(board.players[ownerPid], inst)) noteKeyword(card(b.cardId).effects, keyword)
+    for (const v of lentSpiritsOf(board.players[ownerPid], inst)) noteKeyword(card(v.cardId).effects, keyword, currentLevel(v).level)
 }
 
 // ラベルキーワード（KEYWORD_REGISTRY で labeled:true の項目）。TargetFilter.keyword はこの集合を
@@ -197,7 +199,7 @@ export function spiritHasLabeledKeyword(
     keyword: Keyword,
 ): boolean {
     if (instEffectsSuppressed(inst)) return false
-    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst), ...lentSpiritsOf(board.players[ownerPid], inst)]) {
         const level = currentLevel(src).level
         for (const effect of card(src.cardId).effects) {
             // openedBy / keywordRevealCostAs / keywordRevealCostMod の keyword 欄は保持ラベルではない（#1563）
@@ -247,7 +249,7 @@ export function spiritHasKeywordNameContaining(
     for (const k of Object.keys(KEYWORD_REGISTRY) as Keyword[]) {
         if (KEYWORD_REGISTRY[k].label.includes(query) && spiritHasKeywordOrLabel(board, ownerPid, inst, k)) return true
     }
-    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst), ...lentSpiritsOf(board.players[ownerPid], inst)]) {
         const level = currentLevel(src).level
         for (const effect of card(src.cardId).effects) {
             const label = derivedKeywordLabel(effect)
@@ -315,7 +317,7 @@ export function instHasStaticKeyword(inst: CardInstance, keyword: Keyword): bool
 export function iceWallColorsOf(board: Board, ownerPid: PlayerId, inst: CardInstance): Color[] {
     if (instEffectsSuppressed(inst)) return []
     const colors = new Set<Color>()
-    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst), ...lentSpiritsOf(board.players[ownerPid], inst)]) {
         const level = currentLevel(src).level
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "magicNegate") continue
@@ -340,7 +342,7 @@ export function kidoActionColors(action: EffectAction): Color[] {
 // 個体自身（合体中ブレイヴ含む）が素で持つ【起導】の色。現在Lvで有効なものだけ
 export function instStaticKidoColors(board: Board, ownerPid: PlayerId, inst: CardInstance): Color[] {
     const colors = new Set<Color>()
-    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst), ...lentSpiritsOf(board.players[ownerPid], inst)]) {
         const level = currentLevel(src).level
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "triggered" || effect.keyword !== "kido") continue
@@ -409,7 +411,7 @@ export function hasDestroyAsMaxLevelGrant(
     if (instEffectsSuppressed(inst)) return false
     // target:"self"：発生源自身（【合体時】なら bravesOf で合体中ブレイヴの効果もホストへ合流させる。
     // spiritHasKeyword と同じホスト合流パターン。BS12-057）
-    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst), ...lentSpiritsOf(board.players[ownerPid], inst)]) {
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "destroyAsMaxLevelGrant" || effect.target !== "self") continue
             if (!entryActive(board, ownerPid, src, effect, currentLevel(src).level)) continue
@@ -853,7 +855,7 @@ export function bofuCountBonusFor(board: Board, ownerPid: PlayerId): number {
 // （BS10千刀鳥カクレイン：ホストのカードには【暴風】が無く、ブレイヴ側にのみ書かれている）
 export function bofuCountFor(board: Board, ownerPid: PlayerId, inst: CardInstance): number {
     let base = 0
-    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst)]) {
+    for (const src of [inst, ...bravesOf(board.players[ownerPid], inst), ...lentSpiritsOf(board.players[ownerPid], inst)]) {
         const level = currentLevel(src).level
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "keyword" || effect.keyword !== "bofu") continue

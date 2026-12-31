@@ -435,7 +435,11 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
                 !instEffectsSuppressed(b) &&
                 hostsOf(player, b).some((h) => !instEffectsSuppressed(h)),
         ),
-        ...player.turnVirtualInstances, // 実在しないが効果を出す発生源：このターン限定（マジックが貸した継続効果）
+        ...player.turnVirtualInstances.filter((v) => {
+            if (v.lentSpiritHostId === undefined) return true
+            const host = player.field.spirits.find((s) => s.instanceId === v.lentSpiritHostId)
+            return host !== undefined && !instEffectsSuppressed(host)
+        }), // 実在しないが効果を出す発生源：このターン限定（マジックが貸した継続効果・置かれたスピリットから得た効果）
         ...player.battleVirtualInstances, // 同上のこのバトル限定版（lendSelfThisBattle。clearBattle で消える）
         ...player.gameVirtualInstances, // 同上のこのゲーム限定版（lendSelfThisGame。消えない）
         ...player.field.magics.filter((m) => !effectStoppedFor(board, pid, card(m.cardId), m)), // 場に残るマジック（BS19-099 等。中身の継続効果・fieldEvent がこの行だけで効く。手札/トラッシュでは発生源でない
@@ -630,7 +634,7 @@ export function nexusEffectsDisabledFor(
 // 仮想発生源は場に実在しないため、self参照アクション（refresh{target:"self"}等）やaura target:"self"の対象にしてはいけない
 // （TURN_EFFECT_SOURCES.md §4.1）
 export function isVirtualSource(inst: CardInstance): boolean {
-    return inst.instanceId.startsWith("virtual-")
+    return inst.instanceId.startsWith("virtual-") && inst.lentSpiritHostId === undefined
 }
 
 // 状態を考慮したコスト判定：カード本来のコスト ‖ 一時的に「コストとしても扱う」値（tempAlsoCosts） ‖
@@ -1038,6 +1042,8 @@ export function displayLevel(inst: CardInstance): { level: number; bp: number } 
 }
 
 function levelOf(inst: CardInstance, forEffects: boolean): { level: number; bp: number } {
+    // 置かれたスピリットカードから得た仮想発生源は、ホストの現在Lvで効果のLv条件を判定する（Q18801）
+    if (inst.lentHostLevel !== undefined) return { level: inst.lentHostLevel, bp: 0 }
     const buff = inst.tempBpBuff + (inst.battleBpBuff ?? 0)
     // asSpiritThisTurn（このターンだけスピリットとして扱われているネクサス。BS03ゴーレムクラフト）が
     // 載っていれば、カード静的な levels ではなく上書きされた levels で判定する。
@@ -1110,13 +1116,20 @@ export function hostsOf(player: BoardPlayer, brave: CardInstance): CardInstance[
     )
 }
 
-// 効果文の「このスピリット」が指す実体の一覧。合体中のブレイヴは合体先ホスト（異魔神は最大2体）、それ以外は自身1体
+// ホストが置かれたスピリットカードから得ている仮想発生源の一覧（SJ19-02）
+export function lentSpiritsOf(player: BoardPlayer, host: CardInstance): CardInstance[] {
+    return player.turnVirtualInstances.filter((v) => v.lentSpiritHostId === host.instanceId)
+}
+
+// 効果文の「このスピリット」が指す実体の一覧。得たスピリット効果・合体中ブレイヴはホスト、それ以外は自身1体
 export function selfHostsOf(player: BoardPlayer, inst: CardInstance): CardInstance[] {
+    if (inst.lentSpiritHostId !== undefined) return player.field.spirits.filter((s) => s.instanceId === inst.lentSpiritHostId)
     return inst.braveCombined === true ? hostsOf(player, inst) : [inst]
 }
 
-// 効果文の「このスピリット」が指す代表1体（合体中ブレイヴで合体先が無ければ自身にフォールバック）
+// 効果文の「このスピリット」が指す代表1体（得た効果・合体中ブレイヴでホストが無ければ自身にフォールバック）
 export function selfHostOf(player: BoardPlayer, inst: CardInstance): CardInstance {
+    if (inst.lentSpiritHostId !== undefined) return player.field.spirits.find((s) => s.instanceId === inst.lentSpiritHostId) ?? inst
     return inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
 }
 
