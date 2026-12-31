@@ -705,6 +705,7 @@ export type EffectDefCost =
           kind: "flashSummonFromTrash"
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          flashEffect: boolean // 見出しに「フラッシュ」があるか（flashSummonFromHand.flashEffect と同じ）
           opponentSpiritFilter: ResolvedTargetFilter
           ownBattler?: never
           payRequirement: "fixed"
