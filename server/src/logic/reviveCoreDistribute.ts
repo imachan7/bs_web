@@ -158,7 +158,7 @@ function suspendCoreDistribute(
     placedIds: string[],
     placedTotal: number,
     mode: "destroy" | "bounce",
-    opts?: { declined?: string[]; order?: string[]; context?: DestroyContext },
+    opts?: { declined?: string[]; order?: string[]; context?: DestroyContext; queueEvent?: string },
 ): void {
     const source = findInstanceAnywhere(state, sourceInstanceId)
     const remCores = availableCores(state, pid, source, spec)
@@ -200,6 +200,7 @@ function suspendCoreDistribute(
             ...(opts?.declined !== undefined ? { declined: [...opts.declined] } : {}),
             ...(opts?.order !== undefined ? { order: [...opts.order] } : {}),
             ...(opts?.context !== undefined ? { context: opts.context } : {}),
+            ...(opts?.queueEvent !== undefined ? { queueEvent: opts.queueEvent } : {}),
         },
         action: { type: "noop" },
         selfInstanceId: sourceInstanceId,
@@ -250,7 +251,7 @@ export function startCoresToLeaving(
     effect: ReviveEffect,
     spec: CoresToLeavingSpec,
     candidates: CardInstance[],
-    opts: { mode: "destroy" | "bounce"; declined?: string[]; order?: string[]; context?: DestroyContext },
+    opts: { mode: "destroy" | "bounce"; declined?: string[]; order?: string[]; context?: DestroyContext; queueEvent?: string },
 ): boolean {
     if (candidates.length === 0 || !canPayCoresToLeaving(state, pid, source, spec)) return false
     const candidateIds = candidates.map((c) => c.instanceId)
@@ -259,6 +260,7 @@ export function startCoresToLeaving(
             ...(opts.declined !== undefined ? { declined: opts.declined } : {}),
             ...(opts.order !== undefined ? { order: opts.order } : {}),
             ...(opts.context !== undefined ? { context: opts.context } : {}),
+            ...(opts.queueEvent !== undefined ? { queueEvent: opts.queueEvent } : {}),
         })
         return true
     }
@@ -296,7 +298,7 @@ export function resolveReviveCoreDistribute(
     const finalize = (placedIds: string[], placedTotal: number): null => {
         state.pendingChoice = null
         finishCoreDistribute(state, info.pid, info.sourceCardId, effect, spec, placedIds, placedTotal, info.mode)
-        if (info.mode === "bounce" && !state.winner) {
+        if (info.mode === "bounce" && info.queueEvent === undefined && !state.winner) {
             const nextDeclined = [...(info.declined ?? [])]
             for (const candId of pending.candidates) {
                 const key = `${candId}:${info.sourceInstanceId}:${info.effectId}`
@@ -330,6 +332,7 @@ export function resolveReviveCoreDistribute(
         ...(info.declined !== undefined ? { declined: info.declined } : {}),
         ...(info.order !== undefined ? { order: info.order } : {}),
         ...(info.context !== undefined ? { context: info.context } : {}),
+        ...(info.queueEvent !== undefined ? { queueEvent: info.queueEvent } : {}),
     })
     return null
 }

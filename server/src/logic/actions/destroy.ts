@@ -58,6 +58,7 @@ import { payCoresFromFieldOrReserveToTrash } from "./cores"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { countedAmount } from "../counted"
 import { tryNexusReviveOnDestroy } from "../nexusRevive"
+import { runBounceStayItem, runBounceStayNonOptionalItem } from "../bounceStayChoice"
 import { recordDestroysOf, resolveAttackEndedZoneFreeSummonInternal, resolveHandFreeSummon } from "../removal"
 import { destroyEachOwnSymbolColor } from "./destroyByOwnSymbols"
 import destroyMutual from "./destroyMutual"
@@ -1909,6 +1910,8 @@ const handlers = {
     resolveOwnBattleLoseTriggers: resolveOwnBattleLoseTriggersHandler,
     resolveOwnVanishTriggers: resolveOwnVanishTriggersHandler,
     applyReviveOnDestroy: applyReviveOnDestroyHandler,
+    applyBounceStay: (ctx, action) => runBounceStayItem(ctx.state, action.instanceId, action.queueEvent, action.sourceInstanceId, action.effectId),
+    applyBounceStayNonOptional: (ctx, action) => runBounceStayNonOptionalItem(ctx.state, action.instanceId, action.queueEvent),
     applyNexusReviveOnDestroy: applyNexusReviveOnDestroyHandler,
     destroyBlockerAfterBattle: destroyBlockerAfterBattleHandler,
     destroy: destroyEntryHandler,

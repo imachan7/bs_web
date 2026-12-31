@@ -3,17 +3,23 @@
 import { assert, createGame, endTurn, getCard, handleAction, putOnField, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { instanceSymbolCount } from "../../shared/rules/symbols"
+import { pumpAiSync } from "../../server/src/ai/runner"
 
 const GODZILLA = "PB02-G08" // ゴジラ（2004）（赤/緑・コスト8・Lv1:1/10000 Lv2:2/15000 Lv3:6/22000）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
 const ULTIMATE = "BS30-044" // ブレイドパンサー（アルティメット・Lv3:1/6000）
 const SHAST = "BS50-021" // シャストラドラゴン（Lv2：相手による破壊時、任意で疲労して残る）
+const FOX = "BS45-023" // テウメソス・フォックス（任意：ボイドからコア1個を置くことで疲労して残る。戻しでも）
+const WALL = "BS49-041" // 障壁のクリシュナーガ・サッタル（非任意：相手の効果で離れるとき疲労して残る）
+const KUGA = "CB12-005" // 仮面ライダークウガ タイタンフォーム［2］（任意：手札1枚破棄で疲労して残る。戻しでも）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
     assert(getCard(GODZILLA).name === "ゴジラ（2004）" && getCard(GODZILLA).type === "spirit" && getCard(GODZILLA).cost === 8, "ゴジラ（2004）はコスト8のスピリット")
     assert(getCard(ULTIMATE).type === "ultimate", "ブレイドパンサーはアルティメット")
     assert(getCard(SHAST).name === "シャストラドラゴン", "SHAST")
+    assert(getCard(FOX).name === "テウメソス・フォックス" && getCard(WALL).name === "障壁のクリシュナーガ・サッタル", "FOX/WALL")
+    assert(getCard(KUGA).name.includes("仮面ライダークウガ"), "KUGA")
     const e1 = getCard(GODZILLA).effects.find((e) => e.id === "PB02-G08-e1")
     assert(e1?.kind === "freeSummonFromHand" && e1.event === "ownLifeLost" && e1.cause === "opponent" && e1.zones.join() === "trash", "e1 はトラッシュ限定・相手起因")
     const e3 = getCard(GODZILLA).effects.find((e) => e.id === "PB02-G08-e3")
@@ -220,3 +226,146 @@ console.log("=== 8. トラッシュから召喚：相手のアタックでライ
     assert(s.players.p1.life === lifeBefore - 1, "前提：自分の効果でライフが減った")
     assert(!s.players.p1.field.spirits.some((x) => x.cardId === GODZILLA), "自分の効果のライフ減少では召喚できない")
 }
+
+console.log("=== 9. Q18281（戻し・任意）：残るを先に解決すれば追加なし、ゴジラを先に解決すれば追加してから残る ===")
+for (const stayFirst of [true, false]) {
+    const s = game(`q18281-bounce-fox-${stayFirst}`, true)
+    const godzilla = putOnField(s, "p1", GODZILLA, 2)
+    const fox = putOnField(s, "p2", FOX, 1)
+    resolveAction(s, "p1", godzilla, { type: "return", to: "hand", count: 1, filter: { kinds: ["spirit"] } })
+    answer(s, stayFirst ? "残る" : "ゴジラ")
+    assert(s.players.p2.field.spirits.includes(fox), `前提：フォックスは残った（stayFirst=${stayFirst}）`)
+    assert(instanceSymbolCount(godzilla) === (stayFirst ? 1 : 2), stayFirst ? "残るを先に解決したら追加されない" : "ゴジラを先に解決したら追加されてから残る")
+}
+
+console.log("=== 10. Q18281（戻し・非任意）：順番だけ選べて、残ること自体は断れない ===")
+for (const stayFirst of [true, false]) {
+    const s = game(`q18281-bounce-wall-${stayFirst}`, true)
+    const godzilla = putOnField(s, "p1", GODZILLA, 2)
+    const wall = putOnField(s, "p2", WALL, 1)
+    resolveAction(s, "p1", godzilla, { type: "return", to: "hand", count: 1, filter: { kinds: ["spirit"] } })
+    answer(s, stayFirst ? "残る" : "ゴジラ")
+    assert(s.players.p2.field.spirits.includes(wall), `前提：サッタルは残った（stayFirst=${stayFirst}）`)
+    assert(wall.isRested === true, "疲労状態で残った")
+    assert(instanceSymbolCount(godzilla) === (stayFirst ? 1 : 2), stayFirst ? "残るを先に解決したら追加されない" : "ゴジラを先に解決したら追加されてから残る")
+}
+{
+    // 対話なし：今までどおり残るが先に解決し、追加されない
+    const s = game("bounce-wall-noninteractive")
+    const godzilla = putOnField(s, "p1", GODZILLA, 2)
+    const wall = putOnField(s, "p2", WALL, 1)
+    resolveAction(s, "p1", godzilla, { type: "return", to: "hand", count: 1, filter: { kinds: ["spirit"] } })
+    assert(s.players.p2.field.spirits.includes(wall) && wall.isRested === true, "対話なしでも疲労して残る")
+    assert(instanceSymbolCount(godzilla) === 1, "対話なしでは残るが先で追加されない")
+}
+{
+    // 対話なし・任意：自動で残り、追加されない
+    const s = game("bounce-fox-noninteractive")
+    const godzilla = putOnField(s, "p1", GODZILLA, 2)
+    const fox = putOnField(s, "p2", FOX, 1)
+    resolveAction(s, "p1", godzilla, { type: "return", to: "hand", count: 1, filter: { kinds: ["spirit"] } })
+    assert(s.players.p2.field.spirits.includes(fox), "対話なしでも残る")
+    assert(instanceSymbolCount(godzilla) === 1, "対話なしでは追加されない")
+}
+
+console.log("=== 11. 残る確認の途中で支払い選択が挟まる（手札破棄） ===")
+for (const stayFirst of [true, false]) {
+    const s = game(`bounce-kuga-pay-${stayFirst}`, true)
+    const godzilla = putOnField(s, "p1", GODZILLA, 2)
+    const kuga = putOnField(s, "p2", KUGA, 1)
+    s.players.p2.hand = [VANILLA, VANILLA]
+    resolveAction(s, "p1", godzilla, { type: "return", to: "hand", count: 1, filter: { kinds: ["spirit"] } })
+    answer(s, stayFirst ? "残る" : "ゴジラ")
+    assert(s.players.p2.field.spirits.includes(kuga), `前提：クウガは残った（stayFirst=${stayFirst}）`)
+    assert(s.players.p2.hand.length === 1 && s.players.p2.trashCards.includes(VANILLA), "手札1枚を破棄して支払った")
+    assert(instanceSymbolCount(godzilla) === (stayFirst ? 1 : 2), stayFirst ? "残るを先に解決したら追加されない" : "ゴジラを先に解決したら追加されてから残る")
+}
+
+console.log("=== 12. 同時戻しで先頭が残っても、次の主体で1回追加する ===")
+{
+    const s = game("bounce-fox-vanilla", true)
+    const godzilla = putOnField(s, "p1", GODZILLA, 2)
+    const fox = putOnField(s, "p2", FOX, 1)
+    const vanilla = putOnField(s, "p2", VANILLA, 1)
+    resolveAction(s, "p1", godzilla, { type: "return", to: "hand", count: 2, filter: { kinds: ["spirit"] } })
+    answer(s, "残る")
+    assert(s.players.p2.field.spirits.includes(fox), "前提：フォックスは残った")
+    assert(!s.players.p2.field.spirits.includes(vanilla), "前提：バニラは手札に戻った")
+    assert(instanceSymbolCount(godzilla) === 2, "残らなかった主体で1回だけ追加")
+}
+
+console.log("=== 13. 集まらないときは今までの流れ（ゴジラLv1：順番を聞かず残る） ===")
+{
+    const s = game("bounce-wall-lv1", true)
+    const godzilla = putOnField(s, "p1", GODZILLA, 1) // Lv1：e3 は発揮しない
+    const wall = putOnField(s, "p2", WALL, 1)
+    resolveAction(s, "p1", godzilla, { type: "return", to: "hand", count: 1, filter: { kinds: ["spirit"] } })
+    assert(s.pendingChoice === null, "順番選択は出ない")
+    assert(s.players.p2.field.spirits.includes(wall) && wall.isRested === true, "非任意の残るがそのまま適用された")
+    assert(instanceSymbolCount(godzilla) === 1, "追加されない")
+}
+{
+    const s = game("bounce-fox-lv1", true)
+    const godzilla = putOnField(s, "p1", GODZILLA, 1)
+    const fox = putOnField(s, "p2", FOX, 1)
+    resolveAction(s, "p1", godzilla, { type: "return", to: "hand", count: 1, filter: { kinds: ["spirit"] } })
+    answer(s, "フィールドに残る")
+    assert(s.players.p2.field.spirits.includes(fox), "任意の残る確認がそのまま出て残った")
+    assert(instanceSymbolCount(godzilla) === 1, "追加されない")
+}
+
+console.log("=== 14. AIが順番選択で止まらない ===")
+{
+    const s = game("bounce-ai-order", true)
+    const godzilla = putOnField(s, "p1", GODZILLA, 2)
+    const fox = putOnField(s, "p2", FOX, 1)
+    resolveAction(s, "p1", godzilla, { type: "return", to: "hand", count: 1, filter: { kinds: ["spirit"] } })
+    assert(s.pendingChoice?.pid === "p1", "前提：順番選択はターンプレイヤー（AI）に出ている")
+    const acted = pumpAiSync(s, "p1", 20)
+    assert(acted > 0, "AIが手を打った")
+    // 残る確認が p2 に残っていれば答える
+    answer(s, "フィールドに残る")
+    assert(s.pendingChoice === null, "選択待ちが残っていない")
+    assert(s.players.p2.field.spirits.includes(fox) || s.players.p2.hand.includes(FOX), "フォックスは残るか手札に戻った")
+}
+
+console.log("=== 15. コスト支払いの消滅でも追加する（Q20426） ===")
+{
+    const s = game("cost-pay-vanish")
+    const godzilla = putOnField(s, "p1", GODZILLA, 2)
+    const attacker = putOnField(s, "p1", VANILLA, 1)
+    const payer = putOnField(s, "p2", VANILLA, 1)
+    s.players.p2.hand = ["SD33-013"] // エンペラーフレイム（赤・マジック・コスト4・フラッシュ）
+    handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
+    const err = handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash", paySources: [{ instanceId: payer.instanceId, count: 1 }] })
+    assert(err === null, `前提：自分のスピリットから支払ってマジックを使えた（${err}）`)
+    assert(!s.players.p2.field.spirits.includes(payer), "前提：支払ったスピリットは消滅した")
+    assert(instanceSymbolCount(godzilla) === 2, "コスト支払いの消滅でも赤シンボル追加")
+}
+{
+    // 同時に2体がコスト支払いで消滅しても1回だけ
+    const s = game("cost-pay-vanish-two")
+    const godzilla = putOnField(s, "p1", GODZILLA, 2)
+    const attacker = putOnField(s, "p1", VANILLA, 1)
+    const payer1 = putOnField(s, "p2", VANILLA, 1)
+    const payer2 = putOnField(s, "p2", VANILLA, 1)
+    s.players.p2.hand = ["SD33-013"]
+    handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
+    const err = handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash", paySources: [{ instanceId: payer1.instanceId, count: 1 }, { instanceId: payer2.instanceId, count: 1 }] })
+    assert(err === null, `前提：2体から支払えた（${err}）`)
+    assert(!s.players.p2.field.spirits.includes(payer1) && !s.players.p2.field.spirits.includes(payer2), "前提：2体とも消滅した")
+    assert(instanceSymbolCount(godzilla) === 2, "同時消滅では1回だけ追加")
+}
+{
+    const s = game("cost-pay-vanish-lv1")
+    const godzilla = putOnField(s, "p1", GODZILLA, 1) // Lv1
+    const attacker = putOnField(s, "p1", VANILLA, 1)
+    const payer = putOnField(s, "p2", VANILLA, 1)
+    s.players.p2.hand = ["SD33-013"]
+    handleAction(s, "p1", { type: "attack", instanceId: attacker.instanceId })
+    handleAction(s, "p2", { type: "castMagic", handIndex: 0, timing: "flash", paySources: [{ instanceId: payer.instanceId, count: 1 }] })
+    assert(!s.players.p2.field.spirits.includes(payer), "前提：支払ったスピリットは消滅した")
+    assert(instanceSymbolCount(godzilla) === 1, "Lv1では追加しない")
+}
+
+console.log("すべてのチェックに合格しました 🎉（part2368）")

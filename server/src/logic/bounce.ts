@@ -5,10 +5,11 @@ import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "../../../shared/
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay, reviveOnReturnRedirect } from "./bounceGate"
 import type { Pierce } from "../../../shared/rules/pierce"
 import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
-import { suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
+import { collectBounceStayItems, suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
-import { instKind, battlers } from "../../../shared/rules"
+import { effectSources, instKind, battlers } from "../../../shared/rules"
+import { timedContentsOn } from "../../../shared/rules/constraints"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { pushDeckBottomWithTegamotoOffer } from "./zones/deckBottomToTegamoto"
 import type { CardInstance, CardType, GameState, PlayerId, ResumeFrame } from "../type"
@@ -90,6 +91,37 @@ export function withBounceSuppressLeaveEffects(on: boolean, run: () => void): vo
     }
 }
 
+// 相手側に「相手のスピリット/アルティメットがフィールドを離れるとき」（opponentSpiritLeftField）の
+// エントリがあり、いまのステップ・ターンで集まりうるか（F3435-32・#2607②）。
+// 集まるかどうかを正確に予言するのではなく、集まる可能性があれば true にする（Lv・主体の絞り・
+// 「ターンに1回」の使用済みなどは見ない）。true でも実際には集まらなければ、
+// flushBouncesAfterOrder が今までの流れへ戻す。false のときは戻しの流れを1行も変えない
+function leftFieldWatcherHasEntry(state: GameState, watcher: PlayerId): boolean {
+    for (const source of effectSources(state, watcher)) {
+        const grantedEntries = timedContentsOn(state, source).flatMap((c) =>
+            c.type === "grantEntry" ? ("entry" in c ? [c.entry] : getCard(c.cardId).effects.filter((e) => e.id === c.effectId)) : [],
+        )
+        for (const effect of [...getCard(source.cardId).effects, ...grantedEntries]) {
+            if (effect.kind !== "fieldEvent" || effect.event !== "opponentSpiritLeftField") continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.excludePhase !== undefined && state.phase === effect.excludePhase) continue
+            if (effect.turn === "own" && watcher !== state.turnPlayer) continue
+            if (effect.turn === "opponent" && watcher === state.turnPlayer) continue
+            return true
+        }
+    }
+    return false
+}
+
+// この戻しで「フィールドに残る」を誘発の列へ遅らせるべきか（Q18281：残ると離れるときの順番は
+// ターンプレイヤーが決める）。行き先は手札・手元・デッキだけ（Q18280）
+function stayDeferredFor(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: string): boolean {
+    if (to !== "hand" && to !== "tegamoto" && to !== "deckTop" && to !== "deckBottom") return false
+    const cardType = getCard(inst.cardId).type
+    if (cardType !== "spirit" && cardType !== "ultimate") return false
+    return leftFieldWatcherHasEntry(state, opponentOf(ownerPid))
+}
+
 export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "trash", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true | number; skipDeckOrderPick?: true; pierce?: Pierce }): boolean {
     const player = state.players[ownerPid]
     if (!battlers(player).some((s) => s.instanceId === inst.instanceId)) return false
@@ -99,8 +131,12 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
         log(state, `${getCard(inst.cardId).name}は手札に戻らなかった（${denied}）。`)
         return false
     }
-    // kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で戻されるときも復活して場に残る
-    if (to !== "burst" && state.currentEffectSource?.pid !== undefined && state.currentEffectSource.pid !== ownerPid && reviveOnReturnStay(state, ownerPid, inst, to, bounceSuppressLeaveEffects)) {
+    // kind:"reviveOnDestroy".alsoOnReturn（BS19-X02）：相手の効果で戻されるときも復活して場に残る。
+    // ただし相手の「フィールドを離れるとき」が集まりうるときは、ここで即適用せず誘発の列へ遅らせる
+    // （F3435-32・Q18281。非任意でも選べるのは順番だけで、残ること自体は断れない）
+    const srcPidEarly = state.currentEffectSource?.pid
+    const deferStay = srcPidEarly !== undefined && srcPidEarly !== ownerPid && stayDeferredFor(state, ownerPid, inst, to)
+    if (!deferStay && to !== "burst" && srcPidEarly !== undefined && srcPidEarly !== ownerPid && reviveOnReturnStay(state, ownerPid, inst, to, bounceSuppressLeaveEffects)) {
         return false
     }
     // 解決中の効果の持ち主が「このターンの間、自分の効果で手札に戻るスピリットは持ち主のデッキの上に戻る」を張っていれば、
@@ -123,7 +159,7 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
     }
     const negatedDuringMark = inst.negatedDuringAction === true || battlers(player).some((s) => s.negatedDuringAction === true)
     const bySpirit = byOpponentSpiritOf(state, ownerPid, undefined)
-    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(bySpirit !== undefined ? { byOpponentSpirit: bySpirit } : {}), ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.burst === true && srcPid !== undefined && srcPid !== ownerPid ? { byOpponentBurst: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}), ...(state.currentEffectSource?.cardId !== undefined ? { sourceCardId: state.currentEffectSource.cardId } : {}), ...(state.currentEffectSource?.effectDefId !== undefined ? { sourceEffectDefId: state.currentEffectSource.effectDefId } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(bounceSuppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}), ...(negatedDuringMark ? { negatedDuringMark: true as const } : {}), ...(orderOpts?.coresToTrash !== undefined ? { coresToTrash: orderOpts.coresToTrash } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(redirectThen !== undefined ? { redirectThen } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
+    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(bySpirit !== undefined ? { byOpponentSpirit: bySpirit } : {}), ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.burst === true && srcPid !== undefined && srcPid !== ownerPid ? { byOpponentBurst: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}), ...(state.currentEffectSource?.cardId !== undefined ? { sourceCardId: state.currentEffectSource.cardId } : {}), ...(state.currentEffectSource?.effectDefId !== undefined ? { sourceEffectDefId: state.currentEffectSource.effectDefId } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(bounceSuppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}), ...(negatedDuringMark ? { negatedDuringMark: true as const } : {}), ...(deferStay ? { stayDeferred: true as const, stayDeferredTo: to as "hand" | "deckTop" | "deckBottom" | "tegamoto" } : {}), ...(orderOpts?.coresToTrash !== undefined ? { coresToTrash: orderOpts.coresToTrash } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(redirectThen !== undefined ? { redirectThen } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -142,7 +178,7 @@ export function forgetBounceSource(instanceId: string): void {
 //
 // order（instanceId の列）を渡すと**その順に移す**。プレイヤーが決めた順番がデッキの並びに出る効果（好きな順番でデッキの下に戻す）で使う。
 // 列に無いものはフィールドの並び順で、そのあとに続く
-export function flushBounces(state: GameState, order?: string[], declined?: string[]): void {
+export function flushBounces(state: GameState, order?: string[], declined?: string[], noDeferStays?: true): void {
     // 効果の中では流さない。効果の出口（derivedSettle）が全部の待機をまとめて1本の列にする（DERIVED_AFTER_EFFECT §8）。
     // 移す順番は待機に控えておく
     if (state.currentEffectSource?.effectId !== undefined) {
@@ -174,17 +210,26 @@ export function flushBounces(state: GameState, order?: string[], declined?: stri
     }
     const ranked = fresh.filter((m) => m.inst.waiting?.kind === "return" && m.inst.waiting.rank !== undefined).sort((a, b) => (a.inst.waiting as { rank: number }).rank - (b.inst.waiting as { rank: number }).rank)
     if (order === undefined && ranked.length > 0) order = ranked.map((m) => m.inst.instanceId)
-    // negateOpponentEffectsDuringResolve で markBounce 中だけ相手効果が無効化されていた個体は、
-    // 解除後のここで「フィールドを離れるとき残る」（reviveOnDestroy.alsoOnReturn の非任意）を発揮させる（Q17164）
-    for (const { pid, inst } of fresh) {
-        const w = inst.waiting
-        if (w?.kind !== "return" || w.resolving === true || w.negatedDuringMark !== true || w.byOpponent !== true || w.to === "burst") continue
-        if (reviveOnReturnStay(state, pid, inst, w.to, w.suppressLeaveEffects === true)) {
-            delete inst.waiting
-            forgetBounceSource(inst.instanceId)
+    // 相手の「フィールドを離れるとき」が集まりうるときは、「残る」（非任意・任意とも）をここで
+    // 適用・確認せず、誘発の列に並べる（F3435-32・Q18281）。集まらなければ今までの流れのまま
+    const deferStays =
+        noDeferStays !== true &&
+        fresh.some((m) => m.inst.waiting?.kind === "return" && m.inst.waiting.stayDeferred === true) &&
+        fresh.some((m) => m.inst.waiting?.kind === "return" && stayDeferredFor(state, m.pid, m.inst, m.inst.waiting.to))
+    if (!deferStays) {
+        // negateOpponentEffectsDuringResolve で markBounce 中だけ相手効果が無効化されていた個体は、
+        // 解除後のここで「フィールドを離れるとき残る」（reviveOnDestroy.alsoOnReturn の非任意）を発揮させる（Q17164）。
+        // 列へ遅らせた個体（stayDeferred）も、集まらないと分かったらここで同じく適用する
+        for (const { pid, inst } of fresh) {
+            const w = inst.waiting
+            if (w?.kind !== "return" || w.resolving === true || (w.negatedDuringMark !== true && w.stayDeferred !== true) || w.byOpponent !== true || w.to === "burst") continue
+            if (reviveOnReturnStay(state, pid, inst, w.stayDeferredTo ?? w.to, w.suppressLeaveEffects === true)) {
+                delete inst.waiting
+                forgetBounceSource(inst.instanceId)
+            }
         }
+        if (suspendBounceStayChoiceIfNeeded(state, fresh, order, declined)) return
     }
-    if (suspendBounceStayChoiceIfNeeded(state, fresh, order, declined)) return
     const remaining = fresh.filter((m) => m.inst.waiting?.kind === "return" && m.inst.waiting.resolving !== true)
     if (remaining.length === 0) {
         for (const pid of freshBursts) {
@@ -237,12 +282,12 @@ export function flushBounces(state: GameState, order?: string[], declined?: stri
             return
         }
     }
-    flushBouncesAfterOrder(state, remaining, order)
+    flushBouncesAfterOrder(state, remaining, order, noDeferStays)
 }
 
 // flushBounces の後半：出来事の番号を付け、「戻ったとき」系の誘発を列で解決してから移す。
 // 順番選択を挟んだときは、選び終えた順（order）を持ってここから再開する
-export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId; inst: CardInstance }[], order?: string[]): void {
+export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId; inst: CardInstance }[], order?: string[], noDeferStays?: true): void {
     // 1回でまとめて戻すカードは同じ出来事（互いの誘発から対象に取れる。C2）
     const event = randomId()
     for (const { inst } of fresh) {
@@ -252,6 +297,43 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
         const bw = state.players[pid].burstWaiting
         if (bw?.kind === "return" && bw.resolving !== true) {
             state.players[pid].burstWaiting = { ...bw, event, resolving: true }
+        }
+    }
+    // 相手の「フィールドを離れるとき」が集まりうるときは、先にそれだけ集めて確かめる（F3435-32・#2607②）。
+    // 集まらなければ「残る」を列に並べず、今までの流れ（flushBounces の先頭で適用・確認）へ戻す。
+    // ほかの誘発を集める前に戻すので、集める時点の「ターンに1回」消費は起きない
+    const deferStays =
+        noDeferStays !== true &&
+        fresh.some((m) => m.inst.waiting?.kind === "return" && m.inst.waiting.stayDeferred === true) &&
+        fresh.some((m) => m.inst.waiting?.kind === "return" && stayDeferredFor(state, m.pid, m.inst, m.inst.waiting.to))
+    const leftFieldItems: CollectedTrigger[] = []
+    if (deferStays) {
+        for (const m of fresh) {
+            const w = m.inst.waiting
+            if (w?.kind !== "return" || m.inst.bunshinOf !== undefined) continue
+            const cardType = getCard(m.inst.cardId).type
+            if ((w.to === "hand" || w.to === "tegamoto" || w.to === "deckTop" || w.to === "deckBottom") && (cardType === "spirit" || cardType === "ultimate")) {
+                fireFieldEventTriggers(state, opponentOf(m.pid), "opponentSpiritLeftField", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, {
+                    returnEvent: event,
+                    eventTargetIds: [m.inst.instanceId],
+                    families: grantedFamilies(state, m.pid, m.inst),
+                    costs: instAllCosts(m.inst),
+                }, undefined, undefined, undefined, true, leftFieldItems)
+            }
+        }
+        if (leftFieldItems.length === 0) {
+            for (const { inst } of fresh) {
+                const w = inst.waiting
+                if (w?.kind === "return" && w.event === event) {
+                    delete w.resolving
+                }
+            }
+            for (const pid of ["p1", "p2"] as PlayerId[]) {
+                const bw = state.players[pid].burstWaiting
+                if (bw?.kind === "return" && bw.event === event) delete bw.resolving
+            }
+            flushBounces(state, order, undefined, true)
+            return
         }
     }
     // バーストは判定しない（skipBurst）。「手札に戻った後」のバーストは今のプールに無い。足すときは、移した後（moveReturned）で判定する
@@ -277,13 +359,16 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
                 byOpponentEffect: true,
                 returnedByOpponent: true,
                 returnEvent: event,
+                ...(deferStays ? { returnStayQueued: true as const } : {}),
                 eventTargetIds: [m.inst.instanceId],
                 families: grantedFamilies(state, m.pid, m.inst),
                 costs: instAllCosts(m.inst),
                 ...suppressSelfInfo,
             }, [m.inst], !returnedToHandOrDeck ? handItems : undefined, undefined, true, leaveItems)
             for (const item of leaveItems) {
-                if (item.mergeKey === undefined) {
+                // 「残る」が列に並んでいるときは集める時点で1件に束ねない。先頭の主体が残れば
+                // その項目はガードで空振りし、次の主体の項目が発揮する（同時1回は解決時点の claim）
+                if (!deferStays && item.mergeKey === undefined) {
                     const gk = item.frame.kind === "action" ? item.frame.groupOnce : undefined
                     if (gk !== undefined) {
                         if (returnLeaveItems.has(gk)) continue
@@ -296,7 +381,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
         // 「相手のスピリット/アルティメットがフィールドを離れるとき」（F3435-32・PB02-G08 Q18280）。
         // 手札・手元・デッキへ戻るときだけ（バースト・除外・トラッシュは含まない）。移す前の列で集めるので、
         // 解決する時点で戻し待機でなくなっていればガードで空振りする。同時に戻るグループにつき1回
-        if ((w.to === "hand" || w.to === "tegamoto" || w.to === "deckTop" || w.to === "deckBottom") && (cardType === "spirit" || cardType === "ultimate")) {
+        if (!deferStays && (w.to === "hand" || w.to === "tegamoto" || w.to === "deckTop" || w.to === "deckBottom") && (cardType === "spirit" || cardType === "ultimate")) {
             fireFieldEventTriggers(state, opponentOf(m.pid), "opponentSpiritLeftField", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, {
                 returnEvent: event,
                 eventTargetIds: [m.inst.instanceId],
@@ -386,6 +471,11 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
     }
     for (const pid of burstLeaveSides) {
         fireFieldEventTriggers(state, pid, "opponentSpiritLeftByOwnBurst", undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, true, items)
+    }
+    if (deferStays) {
+        // 「残る」と「フィールドを離れるとき」を列の先頭に並べる。対話ありではターンプレイヤーが
+        // 順番を決め（Q18281）、対話なしでは今までどおり「残る」が先に解決する
+        items.unshift(...collectBounceStayItems(state, fresh, event), ...leftFieldItems)
     }
     mergeCollectedByKey(state, items)
     resolveInOrder(state, items, {
