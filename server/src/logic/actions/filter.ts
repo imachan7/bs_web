@@ -349,7 +349,6 @@ export function normalizeFilter(
         resolved.maxBp = lv1.bp
     }
 
-
     // self の実効BP。発生源が場にいない文脈（マジック等）では self が null になりうる
     const selfBp = ctx.self ? effectiveBp(ctx.state, ctx.owner, ctx.self) : undefined
 
@@ -365,9 +364,7 @@ export function normalizeFilter(
         resolved.maxBp = maxBp
     }
 
-    // ソウルコアを置いた先の実効BP以下（BS32-062-2）。置き先が場を離れていたら対象なし。
-    // 解決時点の実効BPで見る（置いたことで上がったレベル・BPも含む）
-if (maxBpAsLastTarget) {
+    if (maxBpAsLastTarget) {
         const lastId = lastTargetsOf(ctx.state)[0]
         let bp: number | undefined
         for (const pid of ["p1", "p2"] as const) {
@@ -379,6 +376,8 @@ if (maxBpAsLastTarget) {
         resolved.maxBp = resolved.maxBp === undefined ? bp : Math.min(resolved.maxBp, bp)
     }
 
+    // ソウルコアを置いた先の実効BP以下（BS32-062-2）。置き先が場を離れていたら対象なし。
+    // 解決時点の実効BPで見る（置いたことで上がったレベル・BPも含む）
     if (maxBpOfInstance !== undefined) {
         let bp: number | undefined
         for (const pid of ["p1", "p2"] as const) {

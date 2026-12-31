@@ -2,6 +2,7 @@
 import { assert, createGame, getCard, handleAction, putOnField, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
 import { offerMilledSourceToHand } from "../../server/src/logic/zones/mill"
+import { activatableAbilities } from "../../shared/rules/activation"
 import { cardFamilies } from "../../shared/rules/keywordState"
 import { countSymbols } from "../../shared/rules/symbols"
 
@@ -126,8 +127,26 @@ console.log("=== 3. PR19-3 PX19-01：指定した個体のBP以下を破壊 ==="
     assert(handleAction(s, "p1", { type: "nextPhase" }) === null, "3: アタックステップへ")
     assert(handleAction(s, "p1", { type: "attack", instanceId: mine.instanceId }) === null, "3: アタック宣言")
     assert(handleAction(s, "p2", { type: "pass" }) === null, "3: 相手がパス")
-    handleAction(s, "p1", { type: "activateAbility", instanceId: zero.instanceId, effectId: "PX19-01-e1" })
+    assert(!activatableAbilities(s, "p1", zero).some((a) => a.effectId === "PX19-01-e1"), "3: 破壊できる組が無ければ【神技】のボタンが出ない")
+    const err = handleAction(s, "p1", { type: "activateAbility", instanceId: zero.instanceId, effectId: "PX19-01-e1" })
+    assert(err !== null, "3: 破壊できる組が無ければ発揮そのものが断られる")
+    assert(zero.cores === 3, "3: 断られたときコアは減らない")
     assert(s.players.p2.field.spirits.length === 1, "3: 指定した個体よりBPが高い相手は破壊できない")
+}
+{
+    // 自分の赤が2体いて、片方（BP5000）だけ相手（BP5000）と組めるなら使える
+    const s = game("px19-01-pair")
+    const zero = putOnField(s, "p1", "PX19-01", 3)
+    const small = putOnField(s, "p1", VANILLA, 2)
+    putOnField(s, "p1", COST5, 1)
+    putOnField(s, "p2", COST5, 1)
+    assert(handleAction(s, "p1", { type: "nextPhase" }) === null, "3: アタックステップへ")
+    assert(handleAction(s, "p1", { type: "attack", instanceId: small.instanceId }) === null, "3: アタック宣言")
+    assert(handleAction(s, "p2", { type: "pass" }) === null, "3: 相手がパス")
+    assert(activatableAbilities(s, "p1", zero).some((a) => a.effectId === "PX19-01-e1"), "3: 片方だけ条件に合う組があれば【神技】のボタンが出る")
+    const err = handleAction(s, "p1", { type: "activateAbility", instanceId: zero.instanceId, effectId: "PX19-01-e1" })
+    assert(err === null, `3: 片方だけ条件に合えば発揮できる（${err ?? "ok"}）`)
+    assert(zero.cores === 1, "3: 発揮したらコア2個をボイドに置く")
 }
 {
     const s = game("px19-01-domain")

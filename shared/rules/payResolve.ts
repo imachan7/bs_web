@@ -35,6 +35,9 @@ import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
 import { refreshBlocked, refreshBlockedByRule, refreshByEffectDenial } from "./cantRefresh"
 import { canActivateBurstIgnoringConditionShared } from "./payBurst"
+import { designatePayableShared, designateThenDestroyPayableShared } from "./payDesignate"
+import { effectCostDiscountNexusShared, isReserveTollShared } from "./payEffectCost"
+export { effectCostDiscountNexusShared, isReserveTollShared }
 import { moveCardCandidatesShared, moveCardsPayableShared } from "./payMoveCards"
 export { moveCardCandidatesShared, moveCardsPayableShared }
 import { findOwnInstance, moveSoulCoreAllowedShared, moveSoulCoreDestinationCandidatesShared, moveSoulCoreFromFilterOkShared, moveSoulCoreSourceInstanceShared } from "./payMoveSoulCore"
@@ -173,6 +176,7 @@ export const ACTIVATED_PAY_TYPES = [
     "trashReturnToHandInternal",
     "peekOpponentBurst",
     "negateActiveMagicOrAccel",
+    "designate",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -230,6 +234,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return head.every((a, i) => {
                 // 同じ sequence の前の処理が記録した対象だけを見る形。候補の有無は前の処理で判定できる
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
+                if (i > 0 && a.type === "destroy" && a.filter?.maxBpAsLastTarget === true && action.actions[i - 1]?.type === "designate") return true
                 if (i > 0 && a.type === "timedEffect" && (a.target === "lastTargets" || a.filter?.lastBpBuffTarget === true)) return true
                 if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || "lastBuffed" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
                 return payActionSupportedForShared(a, hasCounted)
@@ -916,39 +921,6 @@ function moveCoresFromSpiritPayableShared(
     })
 }
 
-// 「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
-export function effectCostDiscountNexusShared(
-    board: Board,
-    owner: PlayerId,
-    sourceCardId: string | undefined,
-): { nexus: CardInstance; amount: number } | null {
-    if (sourceCardId === undefined || !canExhaustNexus(board, owner)) return null
-    const teams = card(sourceCardId).team ?? []
-    for (const nexus of nexusInstances(board.players[owner])) {
-        if (nexus.isRested) continue
-        const level = currentLevel(nexus).level
-        for (const e of card(nexus.cardId).effects) {
-            if (e.kind === "effectCostExhaustDiscount" && teams.includes(e.team) && entryActive(board, owner, nexus, e, level)) {
-                return { nexus, amount: e.amount }
-            }
-        }
-    }
-    return null
-}
-
-export function isReserveTollShared(a: EffectAction): a is Extract<EffectAction, { type: "removeCores" }> & { count: number } {
-    return (
-        a.type === "removeCores" &&
-        a.from.length === 1 &&
-        a.from[0] === "reserve" &&
-        a.to === "trash" &&
-        typeof a.count === "number" &&
-        a.countCounter === undefined &&
-        a.chooser === undefined &&
-        a.reserveOnly === undefined
-    )
-}
-
 // ---- 判定表 ----
 
 export function canPayResolveShared(
@@ -1182,6 +1154,11 @@ export function canPayResolveShared(
             const head = open < 0 ? action.actions : action.actions.slice(0, open + 1)
             let seqCtx = ctx
             return head.every((a, i) => {
+                // 指定した個体のBP以下を破壊する形は、指定と破壊の組で成立するかを見る（PX19-01）
+                if (i > 0 && a.type === "destroy" && a.filter?.maxBpAsLastTarget === true && a.budget === undefined && a.eachFilter === undefined && a.nexus !== "only") {
+                    const prev = head[i - 1]
+                    if (prev?.type === "designate") return designateThenDestroyPayableShared(board, owner, self, prev, a, srcColors, srcType, seqCtx)
+                }
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
                 if (i > 0 && a.type === "timedEffect" && (a.target === "lastTargets" || a.filter?.lastBpBuffTarget === true)) return true
                 if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || "lastBuffed" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
@@ -1535,6 +1512,8 @@ export function canPayResolveShared(
         }
         case "peekOpponentBurst":
             return board.players[owner === "p1" ? "p2" : "p1"].burstSet
+        case "designate":
+            return designatePayableShared(board, owner, self, action, srcColors, srcType, ctx)
         default:
             return false
     }

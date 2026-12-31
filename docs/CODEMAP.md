@@ -1052,6 +1052,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/payDesignate.ts
 
 - `designatePayableShared`（fn）
+- `designateThenDestroyPayableShared`（fn）：designate の直後に「指定した個体の実効BP以下を破壊する」（filter.maxBpAsLastTarget）が続く形の成立判定。
+
+## shared/rules/payEffectCost.ts
+
+- `effectCostDiscountNexusShared`（fn）：「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
+- `isReserveTollShared`（fn）
 
 ## shared/rules/payMoveCards.ts
 
@@ -1073,8 +1079,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `activatedPayUnsupportedReason`（fn）：起動能力の pay が共有判定の範囲外なら理由を返す（validate の全カード走査用。範囲内なら null）
 - `removeCoresKyokaBonusShared`（fn）
 - `removeCoresAchievableCountForPayShared`（fn）
-- `effectCostDiscountNexusShared`（fn）：「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
-- `isReserveTollShared`（fn）
 - `canPayResolveShared`（fn）
 - `unpayableReasonShared`（fn）
 - `judgePayShared`（fn）
