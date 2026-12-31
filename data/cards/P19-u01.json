@@ -1,0 +1,1305 @@
+[
+  {
+    "cardId": "P19-01",
+    "name": "ライジングキャンサー",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\n相手のスピリット/アルティメット1体を重疲労させる。\nさらに、自分のカード名：「創界神ダン」があるとき、相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)",
+    "effects": [
+      {
+        "id": "P19-01-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-01-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "heavyExhaust",
+              "pierce": null,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "name": "創界神ダン"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "heavyExhaust",
+                "pierce": null,
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-02",
+    "name": "アクエリアス・D・カッター",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\n相手のスピリット/アルティメット1体を手札に戻す。\n自分のカード名：「創界神ダン」があるとき、かわりに、相手のスピリット/アルティメット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "P19-02-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-02-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "grandwalkers": {
+                "side": "own",
+                "name": "創界神ダン"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "return",
+            "to": "hand",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-03",
+    "name": "スコーピオンパイル",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\nコスト合計8まで相手のスピリット/アルティメットを好きなだけ破壊する。\n自分のカード名：「創界神ダン」があるとき、かわりに、コスト合計13まで相手のスピリット/アルティメットを好きなだけ破壊する。",
+    "effects": [
+      {
+        "id": "P19-03-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-03-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "grandwalkers": {
+                "side": "own",
+                "name": "創界神ダン"
+              }
+            },
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": "any",
+            "budget": {
+              "by": "cost",
+              "amount": 13
+            },
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": "any",
+            "budget": {
+              "by": "cost",
+              "amount": 8
+            },
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-04",
+    "name": "月光死龍ルナヘイズ・ストライクヴルム",
+    "type": "spirit",
+    "colors": [
+      "purple",
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "white",
+      "white",
+      "god",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "死竜",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【重装甲：紫/白】\nこのスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv1･Lv2･Lv3『相手のアタックステップ』\n相手のスピリットが疲労したとき、このスピリットは回復できる。\nその後、自分はデッキから1枚ドローできる。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n自分の手札1枚を裏向きで手元に置くことで、このスピリットのBP以下の相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "P19-04-e1",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "purple",
+          "white"
+        ]
+      },
+      {
+        "id": "P19-04-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritExhausted",
+        "subjectSide": "opponent",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self",
+              "upTo": true,
+              "count": 1
+            },
+            {
+              "type": "draw",
+              "count": 1,
+              "optional": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "P19-04-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "tegamotoFaceDown",
+            "count": 1
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "maxBp": "selfBp",
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "P19-04-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "tegamotoFaceDown",
+            "count": 1
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "maxBp": "selfBp",
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-06",
+    "name": "タウラスチャージ",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\nこのターンの間、系統：「光導」を持つ自分のスピリット1体をBP+10000する。\nさらに、系統：「光導」を持つ自分の創界神ネクサスがあるとき、系統：「光導」を持つ自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "P19-06-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-06-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "count": 1,
+              "filter": {
+                "family": "光導",
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 10000
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "family": "光導"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "count": 1,
+                "filter": {
+                  "family": "光導",
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-07",
+    "name": "シュタイン・ボルグ・ユニヴァース",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\n相手のスピリット/アルティメットすべてのコア1個ずつを相手のリザーブに置く。\nさらに、系統：「光導」を持つ自分の創界神ネクサスがあるとき、相手のスピリット/アルティメットのコア2個を相手のリザーブに置く。",
+    "effects": [
+      {
+        "id": "P19-07-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-07-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "to": "reserve",
+              "count": 1,
+              "target": "all"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "family": "光導"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "to": "reserve",
+                "count": 2,
+                "target": "spread"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-08",
+    "name": "ジェミニスマイル",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\n相手のスピリット/アルティメット1体を指定する。\nこのターンの間、そのスピリット/アルティメットはアタックできない。\nまたは、系統：「光導」を持つ自分の創界神ネクサスがあるとき、このバトルの間、系統：「光導」を持つ自分のスピリット1体はブロックされない。",
+    "effects": [
+      {
+        "id": "P19-08-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-08-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリット/アルティメット1体はこのターンの間アタックできない",
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "turn",
+                  "side": "opponent",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  },
+                  "content": [
+                    {
+                      "type": "cantAttack"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "系統：「光導」を持つ自分のスピリット1体はこのバトルの間ブロックされない",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "family": "光導"
+                  }
+                },
+                "atLeast": 1
+              },
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "battle",
+                  "side": "own",
+                  "count": 1,
+                  "filter": {
+                    "family": "光導",
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "content": [
+                    {
+                      "type": "unblockable",
+                      "opponentOnly": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-11",
+    "name": "ライトニングレオ",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\n系統：「光導」を持つ自分のスピリット1体を回復させる。\nまたは、系統：「光導」を持つ自分の創界神ネクサスがあるとき、このバトルの間、系統：「光導」を持つ自分のスピリット1体は、コスト6以上の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "P19-11-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-11-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "系統：「光導」を持つ自分のスピリット1体を回復させる",
+              "actions": [
+                {
+                  "type": "refresh",
+                  "count": 1,
+                  "filter": {
+                    "family": "光導",
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "系統：「光導」を持つ自分のスピリット1体はこのバトルの間コスト6以上の相手のスピリットからブロックされない",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "family": "光導"
+                  }
+                },
+                "atLeast": 1
+              },
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "battle",
+                  "side": "own",
+                  "count": 1,
+                  "filter": {
+                    "family": "光導",
+                    "kinds": [
+                      "spirit"
+                    ]
+                  },
+                  "content": [
+                    {
+                      "type": "unblockable",
+                      "from": {
+                        "kinds": [
+                          "spirit"
+                        ],
+                        "cost": {
+                          "min": 6
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-12",
+    "name": "リブラグランドクラッシュ",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\nブレイヴのコストを無視して、コスト4以下の相手のスピリット/アルティメット3体を破壊する。\nその後、系統：「光導」を持つ自分の創界神ネクサスがあるとき、このターンの間、系統：「光導」を持つ自分のスピリット1体を、そのスピリットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "P19-12-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-12-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 3,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "costIgnoringBraves": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "family": "光導"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "count": 1,
+                "filter": {
+                  "family": "光導",
+                  "kinds": [
+                    "spirit"
+                  ]
+                },
+                "content": [
+                  {
+                    "type": "level",
+                    "max": true
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-14",
+    "name": "クライングセフィロ",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\nコスト4以下の相手のスピリット/アルティメットすべてを疲労させる。\n系統：「光導」を持つ自分の創界神ネクサスがあるとき、この効果で疲労したスピリット/アルティメットすべては、次の相手のリフレッシュステップで回復できない。",
+    "effects": [
+      {
+        "id": "P19-14-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-14-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1,
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "cost": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "family": "光導"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "nextRefresh",
+                "target": "lastTargets",
+                "content": [
+                  {
+                    "type": "cantRefresh",
+                    "by": "step"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-16",
+    "name": "龍皇ジークフリード50",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5050
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10050
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13050
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手の創界神ネクサス1つのコア50個をボイドに置く。\n【界放：2】\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットは回復する。\nさらに、自分の創界神ネクサスのコア2個をこのスピリットに置くことで、BP10000以下の相手のスピリット/アルティメット50体までを破壊する。\nこの効果で破壊したスピリット/アルティメットの効果は発揮されない。",
+    "effects": [
+      {
+        "id": "P19-16-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
+          "to": "void",
+          "count": 50,
+          "share": "one"
+        }
+      },
+      {
+        "id": "P19-16-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "kaihou",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "oncePerTurn": "P19-16-e2",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own"
+                },
+                "to": "self",
+                "count": 2,
+                "share": "spread"
+              },
+              "then": {
+                "type": "destroy",
+                "count": 50,
+                "upTo": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxBp": 10000
+                },
+                "suppressOwnEffects": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-18",
+    "name": "ピスケス・スワーロゥ",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\n相手のスピリット/アルティメットのコア1個を相手のトラッシュに置く。\nさらに、系統：「光導」を持つ自分の創界神ネクサスがあるとき、相手のスピリット/アルティメットのコア1個を相手のトラッシュに置く。",
+    "effects": [
+      {
+        "id": "P19-18-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-18-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "field"
+              ],
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "to": "trash",
+              "count": 1,
+              "target": "spread"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "family": "光導"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "to": "trash",
+                "count": 1,
+                "target": "spread"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-19",
+    "name": "ヴィエルジェズウィッシュ",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\nフラッシュ：\nバトルしている相手のスピリット/アルティメット1体を手札に戻す。\nさらに、系統：「光導」を持つ自分の創界神ネクサスがあるとき、ボイドからコア1個を自分のライフに置く。\nその後、このカードを ゲームから除外する。",
+    "effects": [
+      {
+        "id": "P19-19-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-19-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "inBattle": true
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "grandwalkers": {
+                    "side": "own",
+                    "family": "光導"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              }
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "excluded"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-21",
+    "name": "［詩姫学園］レイ・オーバ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "フラッシュ《神煌臨：詩姫＆コスト5以上》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くか、自分の創界神ネクサスのコア1個をスピリットに置くことで、対象の自分のスピリットに手札から重ねる。\n【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『このスピリットの召喚/煌臨時』\n相手のスピリット2体をデッキの下に戻す。\nLv2･Lv3『自分のアタックステップ』\n系統：「詩姫」を持つ自分の合体スピリットすべてはブロックされない。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "P19-21-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": {
+          "type": "god",
+          "coreTo": "anySpirit"
+        },
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "family": "詩姫",
+          "cost": {
+            "min": 5
+          }
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "P19-21-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "P19-21-e3",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "P19-21-e4",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "詩姫",
+          "combined": true
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ]
+  }
+]
