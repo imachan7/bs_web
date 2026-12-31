@@ -92,6 +92,7 @@ export type EffectDefRevive =
               voidOneToLife?: true // BS44-052-2：ボイドからコア1個を自分のライフに置くことがコスト。ボイドからライフにコアを置けない制限で置けなければ支払い不可＝不発
               trashNonSoulOneToLife?: true // F46-8（BS46-018-2）：自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置くことがコスト。通常コアが無い・ライフに置けない制限があれば支払い不可＝不発
               ownLifeOneToSelf?: true // F29（BS33-046-1）：自分のライフのコア1個をこのスピリット自身に置くことがコスト。ライフ0なら不発
+              ownLifeOneToTrash?: true // F5253-14（BS52-055）：自分のライフのコア1個を自分のトラッシュに置くことがコスト。ライフ0なら不発
               reserveOneToSelf?: true // 自分のリザーブのコア1個をこのスピリット自身に置くことがコスト（BSC35-A002-1）。リザーブ0なら不発
               coresToLeaving?: {
                   from: "ownLife" | "ownReserve" | "selfNexus" | { grandwalker: GrandwalkerPick }
@@ -188,16 +189,16 @@ export const REVIVE_ON_DESTROY_COST_AXES = [
     "ownLifeOneToReserve", "millSelfCount", "opponentMillCount", "opponentUltimateCoreOneToReserve",
     "opponentHandDiscardRandomOne", "exhaustOwnSameFamilyOne", "opponentLifeOneToTrash", "opponentLifeOneToVoid",
     "discardOwnBurst", "discardOpponentBurst", "discardUnderOne", "moveKourinOrigin", "trashCardsToHand", "destroySelf",
-    "exhaustOwnNexusOne", "voidOneToSelf", "voidOneToLife", "trashNonSoulOneToLife", "ownLifeOneToSelf", "reserveOneToSelf", "coresToLeaving", "revealHandCard", "summonBraveFromHand", "summonSpiritFromHand",
+    "exhaustOwnNexusOne", "voidOneToSelf", "voidOneToLife", "trashNonSoulOneToLife", "ownLifeOneToSelf", "ownLifeOneToTrash", "reserveOneToSelf", "coresToLeaving", "revealHandCard", "summonBraveFromHand", "summonSpiritFromHand",
     "action", "kourinStack", "drawOwn",
 ] as const
 
 // cost の修飾軸→併用必須の本軸（単独で書くと読まれない）
-export const REVIVE_ON_DESTROY_COST_MODIFIERS: Readonly<Record<string, string>> = {
+export const REVIVE_ON_DESTROY_COST_MODIFIERS: Readonly<Record<string, string | readonly string[]>> = {
     alsoFromTegamoto: "handDiscardOne",
     handDiscardCardType: "handDiscardOne",
     handDiscardColor: "handDiscardOne",
-    noOwnBurst: "ownLifeOneToSelf",
+    noOwnBurst: ["ownLifeOneToSelf", "ownLifeOneToTrash"],
     actionStaysIf: "action",
 }
 

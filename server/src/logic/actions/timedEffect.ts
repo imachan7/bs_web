@@ -1616,7 +1616,10 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         return
     }
     if (action.grandwalkerTarget !== undefined) {
-        const candidates = matchingGrandwalkers(state, owner, action.grandwalkerTarget, self).map((g) => g.inst)
+        const gwAttempt = attemptOf(ctx, "other", "targeted", action.pierce !== undefined ? { pierce: action.pierce } : undefined)
+        const candidates = matchingGrandwalkers(state, owner, action.grandwalkerTarget, self)
+            .filter((g) => g.pid === owner || resistanceAgainst(state, g.pid, g.inst, { ...gwAttempt, probing: true }) === null)
+            .map((g) => g.inst)
         if (candidates.length === 0) {
             log(state, `${sourceName}：対象の創界神ネクサスがいなかった。`)
             return
