@@ -667,7 +667,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerPaySourcesAvailable`（fn）：takeGrandwalkerCores の支払い元ごとの取れるコア数と合計。起動可否の判定（payResolve）と実際の支払い（grandwalker/cores）が同じ関数を…
 - `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 - `grandwalkerCoreTotal`（fn）：条件に合う創界神ネクサス上のコアの合計（EffectCounter と AuraCounter の grandwalkerCores 軸が共用する）
-- `effectiveSelf`（fn）：発生源が合体中のブレイヴなら合体先を self として返す（通常はそのまま source）
 - `grandwalkersCondMet`（fn）：「条件に合う創界神ネクサスがある間」（levelAs の condition）。発生源が合体中のブレイヴなら合体先を self にする（checkAuraCondition と同じ…
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
 - `heavyExhaustableGrandwalkers`（fn）：heavyExhaust の alsoGrandwalkers の候補。疲労状態は対象にでき、重疲労状態は外す。
@@ -955,6 +954,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instInShinkaihoState`（fn）：真界放状態（26系《真界放》）: soulCoreRequired のLv（常にLv2）に現在いること。
 - `bravesOf`（fn）：ホストに合体しているブレイヴの実体。参照が切れている（実体が既に無い）ぶんは黙って落とす
 - `hostsOf`（fn）：ブレイヴが合体しているホスト。**異魔神ブレイヴは2体返す**（実体1つ・参照2本）。神話ブレイヴは創界神ネクサスも含む
+- `selfHostsOf`（fn）：効果文の「このスピリット」が指す実体の一覧。合体中のブレイヴは合体先ホスト（異魔神は最大2体）、それ以外は自身1体
+- `selfHostOf`（fn）：効果文の「このスピリット」が指す代表1体（合体中ブレイヴで合体先が無ければ自身にフォールバック）
 - `battlerOwnerOf`（fn）：個体を持つ側。スピリット・アルティメット・創界神ネクサスのどれにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既…
 - `braveLevelOf`（fn）：合体状態のブレイヴのレベル。**合体スピリット上のコア数**（＝ホストのコア数）を
 - `braveBpBonus`（fn）：合体しているブレイヴが足す「合体時BP+」の合計。**ホストのコア数で合体状態のレベルが変わる**ため、

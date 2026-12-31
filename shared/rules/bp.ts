@@ -4,7 +4,7 @@ import { countOwnFieldByName } from "./fieldNameCount"
 import { hasArmorNamedEffect } from "./armor"
 import { continuousEffectReaches } from "./resistance"
 import { reductionColorCount } from "./symbols"
-import { battlers, hostsOf } from "./level"
+import { battlers, hostsOf, selfHostOf } from "./level"
 import { attackingIds, isAttacking } from "./battleSides"
 import { combatants, countedSpirits, isTenshin, tenshinBattlers } from "./tenshin"
 import { uTriggerHittingNow } from "./uTrigger"
@@ -98,7 +98,7 @@ export function countSelfBraves(
 ): number {
     if (!targetInst) return 0
     const player = board.players[ownerPid]
-    const host = targetInst.braveCombined === true ? (hostsOf(player, targetInst)[0] ?? targetInst) : targetInst
+    const host = selfHostOf(player, targetInst)
     const braves = bravesOf(player, host)
     if (nameContains === undefined) return braves.length
     return braves.filter((b) => cardNameContains(b, nameContains)).length
@@ -538,7 +538,7 @@ export function checkAuraCondition(
         return countNexusesWeighted(board, sourcePid, (n) => instHasColor(n, color), srcType) >= count
     }
     if ("grandwalkers" in condition) {
-        const host = sourceInst !== undefined && sourceInst.braveCombined === true ? (hostsOf(player, sourceInst)[0] ?? sourceInst) : sourceInst
+        const host = sourceInst !== undefined ? selfHostOf(player, sourceInst) : undefined
         return matchingGrandwalkers(board, sourcePid, condition.grandwalkers, host).length > 0
     }
     if ("ownUltimateAtLeast" in condition) {

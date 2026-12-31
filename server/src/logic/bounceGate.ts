@@ -5,7 +5,7 @@
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { bounceDenial as sharedBounceDenial, type BounceTo } from "../../../shared/rules/bounceGate"
 import type { Pierce } from "../../../shared/rules/pierce"
-import { effectSources, hostsOf, matchesTarget } from "../../../shared/rules"
+import { effectSources, matchesTarget, selfHostsOf } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { trashUnderCards } from "./zones/underCards"
@@ -43,7 +43,7 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
         }
     }
     for (const source of effectSources(state, ownerPid)) {
-        if (suppressSelf && (source.instanceId === target.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId)))) continue
+        if (suppressSelf && (source.instanceId === target.instanceId || selfHostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId))) continue
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "reviveOnDestroy" && effect.scope === "ownAll") candidates.push({ source, effect })
         }
@@ -84,7 +84,7 @@ export function reviveOnReturnRedirect(
         if (effect.kind === "reviveOnDestroy" && effect.scope === "self" && (!suppressSelf || effect.immuneToOpponentEffect === true)) candidates.push({ source: target, effect })
     }
     for (const source of effectSources(state, ownerPid)) {
-        if (suppressSelf && (source.instanceId === target.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId)))) continue
+        if (suppressSelf && (source.instanceId === target.instanceId || selfHostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId))) continue
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "reviveOnDestroy" && effect.scope === "ownAll") candidates.push({ source, effect })
         }

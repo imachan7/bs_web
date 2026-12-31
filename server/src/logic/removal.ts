@@ -8,7 +8,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, isAttacking, pierces, trashCardEffectsDisabled } from "../../../shared/rules"
+import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, instIsCombined, isAttacking, pierces, selfHostsOf, trashCardEffectsDisabled } from "../../../shared/rules"
 import { allBraveHosts } from "../../../shared/rules/sagaBrave"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
@@ -257,8 +257,7 @@ function isOwnEffectsSuppressedByRemoval(
         if (src === "any") return true
         if (src === "self") {
             if (destroyerInstId === undefined) return false
-            if (destroyerInstId === sourceInst.instanceId) return true
-            return sourceInst.braveCombined === true && hostsOf(state.players[sourcePid], sourceInst).some((h) => h.instanceId === destroyerInstId)
+            return destroyerInstId === sourceInst.instanceId || selfHostsOf(state.players[sourcePid], sourceInst).some((h) => h.instanceId === destroyerInstId)
         }
         const srcInst = destroyerInstId !== undefined ? findInstanceAnywhere(state, destroyerInstId) : null
         if (srcInst) {

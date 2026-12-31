@@ -56,6 +56,7 @@ import {
     bravesOf,
     braveCostAsFor,
     hostsOf,
+    selfHostsOf,
     instIsCombined,
     spiritHasLabeledKeyword,
     LABELED_KEYWORDS,
@@ -1714,7 +1715,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         const field = state.players[pid].field
         for (const inst of [...field.spirits, ...field.combinedBraves]) {
             if (!isImajinBrave(inst.cardId)) continue
-            const hosts = inst.braveCombined === true ? hostsOf(state.players[pid], inst) : [inst]
+            const hosts = selfHostsOf(state.players[pid], inst)
             let zeroed = false
             for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
                 if (zeroed) break
