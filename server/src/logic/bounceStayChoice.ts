@@ -231,8 +231,8 @@ function findBounceStayOffers(
                     if (!matchesTarget(state, ownerPid, inst, effect.filter, lent.instanceId)) continue
                     const key = offerKey(inst.instanceId, lent.instanceId, effect.id)
                     if (declined.includes(key)) continue
-                    if (!canPayBounceStayCost(state, ownerPid, inst, lent, effect)) continue
-                    return { ownerPid, inst, source: lent, effect, key }
+                    if (!canPayBounceStayCost(state, ownerPid, inst, lent, effect, queueEvent)) continue
+                    offers.push({ ownerPid, inst, source: lent, effect, key })
                 }
             }
         }
