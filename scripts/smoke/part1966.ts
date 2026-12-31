@@ -156,7 +156,7 @@ function finish(s: GameState, takeover: "take" | "skip" = "skip"): void {
 
 function summon(s: GameState, pid: PlayerId, cardId: string, extra: Partial<Extract<GameAction, { type: "summon" }>> = {}): void {
     s.players[pid].hand.push(cardId)
-    ok(s, pid, { type: "summon", handIndex: s.players[pid].hand.length - 1, ...extra }, `${getCard(cardId).name}を召喚できる`)
+    ok(s, pid, { type: "summon", handIndex: s.players[pid].hand.length - 1, ...extra } as GameAction, `${getCard(cardId).name}を召喚できる`)
 }
 
 const bpOf = (s: GameState, pid: PlayerId, inst: CardInstance): number => effectiveBp(s, pid, inst)

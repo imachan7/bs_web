@@ -10,7 +10,9 @@
     "build:client": "node scripts/build-client.mjs && node scripts/build-ai-worker.mjs",
     "build": "npm run build:client",
     "start": "tsx server/src/index.ts",
-    "typecheck": "tsc --noEmit && svelte-check --threshold error && tsx scripts/check-card-types.ts",
+    "typecheck": "npm run typecheck:ts && npm run typecheck:svelte && tsx scripts/check-card-types.ts",
+    "typecheck:ts": "node node_modules/typescript7/bin/tsc --noEmit",
+    "typecheck:svelte": "svelte-check --threshold error --tsconfig ./tsconfig.svelte.json",
     "card-types:update": "tsx scripts/check-card-types.ts --update",
     "smoke": "BS_DEBUG_CHECKS=1 tsx scripts/smoke.ts",
     "smoke:quiet": "BS_DEBUG_CHECKS=1 tsx scripts/smoke.ts --quiet",
@@ -88,6 +90,7 @@
     "socket.io-client": "^4.8.3",
     "svelte": "^5.59.1",
     "svelte-check": "^4.7.8",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "typescript7": "npm:typescript@7.1.2"
   }
 }
