@@ -304,7 +304,7 @@ function grandwalkerCoreFloorByOpponent(board: Board, gwOwner: PlayerId, gw: Car
                 const pick = e.constraint.pick
                 if (pick.side === "own" && gwOwner !== sourcePid) continue
                 if (pick.side === "opponent" && gwOwner === sourcePid) continue
-                if (!matchesGrandwalker(board, gwOwner, gw, pick, src)) continue
+                if (!matchesGrandwalker(board, gwOwner, gw, pick, effectiveSelf(board, sourcePid, src))) continue
                 noteCoverage(e, "globalConstraint")
                 if (e.constraint.floor > maxFloor) maxFloor = e.constraint.floor
             }
@@ -377,10 +377,14 @@ export function grandwalkerCoreTotal(board: Board, pid: PlayerId, pick: Grandwal
     return matchingGrandwalkers(board, pid, pick).reduce((sum, m) => sum + m.inst.cores, 0)
 }
 
+// 発生源が合体中のブレイヴなら合体先を self として返す（通常はそのまま source）
+export function effectiveSelf(board: Board, pid: PlayerId, source: CardInstance): CardInstance {
+    return source.braveCombined === true ? (hostsOf(board.players[pid], source)[0] ?? source) : source
+}
+
 // 「条件に合う創界神ネクサスがある間」（levelAs の condition）。発生源が合体中のブレイヴなら合体先を self にする（checkAuraCondition と同じ読み）
 export function grandwalkersCondMet(board: Board, pid: PlayerId, source: CardInstance, pick: GrandwalkerPick): boolean {
-    const self = source.braveCombined === true ? (hostsOf(board.players[pid], source)[0] ?? source) : source
-    return matchingGrandwalkers(board, pid, pick, self).length > 0
+    return matchingGrandwalkers(board, pid, pick, effectiveSelf(board, pid, source)).length > 0
 }
 
 // 置く・使う・数える・いるの全部が読む共通の絞り込み

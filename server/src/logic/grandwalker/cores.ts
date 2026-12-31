@@ -14,9 +14,10 @@ import { hostsOf } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isTenshin } from "../../../../shared/rules/tenshin"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
-import type { CardInstance, CardType, GameState, GrandwalkerCoreTo, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
+import type { CardInstance, CardType, Color, GameState, GrandwalkerCoreTo, PendingChoice, PlayerId, ResolvedTargetFilter } from "../../type"
 import { takeCoresFromSpirit } from "../coreRemoval"
 import { countedAmount } from "../counted"
+import { destroyDenial } from "../destroyGate"
 import { emitEvent, placeCoresOnSpirit } from "../EffectModules"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
@@ -917,12 +918,26 @@ function destroyGrandwalkerTargets(
     targets: { pid: PlayerId; m: CardInstance }[],
     sourceName: string,
     sourceIsGrandwalker: boolean,
+    sourceType?: CardType,
+    sourceColors?: Color[],
 ): void {
     let destroyed = false
     for (const { pid, m } of targets) {
         // Q1174・Q1185：【転神】中の創界神ネクサスは創界神ネクサス以外の効果では破壊されない
         if (isTenshin(m) && !sourceIsGrandwalker) {
             log(state, `${sourceName}：${getCard(m.cardId).name}は【転神】中のため創界神ネクサス以外の効果では破壊されない。`)
+            continue
+        }
+        const denial = destroyDenial(state, {
+            ownerPid: pid,
+            target: m,
+            cause: "effect",
+            actorPid: owner,
+            ...(sourceType !== undefined ? { sourceType } : {}),
+            ...(sourceColors !== undefined ? { sourceColors } : {}),
+        })
+        if (denial !== null) {
+            log(state, `${sourceName}：${getCard(m.cardId).name}は${denial}のため破壊されない。`)
             continue
         }
         if (leaveGrandwalkerToTrash(state, pid, m, sourceName, true, pid !== owner)) destroyed = true
@@ -936,6 +951,10 @@ function destroyGrandwalkerTargets(
 const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const targetPids: PlayerId[] = action.side === "opponent" ? [opponentOf(owner)] : action.side === "own" ? [owner] : ["p1", "p2"]
+    const sourceType = ctx.srcType ?? state.currentEffectSource?.type ?? (self !== null ? getCard(self.cardId).type : undefined)
+    const sourceColors =
+        state.currentEffectSource?.colors ??
+        (ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : self !== null ? getCard(self.cardId).colors : undefined)
     // Q1174・Q1185：発生源が創界神ネクサス（その【神技】・【神域】を含む）かどうか
     const hasSourceInfo =
         self !== null ||
@@ -978,7 +997,7 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
             }
             chosen = candidates[0]!
         }
-        destroyGrandwalkerTargets(state, owner, [chosen], sourceName, sourceIsGrandwalker)
+        destroyGrandwalkerTargets(state, owner, [chosen], sourceName, sourceIsGrandwalker, sourceType, sourceColors)
         return
     }
     const groups: { pid: PlayerId; name: string; members: CardInstance[] }[] = []
@@ -1037,7 +1056,7 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
             if (!keptIds.includes(m.instanceId)) targets.push({ pid: group.pid, m })
         }
     }
-    destroyGrandwalkerTargets(state, owner, targets, sourceName, sourceIsGrandwalker)
+    destroyGrandwalkerTargets(state, owner, targets, sourceName, sourceIsGrandwalker, sourceType, sourceColors)
 }
 
 const handlers = {

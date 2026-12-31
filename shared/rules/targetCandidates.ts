@@ -4,7 +4,7 @@
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
 // コストを払って防ぐ耐性（円卓）は probing では防がない。迷彩は払えなければ候補から外れるので、
 // autoPayPlan で払えるかだけを見る（払う副作用はサーバーの適用点だけ）。
-import { grandwalkersCondMet, nexusInstances, nexusKindRules } from "./grandwalker"
+import { effectiveSelf, grandwalkersCondMet, nexusInstances, nexusKindRules } from "./grandwalker"
 import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
@@ -530,14 +530,17 @@ function hasIndestructibleConstraint(board: Board, ownerPid: PlayerId, inst: Car
 
 function hasOwnNexusIndestructible(board: Board, ownerPid: PlayerId, target: CardInstance, q: DestroyDenialQuery): boolean {
     const player = board.players[ownerPid]
-    for (const inst of [...battlers(player), ...nexusInstances(player)]) {
+    const targetIsGrandwalker = !nexusKindRules(target.cardId).takesNexusEffects
+    for (const inst of [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]) {
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownNexusIndestructible") continue
+            if (targetIsGrandwalker && effect.constraint.selfOnly !== true) continue
             if (!entryActive(board, ownerPid, inst, effect, level)) continue
             if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
             if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
-            if (effect.constraint.selfOnly === true && target.instanceId !== inst.instanceId) continue
+            if (effect.constraint.selfOnly === true && target.instanceId !== effectiveSelf(board, ownerPid, inst).instanceId) continue
+            if (q.actorPid === ownerPid) continue
             if (effect.constraint.sourceColors !== undefined || effect.constraint.sourceTypes !== undefined) {
                 if (q.actorPid === undefined || q.actorPid === ownerPid) continue
                 if (effect.constraint.sourceColors !== undefined && !effect.constraint.sourceColors.some((c) => (q.sourceColors ?? []).includes(c))) continue
@@ -577,15 +580,17 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
     ) {
         return "破壊耐性"
     }
-    if (card(q.target.cardId).type !== "nexus" || !nexusKindRules(q.target.cardId).takesNexusEffects) return null
-    if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
-    const nexusPierce = q.pierce
-    if (
-        q.cause === "effect" &&
-        (hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
-            (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}), ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}), ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}) }) !== null))
-    ) {
-        return "効果を受けない状態"
+    if (card(q.target.cardId).type !== "nexus") return null
+    if (nexusKindRules(q.target.cardId).takesNexusEffects) {
+        if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
+        const nexusPierce = q.pierce
+        if (
+            q.cause === "effect" &&
+            (hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
+                (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}), ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}), ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}) }) !== null))
+        ) {
+            return "効果を受けない状態"
+        }
     }
     return hasOwnNexusIndestructible(board, q.ownerPid, q.target, q) ? "破壊耐性" : null
 }
