@@ -26,8 +26,11 @@ import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeW
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
 import type { CardInstance, CardType, Color, DestroyContext, EffectAction, EffectDef, GameEvent, GameState, Keyword, PaySource, PlayerId } from "../type"
-import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, isOnFieldAnyZone, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
-import { CARD_DB, currentLevel, drawActionDenied, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
+import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, instFamilies, isOnFieldAnyZone, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
+import { CARD_DB, currentLevel, drawActionDenied, findInstanceAnywhere, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
+import { collectOwnLifeIncreasedRebirths, notifyTrashGained } from "./rebirth"
+import { resolveCollected } from "./fieldEventTriggers"
+import type { CollectedTrigger } from "./blockDeclared"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
@@ -451,7 +454,9 @@ export function tryOwnLifeFloorByCost(state: GameState, pid: PlayerId): boolean 
             if (!entryActive(state, pid, source, effect, level)) continue
             let soulToReserve = false
             takeNexusOffField(state, pid, source.instanceId, () => { soulToReserve = true })
-            player.trashCards.push(zoneCardId(source))
+            const sourceZoneId = zoneCardId(source)
+            player.trashCards.push(sourceZoneId)
+            notifyTrashGained(state, pid, [sourceZoneId])
             player.life = effect.constraint.floor
             log(
                 state,
@@ -967,7 +972,9 @@ function hasCorePlacedWatcher(state: GameState): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         for (const inst of [...battlers(player), ...nexusInstances(player)]) {
-            for (const effect of getCard(inst.cardId).effects) {
+            const card = getCard(inst.cardId)
+            if (card.rebirth?.some((r) => r.when.some((w) => w.on === "ownLifeIncreased"))) return true
+            for (const effect of card.effects) {
                 if (effect.kind === "fieldEvent" && (effect.event === "opponentCorePlaced" || effect.event === "coresGainedFromVoid" || effect.event === "lifeCorePlaced")) return true
             }
         }
@@ -1068,7 +1075,16 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
                 fireFieldEventTriggers(state, w, "coresGainedFromVoid", undefined, undefined, undefined, gained, info, undefined, extra)
             }
         }
-        if (lifeUp > 0) for (const w of ["p1", "p2"] as PlayerId[]) fireFieldEventTriggers(state, w, "lifeCorePlaced", undefined, undefined, undefined, lifeUp, info)
+        if (lifeUp > 0) {
+            const srcInst = src?.instanceId !== undefined ? findInstanceAnywhere(state, src.instanceId) : undefined
+            const sourceFamilies = srcInst ? instFamilies(srcInst) : src?.cardId !== undefined ? getCard(src.cardId).family : []
+            for (const w of ["p1", "p2"] as PlayerId[]) {
+                const lifeItems: CollectedTrigger[] = []
+                fireFieldEventTriggers(state, w, "lifeCorePlaced", undefined, undefined, undefined, lifeUp, info, undefined, undefined, undefined, undefined, lifeItems)
+                if (w === pid) collectOwnLifeIncreasedRebirths(state, pid, sourceFamilies, lifeItems, `lifeInc:${pid}:${randomId()}`)
+                if (lifeItems.length > 0) resolveCollected(state, lifeItems)
+            }
+        }
     }
 }
 

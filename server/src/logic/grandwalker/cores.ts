@@ -12,6 +12,7 @@ import { untargetableAgainst } from "../../../../shared/rules/resistance"
 import { normalReserveOf, soulCoreInReserve, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
+import { notifyTrashGained } from "../rebirth"
 import { notifyKaihouCoresPlaced } from "../kaihouCoreSummon"
 import { hostsOf } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
@@ -911,7 +912,9 @@ export function leaveGrandwalkerToTrash(
         gwPlayer.reserve += 1
     }
     gw.cores = 0
-    gwPlayer.trashCards.push(zoneCardId(gw))
+    const gwZoneId = zoneCardId(gw)
+    gwPlayer.trashCards.push(gwZoneId)
+    notifyTrashGained(state, gwOwner, [gwZoneId])
     log(
         state,
         `${sourceName}：${gwPlayer.name}の${getCard(gw.cardId).name}を破壊した。` +

@@ -1492,6 +1492,13 @@ export function fireFieldEventTriggers(
     // skipBurst指定時（破壊待機中のownSpiritDestroyed走査）はここで判定しない（BS16バッチ0：呼び出し元が
     // トラッシュ行き確定後にfireQueuedDestroyBursts経由でfireBurstOnEventを直接呼ぶ）
     if (skipBurst) return
+    declareEventBurst(state, burstCheck())
+}
+
+// 出来事のバーストを宣言する（適用は applyDeclaredBursts。BURST.md §1.4）。その出来事の場の誘発を解決したあとに呼ぶ。
+// 効果の中では誘発が出口まで遅れるので、宣言は出来事の時点になる
+export function declareEventBurst(state: GameState, check0: EventBurstCheck): void {
+    const { pid, event } = check0
     // W49-14（BS49-091・094）：suppressOpponentBurst(afterPay) の解決中に起きた相手バースト判定は、
     // 後段の支払い確認まで derivedItems に保留する（支払えば取り消し、支払わなければ解放して判定）
     if (
@@ -1500,7 +1507,7 @@ export function fireFieldEventTriggers(
         pid !== state.currentEffectSource.pid
     ) {
         const effectId = state.currentEffectSource.effectId
-        const check = eventBurstsFrame(state, [burstCheck()]).checks[0]!
+        const check = eventBurstsFrame(state, [check0]).checks[0]!
         const seq = state.derivedItems?.find((d) => d.effectId === effectId)?.items.length ?? 0
         holdDerived(state, effectId, [{
             key: `deferredBurst:${pid}:${event}:${seq}`,
@@ -1513,10 +1520,10 @@ export function fireFieldEventTriggers(
     // 上の誘発が選択待ちを立てていたら、捨てずに後ろへ回し、誘発を解決し終えてから判定する
     // （#437 F2：以前はここで return してバーストの確認ごと消え、ライフ減少後のバーストが二度と聞かれなかった）
     if (state.pendingChoice) {
-        pushResumeFrames(state, [eventBurstsFrame(state, [burstCheck()])])
+        pushResumeFrames(state, [eventBurstsFrame(state, [check0])])
         return
     }
-    fireEventBursts(state, [burstCheck()])
+    fireEventBursts(state, [check0])
 }
 
 // フィールドイベント誘発「持ち主から見て相手の手札にカードが加えられたとき」：

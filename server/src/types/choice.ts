@@ -173,9 +173,19 @@ export type CostPayDecline = {
 // （fireTrigger / resolveMagic のエントリループが積む。selfInstanceId から self を復元して再開する）。
 // 選択肢に並べるカードの置き場（札の見出しに出す）
 export type OptionCardZone = "hand" | "trash" | "tegamoto" | "tegamotoFaceDown" | "field" | "kourinOrigin" | "burst" | "reveal"
+// 転醒候補1枚ごとに画面へ渡す情報（裏のカード・コア移動後のLv/BP・コア移動・支払い・消滅するか・個体ID）
+export interface RebirthOptionInfo {
+    backCardId: string
+    afterLevel: number
+    afterBp: number | null
+    coresText: string
+    payText: string | null
+    willDeplete: boolean
+    instanceId: string
+}
 // note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
 // effectNote は、カードを押したときの効果欄の先頭に1行添える注意書き（今の Lv で働かない効果の案内など）
-export type OptionCard = { cardId: string; zone: OptionCardZone; note?: string; effectNote?: string }
+export type OptionCard = { cardId: string; zone: OptionCardZone; note?: string; effectNote?: string; rebirth?: RebirthOptionInfo }
 
 // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄／FW1-24 の手札召喚）。
 // 断ったとき・破棄できなかったときは resume で本来の発動を（確認済みとして）続ける

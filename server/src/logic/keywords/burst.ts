@@ -28,6 +28,8 @@ import type { PresentedHandCard } from "../../types/choice"
 import { currentLevel, fieldInstanceIdsOf, findBattler, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend } from "../GameState"
 import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
+import type { CollectedTrigger } from "../blockDeclared"
+import { collectOwnBurstActivatedRebirths, notifyTrashGained } from "../rebirth"
 import { hasPendingFramesOfEffect } from "../derivedSettle"
 import { ownBurstActivatedHandItems, presentBurstActivatedHandCards } from "../handFreeSummon"
 import { opponentBurstActivatedHandItems } from "../summonOnOpponentAction"
@@ -68,6 +70,7 @@ export function placeBurst(state: GameState, pid: PlayerId, cardId: string): voi
     if (replaced !== null) {
         const oldName = getCard(replaced).name
         player.trashCards.push(replaced)
+        notifyTrashGained(state, pid, [replaced])
         // トラッシュは公開ゾーンなので、この時点でカード名を出しても非公開情報は漏れない
         log(state, `${player.name}は既にセットしていたバースト（${oldName}）をトラッシュに置いた。`)
     }
@@ -249,6 +252,7 @@ export function finishBurstActivation(
             notifyHandGained(state, pid, 1)
         } else {
             player.trashCards.push(cardId)
+            if (opts.origin.origin !== "trash") notifyTrashGained(state, pid, [cardId])
             log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、トラッシュに置かれた。`)
         }
         return
@@ -267,6 +271,7 @@ export function finishBurstActivation(
             notifyHandGained(state, pid, 1)
         } else {
             player.trashCards.push(cardId)
+            notifyTrashGained(state, pid, [cardId])
             log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、トラッシュに置かれた。`)
         }
     }
@@ -499,6 +504,7 @@ export function fireOwnBurstActivated(
     const after = fieldInstanceIdsOf(state, pid)
     const excludeInstanceIds = [...after].filter((id) => !before.has(id))
     state.lastBurstActivated = { pid, cardId, summoned: state.players[pid].field.spirits.some((s) => !before.has(s.instanceId)) }
+    const burstItems: CollectedTrigger[] = []
     fireFieldEventTriggers(
         state,
         pid,
@@ -516,7 +522,18 @@ export function fireOwnBurstActivated(
         undefined,
         ownBurstActivatedHandItems(state, pid, getCard(cardId), presentedHand),
         excludeInstanceIds,
+        undefined,
+        burstItems,
     )
+    collectOwnBurstActivatedRebirths(state, pid, burstItems, `burst:${pid}:${randomId()}`, new Set(excludeInstanceIds))
+    if (burstItems.length > 0) {
+        resolveInOrder(state, burstItems, {
+            skip: (i) => i.skip?.() === true,
+            resolve: (i) => i.run(),
+            frame: (i) => i.frame,
+            askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+        })
+    }
     // トラッシュにあるこのカードが自分のバースト発動後に手札に戻る（BSC15-003）。
     // 場の誘発が選択待ちを立てていたら、解決し終えてから戻す（再開スタックへ後回し）
     if (trashBefore !== undefined) {

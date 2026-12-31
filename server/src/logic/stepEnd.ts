@@ -13,6 +13,7 @@ import { discardPresentedZeroCounters } from "./zeroCounter"
 import { moveReturned } from "./bounce"
 import { flushBraveKeeps } from "./brave"
 import { commitPendingDestruction, commitPendingNexusDestruction } from "./removal"
+import { notifyTrashGained } from "./rebirth"
 
 type EndCurrentStepAction = Extract<EffectAction, { type: "endCurrentStep" }>
 
@@ -36,6 +37,7 @@ function trashDeclaredAccels(state: GameState, frame: ResumeFrame): void {
     if (frame.kind !== "action" || frame.action.type !== "resolveRevealedAccel") return
     const { pid, cardId } = frame.action
     state.players[pid].trashCards.push(cardId)
+    notifyTrashGained(state, pid, [cardId])
     log(state, `${getCard(cardId).name}：ステップが終了したため、【アクセル】は発揮されず、このカードは破棄された。`)
 }
 

@@ -7,6 +7,7 @@
 import { settleSummonExtraCostAnswer } from "../summonCostRules"
 import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
+import { notifyTrashGained } from "../rebirth"
 import type { SummonExtraCostAnswer } from "../../type"
 import { FROM_HAND, tegamotoUseFrom } from "../../../../shared/rules/handCardTax"
 import { clearUsedRecordsOnCardSwap } from "../oncePerTurn"
@@ -92,8 +93,10 @@ export function moveKourinOriginsTo(
     const origins = takeKourinOrigins(inst)
     if (origins.length === 0) return []
     const player = state.players[ownerPid]
-    if (dest === "trash") player.trashCards.push(...origins)
-    else if (dest === "hand") player.hand.push(...origins)
+    if (dest === "trash") {
+        player.trashCards.push(...origins)
+        notifyTrashGained(state, ownerPid, origins)
+    } else if (dest === "hand") player.hand.push(...origins)
     else if (dest === "tegamoto") player.tegamoto.push(...origins)
     else player.excludedCards.push(...origins)
     return origins
@@ -1408,6 +1411,7 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
     if (origins.length === 0) delete host.kourinOrigins
     if (action.dest.to === "trash") {
         hostOwner.trashCards.push(chosen.cardId)
+        notifyTrashGained(state, chosen.hostOwnerPid, [chosen.cardId])
         log(state, `${sourceName}：${hostOwner.name}は煌臨元カード${getCard(chosen.cardId).name}を破棄した。`)
         notifyKourinOriginDiscarded(state, chosen.hostOwnerPid, host, chosen.cardId, owner, self, params.srcType)
     } else if (action.dest.to === "hand") {
