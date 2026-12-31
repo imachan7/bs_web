@@ -35,7 +35,6 @@ import { bounceDenial } from "./bounceGate"
 import { grantedZoneNames, matchesPick } from "./cardPick"
 import { refreshBlocked, refreshBlockedByRule, refreshByEffectDenial } from "./cantRefresh"
 import { canActivateBurstIgnoringConditionShared } from "./payBurst"
-import { designatePayableShared } from "./payDesignate"
 import { moveCardCandidatesShared, moveCardsPayableShared } from "./payMoveCards"
 export { moveCardCandidatesShared, moveCardsPayableShared }
 import { findOwnInstance, moveSoulCoreAllowedShared, moveSoulCoreDestinationCandidatesShared, moveSoulCoreFromFilterOkShared, moveSoulCoreSourceInstanceShared } from "./payMoveSoulCore"
@@ -174,7 +173,6 @@ export const ACTIVATED_PAY_TYPES = [
     "trashReturnToHandInternal",
     "peekOpponentBurst",
     "negateActiveMagicOrAccel",
-    "designate",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -232,7 +230,6 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             return head.every((a, i) => {
                 // 同じ sequence の前の処理が記録した対象だけを見る形。候補の有無は前の処理で判定できる
                 if (i > 0 && (a.type === "destroy" || a.type === "placeCores") && a.filter?.lastTarget === true) return true
-                if (i > 0 && a.type === "destroy" && a.filter?.maxBpAsLastTarget === true && action.actions[i - 1]?.type === "designate") return true
                 if (i > 0 && a.type === "timedEffect" && (a.target === "lastTargets" || a.filter?.lastBpBuffTarget === true)) return true
                 if (i > 0 && a.type === "if" && a.cond !== undefined && ("lastTargetMatches" in a.cond || "lastBuffed" in a.cond || ("count" in a.cond && (a.cond.count === "lastMoved" || a.cond.count === "lastDestroyedCount")))) return true
                 return payActionSupportedForShared(a, hasCounted)
@@ -1311,7 +1308,8 @@ export function canPayResolveShared(
             if (action.target === "self") {
                 return self !== null && [...battlers(board.players[owner]), ...nexusInstances(board.players[owner])].some((s) => s.instanceId === self.instanceId)
             }
-            const need = action.upTo === true ? 1 : typeof action.count === "number" ? action.count : 1 // 「N体まで」は候補1体で成立（SJ15-17・P19-16）
+            // 「N体まで」は候補1体で成立する（P19-16 の50体まで。return の upTo と同じ）
+            const need = action.upTo === true ? 1 : typeof action.count === "number" ? action.count : 1
             if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(board, owner, action, srcType, ctx) >= need
             return action.count === "any" || destroyCandidateCountForPay(board, owner, self?.instanceId, action, srcColors, srcType, ctx) >= need
         }
@@ -1537,8 +1535,6 @@ export function canPayResolveShared(
         }
         case "peekOpponentBurst":
             return board.players[owner === "p1" ? "p2" : "p1"].burstSet
-        case "designate":
-            return designatePayableShared(board, owner, self, action, srcColors, srcType, ctx)
         default:
             return false
     }
