@@ -100,6 +100,8 @@ export function handCardUseTax(
     from: UseFrom,
     usage: HandCardTaxUsage,
 ): { total: number; costTotal: number; soulCore: boolean; sources: string[]; costSources: string[] } {
+    // トラッシュからの使用には手札・手元の使用税は掛からない
+    if (from.zone === "trash") return { total: 0, costTotal: 0, soulCore: false, sources: [], costSources: [] }
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
     let total = 0
     let soulCore = false

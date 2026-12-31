@@ -12,7 +12,7 @@ import { exReductionEffectiveCount, exReductionPickedIndices, exReductionSymbols
 import { extraExcludeCountSum, extraExcludeSatisfies } from "../../shared/rules/summonExtraExclude"
 import { setupEffectTooltip } from "./ui/tooltip"
 import { battlers, AWAKEN_FROM_RESERVE, canAwakenFromReserve, minLevelCores, payAssistCandidates, imajinDualSwapHosts, canSwapImajinSlot } from "../../shared/rules"
-import { trashAccelOptions, trashKourinOptions } from "../../shared/rules/handUsage"
+import { trashAccelOptions, trashKourinOptions, trashMagicOptions } from "../../shared/rules/handUsage"
 import { magicUseTiming } from "../../shared/magicTiming"
 import { braveCombineCandidates, braveExchangeTargets } from "../../shared/summon"
 import { DECK_STORAGE_KEY, CUSTOM_DECK_PREFIX, customDecks, deckRecipes, setDeckRecipes, rebuildDeckSelects, rememberDeckSelection, rememberLobbyInputs, loadChangelog } from "./ui/lobby"
@@ -26,7 +26,7 @@ import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
-import { buildKourinAction, chooseBraveSummon, confirmExtraCost, executeHandUsageOption, onActivateSetBurstClick, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, onMySpiritClick, onOppSpiritClick, onTegamotoClick, onTegamotoFaceDownClick, onTrashAccelClick, onTrashKourinClick, proceedHandSummon, sendAttack, sendCoreRemove, sendSoulCoreRemove, startMagic, startTrashDeploy, startTrashSummon, tryPlay, tryResolveChoice } from "./ui/play"
+import { buildKourinAction, chooseBraveSummon, confirmExtraCost, executeHandUsageOption, onActivateSetBurstClick, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, onMySpiritClick, onOppSpiritClick, onTegamotoClick, onTegamotoFaceDownClick, onTrashAccelClick, onTrashKourinClick, onTrashMagicClick, proceedHandSummon, sendAttack, sendCoreRemove, sendSoulCoreRemove, startMagic, startTrashDeploy, startTrashSummon, tryPlay, tryResolveChoice } from "./ui/play"
 import { renderTegamotoPanel } from "./ui/tegamotoPanel"
 import { installPcThemeSwitcher } from "./ui/pcThemeSwitcher"
 import { installLobbyDeckShowcase, refreshLobbyDeckShowcase, pickRandomAiDeckValue, setShowcaseCards } from "./ui/deckShowcase"
@@ -294,6 +294,7 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
     const firstDeployableIndex = new Map<string, number>()
     const firstAccelUsable = new Map<string, { idx: number; effectId: string; label: string }>()
     const firstKourinUsable = new Map<string, { idx: number; label: string }>()
+    const firstMagicUsable = new Map<string, { idx: number; label: string }>()
     
     const groupedTrash = new Map<string, number>()
     trash.forEach((cardId, idx) => {
@@ -305,6 +306,8 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
             if (aOpt) firstAccelUsable.set(cardId, { idx, effectId: aOpt.effectId, label: aOpt.label })
             const kOpt = !firstKourinUsable.has(cardId) ? trashKourinOptions(view, view.you, idx).find((o) => o.usable) : undefined
             if (kOpt) firstKourinUsable.set(cardId, { idx, label: kOpt.label })
+            const mOpt = !firstMagicUsable.has(cardId) ? trashMagicOptions(view, view.you, idx).find((o) => o.usable || o.usableField) : undefined
+            if (mOpt) firstMagicUsable.set(cardId, { idx, label: mOpt.label })
         }
     })
     
@@ -318,7 +321,8 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
         const deployIdx = firstDeployableIndex.get(cardId)
         const accelOpt = firstAccelUsable.get(cardId)
         const kourinOpt = firstKourinUsable.get(cardId)
-        if (summonIdx !== undefined || deployIdx !== undefined || accelOpt !== undefined || kourinOpt !== undefined) el.classList.add("usable")
+        const magicOpt = firstMagicUsable.get(cardId)
+        if (summonIdx !== undefined || deployIdx !== undefined || accelOpt !== undefined || kourinOpt !== undefined || magicOpt !== undefined) el.classList.add("usable")
         el.style.setProperty("--c-main", `var(--c-${m.colors[0]})`)
         el.style.setProperty("--c-sub", `var(--c-${m.colors[m.colors.length > 1 ? 1 : 0]})`)
         const name = document.createElement("div")
@@ -349,6 +353,7 @@ function renderTrashPanel(view: GameView, tab: TrashTab): void {
         if (deployIdx !== undefined) addBtn(tr`配置`, { trashDeploy: String(deployIdx) })
         if (accelOpt !== undefined) addBtn(accelOpt.label, { trashAccel: String(accelOpt.idx), trashAccelEffectId: accelOpt.effectId })
         if (kourinOpt !== undefined) addBtn(kourinOpt.label, { trashKourin: String(kourinOpt.idx) })
+        if (magicOpt !== undefined) addBtn(magicOpt.label, { trashMagic: String(magicOpt.idx) })
         nextTrash.appendChild(item)
     })
     preserveImages(trashContent, nextTrash)
@@ -1859,18 +1864,8 @@ async function init(): Promise<void> {
             rerender()
         })
     }
-    byId("btn-close-trash").addEventListener("click", () => {
-        byId("trash-panel").classList.add("hidden")
-    })
+    byId("btn-close-trash").addEventListener("click", () => byId("trash-panel").classList.add("hidden"))
     byId("trash-content").addEventListener("click", (e) => {
-        const kourinBtn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-trash-kourin]")
-        if (kourinBtn) {
-            const idx = Number(kourinBtn.dataset.trashKourin)
-            if (!Number.isInteger(idx)) return
-            byId("trash-panel").classList.add("hidden")
-            onTrashKourinClick(idx)
-            return
-        }
         const target = e.target as HTMLElement
         const accelBtn = target.closest<HTMLButtonElement>("[data-trash-accel]")
         if (accelBtn) {
@@ -1881,14 +1876,21 @@ async function init(): Promise<void> {
             onTrashAccelClick(idx, effectId)
             return
         }
-        const deployBtn = target.closest<HTMLButtonElement>("[data-trash-deploy]")
-        const btn = deployBtn ?? target.closest<HTMLButtonElement>("[data-trash-summon]")
-        if (!btn) return
-        const idx = Number(deployBtn ? deployBtn.dataset.trashDeploy : btn.dataset.trashSummon)
-        if (!Number.isInteger(idx)) return
-        byId("trash-panel").classList.add("hidden")
-        if (deployBtn) startTrashDeploy(idx)
-        else startTrashSummon(idx)
+        const handlers = [
+            ["[data-trash-kourin]", "trashKourin", onTrashKourinClick],
+            ["[data-trash-magic]", "trashMagic", onTrashMagicClick],
+            ["[data-trash-deploy]", "trashDeploy", startTrashDeploy],
+            ["[data-trash-summon]", "trashSummon", startTrashSummon],
+        ] as const
+        for (const [sel, key, fn] of handlers) {
+            const btn = target.closest<HTMLButtonElement>(sel)
+            if (!btn) continue
+            const idx = Number(btn.dataset[key])
+            if (!Number.isInteger(idx)) return
+            byId("trash-panel").classList.add("hidden")
+            fn(idx)
+            return
+        }
     })
     for (const [id, tab] of [["tab-my-trash", "mine"], ["tab-opp-trash", "opp"], ["tab-my-excluded", "myExcluded"], ["tab-opp-excluded", "oppExcluded"]] as const) {
         byId(id).addEventListener("click", () => {
@@ -1898,20 +1900,15 @@ async function init(): Promise<void> {
     }
 
     // 手元 UI
-    byId("btn-my-tegamoto").addEventListener("click", () => {
-        activeTegamotoTab = "mine"
-        byId("tab-my-tegamoto").classList.add("active")
-        byId("tab-opp-tegamoto").classList.remove("active")
-        byId("tegamoto-panel").classList.remove("hidden")
-        rerender()
-    })
-    byId("btn-opp-tegamoto").addEventListener("click", () => {
-        activeTegamotoTab = "opp"
-        byId("tab-opp-tegamoto").classList.add("active")
-        byId("tab-my-tegamoto").classList.remove("active")
-        byId("tegamoto-panel").classList.remove("hidden")
-        rerender()
-    })
+    for (const [id, tab] of [["btn-my-tegamoto", "mine"], ["btn-opp-tegamoto", "opp"]] as const) {
+        byId(id).addEventListener("click", () => {
+            activeTegamotoTab = tab
+            byId("tab-my-tegamoto").classList.toggle("active", tab === "mine")
+            byId("tab-opp-tegamoto").classList.toggle("active", tab === "opp")
+            byId("tegamoto-panel").classList.remove("hidden")
+            rerender()
+        })
+    }
     // スマホの「手元 N」の欄（ui/mat.ts）。開く処理は上の2つのボタンのまま
     byId("mat-tegamoto-self").addEventListener("click", () => byId("btn-my-tegamoto").click())
     byId("mat-tegamoto-opp").addEventListener("click", () => byId("btn-opp-tegamoto").click())

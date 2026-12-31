@@ -28,6 +28,7 @@ import { summonConditionIgnoreNeedsSoulCore } from "../logic/summonGate"
 import { getCard } from "../logic/GameState"
 import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
 import { trashDeployableIndices } from "../logic/setNexus"
+import { trashMagicOptions } from "../../../shared/rules/handUsage"
 import { counterCandidates, counterCardOf, counterEntryOf, magicCounterCost } from "../logic/uTriggerCounter"
 import { cantSummonByCostDenial, currentSummonCost, effectiveCost, selfMillDeckSpec, summonSurcharge } from "../../../shared/cost"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
@@ -900,6 +901,7 @@ function mainStepMoves(state: GameState, pid: PlayerId): AiMove[] {
         ...kourinMoves(state, pid),
         ...trashSummonMoves(state, pid),
         ...trashDeployMoves(state, pid),
+        ...trashMagicMoves(state, pid),
         ...abilityMoves(state, pid),
         ...combineBraveMoves(state, pid),
         ...braveManipulationMoves(state, pid),
@@ -1046,8 +1048,38 @@ function kourinMoves(state: GameState, pid: PlayerId): AiMove[] {
 }
 
 // フラッシュタイミング（優先権を持っているとき）。パスは常に候補に入れる
+// トラッシュから自身の効果でフラッシュ使用できるマジック（allowFromTrash。F1012-25・CB10-077）
+function trashMagicMoves(state: GameState, pid: PlayerId): AiMove[] {
+    const player = state.players[pid]
+    const moves: AiMove[] = []
+    const seen = new Set<string>()
+    for (let i = 0; i < player.trashCards.length; i++) {
+        const cardId = player.trashCards[i]!
+        if (seen.has(cardId)) continue
+        const opt = trashMagicOptions(state, pid, i).find((o) => o.usable || o.usableField)
+        if (!opt) continue
+        seen.add(cardId)
+        const card = getCard(cardId)
+        const cast = (check: (ps?: PaySource[]) => string | null): { paySources?: PaySource[] } | null => {
+            if (check() === null) return {}
+            const ps = fieldPaid(state, pid, check)
+            return ps ? { paySources: ps } : null
+        }
+        const o = cast((ps) => validateCastMagic(state, pid, i, undefined, ps, undefined, undefined, undefined, undefined, "flash", undefined, true))
+        if (o) {
+            moves.push({
+                action: { type: "castMagic", handIndex: i, fromTrash: true, timing: "flash", ...(o.paySources ? { paySources: o.paySources } : {}) },
+                reason: `${card.name}をトラッシュから使用`,
+                tags: magicTags(cardId, "flash"),
+                added: true,
+            })
+        }
+    }
+    return moves
+}
+
 function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
-    const moves = [...handMoves(state, pid), ...kourinMoves(state, pid), ...trashSummonMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
+    const moves = [...handMoves(state, pid), ...kourinMoves(state, pid), ...trashSummonMoves(state, pid), ...trashMagicMoves(state, pid), ...abilityMoves(state, pid), ...awakenMoves(state, pid)]
     // セット中バーストのフラッシュ発動（flashActivate。G51-4）。可否はサーバー検証と同じ判定
     if (validateActivateSetBurst(state, pid) === null) {
         moves.push({ action: { type: "activateSetBurst" }, reason: "セット中バーストをフラッシュで発動" })

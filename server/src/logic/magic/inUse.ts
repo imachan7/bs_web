@@ -9,9 +9,15 @@ import { randomId } from "../../../../shared/randomId"
 
 export type MagicInUseEntry = NonNullable<GameState["magicsInUse"]>[number]
 
-export function beginMagicUse(state: GameState, pid: PlayerId, cardId: string, opts?: { isChange?: true }): string {
+export function beginMagicUse(state: GameState, pid: PlayerId, cardId: string, opts?: { isChange?: true; fromTrash?: true }): string {
     const id = randomId()
-    ;(state.magicsInUse ??= []).push({ id, pid, cardId, ...(opts?.isChange === true ? { isChange: true as const } : {}) })
+    ;(state.magicsInUse ??= []).push({
+        id,
+        pid,
+        cardId,
+        ...(opts?.isChange === true ? { isChange: true as const } : {}),
+        ...(opts?.fromTrash === true ? { fromTrash: true as const } : {}),
+    })
     claimCostForMagic(state)
     return id
 }
