@@ -2,6 +2,7 @@
 import type { CardData } from "../../../../server/src/type"
 import { DECK_MIN_SIZE } from "../../../../data/constants"
 import { cardName as displayCardName, tr } from "../../../../shared/i18n"
+import { deckCardNameKey } from "../../../../shared/rules/cardFace"
 
 export interface ImportResult {
     errors: string[]
@@ -50,12 +51,13 @@ export function validateImport(
         }
         result[cardId] = rawCount
         total += rawCount
-        byName.set(card.name, (byName.get(card.name) ?? 0) + rawCount)
-        if (!displayByName.has(card.name)) displayByName.set(card.name, displayCardName(card))
+        const key = deckCardNameKey(card)
+        byName.set(key, (byName.get(key) ?? 0) + rawCount)
+        if (!displayByName.has(key)) displayByName.set(key, displayCardName(card))
     }
-    for (const [cardName, count] of byName) {
-        const limit = nameLimit(cardName)
-        if (count > limit) errors.push(tr`同名カードが${limit}枚を超えています: ${displayByName.get(cardName) ?? cardName}（${count}枚）`)
+    for (const [key, count] of byName) {
+        const limit = nameLimit(key)
+        if (count > limit) errors.push(tr`同名カードが${limit}枚を超えています: ${displayByName.get(key) ?? key}（${count}枚）`)
     }
     if (errors.length === 0 && total < DECK_MIN_SIZE) {
         warnings.push(tr`合計が${DECK_MIN_SIZE}枚未満です（${total}枚）。編集を続けてください`)

@@ -336,6 +336,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `refreshBlocked`（fn）：回復そのものを止めるもの全部（refreshSpirit の入口と、起動条件の判定が同じものを見る）。
 - `refreshByEffectDenial`（fn）：「〜することで、このスピリットは回復する」（【強襲】も同じ形）をいま使えるか。すでに回復状態か、回復できないときは発揮できない
 
+## shared/rules/cardFace.ts
+
+- `isBackFace`（fn）
+- `deckCardNameKey`（fn）：デッキ構築時の同名判定キー（Q1264・Q542・Q544）。
+
 ## shared/rules/cardPick.ts
 
 - `grantedZoneNames`（fn）
@@ -4464,6 +4469,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/cantRefresh.ts
 
 - `CantRefreshDef`（型）
+
+## server/src/types/cardFace.ts
+
+- `RebirthWhen`（型）：前半45枚（SD55〜SD57・BS52・BS53）に現れる《転醒》のきっかけ一覧。
+- `RebirthCores`（型）
+- `RebirthPay`（型）
+- `RebirthDef`（型）
+- `Face`（型）
 
 ## server/src/types/cardInstance.ts
 

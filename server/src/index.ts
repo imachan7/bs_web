@@ -9,6 +9,7 @@ import type { CardInstance, DeckSpec, GameAction, PlayerId } from "./type"
 import { MatchQueue, RoomManager, type Room } from "./roomManager"
 import { pumpAi } from "./ai/runner"
 import { ALL_CARDS, CARD_DB, getCard, rawLevel, viewFor } from "./logic/GameState"
+import { isBackFace } from "../../shared/rules/cardFace"
 import { createStartedGame, resolveDeckSpec } from "./matchSetup"
 import { handleAction } from "./logic/GameEngine"
 import { applyDebugBoard, type DebugBoard } from "./logic/debugBoard"
@@ -68,7 +69,7 @@ const BANLIST_JSON = JSON.stringify({
     history: {
         ...BAN_HISTORY,
         cardIds: Object.fromEntries(
-            [...new Set(BAN_HISTORY.revisions.flatMap((r) => [...r.banned, ...r.limit1, ...r.limit20]))].map((name) => [name, ALL_CARDS.find((c) => c.name === name)?.cardId]),
+            [...new Set(BAN_HISTORY.revisions.flatMap((r) => [...r.banned, ...r.limit1, ...r.limit20]))].map((name) => [name, ALL_CARDS.find((c) => !isBackFace(c) && c.name === name)?.cardId]),
         ),
     },
     eras: ERAS.map((era, i) => {
@@ -76,7 +77,7 @@ const BANLIST_JSON = JSON.stringify({
         const rows = (names: string[] | undefined) =>
             (names ?? []).map((name) => ({
                 name,
-                cardIds: ALL_CARDS.filter((c) => c.name === name).map((c) => c.cardId),
+                cardIds: ALL_CARDS.filter((c) => !isBackFace(c) && c.name === name).map((c) => c.cardId),
             }))
         return {
             era: i,
