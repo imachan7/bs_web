@@ -22,7 +22,7 @@ export function isFlashDeclaration(state: GameState, pid: PlayerId, action: Game
     switch (action.type) {
         case "castMagic": {
             if (state.battle) return true
-            const zone = action.fromTegamotoFaceDown ? player.tegamotoFaceDown : action.fromTegamoto ? player.tegamoto : player.hand
+            const zone = action.fromTrash ? player.trashCards : action.fromTegamotoFaceDown ? player.tegamotoFaceDown : action.fromTegamoto ? player.tegamoto : player.hand
             const cardId = zone[action.handIndex]
             return cardId !== undefined && magicUseTiming(getCard(cardId), false, action.timing, state, pid) === "flash"
         }

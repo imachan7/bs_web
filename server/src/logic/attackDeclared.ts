@@ -14,6 +14,7 @@ import { instKind, attackEffectsTollActive, instAllCosts } from "../../../shared
 import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { offerImmediateBurst } from "./keywords/burstImmediate"
+import { offerTrashBurstOnOpponentAttack } from "./keywords/burstTrashOnAttack"
 import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems } from "./handFreeSummon"
 import { handSwapOnEventItems } from "./keywords/kansou"
 import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
@@ -175,13 +176,37 @@ export function resolveAttackDeclared(state: GameState, pid: PlayerId, inst: Car
 }
 
 // 「ただちに」発動するバーストの後、アタック時効果の列を集める前に
-// セット中カード自身の召喚宣言（burstSetSummonOnAttack）を聞く（Q17015）。
+// トラッシュからの相手アタック時バースト宣言（allowFromTrashOnOpponentAttack・Q7949）と
+// セット中カード自身の召喚宣言（burstSetSummonOnAttack・Q17015）を聞く。
 // immediateOn の続き（attackDeclared フレーム）からもここへ来る
-export function continueAttackDeclared(state: GameState, pid: PlayerId, inst: CardInstance, directed: boolean, exhausted: boolean, coExhaustedIds?: string[]): void {
+export function continueAttackDeclared(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    directed: boolean,
+    exhausted: boolean,
+    coExhaustedIds?: string[],
+    trashBurstRemaining?: string[],
+): void {
     if (state.winner) return
     const coInsts = (state.battle?.coAttackerInstanceIds ?? [])
         .map((id) => findCombatant(state.players[pid], id))
         .filter((s): s is CardInstance => s !== undefined)
+    if (trashBurstRemaining === undefined || trashBurstRemaining.length > 0) {
+        const trashRes = offerTrashBurstOnOpponentAttack(state, pid, inst, coInsts, trashBurstRemaining)
+        if (state.winner) return
+        if (trashRes !== null) {
+            pushResumeFrames(state, [{
+                kind: "attackDeclared",
+                attackerPid: pid,
+                attackerInstanceId: inst.instanceId,
+                directed,
+                exhausted,
+                trashBurstRemaining: trashRes.remaining,
+            }])
+            return
+        }
+    }
     const offer = offerBurstSetSummon(state, pid, inst, coInsts)
     if (offer.kind === "asked") {
         pushResumeFrames(state, [{
@@ -190,6 +215,7 @@ export function continueAttackDeclared(state: GameState, pid: PlayerId, inst: Ca
             attackerInstanceId: inst.instanceId,
             directed,
             exhausted,
+            trashBurstRemaining: [],
             burstSetSummon: { cardId: offer.cardId, effectId: offer.effectId, declared: false },
         }])
         return
