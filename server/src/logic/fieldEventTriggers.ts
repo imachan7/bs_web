@@ -368,6 +368,9 @@ export function fireFieldEventTriggers(
         returnedByOpponent?: boolean
         // 同上：戻しの出来事 ID（同時に2体以上戻っても1回だけ発揮するための groupOnce 鍵に使う）
         returnEvent?: string
+        // 戻しの列に「フィールドに残る」の項目が並んでいる（F3435-32・#2607②）。先頭の主体が残れば
+        // その項目は空振りし、次の主体の項目が発揮するので、同時1回の消費は解決時点まで遅らせる
+        returnStayQueued?: true
         // event: "ownSpiritDestroyed" 限定：【影武者】によって対象になった効果そのもので消滅/破壊されたか（byKagemushaEffect の判定に使う）
         byKagemushaEffect?: boolean
         // 同上：手札からの召喚だったか（fromHandOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ）
@@ -1107,7 +1110,7 @@ export function fireFieldEventTriggers(
             // 発揮しなかったときは解決後に巻き戻す（triggered と同型。2026-09-16）
             // 同時破壊の列の項目（groupOnce）は、発揮する時点で「ターンに1回」を記録する（下の claimsAtResolve）。集める時点で記録すると、
             // 先頭の破壊誘発元が「残る」で待機でなくなったとき、ほかのスピリットが破壊されても発揮できない（2026-11-15 ユーザー確認）
-            const claimed = effect.oncePerTurn === true && effect.onceScope !== "name" && groupOnce === undefined && eventInfo?.claimOnceAtResolve !== true && lateLevel !== true && !(event === "opponentSpiritLeftField" && eventInfo?.returnEvent !== undefined)
+            const claimed = effect.oncePerTurn === true && effect.onceScope !== "name" && groupOnce === undefined && eventInfo?.claimOnceAtResolve !== true && lateLevel !== true && !((event === "opponentSpiritLeftField" || (event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true && eventInfo.returnStayQueued === true)) && eventInfo?.returnEvent !== undefined)
             if (claimed) markOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")
             if (effect.maxPerTurn !== undefined && lateLevel !== true) markUsedOnceThisTurn(state, inst, effect.id)
             if (lateLevel !== true) noteCoverage(effect, "fieldEvent")
@@ -1250,7 +1253,7 @@ export function fireFieldEventTriggers(
     // グループにつき1回。破壊の列と違って destroyGroup が無いので、消費は解決時点の claim（onceClaim の
     // 合成キー）で数える。先頭の主体が「残る」で戻し待機でなくなれば、その項目は returnGuard で空振りし、
     // 次の主体の項目が発揮する（集める時点で1件に束ねると、この形が壊れる）
-    const returnLeaveClaim = event === "opponentSpiritLeftField" && eventInfo?.returnEvent !== undefined
+    const returnLeaveClaim = (event === "opponentSpiritLeftField" || (event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true && eventInfo.returnStayQueued === true)) && eventInfo?.returnEvent !== undefined
     const related = isLeaveRelatedTrigger(event)
     const groupOnceOf = (e: PoolItem): string | undefined => (e.extra !== undefined ? e.extra.groupOnce : e.groupOnce)
     // この項目が見ているカード（待機の出来事を引く）。破壊の列の項目は見張り先、fieldEvent は破壊の見張り先か主語

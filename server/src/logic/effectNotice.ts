@@ -163,7 +163,7 @@ const WRAPPED: Partial<Record<EffectAction["type"], "onDestroy" | "onBattleLose"
 function effectOf(card: CardData, action: EffectAction): EffectDef | undefined {
     const wrapped = WRAPPED[action.type]
     if (wrapped !== undefined) return card.effects.find((e) => e.kind === "triggered" && e.trigger === wrapped)
-    if (action.type === "applyReviveOnDestroy") return card.effects.find((e) => e.id === action.effectId)
+    if (action.type === "applyReviveOnDestroy" || action.type === "applyBounceStay") return card.effects.find((e) => e.id === action.effectId)
     // action は EffectDef が持つ同じオブジェクトで来るので、参照一致で引く（ターン1回の包み直しなどで外れたら見出しだけ省く）
     const same = card.effects.find((e) => "action" in e && e.action === action)
     if (same !== undefined) return same

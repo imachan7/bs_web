@@ -360,6 +360,7 @@ export interface PendingChoice {
         mode?: "destroy" | "bounce"
         declined?: string[]
         order?: string[]
+        queueEvent?: string // 誘発の列の中の項目として選んでいる（F3435-32・#2607②）。終わっても flushBounces へ戻らない
     }
     reviveLifeDistribute?: {
         // reviveOnDestroy.cost.ownLifeAnyToLeaving（FC2-5b・CB02-X06-2）のライフコア配分選択待ち（action は解決しない）
@@ -373,6 +374,7 @@ export interface PendingChoice {
         declined?: string[]
         order?: string[]
         context?: DestroyContext
+        queueEvent?: string // 誘発の列の中の項目として配分している（F3435-32・#2607②）。終わっても flushBounces へ戻らない
     }
     activateCostPick?: {
         // 起動能力（kind:"activated"）の選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の選択待ち。
@@ -408,6 +410,7 @@ export interface PendingChoice {
         declined: string[] // この回の戻しで既に断った `${instanceId}:${sourceInstanceId}:${effectId}`
         order?: string[]
         soulChoice?: true // 「残る」に答えたあとの、ライフの[ソウルコア]を含めるかの選択待ち（cost.ownLifeOneToSelf。#2398）
+        queueEvent?: string // 誘発の列の中の項目として確認している（F3435-32・#2607②）。答えたあとは flushBounces へ戻らず、列の残り（再開スタック）が続く
     }
     bounceRedirectChoice?: {
         // 手札に戻る予定の個体をコスト支払い等でデッキの上/下/除外へ振り替えるかの確認（globalConstraint bounceRedirect。action は解決しない）

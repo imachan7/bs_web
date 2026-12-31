@@ -2329,7 +2329,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
 - `alsoOnReturnCovers`（fn）：alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ・除外、handOrDeck＝手札・デッキだけ、hand＝手札だけ。Q17032・Q12447）
-- `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは
+- `findReviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは
+- `reviveOnReturnStay`（fn）
 - `reviveOnReturnRedirect`（fn）：kind:"reviveOnDestroy".alsoOnReturn + revived.toHand／toTegamoto／toTrash（BSC33-CP01・BS49-00…
 
 ## server/src/logic/bounceRedirectChoice.ts
@@ -2347,6 +2348,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `BOUNCE_STAY_COST_AXES`（const）：alsoOnReturn＋optional（戻し待機中の「フィールドに残る」確認）でこのファイルが判定・支払いできる
 - `suspendBounceStayChoiceIfNeeded`（fn）
+- `collectBounceStayItems`（fn）：誘発の列に並べる「フィールドに残る」の項目（F3435-32・#2607②）。
+- `runBounceStayItem`（fn）：列の任意「残る」項目の解決。集めた時点の offer を引き直してから処理する
+- `runBounceStayNonOptionalItem`（fn）：列の非任意「残る」項目の解決。順番だけが選べるので、ここでは無条件に適用を試みる
 - `applyBounceStayChoice`（fn）
 
 ## server/src/logic/brave.ts

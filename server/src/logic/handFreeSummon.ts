@@ -460,34 +460,34 @@ export function lifeReducedHandItems(state: GameState, pid: PlayerId, cause: Lif
     const byOpponent = cause !== undefined && cause.pid !== pid && cause.kind !== "cost"
     const byOpponentSpirit = byOpponent && cause.sourceType === "spirit"
     const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
-    for (const cardId of cards) {
-        if (zoneSpiritEffectsDisabled(state, cardId)) continue
-        if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
-        if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownLifeLost")
-        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownLifeLost") continue
-        if (!effect.zones.includes(zone)) continue
-        if (effect.cause === "opponent" && !byOpponent) continue
-        if (effect.cause === "opponentSpirit" && !byOpponentSpirit) continue
-        if (effect.phaseTurn) {
-            if (state.phase !== effect.phaseTurn.phase) continue
-            if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
-            if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
+        for (const cardId of cards) {
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownLifeLost")
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownLifeLost") continue
+            if (!effect.zones.includes(zone)) continue
+            if (effect.cause === "opponent" && !byOpponent) continue
+            if (effect.cause === "opponentSpirit" && !byOpponentSpirit) continue
+            if (effect.phaseTurn) {
+                if (state.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
+                if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
+            }
+            // 減った後のライフで判定する（呼ばれるのはライフが減ったあと）
+            if (effect.condition && player.life > effect.condition.ownLifeAtMost) continue
+            // 維持コア・召喚コストを払えないなら召喚できないので、列にも並べない
+            if (!canPayHandSummon(state, pid, getCard(cardId), zone, effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            const then = effect.thenOnEffectLoss !== undefined && cause?.kind === "effect" ? effect.thenOnEffectLoss : undefined
+            items.push({
+                key: `handFreeSummonOnLifeReduced:${zone}:${pid}:${cardId}`,
+                label: effectPayLabel(cardId, zone, effect.pay),
+                action: { type: "resolveHandFreeSummon", pid, cardId, zone, pay: effect.pay, ...(then !== undefined ? { then } : {}) },
+                selfInstanceId: null,
+                actorPid: pid,
+            })
         }
-        // 減った後のライフで判定する（呼ばれるのはライフが減ったあと）
-        if (effect.condition && player.life > effect.condition.ownLifeAtMost) continue
-        // 維持コア・召喚コストを払えないなら召喚できないので、列にも並べない
-        if (!canPayHandSummon(state, pid, getCard(cardId), zone, effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
-        noteCoverage(effect, "freeSummonFromHand")
-        const then = effect.thenOnEffectLoss !== undefined && cause?.kind === "effect" ? effect.thenOnEffectLoss : undefined
-        items.push({
-            key: `handFreeSummonOnLifeReduced:${zone}:${pid}:${cardId}`,
-            label: effectPayLabel(cardId, zone, effect.pay),
-            action: { type: "resolveHandFreeSummon", pid, cardId, zone, pay: effect.pay, ...(then !== undefined ? { then } : {}) },
-            selfInstanceId: null,
-            actorPid: pid,
-        })
-    }
     }
     scanZone("hand", player.hand)
     scanZone("trash", player.trashCards)
