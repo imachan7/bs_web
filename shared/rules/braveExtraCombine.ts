@@ -7,6 +7,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { cardHasFamily } from "./keywordState"
 import { instColors, isOnlyColor } from "./level"
+import { cardNameContains } from "./targetFilter"
 
 function extraDef(braveCardId: string) {
     return card(braveCardId).effects.find((e) => e.kind === "braveExtraCombine")
@@ -22,7 +23,7 @@ function hostNameMatches(braveCardId: string, host: CardInstance, incomingCardId
     const def = extraDef(braveCardId)
     if (def === undefined || def.kind !== "braveExtraCombine") return false
     const name = card(host.cardId).name
-    const nameOk = (def.hostName !== undefined && name === def.hostName) || (def.hostNameContains !== undefined && name.includes(def.hostNameContains))
+    const nameOk = (def.hostName !== undefined && name === def.hostName) || (def.hostNameContains !== undefined && cardNameContains(host, def.hostNameContains))
     if (!nameOk) return false
     if (def.hostOnlyColor === undefined) return true
     const colors = new Set([...instColors(host), ...(incomingCardId !== undefined ? card(incomingCardId).colors : [])])

@@ -35,7 +35,7 @@ import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarg
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
 import { combinedGateOk, effectActiveOnBoard, effectStoppedFor, entryActive } from "./effectStop"
-import { matchesPick } from "./cardPick"
+import { grantedZoneNames, matchesPick } from "./cardPick"
 import { checkAuraCondition } from "./bp"
 
 // ---- キーワード ----
@@ -733,7 +733,10 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board
     if (pick.onlyColor !== undefined && !isOnlyColor(cardColorsInZone(c), pick.onlyColor)) return false
     if (pick.allColors !== undefined && !pick.allColors.every((col) => cardColorsInZone(c).includes(col))) return false
     if (pick.name !== undefined && c.name !== pick.name) return false
-    if (pick.nameIncludes !== undefined && !([] as string[]).concat(pick.nameIncludes).some((n) => c.name.includes(n))) return false
+    if (pick.nameIncludes !== undefined) {
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, c.cardId) : []
+        if (!([] as string[]).concat(pick.nameIncludes).some((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) return false
+    }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.vanilla && !isVanillaCard(c)) return false
     if (pick.costIn !== undefined && !pick.costIn.includes(c.cost)) return false

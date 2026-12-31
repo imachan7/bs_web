@@ -30,6 +30,7 @@ import {
     spiritHasKeywordOrLabel,
 } from "../../../shared/rules"
 import { braveLevelOf, combinedBraveEntryOk } from "../../../shared/rules/level"
+import { grantedZoneNames } from "../../../shared/rules/cardPick"
 import { braveCombineCandidates, braveExchangeMode } from "../../../shared/summon"
 import { handUseDenialKey } from "../../../shared/rules/handUsage"
 import { combinedGateOk } from "../../../shared/rules/effectStop"
@@ -262,7 +263,7 @@ function spendablePoolCores(view: GameView, me: PlayerId): number {
     return mine.reserve + fieldSpare
 }
 
-function matchesBraveHostStatic(host: CardData, brave: CardData): boolean {
+export function matchesBraveHostStatic(view: GameView, me: PlayerId, host: CardData, brave: CardData): boolean {
     if (host.type !== "spirit" && host.type !== "ultimate") return false
     const cond = brave.braveCondition
     if (!cond) return false
@@ -277,7 +278,7 @@ function matchesBraveHostStatic(host: CardData, brave: CardData): boolean {
         if (t.symbolColor !== undefined && !host.symbol.includes(t.symbolColor)) return false
         if (t.color !== undefined && !host.colors.includes(t.color)) return false
         if (t.onlyColor !== undefined && !(host.colors.length === 1 && host.colors[0] === t.onlyColor)) return false
-        if (t.cardName !== undefined && !host.name.includes(t.cardName)) return false
+        if (t.cardName !== undefined && !host.name.includes(t.cardName) && !grantedZoneNames(view, me, host.cardId).some((g) => g.includes(t.cardName!))) return false
         if (t.vanilla === true && !isVanillaCard(host)) return false
         if (t.keyword !== undefined && !hasKeyword(host.cardId, t.keyword)) return false
         return true
@@ -324,7 +325,7 @@ function canPlayAnotherHandCardAfter(
             minMaintain = minLevelCoresOf(other.levels)
         } else if (other.type === "brave") {
             const hasHost =
-                (playedCard.type === "spirit" || playedCard.type === "ultimate") && matchesBraveHostStatic(playedCard, other)
+                (playedCard.type === "spirit" || playedCard.type === "ultimate") && matchesBraveHostStatic(view, me, playedCard, other)
             minMaintain = hasHost ? 0 : minLevelCoresOf(other.levels)
         }
         if (remCores >= cost + minMaintain) return true
@@ -598,7 +599,7 @@ export function scoreTacticalMove(
 
         if (
             (card.type === "spirit" || card.type === "ultimate") &&
-            plan.pendingBraveCards.some((brave) => matchesBraveHostStatic(card, brave))
+            plan.pendingBraveCards.some((brave) => matchesBraveHostStatic(view, me, card, brave))
         ) {
             score += 8
         }
@@ -754,7 +755,7 @@ function maxFinisherSymbolCount(view: GameView, me: PlayerId, plan: DeckPlan): n
         if (plan.pendingBraveCards.length > 0 && !instIsCombined(b)) {
             const hostCard = getCard(b.cardId)
             for (const brave of plan.pendingBraveCards) {
-                if (brave.symbol.length > 0 && matchesBraveHostStatic(hostCard, brave)) {
+                if (brave.symbol.length > 0 && matchesBraveHostStatic(view, me, hostCard, brave)) {
                     maxSym = Math.max(maxSym, s + brave.symbol.length)
                 }
             }

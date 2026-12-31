@@ -13,7 +13,7 @@ import { noteCoverage } from "../coverage"
 import { cantSummonByCostDenial, effectiveCost, zoneCardCostAs } from "../cost"
 import { braveCombinableWithHost, braveCombineCandidates } from "../summon"
 import { countSpiritsWeighted } from "./bp"
-import { isSpiritCard, matchesPick } from "./cardPick"
+import { grantedZoneNames, isSpiritCard, matchesPick } from "./cardPick"
 import { canExhaustNexus, costExhaustLocked, selfIsAttacking, timedPlayerRules, timedPlayerRulesWithOwner, trashFrozen } from "./constraints"
 import { tegamotoCardsBanned } from "./tegamotoBan"
 import { boardResistanceAgainst, hasNexusEffectImmunity } from "./resistance"
@@ -31,7 +31,7 @@ import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
 import { summonBurstDiscardTollDenial, summonVoidToll, voidTollPayable } from "./summonToll"
 import { effectUltimateSummonTollDenial } from "./effectUltimateSummonToll"
-import { instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
+import { instMatchesCostFilter, matchesCostFilter, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { triggerCounterFree } from "./triggerCounterFree"
 import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "./keywordSummonPayRewrite"
 import { resolveEffectPay } from "./effectPay"
@@ -647,10 +647,15 @@ export function summonFromHandFreeCandidateMatches(
         if (!ok(candidateCost) && (asCost === undefined || !ok(asCost))) return false
     }
     if (action.symbolCount !== undefined && candidate.symbol.length !== action.symbolCount) return false
-    if (action.nameIncludes !== undefined && !candidate.name.includes(action.nameIncludes)) return false
-    if (action.nameExcludes !== undefined && candidate.name.includes(action.nameExcludes)) return false
-    if (action.namePair !== undefined && !action.namePair.some((n) => !(action.namePairUsed ?? []).includes(n) && candidate.name.includes(n))) return false
-    if (action.nameExcludesSelf === true && self && candidate.name.includes(card(self.cardId).name)) return false
+    // 候補の名前は付与名（nameAsGrant）込みで見る。トラッシュは trashNameAs も読む trashCardNameMatches を通す
+    const candidateGrantedNames = grantedZoneNames(board, owner, candidateId)
+    const candidateNameIncludes = (needle: string): boolean =>
+        (zone === "trash" ? trashCardNameMatches(candidateId, needle, board) : candidate.name.includes(needle)) ||
+        candidateGrantedNames.some((g) => g.includes(needle))
+    if (action.nameIncludes !== undefined && !candidateNameIncludes(action.nameIncludes)) return false
+    if (action.nameExcludes !== undefined && candidateNameIncludes(action.nameExcludes)) return false
+    if (action.namePair !== undefined && !action.namePair.some((n) => !(action.namePairUsed ?? []).includes(n) && candidateNameIncludes(n))) return false
+    if (action.nameExcludesSelf === true && self && candidateNameIncludes(card(self.cardId).name)) return false
     if (action.maxCostFromOwnTrashCores && candidateCost > player.trashCores) return false
     if (action.keywordFilter !== undefined && !hasKeyword(candidateId, action.keywordFilter)) return false
     if (action.pick !== undefined && !matchesPick(candidateId, action.pick, zone === "hand" ? candidateCost : undefined, self?.cardId, board, owner)) return false

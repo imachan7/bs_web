@@ -7,7 +7,7 @@ import { sagaOnceHost } from "./sagaBrave"
 import { combatants, containsTenshinAction } from "./tenshin"
 import { activatedConditionsDenial } from "./activatedCondition"
 import { canSwapWithFieldSpirit, swapWithHandCheck } from "./handSwap"
-import { matchesPick } from "./cardPick"
+import { grantedZoneNames, matchesPick } from "./cardPick"
 import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { noteCoverage } from "../coverage"
@@ -188,7 +188,7 @@ export function payAssistCandidates(
             if (effect.summonedFamily !== undefined && !cardHasFamily(board, pid, summoned, effect.summonedFamily)) continue
             if (effect.summonedNameIncludes !== undefined) {
                 const names = Array.isArray(effect.summonedNameIncludes) ? effect.summonedNameIncludes : [effect.summonedNameIncludes]
-                if (!names.some((n) => summoned.name.includes(n))) continue
+                if (!names.some((n) => summoned.name.includes(n) || grantedZoneNames(board, pid, summoned.cardId).some((g) => g.includes(n)))) continue
             }
             if (effect.oncePerTurn) {
                 const usedOnce =
