@@ -29,7 +29,7 @@ import { currentLevel, fieldInstanceIdsOf, findBattler, getCard, log, opponentOf
 import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
 import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
 import type { CollectedTrigger } from "../blockDeclared"
-import { collectOwnBurstActivatedRebirths, notifyTrashGained } from "../rebirth"
+import { collectOwnBurstActivatedRebirths, notifyTrashGained, resolveWithRebirths } from "../rebirth"
 import { hasPendingFramesOfEffect } from "../derivedSettle"
 import { ownBurstActivatedHandItems, presentBurstActivatedHandCards } from "../handFreeSummon"
 import { opponentBurstActivatedHandItems } from "../summonOnOpponentAction"
@@ -504,36 +504,29 @@ export function fireOwnBurstActivated(
     const after = fieldInstanceIdsOf(state, pid)
     const excludeInstanceIds = [...after].filter((id) => !before.has(id))
     state.lastBurstActivated = { pid, cardId, summoned: state.players[pid].field.spirits.some((s) => !before.has(s.instanceId)) }
-    const burstItems: CollectedTrigger[] = []
-    fireFieldEventTriggers(
-        state,
-        pid,
-        "ownBurstActivated",
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        {
-            burstCost: getCard(cardId).cost,
-            burstColors: getCard(cardId).colors,
-            ...(via !== undefined ? { burstActivatedVia: via } : {}),
-            ...(viaSourceType !== undefined ? { burstActivatedByType: viaSourceType } : {}),
-        },
-        undefined,
-        ownBurstActivatedHandItems(state, pid, getCard(cardId), presentedHand),
-        excludeInstanceIds,
-        undefined,
-        burstItems,
-    )
-    collectOwnBurstActivatedRebirths(state, pid, burstItems, `burst:${pid}:${randomId()}`, new Set(excludeInstanceIds))
-    if (burstItems.length > 0) {
-        resolveInOrder(state, burstItems, {
-            skip: (i) => i.skip?.() === true,
-            resolve: (i) => i.run(),
-            frame: (i) => i.frame,
-            askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
-        })
-    }
+    const rebirths: CollectedTrigger[] = []
+    collectOwnBurstActivatedRebirths(state, pid, rebirths, `burst:${pid}:${randomId()}`, new Set(excludeInstanceIds))
+    resolveWithRebirths(state, "ownBurstActivated", rebirths, (collect) =>
+        fireFieldEventTriggers(
+            state,
+            pid,
+            "ownBurstActivated",
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            {
+                burstCost: getCard(cardId).cost,
+                burstColors: getCard(cardId).colors,
+                ...(via !== undefined ? { burstActivatedVia: via } : {}),
+                ...(viaSourceType !== undefined ? { burstActivatedByType: viaSourceType } : {}),
+            },
+            undefined,
+            ownBurstActivatedHandItems(state, pid, getCard(cardId), presentedHand),
+            excludeInstanceIds,
+            undefined,
+            collect,
+        ))
     // トラッシュにあるこのカードが自分のバースト発動後に手札に戻る（BSC15-003）。
     // 場の誘発が選択待ちを立てていたら、解決し終えてから戻す（再開スタックへ後回し）
     if (trashBefore !== undefined) {

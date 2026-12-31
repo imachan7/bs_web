@@ -20,8 +20,7 @@ import { reserveBlockerDestroyByEntries } from "./battleEndDestroy"
 import { destroyCombinedBrave } from "./brave"
 import { destroyDenial } from "./destroyGate"
 import { tryShoraiOnBattleEnd } from "./keywords/shorai"
-import { collectSelfBattleEndRebirths } from "./rebirth"
-import { resolveCollected } from "./fieldEventTriggers"
+import { collectSelfBattleEndRebirths, resolveWithRebirths } from "./rebirth"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
@@ -710,10 +709,10 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
 // バトル参加者のバトル終了時。ブロックの有無・ブロッカーが離れたかを問わず通す（アタックした時点でバトル。2026-11-27 ユーザー確認。TIMING_CHART §1.9）
 function fireBattleEndFor(state: GameState, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker", opponentId?: string): void {
     const blockedByDirected = role === "attacker" && state.battle?.blockedByDirectedTarget === true
-    const items: CollectedTrigger[] = []
-    fireTrigger(state, pid, inst, "onBattleEnd", role, opponentId, undefined, undefined, undefined, undefined, items, undefined, undefined, undefined, undefined, undefined, role === "attacker", blockedByDirected)
-    collectSelfBattleEndRebirths(state, pid, inst, items, `battleEnd:${inst.instanceId}`)
-    if (items.length > 0) resolveCollected(state, items)
+    const rebirths: CollectedTrigger[] = []
+    collectSelfBattleEndRebirths(state, pid, inst, rebirths, `battleEnd:${inst.instanceId}`)
+    resolveWithRebirths(state, "onBattleEnd", rebirths, (collect) =>
+        fireTrigger(state, pid, inst, "onBattleEnd", role, opponentId, undefined, undefined, undefined, undefined, collect, undefined, undefined, undefined, undefined, undefined, role === "attacker", blockedByDirected))
     fireFieldEventTriggers(state, pid, "ownSpiritBattleEnded", { pid, inst }, instColors(inst), inst.instanceId)
     if (instIsCombined(inst)) {
         fireFieldEventTriggers(state, pid, "ownCombinedSpiritBattleEnded", { pid, inst }, instColors(inst), inst.instanceId)

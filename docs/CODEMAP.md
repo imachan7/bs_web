@@ -3385,9 +3385,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/lifeReducedTriggers.ts
 
 - `LifeLostInfo`（型）：ライフ減少1回分の情報。lifeLossByNoOwnBurst は減った本人のバーストだけを止める印なので、
-- `fireOwnLifeLost`（fn）：ライフが減った本人側（ownLifeLost と本人側の《転醒》を同じ列に入れ、解決後にライフ減少後バーストを判定する）。
+- `fireOwnLifeLost`（fn）：ライフが減った本人側だけ（バトルの step 0）。skipBurst＝同時アタックのまとめで、バーストは後で聞く
 - `fireOpponentLifeLost`（fn）：相手側だけ（バトルのライフダメージは段が分かれていて、ownLifeLost の段のあとにここを呼ぶ）
-- `fireLifeLostTriggers`（fn）：両側を1回ずつ同じ列に集め、解決後にライフ減少後バーストを判定する。
+- `fireLifeLostTriggers`（fn）：両側を1回ずつ。並びは経路の従来どおりに呼び出し側が選ぶ（必須の引数。既定は作らない）：
 - `fireLifeReducedByEffect`（fn）
 
 ## server/src/logic/lifeToll.ts
@@ -3644,6 +3644,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `RebirthLeaveKind`（型）
 - `RebirthEntry`（型）
+- `resolveWithRebirths`（fn）：今ある誘発（fire）と《転醒》（rebirths）を、同じ出来事として解決する。
 - `collectAttackRebirths`（fn）：1・2・3・9（アタック宣言）：selfAttacks / ownAttacks（spirit・grandwalker）/ アタック疲労（exhausted。Q8202）
 - `collectBlockRebirths`（fn）：14・9（ブロック宣言）：selfBlockedBy / ブロック疲労（exhausted。Q8343）
 - `collectLifeReducedRebirths`（fn）：4（ライフ減少）：lifeReduced（own / opponent / both）

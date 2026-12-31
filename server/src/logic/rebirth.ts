@@ -24,10 +24,10 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { countOf } from "./count"
 import { flipCard } from "./flip"
-import { currentLevel, findBattler, findNexus, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation } from "./GameState"
+import { currentLevel, findBattler, findNexus, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder } from "./GameState"
 import { placeCoresOnSpirit, requestChoice, resolveAction } from "./EffectModules"
 import { resolveCollected } from "./fieldEventTriggers"
-import { COST_PAYMENT, heldEffectId, holdDerived } from "./derivedSettle"
+import { COST_PAYMENT, derivedHoldId, heldEffectId, holdDerived } from "./derivedSettle"
 import { unpayablePayReason } from "./actions/pay"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { moveSoulCore, moveSoulCoreAllowed, normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
@@ -359,6 +359,37 @@ function matchFieldRebirths(
         })
     }
     return out
+}
+
+// 今ある誘発（fire）と《転醒》（rebirths）を、同じ出来事として解決する。
+// 《転醒》の候補が無ければ、今ある誘発を集めずにそのまま通す。集める形にすると、効果の途中で Lv が上がった誘発を拾う・
+// 効果の中でもその場で解決する（onBattleEnd）といった、集めない形だけの決まりが外れるため（2027-01-01 #2636 の CI）
+export function resolveWithRebirths(
+    state: GameState,
+    event: string,
+    rebirths: CollectedTrigger[],
+    fire: (collect?: CollectedTrigger[]) => void,
+): void {
+    if (rebirths.length === 0) {
+        fire()
+        return
+    }
+    const holdId = derivedHoldId(state, event)
+    if (holdId !== undefined) {
+        fire()
+        holdDerived(state, holdId, rebirths)
+        return
+    }
+    const items: CollectedTrigger[] = []
+    fire(items)
+    items.push(...rebirths)
+    if (state.winner) return
+    resolveInOrder(state, items, {
+        skip: (i) => i.skip?.() === true,
+        resolve: (i) => i.run(),
+        frame: (i) => i.frame,
+        askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+    })
 }
 
 // === 各きっかけからの収集入口（RebirthWhen の15種類） ===

@@ -22,7 +22,7 @@ import { spiritMillFreeSummonOrConfirm } from "../millFreeSummon"
 import { resolveMagicEffects } from "../triggers"
 import { fireFieldEventTriggers, fireNexusDeployed, notifyHandGained, resolveCollected } from "../fieldEventTriggers"
 import type { CollectedTrigger } from "../blockDeclared"
-import { collectOpponentDeckDiscardedRebirths } from "../rebirth"
+import { collectOpponentDeckDiscardedRebirths, resolveWithRebirths } from "../rebirth"
 import { randomId } from "../../../../shared/randomId"
 import { handGainDenial } from "../handGate"
 import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
@@ -379,16 +379,15 @@ export function millDeck(
     if (actual > 0 && !state.winner) {
         state.lastDeckMill = { pid, cardIds: [...milled] }
         const millCauseId = cause?.sourceInstanceId ?? state.currentEffectSource?.instanceId
-        const millItems: CollectedTrigger[] = []
-        fireFieldEventTriggers(state, opponentOf(pid), "opponentDeckMilled", undefined, undefined, undefined, actual, {
+        const rebirths: CollectedTrigger[] = []
+        collectOpponentDeckDiscardedRebirths(state, pid, rebirths, `deckMill:${pid}:${randomId()}`)
+        resolveWithRebirths(state, "opponentDeckMilled", rebirths, (collect) => fireFieldEventTriggers(state, opponentOf(pid), "opponentDeckMilled", undefined, undefined, undefined, actual, {
             byOwnEffect: byOpponent,
             milledCardIds: [...milled],
             ...(millCauseId !== undefined ? { sourceInstanceId: millCauseId } : {}),
             ...(cause?.uTriggerHit === true ? { byUTriggerHit: true } : {}),
             ...(cause?.onAttackEffect === true || cause?.funsai === true ? { byOnAttackEffect: true } : {}),
-        }, undefined, byOpponent && actorPid !== undefined ? deckMillHandItems(state, actorPid, milled) : undefined, undefined, undefined, millItems)
-        collectOpponentDeckDiscardedRebirths(state, pid, millItems, `deckMill:${pid}:${randomId()}`)
-        if (millItems.length > 0) resolveCollected(state, millItems)
+        }, undefined, byOpponent && actorPid !== undefined ? deckMillHandItems(state, actorPid, milled) : undefined, undefined, undefined, collect))
         // 自分のアルティメットの「デッキ破棄効果」でマジックが破棄されたとき（BS24-056・BS24-078）。
         // 破棄を起こした発生源がアルティメットのときだけ、破棄した側のフィールドへ発火する
         if (byOpponent && actorPid !== undefined) {

@@ -4,13 +4,13 @@
 // ownLifeDamaged はバーストを聞かずに遅らせ、バーストは ownLifeLost 側の1回だけ聞く（#887）。
 // 手札の「ライフが減ったとき召喚できる」は ownLifeLost の列に足される（#1868）。
 import { emitEvent } from "./EffectModules"
-import { declareEventBurst, fireFieldEventTriggers, resolveCollected } from "./fieldEventTriggers"
+import { declareEventBurst, fireFieldEventTriggers } from "./fieldEventTriggers"
 import type { LifeLossCause } from "./fieldEventTriggers"
 import type { CollectedTrigger } from "./blockDeclared"
 import { log, opponentOf } from "./GameState"
 import { fireOwnSpiritReducedLife } from "./handFreeSummon"
 import { fireTrigger } from "./triggers"
-import { collectLifeReducedRebirths } from "./rebirth"
+import { collectLifeReducedRebirths, resolveWithRebirths } from "./rebirth"
 import { randomId } from "../../../shared/randomId"
 import type { CardInstance, CardType, GameState, PlayerId } from "../type"
 
@@ -23,8 +23,24 @@ export interface LifeLostInfo {
     soulCoreToReserve?: true
 }
 
-// ライフ減少後バーストの宣言。効果の外では、同じ出来事の場の効果と《転醒》を解決した後に宣言する。
-// 効果の中では、場の効果と《転醒》は効果の出口まで遅れるが、宣言は減った時点に行う（適用はすべての解決の後。BURST.md §1.4）
+function fireOwnSide(state: GameState, loserPid: PlayerId, info: LifeLostInfo, skipBurst?: true, collect?: CollectedTrigger[]): void {
+    fireFieldEventTriggers(state, loserPid, "ownLifeLost", undefined, undefined, undefined, undefined, {
+        lifeReduced: info.lifeReduced,
+        lifeLossCause: info.lifeLossCause,
+        ...(info.lifeLossByNoOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}),
+        ...(info.soulCoreToReserve === true ? { soulCoreToReserve: true } : {}),
+    }, undefined, undefined, undefined, skipBurst, collect)
+}
+
+function fireOpponentSide(state: GameState, loserPid: PlayerId, info: LifeLostInfo, collect?: CollectedTrigger[]): void {
+    fireFieldEventTriggers(state, opponentOf(loserPid), "opponentLifeLost", undefined, undefined, undefined, undefined, {
+        lifeReduced: info.lifeReduced,
+        lifeLossCause: info.lifeLossCause,
+    }, undefined, undefined, undefined, undefined, collect)
+}
+
+// 《転醒》と同じ列で場の効果を解決した後の、ライフ減少後バーストの宣言（適用はすべての解決の後。BURST.md §1.4）。
+// 《転醒》が無いとき・効果の中では、今までどおり fireFieldEventTriggers の末尾が宣言する
 function declareOwnLifeLostBurst(state: GameState, loserPid: PlayerId, info: LifeLostInfo): void {
     if (state.winner) return
     const deniedFor = state.currentEffectSource?.denyBurstEffect
@@ -39,67 +55,39 @@ function declareOwnLifeLostBurst(state: GameState, loserPid: PlayerId, info: Lif
     })
 }
 
-function collectOwnLifeLost(state: GameState, loserPid: PlayerId, info: LifeLostInfo, items: CollectedTrigger[], rebirthKey: string): void {
-    fireFieldEventTriggers(state, loserPid, "ownLifeLost", undefined, undefined, undefined, undefined, {
-        lifeReduced: info.lifeReduced,
-        lifeLossCause: info.lifeLossCause,
-        ...(info.lifeLossByNoOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}),
-        ...(info.soulCoreToReserve === true ? { soulCoreToReserve: true } : {}),
-    }, undefined, undefined, undefined, undefined, items)
-    collectLifeReducedRebirths(state, loserPid, loserPid, items, rebirthKey)
-}
-
-function collectOpponentLifeLost(state: GameState, loserPid: PlayerId, info: LifeLostInfo, items: CollectedTrigger[], rebirthKey: string): void {
-    const oppPid = opponentOf(loserPid)
-    fireFieldEventTriggers(state, oppPid, "opponentLifeLost", undefined, undefined, undefined, undefined, {
-        lifeReduced: info.lifeReduced,
-        lifeLossCause: info.lifeLossCause,
-    }, undefined, undefined, undefined, undefined, items)
-    collectLifeReducedRebirths(state, loserPid, oppPid, items, rebirthKey)
-}
-
-// ライフが減った本人側（ownLifeLost と本人側の《転醒》を同じ列に入れ、解決後にライフ減少後バーストを判定する）。
-// バトルの step 0 はここから呼ぶ
-export function fireOwnLifeLost(
-    state: GameState,
-    loserPid: PlayerId,
-    info: LifeLostInfo,
-    opts?: { skipBurst?: boolean },
-): void {
+function lifeRebirths(state: GameState, loserPid: PlayerId, sides: PlayerId[]): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     const key = `lifeLost:${loserPid}:${randomId()}`
-    collectOwnLifeLost(state, loserPid, info, items, key)
-    if (items.length > 0) resolveCollected(state, items)
-    if (opts?.skipBurst !== true) declareOwnLifeLostBurst(state, loserPid, info)
+    for (const pid of sides) collectLifeReducedRebirths(state, loserPid, pid, items, key)
+    return items
+}
+
+// ライフが減った本人側だけ（バトルの step 0）。skipBurst＝同時アタックのまとめで、バーストは後で聞く
+export function fireOwnLifeLost(state: GameState, loserPid: PlayerId, info: LifeLostInfo, opts: { skipBurst: boolean }): void {
+    const rebirths = lifeRebirths(state, loserPid, [loserPid])
+    let collected = false
+    resolveWithRebirths(state, "ownLifeLost", rebirths, (collect) => {
+        collected = collect !== undefined
+        fireOwnSide(state, loserPid, info, opts.skipBurst ? true : undefined, collect)
+    })
+    if (collected && !opts.skipBurst) declareOwnLifeLostBurst(state, loserPid, info)
 }
 
 // 相手側だけ（バトルのライフダメージは段が分かれていて、ownLifeLost の段のあとにここを呼ぶ）
 export function fireOpponentLifeLost(state: GameState, loserPid: PlayerId, info: LifeLostInfo): void {
-    const items: CollectedTrigger[] = []
-    const key = `lifeLost:${loserPid}:${randomId()}`
-    collectOpponentLifeLost(state, loserPid, info, items, key)
-    if (items.length > 0) resolveCollected(state, items)
+    resolveWithRebirths(state, "opponentLifeLost", lifeRebirths(state, loserPid, [opponentOf(loserPid)]), (collect) => fireOpponentSide(state, loserPid, info, collect))
 }
 
-// 両側を1回ずつ同じ列に集め、解決後にライフ減少後バーストを判定する。
-// 並びは経路の従来どおりに呼び出し側が選ぶ（必須の引数。既定は作らない）：
-// 相手の効果で減らした経路は opponentFirst（opponentLifeLost → ownLifeLost）、
-// コスト・自分の効果の経路は ownFirst（ownLifeLost → opponentLifeLost）
+// 両側を1回ずつ。並びは経路の従来どおりに呼び出し側が選ぶ（必須の引数。既定は作らない）：
+// 相手の効果で減らした経路は opponentFirst（ownLifeDamaged → opponentLifeLost → ownLifeLost）、
+// コスト・自分の効果の経路は ownFirst（従来の ownLifeLost とそのバースト判定のあとに相手側を足す）
 export function fireLifeLostTriggers(
     state: GameState,
     loserPid: PlayerId,
     info: LifeLostInfo,
     order: "ownFirst" | "opponentFirst",
 ): void {
-    const items: CollectedTrigger[] = []
-    const rebirthKey = `lifeLost:${loserPid}:${randomId()}`
-    if (order === "opponentFirst") {
-        collectOpponentLifeLost(state, loserPid, info, items, rebirthKey)
-        collectOwnLifeLost(state, loserPid, info, items, rebirthKey)
-    } else if (order === "ownFirst") {
-        collectOwnLifeLost(state, loserPid, info, items, rebirthKey)
-        collectOpponentLifeLost(state, loserPid, info, items, rebirthKey)
-    } else {
+    if (order !== "ownFirst" && order !== "opponentFirst") {
         const msg = `想定外のライフ減少誘発の並び: ${String(order)}`
         if (process.env.NODE_ENV === "production") {
             log(state, msg)
@@ -107,8 +95,14 @@ export function fireLifeLostTriggers(
         }
         throw new Error(msg)
     }
-    if (items.length > 0) resolveCollected(state, items)
-    declareOwnLifeLostBurst(state, loserPid, info)
+    let collected = false
+    resolveWithRebirths(state, "ownLifeLost", lifeRebirths(state, loserPid, [loserPid, opponentOf(loserPid)]), (collect) => {
+        collected = collect !== undefined
+        if (order === "opponentFirst") fireOpponentSide(state, loserPid, info, collect)
+        fireOwnSide(state, loserPid, info, undefined, collect)
+        if (order === "ownFirst") fireOpponentSide(state, loserPid, info, collect)
+    })
+    if (collected) declareOwnLifeLostBurst(state, loserPid, info)
 }
 
 export function fireLifeReducedByEffect(
