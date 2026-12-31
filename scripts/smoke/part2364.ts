@@ -33,15 +33,9 @@ function attack(s: GameState, me: CardInstance, seal: boolean): void {
     for (let i = 0; i < 12 && s.pendingChoice; i++) {
         const p = s.pendingChoice
         const isSeal = p.prompt.includes("[ソウルコア]を自分のライフに置きますか")
-        const err = handleAction(
-            s,
-            p.pid,
-            isSeal && !seal
-                ? { type: "resolveChoice", ...(p.options!.length > 1 ? { option: p.options![p.options!.length - 1]! } : {}) }
-                : (p.options ?? []).length > 0
-                  ? { type: "resolveChoice", option: p.options![0]! }
-                  : { type: "resolveChoice", targetInstanceId: p.candidates[0]! },
-        )
+        const options = p.options ?? []
+        const option = isSeal && !seal ? options[options.length - 1] : options[0]
+        const err = handleAction(s, p.pid, option !== undefined ? { type: "resolveChoice", option } : { type: "resolveChoice", instanceId: p.candidates[0]! })
         assert(err === null, `選択に答えられる（${p.prompt}：${err ?? "成立"}）`)
     }
 }
