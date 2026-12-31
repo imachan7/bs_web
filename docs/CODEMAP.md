@@ -5279,6 +5279,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `hideKourinOriginsModal`（fn）
 - `showKourinOriginsModal`（fn）
+- `showKimeraCardsModal`（fn）
+- `tryOpenStateModal`（fn）
 
 ## public/src/ui/lobby.ts
 
