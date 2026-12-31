@@ -1,0 +1,201 @@
+// 両面カードを裏返す手順（転醒編。docs/design/TENSEI.md §3）と「裏返す」効果（{ type: "flip" }）。
+// 《転醒》・裏返す効果のどちらもこの flipCard 1か所を通す（Q1278）。
+// コアの移動（§3 手順1）は呼び出し側（次の段の《転醒》）が行う。裏返す効果はコアを動かさない（Q1283）。
+// 召喚・配置・煌臨ではないので、それらの誘発・禁止・他神《神託》・ターン内記録は動かさない（Q1294）。
+import type { CardInstance, EventBurstCheck, GameState, PlayerId } from "../type"
+import type { CollectedTrigger } from "./blockDeclared"
+import type { ActionHandler } from "./actions/types"
+import { instColors, instKind, instLevels } from "../../../shared/rules"
+import { getCard, log, pushResumeFrames } from "./GameState"
+import { addCount, countOf } from "./count"
+import { battleRoleOf, clearAttacker, clearBlockers } from "./battler"
+import { refreshLevelAsOverrides } from "./state/continuous"
+import { separateBravesLostCondition, separateBravesOverLimit } from "./braveConditionGate"
+import { destroySpirit } from "./removal"
+import { fireTrigger } from "./triggers"
+import { fireFieldEventTriggers, resolveCollected } from "./fieldEventTriggers"
+import { collectOracle, oracleSelfDeployItems } from "./grandwalker/oracle"
+import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
+import { pickTargets } from "./pickTargets"
+
+function findFieldZone(state: GameState, pid: PlayerId, inst: CardInstance): CardInstance[] | null {
+    const f = state.players[pid].field
+    for (const zone of [f.spirits, f.ultimates, f.nexuses, f.grandwalkers]) {
+        if (zone.includes(inst)) return zone
+    }
+    return null
+}
+
+// §3 手順3 の残り（分離の選択待ちが立ったら、手順4〜6 を再開フレームへ積んで止める）
+function runSeparateAndFinish(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance): boolean {
+    refreshLevelAsOverrides(state)
+    separateBravesLostCondition(state)
+    if (!state.pendingChoice && !state.winner) separateBravesOverLimit(state)
+    if (state.winner) return false
+    if (state.pendingChoice) {
+        pushResumeFrames(state, [
+            { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "flipAfterSeparateInternal", flippedFrom } },
+        ])
+        return true
+    }
+    return finishFlipAfterSeparate(state, pid, inst, flippedFrom)
+}
+
+// §3 手順4〜6：ブレイヴ分離（残す／残さない・コア支払い）がすべて終わってから、最低Lv消滅・カウント・誘発を行う
+function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance): boolean {
+    if (state.winner) return false
+    refreshLevelAsOverrides(state)
+    // 分離のコア支払い等で既に場から消滅・離脱していたら、カウントは増えず転醒時も出ない（Q1315）
+    if (findFieldZone(state, pid, inst) === null) return false
+
+    const frontCard = getCard(flippedFrom.cardId)
+    const backCard = getCard(inst.cardId)
+    if (backCard.face !== "back") return false
+
+    // 4. 最低 Lv に足りなければ自分の効果で消滅。カウントは増えず、転醒時も出ない（Q1285・Q1315）
+    const kind = instKind(inst)
+    if (kind === "spirit" || kind === "ultimate") {
+        const minCores = Math.min(...instLevels(inst).map((lv) => lv.cores))
+        if (inst.cores < minCores) {
+            destroySpirit(state, pid, inst.instanceId, "deplete", {
+                sourcePid: pid,
+                sourceType: frontCard.type,
+            })
+            return false
+        }
+    }
+
+    // 5. countOnFlip のぶんカウントを増やす（効果ではないので効果無効で止まらない。Q1287）
+    // 6. 『転醒時��・（創界神ネクサス自身のデッキ3枚《神託》）・「転醒したとき」・「カウントが増えたとき」を同じ誘発の列に並べる（Q8266・Q8272・Q8279）
+    const items: CollectedTrigger[] = []
+    const addedCount = addCount(state, pid, backCard.countOnFlip, undefined, { collect: items, skipBurst: true })
+    fireTrigger(state, pid, inst, "onFlip", undefined, undefined, undefined, undefined, undefined, undefined, items)
+    if (backCard.type === "nexus" && backCard.nexusKind === "grandwalker") {
+        items.push(...collectOracle(state, oracleSelfDeployItems(state, pid, inst)))
+    }
+    fireFieldEventTriggers(
+        state,
+        pid,
+        "ownFlipped",
+        { pid, inst: flippedFrom },
+        instColors(flippedFrom),
+        inst.instanceId,
+        undefined,
+        { eventTargetIds: [inst.instanceId] },
+        undefined,
+        undefined,
+        undefined,
+        true,
+        items,
+    )
+    resolveCollected(state, items)
+
+    // カウントが増えたときのバースト宣言（効果の適用は場の効果をすべて解決した後の applyDeclaredBursts。Q8181）
+    if (addedCount > 0 && !state.winner) {
+        const check: EventBurstCheck = { pid, event: "ownCountIncreased", info: { countAfter: countOf(state, pid) } }
+        if (state.pendingChoice) {
+            pushResumeFrames(state, [eventBurstsFrame(state, [check])])
+        } else {
+            fireEventBursts(state, [check])
+        }
+    }
+
+    return true
+}
+
+// 場の転醒前カード inst を裏返す（docs/design/TENSEI.md §3 の2〜6。コア移動は呼び出し側）。
+// 消滅して裏返しが完結しなかったとき・裏返せないときは false を返す
+export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance): boolean {
+    if (state.winner) return false
+    const frontCard = getCard(inst.cardId)
+    if (frontCard.face !== "front") return false
+    const backCardId = frontCard.backFace
+    const backCard = getCard(backCardId)
+    if (backCard.face !== "back") {
+        throw new Error(`転醒先のカード ${backCardId} が裏面データ（face: "back"）ではない`)
+    }
+    const fromZone = findFieldZone(state, pid, inst)
+    if (fromZone === null) return false
+
+    // 2. 裏の番号に替え、種類が変われば置き場を移す。instanceId・疲労/回復はそのまま（Q1276）
+    // 「〜が転醒したとき」（ownFlipped）の絞り込みは裏返る前の面で見るため、切替前の写しを残す（Q8267・Q8417・Q8436）
+    const flippedFrom: CardInstance = { ...inst }
+    const f = state.players[pid].field
+    let toZone: CardInstance[]
+    if (backCard.type === "spirit") {
+        toZone = f.spirits
+    } else if (backCard.type === "ultimate") {
+        toZone = f.ultimates
+    } else if (backCard.type === "nexus") {
+        toZone = backCard.nexusKind === "grandwalker" ? f.grandwalkers : f.nexuses
+    } else if (backCard.type === "brave") {
+        // ブレイヴへ裏返る形は転醒編後半で実装する（黙って素通りさせない）
+        throw new Error(`転醒でブレイヴ（${backCardId}）に裏返る処理は未実装です`)
+    } else {
+        throw new Error(`転醒先のカード種別が不正です: ${backCardId} (${backCard.type})`)
+    }
+
+    inst.cardId = backCardId
+    if (fromZone !== toZone) {
+        const idx = fromZone.indexOf(inst)
+        if (idx !== -1) fromZone.splice(idx, 1)
+        toZone.push(inst)
+    }
+    log(state, `${state.players[pid].name}の${frontCard.name}が${backCard.name}に転醒した！`)
+
+    // アタック中・ブロック中にネクサスへ裏返ったら、バトルは続けたままバトル中のスピリットだけを外す
+    if (backCard.type === "nexus" && state.battle) {
+        const role = battleRoleOf(state, inst.instanceId)
+        if (role === "attacker" || role === "coAttacker") clearAttacker(state.battle, inst.instanceId)
+        else if (role === "blocker" || role === "coBlocker") clearBlockers(state.battle)
+    }
+
+    // 3〜6. 合体ブレイヴの再確認（選択待ちが出たら手順4〜6を再開フレームへ積む）→ 消滅判定 → カウント → 誘発
+    return runSeparateAndFinish(state, pid, inst, flippedFrom)
+}
+
+const flipAfterSeparateInternalHandler: ActionHandler<"flipAfterSeparateInternal"> = (ctx, action) => {
+    if (ctx.self === null) return
+    runSeparateAndFinish(ctx.state, ctx.owner, ctx.self, action.flippedFrom)
+}
+
+// 「自分の転醒前ネクサス/スピリット1つを裏返す」効果（SD55-X01・BS52-RV006）。
+// コアの移動は行わない（Q1283）。創界神ネクサスは通常ネクサス対象に含めない（Q30229）
+const flipHandler: ActionHandler<"flip"> = (ctx, action) => {
+    const { state, owner } = ctx
+    const player = state.players[owner]
+    const pool = action.targetType === "nexus" ? player.field.nexuses : player.field.spirits
+    const colors = action.color === undefined ? undefined : Array.isArray(action.color) ? action.color : [action.color]
+    const candidates = pool.filter((inst) => {
+        const card = getCard(inst.cardId)
+        if (card.face !== action.face) return false
+        if (colors !== undefined && !colors.some((c) => instColors(inst).includes(c))) return false
+        return true
+    })
+    if (candidates.length === 0) return
+
+    let chosenId: string | undefined
+    if (state.interactiveTargets) {
+        const picked = pickTargets(ctx, action, {
+            candidates: candidates.map((c) => c.instanceId),
+            count: 1,
+            upTo: false,
+            prompt: "裏返すカードを選んでください",
+            verb: "裏返す",
+        })
+        if (picked === null) return
+        chosenId = picked[0]
+    } else {
+        chosenId = candidates[0]?.instanceId
+    }
+    if (chosenId === undefined) return
+
+    const target = pool.find((c) => c.instanceId === chosenId)
+    if (!target) return
+    flipCard(state, owner, target)
+}
+
+export default {
+    flip: flipHandler,
+    flipAfterSeparateInternal: flipAfterSeparateInternalHandler,
+}

@@ -3,6 +3,7 @@ import { isWaiting } from "../../../shared/rules/waiting"
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { activeConstraints, boardResistanceAgainst, braveExtraMinCostFor, bravesOf, instEffectsSuppressed, isVanillaCard, matchesBraveCondition, battlers } from "../../../shared/rules"
+import { matchesNexusBraveCondition } from "../../../shared/rules/sagaBrave"
 import { braveCompositeOf, refreshLevelAsOverrides } from "./state/continuous"
 import { isHostBravesOverLimit } from "../../../shared/summon"
 import { detachBraveByOwnerChoice } from "./brave"
@@ -47,6 +48,25 @@ function separateOnce(state: GameState): void {
                 (brave) => isExistingCombineBanned(state, pid, host, brave) || !matchesWithout(state, pid, host, braves, brave, resisted),
             )
             for (const brave of lost) {
+                detachBraveByOwnerChoice(state, pid, host, brave)
+                if (state.pendingChoice) return
+            }
+        }
+        // 転醒で創界神ネクサスになったホスト：神話ブレイヴで合体条件を満たすものだけ残り、それ以外は分離（Q1291）
+        for (const host of player.field.grandwalkers) {
+            if ((host.braveRefs ?? []).length === 0 || isWaiting(host)) continue
+            const lost = bravesOf(player, host).filter(
+                (brave) => isExistingCombineBanned(state, pid, host, brave) || !matchesNexusBraveCondition(state, pid, host, brave.cardId, true),
+            )
+            for (const brave of lost) {
+                detachBraveByOwnerChoice(state, pid, host, brave)
+                if (state.pendingChoice) return
+            }
+        }
+        // 転醒で通常ネクサスになったホスト：合体できるブレイヴは無いのですべて分離（Q1291）
+        for (const host of player.field.nexuses) {
+            if ((host.braveRefs ?? []).length === 0 || isWaiting(host)) continue
+            for (const brave of bravesOf(player, host)) {
                 detachBraveByOwnerChoice(state, pid, host, brave)
                 if (state.pendingChoice) return
             }

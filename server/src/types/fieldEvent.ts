@@ -119,6 +119,8 @@ export const FIELD_EVENTS = [
     "opponentSpiritLeftField", // 相手のスピリット/アルティメットがフィールドを離れるとき（F3435-32・PB02-G08。原因を問わず、破壊・消滅してトラッシュに置かれるときと手札・手元・デッキに戻るとき。除外は含まない Q18280）。破壊・消滅・戻しの待機の列の中で集め、「フィールドに残る」効果と発揮順を競う（Q18281）。同時離脱はグループにつき1回。主体の種別は subjectFilter で絞る
     "anyChangeResolved", // お互いの【チェンジ】の効果発揮後（入れ替え・破棄・手元置きを含め finishMagicUse 完了時。FCB08-2・CB08-014）。「自分の」は subjectSide:"own"（CB06-XX01・Q23778）
     "ownTenshin", // 自分が【転神】を発揮し、成立したとき（WS-11・BS48-085 Lv2。grandwalker/tenshin.ts から発火。self には【転神】した創界神ネクサスが渡る）
+    "ownCountIncreased", // 自分のカウントが増えたとき（裏返したとき・カウントを+する効果のどちらでも。Q1338。eventInfo.countAfter で増えた後の数を運ぶ）
+    "ownFlipped", // 自分のスピリット/ネクサス等が転醒したとき（flipCard から発火。絞り込みは裏返る前の面で見る：Q8267・Q8417・Q8436）
 ] as const
 export type FieldEvent = (typeof FIELD_EVENTS)[number]
 

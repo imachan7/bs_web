@@ -13,6 +13,7 @@ const TRIGGERED: Record<string, { head?: RegExp; trig?: RegExp }> = {
     onSummon: { head: /召喚時/, trig: /召喚/ },
     onDeploy: { head: /配置時/, trig: /配置/ },
     onKourin: { head: /煌臨時|煌臨\/(?:アタック|破壊)時/ },
+    onFlip: { head: /転醒時|転醒\/(?:アタック|破壊|ブロック)時/ },
     onAttack: { head: /アタック時/, trig: /アタックした/ },
     onBlock: { head: /ブロック時/, trig: /ブロックした/ },
     onDestroy: { head: /破壊時/, trig: /破壊された/ },
@@ -73,6 +74,8 @@ const FIELD_EVENT: Record<string, RegExp> = {
     anySpiritReturnedToHand: /手札/,
     coresGainedFromVoid: /ボイド/,
     soulCorePlaced: /ソウルコア/,
+    ownCountIncreased: /カウント/,
+    ownFlipped: /転醒/,
 }
 
 const STEP_WORD: Record<string, string> = { start: "スタート", draw: "ドロー", refresh: "リフレッシュ", main: "メイン", attack: "アタック", end: "エンド", core: "コア" }
