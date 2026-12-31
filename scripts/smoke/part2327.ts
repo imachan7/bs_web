@@ -225,4 +225,24 @@ console.log("=== 6. 手札使用税（handCardTax）はトラッシュからの�
     assert(s.players.p1.deck[s.players.p1.deck.length - 1] === OMEGA, "6: デッキの下に戻った")
 }
 
+console.log("=== 7. 自分のトラッシュが一切の効果を受けない（BS51-XX01）間は、トラッシュから使えない ===")
+for (const immune of [false, true]) {
+    const s = game(`cb10-077-trash-immune-${immune}`)
+    s.turnPlayer = "p2"
+    s.priorityPlayer = "p2"
+    s.phase = "attack"
+    const atk = putSpirit(s, "p2", VANILLA, 1)
+    putSpirit(s, "p1", KIVA, 1)
+    s.players.p1.trashCards = [OMEGA]
+    if (immune) {
+        s.timedEffects.push({ content: [{ type: "playerRule", rule: { type: "trashCardsImmuneForPid", exceptOwnCardName: getCard("BS51-XX01").name } }], target: { kind: "player", pid: "p1" }, until: "game", ownerPid: "p1" })
+    }
+    assert(handleAction(s, "p2", { type: "attack", instanceId: atk.instanceId }) === null, "7: アタックが通る")
+    const uiShows = trashMagicOptions(s, "p1", 0).some((o) => o.usable)
+    const err = handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash", fromTrash: true })
+    assert((err === null) === !immune, `7: 耐性${immune ? "あり＝断る" : "なし＝使える"}（error=${err ?? ""}）`)
+    assert(uiShows === !immune, `7: 画面の表示も同じ（耐性${immune ? "あり" : "なし"}）`)
+    if (immune) assert(s.players.p1.trashCards.includes(OMEGA) && s.players.p1.reserve === 10, "7: カードもコアも動かない")
+}
+
 console.log("✅ part2327: 全テスト通過")
