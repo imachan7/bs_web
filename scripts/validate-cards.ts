@@ -290,9 +290,9 @@ function checkPlaceCoresAxes(
             return
         }
         const a = node as { type?: unknown; from?: unknown; to?: unknown; count?: unknown; target?: unknown; filter?: { kinds?: unknown }; orReserve?: unknown; orTrash?: unknown; kind?: unknown; flashActivate?: { turn?: unknown; cost?: unknown } }
-        // burst の flashActivate（G51-4）：kind:"burst" にだけ、turn:"opponent" と cost つきで書く
-        if (a.flashActivate !== undefined && (a.kind !== "burst" || a.flashActivate.turn !== "opponent" || a.flashActivate.cost === undefined)) {
-            add(c.cardId, `flashActivate は kind:"burst" に turn:"opponent" と cost つきで書く（G51-4）`)
+        // burst の flashActivate（G51-4・F5253-25）：kind:"burst" にだけ、turn:"own"|"opponent" と cost つきで書く
+        if (a.flashActivate !== undefined && (a.kind !== "burst" || (a.flashActivate.turn !== "opponent" && a.flashActivate.turn !== "own") || a.flashActivate.cost === undefined)) {
+            add(c.cardId, `flashActivate は kind:"burst" に turn:"own"|"opponent" と cost つきで書く（G51-4・F5253-25）`)
         }
         if (a.type === "placeCores") {
             // orTrash（G51-5）：orReserve と併用不可（型でも書けない）。from:"void"・to:"spirit"・数値 count の形だけ
@@ -2144,7 +2144,31 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     constraint["battle"] === undefined &&
                     constraint["by"] === undefined &&
                     constraint["leaveAtLeast"] === undefined
-                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape && !isCb12Shape) {
+                const isBs52Cp04Shape =
+                    constraint["armorChecked"] === true &&
+                    constraint["side"] === "both" &&
+                    constraint["exceptSoulCore"] === undefined &&
+                    filter === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["includeGrandwalkers"] === undefined &&
+                    constraint["exceptKeywordNameContains"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                const isBs52Rv003Shape =
+                    constraint["armorChecked"] === true &&
+                    constraint["side"] === "opponent" &&
+                    constraint["battle"] === "participants" &&
+                    filter !== undefined &&
+                    constraint["exceptSoulCore"] === undefined &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["includeGrandwalkers"] === undefined &&
+                    constraint["exceptKeywordNameContains"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape && !isCb12Shape && !isBs52Cp04Shape && !isBs52Rv003Shape) {
                     add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers）の軸の組み合わせが不正`)
                 }
             }

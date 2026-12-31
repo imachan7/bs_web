@@ -85,7 +85,7 @@ const nexusFilterFor = (from: Zone[], filter: ResolvedTargetFilter): ResolvedTar
 const spiritsIn = (player: GameState["players"][PlayerId], from: Zone[], filter?: ResolvedTargetFilter): CardInstance[] =>
     from.includes("field") ? battlers(player) : from.includes("spirit") ? fieldCandidates(player, filter) : []
 type Dest = "reserve" | "trash" | "void" | "life"
-type CountSpec = number | "all" | "toLowerLevel"
+type CountSpec = number | "all" | "toLowerLevel" | "toSelfCores"
 
 // 【強化】（紫）でリザーブに置くコアが+1個になる条件。行き先がリザーブ（既定）で、スピリットから
 // 取る数値 count のときだけ（ライフのコア・行き先リザーブ以外・downTo／「1個残して残りすべて」は除く：Q759・Q761）。
@@ -128,8 +128,8 @@ function resolvedCount(ctx: ActionCtx, action: RemoveCoresAction, targetPid?: Pl
     return base + removeCoresKyokaBonus(ctx.state, ctx.owner, action, ctx.srcType, targetPid, ctx.self, ctx.sourceCardId)
 }
 
-// 個体（スピリット／ネクサス）1体から取れる量。leaveAtLeast は個体上限、toLowerLevel は1つ下のLvのコア数まで
-function amountFor(inst: CardInstance, count: CountSpec, leaveAtLeast: number | undefined): number {
+// 個体（スピリット／ネクサス）1体から取れる量。leaveAtLeast は個体上限、toLowerLevel は1つ下のLvのコア数まで、toSelfCores はこのスピリットと同じ数まで（F5253-27・BS53-020・Q8324）
+function amountFor(inst: CardInstance, count: CountSpec, leaveAtLeast: number | undefined, self?: CardInstance | null): number {
     if (count === "all") return leaveAtLeast !== undefined ? Math.max(0, inst.cores - leaveAtLeast) : inst.cores
     if (count === "toLowerLevel") {
         const level = currentLevel(inst).level
@@ -137,6 +137,11 @@ function amountFor(inst: CardInstance, count: CountSpec, leaveAtLeast: number | 
         const lowerCores = coresForLevel(getCard(inst.cardId), level - 1)
         if (lowerCores === null || inst.cores <= lowerCores) return 0
         return inst.cores - lowerCores
+    }
+    if (count === "toSelfCores") {
+        if (!self) return 0
+        const raw = Math.max(0, inst.cores - self.cores)
+        return leaveAtLeast !== undefined ? Math.min(raw, Math.max(0, inst.cores - leaveAtLeast)) : raw
     }
     return leaveAtLeast !== undefined ? Math.min(count, Math.max(0, inst.cores - leaveAtLeast)) : count
 }
@@ -555,7 +560,7 @@ export function removeCoresAchievableCountForPay(
         if (!self) return 0
         const own = state.players[owner]
         if (!battlers(own).includes(self) && !own.field.nexuses.includes(self)) return 0
-        const amount = amountFor(self, countSpec, action.leaveAtLeast)
+        const amount = amountFor(self, countSpec, action.leaveAtLeast, self)
         return toVoidOrLife || (action.to === "trash" && soulCoreToTrashBlocked(state, owner)) ? Math.min(amount, normalCoresOn(own, self)) : amount
     }
 
@@ -634,7 +639,7 @@ const resolveSelfTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         log(state, `${sourceName}のコア除去：カウントが0のため発動しなかった。`)
         return
     }
-    const amount = amountFor(self, count, action.leaveAtLeast)
+    const amount = amountFor(self, count, action.leaveAtLeast, self)
     const min = action.count === "all" && action.minCount !== undefined ? action.minCount : 1
     if (amount < min) {
         log(state, `${sourceName}のコア除去：${getCard(self.cardId).name}のコアは取り除けなかった。`)
@@ -660,7 +665,7 @@ const resolveEventTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => 
     }
     const count = resolvedCount(ctx, action, found.pid)
     if (count === 0) return
-    const amount = amountFor(found.inst, count, action.leaveAtLeast)
+    const amount = amountFor(found.inst, count, action.leaveAtLeast, ctx.self)
     if (amount <= 0) return
     // BS47-033（F47-4）：「その効果を発揮したスピリットのコアすべて」はコア除去効果に当たるが
     // 対象は変更できず、召喚だけできる（Q7582 と同じ形）。召喚した個体は対象に入らない
@@ -773,18 +778,18 @@ const resolveAllTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     }
     // 1体も動かす前に全員ぶん聞き終える（中断後の再入で二重に取り除かないため）。coreFloorByPay の確認を先にする
     for (const { pid, inst } of settledList) {
-        const amount = amountFor(inst, count, action.leaveAtLeast)
+        const amount = amountFor(inst, count, action.leaveAtLeast, self)
         if (amount > 0 && floorPayFor(ctx, action, pid, inst, amount) === "asked") return
     }
     for (const { pid, inst } of settledList) {
-        const amount = amountFor(inst, count, action.leaveAtLeast)
+        const amount = amountFor(inst, count, action.leaveAtLeast, self)
         if (amount > 0 && floorPayFor(ctx, action, pid, inst, amount) !== true && vanishPayFor(ctx, action, pid, inst, amount) === "asked") return
     }
     for (const { pid, inst } of settledList) {
-        if (amountFor(inst, count, action.leaveAtLeast) > 0 && soulFor(ctx, action, pid, inst, to, amountFor(inst, count, action.leaveAtLeast)) === "asked") return
+        if (amountFor(inst, count, action.leaveAtLeast, self) > 0 && soulFor(ctx, action, pid, inst, to, amountFor(inst, count, action.leaveAtLeast, self)) === "asked") return
     }
     for (const { pid, inst } of settledList) {
-        const amount = amountFor(inst, count, action.leaveAtLeast)
+        const amount = amountFor(inst, count, action.leaveAtLeast, self)
         if (amount <= 0) continue
         const floorPay = floorPayFor(ctx, action, pid, inst, amount) === true
         const vanishPay = floorPay ? undefined : vanishPayFor(ctx, action, pid, inst, amount)
@@ -865,7 +870,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         let inst = inst0
         // 創界神ネクサスは通常のネクサス効果・耐性を通さず takeCoresFromGrandwalker に委譲する（BS45-X02）
         if (getCard(inst.cardId).nexusKind === "grandwalker") {
-            const amount = amountFor(inst, countFor, action.leaveAtLeast)
+            const amount = amountFor(inst, countFor, action.leaveAtLeast, self)
             if (amount <= 0) {
                 log(state, `${sourceName}のコア除去：${getCard(inst.cardId).name}のコアは取り除けなかった。`)
                 return false
@@ -893,7 +898,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 return false
             }
         }
-        const amount = amountFor(inst, countFor, action.leaveAtLeast)
+        const amount = amountFor(inst, countFor, action.leaveAtLeast, self)
         if (amount <= 0) {
             log(state, `${sourceName}のコア除去：${getCard(inst.cardId).name}のコアは取り除けなかった。`)
             return false

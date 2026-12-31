@@ -3,7 +3,7 @@ import type { Color, EffectCounter, FamilyFilter, Oracle, TargetFilter } from ".
 import type { CardPick } from "./cardPick"
 import type { Runtime } from "./effectAction"
 
-export interface GrandwalkerPick {
+export type GrandwalkerPick = {
     side: "own" | "opponent" | "any" // 必須
     color?: Color | Color[] // 「赤の」「赤/青の」。指定色のどれかを含めばよい
     onlyColor?: Color[] // 「赤1色の」「赤1色/緑1色の」。どれか1色だけのもの
@@ -16,12 +16,14 @@ export interface GrandwalkerPick {
     minCores?: number
     maxCores?: number // 「コアが4個以上置かれている」「コア3個以下の」
     level?: number
-    combinedWithSagaBrave?: true // 神話ブレイヴ（braveKind:"saga"）と合体している創界神ネクサスだけ（SD48-X01。Q29236）
     self?: true // 発生源のこの創界神ネクサス自身のみ（「このネクサスのコアを〜」「このネクサスにコアを置く」。BS47-X08・BS47-XX02）。発生源が合体中のブレイヴなら合体先を指す（BS52-CP07）
     excludeSelf?: true // 発生源のこの創界神ネクサス自身は除く（「自分の他の創界神ネクサスに置く」。BSC32-011）。合体中のブレイヴ発生源では合体先を除く
     eventTarget?: true // fieldEvent の対象になった創界神ネクサス（bindEventTargets が instanceIn へ結ぶ。未結合のまま読まれたら不一致）
     instanceIn?: Runtime<string[]> // 内部専用（bindEventTargets が eventTarget から結ぶ）
-}
+} & (
+    | { combinedWithSagaBrave?: true; uncombined?: never } // 神話ブレイヴ（braveKind:"saga"）と合体している創界神ネクサスだけ（SD48-X01。Q29236）
+    | { uncombined: true; combinedWithSagaBrave?: never } // ブレイヴと合体していない創界神ネクサスだけ（F5253-18・BS52-CP05）
+)
 
 export type GrandwalkerCoreFrom = "void" | "ownTrash" | "ownLife" | "self"
 export type GrandwalkerCoreTo = "void" | "ownTrash" | "ownerReserve" | "self" | "ownSpirit" | "lastSummonedBurstSelf" // lastSummonedBurstSelf＝同じ効果で召喚した発動中バーストのカード自身（C-16。召喚しなかったら置かない）

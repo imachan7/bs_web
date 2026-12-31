@@ -674,6 +674,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerTenshinBlockedFor`（fn）：期間つき（BS50-094-2 の playerRule "grandwalkerTenshinCantActivateForPid"）：pid の創界神ネクサスすべてが【転神】を…
 - `grandwalkerCoreRoom`（fn）：この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）
 - `grandwalkerCoreGainAllowance`（fn）：globalConstraint "grandwalkerCoreGainCap"（F5054-22・SD54-015-1）：
+- `grandwalkerVoidCoreGainBlocked`（fn）：F5253-26（BS53-012・Q8311・Q29697）：actorPid が効果でボイドからこの創界神ネクサスにコアを増やせない状態か。
 - `grandwalkerCoreCapacity`（fn）：この創界神ネクサスに今置けるコア数（カードの coreLimit と grandwalkerCoreGainCap の小さい方）
 - `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
 - `reserveTakeableForGrandwalkerPay`（fn）：takeGrandwalkerCores の alsoFromReserve:true で、リザーブから to へ動かせるコア数（G50-31・BS50-10thX03-4）。
@@ -4350,6 +4351,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/voidCoreReplace.ts
 
 - `hasVoidCoreFromLife`（fn）：場に有効な voidCoreFromLife があるか（お互い両方に効く）
+- `hasOracleVoidCoreFromLife`（fn）：F5253-19（BS52-RV002）：指定系統を持たない創界神ネクサスへの《神託》コアをライフからに置き換える有効な効果があるか
+- `takeReplacedOracleCores`（fn）：F5253-19（BS52-RV002）：《神託》の置換で持ち主のライフから通常コアだけを取り除く（Q19542：創界神ネクサスに[ソウルコア]は置けない）
 - `availableReplacedLifeCores`（fn）：置換後に効果の持ち主（actorPid）のライフから取り出せる個数（0〜want）。
 - `takeReplacedVoidCores`（fn）：ライフから取れる分だけ取り除く。勝敗確定と ownLifeLost 発火は、コアを置き終えた後に呼び出し側が finishReplacedLifeLoss で行う。
 - `finishReplacedLifeLoss`（fn）：コアを置き終えた後の事後処理：ライフ0の勝敗確定と、バースト抑止つき ownLifeLost の発火

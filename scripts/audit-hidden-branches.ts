@@ -66,6 +66,8 @@ const KNOWN_BRANCHES: Record<string, string> = {
     "PX15-02|summon|ソウルコア|PX15-02-e2": SOUL_REASON,
     "BS52-004|summon|ソウルコア|BS52-004-e1b": SOUL_REASON,
     "BS52-004|summon|ソウルコア|BS52-004-e1c": SOUL_REASON,
+    "BS52-RV002|summon|ソウルコア|BS52-RV002-e1": SOUL_REASON,
+    "BS52-RV002|summon|ソウルコア|BS52-RV002-e2": SOUL_REASON,
 }
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）。盤面の脇役

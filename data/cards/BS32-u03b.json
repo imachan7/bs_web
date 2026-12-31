@@ -79,7 +79,8 @@
           1,
           2
         ],
-        "phase": "main"
+        "phase": "main",
+        "burstRestriction": "cantActivate"
       }
     ]
   }

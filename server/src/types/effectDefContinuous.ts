@@ -121,6 +121,17 @@ export type EffectDefContinuous =
           kind: "voidCoreFromLife"
           levels: number[] | null
           phase?: Phase
+          burstRestriction: "cantActivate"
+          oracleExcludeFamily?: never
+      }
+    | {
+          id: string
+          // F5253-19（BS52-RV002）：お互い、ボイドからコアを増やすか、指定系統を持たない創界神ネクサスに《神託》でコアを置くとき、ボイドではなく効果の持ち主のライフから置く。バーストは発動できるが効果を発揮できない（Q8248〜Q8250・Q28732・Q28733）
+          kind: "voidCoreFromLife"
+          levels: number[] | null
+          phase?: Phase
+          burstRestriction: "cantResolveEffect"
+          oracleExcludeFamily: string
       }
     | {
           id: string

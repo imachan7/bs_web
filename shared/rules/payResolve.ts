@@ -122,7 +122,7 @@ import {
 } from "./targetCandidates"
 import { battlerFilterForCores, cardNameIs, fieldCandidates, isChangeEntry, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { grantedTargetKinds } from "./targetKindsGrant"
-import { canPayGrandwalkerSkill, heavyExhaustableGrandwalkers, grandwalkerCoreCapacity, grandwalkerPaySourcesAvailable, grandwalkerTakeableCores, matchingGrandwalkers } from "./grandwalker"
+import { canPayGrandwalkerSkill, heavyExhaustableGrandwalkers, grandwalkerCoreCapacity, grandwalkerPaySourcesAvailable, grandwalkerTakeableCores, grandwalkerVoidCoreGainBlocked, matchingGrandwalkers } from "./grandwalker"
 import { isImajinBrave } from "./imajin"
 import { isWaiting } from "./waiting"
 
@@ -666,6 +666,9 @@ function coreGainAllowedShared(
                 const c = effect.constraint
                 if (c.type !== "noVoidCoreGainByEffect") return false
                 if (c.side === "opponent" && srcPid === a.pid) return false
+                if (c.to !== undefined) {
+                    return (a.to === "reserve" && c.to.includes("reserve")) || ((a.to === "spirit" || a.to === "field") && c.to.includes("spirit"))
+                }
                 const except = c.exceptSourceColors
                 if (except !== undefined && colors?.some((col) => except.includes(col))) return false
                 return true
@@ -784,7 +787,7 @@ export function removeCoresKyokaBonusShared(
     return kyokaBonus(board, owner, "coreRemove", srcType)
 }
 
-function amountForShared(inst: CardInstance, count: number | "all" | "toLowerLevel", leaveAtLeast: number | undefined): number {
+function amountForShared(inst: CardInstance, count: number | "all" | "toLowerLevel" | "toSelfCores", leaveAtLeast: number | undefined, self?: CardInstance | null): number {
     if (count === "all") return leaveAtLeast !== undefined ? Math.max(0, inst.cores - leaveAtLeast) : inst.cores
     if (count === "toLowerLevel") {
         const level = currentLevel(inst).level
@@ -792,6 +795,11 @@ function amountForShared(inst: CardInstance, count: number | "all" | "toLowerLev
         const lower = card(inst.cardId).levels.find((l) => l.level === level - 1)?.cores ?? null
         if (lower === null || inst.cores <= lower) return 0
         return inst.cores - lower
+    }
+    if (count === "toSelfCores") {
+        if (!self) return 0
+        const raw = Math.max(0, inst.cores - self.cores)
+        return leaveAtLeast !== undefined ? Math.min(raw, Math.max(0, inst.cores - leaveAtLeast)) : raw
     }
     return leaveAtLeast !== undefined ? Math.min(count, Math.max(0, inst.cores - leaveAtLeast)) : count
 }
@@ -812,7 +820,7 @@ export function removeCoresAchievableCountForPayShared(
     ctx?: PayJudgeContext,
 ): number {
     const opp = opponentOf(owner)
-    const countSpec: number | "all" | "toLowerLevel" =
+    const countSpec: number | "all" | "toLowerLevel" | "toSelfCores" =
         action.count === "any"
             ? "all"
             : typeof action.count === "number" && action.countCounter !== undefined
@@ -838,7 +846,7 @@ export function removeCoresAchievableCountForPayShared(
         if (!self) return 0
         const own = board.players[owner]
         if (![...battlers(own), ...own.field.nexuses].some((s) => s.instanceId === self.instanceId)) return 0
-        const amount = amountForShared(self, countSpec, action.leaveAtLeast)
+        const amount = amountForShared(self, countSpec, action.leaveAtLeast, self)
         return toVoidOrLife || (action.to === "trash" && soulCoreToTrashBlocked(board, owner)) ? Math.min(amount, normalCoresOn(own, self)) : amount
     }
     const from = action.from
@@ -967,7 +975,7 @@ export function canPayResolveShared(
             const selfOk = action.orSelf === true && self !== null && !coreIntakeRefused(self)
             const matches = grandwalkerCorePlacementBlocked(board)
                 ? []
-                : matchingGrandwalkers(board, owner, action.pick, self).filter((m) => grandwalkerCoreCapacity(board, m.pid, m.inst) > 0)
+                : matchingGrandwalkers(board, owner, action.pick, self).filter((m) => grandwalkerCoreCapacity(board, m.pid, m.inst) > 0 && !(action.from === "void" && grandwalkerVoidCoreGainBlocked(board, m.pid, m.inst, owner)))
             if (matches.length === 0 && !selfOk) return false
             if (action.from === "void") {
                 if (action.upTo === true || action.count === "all" || selfOk) return true
