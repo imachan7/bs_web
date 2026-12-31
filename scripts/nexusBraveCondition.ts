@@ -7,7 +7,9 @@ export function nexusBraveConditionOf(text: string): Record<string, unknown> {
     const pick: Record<string, unknown> = { side: "own" }
     for (const part of text.split("＆")) {
         const color = part.match(/^(赤|紫|緑|白|黄|青)(1色)?$/)
+        const minColors = part.match(/^(\d+)色$/)
         if (color) Object.assign(pick, color[2] ? { onlyColor: [COLOR_OF[color[1]!]] } : { color: COLOR_OF[color[1]!] })
+        else if (minColors) pick.minColors = Number(minColors[1])
         else if (part.startsWith("「")) pick.nameIncludes = part.slice(1, -1)
         else if (part.startsWith("カード名に")) {
             const included = part.match(/^カード名に「(.+)」を含む(創界神ネクサス)?$/)
