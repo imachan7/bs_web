@@ -724,6 +724,8 @@ export function isOnlyColor(colors: Color[], allowed: Color | Color[]): boolean 
 // import の循環は増えない（#937 論点1）
 export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board, pid?: PlayerId): boolean {
     if (pick.cardType !== undefined && !([] as string[]).concat(pick.cardType).includes(c.type)) return false
+    if (pick.nexusKind !== undefined && (c.type !== "nexus" || c.nexusKind !== pick.nexusKind)) return false
+    if (pick.anyOf !== undefined && !pick.anyOf.some((sub) => cardMatchesSummonPick(c, sub, board, pid))) return false
     if (pick.family !== undefined || pick.familyAll !== undefined || pick.familyExclude !== undefined) {
         const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : (c.family ?? [])
         if (pick.family !== undefined && !([] as string[]).concat(pick.family).some((f) => fams.includes(f))) return false
