@@ -17,6 +17,7 @@ export interface LifeLostInfo {
     lifeReduced: number
     lifeLossCause: LifeLossCause
     lifeLossByNoOwnBurst?: true
+    burstEffectDeniedFor?: PlayerId | "both"
     soulCoreToReserve?: true
 }
 
@@ -25,6 +26,7 @@ export function fireOpponentLifeLost(state: GameState, loserPid: PlayerId, info:
     fireFieldEventTriggers(state, opponentOf(loserPid), "opponentLifeLost", undefined, undefined, undefined, undefined, {
         lifeReduced: info.lifeReduced,
         lifeLossCause: info.lifeLossCause,
+        ...(info.burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor: info.burstEffectDeniedFor } : {}),
     })
 }
 
@@ -42,6 +44,7 @@ export function fireLifeLostTriggers(
             lifeReduced: info.lifeReduced,
             lifeLossCause: info.lifeLossCause,
             ...(info.lifeLossByNoOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}),
+            ...(info.burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor: info.burstEffectDeniedFor } : {}),
             ...(info.soulCoreToReserve === true ? { soulCoreToReserve: true } : {}),
         })
     if (order === "opponentFirst") {

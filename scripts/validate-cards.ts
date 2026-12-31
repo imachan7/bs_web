@@ -2144,7 +2144,31 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     constraint["battle"] === undefined &&
                     constraint["by"] === undefined &&
                     constraint["leaveAtLeast"] === undefined
-                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape && !isCb12Shape) {
+                const isBs52Cp04Shape =
+                    constraint["armorChecked"] === true &&
+                    constraint["side"] === "both" &&
+                    constraint["exceptSoulCore"] === undefined &&
+                    filter === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["includeGrandwalkers"] === undefined &&
+                    constraint["exceptKeywordNameContains"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                const isBs52Rv003Shape =
+                    constraint["armorChecked"] === true &&
+                    constraint["side"] === "opponent" &&
+                    constraint["battle"] === "participants" &&
+                    filter !== undefined &&
+                    constraint["exceptSoulCore"] === undefined &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["includeGrandwalkers"] === undefined &&
+                    constraint["exceptKeywordNameContains"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape && !isCb12Shape && !isBs52Cp04Shape && !isBs52Rv003Shape) {
                     add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers）の軸の組み合わせが不正`)
                 }
             }

@@ -386,6 +386,7 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
     if (pick.maxCores !== undefined && inst.cores > pick.maxCores) return false
     if (pick.level !== undefined && currentLevel(inst).level !== pick.level) return false
     if (pick.combinedWithSagaBrave === true && !bravesOf(board.players[gwPid], inst).some((b) => isSagaBrave(b.cardId))) return false
+    if (pick.uncombined === true && bravesOf(board.players[gwPid], inst).length > 0) return false
     return true
 }
 
