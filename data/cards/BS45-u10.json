@@ -287,7 +287,7 @@
           },
           "from": "void",
           "count": 2,
-          "share": "one"
+          "share": "spread"
         }
       },
       {

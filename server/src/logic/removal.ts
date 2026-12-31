@@ -108,6 +108,7 @@ import {
     timedRecordsFor,
     cardHasFamily,
 } from "../../../shared/rules"
+import { grantedZoneNames } from "../../../shared/rules/cardPick"
 import { randomId } from "../../../shared/randomId"
 
 export type { KeywordInfo }
@@ -222,7 +223,13 @@ function isOwnEffectsSuppressedByRemoval(
     const effectSourceType = context?.sourceType ?? cur?.type
     const effectSourceFamilies = context?.sourceFamilies ?? cur?.families
     const effectSourceCardId = context?.sourceCardId ?? cur?.cardId
-    const matchesInstance = (sourcePid: PlayerId, cand: CardInstance, kinds: ("spirit" | "ultimate" | "grandwalker")[], family: FamilyFilter | undefined): boolean => {
+    const matchesInstance = (
+        sourcePid: PlayerId,
+        cand: CardInstance,
+        kinds: ("spirit" | "ultimate" | "grandwalker")[],
+        family: FamilyFilter | undefined,
+        nameContains: string | string[] | undefined,
+    ): boolean => {
         const c = getCard(cand.cardId)
         const kind = c.type === "nexus" && c.nexusKind === "grandwalker" ? "grandwalker" : c.type
         if (kind !== "spirit" && kind !== "ultimate" && kind !== "grandwalker") return false
@@ -230,6 +237,10 @@ function isOwnEffectsSuppressedByRemoval(
         if (family !== undefined) {
             const wanted = Array.isArray(family) ? family : [family]
             if (!wanted.some((f) => spiritHasFamily(state, sourcePid, cand, f))) return false
+        }
+        if (nameContains !== undefined) {
+            const wanted = Array.isArray(nameContains) ? nameContains : [nameContains]
+            if (!wanted.some((n) => cardNameContains(cand, n))) return false
         }
         return true
     }
@@ -251,18 +262,18 @@ function isOwnEffectsSuppressedByRemoval(
         }
         const srcInst = destroyerInstId !== undefined ? findInstanceAnywhere(state, destroyerInstId) : null
         if (srcInst) {
-            if (matchesInstance(sourcePid, srcInst, src.kinds, src.family)) return true
+            if (matchesInstance(sourcePid, srcInst, src.kinds, src.family, src.nameContains)) return true
             // 合体中のブレイヴが発生源のときは合体先ホスト（スピリット/アルティメット/創界神ネクサス）として判定する
             if (srcInst.braveCombined === true) {
                 return allBraveHosts(state.players[sourcePid])
                     .filter((h) => (h.braveRefs ?? []).some((r) => r.instanceId === srcInst.instanceId))
-                    .some((h) => matchesInstance(sourcePid, h, src.kinds, src.family))
+                    .some((h) => matchesInstance(sourcePid, h, src.kinds, src.family, src.nameContains))
             }
             return false
         }
         if (isBattleDestroy || destroyerInstId === undefined) return false
-        // 手札の【アクセル】（asSpiritEffect:true を含む）やバースト効果はフィールドのスピリット/創界神ネクサスではないため除外（Q7441・Q20670）
-        if (effectSourceType === "magic" || cur?.burst === true || cur?.usedVia === "accel") return false
+        // 手札の【アクセル】（asSpiritEffect:true を含む）・【チェンジ】やバースト効果はフィールドのスピリット/創界神ネクサスではないため除外（Q7441・Q18273・Q20670）
+        if (effectSourceType === "magic" || cur?.burst === true || cur?.usedVia === "accel" || cur?.usedVia === "change") return false
         const fallbackKind = effectSourceType === "nexus" && effectSourceCardId !== undefined && getCard(effectSourceCardId).nexusKind === "grandwalker" ? "grandwalker" : effectSourceType
         if (fallbackKind !== "spirit" && fallbackKind !== "ultimate" && fallbackKind !== "grandwalker") return false
         if (!src.kinds.includes(fallbackKind)) return false
@@ -273,6 +284,13 @@ function isOwnEffectsSuppressedByRemoval(
             } else if (effectSourceCardId === undefined || !wanted.some((f) => cardHasFamily(state, sourcePid, getCard(effectSourceCardId), f))) {
                 return false
             }
+        }
+        if (src.nameContains !== undefined) {
+            if (effectSourceCardId === undefined) return false
+            const wanted = Array.isArray(src.nameContains) ? src.nameContains : [src.nameContains]
+            const srcCard = getCard(effectSourceCardId)
+            const granted = grantedZoneNames(state, sourcePid, effectSourceCardId)
+            if (!wanted.some((n) => srcCard.name.includes(n) || granted.some((g) => g.includes(n)))) return false
         }
         return true
     })
