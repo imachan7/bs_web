@@ -70,6 +70,12 @@ def effect_text(cell_html):
     kourin = {"": "煌臨", "Shin": "神煌臨", "Dan": "檀黎斗神煌臨", "Cho": "超煌臨"}
     s = re.sub(r'<span class="Ability (Shin|Dan|Cho|)Kourin">(.*?)<span class="Timing">(.*?)</span>(?:\s|&nbsp;)*</span>',
                lambda m: f"\x02《{kourin[m.group(1)]}：{text(m.group(2))}》\x03{text(m.group(3))}", s, flags=re.S)
+    # 《転醒》《零転醒》《六天転醒》も名前は画像（転醒編）。注釈の括弧は次の行
+    rebirth = {"": "転醒", "Zero": "零転醒", "Roku": "六天転醒"}
+    s = re.sub(r'<span class="Ability (Zero|Roku|)Rebirth">(.*?)</span>',
+               lambda m: f"\x02《{rebirth[m.group(1)]}：" + re.sub(r"\s*(\(転醒は同時に使えない\))\s*$", r"》\n\1\n", text(m.group(2))), s, flags=re.S)
+    # 創界石ネクサスの《解封》も名前は画像。《神託》と同じく〔条件〕は同じ行に続ける
+    s = re.sub(r'<span class="Ability Release">(.*?)</span>', lambda m: "\n《解封》" + text(m.group(1)) + "\n", s, flags=re.S)
     s = re.sub(r'<span class="Ability Uhand">(?:\s|&nbsp;)*(\S+?)\s*<span class="Level">(.*?)</span>(?:\s|&nbsp;)*</span>',
                lambda m: f"\n【Uハンド：{text(m.group(1))}】{text(m.group(2))}\n", s, flags=re.S)
     s = re.sub(r'<span class="Level">(.*?)</span>', lambda m: f"\n{text(m.group(1))}\x01", s, flags=re.S)
