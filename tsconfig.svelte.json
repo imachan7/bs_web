@@ -1,0 +1,7 @@
+{
+  // svelte-check 用。テスト（scripts）を読まない（.ts は typecheck:ts が全部見る）。
+  // tsconfig.json のままだと、画面の部品24個のためにテスト2000本以上を読み込み、メモリを2GB以上使う（2027-01-01）。
+  // include の並びは tsconfig.json と同じにする：画面だけに絞ると、型を読む順番が変わって、無いはずの型エラーが大量に出る
+  "extends": "./tsconfig.json",
+  "include": ["shared/**/*.ts", "server/**/*.ts", "public/src/**/*.ts", "public/src/**/*.svelte"]
+}
