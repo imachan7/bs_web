@@ -7,11 +7,10 @@
 // 進行中のゲームの状態を、渡された盤面で上書きする。対戦画面は既存のものをそのまま使えるよう、
 // 状態の形だけを差し替えて通常の配信（broadcastState）に載せる。
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
-import { currentLevel } from "../../../shared/rules/level"
 import { CARD_DB, createInstance, getCard } from "./GameState"
 import { refreshLevelAsOverrides } from "./EffectModules"
 import { attachBrave } from "./brave"
-import { recordTimed } from "./state/continuous"
+import { lendSpiritCard } from "./actions/gainPlacedSpiritEffects"
 import { clearDeckFaceUp } from "./zones/deckFaceUp"
 import type { CardData, CardInstance, GameState, Phase, PlayerId } from "../type"
 
@@ -228,30 +227,10 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         p.turnVirtualInstances = []
         p.gameVirtualInstances = []
         delete p.tempHandKeywordGrants
-        if (spec.field?.spirits) {
-            spec.field.spirits.forEach((s, i) => {
-                const host = p.field.spirits[i]
-                if (!host || !s.lentSpiritCards?.length) return
-                const hostLevel = currentLevel(host).level
-                for (const cardId of s.lentSpiritCards) {
-                    const c = getCard(cardId)
-                    const v = createInstance(cardId, state.turn, 0)
-                    v.lentSpiritHostId = host.instanceId
-                    v.lentHostLevel = hostLevel
-                    p.turnVirtualInstances.push(v)
-                    if (c.symbol.length > 0) {
-                        recordTimed(state, {
-                            ownerPid: pid,
-                            target: { kind: "instance", instanceId: host.instanceId },
-                            until: "turn",
-                            sourceCardId: host.cardId,
-                            sourceInstanceId: v.instanceId,
-                            content: c.symbol.map((color) => ({ type: "symbolAdd" as const, color })),
-                        })
-                    }
-                }
-            })
-        }
+        ;(spec.field?.spirits ?? []).forEach((s, i) => {
+            const host = p.field.spirits[i]!
+            for (const cardId of s.lentSpiritCards ?? []) lendSpiritCard(state, pid, host, cardId, host.cardId)
+        })
     }
     refreshLevelAsOverrides(state)
     state.log.push("【デバッグ】盤面を差し替えました。")

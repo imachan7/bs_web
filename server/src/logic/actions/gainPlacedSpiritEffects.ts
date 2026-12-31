@@ -1,6 +1,6 @@
 // フィールドに置かれた自分のスピリットカードのシンボルと効果すべてを、このターンの間得る（SJ19-02 カオティック・キマイラガン。Q18795〜Q18811）
 import { currentLevel, effectActiveAtLevel } from "../../../../shared/rules/level"
-import type { CardData } from "../../type"
+import type { CardData, CardInstance, GameState, PlayerId } from "../../type"
 import { createInstance, getCard, log, suspend } from "../GameState"
 import { recordTimed, refreshLevelAsOverrides } from "../state/continuous"
 import type { ActionHandler, ActionRegistry } from "./types"
@@ -27,6 +27,24 @@ function inactiveLevelNotes(card: CardData, hostLevel: number): { note: string; 
         note: `${lvLabel} ✕`,
         effectNote: `${lvLabel}の効果は、今のLv${hostLevel}では働きません`,
     }
+}
+
+// スピリットカード1枚のシンボルと効果すべてを、このターンの間 host に得させる（画面点検の盤面 debugBoard も同じものを使う）
+export function lendSpiritCard(state: GameState, owner: PlayerId, host: CardInstance, cardId: string, sourceCardId: string): void {
+    const v = createInstance(cardId, state.turn, 0)
+    v.lentSpiritHostId = host.instanceId
+    v.lentHostLevel = currentLevel(host).level
+    state.players[owner].turnVirtualInstances.push(v)
+    const symbols = getCard(cardId).symbol
+    if (symbols.length === 0) return
+    recordTimed(state, {
+        ownerPid: owner,
+        target: { kind: "instance", instanceId: host.instanceId },
+        until: "turn",
+        sourceCardId,
+        sourceInstanceId: v.instanceId,
+        content: symbols.map((color) => ({ type: "symbolAdd" as const, color })),
+    })
 }
 
 const gainPlacedSpiritEffectsHandler: ActionHandler<"gainPlacedSpiritEffects"> = (ctx, action) => {
@@ -80,22 +98,8 @@ const gainPlacedSpiritEffectsHandler: ActionHandler<"gainPlacedSpiritEffects"> =
     for (const idx of picked) {
         const cardId = placed[idx]
         if (cardId === undefined) continue
-        const c = getCard(cardId)
-        names.push(c.name)
-        const v = createInstance(cardId, state.turn, 0)
-        v.lentSpiritHostId = self.instanceId
-        v.lentHostLevel = hostLevel
-        player.turnVirtualInstances.push(v)
-        if (c.symbol.length > 0) {
-            recordTimed(state, {
-                ownerPid: owner,
-                target: { kind: "instance", instanceId: self.instanceId },
-                until: "turn",
-                sourceCardId: ctx.sourceCardId ?? self.cardId,
-                sourceInstanceId: v.instanceId,
-                content: c.symbol.map((color) => ({ type: "symbolAdd" as const, color })),
-            })
-        }
+        names.push(getCard(cardId).name)
+        lendSpiritCard(state, owner, self, cardId, ctx.sourceCardId ?? self.cardId)
     }
     if (names.length === 0) return
     log(state, `${player.name}の${getCard(self.cardId).name}は、このターンの間、${names.join("・")}のシンボルと効果すべてを得た。`)
