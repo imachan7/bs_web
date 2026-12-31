@@ -644,6 +644,19 @@ function onMilledByMatches(
     }
 }
 
+// 破棄されたマジックをコストを支払わずに発揮する（then:"castThisMagicFree"）。
+// 「使用」ではなく効果だけが発揮されるので、resolveMagic を通さず効果本体だけを解決する
+// （コスト・無効化・使用時誘発を挟まない）。発揮後はトラッシュに残る
+export function applyMilledMagicFreeCast(state: GameState, info: NonNullable<PendingChoice["milledMagicFreeCast"]>): void {
+    const player = state.players[info.pid]
+    const idx = player.trashCards.lastIndexOf(info.cardId)
+    if (idx === -1) return
+    if (takeFromTrash(state, info.pid, idx, { effectOf: info.pid, sourceCardId: info.cardId, ...(info.beforeTrash ? { beforeTrash: true as const } : {}) }) === null) return
+    log(state, `${player.name}の${getCard(info.cardId).name}は、デッキから破棄されたためコストを支払わずに発揮された。`)
+    player.trashCards.push(info.cardId)
+    resolveMagicEffects(state, info.pid, info.cardId, "flash", undefined)
+}
+
 // 破棄されたカードのうち kind:"onMilledFromDeck" を持つものを解決する。
 // 発火したカードは**トラッシュから取り除いてから**処理する（マジックは即時発揮、ネクサスは無償配置）
 export function resolveMilledFromDeck(
@@ -661,9 +674,13 @@ export function resolveMilledFromDeck(
         (cause?.sourceInstanceId !== undefined ? findInstanceAnywhere(state, cause.sourceInstanceId)?.cardId : undefined) ??
         (state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.cardId : undefined)
     for (const cardId of milled) {
-        if (trashCardEffectsDisabled(state, cardId, pid)) continue
+        const trashOff = trashCardEffectsDisabled(state, cardId, pid)
         for (const effect of getCard(cardId).effects) {
             if (effect.kind !== "onMilledFromDeck") continue
+            // トラッシュに置かれる前に発揮するもの（beforeTrash）は、トラッシュの効果を使えない間も
+            // 自身の召喚・発揮までできる（Q6491・Q25546）。「破棄されたとき」型は止まる（Q12320）
+            const beforeTrash = "beforeTrash" in effect && effect.beforeTrash === true ? (true as const) : undefined
+            if (trashOff && beforeTrash === undefined) continue
             if ("interceptBeforeTrash" in effect && effect.interceptBeforeTrash) continue
             if (effect.by === "source") continue
             if (!onMilledByMatches(effect, byOpponent, onlyAlsoByUTrigger, cause)) continue
@@ -728,7 +745,7 @@ export function resolveMilledFromDeck(
             // 確認（非対話は自動召喚）に回す。他の2つ（無条件）とは違いここではまだ取り除かない
             if (effect.then === "summonThisSpiritFree") {
                 noteCoverage(effect, "onMilledFromDeck")
-                spiritMillFreeSummonOrConfirm(state, pid, idx)
+                spiritMillFreeSummonOrConfirm(state, pid, idx, beforeTrash)
                 break
             }
             // 器BS16：destroyMillSource / voidOpponentLife はどちらも**カード自身は破棄されたまま
@@ -767,21 +784,36 @@ export function resolveMilledFromDeck(
                 break
             }
             if (effect.then === "deployThisNexusFree" && placeDenial(cardId, false) !== null) break
-            if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: cardId }) === null) break
+            // 「発揮できる」（optional）のマジックは、対話では確認を出す。断ればトラッシュに残る
+            if (effect.then === "castThisMagicFree" && effect.optional === true && state.interactiveTargets) {
+                noteCoverage(effect, "onMilledFromDeck")
+                suspend(state, {
+                    pid,
+                    kind: "option",
+                    prompt: `${getCard(cardId).name}：コストを支払わずにフラッシュ効果を発揮しますか？`,
+                    candidates: [],
+                    options: ["発揮する"],
+                    optional: true,
+                    confirm: true,
+                    milledMagicFreeCast: { pid, cardId, ...(beforeTrash ? { beforeTrash: true as const } : {}) },
+                    action: { type: "noop" },
+                    selfInstanceId: null,
+                    sourceCardId: cardId,
+                })
+                break
+            }
+            if (effect.then === "castThisMagicFree") {
+                noteCoverage(effect, "onMilledFromDeck")
+                applyMilledMagicFreeCast(state, { pid, cardId, ...(beforeTrash ? { beforeTrash: true as const } : {}) })
+                break
+            }
+            if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: cardId, ...(beforeTrash ? { beforeTrash: true as const } : {}) }) === null) break
             noteCoverage(effect, "onMilledFromDeck")
             const name = getCard(cardId).name
-            if (effect.then === "deployThisNexusFree") {
-                const inst = createInstance(cardId, state.turn, 0)
-                placeNexusOnField(player, inst)
-                log(state, `${player.name}の${name}は、デッキから破棄されたためコストを支払わずに配置された。`)
-                fireNexusDeployed(state, pid, inst, [])
-            } else {
-                log(state, `${player.name}の${name}は、デッキから破棄されたためコストを支払わずに発揮された。`)
-                // 破棄されたマジックは「使用」ではなく効果だけが発揮される。トラッシュへは既に入れてあるので、
-                // resolveMagic を通さず効果本体だけを解決する（コスト・無効化・使用時誘発を挟まない）
-                player.trashCards.push(cardId)
-                resolveMagicEffects(state, pid, cardId, "flash", undefined)
-            }
+            const inst = createInstance(cardId, state.turn, 0)
+            placeNexusOnField(player, inst)
+            log(state, `${player.name}の${name}は、デッキから破棄されたためコストを支払わずに配置された。`)
+            fireNexusDeployed(state, pid, inst, [])
             break
         }
     }

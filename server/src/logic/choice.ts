@@ -46,6 +46,7 @@ import { resolveReviveCoreDistribute } from "./reviveCoreDistribute"
 import { applyFushiSummon } from "./revive"
 import { applyReviveCostPick } from "./reviveConfirm"
 import { applySpiritMillFreeSummon, declineSpiritMillFreeSummon } from "./millFreeSummon"
+import { applyMilledMagicFreeCast } from "./zones/mill"
 import { applyNexusReviveConfirm } from "./nexusRevive"
 import {
     summonFreeFromTrashIndex,
@@ -1084,6 +1085,22 @@ function resolveChoiceInner(
             applySpiritMillFreeSummon(state, info)
         } else {
             declineSpiritMillFreeSummon(state, info)
+        }
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // BS41-092：デッキ破棄で破棄されたこのマジックを、コストを支払わず発揮するかの確認。action は解決しない
+    if (pending.milledMagicFreeCast) {
+        if (option !== undefined && !(pending.options ?? []).includes(option)) {
+            return "選択できない候補です"
+        }
+        const info = pending.milledMagicFreeCast
+        state.pendingChoice = null
+        if (option !== undefined) {
+            applyMilledMagicFreeCast(state, info)
+        } else {
+            log(state, `${getCard(info.cardId).name}：発揮しなかった。`)
         }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

@@ -77,6 +77,7 @@ export interface SummonAttempt {
     mayCombine?: true // 合体先をまだ決めていない段階（候補判定・バーストの自動合体）。ブレイヴは合体先があれば体数が増えずに出られる
     currentCost?: number // 召喚時に選んで下げたコスト（BS33-019 の破棄で-1等）。cantSummonByCostForPid はこの値で比べる（Q5501）
     summonedBy?: string // 【進化】/【超進化】/【ジョグレス進化】等のキーワード識別子（場の suppressOpponentSpiritsDuringSummon が宣言時から効くかを判定する）
+    beforeTrash?: true // デッキ破棄でトラッシュに置くかわりに召喚する（beforeTrash。Q6491）。from:"trash" でもトラッシュ凍結では止めない
 }
 
 // このターンに召喚したカードの記録のうち、条件に合うものの数（#1812）。
@@ -407,7 +408,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         }
     }
 
-    if (a.cause === "effect" && a.from === "trash" && trashFrozen(board, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
+    if (a.cause === "effect" && a.from === "trash" && a.beforeTrash !== true && trashFrozen(board, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
 
     if (a.cause === "effect" && !a.paid && (card.type === "brave" || card.type === "spirit")) {
         const isBurst = a.viaBurstAction === true || effectSource?.burst === true

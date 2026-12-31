@@ -102,7 +102,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
 }
 
 const trashSummonPaidInternalHandler: ActionHandler<"trashSummonPaidInternal"> = (ctx, action) => {
-    const info = { pid: ctx.owner, cardId: action.cardId, trashIndex: action.trashIndex }
+    const info = { pid: ctx.owner, cardId: action.cardId, trashIndex: action.trashIndex, ...(action.beforeTrash ? { beforeTrash: true as const } : {}) }
     if (action.via === "mill") {
         const braveChoice =
             action.braveChoice === "asked"

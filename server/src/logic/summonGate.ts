@@ -40,6 +40,7 @@ export interface SummonAttempt {
     currentCost?: number // 召喚時に選んで下げたコスト（BS33-019 の破棄で-1等）。cantSummonByCostForPid はこの値で比べる（Q5501）
     summonedBy?: string // 召喚を行うキーワード（【進化】・【超進化】・【ジョグレス進化】・【オンステージ】等）
     effectSource?: EffectSourceContext // 起動判定時など currentEffectSource 未設定時に渡す発生源
+    beforeTrash?: true // デッキ破棄でトラッシュに置くかわりに召喚する（beforeTrash。Q6491）。from:"trash" でもトラッシュ凍結では止めない
 }
 
 // ネクサスを場へ出す入口の禁止の問い合わせ（コストを支払わずに配置する効果が、配置の前に呼ぶ）。
@@ -393,7 +394,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         }
     }
 
-    if (a.cause === "effect" && a.from === "trash" && trashFrozen(state, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
+    if (a.cause === "effect" && a.from === "trash" && a.beforeTrash !== true && trashFrozen(state, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
 
     if (a.cause === "effect" && !a.paid && (card.type === "brave" || card.type === "spirit")) {
         const isBurst = a.viaBurstAction === true || effSrc?.burst === true
