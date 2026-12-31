@@ -100,6 +100,7 @@ export type EffectDefRevive =
               } // FC2-5b（CB02-X06-2）・BS46-056・G47-5（BS47-032-2）・F47-7（BS47-038）・FCB07-16（CB07-CP02）・F0911-22（CB09-075）：ライフ・リザーブ・発生源の通常ネクサス自身または創界神ネクサスから今回フィールドを離れる対象群へコアを配分し、コアを置いたうち stayKinds に合う個体だけを revived 状態で残す
               actionStaysIf?: IfCond // action を解決し終えた後に見て、成り立たなければ「残る」を断ったのと同じく元の行き先へ動かす（コストは払ったまま。BS50-060-2）
               noOwnBurst?: true // F29：ライフを減らすコストによる減少で、自分のバーストを発動できない
+              denyBurstEffect?: true // F5253-31（BS53-046 Q8379）：ライフを減らすコストによる減少で、バーストは発動できるがバースト効果を発揮できない（noOwnBurst とは併用不可）
               revealHandCard?: CardPick // 手札の条件に合うカード1枚を相手に見せる（Q5553：見せ続けず手札のまま）
               summonBraveFromHand?: { family: FamilyFilter } // 自分の手札にある指定系統のブレイヴカード1枚をコストを支払わずに召喚することがコスト（破壊待機中の対象への直接合体も可。対象が消滅するコア移動は不可。F6・BS39-RV002・Q6316・Q6317）
               summonSpiritFromHand?: { family: FamilyFilter; cost?: number; pay: EffectPay } // F45-17（BS45-X04）・G45-8（BS45-035）：自分の手札にある指定系統（・指定コスト）のスピリットカード1枚を pay（1〜2コスト等）支払って召喚することがコスト
@@ -198,6 +199,7 @@ export const REVIVE_ON_DESTROY_COST_MODIFIERS: Readonly<Record<string, string>> 
     handDiscardCardType: "handDiscardOne",
     handDiscardColor: "handDiscardOne",
     noOwnBurst: "ownLifeOneToSelf",
+    denyBurstEffect: "ownLifeOneToSelf",
     actionStaysIf: "action",
 }
 

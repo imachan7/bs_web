@@ -25,7 +25,7 @@ import { resolveMoveCardsDownToOrLess } from "./moveCardsDownTo"
 import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { placeDenial, summonDenial } from "../summonGate"
-import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
+import { notifyHandDiscardedByEffect, notifyHandGained, notifyHandPlacedToTegamotoOrTrash, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
@@ -1641,8 +1641,18 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             return
         }
         // F8①（BS29-062-1）：dest:"tegamoto"＝手元に置く（handGainDenial 判定より前に分岐。Q22579）
-        if (action.dest === "tegamoto") { player.tegamoto.push(...movedIds); log(state, `${player.name}は${names}を手元に置いた。`); return }
-        if (action.dest === "tegamotoFaceDown") { player.tegamotoFaceDown.push(...movedIds); log(state, `${player.name}は${action.from === "revealed" ? "" : "手札"}${movedIds.length}枚を裏向きで手元に置いた。`); return }
+        if (action.dest === "tegamoto") {
+            player.tegamoto.push(...movedIds)
+            log(state, `${player.name}は${names}を手元に置いた。`)
+            if (effectiveFrom(action) === "hand") notifyHandPlacedToTegamotoOrTrash(state, zonePid, movedIds)
+            return
+        }
+        if (action.dest === "tegamotoFaceDown") {
+            player.tegamotoFaceDown.push(...movedIds)
+            log(state, `${player.name}は${action.from === "revealed" ? "" : "手札"}${movedIds.length}枚を裏向きで手元に置いた。`)
+            if (effectiveFrom(action) === "hand") notifyHandPlacedToTegamotoOrTrash(state, zonePid, movedIds)
+            return
+        }
         if (action.dest === "kimeraCards") { player.kimeraCards.push(...movedIds); log(state, `${player.name}は${names}をオープンしてフィールドに置いた。`); return }
         // F40（BSC23-018-2・BSC23-022-2）：dest:"fieldMagic"＝オープンしてフィールドに置く（Q11811・Q11815）
         if (action.dest === "fieldMagic") {

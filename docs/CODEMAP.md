@@ -2758,6 +2758,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `notifyHandGained`（fn）：フィールドイベント誘発「持ち主から見て相手の手札にカードが加えられたとき」：
 - `notifyHandOrTegamotoLostByOpponentEffect`（fn）：相手の効果で自分の手札/手元（裏向きを含む）のカードが破棄または除外されたとき（G50-11・BS50-044）。
 - `notifyHandDiscardedByEffect`（fn）：お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
+- `notifyHandPlacedToTegamotoOrTrash`（fn）：F5253-32（BS53-056 Q8397/Q8398/Q8400）：自分のカードが手札から破棄されたか手元/トラッシュに置かれたときの共通通知入口
 - `queueHandReduced`（fn）：手札からカードが離れた出来事（BS39-X06 Lv3）を列へ積む。
 - `fireQueuedHandReduced`（fn）：積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
 - `queueHandGained`（fn）：破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
@@ -4741,6 +4742,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectDefSelfSummon.ts
 
+- `HandDiscardByAtom`（型）
 - `EffectDefSelfSummon`（型）
 
 ## server/src/types/effectDefSoulCoreRewrite.ts

@@ -735,6 +735,7 @@ export function fireFieldEventTriggers(
             if (effect.millSourceOnAttackOnly && eventInfo?.byOnAttackEffect !== true) continue
             if (effect.milledPick !== undefined && !(eventInfo?.milledCardIds ?? []).some((id) => matchesPick(id, effect.milledPick!, undefined, inst.cardId, state, pid))) continue
             if (effect.discardedPick !== undefined && !(eventInfo?.discardedCardIds ?? []).some((id) => matchesPick(id, effect.discardedPick!, undefined, inst.cardId, state, pid))) continue
+            if (effect.event === "ownHandDiscardedOrPlacedToTegamotoOrTrash" && !(eventInfo?.discardedCardIds ?? []).some((id) => matchesPick(id, effect.handPlacedPick, undefined, inst.cardId, state, pid))) continue
             const lostMatchedCount =
                 effect.lostPick !== undefined
                     ? (eventInfo?.lostCardIds ?? []).filter((id) => matchesPick(id, effect.lostPick!, undefined, inst.cardId, state, pid)).length
@@ -1648,6 +1649,12 @@ export function notifyHandDiscardedByEffect(
     if (effectOwnerPid !== null && effectOwnerPid !== pid) {
         notifyHandOrTegamotoLostByOpponentEffect(state, pid, discardedCardIds)
     }
+}
+
+// F5253-32（BS53-056 Q8397/Q8398/Q8400）：自分のカードが手札から破棄されたか手元/トラッシュに置かれたときの共通通知入口
+export function notifyHandPlacedToTegamotoOrTrash(state: GameState, pid: PlayerId, cardIds: string[]): void {
+    if (cardIds.length < 1 || state.winner) return
+    fireFieldEventTriggers(state, pid, "ownHandDiscardedOrPlacedToTegamotoOrTrash", undefined, undefined, undefined, cardIds.length, { discardedCardIds: cardIds })
 }
 
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。

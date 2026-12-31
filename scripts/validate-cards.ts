@@ -1895,6 +1895,9 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                         add(c.cardId, `${where} の cost.${axis} は cost.${needs} と併用しないと読まれない（死に軸）`)
                     }
                 }
+                if ("noOwnBurst" in cost && "denyBurstEffect" in cost) {
+                    add(c.cardId, `${where} は cost.noOwnBurst と cost.denyBurstEffect を併用できない`)
+                }
                 if ("pickMany" in obj && "alsoFromTegamoto" in cost) {
                     add(c.cardId, `${where} は pickMany と cost.alsoFromTegamoto を併用できない`)
                 }

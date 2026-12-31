@@ -12,7 +12,7 @@ import { unknownCondition } from "../../../../shared/unknownCondition"
 import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import { emitEvent, requestCardChoice, requestChoice, resolveAction } from "../EffectModules"
-import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, notifyHandPlacedToTegamotoOrTrash, queueHandReduced } from "../fieldEventTriggers"
 import { currentLevel, findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
 import { keywordActivatedHandItems } from "../handFreeSummon"
 import { MAGIC_REPEAT_OPTIONS } from "../magic/resolve"
@@ -170,6 +170,7 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
             log(state, `${sourceName}：手元に置かなかった。`)
             return
         }
+        notifyHandPlacedToTegamotoOrTrash(state, owner, ids)
         const drawCount = ids.length * (action.drawPerPlaced ?? 0)
         const accels = ids.filter((id) => findUsableAccelEntry(state, owner, id) !== undefined && accelNeedsCostDenial(getCard(id), 0) === null)
         const after: EffectAction[] = []

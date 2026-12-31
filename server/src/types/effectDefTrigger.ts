@@ -512,12 +512,21 @@ export type EffectDefTrigger =
                 source: { kind: "self" } | { kind: "ownSpirit" } | { kind: "any" } // 発生源（必須）。any＝不問（F49-18・Q7813）
                 to?: "hand" // hand＝手札戻し限定（F49-18）
                 whileBlocking?: true // ブロック中限定（F49-18）
+                handPlacedPick?: never
             }
           | {
-                event: Exclude<FieldEvent, "opponentSpiritReturned">
+                event: "ownHandDiscardedOrPlacedToTegamotoOrTrash"
+                handPlacedPick: CardPick // 手札から破棄されたか手元/トラッシュに置かれたカードの絞り込み（必須。F5253-32・BS53-056）
                 source?: never
                 to?: never
                 whileBlocking?: never
+            }
+          | {
+                event: Exclude<FieldEvent, "opponentSpiritReturned" | "ownHandDiscardedOrPlacedToTegamotoOrTrash">
+                source?: never
+                to?: never
+                whileBlocking?: never
+                handPlacedPick?: never
             }
       ))
     | {
