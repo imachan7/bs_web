@@ -183,7 +183,7 @@ export const PAYABLE_TYPES = [
     "placeCores", "summon",
     "moveCards", "destroyBlockerAfterBattle",
     "lifeCrush", "protectLifeByCostThisTurn",
-    "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn",
+    "negateLifeDamageFromTarget", "toTegamoto", "lendSelfThisTurn", "gainPlacedSpiritEffects",
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
@@ -248,6 +248,12 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // 【マイユニット】：発生源がフィールドにいて、並べられる自分のスピリットが count 体いること
     lineUp: (state, owner, self, action) => action.type === "lineUp" && canLineUp(state, owner, self, action),
     lendSelfThisTurn: () => true,
+    // gainPlacedSpiritEffects（SJ19-02）：置いたカードが count 枚以上ないと完全に解決できないため、1枚以下では2枚の支払いを聞かない
+    gainPlacedSpiritEffects: (state, owner, self, action) =>
+        action.type === "gainPlacedSpiritEffects" &&
+        self !== null &&
+        state.players[owner].field.spirits.some((s) => s.instanceId === self.instanceId) &&
+        state.players[owner].kimeraCards.length >= action.count,
     // 『破壊時』の中で破壊を取り消して残る（BS25-009）：発生源自身が破壊待機中のときだけ払える
     remainOnFieldSelf: (_state, _owner, self) => self !== null && (self.waiting?.kind === "destroy" || self.waiting?.kind === "vanish"),
     // skipHostUTrigger（BS29-055-3・059-3）：合体中のブレイヴのホストの Uトリガーが待機していること。

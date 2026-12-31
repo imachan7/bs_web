@@ -1373,7 +1373,8 @@ export function findInstanceAnywhere(
             f.ultimates.find((x) => x.instanceId === instanceId) ??
             nexusInstances(state.players[pid]).find((x) => x.instanceId === instanceId) ??
             f.combinedBraves.find((x) => x.instanceId === instanceId) ??
-            f.magics.find((x) => x.instanceId === instanceId)
+            f.magics.find((x) => x.instanceId === instanceId) ??
+            state.players[pid].turnVirtualInstances.find((x) => x.lentSpiritHostId !== undefined && x.instanceId === instanceId)
         if (hit) return hit
     }
     if (DEBUG_CHECKS) noteLostLookup(state, instanceId)

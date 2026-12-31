@@ -45,6 +45,7 @@ const ALLOW: Record<string, string> = {
     // 場に出ない・デバッグ・コア概念なし
     "server/src/logic/actions/drawDiscard.ts:discardBurstOf": "仮個体。場に出ない",
     "server/src/logic/actions/gainTegamotoImajinSide.ts:gainTegamotoImajinSideHandler": "手元に置く個体。場に出ない",
+    "server/src/logic/actions/gainPlacedSpiritEffects.ts:gainPlacedSpiritEffectsHandler": "仮想発生源。場に出ない",
     "server/src/logic/actions/grant.ts:pushVirtualSource": "仮想発生源。場に出ない",
     "server/src/logic/actions/moveCards.ts:finish": "場に残るマジック。コア概念なし",
     "server/src/logic/zones/fieldMagic.ts:placeMagicCardOnField": "場に残るマジック。コア概念なし",

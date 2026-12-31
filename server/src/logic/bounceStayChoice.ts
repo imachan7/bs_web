@@ -2,7 +2,7 @@
 // flushBounces で新しく待機に入った個体（fresh）を集めた直後、行き先選択・順番選択より前に1体ずつ持ち主へ確認する。
 // 選択待ちと再開は bounceRedirectChoice.ts と同じく bounceRedirectFlush フレームを使う
 import { restedByKind } from "../../../shared/rules/braveKind"
-import { canDiscardHand, cardHasColor, cardIsType, effectSources, hostsOf, instColors, matchesTarget, selfHostsOf } from "../../../shared/rules"
+import { canDiscardHand, cardHasColor, cardIsType, effectSources, hostsOf, instColors, lentSpiritsOf, matchesTarget, selfHostsOf } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame } from "../type"
@@ -205,6 +205,22 @@ function findBounceStayOffer(
                     if (declined.includes(key)) continue
                     if (!canPayBounceStayCost(state, ownerPid, inst, brave, effect)) continue
                     return { ownerPid, inst, source: brave, effect, key }
+                }
+            }
+            // 置かれたスピリットカードから得た scope:"self"（SJ19-02）
+            for (const lent of lentSpiritsOf(state.players[ownerPid], inst)) {
+                const lentLevel = currentLevel(lent).level
+                for (const effect of getCard(lent.cardId).effects) {
+                    if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.optional !== true) continue
+                    if (!alsoOnReturnCovers(effect, w.to)) continue
+                    if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
+                    if (!entryActive(state, ownerPid, lent, effect, lentLevel, inst)) continue
+                    if (reviveLimitBlocked(state, ownerPid, effect, lent)) continue
+                    if (!matchesTarget(state, ownerPid, inst, effect.filter, lent.instanceId)) continue
+                    const key = offerKey(inst.instanceId, lent.instanceId, effect.id)
+                    if (declined.includes(key)) continue
+                    if (!canPayBounceStayCost(state, ownerPid, inst, lent, effect)) continue
+                    return { ownerPid, inst, source: lent, effect, key }
                 }
             }
         }

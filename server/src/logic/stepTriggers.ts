@@ -9,7 +9,7 @@ import { markPays, unpayablePayReason } from "./actions/pay"
 import type { CardData, CardInstance, EffectAction, EffectDef, EffectPay, GameState, KourinMode, Phase, PlayerId, ResumeFrame } from "../type"
 import { currentLevel, getCard, log, opponentOf, resolveInOrder, withWaitingEvent } from "./GameState"
 import { isWaiting, waitingEventFor } from "../../../shared/rules/waiting"
-import { instKind, effectiveBp, effectSources, fieldCandidates, handCardBanned, hostsForWhileCombined, hostsOf, instColors, matchesTarget, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, cardNameContains, cardNameIs, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, checkAuraCondition, isTrashReturnAtStep, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
+import { instKind, effectiveBp, effectSources, fieldCandidates, handCardBanned, hostsForWhileCombined, instColors, matchesTarget, nexusEffectsStopped, instHasColor, instIsVanilla, isVirtualSource, selfHostOf, selfHostsOf, cardNameContains, cardNameIs, matchesFamilyFilter, spiritHasKeyword, instIsCombined, ownFieldOnlyColor, checkAuraCondition, isTrashReturnAtStep, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, battlers, battlePartnerMatchesKinds, braveHostKindMatches } from "../../../shared/rules"
 import { summonDenial } from "./summonGate"
 import { isEffectPayPaid } from "../../../shared/rules/effectPay"
 import { unknownCondition } from "../../../shared/unknownCondition"
@@ -105,7 +105,7 @@ export function fireBattleWonTriggers(
             // 『このスピリットのバトル時』：発生源自身が勝利したときだけ発火する（BS01要塞龍ギガLv2）。
             // 同名の別個体が場にいても、勝っていない側では発火させない
             // 合体中のブレイヴの『このスピリットの合体アタック時』の「このスピリット」は合体先（ホスト）。ホストが勝ったときを自身の勝利とする（#757・#762・#763）
-            if (effect.selfOnly && inst.instanceId !== winnerInst.instanceId && !hostsOf(state.players[winnerPid], inst).some((h) => h.instanceId === winnerInst.instanceId)) continue
+            if (effect.selfOnly && !selfHostsOf(state.players[winnerPid], inst).some((h) => h.instanceId === winnerInst.instanceId)) continue
             // lentOnly：仮想発生源からのみ有効（実在カードが同じエントリを持っても恒久化させない）
             if (effect.lentOnly && !isVirtualSource(inst)) continue
             if (!entryActive(state, winnerPid, inst, effect, level)) continue
@@ -239,8 +239,8 @@ export function fireStepTriggers(
     for (const pid of order) {
         const player = state.players[pid]
         const instances = [...battlers(player), ...nexusInstances(player)]
-        // フィールドに置いたマジック（CB07-057「『自分のエンドステップ』に〜このカードを破棄する」）も発生源
-        const lentSources = effectSources(state, pid).filter((inst) => isVirtualSource(inst) || player.field.magics.includes(inst))
+        // フィールドに置いたマジック（CB07-057）・置かれたスピリットから得た仮想発生源（SJ19-02）も発生源
+        const lentSources = effectSources(state, pid).filter((inst) => isVirtualSource(inst) || inst.lentSpiritHostId !== undefined || player.field.magics.includes(inst))
         // 合体中のブレイヴの【合体時】ステップ効果・マジックの貸し出しステップ効果（BS44-092 等）も発火させる
         for (const inst of [...instances, ...player.field.combinedBraves, ...lentSources]) {
             const card = getCard(inst.cardId)
@@ -269,7 +269,7 @@ export function fireStepTriggers(
                     if (noStackSeen.has(key)) continue
                     noStackSeen.add(key)
                 }
-                firing.push({ kind: "field", pid, inst, self: player.field.combinedBraves.includes(inst) ? (hostsForWhileCombined(player, inst, effect.whileCombined)[0] ?? inst) : inst, effect })
+                firing.push({ kind: "field", pid, inst, self: player.field.combinedBraves.includes(inst) ? (hostsForWhileCombined(player, inst, effect.whileCombined)[0] ?? inst) : selfHostOf(player, inst), effect })
             }
         }
     }

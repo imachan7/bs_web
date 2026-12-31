@@ -159,13 +159,24 @@ export function entryActive(
 ): boolean {
     if (Boolean(effect.whileInTegamoto) !== (source.inTegamoto === true)) return false
     if (Boolean(effect.whileInTrash) !== (source.inTrash === true)) return false
+    const lentHost = source.lentSpiritHostId !== undefined
+        ? board.players[pid].field.spirits.find((s) => s.instanceId === source.lentSpiritHostId)
+        : undefined
+    if (source.lentSpiritHostId !== undefined && lentHost === undefined) return false
+    const selfInst = lentHost ?? source
     if (!effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(source, effect)) return false
-    if (!combinedGateOk(board, pid, source, effect, host)) return false
-    if (effect.whileKourin === true && !instIsKourin(source)) return false
+    if (!combinedGateOk(board, pid, source, effect, host ?? lentHost)) return false
+    if (effect.whileKourin === true && !instIsKourin(selfInst)) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (effect.immuneToOpponentEffect !== true) {
         if (instEffectsSuppressed(source)) return false
+        if (lentHost !== undefined) {
+            if (instEffectsSuppressed(lentHost)) return false
+            if (effectStoppedFor(board, pid, card(lentHost.cardId), lentHost)) return false
+            if (lentHost.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
+            if (lentHost.timedEffectsDisabledExceptContinuous && isNonContinuousEntry(effect)) return false
+        }
         const resolvedHost = host ?? (source.braveCombined === true ? hostsOf(board.players[pid], source)[0] : undefined)
         if (resolvedHost !== undefined && resolvedHost.instanceId !== source.instanceId && board.players[pid].field.grandwalkers.some((g) => g.instanceId === resolvedHost.instanceId) && instEffectsSuppressed(resolvedHost)) return false
         if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
@@ -176,9 +187,9 @@ export function entryActive(
     }
     // globalConstraint の condition はここ1か所で見る（読み側ごとに見ていたため、見ない型では条件が素通りしていた。2026-11-18）。
     // ほかの kind の condition は型が別（誘発の条件など）なので見ない
-    if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, source)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
-    if (effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, source)) return false
-    if (!entryConditionMet(board, pid, source, effect.condition)) return false
+    if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, selfInst)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst)) return false
+    if (effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst)) return false
+    if (!entryConditionMet(board, pid, selfInst, effect.condition)) return false
     if (!board.players[pid].field.nexuses.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
 }
@@ -237,6 +248,15 @@ export function combinedGateOk(
         if (!lentSideMatches(wc, inst.lentImajinSide)) return false
         return host === undefined || host.instanceId === inst.lentImajinHostId
     }
+    if (inst.lentSpiritHostId !== undefined) {
+        if (wc === undefined) return true
+        const lentHost = host ?? board.players[pid].field.spirits.find((s) => s.instanceId === inst.lentSpiritHostId)
+        if (lentHost === undefined) return false
+        if (wc === "left" || wc === "right") {
+            return (lentHost.braveRefs ?? []).some((r) => r.slot === wc)
+        }
+        return instIsCombined(lentHost) || hasCombinedEffectsUsable(board, pid, lentHost)
+    }
     if (wc === undefined) return true
     if (effect.hostKinds !== undefined && card(inst.cardId).type === "brave") {
         const p = board.players[pid]
@@ -274,7 +294,12 @@ export function effectActiveOnBoard(
     level: number,
     host?: CardInstance,
 ): boolean {
-    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host) && (effect.whileKourin !== true || instIsKourin(inst)) && entryConditionMet(board, pid, inst, effect.condition) && !(effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, inst))
+    const lentHost = inst.lentSpiritHostId !== undefined
+        ? board.players[pid].field.spirits.find((s) => s.instanceId === inst.lentSpiritHostId)
+        : undefined
+    if (inst.lentSpiritHostId !== undefined && lentHost === undefined) return false
+    const selfInst = lentHost ?? inst
+    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host ?? lentHost) && (effect.whileKourin !== true || instIsKourin(selfInst)) && entryConditionMet(board, pid, selfInst, effect.condition) && !(effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst))
 }
 
 const combinedUsableInFlight = new Set<string>()

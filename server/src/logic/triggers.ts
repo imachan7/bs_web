@@ -94,6 +94,7 @@ import {
     isOnFieldAnyZone,
     instIsCombined,
     bravesOf,
+    lentSpiritsOf,
     braveHostKindMatches,
     combinedBraveColorsOk,
 } from "../../../shared/rules"
@@ -509,6 +510,7 @@ export function fireTrigger(
         ...(asCard !== undefined ? [] : [
             ...bravesOf(state.players[owner], selfInstance),
             ...state.players[owner].battleVirtualInstances.filter((b) => b.lentImajinHostId === selfInstance.instanceId),
+            ...lentSpiritsOf(state.players[owner], selfInstance),
         ]).flatMap((b) =>
             getCard(b.cardId).effects.map((e) => ({ effect: bindEntry(wrapWithRepeat(state, owner, selfInstance, b, e), b), src: b })),
         ),
@@ -1017,7 +1019,9 @@ export function confirmPromptIfOptional(
 export function isStillOnField(state: GameState, pid: PlayerId, instanceId: string): boolean {
     // 合体中のブレイヴも「場にいる」（効果の発生源になる。BRAVE.md §2.3）。
     // ここを spirits/nexuses だけにすると、【合体時】の fieldEvent が丸ごと飛ばされる
-    return isOnFieldAnyZone(state.players[pid], instanceId)
+    if (isOnFieldAnyZone(state.players[pid], instanceId)) return true
+    const lent = state.players[pid].turnVirtualInstances.find((v) => v.lentSpiritHostId !== undefined && v.instanceId === instanceId)
+    return lent !== undefined && state.players[pid].field.spirits.some((s) => s.instanceId === lent.lentSpiritHostId)
 }
 
 // フィールドイベント誘発「自分のスピリット上のコアが相手の効果でリザーブ/トラッシュへ置かれたとき」

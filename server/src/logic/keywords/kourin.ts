@@ -38,7 +38,7 @@ import { opponentBattlerSummonedOrKourinedHandExtraItems } from "../summonOnOppo
 import { ownKourinStackedHandStackItems } from "./kourinHandStack"
 import { kourinOriginPositioned, type KourinOriginCandidate } from "../../../../shared/rules/kourinOrigin"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
-import { battlers, bravesOf, currentLevel, instBaseCost, instColors, instTeams } from "../../../../shared/rules/level"
+import { battlers, bravesOf, lentSpiritsOf, currentLevel, instBaseCost, instColors, instTeams } from "../../../../shared/rules/level"
 import { finishSummonEffect } from "./burst"
 import { opponentOf } from "../../../../shared/rules/targetCandidates"
 import type { CardType, MoveKourinOriginFromOriginAction } from "../../type"
@@ -162,7 +162,7 @@ function fireKourinLifeLost(state: GameState, pid: PlayerId, noOwnBurst?: true):
 // 重ねたスピリット（合体ブレイヴ含む）が『煌臨時』を持つか。「したとき」と同じ列に
 // 空の項目を並べないための確認（選んでも何も起きない候補を出さない。#1914）
 function hasOnKourinTrigger(state: GameState, pid: PlayerId, target: CardInstance): boolean {
-    const units = [target, ...bravesOf(state.players[pid], target)]
+    const units = [target, ...bravesOf(state.players[pid], target), ...lentSpiritsOf(state.players[pid], target)]
     return (
         units.some((u) => getCard(u.cardId).effects.some((e) => e.kind === "triggered" && e.trigger === "onKourin")) ||
         hasGrantedTrigger(state, pid, target, "onKourin")

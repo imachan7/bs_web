@@ -48,7 +48,7 @@ import { kourinOriginFlashMagicCandidates } from "./kourinOriginMagic"
 import { costPayPlan, normalCoresOn } from "./coreGate"
 import { effectCostDiscountNexusShared, judgePayShared, moveCardCandidatesShared, type PayJudgeContext } from "./payResolve"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summonGate"
-import { bravesOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instColors, instEffectsSuppressed, instHasColor, isTrashCardProtected, keywordMatches, matchesBraveCondition } from "./level"
+import { bravesOf, lentSpiritsOf, cardHasColor, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, hasKeyword, instColors, instEffectsSuppressed, instHasColor, isTrashCardProtected, keywordMatches, matchesBraveCondition } from "./level"
 
 // ---- 覚醒・起動能力・指定アタック（UIハイライトとサーバー検証で共有する判定） ----
 
@@ -385,10 +385,10 @@ export function canAwaken(board: Board, ownerPid: PlayerId, inst: CardInstance):
         (e) => e.kind === "keyword" && keywordMatches(e.keyword, "awaken") && effectActiveOnBoard(board, ownerPid, inst, e, level),
     )
     if (staticAwaken) return true
-    // 合体しているブレイヴの【合体時】【覚醒】はホストが持つ（spiritHasKeyword と同じ合流。BS11-049）
-    const braveAwaken = bravesOf(board.players[ownerPid], inst).some((b) =>
+    // 合体しているブレイヴの【合体時】【覚醒】・置かれたスピリットから得た【覚醒】はホストが持つ（BS11-049・SJ19-02）
+    const braveAwaken = [...bravesOf(board.players[ownerPid], inst), ...lentSpiritsOf(board.players[ownerPid], inst)].some((b) =>
         card(b.cardId).effects.some(
-            (e) => e.kind === "keyword" && keywordMatches(e.keyword, "awaken") && effectActiveOnBoard(board, ownerPid, inst, e, level),
+            (e) => e.kind === "keyword" && keywordMatches(e.keyword, "awaken") && effectActiveOnBoard(board, ownerPid, b, e, currentLevel(b).level, inst),
         ),
     )
     if (braveAwaken) return true
@@ -441,14 +441,19 @@ export function activatableAbilities(
     for (const brave of bravesOf(board.players[pid], inst)) {
         for (const found of activatableAbilitiesOf(board, pid, brave, inst, true)) out.push({ ...found, instanceId: brave.instanceId })
     }
+    for (const lent of lentSpiritsOf(board.players[pid], inst)) {
+        for (const found of activatableAbilitiesOf(board, pid, lent, inst, false)) out.push({ ...found, instanceId: lent.instanceId })
+    }
     out.push(...activatableAbilitiesOf(board, pid, inst, inst, false))
     // 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）も起動ボタン共用。
     // 判定はサーバー受理と同じ swapWithHandCheck 1か所
-    for (const e of card(inst.cardId).effects) {
-        if (e.kind !== "swapWithHand") continue
-        if (typeof swapWithHandCheck(board, pid, inst, e.id) !== "string") {
-            const costLabel = e.keyword ? `【${KEYWORD_REGISTRY[e.keyword].label}】` : "手札のカードと入れ替える"
-            out.push({ effectId: e.id, costLabel })
+    for (const src of [inst, ...lentSpiritsOf(board.players[pid], inst)]) {
+        for (const e of card(src.cardId).effects) {
+            if (e.kind !== "swapWithHand") continue
+            if (typeof swapWithHandCheck(board, pid, inst, e.id) !== "string") {
+                const costLabel = e.keyword ? `【${KEYWORD_REGISTRY[e.keyword].label}】` : "手札のカードと入れ替える"
+                out.push({ effectId: e.id, costLabel })
+            }
         }
     }
     // FCB08-14：このバトル中、借りたフラッシュ『このスピリットのアタック時』効果（Lv無視・何回でも起動可）

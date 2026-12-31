@@ -54,7 +54,7 @@ import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByRes
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
-import { boardResistanceAgainst, flashUseDenial, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
+import { boardResistanceAgainst, flashUseDenial, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, lentSpiritsOf, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
 import { cantCombineWithBrave, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 
@@ -1138,17 +1138,20 @@ export function validateActivateAbility(
     effectId: string,
 ): string | null {
     // ネクサスの起動能力もあるのでスピリットで見つからなければネクサスも探す。
-    // 【合体時】の起動能力は合体しているブレイヴが持つので combinedBraves も探す（その場合レベル・バトル参加・疲労はホストを見る）
+    // 【合体時】の起動能力は合体しているブレイヴが持つので combinedBraves も探す（その場合レベル・バトル参加・疲労はホストを見る）。
+    // 置かれたスピリットカードから得た起動能力は turnVirtualInstances（lentSpiritHostId）から探す
     const brave = state.players[pid].field.combinedBraves.find((b) => b.instanceId === instanceId)
+    const lent = state.players[pid].turnVirtualInstances.find((v) => v.lentSpiritHostId !== undefined && v.instanceId === instanceId)
     const inst =
         findBattler(state.players[pid], instanceId) ??
         nexusInstances(state.players[pid]).find((n) => n.instanceId === instanceId) ??
-        brave
+        brave ??
+        lent
     if (!inst) return "対象のカードが見つかりません"
     // 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）は起動ボタン共用。
     // 判定は画面・AIと同じ swapWithHandCheck 1か所
-    const swapEffect = getCard(inst.cardId).effects.find(
-        (e) => e.kind === "swapWithHand" && e.id === effectId,
+    const swapEffect = [inst, ...lentSpiritsOf(state.players[pid], inst)].some((src) =>
+        getCard(src.cardId).effects.some((e) => e.kind === "swapWithHand" && e.id === effectId),
     )
     if (swapEffect) {
         if (state.pendingChoice) return "他の効果の解決中です"
@@ -1165,7 +1168,11 @@ export function validateActivateAbility(
     // FW1-9（BS48-072）：相手の効果で【神技】が発揮できない間は拒否する（画面のボタンと同じ判定。【神域】は止めない）
     if ((effect as { ability?: string }).ability === "skill" && grandwalkerSkillBlockedFor(state, pid)) return "効果により【神技】は発揮できません"
     if (containsTenshinAction(effect.action) && grandwalkerTenshinBlockedFor(state, pid)) return "効果により【転神】は発揮できません"
-    const host = brave && !borrowed ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0] : inst
+    const host = brave && !borrowed
+        ? hostsForWhileCombined(state.players[pid], brave, effect.whileCombined)[0]
+        : lent !== undefined
+            ? state.players[pid].field.spirits.find((s) => s.instanceId === lent.lentSpiritHostId)
+            : inst
     if (!host) return "合体先のスピリットが見つかりません"
     const level = currentLevel(host).level
     if (!borrowed) {

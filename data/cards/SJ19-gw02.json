@@ -1,0 +1,145 @@
+[
+  {
+    "cardId": "SJ19-02",
+    "name": "カオティック・キマイラガン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [
+      "化神",
+      "光導",
+      "神皇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 18000
+      },
+      {
+        "level": 4,
+        "cores": 13,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3･Lv4『自分のアタックステップ開始時』\n自分の手札の系統：「古竜」/「星竜」/「光導」/「戦竜」/「武竜」/「神皇」を持つコスト7以上の赤1色/緑1色のスピリットカード1枚をオープンしてフィールドに置くことで、自分はデッキから1枚ドローする。\n【界放：2】\nLv1･Lv2･Lv3･Lv4『自分のアタックステップ開始時』\nフィールドに置かれた自分のスピリットカード1枚を指定する。\nこのターンの間、このスピリットは指定したカードのシンボルと効果すべてを得る。\n自分の創界神ネクサスのコア2個をこのスピリットに置くことで、かわりに、2枚を指定する。",
+    "effects": [
+      {
+        "id": "SJ19-02-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "kimeraCards",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": [
+                "古竜",
+                "星竜",
+                "光導",
+                "戦竜",
+                "武竜",
+                "神皇"
+              ],
+              "cost": {
+                "min": 7
+              },
+              "anyOf": [
+                {
+                  "onlyColor": [
+                    "red"
+                  ]
+                },
+                {
+                  "onlyColor": [
+                    "green"
+                  ]
+                }
+              ]
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "SJ19-02-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "keyword": "kaihou",
+        "action": {
+          "type": "pay",
+          "confirmAtResolve": true,
+          "cost": {
+            "type": "takeGrandwalkerCores",
+            "pick": {
+              "side": "own"
+            },
+            "to": "self",
+            "count": 2,
+            "share": "spread"
+          },
+          "then": {
+            "type": "gainPlacedSpiritEffects",
+            "count": 2
+          },
+          "else": {
+            "type": "gainPlacedSpiritEffects",
+            "count": 1
+          }
+        }
+      }
+    ]
+  }
+]

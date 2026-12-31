@@ -5,7 +5,7 @@
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { bounceDenial as sharedBounceDenial, type BounceTo } from "../../../shared/rules/bounceGate"
 import type { Pierce } from "../../../shared/rules/pierce"
-import { effectSources, matchesTarget, selfHostsOf } from "../../../shared/rules"
+import { effectSources, lentSpiritsOf, matchesTarget, selfHostOf, selfHostsOf } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { trashUnderCards } from "./zones/underCards"
@@ -38,8 +38,10 @@ export function alsoOnReturnCovers(effect: Pick<ReviveEffect, "alsoOnReturn">, t
 export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string, suppressSelf = false): boolean {
     const candidates: { source: CardInstance; effect: ReviveEffect }[] = []
     if (!suppressSelf) {
-        for (const effect of getCard(target.cardId).effects) {
-            if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: target, effect })
+        for (const src of [target, ...lentSpiritsOf(state.players[ownerPid], target)]) {
+            for (const effect of getCard(src.cardId).effects) {
+                if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: src, effect })
+            }
         }
     }
     for (const source of effectSources(state, ownerPid)) {
@@ -64,7 +66,7 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
         const dest = to === "tegamoto" ? "手元に置かれる" : "手札/デッキに戻る"
         log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、${dest}代わりに${stayed}。`)
         // BS41-RV009-3：破壊のときと同じく、残った直後に then を解決する
-        if (effect.then) resolveAction(state, ownerPid, source, effect.then)
+        if (effect.then) resolveAction(state, ownerPid, selfHostOf(state.players[ownerPid], source), effect.then, undefined, undefined, undefined, undefined, undefined, source.cardId, undefined, undefined, source.instanceId)
         return true
     }
     return false
@@ -80,8 +82,10 @@ export function reviveOnReturnRedirect(
     suppressSelf = false,
 ): { dest: "hand" | "tegamoto" | "trash"; then?: { pid: PlayerId; sourceInstanceId: string; sourceCardId: string; effectId: string; action: NonNullable<ReviveEffect["then"]> } } | null {
     const candidates: { source: CardInstance; effect: ReviveEffect }[] = []
-    for (const effect of getCard(target.cardId).effects) {
-        if (effect.kind === "reviveOnDestroy" && effect.scope === "self" && (!suppressSelf || effect.immuneToOpponentEffect === true)) candidates.push({ source: target, effect })
+    for (const src of [target, ...lentSpiritsOf(state.players[ownerPid], target)]) {
+        for (const effect of getCard(src.cardId).effects) {
+            if (effect.kind === "reviveOnDestroy" && effect.scope === "self" && (!suppressSelf || effect.immuneToOpponentEffect === true)) candidates.push({ source: src, effect })
+        }
     }
     for (const source of effectSources(state, ownerPid)) {
         if (suppressSelf && (source.instanceId === target.instanceId || selfHostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId))) continue

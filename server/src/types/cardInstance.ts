@@ -171,6 +171,8 @@ export interface CardInstance {
     colorOverrideContinuous?: Color[] // 継続的な「色とシンボルは◯として扱う」置き換え（colorAs replace:true）。元の色・シンボルを置き換える（BS34-036）
     lentImajinSide?: "left" | "right" // バトル中だけ手元の異魔神ブレイヴの左/右合体時効果を借りる仮想発生源（gainTegamotoImajinSide・BS39-X04）
     lentImajinHostId?: string // 上の借り先ホストの instanceId
+    lentSpiritHostId?: string // ターン中だけフィールドに置かれたスピリットカードの効果を得る仮想発生源のホスト instanceId（gainPlacedSpiritEffects・SJ19-02）
+    lentHostLevel?: number // 上の仮想発生源が参照するホストの現在Lv（refreshLevelAsOverrides 内の syncLentSpiritLevels だけが同期する）
     teamsAsContinuous?: string[] // 継続的な「チーム：◯◯としても扱う」上書き。refreshLevelAsOverridesが毎回再計算する（grantTeams。BS28-038）
     symbolsForSummonReduction?: ({ symbols: (Color | "ultimate")[]; pick?: CardPick } | { designatedCount: number; pick: CardPick }) & { on: ("summon" | "change")[] } // 「召喚・【チェンジ】の軽減計算のあいだだけ」置き換わるシンボル（kind:"symbolFix" の summonReductionOnly。countSymbols が forSummon のときだけ読む。BS11-039 天使ティアエル・CB06-014）。pick があるときは対象のカードが pick に合うときだけ固定し（BS30-068-1）、pick が無いときは従来どおりスピリットカードの召喚／チェンジで読む
     symbolsOverrideContinuous?: (SymbolMark | { anyOf: Color[] })[] // 継続的な「シンボルを◯個に固定する」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（kind:"symbolFix"。{ anyOf } は1つのシンボルで複数色のどれとしても扱う形の写し：BS34-039 × P17-06）。instanceSymbolCount / countSymbols が、カード静的なsymbolの代わりにこちらを見る（BS08海底に眠りし古代都市）

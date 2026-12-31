@@ -12,7 +12,7 @@ import { matchesPick } from "./cardPick"
 import { activeConstraints, braveCostAsFor, handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
 import { flashUseDenial } from "./flashUse"
 import { entryActive } from "./effectStop"
-import { instKind, bravesOf, currentLevel, instBaseCost } from "./level"
+import { instKind, bravesOf, lentSpiritsOf, currentLevel, instBaseCost } from "./level"
 import { boardResistanceAgainst } from "./resistance"
 import { instanceSymbolCount } from "./symbols"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
@@ -219,13 +219,22 @@ export function swapWithHandCheck(
     if (!player.field.spirits.some((s) => s.instanceId === inst.instanceId)) {
         return "対象のカードが見つかりません"
     }
-    const effect = card(inst.cardId).effects.find(
-        (e): e is SwapWithHandEffect => e.kind === "swapWithHand" && (effectId === undefined || e.id === effectId),
-    )
+    let effect: SwapWithHandEffect | undefined
+    let effectSrc: CardInstance = inst
+    for (const src of [inst, ...lentSpiritsOf(player, inst)]) {
+        const hit = card(src.cardId).effects.find(
+            (e): e is SwapWithHandEffect => e.kind === "swapWithHand" && (effectId === undefined || e.id === effectId),
+        )
+        if (hit) {
+            effect = hit
+            effectSrc = src
+            break
+        }
+    }
     if (!effect) return "このスピリットは入れ替えできません"
     if (effect.phaseTurn.phase !== "any" && board.phase !== effect.phaseTurn.phase) return "このステップでは発動できません"
     if (effect.phaseTurn.turn === "own" && board.turnPlayer !== pid) return "このターンでは発動できません"
-    if (!entryActive(board, pid, inst, effect, currentLevel(inst).level)) {
+    if (!entryActive(board, pid, effectSrc, effect, currentLevel(effectSrc).level)) {
         return "現在のレベルでは発動できません"
     }
     // resume＝手札選択・beforeSwap の答えを受けた再開。発動時に優先権は相手へ渡っているので窓だけ見ない
