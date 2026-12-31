@@ -10,6 +10,7 @@ import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepE
 import { useMagicCardHandler } from "../magic/effectUse"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
 import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
+import { voidKaihouPlacedCoresInternalHandler } from "../kaihouCoreSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
@@ -247,6 +248,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...gainPlacedSpiritEffects,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     resolveOwnSoulCoreToReserve: resolveOwnSoulCoreToReserveHandler,
+    voidKaihouPlacedCoresInternal: voidKaihouPlacedCoresInternalHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     swapWithHandInternal: swapWithHandInternalHandler,
     resolveHandSwapOnEvent: resolveHandSwapOnEventHandler,

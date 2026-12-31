@@ -486,6 +486,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `normalCoresOn`（fn）
 - `soulCoreInReserve`（fn）
 - `coreFloorFor`（fn）
+- `effectSourceKeywordMatches`（fn）
 - `grandwalkerCoresProtected`（fn）：創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）で止められているか（WSB-10・B…
 - `coreProtectionFloor`（fn）
 - `coreProtectionLeaveFloor`（fn）
@@ -1037,6 +1038,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `nexusCountWeight`（fn）
 - `countNexusesWeighted`（fn）
+
+## shared/rules/nexusDestroyGrandwalker.ts
+
+- `nexusDestroyAllowedGrandwalkers`（fn）
 
 ## shared/rules/onlyUsableBy.ts
 
@@ -2777,6 +2782,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `takeCoresFromGrandwalker`（fn）：創界神ネクサスからコアを減らす唯一の入口。[ソウルコア]はボイドに置けないので to:"void" では数えない（Q22727）
 - `leaveGrandwalkerToTrash`（fn）：創界神ネクサスが破壊などでフィールドを離れてトラッシュへ置かれる共通処理（docs/design/GRANDWALKER.md 62・69行：通常コアはボイドへ、[ソウルコア]はリ…
+- `destroyOneGrandwalker`（fn）：創界神ネクサス1つを破壊する共通の入口（destroyGrandwalkerTargets と nexusDestroyGrandwalkerGrant で共用）
 
 ## server/src/logic/grandwalker/oracle.ts
 
@@ -2927,6 +2933,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `runKagemushaStep`（fn）：再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】または【煌空蝉】を召喚し、最後に元の効果へ再入する
 - `startKagemushaPresented`（fn）：コア除去の指定し直し（coreRemoveRedirect.ts）の確認で【影武者】／【煌空蝉】が選ばれたときの入口。
 - `startKourinOriginRedirect`（fn）
+
+## server/src/logic/kaihouCoreSummon.ts
+
+- `KaihouPlacedDest`（型）
+- `notifyKaihouCoresPlaced`（fn）：創界神ネクサスからコアが移動した直後に呼ぶ。
+- `voidKaihouPlacedCoresInternalHandler`（const）
 
 ## server/src/logic/keywords/accel.ts
 

@@ -817,6 +817,15 @@ export type EffectDefContinuous =
             }
       ))
     | {
+          // F5253-2（BS52-008-3・Q8178・Q8179）：自分のスピリットの「ネクサス破壊効果」の対象に、
+          // 条件に合う創界神ネクサスも加える。すべての軸は省略時の既定値を作らず必須にする
+          id: string
+          kind: "nexusDestroyGrandwalkerGrant"
+          levels: number[] | null
+          sourceFilter: ResolvedTargetFilter
+          grandwalkerFilter: { familyExclude: FamilyFilter }
+      }
+    | {
           // 自分の colorFilter のアルティメットカードの召喚条件を無視する（SD28-007）。バースト効果による召喚には効かない（Q19740）
           id: string
           kind: "summonConditionIgnore"

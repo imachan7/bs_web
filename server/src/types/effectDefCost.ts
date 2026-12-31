@@ -699,6 +699,18 @@ export type EffectDefCost =
           payRequirement: "normal"
       }
     | {
+          // F5253-3（BS52-011-1・Q8182）：トラッシュにあるこのカード自身を、相手の場に条件に合うスピリットがいるとき、
+          // phaseTurn のフラッシュタイミングで固定コスト（軽減なし）を支払って召喚できる
+          id: string
+          kind: "flashSummonFromTrash"
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          opponentSpiritFilter: ResolvedTargetFilter
+          ownBattler?: never
+          payRequirement: "fixed"
+          fixedCost: number
+      }
+    | {
           id: string
           kind: "deployFromTrash" // F1012-22（CB10-071-1）：トラッシュにあるこのネクサスカード自身を、自分のメインステップに通常コスト（軽減あり）で配置できる（GameAction "setNexus" from:"trash"）
           levels: null

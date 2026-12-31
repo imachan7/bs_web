@@ -289,6 +289,11 @@ export function activeFlashSummonFromTrash(
         if (board.phase !== effect.phaseTurn.phase) continue
         if (effect.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
         if (effect.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
+        if (effect.payRequirement === "fixed") {
+            const opp: PlayerId = pid === "p1" ? "p2" : "p1"
+            const ok = board.players[opp].field.spirits.some((s) => matchesTarget(board, opp, s, effect.opponentSpiritFilter))
+            if (!ok) continue
+        }
         if (effect.ownBattler !== undefined) {
             if (!board.battle) continue
             const blockerIds = battleBlockerIds(board.battle)
