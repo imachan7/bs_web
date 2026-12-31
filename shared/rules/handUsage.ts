@@ -402,6 +402,8 @@ function buildSummonOption(
                   handIndex: index,
                   mode,
                   ...(reserveOnlyLabel !== undefined ? { paySources: [], placeSoulCoreFromReserve: false } : {}),
+                  ...(isNormalWithSoulCore && soulInReserve ? { paySoulCoreFromReserve: true } : {}),
+                  ...(isNormalWithSoulCore && player.soulCore?.zone === "instance" ? { paySources: [{ instanceId: player.soulCore.instanceId, count: 1, includeSoulCore: true }] } : {}),
                   ...(zone === "tegamoto" ? { fromTegamoto: true as const } : isFaceDown ? { fromTegamotoFaceDown: true as const } : {}),
                   ...(optionalCost !== undefined ? { useOptionalCost: optionalCost } : {}),
                   ...(payAllCost !== undefined ? { payAllCost } : {}),

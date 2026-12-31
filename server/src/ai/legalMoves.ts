@@ -35,7 +35,7 @@ import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { summonCostAllOptions } from "../../../shared/rules/summonCostAll"
 import { magicTimingChoosable } from "../../../shared/magicTiming"
-import { isMagicCard } from "../../../shared/rules"
+import { isMagicCard, minLevelCores, normalWithSoulCoreEffect } from "../../../shared/rules"
 import { isEffectPayPaid, isValidEffectPay, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { validateActivateAbility, validateAttack, validateBlock, validateCastMagic, validateEndTurn, validatePass, validateSetBurst, validateSetNexus, validateSummon, validateTakeLife } from "../logic/RuleValidator"
 import { validateMoveCore } from "../logic/manualCoreMove"
@@ -404,11 +404,20 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             const millDeckCount = bestMillDeckCount(state, pid, card, zone)
             const needSoulForCond = card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, zone, true)
             const soulAsTwo = hasSummonSoulCoreAsTwo(state, pid, card)
-            const paySoulRes = (needSoulForCond || soulAsTwo) && soulCoreInReserve(player) ? (true as const) : undefined
+            // 【絶対音速】（BS52-X03）：召喚コストに[ソウルコア]を含める。フィールドの個体の上にあるときは、その個体を消滅させない場合だけ使う
+            const needSoulForFlash = mode?.kind === "flashSummon" && normalWithSoulCoreEffect(state, pid, cardId, zone)?.id === mode.effectId
+            const soul = player.soulCore
+            const soulHost = needSoulForFlash && soul?.zone === "instance" ? battlers(player).find((b) => b.instanceId === soul.instanceId && b.cores > minLevelCores(getCard(b.cardId))) : undefined
+            const withSoul = (ps: PaySource[] | undefined): PaySource[] | undefined => {
+                if (soulHost === undefined) return ps
+                const own = ps?.find((e) => e.instanceId === soulHost.instanceId)
+                return [...(ps ?? []).filter((e) => e !== own), { instanceId: soulHost.instanceId, count: Math.max(1, own?.count ?? 0), includeSoulCore: true }]
+            }
+            const paySoulRes = (needSoulForCond || soulAsTwo || needSoulForFlash) && soulCoreInReserve(player) ? (true as const) : undefined
             const basePrelude = mandatoryPreludeTargets(state, pid, cardId, summonOrigin)
             let chosenPrelude: SummonPreludeTarget[] | undefined = basePrelude.length > 0 ? basePrelude : undefined
             const makeCheck = (pt: SummonPreludeTarget[] | undefined) => (lv: number, ps?: PaySource[]) =>
-                validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined)
+                validateSummon(state, pid, checkIndex, withSoul(ps), lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined)
             let checkSummon = makeCheck(chosenPrelude)
             let summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
             // 漂精を破壊しなくても払えるなら破壊しない。払えない場合のみ最小限の破壊を試す
@@ -441,6 +450,7 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
                     }
                 }
             }
+            if (soulHost !== undefined) for (const o of summonOpts) o.paySources = withSoul(o.paySources)!
             for (const o of summonOpts) {
                 moves.push({
                     action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(paySoulRes ? { paySoulCoreFromReserve: true as const } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(chosenPrelude ? { preludeTargets: chosenPrelude } : {}) },

@@ -15,6 +15,7 @@ import type { CardInstance } from "../../server/src/type"
 import { hasKeyword, nexusKindRules } from "../../shared/rules"
 import { handUsageOptions } from "../../shared/rules/handUsage"
 import { summonModesFor } from "../../shared/rules/summonModes"
+import { enumerateLegalMoves } from "../../server/src/ai/legalMoves"
 import { payingTrashCoreToFieldAssigned, payingTrashCoreToFieldGrant, type PayingState } from "../../public/src/ui/paying"
 import { usableOn } from "../../public/src/ui/payStages"
 import { setCardDb } from "../../public/src/renderer"
@@ -490,3 +491,17 @@ console.log("=== 8. UI支払いヘルパー（paying.ts / payStages.ts） ===")
 }
 
 console.log("part2395 OK")
+console.log("=== 9. CPU が【絶対音速】の召喚を選べる（[ソウルコア]がリザーブ・フィールドにあるとき。トラッシュなら出さない） ===")
+for (const where of ["reserve", "field", "trash"] as const) {
+    const s = game(`cpu-${where}`)
+    const host = putSpirit(s, "p1", VANILLA, 3)
+    s.players.p1.hand = [NUBIARA]
+    s.players.p1.trashCores = where === "trash" ? 1 : 0
+    enterAttackFlash(s, "p1", "p1")
+    s.players.p1.reserve = 10
+    s.players.p1.soulCore = where === "reserve" ? { zone: "reserve" } : where === "field" ? { zone: "instance", instanceId: host.instanceId } : { zone: "trash" }
+    const moves = enumerateLegalMoves(s, "p1").filter((m) => m.action.type === "summon")
+    assert((moves.length > 0) === (where !== "trash"), `9: [ソウルコア]が${where}のとき、召喚の手は${where !== "trash" ? "ある" : "無い"}（${moves.length}）`)
+    assert(moves.every((m) => handleAction(structuredClone(s), "p1", m.action) === null), `9: ${where}：出した手はすべてサーバーが受け付ける`)
+}
+
