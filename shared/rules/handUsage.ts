@@ -743,8 +743,8 @@ function applyHandCardUseTax(board: Board, pid: PlayerId, cardId: string, option
             !isSpiritCard || opt.kind === "magic" || (opt.kind === "summon" && opt.mode.kind === "normal")
                 ? "normal"
                 : "spiritEffect"
-        const { total: handTax, costTotal, soulCore, sources } = handCardUseTax(board, pid, from, usage)
-        if (handTax <= 0 && costTotal <= 0 && !soulCore) continue
+        const { total: handTax, costTotal, soulCore, lifeToTrash, sources } = handCardUseTax(board, pid, from, usage)
+        if (handTax <= 0 && costTotal <= 0 && !soulCore && lifeToTrash <= 0) continue
         // 【チェンジ】のコストを相手のリザーブから払えるぶん（CB08）は、自分の負担に数えない
         const oppPay = opt.label === "チェンジ" ? Math.min(opt.need, changeOppReservePayAllowance(board, pid, card(cardId))) : 0
         const kourinNeedsSoul = opt.kind === "kourin" && opt.action.payLifeToVoid !== true && opt.action.payTargetCore !== true

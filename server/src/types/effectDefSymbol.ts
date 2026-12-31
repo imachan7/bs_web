@@ -115,6 +115,15 @@ export type EffectDefSymbol =
       }
     | {
           id: string
+          kind: "nexusSymbolControl" // F5558-1（SD55-003 Q17223・Q17224・Q28715）：お互いの創界神ネクサスすべてのシンボルを神シンボルとして扱い、この効果以外でシンボルの色は変更されない
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          target: "allGrandwalkers"
+          symbol: "god"
+          lockColor: true
+      }
+    | {
+          id: string
           kind: "tegamotoSymbolAsField" // 自分の手元（from 指定時はそのゾーン）にあるこのカードのシンボルを、フィールドにあるものとしても扱う（BS37-060・061。Q6046・Q6047・Q6049・Q6050）
           alsoColors?: Color[] // このカードのシンボルを他の色としても扱う（BS43-062。Q6991・Q6992）
           summonedPick?: CardPick // 指定時は、この条件に合うカードを召喚するときだけ軽減・フィールドシンボルとして扱う（FCB07-10・CB07-049 Q13523）

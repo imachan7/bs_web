@@ -9,10 +9,10 @@ import { countEffectCounter, findSpiritAny } from "./EffectModules"
 import { findInstanceAnywhere, getCard } from "./GameState"
 import { lastAllTargetedDiscardedOf, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
-import type { CardPick, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
-import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, hostOnlyColorIgnoringBraves, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
+import type { CardPick, Color, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
+import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, hostOnlyColorIgnoringBraves, instColors, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
-import { matchingGrandwalkers } from "../../../shared/rules/grandwalker"
+import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
@@ -58,6 +58,8 @@ export function ifCondMet(
           ? lastMovedOf(state).length > 0 && lastMovedOf(state).every((id) => matchesPick(id, lastPick(ctx, cond.lastAll), lastLeftCostOf(state, id))) // 0枚は不成立
           : "lastMatchesEach" in cond
           ? lastMovedMatchesEach(state, cond.lastMatchesEach)
+          : "ownFieldDistinctColors" in cond
+          ? ownFieldDistinctColorsMet(state, owner, cond.ownFieldDistinctColors.kinds, cond.ownFieldDistinctColors.colors)
           : "ownCardsOnlyColor" in cond
           ? (self !== null && instKind(self) === "spirit" && isYamiOugiKeyword(cond.keyword) && yamiOugiConditionIgnored(state, owner)) ||
             ownCardsOnlyColor(state, owner, cond.ownCardsOnlyColor)
@@ -276,4 +278,33 @@ function lastMovedMatchesEach(state: GameState, picks: readonly CardPick[]): boo
         return false
     }
     return dfs(0)
+}
+
+// F5558-12（SD57-RV004 Q26673・Q26674）：指定種別の自分の場の個体を、指定の各色に重複なく1体/1つずつ割り当てられるか（二部マッチング）
+function ownFieldDistinctColorsMet(state: GameState, owner: PlayerId, kinds: readonly ("spirit" | "nexus")[], colors: readonly Color[]): boolean {
+    const player = state.players[owner]
+    const candidates = [
+        ...(kinds.includes("spirit") ? player.field.spirits : []),
+        ...(kinds.includes("nexus") ? referencedNexuses(player) : []),
+    ]
+    if (colors.length === 0 || candidates.length < colors.length) return false
+    const candColors = candidates.map((inst) => instColors(inst))
+    const matchedColor = new Map<number, number>()
+    const tryAssign = (colorIdx: number, visited: Set<number>): boolean => {
+        const color = colors[colorIdx]!
+        for (let i = 0; i < candColors.length; i++) {
+            if (visited.has(i) || !candColors[i]!.includes(color)) continue
+            visited.add(i)
+            const prev = matchedColor.get(i)
+            if (prev === undefined || tryAssign(prev, visited)) {
+                matchedColor.set(i, colorIdx)
+                return true
+            }
+        }
+        return false
+    }
+    for (let c = 0; c < colors.length; c++) {
+        if (!tryAssign(c, new Set())) return false
+    }
+    return true
 }
