@@ -155,6 +155,7 @@ export type EffectDefTrigger =
               | { opponentBurstSet: boolean } // 相手がバーストをセットしている間だけ（false はしていない間）
               | { opponentFieldColorsAtLeast: number; spiritsOnly?: true } // 相手フィールドの色の種類数
               | { ownFieldOnlyColor: Color; spiritsOnly?: true } // 自分のフィールドが指定色1色だけ
+              | { hostOnlyColorIgnoringBraves: Color } // 合体元自身（selfInstance）がちょうどこの1色（合体ブレイヴから与えられる色を除く。F3435-28・SJ19-04 Q21836・Q21837）
               | { ownCardsOnlyColor: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number } } // 自分の指定ゾーンのカードがすべて color を持ち、合計 atLeast 枚以上（【闇奥義・天獄】。BS42-X02-3）
               | { ownFieldOnlySymbolColor: Color; ownColorSymbolsAtLeast: { color: Color; count: number } } // 【輝石奥義・天】（F10。BS40-CP01〜03）：自分のフィールドのシンボルが指定色だけで、その色のシンボルが count 個以上。2つは必ず一緒に書く（片方だけは書けない）。別色としても扱うシンボル・究極シンボルがあると不成立（Q6468・Q6469）
               | { ownOtherColorSymbolsAtLeast: { color: Color; count: number } } // 自分のフィールドに、発生源自身以外の指定色シンボルが count 個以上あるとき（F46-19。BS46-062）

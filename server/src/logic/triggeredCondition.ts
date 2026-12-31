@@ -29,6 +29,7 @@ import {
     ownAllHaveFamily,
     ownAllHaveTeam,
     ownFamilyNameKindsAtLeast,
+    hostOnlyColorIgnoringBraves,
     ownFieldNameIncludes,
     ownFieldOnlyColor,
     ownFieldOnlySelfAndNamed,
@@ -278,6 +279,9 @@ export function triggeredConditionMet(
         // BS15共通器：発生源の持ち主のフィールドが指定色1色だけのときのみ発火
         const { ownFieldOnlyColor: color, spiritsOnly} = cond
         return ownFieldOnlyColor(state, owner, color, spiritsOnly === true)
+    } else if ("hostOnlyColorIgnoringBraves" in cond) {
+        // F3435-28（SJ19-04）：合体元自身（selfInstance）がちょうどこの1色（Q21836・Q21837）
+        return hostOnlyColorIgnoringBraves(selfInstance, cond.hostOnlyColorIgnoringBraves)
     } else if ("ownCardsOnlyColor" in cond) {
         // 【闇奥義・天獄】（BS42-X02-3）：指定ゾーンのカードがすべて指定色のみで合計 minCount 枚以上。
         // BS44-053 Lv3（ignoreYamiOugiCondition）が場にあれば自分のスピリットの【闇奥義】の条件だけを無視する（Q7232・Q7233）

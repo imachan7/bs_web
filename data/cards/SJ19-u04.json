@@ -1,0 +1,355 @@
+[
+  {
+    "cardId": "SJ19-01",
+    "name": "真・十二神皇エグゼ・ゲイル・シード",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "神皇",
+      "皇獣",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 13000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 20000
+      },
+      {
+        "level": 4,
+        "cores": 12,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "red",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3･Lv4【封印】『このスピリットのアタック時』\nこのスピリットの[ソウルコア]を自分のライフに置ける。\n【封印中】\nLv1･Lv2･Lv3･Lv4【真・走破】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を指定してアタックできる。\nそうしたとき、ブロックされたバトルの終了時、このスピリットのシンボル1つにつき、相手のライフのコア1個を相手のトラッシュに置く。\n【封印中】\nLv2･Lv3･Lv4【真・飛翔】『このスピリットのアタック時』\nバトル終了時、1コスト支払うことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "SJ19-01-e1",
+        "kind": "triggered",
+        "keyword": "fuuin",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveSoulCore",
+          "from": "self",
+          "to": "life",
+          "optional": true
+        }
+      },
+      {
+        "id": "SJ19-01-e2",
+        "kind": "triggered",
+        "keyword": "shinSouha",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "directAttack",
+          "constraint": {
+            "type": "canDirectAttack",
+            "targetFilter": "any",
+            "includeUltimate": true
+          },
+          "allowRedesignate": true,
+          "then": [
+            {
+              "type": "atBattleEnd",
+              "withSelf": true,
+              "onlyIfBlocked": true,
+              "action": {
+                "type": "lifeCrush",
+                "dest": "trash",
+                "count": 1,
+                "countCounter": "selfSymbols"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SJ19-01-e3",
+        "kind": "triggered",
+        "keyword": "shinHishou",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "optional": true,
+        "eventTarget": "ignore",
+        "condition": {
+          "soulCoreIn": {
+            "whose": "own",
+            "zone": "life"
+          }
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "field",
+              "reserve"
+            ],
+            "target": "spread",
+            "count": 1,
+            "to": "trash"
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SJ19-04",
+    "name": "転聖剣キャバルシフトオーダー",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "剣刃"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "合体条件：コスト5以上\n【合体中】『このスピリットのアタック時』\n■合体元のスピリットが赤1色の間、ブロックされたバトルの終了時、相手のライフのコア1個を相手のリザーブに置く。\n■合体元のスピリットが紫1色のとき、相手のスピリット/アルティメット1体のコア2個を相手のリザーブに置く。\n■合体元のスピリットが緑1色のとき、相手のスピリット/アルティメット2体を疲労させる。\n■合体元のスピリットが白1色のとき、相手のスピリット/アルティメット1体を手札に戻す。\n■合体元のスピリットが黄1色の間、自分の手札にあるコスト5以下のマジックカード1枚を、フラッシュタイミングでコストを支払わずに使用できる。\n■合体元のスピリットが青1色のとき、コスト6以下の相手のスピリット/アルティメット1体を破壊する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "SJ19-04-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "condition": {
+          "hostOnlyColorIgnoringBraves": "red"
+        },
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "onlyIfBlocked": true,
+          "action": {
+            "type": "if",
+            "cond": {
+              "hostOnlyColorIgnoringBraves": "red"
+            },
+            "then": {
+              "type": "lifeCrush",
+              "count": 1,
+              "dest": "reserve"
+            }
+          },
+          "withSelf": true
+        }
+      },
+      {
+        "id": "SJ19-04-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "condition": {
+          "hostOnlyColorIgnoringBraves": "purple"
+        },
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SJ19-04-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "condition": {
+          "hostOnlyColorIgnoringBraves": "green"
+        },
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SJ19-04-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "condition": {
+          "hostOnlyColorIgnoringBraves": "white"
+        },
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SJ19-04-e5",
+        "kind": "magicFreeGrant",
+        "levels": null,
+        "whileCombined": true,
+        "scope": "allMagicHand",
+        "condition": "selfIsAttacking",
+        "oncePerBattle": true,
+        "maxCost": 5,
+        "hostOnlyColorIgnoringBraves": "yellow"
+      },
+      {
+        "id": "SJ19-04-e6",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "condition": {
+          "hostOnlyColorIgnoringBraves": "blue"
+        },
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cost": {
+              "max": 6
+            },
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
