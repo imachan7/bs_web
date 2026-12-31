@@ -15,6 +15,7 @@ import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywher
 import type { CollectedTrigger } from "./blockDeclared"
 import { destroyTargetsBatch, fireQueuedDestroyBursts } from "./removal"
 import { leaveGrandwalkerToTrash } from "./grandwalker/cores"
+import { notifyOwnGrandwalkerDestroyed } from "./grandwalkerDestroyedSummon"
 import { findCombatant, isTenshin } from "../../../shared/rules/tenshin"
 import { reserveBlockerDestroyByEntries } from "./battleEndDestroy"
 import { destroyCombinedBrave } from "./brave"
@@ -1419,10 +1420,14 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
                 })
             }
             for (const pair of destroyedTenshinBlockers) {
-                leaveGrandwalkerToTrash(state, blockerPid, pair.inst, `${getCard(attacker.cardId).name}とのバトル`, false, !sameSide)
+                if (leaveGrandwalkerToTrash(state, blockerPid, pair.inst, `${getCard(attacker.cardId).name}とのバトル`, false, !sameSide)) {
+                    notifyOwnGrandwalkerDestroyed(state, blockerPid, pair.inst)
+                }
             }
             if (attackerIsTenshinDestroyed && beatingBlocker !== undefined) {
-                leaveGrandwalkerToTrash(state, attackerPid, attacker, `${getCard(beatingBlocker.inst.cardId).name}とのバトル`, false, !sameSide)
+                if (leaveGrandwalkerToTrash(state, attackerPid, attacker, `${getCard(beatingBlocker.inst.cardId).name}とのバトル`, false, !sameSide)) {
+                    notifyOwnGrandwalkerDestroyed(state, attackerPid, attacker)
+                }
             }
             if (batch.length > 0) destroyTargetsBatch(state, destroyedBattlerBlockers.length > 0 ? attackerPid : blockerPid, batch, undefined, undefined, true)
             return

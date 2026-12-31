@@ -75,6 +75,10 @@ function countCostModCounter(board: Board, pid: PlayerId, counter: EffectCounter
         if ("ownTegamotoCards" in counter) {
             return countTegamotoCards(board, pid, counter.ownTegamotoCards)
         }
+        if ("div" in counter) {
+            const [inner, divisor] = counter.div
+            return divisor > 0 ? Math.floor(countCostModCounter(board, pid, inner) / divisor) : 0
+        }
     }
     return 0
 }

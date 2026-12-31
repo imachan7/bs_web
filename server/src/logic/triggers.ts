@@ -18,6 +18,7 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import { markPays } from "./actions/pay"
 import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
 import { isResolvedKeyword, wrapKeywordResolved } from "./keywords/keywordResolved"
+import { stampKaihouAsPlacedKeyword } from "../../../shared/rules/kaihou"
 import { isRepeatableKeyword, wrapKeywordAction } from "./keywords/keywordRepeat"
 import { stampMoveKourinOriginKeyword } from "./keywords/kourinAdd"
 import { wrapAikatsuOnstagePick } from "./keywords/aikatsuOnstage"
@@ -173,7 +174,7 @@ function wrapTenkaihouActivated(action: EffectAction, inst: CardInstance): Effec
 }
 
 function wrapKeywordResolution(state: GameState, owner: PlayerId, action: EffectAction, keyword: Keyword | undefined, inst: CardInstance): EffectAction {
-    const withKw = wrapAikatsuOnstagePick(state, owner, stampMoveKourinOriginKeyword(action, keyword), keyword, inst)
+    const withKw = wrapAikatsuOnstagePick(state, owner, stampKaihouAsPlacedKeyword(stampMoveKourinOriginKeyword(action, keyword), keyword), keyword, inst)
     const withTenkaihou = keyword === "tenkaihou" ? wrapTenkaihouActivated(withKw, inst) : withKw
     const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(withTenkaihou, keyword, inst.instanceId) : withTenkaihou
     return isRepeatableKeyword(keyword) ? wrapKeywordAction(inner, keyword, inst) : inner

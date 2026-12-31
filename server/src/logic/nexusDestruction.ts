@@ -14,6 +14,7 @@ import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import { nexusReviveSource } from "./nexusRevive"
 import { takeNexusOffField } from "./nexusZone"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
+import { notifyOwnGrandwalkerDestroyed } from "./grandwalkerDestroyedSummon"
 import { byOpponentEffectOf } from "./removal"
 import { collectNexusLeaveRebirths, notifyTrashGained } from "./rebirth"
 
@@ -158,6 +159,7 @@ function finishNexusDestruction(
     }
     const colors = instColors(inst)
     if (!commitPendingNexusDestruction(state, ownerPid, inst)) return
+    if (getCard(inst.cardId).nexusKind === "grandwalker") notifyOwnGrandwalkerDestroyed(state, ownerPid, inst)
     if (after) resolveAction(state, after.actorPid, null, after.action)
     if (state.winner) return
     const checks: EventBurstCheck[] = [

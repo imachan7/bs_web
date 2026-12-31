@@ -81,9 +81,10 @@ export type GrandwalkerAction =
           destSpiritId?: Runtime<string>
           reserveSoulTakeCount?: Runtime<number>
       } & (
-          | { to: "ownSpirit"; destFilter?: TargetFilter; alsoFromReserve?: true; kaihouVoid?: never } // destFilter＝コアを置く自分のスピリットの絞り込み（FCB07-16・CB07-CP01/CP03）。alsoFromReserve＝同じ支払いで自分のリザーブのコアも混ぜて使える（G50-31・BS50-10thX03-4）
-          | { to: "void"; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: "tenkaihou" | "yamikaihou" } // kaihouVoid は【界放】でボイドに置く数（ボイドに置く所だけ書ける）
-          | { to: Exclude<GrandwalkerCoreTo, "ownSpirit" | "void">; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: never }
+          | { to: "ownSpirit"; destFilter?: TargetFilter; alsoFromReserve?: true; kaihouVoid?: never; kaihouKeyword?: Runtime<"tenshokaihou" | "tenkaihou">; asPlacedChoice?: Runtime<"asPlaced" | "normal"> } // destFilter＝コアを置く自分のスピリットの絞り込み（FCB07-16・CB07-CP01/CP03）。alsoFromReserve＝同じ支払いで自分のリザーブのコアも混ぜて使える（G50-31・BS50-10thX03-4）
+          | { to: "self" | "lastSummonedBurstSelf"; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: never; kaihouKeyword?: Runtime<"tenshokaihou" | "tenkaihou">; asPlacedChoice?: Runtime<"asPlaced" | "normal"> }
+          | { to: "void"; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: "tenkaihou" | "yamikaihou"; kaihouKeyword?: never; asPlacedChoice?: never } // kaihouVoid は【界放】でボイドに置く数（ボイドに置く所だけ書ける）
+          | { to: "ownTrash" | "ownerReserve"; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: never; kaihouKeyword?: never; asPlacedChoice?: never }
       ))
     | {
           type: "useGrandwalkerSkill"

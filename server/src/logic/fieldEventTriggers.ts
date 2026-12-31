@@ -276,6 +276,8 @@ export function fireFieldEventTriggers(
         effectOwnerPid?: PlayerId
         // この出来事をきっかけに条件を満たすバーストの発動を止める対象陣営（F10）
         burstForbiddenFor?: PlayerId
+        // F5253-11（BS52-052 Lv2）：フィールドイベント誘発だけを発揮させず、バースト条件の判定はそのまま通す（Q8233）
+        suppressFieldTriggers?: boolean
         // この出来事をきっかけに条件を満たすバーストの効果発揮だけを止める対象陣営（CB12-018 Q14058）
         burstEffectDeniedFor?: PlayerId | "both"
         // 疲労イベント限定：疲労させた効果の実行者と発生源種別（効果によらない疲労＝アタック宣言等では undefined。causedByOwnEffect の判定に使う）
@@ -1226,11 +1228,14 @@ export function fireFieldEventTriggers(
     // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
     // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が
     // フレームを作る時点で記録するのと同じ扱い。SD36-X02）
-    const pool: PoolItem[] = [
-        ...extras.filter((e) => e.first === true).map((extra) => ({ extra })),
-        ...queue,
-        ...extras.filter((e) => e.first !== true).map((extra) => ({ extra })),
-    ].filter((e: PoolItem) => {
+    const pool: PoolItem[] = (eventInfo?.suppressFieldTriggers === true
+        ? []
+        : [
+              ...extras.filter((e) => e.first === true).map((extra) => ({ extra })),
+              ...queue,
+              ...extras.filter((e) => e.first !== true).map((extra) => ({ extra })),
+          ]
+    ).filter((e: PoolItem) => {
         if (e.extra !== undefined || e.effect.oncePerGameByName !== true) return true
         const name = getCard(e.inst.cardId).name
         const names = state.players[pid].usedOncePerGameNames ?? []
@@ -1540,14 +1545,17 @@ export function notifyHandGained(
     // 手札を増やした効果の発生源を控えて運ぶ場合（破壊の確定の後に遅れて出す BS33-028-2 やバウンス待機の確定）。
     // sourceTypes／sourceColorFilter／byAnyEffectOnly の判定が currentEffectSource でなくこちらを見る
     cause?: { causePid: PlayerId; causeType?: CardType; causeExtraTypes?: CardType[]; causeColors?: Color[]; causeCardId?: string },
+    // F5253-11：このプレイヤーの「手札が増えたとき」フィールド誘発だけを発揮させない（バーストは止めない）
+    suppressFieldTriggersFor?: PlayerId,
 ): void {
     if (count < 1 || state.winner) return
     const resolvedCausePid = cause?.causePid ?? effectPid ?? state.currentEffectSource?.pid
     const resolvedCauseType = cause?.causeType ?? (cause === undefined && effectPid === undefined ? state.currentEffectSource?.type : undefined)
     const resolvedCauseExtraTypes = cause?.causeExtraTypes ?? (cause === undefined && effectPid === undefined ? state.currentEffectSource?.extraSourceTypes : undefined)
     const resolvedCauseCardId = cause?.causeCardId ?? (cause === undefined && effectPid === undefined ? state.currentEffectSource?.cardId : undefined)
+    const suppressOppHand = suppressFieldTriggersFor === opponentOf(gainerPid)
     const info =
-        effectPid !== undefined || burstForbiddenFor !== undefined || cause !== undefined || resolvedCausePid !== undefined || resolvedCauseCardId !== undefined
+        effectPid !== undefined || burstForbiddenFor !== undefined || cause !== undefined || resolvedCausePid !== undefined || resolvedCauseCardId !== undefined || suppressOppHand
             ? {
                   ...(resolvedCausePid !== undefined ? { byOpponentEffect: resolvedCausePid === gainerPid } : {}),
                   ...(burstForbiddenFor !== undefined ? { burstForbiddenFor } : {}),
@@ -1556,6 +1564,7 @@ export function notifyHandGained(
                   ...(resolvedCauseExtraTypes !== undefined ? { causeExtraTypes: resolvedCauseExtraTypes } : {}),
                   ...(resolvedCauseCardId !== undefined ? { causeCardId: resolvedCauseCardId } : {}),
                   ...(cause?.causeColors !== undefined ? { causeColors: cause.causeColors } : {}),
+                  ...(suppressOppHand ? { suppressFieldTriggers: true } : {}),
               }
             : undefined
     const handCountAfter = state.players[gainerPid].hand.length
@@ -1569,6 +1578,7 @@ export function notifyHandGained(
     const anyHandItems: CollectedTrigger[] = []
     for (const fieldPid of [state.turnPlayer, opponentOf(state.turnPlayer)] as PlayerId[]) {
         if (state.winner) break
+        if (fieldPid === suppressFieldTriggersFor) continue
         fireFieldEventTriggers(state, fieldPid, "anyHandAdded", undefined, undefined, undefined, count, anyHandInfo, undefined, undefined, undefined, true, anyHandItems)
     }
     if (anyHandItems.length > 0 && !state.winner) {
