@@ -522,6 +522,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `declineLabelOf`（fn）：断るボタンの既定の文言。「発動しますか」型の確認（confirm）は、選択肢の動詞の打ち消しにする（「発動する」→「発動しない」、「戻す」→「戻さない」）。
 
+## shared/rules/drawTriggerGate.ts
+
+- `drawHandTriggersSuppressedFor`（fn）
+
 ## shared/rules/effectHeading.ts
 
 - `HeadingSide`（型）
@@ -791,7 +795,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/kaihou.ts
 
+- `KaihouAsPlacedKeyword`（型）
+- `KAIHOU_AS_PLACED_OPT`（const）
+- `KAIHOU_NORMAL_OPT`（const）
+- `KAIHOU_DECLINE_OPT`（const）
 - `withKaihouVoidCount`（fn）
+- `canTreatKaihouCoreAsPlaced`（fn）：F5253-9（BS52-036 Lv2）：自分の【天照界放】/【天界放】が発揮するとき、指定されたコアを自分のスピリットに置いたものとして発揮できる（Q8218）
+- `kaihouCoreTreatedAsPaid`（fn）
+- `stampKaihouAsPlacedKeyword`（fn）：誘発・バーストの解決入口で、【天照界放】/【天界放】の指定コア移動（自分の創界神→自分のスピリット）にキーワードを刻印する
 
 ## shared/rules/keywordState.ts
 
@@ -2061,6 +2072,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveNegateDuringResolve`（fn）：無効化段の「払って受けない」確認を1体ずつ済ませる。確認で中断したら null、完了したら外す個体一覧と確認済み印付き action を返す
 - `withOpponentEffectsNegated`（fn）
 
+## server/src/logic/actions/oncePerGameMode.ts
+
+- `modeAllowedOncePerGame`（fn）
+- `applyOncePerGameMode`（fn）
+
 ## server/src/logic/actions/openBothSummon.ts
 
 - `startOpenBothSummonAfter`（fn）
@@ -2081,6 +2097,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/payConfirm.ts
 
 - `payConfirmText`（fn）：払う確認の文とボタンの文字は組で作る（別々に条件を並べるとずれる。#2185）。
+
+## server/src/logic/actions/payKaihou.ts
+
+- `resolveKaihouPayAsPlaced`（fn）
 
 ## server/src/logic/actions/payPaidValues.ts
 
@@ -2817,6 +2837,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `pruneSkillActionForTreatedCount`（fn）：「コアN個をボイドに置いたものとして」（treatedCount=N）で発揮できる形へ【神技】の action を絞る。
 - `usableGrandwalkerSkills`（fn）
 - `withSkillActivated`（fn）：【神技】の効果と派生効果を解決し終えてから、発揮したことを知らせる。【神技】でない支払い（【転神】等）は then をそのまま返す
+
+## server/src/logic/grandwalkerDestroyedSummon.ts
+
+- `notifyOwnGrandwalkerDestroyed`（fn）：自分の創界神ネクサスが破壊されたとき、裏向きで手元にある ownGrandwalkerDestroyed を列に並べて解決する
 
 ## server/src/logic/grandwalkerSkillOpenSummon.ts
 
@@ -3932,6 +3956,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/state/negatedUnbounceable.ts
 
 - `withoutNegatedUnbounceable`（fn）
+
+## server/src/logic/state/playerRuleContinuous.ts
+
+- `applyTimedSymbolsZero`（fn）
 
 ## server/src/logic/state/profileAs.ts
 

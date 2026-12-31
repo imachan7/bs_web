@@ -3,7 +3,7 @@
 // 減らす所は必ず takeCoresFromGrandwalker の1か所に通す。
 import { coreZoneChoiceId } from "../../../../shared/rules/activation"
 import { zoneCardId } from "../../../../shared/rules/cardFace"
-import { withKaihouVoidCount } from "../../../../shared/rules/kaihou"
+import { KAIHOU_AS_PLACED_OPT, KAIHOU_DECLINE_OPT, KAIHOU_NORMAL_OPT, kaihouCoreTreatedAsPaid, withKaihouVoidCount } from "../../../../shared/rules/kaihou"
 import { grandwalkerCorePlacementBlocked, lifeLossAllowed } from "../../../../shared/rules/constraints"
 import { coreRemovalAllowed, normalCoresOn, normalTrashOf } from "../../../../shared/rules/coreGate"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
@@ -13,6 +13,7 @@ import { normalReserveOf, soulCoreInReserve, stampSoulCorePlaced } from "../soul
 import { fireSoulCorePlaced } from "../soulCorePlaced"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { notifyKaihouCoresPlaced } from "../kaihouCoreSummon"
+import { notifyOwnGrandwalkerDestroyed } from "../grandwalkerDestroyedSummon"
 import { hostsOf } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isTenshin } from "../../../../shared/rules/tenshin"
@@ -158,6 +159,49 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
     const takeableOf = (m: { pid: PlayerId; inst: CardInstance }): number => grandwalkerTakeableCores(state, m.pid, m.inst, action.to, owner, state.currentEffectSource)
     const { matches: rawMatches, reserveAvail } = grandwalkerPaySourcesAvailable(state, owner, action, self, state.currentEffectSource)
     const matches = rawMatches.filter((m) => takeableOf(m) > 0)
+    // F5253-9（BS52-036 Lv2）：自分の【天照界放】/【天界放】の指定コアを自分のスピリットに置いたものとして発揮できる（コアは1つも動かさない。創界神ネクサスが無くても可。Q8218）
+    if (action.spreadRemaining === undefined && (action.to === "self" || action.to === "ownSpirit" || action.to === "lastSummonedBurstSelf") && kaihouCoreTreatedAsPaid(state, owner, action)) {
+        const resolvedChoice =
+            action.asPlacedChoice ??
+            (chosenOption === KAIHOU_AS_PLACED_OPT ? "asPlaced" : chosenOption === KAIHOU_NORMAL_OPT ? "normal" : chosenOption === KAIHOU_DECLINE_OPT ? "decline" : undefined)
+        if (resolvedChoice === "decline") {
+            recordGrandwalkerCores(state, 0)
+            return
+        }
+        if (resolvedChoice === "asPlaced" || (resolvedChoice === undefined && !state.interactiveTargets)) {
+            const treated = action.count as number
+            recordGrandwalkerCores(state, treated)
+            log(state, `${sourceName}：指定されたコア${treated}個を自分のスピリットに置いたものとして発揮した。（コアは移動しない）`)
+            return
+        }
+        if (resolvedChoice === undefined && state.interactiveTargets) {
+            const normalCount = matches.reduce((sum, m) => sum + takeableOf(m), 0) + reserveAvail
+            const canNormal = normalCount >= (action.count as number)
+            if (canNormal) {
+                const options = action.optional === true ? [KAIHOU_AS_PLACED_OPT, KAIHOU_NORMAL_OPT, KAIHOU_DECLINE_OPT] : [KAIHOU_AS_PLACED_OPT, KAIHOU_NORMAL_OPT]
+                requestChoice(state, owner, `${sourceName}：指定されたコアの扱いを選んでください`, [], false, { ...action, confirmed: true }, self, "option", options)
+                return
+            }
+            if (action.optional === true && !action.confirmed) {
+                recordGrandwalkerCores(state, 0)
+                requestActivationConfirm(
+                    state,
+                    owner,
+                    `${sourceName}：指定されたコア${action.count}個を自分のスピリットに置いたものとして発揮しますか？（コアは移動しません）`,
+                    { ...action, confirmed: true, asPlacedChoice: "asPlaced" },
+                    self,
+                    undefined,
+                    { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType, sourceColors: ctx.srcColors },
+                    "発揮する",
+                )
+                return
+            }
+            const treated = action.count as number
+            recordGrandwalkerCores(state, treated)
+            log(state, `${sourceName}：指定されたコア${treated}個を自分のスピリットに置いたものとして発揮した。（コアは移動しない）`)
+            return
+        }
+    }
     if (matches.length === 0 && reserveAvail <= 0) {
         recordGrandwalkerCores(state, action.movedSoFar ?? 0)
         return
@@ -961,6 +1005,7 @@ export function destroyOneGrandwalker(
     if (ok && !deferFlush) {
         refreshLevelAsOverrides(state)
         flushBraveKeeps(state)
+        notifyOwnGrandwalkerDestroyed(state, pid, m)
     }
     return ok
 }
@@ -977,15 +1022,13 @@ function destroyGrandwalkerTargets(
     sourceCardId?: string,
     sourceInstanceId?: string,
 ): void {
-    let destroyed = false
-    for (const { pid, m } of targets) {
-        if (destroyOneGrandwalker(state, owner, pid, m, sourceName, sourceIsGrandwalker, sourceType, sourceColors, true, sourceCardId, sourceInstanceId)) {
-            destroyed = true
-        }
-    }
-    if (destroyed) {
+    const destroyed = targets.filter(({ pid, m }) =>
+        destroyOneGrandwalker(state, owner, pid, m, sourceName, sourceIsGrandwalker, sourceType, sourceColors, true, sourceCardId, sourceInstanceId),
+    )
+    if (destroyed.length > 0) {
         refreshLevelAsOverrides(state)
         flushBraveKeeps(state)
+        for (const { pid, m } of destroyed) notifyOwnGrandwalkerDestroyed(state, pid, m)
     }
 }
 

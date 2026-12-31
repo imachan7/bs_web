@@ -1,5 +1,6 @@
 // 【バースト】のセットと発動
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
+import { stampKaihouAsPlacedKeyword } from "../../../../shared/rules/kaihou"
 import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { attackingIds, isAttacking } from "../../../../shared/rules/battleSides"
 import { handGainDenial } from "../handGate"
@@ -1594,7 +1595,7 @@ function applyDeclaredBurst(state: GameState, d: DeclaredBurst): void {
     const prevHold = state.holdDerivedFor
     if (burstEffectId !== undefined) state.holdDerivedFor = burstEffectId
     try {
-        resolveAction(state, d.pid, null, actionToRun, target, magicEffectiveColors(state, d.pid, card, true), card.type, undefined, undefined, d.cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
+        resolveAction(state, d.pid, null, stampKaihouAsPlacedKeyword(actionToRun, effect.keyword), target, magicEffectiveColors(state, d.pid, card, true), card.type, undefined, undefined, d.cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs)
     } finally {
         if (prevHold !== undefined) state.holdDerivedFor = prevHold
         else delete state.holdDerivedFor
@@ -1682,7 +1683,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const prevHold = state.holdDerivedFor
     if (burstEffectId !== undefined) state.holdDerivedFor = burstEffectId
     try {
-        resolveAction(state, owner, null, actionToRun, undefined, colorless ? [] : magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs, undefined, burstTrackId)
+        resolveAction(state, owner, null, stampKaihouAsPlacedKeyword(actionToRun, effect.keyword), undefined, colorless ? [] : magicEffectiveColors(state, owner, card, true), card.type, undefined, undefined, cardId, undefined, true, undefined, undefined, undefined, undefined, undefined, treatOwnLifeAs, undefined, burstTrackId)
     } finally {
         if (prevHold !== undefined) state.holdDerivedFor = prevHold
         else delete state.holdDerivedFor
