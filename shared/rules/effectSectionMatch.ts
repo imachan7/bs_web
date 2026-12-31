@@ -156,7 +156,7 @@ function headingTimingWords(entry: EffectDef): string[] {
     }
     if (entry.kind === "battleWon") {
         const turn = "turn" in entry ? (entry.turn as string | undefined) : undefined
-        return [...phaseHeadingWords("attack", turn), "バトル時", "アタック時"]
+        return [...phaseHeadingWords("attack", turn), "バトル時", "アタック時", "ブロック時"]
     }
     if ("phase" in entry && typeof entry.phase === "string") {
         const turn = "turn" in entry ? (entry.turn as string | undefined) : undefined
