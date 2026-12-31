@@ -23,6 +23,7 @@ import { entryActive } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
+import { freeSummonPreludeSetCost } from "./summonPrelude"
 import { lifeTollSummonDenial } from "./lifeToll"
 import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard, trashCardGrantedImmune } from "./level"
 import { cardHasFamily } from "./keywordState"
@@ -580,7 +581,8 @@ function handSummonCostPayableForPay(board: Board, pid: PlayerId, cardData: Card
     const toll = summonVoidToll(board, cardData, pid, undefined)
     // 合体先候補があるブレイヴは合体召喚（維持コア0）で出せる（keywordRewritePayable と同じ形。#2529）
     const maintain = cardData.type === "brave" && !spiritStateOnly && braveCombineCandidates(board, pid, cardData.cardId).length > 0 ? 0 : summonMinCores(board, pid, cardData)
-    return voidTollPayable(board, pid, toll) && p.reserve + costSpendableField(board, pid) >= maintain + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, undefined, undefined, true) - paid) + toll
+    const preludeCost = freeSummonPreludeSetCost(board, pid, cardData.cardId)
+    return voidTollPayable(board, pid, toll) && p.reserve + costSpendableField(board, pid) >= maintain + Math.max(0, effectiveCost(board, pid, cardData, false, [], false, true, fullReduction, undefined, preludeCost, undefined, true) - paid) + toll
 }
 
 export function summonFromHandFreeCandidateMatches(
@@ -668,8 +670,10 @@ function keywordRewritePayable(
     self: CardInstance | null,
     zone: SummonZone,
 ): boolean {
+    const preludeCost = zone === "hand" && pay === "cost" ? freeSummonPreludeSetCost(board, owner, candidate.cardId) : undefined
     const { cost } = resolveEffectPay(board, owner, candidate, pay, {
         fromHand: zone === "hand",
+        ...(preludeCost !== undefined ? { costOverride: preludeCost } : {}),
         effectSummon: true,
         effectSourceColors: self ? card(self.cardId).colors : [],
         summonSuppression: undefined,

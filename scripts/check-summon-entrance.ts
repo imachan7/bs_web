@@ -13,8 +13,8 @@ const ALLOW: Record<string, string> = {
     "server/src/logic/trashSummon.ts:doTrashSummon": "トラッシュからの通常召喚。クライアントの支払いシートが置くコアを選ぶ",
     "server/src/logic/setNexus.ts:doSetNexus": "通常配置。クライアントの支払いシートが置くコアを選ぶ",
     // 召喚でない（新規に置くコアがない。合体・分離・領域移動・同一個体の扱い変更）
-    "server/src/logic/GameEngine.ts:doCombineBrave": "場のブレイヴの合体。ブレイヴ上のコアはホストへ移る",
-    "server/src/logic/GameEngine.ts:doExchangeBrave": "ブレイヴの付け替え。新規に置くコアはない",
+    "server/src/logic/braveOperations.ts:doCombineBrave": "場のブレイヴの合体。ブレイヴ上のコアはホストへ移る",
+    "server/src/logic/braveOperations.ts:doExchangeBrave": "ブレイヴの付け替え。新規に置くコアはない",
     "server/src/logic/PhaseManager.ts:applyAttackStepNexusAsSpirit": "ネクサスのスピリット化。同一個体の領域移動でコアは既存のまま",
     "server/src/logic/PhaseManager.ts:revertAttackStepNexusAsSpirit": "スピリット化の解除。同一個体の領域移動",
     "server/src/logic/PhaseManager.ts:resetPerTurnPlayerState": "ターン開始時の戻し。同一個体の領域移動",

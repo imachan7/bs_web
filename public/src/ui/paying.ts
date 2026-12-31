@@ -522,7 +522,8 @@ export function payingPreludeSpecs(view: GameView, paying: PayingState): SummonP
     const card = master(cardId)
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return []
     const handIndex = paying.fromTegamoto !== true && paying.fromTrash !== true ? paying.handIndex : undefined
-    return summonPreludeSpecs(view, view.you, cardId, handIndex)
+    const fromZone = paying.fromTegamoto === true ? ("tegamoto" as const) : ("hand" as const)
+    return summonPreludeSpecs(view, view.you, cardId, handIndex, fromZone)
 }
 
 export function payingPreludeError(view: GameView, paying: PayingState): string | null {
@@ -530,21 +531,24 @@ export function payingPreludeError(view: GameView, paying: PayingState): string 
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return null
     const handIndex = paying.fromTegamoto !== true && paying.fromTrash !== true ? paying.handIndex : undefined
-    return validateSummonPreludeTargets(view, view.you, cardId, paying.preludeTargets, handIndex)
+    const fromZone = paying.fromTegamoto === true ? ("tegamoto" as const) : ("hand" as const)
+    return validateSummonPreludeTargets(view, view.you, cardId, paying.preludeTargets, handIndex, fromZone)
 }
 
 export function payingPreludeDestroyIds(view: GameView, paying: PayingState): Set<string> {
     if (payingPreludeSpecs(view, paying).length === 0) return new Set()
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return new Set()
-    return summonPreludeDestroyIds(view, view.you, cardId, paying.preludeTargets)
+    const fromZone = paying.fromTegamoto === true || paying.fromTegamotoFaceDown === true ? "tegamoto" : "hand"
+    return summonPreludeDestroyIds(view, view.you, cardId, paying.preludeTargets, fromZone)
 }
 
 export function payingPreludeReturnedCores(view: GameView, paying: PayingState): { normal: number; soul: boolean } {
     if (payingPreludeSpecs(view, paying).length === 0) return { normal: 0, soul: false }
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return { normal: 0, soul: false }
-    return summonPreludeReturnedCores(view, view.you, cardId, paying.preludeTargets)
+    const fromZone = paying.fromTegamoto === true || paying.fromTegamotoFaceDown === true ? "tegamoto" : "hand"
+    return summonPreludeReturnedCores(view, view.you, cardId, paying.preludeTargets, fromZone)
 }
 
 // 召喚の追加コストの手札が「破棄」ではなく「ゲームから除外」か

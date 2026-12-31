@@ -76,6 +76,8 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         ...(action.byEffectActorPid !== undefined ? { byEffectActorPid: action.byEffectActorPid } : {}),
         ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
         ...(action.presentedSummonGrants !== undefined && action.presentedSummonGrants.length > 0 ? { presentedSummonGrants: action.presentedSummonGrants } : {}),
+        ...(action.freePreludeDone ? { freePreludeDone: true as const } : {}),
+        ...(action.preludeTargets !== undefined ? { preludeTargets: action.preludeTargets } : {}),
     }
     if (action.zone === "hand" || action.zone === "tegamoto" || action.zone === "tegamotoFaceDown") {
         const summonFromZone = action.zone === "hand" ? summonFreeFromHandIndex : action.zone === "tegamotoFaceDown" ? summonFreeFromTegamotoFaceDownIndex : summonFreeFromTegamotoIndex

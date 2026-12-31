@@ -8,7 +8,7 @@ import { payAssistCandidates } from "../../../shared/rules/activation"
 import { instBaseCost } from "../../../shared/rules/level"
 import { isWaiting } from "../../../shared/rules/waiting"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
-import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
+import { preludeCoreAllocationsOf, preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { master } from "../renderer"
@@ -811,6 +811,44 @@ function togglePreludeSelection(v: GameView, pay: PayingState, effectId: string,
     return true
 }
 
+function adjustPreludeCoreAllocation(
+    v: GameView,
+    pay: PayingState,
+    effectId: string,
+    sourceInstanceId: string | null,
+    instanceId: string,
+    delta: number,
+): boolean {
+    const spec = payingPreludeSpecs(v, pay).find((s) => s.effectId === effectId && s.sourceInstanceId === sourceInstanceId)
+    if (!spec || spec.op !== "takeGrandwalkerCores") return false
+    const maxForInst = spec.takeableById?.[instanceId] ?? 0
+    const req = spec.requiredCores ?? 0
+    if (maxForInst <= 0 || req <= 0) return false
+    const list = (pay.preludeTargets ??= [])
+    let entry = list.find((t) => t.effectId === effectId && (t.sourceInstanceId ?? null) === sourceInstanceId)
+    if (!entry) {
+        entry = { effectId, ...(sourceInstanceId !== null ? { sourceInstanceId } : {}), instanceIds: [], coreAllocations: [] }
+        list.push(entry)
+    }
+    const allocs = (entry.coreAllocations ??= [])
+    const existing = allocs.find((a) => a.instanceId === instanceId)
+    const cur = existing?.count ?? 0
+    const total = allocs.reduce((sum, a) => sum + a.count, 0)
+    const next = Math.max(0, Math.min(maxForInst, cur + delta, cur + (req - total)))
+    if (next === cur) return false
+    if (next === 0) {
+        entry.coreAllocations = allocs.filter((a) => a.instanceId !== instanceId)
+    } else if (existing) {
+        existing.count = next
+    } else {
+        allocs.push({ instanceId, count: next })
+    }
+    const newNeeds = payingStageNeeds(v, pay)
+    const costOver = payingStageFilled(pay, "cost") - newNeeds.cost
+    if (costOver > 0) trimStage(pay, "cost", costOver)
+    return true
+}
+
 // 盤面のスピリットをクリックしたときの summonPrelude 選択切り替え（play.ts から呼ぶ）
 export function togglePayPreludeByInstance(instanceId: string, side: "own" | "opponent"): boolean {
     const v = deps?.view()
@@ -818,6 +856,18 @@ export function togglePayPreludeByInstance(instanceId: string, side: "own" | "op
     if (!v || !pay || pay.step !== "cost") return false
     const spec = payingPreludeSpecs(v, pay).find((s) => s.side === side && s.candidateIds.includes(instanceId))
     if (!spec) return false
+    if (spec.op === "takeGrandwalkerCores") {
+        const allocs = preludeCoreAllocationsOf(spec, pay.preludeTargets)
+        const cur = allocs.find((a) => a.instanceId === instanceId)?.count ?? 0
+        const total = allocs.reduce((sum, a) => sum + a.count, 0)
+        const maxForInst = spec.takeableById?.[instanceId] ?? 0
+        const req = spec.requiredCores ?? 0
+        const delta = cur < maxForInst && total < req ? 1 : -cur
+        if (delta === 0 || !adjustPreludeCoreAllocation(v, pay, spec.effectId, spec.sourceInstanceId, instanceId, delta)) return false
+        syncPlaceToSources(v, pay)
+        updatePayUi(v, pay)
+        return true
+    }
     if (side === "own") {
         // 自分のスピリットはコア支払い元にもなるため、破壊選択中（支払い元不可）またはコア支払い不可のときだけ盤面クリックでトグルする
         const chosen = preludeTargetOf(spec, pay.preludeTargets).includes(instanceId)
@@ -900,6 +950,14 @@ export function onPayStageClick(e: Event): void {
             const sourceInstanceId = t.dataset.sourceId ? String(t.dataset.sourceId) : null
             const id = String(t.dataset.id ?? "")
             togglePreludeSelection(v, pay, effectId, sourceInstanceId, id)
+            break
+        }
+        case "prelude-core+":
+        case "prelude-core-": {
+            const effectId = String(t.dataset.effectId ?? "")
+            const sourceInstanceId = t.dataset.sourceId ? String(t.dataset.sourceId) : null
+            const id = String(t.dataset.id ?? "")
+            adjustPreludeCoreAllocation(v, pay, effectId, sourceInstanceId, id, t.dataset.ps === "prelude-core+" ? 1 : -1)
             break
         }
         case "waiver":
@@ -1233,6 +1291,35 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
                 const box = div("pay-mill-deck pay-prelude")
                 box.append(div("pay-mill-label", trMessage(spec.prompt)))
                 const row = div("pay-mill-row")
+                if (spec.op === "takeGrandwalkerCores") {
+                    const allocs = preludeCoreAllocationsOf(spec, pay.preludeTargets)
+                    const total = allocs.reduce((sum, a) => sum + a.count, 0)
+                    const req = spec.requiredCores ?? 0
+                    const gws = v.players[oppPid].field.grandwalkers
+                    for (const cid of spec.candidateIds) {
+                        const gw = gws.find((g) => g.instanceId === cid)
+                        const name = gw ? cardName(master(gw.cardId)) : cid
+                        const maxForInst = spec.takeableById?.[cid] ?? 0
+                        const cur = allocs.find((a) => a.instanceId === cid)?.count ?? 0
+                        const minus = btn("−", "prelude-core-", { id: cid, disabled: cur <= 0 })
+                        const plus = btn("+", "prelude-core+", { id: cid, disabled: cur >= maxForInst || total >= req })
+                        minus.dataset.effectId = spec.effectId
+                        plus.dataset.effectId = spec.effectId
+                        if (spec.sourceInstanceId !== null) {
+                            minus.dataset.sourceId = spec.sourceInstanceId
+                            plus.dataset.sourceId = spec.sourceInstanceId
+                        }
+                        const item = div("pay-mill-row")
+                        item.append(div("pay-mill-label", `${name} ${cur}/${maxForInst}`), minus, plus)
+                        row.append(item)
+                    }
+                    box.append(row)
+                    if (total > 0 && total < req) {
+                        box.append(div("pay-warn", tr`あと${req - total}個選んでください（使わない場合は0個に戻す）`))
+                    }
+                    sheet.append(box)
+                    continue
+                }
                 const chosen = preludeTargetOf(spec, pay.preludeTargets)
                 const targetPid = spec.side === "own" ? v.you : oppPid
                 const spirits = v.players[targetPid].field.spirits

@@ -17,7 +17,7 @@ import { changeFreeCandidates } from "../logic/keywords/change"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
 import { hasOwnAllNormalCorePay, kourinCheck, kourinWouldDeplete } from "../../../shared/rules/kourin"
-import { summonPreludeExhaustEffective, summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { defaultGrandwalkerCoreAllocations, summonPreludeExhaustEffective, summonPreludeSpecs, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { instBaseCost } from "../../../shared/rules/level"
 import type { ActionCtx } from "../logic/actions/types"
 import type { CardData, EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
@@ -318,10 +318,10 @@ function bestMillDeckCount(state: GameState, pid: PlayerId, card: CardData, zone
 }
 
 // 強制の summonPrelude（BS39-023：相手の疲労）の対象を選ぶ。回復状態のコスト降順、足りなければ疲労状態から補う
-function mandatoryPreludeTargets(state: GameState, pid: PlayerId, cardId: string): SummonPreludeTarget[] {
+function mandatoryPreludeTargets(state: GameState, pid: PlayerId, cardId: string, fromZone: "hand" | "tegamoto"): SummonPreludeTarget[] {
     const oppPid = opponentOf(pid)
     const out: SummonPreludeTarget[] = []
-    for (const spec of summonPreludeSpecs(state, pid, cardId)) {
+    for (const spec of summonPreludeSpecs(state, pid, cardId, undefined, fromZone)) {
         if (spec.optional || spec.minCount <= 0) continue
         const targetPid = spec.side === "own" ? pid : oppPid
         const spirits = state.players[targetPid].field.spirits
@@ -343,10 +343,23 @@ function mandatoryPreludeTargets(state: GameState, pid: PlayerId, cardId: string
 }
 
 // 任意の summonPrelude（BS39-040：漂精の破壊）で、破壊する体数を 1..maxCount と増やした候補を順に返す（コストの低い漂精から選ぶ）
-function optionalPreludeTargetSets(state: GameState, pid: PlayerId, cardId: string, base: SummonPreludeTarget[]): SummonPreludeTarget[][] {
-    const optSpecs = summonPreludeSpecs(state, pid, cardId).filter((s) => s.optional && s.maxCount > 0)
+function optionalPreludeTargetSets(state: GameState, pid: PlayerId, cardId: string, base: SummonPreludeTarget[], fromZone: "hand" | "tegamoto"): SummonPreludeTarget[][] {
+    const optSpecs = summonPreludeSpecs(state, pid, cardId, undefined, fromZone).filter((s) => s.optional && s.maxCount > 0)
     if (optSpecs.length === 0) return []
     const spec = optSpecs[0]!
+    if (spec.op === "takeGrandwalkerCores") {
+        const allocs = defaultGrandwalkerCoreAllocations(spec)
+        if (allocs.length === 0) return []
+        return [[
+            ...base,
+            {
+                effectId: spec.effectId,
+                ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+                instanceIds: [],
+                coreAllocations: allocs,
+            },
+        ]]
+    }
     const targetPid = spec.side === "own" ? pid : opponentOf(pid)
     const spirits = state.players[targetPid].field.spirits
     const byLowCost = [...spec.candidateIds].sort((a, b) => {
@@ -390,7 +403,7 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             const needSoulForCond = card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, zone, true)
             const soulAsTwo = hasSummonSoulCoreAsTwo(state, pid, card)
             const paySoulRes = (needSoulForCond || soulAsTwo) && soulCoreInReserve(player) ? (true as const) : undefined
-            const basePrelude = mandatoryPreludeTargets(state, pid, cardId)
+            const basePrelude = mandatoryPreludeTargets(state, pid, cardId, isTegamoto ? "tegamoto" : "hand")
             let chosenPrelude: SummonPreludeTarget[] | undefined = basePrelude.length > 0 ? basePrelude : undefined
             const makeCheck = (pt: SummonPreludeTarget[] | undefined) => (lv: number, ps?: PaySource[]) =>
                 validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt)
@@ -398,7 +411,7 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             let summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
             // 漂精を破壊しなくても払えるなら破壊しない。払えない場合のみ最小限の破壊を試す
             if (summonOpts.length === 0) {
-                for (const pt of optionalPreludeTargetSets(state, pid, cardId, basePrelude)) {
+                for (const pt of optionalPreludeTargetSets(state, pid, cardId, basePrelude, isTegamoto ? "tegamoto" : "hand")) {
                     const tryCheck = makeCheck(pt)
                     const tryOpts = payLevels(state, pid, levelsDesc, true, tryCheck)
                     if (tryOpts.length > 0) {
@@ -449,7 +462,7 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             }
         } else {
             const millDeckCount = bestMillDeckCount(state, pid, card, zone)
-            const basePrelude = mandatoryPreludeTargets(state, pid, cardId)
+            const basePrelude = mandatoryPreludeTargets(state, pid, cardId, isTegamoto ? "tegamoto" : "hand")
             const pt = basePrelude.length > 0 ? basePrelude : undefined
             // ブレイヴは「スピリットとして単体で出す」手と「自分のスピリットに合体させて出す」手（ダイレクトブレイヴ）がある。
             for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt))) {

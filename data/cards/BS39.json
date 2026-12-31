@@ -2217,6 +2217,7 @@
       {
         "id": "BS39-023-e1",
         "kind": "summonPrelude",
+        "onFreeSummon": "skip",
         "scope": "field",
         "levels": [
           1,
@@ -4005,6 +4006,7 @@
       {
         "id": "BS39-040-e1",
         "kind": "summonPrelude",
+        "onFreeSummon": "skip",
         "scope": "self",
         "levels": null,
         "action": {

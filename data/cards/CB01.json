@@ -4608,6 +4608,7 @@
       {
         "id": "CB01-052-e1",
         "kind": "summonPrelude",
+        "onFreeSummon": "skip",
         "scope": "field",
         "levels": [
           1,

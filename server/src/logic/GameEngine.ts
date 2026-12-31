@@ -1,12 +1,12 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { doCombineBrave, doDetachBrave, doExchangeBrave, doSwapImajinSlot } from "./braveOperations"
 import { declareFlashUse, endAwakenUse, runWithFlashTaxPaid } from "./flashUseTax"
 import { FROM_HAND, tegamotoUseFrom } from "../../../shared/rules/handCardTax"
 import { reviveConfirmSource } from "./revivePrompt"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { battleSides, isAttacking } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
-import { restedByKind } from "../../../shared/rules/braveKind"
-import { allBraveHosts, isGrandwalkerHost } from "../../../shared/rules/sagaBrave"
+import { allBraveHosts } from "../../../shared/rules/sagaBrave"
 import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
 import { battleRoleOf, clearAttacker, promoteToAttacker, setBattler } from "./battler"
 import { validateAwaken } from "./keywords/awaken"
@@ -21,7 +21,6 @@ import type { SummonExhaustAnswer } from "../../../shared/rules/summonMode"
 import { summonFreeFromHandIndex } from "./summon"
 import { clearEffectRecords } from "./record"
 import { tryOfferHandUseNegate, type HandUseResume } from "./magic/negate"
-import { braveExchangePlan } from "../../../shared/summon"
 import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
 import { applyBlockDiscardTolls, askBlockDiscardIfNeeded } from "./blockDiscardToll"
 import { takeFromTrash } from "./zones/trash"
@@ -74,13 +73,13 @@ import {
 import { endTurn, endTurnSkippingEndStep, toAttackPhase } from "./PhaseManager"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
-import { destroyCombinedBrave, separateBravesCantCombine, swapImajinSlots } from "./brave"
+import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { executeSummonPreludes, prepareSummonPreludeBeforeMove, resolvePreludeDiscardCardIds, type SummonPreludeResolution } from "./summonPrelude"
 import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } from "./summonPayPlanning"
 import { payOffDestroy } from "./summonPayOff"
-import { summonCostWithPrelude, summonPreludeReduction, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { summonCostWithPrelude, summonPreludeReduction, summonPreludeSetCost, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf, payCoresToTrash } from "./soulCore"
 import { postBlockFlashSkipped } from "../../../shared/rules/constraints"
@@ -127,40 +126,9 @@ import {
     directAttackFilter,
     noExhaustOnAttackSource,
 } from "../../../shared/rules"
-import {
-    placeBurst,
-    attachBrave,
-    detachBraveVoluntary,
-    checkExhaustOnCoreChange,
-    recordCorePlaced,
-    consumeSummonHandDiscardPay,
-    destroySpirit,
-    effectiveBp,
-    emitEvent,
-    exhaustSpirit,
-    offerOpponentMainEndMagic,
-    fireSummonSequence,
-    flushPendingTenshoEvent,
-    fireFieldEventTriggers,
-    fireBpReachedTriggers,
-    ensureBpSeen,
-    fireTrigger,
-    hasFunsaiOnBlock,
-    instColors,
-    fieldSoulToPlacedWhenFree, payCost,
-    refreshLevelAsOverrides,
-    resolveAction,
-    resolveFunsai,
-    resolveKoboOnBattleEnd,
-    resolveTensho,
-    returnSpiritToHand,
-    returnNexusToDeckBottom,
-    flushBounces,
-    refreshSpirit,
-} from "./EffectModules"
+import { placeBurst, attachBrave, checkExhaustOnCoreChange, recordCorePlaced, consumeSummonHandDiscardPay, destroySpirit, effectiveBp, emitEvent, exhaustSpirit, offerOpponentMainEndMagic, fireSummonSequence, flushPendingTenshoEvent, fireFieldEventTriggers, fireBpReachedTriggers, ensureBpSeen, fireTrigger, hasFunsaiOnBlock, instColors, fieldSoulToPlacedWhenFree, payCost, refreshLevelAsOverrides, resolveAction, resolveFunsai, resolveKoboOnBattleEnd, resolveTensho, returnSpiritToHand, returnNexusToDeckBottom, flushBounces, refreshSpirit } from "./EffectModules"
 import { effectiveCost, validateAttack, validateBlock, validateEndTurn, validatePass, validateResshinsokuSummon, validateSetBurst, validateSummon, validateTakeLife, renjinActive, renjinObligation, blockerDesignateOffer, designatedBlockers } from "./RuleValidator"
 import { validateMoveCore, validateSwapSoulCore } from "./manualCoreMove"
-import { validateCombineBrave, validateExchangeBrave, validateSwapImajinSlot, validateDetachBrave } from "./validateBrave"
 import { doCastMagic } from "./magic/cast"
 import { effectActiveAtLevel } from "./EffectModules"
 import { doResolveChoice } from "./choice"
@@ -798,7 +766,8 @@ export function doSummon(
         noteCoverage(card.effects.find((e) => e.kind === "optionalSummonCost" && e.setTo === useOptionalCost), "optionalSummonCost")
     }
     noteSummonCostAllCoverage(state, pid, card, payAllCost)
-    const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets, preludePreventedKeys)
+    const preludeFromZone = faceDown || fromTegamoto === true ? ("tegamoto" as const) : ("hand" as const)
+    const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets, preludePreventedKeys, preludeFromZone)
     const baseCost = Math.max(
         0,
         (payAllCost ?? (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash || isFlashGwPay
@@ -881,10 +850,10 @@ export function doSummon(
     })
     if (!payPlan.ok) return null
     const { maintain, discardPaid, discardIds, paidWithSoulCore } = payPlan
-    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(faceDown ? { origin: "tegamotoFaceDown" as const } : fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
+    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && summonPreludeSetCost(state, pid, cardId, preludeTargets, preludeFromZone) === undefined && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(faceDown ? { origin: "tegamotoFaceDown" as const } : fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
     // summonPrelude の手札破棄対象は handIndex で抜く前に cardId へ解決しておく
-    const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, fromTegamoto !== true ? handIndex : undefined)
+    const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, fromTegamoto !== true ? handIndex : undefined, preludeFromZone)
     // **召喚するカードを先に手札から抜く**：破棄の対象に自分自身が混ざらないようにする
     player.hand.splice(handIndex, 1)
     if (tegamotoSource !== undefined) {
@@ -929,7 +898,7 @@ export function doSummon(
         if (payOff.payBy !== "exhaust") paySources = paySources?.filter((src) => src.instanceId !== payOff.targetInstanceId)
     }
     // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：破壊・疲労・破棄は支払いより先に解決する（2026-11-08 ユーザー確認）
-    executeSummonPreludes(state, pid, cardId, preludeTargets, preludeDiscount, preludePreventedKeys, preludeDiscardCards)
+    executeSummonPreludes(state, pid, cardId, preludeTargets, preludeDiscount, preludePreventedKeys, preludeDiscardCards, preludeFromZone)
     // 【音速】（#2525）：指定された創界神ネクサスのコアをボイドに置いて召喚コストを支払う（混ぜ払い Q1027）
     if (grandwalkerPay !== undefined && grandwalkerPay.length > 0) {
         for (const entry of grandwalkerPay) {
@@ -1149,87 +1118,6 @@ export const MAGIC_FREE_OPTIONS = ["コストを支払わずに使用する", "�
 // ホワイトリストなのは、同じ count でもコアの個数（coreCharge）や「何体分として数えるか」（timedEffect の countAs）が混ざっており、
 // 体数と読み違えると正しく渡された対象まで捨ててしまうため
 export const COUNT_IS_BODIES = new Set(["destroy", "exhaust", "return"])
-
-// メインステップの任意合体（docs/design/BRAVE.md §6.4）
-function doCombineBrave(state: GameState, pid: PlayerId, braveInstanceId: string, hostInstanceId: string): string | null {
-    const error = validateCombineBrave(state, pid, braveInstanceId, hostInstanceId)
-    if (error) return error
-    const player = state.players[pid]
-    const brave =
-        findSpirit(player, braveInstanceId) ??
-        player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    const host = allBraveHosts(player).find((sp) => sp.instanceId === hostInstanceId)
-    if (!brave || !host) return "対象のカードが見つかりません"
-    const moved = brave.cores
-    attachBrave(state, pid, host, brave, { afterCombine: true })
-    if (state.pendingChoice !== null) return null
-    // 効果以外でホストのコアが増えたので、相手の魔帝の寝所などで疲労する（ブレイヴQ&A Q7）。
-    // 創界神ネクサスへの合体ではコアはすべてリザーブへ行くためホストに置かれない（Q1207）
-    if (moved > 0 && !isGrandwalkerHost(player, host)) {
-        recordCorePlaced(state, host, false)
-        checkExhaustOnCoreChange(state, pid, host)
-    }
-    log(state, `${player.name}は${getCard(brave.cardId).name}を${getCard(host.cardId).name}に合体させた。`)
-    return null
-}
-
-// メインステップの任意分離（§6.4）。コアの支払いは detachBraveVoluntary が行う
-function doDetachBrave(state: GameState, pid: PlayerId, braveInstanceId: string, paySources?: PaySource[], hostInstanceId?: string, placeSoulCoreFromReserve?: boolean): string | null {
-    const error = validateDetachBrave(state, pid, braveInstanceId, paySources, hostInstanceId, placeSoulCoreFromReserve)
-    if (error) return error
-    const player = state.players[pid]
-    const brave = player.field.combinedBraves.find((b) => b.instanceId === braveInstanceId)
-    const hosts = allBraveHosts(player).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-    const host = hostInstanceId === undefined ? hosts[0] : hosts.find((sp) => sp.instanceId === hostInstanceId)
-    if (!brave || !host) return "対象のカードが見つかりません"
-    detachBraveVoluntary(state, pid, host, brave, paySources, hostInstanceId !== undefined && hosts.length > 1, placeSoulCoreFromReserve)
-    return null
-}
-
-// メインステップのブレイヴの交換（BRAVE.md §6.4.1）。スピリット状態を経ずに付け直すので、コアは動かさない。
-// 疲労は移動元を引き継ぐ（外すときに写し、attachBrave の疲労合成で移動先へ伝わる。§12.5）
-function doExchangeBrave(state: GameState, pid: PlayerId, braveInstanceId: string, toInstanceId: string, fromHostInstanceId?: string): string | null {
-    const error = validateExchangeBrave(state, pid, braveInstanceId, toInstanceId, fromHostInstanceId)
-    if (error) return error
-    const plan = braveExchangePlan(state, pid, braveInstanceId, toInstanceId, fromHostInstanceId)
-    if (!plan) return "そのスピリットとは交換できません"
-    const player = state.players[pid]
-    const from = fromHostInstanceId === undefined
-        ? allBraveHosts(player).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === braveInstanceId))
-        : allBraveHosts(player).find((sp) => sp.instanceId === fromHostInstanceId)
-    const to = allBraveHosts(player).find((sp) => sp.instanceId === toInstanceId)
-    if (!from || !to) return "対象のカードが見つかりません"
-    // 入れ替えで戻るブレイヴの枠も、外す前に同じ判定で決める（異魔神は元の左右を優先。#1716）
-    const backId = plan.mode === "swap" ? to.braveRefs![0]!.instanceId : undefined
-    const backPlan = backId === undefined ? null : braveExchangePlan(state, pid, backId, from.instanceId)
-    if (backId !== undefined && !backPlan) return "そのスピリットとは交換できません"
-    const take = (host: CardInstance, id: string): CardInstance | undefined => {
-        host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== id)
-        if (host.braveRefs.length === 0) delete host.braveRefs
-        // 異魔神の左右合体で片方だけ交換するときは、実体は残りのホストと合体したまま combinedBraves に残す
-        const stillCombined = allBraveHosts(player).some((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === id))
-        const at = player.field.combinedBraves.findIndex((b) => b.instanceId === id)
-        const brave = at === -1 ? undefined : stillCombined ? player.field.combinedBraves[at] : player.field.combinedBraves.splice(at, 1)[0]
-        if (brave) brave.isRested = restedByKind(brave.cardId, host.isRested)
-        return brave
-    }
-    const moving = take(from, braveInstanceId)
-    const back = backId === undefined ? undefined : take(to, backId)
-    if (!moving) return "対象のブレイヴが見つかりません"
-    attachBrave(state, pid, to, moving, { slot: plan.slot })
-    if (back && backPlan) attachBrave(state, pid, from, back, { slot: backPlan.slot })
-    log(state, back
-        ? `${player.name}は${getCard(from.cardId).name}と${getCard(to.cardId).name}のブレイヴを入れ替えた。`
-        : `${player.name}は${getCard(moving.cardId).name}を${getCard(to.cardId).name}に合体させ直した。`)
-    return null
-}
-
-// メインステップの異魔神ブレイヴ左右入れ替え（Q576）。実処理は brave.ts の swapImajinSlots
-function doSwapImajinSlot(state: GameState, pid: PlayerId, braveInstanceId: string): string | null {
-    const error = validateSwapImajinSlot(state, pid, braveInstanceId)
-    if (error) return error
-    return swapImajinSlots(state, pid, braveInstanceId)
-}
 
 // メインステップの1:1交換（docs/design/SOULCORE.md §1.4）: [ソウルコア]1個と通常コア1個を同時に交換する。
 // 「同時に移動している」ため消滅判定は挟まない。コア増加の誘発（夢魔の寝所）は両方の個体に発火
