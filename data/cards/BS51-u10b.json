@@ -1,0 +1,122 @@
+[
+  {
+    "cardId": "BS51-083",
+    "name": "エイジスの盾",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "god",
+      "god",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "神装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\n合体条件：コスト5以上\n【スピリット合体中】\nこのスピリットは相手の効果で破壊されない。\n合体条件：創界神ネクサス\n【ネクサス合体中】【神域】\n〔このネクサスにコア3個以下〕このネクサスは相手の効果で、破壊されず、コアは3個より少なくならない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 8000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "nexusBraveConditionText": "創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "nexusBraveCondition": {
+      "side": "own"
+    },
+    "effects": [
+      {
+        "id": "BS51-083-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS51-083-e2",
+        "kind": "immunityGrant",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "BS51-083-e3a",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "maxCores": 3
+          }
+        },
+        "constraint": {
+          "type": "ownNexusIndestructible",
+          "selfOnly": true
+        }
+      },
+      {
+        "id": "BS51-083-e3b",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "constraint": {
+          "type": "grandwalkerCoreFloorByOpponent",
+          "pick": {
+            "side": "own",
+            "self": true
+          },
+          "floor": 3
+        }
+      }
+    ]
+  }
+]
