@@ -64,6 +64,7 @@ export function withMumei(s: GameState): void {
 // フラッシュで使う GameAction はすべてここに場面を書く。null＝フラッシュ効果を使う操作ではない
 export const FLASH_ACTIONS: Record<GameAction["type"], Record<string, Scenario> | null> = {
     castMagic: { マジック: (s) => { s.players.p1.hand = [DRAW]; return { action: () => ({ type: "castMagic", handIndex: 0, timing: "flash" }) } } },
+    rebirthFlash: null,
     useHandAbility: {
         アクセル: (s) => { s.players.p1.hand = [ACCEL]; return { action: () => ({ type: "useHandAbility", handIndex: 0, effectId: `${ACCEL}-e1` }) } },
         チェンジ: (s) => {

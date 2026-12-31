@@ -146,6 +146,7 @@ import { resolveForcedBlock } from "./forcedBlock"
 import { markOnceNameUsed } from "./oncePerTurn"
 import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGate"
 import { doActivateAbility } from "./activateAbility"
+import { doRebirthFlash } from "./rebirth"
 import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
 import { takeCoresFromGrandwalker } from "./grandwalker/cores"
@@ -447,6 +448,8 @@ function dispatchAction(
             return doPass(state, pid)
         case "activateAbility":
             return doActivateAbility(state, pid, action.instanceId, action.effectId)
+        case "rebirthFlash":
+            return doRebirthFlash(state, pid, action.instanceId)
         case "resolveChoice":
             return doResolveChoice(state, pid, action.instanceId, action.option, action.cardIndex, action.paySources, action.paySoulCoreFromReserve, action.allocation, action.placeSoulCoreFromReserve, action.order)
         case "nextPhase": {

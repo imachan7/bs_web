@@ -13,6 +13,7 @@ import { combatants, findCombatant } from "../../../shared/rules/tenshin"
 import { isImajinBrave } from "../../../shared/rules/imajin"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { validateAwaken } from "../logic/keywords/awaken"
+import { flashRebirthCandidates } from "../logic/rebirth"
 import { changeFreeCandidates } from "../logic/keywords/change"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
@@ -1097,6 +1098,9 @@ function flashMoves(state: GameState, pid: PlayerId): AiMove[] {
     // セット中バーストのフラッシュ発動（flashActivate。G51-4）。可否はサーバー検証と同じ判定
     if (validateActivateSetBurst(state, pid) === null) {
         moves.push({ action: { type: "activateSetBurst" }, reason: "セット中バーストをフラッシュで発動" })
+    }
+    for (const inst of flashRebirthCandidates(state, pid)) {
+        moves.push({ action: { type: "rebirthFlash", instanceId: inst.instanceId }, reason: `${getCard(inst.cardId).name}を《転醒》` })
     }
     if (validatePass(state, pid) === null) {
         moves.push({ action: { type: "pass" }, reason: "フラッシュをパス" })

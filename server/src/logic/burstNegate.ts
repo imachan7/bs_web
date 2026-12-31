@@ -10,6 +10,7 @@ import type { BurstOrigin, CardInstance, EffectDef, PendingChoice, GameState, Pl
 import { currentLevel, getCard, log, opponentOf, suspend } from "./GameState"
 import { destroySpirit } from "./removal"
 import { queueHandReduced } from "./fieldEventTriggers"
+import { notifyTrashGained } from "./rebirth"
 import { activateBurstCard, burstCardIgnoresEffects, declareBurst, fireDiscardedBurstCheck, removeBurstEffectSuppression } from "./keywords/burst"
 import { chosenExhaustPayer, findMagicNegateSource, magicNegateOptions, payMagicNegate } from "./magic/negate"
 import { costPayPlan } from "../../../shared/rules/coreGate"
@@ -270,6 +271,7 @@ function trashNegatedBurstCard(state: GameState, burstPid: PlayerId, cardId: str
         holder.burstSet = false
         delete holder.burstRevealedCardId
         holder.trashCards.push(cardId)
+        notifyTrashGained(state, burstPid, [cardId])
     } else if (origin !== "set") {
         // 【Uハンド】・手札から発動したバースト：宣言の前はまだ手札にあるので、手札から抜いてトラッシュへ置く（Q5970・Q5971・Q7781）
         // （スロットに同じカードが別コピーでセットされている場合は、スロット側には触れない）
@@ -277,6 +279,7 @@ function trashNegatedBurstCard(state: GameState, burstPid: PlayerId, cardId: str
         if (index !== -1) {
             holder.hand.splice(index, 1)
             holder.trashCards.push(cardId)
+            notifyTrashGained(state, burstPid, [cardId])
             queueHandReduced(state, burstPid, 1)
         }
     }

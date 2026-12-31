@@ -13,6 +13,7 @@ import { recordMoved } from "../record"
 import { notifyOwnFieldMagicPlaced } from "../handFreeSummon"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { zoneCardId } from "../../../../shared/rules/cardFace"
+import { notifyTrashGained } from "../rebirth"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
@@ -65,7 +66,9 @@ export function trashFieldMagic(state: GameState, ownerPid: PlayerId, inst: Card
     const index = player.field.magics.findIndex((m) => m.instanceId === inst.instanceId)
     if (index === -1) return
     player.field.magics.splice(index, 1)
-    player.trashCards.push(zoneCardId(inst))
+    const zid = zoneCardId(inst)
+    player.trashCards.push(zid)
+    notifyTrashGained(state, ownerPid, [zid])
     log(state, `${getCard(inst.cardId).name}は破棄され、${player.name}のトラッシュへ置かれた。`)
 }
 

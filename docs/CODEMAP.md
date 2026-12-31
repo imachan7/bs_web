@@ -2763,6 +2763,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `groupOnceUsed`（fn）：同時破壊につき1回の項目（groupOnce）が、この同時破壊で既に解決されたか
 - `claimGroupOnce`（fn）
 - `fireFieldEventTriggers`（fn）
+- `declareEventBurst`（fn）：出来事のバーストを宣言する（適用は applyDeclaredBursts。BURST.md §1.4）。その出来事の場の誘発を解決したあとに呼ぶ。
 - `notifyHandGained`（fn）：フィールドイベント誘発「持ち主から見て相手の手札にカードが加えられたとき」：
 - `notifyHandOrTegamotoLostByOpponentEffect`（fn）：相手の効果で自分の手札/手元（裏向きを含む）のカードが破棄または除外されたとき（G50-11・BS50-044）。
 - `notifyHandDiscardedByEffect`（fn）：お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
@@ -3418,6 +3419,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/lifeReducedTriggers.ts
 
 - `LifeLostInfo`（型）：ライフ減少1回分の情報。lifeLossByNoOwnBurst は減った本人のバーストだけを止める印なので、
+- `fireOwnLifeLost`（fn）：ライフが減った本人側だけ（バトルの step 0）。skipBurst＝同時アタックのまとめで、バーストは後で聞く
 - `fireOpponentLifeLost`（fn）：相手側だけ（バトルのライフダメージは段が分かれていて、ownLifeLost の段のあとにここを呼ぶ）
 - `fireLifeLostTriggers`（fn）：両側を1回ずつ。並びは経路の従来どおりに呼び出し側が選ぶ（必須の引数。既定は作らない）：
 - `fireLifeReducedByEffect`（fn）
@@ -3616,6 +3618,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/nexusVanish.ts
 
 - `vanishNexus`（fn）：Lvコスト上昇やコア除去でLv1コストを満たさなくなったネクサスの消滅。破壊ではないので通常の破壊時誘発・破壊後バーストは出ない。
+- `rebirthNexusVanishCommitInternalHandler`（const）
 - `checkNexusDeplete`（fn）：ネクサスからコアを動かした直後の維持コア割れ検査。割っていればその場で消滅させ、動かした側（actorPid）を原因として渡す
 
 ## server/src/logic/nexusZone.ts
@@ -3670,6 +3673,28 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/playerSummon.ts
 
 - `doPlayerSummonAction`（fn）：プレイヤー自身の召喚操作（手札／手元／トラッシュ）の入口。handleAction の dispatch と、
+
+## server/src/logic/rebirth.ts
+
+- `RebirthLeaveKind`（型）
+- `RebirthEntry`（型）
+- `resolveWithRebirths`（fn）：今ある誘発（fire）と《転醒》（rebirths）を、同じ出来事として解決する。
+- `collectAttackRebirths`（fn）：1・2・3・9（アタック宣言）：selfAttacks / ownAttacks（spirit・grandwalker）/ アタック疲労（exhausted。Q8202）
+- `collectBlockRebirths`（fn）：14・9（ブロック宣言）：selfBlockedBy / ブロック疲労（exhausted。Q8343）
+- `collectLifeReducedRebirths`（fn）：4（ライフ減少）：lifeReduced（own / opponent / both）
+- `collectOwnLifeIncreasedRebirths`（fn）：5（自分のライフ増加）：ownLifeIncreased（指定系統を持つ効果で増加）
+- `collectSpiritLeaveRebirths`（fn）：6・7・8（スピリット/アルティメットの破壊・消滅）：selfLeavesField / opponentSpiritGone / ownDestroysOpponent
+- `collectNexusLeaveRebirths`（fn）：6（ネクサスの破壊・消滅）：selfLeavesField
+- `collectBounceLeaveRebirths`（fn）：6（手札・手元・デッキへの戻し／除外）：selfLeavesField（Q23094）
+- `collectExhaustedRebirths`（fn）：9（効果・コストでの疲労）：exhausted
+- `collectOwnRefreshedRebirths`（fn）：10（回復。リフレッシュステップは除く Q23098）：ownRefreshed
+- `collectOwnBurstActivatedRebirths`（fn）：11（バースト発動後）：ownBurstActivated
+- `notifyTrashGained`（fn）：12（トラッシュにカードが増えた）：trashGained
+- `collectOpponentDeckDiscardedRebirths`（fn）：13（自分のアタックステップで相手のデッキからカードが破棄/除外された）：opponentDeckDiscarded
+- `collectSelfBattleEndRebirths`（fn）：14（このスピリットのバトル終了時）：selfBattleEnd
+- `validateRebirthFlash`（fn）：15（フラッシュタイミングの起動《転醒》。フラッシュ効果ではないのでフラッシュ効果使用禁止では止まらない）
+- `flashRebirthCandidates`（fn）
+- `doRebirthFlash`（fn）
 
 ## server/src/logic/record.ts
 
@@ -4590,6 +4615,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 - `CostPayDecline`（型）：効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
 - `OptionCardZone`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
+- `RebirthOptionInfo`（型）：転醒候補1枚ごとに画面へ渡す情報（裏のカード・コア移動後のLv/BP・コア移動・支払い・消滅するか・個体ID）
 - `OptionCard`（型）：note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
 - `BurstNegateResume`（型）：相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄／FW1-24…
 - `BurstNegateInfo`（型）

@@ -1,5 +1,6 @@
 // セットしているバーストのカードを召喚する（summon の from:"burst"。control.ts から切り出し）
 import { placeNexusOnField } from "../nexusZone"
+import { notifyTrashGained } from "../rebirth"
 import { askSummonExtraCosts, paySummonExtraCosts, settleSummonExtraCostAnswer } from "../summonCostRules"
 import { createSummoned } from "../summonInstance"
 import { requestActivationConfirm } from "../targeting"
@@ -88,6 +89,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             player.burstSet = false
         }
         player.trashCards.push(cardId)
+        notifyTrashGained(state, owner, [cardId])
         action.keywordResolvedRecord?.trashedCardIds.push(cardId)
         log(state, `${sourceName}：${denial}：${card.name}をトラッシュへ置いた。`)
         return

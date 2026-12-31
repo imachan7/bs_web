@@ -28,6 +28,7 @@ import { moveKourinOriginsTo } from "./keywords/kourin"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { clearCardSwapTimedEffects } from "./state/timedCardSwap"
 import { requestChoice } from "./targeting"
+import { notifyTrashGained } from "./rebirth"
 import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
 
 // 入れ替えで場に出たカードの取り元（手札・トラッシュ・手元・オープン・煌臨元）。
@@ -59,6 +60,7 @@ export function swapCardWithFieldSpirit(
         moveKourinOriginsTo(state, pid, target, "hand")
     } else if (oldDest === "trash") {
         player.trashCards.push(oldZoneCardId)
+        notifyTrashGained(state, pid, [oldZoneCardId])
         moveKourinOriginsTo(state, pid, target, "trash")
     } else if (oldDest !== "stayForCombine") {
         unknownCondition("swapCardWithFieldSpirit.oldDest", oldDest)

@@ -9,6 +9,7 @@ import { COLOR_LABELS } from "../../../data/constants"
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import { noteCoverage } from "../../../shared/coverage"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
+import { notifyTrashGained } from "./rebirth"
 import { effectiveCost } from "../../../shared/cost"
 import { battlers, effectSources, handCardBanned, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, flashUseDenial, timedContentsFor, timedFlashLocked } from "../../../shared/rules"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
@@ -441,7 +442,9 @@ function applyGuardCandidate(
         const effect = data.effects.find((e) => e.kind === "tegamotoLifeDamageGuard" && e.zone === "fieldMagic")
         if (effect) noteCoverage(effect, "tegamotoLifeDamageGuard")
         player.field.magics.splice(player.field.magics.indexOf(inst), 1)
-        player.trashCards.push(zoneCardId(inst))
+        const zid = zoneCardId(inst)
+        player.trashCards.push(zid)
+        notifyTrashGained(state, targetPid, [zid])
         log(state, `${player.name}はフィールドの${data.name}を破棄し、効果によるライフの減少を防いだ。`)
         return { kind: "guarded" }
     }
