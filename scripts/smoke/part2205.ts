@@ -486,7 +486,11 @@ console.log("=== 6. SD48-X02-e2 & WS-4: 創界神合体中【神域】シンボ�
     // 召喚した紫スピリットを盤面から除いたうえで分離し、元に戻ることを確認
     s.players.p1.field.spirits = []
     detachBraveByEffect(s, "p1", gw, br)
-    assert(gw.symbolColorsAsContinuous === undefined, "分離後はシンボル6色扱いが消える")
+    // アポローン自身の「シンボルは赤としても扱う」もシンボル側の枠に入る（#2599）ので、分離後は赤だけが残る
+    assert(
+        (gw.symbolColorsAsContinuous ?? []).every((c) => c === "red") && gw.symbolColorsAsContinuous?.includes("red") === true,
+        `分離後はシンボル6色扱いが消えて赤だけ残る（${gw.symbolColorsAsContinuous?.join(",")}）`,
+    )
     assert(effectiveCost(s, "p1", purpleCard) === purpleCard.cost, "分離後は紫カードが軽減されない")
     assert(effectiveCost(s, "p1", greenCard) === greenCard.cost, "分離後は緑カードが軽減されない")
     assert(effectiveCost(s, "p1", yellowCard) === yellowCard.cost, "分離後は黄カードが軽減されない")
