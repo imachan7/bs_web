@@ -1633,7 +1633,7 @@ function moveCardsUnpayableReasonShared(a: MoveCardsAction): string {
     if (a.dest === "summon") return `${zone}に召喚できるカードがない`
     if (a.dest === "hand") return `${zone}に回収できるカードがない`
     if (a.dest === "deckTop" || a.dest === "deckBottom") return `${zone}にデッキへ戻せるカードがない`
-    if (a.dest === "fieldMagic") return `${zone}にフィールドへ置けるカードがない`
+    if (a.dest === "fieldMagic" || a.dest === "kimeraCards") return `${zone}にフィールドへ置けるカードがない`
     return `${zone}に動かせるカードがない`
 }
 
@@ -1952,7 +1952,7 @@ export function judgePayShared(
     let max = capacity
     while (max >= 0 && !probe(max, thenOk)) max--
     if (max < 0) return { cost: c, reason: thenReason() ?? "条件を満たさない" }
-    c = c.type === "moveCards" ? { ...c, count: max } : ({ ...c, anyMax: max } as EffectAction)
+    c = c.type === "moveCards" && c.dest !== "kimeraCards" ? { ...c, count: max } : ({ ...c, anyMax: max } as EffectAction)
     return { cost: c, reason: null }
 }
 

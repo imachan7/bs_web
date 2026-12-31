@@ -255,4 +255,25 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     )
 )
 
-export type MoveCardsAction = MoveCardsSummonAction | MoveCardsOtherAction
+// 手札のスピリットカード1枚をオープンしてフィールドに置く（SJ19-03 創界神カオス。docs/design/PLACED_SPIRIT_CARDS.md §2）
+export type MoveCardsKimeraAction = MoveCardsCommon & {
+    from: "hand"
+    dest: "kimeraCards"
+    count: 1
+    countCounter?: never
+    costBudget?: never
+    side?: never
+    alsoFrom?: never
+    pendingZone?: never
+    minCount?: never
+    upTo?: never
+    downTo?: never
+    pay?: never
+    keyword?: never
+    picks?: never
+    picksOptional?: never
+    random?: never
+    orderBy?: never
+}
+
+export type MoveCardsAction = MoveCardsSummonAction | MoveCardsOtherAction | MoveCardsKimeraAction

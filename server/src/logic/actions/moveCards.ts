@@ -319,6 +319,7 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/m
 // 召喚・配置・使用は1枚ずつ送り、残りは選び直す（【転召】などの選択で止まりうるため、先にまとめて抜かない）。
 // count は残りの枚数、costBudget は残りの予算として減らしていく
 function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): void {
+    if (action.dest === "kimeraCards") return
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const pid = action.side === "opponent" ? opponentOf(owner) : owner
     const player = state.players[pid]
@@ -367,6 +368,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
         const nextBudget = action.costBudget !== undefined ? { costBudget: action.costBudget - zoneCardCost(state, action, pid, cardId) } : {}
         // 手札/トラッシュの合計で N 枚まで（Q6375）なので、選んだ場所は1枚ごとに選び直す
         const doneFrom = [...(action.doneFrom ?? done.map(() => action.from)), fromZone]
+        if (action.dest === "kimeraCards") return
         const next: MoveCards = isSummonMove(action)
             ? (() => { const { asked: _a, combineIndex: _c, pendingZone: _z, alsoFromCandidateKeys: _k, ...rest } = action; return { ...rest, count: nextCount, done: [...done, cardId], doneFrom, ...nextBudget } })()
             : (() => { const { asked: _a, picked: _p, pendingZone: _z, alsoFromCandidateKeys: _k, ...rest } = action; return { ...rest, count: nextCount, done: [...done, cardId], doneFrom, ...nextBudget } })()
@@ -537,6 +539,7 @@ function moveFromFieldOrTrash(ctx: ActionCtx, action: MoveCards): void {
 // オープン中のカード（GameState.revealedCards）から。pick 無し・count:"all" でデッキ/トラッシュ/手札行きは「残り」（revealRest：デッキへは戻す順番を選ばせる）。
 // それ以外は選んだ1枚ずつ revealApplyOne へ送る。count:1 の自動選択はコスト最大（同コストは前）、2以上と "all" は前から（旧 reveal のまま）
 function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
+    if (action.dest === "kimeraCards") return
     const { state, owner, self, sourceName, chosenCardIndex } = ctx
     const zone = state.revealedCards
     if (!zone) return
@@ -715,7 +718,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         const nextBudget = action.costBudget !== undefined ? { costBudget: action.costBudget - zoneCardCost(state, action, zone.pid, id) } : {}
         // count:"all" の1枚ずつ送る経路（done あり）は、送った分を積んで同じ手順へ戻る
         const done = doneBase ?? action.done
-        const afterOf = (rest: MoveCards): MoveCards | undefined =>
+        const afterOf = (rest: Exclude<MoveCards, { dest: "kimeraCards" }>): MoveCards | undefined =>
             action.count === "all" && done !== undefined ? { ...rest, ...nextBudget, done: [...done, id] } : left > 0 ? { ...rest, ...nextBudget, count: left, upTo: true as const, done: [...(done ?? []), id] } : undefined
         if (isSummonMove(action)) {
             const { combineIndex: _c, asked: _asked, ...rest } = action
@@ -1416,7 +1419,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         log(state, `${state.players[action.side === "opponent" ? opp : owner].name}は、効果によりメインステップに手札を破棄できない。`)
         return
     }
-    if (!isSummonMove(action) && action.downTo !== undefined) {
+    if (!isSummonMove(action) && action.dest !== "kimeraCards" && action.downTo !== undefined) {
         const { downTo, ...rest } = action
         const n = state.players[action.side === "opponent" ? opp : owner].hand.length - downTo
         if (n <= 0) {
@@ -1541,7 +1544,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     // 選び途中の位置を載せて入り直す。picked はそれ以外の枝だけの欄。summonOrPlace は
     // from:"revealed" 以外では生成されないが、このまとめて動かす経路に残るため、
     // 従来どおり picked を落とさずに運ぶ（#1466。経路の扱い自体は変えない）
-    const withPicked = (nextPicked: number[]): MoveCards => (isSummonMove(action) ? Object.assign({}, action, { picked: nextPicked }) : { ...action, picked: nextPicked })
+    const withPicked = (nextPicked: number[]): MoveCards => (isSummonMove(action) || action.dest === "kimeraCards" ? Object.assign({}, action, { picked: nextPicked }) : { ...action, picked: nextPicked })
     const chooser = action.chooserIsTarget ? zonePid : owner
     const toDeck = action.dest === "deckTop" || action.dest === "deckBottom"
     const all = moveCardCandidates(state, owner, action, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
@@ -1574,7 +1577,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     const allCount = action.pick?.distinctNames === true ? new Set(choosable([]).map((j) => getCard(zone[j]!).name)).size : choosable([]).length
     const count = Math.min(action.count === "all" ? allCount : (action.count ?? 1), (action.dest === "hand" && effectiveFrom(action) === "deck" ? handGainCapRemaining(state, { pid: zonePid, from: "deck", cause: "effect", srcType: ctx.srcType }) : undefined) ?? Infinity)
     const finish = (inOrder: number[]): void => {
-        const order = !isSummonMove(action) && action.exact && inOrder.length < count ? [] : inOrder
+        const order = !isSummonMove(action) && action.dest !== "kimeraCards" && action.exact && inOrder.length < count ? [] : inOrder
         if (order.length === 0) {
             recordMoved(state, []) // 「戻したなら」が前の記録を拾わないように
             log(state, `${sourceName}：${toDeck ? "デッキに戻せるカードがなかった。" : `${zoneLabel(effectiveFrom(action))}に対象がなかった。`}`)
@@ -1640,6 +1643,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         // F8①（BS29-062-1）：dest:"tegamoto"＝手元に置く（handGainDenial 判定より前に分岐。Q22579）
         if (action.dest === "tegamoto") { player.tegamoto.push(...movedIds); log(state, `${player.name}は${names}を手元に置いた。`); return }
         if (action.dest === "tegamotoFaceDown") { player.tegamotoFaceDown.push(...movedIds); log(state, `${player.name}は${action.from === "revealed" ? "" : "手札"}${movedIds.length}枚を裏向きで手元に置いた。`); return }
+        if (action.dest === "kimeraCards") { player.kimeraCards.push(...movedIds); log(state, `${player.name}は${names}をオープンしてフィールドに置いた。`); return }
         // F40（BSC23-018-2・BSC23-022-2）：dest:"fieldMagic"＝オープンしてフィールドに置く（Q11811・Q11815）
         if (action.dest === "fieldMagic") {
             for (const id of movedIds) player.field.magics.push(createInstance(id, state.turn, 0))

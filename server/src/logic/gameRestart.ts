@@ -31,6 +31,7 @@ export function restartGame(state: GameState): void {
             ...p.trashCards,
             ...p.tegamoto,
             ...p.tegamotoFaceDown,
+            ...p.kimeraCards,
             ...(p.burst === null ? [] : [p.burst]),
             ...[...f.spirits, ...f.ultimates, ...nexusInstances(p), ...f.combinedBraves, ...f.magics].flatMap(cardsOfInstance),
         ]
@@ -40,6 +41,7 @@ export function restartGame(state: GameState): void {
         p.trashCards = []
         p.tegamoto = []
         p.tegamotoFaceDown = []
+        p.kimeraCards = []
         p.field = { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], combinedBraves: [], magics: [] }
         p.burst = null
         p.burstSet = false
