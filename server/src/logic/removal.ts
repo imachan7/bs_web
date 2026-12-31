@@ -8,7 +8,7 @@ import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, hostsOf, instIsCombined, isAttacking, pierces, trashCardEffectsDisabled } from "../../../shared/rules"
+import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, instIsCombined, isAttacking, pierces, selfHostsOf, trashCardEffectsDisabled } from "../../../shared/rules"
 import { allBraveHosts } from "../../../shared/rules/sagaBrave"
 import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
@@ -108,6 +108,7 @@ import {
     timedRecordsFor,
     cardHasFamily,
 } from "../../../shared/rules"
+import { grantedZoneNames } from "../../../shared/rules/cardPick"
 import { randomId } from "../../../shared/randomId"
 
 export type { KeywordInfo }
@@ -222,7 +223,13 @@ function isOwnEffectsSuppressedByRemoval(
     const effectSourceType = context?.sourceType ?? cur?.type
     const effectSourceFamilies = context?.sourceFamilies ?? cur?.families
     const effectSourceCardId = context?.sourceCardId ?? cur?.cardId
-    const matchesInstance = (sourcePid: PlayerId, cand: CardInstance, kinds: ("spirit" | "ultimate" | "grandwalker")[], family: FamilyFilter | undefined): boolean => {
+    const matchesInstance = (
+        sourcePid: PlayerId,
+        cand: CardInstance,
+        kinds: ("spirit" | "ultimate" | "grandwalker")[],
+        family: FamilyFilter | undefined,
+        nameContains: string | string[] | undefined,
+    ): boolean => {
         const c = getCard(cand.cardId)
         const kind = c.type === "nexus" && c.nexusKind === "grandwalker" ? "grandwalker" : c.type
         if (kind !== "spirit" && kind !== "ultimate" && kind !== "grandwalker") return false
@@ -230,6 +237,10 @@ function isOwnEffectsSuppressedByRemoval(
         if (family !== undefined) {
             const wanted = Array.isArray(family) ? family : [family]
             if (!wanted.some((f) => spiritHasFamily(state, sourcePid, cand, f))) return false
+        }
+        if (nameContains !== undefined) {
+            const wanted = Array.isArray(nameContains) ? nameContains : [nameContains]
+            if (!wanted.some((n) => cardNameContains(cand, n))) return false
         }
         return true
     }
@@ -246,23 +257,22 @@ function isOwnEffectsSuppressedByRemoval(
         if (src === "any") return true
         if (src === "self") {
             if (destroyerInstId === undefined) return false
-            if (destroyerInstId === sourceInst.instanceId) return true
-            return sourceInst.braveCombined === true && hostsOf(state.players[sourcePid], sourceInst).some((h) => h.instanceId === destroyerInstId)
+            return destroyerInstId === sourceInst.instanceId || selfHostsOf(state.players[sourcePid], sourceInst).some((h) => h.instanceId === destroyerInstId)
         }
         const srcInst = destroyerInstId !== undefined ? findInstanceAnywhere(state, destroyerInstId) : null
         if (srcInst) {
-            if (matchesInstance(sourcePid, srcInst, src.kinds, src.family)) return true
+            if (matchesInstance(sourcePid, srcInst, src.kinds, src.family, src.nameContains)) return true
             // 合体中のブレイヴが発生源のときは合体先ホスト（スピリット/アルティメット/創界神ネクサス）として判定する
             if (srcInst.braveCombined === true) {
                 return allBraveHosts(state.players[sourcePid])
                     .filter((h) => (h.braveRefs ?? []).some((r) => r.instanceId === srcInst.instanceId))
-                    .some((h) => matchesInstance(sourcePid, h, src.kinds, src.family))
+                    .some((h) => matchesInstance(sourcePid, h, src.kinds, src.family, src.nameContains))
             }
             return false
         }
         if (isBattleDestroy || destroyerInstId === undefined) return false
-        // 手札の【アクセル】（asSpiritEffect:true を含む）やバースト効果はフィールドのスピリット/創界神ネクサスではないため除外（Q7441・Q20670）
-        if (effectSourceType === "magic" || cur?.burst === true || cur?.usedVia === "accel") return false
+        // 手札の【アクセル】（asSpiritEffect:true を含む）・【チェンジ】やバースト効果はフィールドのスピリット/創界神ネクサスではないため除外（Q7441・Q18273・Q20670）
+        if (effectSourceType === "magic" || cur?.burst === true || cur?.usedVia === "accel" || cur?.usedVia === "change") return false
         const fallbackKind = effectSourceType === "nexus" && effectSourceCardId !== undefined && getCard(effectSourceCardId).nexusKind === "grandwalker" ? "grandwalker" : effectSourceType
         if (fallbackKind !== "spirit" && fallbackKind !== "ultimate" && fallbackKind !== "grandwalker") return false
         if (!src.kinds.includes(fallbackKind)) return false
@@ -273,6 +283,13 @@ function isOwnEffectsSuppressedByRemoval(
             } else if (effectSourceCardId === undefined || !wanted.some((f) => cardHasFamily(state, sourcePid, getCard(effectSourceCardId), f))) {
                 return false
             }
+        }
+        if (src.nameContains !== undefined) {
+            if (effectSourceCardId === undefined) return false
+            const wanted = Array.isArray(src.nameContains) ? src.nameContains : [src.nameContains]
+            const srcCard = getCard(effectSourceCardId)
+            const granted = grantedZoneNames(state, sourcePid, effectSourceCardId)
+            if (!wanted.some((n) => srcCard.name.includes(n) || granted.some((g) => g.includes(n)))) return false
         }
         return true
     })
@@ -943,6 +960,21 @@ function collectDestroyTriggers(
         // 消滅の主体だけ、消滅待機の出来事を渡す（解決時の待機ガード用。破壊の主体には付けない）
         ...(inst.waiting?.kind === "vanish" ? { vanishEvent: inst.waiting.event } : {}),
     }, undefined, undefined, undefined, undefined, items)
+    // 「相手のスピリット/アルティメットがフィールドを離れるとき」（F3435-32・PB02-G08 Q18280・Q18281）。
+    // 破壊・消滅の待機の列の中で、離れる側から見た相手のフィールドへ集める。「フィールドに残る」と
+    // 同じ列に並ぶので、順番はターンプレイヤーが決め、先に残る効果を解決したらガードで空振りする。
+    // 消滅して除外される形（vanishTo:"excluded"）は含まない（Q18280 の列挙に無い）。
+    // コスト支払いの消滅は anySpiritVanished と同じく COST_PAYMENT の束へ遅らせる（下の vanishWaiting の段で合流）
+    const leftFieldLate: CollectedTrigger[] = []
+    if (vanishWaiting?.vanishTo !== "excluded") {
+        const lateVanish = vanishWaiting?.ownerAction === true && vanishWaiting.effectId === undefined
+        fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritLeftField", { pid: ownerPid, inst }, colors, undefined, undefined, {
+            ...(vanishWaiting !== undefined ? { vanishEvent: vanishWaiting.event } : {}),
+            eventTargetIds: [inst.instanceId],
+            families,
+            costs: instAllCosts(inst),
+        }, undefined, undefined, undefined, true, lateVanish ? leftFieldLate : items, lateVanish ? true : undefined)
+    }
     // 「自分のコア除去効果で相手のスピリットが消滅したとき」（BS24-064）。消滅の待機に載せた原因の側のフィールドで発火する。
     // 誘発は消滅の列の中で解決するので、解決する時点で待機が残っているかは fieldEventTriggers のガードが見る
     if (vanishWaiting?.coreRemoval !== undefined) {
@@ -970,6 +1002,7 @@ function collectDestroyTriggers(
         // が誤って全件空振りさせる（BS27-071 ジュデッカ）。バッチの中で解決する誘発には付ける
         collectAnySpiritVanished(state, ownerPid, inst, { event: vanishWaiting.event, ownerAction, byAwaken: vanishWaiting.byAwaken === true, vanishedByOpponent }, late ?? items, late !== undefined)
         if (late !== undefined) {
+            late.push(...leftFieldLate)
             const leftTrigger = state.battle?.battleOpponentLeftTrigger
             const directedOpps = state.battle?.directedOpponents
             if (leftTrigger && directedOpps && directedOpps.includes(inst.instanceId)) {

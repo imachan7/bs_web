@@ -1,0 +1,459 @@
+[
+  {
+    "cardId": "PB02-G02",
+    "name": "ゴジラ（2016）第2形態",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "god"
+    ],
+    "family": [
+      "地竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C,PB",
+    "limited": false,
+    "effect": "このカード/スピリットはカード名：「シン・ゴジラ(第2形態)」としても扱う。\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「神の化身 呉爾羅」1枚と、赤のスピリットカードの「ゴジラ」1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2『自分のメインステップ』\n自分がスピリットカード/創界神ネクサスカードの「ゴジラ」/「呉爾羅」を召喚/配置するとき、このスピリットに赤シンボル2つを追加する。",
+    "effects": [
+      {
+        "id": "PB02-G02-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "selfInZones": true,
+        "nameIncludes": "シン・ゴジラ（第2形態）"
+      },
+      {
+        "id": "PB02-G02-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "name": "神の化身 呉爾羅"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "cardType": "spirit",
+                "color": "red",
+                "nameIncludes": "ゴジラ"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB02-G02-e3",
+        "kind": "symbolWhenSummoning",
+        "on": [
+          "summon",
+          "deploy"
+        ],
+        "levels": [
+          1,
+          2
+        ],
+        "color": "red",
+        "count": 2,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "pick": {
+          "nameIncludes": [
+            "ゴジラ",
+            "呉爾羅"
+          ],
+          "anyOf": [
+            {
+              "cardType": "spirit"
+            },
+            {
+              "cardType": "nexus",
+              "nexusKind": "grandwalker"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB02-G04",
+    "name": "ゴジラ（1994）",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "green",
+      "god"
+    ],
+    "family": [
+      "古竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n最もBPの低い相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したとき、ボイドからコア2個をカード名に「ゴジラ」/「呉爾羅」を含む自分のスピリット/創界神ネクサスに置く。\nLv2･Lv3『自分のアタックステップ』\nカード名に「ゴジラ」/「呉爾羅」を含む自分のスピリット/創界神ネクサスが破壊した相手のスピリット/アルティメットの効果は発揮されない。",
+    "effects": [
+      {
+        "id": "PB02-G04-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "lowestBp": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "chooseActionMode",
+                    "viableOnly": true,
+                    "modes": [
+                      {
+                        "label": "カード名に「ゴジラ」/「呉爾羅」を含む自分のスピリットにボイドからコア1個を置く",
+                        "actions": [
+                          {
+                            "type": "placeCores",
+                            "from": "void",
+                            "to": "spirit",
+                            "target": "one",
+                            "count": 1,
+                            "filter": {
+                              "kinds": [
+                                "spirit"
+                              ],
+                              "nameContains": [
+                                "ゴジラ",
+                                "呉爾羅"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "label": "カード名に「ゴジラ」を含む自分の創界神ネクサスにボイドからコア1個を置く",
+                        "actions": [
+                          {
+                            "type": "placeGrandwalkerCores",
+                            "pick": {
+                              "side": "own",
+                              "nameIncludes": "ゴジラ"
+                            },
+                            "from": "void",
+                            "count": 1,
+                            "share": "one"
+                          }
+                        ]
+                      },
+                      {
+                        "label": "カード名に「呉爾羅」を含む自分の創界神ネクサスにボイドからコア1個を置く",
+                        "actions": [
+                          {
+                            "type": "placeGrandwalkerCores",
+                            "pick": {
+                              "side": "own",
+                              "nameIncludes": "呉爾羅"
+                            },
+                            "from": "void",
+                            "count": 1,
+                            "share": "one"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "chooseActionMode",
+                    "viableOnly": true,
+                    "modes": [
+                      {
+                        "label": "カード名に「ゴジラ」/「呉爾羅」を含む自分のスピリットにボイドからコア1個を置く",
+                        "actions": [
+                          {
+                            "type": "placeCores",
+                            "from": "void",
+                            "to": "spirit",
+                            "target": "one",
+                            "count": 1,
+                            "filter": {
+                              "kinds": [
+                                "spirit"
+                              ],
+                              "nameContains": [
+                                "ゴジラ",
+                                "呉爾羅"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "label": "カード名に「ゴジラ」を含む自分の創界神ネクサスにボイドからコア1個を置く",
+                        "actions": [
+                          {
+                            "type": "placeGrandwalkerCores",
+                            "pick": {
+                              "side": "own",
+                              "nameIncludes": "ゴジラ"
+                            },
+                            "from": "void",
+                            "count": 1,
+                            "share": "one"
+                          }
+                        ]
+                      },
+                      {
+                        "label": "カード名に「呉爾羅」を含む自分の創界神ネクサスにボイドからコア1個を置く",
+                        "actions": [
+                          {
+                            "type": "placeGrandwalkerCores",
+                            "pick": {
+                              "side": "own",
+                              "nameIncludes": "呉爾羅"
+                            },
+                            "from": "void",
+                            "count": 1,
+                            "share": "one"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB02-G04-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "destroyedByOwnEffectSuppressed",
+          "by": "effectOrBattle",
+          "source": {
+            "kinds": [
+              "spirit",
+              "grandwalker"
+            ],
+            "nameContains": [
+              "ゴジラ",
+              "呉爾羅"
+            ]
+          },
+          "targetKinds": [
+            "spirit",
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PB02-G06",
+    "name": "宇宙凶悪戦闘獣スペースゴジラ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "PB",
+    "limited": false,
+    "effect": "このカード/スピリットはカード名：「スペースゴジラ」としても扱う。\n【バースト：自分のライフ減少後】\nシンボル1つの相手のスピリット/アルティメット2体を破壊する。\nこの効果で破壊したスピリット/アルティメットの効果は発揮されない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3\n自分のネクサスがある間、このスピリットは相手の効果で破壊されず、フィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "PB02-G06-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "selfInZones": true,
+        "nameIncludes": "スペースゴジラ"
+      },
+      {
+        "id": "PB02-G06-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "symbolCount": 1
+              },
+              "suppressOwnEffects": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "PB02-G06-e3a",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent",
+        "condition": {
+          "ownNexusAtLeast": 1
+        }
+      },
+      {
+        "id": "PB02-G06-e3b",
+        "kind": "immunityGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true,
+        "condition": {
+          "ownNexusAtLeast": 1
+        }
+      }
+    ]
+  }
+]

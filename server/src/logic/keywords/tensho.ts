@@ -8,7 +8,7 @@ import { destroySpirit } from "../removal"
 import { returnSpiritToHand } from "../bounce"
 import { fireTrigger } from "../triggers"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
-import { activeConstraintsWithSource, effectActiveAtLevel, zoneSpiritEffectsDisabled, effectSources, instMatchesCostFilter, matchesFamilyFilter } from "../../../../shared/rules"
+import { activeConstraintsWithSource, effectActiveAtLevel, zoneSpiritEffectsDisabled, effectSources, instMatchesCostFilter, instPrimaryName, matchesFamilyFilter } from "../../../../shared/rules"
 import { exhaustSpirit } from "../state/exhaust"
 import { requestChoice } from "../EffectModules"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
@@ -185,7 +185,7 @@ export function tenshoSelfCostBonus(state: GameState, ownerPid: PlayerId, inst: 
 export function fireTenshoEvent(state: GameState, ownerPid: PlayerId, inst: CardInstance): void {
     const info = {
         families: [...getCard(inst.cardId).family],
-        names: [getCard(inst.cardId).name],
+        names: [instPrimaryName(inst), ...(inst.namesAsContinuous ?? [])],
     }
     // 召喚の一部としての【転召】では、召喚されたスピリットはまだ場に出ていない
     // （手順は「コストを支払う → 転召 → 維持コアを置く → 召喚完了」。RESUME_STACK.md §6）。

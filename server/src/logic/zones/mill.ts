@@ -24,6 +24,8 @@ import { fireFieldEventTriggers, fireNexusDeployed, notifyHandGained } from "../
 import { handGainDenial } from "../handGate"
 import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
 import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
+import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import type { GrandwalkerPick } from "../../type"
 import { exhaustSpirit } from "../state/exhaust"
 import { emitEvent, recordPlayerRule, requestChoice, resolveAction, summonFreeFromTrashIndex } from "../EffectModules"
 import { isDeckMillConvertedToExclude } from "../deckMillBonus"
@@ -644,6 +646,19 @@ function onMilledByMatches(
     }
 }
 
+// 破棄されたマジックをコストを支払わずに発揮する（then:"castThisMagicFree"）。
+// 「使用」ではなく効果だけが発揮されるので、resolveMagic を通さず効果本体だけを解決する
+// （コスト・無効化・使用時誘発を挟まない）。発揮後はトラッシュに残る
+export function applyMilledMagicFreeCast(state: GameState, info: NonNullable<PendingChoice["milledMagicFreeCast"]>): void {
+    const player = state.players[info.pid]
+    const idx = player.trashCards.lastIndexOf(info.cardId)
+    if (idx === -1) return
+    if (takeFromTrash(state, info.pid, idx, { effectOf: info.pid, sourceCardId: info.cardId, ...(info.beforeTrash ? { beforeTrash: true as const } : {}) }) === null) return
+    log(state, `${player.name}の${getCard(info.cardId).name}は、デッキから破棄されたためコストを支払わずに発揮された。`)
+    player.trashCards.push(info.cardId)
+    resolveMagicEffects(state, info.pid, info.cardId, "flash", undefined)
+}
+
 // 破棄されたカードのうち kind:"onMilledFromDeck" を持つものを解決する。
 // 発火したカードは**トラッシュから取り除いてから**処理する（マジックは即時発揮、ネクサスは無償配置）
 export function resolveMilledFromDeck(
@@ -661,9 +676,13 @@ export function resolveMilledFromDeck(
         (cause?.sourceInstanceId !== undefined ? findInstanceAnywhere(state, cause.sourceInstanceId)?.cardId : undefined) ??
         (state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.cardId : undefined)
     for (const cardId of milled) {
-        if (trashCardEffectsDisabled(state, cardId, pid)) continue
+        const trashOff = trashCardEffectsDisabled(state, cardId, pid)
         for (const effect of getCard(cardId).effects) {
             if (effect.kind !== "onMilledFromDeck") continue
+            // トラッシュに置かれる前に発揮するもの（beforeTrash）は、トラッシュの効果を使えない間も
+            // 自身の召喚・発揮までできる（Q6491・Q25546）。「破棄されたとき」型は止まる（Q12320）
+            const beforeTrash = "beforeTrash" in effect && effect.beforeTrash === true ? (true as const) : undefined
+            if (trashOff && beforeTrash === undefined) continue
             if ("interceptBeforeTrash" in effect && effect.interceptBeforeTrash) continue
             if (effect.by === "source") continue
             if (!onMilledByMatches(effect, byOpponent, onlyAlsoByUTrigger, cause)) continue
@@ -728,7 +747,7 @@ export function resolveMilledFromDeck(
             // 確認（非対話は自動召喚）に回す。他の2つ（無条件）とは違いここではまだ取り除かない
             if (effect.then === "summonThisSpiritFree") {
                 noteCoverage(effect, "onMilledFromDeck")
-                spiritMillFreeSummonOrConfirm(state, pid, idx)
+                spiritMillFreeSummonOrConfirm(state, pid, idx, beforeTrash)
                 break
             }
             // 器BS16：destroyMillSource / voidOpponentLife はどちらも**カード自身は破棄されたまま
@@ -767,21 +786,36 @@ export function resolveMilledFromDeck(
                 break
             }
             if (effect.then === "deployThisNexusFree" && placeDenial(cardId, false) !== null) break
-            if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: cardId }) === null) break
+            // 「発揮できる」（optional）のマジックは、対話では確認を出す。断ればトラッシュに残る
+            if (effect.then === "castThisMagicFree" && effect.optional === true && state.interactiveTargets) {
+                noteCoverage(effect, "onMilledFromDeck")
+                suspend(state, {
+                    pid,
+                    kind: "option",
+                    prompt: `${getCard(cardId).name}：コストを支払わずにフラッシュ効果を発揮しますか？`,
+                    candidates: [],
+                    options: ["発揮する"],
+                    optional: true,
+                    confirm: true,
+                    milledMagicFreeCast: { pid, cardId, ...(beforeTrash ? { beforeTrash: true as const } : {}) },
+                    action: { type: "noop" },
+                    selfInstanceId: null,
+                    sourceCardId: cardId,
+                })
+                break
+            }
+            if (effect.then === "castThisMagicFree") {
+                noteCoverage(effect, "onMilledFromDeck")
+                applyMilledMagicFreeCast(state, { pid, cardId, ...(beforeTrash ? { beforeTrash: true as const } : {}) })
+                break
+            }
+            if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: cardId, ...(beforeTrash ? { beforeTrash: true as const } : {}) }) === null) break
             noteCoverage(effect, "onMilledFromDeck")
             const name = getCard(cardId).name
-            if (effect.then === "deployThisNexusFree") {
-                const inst = createInstance(cardId, state.turn, 0)
-                placeNexusOnField(player, inst)
-                log(state, `${player.name}の${name}は、デッキから破棄されたためコストを支払わずに配置された。`)
-                fireNexusDeployed(state, pid, inst, [])
-            } else {
-                log(state, `${player.name}の${name}は、デッキから破棄されたためコストを支払わずに発揮された。`)
-                // 破棄されたマジックは「使用」ではなく効果だけが発揮される。トラッシュへは既に入れてあるので、
-                // resolveMagic を通さず効果本体だけを解決する（コスト・無効化・使用時誘発を挟まない）
-                player.trashCards.push(cardId)
-                resolveMagicEffects(state, pid, cardId, "flash", undefined)
-            }
+            const inst = createInstance(cardId, state.turn, 0)
+            placeNexusOnField(player, inst)
+            log(state, `${player.name}の${name}は、デッキから破棄されたためコストを支払わずに配置された。`)
+            fireNexusDeployed(state, pid, inst, [])
             break
         }
     }
@@ -806,6 +840,13 @@ function trashToHandAvailable(state: GameState, pid: PlayerId, cardId: string): 
     if (trashFrozen(state)) return false
     if (!state.players[pid].trashCards.includes(cardId)) return false
     return handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId }) === null
+}
+
+// PR19-1：手札回収の支払い先（pick に合う自分の創界神ネクサスで、ボイドへ取れるコアがあるもの）
+function payGrandwalkerCandidates(state: GameState, pid: PlayerId, pick: GrandwalkerPick): { pid: PlayerId; inst: CardInstance }[] {
+    return matchingGrandwalkers(state, pid, pick).filter(
+        (m) => grandwalkerTakeableCores(state, m.pid, m.inst, "void", pid, state.currentEffectSource) >= 1,
+    )
 }
 
 function trashToTegamotoAvailable(state: GameState, pid: PlayerId, cardId: string): boolean {
@@ -881,10 +922,12 @@ export function offerMilledSourceToHand(
                 break
             }
             if (!trashToHandAvailable(state, pid, cardId)) continue
+            if (effect.payGrandwalkerCore !== undefined && payGrandwalkerCandidates(state, pid, effect.payGrandwalkerCore).length === 0) continue
             items.push({
                 pid,
                 cardId,
                 effectId: effect.id,
+                ...(effect.payGrandwalkerCore !== undefined ? { payGrandwalkerPick: effect.payGrandwalkerCore } : {}),
                 ...(effect.thenIfAddedFromTrash !== undefined ? { thenAction: effect.thenIfAddedFromTrash } : {}),
             })
             break
@@ -904,6 +947,7 @@ export function stepOfferTrashToHand(
     owner: PlayerId,
     action: OfferTrashToHandAction,
     chosenOption?: string,
+    targetInstanceId?: string,
 ): void {
     const itemAvailable = (item: OfferTrashToHandAction["items"][number]): boolean =>
         item.summonPay !== undefined
@@ -912,9 +956,10 @@ export function stepOfferTrashToHand(
               ? trashToHandAvailable(state, item.pid, item.cardId) || trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)
               : item.dest === "tegamoto"
                 ? trashToTegamotoAvailable(state, item.pid, item.cardId)
-                : trashToHandAvailable(state, item.pid, item.cardId)
+                : trashToHandAvailable(state, item.pid, item.cardId) &&
+                  (item.payGrandwalkerPick === undefined || payGrandwalkerCandidates(state, item.pid, item.payGrandwalkerPick).length > 0)
 
-    const moveOne = (item: OfferTrashToHandAction["items"][number], mode?: "hand" | "placeNexus"): void => {
+    const moveOne = (item: OfferTrashToHandAction["items"][number], mode?: "hand" | "placeNexus", payTargetId?: string): void => {
         const player = state.players[item.pid]
         const idx = player.trashCards.lastIndexOf(item.cardId)
         if (idx === -1) return
@@ -963,6 +1008,19 @@ export function stepOfferTrashToHand(
             return
         }
         if (!trashToHandAvailable(state, item.pid, item.cardId)) return
+        if (item.payGrandwalkerPick !== undefined) {
+            const cands = payGrandwalkerCandidates(state, item.pid, item.payGrandwalkerPick)
+            const chosen = cands.find((m) => m.inst.instanceId === payTargetId) ?? cands[0]
+            if (chosen === undefined) return
+            resolveAction(state, item.pid, null, {
+                type: "takeGrandwalkerCores",
+                pick: { ...item.payGrandwalkerPick, instanceIn: [chosen.inst.instanceId] },
+                to: "void",
+                count: 1,
+                share: "one",
+            }, undefined, card.colors, card.type, undefined, undefined, item.cardId)
+            if (state.pendingChoice) return
+        }
         if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid, sourceCardId: item.cardId }) === null) return
         if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
         player.hand.push(item.cardId)
@@ -1002,9 +1060,30 @@ export function stepOfferTrashToHand(
                         ? chosenOption === "召喚する"
                         : prev.dest === "tegamoto"
                           ? chosenOption === "手元に置く"
-                          : chosenOption === "手札に加える"
+                          : chosenOption === "手札に加える" || (prev.payGrandwalkerPick !== undefined && targetInstanceId !== undefined)
                 if (accept) {
-                    moveOne(prev)
+                    // 支払い先の創界神が複数あるときは持ち主が選ぶ（PR19-1）
+                    if (prev.payGrandwalkerPick !== undefined && targetInstanceId === undefined && state.interactiveTargets) {
+                        const cands = payGrandwalkerCandidates(state, prev.pid, prev.payGrandwalkerPick)
+                        if (cands.length > 1) {
+                            requestChoice(
+                                state,
+                                prev.pid,
+                                `${getCard(prev.cardId).name}：コア1個をボイドに置く自分の創界神ネクサスを選んでください`,
+                                cands.map((m) => m.inst.instanceId),
+                                false,
+                                { type: "offerTrashToHand", items: action.items, cursor: action.cursor },
+                                null,
+                                "target",
+                                undefined,
+                                prev.pid,
+                                undefined,
+                                { sourceCardId: prev.cardId },
+                            )
+                            return
+                        }
+                    }
+                    moveOne(prev, undefined, targetInstanceId)
                     if (state.pendingChoice) {
                         if (action.cursor < action.items.length) {
                             pushSameEffectContinuation(state, [{
@@ -1089,7 +1168,9 @@ export function stepOfferTrashToHand(
                     ? summonText
                     : isTegamoto
                       ? `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手元に置きますか？`
-                      : `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手札に加えますか？`,
+                      : item.payGrandwalkerPick !== undefined
+                        ? `${getCard(item.cardId).name}：自分の創界神ネクサスのコア1個をボイドに置いて、トラッシュに置かれたこのカードを手札に加えますか？`
+                        : `${getCard(item.cardId).name}：トラッシュに置かれたこのカードを手札に加えますか？`,
                 [],
                 false,
                 { type: "offerTrashToHand", items: action.items, cursor: i + 1 },

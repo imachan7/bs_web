@@ -1486,6 +1486,9 @@
         "pay": "free",
         "levels": null,
         "event": "ownLifeLost",
+        "zones": [
+          "hand"
+        ],
         "cause": "opponentSpirit"
       },
       {
@@ -3264,6 +3267,7 @@
       {
         "id": "CB04-034-e4",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           2,
           3
@@ -5167,6 +5171,7 @@
       {
         "id": "CB04-052-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2,

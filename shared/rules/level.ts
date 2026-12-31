@@ -35,7 +35,7 @@ import { cardNameContains, instMatchesCostFilter, matchesCostFilter, matchesTarg
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { extraCombineAllowed } from "./braveExtraCombine"
 import { combinedGateOk, effectActiveOnBoard, effectStoppedFor, entryActive } from "./effectStop"
-import { matchesPick } from "./cardPick"
+import { grantedZoneNames, matchesPick } from "./cardPick"
 import { checkAuraCondition } from "./bp"
 
 // ---- キーワード ----
@@ -237,8 +237,11 @@ export function isTrashCardProtected(
     trashOwnerPid: PlayerId,
     effectOwnerPid: PlayerId,
     sourceCardId: string | null,
+    // トラッシュに置かれる前に発揮する効果（beforeTrash。Q6491・Q25546）は、トラッシュ凍結だけは受けない。
+    // カード自身のトラッシュ耐性など、それ以外の保護は今までどおり受ける
+    beforeTrash?: true,
 ): boolean {
-    if (trashFrozen(board, trashOwnerPid, cardId)) return true
+    if (beforeTrash !== true && trashFrozen(board, trashOwnerPid, cardId)) return true
     if (
         timedPlayerRules(board, trashOwnerPid).some(
             (r) =>
@@ -432,7 +435,11 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
                 !instEffectsSuppressed(b) &&
                 hostsOf(player, b).some((h) => !instEffectsSuppressed(h)),
         ),
-        ...player.turnVirtualInstances, // 実在しないが効果を出す発生源：このターン限定（マジックが貸した継続効果）
+        ...player.turnVirtualInstances.filter((v) => {
+            if (v.lentSpiritHostId === undefined) return true
+            const host = player.field.spirits.find((s) => s.instanceId === v.lentSpiritHostId)
+            return host !== undefined && !instEffectsSuppressed(host)
+        }), // 実在しないが効果を出す発生源：このターン限定（マジックが貸した継続効果・置かれたスピリットから得た効果）
         ...player.battleVirtualInstances, // 同上のこのバトル限定版（lendSelfThisBattle。clearBattle で消える）
         ...player.gameVirtualInstances, // 同上のこのゲーム限定版（lendSelfThisGame。消えない）
         ...player.field.magics.filter((m) => !effectStoppedFor(board, pid, card(m.cardId), m)), // 場に残るマジック（BS19-099 等。中身の継続効果・fieldEvent がこの行だけで効く。手札/トラッシュでは発生源でない
@@ -627,7 +634,7 @@ export function nexusEffectsDisabledFor(
 // 仮想発生源は場に実在しないため、self参照アクション（refresh{target:"self"}等）やaura target:"self"の対象にしてはいけない
 // （TURN_EFFECT_SOURCES.md §4.1）
 export function isVirtualSource(inst: CardInstance): boolean {
-    return inst.instanceId.startsWith("virtual-")
+    return inst.instanceId.startsWith("virtual-") && inst.lentSpiritHostId === undefined
 }
 
 // 状態を考慮したコスト判定：カード本来のコスト ‖ 一時的に「コストとしても扱う」値（tempAlsoCosts） ‖
@@ -721,6 +728,8 @@ export function isOnlyColor(colors: Color[], allowed: Color | Color[]): boolean 
 // import の循環は増えない（#937 論点1）
 export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board, pid?: PlayerId): boolean {
     if (pick.cardType !== undefined && !([] as string[]).concat(pick.cardType).includes(c.type)) return false
+    if (pick.nexusKind !== undefined && (c.type !== "nexus" || c.nexusKind !== pick.nexusKind)) return false
+    if (pick.anyOf !== undefined && !pick.anyOf.some((sub) => cardMatchesSummonPick(c, sub, board, pid))) return false
     if (pick.family !== undefined || pick.familyAll !== undefined || pick.familyExclude !== undefined) {
         const fams = board !== undefined && pid !== undefined ? cardFamilies(board, pid, c) : (c.family ?? [])
         if (pick.family !== undefined && !([] as string[]).concat(pick.family).some((f) => fams.includes(f))) return false
@@ -733,7 +742,10 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board
     if (pick.onlyColor !== undefined && !isOnlyColor(cardColorsInZone(c), pick.onlyColor)) return false
     if (pick.allColors !== undefined && !pick.allColors.every((col) => cardColorsInZone(c).includes(col))) return false
     if (pick.name !== undefined && c.name !== pick.name) return false
-    if (pick.nameIncludes !== undefined && !([] as string[]).concat(pick.nameIncludes).some((n) => c.name.includes(n))) return false
+    if (pick.nameIncludes !== undefined) {
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, c.cardId) : []
+        if (!([] as string[]).concat(pick.nameIncludes).some((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) return false
+    }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.vanilla && !isVanillaCard(c)) return false
     if (pick.costIn !== undefined && !pick.costIn.includes(c.cost)) return false
@@ -775,6 +787,28 @@ export function instColors(inst: CardInstance): Color[] {
     // ホストのシンボルまでブレイヴの色として数えられ、混色軽減バグと同じ二重計上になる
     for (const c of inst.braveComposite?.colors ?? []) colors.add(c)
     return [...colors]
+}
+
+// 合体しているブレイヴから与えられる色を除いた、合体元自身の今の色（F3435-28・SJ19-04）。
+// Q21836：「合体元のスピリット」はブレイヴから与えられる色・【合体中】効果を無視して参照する。
+// Q21837：合体元自身が色付与で2色以上なら1色の枝は発揮しない（自身への付与は数える）。
+// instColors との違いは braveComposite（合体ブレイヴの印刷色と、ブレイヴ個体に付いた付与色）を読まないことだけ。
+// 合体中ブレイヴの colorAs whileCombined がホストへ直接書く形は現プールに無い
+// （SD48-X02-e2 は symbolOnly・創界神ホストのみ）ため、その形が来たら出どころの記録が要る
+export function instColorsIgnoringBraves(inst: CardInstance): Color[] {
+    if (inst.colorless) return []
+    const ov = effectiveColorOverride(inst)
+    if (ov !== undefined) return [...ov]
+    const colors = new Set<Color>(card(inst.cardId).colors)
+    for (const c of inst.timedColors) colors.add(c)
+    for (const c of inst.colorsAsContinuous ?? []) colors.add(c)
+    for (const c of inst.colorOnlyAsContinuous ?? []) colors.add(c)
+    return [...colors]
+}
+
+// 合体元自身がちょうどこの1色か（F3435-28）。triggered condition・if cond・magicFreeGrant の3か所が共用する
+export function hostOnlyColorIgnoringBraves(inst: CardInstance, color: Color): boolean {
+    return isOnlyColor(instColorsIgnoringBraves(inst), color)
 }
 
 // inst（pid のスピリット）が、継続の kind:"colorlessGrant"（期間の指定なしの「色を無いものとして扱う」）で
@@ -1030,6 +1064,8 @@ export function displayLevel(inst: CardInstance): { level: number; bp: number } 
 }
 
 function levelOf(inst: CardInstance, forEffects: boolean): { level: number; bp: number } {
+    // 置かれたスピリットカードから得た仮想発生源は、ホストの現在Lvで効果のLv条件を判定する（Q18801）
+    if (inst.lentHostLevel !== undefined) return { level: inst.lentHostLevel, bp: 0 }
     const buff = inst.tempBpBuff + (inst.battleBpBuff ?? 0)
     // asSpiritThisTurn（このターンだけスピリットとして扱われているネクサス。BS03ゴーレムクラフト）が
     // 載っていれば、カード静的な levels ではなく上書きされた levels で判定する。
@@ -1100,6 +1136,23 @@ export function hostsOf(player: BoardPlayer, brave: CardInstance): CardInstance[
     return hosts.filter((s) =>
         (s.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId),
     )
+}
+
+// ホストが置かれたスピリットカードから得ている仮想発生源の一覧（SJ19-02）
+export function lentSpiritsOf(player: BoardPlayer, host: CardInstance): CardInstance[] {
+    return player.turnVirtualInstances.filter((v) => v.lentSpiritHostId === host.instanceId)
+}
+
+// 効果文の「このスピリット」が指す実体の一覧。得たスピリット効果・合体中ブレイヴはホスト、それ以外は自身1体
+export function selfHostsOf(player: BoardPlayer, inst: CardInstance): CardInstance[] {
+    if (inst.lentSpiritHostId !== undefined) return player.field.spirits.filter((s) => s.instanceId === inst.lentSpiritHostId)
+    return inst.braveCombined === true ? hostsOf(player, inst) : [inst]
+}
+
+// 効果文の「このスピリット」が指す代表1体（得た効果・合体中ブレイヴでホストが無ければ自身にフォールバック）
+export function selfHostOf(player: BoardPlayer, inst: CardInstance): CardInstance {
+    if (inst.lentSpiritHostId !== undefined) return player.field.spirits.find((s) => s.instanceId === inst.lentSpiritHostId) ?? inst
+    return inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
 }
 
 // 個体を持つ側。スピリット・アルティメット・創界神ネクサスのどれにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既定）

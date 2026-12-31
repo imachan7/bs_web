@@ -54,8 +54,10 @@ import {
     spiritHasKeyword,
     spiritHasKeywordOrLabel,
     bravesOf,
+    lentSpiritsOf,
     braveCostAsFor,
     hostsOf,
+    selfHostsOf,
     instIsCombined,
     spiritHasLabeledKeyword,
     LABELED_KEYWORDS,
@@ -355,13 +357,45 @@ function soulCopyActivation(player: GameState["players"][PlayerId], source: Card
 // 種を消してから次周へ進む（発生源が離れた・Lv が上がって効果が止まった分が残らない）。
 const LEVEL_AS_REFRESH_MAX_PASSES = 8 // 揺れ続ける盤面では上限で止め、最後の周の結果を使う
 
+// 置かれたスピリットカードから得た仮想発生源（SJ19-02）をホストの現在状態と同期する唯一の場所。
+// ホストが field.spirits から離れた（離脱・アルティメット《煌臨》など）仮想発生源とその追加シンボルを取り除き、
+// 残っている分の lentHostLevel をホストの現在Lvへ揃える
+function syncLentSpiritLevels(state: GameState): void {
+    const removedIds = new Set<string>()
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const player = state.players[pid]
+        const keep: CardInstance[] = []
+        for (const v of player.turnVirtualInstances) {
+            if (v.lentSpiritHostId === undefined) {
+                keep.push(v)
+                continue
+            }
+            const host = player.field.spirits.find((s) => s.instanceId === v.lentSpiritHostId)
+            if (host === undefined) {
+                removedIds.add(v.instanceId)
+                continue
+            }
+            v.lentHostLevel = currentLevel(host).level
+            keep.push(v)
+        }
+        player.turnVirtualInstances = keep
+    }
+    if (removedIds.size > 0) {
+        state.timedEffects = state.timedEffects.filter(
+            (r) => r.sourceInstanceId === undefined || !removedIds.has(r.sourceInstanceId),
+        )
+    }
+}
+
 export function refreshLevelAsOverrides(state: GameState): void {
     checkFieldZones(state)
+    syncLentSpiritLevels(state)
     let prev = levelAsSnapshot(state)
     let levelCostSeen = new Set<string>()
     for (let pass = 0; pass < LEVEL_AS_REFRESH_MAX_PASSES; pass++) {
         levelCostSeen = new Set<string>()
         refreshLevelAsOverridesOnce(state, prev, levelCostSeen)
+        syncLentSpiritLevels(state)
         const next = levelAsSnapshot(state)
         if (levelAsSnapshotEqual(prev, next)) break
         prev = next
@@ -499,6 +533,27 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (!entryActive(state, pid, brave, effect, braveLevel, host)) continue
                     // 【重装甲】も同じ理由でホストへ写す（hasHeavyArmorAgainst も state を受け取らない純粋述語。
                     // BS12-055 ゲッコ・グライダー＝【合体時】【重装甲：紫/黄】）。【超装甲】も同じ（BS26-058 等）
+                    const granted =
+                        effect.keyword === "heavyArmor"
+                            ? (host.heavyArmorColorsGranted ??= [])
+                            : effect.keyword === "superArmor"
+                              ? (host.superArmorColorsGranted ??= [])
+                              : (host.armorColorsGranted ??= [])
+                    for (const c of effect.colors ?? []) {
+                        if (!granted.includes(c)) granted.push(c)
+                    }
+                    noteGrantSource(host, effect)
+                }
+            }
+        }
+        // 置かれたスピリットカードから得た静的【装甲】【重装甲】【超装甲】もホストへ反映する（SJ19-02）
+        for (const host of player.field.spirits) {
+            for (const lent of lentSpiritsOf(player, host)) {
+                const lentLevel = currentLevel(lent).level
+                for (const effect of getCard(lent.cardId).effects) {
+                    if (effect.kind !== "keyword") continue
+                    if (effect.keyword !== "armor" && effect.keyword !== "heavyArmor" && effect.keyword !== "superArmor") continue
+                    if (!entryActive(state, pid, lent, effect, lentLevel, host)) continue
                     const granted =
                         effect.keyword === "heavyArmor"
                             ? (host.heavyArmorColorsGranted ??= [])
@@ -1714,7 +1769,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         const field = state.players[pid].field
         for (const inst of [...field.spirits, ...field.combinedBraves]) {
             if (!isImajinBrave(inst.cardId)) continue
-            const hosts = inst.braveCombined === true ? hostsOf(state.players[pid], inst) : [inst]
+            const hosts = selfHostsOf(state.players[pid], inst)
             let zeroed = false
             for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
                 if (zeroed) break

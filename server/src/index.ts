@@ -370,6 +370,7 @@ function buildGameAttachment(gameId: string): Record<string, unknown> | null {
             grandwalkers: p.field.grandwalkers.map(describeInstance),
             tegamoto: describeCards(p.tegamoto),
             tegamotoFaceDown: describeCards(p.tegamotoFaceDown),
+            kimeraCards: describeCards(p.kimeraCards),
             trashCards: describeCards(p.trashCards.slice(-20)), // 全部は多すぎるので直近20枚
         }
     }

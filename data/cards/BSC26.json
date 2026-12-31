@@ -1516,6 +1516,7 @@
       {
         "id": "BSC26-019-e3",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           3
         ],

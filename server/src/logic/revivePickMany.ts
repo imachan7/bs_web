@@ -179,7 +179,7 @@ function suspendBodies(
     offer: Offer,
     chosen: string[],
     context?: DestroyContext,
-    bounce?: { order?: string[]; declined?: string[] },
+    bounce?: { order?: string[]; declined?: string[]; queueEvent?: string },
 ): void {
     const max = Math.min(offer.candidates.length, offer.maxPay)
     const isBounce = bounce !== undefined
@@ -203,6 +203,7 @@ function suspendBodies(
                       mode: "bounce" as const,
                       ...(bounce.order !== undefined ? { order: [...bounce.order] } : {}),
                       ...(bounce.declined !== undefined ? { declined: [...bounce.declined] } : {}),
+                      ...(bounce.queueEvent !== undefined ? { queueEvent: bounce.queueEvent } : {}),
                   }
                 : {}),
         },
@@ -220,13 +221,14 @@ export function suspendBouncePickManyBodies(
     maxPay: number,
     order: string[] | undefined,
     declined: string[],
+    queueEvent?: string,
 ): void {
     suspendBodies(
         state,
         { pid, source, effect, candidates, handIdx: [], maxPay },
         [],
         undefined,
-        { ...(order !== undefined ? { order } : {}), declined },
+        { ...(order !== undefined ? { order } : {}), declined, ...(queueEvent !== undefined ? { queueEvent } : {}) },
     )
 }
 
@@ -411,7 +413,7 @@ export function resolveRevivePickMany(
 
     if (info.phase === "bodies") {
         const chosen = pending.selectedIds ?? []
-        const bounceOpt = info.mode === "bounce" ? { ...(info.order !== undefined ? { order: info.order } : {}), ...(info.declined !== undefined ? { declined: info.declined } : {}) } : undefined
+        const bounceOpt = info.mode === "bounce" ? { ...(info.order !== undefined ? { order: info.order } : {}), ...(info.declined !== undefined ? { declined: info.declined } : {}), ...(info.queueEvent !== undefined ? { queueEvent: info.queueEvent } : {}) } : undefined
         if (instanceId !== undefined) {
             if (!pending.candidates.includes(instanceId)) return "選択できない対象です"
             if (!chosen.includes(instanceId) && chosen.length >= max) return `これ以上選べません（上限${max}体）`
@@ -426,11 +428,12 @@ export function resolveRevivePickMany(
                 if (!nextDeclined.includes(k)) nextDeclined.push(k)
             }
             if (chosen.length === 0) {
+                if (info.queueEvent !== undefined) return null
                 if (flush) flush(state, info.order, nextDeclined)
                 else queueBounceFlushAfterPickMany(state, info.order, nextDeclined)
                 return null
             }
-            queueBounceFlushAfterPickMany(state, info.order, nextDeclined)
+            if (info.queueEvent === undefined) queueBounceFlushAfterPickMany(state, info.order, nextDeclined)
             startRevivePickManyPayAction(state, info.pid, source, effect, chosen, "bounce")
             return null
         }

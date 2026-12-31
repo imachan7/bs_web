@@ -8,7 +8,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { entryActive } from "./effectStop"
 import { nexusInstances } from "./grandwalker"
-import { currentLevel, effectSources, hostsOf } from "./level"
+import { currentLevel, effectSources, hostsOf, selfHostsOf } from "./level"
 import { isAttacking } from "./battleSides"
 import type { Pierce } from "./pierce"
 import { combinePierce } from "./resistance"
@@ -52,7 +52,7 @@ export function grantedPierceFor(
             if (effect.kind !== "pierceGrant") continue
             if (!effect.categories.includes(category)) continue
             if (!entryActive(board, actorPid, src, effect, level)) continue
-            const selfHosts = src.braveCombined === true ? hostsOf(player, src) : [src]
+            const selfHosts = selfHostsOf(player, src)
             if (effect.whileSelfAttacking === true) {
                 if (!selfHosts.some((h) => isAttacking(board, h.instanceId))) continue
             }

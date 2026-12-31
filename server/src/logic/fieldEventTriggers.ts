@@ -23,7 +23,7 @@ import type { CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, 
 import type { SummonedFrom } from "../types/cardInstance"
 import { battleBlockerIds } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, withWaitingEvent } from "./GameState"
-import { effectiveBp, receivesBpPlus, effectSources, instColors, instFamilies, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
+import { effectiveBp, receivesBpPlus, effectSources, instColors, instFamilies, instTeams, isVirtualSource, instMatchesCostFilter, matchesCostFilter, spiritHasKeywordOrLabel, combinedBraveColorsOk, hostsOf, selfHostOf, selfHostsOf, bravesOf, matchesTarget, battlePartnerMatchesKinds, instNonContinuousEffectsSuppressed } from "../../../shared/rules"
 import { effectActiveOnBoard, isNonContinuousEntry } from "../../../shared/rules/effectStop"
 import { isGrandwalkerSkillEntry } from "../../../shared/rules/grandwalker"
 import { findSpiritAny, requestActivationConfirm, resolveAction } from "./EffectModules"
@@ -368,6 +368,9 @@ export function fireFieldEventTriggers(
         returnedByOpponent?: boolean
         // 同上：戻しの出来事 ID（同時に2体以上戻っても1回だけ発揮するための groupOnce 鍵に使う）
         returnEvent?: string
+        // 戻しの列に「フィールドに残る」の項目が並んでいる（F3435-32・#2607②）。先頭の主体が残れば
+        // その項目は空振りし、次の主体の項目が発揮するので、同時1回の消費は解決時点まで遅らせる
+        returnStayQueued?: true
         // event: "ownSpiritDestroyed" 限定：【影武者】によって対象になった効果そのもので消滅/破壊されたか（byKagemushaEffect の判定に使う）
         byKagemushaEffect?: boolean
         // 同上：手札からの召喚だったか（fromHandOnly の判定に使う。BS11-X05 魔導双神ジェミナイズ）
@@ -518,7 +521,7 @@ export function fireFieldEventTriggers(
         if (
             eventInfo?.suppressSelfInstanceId !== undefined &&
             (inst.instanceId === eventInfo.suppressSelfInstanceId ||
-                (inst.braveCombined === true && hostsOf(player, inst).some((h) => h.instanceId === eventInfo.suppressSelfInstanceId)))
+                selfHostsOf(player, inst).some((h) => h.instanceId === eventInfo.suppressSelfInstanceId))
         ) {
             continue
         }
@@ -539,7 +542,7 @@ export function fireFieldEventTriggers(
             // selfOnly：イベントの主体が発生源自身のときだけ（BS13-010 スカルザード・SJ14-14）。
             // 発生源が合体中のブレイヴなら「自身」はホスト（合体スピリットは1体。eventTargetIsSelf と同じ寄せ方。BS29-064）
             if (effect.selfOnly) {
-                const selfTarget = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const selfTarget = selfHostOf(player, inst)
                 const subjectId = selfOverride?.inst.instanceId ?? eventInfo?.pendingDestructionOf
                 if (selfTarget.instanceId !== subjectId) continue
             }
@@ -685,7 +688,7 @@ export function fireFieldEventTriggers(
             if (effect.bySelfEffectOnly) {
                 const causeId = event === "ownSpiritSummoned" ? eventInfo?.effectSourceInstanceId : eventInfo?.sourceInstanceId
                 if (causeId === undefined) continue
-                const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const host = selfHostOf(player, inst)
                 const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                 if (!ownEffectIds.has(causeId)) continue
             }
@@ -694,7 +697,7 @@ export function fireFieldEventTriggers(
                     if (eventInfo?.byOwnEffect !== true) continue
                     const causeId = eventInfo?.sourceInstanceId
                     if (causeId === undefined) continue
-                    const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                    const host = selfHostOf(player, inst)
                     const ownEffectIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                     if (!ownEffectIds.has(causeId)) continue
                 } else if (effect.source.kind === "ownSpirit") {
@@ -798,12 +801,12 @@ export function fireFieldEventTriggers(
                 if (isVanishWaiting(selfOverride.inst) && !firesOnVanish(effect)) continue
                 if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined) continue
                 const rawKiller = findInstanceAnywhere(state, eventInfo.killerInstanceId)
-                const killer = rawKiller?.braveCombined === true ? (hostsOf(player, rawKiller)[0] ?? rawKiller) : rawKiller
+                const killer = rawKiller !== undefined ? selfHostOf(player, rawKiller) : undefined
                 if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter, inst.instanceId)) continue
             }
             if (effect.killerIsSelf) {
                 if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
-                const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const host = selfHostOf(player, inst)
                 const ownKillerIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
                 if (event === "ownSpiritDestroyed") {
                     // 自分のスピリットを自分の効果で破壊した場合（BSC24-010-2）。破壊の発生源個体は
@@ -816,7 +819,7 @@ export function fireFieldEventTriggers(
                 }
             }
             if (effect.bySelfCombinedBraveWhileCombinedEffect) {
-                const host = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const host = selfHostOf(player, inst)
                 const combinedBraveIds = new Set(bravesOf(player, host).map((b) => b.instanceId))
                 if (event === "opponentSpiritVanished") {
                     if (eventInfo?.causeType === undefined || eventInfo.sourceInstanceId === undefined) continue
@@ -865,7 +868,7 @@ export function fireFieldEventTriggers(
                 if (!ids.some((id) => eventInfo?.firstZeroIds?.includes(id))) continue
             }
             if (effect.duringSelfAttack) {
-                const selfAttacker = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const selfAttacker = selfHostOf(player, inst)
                 if (!isAttacking(state, selfAttacker.instanceId)) continue
             }
             // 「相手のスピリット/ネクサス/マジックの効果で破壊されたとき」（BS07の各色ネクサス6枚・BS12-023ウドウ）：
@@ -984,7 +987,7 @@ export function fireFieldEventTriggers(
             // 「このスピリット」はホスト（合体スピリット。1体として振る舞う）を指す（selfMode:"source"と同じ考え方。
             // BS14-068ストラスト【合体時】：「このスピリットが疲労したとき」＝ホストが疲労したとき）
             if (effect.eventTargetIsSelf) {
-                const selfTarget = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const selfTarget = selfHostOf(player, inst)
                 if (selfOverride?.inst.instanceId !== selfTarget.instanceId) continue
             }
             // ownTensho は主体（犠牲になったスピリット）が場に居ないので、subjectFilter でなく eventInfo.names で見る
@@ -1011,7 +1014,7 @@ export function fireFieldEventTriggers(
             // subjectBlockingSelf（SD29-X01-3）：主体が、発生源自身がアタッカーの今のバトルのブロッカーであるときだけ。
             // 合体中のブレイヴが発生源ならアタッカーはホスト。ブロック後のフラッシュでブロッカーが消滅しても当たる（Q16752）
             if (effect.subjectBlockingSelf) {
-                const selfAttacker = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+                const selfAttacker = selfHostOf(player, inst)
                 if (
                     selfOverride === undefined ||
                     state.battle?.attackerInstanceId !== selfAttacker.instanceId ||
@@ -1093,9 +1096,9 @@ export function fireFieldEventTriggers(
                     ? state.destroyGroup.id
                     : selfOverride?.inst.waiting?.event ?? ""
             const groupOnce =
-                (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed" || event === "opponentSpiritVanished" || event === "anySpiritVanished") && state.destroyGroup && effect.perDestroyed !== true
+                (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed" || event === "opponentSpiritVanished" || event === "anySpiritVanished" || event === "opponentSpiritLeftField") && state.destroyGroup && effect.perDestroyed !== true
                     ? `${onceEventOf}|${inst.instanceId}:${effect.id}` // 出来事ごとに1回（効果の出口で別の出来事が1本の列に並ぶ）
-                    : event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true && eventInfo.returnEvent !== undefined && effect.perDestroyed !== true
+                    : ((event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true) || event === "opponentSpiritLeftField") && eventInfo?.returnEvent !== undefined && effect.perDestroyed !== true
                       ? `returnLeave:${eventInfo.returnEvent}|${inst.instanceId}:${effect.id}`
                       : undefined
             // 「この効果は重複しない」：同じ持ち主の同名の発生源の同じ効果idが、この出来事で既に候補に入っていたら出さない
@@ -1107,7 +1110,7 @@ export function fireFieldEventTriggers(
             // 発揮しなかったときは解決後に巻き戻す（triggered と同型。2026-09-16）
             // 同時破壊の列の項目（groupOnce）は、発揮する時点で「ターンに1回」を記録する（下の claimsAtResolve）。集める時点で記録すると、
             // 先頭の破壊誘発元が「残る」で待機でなくなったとき、ほかのスピリットが破壊されても発揮できない（2026-11-15 ユーザー確認）
-            const claimed = effect.oncePerTurn === true && effect.onceScope !== "name" && groupOnce === undefined && eventInfo?.claimOnceAtResolve !== true && lateLevel !== true
+            const claimed = effect.oncePerTurn === true && effect.onceScope !== "name" && groupOnce === undefined && eventInfo?.claimOnceAtResolve !== true && lateLevel !== true && !((event === "opponentSpiritLeftField" || (event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true && eventInfo.returnStayQueued === true)) && eventInfo?.returnEvent !== undefined)
             if (claimed) markOnceUsed(state, pid, inst, effect, "triggeredUsedTurn")
             if (effect.maxPerTurn !== undefined && lateLevel !== true) markUsedOnceThisTurn(state, inst, effect.id)
             if (lateLevel !== true) noteCoverage(effect, "fieldEvent")
@@ -1155,7 +1158,7 @@ export function fireFieldEventTriggers(
                   : targetInstanceId
         // inst が合体中のブレイヴ自身のときは、self はホスト（＝合体スピリット。1体として振る舞う）にする
         // （BS10鎧馬アルファズル・BS12-053オオヅツナナフシ：refresh{target:"self"} はホストの isRested を操作する必要がある）
-        const src = inst.braveCombined === true ? (hostsOf(player, inst)[0] ?? inst) : inst
+        const src = selfHostOf(player, inst)
         if (effect.selfMode === "source") {
             // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
             return { actionPid: pid, actionSelf: src, actionTargetId, srcColors: undefined, srcType: undefined, srcCardId: inst.cardId, srcInstanceId: inst.instanceId }
@@ -1229,7 +1232,7 @@ export function fireFieldEventTriggers(
     // 「〜が破壊されたとき」は、同じ列の「フィールドに残る」が先に解決して破壊が無かったことになれば発揮しない
     // （RESUME_STACK.md §7 ①。破壊されたカード自身の『破壊時』と同じガード）。消滅待機から始まる発火は vanishEvent 側で見る
     const destroyGuard =
-        (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed") && selfOverride !== undefined && isDestroyWaiting(selfOverride.inst)
+        (event === "ownSpiritDestroyed" || event === "opponentSpiritDestroyed" || event === "opponentSpiritLeftField") && selfOverride !== undefined && isDestroyWaiting(selfOverride.inst)
             ? selfOverride.inst.instanceId
             : eventInfo?.pendingDestructionOf
     // 「疲労したとき」は、解決する時点で主語のスピリットが疲労状態でなくなっていれば発揮しない（同じ列で先に回復を解決したとき。
@@ -1243,9 +1246,14 @@ export function fireFieldEventTriggers(
     // 「手札に戻るとき／戻ったとき」は、解決する時点で主語のスピリットが戻す待機でなくなっていれば発揮しない
     // （同じ列で先に解決した効果に破壊されて、待機が変わった。PENDING_STATE §3 P6・C4）
     const returnGuard =
-        (event === "ownSpiritReturnedToHand" || event === "ownSpiritReturned" || event === "anySpiritReturnedToHand" || (event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true)) && selfOverride !== undefined && isReturnWaiting(selfOverride.inst)
+        (event === "ownSpiritReturnedToHand" || event === "ownSpiritReturned" || event === "anySpiritReturnedToHand" || event === "opponentSpiritLeftField" || (event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true)) && selfOverride !== undefined && isReturnWaiting(selfOverride.inst)
             ? selfOverride.inst.instanceId
             : undefined
+    // 戻し経路の「相手のスピリット/アルティメットがフィールドを離れるとき」（F3435-32）は、同時に戻る
+    // グループにつき1回。破壊の列と違って destroyGroup が無いので、消費は解決時点の claim（onceClaim の
+    // 合成キー）で数える。先頭の主体が「残る」で戻し待機でなくなれば、その項目は returnGuard で空振りし、
+    // 次の主体の項目が発揮する（集める時点で1件に束ねると、この形が壊れる）
+    const returnLeaveClaim = (event === "opponentSpiritLeftField" || (event === "ownSpiritDestroyed" && eventInfo?.returnedByOpponent === true && eventInfo.returnStayQueued === true)) && eventInfo?.returnEvent !== undefined
     const related = isLeaveRelatedTrigger(event)
     const groupOnceOf = (e: PoolItem): string | undefined => (e.extra !== undefined ? e.extra.groupOnce : e.groupOnce)
     // この項目が見ているカード（待機の出来事を引く）。破壊の列の項目は見張り先、fieldEvent は破壊の見張り先か主語
@@ -1260,9 +1268,9 @@ export function fireFieldEventTriggers(
     // 「ターンに1回」を、集める時点ではなく発揮する時点で記録するか（同名で1回・主体ごとに1回の効果と、同時破壊の列の項目）
     const onceSubjectId = selfOverride?.inst.instanceId ?? (event === "ownLifeLost" && eventInfo?.lifeLossCause?.kind !== "attack" ? eventInfo?.lifeLossCause?.sourceInst?.instanceId : undefined)
     const onceKeyOf = (effect: Extract<EffectDef, { kind: "fieldEvent" }>): string =>
-        effect.oncePerTurnPerSubject && onceSubjectId !== undefined ? `${effect.id}@${onceSubjectId}` : effect.id
+        returnLeaveClaim ? `${effect.id}@returnLeave:${eventInfo!.returnEvent}` : effect.oncePerTurnPerSubject && onceSubjectId !== undefined ? `${effect.id}@${onceSubjectId}` : effect.id
     const claimsAtResolve = (e: Extract<PoolItem, { extra?: undefined }>): boolean =>
-        e.effect.onceScope === "name" || e.effect.oncePerTurnPerSubject === true || (e.effect.oncePerTurn === true && (e.groupOnce !== undefined || eventInfo?.claimOnceAtResolve === true || e.lateLevel === true))
+        returnLeaveClaim || e.effect.onceScope === "name" || e.effect.oncePerTurnPerSubject === true || (e.effect.oncePerTurn === true && (e.groupOnce !== undefined || eventInfo?.claimOnceAtResolve === true || e.lateLevel === true))
     // 疲労した本人を「その誘発のまとまりの体」として渡す（同時疲労の束は derivedSettle が mergeKey で束ねるとき広げる）
     const bindInfo = (event === "ownSpiritExhausted" || event === "anySpiritExhausted") && selfOverride !== undefined && eventInfo?.eventTargetIds === undefined
         ? { ...eventInfo, eventTargetIds: [selfOverride.inst.instanceId] }
@@ -1276,6 +1284,7 @@ export function fireFieldEventTriggers(
         // 仮想発生源はフィールドに実体が無いので在否を見ない
         skip: (e) =>
             groupOnceUsed(state, groupOnceOf(e)) ||
+            (e.extra === undefined && returnLeaveClaim && isOnceUsed(state, pid, e.inst, { id: onceKeyOf(e.effect) }, "triggeredUsedTurn")) ||
             (e.extra !== undefined && e.extra.requiresPendingDestructionOf !== undefined && !isDestroyWaiting(findInstanceAnywhere(state, e.extra.requiresPendingDestructionOf))) ||
             (e.extra === undefined && !isVirtualSource(e.inst) && !extraSources?.some((x) => x.instanceId === e.inst.instanceId) && !isStillOnField(state, pid, e.inst.instanceId)) ||
             (e.extra === undefined && destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) && !(e.effect.alsoOnVanishByOpponent === true ? isTrashWaiting(findInstanceAnywhere(state, destroyGuard)) : isDestroyWaiting(findInstanceAnywhere(state, destroyGuard)))) ||
@@ -1314,12 +1323,12 @@ export function fireFieldEventTriggers(
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
                 const action = markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
-                const skillHost = e.inst.braveCombined === true ? (hostsOf(state.players[pid], e.inst)[0] ?? e.inst) : e.inst
+                const skillHost = selfHostOf(state.players[pid], e.inst)
                 const skillUsedVia = isGrandwalkerSkillEntry(state.players[pid], skillHost, e.inst, e.effect.id) ? "grandwalkerSkill" : undefined
                 resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, skillUsedVia, paidOf(e) ? true : undefined)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {
-                    if (e.effect.oncePerTurn || e.effect.oncePerTurnPerSubject) revertOncePerTurn(state, e.inst, onceKey)
+                    if (e.effect.oncePerTurn || e.effect.oncePerTurnPerSubject || returnLeaveClaim) revertOncePerTurn(state, e.inst, onceKey)
                     if (e.effect.maxPerTurn !== undefined) {
                         const rec = e.inst.triggeredUsedCount?.[e.effect.id]
                         if (rec !== undefined && rec.turn === state.turn && rec.count > 0) rec.count -= 1
@@ -1365,7 +1374,7 @@ export function fireFieldEventTriggers(
                 // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
                 sourceCardId: e.inst.cardId,
                 ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
-                ...(isGrandwalkerSkillEntry(state.players[pid], e.inst.braveCombined === true ? (hostsOf(state.players[pid], e.inst)[0] ?? e.inst) : e.inst, e.inst, e.effect.id) ? { usedVia: "grandwalkerSkill" } : {}),
+                ...(isGrandwalkerSkillEntry(state.players[pid], selfHostOf(state.players[pid], e.inst), e.inst, e.effect.id) ? { usedVia: "grandwalkerSkill" } : {}),
                 ...(paidOf(e) ? { paidWithSoulCore: true as const } : {}),
             }
         },
@@ -1448,6 +1457,9 @@ export function fireFieldEventTriggers(
                 ...(event === "opponentSpiritLeftByOwnSpirit" && e.extra === undefined ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
                 // 1回の支払いで2体以上が消滅しても1回（効果の外の支払いは destroyGroup が無い）
                 ...(event === "anySpiritVanished" && e.extra === undefined && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
+                // 同上：コスト支払いの消滅で遅らせた「相手の〜がフィールドを離れるとき」も同時消滅で1回
+                // （解決する時点で消滅待機は無く、「残る」との順番競合も無いので束ねてよい）
+                ...(event === "opponentSpiritLeftField" && e.extra === undefined && skipVanishGuard === true && e.effect.perDestroyed !== true ? { mergeKey: `${pid}:${e.inst.instanceId}:${e.effect.id}` } : {}),
                 // 自分のネクサス／スピリットの同時破壊／消滅（BS32-046-1・BS34-068-1）、および
                 // waitingEventSubjects で同時破壊／消滅の体数を1回で数える opponentSpiritDestroyed（CB12-028-e2）：1項目に束ね、subjectIds に個体IDを集める
                 // 「1体につき」（perDestroyed）は束ねない（BS36-X02 の同時破壊・同時消滅）

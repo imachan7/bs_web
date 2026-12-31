@@ -1,6 +1,7 @@
 // 効果の定義のうち、デッキから破棄されたときに起きる誘発（effectDefTrigger.ts から切り出し。validate:size 対策）
 import type { EffectAction } from "../type"
 import type { DeckEffectSourceFilter } from "./deckSourceFilter"
+import type { GrandwalkerPick } from "./grandwalkerAction"
 
 export type EffectDefMilled =
     | {
@@ -22,10 +23,10 @@ export type EffectDefMilled =
           thenAction?: never
           thenSummonThisSpiritFree?: never
           thenReturnThisToHand?: never
-          optional?: true // summonThisSpiritFree 専用。非対話は自動召喚
+          optional?: true // summonThisSpiritFree・castThisMagicFree 専用。非対話は自動で召喚・発揮する
           alsoByOpponentUTrigger?: true // 相手の【Uトリガー】でデッキからトラッシュに置かれたときも発揮（ULTIMATE_PLAN C2：Uトリガーはデッキ破棄ではないので、この欄が無い札は発揮しない）
           thenProtectDeckThisTurn?: true // 破棄された時点で（召喚の成否・確認より先に）このターンの間デッキは相手の効果では破棄されなくなり、その回の残りの破棄も止まる
-          beforeTrash?: true // 効果文が「破棄されるとき、トラッシュに置くかわりに」「トラッシュに置かれる前に」のとき。トラッシュのカードの効果を使えない間もデッキを守る（Q6491・Q25546）。「破棄されたとき」「破棄されたこのカードは」は書かない（Q12320）
+          beforeTrash?: true // 効果文が「破棄されるとき、トラッシュに置くかわりに」「トラッシュに置かれる前に」のとき。トラッシュのカードの効果を使えない間もデッキを守り、自身の召喚・発揮もできる（Q6491・Q25546）。「破棄されたとき」「破棄されたこのカードは」は書かない（Q12320）
           thenProtectDeckGame?: true // thenProtectDeckThisTurn と同じ時点で、ゲームの間デッキは相手の効果で破棄されなくなる（BSC34-002・005。Q12318〜Q12324。召喚を断っても残る）
           thenBlockAllDeckMillThisTurn?: true // then:"destroyMillSource" 専用。破壊解決後、このターンの間自分の効果も含めデッキは破棄されなくなる
       }
@@ -103,6 +104,7 @@ export type EffectDefMilled =
           alsoFromHandDiscard?: true // 手札から破棄されてトラッシュに置かれた後（発生源の【神技】で）も反応する形（BS50-024-1。G50-7）
           optional: true
           then: "returnThisToHand" | "placeThisToTegamoto"
+          payGrandwalkerCore?: GrandwalkerPick // 手札に加えるとき、pick に合う自分の創界神ネクサスのコア1個をボイドに置く（PR19-1 P19-17。払えない・払わないときはトラッシュに残る）
           thenIfAddedFromTrash?: EffectAction
           thenAction?: never
           thenSummonThisSpiritFree?: never
@@ -117,6 +119,7 @@ export type EffectDefMilled =
           alsoOracle: boolean
           optional: true
           then: "summonThis"
+          payGrandwalkerCore?: never
           pay: { fixed: number } | "free"
           thenIfAddedFromTrash?: never
           thenAction?: never
@@ -132,6 +135,7 @@ export type EffectDefMilled =
           alsoOracle: boolean
           optional: false
           then: ["returnThisToHand", "placeNexus"]
+          payGrandwalkerCore?: never
           placePay: { fixed: number }
           thenIfAddedFromTrash?: never
           thenAction?: never

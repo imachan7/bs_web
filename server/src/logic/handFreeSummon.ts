@@ -450,39 +450,47 @@ export function tryFreeSummonOnHandDiscard(
     return true
 }
 
-// 自分のライフが減ったとき（ownLifeLost の列）、手札の「コストを支払わずに召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
+// 自分のライフが減ったとき（ownLifeLost の列）、手札／トラッシュの「召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
 // 場の「自分のライフが減ったとき」の誘発と同じ列に並び、順番はターンプレイヤーが選ぶ（2026-12-23 ユーザー確認）。
+// 見るゾーンはエントリの zones が決める（F3435-31：PB02-G08 はトラッシュ限定。トラッシュの効果が止まっている間は出さない）。
 // cause が分からない（lifeLossCause を渡さない）減少は、相手のスピリットによるものとは扱わない
 export function lifeReducedHandItems(state: GameState, pid: PlayerId, cause: LifeLossCause | undefined): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
     const player = state.players[pid]
     const byOpponent = cause !== undefined && cause.pid !== pid && cause.kind !== "cost"
     const byOpponentSpirit = byOpponent && cause.sourceType === "spirit"
-    for (const cardId of player.hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownLifeLost")
-        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownLifeLost") continue
-        if (effect.cause === "opponent" && !byOpponent) continue
-        if (effect.cause === "opponentSpirit" && !byOpponentSpirit) continue
-        if (effect.phaseTurn) {
-            if (state.phase !== effect.phaseTurn.phase) continue
-            if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
-            if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
+    const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
+        for (const cardId of cards) {
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
+            if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownLifeLost")
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownLifeLost") continue
+            if (!effect.zones.includes(zone)) continue
+            if (effect.cause === "opponent" && !byOpponent) continue
+            if (effect.cause === "opponentSpirit" && !byOpponentSpirit) continue
+            if (effect.phaseTurn) {
+                if (state.phase !== effect.phaseTurn.phase) continue
+                if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
+                if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
+            }
+            // 減った後のライフで判定する（呼ばれるのはライフが減ったあと）
+            if (effect.condition && player.life > effect.condition.ownLifeAtMost) continue
+            // 維持コア・召喚コストを払えないなら召喚できないので、列にも並べない
+            if (!canPayHandSummon(state, pid, getCard(cardId), zone, effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
+            noteCoverage(effect, "freeSummonFromHand")
+            const then = effect.thenOnEffectLoss !== undefined && cause?.kind === "effect" ? effect.thenOnEffectLoss : undefined
+            items.push({
+                key: `handFreeSummonOnLifeReduced:${zone}:${pid}:${cardId}`,
+                label: effectPayLabel(cardId, zone, effect.pay),
+                action: { type: "resolveHandFreeSummon", pid, cardId, zone, pay: effect.pay, ...(then !== undefined ? { then } : {}) },
+                selfInstanceId: null,
+                actorPid: pid,
+            })
         }
-        // 減った後のライフで判定する（呼ばれるのはライフが減ったあと）
-        if (effect.condition && player.life > effect.condition.ownLifeAtMost) continue
-        // 維持コア・召喚コストを払えないなら召喚できないので、列にも並べない
-        if (!canPayHandSummon(state, pid, getCard(cardId), "hand", effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
-        noteCoverage(effect, "freeSummonFromHand")
-        const then = effect.thenOnEffectLoss !== undefined && cause?.kind === "effect" ? effect.thenOnEffectLoss : undefined
-        items.push({
-            key: `handFreeSummonOnLifeReduced:${pid}:${cardId}`,
-            label: effectPayLabel(cardId, "hand", effect.pay),
-            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay, ...(then !== undefined ? { then } : {}) },
-            selfInstanceId: null,
-            actorPid: pid,
-        })
     }
+    scanZone("hand", player.hand)
+    scanZone("trash", player.trashCards)
     return items
 }
 

@@ -87,10 +87,10 @@ export function isCardPicked(cp: CardPickView, key: string): boolean {
     return pickKey === keyOf(sending?.view ?? cp) && picks.includes(key)
 }
 
-function answerOf(view: GameView, cp: CardPickView, key: string): GameAction {
+function answerOf(view: GameView, _cp: CardPickView, key: string): GameAction {
     const pc = view.pendingChoice!
     if (pc.kind === "card") return { type: "resolveChoice", cardIndex: Number(key) }
-    if (pc.kind === "option" || (pc.keepZonePick && cp.cards.find((c) => c.key === key)?.zone !== "field")) return { type: "resolveChoice", option: key }
+    if (pc.kind === "option" || (pc.keepZonePick && (pc.options ?? []).includes(key))) return { type: "resolveChoice", option: key }
     return { type: "resolveChoice", instanceId: key }
 }
 
@@ -223,6 +223,7 @@ function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement {
     if (id) {
         const card = master(id)
         if (!source) box.append(el("div", "card-pick-effect-name", cardName(card)))
+        if (!source && picked?.effectNote !== undefined) box.append(el("div", "card-pick-effect-note", trMessage(picked.effectNote)))
         const text = el("div", "")
         text.innerHTML = effectInlineHtml((source ? sourceText(source) : cardText(card)) || tr`効果なし`, escapeHtml, card.colors)
         box.append(text)

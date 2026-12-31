@@ -5,7 +5,7 @@ import type { CardInstance, CardType, EffectAction, GameState, Keyword, MoveKour
 import { noteCoverage } from "../../../../shared/coverage"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { entryActive } from "../../../../shared/rules/effectStop"
-import { battlers, currentLevel } from "../../../../shared/rules/level"
+import { battlers, cardHasKourin, currentLevel } from "../../../../shared/rules/level"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isWaiting } from "../../../../shared/rules/waiting"
@@ -13,7 +13,7 @@ import { isAttacking } from "../../../../shared/rules/battleSides"
 import { clearAttacker, clearBlockers } from "../battler"
 import { detachBravesOnLeave } from "../brave"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
-import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
+import { findInstanceAnywhere, getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { recordMoved, recordTargets } from "../record"
 import { millEventIndices } from "../actions/moveCardsCandidates"
 import { soulCoreLeavesField } from "../soulCore"
@@ -299,23 +299,27 @@ function resolveFixedHost(
 ): CardInstance | null {
     const { state, owner, self, srcType, srcInstanceId } = ctx
     const attempt = resistanceAttempt(owner, self, srcType, srcInstanceId)
+    // 得た効果（lentSpiritHostId つき）で煌臨元カードを追加するときは、追加先カード自身が《煌臨》を持つときだけ許可する（Q18802）
+    const srcInst = srcInstanceId !== undefined ? findInstanceAnywhere(state, srcInstanceId) : undefined
+    const allowHost = (target: CardInstance): CardInstance | null =>
+        srcInst?.lentSpiritHostId !== undefined && !cardHasKourin(target.cardId) ? null : target
     if (hostSpec === "self") {
         if (!self || isWaiting(self)) return null
         if (!state.players[owner].field.spirits.some((s) => s.instanceId === self.instanceId)) return null
-        return boardResistanceAgainst(state, owner, self, attempt) === null ? self : null
+        return boardResistanceAgainst(state, owner, self, attempt) === null ? allowHost(self) : null
     }
     if (hostSpec === "eventTarget") {
         if (eventTargetId === undefined) return null
         for (const pid of [owner, owner === "p1" ? "p2" : "p1"] as const) {
             const found = battlers(state.players[pid]).find((s) => s.instanceId === eventTargetId && !isWaiting(s))
-            if (found) return boardResistanceAgainst(state, pid, found, attempt) === null ? found : null
+            if (found) return boardResistanceAgainst(state, pid, found, attempt) === null ? allowHost(found) : null
         }
         return null
     }
     if ("choose" in hostSpec && chosenHostId !== undefined) {
         const found = state.players[owner].field.spirits.find((s) => s.instanceId === chosenHostId && !isWaiting(s))
         if (!found) return null
-        return boardResistanceAgainst(state, owner, found, attempt) === null ? found : null
+        return boardResistanceAgainst(state, owner, found, attempt) === null ? allowHost(found) : null
     }
     return null
 }

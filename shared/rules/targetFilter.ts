@@ -22,7 +22,7 @@ import { isImajinBrave } from "./imajin"
 import { isSagaBrave } from "./sagaBrave"
 import { isTrashWaiting } from "./waiting"
 import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
-import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, hostsOf, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, hasAtLeastColors, isOnlyColor, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, staticKeywordCount } from "./level"
+import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, hasAtLeastColors, isOnlyColor, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, selfHostOf, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
 import { receivingKeywordImmunity } from "./immunity"
@@ -415,10 +415,7 @@ function resolveSelfOnBoard(board: Board, selfInstanceId: string | undefined): {
     if (selfInstanceId === undefined) return undefined
     const hit = findOnBoardWithOwner(board, selfInstanceId)
     if (hit === undefined) return undefined
-    if (hit.inst.braveCombined === true) {
-        return { pid: hit.pid, inst: hostsOf(board.players[hit.pid], hit.inst)[0] ?? hit.inst }
-    }
-    return hit
+    return { pid: hit.pid, inst: selfHostOf(board.players[hit.pid], hit.inst) }
 }
 
 // maxCostAsSelf の上限（self の合計コスト＋plus）。normalizeFilter・resolveSelfRelative・filter.ts の3か所が読む

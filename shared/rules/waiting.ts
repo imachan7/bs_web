@@ -51,6 +51,7 @@ const LEAVE_RELATED_TRIGGERS = new Set<string>([
     "anySpiritReturnedToHand",
     "ownSpiritReturnedToHand",
     "ownSpiritReturned",
+    "opponentSpiritLeftField",
     "ownTensho",
     "onLeaveField",
     "onBlockerGone",

@@ -2,9 +2,9 @@
 //
 // 「破壊されない」は対象に取られることを防がない（Q1711・2026-10-30）。選択肢には出し、破壊の時点で止める。
 // コストの破壊だけは、全部払えるときだけ払えるので候補から外す（呼び出し側が cause:"cost" で聞く）
-import { effectiveSelf, nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { entryActive } from "../../../shared/rules/effectStop"
-import { activeConstraints, boardResistanceAgainst, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, hasNexusEffectImmunity, instHasColor, timedContentsOn, battlers } from "../../../shared/rules"
+import { activeConstraints, boardResistanceAgainst, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, hasNexusEffectImmunity, instHasColor, selfHostOf, timedContentsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { Pierce } from "../../../shared/rules/pierce"
 import type { CardInstance, CardType, Color, DestroyContext, GameState, PlayerId } from "../type"
@@ -44,7 +44,7 @@ function hasOwnNexusIndestructible(
             // selfOnly（BS28-068／BS51-083）：守るのはエントリを持つインスタンス自身（合体中ブレイヴなら合体先）だけ。対象が分からないときは守らない側に倒す
             if (effect.constraint.selfOnly === true) {
                 if (!target) continue
-                if (target.instanceId !== effectiveSelf(state, ownerPid, inst).instanceId) continue
+                if (target.instanceId !== selfHostOf(state.players[ownerPid], inst).instanceId) continue
             }
             // 相手の効果による破壊だけを防ぐ（自分の効果・コストによる破壊は防がない）
             if (context?.sourcePid === ownerPid) continue
@@ -97,7 +97,7 @@ export function hasOwnNexusBounceProtection(
             if (!entryActive(state, ownerPid, inst, effect, level)) continue
             if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
             if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
-            if (effect.constraint.selfOnly === true && target.instanceId !== effectiveSelf(state, ownerPid, inst).instanceId) continue
+            if (effect.constraint.selfOnly === true && target.instanceId !== selfHostOf(state.players[ownerPid], inst).instanceId) continue
             // 「相手の効果で」：発生源が持ち主自身なら守らない。発生源が分からないときは守らない側に倒す
             if (!context || context.sourcePid === undefined) continue
             if (context.sourcePid === ownerPid) continue

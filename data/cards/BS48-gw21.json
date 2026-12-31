@@ -59,6 +59,7 @@
       {
         "id": "BS48-X10-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2

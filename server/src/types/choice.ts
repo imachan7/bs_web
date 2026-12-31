@@ -174,7 +174,8 @@ export type CostPayDecline = {
 // 選択肢に並べるカードの置き場（札の見出しに出す）
 export type OptionCardZone = "hand" | "trash" | "tegamoto" | "tegamotoFaceDown" | "field" | "kourinOrigin" | "burst" | "reveal"
 // note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
-export type OptionCard = { cardId: string; zone: OptionCardZone; note?: string }
+// effectNote は、カードを押したときの効果欄の先頭に1行添える注意書き（今の Lv で働かない効果の案内など）
+export type OptionCard = { cardId: string; zone: OptionCardZone; note?: string; effectNote?: string }
 
 // 相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄／FW1-24 の手札召喚）。
 // 断ったとき・破棄できなかったときは resume で本来の発動を（確認済みとして）続ける
@@ -228,7 +229,7 @@ export interface PendingChoice {
     // （cardZone:"reveal" のときは GameState.revealedCards.cardIds のインデックス）
     cardIds?: string[] // cardZone:"deck" のとき cardIndices に対応するカード（viewFor が選ぶ本人の view にだけ付ける。相手には渡らない）
     orderPick?: { keys: string[]; cardIds: string[] } // デッキへ戻す順番の選択（#1784）。keys は instanceId か手札・公開ゾーン・デッキの位置を文字列にしたもの、cardIds は表示用で keys と同じ並び。この欄の有無が画面の並べ替え欄の唯一の合図で、答えは resolveChoice の order で1回に全部返す。cardIds が空文字のものは伏せたバーストで、画面は裏面と「バースト」の名前だけ出す。相手視点ではマスクする（手札・デッキの中身が漏れるため）
-    keepZonePick?: { handIndices: number[]; selectedHandIndices: number[]; tegamotoIndices: number[]; selectedTegamotoIndices: number[]; tegamotoFaceDownIndices: number[]; selectedTegamotoFaceDownIndices: number[]; ownerPid: PlayerId } // keepAndReturnRest（BS43-X04）：盤面の対象選択と並行して相手の手札・裏向きの手元（どちらも裏向き・カードIDは送らない Q7046）・表向きの手元を選ぶ欄。相手視点ではマスクする
+    keepZonePick?: { handIndices: number[]; selectedHandIndices: number[]; tegamotoIndices: number[]; selectedTegamotoIndices: number[]; tegamotoFaceDownIndices: number[]; selectedTegamotoFaceDownIndices: number[]; kimeraIndices: number[]; selectedKimeraIndices: number[]; ownerPid: PlayerId } // keepAndReturnRest（BS43-X04）：盤面の対象選択と並行して相手の手札・裏向きの手元（どちらも裏向き・カードIDは送らない Q7046）・表向きの手元・フィールドに置かれたスピリットカード（kimeraCards）を選ぶ欄。相手視点ではマスクする
     optional: boolean // true ならスキップ（選ばない）可
     selectedCardIndices?: number[] // kind:"card" のトグル選択で「いま選ばれている」手札のインデックス（cardIndices にも入れておき、もう一度選ぶと外れる。相手視点ではマスクする）
     selectedIds?: string[] // kind:"target" のトグル選択で「いま選ばれている」候補（クライアントが選択済みとして描く）。
@@ -360,6 +361,7 @@ export interface PendingChoice {
         mode?: "destroy" | "bounce"
         declined?: string[]
         order?: string[]
+        queueEvent?: string // 誘発の列の中の項目として選んでいる（F3435-32・#2607②）。終わっても flushBounces へ戻らない
     }
     reviveLifeDistribute?: {
         // reviveOnDestroy.cost.ownLifeAnyToLeaving（FC2-5b・CB02-X06-2）のライフコア配分選択待ち（action は解決しない）
@@ -373,6 +375,7 @@ export interface PendingChoice {
         declined?: string[]
         order?: string[]
         context?: DestroyContext
+        queueEvent?: string // 誘発の列の中の項目として配分している（F3435-32・#2607②）。終わっても flushBounces へ戻らない
     }
     activateCostPick?: {
         // 起動能力（kind:"activated"）の選択式コスト（疲労させる自分のスピリット／破棄する手札1枚）の選択待ち。
@@ -408,6 +411,7 @@ export interface PendingChoice {
         declined: string[] // この回の戻しで既に断った `${instanceId}:${sourceInstanceId}:${effectId}`
         order?: string[]
         soulChoice?: true // 「残る」に答えたあとの、ライフの[ソウルコア]を含めるかの選択待ち（cost.ownLifeOneToSelf。#2398）
+        queueEvent?: string // 誘発の列の中の項目として確認している（F3435-32・#2607②）。答えたあとは flushBounces へ戻らず、列の残り（再開スタック）が続く
     }
     bounceRedirectChoice?: {
         // 手札に戻る予定の個体をコスト支払い等でデッキの上/下/除外へ振り替えるかの確認（globalConstraint bounceRedirect。action は解決しない）
@@ -640,6 +644,14 @@ export interface PendingChoice {
         pid: PlayerId
         cardId: string
         trashIndex: number // resolveMilledFromDeck が splice する前のトラッシュ内位置
+        beforeTrash?: true // トラッシュに置くかわりに召喚する（BS41 の4枚。Q6491。トラッシュ凍結では止めない）
+    }
+    milledMagicFreeCast?: {
+        // BS41-092「トラッシュに置かれる前に、コストを支払わずにフラッシュ効果を発揮できる」の確認待ち。
+        // spiritMillFreeSummon と同じく**action は解決しない**。断ればトラッシュに残る
+        pid: PlayerId
+        cardId: string
+        beforeTrash?: true // トラッシュに置かれる前に発揮する（Q25546。トラッシュ凍結では止めない）
     }
     triggerOrder?: {
         // 同時に発揮する**誘発**のうち「どれから解決するか」の選択待ち。

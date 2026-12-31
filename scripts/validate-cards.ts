@@ -335,6 +335,7 @@ const RECORD_CONSUMER_KEYS = new Set([
     "lastTarget",
     "sameCostAsLastTarget",
     "sameNameAsLastTarget",
+    "maxBpAsLastTarget",
     "lastTargetMatches",
     "lastCombined",
     "lastEmptied",
@@ -505,6 +506,7 @@ const LAST_TARGETS_KEYS = new Set([
     "sameCostAsLastTarget",
     "sameNameAsLastTarget",
     "maxLv1BpOfLastTarget",
+    "maxBpAsLastTarget",
     "lastTargetMatches",
     "combineToLastTarget",
 ])
@@ -2956,7 +2958,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 }
             }
             // S10 の出来事3つ：絞り込みとゾーンは必須（省略すると全アタック／全破棄で聞いてしまう）
-            if (e.kind === "freeSummonFromHand" && (e.event === "opponentBattlerAttacked" || e.event === "ownBurstDiscardedByOpponent" || e.event === "opponentSummonedWithoutPaying")) {
+            if (e.kind === "freeSummonFromHand" && (e.event === "opponentBattlerAttacked" || e.event === "ownBurstDiscardedByOpponent" || e.event === "opponentSummonedWithoutPaying" || e.event === "ownLifeLost")) {
                 const raw = e as { subject?: unknown; burstPick?: unknown; zones?: unknown }
                 const validZones = Array.isArray(raw.zones) && raw.zones.length > 0 && raw.zones.every((z) => z === "hand" || z === "trash") && new Set(raw.zones).size === raw.zones.length
                 if (!validZones) {

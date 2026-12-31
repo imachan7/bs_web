@@ -160,6 +160,7 @@ export interface TargetFilter {
     paidDestination?: true // pay の cost（moveSoulCore）でソウルコアを置いた先そのもの。pay が置き先を選んで instanceIn へ束縛する（BS32-067-2）
     maxBpOfInstance?: string // 内部用：この個体の実効BP以下（pay が maxBpOfPaidDestination から束縛する。カードデータには書かない）
     maxLv1BpOfLastTarget?: true // 直前の対象（自分のスピリット1体）のカードのLv1BP（印刷値。効果による増減は含めない）以下。normalizeFilter が maxBp 軸へ解決する（26RCB01-066）
+    maxBpAsLastTarget?: true // 直前に指定した個体（lastTargetsOf の先頭）の実効BP以下。normalizeFilter が maxBp 軸へ解決する（PR19-3 PX19-01。指定が無ければ対象なし）
     lastTarget?: true // 直前の対象（recordTargets の記録。placeCores で置き先にした個体など）
     eventTargets?: true // その誘発のまとまりの体（「BP0になったスピリットすべて」）。発火元が渡した一覧へ fieldEventTriggers.bindEventTargets が instanceIn として置き換える
     instanceIn?: string[] // 内部用：対象をこの個体に限る（bindEventTargets が書く。カードデータには書かない）

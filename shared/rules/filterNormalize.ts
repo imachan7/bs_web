@@ -37,6 +37,7 @@ const RECORD_AXES = [
     "sameCostAsLastTarget",
     "sameNameAsLastTarget",
     "maxLv1BpOfLastTarget",
+    "maxBpAsLastTarget",
     "sameCostAsLast",
     "sameCostAsAnyLast",
     "maxCostAsLast",

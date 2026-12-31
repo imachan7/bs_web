@@ -7,7 +7,7 @@ export type EffectDefCost =
     | ({
           id: string
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）
-          on: ("summon" | "change" | "magic")[] // どのタイミングの軽減計算に効くか（必須。FCB06-5。magic＝マジックカード使用時：W49-11）
+          on: ("summon" | "deploy" | "change" | "magic")[] // どのタイミングの軽減計算に効くか（必須。FCB06-5。magic＝マジックカード使用時：W49-11。deploy＝ネクサス配置時：PR19-8）
           levels: number[] | null
           count?: number
           perOwnFieldMagics?: CardPick // 自分のフィールドにある条件一致マジック1枚につき count 個ぶんの指定色軽減シンボルを満たす（W49-11：BS49-053・095）
@@ -574,6 +574,8 @@ export type EffectDefCost =
           summonInsteadOfTegamoto?: true // allAccelHand 等で無償使用した【アクセル】の使い終わりで、手元に置かずにコストを支払わずに召喚できる（BS37-X05）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: "selfInBattle" | "selfIsAttacking" | { selfHasSoulCore: true } // 指定時、条件を満たすときのみ有効（selfIsAttacking＝発生源自身がアタック中のときだけ。BSC25-031 一角魔神）
+          maxCost?: number // 指定時は印刷コストがこの値以下のマジックカードだけ無償化する（F3435-29・SJ19-04「コスト5以下」）
+          hostOnlyColorIgnoringBraves?: Color // 指定時は合体元自身がちょうどこの1色の間だけ有効（合体ブレイヴから与えられる色を除く。F3435-28・SJ19-04 黄枝。condition の selfIsAttacking と併記できるよう別欄）
           whileCombined?: WhileCombined
           whileKourin?: true // 【煌臨中】の間だけ有効（entryActive が判定。BS43-054-3）
           oncePerBattle?: true // 指定時、この発生源が無償化できるのは1バトルにつきマジック1枚だけ

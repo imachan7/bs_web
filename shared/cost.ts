@@ -3,7 +3,7 @@ import { countAllFieldCards } from "./rules/allFieldCards"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
-import { hostsOf, instKind, instColors } from "./rules/level"
+import { hostOnlyColorIgnoringBraves, hostsOf, instKind, instColors, selfHostOf } from "./rules/level"
 import { isAttacking } from "./rules/battleSides"
 import { noteCoverage } from "./coverage"
 import { unknownCondition } from "./unknownCondition"
@@ -358,6 +358,24 @@ export function canPaySummonCostByHandDiscard(board: Board, pid: PlayerId): bool
     return false
 }
 
+// magicFreeGrant の絞り込み2軸（F3435-29 印刷コスト上限・F3435-28 合体元自身がちょうど1色）。
+// マジック側（findMagicFreeGrant）と【アクセル】側（findAccelFreeGrant）で同じ判定を通す。
+// 合体元の色は使う時点で見る（SJ19-04 黄枝「黄1色の間」）
+function magicFreeGrantNarrowingOk(
+    player: Board["players"][PlayerId],
+    source: CardInstance,
+    effect: Extract<EffectDef, { kind: "magicFreeGrant" }>,
+    cardData: CardData,
+): boolean {
+    if (effect.maxCost !== undefined && cardData.cost > effect.maxCost) return false
+    if (effect.hostOnlyColorIgnoringBraves !== undefined) {
+        const hosts = source.braveCombined === true ? hostsForWhileCombined(player, source, effect.whileCombined) : [source]
+        // 印刷文は「合体元のスピリットが◯1色」なので、合体先がアルティメットなら成立しない
+        if (!hosts.some((h) => instKind(h) === "spirit" && hostOnlyColorIgnoringBraves(h, effect.hostOnlyColorIgnoringBraves!))) return false
+    }
+    return true
+}
+
 // マジック無償化（kind: "magicFreeGrant"）の判定。使用者pid自身のフィールドに、
 // レベル有効・色一致（またはscope一致）・phaseTurn一致の発生源があるかを調べる
 // （薔薇人バロッサ：自分のアタックステップに自分の黄マジックカードを無償化）。
@@ -422,6 +440,7 @@ export function findMagicFreeGrant(
             // scope と colorFilter の両方を持つ発生源（BS09-X39 アンブロシウス＝「黄のマジックすべて」）は、手札・手元の両方で色を見る
             if (isAllScope && effect.colorFilter !== undefined && !cardHasColor(cardData, effect.colorFilter)) continue
             if (effect.typeTag !== undefined && !(cardData.typeTags ?? []).includes(effect.typeTag)) continue
+            if (!magicFreeGrantNarrowingOk(player, source, effect, cardData)) continue
             if (requireTegamotoScope) {
                 if (!isAllHandAndTegamoto) continue
             } else if (!isAllScope) {
@@ -483,6 +502,7 @@ export function findAccelFreeGrant(
             if (effect.kind !== "magicFreeGrant") continue
             if (effect.scope !== "allAccelHand" && effect.scope !== "allMagicAndAccelHand") continue
             if (!entryActive(board, pid, source, effect, level)) continue
+            if (!magicFreeGrantNarrowingOk(player, source, effect, cardData)) continue
             if (effect.oncePerBattle && board.battle?.oncePerBattleMagicFreeUsed?.includes(source.instanceId)) continue
             if (effect.oncePerStep && board.oncePerStepMagicFreeUsed?.includes(source.instanceId)) continue
             if (effect.phaseTurn) {
@@ -665,7 +685,7 @@ function costModAddConditionMet(
     } else if ("grandwalkers" in cond) {
         // BS50-079【神域】：発生源が合体中のブレイヴなら、合体先の創界神を self と見る（immunityCondition と同じ）
         if (source === null) return false
-        const host = source.braveCombined === true ? (hostsOf(board.players[pid], source)[0] ?? source) : source
+        const host = selfHostOf(board.players[pid], source)
         return matchingGrandwalkers(board, pid, cond.grandwalkers, host).length > 0
     } else if ("ownFamilyCountAtLeast" in cond) {
         // 魔力満ちる泉：発生源の持ち主のフィールドに指定系統のスピリットがcount体以上のときのみ
@@ -1263,7 +1283,7 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
-function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true, mode: "summon" | "change" | "magic" = "summon"): {
+function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: CardData, fromHand = true, mode: "summon" | "deploy" | "change" | "magic" = "summon"): {
     bonuses: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[]
     extraUnits: SymbolMark[][]
     excludeIds: Set<string>
@@ -1271,7 +1291,11 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
     const bonuses: { color: Color | "ultimate" | "summoned" | Color[]; n: number }[] = []
     const extraUnits: SymbolMark[][] = []
     const excludeIds = new Set<string>()
-    if (mode !== "magic" && cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") return { bonuses, extraUnits, excludeIds }
+    if (mode === "deploy") {
+        if (cardData.type !== "nexus") return { bonuses, extraUnits, excludeIds }
+    } else if (mode !== "magic" && cardData.type !== "spirit" && cardData.type !== "brave" && cardData.type !== "ultimate") {
+        return { bonuses, extraUnits, excludeIds }
+    }
     // BS29-070【スピリットソウル】無効化（suppressSpiritSoul）：両陣営の発生源を見て、有効な上限の最大値を取る。
     // 上限以下のコストのスピリットの symbolWhenSummoning は「無いものとして扱う」（Q22651。自分の側にも効く）
     let suppressMax: number | undefined
@@ -1281,7 +1305,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
         }
         return false
     })
-    const forSummonArg: boolean | "change" = mode === "change" ? "change" : mode === "summon"
+    const forSummonArg: boolean | "change" = mode === "change" ? "change" : mode === "summon" || mode === "deploy"
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -1295,7 +1319,7 @@ function activeSummoningSymbolEffects(board: Board, pid: PlayerId, cardData: Car
             if (effect.minCost !== undefined && cardData.cost < effect.minCost) continue
             // pick.cardType を書かないエントリは従来どおりスピリットだけ（ブレイヴ・アルティメットへ効かせるには cardType を明示する。changePick 指定の【チェンジ】使用時はカード種別を問わない）
             const activePick = mode === "change" && effect.changePick !== undefined ? effect.changePick : effect.pick
-            if (mode !== "magic" && cardData.type !== "spirit" && !(activePick?.cardType !== undefined) && !(mode === "change" && effect.changePick !== undefined)) continue
+            if (mode !== "magic" && mode !== "deploy" && cardData.type !== "spirit" && !(activePick?.cardType !== undefined || activePick?.anyOf !== undefined) && !(mode === "change" && effect.changePick !== undefined)) continue
             if (activePick && !cardMatchesSummonPick(cardData, activePick, board, pid)) continue
             if (effect.opponentSpiritVanishedThisTurn && board.spiritVanishedThisTurn?.[pid === "p1" ? "p2" : "p1"] !== true) continue
             noteCoverage(effect, "symbolWhenSummoning")
@@ -1518,7 +1542,8 @@ export function effectiveCost(
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
             // 極・神の枠はそのシンボルと、シンボルを足す効果だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
             const fromHandExact = fromHand && origin === undefined
-            const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact, isMagicUse ? "magic" : "summon")
+            const symMode = isMagicUse ? "magic" : cardData.type === "nexus" ? "deploy" : "summon"
+            const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact, symMode)
             const excludeIds = symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
             const useKeyword = flashOwnCost !== undefined ? flashSummonKeyword(board, pid, cardData.cardId, flashZone) : undefined
             const bonusOf = (color: SymbolMark): number => symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0)

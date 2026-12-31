@@ -3946,6 +3946,9 @@
         "kind": "freeSummonFromHand",
         "pay": "free",
         "event": "ownLifeLost",
+        "zones": [
+          "hand"
+        ],
         "cause": "opponentSpirit",
         "levels": null,
         "condition": {

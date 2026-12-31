@@ -1,0 +1,272 @@
+[
+  {
+    "cardId": "P19-17",
+    "name": "サジッタアローレイン",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "god"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "P",
+    "limited": false,
+    "effect": "このカードは系統：「光導」を持つ。\n自分の創界神ネクサスの《神託》でトラッシュに置かれたこのカードは、系統：「光導」を持つ自分の創界神ネクサスのコア1個をボイドに置くことで、手札に加える。\nフラッシュ：\nBP合計10000まで相手のスピリットを好きなだけ破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。",
+    "effects": [
+      {
+        "id": "P19-17-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "光導"
+      },
+      {
+        "id": "P19-17-e2",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardType": "nexus",
+          "nexusKind": "grandwalker"
+        },
+        "alsoOracle": true,
+        "oracleOnly": true,
+        "optional": true,
+        "then": "returnThisToHand",
+        "payGrandwalkerCore": {
+          "side": "own",
+          "family": "光導"
+        }
+      },
+      {
+        "id": "P19-17-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": "any",
+          "budget": {
+            "by": "bp",
+            "amount": 10000
+          },
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "suppressOwnEffects": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "P19-22",
+    "name": "フィニッシングダンス",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C,P",
+    "limited": false,
+    "effect": "〔ターンに1回：同名〕系統：「詩姫」を持つ自分のスピリットの効果でデッキからオープンされたこのカードは、手札に加えられる。\n【タイプ：歌】\nフラッシュ：\nただちにバトルを終了する。\nその後、自分の創界神ネクサスの「プロデューサー」のコア2個をボイドに置くことで、このターンの間、相手のスピリット1体はアタックできない。",
+    "typeTags": [
+      "歌"
+    ],
+    "effects": [
+      {
+        "id": "P19-22-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardType": "spirit",
+          "family": "詩姫"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true,
+        "oncePerTurnByName": true
+      },
+      {
+        "id": "P19-22-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "endBattle"
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "nameIncludes": "プロデューサー"
+                },
+                "to": "void",
+                "count": 2,
+                "share": "spread"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "opponent",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                },
+                "content": [
+                  {
+                    "type": "cantAttack"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "PX19-01",
+    "name": "灼熱のゼロ",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "創界神",
+      "ウル"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "PX",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔赤〕〔赤＆アルティメット〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリット/アルティメットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア2個をボイドに置く〕自分の赤のスピリット/アルティメット1体を指定する。\nそのスピリット/アルティメットのBP以下の相手のスピリット/アルティメット1体を破壊する。\n【神域】\nLv2\nこのネクサスに赤のシンボル1つを追加する。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "PX19-01-e1",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "designate",
+                "side": "own",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "color": "red"
+                }
+              },
+              {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "maxBpAsLastTarget": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "PX19-01-e2",
+        "kind": "symbolAddGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "count": 1,
+        "color": "red"
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "red"
+        },
+        {
+          "cardType": "ultimate",
+          "color": "red"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    }
+  }
+]

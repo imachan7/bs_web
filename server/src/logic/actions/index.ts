@@ -128,6 +128,7 @@ import extraTurn from "../extraTurn"
 import returnAllToDeckBottom from "./returnAllToDeckBottom"
 import moveCoresFromSpirit from "./moveCoresFromSpirit"
 import gainTegamotoImajinSide from "./gainTegamotoImajinSide"
+import gainPlacedSpiritEffects from "./gainPlacedSpiritEffects"
 import lifeTollResume from "./lifeTollResume"
 import voidCoreEffectRepeat from "../voidCoreEffectRepeat"
 import mirrorSteps from "./mirrorSteps"
@@ -241,6 +242,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...returnAllToDeckBottom,
     ...moveCoresFromSpirit,
     ...gainTegamotoImajinSide,
+    ...gainPlacedSpiritEffects,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     resolveOwnSoulCoreToReserve: resolveOwnSoulCoreToReserveHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,

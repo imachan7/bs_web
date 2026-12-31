@@ -33,7 +33,7 @@ export function summonPayOffOptions(board: Board, pid: PlayerId, cardId: string)
             if (isNexus && effect.payBy !== "exhaust") continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.phaseTurn && (effect.phaseTurn.phase !== board.phase || (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer))) continue
-            if (!cardMatchesSummonPick(summoned, effect.pick)) continue
+            if (!cardMatchesSummonPick(summoned, effect.pick, board, pid)) continue
             // 待機状態・疲労状態のカードは疲労できない（RULES_BATSPI_WIKI §1）
             if (effect.payBy === "exhaust" && (source.isRested || isWaiting(source))) continue
             const targets = effect.destroy === "self" ? [source] : bravesOf(player, source)

@@ -129,6 +129,7 @@ function declineLabel(action: MoveCards): string | undefined {
         case "trash":
             return "破棄しない"
         case "fieldMagic":
+        case "kimeraCards":
             return "置かない"
         default:
             return undefined

@@ -8,7 +8,8 @@ import { unknownCondition } from "../unknownCondition"
 import { countAuraCounter, countSpiritsWeighted } from "./bp"
 import { matchingGrandwalkers } from "./grandwalker"
 import { spiritHasKeywordOrLabel } from "./keywordState"
-import { hostsOf, instHasCost } from "./level"
+import { instHasCost, selfHostOf } from "./level"
+import { countNexusesWeighted } from "./nexusCount"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 import { combatants, countedSpirits } from "./tenshin"
@@ -51,10 +52,13 @@ export function immunityGrantConditionMet(
         const pool = f.kinds === undefined || f.kinds.includes("spirit") ? (f.kinds?.includes("ultimate") ? combatants(player) : countedSpirits(player)) : player.field.ultimates
         return pool.some((s) => matchesTarget(board, ownerPid, s, f))
     } else if ("grandwalkers" in cond) {
-        const host = source.braveCombined === true ? (hostsOf(player, source)[0] ?? source) : source
+        const host = selfHostOf(player, source)
         return matchingGrandwalkers(board, ownerPid, cond.grandwalkers, host).length > 0
     } else if ("count" in cond) {
         return countAuraCounter(board, ownerPid, cond.count, source) >= cond.atLeast
+    } else if ("ownNexusAtLeast" in cond) {
+        // 創界神ネクサスも「自分のネクサス」として数える（Q618・Q635・countNexusesWeighted は referencedNexuses を使う）
+        return countNexusesWeighted(board, ownerPid, undefined, card(source.cardId).type) >= cond.ownNexusAtLeast
     }
     const _exhaustive: never = cond
     return unknownCondition("immunityGrant", _exhaustive)

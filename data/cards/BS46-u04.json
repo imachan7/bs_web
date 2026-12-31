@@ -1078,6 +1078,9 @@
         "kind": "freeSummonFromHand",
         "levels": null,
         "event": "ownLifeLost",
+        "zones": [
+          "hand"
+        ],
         "pay": {
           "fixed": 1
         },

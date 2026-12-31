@@ -74,7 +74,7 @@ export function moveCardsUnpayableReason(a: Extract<EffectAction, { type: "moveC
     if (a.dest === "summon") return `${zone}に召喚できるカードがない`
     if (a.dest === "hand") return `${zone}に回収できるカードがない`
     if (a.dest === "deckTop" || a.dest === "deckBottom") return `${zone}にデッキへ戻せるカードがない`
-    if (a.dest === "fieldMagic") return `${zone}にフィールドへ置けるカードがない`
+    if (a.dest === "fieldMagic" || a.dest === "kimeraCards") return `${zone}にフィールドへ置けるカードがない`
     if (a.dest === "tegamotoFaceDown") return `${zone}に裏向きで手元へ置けるカードがない`
     return `${zone}に動かせるカードがない`
 }

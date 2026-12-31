@@ -1,0 +1,149 @@
+[
+  {
+    "cardId": "SJ19-03",
+    "name": "創界神カオス",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "god"
+    ],
+    "family": [
+      "創界神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "SJ",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔コスト3以上〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神域】\nLv1･Lv2『自分のメインステップ』\nターンに1回、自分の手札の系統：「古竜」/「星竜」/「光導」/「戦竜」/「武竜」/「神皇」を持つコスト7以上の赤1色/緑1色のスピリットカード1枚をオープンしてフィールドに置くことで、ボイドからコア1個を自分のリザーブに置く。\n【神域】\nLv2\n系統：「光導」/「神皇」を持つコスト7以上の自分のスピリットが召喚されたとき、相手のスピリット1体のコア2個を相手のトラッシュに置く。",
+    "nexusKind": "grandwalker",
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "SJ19-03-e1",
+        "kind": "activated",
+        "ability": "domain",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "kimeraCards",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": [
+                "古竜",
+                "星竜",
+                "光導",
+                "戦竜",
+                "武竜",
+                "神皇"
+              ],
+              "cost": {
+                "min": 7
+              },
+              "anyOf": [
+                {
+                  "onlyColor": [
+                    "red"
+                  ]
+                },
+                {
+                  "onlyColor": [
+                    "green"
+                  ]
+                }
+              ]
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "reserve",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "SJ19-03-e2",
+        "kind": "fieldEvent",
+        "ability": "domain",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          2
+        ],
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": [
+            "光導",
+            "神皇"
+          ],
+          "cost": {
+            "min": 7
+          }
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "trash",
+          "target": "one",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

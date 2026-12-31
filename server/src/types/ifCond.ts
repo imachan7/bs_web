@@ -96,6 +96,7 @@ export type IfCond =
     | { self: TargetFilter }
     | { uTriggerHitting: TargetFilter }
     | { selfSymbolColor: Color }
+    | { hostOnlyColorIgnoringBraves: Color } // 発生源（合体中のブレイヴの誘発ならホスト）がちょうどこの1色（合体ブレイヴから与えられる色を除く。F3435-28・SJ19-04 の赤枝をバトル終了時点で見直す）
     | { uTriggerHitCost: { min?: number; max?: number } }
     | { uTriggerHitCard: CardPick }
     | { burstSummonSourceType: CardType }

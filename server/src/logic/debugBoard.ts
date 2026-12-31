@@ -10,6 +10,7 @@ import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { CARD_DB, createInstance, getCard } from "./GameState"
 import { refreshLevelAsOverrides } from "./EffectModules"
 import { attachBrave } from "./brave"
+import { lendSpiritCard } from "./actions/gainPlacedSpiritEffects"
 import { clearDeckFaceUp } from "./zones/deckFaceUp"
 import type { CardData, CardInstance, GameState, Phase, PlayerId } from "../type"
 
@@ -25,6 +26,7 @@ export interface DebugInstance {
     deckSideCores?: number // この個体のデッキの横のコア（CB01-X04）
     braves?: DebugBraveSpec[] // 合体させるブレイヴ（スピリット・アルティメット・創界神ネクサス。attachBrave を通すので合体時の誘発も起きる）
     tenshin?: CardInstance["tenshin"] // 【転神】中の状態（画面点検・試作用）
+    lentSpiritCards?: string[] // このターンの間、効果とシンボルを得ているスピリットカード（SJ19-02 の画面点検用）
 }
 
 export interface DebugPlayerBoard {
@@ -39,6 +41,7 @@ export interface DebugPlayerBoard {
     deckFaceUp?: number[] // デッキの中で表向きの位置（0始まり。deck と一緒に書く）
     tegamoto?: string[]
     tegamotoFaceDown?: string[]
+    kimeraCards?: string[]
     burst?: string | null // セットしておくバーストのカードID（null で外す）
     soulCore?: "reserve" | "trash" | "life" | null // ソウルコアの位置（省略時は現状維持。life は【封印中】の表示確認用、null で無し）
     field?: {
@@ -117,6 +120,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             ["除外", spec.excludedCards],
             ["手元", spec.tegamoto],
             ["裏向きの手元", spec.tegamotoFaceDown],
+            ["フィールドに置いたカード", spec.kimeraCards],
             ["バースト", spec.burst ? [spec.burst] : undefined],
         ] as const) {
             const err = checkCardIds(ids, `${pid}の${zone}`)
@@ -125,6 +129,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         const err =
             checkCardIds(spec.field?.spirits?.map((s) => s.cardId), `${pid}のフィールド（スピリット）`) ??
             checkCardIds(spec.field?.spirits?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
+            checkCardIds(spec.field?.spirits?.flatMap((s) => s.lentSpiritCards ?? []), `${pid}のフィールド（得ているカード）`) ??
             checkCardIds(spec.field?.ultimates?.map((s) => s.cardId), `${pid}のフィールド（アルティメット）`) ??
             checkCardIds(spec.field?.ultimates?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
             checkCardIds(spec.field?.nexuses?.map((s) => s.cardId), `${pid}のフィールド（ネクサス）`) ??
@@ -184,6 +189,9 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         if (spec.tegamotoFaceDown !== undefined) {
             p.tegamotoFaceDown = [...spec.tegamotoFaceDown]
         }
+        if (spec.kimeraCards !== undefined) {
+            p.kimeraCards = [...spec.kimeraCards]
+        }
         if (spec.burst !== undefined) {
             p.burst = spec.burst
             p.burstSet = spec.burst !== null
@@ -219,6 +227,10 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         p.turnVirtualInstances = []
         p.gameVirtualInstances = []
         delete p.tempHandKeywordGrants
+        ;(spec.field?.spirits ?? []).forEach((s, i) => {
+            const host = p.field.spirits[i]!
+            for (const cardId of s.lentSpiritCards ?? []) lendSpiritCard(state, pid, host, cardId, host.cardId)
+        })
     }
     refreshLevelAsOverrides(state)
     state.log.push("【デバッグ】盤面を差し替えました。")

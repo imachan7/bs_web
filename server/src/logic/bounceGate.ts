@@ -5,7 +5,7 @@
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { bounceDenial as sharedBounceDenial, type BounceTo } from "../../../shared/rules/bounceGate"
 import type { Pierce } from "../../../shared/rules/pierce"
-import { effectSources, hostsOf, matchesTarget } from "../../../shared/rules"
+import { effectSources, lentSpiritsOf, matchesTarget, selfHostOf, selfHostsOf } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { trashUnderCards } from "./zones/underCards"
@@ -35,15 +35,18 @@ export function alsoOnReturnCovers(effect: Pick<ReviveEffect, "alsoOnReturn">, t
 // markBounce で即座に場に残す（PX13-01〜05・BS41-RV009・BS47-057）。
 // 行き先は alsoOnReturn の値で決まる（leave＝手札・手元・デッキ、handOrDeck＝手札・デッキ。Q17032）。
 // optional:true のもの（BS19-X02・BS41-030）はいったん戻る待機に入れ、flushBounces の先頭で bounceStayChoice.ts が持ち主に確認する
-export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string, suppressSelf = false): boolean {
+// 非任意の「残る」がいま適用できるか（適用はしない）。誘発の列に項目を出すかの判定に使う（F3435-32・#2607②）
+export function findReviveOnReturnStay(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string, suppressSelf = false): { source: CardInstance; effect: ReviveEffect } | null {
     const candidates: { source: CardInstance; effect: ReviveEffect }[] = []
     if (!suppressSelf) {
-        for (const effect of getCard(target.cardId).effects) {
-            if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: target, effect })
+        for (const src of [target, ...lentSpiritsOf(state.players[ownerPid], target)]) {
+            for (const effect of getCard(src.cardId).effects) {
+                if (effect.kind === "reviveOnDestroy" && effect.scope === "self") candidates.push({ source: src, effect })
+            }
         }
     }
     for (const source of effectSources(state, ownerPid)) {
-        if (suppressSelf && (source.instanceId === target.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId)))) continue
+        if (suppressSelf && (source.instanceId === target.instanceId || selfHostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId))) continue
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "reviveOnDestroy" && effect.scope === "ownAll") candidates.push({ source, effect })
         }
@@ -57,17 +60,24 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
         // cost が無い形（PX13 共通）は無償で残る。discardUnderOne 以外のコスト形は戻しでは払えないので不発
         if (effect.cost !== undefined && effect.cost.discardUnderOne !== true) continue
         if (effect.cost?.discardUnderOne === true && (target.underCards?.length ?? 0) < 1) continue
-        noteCoverage(effect, "reviveOnDestroy")
-        if (effect.cost?.discardUnderOne === true) trashUnderCards(state, ownerPid, target, 1)
-        if ("rested" in effect.revived) target.isRested = restedByKind(target.cardId, effect.revived.rested)
-        const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
-        const dest = to === "tegamoto" ? "手元に置かれる" : "手札/デッキに戻る"
-        log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、${dest}代わりに${stayed}。`)
-        // BS41-RV009-3：破壊のときと同じく、残った直後に then を解決する
-        if (effect.then) resolveAction(state, ownerPid, source, effect.then)
-        return true
+        return { source, effect }
     }
-    return false
+    return null
+}
+
+export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target: CardInstance, to: string, suppressSelf = false): boolean {
+    const found = findReviveOnReturnStay(state, ownerPid, target, to, suppressSelf)
+    if (found === null) return false
+    const { source, effect } = found
+    noteCoverage(effect, "reviveOnDestroy")
+    if (effect.cost?.discardUnderOne === true) trashUnderCards(state, ownerPid, target, 1)
+    if ("rested" in effect.revived) target.isRested = restedByKind(target.cardId, effect.revived.rested)
+    const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
+    const dest = to === "tegamoto" ? "手元に置かれる" : "手札/デッキに戻る"
+    log(state, `${state.players[ownerPid].name}の${getCard(target.cardId).name}は、${dest}代わりに${stayed}。`)
+    // BS41-RV009-3：破壊のときと同じく、残った直後に then を解決する
+    if (effect.then) resolveAction(state, ownerPid, selfHostOf(state.players[ownerPid], source), effect.then, undefined, undefined, undefined, undefined, undefined, source.cardId, undefined, undefined, source.instanceId)
+    return true
 }
 
 // kind:"reviveOnDestroy".alsoOnReturn + revived.toHand／toTegamoto／toTrash（BSC33-CP01・BS49-007・BS51-063）：相手の効果でフィールドを離れるとき、行き先を手札／手元／トラッシュへ振り替える。
@@ -80,11 +90,13 @@ export function reviveOnReturnRedirect(
     suppressSelf = false,
 ): { dest: "hand" | "tegamoto" | "trash"; then?: { pid: PlayerId; sourceInstanceId: string; sourceCardId: string; effectId: string; action: NonNullable<ReviveEffect["then"]> } } | null {
     const candidates: { source: CardInstance; effect: ReviveEffect }[] = []
-    for (const effect of getCard(target.cardId).effects) {
-        if (effect.kind === "reviveOnDestroy" && effect.scope === "self" && (!suppressSelf || effect.immuneToOpponentEffect === true)) candidates.push({ source: target, effect })
+    for (const src of [target, ...lentSpiritsOf(state.players[ownerPid], target)]) {
+        for (const effect of getCard(src.cardId).effects) {
+            if (effect.kind === "reviveOnDestroy" && effect.scope === "self" && (!suppressSelf || effect.immuneToOpponentEffect === true)) candidates.push({ source: src, effect })
+        }
     }
     for (const source of effectSources(state, ownerPid)) {
-        if (suppressSelf && (source.instanceId === target.instanceId || (source.braveCombined === true && hostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId)))) continue
+        if (suppressSelf && (source.instanceId === target.instanceId || selfHostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId))) continue
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind === "reviveOnDestroy" && effect.scope === "ownAll") candidates.push({ source, effect })
         }

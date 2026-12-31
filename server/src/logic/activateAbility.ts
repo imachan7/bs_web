@@ -4,7 +4,7 @@ import { isGrandwalkerSkillEntry, nexusInstances } from "../../../shared/rules/g
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, CardInstance, GameState, PlayerId } from "../type"
 import { findBattler, getCard, log, suspend } from "./GameState"
-import { cardHasColor, cardHasFamily, costExhaustLocked, hasKeyword, hostsForWhileCombined, matchesFamilyFilter } from "../../../shared/rules"
+import { cardHasColor, cardHasFamily, costExhaustLocked, hasKeyword, hostsForWhileCombined, lentSpiritsOf, matchesFamilyFilter } from "../../../shared/rules"
 import { effectiveBp, exhaustSpirit, notifyHandDiscardedByEffect, resolveAction } from "./EffectModules"
 import { validateActivateAbility } from "./RuleValidator"
 import { markGrandwalkerCoresTreatedAsPaid, markPayConfirmed } from "./actions/pay"
@@ -26,7 +26,7 @@ export function revertActivatedUse(state: GameState, inst: CardInstance, effectI
     if (effect?.kind === "activated" && (effect.oncePerGameByKeyword !== undefined || effect.oncePerGameByName === true)) {
         const ownerPid: PlayerId | undefined = (["p1", "p2"] as const).find((p) => {
             const f = state.players[p].field
-            return [...f.spirits, ...f.ultimates, ...nexusInstances(state.players[p]), ...f.combinedBraves].some((x) => x.instanceId === inst.instanceId)
+            return [...f.spirits, ...f.ultimates, ...nexusInstances(state.players[p]), ...f.combinedBraves, ...state.players[p].turnVirtualInstances].some((x) => x.instanceId === inst.instanceId)
         })
         if (ownerPid !== undefined) {
             if (effect.oncePerGameByKeyword !== undefined) {
@@ -64,19 +64,21 @@ export function doActivateAbility(
     if (error) return error
 
     const player = state.players[pid]
-    // ネクサスの起動能力と、【合体時】の起動能力を持つ合体中のブレイヴも通す
+    // ネクサスの起動能力と、【合体時】の起動能力を持つ合体中のブレイヴ・得たスピリット効果も通す
     const brave = player.field.combinedBraves.find((b) => b.instanceId === instanceId)
+    const lent = player.turnVirtualInstances.find((v) => v.lentSpiritHostId !== undefined && v.instanceId === instanceId)
     const inst =
         findBattler(player, instanceId) ??
         nexusInstances(player).find((n) => n.instanceId === instanceId) ??
-        brave
+        brave ??
+        lent
     if (!inst) return "対象のカードが見つかりません"
     // 場のスピリットから始める入れ替え（kind:"swapWithHand"・F31-1）。判定は共通の swapWithHandCheck、
     // 入れ替え本体は【チェンジ】等と共用の swapCardWithFieldSpirit（logic/handSwap.ts）
-    const swapEffect = getCard(inst.cardId).effects.find(
-        (e) => e.kind === "swapWithHand" && e.id === effectId,
+    const swapEffect = [inst, ...lentSpiritsOf(player, inst)].some((src) =>
+        getCard(src.cardId).effects.some((e) => e.kind === "swapWithHand" && e.id === effectId),
     )
-    if (swapEffect && swapEffect.kind === "swapWithHand") {
+    if (swapEffect) {
         const checked = swapWithHandCheck(state, pid, inst, effectId)
         if (typeof checked === "string") return checked
         log(state, `${player.name}の${getCard(inst.cardId).name}の効果を発動した。`)
@@ -96,8 +98,12 @@ export function doActivateAbility(
             (e) => e.kind === "activated" && e.id === effectId,
         )
     if (!effect || effect.kind !== "activated") return "起動能力が見つかりません"
-    // 効果文の「このスピリット」は合体スピリット（ホスト）を指すので、self にはホストを渡す
-    const host = brave && !borrowed ? hostsForWhileCombined(player, brave, effect.whileCombined)[0] : inst
+    // 効果文の「このスピリット」は合体スピリット／得た効果のホストを指すので、self にはホストを渡す
+    const host = brave && !borrowed
+        ? hostsForWhileCombined(player, brave, effect.whileCombined)[0]
+        : lent !== undefined
+            ? player.field.spirits.find((s) => s.instanceId === lent.lentSpiritHostId)
+            : inst
     if (!host) return "合体先のスピリットが見つかりません"
 
     // F31-9：アタックするかわりの起動能力にも手札破棄が要る（Q26951）。

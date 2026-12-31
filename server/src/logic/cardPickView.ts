@@ -55,7 +55,7 @@ function askOf(pc: PendingChoice, source: CardPickView["source"]): string {
 
 // keepAndReturnRest の順番の key は「置き場:番号」の形
 // 裏向きの手元も順番を決める段階では手札と同じく選ぶ人に見せる（Q7044）。指定段階では裏面（Q7046）
-const ORDER_KEY_ZONE: Record<string, CardPickZone> = { hand: "oppHandSeen", tegamoto: "tegamoto", tegamotoFaceDown: "oppTegamotoFaceDownSeen", field: "field", brave: "field", origin: "kourinOrigin" }
+const ORDER_KEY_ZONE: Record<string, CardPickZone> = { hand: "oppHandSeen", tegamoto: "tegamoto", tegamotoFaceDown: "oppTegamotoFaceDownSeen", field: "field", brave: "field", origin: "kourinOrigin", kimera: "field" }
 
 function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: CardPickView["mode"]; others?: string[] } | null {
     if (pc.orderPick && pc.action.type === "keepAndReturnRest") {
@@ -77,6 +77,7 @@ function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: C
             ...kz.handIndices.map((i) => ({ key: `hand:${i}`, cardId: null, zone: "oppHandHidden" as const, enabled: !kz.selectedHandIndices.includes(i) })),
             ...kz.tegamotoIndices.map((i) => ({ key: `tegamoto:${i}`, cardId: state.players[kz.ownerPid].tegamoto[i]!, zone: "tegamoto" as const, enabled: !kz.selectedTegamotoIndices.includes(i) })),
             ...kz.tegamotoFaceDownIndices.map((i) => ({ key: `tegamotoFaceDown:${i}`, cardId: null, zone: "oppTegamotoFaceDownHidden" as const, enabled: !kz.selectedTegamotoFaceDownIndices.includes(i) })),
+            ...kz.kimeraIndices.map((i) => ({ key: `kimera:${i}`, cardId: state.players[kz.ownerPid].kimeraCards[i]!, zone: "field" as const, enabled: !kz.selectedKimeraIndices.includes(i) })),
         ]
         const open = cards.filter((c) => c.enabled).length
         const need = Math.min(open, pc.action.keep - (cards.length - open))
@@ -86,7 +87,7 @@ function pickCards(state: GameState, pc: PendingChoice): { cards: Cards; mode: C
         const options = pc.options ?? []
         const shown = pc.optionCards ?? []
         if (shown.every((c) => c === null)) return null
-        const cards = shown.flatMap((c, i) => (c === null ? [] : [{ key: options[i]!, cardId: c.cardId, zone: c.zone, enabled: true, ...(c.note !== undefined ? { note: c.note } : {}) }]))
+        const cards = shown.flatMap((c, i) => (c === null ? [] : [{ key: options[i]!, cardId: c.cardId, zone: c.zone, enabled: true, ...(c.note !== undefined ? { note: c.note } : {}), ...(c.effectNote !== undefined ? { effectNote: c.effectNote } : {}) }]))
         return { cards, mode: { kind: "one" }, others: options.filter((_, i) => shown[i] === null) }
     }
     // 相手の手元から選ぶ待ちは、候補にカードの番号が入っている（actions/drawDiscard.ts）

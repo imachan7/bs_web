@@ -1,7 +1,7 @@
 // フィールドのスピリット・ネクサス1枚の表示（コア・レベル・ボタン）
 import { coreIcon } from "./coreIcon"
 import { isCardPicked } from "./cardPickPanel"
-import type { CardInstance, Color, GameView, PlayerId } from "../../../server/src/type"
+import type { CardData, CardInstance, Color, GameView, PlayerId } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
@@ -42,11 +42,48 @@ export function braveStackOf(card: HTMLElement): BraveStackEntry[] {
     return braveStacks.get(card) ?? []
 }
 export interface CardStateEntry {
-    kind: "step-active" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten" | "kourin" | "under" | "deck-side"
+    kind: "step-active" | "kimera-material" | "unexhaustable" | "cant-attack" | "as-spirit" | "rokuten" | "kourin" | "under" | "deck-side"
     label: string
     shortLabel?: string
     desc: string
     kourinOriginsOf?: string // 押すと煌臨元カードの一覧を開くスピリットの instanceId
+    kimeraMaterialOf?: PlayerId // 押すと置いたカード（素材）の一覧を開く持ち主の PlayerId
+    kimeraHostInstanceId?: string // 押したスピリット自身の instanceId（獲得中の印を出す判定用。カオスでは省略）
+    kimeraGainedActive?: boolean // このターンの間に効果とシンボルを得ているとき true（札の色を明るくする）
+}
+const STATE_ORDER: Record<CardStateEntry["kind"], number> = {
+    "step-active": 0,
+    "kimera-material": 1,
+    kourin: 2,
+    under: 3,
+    "deck-side": 4,
+    rokuten: 5,
+    "as-spirit": 6,
+    "cant-attack": 7,
+    unexhaustable: 8,
+}
+const kimeraCardUseCache = new Map<string, boolean>()
+// 置いたカード（kimeraCards）を置く・参照する効果を持つカードか（番号を画面に書かず、効果データから決める）
+function usesKimeraCards(card: CardData): boolean {
+    const cached = kimeraCardUseCache.get(card.cardId)
+    if (cached !== undefined) return cached
+    let found = false
+    const stack: unknown[] = [...card.effects]
+    while (stack.length > 0 && !found) {
+        const cur = stack.pop()
+        if (cur === null || typeof cur !== "object") continue
+        const o = cur as Record<string, unknown>
+        if (o.type === "gainPlacedSpiritEffects" || (o.type === "moveCards" && o.dest === "kimeraCards")) {
+            found = true
+            break
+        }
+        for (const v of Object.values(o)) {
+            if (Array.isArray(v)) stack.push(...v)
+            else if (v !== null && typeof v === "object") stack.push(v)
+        }
+    }
+    kimeraCardUseCache.set(card.cardId, found)
+    return found
 }
 const cardStates = new WeakMap<HTMLElement, CardStateEntry[]>()
 export function cardStatesOf(card: HTMLElement): CardStateEntry[] {
@@ -65,6 +102,12 @@ function stateBadgesEl(states: CardStateEntry[]): HTMLElement {
         if (s.kourinOriginsOf !== undefined) {
             badge.dataset.kourinOrigins = s.kourinOriginsOf
             badge.dataset.label = s.shortLabel ?? s.label.replace("臨元", "") // スマホは幅が狭いので「煌2」
+        }
+        if (s.kimeraMaterialOf !== undefined) {
+            badge.dataset.kimeraMaterial = s.kimeraMaterialOf
+            if (s.kimeraHostInstanceId !== undefined) badge.dataset.kimeraHost = s.kimeraHostInstanceId
+            if (s.kimeraGainedActive) badge.classList.add("is-gained")
+            badge.dataset.label = s.shortLabel ?? s.label
         }
         if (s.kind === "under") {
             badge.dataset.label = s.label
@@ -884,9 +927,36 @@ export function fieldCardEl(
         })
     }
     if (inst.deckSideCores !== undefined && inst.deckSideCores > 0) {
-        states.unshift({ kind: "deck-side", label: tr`デッキ横${inst.deckSideCores}`, shortLabel: tr`横${inst.deckSideCores}`, desc: tr`このカードがデッキの横に置いたコアが${inst.deckSideCores}個` })
+        states.push({ kind: "deck-side", label: tr`デッキ横${inst.deckSideCores}`, shortLabel: tr`横${inst.deckSideCores}`, desc: tr`このカードがデッキの横に置いたコアが${inst.deckSideCores}個` })
+    }
+    // フィールドに置いたカード（素材）。公開情報で両者に出す。
+    // このターンの間に効果とシンボルを得ているスピリットでは札の色を明るくし、説明にも枚数を出す。
+    // 置いたカードが0枚のときやキマイラガン以外の引き継ぎ先スピリット（Q18807）では、得ている枚数を出す。
+    const gainedCards = isNexus
+        ? []
+        : view.players[ownerPid].turnVirtualInstances
+              .filter((v) => v.lentSpiritHostId === inst.instanceId)
+              .map((v) => v.cardId)
+    const kimeraCards = view.players[ownerPid].kimeraCards
+    const isKimeraUser = usesKimeraCards(m)
+    if ((isKimeraUser && kimeraCards.length > 0) || gainedCards.length > 0) {
+        const badgeCount = isKimeraUser && kimeraCards.length > 0 ? kimeraCards.length : gainedCards.length
+        const shownIds = isKimeraUser && kimeraCards.length > 0 ? kimeraCards : gainedCards
+        const desc = gainedCards.length > 0
+            ? tr`このターンの間、${gainedCards.length}枚の効果とシンボルを得ている（押すと一覧）`
+            : tr`${shownIds.map((id) => cardName(master(id))).join("・")}（押すと一覧）`
+        states.push({
+            kind: "kimera-material",
+            label: tr`素材${badgeCount}`,
+            shortLabel: tr`素${badgeCount}`,
+            desc,
+            kimeraMaterialOf: ownerPid,
+            ...(isNexus ? {} : { kimeraHostInstanceId: inst.instanceId }),
+            kimeraGainedActive: gainedCards.length > 0,
+        })
     }
     if (states.length > 0) {
+        states.sort((a, b) => STATE_ORDER[a.kind] - STATE_ORDER[b.kind])
         cardStates.set(el, states)
         el.appendChild(stateBadgesEl(states))
     }

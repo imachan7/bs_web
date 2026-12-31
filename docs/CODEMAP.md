@@ -667,7 +667,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerPaySourcesAvailable`（fn）：takeGrandwalkerCores の支払い元ごとの取れるコア数と合計。起動可否の判定（payResolve）と実際の支払い（grandwalker/cores）が同じ関数を…
 - `matchesGrandwalker`（fn）：創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 - `grandwalkerCoreTotal`（fn）：条件に合う創界神ネクサス上のコアの合計（EffectCounter と AuraCounter の grandwalkerCores 軸が共用する）
-- `effectiveSelf`（fn）：発生源が合体中のブレイヴなら合体先を self として返す（通常はそのまま source）
 - `grandwalkersCondMet`（fn）：「条件に合う創界神ネクサスがある間」（levelAs の condition）。発生源が合体中のブレイヴなら合体先を self にする（checkAuraCondition と同じ…
 - `matchingGrandwalkers`（fn）：置く・使う・数える・いるの全部が読む共通の絞り込み
 - `heavyExhaustableGrandwalkers`（fn）：heavyExhaust の alsoGrandwalkers の候補。疲労状態は対象にでき、重疲労状態は外す。
@@ -931,6 +930,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cardMatchesSummonPick`（fn）：召喚するカードが pick（種別・系統・コスト・色・名前・チーム等）に合うか（カード静的な判定）。
 - `instHasColor`（fn）：状態を考慮した色判定：master色 ‖ 一時付与された色（timedColors。アディショナルカラー） ‖
 - `instColors`（fn）：状態を考慮した色の一覧。「発生源の色」を装甲判定などへまとめて渡すときに使う
+- `instColorsIgnoringBraves`（fn）：合体しているブレイヴから与えられる色を除いた、合体元自身の今の色（F3435-28・SJ19-04）。
+- `hostOnlyColorIgnoringBraves`（fn）：合体元自身がちょうどこの1色か（F3435-28）。triggered condition・if cond・magicFreeGrant の3か所が共用する
 - `colorlessWhenAttacking`（fn）：inst（pid のスピリット）が、継続の kind:"colorlessGrant"（期間の指定なしの「色を無いものとして扱う」）で
 - `opponentFieldColorCount`（fn）：持ち主から見た相手フィールド（スピリット+ネクサス）の色の種類数（重複除く）。
 - `fieldColorCount`（fn）：指定した陣営（side）のフィールドの色の種類数（重複除く）。自分側は side に持ち主を渡す（X13-16 バースト条件：自分のスピリットの色が2色以上）
@@ -953,6 +954,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instInShinkaihoState`（fn）：真界放状態（26系《真界放》）: soulCoreRequired のLv（常にLv2）に現在いること。
 - `bravesOf`（fn）：ホストに合体しているブレイヴの実体。参照が切れている（実体が既に無い）ぶんは黙って落とす
 - `hostsOf`（fn）：ブレイヴが合体しているホスト。**異魔神ブレイヴは2体返す**（実体1つ・参照2本）。神話ブレイヴは創界神ネクサスも含む
+- `lentSpiritsOf`（fn）：ホストが置かれたスピリットカードから得ている仮想発生源の一覧（SJ19-02）
+- `selfHostsOf`（fn）：効果文の「このスピリット」が指す実体の一覧。得たスピリット効果・合体中ブレイヴはホスト、それ以外は自身1体
+- `selfHostOf`（fn）：効果文の「このスピリット」が指す代表1体（得た効果・合体中ブレイヴでホストが無ければ自身にフォールバック）
 - `battlerOwnerOf`（fn）：個体を持つ側。スピリット・アルティメット・創界神ネクサスのどれにも無ければ "p2"（従来の直書き `spirits.includes(x) ? "p1" : "p2"` と同じ既…
 - `braveLevelOf`（fn）：合体状態のブレイヴのレベル。**合体スピリット上のコア数**（＝ホストのコア数）を
 - `braveBpBonus`（fn）：合体しているブレイヴが足す「合体時BP+」の合計。**ホストのコア数で合体状態のレベルが変わる**ため、
@@ -1049,6 +1053,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `canActivateBurstIgnoringConditionShared`（fn）
 
+## shared/rules/payDesignate.ts
+
+- `designatePayableShared`（fn）
+- `designateThenDestroyPayableShared`（fn）：designate の直後に「指定した個体の実効BP以下を破壊する」（filter.maxBpAsLastTarget）が続く形の成立判定。
+
+## shared/rules/payEffectCost.ts
+
+- `effectCostDiscountNexusShared`（fn）：「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
+- `isReserveTollShared`（fn）
+
 ## shared/rules/payMoveCards.ts
 
 - `moveCardCandidatesShared`（fn）
@@ -1069,8 +1083,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `activatedPayUnsupportedReason`（fn）：起動能力の pay が共有判定の範囲外なら理由を返す（validate の全カード走査用。範囲内なら null）
 - `removeCoresKyokaBonusShared`（fn）
 - `removeCoresAchievableCountForPayShared`（fn）
-- `effectCostDiscountNexusShared`（fn）：「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
-- `isReserveTollShared`（fn）
 - `canPayResolveShared`（fn）
 - `unpayableReasonShared`（fn）
 - `judgePayShared`（fn）
@@ -1662,6 +1674,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `InstanceRole`（型）
 - `analyzeDeckPlan`（fn）
 - `classifyInstanceRole`（fn）
+- `matchesBraveHostStatic`（fn）
 - `scoreTacticalMove`（fn）
 - `pickStrategicAttack`（fn）
 
@@ -1939,6 +1952,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `fireEffectHasCandidate`（fn）：候補判定（マジックの使用可否 targetMissing と共用）：自分のスピリットのうち、この fireEffect で発揮させられる効果を持つものがいるか
 - `groupEffects`（fn）
+
+## server/src/logic/actions/gainPlacedSpiritEffects.ts
+
+- `lendSpiritCard`（fn）：スピリットカード1枚のシンボルと効果すべてを、このターンの間 host に得させる（画面点検の盤面 debugBoard も同じものを使う）
 
 ## server/src/logic/actions/invokeFieldMagic.ts
 
@@ -2316,7 +2333,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `bounceDenial`（fn）：asEffect：払えるかの判定（pay の CHECKERS）は効果の外で呼ばれるので、「効果による戻し」として聞く
 - `alsoOnReturnCovers`（fn）：alsoOnReturn の値が行き先を含むか（leave＝手札・手元・デッキ・除外、handOrDeck＝手札・デッキだけ、hand＝手札だけ。Q17032・Q12447）
-- `reviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは
+- `findReviveOnReturnStay`（fn）：kind:"reviveOnDestroy".alsoOnReturn：相手の効果で戻るとき、無償・強制（optional でない）のものは
+- `reviveOnReturnStay`（fn）
 - `reviveOnReturnRedirect`（fn）：kind:"reviveOnDestroy".alsoOnReturn + revived.toHand／toTegamoto／toTrash（BSC33-CP01・BS49-00…
 
 ## server/src/logic/bounceRedirectChoice.ts
@@ -2334,6 +2352,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `BOUNCE_STAY_COST_AXES`（const）：alsoOnReturn＋optional（戻し待機中の「フィールドに残る」確認）でこのファイルが判定・支払いできる
 - `suspendBounceStayChoiceIfNeeded`（fn）
+- `collectBounceStayItems`（fn）：誘発の列に並べる「フィールドに残る」の項目（F3435-32・#2607②）。
+- `runBounceStayItem`（fn）：列の任意「残る」項目の解決。集めた時点の offer を引き直してから処理する
+- `runBounceStayNonOptionalItem`（fn）：列の非任意「残る」項目の解決。順番だけが選べるので、ここでは無条件に適用を試みる
 - `applyBounceStayChoice`（fn）
 
 ## server/src/logic/brave.ts
@@ -2803,7 +2824,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `presentMagicUsedHandCards`（fn）：マジック本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（Q5582・Q19638）
 - `magicUsedHandItems`（fn）：自分のマジック使用の効果発揮後に手札から召喚できるカードすべて（Q5581・Q5582・Q19638）。
 - `tryFreeSummonOnHandDiscard`（fn）：手札のカード自身が持つ「〜の効果で手札から破棄されるとき/破棄されたとき、〜召喚できる」。
-- `lifeReducedHandItems`（fn）：自分のライフが減ったとき（ownLifeLost の列）、手札の「コストを支払わずに召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
+- `lifeReducedHandItems`（fn）：自分のライフが減ったとき（ownLifeLost の列）、手札／トラッシュの「召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
 - `bounceableOppSpiritsForHandCard`（fn）
 - `applyHandFreeSummon`（fn）：確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
 - `continueZoneFreeSummonCandidates`（fn）：候補列の先頭から提示・召喚を続ける。別の選択待ちが立っていたら、その解決後に続ける
@@ -4315,6 +4336,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payDeckMillNegateCost`（fn）：無効化のコスト（ライフのコアN個を持ち主のリザーブへ）を支払い、無効になった旨をログに出す。
 - `applyDeckMillNegate`（fn）：保留していた「デッキ破棄の無効化」の確認で、承認されたときの処理。
 - `declineDeckMillNegate`（fn）：同上、断られたときの処理。見送っていた破棄をここで行う（skipNegate で確認の再入を防ぐ）
+- `applyMilledMagicFreeCast`（fn）：破棄されたマジックをコストを支払わずに発揮する（then:"castThisMagicFree"）。
 - `resolveMilledFromDeck`（fn）：破棄されたカードのうち kind:"onMilledFromDeck" を持つものを解決する。
 - `OfferTrashToHandAction`（型）
 - `offerMilledSourceToHand`（fn）：自分の◯◯の効果（《神託》の配置時含む）でトラッシュに置かれたカードのうち、
@@ -4725,6 +4747,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MoveCardsSummonAction`（型）
 - `MoveCardsAlsoFromZone`（型）
 - `MoveCardsOtherAction`（型）
+- `MoveCardsKimeraAction`（型）：手札のスピリットカード1枚をオープンしてフィールドに置く（SJ19-03 創界神カオス。docs/design/PLACED_SPIRIT_CARDS.md §2）
 - `MoveCardsAction`（型）
 
 ## server/src/types/myUnitAction.ts
@@ -5260,6 +5283,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `hideKourinOriginsModal`（fn）
 - `showKourinOriginsModal`（fn）
+- `showKimeraCardsModal`（fn）
+- `tryOpenStateModal`（fn）
 
 ## public/src/ui/lobby.ts
 

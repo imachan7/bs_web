@@ -116,6 +116,7 @@ export const FIELD_EVENTS = [
     "opponentSpiritLeftByOwnSpirit", // フィールドにいる自分のスピリットの効果かバトルで、相手のスピリット/アルティメットが離れたとき（Q23045）
     "opponentSpiritLeftByOwnBurst", // G47-28（BS47-XX02 Lv2）：自分のバースト効果で相手のスピリット/アルティメットがフィールドを離れたとき（破壊・消滅・手札/デッキ戻し・除外。同時離脱グループにつき1回）
     "opponentSpiritReturned", // 相手のスピリットが手札/デッキに戻ったとき（CB06-070）。発生源の絞り（source: { kind: "self" } | { kind: "ownSpirit" }）は必須。同じ効果で複数体戻しても1回
+    "opponentSpiritLeftField", // 相手のスピリット/アルティメットがフィールドを離れるとき（F3435-32・PB02-G08。原因を問わず、破壊・消滅してトラッシュに置かれるときと手札・手元・デッキに戻るとき。除外は含まない Q18280）。破壊・消滅・戻しの待機の列の中で集め、「フィールドに残る」効果と発揮順を競う（Q18281）。同時離脱はグループにつき1回。主体の種別は subjectFilter で絞る
     "anyChangeResolved", // お互いの【チェンジ】の効果発揮後（入れ替え・破棄・手元置きを含め finishMagicUse 完了時。FCB08-2・CB08-014）。「自分の」は subjectSide:"own"（CB06-XX01・Q23778）
     "ownTenshin", // 自分が【転神】を発揮し、成立したとき（WS-11・BS48-085 Lv2。grandwalker/tenshin.ts から発火。self には【転神】した創界神ネクサスが渡る）
 ] as const

@@ -231,6 +231,7 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore =
         excludedCards: [],
         tegamoto: [],
         tegamotoFaceDown: [],
+        kimeraCards: [],
         field: { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], combinedBraves: [], magics: [] },
         turnVirtualInstances: [],
         battleVirtualInstances: [],
@@ -466,7 +467,7 @@ function boardFingerprint(state: GameState): string {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const p = state.players[pid]
         parts.push(
-            `${p.deck.length},${p.hand.length},${p.trashCards.length},${p.tegamoto.length},${p.tegamotoFaceDown.length}`,
+            `${p.deck.length},${p.hand.length},${p.trashCards.length},${p.tegamoto.length},${p.tegamotoFaceDown.length},${p.kimeraCards.length}`,
             `${battlers(p).length},${nexusInstances(p).length}`,
             `${p.life},${p.reserve},${p.trashCores},${p.deckSideCores}`,
             [...battlers(p), ...nexusInstances(p)].map((i) => `${i.instanceId}:${i.cores}`).join("|"),
@@ -1372,7 +1373,8 @@ export function findInstanceAnywhere(
             f.ultimates.find((x) => x.instanceId === instanceId) ??
             nexusInstances(state.players[pid]).find((x) => x.instanceId === instanceId) ??
             f.combinedBraves.find((x) => x.instanceId === instanceId) ??
-            f.magics.find((x) => x.instanceId === instanceId)
+            f.magics.find((x) => x.instanceId === instanceId) ??
+            state.players[pid].turnVirtualInstances.find((x) => x.lentSpiritHostId !== undefined && x.instanceId === instanceId)
         if (hit) return hit
     }
     if (DEBUG_CHECKS) noteLostLookup(state, instanceId)
@@ -1528,6 +1530,7 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         tegamoto: [...player.tegamoto],
         tegamotoFaceDown: null,
         tegamotoFaceDownCount: player.tegamotoFaceDown.length,
+        kimeraCards: [...player.kimeraCards],
         field: fieldView(player, true),
         turnVirtualInstances: player.turnVirtualInstances.map((s) => ({ ...s })),
         battleVirtualInstances: player.battleVirtualInstances.map((s) => ({ ...s })),
@@ -1588,7 +1591,7 @@ function isPublicSourceCard(state: GameState, cardId: string): boolean {
         const p = state.players[pid]
         const f = p.field
         if ([...f.spirits, ...f.ultimates, ...nexusInstances(p), ...f.combinedBraves, ...f.magics, ...p.turnVirtualInstances, ...p.battleVirtualInstances, ...p.gameVirtualInstances].some((i) => i.cardId === cardId)) return true
-        if (p.trashCards.includes(cardId) || p.tegamoto.includes(cardId) || p.excludedCards.includes(cardId)) return true
+        if (p.trashCards.includes(cardId) || p.tegamoto.includes(cardId) || p.excludedCards.includes(cardId) || p.kimeraCards.includes(cardId)) return true
         if (burstRevealedOf(state, pid) && p.burst === cardId) return true
         if (state.magicIdsUsedThisTurn?.[pid]?.includes(cardId)) return true
         if (deckFaceUpEntries(p).some((e) => e.cardId === cardId)) return true

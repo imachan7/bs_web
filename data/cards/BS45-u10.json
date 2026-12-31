@@ -287,7 +287,7 @@
           },
           "from": "void",
           "count": 2,
-          "share": "one"
+          "share": "spread"
         }
       },
       {
@@ -1070,6 +1070,7 @@
       {
         "id": "BS45-X07-e1",
         "kind": "colorAs",
+        "symbolOnly": true,
         "levels": [
           1,
           2

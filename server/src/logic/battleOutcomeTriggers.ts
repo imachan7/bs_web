@@ -5,7 +5,7 @@
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
-import { battlePartnerMatchesKinds, battleSides, effectSources, hostsOf, instColors, isVirtualSource } from "../../../shared/rules"
+import { battlePartnerMatchesKinds, battleSides, effectSources, instColors, isVirtualSource, selfHostOf, selfHostsOf } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
@@ -84,7 +84,7 @@ export function collectRenjinDestroyedTriggers(
         for (const effect of card.effects) {
             if (effect.kind !== "battleWon" || effect.perRenjinDestroyedSpirit !== true) continue
             if (effect.role !== "any" && effect.role !== "attacker") continue
-            if (effect.selfOnly && inst.instanceId !== attacker.instanceId && !hostsOf(state.players[attackerPid], inst).some((h) => h.instanceId === attacker.instanceId)) continue
+            if (effect.selfOnly && !selfHostsOf(state.players[attackerPid], inst).some((h) => h.instanceId === attacker.instanceId)) continue
             if (effect.lentOnly && !isVirtualSource(inst)) continue
             if (!entryActive(state, attackerPid, inst, effect, level)) continue
             if (effect.turn === "own" && attackerPid !== state.turnPlayer) continue
@@ -258,7 +258,7 @@ export function collectNormalBattleOpponentLeftTriggers(
             for (const effect of card.effects) {
                 if (effect.kind !== "battleWon" || effect.onBattleOpponentLeft !== true) continue
                 if (effect.role !== "any" && effect.role !== role) continue
-                if (effect.selfOnly && inst.instanceId !== partner.instanceId && !hostsOf(state.players[triggerPid], inst).some((h) => h.instanceId === partner.instanceId)) continue
+                if (effect.selfOnly && !selfHostsOf(state.players[triggerPid], inst).some((h) => h.instanceId === partner.instanceId)) continue
                 if (effect.lentOnly && !isVirtualSource(inst)) continue
                 if (!entryActive(state, triggerPid, inst, effect, level)) continue
                 if (effect.turn === "own" && triggerPid !== state.turnPlayer) continue
@@ -271,7 +271,7 @@ export function collectNormalBattleOpponentLeftTriggers(
                     seen.add(key)
                 }
                 noteCoverage(effect, "battleWon")
-                const actionSelf = effect.selfMode === "source" ? inst : partner
+                const actionSelf = effect.selfMode === "source" ? selfHostOf(state.players[triggerPid], inst) : partner
                 const waitingEvent = leavingInst.waiting?.event
                 collect.push({
                     key: `${triggerPid}:${inst.cardId}`,

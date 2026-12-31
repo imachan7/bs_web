@@ -45,6 +45,7 @@ export interface BoardPlayer {
     tegamoto: string[]
     tegamotoFaceDown: string[] | null // 裏向きの手元。相手は GameView で null（hand と同じ扱い）
     tegamotoFaceDownCount?: number // 裏向きの手元の枚数（公開情報。tegamotoFaceDownCountOf を使う）
+    kimeraCards: string[] // オープンしてフィールドに置かれたスピリットカード（公開情報）
     // combinedBraves は合体中のブレイヴの実体置き場（docs/design/BRAVE.md §2.3）。
     // **spirits/nexuses と違いフィールド走査の対象ではない**。効果発生源としてだけ読む（effectSources）
     field: { spirits: CardInstance[]; ultimates: CardInstance[]; nexuses: CardInstance[]; grandwalkers: CardInstance[]; combinedBraves: CardInstance[]; magics: CardInstance[] }

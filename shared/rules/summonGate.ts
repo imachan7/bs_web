@@ -13,7 +13,7 @@ import { noteCoverage } from "../coverage"
 import { cantSummonByCostDenial, effectiveCost, zoneCardCostAs } from "../cost"
 import { braveCombinableWithHost, braveCombineCandidates } from "../summon"
 import { countSpiritsWeighted } from "./bp"
-import { isSpiritCard, matchesPick } from "./cardPick"
+import { grantedZoneNames, isSpiritCard, matchesPick } from "./cardPick"
 import { canExhaustNexus, costExhaustLocked, selfIsAttacking, timedPlayerRules, timedPlayerRulesWithOwner, trashFrozen } from "./constraints"
 import { tegamotoCardsBanned } from "./tegamotoBan"
 import { boardResistanceAgainst, hasNexusEffectImmunity } from "./resistance"
@@ -31,7 +31,7 @@ import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
 import { summonBurstDiscardTollDenial, summonVoidToll, voidTollPayable } from "./summonToll"
 import { effectUltimateSummonTollDenial } from "./effectUltimateSummonToll"
-import { instMatchesCostFilter, matchesCostFilter, matchesTarget } from "./targetFilter"
+import { instMatchesCostFilter, matchesCostFilter, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { triggerCounterFree } from "./triggerCounterFree"
 import { keywordSummonPayRewrite, keywordSummonPayRewriteKeyword } from "./keywordSummonPayRewrite"
 import { resolveEffectPay } from "./effectPay"
@@ -77,6 +77,7 @@ export interface SummonAttempt {
     mayCombine?: true // 合体先をまだ決めていない段階（候補判定・バーストの自動合体）。ブレイヴは合体先があれば体数が増えずに出られる
     currentCost?: number // 召喚時に選んで下げたコスト（BS33-019 の破棄で-1等）。cantSummonByCostForPid はこの値で比べる（Q5501）
     summonedBy?: string // 【進化】/【超進化】/【ジョグレス進化】等のキーワード識別子（場の suppressOpponentSpiritsDuringSummon が宣言時から効くかを判定する）
+    beforeTrash?: true // デッキ破棄でトラッシュに置くかわりに召喚する（beforeTrash。Q6491）。from:"trash" でもトラッシュ凍結では止めない
 }
 
 // このターンに召喚したカードの記録のうち、条件に合うものの数（#1812）。
@@ -407,7 +408,7 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
         }
     }
 
-    if (a.cause === "effect" && a.from === "trash" && trashFrozen(board, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
+    if (a.cause === "effect" && a.from === "trash" && a.beforeTrash !== true && trashFrozen(board, a.pid, a.cardId)) return "トラッシュのカードは効果を受けない"
 
     if (a.cause === "effect" && !a.paid && (card.type === "brave" || card.type === "spirit")) {
         const isBurst = a.viaBurstAction === true || effectSource?.burst === true
@@ -647,10 +648,15 @@ export function summonFromHandFreeCandidateMatches(
         if (!ok(candidateCost) && (asCost === undefined || !ok(asCost))) return false
     }
     if (action.symbolCount !== undefined && candidate.symbol.length !== action.symbolCount) return false
-    if (action.nameIncludes !== undefined && !candidate.name.includes(action.nameIncludes)) return false
-    if (action.nameExcludes !== undefined && candidate.name.includes(action.nameExcludes)) return false
-    if (action.namePair !== undefined && !action.namePair.some((n) => !(action.namePairUsed ?? []).includes(n) && candidate.name.includes(n))) return false
-    if (action.nameExcludesSelf === true && self && candidate.name.includes(card(self.cardId).name)) return false
+    // 候補の名前は付与名（nameAsGrant）込みで見る。トラッシュは trashNameAs も読む trashCardNameMatches を通す
+    const candidateGrantedNames = grantedZoneNames(board, owner, candidateId)
+    const candidateNameIncludes = (needle: string): boolean =>
+        (zone === "trash" ? trashCardNameMatches(candidateId, needle, board) : candidate.name.includes(needle)) ||
+        candidateGrantedNames.some((g) => g.includes(needle))
+    if (action.nameIncludes !== undefined && !candidateNameIncludes(action.nameIncludes)) return false
+    if (action.nameExcludes !== undefined && candidateNameIncludes(action.nameExcludes)) return false
+    if (action.namePair !== undefined && !action.namePair.some((n) => !(action.namePairUsed ?? []).includes(n) && candidateNameIncludes(n))) return false
+    if (action.nameExcludesSelf === true && self && candidateNameIncludes(card(self.cardId).name)) return false
     if (action.maxCostFromOwnTrashCores && candidateCost > player.trashCores) return false
     if (action.keywordFilter !== undefined && !hasKeyword(candidateId, action.keywordFilter)) return false
     if (action.pick !== undefined && !matchesPick(candidateId, action.pick, zone === "hand" ? candidateCost : undefined, self?.cardId, board, owner)) return false
