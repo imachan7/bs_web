@@ -3,6 +3,7 @@ import { isWaiting } from "../../../shared/rules/waiting"
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { activeConstraints, boardResistanceAgainst, braveExtraMinCostFor, bravesOf, instEffectsSuppressed, isVanillaCard, matchesBraveCondition, battlers } from "../../../shared/rules"
+import { matchesNexusBraveCondition } from "../../../shared/rules/sagaBrave"
 import { braveCompositeOf, refreshLevelAsOverrides } from "./state/continuous"
 import { isHostBravesOverLimit } from "../../../shared/summon"
 import { detachBraveByOwnerChoice } from "./brave"
@@ -29,6 +30,21 @@ export function separateBravesLostCondition(state: GameState): void {
         if (state.pendingChoice || state.winner) return
         if (state.players.p1.field.combinedBraves.length + state.players.p2.field.combinedBraves.length === before) return
         refreshLevelAsOverrides(state)
+    }
+}
+
+// 転醒でネクサス／創界神ネクサスになったホスト1枚だけを見て、合体できなくなったブレイヴを分離する（Q1291）。
+// 創界神ネクサスには、神話ブレイヴで合体条件を満たすものだけが残る。ほかの創界神ネクサスの合体は見ない
+// （「合体条件を無視して合体」などで付いているブレイヴまで外してしまうため。2027-01-01、全体で見る形にして part を4本落とした）
+export function separateBravesOfFlippedNexus(state: GameState, pid: PlayerId, host: CardInstance): void {
+    const player = state.players[pid]
+    const isGrandwalker = player.field.grandwalkers.includes(host)
+    if (!isGrandwalker && !player.field.nexuses.includes(host)) return
+    for (const brave of [...bravesOf(player, host)]) {
+        const keeps = isGrandwalker && !isExistingCombineBanned(state, pid, host, brave) && matchesNexusBraveCondition(state, pid, host, brave.cardId, true)
+        if (keeps) continue
+        detachBraveByOwnerChoice(state, pid, host, brave)
+        if (state.pendingChoice) return
     }
 }
 

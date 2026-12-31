@@ -2398,6 +2398,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/braveConditionGate.ts
 
 - `separateBravesLostCondition`（fn）：一番外側の効果の出口（EffectModules・magic/resolve）と handleAction の後始末（安全網）で呼ぶ（#885）。
+- `separateBravesOfFlippedNexus`（fn）：転醒でネクサス／創界神ネクサスになったホスト1枚だけを見て、合体できなくなったブレイヴを分離する（Q1291）。
 - `separateBravesOverLimit`（fn）：合体数の上限を上げていた効果（BS23-X01・SJ18-09 など）が消えて、上限を超えたホストの分離（Q4588・Q18782）。
 - `trashSpiritStateBravesWhenForbidden`（fn）：BS11-X02 Lv3「相手は、ブレイヴをスピリット状態にできない」が効いている間、その側のスピリット状態のブレイヴは
 
@@ -2518,6 +2519,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `runCoreStepGainOrReplace`（fn）：コアステップ②（コア置き本体）：置き換えがあれば増やす直前に持ち主へ聞き、無ければ通常のコア増加を行う
 - `resolveCoreStepReplaceHandler`（const）：置き換えの確認待ちからの再開
 - `tryRepeatCoreStep`（fn）：コアステップの直後に2回目のコアステップを行うか判定し、該当すれば使用済み（カード名単位）を記録して true を返す（Q6402）
+
+## server/src/logic/count.ts
+
+- `countOf`（fn）：プレイヤーの現在のカウントを読む唯一の入口。
+- `addCount`（fn）：プレイヤーのカウントを増やす唯一の入口。実際に増えた数を返す。
 
 ## server/src/logic/counted.ts
 
@@ -2744,6 +2750,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `chargeEffectFlashUse`（fn）：効果でフラッシュ効果を直接使う・発揮するときの共通入口（G7-3）。
 - `answerFlashTax`（fn）：支払い待ちへの答え。null＝受け付けた（呼び出し側は再開スタックを消化する）
 
+## server/src/logic/flip.ts
+
+- `flipCard`（fn）：場の転醒前カード inst を裏返す（docs/design/TENSEI.md §3 の2〜6。コア移動は呼び出し側）。
+
 ## server/src/logic/forcedBlock.ts
 
 - `resolveForcedBlock`（fn）
@@ -2766,6 +2776,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `addGrandwalkerCores`（fn）：創界神ネクサスの上のコアを増やす所は、《神託》でもほかの効果でも必ずここを通す。実際に増えた数を返す。
 - `oracleArrivalItems`（fn）：同時に出た arrived をまとめて渡す。何体いても創界神ネクサス1つにつき1個（Q615・Q627）。
 - `oracleMagicUseItems`（fn）：FW1-16（BS48-X10）：マジックを使用したときの《神託》。カード種別が magic のものだけを数える（【アクセル】や再発揮は入らない。Q22976）
+- `oracleSelfDeployItems`（fn）：創界神ネクサス自身の「配置時／裏返ったとき」のデッキ3枚《神託》だけを集める（転醒で裏返った創界神ネクサスは他神の arrival《神託》を誘発しない。Q1294・Q8279）
 - `oracleDeployItems`（fn）：ネクサスを配置したとき：配置した創界神ネクサス自身の「3枚」と、〔ネクサス〕を条件に持つほかの創界神ネクサスの分
 - `collectOracle`（fn）：fireFieldEventTriggers を通さない列（召喚・配置）へ積む形
 - `isOwnOracleTarget`（fn）：G47-11（BS47-052 フーリンX・Q7610）：自分の創界神ネクサスのいずれかの《神託》対象条件にこの個体が合うか
@@ -4444,6 +4455,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CardData`（型）
 - `GrandwalkerEffectDef`（型）：創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 - `SagaBraveEffectDef`（型）：神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、
+- `BackFaceEffectDef`（型）：裏のカードだけに書ける効果（『このスピリット/ネクサスの転醒時』など。TENSEI.md §4）
 - `CardDataSource`（型）：カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態

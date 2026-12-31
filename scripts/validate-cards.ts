@@ -92,6 +92,7 @@ const VALID_TRIGGERS = (() => {
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
     onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時", "召喚/煌臨時"],
     onKourin: ["煌臨時", "煌臨/アタック時", "煌臨/破壊時"],
+    onFlip: ["転醒時", "転醒/アタック時", "転醒/破壊時", "転醒/ブロック時"],
     onDeploy: ["配置時", "配置/破壊時"],
     onAttack: ["アタック時", "アタック/ブロック", "アタック/破壊時"],
     onDestroy: ["破壊時", "召喚/破壊時", "煌臨/破壊時"],
@@ -3193,7 +3194,12 @@ const INTERNAL_ACTIONS = (() => {
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
 const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013"])
-const AWAITING_MIGRATION = new Set<string>(["tenshin"])
+const AWAITING_MIGRATION = new Set<string>([
+    "tenshin",
+    // 転醒編のカード（SD55-006・SD55-X01・BS52-RV006 ほか）で使う
+    "addCount",
+    "flip",
+])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
 const STANDARD_ACTIONS = (() => {

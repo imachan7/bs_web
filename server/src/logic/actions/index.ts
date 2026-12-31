@@ -33,6 +33,8 @@ import { attackOwnSideTriggerHandler } from "../attackOwnSide"
 import { finishAttackStepStart } from "../PhaseManager"
 import { braveSwapNegateDecideHandler } from "./braveSwapNegate"
 import { kourinNegateDecideHandler } from "./kourinNegate"
+import countActions from "../count"
+import flipActions from "../flip"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
@@ -277,6 +279,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...millInterruptHandlers,
     ...mirrorSteps,
     ...keywordPresent,
+    ...countActions,
+    ...flipActions,
 }
 
 export default ACTION_HANDLERS

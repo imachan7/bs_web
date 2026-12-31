@@ -56,6 +56,7 @@ export interface TargetFilter {
     cores?: number // 実際に置かれているコア数がこれと一致する（BS05ドラグノ爆弾兵：コア1個）
     minCores?: number // 実際に置かれているコア数がこれ以上
     originallyNexus?: true // カードデータの種別がネクサスの個体だけ（いまスピリットとして扱われているネクサス。26RBS02-X18「本来はネクサスの自分のスピリット」）
+    face?: "front" | "back" | "any" // 両面カード（転醒カード）の面による絞り込み（front=転醒前、back=転醒後、any=両面カードすべて）。Lvや効果の有無でなくカードの face 欄で決まる（Q1273・Q1275）
     tenshinOnly?: true // 【転神】している創界神ネクサスだけ（isTenshin で判定。WSB-7・BS49-078・BS49-RV007）
     imajinOnly?: true // 異魔神ブレイヴだけ（braveKind＝isImajinBrave で判定。系統を書き換えられても維持される。Q29235・BS38-RVX06）
     maxCores?: number // 実際に置かれているコア数がこれ以下（cores＝完全一致とは別軸。BS03水龍王リヴァイア：コアが3個以下）

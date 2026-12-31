@@ -89,8 +89,10 @@
 | `server/src/logic/actions/soulCoreEffects.ts` | 2 |
 | `server/src/logic/actions/voidGainedCores.ts` | 1 |
 | `server/src/logic/brave.ts` | 2 |
+| `server/src/logic/braveConditionGate.ts` | 1 |
 | `server/src/logic/debugBoard.ts` | 3 |
 | `server/src/logic/exhaustGate.ts` | 1 |
+| `server/src/logic/flip.ts` | 3 |
 | `server/src/logic/handSwap.ts` | 2 |
 | `server/src/logic/keywords/change.ts` | 1 |
 | `server/src/logic/keywords/fuuinGate.ts` | 1 |

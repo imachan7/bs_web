@@ -39,7 +39,7 @@ import { fieldEventConditionMet } from "./fieldEventCondition"
 // 主体がアルティメット自身の出来事（主体の既定がスピリットでも止めない）
 // 主体（selfOverride）がアルティメットでも、subjectFilter 無しのエントリを発揮するイベント。
 // 《煌臨》の2つは重ね先がアルティメットのこともある（「自分が《煌臨》で〜重ねるとき」は重ね先の種別を問わない）
-export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked", "ownKourinStacking", "ownKourinStacked"])
+export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked", "ownKourinStacking", "ownKourinStacked", "ownFlipped"])
 
 // カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
 // sequence・if・pay などに入れ子になった action まで辿る（magicHasEndAttackStep の判定。BS25-011）
@@ -270,6 +270,8 @@ export function fireFieldEventTriggers(
         nexusKind?: "normal" | "grandwalker"
         // event: "anyHandAdded" 限定：手札が増えた直後の手札枚数（handCountAtLeast の判定に使う。N3・BS35-X06）
         handCountAfter?: number
+        // event: "ownCountIncreased" 限定：カウントが増えた直後のカウント数（alsoOnOwnCountAtLeast の判定に使う。Q8181）
+        countAfter?: number
         // event: "anyEffectDrewAtLeastTwo" 限定：2枚以上引かせた効果の持ち主（returnFieldAndHandToDeckBottom へ結ぶ）
         effectOwnerPid?: PlayerId
         // この出来事をきっかけに条件を満たすバーストの発動を止める対象陣営（F10）
@@ -594,6 +596,12 @@ export function fireFieldEventTriggers(
             // 主体・相手役の絞り込み。判定は matchesTarget に一本化（色・系統・バニラ・コストは付与込みで、場を離れる直前の個体を見る）
             // 主体の種別の既定はスピリット（ULTIMATE_PLAN B1・B9）。アルティメットを含めるなら subjectFilter.kinds に書く
             if (effect.subjectFilter === undefined && !ULTIMATE_SUBJECT_EVENTS.has(event) && selfOverride !== undefined && instKind(selfOverride.inst) === "ultimate") continue
+            // event: "ownFlipped" の種別絞り込みは、裏返る前の面（selfOverride.inst）のカード種別で見る（Q8267・Q8417・Q8436）
+            if (effect.flippedTypes !== undefined) {
+                if (selfOverride === undefined) continue
+                const subjectType = getCard(selfOverride.inst.cardId).type
+                if (!effect.flippedTypes.includes(subjectType as "spirit" | "nexus" | "ultimate" | "brave")) continue
+            }
             if (effect.subjectFilter !== undefined) {
                 if (selfOverride === undefined) continue
                 if (!matchesTarget(state, selfOverride.pid, selfOverride.inst, effect.subjectFilter, inst.instanceId)) continue
