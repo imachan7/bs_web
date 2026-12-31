@@ -3,7 +3,7 @@ import { nexusInstances, nexusKindRules } from "./grandwalker"
 import type { BraveHostKind, CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, hostsOf, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
+import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, hostsOf, instAllCosts, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import { ultimateAttackAsSpiritAllowed } from "./braveIgnore"
@@ -40,6 +40,27 @@ export function effectStoppedFor(
     if (targetInst !== undefined && !nexusKindRules(targetCard.cardId).takesNexusEffects) return false
     checkingEffectStop = true
     try {
+        // F5558-3（SD56-CP01・Q24290・Q24291）：バースト発動後までコスト上限以下の相手スピリット/ネクサスすべての効果発揮を止める
+        if (targetInst !== undefined && board.burstEffectSuppressions !== undefined && board.burstEffectSuppressions.length > 0 && (targetCard.type === "spirit" || targetCard.type === "nexus")) {
+            for (const sup of board.burstEffectSuppressions) {
+                if (ownerPid === sup.stopperPid) continue
+                if (!sup.cardTypes.includes(targetCard.type)) continue
+                if (!instAllCosts(targetInst).some((c) => c <= sup.maxCost)) continue
+                if (
+                    sup.source !== undefined &&
+                    !continuousEffectReaches(board, ownerPid, targetInst, {
+                        pid: sup.stopperPid,
+                        type: sup.source.type,
+                        colors: [...sup.source.colors],
+                        ...(sup.source.instanceId !== undefined ? { instanceId: sup.source.instanceId } : {}),
+                        cardId: sup.source.cardId,
+                    })
+                ) {
+                    continue
+                }
+                return true
+            }
+        }
         for (const stopperPid of ["p1", "p2"] as PlayerId[]) {
             const player = board.players[stopperPid]
             // 配列を作らず直接走査する（entryActive から大量に呼ばれる）

@@ -6,6 +6,7 @@ import { checkAuraCondition } from "../../../../shared/rules/bp"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { entryActive } from "../../../../shared/rules/effectStop"
+import { matchesFamilyFilter } from "../../../../shared/rules/keywordState"
 import { effectSources } from "../../../../shared/rules/level"
 import { effectSourceTypeMatches } from "../../../../shared/rules/resistance"
 import type { EffectAction, GameState, PlayerId } from "../../type"
@@ -39,7 +40,34 @@ export function collectOpenedExtraToHand(
             // opener:"ownEffect"（自分の効果すべて）はスピリットの効果に限らない。ほかの opener は従来どおりスピリットの効果だけ
             if (eff.opener !== "ownEffect" && !fromSpirit) continue
             if (!entryActive(state, owner, src, eff, level)) continue
-            if (eff.opener === "self" && (self === null || src.instanceId !== self.instanceId)) continue
+            if (eff.opener === "self") {
+                if (self === null || src.instanceId !== self.instanceId) continue
+            } else if (typeof eff.opener === "object") {
+                if (eff.opener.kind !== "ownSpirit") {
+                    const msg = `openedExtraToHand: 想定外の opener.kind: ${String(eff.opener.kind)}`
+                    if (process.env.NODE_ENV === "production") {
+                        log(state, msg)
+                        continue
+                    }
+                    throw new Error(msg)
+                }
+                const familyFilter = eff.opener.family
+                const matched =
+                    self !== null
+                        ? matchesFamilyFilter(state, owner, self, familyFilter)
+                        : ctx.sourceCardId !== undefined &&
+                          (Array.isArray(familyFilter)
+                              ? familyFilter.some((f) => getCard(ctx.sourceCardId!).family.includes(f))
+                              : getCard(ctx.sourceCardId).family.includes(familyFilter))
+                if (!matched) continue
+            } else if (eff.opener !== "ownSpirit" && eff.opener !== "ownEffect") {
+                const msg = `openedExtraToHand: 想定外の opener: ${String(eff.opener)}`
+                if (process.env.NODE_ENV === "production") {
+                    log(state, msg)
+                    continue
+                }
+                throw new Error(msg)
+            }
             if (eff.openerColor !== undefined && ctx.srcColors?.includes(eff.openerColor) !== true) continue
             if (eff.condition !== undefined && !checkAuraCondition(state, owner, eff.condition, src)) continue
             slots.push({

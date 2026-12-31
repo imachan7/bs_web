@@ -28,6 +28,7 @@ import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
 import { destroyDenial, hasIndestructibleConstraint, matchesDestroyedCoresRedirect } from "./destroyGate"
 import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
+import { resolveOwnSpiritLeftByOpponentHandMagic } from "./summonOnOpponentAction"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived, mergeCollectedByKey } from "./derivedSettle"
 import { braveCombineCandidates } from "../../../shared/summon"
@@ -1239,6 +1240,7 @@ export function commitPendingDestruction(
     // 控えは waiting の中にあり、下で待機を消すと一緒に消えるので、ここで読んでおく
     const commitContext = destroyContextOf(inst)
     const destroyedFamilies = inst.waiting?.kind === "destroy" ? grantedFamilies(state, ownerPid, inst) : undefined
+    const spiritFamiliesBeforeLeave = instKind(inst) === "spirit" ? grantedFamilies(state, ownerPid, inst) : undefined
     // destroy.remainRestedIfFilter（BS39-068-1）：破壊解決時（誘発解決後の確定前）に条件一致の破壊待機個体を疲労状態でフィールドに残す
     if (inst.waiting?.kind === "destroy" && commitContext?.remainRestedIfFilter && matchesTarget(state, ownerPid, inst, commitContext.remainRestedIfFilter)) {
         stayOnFieldRevived(state, ownerPid, inst, true)
@@ -1504,6 +1506,9 @@ export function commitPendingDestruction(
         } else {
             fireLeaveField(state, ownerPid, inst, { byOpponentEffect: leftByOpponentEffect, byOpponent: leftByOpponent(ownerPid, commitContext), asCard })
         }
+    }
+    if (!state.winner && spiritFamiliesBeforeLeave !== undefined && (vanishedByOpponent || leftByOpponent(ownerPid, commitContext))) {
+        resolveOwnSpiritLeftByOpponentHandMagic(state, ownerPid, spiritFamiliesBeforeLeave)
     }
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。
     // ここで分離すると detachBraveByOwnerChoice が確認の中断を立て、同じ違反になるため

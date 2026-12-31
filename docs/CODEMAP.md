@@ -50,6 +50,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `BoardPlayer`（型）
 - `Board`（型）
+- `BurstEffectSuppression`（型）：バースト発動に紐づく一時的な効果発揮禁止（F5558-3。SD56-CP01 Q24290・Q24291）
 - `EffectSourceContext`（型）：解決中の効果の発生源（サーバーの GameState.currentEffectSource のうち判定が読む分）。
 - `deckCountOf`（fn）：デッキの枚数。クライアント（PlayerView）は deckCount、サーバー（PlayerState）は deck 配列から求める
 - `tegamotoFaceDownCountOf`（fn）：裏向きの手元の枚数。クライアント（PlayerView）は tegamotoFaceDownCount、サーバー（PlayerState）は配列長から求める
@@ -2997,6 +2998,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryBurstReturnOnSelfDiscard`（fn）：バーストのセット共通処理（docs/design/BURST.md）。既にセット済みなら旧カードを先にトラッシュへ送る。
 - `placeBurst`（fn）
 - `announceBurstActivation`（fn）：発動した時点でバーストは公開される。効果の解決（対象選択を含む）より前に相手へ見せる
+- `removeBurstEffectSuppression`（fn）
 - `continueBurstActivation`（fn）
 - `finishBurstActivation`（fn）：発揮し終えたバーストの行き先（docs/design/BURST.md）。summon{from:"burst"} はアクション自身が場へ出すので
 - `burstThenPayFlashHandler`（const）
@@ -4075,6 +4077,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `opponentKourinEffectResolvedHandItems`（fn）：相手の『このスピリットの煌臨時』効果が発揮したとき（finishSummonEffect の S3 通知と同じ時点。BS45-040-1・Q7356）。
 - `opponentEndStepHandKourinItems`（fn）：ステップ開始時に手札にあった分だけ集める（そのステップで引いた分は使えない。Q12160）。
 - `opponentEffectSpiritSummonedHandMagicItems`（fn）：相手の効果でスピリットが召喚されたとき、手札の「コストを支払わずに使用できる」マジックすべて（BS43-090-1）。
+- `ownSpiritLeftByOpponentHandMagicItems`（fn）：指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（離れた後。割り込みではない。Q26678）、
+- `resolveOwnSpiritLeftByOpponentHandMagic`（fn）
 - `resolveHandFreeMagicAsk`（fn）：手札の無償使用マジック1枚分の任意確認。使う場合は resolveHandFreeMagic ハンドラ（magic/effectUse.ts）が使用手続きへ進める
 - `useHandFreeMagic`（fn）：手札の無償使用マジックを使う（使用の制限を受け、無効化・使用時の誘発も通常の使用と同じ）
 - `resolveHandFreeMagicHandler`（const）
