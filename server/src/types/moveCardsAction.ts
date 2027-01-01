@@ -147,7 +147,8 @@ export type MoveCardsOtherAction = MoveCardsCommon & MoveCardsCount & {
     | {
         from: "trash" | "hand" | "revealed" | "deck" | "fieldMagic" | "tegamoto"
         dest: "cast"
-        pay?: "cost"
+        pay?: "cost" | { fixed: number } // F54B-14（BS54-047）：固定コスト支払いでの即時使用
+        castTiming?: "flash" // 指定時はそのタイミングの効果だけを使用する（F54B-14・BS54-047：フラッシュ効果）
         keyword?: never
         picks?: never
         picksOptional?: never

@@ -80,6 +80,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const fromTrash = paying.fromTrash === true || paying.choiceZone === "trash"
     const isMagicUse = paying.asMagic === true || card.type === "magic"
     const fromHand = paying.fromTrash !== true && !(isMagicUse && (paying.fromTegamoto === true || paying.fromTegamotoFaceDown === true))
+    const isSoku = !isMagicUse && !fromTrash && paying.mode?.kind === "soku"
     const isSoulSoku = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
     const isSoulCoreToTrash = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "soulCoreToTrash"
     const isFlashGwPay = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "flashSummon" && paying.mode.grandwalkerPaySourceId !== undefined
@@ -113,8 +114,9 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
                       ...(paying.useOptionalCost !== undefined ? { costOverride: paying.useOptionalCost } : {}),
                       ...(millDeckCount > 0 ? { millDeckCount } : {}),
                       ...(paying.flashTrashExcludeIndices && paying.flashTrashExcludeIndices.length > 0 ? { flashTrashExcludeCount: paying.flashTrashExcludeIndices.length } : {}),
+                      ...(isSoku ? { viaShinsoku: true } : {}),
                   })
-                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount, undefined, undefined, paying.flashTrashExcludeIndices?.length ?? 0)
+                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount, undefined, undefined, paying.flashTrashExcludeIndices?.length ?? 0, isSoku)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =

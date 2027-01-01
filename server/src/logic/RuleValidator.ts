@@ -509,6 +509,7 @@ export function validateSummon(
     const preludeCheck = validateSummonPreludeAndCost(state, pid, cardId, {
         preludeTargets, paySources, exReductionSymbols, fromTegamoto, fromTegamotoFaceDown, useOptionalCost, millDeckCount,
         flashTrashExcludeCount: flashTrashExcludeIndices?.length,
+        viaShinsoku: isSoku,
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash || isFlashGwPay,
         payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay,
         ...(payAllCost !== undefined ? { payAllCost } : {}),
@@ -581,7 +582,7 @@ export function validateSummon(
                   ? 0
                   : Math.max(
                         0,
-                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0, undefined, undefined, flashTrashExcludeIndices?.length ?? 0) - surcharge,
+                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0, undefined, undefined, flashTrashExcludeIndices?.length ?? 0, isSoku) - surcharge,
                     )
         if (sokuFree || isFlashFree || printedPaid < needsCost.minCost) {
             noteCoverage(needsCost, "summonNeedsCost")

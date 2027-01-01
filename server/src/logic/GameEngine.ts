@@ -769,6 +769,7 @@ export function doSummon(
                     ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
                     ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
                     ...(flashTrashExcludeCount > 0 ? { flashTrashExcludeCount } : {}),
+                    ...(isSoku ? { viaShinsoku: true } : {}),
                     ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
                 }))) - shinsokuDiscount - grandwalkerPayTotal(grandwalkerPay) - trashCoreToFieldPayTotal(trashCoreToFieldPay),
     )
@@ -804,7 +805,7 @@ export function doSummon(
         if (src) src.sokuFreeSummonUsedTurn = state.turn
     }
     // 「〜ならコストNにする。同じカード名でターンに1回」：この注記のコストで召喚したら1回と数える
-    if (altSummonNexusInstanceIds === undefined && card.effects.some((e) => e.kind === "selfSummonCost" && e.oncePerTurnName) && selfSetCost(state, pid, card) !== undefined) {
+    if (altSummonNexusInstanceIds === undefined && card.effects.some((e) => e.kind === "selfSummonCost" && e.mode !== "perOwnNexus" && e.oncePerTurnName) && selfSetCost(state, pid, card) !== undefined) {
         state.selfSummonCostUsedNames = { ...(state.selfSummonCostUsedNames ?? {}), [pid]: [...(state.selfSummonCostUsedNames?.[pid] ?? []), card.name] }
     }
     const soulSokuFromReserve = (isSoulSoku || isSoulCoreToTrash) && soulCoreInReserve(player)

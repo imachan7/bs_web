@@ -1,0 +1,642 @@
+[
+  {
+    "cardId": "BS54-018",
+    "name": "天空の竜騎士スクライヴァー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札/トラッシュにあるこのカードが自分の紫の効果で召喚されたとき、自分のアタックステップなら、相手のライフのコア1個をリザーブに置く。\nこの効果はターンに1回しか使えない。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分はデッキから1枚ドローできる。\nその後、疲労状態の相手のスピリット/アルティメット1体を破壊できる。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット/アルティメットのコア1個をトラッシュに置く。",
+    "effects": [
+      {
+        "id": "BS54-018-e1",
+        "kind": "onSelfSummonedByEffect",
+        "levels": null,
+        "from": [
+          "hand",
+          "trash"
+        ],
+        "sourceColor": "purple",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      },
+      {
+        "id": "BS54-018-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1,
+              "optional": true
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "rested": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-018-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1,
+              "optional": true
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "rested": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-018-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "to": "trash",
+          "target": "one",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-020",
+    "name": "重竜騎士アダムス",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分の紫1色の転醒ネクサス1つにつき、コストを-1する(最大-3)。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローできる。\nその後、相手のフィールドのコア3個をリザーブに置ける。\nLv2･Lv3\nカード名に「竜騎士」を含む自分のスピリット1体につき、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS54-020-e1",
+        "kind": "selfSummonCost",
+        "levels": null,
+        "mode": "perOwnNexus",
+        "from": "hand",
+        "nexusFilter": {
+          "onlyColor": "purple",
+          "face": "any"
+        },
+        "per": -1,
+        "maxTotal": 3
+      },
+      {
+        "id": "BS54-020-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2,
+              "optional": true
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "field"
+                ],
+                "to": "reserve",
+                "target": "spread",
+                "count": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-020-e3",
+        "kind": "aura",
+        "levels": [
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "self",
+          "amountPer": 5000,
+          "counter": {
+            "ownSpirits": {
+              "nameContains": "竜騎士"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-021",
+    "name": "ウィンゼル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【神速】\n手札にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nこの効果で召喚するとき、自分のカウント1以上なら、軽減シンボル1つを満たす。",
+    "effects": [
+      {
+        "id": "BS54-021-e1",
+        "kind": "keyword",
+        "keyword": "soku",
+        "levels": null
+      },
+      {
+        "id": "BS54-021-e2",
+        "kind": "reductionFill",
+        "scope": "self",
+        "levels": null,
+        "from": "hand",
+        "via": "soku",
+        "phaseTurn": {
+          "phase": "any",
+          "turn": "both"
+        },
+        "condition": {
+          "count": "ownCount",
+          "atLeast": 1
+        },
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-028",
+    "name": "甲蛾上忍ルリチュウレンジ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "忍風",
+      "殻人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【分身：1】『このスピリットの召喚/アタック時』\n自分のデッキの上から1枚を裏向きでフィールドに置き、リザーブのコア1個以上を置くことで、 ゲーム終了時まで、そのカードを“コスト0/系統：「分身」/<1>Lv1 BP3000/[緑]”の緑の分身スピリットにする。\n(分身スピリットは、合体/煌臨/入れ替えできず、手札/手元/デッキに戻るとき破棄される)\nLv2『このスピリットのアタック時』\n自分の分身スピリット1体を表にし、緑のスピリットカードのとき、コストを支払わずに召喚する。\n残ったカードは破棄する。",
+    "effects": [
+      {
+        "id": "BS54-028-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "keyword": "bunshin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "bunshin",
+          "max": 1
+        }
+      },
+      {
+        "id": "BS54-028-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "bunshin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "bunshin",
+          "max": 1
+        }
+      },
+      {
+        "id": "BS54-028-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "flipBunshin",
+          "pick": {
+            "cardType": "spirit",
+            "color": "green"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-041",
+    "name": "アルカナパラディン・スペキュレート",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリット以外の自分の黄1色のスピリット2体につき、このスピリットのLvを1つ上のものとして扱う。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-1000する。\nこの効果を自分の黄のスピリットと同じ数発揮する。\nLv3『このスピリットのアタック時』\n「BP-効果」を受けている相手のスピリット/アルティメットすべてを破壊する。",
+    "effects": [
+      {
+        "id": "BS54-041-e1",
+        "kind": "levelAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "treatAs": {
+          "plusCounter": {
+            "div": [
+              {
+                "ownSpiritsMatching": {
+                  "onlyColor": "yellow"
+                },
+                "otherThanTarget": true
+              },
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS54-041-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "bpMinus",
+          "amount": 1000,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "simultaneousRepeatCounter": {
+            "ownSpirits": {
+              "color": "yellow"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS54-041-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "all": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "hasBpMinus": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-047",
+    "name": "魔術竜ヤクルス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある系統：「魔弾」を持つマジックカード2枚を手札に戻せる。\nLv2『このスピリットのアタック時』\nこのスピリットの[ソウルコア]以外のコア1個をライフに置ける。\nまたは、自分の手札にある、系統：「魔弾」を持つマジックカード1枚か、コスト12のマジックカード1枚のフラッシュ効果を、3コスト支払ってただちに使用できる。",
+    "effects": [
+      {
+        "id": "BS54-047-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 2,
+          "pick": {
+            "cardType": "magic",
+            "family": "魔弾"
+          }
+        }
+      },
+      {
+        "id": "BS54-047-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "このスピリットの[ソウルコア]以外のコア1個をライフに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "self",
+                  "to": "life",
+                  "count": 1,
+                  "excludeSoulCore": true
+                }
+              ]
+            },
+            {
+              "label": "手札の「魔弾」かコスト12のマジックのフラッシュ効果を3コスト支払って使用する",
+              "actions": [
+                {
+                  "type": "moveCards",
+                  "from": "hand",
+                  "dest": "cast",
+                  "pay": {
+                    "fixed": 3
+                  },
+                  "castTiming": "flash",
+                  "count": 1,
+                  "pick": {
+                    "cardType": "magic",
+                    "anyOf": [
+                      {
+                        "family": "魔弾"
+                      },
+                      {
+                        "cost": 12
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]
