@@ -49,6 +49,7 @@ import type { CapturedBlockerGone } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
 import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
 import { awakenVanishHandItems, matchesLeftFieldHandCard } from "./handFreeSummon"
+import { leftByOpponentHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveCollectedTriggers, resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
 import type { BattleWinner } from "./battleOutcomeTriggers"
@@ -94,7 +95,7 @@ import {
     matchesFamilyFilter,
     spiritHasFamily,
     spiritHasKeyword,
-    timedContentsOn, timedRecordsFor,
+    timedContentsOn, timedRecordsFor, timedRecordsOn,
     cardHasFamily
 } from "../../../shared/rules"
 import { grantedZoneNames } from "../../../shared/rules/cardPick"
@@ -361,7 +362,12 @@ function enterDestroyWaiting(
     const master = getCard(inst.cardId)
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
     // 名前の無い耐性を貫通する効果（BS45-X01【龍射撃】・Q7409〜Q7410）は「破壊されない」・破壊耐性を貫通する
-    if (cause === "destroy" && !pierces(context?.pierce, null) && (timedContentsOn(state, inst).some((c) => c.type === "indestructible") || hasIndestructibleConstraint(state, ownerPid, inst))) {
+    if (
+        cause === "destroy" &&
+        !pierces(context?.pierce, null) &&
+        (timedRecordsOn(state, inst).some((r) => !pierces(context?.pierce, null, r.sourceType) && r.content.some((c) => c.type === "indestructible")) ||
+            hasIndestructibleConstraint(state, ownerPid, inst, context?.pierce))
+    ) {
         log(state, `${player.name}の${master.name}は破壊されなかった（破壊されない）。`)
         return null
     }
@@ -377,6 +383,7 @@ function enterDestroyWaiting(
             sourceType: context.sourceType,
             ...(context.extraSourceTypes !== undefined ? { extraSourceTypes: context.extraSourceTypes } : {}),
             ...(context.sourceColors !== undefined ? { sourceColors: context.sourceColors } : {}),
+            ...(context.pierce !== undefined ? { pierce: context.pierce } : {}),
         })
         if (denial !== null) {
             log(state, `${player.name}の${master.name}は破壊されなかった（${denial}）。`)
@@ -686,6 +693,14 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         scanLeaveFreeSummon("trash", player.trashCards)
         scanLeaveFreeSummon("tegamoto", player.tegamoto)
         scanLeaveFreeSummon("tegamotoFaceDown", player.tegamotoFaceDown)
+    }
+    // BS52-X05-1：系統「導魔」の自分のスピリットが相手によって場を離れたとき（破壊・消滅）。
+    // 先に「フィールドに残る」が解決したら requiresPendingLeaveOf で空振りする。同時の場離れでは groupOnce で1回だけ
+    if (
+        (cause === "destroy" && byOpponentEffect) ||
+        (cause === "deplete" && inst.waiting?.kind === "vanish" && (byOpponentEffectOf(context, ownerPid) || inst.waiting.byOpponent === true || (inst.waiting.coreRemoval !== undefined && inst.waiting.coreRemoval.actorPid !== ownerPid)))
+    ) {
+        extraItems.push(...leftByOpponentHandItems(state, ownerPid, grantedFamilies(state, ownerPid, inst), inst.waiting?.event ?? inst.instanceId, inst.instanceId))
     }
     if (cause === "deplete" && inst.waiting?.kind === "vanish" && inst.waiting.byAwaken === true) {
         extraItems.push(...awakenVanishHandItems(state, ownerPid, inst))

@@ -1181,10 +1181,11 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
                         if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
                     }
-                    const count =
+                    const rawCount =
                         effect.counter !== undefined
                             ? countEffectCounter(state, pid, opponentOf(pid), source, effect.counter, undefined)
                             : (effect.count ?? 1)
+                    const count = effect.max !== undefined ? Math.min(rawCount, effect.max) : rawCount
                     if (count <= 0) continue
                     if (effect.uniqueByName === true) {
                         const key = `${getCard(source.cardId).name}|${effect.id}`

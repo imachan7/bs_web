@@ -23,6 +23,7 @@ import { recordBp, refreshLevelAsOverrides } from "./state/continuous"
 import { askTargetNegateIfNeeded, tryPayableTargetNegate } from "./targetNegate"
 import { tryOfferMillInterruptForAction } from "./millInterrupt"
 import { offerSummonEffectTakeover } from "./summonEffectTakeover"
+import { cleanupSpiritTriggerNegateTokens, forwardSpiritTriggerNegate, getSpiritTriggerNegateStamp, offerSpiritTriggerNegate } from "./spiritTriggerNegate"
 import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeWrapVoidCoreEffectRepeat, noteVoidCoreGained } from "./voidCoreEffectRepeat"
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
@@ -1241,6 +1242,60 @@ export function resolveAction(
     const offered = offerSummonEffectTakeover(state, owner, self, action, { targetInstanceId, sourceColors, sourceType, sourceCardId, sourceInstanceId, paidWithSoulCore })
     if (offered === null) return
     action = offered
+    // F52B-13（BS52-TX03(A)-3・Q23105〜Q23107）：相手のスピリットの『召喚/煌臨/転醒時』効果の発揮前無効化
+    const afterNegate = offerSpiritTriggerNegate(
+        state,
+        owner,
+        self,
+        action,
+        {
+            targetInstanceId,
+            sourceColors,
+            sourceType,
+            sourceCardId,
+            sourceInstanceId,
+            paidWithSoulCore,
+            chosenOption,
+            chosenCardIndex,
+            paySources,
+            chosenOrder,
+            paySoulCoreFromReserve,
+            suppressOpponentBurst,
+        },
+        (probeState, probeSelf, probeAction) =>
+            resolveAction(
+                probeState,
+                owner,
+                probeSelf,
+                probeAction,
+                targetInstanceId,
+                sourceColors,
+                sourceType,
+                chosenOption,
+                chosenCardIndex,
+                sourceCardId,
+                paySources,
+                burst,
+                sourceInstanceId,
+                usedVia,
+                paidWithSoulCore,
+                soulCoreAtLeave,
+                suppressOpponentBurst,
+                treatOwnLifeAs,
+                undefined,
+                burstTrackId,
+                chosenOrder,
+                paySoulCoreFromReserve,
+                true,
+                skipVoidCoreRepeat,
+                fromGrandwalkerSkill,
+                suppressOpponentBurstAfterCond,
+                deferOpponentBursts,
+                denyBurstEffect,
+            ),
+    )
+    if (afterNegate === null) return
+    action = afterNegate
     // 相手の「デッキ破棄効果」発揮前に手札から使用できるマジック（BS41-092）。一番外側の入口で1回だけ聞く
     if (
         millInterruptChecked !== true &&
@@ -1270,7 +1325,7 @@ export function resolveAction(
     // if・sequence・simultaneous は入れ物で、中の処理が印を付ける。「～のとき」の条件を満たさなければ中が動かず、発揮していない（Q424・Q449）
     // self が発生源でない（fieldEvent がイベントの主語を self にする）ときは、self の召喚時効果を発揮したことにしない
     const selfIsSource = self !== null && (sourceCardId === undefined || sourceCardId === self.cardId)
-    if (self !== null && selfIsSource && !SUMMON_MARK_BY_INNER.has(action.type) && !(action.type === "draw" && drawActionDenied(state, owner, action.side, sourceColors ?? (self ? instColors(self) : undefined), sourceType ?? (self ? getCard(self.cardId).type : undefined)))) markSummonEffectResolved(state, self, suppressOpponentBurst, denyBurstEffect)
+    if (self !== null && selfIsSource && getSpiritTriggerNegateStamp(action) === undefined && !SUMMON_MARK_BY_INNER.has(action.type) && !(action.type === "draw" && drawActionDenied(state, owner, action.side, sourceColors ?? (self ? instColors(self) : undefined), sourceType ?? (self ? getCard(self.cardId).type : undefined)))) markSummonEffectResolved(state, self, suppressOpponentBurst, denyBurstEffect)
     // 一番外側の新しい解決だけ通知する（入れ子・選択待ちからの再開は effectId を引き継ぐので出ない）。
     // 召喚の手順の続きとバーストの入口は効果の発揮ではない。
     // self が発生源でないとき（合体中ブレイヴの効果をホストを self にして解く形）は、発生源カードで出す（#1113）
@@ -1490,6 +1545,9 @@ export function resolveAction(
             : consumeVoidCoreWrapSnapshotCapture() || (action.type === "voidCoreEffectRepeatInternal" && action.stage === "fire"))
     const coreSnapshot = takeCoreSnapshot ? snapshotCorePlaces(state) : undefined
     handler(ctx, action)
+    if (state.pendingChoice !== null && state.pendingChoice.pid === owner && state.pendingChoice.spiritTriggerNegate === undefined && getSpiritTriggerNegateStamp(state.pendingChoice.action) === undefined) {
+        state.pendingChoice.action = forwardSpiritTriggerNegate(action, state.pendingChoice.action)
+    }
     // 「その後」の次の手は、前の手で変わった盤面の継続効果を見る（発生源が場を離れた・条件の体数が変わった等）。
     // 更新点（合体・召喚・期限つき効果の記録）を通らない変化もあるので、手ごとに組み直す（2026-11-03 ユーザーと決定）
     if (!state.winner) refreshLevelAsOverrides(state)
@@ -1540,6 +1598,9 @@ export function resolveAction(
     // 選択待ちで止まっている間、同じ効果の続きのフレームが残っている間、holdDerivedFor（マジック・バースト本体）で
     // 保留している間はここでは出口を走らせず、起きた [ソウルコア]トラッシュだけを捨てずに積んでおく
     if (isOutermostEffect) {
+        if (!state.pendingChoice && !hasPendingFramesOfEffect(state, effectId)) {
+            cleanupSpiritTriggerNegateTokens(state)
+        }
         if (!state.pendingChoice && !hasPendingFramesOfEffect(state, effectId) && state.holdDerivedFor !== effectId) {
             settleEffectExit(state, owner, effectId, {
                 trashedPids,

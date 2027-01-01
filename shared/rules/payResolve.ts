@@ -55,6 +55,7 @@ import {
     hasGlobalConstraint,
     lifeLossAllowed,
     ownBurstDiscardBlocked,
+    soulCoreFromTrashBlocked,
     soulCoreToTrashBlocked,
     timedPlayerRules,
     zoneSpiritEffectsDisabled,
@@ -499,8 +500,18 @@ function gainToShared(to: PlaceCoresActionShared["to"]): string {
     return to === "spirit" || to === "nexus" ? "field" : to
 }
 
+function trashSoulDestShared(to: PlaceCoresActionShared["to"]): "field" | "reserve" | null {
+    if (to === "reserve") return "reserve"
+    if (to === "self" || to === "spirit" || to === "nexus") return "field"
+    return null
+}
+
 function canMoveSoulFromZoneShared(action: PlaceCoresActionShared, board?: Board, owner?: PlayerId): boolean {
     if (action.to === "trash" && board !== undefined && owner !== undefined && soulCoreToTrashBlocked(board, owner)) return false
+    if (action.from === "trash" && board !== undefined && owner !== undefined) {
+        const dest = trashSoulDestShared(action.to)
+        if (dest !== null && soulCoreFromTrashBlocked(board, owner, dest)) return false
+    }
     if ("excludeSoulCore" in action && action.excludeSoulCore === true) return false
     return (action.from === "reserve" || action.from === "trash") && action.to !== "life" && action.to !== "deckSide" && action.to !== action.from
 }
@@ -1141,6 +1152,7 @@ export function canPayResolveShared(
             if (action.side === "opponent") return moveSoulCoreAllowedShared(board.players[owner === "p1" ? "p2" : "p1"].soulCore, action.from, action.to, undefined)
             if (!moveSoulCoreAllowedShared(player.soulCore, action.from, action.to, self?.instanceId)) return false
             if (action.to === "trash" && soulCoreToTrashBlocked(board, owner)) return false
+            if (player.soulCore?.zone === "trash" && ((action.to === "reserve" && soulCoreFromTrashBlocked(board, owner, "reserve")) || (action.to === "instance" && soulCoreFromTrashBlocked(board, owner, "field")))) return false
             if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLifeShared(board, owner, 1, self))) return false
             const soul = player.soulCore
             if (soul?.zone === "instance") {

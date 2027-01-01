@@ -22,6 +22,14 @@ export const CARDS = loadAllCards() as unknown as CardRow[]
 // 誘発の**主体**（「自分のスピリットが召喚されたとき」のその1体）を、条件を満たすカードから選ぶ
 export function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardRow | undefined {
     const sf = (entry["subjectFilter"] ?? {}) as Record<string, unknown>
+    // anyOf があるときは各枝を順に試して最初に合う主体カードを返す（BS53-049-e4・BS53-RV002-e2 等）
+    if (Array.isArray(sf["anyOf"]) && sf["anyOf"].length > 0) {
+        const { anyOf: branches, ...baseSf } = sf
+        for (const branch of branches as Record<string, unknown>[]) {
+            const hit = pickSubjectCard({ ...entry, subjectFilter: { ...baseSf, ...branch } }, exclude)
+            if (hit !== undefined) return hit
+        }
+    }
     const fam = sf["family"] ?? entry["familyFilter"]
     const wantFams = typeof fam === "string" ? [fam] : Array.isArray(fam) ? (fam as string[]) : []
     const nm = sf["nameContains"] ?? entry["nameIncludes"]

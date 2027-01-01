@@ -2,6 +2,7 @@
 // スキーマは docs/design/CORE_UNIFY_REMOVE.md §3。
 import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "../coreGainCap"
+import { makeResumeLifeGainAction, tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { uniquePids } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -61,7 +62,7 @@ import { takeCoresFromGrandwalker } from "../grandwalker/cores"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { askCoreRemoveRedirect, coreRemoveRedirectEffectOf, coreRemoveRedirectHandCandidates } from "../coreRemoveRedirect"
 import { boardResistanceAgainst } from "../../../../shared/rules/resistance"
-import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 
 type RemoveCoresAction = Extract<EffectAction, { type: "removeCores" }>
 type SoulCoreHandling = NonNullable<RemoveCoresAction["soulCore"]>
@@ -197,11 +198,12 @@ function takeFromZone(ctx: ActionCtx, pid: PlayerId, kind: "reserve" | "trash", 
         taken = Math.min(taken, takeCoreGainAllowance(state, owner, srcType, "trash", to, taken))
     }
     if (taken <= 0) return 0
-    const canMoveSoul = (to === "reserve" || to === "trash") && to !== kind
+    const trashSoulBlocked = kind === "trash" && to === "reserve" && soulCoreFromTrashBlocked(state, pid, "reserve")
+    const canMoveSoul = (to === "reserve" || to === "trash") && to !== kind && !trashSoulBlocked
     const hasSoul = canMoveSoul && (kind === "reserve" ? soulCoreInReserve(player) : soulCoreInTrash(player))
     const normal = kind === "reserve" ? normalReserveOf(player) : normalTrashOf(player)
-    if (soulCore !== undefined && "exclude" in soulCore) taken = Math.min(taken, normal)
-    const takeSoul = soulCore !== undefined && "exclude" in soulCore ? false : hasSoul && (includeSoul || taken > normal)
+    if (trashSoulBlocked || (soulCore !== undefined && "exclude" in soulCore)) taken = Math.min(taken, normal)
+    const takeSoul = trashSoulBlocked || (soulCore !== undefined && "exclude" in soulCore) ? false : hasSoul && (includeSoul || taken > normal)
     const normalTaken = taken - (takeSoul ? 1 : 0)
     if (normalTaken > 0) {
         if (kind === "reserve") player.reserve -= normalTaken
@@ -263,6 +265,7 @@ function soulForSource(
     if (resume0.soulCore !== undefined && "exclude" in resume0.soulCore) return false // [ソウルコア]以外だけ（BS39-RV006）。聞かない
     if (to !== "reserve" && to !== "trash") return false
     if (to === "trash" && soulCoreToTrashBlocked(ctx.state, pid)) return false
+    if (target.kind === "trash" && to === "reserve" && soulCoreFromTrashBlocked(ctx.state, pid, "reserve")) return false
     const player = ctx.state.players[pid]
     if (target.kind === to) return false
     if (target.kind === "instance" && !battlers(player).includes(target.inst) && !player.field.nexuses.includes(target.inst)) return false
@@ -306,7 +309,7 @@ function soulFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst
 // ソウルコアの確認より先に聞く（何個取られるかが決まってからソウルコアを聞く）。非対話は取り除く瞬間に自動で払う
 function floorPayFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst: CardInstance, amount: number): boolean | "asked" {
     const resume = continueWith(ctx, resume0)
-    if (pierces(resume0.pierce, null)) return false
+    if (pierces(resume0.pierce, null, getCard(inst.cardId).type)) return false
     if (!battlers(ctx.state.players[pid]).includes(inst)) return false
     if (!coreFloorPayApplicable(ctx.state, pid, inst, amount, ctx.owner, ctx.srcType)) return false
     const answered = resume.floorPayAnswers?.[inst.instanceId]
@@ -1131,7 +1134,7 @@ function spreadSpiritRemovable(ctx: ActionCtx, pid: PlayerId, s: CardInstance, l
     }
     const floorLimit = pierces(pierce, null)
         ? (leaveAtLeast ?? 0)
-        : Math.max(coreFloorFor(state, s, pid, effActor), coreProtectionLeaveFloor(state, attempt), leaveAtLeast ?? 0)
+        : Math.max(coreFloorFor(state, s, pid, effActor, pierce), coreProtectionLeaveFloor(state, attempt), leaveAtLeast ?? 0)
     const removable = s.cores - floorLimit
     return Math.min(removable, removableCoresAt(state, pid, { kind: "instance", inst: s }, to))
 }
@@ -1679,6 +1682,36 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx0, action0) => {
     recordVanished(state, action.vanishedSoFar ?? [])
     recordMovedSoulCoreToTrash(state, action.movedSoulCoreToTrashSoFar ?? false)
     if (action.recordMovedTargets === true) recordTargets(state, action.movedTargetsSoFar ?? [])
+    const offerLifeGainReplace = (a: RemoveCoresAction): boolean => {
+        if (a.to !== "life" || a.side === "both" || a.side === "any") return false
+        if (a.emptiedSoFar !== undefined || a.picked !== undefined || a.spreadPicked !== undefined || a.soulChoiceTarget !== undefined || a.floorPayTarget !== undefined || a.vanishPayTarget !== undefined) return false
+        const lifePid = a.side === "own" ? owner : opp
+        const filter = normalizeFilter(ctx, a)
+        const hasSource =
+            a.target === "self"
+                ? ctx.self !== null && spreadSpiritRemovable(ctx, lifePid, ctx.self, a.leaveAtLeast, "life", a.taxSource, a.pierce) >= 1
+                : filter !== SELF_REQUIRED && spreadCandidatesFor(ctx, [lifePid], a.from, filter, a.leaveAtLeast, "life", a.taxSource, a.pierce).length > 0
+        if (!hasSource) return false
+        return (
+            tryReplaceOwnLifeGain(state, lifePid, {
+                declinedIds: a.lifeGainReplaceDeclinedIds,
+                makeDeclineAction: (nextDeclinedIds) =>
+                    makeResumeLifeGainAction(lifePid, owner, ctx.self, ctx.sourceCardId, ctx.srcType, {
+                        ...a,
+                        lifeGainReplaceDeclinedIds: nextDeclinedIds,
+                    }),
+                runReplacement: (repAction, repSource) => {
+                    const repCard = getCard(repSource.cardId)
+                    if (lifePid === owner) {
+                        ctx.resolve(repAction, { self: repSource, sourceCardId: repSource.cardId, sourceColors: [...repCard.colors], sourceType: repCard.type })
+                    } else {
+                        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: repSource.instanceId, actorPid: lifePid, action: repAction }])
+                    }
+                },
+            }) !== "notReplaced"
+        )
+    }
+    if (offerLifeGainReplace(action)) return
     if (action.count === "any") {
         resolveAny(ctx, action)
         return
@@ -1706,7 +1739,8 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx0, action0) => {
         const perSide = (pid: PlayerId): RemoveCoresAction => ({ ...action, side: pid === owner ? "own" : "opponent" })
         const pids = bothSidesPids(state, srcType)
         for (let i = 0; i < pids.length; i++) {
-            dispatchByTarget(ctx, perSide(pids[i]!))
+            const sideAction = perSide(pids[i]!)
+            if (!offerLifeGainReplace(sideAction)) dispatchByTarget(ctx, sideAction)
             if (state.pendingChoice) {
                 const rest = pids.slice(i + 1)
                 if (rest.length > 0) {

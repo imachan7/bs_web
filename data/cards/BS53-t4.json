@@ -1,0 +1,1399 @@
+[
+  {
+    "cardId": "BS53-TCP01",
+    "name": "アポローン・パスト",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "界渡",
+      "星竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このカードはカード名：「創界神アポローン」としても扱う。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローし、BP5000以下の相手のスピリット1体を破壊する。\nLv1･Lv2･Lv3《転醒：自分のカウント5以下》(転醒は同時に使えない)\n相手のライフが減ったか、このスピリットが相手によってフィールドを離れるとき、このスピリットを裏返せる(置かれているコアすべてはリザーブに置かれる)。",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "lifeReduced",
+            "side": "opponent"
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponent"
+          }
+        ],
+        "cores": {
+          "type": "allToReserve"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS53-TCP01-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "創界神アポローン",
+        "selfInZones": true
+      },
+      {
+        "id": "BS53-TCP01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 5000
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS53-TCP01_B"
+  },
+  {
+    "cardId": "BS53-TCP01_B",
+    "name": "アポローン・フューチャー",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔赤〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆この面に裏返ったとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2『このネクサスの転醒時』\nBP10000以上の相手のスピリット1体を破壊できる。\n【神技：3】\nLv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕このバトルの間、系統：「起幻」/「星竜」を持つ自分の赤1色のスピリット1体に赤シンボル1つを追加する。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "red"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "effects": [
+      {
+        "id": "BS53-TCP01_B-e1",
+        "kind": "triggered",
+        "ability": null,
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "minBp": 10000
+          }
+        }
+      },
+      {
+        "id": "BS53-TCP01_B-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "onlyColor": "red",
+              "family": [
+                "起幻",
+                "星竜"
+              ]
+            },
+            "content": [
+              {
+                "type": "symbolAdd",
+                "color": "red"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS53-TCP01",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS53-TCP02",
+    "name": "アテナ・パスト",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このカードはカード名：「創界神アテナ」としても扱う。\nフラッシュ：\n【アクセル：コスト3(1)】\n(この効果は手札から使用できる)\n相手のネクサス1つをデッキの下に戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nまたは、手元に置かずに1コスト支払って召喚する。\nLv2･Lv3《転醒：自分のカウント5以下》(転醒は同時に使えない)\n相手のライフが減ったか、このスピリットが相手によってフィールドを離れるとき、このスピリットを裏返せる(置かれているコアすべてはリザーブに置かれる)。",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          2,
+          3
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "lifeReduced",
+            "side": "opponent"
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponent"
+          }
+        ],
+        "cores": {
+          "type": "allToReserve"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS53-TCP02-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "創界神アテナ",
+        "selfInZones": true
+      },
+      {
+        "id": "BS53-TCP02-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto",
+              "after": {
+                "kind": "summonInstead",
+                "pay": {
+                  "fixed": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS53-TCP02_B"
+  },
+  {
+    "cardId": "BS53-TCP02_B",
+    "name": "アテナ・フューチャー",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔白〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆この面に裏返ったとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2『このネクサスの転醒時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「起幻」/「機人」を持つ白1色のスピリットカード1枚を手元に置く。\n残ったカードは破棄する。\n【神技：3】\nLv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕このバトルの間、系統：「起幻」/「機人」を持つ自分の白1色のスピリット1体はブロックされない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "white"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "effects": [
+      {
+        "id": "BS53-TCP02_B-e1",
+        "kind": "triggered",
+        "ability": null,
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "tegamoto",
+              "count": 1,
+              "pick": {
+                "cardType": "spirit",
+                "onlyColor": [
+                  "white"
+                ],
+                "family": [
+                  "起幻",
+                  "機人"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-TCP02_B-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "onlyColor": "white",
+              "family": [
+                "起幻",
+                "機人"
+              ]
+            },
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS53-TCP02",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS53-TCP03",
+    "name": "ポセイドン・パスト",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "界渡",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このカードはカード名：「創界神ポセイドン」としても扱う。\nLv1･Lv2『このスピリットのアタック時』\n相手のデッキを上から2枚破棄し、ブレイヴのコストを無視して、コスト4以下の相手のスピリット1体を破壊する。\nLv2《転醒：自分のカウント5以下》(転醒は同時に使えない)\n相手のライフが減ったか、自分のアタックステップで相手のデッキからカードが破棄/除外されたとき、このスピリットを裏返せる(置かれているコアすべてはリザーブに置かれる)。",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          2
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "lifeReduced",
+            "side": "opponent"
+          },
+          {
+            "on": "opponentDeckDiscarded"
+          }
+        ],
+        "cores": {
+          "type": "allToReserve"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS53-TCP03-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "創界神ポセイドン",
+        "selfInZones": true
+      },
+      {
+        "id": "BS53-TCP03-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "costIgnoringBraves": {
+                  "max": 4
+                }
+              }
+            },
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 2
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS53-TCP03_B"
+  },
+  {
+    "cardId": "BS53-TCP03_B",
+    "name": "ポセイドン・フューチャー",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔青〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆この面に裏返ったとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2『このネクサスの転醒時』\n相手のデッキを上から3枚 ゲームから除外し、除外したスピリットカード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：4】\nLv2\nフラッシュ『お互いのアタックステップ』\n〔このネクサスのコア4個をボイドに置く〕ブレイヴのコストを無視して、コスト6以下の相手のスピリット1体を破壊する。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "blue"
+        }
+      ],
+      "limit": {
+        "per": "turn",
+        "on": [
+          "summonOrKourin"
+        ]
+      }
+    },
+    "effects": [
+      {
+        "id": "BS53-TCP03_B-e1",
+        "kind": "triggered",
+        "ability": null,
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "deck",
+              "side": "opponent",
+              "dest": "excluded",
+              "count": 3
+            },
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "self": true
+              },
+              "from": "void",
+              "count": 1,
+              "countCounter": {
+                "lastMoved": {
+                  "cardType": "spirit"
+                }
+              },
+              "share": "one"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-TCP03_B-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "costIgnoringBraves": {
+                "max": 6
+              }
+            }
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS53-TCP03",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS53-TX01",
+    "name": "竜騎士ソーディアス・ドラグーン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "魔影",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3《転醒：自分のカウント5以下》(転醒は同時に使えない)\nこのスピリットがコア2個以上の相手のスピリットにブロックされたとき、このスピリットを裏返せる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nコア2個以上の相手のスピリット1体を指定してアタックできる。\nLv2･Lv3『このスピリットのアタック時』\n自分のカウント2以上のとき、相手のスピリットのコア2個をトラッシュに置き、消滅したら、相手のライフのコア1個をトラッシュに置く。",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "selfBlockedBy",
+            "minCores": 2
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS53-TX01-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "targetMinCores": 2
+        }
+      },
+      {
+        "id": "BS53-TX01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 2
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "spirit"
+                ],
+                "target": "spread",
+                "count": 2,
+                "to": "trash"
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": {
+                    "lastVanished": {}
+                  },
+                  "atLeast": 1
+                },
+                "then": {
+                  "type": "lifeCrush",
+                  "count": 1,
+                  "dest": "trash"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS53-TX01_B"
+  },
+  {
+    "cardId": "BS53-TX01_B",
+    "name": "龍騎皇ドラゴニック・アーサー",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "翼竜",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      },
+      {
+        "level": 4,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1･Lv2･Lv3･Lv4『このスピリットの転醒時』\nBP15000以下の相手のスピリットすべてと、BP30000以下の相手のアルティメットすべてを破壊する。\nLv1･Lv2･Lv3･Lv4『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nさらに、ターンに1回、バトル終了時、このスピリットは回復できる。\nLv4『このスピリットのアタック時』\n相手のライフのコア2個をボイドに置く。",
+    "effects": [
+      {
+        "id": "BS53-TX01_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "all": true,
+          "filter": {
+            "anyOf": [
+              {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 15000
+              },
+              {
+                "kinds": [
+                  "ultimate"
+                ],
+                "maxBp": 30000
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-TX01_B-e2a",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        }
+      },
+      {
+        "id": "BS53-TX01_B-e2b",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS53-TX01_B-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "lifeCrush",
+          "count": 2,
+          "dest": "void"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS53-TX01",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS53-TX02",
+    "name": "紫の世界",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "Lv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\n相手のスピリットを消滅/破壊したか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスに自分の[ソウルコア]を置いて裏返せる。\nLv1『このネクサスの配置時』\n自分はデッキから1枚ドローできる。\nLv1『相手のアタックステップ』\n〔重複不可〕自分のネクサスすべてが紫の間、相手のスピリットがアタックしたとき、そのスピリットのコア1個をトラッシュに置ける。",
+    "nexusKind": "normal",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "opponentSpiritGone"
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponentEffect"
+          }
+        ],
+        "cores": {
+          "type": "soulCore"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS53-TX02-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS53-TX02-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "attackerAsTarget": true,
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "uniqueByName": true,
+        "optional": true,
+        "condition": {
+          "allOwnNexusesHaveColor": "purple"
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "target": "event",
+          "to": "trash",
+          "count": 1
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS53-TX02_B"
+  },
+  {
+    "cardId": "BS53-TX02_B",
+    "name": "紫の悪魔神",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "魔神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1『このスピリットの転醒時』\n自分のトラッシュにある系統：「起幻」を持つ紫1色のカード2枚につきコア1個を、相手のスピリット1体からトラッシュに置く。\nLv1【根幻回帰】\n相手の効果でフィールドを離れるとき、裏返して配置できる。\nLv1\n〔重複不可〕系統：「起幻」を持つ自分の紫1色のスピリットが相手の効果でフィールドを離れるとき、自分は、相手の手札1枚を内容を見ないで破棄する。",
+    "effects": [
+      {
+        "id": "BS53-TX02_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "target": "one",
+          "to": "trash",
+          "count": 1,
+          "countCounter": {
+            "div": [
+              {
+                "ownTrashCards": {
+                  "family": "起幻",
+                  "onlyColor": [
+                    "purple"
+                  ]
+                }
+              },
+              2
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-TX02_B-e2",
+        "kind": "kongenKaiki",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BS53-TX02_B-e3",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1
+        ],
+        "selfMode": "source",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "uniqueByName": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "onlyColor": "purple",
+          "family": "起幻"
+        },
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "opponent",
+          "count": 1,
+          "random": true
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS53-TX02",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS53-TX04",
+    "name": "黄の世界",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "Lv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\n自分のライフが減ったか、系統：「起幻」を持つ効果で自分のライフが増えたか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスに自分の[ソウルコア]を置いて裏返せる。\nLv1『このネクサスの配置時』\nこのターンの間、相手のスピリット1体をBP-6000し、BP0になったとき破壊する。\nLv1『相手のアタックステップ』\n本来のコストが6以下の相手のスピリットすべては効果で回復できない。",
+    "nexusKind": "normal",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "lifeReduced",
+            "side": "own"
+          },
+          {
+            "on": "ownLifeIncreased",
+            "family": "起幻"
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponentEffect"
+          }
+        ],
+        "cores": {
+          "type": "soulCore"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS53-TX04-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 6000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "bpZeroDestroy": true,
+              "count": 1,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 0
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-TX04-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "cantRefresh",
+          "side": "opponent",
+          "by": "effect",
+          "target": {
+            "maxPrintedCost": 6
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS53-TX04_B"
+  },
+  {
+    "cardId": "BS53-TX04_B",
+    "name": "黄の夢想神",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1『このスピリットの転醒時』\n自分のカウント1につき、このターンの間、相手のスピリット1体はアタック/ブロックできない。\nLv1【根幻回帰】\n相手の効果でフィールドを離れるとき、裏返して配置できる。\nLv1『自分のアタックステップ』\n自分の転醒後スピリットか、系統：「起幻」を持つ自分の黄のスピリットがアタックしたとき、このターンの間、相手のスピリット1体をBP-5000し、BP0になったとき破壊できる。",
+    "effects": [
+      {
+        "id": "BS53-TX04_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1,
+          "countCounter": "ownCount",
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          },
+          "content": [
+            {
+              "type": "cantAttack"
+            },
+            {
+              "type": "cantBlock"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-TX04_B-e2",
+        "kind": "kongenKaiki",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BS53-TX04_B-e3",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "subjectFilter": {
+          "anyOf": [
+            {
+              "face": "back"
+            },
+            {
+              "color": "yellow",
+              "family": "起幻"
+            }
+          ]
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 5000,
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "bpZeroDestroy": true,
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 0
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS53-TX04",
+    "countOnFlip": 1
+  }
+]

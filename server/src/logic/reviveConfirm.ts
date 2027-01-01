@@ -49,13 +49,13 @@ export function applyReviveCostPick(
     entry: NonNullable<PendingChoice["reviveCostPick"]>,
     instanceId?: string,
     cardIndex?: number,
-    source?: { fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string; replaceVoidCoreWithDraw?: boolean },
+    source?: { fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string; replaceVoidCoreWithDraw?: boolean; afterCostPaid?: true },
 ): void {
     const player = state.players[entry.pid]
     const inst = findBattler(player, entry.instanceId)
     if (!inst) return // 選択を出したあとに場から居なくなっていたら何もしない
     if (
-        !tryReviveOnDestroy(state, entry.pid, inst, entry.context, { effectId: entry.effectId, skipConfirm: true }, undefined, undefined, undefined, {
+        !tryReviveOnDestroy(state, entry.pid, inst, entry.context, { effectId: entry.effectId, skipConfirm: true, ...(entry.sourceInstanceId !== entry.instanceId ? { sourceInstanceId: entry.sourceInstanceId } : {}) }, undefined, undefined, undefined, {
             ...(instanceId !== undefined ? { instanceId } : {}),
             ...(cardIndex !== undefined ? { cardIndex } : {}),
             ...(entry.pickedCardIndices ? { pickedCardIndices: entry.pickedCardIndices } : {}),

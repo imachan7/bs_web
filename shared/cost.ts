@@ -1428,6 +1428,10 @@ function ownFamilySpiritCostAdjust(board: Board, pid: PlayerId, cardData: CardDa
         const raw = (e.per ?? 0) * n
         total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
     }
+    for (const e of selfSummonCostNotes(board, pid, cardData, "perOwnCount", viaSoryo)) {
+        const raw = (e.per ?? 0) * (board.players[pid].count ?? 0)
+        total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
+    }
     for (const e of selfSummonCostNotes(board, pid, cardData, "perAllFieldCards", viaSoryo)) {
         const n = e.side === "both" ? countAllFieldCards(board, "p1") + countAllFieldCards(board, "p2") : countAllFieldCards(board, pid)
         const raw = (e.per ?? 0) * n
@@ -1558,7 +1562,7 @@ export function effectiveCost(
         // noReductionBySummonCost（BS08超時空重力炉）：コストがmaxCost以下のスピリットカードを
         // 召喚するとき、軽減シンボルによる軽減が一切できなくなる（**カード静的なコスト**で判定）
         const reductionBlockedBySummonCost =
-            !isMagicUse && noReductionBySummonCost(board, cardData.cost, pid, cardData, suppCtx)
+            !isMagicUse && noReductionBySummonCost(board, cardData.cost, pid, cardData, suppCtx, fromHand)
         let reduction = 0
         if (!reductionBlocked && !reductionBlockedBySummonCost) {
             // BS10-092／BS10-X05：フィールドのシンボルに加え、自分のトラッシュにあるカードのシンボルでも

@@ -1,5 +1,6 @@
 // 《神託》（docs/design/GRANDWALKER.md §4）。条件はカードの oracle に書き、いつ・何個置くかはここだけに書く。
 // 誘発は『召喚時』『煌臨時』『配置時』と同じ列に並べ、順番はターンプレイヤーが決める（Q24312）
+import { ORACLE_EFFECT_ID } from "../../../../shared/rules/effectSectionMatch"
 import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instNonContinuousEffectsSuppressed, nexusEffectsStopped } from "../../../../shared/rules"
 import { grandwalkerCorePlacementBlocked, hasGlobalConstraint } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -18,6 +19,7 @@ import { claimOnce, isOnceUsed } from "../oncePerTurn"
 import { requestActivationConfirm, requestChoice } from "../targeting"
 import { finishReplacedLifeLoss, hasOracleVoidCoreFromLife, takeReplacedOracleCores } from "../voidCoreReplace"
 import { offerMilledSourceToHand, placeDeckTopToTrash } from "../zones/mill"
+import { createOfferDeployInsteadHandler, startOracleDeployInstead } from "../deployInsteadOnTrashed"
 
 const DEPLOY_CARDS = 3
 
@@ -216,7 +218,7 @@ const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
     if (self === null || !state.players[owner].field.grandwalkers.includes(self) || !canReceive(state, owner, self, action.kind)) return
     const name = getCard(self.cardId).name
     if (state.interactiveTargets && state.players[owner].oracleMode === "ask" && action.confirmed !== true) {
-        requestActivationConfirm(state, owner, `${name}《神託》：コアを置きますか？`, { ...action, confirmed: true }, self, undefined, undefined, "置く")
+        requestActivationConfirm(state, owner, `${name}《神託》：コアを置きますか？`, { ...action, confirmed: true }, self, undefined, { effectDefId: ORACLE_EFFECT_ID }, "置く")
         return
     }
     const once = onceKey(state, oracleOf(self), action.kind)
@@ -284,27 +286,39 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
                 self,
                 "option",
                 [optReplace, optMill, optDecline],
+                undefined,
+                undefined,
+                { sourceCardId: replacer.inst.cardId, effectDefId: replacer.effect.id },
             )
             return
         }
     } else if (state.interactiveTargets && action.confirmed !== true) {
-        requestActivationConfirm(state, owner, `${name}《神託》：デッキの上から${count}枚をトラッシュに置きますか？`, { ...action, confirmed: true }, self, undefined, undefined, "置く")
+        requestActivationConfirm(state, owner, `${name}《神託》：デッキの上から${count}枚をトラッシュに置きますか？`, { ...action, confirmed: true }, self, undefined, { effectDefId: ORACLE_EFFECT_ID }, "置く")
         return
     }
     claimOnce(state, owner, self, ORACLE_ANY, "triggeredUsedTurn")
     // デッキの破棄ではないので millDeck を通さない（Q614）
     const placed = placeDeckTopToTrash(state, owner, count)
     log(state, `${player.name}は${name}の《神託》で、デッキの上から${placed.map((id) => getCard(id).name).join("、")}をトラッシュに置いた。`)
-    const hits = placed.filter((id) => oracleOf(self).targets.some((pick) => matchesPick(id, oraclePickFor(id, pick), undefined, undefined, state, owner))).length
+    if (startOracleDeployInstead(state, owner, self, placed, (remaining) => finishOracleDeploy(state, owner, self, remaining))) return
+    finishOracleDeploy(state, owner, self, placed)
+}
+
+function finishOracleDeploy(state: GameState, owner: PlayerId, self: CardInstance, remaining: string[]): void {
+    const name = getCard(self.cardId).name
+    const hits = remaining.filter((id) => oracleOf(self).targets.some((pick) => matchesPick(id, oraclePickFor(id, pick), undefined, undefined, state, owner))).length
     placeOracleCores(state, owner, self, hits, `${name}《神託》`, "trash")
     if (state.winner) return
-    fireFieldEventTriggers(state, owner, "ownOraclePlaced", { pid: owner, inst: self }, undefined, undefined, undefined, { oraclePlacedCardIds: placed })
-    offerMilledSourceToHand(state, owner, placed, { actorPid: owner, instance: self, cardId: self.cardId, type: "nexus" }, true, "deck")
+    fireFieldEventTriggers(state, owner, "ownOraclePlaced", { pid: owner, inst: self }, undefined, undefined, undefined, { oraclePlacedCardIds: remaining })
+    offerMilledSourceToHand(state, owner, remaining, { actorPid: owner, instance: self, cardId: self.cardId, type: "nexus" }, true, "deck")
 }
+
+const offerDeployInsteadOnTrashedHandler = createOfferDeployInsteadHandler(finishOracleDeploy)
 
 const handlers = {
     oracleArrival: oracleArrivalHandler,
     oracleDeploy: oracleDeployHandler,
+    offerDeployInsteadOnTrashed: offerDeployInsteadOnTrashedHandler,
 } satisfies Partial<ActionRegistry>
 
 // G47-11（BS47-052 フーリンX・Q7610）：自分の創界神ネクサスのいずれかの《神託》対象条件にこの個体が合うか

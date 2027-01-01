@@ -17,7 +17,7 @@ import type {
     PlayerId,
     WhileCombined,
 } from "../../server/src/type"
-import type { Board } from "../board"
+import { countOfBoard, type Board } from "../board"
 import { handSizeOf } from "./symbols"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
@@ -605,6 +605,11 @@ export function flashSummonFromHandConditionMet(
         const opp: PlayerId = pid === "p1" ? "p2" : "p1"
         const attackers = combatants(board.players[opp]).filter((s) => isAttacking(board, s.instanceId))
         if (!attackers.some((attacker) => matchesTarget(board, opp, attacker, c.opponentAttacker!))) return false
+    }
+    if (c.ownCount !== undefined) {
+        const n = countOfBoard(me)
+        if (c.ownCount.atLeast !== undefined && n < c.ownCount.atLeast) return false
+        if (c.ownCount.atMost !== undefined && n > c.ownCount.atMost) return false
     }
     if (c.count !== undefined) {
         const n = countFlashSummonCounter(board, pid, c.count)

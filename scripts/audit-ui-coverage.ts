@@ -120,7 +120,7 @@ const CHOICE_FIELD_KINDS: Record<string, ChoiceFieldKind> = {
     reviveConfirm: "generic", meisaiPay: "client", effectCostPay: "client", flashTax: "generic",
     braveKeep: "client", braveKeepOrder: "generic", braveOverLimitDetach: "generic", braveBattleContinue: "generic",
     coreDestination: "generic", blockBattlePick: "generic", renjinSecondBlocker: "client",
-    blockerDesignate: "client", blockExhaustPick: "generic", blockLifeSoulPick: "generic", blockDiscardPick: "generic", attackDiscardPick: "generic", summonConditionExhaustPick: "generic", summonLifeTollConfirm: "generic", summonTakeover: "generic",
+    blockerDesignate: "client", blockExhaustPick: "generic", blockLifeSoulPick: "generic", blockDiscardPick: "generic", attackDiscardPick: "generic", summonConditionExhaustPick: "generic", summonLifeTollConfirm: "generic", summonTakeover: "generic", spiritTriggerNegate: "generic",
     attackEffectsToll: "generic", fushiSummon: "generic", spiritMillFreeSummon: "generic", milledMagicFreeCast: "generic",
     triggerOrder: "client", extraStepChoice: "generic", distributeCores: "client",
     coreSpread: "client", provocationUse: "generic", deckMillNegate: "generic",

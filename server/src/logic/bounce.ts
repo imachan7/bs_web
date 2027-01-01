@@ -34,6 +34,7 @@ import { randomId } from "../../../shared/randomId"
 import { emitEvent, leavingCoresPartialCount, requestChoice, resolveAction } from "./EffectModules"
 import { soulCoreOnInstance } from "./soulCore"
 import { returnByOpponentHandItems } from "./handFreeSummon"
+import { leftByOpponentHandItems } from "./tenseiHandSummon"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { grantedFamilies } from "./removal"
 import { byOpponentSpiritOf } from "./leaveCause"
@@ -548,7 +549,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             return
         }
     }
-    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; redirectThen?: BounceRedirectThen }[] = []
+    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; tenseiLeftFamilies?: string[]; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; redirectThen?: BounceRedirectThen }[] = []
     const seenRedirectThenKeys = new Set<string>()
     const rank = (inst: CardInstance): number => {
         if (inst.waiting?.kind === "return" && inst.waiting.rank !== undefined) return inst.waiting.rank
@@ -755,7 +756,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 ...(pb.byOpponent ? { byOpponent: true as const } : {}),
                 ...(pb.suppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}),
                 ...(soulCoreToReserve ? { soulCoreToReserve: true as const } : {}),
-                ...(leftSpiritFamilies !== undefined ? { leftSpiritFamilies } : {}),
+                ...(leftSpiritFamilies !== undefined ? { leftSpiritFamilies, tenseiLeftFamilies: leftSpiritFamilies } : {}),
                 ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}),
                 ...(pb.sourceType !== undefined ? { sourceType: pb.sourceType } : {}),
                 ...(pb.extraSourceTypes !== undefined ? { extraSourceTypes: pb.extraSourceTypes } : {}),
@@ -795,7 +796,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
 // 移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
 export function fireBounceTriggers(
     state: GameState,
-    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; redirectThen?: BounceRedirectThen }[],
+    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; tenseiLeftFamilies?: string[]; redirectThen?: BounceRedirectThen }[],
     from: number,
 ): void {
     for (let i = from; i < moved.length; i++) {
@@ -841,6 +842,21 @@ export function fireBounceTriggers(
             const fams = m.leftSpiritFamilies
             delete m.leftSpiritFamilies
             resolveOwnSpiritLeftByOpponentHandMagic(state, m.pid, fams)
+        }
+        // BS52-X05-1：系統「導魔」の自分のスピリットが相手によって場を離れたとき（移動後）。
+        // 自身が手札に戻った場合も提示できるよう移動後に見る（Q8269）。同時に離れた分はまとめて1回だけ
+        if (!state.winner && !state.pendingChoice && m.byOpponent === true && m.tenseiLeftFamilies !== undefined) {
+            const fams = new Set<string>()
+            for (const x of moved) {
+                if (x.pid === m.pid && x.byOpponent === true && x.tenseiLeftFamilies !== undefined) {
+                    for (const f of x.tenseiLeftFamilies) fams.add(f)
+                    delete x.tenseiLeftFamilies
+                }
+            }
+            for (const item of leftByOpponentHandItems(state, m.pid, [...fams], `bounce:${m.inst.instanceId}`)) {
+                resolveAction(state, item.actorPid, null, item.action)
+                if (state.pendingChoice) break
+            }
         }
         if (state.pendingChoice) {
             if (i + 1 < moved.length) {

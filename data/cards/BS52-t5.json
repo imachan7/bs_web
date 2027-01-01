@@ -299,7 +299,8 @@
         "levels": null,
         "event": "opponentKaihouActivated",
         "oncePerTurnByName": false,
-        "requireOwnTrashOnlyColor": "blue"
+        "requireOwnTrashOnlyColor": "blue",
+        "requireOwnTrashCardType": null
       },
       {
         "id": "BS52-076-e3",

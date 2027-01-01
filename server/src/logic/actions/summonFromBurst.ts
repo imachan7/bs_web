@@ -24,6 +24,7 @@ import { placeDenial, summonDenial } from "../summonGate"
 import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
 import { currentRecordScope, recordBurstSummoned, recordMoved, recordSummoned, recordTargets } from "../record"
+import { vacateBurst } from "../burstSlot"
 
 // バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
 // スピリット/ネクサスのみ（マジックには書かない。validate:cardsが検査する）。
@@ -35,7 +36,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     let action = action0
     const { state, owner, sourceName } = ctx
     const player = state.players[owner]
-    const cardId = ctx.sourceCardId ?? player.burst
+    const cardId = action.burstCardId ?? ctx.sourceCardId ?? player.burst
     // 記録の枠は開始時に控える（召喚時誘発が枠を変えても自分の枠に書く。#1343）
     const scope = currentRecordScope(state)
     // 召喚できたときだけ記録を残す（続きを if{last} で止める。「この効果発揮後」）
@@ -57,8 +58,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         // 置くコアは deployNexus from:"burst" と同じく通常どおり選ぶ（Lv2配置。#2358）
         if (action.placeCores === undefined && askSummonCores(state, owner, card, 0, { ...action, confirmed: true })) return
         if (player.burst === cardId) {
-            player.burst = null
-            player.burstSet = false
+            vacateBurst(player)
         }
         const maintain = action.placeCores ?? summonMinCores(state, owner, card)
         const soul = maintain >= 1 && player.soulCore?.zone === "reserve" && (action.placeSoulCore === true || maintain > normalReserveOf(player))
@@ -85,8 +85,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             return
         }
         if (player.burst === cardId) {
-            player.burst = null
-            player.burstSet = false
+            vacateBurst(player)
         }
         player.trashCards.push(cardId)
         notifyTrashGained(state, owner, [cardId])
@@ -170,13 +169,14 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             owner,
             card,
             "burst",
-            (lifeTollChoice) => ({ ...action, lifeTollChoice }),
+            (lifeTollChoice) => ({ ...action, lifeTollChoice, burstCardId: cardId }),
             ctx.self ? ctx.self.instanceId : null,
             action.lifeTollChoice,
             ctx.chosenOption,
         )
         if (lifeRes === "suspended") {
-            if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
+            // lifeToll 側が制約の発生源（sourceCardId / effectDefId）を載せているため上書きしない
+            if (state.pendingChoice && state.pendingChoice.sourceCardId === undefined) state.pendingChoice.sourceCardId = cardId
             return
         }
         if (lifeRes === "decline") return
@@ -264,9 +264,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     }
     if (!action.payCost && !paidByPay && action.placeCores === undefined && askSurchargePay(state, owner, card, true, maintain, { ...action, surchargePrepaid: true }, { declinable: true, effectSourceColors: srcColors, summonSuppression: undefined })) return
     if (player.burst === cardId) {
-        player.burst = null
-        player.burstSet = false
-        if (player.burstRevealedCardId === cardId) delete player.burstRevealedCardId
+        vacateBurst(player)
     }
     if (action.payCost || paidByPay) payVoidToll(state, owner, card, undefined)
     const placeSoul = action.placeSoulCore === true && maintain >= 1 && player.soulCore?.zone === "reserve"

@@ -135,6 +135,7 @@ export type EffectDefTrigger =
               | { opponentHandAtLeast: number } // 相手の手札枚数
               | { ownHandAtLeast: number } // 発火しないので確認も出ない
               | { ownHandAtMost: number } // 自分の手札枚数がこれ以下（BS36-053・054）
+              | { ownCountAtLeast: number } // 自分のカウントがこれ以上（BS52-X05-2・BS52-XX02-3）
               | { bothFieldsHaveMinBpSpirit: number } // 両陣営のフィールドにそれぞれ実効BPがこの値以上のスピリットがいる
               | { battleOpponentMatches: SelfRelativeBpFilter } // いま成立しているバトルの、発生源がアタッカーならブロッカー・ブロッカーならアタッカーが絞り込みに合う（AuraCondition 側は発生源でなく持ち主から見た相手側で引く）
               | { battleOpponentMatches: SelfRelativeBpFilter; selfHasSoulCore: true } // 同上＋発生源自身に[ソウルコア]が置かれている（BS34-038-2）
@@ -427,6 +428,7 @@ export type EffectDefTrigger =
               | { ownColorTotalAtLeast: { color: Color; count: number } } // スピリット+ネクサス合計
               | { ownHandAtLeast: number } // 自分の手札枚数
               | { ownFieldHasColorNexus: Color } // 自分のフィールド
+              | { allOwnNexusesHaveColor: Color } // 自分のネクサスすべてがこの色（創界神ネクサスも含む。6色ネクサスも可。BS53-TX02 Q23121）
               | { ownFieldNameIncludes: { nameContains: string; kinds: ("spirit" | "ultimate" | "brave" | "nexus")[] } } // F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体がある間（BS46-069）
               | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある（matchingGrandwalkers）
               | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // family 配列＝OR
@@ -586,25 +588,31 @@ export type EffectDefTrigger =
                 subjectFamily?: never
                 oncePerTurnByName?: never
                 requireOwnTrashOnlyColor?: never
+                requireOwnTrashCardType?: never
             }
           | {
                 event: "ownSpiritLeftByOpponent" // 指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（F5558-21・SD58-014。離れた後に使う。Q26678・Q26679）
                 subjectFamily: FamilyFilter
                 oncePerTurnByName: true
                 requireOwnTrashOnlyColor?: never
+                requireOwnTrashCardType?: never
             }
-          | {
-                event: "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（F5558-9・SD56-RV008・SD56-RV009・F52B-10 BS52-067・BS52-069。減った後に ownLifeLost の列で使う。Q26665・Q26666・Q26669・Q26670・Q8239・Q8247）
+          | ({
+                event: "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（F5558-9・SD56-RV008・SD56-RV009・F52B-10 BS52-067・BS52-069・BS53-074・BS53-076。減った後に ownLifeLost の列で使う。Q26665・Q26666・Q26669・Q26670・Q8239・Q8247）
                 subjectFamily?: never
                 oncePerTurnByName: false
-                requireOwnTrashOnlyColor: Color | null
-            }
-          | {
+            } & (
+                | { requireOwnTrashOnlyColor: null; requireOwnTrashCardType?: never }
+                | { requireOwnTrashOnlyColor: Color; requireOwnTrashCardType: CardType | null }
+            ))
+          | ({
                 event: "opponentKaihouActivated" // 相手が効果名に「界放」を含む効果を発揮したとき（F52B-11・BS52-076。解決後・派生効果と同じ列でターンプレイヤーが順決め。コア移動0個でも可。Q25701〜Q25702）
                 subjectFamily?: never
                 oncePerTurnByName: false
-                requireOwnTrashOnlyColor: Color | null
-            }
+            } & (
+                | { requireOwnTrashOnlyColor: null; requireOwnTrashCardType?: never }
+                | { requireOwnTrashOnlyColor: Color; requireOwnTrashCardType: CardType | null }
+            ))
       ))
     | {
           id: string
@@ -755,6 +763,14 @@ export type EffectDefTrigger =
           kind: "handDiscardSelfToTegamoto" // F5253-35（BS53-061・062）：手札にあるこのカードが自分の指定発生源の効果で破棄されるとき、トラッシュに置くかわりに手元に置ける
           levels: null
           bySources: OwnHandEffectSource[]
+          optional: true
+      }
+    | {
+          id: string
+          kind: "deployInsteadOnTrashedBy" // F53B-2（BS53-066）：自分の指定カード名の効果（配置時《神託》・【転神】アタック時手札破棄等）でトラッシュに置かれるとき、トラッシュに置くかわりに通常コストを支払って配置できる（Q23114・Q23115）
+          levels: null
+          by: { ownCardName: string }
+          pay: "normal"
           optional: true
       }
     | {

@@ -1,4 +1,5 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
+import { countOf } from "./count"
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
@@ -32,7 +33,7 @@ import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import type { LifeCoreDest } from "./lifeCores"
 import { queueReviveConfirm, suspendReviveConfirm, suspendReviveCostOption, suspendReviveCostPick, suspendReviveLifeSoulChoice, suspendReviveVoidCoreDrawChoice } from "./revivePrompt"
-import { canDrawForVoidCoreReplace, findVoidCoreGainToDraw, tryVoidCoreGainToDrawDirect } from "./voidCoreGainToDraw"
+import { canDrawForVoidCoreReplace, checkVoidCoreGainToDrawDirect, findVoidCoreGainToDraw } from "./voidCoreGainToDraw"
 import type { CardInstance, CardType, FamilyFilter, DestroyContext, EffectDef, GameState, IfCond, Phase, PlayerId, ResolvedTargetFilter } from "../type"
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { millAllowed, noteMilled } from "./zones/mill"
@@ -48,7 +49,7 @@ import { returnSpiritToHand } from "./bounce"
 import { destroyDenial } from "./destroyGate"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
 import { cardNameContains, fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
-import { detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand } from "./brave"
+import { destroyCombinedBrave, detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand } from "./brave"
 import { leftByOpponent } from "./leaveCause"
 import { unpayableLine } from "./actions/payReason"
 import { canDiscardBurstOf, discardBurstOf, ownHandDiscardModFor } from "./actions/drawDiscard"
@@ -67,6 +68,7 @@ import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor,
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex } from "./EffectModules"
 import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPaySourceCoresToTrash, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, matchesRevivePhaseTurn, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, paySourceCoresToTrash, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, canPayOwnLifeOneToTrash, kourinStackCandidates, payOwnLifeOneToSelf, payOwnLifeOneToTrash } from "./reviveCostHelpers"
 import { unpayableReason } from "./actions/pay"
+import { vacateBurst } from "./burstSlot"
 
 type Revived = Extract<EffectDef, { kind: "reviveOnDestroy" }>["revived"]
 
@@ -284,7 +286,7 @@ export function tryReviveOnDestroy(
     collect?: { effectId: string; sourceName: string; sourceInstanceId?: string; sourceCardId?: string; sourcePid?: PlayerId; perDestroyed?: true; pickMany?: true; immuneToOpponentEffect?: true }[],
     // reviveCostPick の選択で持ち主が選んだ対象（スピリット/ネクサスのinstanceId、手札のcardIndex）。
     // 指定時は applyCost がその候補を使う（候補外・既に使えなければ不発）
-    chosen?: { instanceId?: string; cardIndex?: number; pickedCardIndices?: number[]; fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string; replaceVoidCoreWithDraw?: boolean },
+    chosen?: { instanceId?: string; cardIndex?: number; pickedCardIndices?: number[]; fromHand?: true; tegamotoCardId?: string; soulFromLife?: boolean; kourinOriginKey?: string; replaceVoidCoreWithDraw?: boolean; afterCostPaid?: true },
 ): boolean {
     const player = state.players[ownerPid]
     // 消滅待機は直前のLvで解決する（PENDING_STATE §1。コアが0個だと currentLevel が最低Lvに落ちる）
@@ -840,8 +842,7 @@ export function tryReviveOnDestroy(
             const discardedBurst = player.burst
             player.trashCards.push(discardedBurst)
             notifyTrashGained(state, ownerPid, [discardedBurst])
-            player.burst = null
-            player.burstSet = false
+            vacateBurst(player)
             log(state, `${player.name}は${getCard(inst.cardId).name}のコストとして自分のバーストを破棄した。`)
             tryBurstReturnOnSelfDiscard(state, ownerPid, discardedBurst)
             return true
@@ -1003,6 +1004,10 @@ export function tryReviveOnDestroy(
         // 破壊は通常の destroySpirit 経由で行う（破壊待機・誘発・耐性を通る）
         if (effect.cost?.destroySelf) {
             if (!source || isTrashWaiting(source)) return false
+            if (player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)) {
+                destroyCombinedBrave(state, ownerPid, inst, source, { sourcePid: ownerPid, sourceType: "brave" })
+                return true
+            }
             if (nexusInstances(player).some((n) => n.instanceId === source.instanceId)) {
                 return destroyNexus(state, ownerPid, source.instanceId, { sourcePid: ownerPid })
             }
@@ -1043,10 +1048,33 @@ export function tryReviveOnDestroy(
             return payOpponentLifeOneToVoid(state, ownerPid, inst)
         }
         if (effect.cost?.voidOneToLife) {
-            return payVoidOneToLife(state, ownerPid, inst, source)
+            const src = source ?? inst
+            const drawReplace = findVoidCoreGainToDraw(state, ownerPid, { self: src, sourceCardId: src.cardId, srcColors: instColors(src) })
+            if (
+                state.interactiveTargets &&
+                drawReplace !== null &&
+                drawReplace.effect.optional &&
+                chosen?.replaceVoidCoreWithDraw === undefined &&
+                canDrawForVoidCoreReplace(state, ownerPid, drawReplace)
+            ) {
+                return suspendReviveVoidCoreDrawChoice(state, ownerPid, inst, effect, source, context, drawReplace.inst.cardId, drawReplace.effect.id, drawReplace.effect.drawCount)
+            }
         }
-        if (effect.cost?.trashNonSoulOneToLife) {
-            return payTrashNonSoulOneToLife(state, ownerPid, inst)
+        if (effect.cost?.voidOneToLife || effect.cost?.trashNonSoulOneToLife) {
+            const rested = "keepState" in effect.revived ? inst.isRested === true : "rested" in effect.revived ? effect.revived.rested : true
+            const srcInst = source ?? inst
+            const finishAction = {
+                type: "reviveFinishInternal" as const,
+                targetInstanceId: inst.instanceId,
+                sourceInstanceId: srcInst.instanceId,
+                effectId: effect.id,
+                rested,
+                sourceName: getCard(srcInst.cardId).name,
+            }
+            const res = effect.cost.voidOneToLife
+                ? payVoidOneToLife(state, ownerPid, inst, source, undefined, finishAction, chosen?.replaceVoidCoreWithDraw)
+                : payTrashNonSoulOneToLife(state, ownerPid, inst, undefined, finishAction)
+            return res === "pending" ? "pending" : res === "paid"
         }
         if (effect.cost?.revealHandCard) {
             const pick = effect.cost.revealHandCard
@@ -1261,6 +1289,10 @@ export function tryReviveOnDestroy(
         }
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source)) return "破壊できない"
+            if (player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)) {
+                if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "brave" }) !== null) return "破壊できない"
+                return null
+            }
             if (nexusInstances(player).some((n) => n.instanceId === source.instanceId)) {
                 if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "nexus" }) !== null) return "破壊できない"
                 return null
@@ -1437,6 +1469,7 @@ export function tryReviveOnDestroy(
                 const oppColors = ownFieldSymbolColors(state, opponentOf(ownerPid))
                 return oppColors.size <= condition.opponentFieldSymbolColorsAtMost
             }
+            if ("count" in condition && "in" in condition) return condition.in.includes(countOf(state, ownerPid))
         }
         return checkAuraCondition(state, ownerPid, condition, source)
     }
@@ -1489,16 +1522,24 @@ export function tryReviveOnDestroy(
         // 任意でない復活（＝確認を出さずに確定する）。"any" は復活しうるので true、
         // "confirm" は確認が出ないので次のエントリを見に行く
         if (probe) return probe === "any"
-        const paid = applyCost(effect, source)
+        const paid = chosen?.afterCostPaid ? true : applyCost(effect, source)
         if (paid === "pending") return true // コストの対象の選択待ち（applyReviveCostPick が確定させる）
         if (!paid) return false
+        const voidDrawDecision = chosen?.replaceVoidCoreWithDraw === true ? "draw" : chosen?.replaceVoidCoreWithDraw === false ? "core" : undefined
+        let reserveVoidReplaced = false
+        if (effect.alsoVoidCoreToReserve) {
+            const drawRes = checkVoidCoreGainToDrawDirect(state, ownerPid, { self: source, sourceCardId: source.cardId, srcColors: instColors(source) }, voidDrawDecision)
+            if (drawRes.status === "ask") {
+                suspendReviveVoidCoreDrawChoice(state, ownerPid, inst, effect, source, context, drawRes.match.inst.cardId, drawRes.match.effect.id, drawRes.match.effect.drawCount, true)
+                return true
+            }
+            reserveVoidReplaced = drawRes.status === "replaced"
+        }
         markOncePerTurn(effect, source)
         const name = getCard(inst.cardId).name
         // BS15-030愛の女神ロヴンLv2：復活成立とセットで、場を離れる前にボイドからコアをリザーブへ置く
-        if (effect.alsoVoidCoreToReserve) {
-            if (tryVoidCoreGainToDrawDirect(state, ownerPid, { self: source, sourceCardId: source.cardId, srcColors: instColors(source) }) === "replaced") {
-                // F52A-6：ボイドからのコア増加をかわりにドローへ置換済み
-            } else if (hasVoidCoreFromLife(state)) {
+        if (effect.alsoVoidCoreToReserve && !reserveVoidReplaced) {
+            if (hasVoidCoreFromLife(state)) {
                 const placed = takeReplacedVoidCores(state, ownerPid, source, getCard(source.cardId).type, effect.alsoVoidCoreToReserve, "reserve")
                 if (placed > 0) {
                     player.reserve += placed
@@ -1661,15 +1702,33 @@ export function tryReviveOnDestroy(
             // 任意でない復活。"any" は復活しうるので true、"confirm" は次の発生源を見に行く
             if (probe === "any") return true
             if (probe) continue
-            const paid = pickedBodies !== undefined ? true : applyCost(effect, source)
+            const paid = chosen?.afterCostPaid || pickedBodies !== undefined ? true : applyCost(effect, source)
             if (paid === "pending") return true // コストの対象の選択待ち（applyReviveCostPick が確定させる）
             if (!paid) continue
+            const voidDrawDecision = chosen?.replaceVoidCoreWithDraw === true ? "draw" : chosen?.replaceVoidCoreWithDraw === false ? "core" : undefined
+            let reserveVoidReplaced = false
+            if (effect.alsoVoidCoreToReserve) {
+                const drawRes = checkVoidCoreGainToDrawDirect(state, ownerPid, { self: source, sourceCardId: source.cardId, srcColors: instColors(source) }, voidDrawDecision)
+                if (drawRes.status === "ask") {
+                    suspendReviveVoidCoreDrawChoice(state, ownerPid, inst, effect, source, context, drawRes.match.inst.cardId, drawRes.match.effect.id, drawRes.match.effect.drawCount, true)
+                    return true
+                }
+                reserveVoidReplaced = drawRes.status === "replaced"
+            }
+            let revivedVoidReplaced = false
+            if (effect.alsoVoidCoreToRevived) {
+                const isVanish = inst.waiting?.kind === "vanish" || inst.cores <= 0
+                const drawRes = checkVoidCoreGainToDrawDirect(state, ownerPid, { self: source, sourceCardId: source.cardId, srcColors: instColors(source) }, voidDrawDecision)
+                if (drawRes.status === "ask") {
+                    suspendReviveVoidCoreDrawChoice(state, ownerPid, inst, effect, source, context, drawRes.match.inst.cardId, drawRes.match.effect.id, drawRes.match.effect.drawCount, true, isVanish)
+                    return true
+                }
+                revivedVoidReplaced = drawRes.status === "replaced"
+            }
             markOncePerTurn(effect, source)
             const name = getCard(inst.cardId).name
-            if (effect.alsoVoidCoreToReserve) {
-                if (tryVoidCoreGainToDrawDirect(state, ownerPid, { self: source, sourceCardId: source.cardId, srcColors: instColors(source) }) === "replaced") {
-                    // F52A-6：ボイドからのコア増加をかわりにドローへ置換済み
-                } else if (hasVoidCoreFromLife(state)) {
+            if (effect.alsoVoidCoreToReserve && !reserveVoidReplaced) {
+                if (hasVoidCoreFromLife(state)) {
                     const placed = takeReplacedVoidCores(state, ownerPid, source, getCard(source.cardId).type, effect.alsoVoidCoreToReserve, "reserve")
                     if (placed > 0) {
                         player.reserve += placed
@@ -1683,7 +1742,7 @@ export function tryReviveOnDestroy(
                 }
             }
             // F47-25：残す個体へボイドからコアを置く（消滅では維持コア割れ判定の前に置く）
-            if (effect.alsoVoidCoreToRevived) placeVoidCoresOnRevived(state, ownerPid, inst, source, effect.alsoVoidCoreToRevived)
+            if (effect.alsoVoidCoreToRevived && !revivedVoidReplaced) placeVoidCoresOnRevived(state, ownerPid, inst, source, effect.alsoVoidCoreToRevived, false)
             // BS07ブラックリチュアル：場に留める（手札へ戻す）前に破壊時効果を先に発揮させる
             noteCoverage(effect, "reviveOnDestroy")
             const redirected = applyRevived(effect.revived)
@@ -1710,7 +1769,18 @@ export function tryReviveOnDestroy(
                 vanishGate(effect) &&
                 !("toHand" in effect.revived && handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }))
             ) {
-                if (effect.alsoVoidCoreToRevived) placeVoidCoresOnRevived(state, ownerPid, inst, undefined, effect.alsoVoidCoreToRevived)
+                if (effect.alsoVoidCoreToRevived) {
+                    const isVanish = inst.waiting?.kind === "vanish" || inst.cores <= 0
+                    const voidDrawDecision = chosen?.replaceVoidCoreWithDraw === true ? "draw" : chosen?.replaceVoidCoreWithDraw === false ? "core" : undefined
+                    const drawRes = checkVoidCoreGainToDrawDirect(state, ownerPid, { sourceCardId: forced.sourceCardId }, voidDrawDecision)
+                    if (drawRes.status === "ask") {
+                        suspendReviveVoidCoreDrawChoice(state, ownerPid, inst, effect, undefined, context, drawRes.match.inst.cardId, drawRes.match.effect.id, drawRes.match.effect.drawCount, true, isVanish)
+                        return true
+                    }
+                    if (drawRes.status !== "replaced") {
+                        placeVoidCoresOnRevived(state, ownerPid, inst, undefined, effect.alsoVoidCoreToRevived, false)
+                    }
+                }
                 noteCoverage(effect, "reviveOnDestroy")
                 const redirected = applyRevived(effect.revived)
                 log(

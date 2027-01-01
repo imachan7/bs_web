@@ -118,7 +118,7 @@ function exhaustBlocked(
     const bofu = cause.kind === "effect" ? cause.bofu : undefined
     if (
         cause.kind === "effect" &&
-        !pierces(cause.source.pierce, null) &&
+        !pierces(cause.source.pierce, null, getCard(inst.cardId).type) &&
         !cause.skipPrevention &&
         causeType !== undefined &&
         preventExhaustByPay(state, ownerPid, inst, {
@@ -225,8 +225,8 @@ export function heavyExhaustSpirit(
     cause: ExhaustCause,
 ): void {
     if (isTrashWaiting(inst) || inst.heavyRested) return
-    // 【転神】していない創界神ネクサスはネクサスの疲労として扱い、スピリットの疲労の誘発を起こさない
-    const asNexus = isNonTenshinGrandwalker(state, ownerPid, inst)
+    // 【転神】していない創界神ネクサスおよび通常ネクサス（F53B-7・BS53-X03）はネクサスの疲労として扱い、スピリットの疲労の誘発を起こさない
+    const asNexus = isNonTenshinGrandwalker(state, ownerPid, inst) || (getCard(inst.cardId).type === "nexus" && inst.tenshin === undefined)
     const wasRested = inst.isRested
     if (!wasRested) (asNexus ? exhaustNexus : exhaustSpirit)(state, ownerPid, inst, cause)
     if (!inst.isRested) return

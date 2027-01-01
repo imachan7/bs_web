@@ -8,6 +8,7 @@ import { braveCombinableWithHost, braveCombineCandidates } from "../../../shared
 import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
+import { resolveOpponentCorePay } from "./opponentCorePay"
 import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { suppressionContextFromEffect } from "../../../shared/rules/summonSuppression"
 import { recordTimed, refreshLevelAsOverrides } from "./state/continuous"
@@ -1184,7 +1185,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; effectPay?: Exclude<EffectPay, "free">; grandwalkerPaySourceId?: string; costOverride?: number; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; skipOracle?: true; effectSourceColors?: readonly Color[]; destroyAtBattleEnd?: true; atEndStep?: EffectAction; lv1CostZeroThisTurn?: true; sourceCardId?: string; summonedBy?: string; exhausted?: true; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; lifeTollChoice?: "asked" | "paid"; extraExcludeTrashIndices?: number[]; handCostIndices?: number[]; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number; byEffectActorPid?: PlayerId; then?: EffectAction; thenTargetInstanceId?: string },
+    opts?: { payCost?: true; effectPay?: Exclude<EffectPay, "free">; grandwalkerPaySourceId?: string; opponentCorePayChoice?: "asked" | "own"; opponentCorePayOption?: string; effectDefId?: string; costOverride?: number; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; skipOracle?: true; effectSourceColors?: readonly Color[]; destroyAtBattleEnd?: true; atEndStep?: EffectAction; lv1CostZeroThisTurn?: true; sourceCardId?: string; summonedBy?: string; exhausted?: true; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; lifeTollChoice?: "asked" | "paid"; extraExcludeTrashIndices?: number[]; handCostIndices?: number[]; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number; byEffectActorPid?: PlayerId; then?: EffectAction; thenTargetInstanceId?: string },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -1334,7 +1335,23 @@ export function summonFreeFromTrashIndex(
         if (millRes.status === "done") millDeckCount = millRes.millDeckCount
     }
     const fullCost = costAt(millDeckCount)
-    const cost = opts?.costPaid ? 0 : fullCost
+    let cost = opts?.costPaid ? 0 : fullCost
+    if (typeof effectPay === "object" && "fixedWithOpponentCores" in effectPay && !opts?.costPaid && opts?.placeCores === undefined && opts?.paySources === undefined) {
+        const spec = effectPay.fixedWithOpponentCores
+        const canPayOwn = summonPayable(state, owner, card, fullCost, maintain, summonVoidToll(state, card, owner, suppCtxTrashEarly), 0, { ...opts, payCost: true as const })
+        const outcome = resolveOpponentCorePay(state, owner, sourceName, card, spec, {
+            choice: opts?.opponentCorePayChoice,
+            chosenOption: opts?.opponentCorePayOption,
+            canPayOwn,
+            makeResume: () => ({ ...resumeBase, opponentCorePayChoice: "asked" as const }),
+            sourceCardId: opts?.sourceCardId,
+            effectDefId: opts?.effectDefId,
+        })
+        if (outcome.mode === "asked") return
+        if (outcome.mode === "paid") {
+            cost = Math.max(0, cost - spec.cost)
+        }
+    }
     const soulForCond = isPaid && !opts?.costPaid && !opts?.ignoreSummonCondition && card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, owner, card, "trash", true)
     const requireSoul = soulForCond || (isPaid && !opts?.costPaid && opts?.payRequirement === "soulCore")
     if (requireSoul && cost < 1) {

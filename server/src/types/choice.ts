@@ -6,6 +6,7 @@ import type { EffectPay } from "./effectPay"
 import type { GameAction } from "./gameAction"
 import type { SummonEffectRef } from "./summonEffectRef"
 import type { FieldEvent } from "./fieldEvent"
+import type { HandSummonBeforeResolved } from "./handSummonBefore"
 
 // バースト判定1回ぶん（fireBurstOnEvent の引数そのまま。再開スタックに載せるので実体参照を持たない）
 // マジック使用時の誘発（ownMagicUsed／opponentMagicUsed）で、コストを払った時点に決めた発生源と効果。
@@ -32,6 +33,7 @@ export type HandFreeSummonInfo = {
     thenTargetInstanceId?: string
     destroyBraveInstanceId?: string
     returnOpponentSpiritAsCost?: true
+    beforeSummon?: HandSummonBeforeResolved // 転醒編の手札誘発召喚の、召喚前に付く処理・条件（handSummonBefore.ts）
     returnOpponentSpiritId?: string
     attackerInstanceId?: string
     returnAttackerAsCost?: true
@@ -403,7 +405,7 @@ export interface PendingChoice {
         effectId: string
         sourceInstanceId: string
         context?: DestroyContext
-        costOptions?: { label: string; cardId?: string; soulFromLife?: boolean; kourinOriginKey?: string; replaceVoidCoreWithDraw?: boolean }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択／ボイドコア増加のドロー置換選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、replaceVoidCoreWithDraw あり＝F52A-6 任意ドロー置換選択、cardId なし＝手札から、あり＝手元のそのマジック
+        costOptions?: { label: string; cardId?: string; soulFromLife?: boolean; kourinOriginKey?: string; replaceVoidCoreWithDraw?: boolean; afterCostPaid?: true }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択／ボイドコア増加のドロー置換選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、replaceVoidCoreWithDraw あり＝F52A-6 任意ドロー置換選択、cardId なし＝手札から、あり＝手元のそのマジック
         pickedCardIndices?: number[] // trashCardsToHand（count: number）・handDiscardMany で複数枚選ぶ途中の選択済みインデックス
     }
     reviveDestination?: {
@@ -595,6 +597,27 @@ export interface PendingChoice {
         ref: SummonEffectRef
         original: Extract<ResumeFrame, { kind: "action" }>
         payAllByOption?: Record<string, number> // F47-33：選択肢の文言→「その額で召喚コストすべてを支払う」の額
+    }
+    spiritTriggerNegate?: {
+        // F52B-13（BS52-TX03(A)-3・Q23105〜Q23107）：相手のスピリットの『召喚/煌臨/転醒時』効果の対象確認後・解決前に
+        // 自分のスピリット1体を疲労させて無効にするかの選択待ち。**action は解決しない**。
+        // 選んだらそのスピリットを疲労させて効果を無効化（summonEffectSources.resolved は立てない）、断ったら original を解決する
+        negateSourceInstanceId: string
+        negateSourceCardId: string
+        negateEffectId: string
+        targetSourceCardId: string
+        trigger: "onSummon" | "onKourin" | "onFlip"
+        token: string
+        effectId?: string
+        original: Extract<ResumeFrame, { kind: "action" }>
+        replay?: {
+            chosenOption?: string
+            chosenCardIndex?: number
+            paySources?: PaySource[]
+            chosenOrder?: string[]
+            paySoulCoreFromReserve?: boolean
+            suppressOpponentBurst?: boolean
+        }
     }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。
@@ -958,6 +981,7 @@ export type ResumeFrame =
           // ⚠️ 再開スタックからフレームを**消さない**のが要点。resolveInOrder の「残りは必ず積む」保証は
           // 積み忘れで実バグ4件を出して作られたものなので穴を開けず、消化時に無効化する
           requiresPendingDestructionOf?: string
+          requiresPendingLeaveOf?: string // この instanceId が場を離れる待機（破壊・消滅・戻し）でなければ何もしない（BS52-X05-1）
           groupOnce?: string // 同時破壊につき1回の項目（destroyGroup.used の鍵）。解決する時点で消費し、使用済みなら空振りする
           requiresSourceAtLevels?: { instanceId: string; levels: number[] } // 起導の後続（「そのバースト発動後、〜」）。解決する時点で発生源が場にいて（消滅・破壊の待機中は不可。Q952）現在のLvが levels に入っていなければ空振りさせる（Q954）
           requiresRestStateOf?: { instanceId: string; rested: boolean } // 『疲労したとき』『回復したとき』の続き。解決する時点でこの個体の疲労状態が rested と違えば空振りさせる（公式Q230。#537・#567）
@@ -1129,7 +1153,7 @@ export type ResumeFrame =
     | {
           // 戻す待機のカードを移した後の通知（バーストとしてセットした）の続き。移動はすでに済んでいる
           kind: "bounceFlush"
-          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; redirectThen?: { pid: PlayerId; sourceInstanceId: string; sourceCardId: string; effectId: string; action: EffectAction } }[]
+          moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; tenseiLeftFamilies?: string[]; redirectThen?: { pid: PlayerId; sourceInstanceId: string; sourceCardId: string; effectId: string; action: EffectAction } }[]
           index: number
       }
     | {

@@ -14,7 +14,7 @@ import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { coreRemovalCapacity } from "../coreGate"
 import { canTakeCoresFrom, removeCoresToTrash } from "../coreRemoval"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
-import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { requestChoice, requestUpToChoice } from "../targeting"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import { moveSoulCore, moveSoulCoreAllowed, wouldDeplete } from "../soulCore"
@@ -151,6 +151,14 @@ const moveSoulCoreHandler: ActionHandler<"moveSoulCore"> = (ctx, action) => {
     }
     if (action.to === "trash" && soulCoreToTrashBlocked(state, owner)) {
         log(state, `${sourceName}：[ソウルコア]をトラッシュに置けなかった。`)
+        return
+    }
+    if (
+        soul!.zone === "trash" &&
+        ((action.to === "reserve" && soulCoreFromTrashBlocked(state, owner, "reserve")) ||
+            (action.to === "instance" && soulCoreFromTrashBlocked(state, owner, "field")))
+    ) {
+        log(state, `${sourceName}：効果によりトラッシュの[ソウルコア]を置けなかった。`)
         return
     }
     if (soul!.zone === "trash" && (action.to === "reserve" || action.to === "instance" || action.to === "life")) {

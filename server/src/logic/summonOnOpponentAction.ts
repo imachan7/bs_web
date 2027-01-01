@@ -62,7 +62,7 @@ export function opponentKourinEffectResolvedHandItems(state: GameState, pid: Pla
         if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentKourinEffectResolved")
         if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentKourinEffectResolved") continue
-        if (effect.cost.kind === "returnOpponentSpiritToHand" && bounceableOppSpiritsForHandCard(state, pid, cardId).length === 0) continue
+        if (effect.cost.kind === "returnOpponentSpiritToHand" && bounceableOppSpiritsForHandCard(state, pid, cardId, "hand").length === 0) continue
         if (!canPayHandSummon(state, pid, getCard(cardId), "hand", effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
         noteCoverage(effect, "freeSummonFromHand")
         items.push({
@@ -184,6 +184,18 @@ export function resolveOwnSpiritLeftByOpponentHandMagic(
 
 // 相手によって自分のライフが減ったとき（減った後。ownLifeLost の列に混ぜる。F5558-9：SD56-RV008・SD56-RV009）、
 // 手札の「コストを支払わずに使用できる」マジックすべて。ライフ0で決着したとき・自分の効果やコストで減ったときは並べない
+function matchesRequireOwnTrash(
+    state: GameState,
+    pid: PlayerId,
+    effect: Extract<EffectDef, { kind: "freeMagicFromHandOnEvent"; event: "ownLifeLostByOpponent" | "opponentKaihouActivated" }>,
+): boolean {
+    if (effect.requireOwnTrashOnlyColor === null) return true
+    return state.players[pid].trashCards.some((cid) => {
+        const c = getCard(cid)
+        return isOnlyColor(c.colors, effect.requireOwnTrashOnlyColor) && (effect.requireOwnTrashCardType === null || c.type === effect.requireOwnTrashCardType)
+    })
+}
+
 export function ownLifeLostByOpponentHandMagicItems(
     state: GameState,
     holderPid: PlayerId,
@@ -200,7 +212,7 @@ export function ownLifeLostByOpponentHandMagicItems(
             (e) => e.kind === "freeMagicFromHandOnEvent" && e.event === "ownLifeLostByOpponent",
         )
         if (!effect || effect.kind !== "freeMagicFromHandOnEvent" || effect.event !== "ownLifeLostByOpponent") continue
-        if (effect.requireOwnTrashOnlyColor !== null && !state.players[holderPid].trashCards.some((cid) => isOnlyColor(getCard(cid).colors, effect.requireOwnTrashOnlyColor!))) continue
+        if (!matchesRequireOwnTrash(state, holderPid, effect)) continue
         if (timedFlashLocked(state, holderPid, true, cardId)) continue
         if (effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) continue
         if (!card.effects.some((e) => e.kind === "magic" && e.timing === "flash")) continue
@@ -232,7 +244,7 @@ export function opponentKaihouActivatedHandMagicItems(
             (e) => e.kind === "freeMagicFromHandOnEvent" && e.event === "opponentKaihouActivated",
         )
         if (!effect || effect.kind !== "freeMagicFromHandOnEvent" || effect.event !== "opponentKaihouActivated") continue
-        if (effect.requireOwnTrashOnlyColor !== null && !state.players[holderPid].trashCards.some((cid) => isOnlyColor(getCard(cid).colors, effect.requireOwnTrashOnlyColor!))) continue
+        if (!matchesRequireOwnTrash(state, holderPid, effect)) continue
         if (timedFlashLocked(state, holderPid, true, cardId)) continue
         if (effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) continue
         if (!card.effects.some((e) => e.kind === "magic" && e.timing === "flash")) continue
@@ -260,7 +272,7 @@ export function resolveHandFreeMagicAsk(state: GameState, pid: PlayerId, cardId:
     const card = getCard(cardId)
     const effect = card.effects.find((e) => e.kind === "freeMagicFromHandOnEvent" && e.id === effectId)
     if (effect?.kind === "freeMagicFromHandOnEvent" && effect.oncePerTurnByName === true && isOnceNameUsed(state, pid, cardId, effectId)) return
-    if (effect?.kind === "freeMagicFromHandOnEvent" && (effect.event === "ownLifeLostByOpponent" || effect.event === "opponentKaihouActivated") && effect.requireOwnTrashOnlyColor !== null && !state.players[pid].trashCards.some((cid) => isOnlyColor(getCard(cid).colors, effect.requireOwnTrashOnlyColor!))) return
+    if (effect?.kind === "freeMagicFromHandOnEvent" && (effect.event === "ownLifeLostByOpponent" || effect.event === "opponentKaihouActivated") && !matchesRequireOwnTrash(state, pid, effect)) return
     if (timedFlashLocked(state, pid, true, cardId)) return
     if (effectMagicUseDenial(state, pid, card, "flash", undefined, true) !== null) return
     if (state.interactiveTargets) {
@@ -290,7 +302,7 @@ export function useHandFreeMagic(state: GameState, pid: PlayerId, cardId: string
     const card = getCard(cardId)
     const effect = card.effects.find((e) => e.kind === "freeMagicFromHandOnEvent" && e.id === effectId)
     if (effect?.kind === "freeMagicFromHandOnEvent" && effect.oncePerTurnByName === true && isOnceNameUsed(state, pid, cardId, effectId)) return
-    if (effect?.kind === "freeMagicFromHandOnEvent" && (effect.event === "ownLifeLostByOpponent" || effect.event === "opponentKaihouActivated") && effect.requireOwnTrashOnlyColor !== null && !state.players[pid].trashCards.some((cid) => isOnlyColor(getCard(cid).colors, effect.requireOwnTrashOnlyColor!))) return
+    if (effect?.kind === "freeMagicFromHandOnEvent" && (effect.event === "ownLifeLostByOpponent" || effect.event === "opponentKaihouActivated") && !matchesRequireOwnTrash(state, pid, effect)) return
     if (handCardBanned(state, pid, cardId) !== null) return
     if (timedFlashLocked(state, pid, true, cardId)) return
     if (effectMagicUseDenial(state, pid, card, "flash", undefined, true) !== null) return

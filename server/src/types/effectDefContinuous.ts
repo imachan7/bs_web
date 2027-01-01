@@ -198,6 +198,15 @@ export type EffectDefContinuous =
           excludeOwnTegamotoFaceDown?: never
       }
     | {
+          // F52B-13（BS52-TX03(A)-3・Q23105〜Q23107）：相手のスピリットが『召喚/煌臨/転醒時』の効果を発揮するとき、
+          // 対象確認後・解決前に自分のスピリット1体を疲労させることで、ただちにその効果を無効にする
+          id: string
+          kind: "spiritTriggerNegate"
+          levels: number[] | null
+          triggers: ("onSummon" | "onKourin" | "onFlip")[]
+          exhaustCost: { filter: ResolvedTargetFilter; count: 1 }
+      }
+    | {
           id: string
           kind: "soulDriveAltPay" // 【ソウルドライブ】の[ソウルコア]除外を代替支払いする（FP18-4・LM18-10・Q24483〜Q24485）
           levels: number[] | null
@@ -1017,7 +1026,7 @@ export type EffectDefContinuous =
           sourceOnlyColor?: Color // 発生源の今の色がこの1色だけのときだけ（BS50-074「赤1色のスピリット」。赤を含む多色は対象外）
           whileInTegamoto?: true // 手元にある間だけ効き、場では効かない（entryActive が inTegamoto と排他に判定。BS42-001・008）
           whileInTrash?: true // トラッシュにある間だけ効き、場・手元では効かない（entryActive が inTrash と排他に判定。G50-1・BS50-001等。Q7889）
-          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } | { grandwalkers: GrandwalkerPick } // entryActive が読むのは前の2つ。grandwalkers は発生源（合体中はホスト）の創界神ネクサス側で判定（BS51-RV005：このネクサスにコア3個以上）
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } | { grandwalkers: GrandwalkerPick } | { selfAttacking: true } // entryActive が読むのは前の2つ。grandwalkers は発生源（合体中はホスト）の創界神ネクサス側で判定（BS51-RV005：このネクサスにコア3個以上）。selfAttacking は発生源（合体中はホスト）がアタックしている間（F53A-4・BS53-008）
       }
     | {
           id: string
@@ -1544,6 +1553,14 @@ export type EffectDefContinuous =
           kind: "seimeiReplace" // 持ち主の【聖命】すべてのライフ増加を、発揮のたびに聞いて action に置き換える
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          action: EffectAction
+      }
+    | {
+          id: string
+          kind: "replaceOwnLifeGain" // F53B-9（BS53-X05・Q8433）：自分のライフが増えるとき、ライフを増やすかわりに action を発揮できる（何体いても1回のみ置換）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          optional: boolean
           action: EffectAction
       }
     | {

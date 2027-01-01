@@ -160,8 +160,12 @@ export function enemyDestroyCandidatesForPay(
     const srcCardId = srcInst?.cardId
     const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
     // 使用可否の判定でも解決時と同じく maxCostPer・maxBpPer を上限に足す（足さないと対象なし扱いになる。BS18-083・CB08-076）
-    if (action.filter?.maxCostPer && filter.cost?.max !== undefined) {
-        filter.cost = { ...filter.cost, max: filter.cost.max + action.filter.maxCostPer.amount * countEffectCounter(state, owner, opp, null, action.filter.maxCostPer.counter, srcType) }
+    if (action.filter?.maxCostPer) {
+        const delta = action.filter.maxCostPer.amount * countEffectCounter(state, owner, opp, null, action.filter.maxCostPer.counter, srcType)
+        if (filter.cost?.max !== undefined) filter.cost = { ...filter.cost, max: filter.cost.max + delta }
+        if (typeof filter.costIgnoringBraves === "object" && filter.costIgnoringBraves.max !== undefined) {
+            filter.costIgnoringBraves = { ...filter.costIgnoringBraves, max: filter.costIgnoringBraves.max + delta }
+        }
     }
     if (action.filter?.maxBpPer && filter.maxBp !== undefined) {
         filter.maxBp += action.filter.maxBpPer.amount * countEffectCounter(state, owner, opp, srcInst ?? null, action.filter.maxBpPer.counter, srcType)
@@ -1770,7 +1774,7 @@ const resolveFushiSummonHandler: ActionHandler<"resolveFushiSummon"> = (ctx, act
 
 // 同じ列の手札の「〜のとき召喚できる」1枚分。置き場からカードIDで引き直す
 const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ctx, action) => {
-    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.pay, action.then, action.thenTargetInstanceId, action.zone, action.destroyBraveInstanceId, action.trashCardId, action.returnOpponentSpiritAsCost, action.oncePerTurnByName, action.summonedBy, action.ignoreSummonCondition, action.onceEffectId, action.attackerInstanceId, action.returnAttackerAsCost)
+    resolveHandFreeSummon(ctx.state, action.pid, action.cardId, action.pay, action.then, action.thenTargetInstanceId, action.zone, action.destroyBraveInstanceId, action.trashCardId, action.returnOpponentSpiritAsCost, action.oncePerTurnByName, action.summonedBy, action.ignoreSummonCondition, action.onceEffectId, action.attackerInstanceId, action.returnAttackerAsCost, action.beforeSummon)
 }
 
 const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFreeSummonInternal"> = (ctx, action) => {

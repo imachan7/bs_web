@@ -1,6 +1,8 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
+import { isTrashWaiting } from "../../../../shared/rules/waiting"
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
+import { discardPayable } from "./discardPayable"
 import { hasPendingHostUTrigger } from "./pendingHostUTrigger"
 import { hasNegatableSymbolTarget } from "./negateOneSymbol"
 import { resolveChoshinkaPresent } from "./keywordPresent"
@@ -10,7 +12,7 @@ import { heavyExhaustableGrandwalkers, nexusInstances } from "../../../../shared
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
-import { costExhaustLocked, nexusRuleZone, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { costExhaustLocked, nexusRuleZone, soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import type { EffectAttempt } from "../../../../shared/rules/resistance"
@@ -36,7 +38,7 @@ import { destroyBraveHostCandidates } from "../braveTargetGate"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { normalLifeOf } from "../lifeCores"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
-import { instKind, cardIsType, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, refreshBlocked, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
+import { instKind, canDiscardHand, hasNexusEffectImmunity, instBaseCost, instColors, matchesTarget, noteHeldKeyword, bravesOf, refreshBlocked, refreshBlockedByRule, refreshByEffectDenial, battlers, timedPlayerRules, directAttackFilterOf, mustBeAttackTargetIds, ownBurstDiscardBlocked } from "../../../../shared/rules"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { budgetDestroyHasTarget, destroyCandidateCountForPay, destroyNexusCandidateCountForPay, ownSideDestroyCandidates, reviveLastDestroyedNexusBlockReason } from "./destroy"
 import { ownBraveCandidates, ownSideBounceCandidates, returnToDeckTopCandidateCountForPay, returnToHandCandidateCountForPay, returnToTegamotoCandidateCountForPay } from "./bounce"
@@ -75,16 +77,9 @@ import { deckDiscardKyokaCount } from "./mill"
 import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
-import { ownHandDiscardModFor } from "./drawDiscard"
-import { weightedHandDiscardPayable } from "./weightedHandDiscard"
-import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
-import { handGainDenial } from "../../../../shared/rules/handGate"
 import { kaihouCoreTreatedAsPaid } from "../../../../shared/rules/kaihou"
 import { resolveKaihouPayAsPlaced } from "./payKaihou"
-import { isBurstSetDiscardImmune } from "../../../../shared/rules/level"
-import { pierces } from "../../../../shared/rules/pierce"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
-import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
 import { useMagicFromHandCandidates } from "./useMagicFromHand"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
@@ -108,78 +103,6 @@ import { destroyDenial } from "../../../../shared/rules/targetCandidates"
 import { minTrashReturnCountForSummon } from "../../../../shared/rules/presentHandAbility"
 import { isWaiting } from "../../../../shared/rules/waiting"
 import type { Board } from "../../../../shared/board"
-
-// 手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
-function discardPayable(state: GameState, owner: PlayerId, action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>, srcColors: Color[] | undefined, srcType: CardType | undefined): boolean {
-    if (action.side === "either") {
-        const opp = opponentOf(owner)
-        const ownN =
-            state.players[owner].tegamoto.filter((id) => !tegamotoImmuneFor(state, owner, owner, { kind: "card", cardId: id, faceDown: false })).length +
-            state.players[owner].tegamotoFaceDown.length
-        const oppN =
-            state.players[opp].tegamoto.filter((id) => !tegamotoImmuneFor(state, opp, owner, { kind: "card", cardId: id, faceDown: false })).length +
-            (tegamotoImmuneFor(state, opp, owner, { kind: "card", faceDown: true }) ? 0 : state.players[opp].tegamotoFaceDown.length)
-        return ownN + oppN >= action.count
-    }
-    const pids: PlayerId[] =
-        action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
-    return pids.every((pid) => {
-        const p = state.players[pid]
-        if (action.from === "burst") {
-            // discardBurstOf と同じ判定（効果を受けない・破棄されないバーストでは「ことで」の支払いも不可。Q20699）
-            const cardId = p.burst
-            if (cardId === null) return false
-            if (!pierces(action.pierce, null) && burstCardIgnoresEffects(state, pid, cardId, owner)) return false
-            if (action.dest === "hand") return handGainDenial(state, { pid, from: "other", cause: "effect" }) === null
-            if (pid !== owner && isBurstSetDiscardImmune(state, pid, cardId)) return false
-            if (ownBurstDiscardBlocked(state, pid)) return false
-            return true
-        }
-        if (action.from === "tegamoto") {
-            const faceDownAllowed = action.pick === undefined && !action.faceUpOnly && !tegamotoImmuneFor(state, pid, owner, { kind: "card", faceDown: true })
-            if (action.count === "all") {
-                if (p.tegamoto.some((id) => (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, state, pid)) && tegamotoImmuneFor(state, pid, owner, { kind: "card", cardId: id, faceDown: false }))) return false
-                if (action.pick === undefined && !action.faceUpOnly && p.tegamotoFaceDown.length > 0 && !faceDownAllowed) return false
-            }
-            const tegN =
-                (action.faceDownOnly === true ? 0 : p.tegamoto.filter((id) => !tegamotoImmuneFor(state, pid, owner, { kind: "card", cardId: id, faceDown: false }) && (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, state, pid))).length) +
-                (faceDownAllowed ? p.tegamotoFaceDown.length : 0)
-            return tegN >= (typeof action.count === "number" ? action.count : 1)
-        }
-        // 相手の手札が効果を受けない状態なら手札は破棄できないので「ことで」が成立しない（BS30-083-1。#968）。
-        // 自分の手札（pid === owner）は自分の効果では防がない。手元もカード自身耐性・場の手元耐性（tegamotoImmuneFor）を見る
-        const handImmune = pid !== owner && handImmuneFor(state, pid, srcType)
-        if (action.from === "handAndTegamoto") {
-            const handCount = handImmune ? 0 : p.hand.filter((id) => !(pid !== owner && handCardSelfImmune(state, pid, id))).length
-            const tegCount =
-                p.tegamoto.filter((id) => !tegamotoImmuneFor(state, pid, owner, { kind: "card", cardId: id, faceDown: false })).length +
-                (tegamotoImmuneFor(state, pid, owner, { kind: "card", faceDown: true }) ? 0 : p.tegamotoFaceDown.length)
-            return handCount + tegCount >= 1
-        }
-        if (handImmune) return false
-        if (action.weighted !== undefined) return weightedHandDiscardPayable(state, pid, action, srcColors, srcType)
-        if (action.downToOrLess !== undefined) {
-            return p.hand.some((id) => !(pid !== owner && handCardSelfImmune(state, pid, id))) && canDiscardHand(state, pid)
-        }
-        if (action.count === "all") {
-            // Q6451：「手札すべてを破棄することで」は手札に相手の効果を受けないカードがあればすべて破棄できないため不成立
-            if (pid !== owner && p.hand.some((id) => handCardSelfImmune(state, pid, id))) return false
-            return p.hand.length >= 1 && canDiscardHand(state, pid)
-        }
-        const n = p.hand.filter((id) =>
-            (action.cardTypeFilter === undefined || cardIsType(state, pid, getCard(id), action.cardTypeFilter)) &&
-            (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, state, pid, undefined, "hand")) &&
-            !(pid !== owner && !action.random && handCardSelfImmune(state, pid, id)),
-        ).length
-        const need = action.count ?? 1
-        // ownHandDiscardMod（BS28-071-2）：破棄される側が効果の持ち主のときだけ count − 減算。0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない
-        if (typeof action.count === "number" && action.downTo === undefined && pid === owner) {
-            const effective = need - ownHandDiscardModFor(state, owner, srcColors, srcType)
-            return effective > 0 && n >= effective
-        }
-        return n >= need
-    })
-}
 
 // 判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
 export const PAYABLE_TYPES = [
@@ -335,6 +258,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     fuuinActivated: () => true,
     // reviveFinishInternal：reviveOnDestroy.cost.action の pay 完了後に場に残す内部専用（reviveCostHelpers）
     reviveFinishInternal: () => true,
+    completeLifeGainInternal: () => true,
     // grandwalkerSkillActivated：【神技】の発揮を伝える内部専用（pay が then の後ろに積む）
     grandwalkerSkillActivated: () => true,
     useGrandwalkerSkill: (state, owner, _self, action) => {
@@ -366,6 +290,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // offerDeckBottomToTegamoto：デッキ下戻し時の任意手元置きの内部専用（zones/deckBottomToTegamoto.ts）
     offerDeckBottomToTegamoto: () => true,
     onHandDiscardedOrToTegamotoInternal: () => true,
+    offerDeployInsteadOnTrashed: () => true,
     offerHandDiscardSelfToTegamoto: () => true,
     // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
     resolveCoreStepReplace: () => true,
@@ -468,6 +393,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const player = state.players[owner]
         if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId)) return false
         if (action.to === "trash" && soulCoreToTrashBlocked(state, owner)) return false
+        if (
+            player.soulCore?.zone === "trash" &&
+            ((action.to === "reserve" && soulCoreFromTrashBlocked(state, owner, "reserve")) ||
+                (action.to === "instance" && soulCoreFromTrashBlocked(state, owner, "field")))
+        ) return false
         if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLife(state, lifeCostQuery(owner, 1, self)))) return false
         if (!moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) return false
         // 《封印》できない間はライフへ置くコストも払えない（F33。「することで」は両方解決できるときだけ）
@@ -736,8 +666,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return false
         const opp = opponentOf(owner)
-        if (pickEnemyCandidates(state, opp, owner, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined).length >= 1) return true
+        const allowAlreadyHeavy = action.lockUntil !== undefined && action.allowAlreadyHeavyExhausted
+        if (pickEnemyCandidates(state, opp, owner, Infinity, (s) => (allowAlreadyHeavy || !s.heavyRested) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined).length >= 1) return true
         const attempt: EffectAttempt = { op: "exhaust", scope: "targeted", actorPid: owner, probing: true, ...(srcType ? { sourceType: srcType } : {}), ...(srcColors ? { sourceColors: srcColors } : {}), ...(action.pierce !== null ? { pierce: action.pierce } : {}) }
+        if (action.lockUntil !== undefined && action.alsoNexuses && state.players[opp].field.nexuses.some((n) => !isTrashWaiting(n) && (allowAlreadyHeavy || !n.heavyRested) && !isResisted(state, opp, n, attempt))) return true
         return action.alsoGrandwalkers === true && heavyExhaustableGrandwalkers(state, opp, (g) => isResisted(state, opp, g, attempt)).length >= 1
     },
     // 回復禁止（cantRefresh）で回復できない個体は数えない（BS23-X04。Q4606「回復できなければバーストも破棄できない」）

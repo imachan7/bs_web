@@ -61,6 +61,7 @@ export type GrandwalkerAction =
           spreadRemaining?: Runtime<number>
           movedSoFar?: Runtime<number>
           chosenHosts?: Runtime<string[]> // share:"each" で置き先を1つずつ選んでいる途中の個体 id（内部専用。hosts を決めるまで）
+          selfVoidDrawPending?: Runtime<true> // orSelf:true・from:"void" で任意 voidCoreGainToDraw の選択待ちを出した再入印（内部専用）
       } & (
           // hosts＝置き先の創界神ネクサスの数（share:"each" のみ）。候補がこの数より多いときだけ持ち主が1つずつ選ぶ
           | { share: "each"; hosts?: number }

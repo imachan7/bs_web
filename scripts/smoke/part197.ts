@@ -204,6 +204,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const handName = entryActJson.match(/"from":"hand"[^}]*"nameIncludes":"([^"]+)"/)?.[1]
             const named = handName === undefined ? undefined : CARDS.find((c) => c.type === "spirit" && c.name.includes(handName))
             if (named) s.players.p1.hand.push(named.cardId)
+            // 手札のカードを効果名で絞る効果（BS53-023-e3「音速」）は、そのキーワードのスピリットを手札に置く（置かないと、配られた手札しだいで動いたり動かなかったりする）
+            if (/"from":"hand"[\s\S]*"keywordNameContains":"音速"/.test(entryActJson)) s.players.p1.hand.push("BS53-023")
             // moveCards from:"hand" pick.team（BSC23-032-2）は、そのチームでコスト条件に合うカードを手札に置く
             const teamPick = JSON.stringify(entry["action"] ?? {}).match(/"from":"hand"[^}]*"team":"([^"]+)"/)
             if (teamPick) {

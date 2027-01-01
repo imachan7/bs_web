@@ -21,6 +21,7 @@ import { handGainDenial } from "./handGate"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { applyBurstDiscardFaceDownChoice, applyBurstHandSummon, applyBurstNegate, applyMagicBurstNegateByChoice, negateBurstActivation } from "./burstNegate"
+import { applySpiritTriggerNegate, markSpiritTriggerNegateDeclined } from "./spiritTriggerNegate"
 import { activateBurstCard, applyDeclaredBursts, declareBurst, removeBurstEffectSuppression } from "./keywords/burst"
 import { setKyoshuUsed } from "./keywords/kyoshu"
 import { continueAttackDeclared, resolveAttackDeclared, resolveAttackTriggers } from "./attackDeclared"
@@ -87,7 +88,7 @@ import { applyBraveToTegamoto, BRAVE_TO_TEGAMOTO, resumeBraveDestroy } from "./b
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doPlayerSummonAction } from "./playerSummon"
-import { LIFE_TOLL_OPT_PAY } from "./lifeToll"
+import { isLifeTollPayOption } from "./lifeToll"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, doAttack, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, runDeclaredFlashUse } from "./GameEngine"
 import { answerFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
@@ -492,7 +493,7 @@ function resolveChoiceInner(
         if (option === undefined || !pending.options?.includes(option)) return "選択できない選択肢です"
         const resume = pending.summonLifeTollConfirm.resume
         state.pendingChoice = null
-        if (option !== LIFE_TOLL_OPT_PAY) {
+        if (!isLifeTollPayOption(option)) {
             log(state, `${state.players[pending.pid].name}はライフのコアをボイドに置かなかったため召喚しなかった。`)
             return finishChoiceResolution(state, pending.pid)
         }
@@ -509,6 +510,20 @@ function resolveChoiceInner(
         state.pendingChoice = null
         if (option !== undefined) applySummonEffectTakeover(state, pending.pid, cardId, ref, pending.summonTakeover.payAllByOption?.[option])
         else runActionFrame(state, pending.pid, original)
+        if (state.winner) return null
+        return finishChoiceResolution(state, pending.pid)
+    }
+
+    // F52B-13（BS52-TX03(A)-3・Q23105〜Q23107）：相手のスピリットの『召喚/煌臨/転醒時』効果を自分のスピリット1体疲労で無効にするかの選択
+    if (pending.spiritTriggerNegate) {
+        if (instanceId !== undefined && !pending.candidates.includes(instanceId)) return "選択できない対象です"
+        const payload = pending.spiritTriggerNegate
+        state.pendingChoice = null
+        if (instanceId !== undefined) applySpiritTriggerNegate(state, pending.pid, payload, instanceId)
+        else {
+            markSpiritTriggerNegateDeclined(state, payload.token)
+            runActionFrame(state, pending.pid, payload.original, payload.replay)
+        }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)
     }
@@ -816,7 +831,7 @@ function resolveChoiceInner(
                 picked.soulFromLife !== undefined
                     ? { soulFromLife: picked.soulFromLife }
                     : picked.replaceVoidCoreWithDraw !== undefined
-                      ? { replaceVoidCoreWithDraw: picked.replaceVoidCoreWithDraw }
+                      ? { replaceVoidCoreWithDraw: picked.replaceVoidCoreWithDraw, ...(picked.afterCostPaid ? { afterCostPaid: true as const } : {}) }
                       : picked.kourinOriginKey !== undefined
                       ? { kourinOriginKey: picked.kourinOriginKey }
                       : picked.cardId !== undefined
@@ -1618,7 +1633,12 @@ function finishChoiceResolution(state: GameState, pid: PlayerId): string | null 
 }
 
 // 効果アクションのフレーム1つを、ガードを確かめてから解決する（再開スタックの消化と、derivedSettle の出口の列が使う）
-export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<ResumeFrame, { kind: "action" }>): void {
+export function runActionFrame(
+    state: GameState,
+    pid: PlayerId,
+    frame: Extract<ResumeFrame, { kind: "action" }>,
+    replay?: NonNullable<import("../type").PendingChoice["spiritTriggerNegate"]>["replay"],
+): void {
     // requiresPendingDestructionOf：破壊で誘発した効果の列の残り。途中で
     // 「フィールドに残る／戻る」が解決してその破壊が無かったことになっていれば空振りさせる
     // （docs/design/TIMING_CHART.md）。フレームは消さず、ここで無効化する
@@ -1634,6 +1654,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         const target = findInstanceAnywhere(state, frame.requiresPendingDestructionOf)
         if (target == null || !isDestroyWaiting(target)) return
     }
+    if (frame.requiresPendingLeaveOf !== undefined && findInstanceAnywhere(state, frame.requiresPendingLeaveOf)?.waiting === undefined) return
     if (groupOnceUsed(state, frame.groupOnce)) return
     if (frame.requiresRestStateOf !== undefined && !restStateHolds(state, frame.requiresRestStateOf)) return
     if (frame.requiresReturnWaitingOf !== undefined && !isReturnWaiting(findInstanceAnywhere(state, frame.requiresReturnWaitingOf))) return
@@ -1757,21 +1778,21 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         frame.targetInstanceId,
         srcColors,
         frame.sourceType,
-        undefined,
-        undefined,
+        replay?.chosenOption,
+        replay?.chosenCardIndex,
         frame.sourceCardId,
-        undefined,
+        replay?.paySources,
         undefined,
         frame.sourceInstanceId,
         frame.usedVia,
         frame.paidWithSoulCore,
         frame.soulCoreAtLeave,
-        undefined,
+        replay?.suppressOpponentBurst,
         frame.treatOwnLifeAs,
         undefined,
         frame.burstTrackId,
-        undefined,
-        undefined,
+        replay?.chosenOrder,
+        replay?.paySoulCoreFromReserve,
         frame.millInterruptChecked,
         undefined,
         frame.fromGrandwalkerSkill,
