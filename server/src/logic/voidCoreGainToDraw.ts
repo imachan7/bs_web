@@ -103,21 +103,33 @@ export function applyVoidCoreGainToDraw(state: GameState, actorPid: PlayerId, ma
     draw(state, actorPid, match.effect.drawCount, false, undefined, undefined, replacerCard.type)
 }
 
-const OPTION_DRAW = "かわりに1枚ドローする"
-const OPTION_CORE = "コアを増やす"
+export const VOID_CORE_OPTION_DRAW = "かわりに1枚ドローする"
+export const VOID_CORE_OPTION_CORE = "コアを増やす"
 
-function effectVoidCoreDrawKey(state: GameState, actorPid: PlayerId): string | null {
-    const eid = state.currentEffectSource?.effectId
+export function voidCoreDrawOptionLabel(drawCount: number, willDeplete = false): string {
+    const base = `かわりに${drawCount}枚ドローする`
+    return willDeplete ? `${base}（消滅します）` : base
+}
+
+export function parseVoidCoreDrawOption(option: string | undefined): "draw" | "core" | undefined {
+    if (option === undefined) return undefined
+    if (option === VOID_CORE_OPTION_CORE) return "core"
+    if (option.startsWith("かわりに")) return "draw"
+    return undefined
+}
+
+function effectVoidCoreDrawKey(state: GameState, actorPid: PlayerId, customKey?: string): string | null {
+    const eid = customKey ?? state.currentEffectSource?.effectId
     return eid !== undefined ? `${eid}:${actorPid}` : null
 }
 
-function getVoidCoreDrawDecision(state: GameState, actorPid: PlayerId): "replaced" | "declined" | undefined {
-    const key = effectVoidCoreDrawKey(state, actorPid)
+function getVoidCoreDrawDecision(state: GameState, actorPid: PlayerId, customKey?: string): "replaced" | "declined" | undefined {
+    const key = effectVoidCoreDrawKey(state, actorPid, customKey)
     return key !== null ? state.voidCoreDrawByEffect?.[key] : undefined
 }
 
-function setVoidCoreDrawDecision(state: GameState, actorPid: PlayerId, decision: "replaced" | "declined"): void {
-    const key = effectVoidCoreDrawKey(state, actorPid)
+function setVoidCoreDrawDecision(state: GameState, actorPid: PlayerId, decision: "replaced" | "declined", customKey?: string): void {
+    const key = effectVoidCoreDrawKey(state, actorPid, customKey)
     if (key === null) return
     const map = (state.voidCoreDrawByEffect ??= {})
     map[key] = decision
@@ -138,24 +150,54 @@ export function clearVoidCoreGainToDrawDecision(state: GameState, effectId?: str
     if (Object.keys(map).length === 0) delete state.voidCoreDrawByEffect
 }
 
-// placeCores 以外の直接コア増加経路（revive の alsoVoidCoreToReserve / voidOneToLife、placeGrandwalkerCores の alsoSelf、rebirth の voidCore 等）の共通入口。
-// 1つの効果解決で既にドロー置換済みなら2度目は引かずコアも増やさない（Q8211・Q8212）。
+export type VoidCoreDirectCheck =
+    | { status: "replaced" }
+    | { status: "continue" }
+    | { status: "ask"; match: VoidCoreGainToDrawMatch }
+
+// placeCores 以外の直接コア増加経路（revive の alsoVoidCoreToReserve / voidOneToLife / alsoVoidCoreToRevived、
+// placeGrandwalkerCores の orSelf、rebirth の voidCore）の共通判定・適用入口。
+// 1つの効果解決で既にドロー置換済み／辞退済みなら二度と聞かず、ドローも1枚だけにする（Q8211・Q8212・Q23127・Q23129）。
+export function checkVoidCoreGainToDrawDirect(
+    state: GameState,
+    actorPid: PlayerId,
+    source: VoidCoreGainSourceInfo,
+    chosenDecision?: "draw" | "core",
+    customKey?: string,
+): VoidCoreDirectCheck {
+    const prior = getVoidCoreDrawDecision(state, actorPid, customKey)
+    if (chosenDecision === "core") {
+        setVoidCoreDrawDecision(state, actorPid, "declined", customKey)
+        return { status: "continue" }
+    }
+    if (chosenDecision === "draw") {
+        if (prior === "replaced") return { status: "replaced" }
+        const match = findVoidCoreGainToDraw(state, actorPid, source)
+        if (match === null) return { status: "continue" }
+        setVoidCoreDrawDecision(state, actorPid, "replaced", customKey)
+        applyVoidCoreGainToDraw(state, actorPid, match)
+        return { status: "replaced" }
+    }
+    if (prior === "replaced") return { status: "replaced" }
+    if (prior === "declined") return { status: "continue" }
+    const match = findVoidCoreGainToDraw(state, actorPid, source)
+    if (match === null) return { status: "continue" }
+    if (match.effect.optional === false || !state.interactiveTargets) {
+        setVoidCoreDrawDecision(state, actorPid, "replaced", customKey)
+        applyVoidCoreGainToDraw(state, actorPid, match)
+        return { status: "replaced" }
+    }
+    return { status: "ask", match }
+}
+
+// 非対話・強制置換専用の簡易入口（対話確認を持つ経路は checkVoidCoreGainToDrawDirect を使う）
 export function tryVoidCoreGainToDrawDirect(
     state: GameState,
     actorPid: PlayerId,
     source: VoidCoreGainSourceInfo,
 ): "replaced" | "continue" {
-    const prior = getVoidCoreDrawDecision(state, actorPid)
-    if (prior === "replaced") return "replaced"
-    if (prior === "declined") return "continue"
-    const match = findVoidCoreGainToDraw(state, actorPid, source)
-    if (match === null) return "continue"
-    if (match.effect.optional === false || !state.interactiveTargets) {
-        setVoidCoreDrawDecision(state, actorPid, "replaced")
-        applyVoidCoreGainToDraw(state, actorPid, match)
-        return "replaced"
-    }
-    return "continue"
+    const res = checkVoidCoreGainToDrawDirect(state, actorPid, source)
+    return res.status === "replaced" ? "replaced" : "continue"
 }
 
 // placeCores（from:"void"）の入口で voidCoreGainToDraw を判定・適用する。
@@ -196,11 +238,11 @@ export function tryVoidCoreGainToDrawInPlaceCores(
         recordPlacedCores(state, 0)
         return "replaced"
     }
-    if (ctx.chosenOption === OPTION_CORE) {
+    if (ctx.chosenOption === VOID_CORE_OPTION_CORE) {
         setVoidCoreDrawDecision(state, owner, "declined")
         return "declined"
     }
-    if (ctx.chosenOption === OPTION_DRAW || !state.interactiveTargets) {
+    if (parseVoidCoreDrawOption(ctx.chosenOption) === "draw" || !state.interactiveTargets) {
         setVoidCoreDrawDecision(state, owner, "replaced")
         applyVoidCoreGainToDraw(state, owner, match)
         recordPlacedCores(state, 0)
@@ -215,7 +257,7 @@ export function tryVoidCoreGainToDrawInPlaceCores(
         action,
         self,
         "option",
-        [OPTION_DRAW, OPTION_CORE],
+        [voidCoreDrawOptionLabel(match.effect.drawCount), VOID_CORE_OPTION_CORE],
         undefined,
         undefined,
         { sourceCardId: match.inst.cardId, effectDefId: match.effect.id },

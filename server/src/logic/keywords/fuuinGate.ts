@@ -13,6 +13,8 @@ import { checkNexusDeplete, destroySpirit } from "../removal"
 import { wouldDeplete } from "../soulCore"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { checkExhaustOnCoreChange } from "../state/exhaust"
+import { resolveAction } from "../EffectModules"
+import { tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
 
 // このプレイヤーが《封印》できない理由。できるなら null。
 // 置くかどうかを聞く前に呼ぶ（禁止されていたら聞かずに理由をログに出して置かない）
@@ -53,6 +55,7 @@ export function applyFuuin(
     // 【煌封印】で重ねる先自身から払うとき：消滅判定は重ねた後のカードで見るので、
     // ここでは元の個体を消滅させない（通常の《煌臨》のトラッシュ払いと同じ）
     keepInstanceId?: string,
+    lifeGainReplaceDeclinedIds?: readonly string[],
 ): boolean {
     const denial = fuuinDenial(state, owner)
     if (denial !== null) {
@@ -61,6 +64,24 @@ export function applyFuuin(
     }
     const player = state.players[owner]
     const soul = player.soulCore
+    if (soul !== null && soul.zone !== "life") {
+        const rep = tryReplaceOwnLifeGain(state, owner, {
+            ...(lifeGainReplaceDeclinedIds !== undefined ? { declinedIds: lifeGainReplaceDeclinedIds } : {}),
+            makeDeclineAction: (nextDeclinedIds) => ({
+                type: "completeLifeGainInternal",
+                kind: "fuuin",
+                lifePid: owner,
+                subjectInstanceId: subject ? subject.instanceId : null,
+                sourceName,
+                srcType: cause?.srcType ?? null,
+                srcInstanceId: cause?.srcInstanceId ?? null,
+                keepInstanceId: keepInstanceId ?? null,
+                lifeGainReplaceDeclinedIds: nextDeclinedIds,
+            }),
+            runReplacement: (repAction, repSource) => resolveAction(state, owner, repSource, repAction),
+        })
+        if (rep !== "notReplaced") return false
+    }
     const fromInst =
         soul !== null && soul.zone === "instance"
             ? (findBattler(player, soul.instanceId) ?? player.field.nexuses.find((n) => n.instanceId === soul.instanceId))

@@ -8,7 +8,8 @@ import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import type { ActionHandler } from "./actions/types"
 import { unpayableReason } from "./actions/pay"
 import { coreStepBonusFor, coreStepToLifeActive, requestChoice, resolveAction } from "./EffectModules"
-import { currentLevel, findInstanceAnywhere, getCard, log } from "./GameState"
+import { currentLevel, findInstanceAnywhere, getCard, log, pushSameEffectContinuation } from "./GameState"
+import { tryReplaceOwnLifeGain } from "./replaceOwnLifeGain"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { extraTurnOrStepBlocked } from "./extraTurn"
 
@@ -17,14 +18,34 @@ type CoreStepReplaceEffect = Extract<EffectDef, { kind: "coreStepReplace" }>
 export const CORE_STEP_REPLACE_OPTIONS = ["かわりに使う", "コアを増やす"] as const
 
 // 通常のコアステップのコア増加本体（coreStepBonus・BS19-092 toLife を含む）
-export function gainCoreStepCores(state: GameState, pid: PlayerId): void {
+export function gainCoreStepCores(state: GameState, pid: PlayerId, lifeGainReplaceDeclinedIds?: readonly string[]): void {
     const player = state.players[pid]
     const coreStepBonus = coreStepBonusFor(state, pid)
     // 「リザーブに置くかわりにライフに置く」（kind:"coreStepBonus".toLife。BS19-092）。
     // 置き換えるのは通常の1個ぶん。coreStepBonus の追加コアはリザーブのまま
     if (coreStepToLifeActive(state, pid)) {
+        const rep = tryReplaceOwnLifeGain(state, pid, {
+            ...(lifeGainReplaceDeclinedIds !== undefined ? { declinedIds: lifeGainReplaceDeclinedIds } : {}),
+            makeDeclineAction: (nextDeclinedIds) => ({
+                type: "completeLifeGainInternal",
+                kind: "coreStepToLife",
+                lifePid: pid,
+                lifeGainReplaceDeclinedIds: nextDeclinedIds,
+            }),
+            runReplacement: (repAction, repSource) => resolveAction(state, pid, repSource, repAction),
+        })
+        if (rep === "asked") {
+            if (coreStepBonus > 0 && lifeGainReplaceDeclinedIds === undefined) {
+                pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "completeLifeGainInternal", kind: "coreStepReserveBonus", lifePid: pid, count: coreStepBonus } }])
+            }
+            return
+        }
+        if (rep === "replaced") {
+            if (coreStepBonus > 0 && lifeGainReplaceDeclinedIds === undefined) player.reserve += coreStepBonus
+            return
+        }
         player.life += 1
-        player.reserve += coreStepBonus
+        if (lifeGainReplaceDeclinedIds === undefined) player.reserve += coreStepBonus
         log(state, `${player.name}はボイドからコアを1個ライフに置いた（コアステップ）。`)
     } else {
         player.reserve += 1 + coreStepBonus

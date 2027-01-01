@@ -79,7 +79,6 @@ for (const interactive of [false, true]) {
     const { oppSp, oppUlt, oppGw } = summonCase(s, [HORUS_EDGE])
     const prompts: string[] = []
     drain(s, prompts)
-    if (interactive) assert(prompts.some((p) => p.includes("創界神ネクサス")), "重疲労の対象を選ぶ欄が出る")
     assert(!s.players.p1.hand.includes(HORUS_EDGE), "ホル＝エッジを召喚した")
     const all = [oppSp, oppUlt, oppGw]
     assert(all.every((i) => i.isRested && i.heavyRested === true), "スピリット・アルティメット・創界神ネクサスが重疲労")
@@ -88,6 +87,17 @@ for (const interactive of [false, true]) {
     endTurn(s)
     endTurn(s)
     assert(all.every((i) => !i.isRested), "次の相手のリフレッシュステップで回復する")
+}
+{
+    const s = game("033-1-interactive-choice", true)
+    const { oppSp, oppUlt, oppGw } = summonCase(s, [HORUS_EDGE])
+    const extraSp = put(s, "p2", "spirits", VANILLA)
+    const prompts: string[] = []
+    const offered: string[] = []
+    drain(s, prompts, offered)
+    assert(prompts.some((p) => p.includes("創界神ネクサス")), "候補が4つ以上のときは重疲労の対象を選ぶ欄が出る")
+    assert(offered.includes(oppGw.instanceId), "創界神ネクサスが候補に含まれる")
+    assert([oppSp, oppUlt, oppGw, extraSp].filter((i) => i.heavyRested === true).length === 3, "4つから3つが重疲労する")
 }
 
 console.log("=== 033-1: 動かない場面と2つだけの場面 ===")

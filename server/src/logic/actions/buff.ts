@@ -61,7 +61,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         const accumulated = action.newlyZeroSoFar ?? []
         const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, newlyZeroSoFar: _nz, ...cleanRest } = action
         if (chosenOption === "もう1度発揮する") {
-            ctx.resolve({ ...cleanRest, repeatStage: "second", newlyZeroSoFar: accumulated })
+            ctx.resolve({ ...cleanRest, repeatStage: "second", ...(action.repeatLeft !== undefined ? { repeatLeft: action.repeatLeft } : {}), newlyZeroSoFar: accumulated })
             return
         }
         if (chosenOption === "発揮しない") {
@@ -196,13 +196,13 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         return
     }
     const baseRecorded =
-        action.repeatStage === "second" || action.repeatLeft !== undefined || action.repeatCount !== undefined
+        action.repeatStage === "second" || action.repeatLeft !== undefined || action.repeatCount !== undefined || action.optionalRepeatCounter !== undefined
             ? (action.newlyZeroSoFar ?? [])
             : lastTargetsOf(state)
     const list = pickEnemyCandidates(state, opp, owner, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
     // count 体を1体ずつ、選んだ個体を除いて繰り返す（exhaust と同じ形）
     const next = (t: CardInstance): void => {
-        if (action.onResult !== undefined || totalCount <= 1) return
+        if (action.onResult !== undefined || action.optionalRepeatCounter !== undefined || totalCount <= 1) return
         const { chosenByPlayer: _c, picked: _p, countCounter: _cc, ...rest } = action
         ctx.resolve({ ...rest, count: totalCount - 1, excludeIds: [...excluded, t.instanceId] })
     }
@@ -210,6 +210,40 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     // FC2-7：repeatCount が指定されていれば、残り回数が尽きるまで同じ対象も再選択可で繰り返す（CB02-043-2）
     const finishRound = (recordedIds: string[]): void => {
         recordTargets(state, recordedIds)
+        // F53B-8（BS53-X05・Q8434）：基本1回＋カウンタ数だけ任意で追加発揮（0〜N+1回、0回は外側 optional の辞退で効果自体不発揮）
+        if (action.optionalRepeatCounter !== undefined) {
+            const extraLeft =
+                action.repeatLeft !== undefined
+                    ? action.repeatLeft - 1
+                    : countEffectCounter(state, owner, opp, self, action.optionalRepeatCounter, srcType)
+            if (extraLeft <= 0) return
+            const nextCandidates = pickEnemyCandidates(state, opp, owner, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
+            if (nextCandidates.length === 0) return
+            const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, repeatLeft: _rl, newlyZeroSoFar: _nz, ...cleanRest } = action
+            if (state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：さらにBP-${amount}を発揮しますか？（あと${extraLeft}回まで）`,
+                    [],
+                    false,
+                    { ...cleanRest, repeatStage: "confirm", repeatLeft: extraLeft, newlyZeroSoFar: recordedIds },
+                    self,
+                    "option",
+                    ["もう1度発揮する", "発揮しない"],
+                    undefined,
+                    undefined,
+                    {
+                        ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+                        ...(state.currentEffectSource?.effectDefId !== undefined ? { effectDefId: state.currentEffectSource.effectDefId } : {}),
+                    },
+                )
+                return
+            }
+            if (!nextCandidates.some((s) => effectiveBp(state, opp, s) > 0)) return
+            ctx.resolve({ ...cleanRest, repeatStage: "second", repeatLeft: extraLeft, newlyZeroSoFar: recordedIds })
+            return
+        }
         const left = action.repeatLeft ?? action.repeatCount
         if (left !== undefined && left > 1) {
             const nextCandidates = pickEnemyCandidates(state, opp, owner, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
@@ -251,8 +285,10 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         }
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：BP-${amount}する相手のスピリットを選んでください`, list, { ...action, chosenByPlayer: true }, null)) return
         const bp = (s: CardInstance): number => effectiveBp(state, opp, s)
-        const lethal = list.filter((s) => bp(s) <= amount)
-        target = (lethal.length > 0 ? lethal : list).reduce((best, s) => (bp(s) > bp(best) ? s : best))
+        const alive = list.filter((s) => bp(s) > 0)
+        const pool = alive.length > 0 ? alive : list
+        const lethal = pool.filter((s) => bp(s) <= amount)
+        target = (lethal.length > 0 ? lethal : pool).reduce((best, s) => (bp(s) > bp(best) ? s : best))
     }
     const attempt = attemptOf(ctx, "other", "targeted", action.pierce !== undefined ? { pierce: action.pierce } : undefined)
     const moved = settleOne(ctx, action, target, list.map((s) => s.instanceId), attempt)

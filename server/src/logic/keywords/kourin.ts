@@ -68,6 +68,7 @@ import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { clearCardSwapTimedEffects } from "../state/timedCardSwap"
 import { requestChoice } from "../targeting"
+import { opponentKourinedHandItems } from "../tenseiHandSummon"
 import { fireTrigger, hasGrantedTrigger } from "../triggers"
 import { currentRecordScope, recordMoved } from "../record"
 import { findKourinOriginCountAsEffect, notifyKourinOriginDiscarded } from "./kourinOriginEffect"
@@ -216,6 +217,7 @@ function finishKourinTriggers(
         ...(instKind(t) === "spirit" || instKind(t) === "ultimate"
             ? opponentBattlerSummonedOrKourinedHandExtraItems(state, opponentOf(pid), instKind(t) === "ultimate" ? "ultimate" : "spirit")
             : []),
+        ...opponentKourinedHandItems(state, pid, t),
         ...oracleArrivalItems(state, pid, [t], "summonOrKourin", []),
     ]
     if (summonedOrigin !== undefined) {

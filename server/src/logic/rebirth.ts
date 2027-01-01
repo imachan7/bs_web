@@ -17,7 +17,7 @@ import {
 } from "../../../shared/rules"
 import { matchesPick } from "./actions/revealAction"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
-import { tryVoidCoreGainToDrawDirect } from "./voidCoreGainToDraw"
+import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTION_CORE, voidCoreDrawOptionLabel } from "./voidCoreGainToDraw"
 import { effectStoppedFor } from "../../../shared/rules/effectStop"
 import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
@@ -1025,8 +1025,30 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
                 break
             }
             case "voidCore": {
-                if (tryVoidCoreGainToDrawDirect(state, pid, { self: inst, sourceCardId: inst.cardId, srcColors: instColors(inst) }) === "replaced") {
+                const chosenDecision = parseVoidCoreDrawOption(ctx.chosenOption)
+                const drawRes = checkVoidCoreGainToDrawDirect(state, pid, { self: inst, sourceCardId: inst.cardId, srcColors: instColors(inst) }, chosenDecision)
+                if (drawRes.status === "replaced") {
                     break
+                }
+                if (drawRes.status === "ask") {
+                    const backCard = getCard(frontCard.backFace)
+                    const willDeplete = previewFlip(state, pid, inst.instanceId, backCard, inst.cores).willDeplete
+                    const drawLabel = voidCoreDrawOptionLabel(drawRes.match.effect.drawCount, willDeplete)
+                    requestChoice(
+                        state,
+                        pid,
+                        `${getCard(drawRes.match.inst.cardId).name}：ボイドからコアを増やすかわりに、デッキから${drawRes.match.effect.drawCount}枚ドローしますか？`,
+                        [],
+                        false,
+                        action,
+                        inst,
+                        "option",
+                        [drawLabel, VOID_CORE_OPTION_CORE],
+                        pid,
+                        undefined,
+                        { sourceCardId: drawRes.match.inst.cardId, effectDefId: drawRes.match.effect.id },
+                    )
+                    return
                 }
                 const allowed = takeCoreGainAllowance(state, pid, frontCard.type, "void", "field", 1, instColors(inst))
                 if (allowed >= 1) {

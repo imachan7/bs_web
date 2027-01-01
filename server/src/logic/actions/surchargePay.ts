@@ -95,8 +95,11 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep } : {}),
             ...(action.lv1CostZeroThisTurn ? { lv1CostZeroThisTurn: true as const } : {}),
             ...(action.sourceCardId !== undefined ? { sourceCardId: action.sourceCardId } : {}),
+            ...(state.currentEffectSource?.effectDefId !== undefined ? { effectDefId: state.currentEffectSource.effectDefId } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(action.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: action.braveTargetInstanceId } : {}),
+            ...(action.opponentCorePayChoice !== undefined ? { opponentCorePayChoice: action.opponentCorePayChoice } : {}),
+            ...(action.opponentCorePayChoice === "asked" && ctx.chosenOption !== undefined ? { opponentCorePayOption: ctx.chosenOption } : {}),
         })
     }
 }

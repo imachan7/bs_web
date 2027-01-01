@@ -34,6 +34,7 @@ import { lastLeftCostOf, lastMovedCount, lastMovedOf } from "../record"
 import { fieldMagicCandidates } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates } from "./moveCardsPicks"
 import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../../shared/rules/effectPay"
+import { opponentPayableCores } from "../opponentCorePay"
 import { shinkaPayRewrite } from "../keywords/keywordSummonPayRewrite"
 
 export type MoveCards = MoveCardsAction
@@ -255,7 +256,7 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     // 「手札N枚までを破棄することで」（BS18-012）：N 以下の任意枚数を払えるので 0 枚でも成り立つ
     if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
     const hasMinCount = !isSummonMove(action) && action.minCount !== undefined
-    if (action.upTo && !hasMinCount && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
+    if (action.upTo && !hasMinCount && (action.count === "all" || !(action.dest === "summon" || action.dest === "summonOrPlace" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
     // 相手の手札が効果を受けない間は払えない（Q13494。画面側は payMoveCards.ts）
     if (action.from === "hand" && action.side === "opponent" && handImmuneFor(state, opponentOf(owner), srcType)) return false
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
@@ -281,7 +282,7 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
         ? fieldMagicCandidates(state, owner, action, self?.cardId).length +
           (alsoList.includes("trash") ? moveCardCandidates(state, owner, opp, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
         : primaryCands.length + alsoCandsList.reduce((sum, item) => sum + item.indices.length, 0) + alsoFieldMagicCount
-    if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
+    if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "summonOrPlace" || action.dest === "placeNexus" || action.dest === "cast") {
         if (found >= 1) return true
         const rw = action.from === "hand" ? shinkaPayRewrite(state, owner, action) : null
         return rw !== null && moveCardCandidates(state, owner, opp, rw.rewritten, undefined, self?.cardId, self).some((j) => affordable(state, zonePid, rw.rewritten, zoneOf(state.players[zonePid], "hand")[j]!, viaSoryo(rw.rewritten), self, srcColors))
@@ -318,7 +319,11 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
     const player = state.players[pid]
     const card = getCard(cardId)
     const fieldCores = costSpendableField(state, pid)
-    if (action.dest === "summon") {
+    const effDest = action.dest === "summonOrPlace" ? (card.type === "nexus" ? "placeNexus" : "summon") : action.dest
+    const oppPayAvail = typeof action.pay === "object" && "fixedWithOpponentCores" in action.pay
+        ? opponentPayableCores(state, pid, action.pay.fixedWithOpponentCores).total
+        : 0
+    if (isSummonMove(action) && effDest === "summon") {
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         const minCores = action.lv1CostZeroThisTurn ? 0 : summonMinCores(state, pid, card)
         const srcColors = effectSourceColors ?? (self ? getCard(self.cardId).colors : [])
@@ -347,7 +352,8 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
         })
         const toll = summonVoidToll(state, card, pid, suppCtx)
         if (!voidTollPayable(state, pid, toll)) return false
-        const totalNeed = minCores + cost + toll
+        const ownCost = Math.max(0, cost - oppPayAvail)
+        const totalNeed = minCores + ownCost + toll
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep, minCores) !== null
         }
@@ -359,12 +365,13 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
         const { cost } = resolveEffectPay(state, pid, card, "fieldCoresOnly", { fromHand: true, ...(effectiveFrom(action) === "trash" ? { origin: "trash" as const } : {}), summonSuppression: undefined })
         return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= cost
     }
-    if (action.dest === "placeNexus" && isEffectPayPaid(action.pay)) {
+    if (effDest === "placeNexus" && isEffectPayPaid(action.pay)) {
         const srcFrom = effectiveFrom(action)
         const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
         const { cost } = resolveEffectPay(state, pid, card, action.pay, { fromHand: srcFrom === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: false, summonSuppression: undefined })
+        const ownCost = Math.max(0, cost - oppPayAvail)
         const toll = summonVoidToll(state, card, pid, undefined)
-        return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + toll, false, false, undefined, summonMinCores(state, pid, card)) !== null
+        return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, summonMinCores(state, pid, card) + ownCost + toll, false, false, undefined, summonMinCores(state, pid, card)) !== null
     }
     return player.reserve >= summonMinCores(state, pid, card)
 }
