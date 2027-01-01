@@ -170,13 +170,19 @@ let synthCounter = 0
 function makeMatchingSpirit(filter: ResolvedTargetFilter, opts?: { ability?: EffectAction; colors?: Color[]; family?: string[] }): string {
     synthCounter += 1
     const cardId = `SWEEP-SP-${synthCounter}`
-    const colors: Color[] = opts?.colors ?? (
+    // 知らない条件を黙って落とすと、合わないカードで「転醒しない」ように見えるので止める
+    const known = new Set(["color", "family", "cost", "nameContains", "kinds", "minColors"])
+    const unknown = Object.keys(filter).filter((k) => !known.has(k))
+    if (unknown.length > 0) throw new Error(`makeMatchingSpirit が知らない条件：${unknown.join("・")}（作り方を足すこと）`)
+    const baseColors: Color[] = opts?.colors ?? (
         typeof filter.color === "string"
             ? [filter.color]
             : Array.isArray(filter.color) && filter.color.length > 0
                 ? [filter.color[0]!]
                 : ["red"]
     )
+    const others = (["red", "purple", "green", "white", "yellow", "blue"] as const).filter((c) => !baseColors.includes(c))
+    const colors: Color[] = [...baseColors, ...others.slice(0, Math.max(0, (filter.minColors ?? 1) - baseColors.length))]
     const family: string[] = opts?.family ?? (
         typeof filter.family === "string"
             ? [filter.family]
@@ -994,6 +1000,8 @@ for (const front of FRONT_CARDS) {
                                     : dest === "tegamoto" ? H_RETURN_TEG_SP
                                         : H_EXCLUDE_SP
                 playMagicViaAction(s, "p2", magicId)
+                // 【根幻回帰】を持つ裏は、使うと表のネクサスとして場に残る。ここでは使わずに場を離れさせる（使う場面は 7）
+                if (s.pendingChoice?.prompt.includes("【根幻回帰】")) act(s, "p1", { type: "resolveChoice", option: "使わない" })
                 finishAfterRebirthChoice(s, false)
             } else if (back.type === "nexus" && back.nexusKind === "normal") {
                 if (dest === "tegamoto" || dest === "excluded") {
@@ -1045,7 +1053,7 @@ for (const front of FRONT_CARDS) {
         const inst = putOnField(s, "p1", back.cardId, backCores)
         const oldInstId = inst.instanceId
         s.players.p1.reserve = front.cost + 5
-        const reserveBefore = s.players.p1.reserve
+        const trashCoresBefore = s.players.p1.trashCores
         playMagicViaAction(s, "p2", H_DESTROY_SP)
         assert(s.pendingChoice !== null, `${front.cardId} 根幻回帰: 配置の確認待ちが出る`)
         finishAfterRebirthChoice(s, true)
@@ -1053,7 +1061,7 @@ for (const front of FRONT_CARDS) {
         assert(deployed !== undefined, `${front.cardId} 根幻回帰: 表ネクサスとして配置された`)
         assert(deployed!.instanceId !== oldInstId, `${front.cardId} 根幻回帰: 新しい instanceId で配置された`)
         assert(countOf(s, "p1") === 0, `${front.cardId} 根幻回帰: カウントは増えない`)
-        assert(s.players.p1.reserve <= reserveBefore - front.cost, `${front.cardId} 根幻回帰: コストが支払われた`)
+        assert(s.players.p1.trashCores === trashCoresBefore + front.cost, `${front.cardId} 根幻回帰: コストが支払われた`)
         checkNoBackFaceOffField(s)
     }
 
