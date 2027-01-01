@@ -58,7 +58,7 @@ import { pushHandFromTrashWithSummonOffer } from "../zones/trashToHandSummon"
 import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonPayRewrite"
 import { askKeywordSummonPayRewrite, shinkaPayRewrite } from "../keywords/keywordSummonPayRewrite"
 import type { MoveCards } from "./moveCardsCandidates"
-import { isSummonMove, isPaidMove, directCombineHosts, distinctColorsAssignable, sameCostViableCosts, zoneOf, zoneLabel, carry, skipLabelOf, effectiveFrom, zoneCardCost, optionalEffectSummonPay, cardPickZone, moveCardCandidates, sameNameOnField, moveCardsPayable, viaSoryo, affordable, fieldCoresSpendable } from "./moveCardsCandidates"
+import { isSummonMove, isPaidMove, directCombineHosts, distinctColorsAssignable, sameCostViableCosts, zoneOf, zoneLabel, carry, skipLabelOf, effectiveFrom, zoneCardCost, optionalEffectSummonPay, noteOptionalEffectSummonCost, cardPickZone, moveCardCandidates, sameNameOnField, moveCardsPayable, viaSoryo, affordable, fieldCoresSpendable } from "./moveCardsCandidates"
 
 // 「〜できる」の召喚・配置は、支払いの選択待ちで「しない」を選べる。declinable はカードを選ぶ段階を変えずにこれだけを付けるデータの印
 // （効果全体の optional は支払いまで届かず、選ぶ段階を任意にする optional/upTo を足すと、確認のあとにもう一度選ばせることになった。2026-11-28）
@@ -115,6 +115,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if ((action.dest === "summon" || (action.dest === "summonOrPlace" && card.type !== "nexus")) && effectiveFrom(action) === "hand") {
         const before = zone.length
         const optCostOverride = optionalEffectSummonPay(state, pid, action, cardId, ctx.self)?.as
+        if (optCostOverride !== undefined) noteOptionalEffectSummonCost(cardId)
         const paidOpts = isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly"
             ? { payCost: true as const, effectPay: optCostOverride !== undefined ? { as: optCostOverride } : action.pay, ...(optCostOverride !== undefined ? { costOverride: optCostOverride } : {}), ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
             : {}
@@ -193,6 +194,7 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         if (effectiveFrom(action) !== "trash") return false
         const before = zone.length
         const optCostOverride = optionalEffectSummonPay(state, pid, action, cardId, ctx.self)?.as
+        if (optCostOverride !== undefined) noteOptionalEffectSummonCost(cardId)
         const paidOpts = isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly"
             ? { payCost: true as const, effectPay: optCostOverride !== undefined ? { as: optCostOverride } : action.pay, ...(optCostOverride !== undefined ? { costOverride: optCostOverride } : {}), ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
             : {}

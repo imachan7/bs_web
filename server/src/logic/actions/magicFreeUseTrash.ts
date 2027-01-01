@@ -8,6 +8,7 @@ import { isMagicCard, magicEffectsOf } from "../../../../shared/rules"
 import { matchesPick as matchesCardPick } from "../../../../shared/rules/cardPick"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
+import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
 import { currentRecordScope, recordMoved } from "../record"
 
 // トラッシュからコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
@@ -15,11 +16,13 @@ export function magicFreeUseFromTrashCandidates(
     state: GameState,
     owner: PlayerId,
     action: Extract<EffectAction, { type: "magicFreeUseFromTrash" }>,
+    sourceCardId: string | null,
 ): string[] {
     const player = state.players[owner]
     return player.trashCards.filter((id) => {
         const card = getCard(id)
         if (!isMagicCard(card, "trash", state, owner)) return false
+        if (!trashTakeableByEffect(state, id, owner, owner, sourceCardId)) return false
         if (!matchesCardPick(id, action.pick, undefined, undefined, state, owner, "trash")) return false
         if (!canPayMagicFreeUseSurcharge(state, owner, card)) return false
         const effects = magicEffectsOf(card, state, owner)
@@ -32,7 +35,7 @@ export const magicFreeUseFromTrashHandler: ActionHandler<"magicFreeUseFromTrash"
     const { state, owner, self, sourceName, chosenOption } = ctx
     const scope = currentRecordScope(state)
     const player = state.players[owner]
-    const candidates = magicFreeUseFromTrashCandidates(state, owner, action)
+    const candidates = magicFreeUseFromTrashCandidates(state, owner, action, ctx.sourceCardId ?? self?.cardId ?? null)
     if (candidates.length === 0) {
         recordMoved(state, [], scope)
         log(state, `${sourceName}：トラッシュにコストを支払わずに使用できるマジックカードがなかった。`)
@@ -53,7 +56,7 @@ export const magicFreeUseFromTrashHandler: ActionHandler<"magicFreeUseFromTrash"
             log(state, `${sourceName}：対象のマジックカードがトラッシュになかった。`)
             return
         }
-        player.trashCards.splice(idx, 1)
+        if (takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self?.cardId ?? null }) === null) return
         recordMoved(state, [cardId], scope)
         const cardData = getCard(cardId)
         log(state, `${player.name}は${sourceName}の効果で、トラッシュの${cardData.name}（フラッシュ効果）をコストを支払わずに使用した。`)

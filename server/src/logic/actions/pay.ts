@@ -804,8 +804,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     magicFreeUseFromHandOrTegamoto: (state, owner, _self, action) =>
         action.type === "magicFreeUseFromHandOrTegamoto" && magicFreeUseCandidates(state, owner, action).all.length > 0,
     // magicFreeUseFromTrash：トラッシュにコストを支払わずに使用できるマジックカードが1枚以上（F55B-4・BS55-050）
-    magicFreeUseFromTrash: (state, owner, _self, action) =>
-        action.type === "magicFreeUseFromTrash" && magicFreeUseFromTrashCandidates(state, owner, action).length > 0,
+    magicFreeUseFromTrash: (state, owner, self, action) =>
+        action.type === "magicFreeUseFromTrash" && magicFreeUseFromTrashCandidates(state, owner, action, self?.cardId ?? null).length > 0,
     // useMagicFromHand：手札にコストを支払って使用できるマジックカードが1枚以上（F5253-21）
     useMagicFromHand: (state, owner, _self, action) =>
         action.type === "useMagicFromHand" && useMagicFromHandCandidates(state, owner, action).length > 0,

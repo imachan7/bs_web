@@ -58,7 +58,6 @@
               "from": "hand",
               "alsoFrom": "trash",
               "dest": "placeNexus",
-              "pay": "free",
               "count": 1,
               "optional": true,
               "pick": {
@@ -630,7 +629,6 @@
           "type": "pay",
           "cost": {
             "type": "refresh",
-            "side": "own",
             "count": 1,
             "filter": {
               "family": "氷姫"
