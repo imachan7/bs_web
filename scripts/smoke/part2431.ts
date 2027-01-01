@@ -512,7 +512,8 @@ function fireRebirthWhen(
 ): string | undefined {
     switch (when.on) {
         case "selfAttacks": {
-            if (when.requireOwnBurstSet) placeBurst(s, "p1", H_BURST_DRAW)
+            if (when.condition === "hasOwnBurstSet") placeBurst(s, "p1", H_BURST_DRAW)
+            else if (when.condition !== null && typeof when.condition === "object" && "count" in when.condition && when.condition.count === "allNexuses") putOnField(s, "p1", makeMatchingCardForPick({ cardType: "nexus" }), 1)
             s.turnPlayer = "p1"
             s.phase = "attack"
             const err = act(s, "p1", { type: "attack", instanceId: self.instanceId })

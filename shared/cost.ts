@@ -1518,6 +1518,7 @@ export function effectiveCost(
     suppCtx?: SummonSuppressionContext,
     flashTrashExcludeCount = 0,
     viaShinsoku = false,
+    excludeSymbolIds?: ReadonlySet<string>,
 ): number {
     const isMagicUse = asMagic ?? cardData.type === "magic"
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
@@ -1624,7 +1625,14 @@ export function effectiveCost(
             const fromHandExact = fromHand && origin === undefined
             const symMode = isMagicUse ? "magic" : cardData.type === "nexus" ? "deploy" : "summon"
             const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact, symMode)
-            const excludeIds = symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
+            const excludeIds =
+                symFx.excludeIds.size > 0 && excludeSymbolIds !== undefined && excludeSymbolIds.size > 0
+                    ? new Set([...symFx.excludeIds, ...excludeSymbolIds])
+                    : symFx.excludeIds.size > 0
+                      ? symFx.excludeIds
+                      : excludeSymbolIds !== undefined && excludeSymbolIds.size > 0
+                        ? excludeSymbolIds
+                        : undefined
             const useKeyword = flashOwnCost !== undefined ? flashSummonKeyword(board, pid, cardData.cardId, flashZone) : undefined
             const bonusOf = (color: SymbolMark): number => symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0)
             const haveOf = (color: SymbolMark): number =>

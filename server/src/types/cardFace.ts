@@ -1,12 +1,12 @@
 // 両面カード（転醒カード）の面と《転醒》の型（docs/design/TENSEI.md §2・§4）。
 // 《転醒》は effects に書かず、表のカードだけが持つ rebirth に限定し、転醒以外の挙動を書けない形にする。
-import type { ResolvedTargetFilter } from "../type"
+import type { AuraCondition, ResolvedTargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 
 // 前半45枚（SD55〜SD57・BS52・BS53）に現れる《転醒》のきっかけ一覧。
 // すべての欄を必須にし、省略時の既定値は作らない。絞り込みは既存の ResolvedTargetFilter / CardPick を使う。
 export type RebirthWhen =
-    | { on: "selfAttacks"; requireOwnBurstSet: boolean }
+    | { on: "selfAttacks"; condition: AuraCondition | null }
     | { on: "ownAttacks"; kind: "spirit"; filter: ResolvedTargetFilter }
     | { on: "ownAttacks"; kind: "grandwalker"; name: string }
     | { on: "lifeReduced"; side: "own" | "opponent" | "both" }
