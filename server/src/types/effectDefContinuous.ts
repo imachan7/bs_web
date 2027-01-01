@@ -198,6 +198,15 @@ export type EffectDefContinuous =
           excludeOwnTegamotoFaceDown?: never
       }
     | {
+          // F52B-13（BS52-TX03(A)-3・Q23105〜Q23107）：相手のスピリットが『召喚/煌臨/転醒時』の効果を発揮するとき、
+          // 対象確認後・解決前に自分のスピリット1体を疲労させることで、ただちにその効果を無効にする
+          id: string
+          kind: "spiritTriggerNegate"
+          levels: number[] | null
+          triggers: ("onSummon" | "onKourin" | "onFlip")[]
+          exhaustCost: { filter: ResolvedTargetFilter; count: 1 }
+      }
+    | {
           id: string
           kind: "soulDriveAltPay" // 【ソウルドライブ】の[ソウルコア]除外を代替支払いする（FP18-4・LM18-10・Q24483〜Q24485）
           levels: number[] | null

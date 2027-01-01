@@ -596,6 +596,27 @@ export interface PendingChoice {
         original: Extract<ResumeFrame, { kind: "action" }>
         payAllByOption?: Record<string, number> // F47-33：選択肢の文言→「その額で召喚コストすべてを支払う」の額
     }
+    spiritTriggerNegate?: {
+        // F52B-13（BS52-TX03(A)-3・Q23105〜Q23107）：相手のスピリットの『召喚/煌臨/転醒時』効果の対象確認後・解決前に
+        // 自分のスピリット1体を疲労させて無効にするかの選択待ち。**action は解決しない**。
+        // 選んだらそのスピリットを疲労させて効果を無効化（summonEffectSources.resolved は立てない）、断ったら original を解決する
+        negateSourceInstanceId: string
+        negateSourceCardId: string
+        negateEffectId: string
+        targetSourceCardId: string
+        trigger: "onSummon" | "onKourin" | "onFlip"
+        token: string
+        effectId?: string
+        original: Extract<ResumeFrame, { kind: "action" }>
+        replay?: {
+            chosenOption?: string
+            chosenCardIndex?: number
+            paySources?: PaySource[]
+            chosenOrder?: string[]
+            paySoulCoreFromReserve?: boolean
+            suppressOpponentBurst?: boolean
+        }
+    }
     blockLifeSoulPick?: {
         // ブロックの追加コスト（blockCost lifeCoreToReserve。BS26-016）でライフの[ソウルコア]を含めるかの選択待ち。
         // **action は解決しない**。答えを soulAnswers に足して finishBlockDeclaration をやり直す

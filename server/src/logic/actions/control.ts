@@ -36,7 +36,8 @@ import { simultaneousPickFirstHandler } from "./simultaneousPickFirst"
 import { pickFirstMembers } from "./simultaneousPickFirstMembers"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { markPays, viableModeIndexes } from "./pay"
-import { applyOncePerGameMode, modeAllowedOncePerGame } from "./oncePerGameMode"
+import { applyOncePerGameAction, applyOncePerGameMode, modeAllowedOncePerGame, oncePerGameActionAllowed } from "./oncePerGameMode"
+import { forwardSpiritTriggerNegate, forwardSpiritTriggerNegateSeq } from "../spiritTriggerNegate"
 import { unpayableLine } from "./payReason"
 import { redirectedTargetId, settleList } from "../designation"
 import { endBattleNow } from "../battleResolve"
@@ -113,7 +114,7 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
             // 積まずに break していたため、モードの後半が永久に失われていた
             // （ヴィクトリーファイアで「スピリット1体とネクサス1つ」を選ぶと、
             // スピリットの対象選択で中断してネクサスが壊れなかった。2026-08-17）
-            resolveInOrder(state, modeActions, {
+            resolveInOrder(state, forwardSpiritTriggerNegateSeq(action, modeActions), {
                 resolve: (a) => ctx.resolve(a, {
                     ...(mode.colorless === true ? { sourceColors: [] } : {}),
                     ...(passTarget !== undefined ? { targetInstanceId: passTarget } : {}),
@@ -229,7 +230,7 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
         const sourceSelf = self !== null && (ctx.sourceCardId === undefined || ctx.sourceCardId === self.cardId) && !instEffectsSuppressed(self) ? self : null
         let stepIndex = 0
-        resolveInOrder(state, actions, {
+        resolveInOrder(state, forwardSpiritTriggerNegateSeq(action, actions), {
             resolve: (a) => {
                 const idx = stepIndex++
                 if (idx > 0 && sourceSelf !== null) {
@@ -1164,6 +1165,10 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
         log(state, `${sourceName}：このターンはすでに使っている。`)
         return
     }
+    if (met && !oncePerGameActionAllowed(state, owner, self, ctx.sourceCardId, action.oncePerGameByName)) {
+        log(state, `${sourceName}：このゲーム中はすでに使っている。`)
+        return
+    }
     if (met && action.optional === true && !action.confirmed && state.interactiveTargets) {
         requestActivationConfirm(
             state,
@@ -1184,9 +1189,10 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
     // 共有キーの枠を取ったあと pay が不発になったら枠を戻す（LM18-05・FP18-3）
     const rawBranch = met ? action.then : action.else
     const boundBranch = met && rawBranch !== undefined ? bindLastMovedOnly(rawBranch, lastMovedOf(state)) : rawBranch
-    const branch = met && onceSpec !== undefined && self !== null && boundBranch !== undefined
-        ? markPays(boundBranch, { onceRevert: { instanceId: self.instanceId, effectId: onceSpec.id } })
-        : boundBranch
+    const stampedBranch = boundBranch !== undefined ? forwardSpiritTriggerNegate(action, boundBranch) : undefined
+    const branch = met && onceSpec !== undefined && self !== null && stampedBranch !== undefined
+        ? markPays(stampedBranch, { onceRevert: { instanceId: self.instanceId, effectId: onceSpec.id } })
+        : met ? applyOncePerGameAction(state, owner, self, ctx.sourceCardId, action.oncePerGameByName, stampedBranch) : stampedBranch
     if (branch === undefined) {
         log(state, `${sourceName}：条件を満たさなかった。`)
         return
@@ -1621,11 +1627,12 @@ const remainOnFieldSelfHandler: ActionHandler<"remainOnFieldSelf"> = (ctx, actio
 }
 
 const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ctx, action) => {
+    const innerAction = forwardSpiritTriggerNegate(action, action.action)
     if ("afterPay" in action && action.afterPay !== undefined) {
         const { state, owner, opp } = ctx
         const effectId = state.currentEffectSource?.effectId
         const handReducedCountBefore = (state.pendingHandReducedQueue ?? []).filter((e) => e.pid === owner).length
-        ctx.resolve(action.action, { deferOpponentBursts: true })
+        ctx.resolve(innerAction, { deferOpponentBursts: true })
         if (effectId === undefined) return
         const afterStep: EffectAction = {
             type: "sequence",
@@ -1657,7 +1664,7 @@ const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ct
     const timing = action.condTiming ?? "before"
     if (timing === "after") {
         if (action.cond === undefined) return
-        ctx.resolve(action.action, { suppressOpponentBurstAfterCond: action.cond })
+        ctx.resolve(innerAction, { suppressOpponentBurstAfterCond: action.cond })
         if (!ctx.state.pendingChoice && ctx.self !== null && ifCondMet(ctx, action.cond)) {
             markSummonEffectResolved(ctx.state, ctx.self, true)
         }
@@ -1665,7 +1672,7 @@ const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ct
     }
     if (timing === "before") {
         const suppress = action.cond === undefined || ifCondMet(ctx, action.cond)
-        ctx.resolve(action.action, suppress ? { suppressOpponentBurst: true } : undefined)
+        ctx.resolve(innerAction, suppress ? { suppressOpponentBurst: true } : undefined)
         return
     }
     unknownCondition("suppressOpponentBurst.condTiming", timing)

@@ -412,82 +412,100 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
 
     const totalWanted = wanted
     const pickedRec: Record<string, number> = { ...(current.spreadPicked ?? {}) }
-    let movedSoFar = current.movedSoFar ?? 0
     const spreadTo: "void" | "trash" | "reserve" | "instance" =
         action.to === "void" ? "void" : action.to === "ownTrash" ? "trash" : action.to === "ownerReserve" ? "reserve" : "instance"
     const reserveId = coreZoneChoiceId("reserve", owner)
     const canAlsoReserve = action.alsoFromReserve === true && action.to === "ownSpirit"
 
-    const takeFromReserve = (takeCount: number, left: number): "asked" | number => {
-        if (destInst === null) return 0
-        const player = state.players[owner]
-        const actual = Math.min(takeCount, player.reserve)
-        if (actual <= 0) return 0
-        const hasSoul = soulCoreInReserve(player)
-        const normalAvail = normalReserveOf(player)
-        if (hasSoul && normalAvail > 0 && actual <= normalAvail && state.interactiveTargets) {
-            requestChoice(
-                state,
-                owner,
-                `${sourceName}：リザーブからコアを置く際、[ソウルコア]を含めますか？`,
-                [],
-                false,
-                { ...current, spreadRemaining: left, spreadPicked: pickedRec, movedSoFar, reserveSoulTakeCount: actual },
-                self,
-                "option",
-                ["[ソウルコア]は残す", "[ソウルコア]を含める"],
-            )
-            return "asked"
-        }
-        const includeSoul = hasSoul && actual > normalAvail
-        return takeCoresFromReserveToSpirit(state, owner, actual, destInst, sourceName, includeSoul, placeOpts, self)
-    }
+    const remOf = (m: { pid: PlayerId; inst: CardInstance }): number => Math.max(0, takeableOf(m) - (pickedRec[m.inst.instanceId] ?? 0))
+    const remReserve = (): number => (canAlsoReserve ? Math.max(0, reserveTakeableForGrandwalkerPay(state, owner, action.to) - (pickedRec[reserveId] ?? 0)) : 0)
 
-    const gwMovedFromPicked = (): number =>
-        Object.entries(pickedRec).reduce((sum, [id, n]) => (id === reserveId ? sum : sum + n), 0)
+    // 対話・非対話とも配分をすべて確定させてからまとめてコアを動かす（途中で盤面を変えない）
+    const applyPlan = (reserveIncludeSoul?: boolean): void => {
+        const resPlanned = pickedRec[reserveId] ?? 0
+        if (reserveIncludeSoul === undefined && canAlsoReserve && destInst !== null && resPlanned > 0 && state.interactiveTargets) {
+            const player = state.players[owner]
+            const actual = Math.min(resPlanned, player.reserve)
+            const hasSoul = soulCoreInReserve(player)
+            const normalAvail = normalReserveOf(player)
+            if (actual > 0 && hasSoul && normalAvail > 0 && actual <= normalAvail) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：リザーブからコアを置く際、[ソウルコア]を含めますか？`,
+                    [],
+                    false,
+                    { ...current, spreadRemaining: 0, spreadPicked: pickedRec, reserveSoulTakeCount: actual },
+                    self,
+                    "option",
+                    ["[ソウルコア]は残す", "[ソウルコア]を含める"],
+                )
+                return
+            }
+        }
+        let totalMoved = 0
+        let gwMoved = 0
+        const currentMatches = matchingGrandwalkers(state, owner, action.pick, self)
+        for (const [id, count] of Object.entries(pickedRec)) {
+            if (count <= 0) continue
+            if (id === reserveId) {
+                if (destInst === null) continue
+                const player = state.players[owner]
+                const actual = Math.min(count, player.reserve)
+                if (actual <= 0) continue
+                const includeSoul = reserveIncludeSoul ?? (soulCoreInReserve(player) && actual > normalReserveOf(player))
+                totalMoved += takeCoresFromReserveToSpirit(state, owner, actual, destInst, sourceName, includeSoul, placeOpts, self)
+                continue
+            }
+            const m = currentMatches.find((x) => x.inst.instanceId === id)
+            if (m === undefined) continue
+            const taken = takeCoresFromGrandwalker(state, m.pid, m.inst, count, action.to, owner, destInst, sourceName, placeOpts)
+            totalMoved += taken
+            gwMoved += taken
+        }
+        finishTake(totalMoved, gwMoved)
+    }
 
     const step = (left: number): void => {
         if (state.winner || left <= 0) {
-            finishTake(movedSoFar, gwMovedFromPicked())
+            applyPlan()
             return
         }
-        const cands = matchingGrandwalkers(state, owner, action.pick, self).filter((m) => takeableOf(m) > 0)
-        const resAvail = canAlsoReserve ? reserveTakeableForGrandwalkerPay(state, owner, action.to) : 0
+        const cands = matchingGrandwalkers(state, owner, action.pick, self).filter((m) => remOf(m) > 0)
+        const resAvail = remReserve()
         const sourceCount = cands.length + (resAvail > 0 ? 1 : 0)
         if (sourceCount === 0) {
-            finishTake(movedSoFar, gwMovedFromPicked())
+            applyPlan()
             return
         }
-        const totalRemovable = cands.reduce((sum, c) => sum + takeableOf(c), 0) + resAvail
+        const totalRemovable = cands.reduce((sum, c) => sum + remOf(c), 0) + resAvail
         // 候補が1通りしか無い（1か所のみ、または全候補から取れるだけ全部取るしかない）なら聞かない
         if (totalRemovable <= left) {
-            let gwTakenAll = 0
-            let resTakenAll = 0
             for (const c of cands) {
-                gwTakenAll += takeCoresFromGrandwalker(state, c.pid, c.inst, takeableOf(c), action.to, owner, destInst, sourceName, placeOpts)
+                pickedRec[c.inst.instanceId] = (pickedRec[c.inst.instanceId] ?? 0) + remOf(c)
             }
-            if (resAvail > 0 && destInst !== null) {
-                resTakenAll += takeCoresFromReserveToSpirit(state, owner, resAvail, destInst, sourceName, soulCoreInReserve(state.players[owner]), placeOpts, self)
+            if (resAvail > 0) {
+                pickedRec[reserveId] = (pickedRec[reserveId] ?? 0) + resAvail
             }
-            finishTake(movedSoFar + gwTakenAll + resTakenAll, gwMovedFromPicked() + gwTakenAll)
+            applyPlan()
             return
         }
         if (sourceCount === 1) {
             if (cands.length === 1) {
-                const actual = takeCoresFromGrandwalker(state, cands[0]!.pid, cands[0]!.inst, left, action.to, owner, destInst, sourceName, placeOpts)
-                finishTake(movedSoFar + actual, gwMovedFromPicked() + actual)
-                return
+                const take = Math.min(left, remOf(cands[0]!))
+                pickedRec[cands[0]!.inst.instanceId] = (pickedRec[cands[0]!.inst.instanceId] ?? 0) + take
+            } else {
+                const take = Math.min(left, resAvail)
+                pickedRec[reserveId] = (pickedRec[reserveId] ?? 0) + take
             }
-            const res = takeFromReserve(left, left)
-            if (res === "asked") return
-            finishTake(movedSoFar + res, gwMovedFromPicked())
+            applyPlan()
             return
         }
         if (state.interactiveTargets) {
             const shownLeft = Math.min(left, totalRemovable)
             const candIds = [...cands.map((c) => c.inst.instanceId), ...(resAvail > 0 ? [reserveId] : [])]
             const caps = [
-                ...cands.map((c) => ({ id: c.inst.instanceId, max: takeableOf(c) })),
+                ...cands.map((c) => ({ id: c.inst.instanceId, max: remOf(c) })),
                 ...(resAvail > 0 ? [{ id: reserveId, max: resAvail }] : []),
             ]
             const spreadView: Partial<PendingChoice> =
@@ -513,7 +531,7 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
                 `${sourceName}：コアを使う${promptTarget}を選んでください${shownLeft > 1 ? `（あと${shownLeft}個）` : ""}`,
                 candIds,
                 false,
-                { ...current, spreadRemaining: left, spreadPicked: pickedRec, movedSoFar },
+                { ...current, spreadRemaining: left, spreadPicked: pickedRec },
                 self,
                 "target",
                 undefined,
@@ -525,66 +543,34 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
         }
         if (cands.length > 0) {
             const auto = pickAutoTakeTarget(state, cands, action.to, owner)
-            const taken = takeCoresFromGrandwalker(state, auto.pid, auto.inst, 1, action.to, owner, destInst, sourceName, placeOpts)
-            if (taken <= 0) {
-                finishTake(movedSoFar, gwMovedFromPicked())
-                return
-            }
-            pickedRec[auto.inst.instanceId] = (pickedRec[auto.inst.instanceId] ?? 0) + taken
-            movedSoFar += taken
-            step(left - taken)
+            pickedRec[auto.inst.instanceId] = (pickedRec[auto.inst.instanceId] ?? 0) + 1
+            step(left - 1)
             return
         }
-        const taken = destInst !== null ? takeCoresFromReserveToSpirit(state, owner, 1, destInst, sourceName, soulCoreInReserve(state.players[owner]) && normalReserveOf(state.players[owner]) <= 0, placeOpts, self) : 0
-        if (taken <= 0) {
-            finishTake(movedSoFar, gwMovedFromPicked())
-            return
-        }
-        pickedRec[reserveId] = (pickedRec[reserveId] ?? 0) + taken
-        movedSoFar += taken
-        step(left - taken)
+        pickedRec[reserveId] = (pickedRec[reserveId] ?? 0) + 1
+        step(left - 1)
     }
 
     if (current.reserveSoulTakeCount !== undefined && chosenOption !== undefined && destInst !== null) {
         const includeSoul = chosenOption === "[ソウルコア]を含める"
-        const takeCount = current.reserveSoulTakeCount
-        const left = current.spreadRemaining ?? takeCount
         const nextCurrent = { ...current }
         delete nextCurrent.reserveSoulTakeCount
         current = nextCurrent
-        const taken = takeCoresFromReserveToSpirit(state, owner, takeCount, destInst, sourceName, includeSoul, placeOpts, self)
-        if (taken > 0) {
-            pickedRec[reserveId] = (pickedRec[reserveId] ?? 0) + taken
-            movedSoFar += taken
-            step(left - taken)
-            return
-        }
-        step(left)
+        applyPlan(includeSoul)
         return
     }
 
     if (current.spreadRemaining !== undefined && targetInstanceId !== undefined) {
-        if (canAlsoReserve && targetInstanceId === reserveId) {
-            const res = takeFromReserve(1, current.spreadRemaining)
-            if (res === "asked") return
-            if (res > 0) {
-                pickedRec[reserveId] = (pickedRec[reserveId] ?? 0) + res
-                movedSoFar += res
-                step(current.spreadRemaining - res)
-                return
-            }
-            step(current.spreadRemaining)
+        if (canAlsoReserve && targetInstanceId === reserveId && remReserve() > 0) {
+            pickedRec[reserveId] = (pickedRec[reserveId] ?? 0) + 1
+            step(current.spreadRemaining - 1)
             return
         }
         const chosen = matches.find((m) => m.inst.instanceId === targetInstanceId)
-        if (chosen !== undefined) {
-            const taken = takeCoresFromGrandwalker(state, chosen.pid, chosen.inst, 1, action.to, owner, destInst, sourceName, placeOpts)
-            if (taken > 0) {
-                pickedRec[chosen.inst.instanceId] = (pickedRec[chosen.inst.instanceId] ?? 0) + taken
-                movedSoFar += taken
-                step(current.spreadRemaining - taken)
-                return
-            }
+        if (chosen !== undefined && remOf(chosen) > 0) {
+            pickedRec[chosen.inst.instanceId] = (pickedRec[chosen.inst.instanceId] ?? 0) + 1
+            step(current.spreadRemaining - 1)
+            return
         }
         step(current.spreadRemaining)
         return

@@ -28,6 +28,7 @@ export type EffectDefSymbol =
           color: SymbolMark | { anyOf: Color[] } // anyOf は1つのシンボルが持つ色の候補（P17-06。省略時の既定は作らない）。"god"（神シンボル）対応は FCB06-25（CB06-XX01）
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
+          max?: number // counter 指定時の上限（BS52-X01-2「最大3個」）
           summonReductionOnly?: true // 召喚の軽減計算の間だけ追加（G47-7・BS47-039）。ライフダメージ等の他のシンボル参照には効かない
           summonedPick?: CardPick // summonReductionOnly と併用し、この条件に合うカードを召喚するときだけ追加する（G47-7・BS47-039）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと

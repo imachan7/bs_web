@@ -66,6 +66,10 @@ export function ownedKeywordsOf(card: CardData): Set<FilterKeyword> {
             set.add(e.keyword)
             continue
         }
+        if (e.kind === "kongenKaiki") {
+            set.add("kongenKaiki")
+            continue
+        }
         if (NON_OWNED_KEYWORD_KINDS.has(e.kind)) continue
         const label = (e as { keyword?: Keyword }).keyword
         if (label !== undefined && LABELED_KEYWORDS.has(label)) set.add(label)

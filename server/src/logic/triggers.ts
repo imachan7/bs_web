@@ -3,6 +3,7 @@ import { bindEntry } from "./entryBinding"
 import { gainedTrashTriggers } from "./gainedTriggers"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { stampSummonEffect } from "./summonEffectTakeover"
+import { stampSpiritTriggerNegate } from "./spiritTriggerNegate"
 import { levelStillMet } from "./levelRecheck"
 //
 // EffectModules.ts が4640行まで肥大化し、読み書き（とくにサブエージェントへの委譲）の
@@ -542,6 +543,16 @@ export function fireTrigger(
         event !== "onSummon" || asAttackEffect === true
             ? a
             : stampSummonEffect(a, { cardId: entry.cardId ?? asCard?.cardId ?? entry.src.cardId, effectId: entry.effect.id, level: entry.src === selfInstance ? level : currentLevel(entry.src).level })
+    // F52B-13（BS52-TX03(A)-3・Q23105〜Q23107）：スピリットの『召喚/煌臨/転醒時』効果には無効化割り込み用の印を載せる
+    const withSpiritTriggerNegate = (a: EffectAction, entry: { effect: EffectDef; src: CardInstance; cardId?: string }): EffectAction =>
+        (event !== "onSummon" && event !== "onKourin" && event !== "onFlip") || asAttackEffect === true || instKind(selfInstance) !== "spirit"
+            ? a
+            : stampSpiritTriggerNegate(a, {
+                  trigger: event,
+                  sourceInstanceId: selfInstance.instanceId,
+                  sourceCardId: entry.cardId ?? asCard?.cardId ?? entry.src.cardId,
+                  effectDefId: entry.effect.id,
+              })
     const resolveEntry = (entry: { effect: EffectDef; src: CardInstance; cardId?: string }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
         const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
         // 相手による消滅/破壊時効果を発揮し始める入口で1回だけ印を付ける（SD34-011 Lv2・Q24203）
@@ -569,7 +580,7 @@ export function fireTrigger(
         }
             const actOf = (a: EffectAction): EffectAction => {
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
-                const wrapped = withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+                const wrapped = withSpiritTriggerNegate(withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry), entry)
                 return suppressOpponentBurst === true ? { type: "suppressOpponentBurst", action: wrapped } : wrapped
             }
             state.resumeEffectDefId = effect.id
@@ -643,7 +654,7 @@ export function fireTrigger(
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
-        const innerRaw = withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+        const innerRaw = withSpiritTriggerNegate(withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry), entry)
         const raw = suppressOpponentBurst === true ? { type: "suppressOpponentBurst" as const, action: innerRaw } : innerRaw
         return {
             kind: "action",

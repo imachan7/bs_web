@@ -2134,6 +2134,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `modeAllowedOncePerGame`（fn）
 - `applyOncePerGameMode`（fn）
+- `oncePerGameActionAllowed`（fn）：F52B-14（BS52-X01・Q8261）：if の枝単位「ゲーム中に1回（同名）」判定と記録
+- `applyOncePerGameAction`（fn）
 
 ## server/src/logic/actions/openBothSummon.ts
 
@@ -4082,6 +4084,21 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownSoulCoreToReserveCollectedTriggers`（fn）：破壊確定・バウンス確定など、CollectedTrigger の列に並べる形へ変換する
 - `resolveOwnSoulCoreToReserveHandItems`（fn）：離脱・コア除去・創界神など、fieldEvent の外でリザーブへ[ソウルコア]が移ったときの入口。
 - `resolveOwnSoulCoreToReserveHandler`（fn）
+
+## server/src/logic/spiritTriggerNegate.ts
+
+- `SpiritTriggerNegateKind`（型）
+- `SpiritTriggerNegateStamp`（型）
+- `markSpiritTriggerNegateDeclined`（fn）
+- `cleanupSpiritTriggerNegateTokens`（fn）：続きのフレームや選択待ちに残っていない token の記録を GameState から掃除する
+- `stampSpiritTriggerNegate`（fn）
+- `getSpiritTriggerNegateStamp`（fn）
+- `forwardSpiritTriggerNegate`（fn）
+- `forwardSpiritTriggerNegateSeq`（fn）
+- `unstampSpiritTriggerNegate`（fn）
+- `TriggerNegateSourceInfo`（型）
+- `applySpiritTriggerNegate`（fn）
+- `offerSpiritTriggerNegate`（fn）：resolveAction の入口で呼ぶ。
 
 ## server/src/logic/state/braveComposite.ts
 

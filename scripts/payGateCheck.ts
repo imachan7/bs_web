@@ -23,6 +23,7 @@ const GATE_KINDS = new Set([
     "deckMillNegate",
     "spiritBeforeOpponentMill", // millInterrupt が破棄/無償召喚/使わないを必ず聞く（BS43-RV003 等）
     "summonEffectTakeover", // summonEffectTakeover.ts が召喚して引き取るかを必ず聞く（P17-17）
+    "spiritTriggerNegate", // spiritTriggerNegate.ts が対象確認後・解決前に疲労させる自分のスピリット（使わない含む）を必ず聞く（F52B-13・BS52-TX03）
     "targetNegateByHandDiscard",
     "targetNegateByExhaust",
     "targetNegateByBraveSwap", // targetNegate.ts が手元と入れ替えるブレイヴ（使わない含む）を対話で必ず聞く（F1012-30・CB12-023）
