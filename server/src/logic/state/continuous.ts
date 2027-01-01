@@ -40,7 +40,7 @@ import {
     instanceSymbolCount,
     instanceSymbolFaces,
     symbolUnitToEntry,
-    colorlessWhenAttacking,
+    colorlessGrantKind,
     instEffectsSuppressed,
     instIsVanilla,
     isVanillaCard,
@@ -1196,7 +1196,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     }
                     const count =
                         effect.counter !== undefined
-                            ? countEffectCounter(state, pid, source, effect.counter, undefined)
+                            ? countEffectCounter(state, pid, opponentOf(pid), source, effect.counter, undefined)
                             : (effect.count ?? 1)
                     if (count <= 0) continue
                     if (effect.uniqueByName === true) {
@@ -1257,7 +1257,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // amountCounter（BS30-032-1・BS30-049-3）：量は amount × 数。数は発生源の持ち主基準で
                     // 1回だけ数える（対象ごとに変わる軸はこの欄では使わない）
                     const counterValue = effect.amountCounter !== undefined
-                        ? countEffectCounter(state, pid, source, effect.amountCounter, getCard(source.cardId).type)
+                        ? countEffectCounter(state, pid, opponentOf(pid), source, effect.amountCounter, getCard(source.cardId).type)
                         : 1
                     for (const spirit of costDeltaTargets) {
                         if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10
@@ -1770,14 +1770,17 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     // 常時無色・アタック/バトル中の無色（kind:"colorlessGrant"）。Lvを読むので、levelAs の上書きを組んだ後に判定する。
     // 宣言の時点から立つよう、アタック宣言の直後にもこの関数が呼ばれている（GameEngine）
     const blockerId = state.battle?.blockerInstanceId
+    const applyColorlessKind = (inst: CardInstance, kind: "full" | "colorOnly" | null): void => {
+        if (kind === "full") inst.colorless = true
+        else if (kind === "colorOnly") inst.colorlessColorOnly = true
+    }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of battlers(state.players[pid])) {
-            if (colorlessWhenAttacking(state, pid, inst, "always")) {
-                inst.colorless = true
-                continue
-            }
-            if (isAttacking(state, inst.instanceId) && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
-            if (blockerId !== undefined && inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
+            const alwaysKind = colorlessGrantKind(state, pid, inst, "always")
+            applyColorlessKind(inst, alwaysKind)
+            if (alwaysKind === "full") continue
+            if (isAttacking(state, inst.instanceId)) applyColorlessKind(inst, colorlessGrantKind(state, pid, inst))
+            if (blockerId !== undefined && inst.instanceId === blockerId) applyColorlessKind(inst, colorlessGrantKind(state, pid, inst, "blocker"))
         }
     }
     // お互いの異魔神ブレイヴのシンボルを0にする制約（globalConstraint:"imajinSymbolsZero"。BS41-081-1）。

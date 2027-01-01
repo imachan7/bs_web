@@ -46,7 +46,7 @@ export function symbolAddGrantConditionMet(
         return checkAuraCondition(state, pid, cond, source)
     } else if ("count" in cond) {
         if (effect.keyword === "rensa" && rensaIgnoresCondition(state, pid, source)) return true
-        const v = countEffectCounter(state, pid, source, cond.count, undefined)
+        const v = countEffectCounter(state, pid, opponentOf(pid), source, cond.count, undefined)
         if (cond.atLeast !== undefined && v < cond.atLeast) return false
         if (cond.atMost !== undefined && v > cond.atMost) return false
         return true

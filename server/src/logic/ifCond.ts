@@ -236,7 +236,7 @@ export function ifCondMet(
                         ? rensaSymbolSnapshot[cond.count.ownColorSymbols]!
                         : cond.count === "ownSymbolColors" && !isNonRokutenEffect(state)
                         ? rokutenSymbolColorCount(state, owner)
-                        : countEffectCounter(state, owner, self, cond.count, srcType, ctx.treatOwnLifeAs),
+                        : countEffectCounter(state, owner, ctx.opp, self, cond.count, srcType, ctx.treatOwnLifeAs),
                 )
           : unknownCondition("if", cond)
 }

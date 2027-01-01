@@ -7,7 +7,7 @@ import { kyokaBonus } from "./keywords/kyoka"
 import type { CardInstance, CardType } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
 import type { GameState, PlayerId } from "../type"
-import { getCard } from "./GameState"
+import { getCard, opponentOf } from "./GameState"
 import { countEffectCounter } from "./EffectModules"
 
 export interface DeckMillSource {
@@ -77,7 +77,7 @@ export function deckMillBonusTotal(
             noteCoverage(effect, "deckMillBonus")
             total += "amount" in effect && effect.amount !== undefined
                 ? effect.amount
-                : effect.amountPer * countEffectCounter(state, ownerPid, source, effect.counter)
+                : effect.amountPer * countEffectCounter(state, ownerPid, opponentOf(ownerPid), source, effect.counter)
         }
     }
     const seenTimed = new Set<string>()

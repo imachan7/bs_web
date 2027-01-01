@@ -23,7 +23,7 @@ import { askSummonMillCount } from "../summonMillCost"
 import { normalReserveOf, placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "../soulCore"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
-import { createInstance, currentLevel, getCard, log, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
+import { createInstance, currentLevel, getCard, log, opponentOf, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
 import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedBySourceDeckOpenActionEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
 import { collectOpenedExtraToHand, runOpenedExtraToHand } from "../keywords/openedExtraToHand"
 import { collectOpenedDirectCombineSlots } from "../keywords/openedDirectCombineSummon"
@@ -207,7 +207,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     }
     if (pick.maxCostCounter !== undefined) {
         if (state === undefined || pid === undefined) return false
-        const maxCost = countEffectCounter(state, pid, selfInstance ?? null, pick.maxCostCounter)
+        const maxCost = countEffectCounter(state, pid, opponentOf(pid), selfInstance ?? null, pick.maxCostCounter)
         if (!costs.some((cost) => cost <= maxCost)) return false
     }
     if (pick.costIn !== undefined && !costs.some((cost) => pick.costIn!.includes(cost))) return false
@@ -999,10 +999,10 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                 ? countSymbols(state.players[owner], [countPer.ownSymbols])
                 : countNexusesWeighted(state, owner, undefined, srcType)
           : action.countCounter !== undefined
-            ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+            ? countedAmount(state, owner, ctx.opp, self, action.count ?? 1, action.countCounter, srcType)
             : action.keyword ? keywordRevealCount(state, owner, action.keyword, action.count ?? 0) : (action.count ?? 0)
     // countPlus：「支払うことで、〜の数だけ+1枚する」の加算（BS50-X06。G50-38）。count に足す枚数を、加算の数え方で数える
-    const count = action.countPlus !== undefined ? baseCount + countedAmount(state, owner, self, 1, action.countPlus, srcType) : baseCount
+    const count = action.countPlus !== undefined ? baseCount + countedAmount(state, owner, ctx.opp, self, 1, action.countPlus, srcType) : baseCount
     // upTo（F27）：0〜上限の枚数を持ち主が選ぶ。対話では枚数を聞き、選んだ枚数で入り直す（chosenOption で運ぶ）。
     // 非対話は上限まで開く（moveCards の upTo と同じ自動選択）
     if (action.upTo && from !== "burst" && ctx.chosenOption === undefined && state.interactiveTargets) {

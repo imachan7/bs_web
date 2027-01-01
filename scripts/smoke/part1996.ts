@@ -108,7 +108,7 @@ console.log("=== 1. GrandwalkerPick 絞り込み・数え上げ ===")
     assert(matchingGrandwalkers(s, "p1", { side: "own", level: 1 }).length === 1 && matchingGrandwalkers(s, "p1", { side: "own", level: 1 })[0]!.inst.instanceId === os.instanceId, "level:1 はオシリスのみ")
 
     // EffectCounter { grandwalkers }
-    assert(countEffectCounter(s, "p1", null, { grandwalkers: { side: "own", onlyColor: ["red"] } }) === 1, "countEffectCounter grandwalkers")
+    assert(countEffectCounter(s, "p1", "p2", null, { grandwalkers: { side: "own", onlyColor: ["red"] } }) === 1, "countEffectCounter grandwalkers")
     assert(lo.cores === 3 && ch.cores === 1, "数え上げでコアが変わらない")
 }
 

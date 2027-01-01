@@ -6,7 +6,7 @@ import { effectActiveAtLevel, effectSourceTypeMatches, effectSources, matchesTar
 import { noteCoverage } from "../../../shared/coverage"
 import type { ActionCtx } from "./actions/types"
 import type { PickProgress } from "./pickTargets"
-import { currentLevel, getCard, log, opponentOf, suspend, findBattler } from "./GameState"
+import { currentLevel, getCard, log, suspend, findBattler } from "./GameState"
 import { findSpiritAny, gateTargetedApply, isResisted } from "./EffectModules"
 import { askRedirectOrKagemusha, kagemushaHandCandidates, kourinOriginRedirectCandidates } from "./kagemusha"
 import { askTargetProtectSummon, protectSummonHandCandidates } from "./targetProtectSummon"
@@ -55,8 +55,8 @@ export function settleTargets(
     // 自動で1体に決まったときの対象。対象保護召喚の確認から戻る先にだけ使う（ctx.targetInstanceId に入れると、ほかの確認が「もう選んだ」と見て飛ばされる）
     settledOneId?: string,
 ): string[] | null {
-    const { state, owner, self, srcType, sourceName } = ctx
-    const holder = opponentOf(owner)
+    const { state, owner, opp, self, srcType, sourceName } = ctx
+    const holder = opp
     const holderSpirit = (id: string): CardInstance | undefined => findBattler(state.players[holder], id)
     if (action.picked?.settled === true) {
         // 【影武者】で召喚したスピリットへの付け替え再入：適用の時点で条件・耐性を判定し直す（Q956・Q957・Q5418）。

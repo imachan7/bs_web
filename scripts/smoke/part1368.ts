@@ -115,7 +115,7 @@ console.log("=== F6-1. 動く場面（アタックステップ・トラッシュ
     assert(trashCardCostAs(s, "p1", getCard(RASHOU)) === 0, "本来コスト4の呪鬼スピリットカードがコスト0として扱われる")
     assert(trashCardCostAs(s, "p1", getCard(VANILLA)) === undefined, "系統の合わないスピリットカードは変わらない")
     assert(effectiveCost(s, "p1", getCard(RASHOU), false, [], false, false, false, "trash") === 0, "トラッシュから召喚するコストも0になる")
-    const cands = moveCardCandidates(s, "p1", {
+    const cands = moveCardCandidates(s, "p1", "p2", {
         type: "moveCards",
         from: "trash",
         dest: "hand",
@@ -132,7 +132,7 @@ console.log("=== F6-2. 動かない場面（メインステップ） ===")
     s.players.p1.trashCards = [RASHOU]
     refreshLevelAsOverrides(s)
     assert(trashCardCostAs(s, "p1", getCard(RASHOU)) === undefined, "メインステップでは元のコストのまま")
-    const cands = moveCardCandidates(s, "p1", {
+    const cands = moveCardCandidates(s, "p1", "p2", {
         type: "moveCards",
         from: "trash",
         dest: "hand",

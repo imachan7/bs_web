@@ -126,7 +126,7 @@ function stayDeferredFor(state: GameState, ownerPid: PlayerId, inst: CardInstanc
     return leftFieldWatcherHasEntry(state, opponentOf(ownerPid))
 }
 
-export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "trash", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true | number; skipDeckOrderPick?: true; pierce?: Pierce }): boolean {
+export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "trash" | "excluded", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true | number; skipDeckOrderPick?: true; pierce?: Pierce }): boolean {
     const player = state.players[ownerPid]
     if (!battlers(player).some((s) => s.instanceId === inst.instanceId)) return false
     if (isReturnWaiting(inst)) return false
@@ -628,7 +628,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1）。残すかの確認は全員を移し終えてから出す
             // （途中で確認の中断を立てると、その後の移動で盤面が変わる。smoke part778 の場面25）
             // 振り替え（bounceRedirect）はスピリット/アルティメットだけが対象なので、合体ブレイヴの行き先は手札のまま
-            detachBravesOnLeave(state, pid, inst, true, pb.to === "burst" ? "trash" : pb.bounceRedirect || pb.to === "excluded" ? "hand" : pb.to, pb.braveCantRemain === true, undefined, pb.byOpponent === true)
+            detachBravesOnLeave(state, pid, inst, true, pb.to === "burst" ? "trash" : pb.bounceRedirect ? "hand" : pb.to, pb.braveCantRemain === true, undefined, pb.byOpponent === true)
             delete inst.waiting
             const sourceName = bounceSourceNames.get(inst.instanceId)
             bounceSourceNames.delete(inst.instanceId)
@@ -898,6 +898,18 @@ export function returnSpiritToTrash(
     sourceName?: string,
 ): boolean {
     const ok = markBounce(state, ownerPid, inst, "trash", sourceName)
+    flushBounces(state)
+    return ok
+}
+
+// 場にいるスピリットをゲームから除外する（破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残すか除外へ。BS52-002・Q8171）
+export function returnSpiritToExcluded(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    sourceName?: string,
+): boolean {
+    const ok = markBounce(state, ownerPid, inst, "excluded", sourceName)
     flushBounces(state)
     return ok
 }

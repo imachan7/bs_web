@@ -4,7 +4,7 @@ import { whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { battlers, bravesOf, checkAuraCondition, matchesTarget, onlyColors, timedRecordsOn } from "../../../../shared/rules"
 import { countEffectCounter } from "../EffectModules"
-import { getCard } from "../GameState"
+import { getCard, opponentOf } from "../GameState"
 import type { CardInstance, Color, GameState, PlayerId, SymbolMark, TimedContent } from "../../type"
 
 export function applyTimedSymbolSets(state: GameState): void {
@@ -57,7 +57,7 @@ export function applyLiveTimedSymbolAdds(state: GameState): void {
         for (const r of timedRecordsOn(state, inst)) {
             for (const c of r.content) {
                 if (c.type !== "symbolAdd" || c.liveCounter === undefined) continue
-                const n = countEffectCounter(state, r.ownerPid, inst, c.liveCounter, r.sourceType)
+                const n = countEffectCounter(state, r.ownerPid, opponentOf(r.ownerPid), inst, c.liveCounter, r.sourceType)
                 if (n > 0) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(n).fill(c.color))
             }
         }

@@ -19,6 +19,7 @@ function countForTarget(state: GameState, owner: PlayerId, counter: EffectCounte
 export function countedAmount(
     state: GameState,
     owner: PlayerId,
+    oppPid: PlayerId,
     self: CardInstance | null,
     base: number,
     counter: EffectCounter,
@@ -26,7 +27,7 @@ export function countedAmount(
     max?: number,
     target?: CardInstance,
 ): number {
-    const raw = (target && countForTarget(state, owner, counter, target)) ?? countEffectCounter(state, owner, self, counter, srcType)
+    const raw = (target && countForTarget(state, owner, counter, target)) ?? countEffectCounter(state, owner, oppPid, self, counter, srcType)
     const amount = base * raw
     return max !== undefined ? Math.min(amount, max) : amount
 }

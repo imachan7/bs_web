@@ -12,6 +12,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import type { EffectAction } from "../../server/src/type"
 import { CARD_DB } from "../../server/src/logic/GameState"
+import { returnSpiritToExcluded } from "../../server/src/logic/bounce"
 import { setCardLookup } from "../../shared/cardDb"
 import { effectiveCost } from "../../shared/cost"
 import { flashSummonOwnCost } from "../../shared/rules"
@@ -471,7 +472,17 @@ try {
         testLeave("to-hand", "hand", (s) => resolveAction(s, "p2", null, { type: "return", count: 1, to: "hand" }))
         testLeave("to-tegamoto", "hand", (s) => resolveAction(s, "p2", null, { type: "return", count: 1, to: "tegamoto" }))
         testLeave("to-deckBottom", "hand", (s) => resolveAction(s, "p2", null, { type: "return", count: 1, to: "deckBottom" }))
-        testLeave("to-excluded", "hand", (s) => resolveAction(s, "p2", null, { type: "return", count: 1, to: "excluded" } as unknown as EffectAction)) // 除外は行き先を変える効果（BS47-041）でしか起きず、カードには書けない形なので直接渡す
+// 除外は、カードでは行き先を変える効果（BS47-041）でしか起きない。相手の効果の解決中に除外される形を直接作る
+        // （2027-01-01 まで、書けない形の return を渡していて、デッキの下に戻す処理に流れて通っていた）
+        let excludedGame: GameState | undefined
+        testLeave("to-excluded", "hand", (s, vId) => {
+            excludedGame = s
+            const v = s.players.p1.field.spirits.find((i) => i.instanceId === vId)!
+            s.currentEffectSource = { pid: "p2", type: "spirit" } as NonNullable<GameState["currentEffectSource"]>
+            returnSpiritToExcluded(s, "p1", v)
+            delete s.currentEffectSource
+        })
+        assert(excludedGame?.players.p1.excludedCards.includes(VIRTUE) === true, "to-excluded：ヴァーチェはゲームから除外された")
 
         // バトル破壊でも誘発する
         {

@@ -9,6 +9,7 @@ import { recordMoved } from "../record"
 import { targetableSpirits } from "../targeting"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import type { ActionCtx } from "./types"
+import { uniquePids } from "./types"
 
 type DeckBottomReturn = Extract<ReturnAction, { to: "deckBottom" }>
 
@@ -33,7 +34,7 @@ export function returnDeckBottomWithArea(
     const isTimedArea = withArea.type === "timedEffect" && withArea.all === true
     const areaFilter = isTimedArea ? normalizeFilter(ctx, withArea.filter !== undefined ? { filter: withArea.filter } : {}) : undefined
     const areaPids: PlayerId[] = isTimedArea
-        ? (withArea.side === "own" ? [owner] : withArea.side === "both" ? [owner, opp] : [opp])
+        ? (withArea.side === "own" ? [owner] : withArea.side === "both" ? uniquePids(owner, opp) : [opp])
         : [opp]
     const areaPool =
         isTimedArea && areaFilter !== undefined && areaFilter !== SELF_REQUIRED

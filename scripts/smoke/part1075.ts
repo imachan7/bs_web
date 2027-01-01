@@ -80,7 +80,7 @@ try {
     console.log("=== D. counter ownSpirits は kinds を受ける ===")
     {
         const { s } = scene("k-d", [BASE, HIGH])
-        const count = (kinds?: ("spirit" | "ultimate")[]) => countEffectCounter(s, "p2", null, { ownSpirits: kinds ? { kinds } : {} }, undefined)
+        const count = (kinds?: ("spirit" | "ultimate")[]) => countEffectCounter(s, "p2", "p1", null, { ownSpirits: kinds ? { kinds } : {} }, undefined)
         assert(count() === 2, "kinds 省略はスピリットだけ（2）")
         assert(count(["ultimate"]) === 1, "kinds:[ultimate] はアルティメットの数（1）")
         assert(count(["spirit", "ultimate"]) === 3, "両方なら3")
