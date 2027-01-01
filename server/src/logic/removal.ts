@@ -194,18 +194,20 @@ function waitingEventOf(state: GameState, inst: CardInstance): string {
     return state.destroyGroup?.memberIds.includes(inst.instanceId) ? state.destroyGroup.id : inst.instanceId
 }
 
-// WS-6（BS48-075-3）：destroyedByOwnEffectSuppressed で破壊/消滅された対象自身の効果を抑止するか判定する
+// WS-6（BS48-075-3）：destroyedByOwnEffectSuppressed で破壊/消滅/離脱された対象自身の効果を抑止するか判定する
 export function isOwnEffectsSuppressedByRemoval(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
-    cause: "destroy" | "deplete",
+    cause: "destroy" | "deplete" | "return",
     context: DestroyContext | undefined,
 ): boolean {
     const isBattleDestroy = cause === "destroy" && (context?.battle !== undefined || context?.bpCompare === true)
     const isEffectVanish = cause === "deplete" && context?.ownerAction !== true && (context?.sourcePid !== undefined || state.currentEffectSource !== undefined)
+    const isEffectReturn = cause === "return" && state.currentEffectSource !== undefined
     if (cause === "destroy" && !isBattleDestroy && context?.sourceType === undefined) return false
     if (cause === "deplete" && !isEffectVanish) return false
+    if (cause === "return" && !isEffectReturn) return false
     const cur = state.currentEffectSource
     const destroyerPid = isBattleDestroy ? (context?.battleOpponent?.pid ?? context?.sourcePid) : (context?.sourcePid ?? cur?.pid)
     const destroyerInstId = isBattleDestroy ? context?.battleOpponent?.instanceId : (context?.sourceInstanceId ?? cur?.instanceId)
@@ -238,6 +240,7 @@ export function isOwnEffectsSuppressedByRemoval(
         if (effect.constraint.type !== "destroyedByOwnEffectSuppressed") return false
         if (sourcePid !== destroyerPid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
         if (cause === "deplete" && effect.constraint.includeVanish !== true) return false
+        if (cause === "return" && effect.constraint.includeReturn !== true) return false
         const targetKind: "spirit" | "ultimate" | "nexus" = getCard(inst.cardId).type === "nexus" ? "nexus" : instKind(inst) === "ultimate" ? "ultimate" : "spirit"
         if (!effect.constraint.targetKinds.includes(targetKind)) return false
         if (isBattleDestroy && effect.constraint.by === "effect") return false

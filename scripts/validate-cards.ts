@@ -2371,6 +2371,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     obj["type"] === "placeGrandwalkerCores" ||
                     obj["type"] === "useGrandwalkerTenshin" ||
                     obj["type"] === "grandwalkerCoreFloorByOpponent" ||
+                    obj["type"] === "grandwalkerDomainDisabled" ||
                     obj["type"] === "grandwalkerSkillExtraCost" ||
                     obj["kind"] === "oracleDeployReplace" ||
                     // refreshGrandwalkers（G50-12）：pick は GrandwalkerPick（side・tenshin・excludeName を持つ）

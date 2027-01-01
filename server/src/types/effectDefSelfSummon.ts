@@ -205,8 +205,9 @@ export type EffectDefSelfSummon =
           zones: ("hand" | "trash")[]
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: { ownLifeAtMost: number }
+          then?: EffectAction // 召喚したときの原因を問わない後続（F55A-21・BS55-038）
           thenOnEffectLoss: EffectAction
-          then?: never
+          effectLossByOpponentOnly?: true // true＝相手の効果で減っていたときだけ thenOnEffectLoss を実行（省略時＝効果による減少全般。BS46-062 は省略、BS55-038 は true）
           keywordActivatedFilter?: never
           attackerFilter?: never
           returnAttackerAsCost?: never
