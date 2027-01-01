@@ -89,7 +89,7 @@ export function addFieldCardAsKourinOrigin(
     }
     // 下にあった煌臨元カードも一緒に一番下へ移る（Q1040）。分身は表にして足す（Q7034）
     const subOrigins = takeKourinOrigins(card)
-    const faceUpCardId = card.bunshinOf ?? zoneCardId(card)
+    const faceUpCardId = card.bunshinOf ?? card.faceDownCardId ?? zoneCardId(card)
     destHost.kourinOrigins = [...(destHost.kourinOrigins ?? []), faceUpCardId, ...subOrigins]
     // 合体ブレイヴは持ち主が「残す」か「一緒に煌臨元カードにする」かを選ぶ。
     // ほかのスピリットとも合体している異魔神はそのまま残る（Q6499・Q6631）

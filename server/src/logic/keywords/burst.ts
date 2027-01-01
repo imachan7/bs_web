@@ -37,7 +37,7 @@ import { opponentBurstActivatedHandItems } from "../summonOnOpponentAction"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, flashUseDenial, timedContentsFor, timedPlayerRules, timedRecordsFor, handCardBanned, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { globalConstraintsOf } from "../../../../shared/rules/summonGate"
 import { takeFromTrash } from "../zones/trash"
-import { effectiveCost, magicEffectiveColors, oncePerTurnMagicLimitReached } from "../../../../shared/cost"
+import { effectiveCost, magicEffectiveColors, oncePerTurnMagicLimitReached, ownFieldSymbolColors } from "../../../../shared/cost"
 import { recordMagicBurstUsed } from "../record"
 import { randomId } from "../../../../shared/randomId"
 import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
@@ -458,9 +458,11 @@ export function burstEffectBlocked(state: GameState, pid: PlayerId, cardId: stri
     let hit =
         timedPlayerRules(state, pid).some(
             (r) =>
-                r.type === "noBurstEffectForPid" &&
-                (r.cost === undefined || (card.cost >= r.cost.min && card.cost <= r.cost.max)) &&
-                (r.cardType === undefined || cardIsType(state, pid, card, r.cardType, "revealed")),
+                (r.type === "noBurstEffectForPid" &&
+                    (r.cost === undefined || (card.cost >= r.cost.min && card.cost <= r.cost.max)) &&
+                    (r.cardType === undefined || cardIsType(state, pid, card, r.cardType, "revealed"))) ||
+                (r.type === "noBurstEffectUnlessOwnFieldSymbolColor" &&
+                    !card.colors.some((col) => ownFieldSymbolColors(state, pid).has(col))),
         ) ||
         (isMagicCard(card, "revealed", state, pid) && oncePerTurnMagicLimitReached(state, pid, "magicBurst"))
     if (!hit) {

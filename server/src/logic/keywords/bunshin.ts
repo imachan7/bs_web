@@ -26,7 +26,7 @@ export const BUNSHIN_CARD_ID = "BS22-T001"
 
 // 場を離れたとき手札・デッキ・トラッシュのどこにも自分自身を残さない個体（トークン。分身は元のカードを別に残す）
 export function leavesNothingBehind(inst: CardInstance): boolean {
-    return isTokenCard(inst.cardId) && inst.bunshinOf === undefined
+    return isTokenCard(inst.cardId) && inst.bunshinOf === undefined && inst.faceDownCardId === undefined
 }
 
 // 召喚ではないので召喚時効果・召喚制限は関わらない（Q789）。

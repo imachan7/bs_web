@@ -87,6 +87,8 @@ export function returnSelfToExcluded(ctx: ActionCtx): void {
     const kourinOrigins = takeKourinOrigins(self)
     if (self.bunshinOf !== undefined) {
         player.excludedCards.push(self.bunshinOf)
+    } else if (self.faceDownCardId !== undefined) {
+        player.excludedCards.push(self.faceDownCardId, ...kourinOrigins)
     } else if (!leavesNothingBehind(self)) {
         player.excludedCards.push(zoneCardId(self), ...kourinOrigins)
     }

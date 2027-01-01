@@ -29,6 +29,7 @@ import { burstThenPayFlashHandler } from "../keywords/burst"
 import { applyProvocationUseInternalHandler } from "../magic/cast"
 import { kourinStackFlashInternalHandler } from "../reviveCostHelpers"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
+import { finishHandPaySelfMagicNegateHandler } from "../magic/negate"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
 import { attackOwnSideTriggerHandler } from "../attackOwnSide"
@@ -92,6 +93,7 @@ import deckActions from "./deckActions"
 import moveCards, { castMoveCardFlashInternalHandler } from "./moveCards"
 import designate from "./designate"
 import token from "./token"
+import faceDownSpirit from "./faceDownSpirit"
 import uTrigger from "./uTrigger"
 import { settleDerivedHandler } from "../derivedSettle"
 import bunshin from "../keywords/bunshin"
@@ -172,6 +174,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     resumeMagicEntry: resumeMagicEntryHandler,
     resumeMagicAfterEffects: resumeMagicAfterEffectsHandler,
     finishMagicUse: finishMagicUseHandler,
+    finishHandPaySelfMagicNegate: finishHandPaySelfMagicNegateHandler,
     zeroCounterWindow: zeroCounterWindowHandler,
     endCurrentStep: endCurrentStepHandler,
     endCurrentStepTransition: endCurrentStepTransitionHandler,
@@ -207,6 +210,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...moveCards,
     ...designate,
     ...token,
+    ...faceDownSpirit,
     ...uTrigger,
     ...bunshin,
     ...shorai,

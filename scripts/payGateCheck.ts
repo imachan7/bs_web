@@ -6,6 +6,7 @@ import type { CardData } from "../server/src/type"
 // action の type（入れ子も数える）
 const GATE_TYPES = new Set([
     "pay",
+    "placeDeckFaceDownAsSpirit",
     "tenshoCoreSubstitute",
     "reviveLastDestroyedNexus",
     "summonBatchPaidInternal",

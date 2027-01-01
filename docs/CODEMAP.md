@@ -1014,7 +1014,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/lifeGuard.ts
 
 - `lifeGuardsApplying`（fn）：この減少に当たる lifeGuard を集める。アタックでは sourceInstance がアタッカー
-- `lifeGuardBounds`（fn）：当たった lifeGuard 全部を畳んだ「減らせる量」の上限と、下回れない値
+- `lifeGuardBounds`（fn）：当たった lifeGuard 全部を畳んだ「減らせる量」の上限・下回れない値・相対減算量の合計
 - `noteLifeGuardTotal`（fn）：実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す（アタック・効果・コスト支払いすべて。recordLifeLoss から呼ぶ）。
 - `noteLifeGuardedDealt`（fn）：per:"sourceWhileActive" の累計に足す。ライフが減る前の盤面でこの制限が効いていたかを見るので、呼び出し側が
 
@@ -1984,6 +1984,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `refreshOneOwnCandidates`（fn）：refresh の「own側・filter一致」の候補集め（all/eventTargetOnly/anySideは含まない、
 
+## server/src/logic/actions/faceDownSpirit.ts
+
+- `commitFaceDownSpiritDestroy`（fn）：破壊・消滅確定時の裏向きスピリット本体と煌臨元カードの行き先解決（Q8466）。トラッシュへ置いたとき true
+
 ## server/src/logic/actions/filter.ts
 
 - `attemptOf`（fn）：耐性判定（EffectModules.resistanceAgainst / isResisted）へ渡す「何をしようとしているか」を
@@ -2663,6 +2667,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/destroyWhileBlocking.ts
 
 - `collectDestroyWhileBlockingTriggers`（fn）
+
+## server/src/logic/destroyedBursts.ts
+
+- `fireQueuedDestroyBursts`（fn）：破壊後バーストを、pendingBurstDestroyQueue にたまった分だけまとめて発火する。handleAction の末尾
 
 ## server/src/logic/destroyedExcluded.ts
 
@@ -3530,6 +3538,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `chosenExhaustPayer`（fn）：確認の答えから、exhaustOwn で疲労させる個体を引く。exhaustOwn でなければ undefined、
 - `HandUseResume`（型）
 - `tryOfferHandUseNegate`（fn）：G47-26（BS47-X09 Lv1-2）：マジック・【アクセル】以外の手札使用（《煌臨》・【神速】・手札誘発召喚・手札破棄ライフガード）の
+- `finishHandPaySelfMagicNegateHandler`（const）：支払い待ち（effectCostPay）でコストを払い終えた後に手札から破棄して相手マジックを無効にする（BS53-072）
 - `applyMagicNegateChoice`（fn）：pendingChoice（無効化の確認）で「無効にする」が選ばれたときの後処理。
 - `declineMagicNegateChoice`（fn）：pendingChoice（無効化の確認）で「無効にしない」が選ばれたときの後処理。中断していた解決を続ける
 
@@ -3797,7 +3806,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flushCoreDestinations`（fn）：pendingCoreDestinations を先頭から1件ずつ確認に出す（flushBraveKeeps と同じ形。ブレイヴを残す確認より先）
 - `applyCoreDestination`（fn）：選ばれた行き先へコアを置く。行き先の個体が場を離れていたらリザーブへ（コアを消さない）
 - `commitPendingDestruction`（fn）：**順序は「カードをトラッシュへ → コアを移す」**（TIMING_CHART.md §1.5）。
-- `fireQueuedDestroyBursts`（fn）：破壊後バーストを、pendingBurstDestroyQueue にたまった分だけまとめて発火する。handleAction の末尾
 - `destroyTargetsBatch`（fn）：同時破壊。選択待ちで止まったら destroyBatch フレームに続きを預けて返るので、
 - `runDestroyQueue`（fn）：待機に入った全員ぶんの誘発を1本の列で解決し、確定する。列が選択待ちで止まったら、確定は finish フレームに預ける
 - `resumeDestroyBatch`（fn）：state.destroyGroup は中断をまたいでそのまま（積み直すだけで触らない）

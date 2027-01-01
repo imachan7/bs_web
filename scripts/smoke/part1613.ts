@@ -1,6 +1,6 @@
 // smoke パート1613（【強奪】：BS39-X06 戌の十二神皇グリードッグ・BS39-065 No.41 サポートセレブレーション）
 // Q6299〜Q6304・Q22783 の検証
-import { fireQueuedDestroyBursts } from "../../server/src/logic/removal"
+import { fireQueuedDestroyBursts } from "../../server/src/logic/destroyedBursts"
 import { assert, createGame, createInstance, getCard, handleAction, resolveAction } from "./helpers"
 
 function makeState(interactive = false) {

@@ -165,6 +165,7 @@ export type CostPayDecline = {
     magicFreeUseInstanceId?: string // 無償使用の回数（magicFreeUseCount）を1戻す
     restoreUTriggerHitter?: string // 【Uトリガー】の打撃者を戻す（ガードで消した分）
     drawnSeedEffectId?: string // payThenResolve が先に置いた effectDrawnByUse の種を消す
+    magicNegateDecline?: NonNullable<PendingChoice["magicNegate"]> // F5253-38（BS53-072）：手札からのコスト支払い無効化を支払い待ちでやめたとき、無効化せず相手のマジックを続ける
 }
 
 // 効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに

@@ -59,7 +59,7 @@ export function soulCoreInReserve(player: BoardPlayer): boolean {
 }
 
 function leavesNothingBehind(inst: CardInstance): boolean {
-    return isTokenCard(inst.cardId) && inst.bunshinOf === undefined
+    return isTokenCard(inst.cardId) && inst.bunshinOf === undefined && inst.faceDownCardId === undefined
 }
 
 function coreFloorOwnNamedFor(board: Board, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {

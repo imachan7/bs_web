@@ -24,6 +24,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/GameEngine.ts` | 1 | 1 | —（破棄払い） | 呼ぶ（共通入口経由） |
 | `server/src/logic/actions/control.ts` | 1 | 1 | — | 呼ぶ（共通入口経由） |
 | `server/src/logic/actions/drawDiscard.ts` | 9 | 8 | バーストエリアの破棄（手札破棄の通常押し込みは `ownHandDiscardToTegamoto.ts` に集約） | 呼ぶ（残り1件も直接呼ぶ） |
+| `server/src/logic/actions/faceDownSpirit.ts` | 1 | 0 | フィールドの裏向きスピリットの破壊・消滅（BS53-CP01） | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/actions/grant.ts` | 3 | 1 | 使用中マジックをトラッシュ経由で召喚する分（使用後相当） | 1件は共通入口経由。残り2件は呼ばない（`magicsInUse` から「トラッシュに置かずに召喚」するための一時経由） |
 | `server/src/logic/actions/mill.ts` | 2 | 2 | — | 呼ぶ（共通入口経由） |
 | `server/src/logic/actions/moveCards.ts` | 3 | 3 | —（手札分は `end()`、手元分は出所を分けて通知） | 呼ぶ（共通入口経由） |
@@ -32,7 +33,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/activateAbility.ts` | 4 | 4 | — | 呼ぶ（共通入口経由） |
 | `server/src/logic/attackDiscardToll.ts` | 1 | 1 | — | 呼ぶ（共通入口経由） |
 | `server/src/logic/blockDiscardToll.ts` | 1 | 1 | — | 呼ぶ（共通入口経由） |
-| `server/src/logic/bounce.ts` | 6 | 0 | フィールド個体・煌臨元・分身の元カード（to: "trash" の自己トラッシュ行きを含む） | 呼ぶ（全6件で直接呼ぶ） |
+| `server/src/logic/bounce.ts` | 8 | 0 | フィールド個体・煌臨元・分身の元カード・裏向きスピリットの元カード（BS53-CP01）（to: "trash" の自己トラッシュ行きを含む） | 呼ぶ（全8件で直接呼ぶ） |
 | `server/src/logic/bounceStayChoice.ts` | 1 | 1 | —（F47-25：戻しで残すコストの手札破棄） | 呼ぶ（共通入口経由） |
 | `server/src/logic/brave.ts` | 3 | 0 | フィールドのブレイヴ離脱 | 呼ぶ（全3件で直接呼ぶ） |
 | `server/src/logic/braveConditionGate.ts` | 1 | 0 | フィールドのスピリット状態ブレイヴ | 呼ぶ（直接呼ぶ） |
@@ -55,7 +56,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/lifeGate.ts` | 1 | 1 | —（手札を増やせない間のオープン残りの破棄。C-18） | 呼ぶ（共通入口経由） |
 | `server/src/logic/keywords/revealedAccel.ts` | 1 | 0 | 宣言済みオープン【アクセル】が発揮されず破棄される分（決定：発動・宣言したカードなので呼ばない。2026-12-27） | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/magic/inUse.ts` | 1 | 0 | 使用し終わったマジックの行き先 | 呼ぶ（直接呼ぶ。`fromTrash === true` の戻しは除外） |
-| `server/src/logic/magic/negate.ts` | 1 | 0 | 手札/手元から使用宣言して無効化されたカード（呼ばない） | 呼ぶ（直接呼ぶ） |
+| `server/src/logic/magic/negate.ts` | 2 | 1 | 手札/手元から使用宣言して無効化されたカード（呼ばない）／手札から破棄して無効にするカード（呼ぶ・BS53-072） | 呼ぶ（1件は共通入口経由、残り1件は直接呼ぶ） |
 | `server/src/logic/millInterrupt.ts` | 1 | 1 | — | 呼ぶ（共通入口経由） |
 | `server/src/logic/nexusVanish.ts` | 1 | 0 | フィールドのネクサス消滅 | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/removal.ts` | 2 | 0 | フィールド個体の破壊・消滅（分身/煌臨元含む） | 呼ぶ（全2件で直接呼ぶ） |

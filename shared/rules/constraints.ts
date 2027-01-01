@@ -1054,20 +1054,22 @@ export function lifeDamageLimit(
     board: Board,
     defenderPid: PlayerId,
     attacker: CardInstance,
-): { max: number; reason?: string } {
+): { max: number; reduce: number; reason?: string } {
     // 硝子の女神フレイア／ミストカーテン：このアタッカーのダメージそのものが打ち消されている
     if (attacker.lifeDamageNegatedFor === defenderPid) {
-        return { max: 0, reason: "このアタックのライフダメージは打ち消されている" }
+        return { max: 0, reduce: 0, reason: "このアタックのライフダメージは打ち消されている" }
     }
     // BS08空帝竜騎プラチナム：アタッカーの実効BPが発生源以下なら減らない
     if (protectedByBpUpToSelf(board, defenderPid, attacker)) {
-        return { max: 0, reason: "BP条件によりライフが減らない" }
+        return { max: 0, reduce: 0, reason: "BP条件によりライフが減らない" }
     }
+    const q: LifeLossQuery = { pid: defenderPid, amount: Number.POSITIVE_INFINITY, cause: "attack", actorPid: defenderPid === "p1" ? "p2" : "p1", sourceInstance: attacker }
     // 不減・下限・1回／スピリット1体ごとの上限は lifeGuard が持ち、lifeLossAllowed が畳む。amount 無限＝「いくつまで減らせるか」
-    const max = lifeLossAllowed(board, { pid: defenderPid, amount: Number.POSITIVE_INFINITY, cause: "attack", actorPid: (defenderPid === "p1" ? "p2" : "p1"), sourceInstance: attacker })
-    if (max === 0) return { max, reason: "このターンはライフが減らない" }
-    if (Number.isFinite(max)) return { max, reason: `このターンはライフが${max}しか減らない` }
-    return { max }
+    const max = lifeLossAllowed(board, q)
+    const { reduce } = lifeGuardBounds(board, q)
+    if (max === 0) return { max, reduce, reason: "このターンはライフが減らない" }
+    if (Number.isFinite(max)) return { max, reduce, reason: `このターンはライフが${max}しか減らない` }
+    return { max, reduce }
 }
 
 
@@ -1092,7 +1094,8 @@ export function lifeLossAllowed(board: Board, q: LifeLossQuery): number {
     // 指定されたスピリットそのもののときは減らせない
     if (q.cause === "effect" && q.actorPid !== pid && q.sourceInstance?.lifeDamageEffectsNegatedFor === pid) return 0
     const guard = lifeGuardBounds(board, q)
-    let allowed = Math.min(q.amount, guard.max)
+    const base = Number.isFinite(q.amount) ? Math.max(0, q.amount - guard.reduce) : q.amount
+    let allowed = Math.min(base, guard.max)
     let floor = Math.max(q.floor ?? 0, guard.floor)
     // 「このネクサスをトラッシュに置くことで0を回避」型は、ライフを払って0にするコストだけは止める（COST_MODEL §9）
     if (q.cause === "cost") floor = Math.max(floor, ownLifeFloorByCostSelfToTrash(board, pid))
