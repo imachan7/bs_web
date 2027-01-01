@@ -16,7 +16,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { isDestroyWaiting } from "../../shared/rules/waiting"
-import { fireQueuedDestroyBursts } from "../../server/src/logic/removal"
+import { fireQueuedDestroyBursts } from "../../server/src/logic/destroyedBursts"
 import { applyDeclaredBursts } from "../../server/src/logic/keywords/burst"
 
 const ZU_GUMUN_BA = "CB12-008" // ズ・グムン・バ（紫・スピリット・コスト3・夜族）

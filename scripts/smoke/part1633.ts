@@ -1,6 +1,6 @@
 // smoke パート1633（手札の破棄まわり：BS36-056 癸の爆獣グリズクラッシュ・BS39-012 乙巳の司祭アプス・BS36-XX01 白の起源龍メトロポリスタ）
 // Q5928・Q5929・Q5970・Q5971・Q6229 の検証
-import { fireQueuedDestroyBursts } from "../../server/src/logic/removal"
+import { fireQueuedDestroyBursts } from "../../server/src/logic/destroyedBursts"
 import { assert, createGame, createInstance, handleAction, resolveAction } from "./helpers"
 
 function makeState(interactive = false) {

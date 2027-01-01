@@ -4,7 +4,7 @@ import { declareFlashUse, endAwakenUse, runWithFlashTaxPaid } from "./flashUseTa
 import { FROM_HAND, tegamotoUseFrom } from "../../../shared/rules/handCardTax"
 import { reviveConfirmSource } from "./revivePrompt"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
-import { battleSides, isAttacking } from "../../../shared/rules/battleSides"
+import { battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import { allBraveHosts } from "../../../shared/rules/sagaBrave"
 import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
@@ -29,7 +29,7 @@ import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
-import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
+import { payVoidToll } from "./summonSurcharge"
 import { applySummonExtraExclude, consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
 import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
@@ -41,53 +41,44 @@ import { doKourin } from "./keywords/kourin"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust } from "./summonGate"
 import { proceedNormalSummonLifeToll } from "./lifeToll"
 import { doPlayerSummonAction } from "./playerSummon"
-import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
-import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
-import { bindMagicUseId } from "./magic/usedTriggers"
-import type { CardInstance, Color, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
+import { exSymbolsOfTrashCard, findSokuFreeSummonSource, isOriginalSummonCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
+import type { CardInstance, Color, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { payHandCardUseTax } from "./effectTax"
 import {
-    clearBattle,
-    coresForLevel,
-    createInstance,
+    clearBattle, createInstance,
     currentLevel,
     findInstanceAnywhere,
     findNexus,
     findSpirit,
     getCard,
-    log,
-    instMinLevelCores,
-    summonMinCores,
-    summonLevelCostBonus, summonLv1Lock,
-    opponentOf,
+    log, summonMinCores, opponentOf,
     checkNoMutationAfterSuspend,
     clampNegativeCores,
     noteBraveHostChoice,
     noteHandleActionEntry,
     pushResumeFrames,
     suspend,
-    findBattler,
+    findBattler
 } from "./GameState"
 import { endTurn, endTurnSkippingEndStep, toAttackPhase } from "./PhaseManager"
 import { nextStep } from "../../../shared/rules/stepOrder"
-import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
-import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
+import { checkNexusDeplete } from "./removal"
+import { fireQueuedDestroyBursts } from "./destroyedBursts"
+import { separateBravesCantCombine } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
-import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { executeSummonPreludes, prepareSummonPreludeBeforeMove, resolvePreludeDiscardCardIds, type SummonPreludeResolution } from "./summonPrelude"
 import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } from "./summonPayPlanning"
 import { payOffDestroy } from "./summonPayOff"
 import { summonCostWithPrelude, summonPreludeReduction, summonPreludeSetCost, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
-import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf, payCoresToTrash } from "./soulCore"
+import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalReserveOf, payCoresToTrash } from "./soulCore"
 import { postBlockFlashSkipped } from "../../../shared/rules/constraints"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { recordOpponentAttackSummonCandidates, resolveAttackDeclared } from "./attackDeclared"
 import { exhaustDeclaredBlocker, resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
-import { markPayConfirmed } from "./actions/pay"
 import { ifCondMet } from "./ifCond"
 import type { ActionCtx } from "./actions/types"
 import { doUseHandBurstEffect } from "./handBurstEffect"
@@ -102,38 +93,24 @@ import {
     attackSelfCoreTollCheck,
     blockSelfCoreTollCheck,
     attackPayTollCount,
-    instIsCombined,
-    spiritHasKeyword,
-    matchesTarget,
+    instIsCombined, matchesTarget,
     timedPlayerRules,
     hasSuperAwaken,
-    attackStepUnavailable,
-    
-    burstSetCoresRequired,
-    payAssistCandidates,
+    attackStepUnavailable, payAssistCandidates,
     activeFlashSummonFromHand,
-    activeSummonTrashCoreToFieldGrant,
-    flashSummonFromHandConditionMet,
-    flashSummonGrandwalkerPaySources,
+    activeSummonTrashCoreToFieldGrant, flashSummonGrandwalkerPaySources,
     grandwalkerPayTotal,
     trashCoreToFieldPayTotal,
     type GrandwalkerPayEntry,
-    type TrashCoreToFieldPayEntry,
-    flashHandSummonKind, isFlashFreeSummon,
-    ownHandKeyword,
-    zoneSpiritEffectsDisabled,
-    noteHeldKeyword,
+    type TrashCoreToFieldPayEntry, isFlashFreeSummon, noteHeldKeyword,
     battlers,
-    mandatoryAttackTargets,
-    isMagicCard,
-    directAttackFilter,
-    noExhaustOnAttackSource,
+    mandatoryAttackTargets, directAttackFilter,
+    noExhaustOnAttackSource
 } from "../../../shared/rules"
-import { placeBurst, attachBrave, checkExhaustOnCoreChange, recordCorePlaced, consumeSummonHandDiscardPay, destroySpirit, effectiveBp, emitEvent, exhaustSpirit, offerOpponentMainEndMagic, fireSummonSequence, flushPendingTenshoEvent, fireFieldEventTriggers, fireBpReachedTriggers, ensureBpSeen, fireTrigger, hasFunsaiOnBlock, instColors, fieldSoulToPlacedWhenFree, payCost, refreshLevelAsOverrides, resolveAction, resolveFunsai, resolveKoboOnBattleEnd, resolveTensho, returnSpiritToHand, returnNexusToDeckBottom, flushBounces, refreshSpirit } from "./EffectModules"
-import { effectiveCost, validateAttack, validateBlock, validateEndTurn, validatePass, validateResshinsokuSummon, validateSetBurst, validateSummon, validateTakeLife, renjinActive, renjinObligation, blockerDesignateOffer, designatedBlockers } from "./RuleValidator"
+import { attachBrave, checkExhaustOnCoreChange, recordCorePlaced, consumeSummonHandDiscardPay, destroySpirit, effectiveBp, emitEvent, exhaustSpirit, offerOpponentMainEndMagic, fireSummonSequence, flushPendingTenshoEvent, fireBpReachedTriggers, ensureBpSeen, fieldSoulToPlacedWhenFree, payCost, refreshLevelAsOverrides, resolveFunsai, resolveKoboOnBattleEnd, resolveTensho, returnSpiritToHand, returnNexusToDeckBottom, refreshSpirit } from "./EffectModules"
+import { effectiveCost, validateAttack, validateBlock, validateEndTurn, validatePass, validateResshinsokuSummon, validateSummon, validateTakeLife, renjinActive, renjinObligation, blockerDesignateOffer, designatedBlockers } from "./RuleValidator"
 import { validateMoveCore, validateSwapSoulCore } from "./manualCoreMove"
 import { doCastMagic } from "./magic/cast"
-import { effectActiveAtLevel } from "./EffectModules"
 import { doResolveChoice } from "./choice"
 import { payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
 import { payBlockSpiritCoreMoveTolls } from "./blockSpiritCoreMoveToll"
