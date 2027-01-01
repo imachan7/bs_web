@@ -864,7 +864,7 @@ function returnNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBottomRetu
         if (toDeckBottom) {
             if (markNexusBounce(state, opp, n, "deckBottom", pierceOpt)) moved.push(n.cardId)
         } else {
-            returnNexusToHand(state, opp, n.instanceId)
+            returnNexusToHand(state, opp, n.instanceId, { byOpponent: true })
             moved.push(n.cardId)
         }
     }
