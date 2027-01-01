@@ -1,6 +1,7 @@
 // G51-31（BS51-X01 Q8140）：return（to:"deckBottom"）の withArea（「〜すべて」の timedEffect と同じ対象指定・付け替え1回で解決してから戻す）
 import { boardResistanceAgainst, matchesTarget } from "../../../../shared/rules"
 import type { CardInstance, EffectAction, PlayerId } from "../../type"
+import { isOpponentIsSelf, withOpponentIsSelf } from "../../types/effectAction"
 import type { ReturnAction } from "../../types/effectActionReturn"
 import { log } from "../GameState"
 import { findSpiritAny, flushBounces, markBounce, recordTimed, refreshLevelAsOverrides } from "../EffectModules"
@@ -28,7 +29,7 @@ export function returnDeckBottomWithArea(
     if (returnIds.length === 0) {
         if (action.upTo === true || anyCount) recordMoved(state, [])
         log(state, `${sourceName}のデッキ戻し：対象がいなかった。`)
-        ctx.resolve(withArea)
+        ctx.resolve(isOpponentIsSelf(action) ? withOpponentIsSelf(withArea) : withArea)
         return
     }
     const isTimedArea = withArea.type === "timedEffect" && withArea.all === true
@@ -82,7 +83,7 @@ export function returnDeckBottomWithArea(
         }
         refreshLevelAsOverrides(state)
     } else {
-        ctx.resolve(withArea)
+        ctx.resolve(isOpponentIsSelf(action) ? withOpponentIsSelf(withArea) : withArea)
     }
     const moved: string[] = []
     const bouncedIds: string[] = []

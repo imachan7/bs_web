@@ -320,7 +320,8 @@
           "type": "noReductionBySummonCost",
           "cardTypes": ["spirit"],
           "maxCost": 3,
-          "side": "opponent"
+          "side": "opponent",
+          "familyExclude": null
         }
       }
     ]

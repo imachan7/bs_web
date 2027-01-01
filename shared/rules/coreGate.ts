@@ -196,6 +196,7 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
                 if (targetIsGrandwalker && !("includeGrandwalkers" in c && c.includeGrandwalkers === true)) continue
                 // globalConstraint の coresProtected は通常スピリット/アルティメット対象（includeNexuses:true のときだけ通常ネクサスも含む。F3435-17・BSC35-020）
                 if (targetIsNexus && !("includeNexuses" in c && c.includeNexuses === true)) continue
+                if ("excludeUltimates" in c && c.excludeUltimates === true && instKind(target) === "ultimate") continue
                 if (!entryActive(board, sourcePid, inst, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
@@ -261,7 +262,8 @@ export function grandwalkerCoresProtected(
     ) {
         return true
     }
-    return protectionFloors(board, { ownerPid: gwOwner, target: gw, amount: gw.cores, cause, actorPid }, false, effectSource).allFloor !== null
+    const floors = protectionFloors(board, { ownerPid: gwOwner, target: gw, amount: gw.cores, cause, actorPid }, false, effectSource)
+    return floors.allFloor !== null || (floors.normalFloor !== null && normalCoresOn(board.players[gwOwner], gw) > 0)
 }
 
 export function coreProtectionFloor(board: Board, a: CoreRemovalAttempt): number | null {

@@ -2,7 +2,7 @@
 import type { EffectDef } from "./effectDef"
 import type { CardPick } from "./effectAction"
 import type { LeaveCause } from "./leaveCause"
-import { PlayerId, Color, SymbolMark, CardType, LevelDef, DestroyContext, ImmuneSource, EffectAction } from "../type"
+import { PlayerId, Color, SymbolMark, SymbolNegateOrigin, CardType, LevelDef, DestroyContext, ImmuneSource, EffectAction } from "../type"
 
 export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" | "kourinOrigin" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
 
@@ -198,6 +198,8 @@ export interface CardInstance {
     // 前の文を指しているカード用（BS07ニードルショット）。GameState.lastBpBuffTargetId 経由で受け取る
     kyoshuUsed?: { turn: number; count: number; byKeyword?: Partial<Record<"kyoshu" | "daikyoshu", number>> } // 【強襲】/【大強襲】をこのターン何回使ったか（turnがstate.turnと一致する間だけ有効。count は【強襲】、byKeyword は【大強襲】などキーワード別に数える。BS07・BS41）
     timedSymbolsAdded?: (SymbolMark | { anyOf: Color[] })[] // このターンの間の色・究極・複数色({ anyOf })指定の追加シンボル（timedExtraSymbols と同じく写し。symbolAdd.color）
+    timedSymbolsAddedEntries?: { recordSeq: number; index: number; mark: SymbolMark | { anyOf: Color[] } }[] // symbolNegateOne 用の由来つき写し
+    timedSymbolNegations?: SymbolNegateOrigin[] // このターンの間ないものとして扱うシンボルの由来一覧（F52B-9）
     timedExtraSymbols?: number // このターンの間の追加シンボル数（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     lifeDealtGuardedThisTurn?: Record<string, Partial<Record<PlayerId, number>>> // lifeGuard per:"sourceWhileActive" 用。キー＝その lifeGuard を持つ効果の id。ターン終了で消える
     lifeDealtThisTurn?: Partial<Record<PlayerId, number>> // このターンにこのスピリットがライフを減らした量。減らされた側のプレイヤーごとの累計（アタック・効果・コストの合算。SD06-010 / BS15共通器はプレイヤーごとに数える）
@@ -266,7 +268,7 @@ export interface CardInstance {
     // （CardData.braveLevels）を返し、currentLevel がホストのコア数で正しいレベルを出す。
     // ⚠️ ここを素の levels のままにすると、合体中のブレイヴはコア0なので **Lv0 になり、
     // 【合体中】効果が無言で発火しない**（TURN_EFFECT_SOURCES.md §3.3 と同型の事故）
-    braveComposite?: { cost: number; colors: Color[]; symbols: SymbolMark[]; grantedColors: Color[] }
+    braveComposite?: { cost: number; colors: Color[]; symbols: SymbolMark[]; symbolEntries?: { braveInstanceId: string; symbol: SymbolMark }[]; grantedColors: Color[] }
     // **合体しているブレイヴがホストへ足すぶん**（docs/design/BRAVE.md §3）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築する（他の継続上書きと同じ扱い）。
     // ここに入るのは**レベルに依らない値だけ**：コスト・色・シンボル。

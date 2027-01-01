@@ -418,7 +418,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cantSpiritStateBrave`（fn）：pid は「ブレイヴをスピリット状態にできない」側か（BS11-X02 滅神星龍ダークヴルム・ノヴァLv3）。
 - `braveExtraMinCostFor`（fn）：globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足…
 - `refreshRestrictionsFor`（fn）：リフレッシュステップで合体していないスピリットを1体しか回復できないか（両陣営の発生源を見る。回復の禁止は cantRefresh.ts）
-- `refreshTrashCoreReturnBlocked`（fn）：F61（BSC24-X05-1）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
+- `refreshTrashCoreReturnBlocked`（fn）：F61（BSC24-X05-1）・F52A-2（BS52-015_B）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
 - `refreshTrashCoreReturnMinusFor`（fn）：F3435-18（BSC35-027）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない個数の合計。
 - `costCantAct`（fn）：フィールド全体制約 costCantAct（両陣営）：コストがmaxCost以下（またはcostsに完全一致）のスピリットは
 - `instCostCantAct`（fn）：フィールド上のインスタンスに対する「全体制約による行動不可」判定。実コストに加えて、道化師クランの
@@ -1396,6 +1396,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `reductionColorCount`（fn）：軽減シンボルの色数（6色のみを数え、究極シンボル等は色として数えない：Q22719）
 - `grantedColorsOf`（fn）：「◯色としても扱う」で与えられた色（期間つき・継続・合体中のブレイヴに与えられた色）。
 - `grantedSymbolColorsOf`（fn）：シンボルの色として数える付与色（grantedColorsOf に symbolColorsAsContinuous を合わせたもの）。
+- `symbolUnitsWithOrigin`（fn）：個体が持つシンボルの列と各シンボルの由来（F52B-9・BS52-064_B Q23081〜Q23084）。
 - `isSymbolFixed`（fn）：個体のシンボルが固定効果（symbolFix・timedSymbolsOverride・symbolsZeroContinuous 等）を受けているか
 - `instanceSymbolColors`（fn）：画面に出すシンボルの色の列（効果の増減・合体を含む今の値）。ダブルハートの追加は持っている色で埋める
 - `instanceSymbolMarks`（fn）：個体が持つシンボルの内訳（究極込み・合体ブレイヴ分・追加分込み）。破壊した個体のシンボルすべてを
@@ -2112,6 +2113,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveNegateDuringResolve`（fn）：無効化段の「払って受けない」確認を1体ずつ済ませる。確認で中断したら null、完了したら外す個体一覧と確認済み印付き action を返す
 - `withOpponentEffectsNegated`（fn）
 
+## server/src/logic/actions/negateOneSymbol.ts
+
+- `hasNegatableSymbolTarget`（fn）
+
 ## server/src/logic/actions/oncePerGameMode.ts
 
 - `modeAllowedOncePerGame`（fn）
@@ -2244,6 +2249,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `supportedDestroySpiritOrNexus`（fn）
 - `pickDestroySpiritOrNexusForSimultaneous`（fn）
 
+## server/src/logic/actions/simultaneousMoveSummon.ts
+
+- `simultaneousMoveSummonHandler`（const）
+
 ## server/src/logic/actions/simultaneousPickFirst.ts
 
 - `simultaneousPickFirstHandler`（fn）
@@ -2333,6 +2342,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `revertActivatedUse`（fn）：起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
 - `doActivateAbility`（fn）：起動能力（kind: "activated"）。個別の効果は effect.action に載っており、この関数はコスト支払いと発動の枠組みのみを担う。
 - `executeActivatedEffect`（fn）：起動能力（kind:"activated"）の回数記録・解決・取り消しの共通入口。
+
+## server/src/logic/attackDeclaration.ts
+
+- `finishAttackDeclaration`（fn）
+- `attackDeclareRedirectInternalHandler`（const）
 
 ## server/src/logic/attackDeclared.ts
 
@@ -3043,11 +3057,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `RedirectEffect`（型）
 - `FieldRedirectOffer`（型）
 - `KourinOriginRedirectOffer`（型）
-- `kagemushaEffectOf`（fn）：カードが持つ手札の【影武者】/【真・影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
-- `kagemushaLabelOf`（fn）：画面・ログに出す効果名（【真・影武者】は【影武者】として扱わない。Q12128）
+- `TENMA_ONLY_SELF_LABEL`（const）
+- `TENMA_OPP_TO_SELF_LABEL`（const）
+- `kagemushaEffectOf`（fn）：カードが持つ手札の【影武者】/【真・影武者】/【天魔・影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
+- `kagemushaLabelOf`（fn）：画面・ログに出す効果名（【真・影武者】・【天魔・影武者】は【影武者】として扱わない。Q12128・Q17274）
 - `kourinOriginRedirectCandidates`（fn）：場の【煌空蝉】（to:"summoned", summonFrom:"kourinOrigin"）で召喚できる煌臨元カード候補を収集する（BS43_PARTS.md §7.3）
 - `kagemushaHandCandidates`（fn）：手札から今【影武者】として提示・召喚できるカードの cardId 一覧（重複は枚数ぶん返す。すでに提示済みの excludeCardIds は枚数ぶん除く）
+- `tenmaKagemushaHandCandidates`（fn）：【天魔・影武者】（orOpponentIsSelf: true）だけを手札から集める。
 - `askRedirectOrKagemusha`（fn）：場の付け替えと手札の【影武者】・場の【煌空蝉】を1回の確認にまとめて並べる（TARGET_REDIRECT.md §1：1つの指定で付け替えは1回）。
+- `canTurnOpponentToSelf`（fn）：【天魔・影武者】の②（「相手」を「自分」に変更）が使えるかの判定（docs/design/TENMA_KAGEMUSHA.md）。
 - `resolveKagemushaChoice`（fn）：choice.ts から呼ばれる pending.kagemusha の応答処理
 - `kourinOriginRedirectSummonInternalHandler`（const）
 - `runKagemushaStep`（fn）：再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】または【煌空蝉】を召喚し、最後に元の効果へ再入する
@@ -4025,6 +4043,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveOwnSoulCoreToReserveHandItems`（fn）：離脱・コア除去・創界神など、fieldEvent の外でリザーブへ[ソウルコア]が移ったときの入口。
 - `resolveOwnSoulCoreToReserveHandler`（fn）
 
+## server/src/logic/state/braveComposite.ts
+
+- `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
+
 ## server/src/logic/state/braveSymbolByHost.ts
 
 - `zeroBraveSymbolByHost`（fn）
@@ -4039,7 +4061,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeNextAttackTimedEffects`（fn）
 - `recordPlayerRule`（fn）：pid にこのターンの間の制約を掛ける（効果の中の「さらに、このターンの間〜」から書く）
 - `recordBp`（fn）：1体を BP+（このターン／このバトルの間）。ownerPid＝効果を出した側
-- `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
 - `refreshLevelAsOverrides`（fn）
 
 ## server/src/logic/state/continuousConditions.ts
@@ -4753,6 +4774,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonConditionExhaustChoice`（型）：召喚条件を疲労で無視する発生源の選択の進行（SD36-005。logic/summonGate.ts）。
 - `FireEffectAction`（型）
 - `EffectAction`（型）
+- `isOpponentIsSelf`（fn）：【天魔・影武者】の②：効果の「相手」を「自分」に変更する実行時の印（docs/design/TENMA_KAGEMUSHA.md）。
+- `withOpponentIsSelf`（fn）
 
 ## server/src/types/effectActionAccel.ts
 
@@ -4831,6 +4854,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectDefOpenedBy.ts
 
+- `OpenedExtraToHandCount`（型）：openedExtraToHand の手札に加える枚数（F52A-4：基本枚数＋条件つき加算を判別できる共用体）
 - `RevealedExtraToHandSlot`（型）：オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
 - `OpenedDirectCombineSlot`（型）：オープンした時点で有効だった openedDirectCombineSummon の控え（WSB-6）
 - `EffectDefOpenedBy`（型）
@@ -5013,6 +5037,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/timedContent.ts
 
 - `FlashTax`（型）：フラッシュ効果を使うときの代価（shared/rules/flashUseTax.ts）
+- `SymbolNegateOrigin`（型）：選んだシンボル1つの由来（F52B-9・BS52-064_B Q23081〜Q23084）
 - `TimedContent`（型）
 
 ## server/src/types/useFrom.ts

@@ -13,7 +13,7 @@ export function applyTimedSymbolsZero(state: GameState): void {
         if (!whileEntryHolds(state, r)) continue
         if (r.whileCondition !== undefined && !checkAuraCondition(state, r.ownerPid, r.whileCondition)) continue
         const zeroRules = r.content.filter(
-            (c): c is { type: "playerRule"; rule: { type: "symbolsZeroForPid"; targets: ("spirit" | "nexus" | "grandwalker")[] } } =>
+            (c): c is { type: "playerRule"; rule: { type: "symbolsZeroForPid"; targets: ("spirit" | "nexus" | "grandwalker")[]; onlyInstanceId?: string } } =>
                 c.type === "playerRule" && c.rule.type === "symbolsZeroForPid",
         )
         if (zeroRules.length === 0) continue
@@ -29,6 +29,11 @@ export function applyTimedSymbolsZero(state: GameState): void {
             ...(r.pierce !== undefined ? { pierce: r.pierce } : {}),
         }
         for (const { rule } of zeroRules) {
+            if (rule.onlyInstanceId !== undefined) {
+                const sp = field.spirits.find((s) => s.instanceId === rule.onlyInstanceId)
+                if (sp && continuousEffectReaches(state, targetPid, sp, src)) sp.symbolsZeroContinuous = true
+                continue
+            }
             if (rule.targets.includes("spirit")) {
                 for (const sp of field.spirits) {
                     if (continuousEffectReaches(state, targetPid, sp, src)) sp.symbolsZeroContinuous = true

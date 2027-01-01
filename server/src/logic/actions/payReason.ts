@@ -48,6 +48,7 @@ export const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = 
     kourinByEffect: "《煌臨》できるカード・対象がいない",
     useAccel: "発揮できる【アクセル】がない",
     useChangeFree: "使用できる【チェンジ】がない",
+    negateOneSymbol: "シンボルを持つ相手のスピリット/創界神ネクサスがいない",
 }
 
 export function destroyUnpayableReason(a: Extract<EffectAction, { type: "destroy" }>): string {

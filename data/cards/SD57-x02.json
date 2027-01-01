@@ -1,0 +1,151 @@
+[
+  {
+    "cardId": "SD57-X02",
+    "name": "天魔王ゴッド・ゼクス -影ノ型-",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "white"
+    ],
+    "family": [
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【天魔・影武者】\n系統：「天魔王」を持つ自分のスピリットが相手の効果の対象になるとき、手札にあるこのカードを召喚できる。\nその後、その効果の対象をこのスピリットのみにするか、その効果に書かれた「相手」を「自分」に変更し、その効果の対象を相手が選びなおす。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリットのコア1個をリザーブに置く。\n【六天連鎖：条件《シンボル3色》】\n(自分のシンボルが3色あれば発揮する)\n自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "SD57-X02-e1",
+        "kind": "targetRedirect",
+        "keyword": "tenmaKagemusha",
+        "levels": null,
+        "includes": {
+          "filter": {
+            "family": "天魔王",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        },
+        "to": "summoned",
+        "summonFrom": "hand",
+        "orOpponentIsSelf": true,
+        "optional": true
+      },
+      {
+        "id": "SD57-X02-e2",
+        "kind": "triggered",
+        "keyword": "rokutenRensha",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownSymbolColors",
+                "atLeast": 3
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD57-X02-e3",
+        "kind": "triggered",
+        "keyword": "rokutenRensha",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownSymbolColors",
+                "atLeast": 3
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

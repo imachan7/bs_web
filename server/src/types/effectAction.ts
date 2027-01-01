@@ -284,6 +284,7 @@ export type EffectAction =
  | ScheduledAction
  | { type: "negateContinuousMagicByName"; nameIncludes: string } // 相手側が発揮中のendStepLockのうち、発生源カード名にこの文字列を含むものだけを解除する。トラッシュ・手札のカードには何もしない
  | { type: "negateActiveMagicOrAccel"; color: Color; count: number | "all"; side?: "opponent" | "both"; excludeField?: true } // 効果発揮中の指定色の【アクセル】/マジックの効果を無効にする（BS46-030・BS49-XX02。timedEffects／仮想発生源／endStepLocks／battleEndActions／endAttackStepAfterBattle から選ぶ）
+ | { type: "negateOneSymbol"; side: "opponent"; kinds: ("spirit" | "grandwalker")[]; duration: "turn"; chosenInstanceId?: Runtime<string> } // F52B-9（BS52-064_B。Q23081〜Q23084）：相手のスピリット/創界神ネクサスが持つシンボル1つを選び、このターンの間ないものとして扱う
  | { type: "lifeCoresBySymbolDiff"; selfBonusCounter?: EffectCounter; dest: "reserve" | "trash" | "void" } // onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決。シンボル数の差が正のとき、その数ぶん相手のライフのコアを相手のリザーブへ（dest 指定時は相手のトラッシュ／ボイドへ。lifeCrush.dest へそのまま渡す。BS39-RVX01。内部でlifeCrushへ委譲）。selfBonusCounter＝「この効果でシンボルの数を比べるとき」だけ自分に足すシンボル数（常時のシンボル追加にしない。軽減に効いてしまったため。2026-11-12）
  | { type: "battleLoserCoresToVoid" } // 直前のバトルで破壊された相手のスピリット上のコアすべてを、リザーブでなく**ボイド**へ送る。破壊待機中（コアが乗ったまま）に呼ぶ前提
  | { type: "extraTurnAfterThis"; sameTurn: "once" | "stack"; skipSteps?: ("core" | "main")[]; handCounterChecked?: Runtime<true> } // このターン終了後に追加ターン（GameState.extraTurns）。sameTurn:"stack"=重複可/"once"=同ターン2回目以降不発（BS41-X01）。skipSteps=追加ターンで行えないステップの並び（BS46-X09=["main"]・CB10-011=["core","main"]）。handCounterChecked=手札誘発確認済み
@@ -436,6 +437,15 @@ export type EffectAction =
  | UseChangeFreeAction
  | BorrowedEffectAction
  | DeckSideCoreAction
+
+// 【天魔・影武者】の②：効果の「相手」を「自分」に変更する実行時の印（docs/design/TENMA_KAGEMUSHA.md）。
+// resolveAction の入口で opp = owner にして解決する。カードデータには書けない
+export function isOpponentIsSelf(action: EffectAction): boolean {
+    return (action as { opponentIsSelf?: Runtime<true> }).opponentIsSelf === true
+}
+export function withOpponentIsSelf<T extends EffectAction>(action: T): T {
+    return { ...action, opponentIsSelf: true as Runtime<true> }
+}
 
 // selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ定義。
 // { ownFamily: string } は自分のフィールドの指定系統スピリット数、{ ownNameIncludes: string } は

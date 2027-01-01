@@ -9,6 +9,7 @@ import { ownSymbolColorCount } from "./symbols"
 import { kaihouCoreTreatedAsPaid } from "./kaihou"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import { containsTenshinAction, isTenshin } from "./tenshin"
+import { symbolUnitsWithOrigin } from "./symbols"
 import type {
     CardData,
     CardInstance,
@@ -165,6 +166,7 @@ export const ACTIVATED_PAY_TYPES = [
     "trashReturnToHandInternal",
     "peekOpponentBurst",
     "negateActiveMagicOrAccel",
+    "negateOneSymbol",
     "designate",
     "flip",
     "placeSelfOnField",
@@ -862,6 +864,21 @@ export function canPayResolveShared(
             return self !== null && board.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)
         case "negateActiveMagicOrAccel":
             return true
+        case "negateOneSymbol": {
+            const opp = opponentOf(owner)
+            const pool: CardInstance[] = []
+            if (action.kinds.includes("spirit")) pool.push(...board.players[opp].field.spirits)
+            if (action.kinds.includes("grandwalker")) pool.push(...board.players[opp].field.grandwalkers)
+            const attempt = {
+                op: "other" as const,
+                scope: "targeted" as const,
+                actorPid: owner,
+                ...(srcType !== undefined ? { sourceType: srcType } : self ? { sourceType: card(self.cardId).type } : {}),
+                ...(srcColors !== undefined ? { sourceColors: srcColors } : self ? { sourceColors: card(self.cardId).colors } : {}),
+                ...(self ? { sourceInstanceId: self.instanceId, sourceCardId: self.cardId } : {}),
+            }
+            return pool.some((inst) => !isWaiting(inst) && boardResistanceAgainst(board, opp, inst, attempt) === null && symbolUnitsWithOrigin(inst).entries.length > 0)
+        }
         case "destroyGrandwalker": {
             // 候補（side の創界神ネクサス。filter に合うもの）が1つも無ければ発揮できない（takeGrandwalkerCores と同じ。BS50-XX02）
             if (action.count === undefined) return true

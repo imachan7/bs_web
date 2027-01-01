@@ -585,16 +585,19 @@ export type EffectDefTrigger =
                 event: "opponentEffectSpiritSummoned" // 相手の効果でスピリットが召喚されたとき（BS43-090-1。召喚された側の『召喚時』と同じ列。Q25554）
                 subjectFamily?: never
                 oncePerTurnByName?: never
+                requireOwnTrashOnlyColor?: never
             }
           | {
                 event: "ownSpiritLeftByOpponent" // 指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（F5558-21・SD58-014。離れた後に使う。Q26678・Q26679）
                 subjectFamily: FamilyFilter
                 oncePerTurnByName: true
+                requireOwnTrashOnlyColor?: never
             }
           | {
-                event: "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（F5558-9・SD56-RV008・SD56-RV009。減った後に ownLifeLost の列で使う。Q26665・Q26666・Q26669・Q26670）
+                event: "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（F5558-9・SD56-RV008・SD56-RV009・F52B-10 BS52-067・BS52-069。減った後に ownLifeLost の列で使う。Q26665・Q26666・Q26669・Q26670・Q8239・Q8247）
                 subjectFamily?: never
                 oncePerTurnByName: false
+                requireOwnTrashOnlyColor: Color | null
             }
       ))
     | {

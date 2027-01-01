@@ -28,6 +28,7 @@ import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInterna
 import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
 import { burstThenPayFlashHandler } from "../keywords/burst"
 import { applyProvocationUseInternalHandler } from "../magic/cast"
+import { attackDeclareRedirectInternalHandler } from "../attackDeclaration"
 import { kourinStackFlashInternalHandler } from "../reviveCostHelpers"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { finishHandPaySelfMagicNegateHandler } from "../magic/negate"
@@ -41,6 +42,7 @@ import countActions from "../count"
 import flipActions from "../flip"
 import rebirthActions from "../rebirth"
 import kongenKaikiActions from "../kongenKaiki"
+import negateOneSymbol from "./negateOneSymbol"
 import { rebirthNexusVanishCommitInternalHandler } from "../nexusVanish"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
@@ -299,7 +301,10 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...flipActions,
     ...rebirthActions,
     ...kongenKaikiActions,
+    ...negateOneSymbol,
     rebirthNexusVanishCommitInternal: rebirthNexusVanishCommitInternalHandler,
+    // attackDeclaration → EffectModules → この表、と輪になるので、呼ばれた時に読む
+    attackDeclareRedirectInternal: (ctx, action) => attackDeclareRedirectInternalHandler(ctx, action),
 }
 
 export default ACTION_HANDLERS
