@@ -269,6 +269,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/attack.ts
 
+- `canTsuigekiAttack`（fn）：疲労状態から【追撃】で重疲労アタックできるか（FTS-3・Q17234）。
+- `canAttackInCurrentPosture`（fn）：疲労・重疲労の向きとしてアタック宣言できるか（回復状態、または【追撃】による疲労状態）。
 - `instCantAttack`（fn）：異魔神ブレイヴのスピリット状態は効果ではなくルールなので、効果打ち消しでは無効にならない（Q571）
 - `directedAttackEffectIds`（fn）：指定アタックを許可した canDirectAttack 制約の発生元効果 ID 一覧（BS42-RV002-e2→e3）
 - `attackHandDiscardRequirement`（fn）：F31-9：アタック（アタックするかわりの起動能力を含む）の宣言に要る手札破棄の枚数と、
@@ -3332,6 +3334,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openedByAnyDeckOpenEntries`（fn）：オープンしたカードが持つ openedBy のうち、お互いのどの効果でデッキからオープンされたときでも反応するもの（F-SD2。SD40-004・SD40-X03。Q16887・Q…
 - `openedByGrandwalkerSkillEntries`（fn）：自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4。BS47-030/032）
 - `openedBySourceDeckOpenActionEntries`（fn）：FW1-6（BS48-065・BS47-034）：発生源絞り込みでデッキからオープンされたとき、カードを動かさずアクションだけを実行する節
+- `OpenerOpenedImmediateEntry`（型）
+- `openerOpenedImmediateEntries`（fn）：F5558-17（SD58-011-3。Q17309・Q17310）：オープンした側のスピリット自身が、自分の keyword の
 - `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 - `friendCostOverridePick`（fn）：F31-4：発生源自身の【フレンド】のコスト条件の差し替え（BSC31-019-2）。

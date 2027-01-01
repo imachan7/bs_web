@@ -104,6 +104,7 @@ import {
     type GrandwalkerPayEntry,
     type TrashCoreToFieldPayEntry, isFlashFreeSummon, noteHeldKeyword,
     battlers,
+    canTsuigekiAttack,
     mandatoryAttackTargets, directAttackFilter,
     noExhaustOnAttackSource
 } from "../../../shared/rules"
@@ -1340,11 +1341,19 @@ export function doAttack(
     const card = getCard(inst.cardId)
 
     const wasRested = inst.isRested
+    const usedTsuigeki = wasRested && !allowRested && !attackOwnSide && canTsuigekiAttack(state, pid, inst)
     const directNoExhaust = targetSpiritInstanceId !== undefined && directAttackFilter(state, pid, inst)?.noExhaust === true
-    if (!directNoExhaust) {
+    let exhaustedByAttack = false
+    if (usedTsuigeki) {
+        // 「重疲労させることでアタックできる」は支払いと同じ。「アタックしても疲労しない」効果があっても重疲労する
+        inst.heavyRested = true
+        noteHeldKeyword(state, pid, inst, "tsuigeki")
+        exhaustedByAttack = true
+    } else if (!directNoExhaust) {
         const noEx = noExhaustOnAttackSource(state, pid, inst)
         if (noEx === null) {
             inst.isRested = true
+            exhaustedByAttack = !wasRested
         } else if (noEx !== "always") {
             const src = findInstanceAnywhere(state, noEx.sourceInstanceId)
             if (src) (src.triggeredUsedTurn ??= {})[noEx.effectId] = state.turn
@@ -1467,7 +1476,7 @@ export function doAttack(
     for (const coInst of coInsts) resolveFunsai(state, pid, coInst)
 
     // アタック時・『バトル時』・アタックしたとき・アタッカーが疲労したときは同時発揮。続けてアタック後バースト（attackDeclared.ts）
-    if (!state.winner) resolveAttackDeclared(state, pid, inst, targetSpiritInstanceId !== undefined, !directNoExhaust && !wasRested, coExhaustedIds)
+    if (!state.winner) resolveAttackDeclared(state, pid, inst, targetSpiritInstanceId !== undefined, exhaustedByAttack, coExhaustedIds)
     if (state.pendingChoice) return null
     // アタック時の効果で場を離れてもフラッシュ①は行う（TIMING_CHART §1.8。2026-11-16 ユーザー確認）。
     // バトルの終了は、フラッシュ①が閉じた後に endBattleIfAttackerLeftField が見る
