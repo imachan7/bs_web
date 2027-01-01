@@ -513,7 +513,7 @@ export function removeCoresTargetCandidateCount(
         if (from.includes("grandwalker")) {
             const gwTo = to === "void" ? "void" : to === "reserve" ? "ownerReserve" : "ownTrash"
             for (const gw of player.field.grandwalkers) {
-                if (grandwalkerTakeableCores(state, pid, gw, gwTo, owner) <= leaveAtLeast) continue
+                if (grandwalkerTakeableCores(state, pid, gw, gwTo, owner, state.currentEffectSource) <= leaveAtLeast) continue
                 candidates += 1
             }
         }
@@ -854,7 +854,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
                 const gwTo = to === "void" ? "void" : to === "reserve" ? "ownerReserve" : "ownTrash"
                 for (const gw of state.players[pid].field.grandwalkers) {
                     if (excludeIds.includes(gw.instanceId)) continue
-                    if (grandwalkerTakeableCores(state, pid, gw, gwTo, owner) <= (action.leaveAtLeast ?? 0)) continue
+                    if (grandwalkerTakeableCores(state, pid, gw, gwTo, owner, state.currentEffectSource) <= (action.leaveAtLeast ?? 0)) continue
                     list.push({ pid, inst: gw })
                 }
             }
@@ -1260,7 +1260,7 @@ function repeatPaySources(ctx: ActionCtx, action: RemoveCoresAction): { inst: Ca
     if (repeat === undefined) return []
     return matchingGrandwalkers(ctx.state, ctx.owner, repeat.pick).map(({ pid, inst }) => ({
         inst,
-        takeable: grandwalkerTakeableCores(ctx.state, pid, inst, repeat.to, ctx.owner),
+        takeable: grandwalkerTakeableCores(ctx.state, pid, inst, repeat.to, ctx.owner, ctx.state.currentEffectSource),
     }))
 }
 

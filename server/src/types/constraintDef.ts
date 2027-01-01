@@ -6,6 +6,8 @@ import { CardType, Color, FamilyFilter, ImmuneSource, Keyword, ResolvedTargetFil
 export type ConstraintDef =
     | { type: "cantBlock" } // このスピリットはブロックできない
     | { type: "indestructible" } // このスピリット／アルティメットは原因を問わず破壊されない（BP比べ・相手の効果・自分の効果・コストのどれでも）。消滅・手札に戻す・除外は防がない（Q17914・Q19859）。判定は destroyGate.hasIndestructibleConstraint
+    | { type: "indestructibleByOpponentEffect" } // F5253-13（BS52-012）：相手の効果で破壊されない（自分の効果・コスト・BP比べは防がない）。判定は destroyGate.destroyDenial
+    | { type: "cantExhaustByOpponentEffect" } // F5253-13（BS52-012）：相手の効果で疲労しない（自分の効果・コスト・アタック/ブロック宣言は防がない）。判定は exhaustGate.exhaustDenial
     | { type: "noBpCompareDestroy" } // このスピリット／アルティメットはBP比べでは破壊されない（効果による破壊は通常どおり。CB07-047）
     | { type: "canBlockUnblockable" } // このスピリットは、「ブロックされない」効果を持つ相手のスピリットもブロックできる（継続的な制約・ターン限定の印の**どちらも**乗り越える。2026-08-14 ユーザー確認。BS09-049炎蜥蜴クトゥグマ）
     | { type: "cantBlockLowerBp" } // 自分より実効BPが低いアタッカーをブロックできない

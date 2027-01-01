@@ -1891,8 +1891,9 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                     }
                 }
                 for (const [axis, needs] of Object.entries(REVIVE_ON_DESTROY_COST_MODIFIERS)) {
-                    if (axis in cost && !(needs in cost)) {
-                        add(c.cardId, `${where} の cost.${axis} は cost.${needs} と併用しないと読まれない（死に軸）`)
+                    const requiredList = Array.isArray(needs) ? needs : [needs]
+                    if (axis in cost && !requiredList.some((n) => n in cost)) {
+                        add(c.cardId, `${where} の cost.${axis} は ${requiredList.map((n) => `cost.${n}`).join(" / ")} と併用しないと読まれない（死に軸）`)
                     }
                 }
                 if ("noOwnBurst" in cost && "denyBurstEffect" in cost) {

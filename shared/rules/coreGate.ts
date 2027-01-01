@@ -16,7 +16,7 @@ import { instKind, battlers, currentLevel, effectSources, instColors, instLevels
 import { spiritHasKeywordOrLabel } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { pierces } from "./pierce"
-import { continuousEffectReaches, effectSourceTypeMatches } from "./resistance"
+import { boardResistanceAgainst, continuousEffectReaches, effectSourceTypeMatches } from "./resistance"
 import { matchesTarget } from "./targetFilter"
 import { isTrashWaiting } from "./waiting"
 
@@ -233,7 +233,7 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
     return { allFloor, normalFloor }
 }
 
-// 創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）で止められているか（WSB-10・BS49-082-2）
+// 創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）または効果耐性（F5253-13）で止められているか（WSB-10・BS49-082-2）
 export function grandwalkerCoresProtected(
     board: Board,
     gwOwner: PlayerId,
@@ -243,6 +243,23 @@ export function grandwalkerCoresProtected(
     effectSource?: EffectSourceContext,
 ): boolean {
     if (gw.cores <= 0) return false
+    if (
+        cause === "effect" &&
+        actorPid !== gwOwner &&
+        boardResistanceAgainst(board, gwOwner, gw, {
+            op: "coreRemove",
+            scope: "targeted",
+            actorPid,
+            ...(effectSource?.type !== undefined ? { sourceType: effectSource.type } : {}),
+            ...(effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: effectSource.extraSourceTypes } : {}),
+            ...(effectSource?.colors !== undefined ? { sourceColors: effectSource.colors } : {}),
+            ...(effectSource?.instanceId !== undefined ? { sourceInstanceId: effectSource.instanceId } : {}),
+            ...(effectSource?.cardId !== undefined ? { sourceCardId: effectSource.cardId } : {}),
+            ...(effectSource?.burst === true ? { burst: true } : {}),
+        }) !== null
+    ) {
+        return true
+    }
     return protectionFloors(board, { ownerPid: gwOwner, target: gw, amount: gw.cores, cause, actorPid }, false, effectSource).allFloor !== null
 }
 
