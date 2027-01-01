@@ -154,6 +154,7 @@ export function matchesTarget(
     if (filter.color !== undefined && !(Array.isArray(filter.color) ? filter.color : [filter.color]).some((c) => instColors(inst).includes(c))) return false
     if (filter.colorExclude !== undefined && instColors(inst).includes(filter.colorExclude)) return false
     if (filter.onlyColor !== undefined && !isOnlyColor(instColors(inst), filter.onlyColor)) return false
+    if (filter.notOnlyColor !== undefined && isOnlyColor(instColors(inst), filter.notOnlyColor)) return false
     if (filter.minColors !== undefined && !hasAtLeastColors(instColors(inst), filter.minColors)) return false
     if (filter.reductionColorsAtLeast !== undefined && reductionColorCount(inst.cardId) < filter.reductionColorsAtLeast) return false
     if (filter.reductionSymbol !== undefined && !card(inst.cardId).reduction.includes(filter.reductionSymbol)) return false

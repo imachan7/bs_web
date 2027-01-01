@@ -41,6 +41,7 @@ import countActions from "../count"
 import flipActions from "../flip"
 import rebirthActions from "../rebirth"
 import kongenKaikiActions from "../kongenKaiki"
+import negateOneSymbol from "./negateOneSymbol"
 import { rebirthNexusVanishCommitInternalHandler } from "../nexusVanish"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
@@ -299,6 +300,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...flipActions,
     ...rebirthActions,
     ...kongenKaikiActions,
+    ...negateOneSymbol,
     rebirthNexusVanishCommitInternal: rebirthNexusVanishCommitInternalHandler,
 }
 

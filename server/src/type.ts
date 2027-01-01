@@ -21,7 +21,7 @@ import type { AuraCondition } from "./types/auraCondition"
 export type { AuraCounter } from "./types/auraCounter"
 export type { AuraCondition } from "./types/auraCondition"
 export type { PlayerState } from "./types/playerState"
-export type { TimedContent } from "./types/timedContent"
+export type { SymbolNegateOrigin, TimedContent } from "./types/timedContent"
 export type { CantRefreshDef } from "./types/cantRefresh"
 export type { AuraDef } from "./types/auraDef"
 export type { GrantableKeyword, Keyword } from "./types/keyword"
@@ -557,6 +557,7 @@ export type TimedRecord = {
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
     sourceType?: CardType // amountCounter を数え直すとき、数える効果の発生源の種別（スリーカードの sourceTypes 判定に要る）
     levelCostSeq?: number // levelCostUp を持つ記録だけ。働き始めた順（levelCostOrder）の鍵
+    symbolAddSeq?: number // symbolAdd を持つ記録だけ。symbolNegateOne（F52B-9）がどの追加記録のシンボルか識別する鍵
     fromAccel?: true // 【アクセル】の効果で置かれた期間つき記録の印（BS46-030 の効果発揮中の【アクセル】/マジック無効化が読む）
     whileEntry?: { sourceInstanceId: string; effectId: string; slot?: number; copyKey?: string } // copyKey＝別のカードから得た効果のとき、どのカードの写しか（写しごとに重なる。gainedTriggers.ts）。 置いた誘発エントリが有効（発生源が場にいて Lv・合体・効果停止を満たす）な間だけ効く記録（whileEntryHolds）。slot はエントリの中のどの手か（#888。重複除去のキーに使う）
     whileTargetMatches?: ResolvedTargetFilter // 対象の個体（target.kind:"instance"）が今この絞りに合う間だけ効く記録（whileEntryHolds。timedEffect の同名の欄から写す）

@@ -78,6 +78,7 @@ export function recordTimed(state: GameState, given: TimedRecord): void {
         ...(src?.usedVia === "accel" && record.fromAccel === undefined ? { fromAccel: true as const } : {}),
         ...record,
         ...(record.content.some((c) => c.type === "levelCostUp") ? { levelCostSeq: nextInstanceSeq() } : {}),
+        ...(record.content.some((c) => c.type === "symbolAdd") ? { symbolAddSeq: nextInstanceSeq() } : {}),
     }
     state.timedEffects.push(stamped)
     refreshLevelAsOverrides(state)
@@ -148,6 +149,8 @@ function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
             delete inst.timedLevel
             delete inst.timedExtraSymbols
             delete inst.timedSymbolsAdded
+            delete inst.timedSymbolsAddedEntries
+            delete inst.timedSymbolNegations
             delete inst.timedCostDelta
             delete inst.timedCostSetTo
             inst.tempAlsoCosts = []
@@ -189,8 +192,16 @@ function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
                 if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
                 // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
                 if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
-                if (c.type === "symbolAdd" && c.color && c.liveCounter === undefined) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark | { anyOf: Color[] }>(c.count ?? 1).fill(c.color))
-                else if (c.type === "symbolAdd" && c.liveCounter === undefined) inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
+                if (c.type === "symbolAdd" && c.color && c.liveCounter === undefined) {
+                    const count = c.count ?? 1
+                    ;(inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark | { anyOf: Color[] }>(count).fill(c.color))
+                    const seq = r.symbolAddSeq ?? -1
+                    const entries = (inst.timedSymbolsAddedEntries ??= [])
+                    for (let i = 0; i < count; i++) entries.push({ recordSeq: seq, index: i, mark: c.color })
+                } else if (c.type === "symbolAdd" && c.liveCounter === undefined) {
+                    inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
+                }
+                if (c.type === "symbolNegateOne") (inst.timedSymbolNegations ??= []).push(c.origin)
                 if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
                 else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
                 if (c.type === "vanillaAs") inst.timedVanillaAs = true
@@ -329,7 +340,7 @@ export function recordBp(state: GameState, ownerPid: PlayerId, inst: CardInstanc
 
 // ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
 export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardInstance[], host?: CardInstance): NonNullable<CardInstance["braveComposite"]> {
-    const composite = { cost: 0, colors: [] as Color[], symbols: [] as SymbolMark[], grantedColors: [] as Color[] }
+    const composite = { cost: 0, colors: [] as Color[], symbols: [] as SymbolMark[], symbolEntries: [] as { braveInstanceId: string; symbol: SymbolMark }[], grantedColors: [] as Color[] }
     for (const brave of braves) {
         const master = getCard(brave.cardId)
         // ブレイヴの寄与は印刷コストではなく実効コスト（instBaseCost）。ブレイヴ自身への costDelta
@@ -338,7 +349,10 @@ export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardIn
         // ループの後（refreshLevelAsOverrides の末尾の組み直し）。braveCostAs（BS30-X08-3 の value:2 等）があればその値を足す
         composite.cost += braveCostAsFor(state, pid, brave, host) ?? instBaseCost(brave)
         for (const c of master.colors) if (!composite.colors.includes(c)) composite.colors.push(c)
-        if (!brave.symbolsZeroContinuous) composite.symbols.push(...master.symbol)
+        if (!brave.symbolsZeroContinuous) {
+            composite.symbols.push(...master.symbol)
+            for (const s of master.symbol) composite.symbolEntries.push({ braveInstanceId: brave.instanceId, symbol: s })
+        }
         // ブレイヴに与えられた色（「本来の色とは別に与える」）は、合体スピリットに与えられた色になる（#507）
         for (const c of [...brave.timedColors, ...(brave.colorsAsContinuous ?? [])]) if (!composite.grantedColors.includes(c)) composite.grantedColors.push(c)
     }

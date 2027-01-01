@@ -790,23 +790,27 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
 
 // nexus:"also" 版：スピリットとネクサスを1つの一覧から選び、全部選んでから一度に戻す（returnToHand と同じ。2026-11-13 ユーザー決定）。
 // 非対話は実効BP最大のスピリット優先→残り枠を場の並び順のネクサスへ
-function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
+function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBottomReturn): void {
     const { state, opp, self, sourceName, srcColors, srcType } = ctx
+    const toDeckBottom = action.to === "deckBottom"
+    const destLabel = toDeckBottom ? "デッキの下" : "手札"
+    const bounceDest: "deck" | "hand" = toDeckBottom ? "deck" : "hand"
     const filter = normalizeFilter(ctx, action)
     if (filter === SELF_REQUIRED) {
-        log(state, `${sourceName}の手札戻し：BP参照元がいなかった。`)
+        log(state, `${sourceName}の${destLabel}戻し：BP参照元がいなかった。`)
         return
     }
     const oppField = state.players[opp].field
     const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
-    const bounceOpts = action.coresToTrash !== undefined || action.pierce !== undefined ? { ...(action.coresToTrash !== undefined ? { coresToTrash: action.coresToTrash } : {}), ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) } : undefined
+    const coresToTrash = action.to === "hand" ? action.coresToTrash : undefined
+    const bounceOpts = coresToTrash !== undefined || action.pierce !== undefined ? { ...(coresToTrash !== undefined ? { coresToTrash } : {}), ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) } : undefined
     const spirits = action.nexus === "also"
         ? pickEnemyCandidates(state, opp, ctx.owner, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce)
         : []
     const nexuses = !pierces(action.pierce, null) && hasNexusEffectImmunity(state, ctx.owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         ? []
         : [...oppField.nexuses]
-    const count = action.count ?? 1
+    const count = typeof action.count === "number" ? action.count : 1
     let ids: string[] | null
     if (state.interactiveTargets) {
         const alsoLabel = filter?.kinds?.includes("ultimate") ? "スピリット/アルティメット/ネクサス" : "スピリット/ネクサス"
@@ -814,8 +818,8 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
             candidates: [...spirits, ...nexuses].map((c) => c.instanceId),
             count,
             upTo: action.upTo === true,
-            prompt: `${sourceName}：手札に戻す相手の${action.nexus === "also" ? alsoLabel : "ネクサス"}を選んでください`,
-            verb: "手札に戻す",
+            prompt: `${sourceName}：${destLabel}に戻す相手の${action.nexus === "also" ? alsoLabel : "ネクサス"}を選んでください`,
+            verb: `${destLabel}に戻す`,
         })
         if (ids === null) return
     } else {
@@ -838,7 +842,7 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
     )
     if (passed === null) return
     if (passed.length === 0) {
-        log(state, `${sourceName}の手札戻し：対象がいなかった。`)
+        log(state, `${sourceName}の${destLabel}戻し：対象がいなかった。`)
         return
     }
     const moved: string[] = []
@@ -846,21 +850,25 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn): void {
         const n = nexusOf(id)
         if (n) continue
         const found = findSpiritAny(state, id)
-        if (found && markBounce(state, found.pid, found.inst, "hand", sourceName, bounceOpts)) moved.push(found.inst.cardId)
+        if (found && markBounce(state, found.pid, found.inst, toDeckBottom ? "deckBottom" : "hand", sourceName, bounceOpts)) moved.push(found.inst.cardId)
     }
     for (const id of passed) {
         const n = nexusOf(id)
         if (!n) continue
-        // ownNexusIndestructible の alsoBounce（BS28-068）・immunityGrant against:"bounce"（G45-5・BS45-087）：相手の効果では手札に戻らない（戻す時点で止める）
+        // ownNexusIndestructible の alsoBounce（BS28-068）・alsoDeckReturn（BS42-065-1）・immunityGrant against:"bounce"（G45-5・BS45-087）
         if (
             !pierces(action.pierce, null) &&
-            (hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }) ||
-                hasBounceImmunity(state, opp, n, srcType, "hand"))
+            (hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, bounceDest) ||
+                hasBounceImmunity(state, opp, n, srcType, bounceDest))
         ) {
-            log(state, `${getCard(n.cardId).name}は${sourceName}の効果で手札に戻らなかった。`)
+            log(state, `${getCard(n.cardId).name}は${sourceName}の効果で${destLabel}に戻らなかった。`)
             continue
         }
-        returnNexusToHand(state, opp, n.instanceId)
+        if (toDeckBottom) {
+            returnNexusToDeckBottom(state, opp, n.instanceId)
+        } else {
+            returnNexusToHand(state, opp, n.instanceId)
+        }
         moved.push(n.cardId)
     }
     flushBounces(state)
@@ -1195,6 +1203,10 @@ const returnToDeckBottomBody = (ctx: ActionCtx, action: DeckReturnAction, deferF
     }
     if (action.nexus === "only") {
         bounceNexusOnly(ctx, action)
+        return undefined
+    }
+    if (action.to === "deckBottom" && action.nexus === "also" && !action.all) {
+        returnToHandNexusOrSpirit(ctx, action)
         return undefined
     }
     if (action.target === "self") {
