@@ -2274,6 +2274,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ActionHandler`（型）：単一アクションのハンドラ。action は type で絞り込まれた具体型が渡る
 - `ActionRegistry`（型）：全 EffectAction.type を網羅するハンドラ表。
 
+## server/src/logic/actions/useMagicFromHand.ts
+
+- `UseMagicFromHandCandidate`（型）
+- `useMagicFromHandCandidates`（fn）：手札からコストを支払ってフラッシュ効果を使用できるマジックカードの候補（pay.ts の成立判定と共用）
+- `useMagicFromHandHandler`（const）
+
 ## server/src/logic/actions/weightedHandDiscard.ts
 
 - `WeightedHandDiscardAction`（型）
