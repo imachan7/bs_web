@@ -7,7 +7,7 @@ import { KAIHOU_AS_PLACED_OPT, KAIHOU_DECLINE_OPT, KAIHOU_NORMAL_OPT, kaihouCore
 import { grandwalkerCorePlacementBlocked, lifeLossAllowed } from "../../../../shared/rules/constraints"
 import { coreRemovalAllowed, normalCoresOn, normalTrashOf } from "../../../../shared/rules/coreGate"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
-import { grandwalkerCoreCapacity, grandwalkerPaySourcesAvailable, grandwalkerTakeableCores, matchesGrandwalkerDestroyFilter, matchingGrandwalkers, reserveTakeableForGrandwalkerPay } from "../../../../shared/rules/grandwalker"
+import { grandwalkerCoreCapacity, grandwalkerPaySourcesAvailable, grandwalkerTakeableCores, grandwalkerVoidCoreGainBlocked, matchesGrandwalkerDestroyFilter, matchingGrandwalkers, reserveTakeableForGrandwalkerPay } from "../../../../shared/rules/grandwalker"
 import { untargetableAgainst } from "../../../../shared/rules/resistance"
 import { normalReserveOf, soulCoreInReserve, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
@@ -15,7 +15,7 @@ import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { notifyTrashGained } from "../rebirth"
 import { notifyKaihouCoresPlaced } from "../kaihouCoreSummon"
 import { notifyOwnGrandwalkerDestroyed } from "../grandwalkerDestroyedSummon"
-import { hostsOf } from "../../../../shared/rules/level"
+import { hostsOf, instKind } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isTenshin } from "../../../../shared/rules/tenshin"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
@@ -32,7 +32,7 @@ import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { lastBurstSummonedOf, recordGrandwalkerCores } from "../record"
 import { requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { addGrandwalkerCores } from "./oracle"
-import { coreGainAllowance, takeCoreGainAllowance } from "../coreGainCap"
+import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "../coreGainCap"
 import { detachBravesOnLeave, flushBraveKeeps } from "../brave"
 
 function destLabelOf(to: GrandwalkerCoreTo, destInst: CardInstance | null): string {
@@ -611,7 +611,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     const availableFrom = (forSelf: boolean): number => {
         switch (action.from) {
             case "void":
-                return Infinity
+                return forSelf && coreGainBlocked(state, "void", self !== null && instKind(self) === "ultimate" ? "ultimate" : "spirit", ctx.srcColors, owner) !== null ? 0 : Infinity
             case "ownTrash":
                 return Math.min(normalTrashOf(state.players[owner]), coreGainAllowance(state, owner, ctx.srcType, "trash", "field", ctx.srcColors))
             case "ownLife": {
@@ -652,11 +652,11 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
                 const allowed = takeCoreGainAllowance(state, owner, ctx.srcType, "trash", "field", actual, ctx.srcColors)
                 if (allowed <= 0) return 0
                 state.players[owner].trashCores -= allowed
-                return addGrandwalkerCores(state, gw, allowed, sourceName)
+                return addGrandwalkerCores(state, gw, allowed, sourceName, null)
             }
             case "ownLife": {
                 const { taken } = takeLifeCores(state, owner, actual, "instance", { toInstanceId: gw.instanceId })
-                return addGrandwalkerCores(state, gw, taken, sourceName)
+                return addGrandwalkerCores(state, gw, taken, sourceName, null)
             }
             case "self": {
                 if (self === null) return 0
@@ -674,12 +674,12 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
                         extraSourceTypes: undefined,
                         scope: "targeted",
                     })
-                    return addGrandwalkerCores(state, gw, taken, sourceName)
+                    return addGrandwalkerCores(state, gw, taken, sourceName, null)
                 }
                 break
             }
         }
-        return addGrandwalkerCores(state, gw, actual, sourceName)
+        return addGrandwalkerCores(state, gw, actual, sourceName, action.from === "void" ? owner : null)
     }
 
     // 分けて置く途中で選択待ちを挟んでも、動かした総数（movedSoFar）をまとめてライフの減少とする
@@ -706,7 +706,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         ...(selfEligible() && availableFrom(true) > 0 ? [{ pid: owner, inst: self!, isSelf: true }] : []),
         ...(availableFrom(false) > 0 && !grandwalkerCorePlacementBlocked(state)
             ? matchingGrandwalkers(state, owner, action.pick, self)
-                  .filter((m) => grandwalkerCoreCapacity(state, m.pid, m.inst) > 0)
+                  .filter((m) => grandwalkerCoreCapacity(state, m.pid, m.inst) > 0 && !(action.from === "void" && grandwalkerVoidCoreGainBlocked(state, m.pid, m.inst, owner)))
                   .map((m) => ({ ...m, isSelf: false }))
             : []),
     ]

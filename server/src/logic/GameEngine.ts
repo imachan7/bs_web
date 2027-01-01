@@ -112,10 +112,13 @@ import {
     burstSetCoresRequired,
     payAssistCandidates,
     activeFlashSummonFromHand,
+    activeSummonTrashCoreToFieldGrant,
     flashSummonFromHandConditionMet,
     flashSummonGrandwalkerPaySources,
     grandwalkerPayTotal,
+    trashCoreToFieldPayTotal,
     type GrandwalkerPayEntry,
+    type TrashCoreToFieldPayEntry,
     flashHandSummonKind, isFlashFreeSummon,
     ownHandKeyword,
     zoneSpiritEffectsDisabled,
@@ -147,6 +150,7 @@ import { doRebirthFlash } from "./rebirth"
 import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
 import { takeCoresFromGrandwalker } from "./grandwalker/cores"
+import { addGrandwalkerCores } from "./grandwalker/oracle"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
 // アタック時効果と【バースト】の解決がすべて終わった時点で、指定先が有効ならフラッシュ①を行わずブロック宣言へ移る。
@@ -654,6 +658,7 @@ export function doSummon(
     skipHandUseNegate?: true,
     payAllCost?: number, extraExcludeTrashIndices?: number[], // F47-33 / CB06-041
     grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：創界神ネクサスのコアをボイドに置いて払う召喚コスト分
+    trashCoreToFieldPay?: TrashCoreToFieldPayEntry[], // F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて払う召喚コスト分
 ): string | null {
     const faceDown = tegamotoSource?.faceDown === true
     // 召喚するカードの出どころ（どの置き場の何番目か＋手札の写しの位置。#2559）
@@ -663,7 +668,7 @@ export function doSummon(
           ? { zone: "tegamoto", index: tegamotoSource?.index ?? handIndex, handCopyIndex: handIndex }
           : { zone: "hand", index: handIndex }
     if (preludeResolution?.repaid === undefined) {
-        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost, extraExcludeTrashIndices, faceDown, grandwalkerPay, tegamotoSource?.index)
+        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost, extraExcludeTrashIndices, faceDown, grandwalkerPay, tegamotoSource?.index, trashCoreToFieldPay)
         if (error) return error
     }
 
@@ -790,7 +795,7 @@ export function doSummon(
                     ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
                     ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
                     ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
-                }))) - shinsokuDiscount - grandwalkerPayTotal(grandwalkerPay),
+                }))) - shinsokuDiscount - grandwalkerPayTotal(grandwalkerPay) - trashCoreToFieldPayTotal(trashCoreToFieldPay),
     )
     if (preludeRepaid === undefined && sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {
         suspend(state, {
@@ -915,6 +920,27 @@ export function doSummon(
             if (gw !== undefined) takeCoresFromGrandwalker(state, pid, gw, entry.count, "void", pid, null, `${card.name}の召喚コスト`)
         }
     }
+    // F5253-29（BS53-029）：自分のトラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて召喚コストを支払う（Q8346）
+    if (trashCoreToFieldPay !== undefined && trashCoreToFieldPay.length > 0) {
+        const trashGrant = activeSummonTrashCoreToFieldGrant(state, pid, cardId)
+        if (trashGrant !== undefined) noteCoverage(trashGrant, "summonTrashCoreToFieldGrant")
+        for (const entry of trashCoreToFieldPay) {
+            const sp = player.field.spirits.find((s) => s.instanceId === entry.instanceId)
+            if (sp !== undefined) {
+                player.trashCores -= entry.count
+                sp.cores += entry.count
+                recordCorePlaced(state, sp, true)
+                checkExhaustOnCoreChange(state, pid, sp) // 支払いなので「効果以外でコアを置いた」に当たる（BSC22-100）
+                log(state, `${card.name}の召喚コスト：トラッシュのコア${entry.count}個を${getCard(sp.cardId).name}に置いた。（${sp.cores}個）`)
+                continue
+            }
+            const gw = player.field.grandwalkers.find((g) => g.instanceId === entry.instanceId)
+            if (gw !== undefined) {
+                const added = addGrandwalkerCores(state, gw, entry.count, `${card.name}の召喚コスト`)
+                player.trashCores -= added
+            }
+        }
+    }
     // W49-5（BS49-025）：かわりに創界神ネクサスからコアをボイドに置いて召喚コストを支払う選択
     if (isFlashGwPay) {
         const gwPay = flashSummonGrandwalkerPaySources(state, pid, cardId, flashZone)
@@ -961,7 +987,7 @@ export function doSummon(
     }
     state.summoningFromHand = true // 通常召喚は手札から（fieldEvent.fromHandOnly）
     state.summoningPaid = true
-    if (cost === 0 && !isSoulSoku && grandwalkerPayTotal(grandwalkerPay) === 0) state.summoningPaidZero = true // 0コスト／軽減0の通常召喚も「1コストも支払わず」（S10・Q8093）
+    if (cost === 0 && !isSoulSoku && grandwalkerPayTotal(grandwalkerPay) === 0 && trashCoreToFieldPayTotal(trashCoreToFieldPay) === 0) state.summoningPaidZero = true // 0コスト／軽減0の通常召喚も「1コストも支払わず」（S10・Q8093）
     if (!state.winner) resolveTensho(state, pid, inst, false, true)
     if (state.pendingChoice) {
         pushResumeFrames(state, [

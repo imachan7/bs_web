@@ -194,7 +194,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             return
         }
         const useSet = setOk && (!handOk || ctx.chosenOption === SET_OPTION)
-        ctx.resolve({ ...action, from: useSet ? ("set" as const) : ("hand" as const) })
+        ctx.resolve(useSet ? { ...action, from: "set" } : { ...action, from: "hand" })
         return
     }
     if (action.from === "hand") {

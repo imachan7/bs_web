@@ -119,6 +119,9 @@ export function lifeNonSoulCoreBlockedByEffect(state: GameState, actorPid: Playe
     return null
 }
 
+// 行き先がフィールドの呼び方。種類が分かっていれば spirit・nexus・ultimate（混ざるなら mixedField）、呼び出し側が分けていなければ field（スピリットとして扱う）
+const CORE_GAIN_FIELD_KINDS: ReadonlySet<string> = new Set(["field", "spirit", "nexus", "ultimate", "mixedField"])
+
 // コアを置くの問い合わせ（EFFECT_GATE.md §4 の 5j）：止める禁止の理由（無ければ null）。原因を問わない
 // actorPid＝その効果の持ち主（コアが置かれる側とは限らない）。省略できる形にすると、渡し忘れで制限が働かない
 export function coreGainBlocked(state: GameState, from: string, to: string, srcColors: Color[] | undefined, actorPid: PlayerId): string | null {
@@ -128,7 +131,7 @@ export function coreGainBlocked(state: GameState, from: string, to: string, srcC
         const lifeBlocked = lifeNonSoulCoreBlockedByEffect(state, actorPid)
         if (lifeBlocked !== null) return lifeBlocked
     }
-    if (from === "void" && (to === "field" || to === "reserve") && state.phase !== "core" && hasGlobalConstraint(state, "voidCoreBlockedOutsideCoreStep")) {
+    if (from === "void" && (to === "reserve" || CORE_GAIN_FIELD_KINDS.has(to)) && state.phase !== "core" && hasGlobalConstraint(state, "voidCoreBlockedOutsideCoreStep")) {
         return "コアステップ以外はボイドからコアを置けない"
     }
     if (from === "void") {
@@ -137,6 +140,9 @@ export function coreGainBlocked(state: GameState, from: string, to: string, srcC
             const c = effect.constraint
             if (c.type !== "noVoidCoreGainByEffect") return false
             if (c.side === "opponent" && srcPid === actorPid) return false
+            if (c.to !== undefined) {
+                return (to === "reserve" && c.to.includes("reserve")) || ((to === "spirit" || to === "field") && c.to.includes("spirit"))
+            }
             const except = c.exceptSourceColors
             if (except !== undefined && colors?.some((col) => except.includes(col))) return false
             return true

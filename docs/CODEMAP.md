@@ -639,6 +639,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerPayCandidates`（fn）：pick に合う創界神ネクサスのうち、通常コアを持つもの（[ソウルコア]はボイドに置けないので数えない。Q22727）
 - `grandwalkerPayCoresAvailable`（fn）：pick に合う創界神ネクサスから支払える通常コアの合計
 - `validateGrandwalkerPay`（fn）：創界神支払いの指定の検証。cap＝余分コストを除く召喚コスト（Q1028：余分コストは創界神のコアで払えない）
+- `NormalWithSoulCoreEffect`（型）：【絶対音速】（F5253-22・BS52-X03・Q8263）：通常の召喚コストの支払いに[ソウルコア]を含めるフラッシュ召喚。
+- `normalWithSoulCoreEffect`（fn）
+- `SummonTrashCoreToFieldGrant`（型）：F5253-29（BS53-029-e1・Q8346〜Q8349）：【音速】/【絶対音速】を持つカードを召喚するとき、
+- `TrashCoreToFieldPayEntry`（型）
+- `activeSummonTrashCoreToFieldGrant`（fn）
+- `trashCoreToFieldPayTotal`（fn）
+- `trashCoreToFieldCandidates`（fn）
+- `trashCoreToFieldCapacity`（fn）
+- `validateTrashCoreToFieldPay`（fn）：トラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置く支払いの検証（Q8346〜Q8349）。
+- `trashCoreToFieldPrecheck`（fn）：F5253-29（BS53-029）：トラッシュコア払いの前提（方式・効果有効・混ぜ払い不可）をまとめて検査
 - `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
 - `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
 - `isFlashHandSummon`（fn）
@@ -674,6 +684,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerTenshinBlockedFor`（fn）：期間つき（BS50-094-2 の playerRule "grandwalkerTenshinCantActivateForPid"）：pid の創界神ネクサスすべてが【転神】を…
 - `grandwalkerCoreRoom`（fn）：この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）
 - `grandwalkerCoreGainAllowance`（fn）：globalConstraint "grandwalkerCoreGainCap"（F5054-22・SD54-015-1）：
+- `grandwalkerVoidCoreGainBlocked`（fn）：F5253-26（BS53-012・Q8311・Q29697）：actorPid が効果でボイドからこの創界神ネクサスにコアを増やせない状態か。
 - `grandwalkerCoreCapacity`（fn）：この創界神ネクサスに今置けるコア数（カードの coreLimit と grandwalkerCoreGainCap の小さい方）
 - `grandwalkerTakeableCores`（fn）：この創界神ネクサスから to へ動かせるコア数。[ソウルコア]はボイドに置けないので数えない（Q22727）。
 - `reserveTakeableForGrandwalkerPay`（fn）：takeGrandwalkerCores の alsoFromReserve:true で、リザーブから to へ動かせるコア数（G50-31・BS50-10thX03-4）。
@@ -4352,6 +4363,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/voidCoreReplace.ts
 
 - `hasVoidCoreFromLife`（fn）：場に有効な voidCoreFromLife があるか（お互い両方に効く）
+- `hasOracleVoidCoreFromLife`（fn）：F5253-19（BS52-RV002）：指定系統を持たない創界神ネクサスへの《神託》コアをライフからに置き換える有効な効果があるか
+- `takeReplacedOracleCores`（fn）：F5253-19（BS52-RV002）：《神託》の置換で持ち主のライフから通常コアだけを取り除く（Q19542：創界神ネクサスに[ソウルコア]は置けない）
 - `availableReplacedLifeCores`（fn）：置換後に効果の持ち主（actorPid）のライフから取り出せる個数（0〜want）。
 - `takeReplacedVoidCores`（fn）：ライフから取れる分だけ取り除く。勝敗確定と ownLifeLost 発火は、コアを置き終えた後に呼び出し側が finishReplacedLifeLoss で行う。
 - `finishReplacedLifeLoss`（fn）：コアを置き終えた後の事後処理：ライフ0の勝敗確定と、バースト抑止つき ownLifeLost の発火
@@ -5500,6 +5513,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingShinsokuAssistDiscount`（fn）：選択済みの肩代わり候補ぶんの合計割引
 - `payingOnsokuEntry`（fn）：【音速】（#2525）の支払い中か。①コスト段で創界神ネクサスを押した分（costAssigned のうち候補の個体）が
 - `payingGrandwalkerAssigned`（fn）：①コスト段で創界神ネクサスに割り当てた分（payingShinsokuAssistDiscount と並ぶ肩代わり額）
+- `payingTrashCoreToFieldGrant`（fn）：F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて払う支払い中か
+- `payingTrashCoreToFieldAssigned`（fn）：①コスト段でスピリット/創界神ネクサスに割り当てたトラッシュからのコア置き先（paySources とは分けて送る）
 - `payingOppReserveMax`（fn）：相手リザーブから召喚コストに充当できる上限（BS36-016-2）。効果が無い／対象外の支払いでは0。
 - `payingBlockFieldSatisfied`（fn）：ブロックの fieldCoreToTrash 分（フィールドのコアでしか払えない分）を満たしているか。
 - `payingMillDeckMax`（fn）：F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）

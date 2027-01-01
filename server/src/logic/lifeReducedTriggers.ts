@@ -21,6 +21,7 @@ export interface LifeLostInfo {
     lifeLossCause: LifeLossCause
     lifeLossByNoOwnBurst?: true
     soulCoreToReserve?: true
+    burstEffectDeniedFor?: PlayerId | "both" // バーストは発動できるが、効果を発揮できない（BS52-RV002 Q8248・BS53-046 Q8379）
 }
 
 function fireOwnSide(state: GameState, loserPid: PlayerId, info: LifeLostInfo, skipBurst?: true, collect?: CollectedTrigger[]): void {
@@ -28,6 +29,7 @@ function fireOwnSide(state: GameState, loserPid: PlayerId, info: LifeLostInfo, s
         lifeReduced: info.lifeReduced,
         lifeLossCause: info.lifeLossCause,
         ...(info.lifeLossByNoOwnBurst === true ? { lifeLossByNoOwnBurst: true } : {}),
+        ...(info.burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor: info.burstEffectDeniedFor } : {}),
         ...(info.soulCoreToReserve === true ? { soulCoreToReserve: true } : {}),
     }, undefined, undefined, undefined, skipBurst, collect)
 }
@@ -36,6 +38,7 @@ function fireOpponentSide(state: GameState, loserPid: PlayerId, info: LifeLostIn
     fireFieldEventTriggers(state, opponentOf(loserPid), "opponentLifeLost", undefined, undefined, undefined, undefined, {
         lifeReduced: info.lifeReduced,
         lifeLossCause: info.lifeLossCause,
+        ...(info.burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor: info.burstEffectDeniedFor } : {}),
     }, undefined, undefined, undefined, undefined, collect)
 }
 
@@ -43,7 +46,7 @@ function fireOpponentSide(state: GameState, loserPid: PlayerId, info: LifeLostIn
 // 《転醒》が無いとき・効果の中では、今までどおり fireFieldEventTriggers の末尾が宣言する
 function declareOwnLifeLostBurst(state: GameState, loserPid: PlayerId, info: LifeLostInfo): void {
     if (state.winner) return
-    const deniedFor = state.currentEffectSource?.denyBurstEffect
+    const deniedFor = info.burstEffectDeniedFor ?? state.currentEffectSource?.denyBurstEffect
     declareEventBurst(state, {
         pid: loserPid,
         event: "ownLifeDamaged",

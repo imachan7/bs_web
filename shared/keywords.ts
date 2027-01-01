@@ -332,6 +332,8 @@ export const KEYWORD_REGISTRY = {
     // マジックは kind:"magic" timing:"zeroCounter" に付与（logic/zeroCounter.ts）
     zennoukaihou: { label: "全能界放", grant: "labelOnly", labeled: true, vfx: { caption: "全能の創界神のコアを置いて発揮", color: "#E6C245", style: "awaken" } },
     zeroCounter: { label: "ゼロカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "無償召喚に割り込む", color: "#7A9CC6", style: "speed" } },
+    // BS52-X03（F5253-22・Q8263）。挙動は flashSummonFromHand（payment:"normalWithSoulCore"）。【音速】としては扱わない
+    zettaiOnsoku: { label: "絶対音速", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを含めてフラッシュ召喚", color: "#3FA7A0", style: "speed" } },
     // 26系。起動効果（activated）の keyword ラベル
     zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },
     // 挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards summonedBy:"zoushoku"。#1557）

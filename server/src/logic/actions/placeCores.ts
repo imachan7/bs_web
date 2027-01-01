@@ -1,7 +1,7 @@
 // コアを「置く」器（R5。旧 coreGain/voidCoreToSelf/voidCoreToOther/voidCoreToOwnNexuses/
 // voidCoresToNexusLevel/trashCoresToSpirit/trashCoresToReserve/selfCoreToOwnLife/fieldCoreToLife/
 // 旧 lifeCharge 等の統合先）。旧ハンドラは data 移行が済むまで残す（cores.ts）。
-import { grandwalkerCoreCapacity, matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
+import { grandwalkerCoreCapacity, grandwalkerVoidCoreGainBlocked, matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { coreGainAllowanceDetail, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { addGrandwalkerCores } from "../grandwalker/oracle"
 import { noteKeyword } from "../../../../shared/coverage"
@@ -48,6 +48,16 @@ export type PlaceCoresAction =
 // 置き先を問い合わせの区分へ（スピリット・ネクサスはフィールド。トラッシュなどはそのまま＝禁止も上限も掛からない）
 export function gainTo(to: PlaceCoresAction["to"]): string {
     return to === "spirit" || to === "nexus" ? "field" : to
+}
+
+// coreGainBlocked 用の行き先区分（スピリット限定禁止で通常ネクサス・アルティメットを誤って止めない）
+function blockTo(action: PlaceCoresAction): string {
+    if (action.to === "nexus") return "nexus"
+    if (action.to === "spirit") {
+        if (action.anyField === true || action.filter?.kinds?.includes("ultimate")) return "mixedField"
+        return "spirit"
+    }
+    return action.to
 }
 
 export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCoresAction {
@@ -258,6 +268,11 @@ function finishPlaceCoresLifeLoss(ctx: ActionCtx, action: PlaceCoresAction, life
 // coreGainCap（黒き聖杯・トトの聖刻神殿）の上限を掛けて取り元から取る。上限で置けなければ0（ログは出す）
 function takeCapped(ctx: ActionCtx, action: PlaceCoresAction, to: string, want: number, includeSoul = includeTrashSoulCore(action), lifeDest?: LifeDest): number {
     const { state, owner, self, srcType, sourceName } = ctx
+    const blocked = coreGainBlocked(state, action.from, to === "field" ? blockTo(action) : to, ctx.srcColors, owner)
+    if (blocked) {
+        log(state, `${sourceName}：${blocked}ため発動しなかった。`)
+        return 0
+    }
     const { remaining: allowed, hasTurnCap, hasPerEffectCap } = coreGainAllowanceDetail(state, owner, srcType, action.from, to, ctx.srcColors)
     if (allowed <= 0) {
         log(state, `${sourceName}：効果により、これ以上コアを置けなかった。`)
@@ -279,7 +294,8 @@ export function placeCoresPoolCandidates(
     const pool = action.anyField ? [...battlers(player), ...player.field.nexuses] : action.anySide ? (action.to === "nexus" ? [...player.field.nexuses, ...state.players[opponentOf(owner)].field.nexuses] : [...player.field.spirits, ...state.players[opponentOf(owner)].field.spirits]) : action.to === "spirit" ? fieldCandidates(player, action.filter) : player.field.nexuses
     const resolvedFilter = normalizeFilter(ctx, action)
     if (resolvedFilter === SELF_REQUIRED) return SELF_REQUIRED
-    return pool.filter((inst) => matchesTarget(state, owner, inst, resolvedFilter, self?.instanceId) && !coreIntakeRefused(inst, self?.instanceId))
+    const spiritVoidBlocked = action.from === "void" && coreGainBlocked(state, "void", "spirit", ctx.srcColors, owner) !== null
+    return pool.filter((inst) => (!spiritVoidBlocked || instKind(inst) !== "spirit") && matchesTarget(state, owner, inst, resolvedFilter, self?.instanceId) && !coreIntakeRefused(inst, self?.instanceId))
 }
 
 // spread：トラッシュなどから count 個まで（取り元にあるだけ）を、targets 体までの別々の置き先へ1個ずつ振り分ける。
@@ -289,7 +305,7 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const player = state.players[owner]
     if (action.spreadRemaining === undefined) recordTargets(state, [])
-    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors, owner)
+    const blocked = coreGainBlocked(state, action.from, blockTo(action), ctx.srcColors, owner)
     if (blocked) {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
         return
@@ -620,9 +636,9 @@ function placeCoresOrGrandwalker(ctx: ActionCtx, action: PlaceCoresOrGrandwalker
     const grandwalkers = grandwalkerCorePlacementBlocked(state)
         ? []
         : matchingGrandwalkers(state, owner, action.orGrandwalker, self)
-              .filter((m) => grandwalkerCoreCapacity(state, m.pid, m.inst) > 0)
+              .filter((m) => grandwalkerCoreCapacity(state, m.pid, m.inst) > 0 && !(action.from === "void" && grandwalkerVoidCoreGainBlocked(state, m.pid, m.inst, owner)))
               .map((m) => m.inst)
-    const spiritBlocked = coreGainBlocked(state, action.from, "field", ctx.srcColors, owner) !== null
+    const spiritBlocked = coreGainBlocked(state, action.from, "spirit", ctx.srcColors, owner) !== null
     const spiritPool = spiritBlocked ? [] : placeCoresPoolCandidates(ctx, action)
     const spirits = spiritPool === SELF_REQUIRED ? [] : spiritPool
     const candidates = [...grandwalkers, ...spirits]
@@ -656,7 +672,7 @@ function placeCoresOrGrandwalker(ctx: ActionCtx, action: PlaceCoresOrGrandwalker
     }
     if (chosen === undefined) return
     if (grandwalkers.includes(chosen)) {
-        const added = addGrandwalkerCores(state, chosen, wanted, sourceName)
+        const added = addGrandwalkerCores(state, chosen, wanted, sourceName, action.from === "void" ? owner : null)
         recordPlacedCores(state, added)
         recordTargets(state, added > 0 ? [chosen.instanceId] : [])
         return
@@ -729,7 +745,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         return
     }
 
-    const blocked = coreGainBlocked(state, action.from, gainTo(action.to), ctx.srcColors, owner)
+    const blocked = coreGainBlocked(state, action.from, blockTo(action), ctx.srcColors, owner)
     if (blocked) {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
         return
