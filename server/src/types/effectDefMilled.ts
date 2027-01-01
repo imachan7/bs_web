@@ -142,3 +142,19 @@ export type EffectDefMilled =
           thenSummonThisSpiritFree?: never
           thenReturnThisToHand?: never
       }
+    | {
+          id: string
+          kind: "onMilledFromDeck" // 発生源絞り込み・トラッシュに残ったままアクション解決版（《神託》含む。F5253-15 BS52-074・BS53-078）
+          levels: null
+          by: "source"
+          source: DeckEffectSourceFilter
+          alsoOracle: boolean
+          oracleOnly?: true
+          optional: boolean
+          then?: never
+          thenAction: EffectAction
+          payGrandwalkerCore?: never
+          thenIfAddedFromTrash?: never
+          thenSummonThisSpiritFree?: never
+          thenReturnThisToHand?: never
+      }

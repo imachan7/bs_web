@@ -1819,38 +1819,41 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (zeroed) inst.symbolsZeroContinuous = true
         }
     }
-    // G46-1（BS46-005 Lv3・BS46-056 Lv2-3）：相手のネクサス／創界神ネクサスのシンボルを0にする。
+    // G46-1（BS46-005 Lv3・BS46-056 Lv2-3）／F5253-8（BS52-030・フィールドマジック・BS52-X09）：
+    // ネクサス／創界神ネクサスのシンボルを0にする。side:"opponent" は発生源の相手だけ、side:"both" は両陣営。
     // refreshLevelAsOverridesOnce 冒頭で symbolsZeroContinuous を全消去してから再計算するため、発生源が場を離れたら即座に戻る
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-        const field = state.players[pid].field
-        const normalNexuses = [...field.nexuses, ...field.spirits.filter((s) => getCard(s.cardId).type === "nexus")]
-        for (const source of effectSources(state, oppPid)) {
+    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(state, sourcePid)) {
             const level = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentNexusSymbolsZero") continue
-                if (!entryActive(state, oppPid, source, effect, level)) continue
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "nexusSymbolsZero") continue
+                if (!entryActive(state, sourcePid, source, effect, level)) continue
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
-                if (effect.turn === "own" && oppPid !== state.turnPlayer) continue
-                if (effect.turn === "opponent" && oppPid === state.turnPlayer) continue
+                if (effect.turn === "own" && sourcePid !== state.turnPlayer) continue
+                if (effect.turn === "opponent" && sourcePid === state.turnPlayer) continue
                 const src = {
-                    pid: oppPid,
+                    pid: sourcePid,
                     type: getCard(source.cardId).type,
                     colors: instColors(source),
                     instanceId: source.instanceId,
                     cardId: source.cardId,
                 }
-                if (effect.constraint.target.includes("grandwalker")) {
-                    const onlyColor = effect.constraint.grandwalkerOnlyColor
-                    const hit = field.grandwalkers.filter((gw) => onlyColor === undefined || isOnlyColor(instColors(gw), onlyColor))
-                    for (const gw of hit) gw.symbolsZeroContinuous = true
-                    if (hit.length > 0) noteCoverage(effect, "globalConstraint")
-                }
-                if (effect.constraint.target.includes("nexus")) {
-                    for (const nx of normalNexuses) {
-                        if (!continuousEffectReaches(state, pid, nx, src)) continue
-                        nx.symbolsZeroContinuous = true
-                        noteCoverage(effect, "globalConstraint")
+                const targetPids: PlayerId[] = effect.constraint.side === "both" ? ["p1", "p2"] : [sourcePid === "p1" ? "p2" : "p1"]
+                for (const pid of targetPids) {
+                    const field = state.players[pid].field
+                    if (effect.constraint.target.includes("grandwalker")) {
+                        const onlyColor = effect.constraint.grandwalkerOnlyColor
+                        const hit = field.grandwalkers.filter((gw) => onlyColor === undefined || isOnlyColor(instColors(gw), onlyColor))
+                        for (const gw of hit) gw.symbolsZeroContinuous = true
+                        if (hit.length > 0) noteCoverage(effect, "globalConstraint")
+                    }
+                    if (effect.constraint.target.includes("nexus")) {
+                        const normalNexuses = [...field.nexuses, ...field.spirits.filter((s) => getCard(s.cardId).type === "nexus")]
+                        for (const nx of normalNexuses) {
+                            if (!continuousEffectReaches(state, pid, nx, src)) continue
+                            nx.symbolsZeroContinuous = true
+                            noteCoverage(effect, "globalConstraint")
+                        }
                     }
                 }
             }

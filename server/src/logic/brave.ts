@@ -232,6 +232,21 @@ export function detachBraveByOwnerChoice(state: GameState, ownerPid: PlayerId, h
     if (!deferKeeps) flushBraveKeeps(state)
 }
 
+// 合体条件を外れた（上限を超えた）ブレイヴを host から外す。異魔神ブレイヴがもう1体とも合体していれば、
+// 外すのは host の側だけで、もう1体とは合体したまま（Q1034・Q1035・Q1292。両方から外すのは「スピリット状態にする」効果：Q5791）
+export function separateBraveFromHost(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance): void {
+    const others = hostsOf(state.players[ownerPid], brave).filter((h) => h !== host)
+    if (others.length === 0) {
+        detachBraveByOwnerChoice(state, ownerPid, host, brave)
+        return
+    }
+    if (activeConstraints(state, ownerPid, host).some((c) => c.type === "cantSeparate")) return
+    host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+    if (host.braveRefs.length === 0) delete host.braveRefs
+    log(state, `${state.players[ownerPid].name}の${getCard(host.cardId).name}から${getCard(brave.cardId).name}が分離した。`)
+    refreshLevelAsOverrides(state)
+}
+
 // 下にカードがある相手スピリットの既合体の即時強制分離（Q5003〜Q5007）。
 // 分離の対象は、発生源の付与が下のカード枚数を条件にした cantCombine だけに絞る（カード名では絞らない）。
 // 「残す」はブレイヴの持ち主が選び、「残さない」はトラッシュへ（破壊ではない。『破壊時』は出ない）。
