@@ -11,6 +11,7 @@ import type {
     Keyword,
     PlayerId,
     SymbolMark,
+    SymbolNegateOrigin,
 } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
 import { tegamotoFaceDownCountOf } from "../board"
@@ -167,51 +168,120 @@ function applySymbolColorLock(inst: CardInstance, units: SymbolMark[][]): Symbol
 // 個体が持つシンボルの列（1シンボル＝満たせる色の集合。{ anyOf } の継続追加シンボルも1単位として扱う）。
 // timedSymbolLoss（指定色を1つ失う）は持っている色だけ減る（持たなければ無変化）。
 // ダブルハートの timedExtraSymbols は色を持たない数だけの加算なので、呼び出し側で足す
-function symbolUnitsOf(inst: CardInstance, forSummon: boolean | "change" = false, summonedCard?: CardData): { units: SymbolMark[][]; fixed: boolean } {
+function sameSymbolOrigin(a: SymbolNegateOrigin, b: SymbolNegateOrigin): boolean {
+    if (a.kind !== b.kind) return false
+    if (a.kind === "brave" && b.kind === "brave") return a.braveInstanceId === b.braveInstanceId && a.index === b.index
+    if (a.kind === "timedAdded" && b.kind === "timedAdded") return a.recordSeq === b.recordSeq && a.index === b.index
+    return a.index === b.index
+}
+
+// 個体が持つシンボルの列と各シンボルの由来（F52B-9・BS52-064_B Q23081〜Q23084）。
+// timedSymbolNegations に含まれる由来だけを落とすことで、追加・分離・終了に追従する
+export function symbolUnitsWithOrigin(
+    inst: CardInstance,
+    forSummon: boolean | "change" = false,
+    summonedCard?: CardData,
+): { entries: { marks: SymbolMark[]; origin: SymbolNegateOrigin }[]; fixed: boolean } {
+    const negations = inst.timedSymbolNegations ?? []
+    const isNegated = (origin: SymbolNegateOrigin): boolean => negations.some((n) => sameSymbolOrigin(n, origin))
     const fixed = fixedSymbolsOf(inst, forSummon, summonedCard)
     const ov = effectiveColorOverride(inst)
     // 究極シンボルだけの固定（SJ16-13）。他の色は残し、後から究極シンボルを追加しても増えない（Q19942）
     const ultimateFix = forSummon === false ? inst.timedUltimateSymbolCount : undefined
-    const applyUltimateFix = (units: SymbolMark[][]): SymbolMark[][] =>
+    const applyUltimateFixEntries = (
+        list: { marks: SymbolMark[]; origin: SymbolNegateOrigin }[],
+    ): { marks: SymbolMark[]; origin: SymbolNegateOrigin }[] =>
         ultimateFix === undefined
-            ? units
-            : [...units.filter((u) => !(u.length === 1 && u[0] === "ultimate")), ...Array.from({ length: ultimateFix }, (): SymbolMark[] => ["ultimate"])]
-    if (fixed) {
-        const units: SymbolMark[][] =
-            ov !== undefined
-                ? fixed.map(() => [ov[0]!])
-                : fixed.map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf]))
-        return { units: applySymbolColorLock(inst, applyUltimateFix(units)), fixed: true }
+            ? list
+            : [
+                  ...list.filter((e) => !(e.marks.length === 1 && e.marks[0] === "ultimate")),
+                  ...Array.from({ length: ultimateFix }, (_, i) => ({
+                      marks: ["ultimate"] as SymbolMark[],
+                      origin: { kind: "base" as const, index: 1000 + i },
+                  })),
+              ]
+    const lockEntries = (
+        list: { marks: SymbolMark[]; origin: SymbolNegateOrigin }[],
+    ): { marks: SymbolMark[]; origin: SymbolNegateOrigin }[] => {
+        const locked = applySymbolColorLock(
+            inst,
+            list.map((e) => e.marks),
+        )
+        return list.map((e, i) => ({ marks: locked[i]!, origin: e.origin }))
     }
-    const summonAdded: SymbolMark[][] = forSummon === true && inst.symbolsAddedForSummonReduction !== undefined
-        ? inst.symbolsAddedForSummonReduction
-              .filter((s) =>
-                  s.pick !== undefined
-                      ? summonedCard !== undefined && cardMatchesSummonPick(summonedCard, s.pick)
-                      : summonedCard === undefined || summonedCard.type === "spirit",
-              )
-              .map((s): SymbolMark[] => (typeof s.color === "string" ? [s.color] : [...s.color.anyOf]))
-        : []
+    if (fixed) {
+        const entries = fixed
+            .map((s, i) => ({
+                marks: ov !== undefined ? [ov[0]!] : typeof s === "string" ? [s] : [...s.anyOf],
+                origin: { kind: "base" as const, index: i },
+            }))
+            .filter((e) => !isNegated(e.origin))
+        return { entries: lockEntries(applyUltimateFixEntries(entries)), fixed: true }
+    }
+    const summonAdded: { marks: SymbolMark[]; origin: SymbolNegateOrigin }[] =
+        forSummon === true && inst.symbolsAddedForSummonReduction !== undefined
+            ? inst.symbolsAddedForSummonReduction
+                  .filter((s) =>
+                      s.pick !== undefined
+                          ? summonedCard !== undefined && cardMatchesSummonPick(summonedCard, s.pick)
+                          : summonedCard === undefined || summonedCard.type === "spirit",
+                  )
+                  .map((s, i) => ({
+                      marks: typeof s.color === "string" ? [s.color] : [...s.color.anyOf],
+                      origin: { kind: "summonAdded" as const, index: i },
+                  }))
+            : []
+    const braveEntries: { marks: SymbolMark[]; origin: SymbolNegateOrigin }[] = []
+    if (inst.braveComposite?.symbolEntries !== undefined) {
+        const perBrave = new Map<string, number>()
+        for (const be of inst.braveComposite.symbolEntries) {
+            const idx = perBrave.get(be.braveInstanceId) ?? 0
+            perBrave.set(be.braveInstanceId, idx + 1)
+            braveEntries.push({ marks: [be.symbol], origin: { kind: "brave", braveInstanceId: be.braveInstanceId, index: idx } })
+        }
+    } else if (inst.braveComposite?.symbols !== undefined) {
+        for (let i = 0; i < inst.braveComposite.symbols.length; i++) {
+            braveEntries.push({ marks: [inst.braveComposite.symbols[i]!], origin: { kind: "brave", braveInstanceId: "", index: i } })
+        }
+    }
+    const timedEntries: { marks: SymbolMark[]; origin: SymbolNegateOrigin }[] =
+        inst.timedSymbolsAddedEntries !== undefined
+            ? inst.timedSymbolsAddedEntries.map((e) => ({
+                  marks: typeof e.mark === "string" ? [e.mark] : [...e.mark.anyOf],
+                  origin: { kind: "timedAdded" as const, recordSeq: e.recordSeq, index: e.index },
+              }))
+            : (inst.timedSymbolsAdded ?? []).map((s, i) => ({
+                  marks: typeof s === "string" ? [s] : [...s.anyOf],
+                  origin: { kind: "timedAdded" as const, recordSeq: -1, index: i },
+              }))
     // 合体しているブレイヴのシンボルが加わる（BRAVE.md §3）。混色でも合成するだけ（§12.2）
-    const units: SymbolMark[][] = [
-        ...card(inst.cardId).symbol.map((s): SymbolMark[] => [s]),
-        ...(inst.braveComposite?.symbols ?? []).map((s): SymbolMark[] => [s]),
-        ...(inst.symbolsAddedContinuous ?? []).map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf])),
+    const entries: { marks: SymbolMark[]; origin: SymbolNegateOrigin }[] = [
+        ...card(inst.cardId).symbol.map((s, i) => ({ marks: [s] as SymbolMark[], origin: { kind: "base" as const, index: i } })),
+        ...braveEntries,
+        ...(inst.symbolsAddedContinuous ?? []).map((s, i) => ({
+            marks: typeof s === "string" ? [s] : [...s.anyOf],
+            origin: { kind: "continuousAdded" as const, index: i },
+        })),
         ...summonAdded,
-        ...(inst.timedSymbolsAdded ?? []).map((s): SymbolMark[] => (typeof s === "string" ? [s] : [...s.anyOf])),
-    ]
+        ...timedEntries,
+    ].filter((e) => !isNegated(e.origin))
     for (const c of inst.timedSymbolLoss ?? []) {
-        const idx = units.findIndex((u) => u.includes(c))
-        if (idx >= 0) units.splice(idx, 1)
+        const idx = entries.findIndex((e) => e.marks.includes(c))
+        if (idx >= 0) entries.splice(idx, 1)
     }
     if (inst.symbolsZeroContinuous) {
-        return { units: applySymbolColorLock(inst, applyUltimateFix([])), fixed: true }
+        return { entries: lockEntries(applyUltimateFixEntries([])), fixed: true }
     }
     if (ov !== undefined) {
-        const base = ultimateFix === undefined ? units : units.filter((u) => !(u.length === 1 && u[0] === "ultimate"))
-        return { units: applySymbolColorLock(inst, applyUltimateFix(base.map(() => [ov[0]!]))), fixed: false }
+        const base = ultimateFix === undefined ? entries : entries.filter((e) => !(e.marks.length === 1 && e.marks[0] === "ultimate"))
+        return { entries: lockEntries(applyUltimateFixEntries(base.map((e) => ({ marks: [ov[0]!], origin: e.origin })))), fixed: false }
     }
-    return { units: applySymbolColorLock(inst, applyUltimateFix(units)), fixed: false }
+    return { entries: lockEntries(applyUltimateFixEntries(entries)), fixed: false }
+}
+
+function symbolUnitsOf(inst: CardInstance, forSummon: boolean | "change" = false, summonedCard?: CardData): { units: SymbolMark[][]; fixed: boolean } {
+    const { entries, fixed } = symbolUnitsWithOrigin(inst, forSummon, summonedCard)
+    return { units: entries.map((e) => e.marks), fixed }
 }
 
 // 個体のシンボルが固定効果（symbolFix・timedSymbolsOverride・symbolsZeroContinuous 等）を受けているか

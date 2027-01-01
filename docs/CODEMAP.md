@@ -1396,6 +1396,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `reductionColorCount`（fn）：軽減シンボルの色数（6色のみを数え、究極シンボル等は色として数えない：Q22719）
 - `grantedColorsOf`（fn）：「◯色としても扱う」で与えられた色（期間つき・継続・合体中のブレイヴに与えられた色）。
 - `grantedSymbolColorsOf`（fn）：シンボルの色として数える付与色（grantedColorsOf に symbolColorsAsContinuous を合わせたもの）。
+- `symbolUnitsWithOrigin`（fn）：個体が持つシンボルの列と各シンボルの由来（F52B-9・BS52-064_B Q23081〜Q23084）。
 - `isSymbolFixed`（fn）：個体のシンボルが固定効果（symbolFix・timedSymbolsOverride・symbolsZeroContinuous 等）を受けているか
 - `instanceSymbolColors`（fn）：画面に出すシンボルの色の列（効果の増減・合体を含む今の値）。ダブルハートの追加は持っている色で埋める
 - `instanceSymbolMarks`（fn）：個体が持つシンボルの内訳（究極込み・合体ブレイヴ分・追加分込み）。破壊した個体のシンボルすべてを
@@ -2111,6 +2112,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `resolveNegateDuringResolve`（fn）：無効化段の「払って受けない」確認を1体ずつ済ませる。確認で中断したら null、完了したら外す個体一覧と確認済み印付き action を返す
 - `withOpponentEffectsNegated`（fn）
+
+## server/src/logic/actions/negateOneSymbol.ts
+
+- `hasNegatableSymbolTarget`（fn）
 
 ## server/src/logic/actions/oncePerGameMode.ts
 
@@ -4024,6 +4029,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveOwnSoulCoreToReserveHandItems`（fn）：離脱・コア除去・創界神など、fieldEvent の外でリザーブへ[ソウルコア]が移ったときの入口。
 - `resolveOwnSoulCoreToReserveHandler`（fn）
 
+## server/src/logic/state/braveComposite.ts
+
+- `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
+
 ## server/src/logic/state/braveSymbolByHost.ts
 
 - `zeroBraveSymbolByHost`（fn）
@@ -4038,7 +4047,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeNextAttackTimedEffects`（fn）
 - `recordPlayerRule`（fn）：pid にこのターンの間の制約を掛ける（効果の中の「さらに、このターンの間〜」から書く）
 - `recordBp`（fn）：1体を BP+（このターン／このバトルの間）。ownerPid＝効果を出した側
-- `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
 - `refreshLevelAsOverrides`（fn）
 
 ## server/src/logic/state/continuousConditions.ts
@@ -5013,6 +5021,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/timedContent.ts
 
 - `FlashTax`（型）：フラッシュ効果を使うときの代価（shared/rules/flashUseTax.ts）
+- `SymbolNegateOrigin`（型）：選んだシンボル1つの由来（F52B-9・BS52-064_B Q23081〜Q23084）
 - `TimedContent`（型）
 
 ## server/src/types/useFrom.ts

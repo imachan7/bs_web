@@ -1,6 +1,6 @@
 // 相手の行動で誘発する、手札・トラッシュにあるカード自身の召喚・使用・《煌臨》（event が opponent… のもの）。
 // 提示・確認・支払い・召喚の共通処理は handFreeSummon.ts に残し、ここは収集だけを持つ（#2309 で分割）
-import { instKind, handCardBanned, matchesTarget, timedFlashLocked, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { instKind, isOnlyColor, handCardBanned, matchesTarget, timedFlashLocked, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { matchesPick } from "../../../shared/rules/cardPick"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
@@ -200,6 +200,7 @@ export function ownLifeLostByOpponentHandMagicItems(
             (e) => e.kind === "freeMagicFromHandOnEvent" && e.event === "ownLifeLostByOpponent",
         )
         if (!effect || effect.kind !== "freeMagicFromHandOnEvent" || effect.event !== "ownLifeLostByOpponent") continue
+        if (effect.requireOwnTrashOnlyColor !== null && !state.players[holderPid].trashCards.some((cid) => isOnlyColor(getCard(cid).colors, effect.requireOwnTrashOnlyColor!))) continue
         if (timedFlashLocked(state, holderPid, true, cardId)) continue
         if (effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) continue
         if (!card.effects.some((e) => e.kind === "magic" && e.timing === "flash")) continue
@@ -221,6 +222,7 @@ export function resolveHandFreeMagicAsk(state: GameState, pid: PlayerId, cardId:
     const card = getCard(cardId)
     const effect = card.effects.find((e) => e.kind === "freeMagicFromHandOnEvent" && e.id === effectId)
     if (effect?.kind === "freeMagicFromHandOnEvent" && effect.oncePerTurnByName === true && isOnceNameUsed(state, pid, cardId, effectId)) return
+    if (effect?.kind === "freeMagicFromHandOnEvent" && effect.event === "ownLifeLostByOpponent" && effect.requireOwnTrashOnlyColor !== null && !state.players[pid].trashCards.some((cid) => isOnlyColor(getCard(cid).colors, effect.requireOwnTrashOnlyColor!))) return
     if (timedFlashLocked(state, pid, true, cardId)) return
     if (effectMagicUseDenial(state, pid, card, "flash", undefined, true) !== null) return
     if (state.interactiveTargets) {
@@ -233,6 +235,8 @@ export function resolveHandFreeMagicAsk(state: GameState, pid: PlayerId, cardId:
             optional: false,
             action: { type: "resolveHandFreeMagic", pid, cardId, effectId },
             selfInstanceId: null,
+            sourceCardId: cardId,
+            effectDefId: effectId,
         })
         return
     }
@@ -248,6 +252,7 @@ export function useHandFreeMagic(state: GameState, pid: PlayerId, cardId: string
     const card = getCard(cardId)
     const effect = card.effects.find((e) => e.kind === "freeMagicFromHandOnEvent" && e.id === effectId)
     if (effect?.kind === "freeMagicFromHandOnEvent" && effect.oncePerTurnByName === true && isOnceNameUsed(state, pid, cardId, effectId)) return
+    if (effect?.kind === "freeMagicFromHandOnEvent" && effect.event === "ownLifeLostByOpponent" && effect.requireOwnTrashOnlyColor !== null && !state.players[pid].trashCards.some((cid) => isOnlyColor(getCard(cid).colors, effect.requireOwnTrashOnlyColor!))) return
     if (handCardBanned(state, pid, cardId) !== null) return
     if (timedFlashLocked(state, pid, true, cardId)) return
     if (effectMagicUseDenial(state, pid, card, "flash", undefined, true) !== null) return

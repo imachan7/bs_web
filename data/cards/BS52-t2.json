@@ -1,0 +1,1446 @@
+[
+  {
+    "cardId": "BS52-057",
+    "name": "巨人少年アルヴァ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、このスピリットを裏返せる。\nLv1･Lv2『このスピリットのアタック時』\nボイドからコア1個ずつをこのスピリットと自分の青のネクサス1つに置く。\nLv2【強襲：1】『このスピリットのアタック時』\nこのスピリットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復する。",
+    "effects": [
+      {
+        "id": "BS52-057-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "nexus",
+              "count": 1,
+              "filter": {
+                "color": "blue"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-057-e2a",
+        "kind": "keyword",
+        "keyword": "kyoshu",
+        "count": 1,
+        "levels": [
+          2
+        ]
+      },
+      {
+        "id": "BS52-057-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "nexusOnly": true,
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          },
+          "limitByKeyword": "kyoshu"
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS52-057_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1,
+          2
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "selfAttacks",
+            "requireOwnBurstSet": false
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-057_B",
+    "name": "英雄巨人ガイア・タイタス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このスピリットの転醒時』\n相手のライフが2以下のとき、相手のデッキを残り5枚になるように破棄する。",
+    "effects": [
+      {
+        "id": "BS52-057_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "opponentLife",
+            "atMost": 2
+          },
+          "then": {
+            "type": "discard",
+            "from": "deck",
+            "side": "opponent",
+            "count": 0,
+            "downTo": 5
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS52-057",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS52-059",
+    "name": "フォッシル・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "セットしているこのカードは、自分のカウントが増えたとき2以上なら、バースト条件を無視して発動できる。\n【バースト：相手の効果によって相手の手札が増えた後】\n自分のトラッシュにある青のネクサスカード1枚をコストを支払わずに配置する。\nそうしたとき、相手のスピリット2体を疲労させる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのブロック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS52-059-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "alsoOnOwnCountAtLeast": 2,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summonOrPlace",
+              "count": 1,
+              "pay": "free",
+              "pick": {
+                "cardType": "nexus",
+                "color": "blue"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "nexus",
+                  "color": "blue"
+                }
+              },
+              "then": {
+                "type": "exhaust",
+                "count": 2
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-059-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        },
+        "eventTarget": "ignore"
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-060",
+    "name": "決闘者たちの戦場",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n自分の赤のスピリットが相手のスピリットを破壊したとき、このネクサスを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。\nLv1『自分のアタックステップ』\n系統：「起幻」を持つ自分の赤のスピリットすべてをBP+3000する。\nLv1『自分のアタックステップ』\n系統：「起幻」を持つコスト3以上の自分の赤のスピリットすべては、相手のスピリット1体を指定してアタックできる。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS52-060-e1",
+        "kind": "aura",
+        "levels": [
+          1
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "起幻",
+            "color": "red"
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS52-060-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "起幻",
+          "color": "red",
+          "cost": {
+            "min": 3
+          }
+        },
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS52-060_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownDestroysOpponent",
+            "filter": {
+              "color": "red"
+            }
+          }
+        ],
+        "cores": {
+          "type": "ownCore"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-060_B",
+    "name": "燃え盛るドラグノ決闘者",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「起幻」を持つ自分の赤のスピリットすべてをBP+5000する。\nLv1･Lv2･Lv3\nフラッシュ『自分のアタックステップ』\nターンに1回、フィールド以外で効果発揮中の相手の白のマジック/【アクセル】の効果1つを無効にできる。",
+    "effects": [
+      {
+        "id": "BS52-060_B-e1",
+        "kind": "aura",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "起幻",
+            "color": "red"
+          },
+          "amount": 5000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "own"
+          }
+        }
+      },
+      {
+        "id": "BS52-060_B-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "negateActiveMagicOrAccel",
+          "color": "white",
+          "count": 1,
+          "side": "opponent",
+          "excludeField": true
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS52-060",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS52-061",
+    "name": "魔界の決戦場",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "界渡",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n相手のスピリットが消滅/破壊したとき、このネクサスを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。\nLv1『お互いのアタックステップ』\n相手のスピリットが疲労したとき、自分はデッキから1枚ドローする。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS52-061-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritExhausted",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS52-061_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "opponentSpiritGone"
+          }
+        ],
+        "cores": {
+          "type": "ownCore"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-061_B",
+    "name": "千槍将軍デスバゼラード",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒時』\n相手のスピリットのコア3個をリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、自分のカウント1につき、疲労状態の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS52-061_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "spread",
+          "count": 3
+        }
+      },
+      {
+        "id": "BS52-061_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": "ownCount",
+              "filter": {
+                "rested": true
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS52-061",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS52-062",
+    "name": "命の果実 -原種-",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "界渡",
+      "天渡"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n相手のスピリットが疲労したか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスを裏返せる。\nこのとき、ボイドからコア1個を、この転醒後スピリットに置く。\nLv1『相手のアタックステップ』\n自分のライフは相手の効果では減らず、相手によって自分のライフが減ったとき、自分はデッキから1枚ドローする。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS52-062-e1a",
+        "kind": "globalConstraint",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "lifeGuard",
+          "from": "effect",
+          "byOpponentOnly": true,
+          "max": 0
+        }
+      },
+      {
+        "id": "BS52-062-e1b",
+        "kind": "fieldEvent",
+        "event": "ownLifeDamaged",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS52-062_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "exhausted",
+            "side": "opponent",
+            "filter": {}
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponentEffect"
+          }
+        ],
+        "cores": {
+          "type": "voidCore"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-062_B",
+    "name": "命の果実の精ドライアッド",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1･Lv2\n自分の緑のスピリットがアタックしている間、相手のスピリット/創界神ネクサスすべての[ソウルコア]以外のコアは移動できない。\nLv2『自分のアタックステップ』\n自分の緑のスピリットがBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS52-062_B-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "ownAttackerMatches": {
+            "color": "green"
+          }
+        },
+        "constraint": {
+          "type": "coresProtected",
+          "side": "opponent",
+          "includeGrandwalkers": true,
+          "excludeUltimates": true,
+          "armorChecked": true,
+          "exceptSoulCore": true
+        }
+      },
+      {
+        "id": "BS52-062_B-e2",
+        "kind": "battleWon",
+        "role": "attacker",
+        "levels": [
+          2
+        ],
+        "turn": "own",
+        "winnerColorFilter": "green",
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS52-062",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS52-063",
+    "name": "千年雪の裂け目",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n系統：「起幻」を持つ自分の白のスピリットがブロック/効果で回復したとき、このネクサスを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。\nLv1『自分のアタックステップ開始時』\n〔重複不可〕相手のスピリット1体を手札に戻す。\nまたは、ボイドからコア1個を系統：「起幻」を持つ自分の白のスピリット/ネクサスに置く。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS52-063-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1
+        ],
+        "uniqueByName": true,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリット1体を手札に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "hand",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "ボイドからコア1個を系統：「起幻」を持つ自分の白のスピリット/ネクサスに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "anyField": true,
+                  "count": 1,
+                  "filter": {
+                    "family": "起幻",
+                    "color": "white"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS52-063_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownRefreshed",
+            "filter": {
+              "family": "起幻",
+              "color": "white"
+            }
+          }
+        ],
+        "cores": {
+          "type": "ownCore"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-063_B",
+    "name": "尖塔大亀サウザンタイマイ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "巨獣",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1･Lv2『このスピリットの転醒時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「起幻」を持つ白のスピリットカード1枚を、コストを支払わずに召喚できる。\n残ったカードはデッキの上か下だけに戻す。\nLv2『このスピリットのアタック時』\n相手のスピリット/ネクサス1つをデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS52-063_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "optional": true,
+              "pay": "free",
+              "pick": {
+                "cardType": "spirit",
+                "family": "起幻",
+                "color": "white"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-063_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "nexus": "also"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS52-063",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS52-064",
+    "name": "デメテールの魔導神殿",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n自分のトラッシュに系統：「起幻」を持つ黄のカードが増えたか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。\nLv1『お互いのメインステップ』\nお互い、系統：「起幻」を持たないコスト3以下のカードを召喚/配置するとき、軽減シンボルによるコストの軽減はできなくなる。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS52-064-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1
+        ],
+        "phase": "main",
+        "constraint": {
+          "type": "noReductionBySummonCost",
+          "maxCost": 3,
+          "side": "both",
+          "cardTypes": [
+            "spirit",
+            "brave",
+            "ultimate",
+            "nexus"
+          ],
+          "familyExclude": "起幻"
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS52-064_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "trashGained",
+            "pick": {
+              "family": "起幻",
+              "color": "yellow"
+            }
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponentEffect"
+          }
+        ],
+        "cores": {
+          "type": "ownCore"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-064_B",
+    "name": "ドルイドの巫女ジェニファ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2\nフラッシュ『相手のアタックステップ』\nターンに1回、自分の手札にある系統：「導魔」を持つカード1枚を破棄することで、このターンの間、相手のスピリット1体/創界神ネクサス1つのシンボルを-1する。\nLv2\nこのスピリットは、相手の効果でフィールドを離れるとき、自分の手札1枚を破棄することで、疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS52-064_B-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "hand",
+            "side": "own",
+            "count": 1,
+            "pick": {
+              "family": "導魔"
+            }
+          },
+          "then": {
+            "type": "negateOneSymbol",
+            "side": "opponent",
+            "kinds": [
+              "spirit",
+              "grandwalker"
+            ],
+            "duration": "turn"
+          }
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        }
+      },
+      {
+        "id": "BS52-064_B-e2",
+        "kind": "reviveOnDestroy",
+        "scope": "self",
+        "levels": [
+          2
+        ],
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "cost": {
+          "handDiscardOne": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS52-064",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS52-065",
+    "name": "大海門",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n自分か相手のライフが減ったとき、このネクサスを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。\nLv1『お互いのアタックステップ』\n〔重複不可〕お互いの青以外のスピリットがアタックするとき、その持ち主のリザーブのコア1個をトラッシュに置かなければアタックできない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS52-065-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "constraint": {
+          "type": "attackRequiresCoreToll",
+          "count": 1,
+          "filter": {
+            "notOnlyColor": "blue"
+          },
+          "noStack": true
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS52-065_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "lifeReduced",
+            "side": "both"
+          }
+        ],
+        "cores": {
+          "type": "ownCore"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-065_B",
+    "name": "海門機兵オーシャンゲート・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1･Lv2･Lv3『このスピリットの転醒時』\nブレイヴのコストを無視して、コスト合計6まで相手のスピリットを好きなだけ破壊する。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n〔重複不可〕お互いの青以外のスピリットがアタックするとき、その持ち主のリザーブのコア1個をトラッシュに置かなければアタックできない。",
+    "effects": [
+      {
+        "id": "BS52-065_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": "any",
+          "upTo": true,
+          "budget": {
+            "by": "costIgnoringBraves",
+            "amount": 6
+          }
+        }
+      },
+      {
+        "id": "BS52-065_B-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "constraint": {
+          "type": "attackRequiresCoreToll",
+          "count": 1,
+          "filter": {
+            "notOnlyColor": "blue"
+          },
+          "noStack": true
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS52-065",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS52-067",
+    "name": "ペネトレイトフレイム",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手によって自分のライフが減ったとき、自分のトラッシュに赤1色のカードがあれば、コストを支払わずに使用できる。\nフラッシュ：\nBP合計12000まで相手のスピリットを好きなだけ破壊する。\n自分のカウント1以上のとき、この効果は相手の効果では防げない。",
+    "effects": [
+      {
+        "id": "BS52-067-e1",
+        "kind": "freeMagicFromHandOnEvent",
+        "levels": null,
+        "event": "ownLifeLostByOpponent",
+        "oncePerTurnByName": false,
+        "requireOwnTrashOnlyColor": "red"
+      },
+      {
+        "id": "BS52-067-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": "any",
+            "upTo": true,
+            "budget": {
+              "by": "bp",
+              "amount": 12000
+            },
+            "pierce": {
+              "stoppedOnlyBy": []
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": "any",
+            "upTo": true,
+            "budget": {
+              "by": "bp",
+              "amount": 12000
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-069",
+    "name": "デスタメント",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手によって自分のライフが減ったとき、自分のトラッシュに紫1色のカードがあれば、コストを支払わずに使用できる。\nフラッシュ：\nコア3個以上の相手のスピリット1体を破壊する。\n自分のカウント1以上のとき、この効果は相手の効果では防げない。",
+    "effects": [
+      {
+        "id": "BS52-069-e1",
+        "kind": "freeMagicFromHandOnEvent",
+        "levels": null,
+        "event": "ownLifeLostByOpponent",
+        "oncePerTurnByName": false,
+        "requireOwnTrashOnlyColor": "purple"
+      },
+      {
+        "id": "BS52-069-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "minCores": 3
+            },
+            "pierce": {
+              "stoppedOnlyBy": []
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "minCores": 3
+            }
+          }
+        }
+      }
+    ]
+  }
+]
