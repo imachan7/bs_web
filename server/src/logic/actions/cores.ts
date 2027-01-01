@@ -372,9 +372,9 @@ const moveCoresLeavingOneHandler: ActionHandler<"moveCoresLeavingOne"> = (ctx, a
         : targetInstanceId
         ? findSpiritAny(state, targetInstanceId)
         : action.anySide
-          ? pickAnySideByBp(state, owner, Infinity, () => true, srcColors, srcType)
+          ? pickAnySideByBp(state, owner, opp, Infinity, () => true, srcColors, srcType, "other")
           : (() => {
-                const t = pickEnemyByBp(state, opp, Infinity, undefined, srcColors, srcType)
+                const t = pickEnemyByBp(state, opp, owner, Infinity, undefined, srcColors, srcType)
                 return t ? { pid: opp, inst: t } : null
             })()
     if (!found) {
@@ -384,7 +384,7 @@ const moveCoresLeavingOneHandler: ActionHandler<"moveCoresLeavingOne"> = (ctx, a
     const { pid } = found
     let inst = found.inst
     if (pid !== owner && !action.selfTarget) {
-        const pool = action.anySide ? pickAnySideCandidates(state, owner, () => true, srcColors, srcType) : pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType)
+        const pool = action.anySide ? pickAnySideCandidates(state, owner, opp, () => true, srcColors, srcType, "other") : pickEnemyCandidates(state, opp, owner, Infinity, () => true, srcColors, srcType)
         const to = settleOne(ctx, action, inst, pool.map((s) => s.instanceId), attemptOf(ctx, "coreRemove", "targeted"))
         if (to === null) return
         inst = to

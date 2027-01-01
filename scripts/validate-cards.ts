@@ -26,6 +26,7 @@ import { ALL_ARMOR_NAMES } from "../shared/rules/pierce"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
+import { pickFirstMembers } from "../server/src/logic/actions/simultaneousPickFirstMembers"
 import { loadAllCards } from "../data/loadCards"
 import { findFacePairIssues } from "../data/validateFaces"
 import { findUnknownCardNames } from "./check-card-name-refs"
@@ -713,7 +714,7 @@ function checkCostSetEffects(
 // 「絞り込みが無言で消えて効果が広く当たる」という最悪の壊れ方をする。ここで落とす。
 const LEGACY_FILTER_FIELDS = [
     "maxBp", "maxBpFromSelf", "bpEqualsSelf", "keywordFilter", "colorFilter",
-    "colorExclude", "familyFilter", "costFilter", "levelFilter", "vanillaFilter",
+    "notOnlyColor", "familyFilter", "costFilter", "levelFilter", "vanillaFilter",
     "minSymbols", "symbolCount", "excludeSelf",
 ] as const
 
@@ -783,6 +784,7 @@ function checkFilterObject(
 ): void {
     for (const key of Object.keys(filter)) {
         if (field === "lastVanished" && key === "hadSoulCore") continue
+        if (field === "filter" && key === "piercesTenshinOnly") continue // destroyGrandwalker 形②専用の軸（TargetFilter ではない。型検査が置き場所を縛る）
         if (!VALID_FILTER_KEYS.has(key)) {
             add(cardId, `${effectId} の ${field} に未知の軸 "${key}" がある（TargetFilter に無いキーは無言で無視される）`)
         }
@@ -1384,7 +1386,7 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         if ("exclude" in sc && "nonSoulTo" in sc) add(cardId, "removeCores の soulCore に exclude と nonSoulTo の両方がある（判別共用体のどちらか一方）")
     }
     if (obj["type"] === "simultaneous") {
-        for (const k of ["choosing", "chosenIds"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
+        for (const k of ["choosing", "chosenIds", "memberChosen", "choosingMember"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
     }
     if (obj["type"] === "directAttack") {
         for (const k of ["designatedId", "confirmed"]) if (k in obj) add(cardId, `directAttack に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
@@ -3273,7 +3275,7 @@ export function findUnmarkedBpZeroDestroy(cards: CardData[]): { cardId: string; 
     return out
 }
 
-// simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバー・if の then の timedEffect{side:own,count:1}だけ（それ以外はハンドラが発揮しない）
+// simultaneous の中は draw{count:数}＋destroyGrandwalker{count:数} の組、destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバー・if の then の timedEffect{side:own,count:1}だけ（それ以外はハンドラが発揮しない）
 export function findBadSimultaneous(cards: CardData[]): { cardId: string; message: string }[] {
     const out: { cardId: string; message: string }[] = []
     const walk = (o: unknown, cardId: string): void => {
@@ -3284,7 +3286,12 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
         if (o === null || typeof o !== "object") return
         const r = o as Record<string, unknown>
         if (r["type"] === "simultaneous") {
-            for (const a of (r["actions"] as Record<string, unknown>[] | undefined) ?? []) {
+            const acts = (r["actions"] as Record<string, unknown>[] | undefined) ?? []
+            // 「先に対象を全部決めて、まとめて解決する」組はメンバー単体でなく組で見る
+            // （draw＋創界神破壊 F5253-24／デッキ下戻し＋創界神破壊＋timedEffect SD56-RV010。
+            // 形の列挙は simultaneousPickFirstMembers.ts が正）
+            const isPickFirst = pickFirstMembers(r as never) !== null
+            for (const a of isPickFirst ? [] : acts) {
                 const thenObj = a["then"] as Record<string, unknown> | undefined
                 const ok = (a["type"] === "destroy" && (((a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")) && !a["nexus"]) ||
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||

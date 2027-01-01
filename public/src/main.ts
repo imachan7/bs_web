@@ -23,7 +23,8 @@ import { assetUrl } from "./assetUrl"
 import { loadLang } from "./lang"
 import { registerCardNames, cardName, lang, tr, trMessage } from "../../shared/i18n"
 import { installCardDock } from "./ui/cardDock"
-import { cancelCardPickSend, driveCardPick, onCardPickClick, rebirthFlashPick } from "./ui/cardPickPanel"
+import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
+import { onRebirthConfirmClick, onRebirthFlashButton } from "./ui/rebirthFlash"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
 import { buildKourinAction, chooseBraveSummon, confirmExtraCost, executeHandUsageOption, onActivateSetBurstClick, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, onMySpiritClick, onOppSpiritClick, onTegamotoClick, onTegamotoFaceDownClick, onTrashAccelClick, onTrashKourinClick, onTrashMagicClick, proceedHandSummon, sendAttack, sendCoreRemove, sendSoulCoreRemove, startMagic, startTrashDeploy, startTrashSummon, tryPlay, tryResolveChoice } from "./ui/play"
@@ -890,14 +891,7 @@ function cardButtonAction(t: HTMLElement): boolean {
         return true
     }
     if (onActivateSetBurstClick(t)) return true // セット中バーストのフラッシュ発動（flashActivate。G51-4）
-    // フラッシュタイミングの《転醒》ボタン（起動能力と同じ見た目・同じ場所）
-    const rebirthFlashBtn = t.closest<HTMLElement>("[data-rebirth-flash]")
-    if (rebirthFlashBtn) {
-        // すぐには使わず、転醒前と転醒後の効果を見て決める欄を開く（2027-01-01 ユーザー指摘）
-        ui.rebirthConfirm = String(rebirthFlashBtn.dataset.rebirthFlash)
-        rerender()
-        return true
-    }
+    if (onRebirthFlashButton(t)) return true // フラッシュタイミングの《転醒》
     // 起動能力バッジ（覚醒と同様、カードクリックより先に判定）
     const activateBtn = t.closest<HTMLElement>("[data-activate]")
     if (activateBtn) {
@@ -1530,19 +1524,7 @@ async function init(): Promise<void> {
     })
     byId("choice-options").addEventListener("click", onPayStageClick)
     byId("choice-options").addEventListener("click", (e) => {
-        if (view && ui.rebirthConfirm !== null) {
-            const t = e.target as HTMLElement
-            const instanceId = ui.rebirthConfirm
-            const pick = rebirthFlashPick(view, instanceId)
-            if (t.closest("[data-pick-confirm]")) {
-                ui.rebirthConfirm = null
-                send({ type: "rebirthFlash", instanceId })
-            } else if (t.closest("[data-skip-choice]")) ui.rebirthConfirm = null
-            else if (pick) onCardPickClick(t, { ...view, cardPick: pick }, send, startChoicePaying)
-            e.stopImmediatePropagation()
-            rerender()
-            return
-        }
+        if (onRebirthConfirmClick(e.target as HTMLElement)) return e.stopImmediatePropagation()
         if (view && onCardPickClick(e.target as HTMLElement, view, send, startChoicePaying)) {
             rerender()
             return

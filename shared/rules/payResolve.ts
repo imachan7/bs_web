@@ -5,6 +5,7 @@
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { matchesGrandwalkerDestroyFilter, nexusInstances } from "./grandwalker"
+import { ownSymbolColorCount } from "./symbols"
 import { kaihouCoreTreatedAsPaid } from "./kaihou"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import { containsTenshinAction, isTenshin } from "./tenshin"
@@ -77,7 +78,7 @@ import { bofuCountFor } from "./keywordState"
 import { countSpiritsWeighted } from "./bp"
 import { kyokaBonus } from "./kyoka"
 import { canPayRewrittenSoulCoreCost, isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "./soulCorePayRewrite"
-import { instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
+import { isOnlyColor, instColors, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
 import { magicFreeUseCandidates } from "./magicUse"
 import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, isExhaustImmuneOnBoard } from "./resistance"
 import {
@@ -165,6 +166,8 @@ export const ACTIVATED_PAY_TYPES = [
     "peekOpponentBurst",
     "negateActiveMagicOrAccel",
     "designate",
+    "flip",
+    "placeSelfOnField",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -211,7 +214,7 @@ function boardCountableOwnSpirits(counter: unknown): ResolvedTargetFilter | null
 export function payActionSupportedForShared(action: EffectAction, hasCounted = false): boolean {
     if (!ACTIVATED_PAY_TYPE_SET.has(action.type)) return false
     if (needsPaidSpirit(action)) return false // 払ったスピリットの値を見る形は、サーバーだけが判定する（X13-17）
-    if (!hasCounted && hasCounter(action) && boardCountableOwnSpirits((action as { countCounter?: unknown }).countCounter) === null) return false
+    if (!hasCounted && hasCounter(action) && (action as { countCounter?: unknown }).countCounter !== "ownSymbolColors" && boardCountableOwnSpirits((action as { countCounter?: unknown }).countCounter) === null) return false
     const filter = (action as { filter?: TargetFilter }).filter
     if (filterHasRecordAxis(filter)) return false
     switch (action.type) {
@@ -230,12 +233,22 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         }
         case "revealOpen":
             return true
+        case "flip":
+            return true
         case "chooseActionMode":
             // 払う前に「どれかを発揮できるか」を見られるのは、発揮できるものだけを選ばせる形だけ
-            return action.viableOnly === true && action.modes.every((m) => m.cond === undefined && m.actions.every((a) => payActionSupportedForShared(a, hasCounted)))
+            return (
+                action.viableOnly === true &&
+                action.modes.every(
+                    (m) =>
+                        (m.cond === undefined || ("count" in m.cond && m.cond.count === "ownCount")) &&
+                        m.actions.every((a) => payActionSupportedForShared(a, hasCounted)),
+                )
+            )
         case "chooseOneCost":
             return action.options.length > 0 && action.options.every((o) => payActionSupportedForShared(o.cost, hasCounted))
         case "draw":
+        case "placeSelfOnField":
             return true
         case "fireEffect":
             // 自身の『煌臨時』等を発揮させる形だけ共有で判定する（BS43-008）
@@ -421,6 +434,10 @@ function countedAmountShared(
     countMax?: number,
 ): number {
     if (ctx?.counted) return ctx.counted(counter, self, base, countMax)
+    if (counter === "ownSymbolColors") {
+        const raw = base * ownSymbolColorCount(board.players[owner])
+        return countMax !== undefined ? Math.min(raw, countMax) : raw
+    }
     const filter = boardCountableOwnSpirits(counter)
     if (filter !== null) {
         const raw = base * countSpiritsWeighted(board, owner, owner, (s) => matchesTarget(board, owner, s, filter, self?.instanceId), undefined, filter)
@@ -566,8 +583,8 @@ function coreGainAllowedShared(
                 if (c.to !== undefined) {
                     return (a.to === "reserve" && c.to.includes("reserve")) || ((a.to === "spirit" || a.to === "field") && c.to.includes("spirit"))
                 }
-                const except = c.exceptSourceColors
-                if (except !== undefined && colors?.some((col) => except.includes(col))) return false
+                const except = c.exceptSourceOnlyColor
+                if (except !== undefined && colors !== undefined && isOnlyColor(colors, except)) return false
                 return true
             })
         ) {
@@ -942,10 +959,19 @@ export function canPayResolveShared(
         }
         case "revealOpen":
             return deckCountOf(board.players[owner]) >= 1
+        case "flip": {
+            const p = board.players[owner]
+            const pool = action.targetType === "nexus" ? p.field.nexuses : p.field.spirits
+            const colors = action.color === undefined ? undefined : Array.isArray(action.color) ? action.color : [action.color]
+            return pool.some((inst) => {
+                if (card(inst.cardId).face !== action.face) return false
+                return colors === undefined || colors.some((c) => instColors(inst).includes(c))
+            })
+        }
         case "discard":
             if (action.from === "deck") {
                 const targetPid = action.side === "own" ? owner : opponentOf(owner)
-                if (isEndStepLocked(board, "deckMill") || deckMillBlockedByRule(board, targetPid, targetPid !== owner)) return false
+                if (isEndStepLocked(board, "deckMill") || deckMillBlockedByRule(board, targetPid, targetPid !== owner, { ...(srcType !== undefined ? { type: srcType } : {}), ...(self !== null ? { cardId: self.cardId, instanceId: self.instanceId } : {}), ownerPid: owner })) return false
                 const need = action.asMany === true || action.upTo === true ? 1 : action.count
                 return need >= 1 && deckCountOf(board.players[targetPid]) >= need
             }
@@ -1211,11 +1237,11 @@ export function canPayResolveShared(
                 const opp = opponentOf(owner)
                 return pickEnemyCandidates(board, opp, Infinity, (s) => matchesTarget(board, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce, ctx).length >= need
             }
-            if (action.to === "trash") {
+            if (action.to === "trash" || action.to === "excluded") {
                 return (
                     self !== null &&
                     battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
-                    bounceDenial(board, owner, self, "trash", true, ctx?.effectSource) === null
+                    bounceDenial(board, owner, self, action.to, true, ctx?.effectSource) === null
                 )
             }
             if (action.to !== "hand") {
@@ -1410,6 +1436,7 @@ export function canPayResolveShared(
         case "excludeDeckAndTrash":
             return deckCountOf(board.players[owner]) >= action.deckRemaining
         case "returnLastUsedMagicToHand":
+        case "placeSelfOnField":
             return true
         case "trashReturnToHandInternal": {
             if (handGainDenial(board, { pid: owner, from: "trash", cause: "effect", srcColors, cardId: action.cardId }, ctx?.effectSource) !== null) return false
@@ -1499,6 +1526,7 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     placeGrandwalkerCores: "コアを置ける創界神ネクサスがない",
     chooseActionMode: "発揮できる効果がない",
     revealOpen: "デッキにオープンできるカードがない",
+    flip: "裏返せるカードがない",
 }
 
 function destroyUnpayableReasonShared(a: Extract<EffectAction, { type: "destroy" }>): string {
@@ -1868,6 +1896,11 @@ export function viableModeIndexesShared(
 ): number[] | null {
     if (!action.viableOnly) return null
     return action.modes.flatMap((m, i) => {
+        if (m.cond !== undefined && "count" in m.cond && m.cond.count === "ownCount") {
+            const n = board.players[owner].count ?? 0
+            if (m.cond.atLeast !== undefined && n < m.cond.atLeast) return []
+            if (m.cond.atMost !== undefined && n > m.cond.atMost) return []
+        }
         if (m.oncePerTurnInstance !== undefined && self?.usedOncePerTurnModes?.[m.oncePerTurnInstance] === board.turn) return []
         if (m.oncePerGameInstance !== undefined && self?.usedOncePerGameModes?.includes(m.oncePerGameInstance)) return []
         const modeColors = m.colorless ? [] : srcColors

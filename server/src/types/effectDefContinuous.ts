@@ -877,7 +877,8 @@ export type EffectDefContinuous =
           whileBattling?: true // バトルしている間だけ（アタック側もブロック側も）。whileAttacking とどちらか一方を書く（BS27-071。Q22614・Q22615）
           whileCombined?: WhileCombined
           whileKourin?: true // 【煌臨中】の間だけ（F30-5。BSC30-007-3）
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS38-015）
+          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ（phase 省略はターン全体。BS38-015・BS53-016）
+          keepSymbolColor?: true // Q8313・Q17272：スピリットの色だけ無色にし、シンボルの色は残す（BS53-016）
           target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリット（subjectFilter.kinds 指定時はアルティメットも含める）のうち subjectFilter に合うもの
           subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット/アルティメット」の◯◯（fieldEvent の subjectFilter と同じ判定）
       }
@@ -1668,4 +1669,10 @@ export type EffectDefContinuous =
           includeSelfHost?: true // 発生源自身（合体中ブレイヴは合体先ホスト）が発揮する効果も含める
           categories: ("exhaust" | "heavyExhaust" | "bounceToHand")[]
           pierce: Pierce
+      }
+    | {
+          id: string
+          kind: "rokutenColorBonus" // FTS-5（SD57-CP01 Lv2【神域】Q24300）：自分の【六天連鎖】/《六天転醒》の条件にあるシンボルの色数を+amount色満たす。通常の「自分のシンボルの色1色につき」等には足さない
+          levels: number[]
+          amount: number
       }

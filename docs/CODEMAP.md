@@ -261,7 +261,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasHeavyArmorAgainst`（fn）：【重装甲】。装甲との差は**ブレイヴの効果も防ぐ**ことだけ（アルティメットの効果はどちらも防げない。
 - `matchesOwnHeavyArmorColor`（fn）：スピリット inst の【重装甲】（付与された色も含む）の色と相手スピリットの色が一致するか。
 - `hasSuperArmorAgainst`（fn）：【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ（shared/rules/resistance.ts）。
-- `hasSuperHeavyArmorAgainst`（fn）：【超重装甲】（BS36・Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
+- `hasSuperHeavyArmorAgainst`（fn）
 - `hasCostArmorAgainst`（fn）：【PS装甲】【弾幕】（SD52・SD54。Q1213〜Q1218・Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない。
 - `heavyArmorColorsOf`（fn）：器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
 - `hasBraveImmuneAgainst`（fn）：第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
@@ -269,6 +269,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/attack.ts
 
+- `canTsuigekiAttack`（fn）：疲労状態から【追撃】で重疲労アタックできるか（FTS-3・Q17234）。
+- `canAttackInCurrentPosture`（fn）：疲労・重疲労の向きとしてアタック宣言できるか（回復状態、または【追撃】による疲労状態）。
 - `instCantAttack`（fn）：異魔神ブレイヴのスピリット状態は効果ではなくルールなので、効果打ち消しでは無効にならない（Q571）
 - `directedAttackEffectIds`（fn）：指定アタックを許可した canDirectAttack 制約の発生元効果 ID 一覧（BS42-RV002-e2→e3）
 - `attackHandDiscardRequirement`（fn）：F31-9：アタック（アタックするかわりの起動能力を含む）の宣言に要る手札破棄の枚数と、
@@ -524,6 +526,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `inDateRange`（fn）：start > end の範囲は年またぎ（12/1〜2/29）。2/29 はうるう年でない年には存在しない日付なので、
 - `japanMonthDay`（fn）：日本標準時（UTC+9。夏時間なし）の月日
 
+## shared/rules/deckMillBlock.ts
+
+- `DeckMillSource`（型）：デッキ破棄を起こす効果の発生源（F5253-23 の exceptSource 判定用）。種別が分からない経路
+- `millSourceMatchesExcept`（fn）：F5253-23：破棄を起こした効果が「指定系統を持たない types の効果」か。
+
 ## shared/rules/declineLabel.ts
 
 - `declineLabelOf`（fn）：断るボタンの既定の文言。「発動しますか」型の確認（confirm）は、選択肢の動詞の打ち消しにする（「発動する」→「発動しない」、「戻す」→「戻さない」）。
@@ -564,6 +571,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasEffectId`（fn）：効果の番号（EffectDef.id か rebirthEffectId）が、このカードのものか
 - `sectionsOfEffectId`（fn）：効果の番号から、対応する候補の節を引く。番号から節を引く表示は、すべてここを通す
 - `effectSectionChoiceText`（fn）：起動効果の選択肢に出す見出しと本文。節が1つに決まるときだけ返し、決まらないときは null
+
+## shared/rules/effectSectionTable.ts
+
+- `EFFECT_SECTION_TABLE`（const）：見出し（Lv・タイミング・キーワード）が同じ効果が2つあり、見出しだけでは決まらない効果エントリの、効果文の節の番号。
 
 ## shared/rules/effectSections.ts
 
@@ -972,7 +983,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `instColors`（fn）：状態を考慮した色の一覧。「発生源の色」を装甲判定などへまとめて渡すときに使う
 - `instColorsIgnoringBraves`（fn）：合体しているブレイヴから与えられる色を除いた、合体元自身の今の色（F3435-28・SJ19-04）。
 - `hostOnlyColorIgnoringBraves`（fn）：合体元自身がちょうどこの1色か（F3435-28）。triggered condition・if cond・magicFreeGrant の3か所が共用する
-- `colorlessWhenAttacking`（fn）：inst（pid のスピリット）が、継続の kind:"colorlessGrant"（期間の指定なしの「色を無いものとして扱う」）で
+- `colorlessGrantKind`（fn）：inst（pid のスピリット）が、継続の kind:"colorlessGrant"（期間の指定なしの「色を無いものとして扱う」）で
+- `colorlessWhenAttacking`（fn）
 - `opponentFieldColorCount`（fn）：持ち主から見た相手フィールド（スピリット+ネクサス）の色の種類数（重複除く）。
 - `fieldColorCount`（fn）：指定した陣営（side）のフィールドの色の種類数（重複除く）。自分側は side に持ち主を渡す（X13-16 バースト条件：自分のスピリットの色が2色以上）
 - `ownFieldOnlyColor`（fn）：自分のフィールド（スピリット+ネクサス）のカードがすべて指定色1色だけか。
@@ -1205,6 +1217,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `selectableIndicesForGroups`（fn）：対話トグル選択用（FC1-1）：既に選択中の添字（解除可能）＋追加しても割り当て可能な未選択の添字
 - `additionalCandidatesForGroups`（fn）：1枚ずつ追加選択用（FC1-6）：未選択かつ追加しても割り当て可能な添字
 - `findBeforeOnKourinOpenSources`（fn）：場の beforeOnKourinOpen の発生源のうち、ステップ・ターン・対象スピリットの条件を満たすものをすべて返す
+
+## shared/rules/rokuten.ts
+
+- `rokutenColorBonus`（fn）：自分の【六天連鎖】/《六天転醒》の条件に足すシンボル色数の合計（重複不可ではないため合算）
+- `rokutenSymbolColorCount`（fn）：【六天連鎖】/《六天転醒》の条件で数える自分のシンボル色数（実シンボル色数＋rokutenColorBonus。上限6色）
 
 ## shared/rules/sagaBrave.ts
 
@@ -2183,6 +2200,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeclaredSpreadOps`（型）
 - `resolveDeclaredSpread`（fn）
 
+## server/src/logic/actions/removeOneCandidates.ts
+
+- `RemoveOneAction`（型）
+- `removeOneResistance`（fn）
+- `collectRemoveOneCandidates`（fn）
+
 ## server/src/logic/actions/repeatBurst.ts
 
 - `lastBurstAction`（fn）：発動した本人でなければ（相手のバースト発動後に反応する書き方になったときのため）繰り返さない
@@ -2201,6 +2224,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `returnSelfToTegamoto`（fn）
 - `returnSelfToTrash`（fn）：発生源自身を自分のトラッシュに置く（F5054-16・SD53-005/006/007/X02。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残せる）
+- `returnSelfFieldToExcluded`（fn）：場にいる発生源自身をゲームから除外する（破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残すか除外へ。BS52-002・Q8171）
 - `returnSelfToExcluded`（fn）：発生源自身をゲームから除外する（F0911-8・CB09-033-2・Q13710・Q13711）。
 - `returnToTegamotoHandler`（fn）：相手（または side:"own" で自分）のスピリット/アルティメット等をオープンして持ち主の手元に置く（G45-31・BS45-X03・BS49-009-1）
 
@@ -2219,6 +2243,19 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `supportedDestroySpiritOrNexus`（fn）
 - `pickDestroySpiritOrNexusForSimultaneous`（fn）
+
+## server/src/logic/actions/simultaneousPickFirst.ts
+
+- `simultaneousPickFirstHandler`（fn）
+
+## server/src/logic/actions/simultaneousPickFirstMembers.ts
+
+- `DrawAction`（型）
+- `DestroyGrandwalkerAction`（型）
+- `RemoveOneAction`（型）
+- `TimedEffectAction`（型）
+- `PickFirstMember`（型）：resolveOrder：指定が全部済んでから解決する順。ドローは破壊より先（BS52-X09）、
+- `pickFirstMembers`（fn）：書ける組は次の2つだけ：
 
 ## server/src/logic/actions/soulCoreEffects.ts
 
@@ -2276,7 +2313,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ActionCtx`（型）
 - `ResolveOpts`（型）：ctx.resolve の任意引数。旧 resolveAction の第3・5〜9引数に対応する
 - `ActionHandler`（型）：単一アクションのハンドラ。action は type で絞り込まれた具体型が渡る
+- `uniquePids`（fn）：両陣営を順に見るとき、ctx.opp === ctx.owner でも同じ側を2回数えないようにする
 - `ActionRegistry`（型）：全 EffectAction.type を網羅するハンドラ表。
+
+## server/src/logic/actions/useMagicFromHand.ts
+
+- `UseMagicFromHandCandidate`（型）
+- `useMagicFromHandCandidates`（fn）：手札からコストを支払ってフラッシュ効果を使用できるマジックカードの候補（pay.ts の成立判定と共用）
+- `useMagicFromHandHandler`（const）
 
 ## server/src/logic/actions/weightedHandDiscard.ts
 
@@ -2397,6 +2441,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnSpiritToDeckBottom`（fn）：スピリットをデッキの一番下へ戻す（returnSpiritToDeckTop のデッキ下版）。
 - `returnSpiritToTegamoto`（fn）：スピリットを持ち主の手元にオープンして置く（F-Y2。コアはリザーブ、合体ブレイヴは残すか手元へ。Q6743・Q6744）
 - `returnSpiritToTrash`（fn）：スピリットを持ち主のトラッシュに置く（F5054-16。破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴはフィールドに残せる。Q17182・Q17183）
+- `returnSpiritToExcluded`（fn）：場にいるスピリットをゲームから除外する（破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残すか除外へ。BS52-002・Q8171）
 
 ## server/src/logic/bounceGate.ts
 
@@ -2842,6 +2887,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `takeCoresFromGrandwalker`（fn）：創界神ネクサスからコアを減らす唯一の入口。[ソウルコア]はボイドに置けないので to:"void" では数えない（Q22727）
 - `leaveGrandwalkerToTrash`（fn）：創界神ネクサスが破壊などでフィールドを離れてトラッシュへ置かれる共通処理（docs/design/GRANDWALKER.md 62・69行：通常コアはボイドへ、[ソウルコア]はリ…
 - `destroyOneGrandwalker`（fn）：創界神ネクサス1つを破壊する共通の入口（destroyGrandwalkerTargets と nexusDestroyGrandwalkerGrant で共用）
+- `grandwalkerDestroyCandidates`（fn）：destroyGrandwalker 形②の候補（filter に合い、この効果の対象に取れる創界神ネクサス）。
 
 ## server/src/logic/grandwalker/oracle.ts
 
@@ -3307,6 +3353,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openedByAnyDeckOpenEntries`（fn）：オープンしたカードが持つ openedBy のうち、お互いのどの効果でデッキからオープンされたときでも反応するもの（F-SD2。SD40-004・SD40-X03。Q16887・Q…
 - `openedByGrandwalkerSkillEntries`（fn）：自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4。BS47-030/032）
 - `openedBySourceDeckOpenActionEntries`（fn）：FW1-6（BS48-065・BS47-034）：発生源絞り込みでデッキからオープンされたとき、カードを動かさずアクションだけを実行する節
+- `OpenerOpenedImmediateEntry`（型）
+- `openerOpenedImmediateEntries`（fn）：F5558-17（SD58-011-3。Q17309・Q17310）：オープンした側のスピリット自身が、自分の keyword の
 - `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 - `friendCostOverridePick`（fn）：F31-4：発生源自身の【フレンド】のコスト条件の差し替え（BSC31-019-2）。
@@ -5622,6 +5670,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onMySpiritClick`（fn）
 - `sendAttack`（fn）：アタックの追加コスト（attackPayToll）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る（ブロックと同じ。2026-10-11 ユーザー確認）
 - `onOppSpiritClick`（fn）
+
+## public/src/ui/rebirthFlash.ts
+
+- `onRebirthFlashButton`（fn）：すぐには使わず、転醒前と転醒後の効果を見て決める欄を開く（2027-01-01 ユーザー指摘）
+- `onRebirthConfirmClick`（fn）：決める欄が開いている間のクリック。開いていなければ何もしない
 
 ## public/src/ui/regulation.ts
 

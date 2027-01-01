@@ -8,6 +8,7 @@ import { matchesPick } from "./actions/revealAction"
 import { countEffectCounter, findSpiritAny } from "./EffectModules"
 import { findInstanceAnywhere, getCard } from "./GameState"
 import { lastAllTargetedDiscardedOf, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
+import { normalTrashOf } from "./soulCore"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 import type { CardPick, Color, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
 import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, hostOnlyColorIgnoringBraves, instColors, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
@@ -15,6 +16,7 @@ import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
+import { rokutenSymbolColorCount } from "../../../shared/rules/rokuten"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
 import { isYamiOugiKeyword, yamiOugiConditionIgnored } from "../../../shared/rules/bp"
@@ -218,6 +220,8 @@ export function ifCondMet(
           ? false // 適用の直前に withStackedOnto が真偽に解決済み（ここに来たのは『煌臨時』誘発の外・誤用）
           : "ownTegamotoSameCostAtLeast" in cond
           ? ownTegamotoSameCostAtLeast(state, owner, cond.ownTegamotoSameCostAtLeast)
+          : "opponentTrashNonSoulCoreAtLeast" in cond
+          ? normalTrashOf(state.players[ctx.opp]) >= cond.opponentTrashNonSoulCoreAtLeast
           : "burstActivatedFromHand" in cond
           ? false // バースト適用の直前に withBurstActivatedFromHand が真偽に解決済み（ここに来たのは誤用）
           : "burstDestroyed" in cond
@@ -230,9 +234,19 @@ export function ifCondMet(
               : ((n) => (cond.atLeast === undefined || n >= cond.atLeast) && (cond.atMost === undefined || n <= cond.atMost))(
                     typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaSymbolSnapshot?.[cond.count.ownColorSymbols] !== undefined
                         ? rensaSymbolSnapshot[cond.count.ownColorSymbols]!
-                        : countEffectCounter(state, owner, self, cond.count, srcType, ctx.treatOwnLifeAs),
+                        : cond.count === "ownSymbolColors" && !isNonRokutenEffect(state)
+                        ? rokutenSymbolColorCount(state, owner)
+                        : countEffectCounter(state, owner, ctx.opp, self, cond.count, srcType, ctx.treatOwnLifeAs),
                 )
           : unknownCondition("if", cond)
+}
+
+// 解決中の効果が明示的に【六天連鎖】以外の効果（keyword !== "rokutenRensha"）なら、rokutenColorBonus を足さない（Q24300）
+function isNonRokutenEffect(state: GameState): boolean {
+    const src = state.currentEffectSource
+    if (src?.cardId === undefined || src.effectDefId === undefined) return false
+    const def = getCard(src.cardId).effects.find((e) => e.id === src.effectDefId)
+    return def !== undefined && (!("keyword" in def) || def.keyword !== "rokutenRensha")
 }
 
 // 直前の placeCores などでコアを置いたスピリット2体が同じブレイヴと合体しているか（BSC25 F8・BSC25-022）

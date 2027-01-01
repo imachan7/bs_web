@@ -2,7 +2,8 @@
 import { assert, getCard } from "./helpers"
 import { loadAllCards } from "../../data/loadCards"
 import { activeEffectText } from "../../shared/rules/activeEffect"
-import { rebirthEffectId } from "../../shared/rules/effectSectionMatch"
+import { matchEffectSections, parseEffectSections, rebirthEffectId } from "../../shared/rules/effectSectionMatch"
+import { EFFECT_SECTION_TABLE } from "../../shared/rules/effectSectionTable"
 import type { CardData } from "../../server/src/type"
 
 console.log("=== 1. 全カードのマジックとバースト：使ったタイミングの文が必ず1つに決まる ===")
@@ -39,6 +40,19 @@ console.log("=== 3. 番号が無いとき：効果が1つのカードはその�
     const one = { ...two, effect: "Lv1『このスピリットの召喚時』\n1枚ドローする。" } as CardData
     assert(activeEffectText(two, { by: "id", effectId: undefined }) === null, "2つ以上なら null")
     assert(activeEffectText(one, { by: "id", effectId: undefined }) === one.effect, "1つならその文")
+}
+
+console.log("=== 4. 節の番号の表：実在し、表が無ければ決まらないものだけ ===")
+{
+    const bad: string[] = []
+    for (const [id, index] of Object.entries(EFFECT_SECTION_TABLE)) {
+        const card = loadAllCards().find((c) => c.effects.some((e) => e.id === id))
+        const entry = card?.effects.find((e) => e.id === id)
+        if (!card || !entry) bad.push(`${id} が無い`)
+        else if (parseEffectSections(card.effect, { stripReminders: true })[index] === undefined) bad.push(`${id} の節${index}が無い`)
+        else if (matchEffectSections(card, entry, { stripReminders: true }).length === 1) bad.push(`${id} は表が無くても決まる`)
+    }
+    assert(bad.length === 0, `表の行は全部必要（${bad.join("、") || "問題なし"}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2414）")

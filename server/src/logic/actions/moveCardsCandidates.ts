@@ -163,13 +163,13 @@ export function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "te
 }
 
 // 候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
-export function moveCardCandidates(state: GameState, owner: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string, selfInstance?: CardInstance | null): number[] {
+export function moveCardCandidates(state: GameState, owner: PlayerId, oppPid: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string, selfInstance?: CardInstance | null): number[] {
     if ((isSummonMove(action) || action.dest === "hand") && action.picks !== undefined) {
         const { picks, picksOptional: _po, ...rest } = action
         // picks を外した残りは元の枝のまま（orderBy の枝分けで spread の型が枝を失うため明示する）
-        return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, { ...rest, pick: p } as MoveCards, targetInstanceId, selfCardId, selfInstance))
+        return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, oppPid, { ...rest, pick: p } as MoveCards, targetInstanceId, selfCardId, selfInstance))
     }
-    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const zonePid = action.side === "opponent" ? oppPid : owner
     const player = state.players[zonePid]
     const srcZone = effectiveFrom(action)
     if (action.dest === "hand" && (srcZone === "tegamoto" || srcZone === "tegamotoFaceDown")) {
@@ -257,17 +257,18 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     if (action.from === "hand" && action.side === "opponent" && handImmuneFor(state, opponentOf(owner), srcType)) return false
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     if (moveCardsHandGainBlocked(state, owner, action, srcColors, srcType)) return false
-    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const opp = opponentOf(owner)
+    const zonePid = action.side === "opponent" ? opp : owner
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid))
     const alsoList = action.alsoFrom === undefined ? [] : Array.isArray(action.alsoFrom) ? action.alsoFrom : [action.alsoFrom]
-    const primaryCands = action.from === "fieldMagic" || !handAllowed ? [] : moveCardCandidates(state, owner, action, undefined, self?.cardId, self)
+    const primaryCands = action.from === "fieldMagic" || !handAllowed ? [] : moveCardCandidates(state, owner, opp, action, undefined, self?.cardId, self)
     const alsoCandsList = alsoList.map((z) => ({
         zone: z,
         indices:
             z === "tegamotoFaceDown"
                 ? (tegamotoImmuneFor(state, zonePid, owner, { kind: "card", faceDown: true }) ? [] : state.players[zonePid].tegamotoFaceDown.map((_, j) => j))
                 : action.from !== "fieldMagic" && z !== "fieldMagic"
-                  ? moveCardCandidates(state, owner, { ...action, pendingZone: z } as MoveCards, undefined, self?.cardId, self)
+                  ? moveCardCandidates(state, owner, opp, { ...action, pendingZone: z } as MoveCards, undefined, self?.cardId, self)
                   : [],
     }))
     const alsoFieldMagicCount = alsoList.includes("fieldMagic") && action.from !== "fieldMagic" ? fieldMagicCandidates(state, owner, action, self?.cardId).length : 0
@@ -275,14 +276,14 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）
     const found = action.from === "fieldMagic"
         ? fieldMagicCandidates(state, owner, action, self?.cardId).length +
-          (alsoList.includes("trash") ? moveCardCandidates(state, owner, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
+          (alsoList.includes("trash") ? moveCardCandidates(state, owner, opp, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
         : primaryCands.length + alsoCandsList.reduce((sum, item) => sum + item.indices.length, 0) + alsoFieldMagicCount
     if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
         if (found >= 1) return true
         const rw = action.from === "hand" ? shinkaPayRewrite(state, owner, action) : null
-        return rw !== null && moveCardCandidates(state, owner, rw.rewritten, undefined, self?.cardId, self).some((j) => affordable(state, zonePid, rw.rewritten, zoneOf(state.players[zonePid], "hand")[j]!, viaSoryo(rw.rewritten), self, srcColors))
+        return rw !== null && moveCardCandidates(state, owner, opp, rw.rewritten, undefined, self?.cardId, self).some((j) => affordable(state, zonePid, rw.rewritten, zoneOf(state.players[zonePid], "hand")[j]!, viaSoryo(rw.rewritten), self, srcColors))
     }
-    const need = action.upTo && hasMinCount ? (action as { minCount: number }).minCount : action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
+    const need = action.upTo && hasMinCount ? (action as { minCount: number }).minCount : action.countCounter !== undefined ? countedAmount(state, owner, opp, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
     // ownHandDiscardMod（BS28-071-2）：手札→トラッシュの枚数は count − 減算で、0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない。
     // 破棄される側が効果の持ち主のときだけ適用する（「自分の手札」）
     const effectiveNeed =

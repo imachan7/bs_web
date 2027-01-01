@@ -69,7 +69,6 @@
 | `server/src/logic/GameEngine.ts` | 1 |
 | `server/src/logic/GameState.ts` | 2 |
 | `server/src/logic/PhaseManager.ts` | 7 |
-| `server/src/logic/actions/battleFlow.ts` | 1 |
 | `server/src/logic/actions/bounce.ts` | 13 |
 | `server/src/logic/actions/chooseActionMode.ts` | 1 |
 | `server/src/logic/actions/control.ts` | 2 |
@@ -84,6 +83,7 @@
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
 | `server/src/logic/actions/reduceCoresToTotal.ts` | 3 |
+| `server/src/logic/actions/removeOneCandidates.ts` | 1 |
 | `server/src/logic/actions/removeCores.ts` | 11 |
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
@@ -93,7 +93,7 @@
 | `server/src/logic/braveConditionGate.ts` | 1 |
 | `server/src/logic/debugBoard.ts` | 3 |
 | `server/src/logic/exhaustGate.ts` | 1 |
-| `server/src/logic/flip.ts` | 3 |
+| `server/src/logic/flip.ts` | 5 |
 | `server/src/logic/handSwap.ts` | 2 |
 | `server/src/logic/keywords/change.ts` | 1 |
 | `server/src/logic/keywords/fuuinGate.ts` | 1 |
@@ -128,7 +128,7 @@
 | `shared/rules/kourin.ts` | 2 |
 | `shared/rules/level.ts` | 3 |
 | `shared/rules/payMoveSoulCore.ts` | 1 |
-| `shared/rules/payResolve.ts` | 12 |
+| `shared/rules/payResolve.ts` | 13 |
 | `shared/rules/resistance.ts` | 1 |
 | `shared/rules/summonGate.ts` | 1 |
 | `shared/rules/targetCandidates.ts` | 4 |
@@ -318,6 +318,7 @@
 | `canPayResolveShared` | `return self !== null && [...battlers(board.players[owner]), ...board.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)` | 発生源・個体を探す | `nexusInstances` |
 | `canPayResolveShared` | `board.players[owner].field.nexuses.filter((n) => !n.isRested && (filter === undefined \|\| matchesTarget` | 対象にする | 足さない |
 | `canPayResolveShared` | `if (![...battlers(board.players[owner]), ...board.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)) return false` | 発生源・個体を探す | `nexusInstances` |
+| `canPayResolveShared` | `const pool = action.targetType === "nexus" ? p.field.nexuses : p.field.spirits` | 対象にする | 足さない（Q30229：裏返し対象は通常ネクサスのみ） |
 
 ### shared/rules/resistance.ts
 
@@ -790,7 +791,7 @@
 | :-- | :-- | :-- | :-- |
 | `returnTrashOnHeavyExhaust` | `[...battlers(player), ...player.field.nexuses].some((i) => instFamilies(i).includes(e.familyFilter)),` | 数える・いる | `referencedNexuses` |
 
-### server/src/logic/actions/battleFlow.ts
+### server/src/logic/actions/removeOneCandidates.ts
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
@@ -799,11 +800,11 @@
 | `deployNexusHandler` | `player.field.nexuses.push(inst)` | 配置・離脱 | `nexusZone.ts` の共通関数 |
 | `deployNexusHandler` | `player.field.nexuses.push(inst)` | 配置・離脱 | `nexusZone.ts` の共通関数 |
 | `deployNexusHandler` | `skip: ({ inst }) => !player.field.nexuses.some((n) => n.instanceId === inst.instanceId),` | 発生源・個体を探す | `nexusInstances` |
-| `removeOneOfAnyTypeHandler` | `\| "area"): { candidates: CardInstance[]; spirits: CardInstance[]; braves: CardInstance[]; nexuses: CardInstance[] } => {` | 対象外（型・文字・同じ名前の変数） | — |
-| `removeOneOfAnyTypeHandler` | `const nexuses = types.includes("nexus") && action.imajinOnly !== true ? targetabl` | 対象にする | 足さない |
-| `removeOneOfAnyTypeHandler` | `let candidates: CardInstance[] = [...battlerCandidates, ...braves, ...nexuses]` | 対象外（型・文字・同じ名前の変数） | — |
-| `removeOneOfAnyTypeHandler` | `const nexusIds = new Set(nexuses.map((n) => n.instanceId))` | 対象外（型・文字・同じ名前の変数） | — |
-| `removeOneOfAnyTypeHandler` | `return { candidates, spirits: battlerCandidates, braves, nexuses }` | 対象外（型・文字・同じ名前の変数） | — |
+| `collectRemoveOneCandidates` | `\| "area"): { candidates: CardInstance[]; spirits: CardInstance[]; braves: CardInstance[]; nexuses: CardInstance[] } => {` | 対象外（型・文字・同じ名前の変数） | — |
+| `collectRemoveOneCandidates` | `const nexuses = types.includes("nexus") && action.imajinOnly !== true ? targetabl` | 対象にする | 足さない |
+| `collectRemoveOneCandidates` | `let candidates: CardInstance[] = [...battlerCandidates, ...braves, ...nexuses]` | 対象外（型・文字・同じ名前の変数） | — |
+| `collectRemoveOneCandidates` | `const nexusIds = new Set(nexuses.map((n) => n.instanceId))` | 対象外（型・文字・同じ名前の変数） | — |
+| `collectRemoveOneCandidates` | `return { candidates, spirits: battlerCandidates, braves, nexuses }` | 対象外（型・文字・同じ名前の変数） | — |
 
 ### server/src/logic/actions/bounce.ts
 

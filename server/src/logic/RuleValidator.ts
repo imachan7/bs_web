@@ -36,7 +36,7 @@ import { fieldSoulCostLeftDenial, normalCoresOn, normalReserveOf, soulCoreInRese
 import { activatedConditionsDenial } from "../../../shared/rules/activatedCondition"
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { committedSummonReserve, coresForLevel, currentLevel, findNexus, findSpirit, getCard, instMinLevelCores, summonMinCores, opponentOf, placedCoresForSummon, findBattler } from "./GameState"
-import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers, allBraveHosts, isSagaBrave, matchesAnyBraveCondition } from "../../../shared/rules"
+import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAttackInCurrentPosture, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers, allBraveHosts, isSagaBrave, matchesAnyBraveCondition } from "../../../shared/rules"
 import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
@@ -473,7 +473,7 @@ export function validateSummon(
         const millSpec = selfMillDeckSpec(state, pid, card, false, fromTegamoto === true ? "tegamoto" : "hand")
         if (!millSpec) return "このカードはデッキ破棄でコストを下げられません"
         if (!Number.isInteger(millDeckCount) || millDeckCount < 0 || millDeckCount > millSpec.maxCount) return `デッキから破棄できる枚数は${millSpec.maxCount}枚までです`
-        if (deckMillBlockedByRule(state, pid, false)) return "効果によりデッキを破棄できません"
+        if (deckMillBlockedByRule(state, pid, false, { type: card.type, cardId: card.cardId, ownerPid: pid })) return "効果によりデッキを破棄できません"
         if (millDeckCount > player.deck.length) return "デッキの残り枚数が足りません"
         // 破棄で下げた後のコストが召喚禁止の域に入る選び方はできない（Q5501）
         const millDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand") + millDeckCount * millSpec.per)
@@ -1348,7 +1348,7 @@ export function validateActivateAbility(
     // （受理すると「バウンスだけ起きて必須の召喚が不発」になるため。sequence/if の中も走査）
     for (const action of effectActionsDeep(effect.action)) {
         if (action.type === "moveCards" && action.requireCandidate === true) {
-            if (moveCardCandidates(state, pid, action, undefined, inst.cardId).length === 0) return "手札に召喚できる対象がありません"
+            if (moveCardCandidates(state, pid, opponentOf(pid), action, undefined, inst.cardId).length === 0) return "手札に召喚できる対象がありません"
         }
         if (action.type === "summon" && action.from === "hand" && action.requireCandidate === true) {
             const hasCandidate = summonZones(action).some((zone) =>
@@ -1409,7 +1409,7 @@ export function validateAttack(
         const coErr = canCoAttackGroup(state, pid, inst, coInsts)
         if (coErr) return coErr
     }
-    if (!allowRested && !attackOwnSide && inst.isRested) return "疲労しているためアタックできません"
+    if (!allowRested && !attackOwnSide && !canAttackInCurrentPosture(state, pid, inst)) return inst.heavyRested ? "重疲労しているためアタックできません" : "疲労しているためアタックできません"
     if (cantActByTimed(state, inst)) return "このターンの間、このスピリットはアタックできません"
     if (currentLevel(inst).level < 1) return "レベル1未満のためアタックできません"
     const first = ignoreAttackOrder || attackOwnSide

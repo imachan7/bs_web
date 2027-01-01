@@ -570,7 +570,7 @@ export type TimedRecord = {
 // プレイヤーに掛かる「このターンの間」の制約（期間つき効果の一覧に target.kind:"player" で記録する。効くプレイヤーは timedEffect の side）
 export type PlayerRuleDef =
     | CantRefreshDef
-    | ({ type: "cantUseHandCardsForPid"; allowedColor?: Color; bannedColors?: Color[] | "last"; cardType?: CardType } & ({ minCost?: number; costs?: never } | { minCost?: never; costs: number[] })) // minCost＝印刷コストがこれ以上のカードだけ使えない。costs＝指定コストのいずれかのカードだけ使えない（minCost と併用不可。CB05-X05）。手札のカードを使えない（召喚・配置・マジック）。allowedColor＝その色だけ使える、bannedColors＝その色だけ使えない（配列）、cardType＝その種別だけ使えない。"last"は置く時点で直前に動いたカードの色の和集合に解決する（timedEffect.ts）
+    | ({ type: "cantUseHandCardsForPid"; allowedOnlyColor?: Color; bannedColors?: Color[] | "last"; cardType?: CardType } & ({ minCost?: number; costs?: never } | { minCost?: never; costs: number[] })) // minCost＝印刷コストがこれ以上のカードだけ使えない。costs＝指定コストのいずれかのカードだけ使えない（minCost と併用不可。CB05-X05）。手札のカードを使えない（召喚・配置・マジック）。allowedColor＝その色だけ使える、bannedColors＝その色だけ使えない（配列）、cardType＝その種別だけ使えない。"last"は置く時点で直前に動いたカードの色の和集合に解決する（timedEffect.ts）
     | { type: "cantUseTegamotoCardsForPid" } // 手元のカードを使用できず、手元のカードの効果も発揮されない（G45-32。BS45-X03。Q7426）
     | { type: "skipSteps"; steps: ("core" | "draw" | "refresh" | "main")[] } // 寿命 nextRefresh 専用：行わないステップは開始・終了の誘発も発揮されない。リフレッシュを飛ばす場合も含め、メインステップの冒頭で使い切る
     | { type: "skipMainStep" } // 寿命 nextRefresh 専用：次の自分のターンのメインステップを行わずアタックステップへ進む（リフレッシュステップで使い切り、そのターンのメインステップ区間で消費）
@@ -623,7 +623,8 @@ export type PlayerRuleDef =
     | { type: "deckMillToExclude"; sourceFilter: { cardType: "spirit"; family: string[] } } // G47-23（BS47-X06）：このターンの間、指定系統を持つ自分のスピリットの「相手へのデッキ破棄効果」を「相手へのデッキ除外効果」とし、対象のカードをゲームから除外する（Q7651〜Q7656）
     | { type: "forbidSoulCoreKourin" } // G46-31（BS46-XX01）：このターンの間、このプレイヤーは[ソウルコア]を使って《煌臨》できない（Q19523：創界神ネクサスのコアを使った《神煌臨》は可／Q19524：「置かずに」は不可、「置いたものとして」は可）
     | { type: "noSoulCoreToTrash" } // WSB-5（BS49-034-2）：このターンの間、このプレイヤーは[ソウルコア]を自身のトラッシュに置けない（コスト支払い・効果移動・《煌臨》すべて。判定は shared/rules/constraints.ts の soulCoreToTrashBlocked 1か所）
-    | { type: "trashCardsImmuneForPid"; exceptOwnCardName: string } // このゲームの間、このプレイヤーのトラッシュにあるカードすべては、自分の exceptOwnCardName 以外の一切の効果を受けない（自分の効果も受けない。判定は shared/rules/level.ts の isTrashCardProtected 1か所）
+    | { type: "trashCardsImmuneForPid"; exceptOwnCardName: string; pick?: never; disableEffects?: never; exceptCardName?: never } // このゲームの間、このプレイヤーのトラッシュにあるカードすべては、自分の exceptOwnCardName 以外の一切の効果を受けない（自分の効果も受けない。判定は shared/rules/level.ts の isTrashCardProtected 1か所）
+    | { type: "trashCardsImmuneForPid"; pick: CardPick; disableEffects: true; exceptCardName: string; exceptOwnCardName?: never } // F5558-10（SD56-RV010）：このゲームの間、このプレイヤーのトラッシュにある pick に合うカードすべては、掛けた側の exceptCardName 以外の一切の効果を受けず（isTrashCardProtected）、その効果も使えない（trashCardEffectsDisabled）
     | { type: "symbolsZeroForPid"; targets: ("spirit" | "nexus" | "grandwalker")[] } // F5253-10（BS52-045）：期間中、このプレイヤーの targets のシンボルをすべて0にする。発生源の効果を受けなくなった個体は refreshLevelAsOverrides で即座に戻る（Q8226）
 
 

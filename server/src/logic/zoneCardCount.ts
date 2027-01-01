@@ -1,6 +1,5 @@
 // 効果の量のうち「置き場（手札・トラッシュ・手元・煌臨元・場のマジック）にある、絞り込みに合うカードの枚数」
 import type { CardInstance, CardPick, GameState, PlayerId } from "../type"
-import { opponentOf } from "./GameState"
 import { countTegamotoCards, countTrashCards } from "../../../shared/rules/cardPick"
 import { countFieldMagics } from "../../../shared/rules/bp"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
@@ -16,14 +15,12 @@ export type ZoneCardCounter =
     | { allFieldKourinOrigins: CardPick }
     | { ownFieldMagics: CardPick }
 
-export function countZoneCards(state: GameState, owner: PlayerId, self: CardInstance | null, counter: ZoneCardCounter): number {
-    const player = state.players[owner]
+export function countZoneCards(state: GameState, owner: PlayerId, oppPid: PlayerId, self: CardInstance | null, counter: ZoneCardCounter): number {
     if ("opponentHandCards" in counter) {
-        const opp = opponentOf(owner)
-        return state.players[opp].hand.filter((id) => matchesPick(id, counter.opponentHandCards, undefined, undefined, state, opp, undefined, "hand")).length
+        return state.players[oppPid].hand.filter((id) => matchesPick(id, counter.opponentHandCards, undefined, undefined, state, oppPid, undefined, "hand")).length
     }
     if ("opponentTrashCards" in counter) {
-        return countTrashCards(state, opponentOf(owner), counter.opponentTrashCards, state.currentEffectSource)
+        return countTrashCards(state, oppPid, counter.opponentTrashCards, state.currentEffectSource)
     }
     if ("ownTrashCards" in counter) {
         return countTrashCards(state, owner, counter.ownTrashCards, state.currentEffectSource)
@@ -32,9 +29,8 @@ export function countZoneCards(state: GameState, owner: PlayerId, self: CardInst
         return countTegamotoCards(state, owner, counter.ownTegamotoCards)
     }
     if ("opponentTegamotoCards" in counter) {
-        const opp = opponentOf(owner)
-        if (tegamotoImmuneFor(state, opp, owner, { kind: "count" })) return 0
-        return countTegamotoCards(state, opp, counter.opponentTegamotoCards)
+        if (tegamotoImmuneFor(state, oppPid, owner, { kind: "count" })) return 0
+        return countTegamotoCards(state, oppPid, counter.opponentTegamotoCards)
     }
     if ("selfKourinOrigins" in counter) {
         return (self?.kourinOrigins ?? []).filter((id) => matchesPick(id, counter.selfKourinOrigins, undefined, self?.cardId, state, owner)).length

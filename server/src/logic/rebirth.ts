@@ -13,7 +13,7 @@ import {
     instKind,
     matchesTarget,
     minLevelCores,
-    ownSymbolColorCount,
+    rokutenSymbolColorCount,
 } from "../../../shared/rules"
 import { matchesPick } from "./actions/revealAction"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
@@ -63,8 +63,8 @@ function rebirthPayCost(state: GameState, pid: PlayerId, pay: RebirthPay | null)
         case "excludeOwnTrash":
             return { type: "moveCards", from: "trash", dest: "excluded", count: pay.count, pick: pay.pick }
         case "opponentLifeIfSymbolColors":
-            // 5色以上なら、かわりに相手のライフのコア1個をトラッシュに置く（SD57-TX01）
-            if (ownSymbolColorCount(state.players[pid]) < pay.minColors) return null
+            // 5色以上なら、かわりに相手のライフのコア1個をトラッシュに置く（SD57-TX01・Q24300）
+            if (rokutenSymbolColorCount(state, pid) < pay.minColors) return null
             return { type: "lifeCrush", count: 1, dest: "trash" }
         default: {
             const _never: never = pay
@@ -239,7 +239,7 @@ function payDescription(state: GameState, pid: PlayerId, pay: RebirthPay | null)
         case "excludeOwnTrash":
             return `トラッシュのカード${pay.count}枚を除外`
         case "opponentLifeIfSymbolColors":
-            return ownSymbolColorCount(state.players[pid]) >= pay.minColors
+            return rokutenSymbolColorCount(state, pid) >= pay.minColors
                 ? `相手のライフのコア1個をトラッシュへ（${pay.minColors}色以上）`
                 : null
         default: {

@@ -21,6 +21,7 @@ function enforceHandLimits(state: GameState): void {
         const srcCard = getCard(limit.source.cardId)
         if (handImmuneFor(state, pid, srcCard.type)) continue
         noteCoverage(limit.effect, "globalConstraint")
+        state.resumeEffectDefId = limit.effect.id
         resolveAction(
             state,
             limit.sourcePid,

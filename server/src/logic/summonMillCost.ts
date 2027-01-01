@@ -9,7 +9,7 @@ import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 
 export function millForSummonCost(state: GameState, pid: PlayerId, card: CardData, millDeckCount?: number): number {
     if (millDeckCount === undefined || millDeckCount <= 0) return 0
-    return millDeck(state, pid, millDeckCount, pid, { sourceType: card.type })
+    return millDeck(state, pid, millDeckCount, pid, { sourceType: card.type, sourceCardId: card.cardId })
 }
 
 export type EffectSummonMillResult =

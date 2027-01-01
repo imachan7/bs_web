@@ -35,14 +35,15 @@ export type GlobalConstraintDef =
     | { type: "noDrawInNonBlueBurst" } // お互い、青以外のカードのバースト効果ではドローできない（BS29-071 剣帝眠る霊廟 Lv1･Lv2。バースト効果そのものの解決中だけ。GameState.draw が state.currentEffectSource.burst と色で判定する）
     | { type: "noHandDiscardInMain" } // 両陣営とも、メインステップの間は手札を破棄できない（判定は shared/rules.ts の canDiscardHand。コストとしての破棄も止まる＝COST_MODEL.md §1）
     | { type: "handTrashSpiritEffectsDisabled" } // 両陣営の手札・トラッシュにあるスピリットカード自身の効果が発揮されない（判定は shared/rules/constraints.ts の zoneSpiritEffectsDisabled。2026-10-23 ユーザー確認）
-    | { type: "noDeckMill"; side?: "both" | "own"; by?: "any" | "opponent"; whileSourceDeployedTurnOnly?: true } // デッキが破棄されない。side は発生源から見た陣営（既定 both、own＝持ち主だけ）。by:"opponent" は相手の効果による破棄だけ止め、既定の any は自分の効果・コスト支払いも止める。ステップ限定はエントリの phase（判定は deckMillBlockedByRule）。mill・【粉砕】は0枚、デッキ破棄コストは払えない扱い。オープンしてからトラッシュへ置く処理は止めない（2026-10-23 ユーザー確認）。whileSourceDeployedTurnOnly は発生源が場に出たターンだけ（BS08-064）
+    | { type: "noDeckMill"; side?: "both" | "own"; by?: "any" | "opponent"; whileSourceDeployedTurnOnly?: true; exceptSource?: never } // デッキが破棄されない。side は発生源から見た陣営（既定 both、own＝持ち主だけ）。by:"opponent" は相手の効果による破棄だけ止め、既定の any は自分の効果・コスト支払いも止める。ステップ限定はエントリの phase（判定は deckMillBlockedByRule）。mill・【粉砕】は0枚、デッキ破棄コストは払えない扱い。オープンしてからトラッシュへ置く処理は止めない（2026-10-23 ユーザー確認）。whileSourceDeployedTurnOnly は発生源が場に出たターンだけ（BS08-064）
+    | { type: "noDeckMill"; side: "both"; by: "any"; whileSourceDeployedTurnOnly?: never; exceptSource: { types: ("spirit" | "ultimate")[]; withoutFamily: string } } // F5253-23（BS52-X09-2）：お互いのデッキは、指定系統を持たない types の効果で破棄されない（発生源の持ち主は問わない。マジック・ネクサス・指定系統を持つ types の効果では破棄される）。発生源は deckMillBlockedByRule の引数で渡す
     | { type: "noHandDiscardByEffect" } // 両陣営とも、効果では手札を破棄できない（canDiscardHand の関門で止める＝「手札を破棄することで」のコストも払えなくなる。破棄する効果自体は発揮するが1枚も破棄されない）
     | { type: "noOwnBurstDiscard" } // 発生源の持ち主のバーストは破棄されない（F28。CP14-X22-3。自分の効果・相手の効果のどちらでも。判定は drawDiscard の discardBurstOf。手札に戻す処理は破棄ではないので止めない。ステップ限定はエントリの phase/turn）
-    | { type: "noHandGainByEffect"; exceptSourceColors?: Color[]; from?: HandGainFrom[] } // exceptSourceColors に一致する色を含む発生源の効果は止めない（多色含む）。from 省略時は全出所を止める
+    | { type: "noHandGainByEffect"; exceptSourceOnlyColor?: Color; from?: HandGainFrom[] } // exceptSourceOnlyColor＝「青以外の効果では」。この色1色の発生源の効果だけは止めない（この色を含む多色は止める。Q8271 と同じ読み）。from 省略時は全出所を止める
     | { type: "handGainCap"; max: number; sourceTypes: CardType[]; from: HandGainFrom[] } // F50-5（BS50-028）：発生源の持ち主の相手が sourceTypes の効果で from から手札を増やすとき、1つの効果（同じタイミングで解決する別の効果を含む）で増やせる枚数を max 枚までにする（Q7926・Q7927）。判定は shared/rules/handGate.ts の handGainCapFor
     | { type: "noHandGainWhileHandAtLeast"; handAtLeast: number; from: HandGainFrom[] } // 発生源の持ち主の相手の手札が handAtLeast 枚以上の間、相手は from に含まれる出所からカードを手札に加えられない（ドローステップの通常ドローも含む。BS41-XX02-1。Q6648〜Q6652）
-    | { type: "noVoidCoreGainByEffect"; side: "both" | "opponent"; exceptSourceColors?: Color[]; to?: never; grandwalkerWithoutFamily?: never } // コアステップのルール処理は対象外。side:"opponent"は発生源の持ち主の相手だけ。創界神・創界石ネクサスへ置くのは「増やす」に当たらないので、この判定を通さない（Q609・Q1384・Q13860）
-    | { type: "noVoidCoreGainByEffect"; side: "opponent"; to: ("reserve" | "spirit")[]; grandwalkerWithoutFamily: string; exceptSourceColors?: never } // F5253-26（BS53-012・Q8311・Q29697）：相手は相手の効果でボイドから to（リザーブ/スピリット）および指定系統を持たない創界神ネクサスにコアを増やせない（プレイヤー対象なので耐性では防げない。創界神へのコア+1も含む）
+    | { type: "noVoidCoreGainByEffect"; side: "both" | "opponent"; exceptSourceOnlyColor?: Color; to?: never; grandwalkerWithoutFamily?: never } // コアステップのルール処理は対象外。side:"opponent"は発生源の持ち主の相手だけ。創界神・創界石ネクサスへ置くのは「増やす」に当たらないので、この判定を通さない（Q609・Q1384・Q13860）
+    | { type: "noVoidCoreGainByEffect"; side: "opponent"; to: ("reserve" | "spirit")[]; grandwalkerWithoutFamily: string; exceptSourceOnlyColor?: never } // F5253-26（BS53-012・Q8311・Q29697）：相手は相手の効果でボイドから to（リザーブ/スピリット）および指定系統を持たない創界神ネクサスにコアを増やせない（プレイヤー対象なので耐性では防げない。創界神へのコア+1も含む）
     | { type: "burstAltEventFromOpponentSummon"; alsoOn?: "ownLifeDamaged" | "ownSpiritDestroyed" } // 発生源の持ち主だけ：バースト条件が opponentSummonEffectResolved のバーストは alsoOn の事象でも発動できる（省略は ownLifeDamaged。ownSpiritDestroyed のときは「相手による」の判定を通す）
     | {
           type: "ownSetBurstAlsoOn"
@@ -59,6 +60,7 @@ export type GlobalConstraintDef =
     | { type: "opponentBraveConditionMinCost"; minCost: number } // 発生源の持ち主から見た相手のブレイヴ/ブレイヴカードの合体条件に「コストminCost以上」を足す（元の条件と両方。判定は shared/rules/constraints.ts の braveExtraMinCostFor。満たさなくなった合体は logic/braveConditionGate.ts が分離。BS21-X06）
     | { type: "opponentCantSpiritStateBrave" } // 発生源の持ち主から見た相手は、ブレイヴをスピリット状態にできない（片側のみ）。止めるのは3経路：メインステップの任意分離／場を離れるときの「残す」／ブレイヴ単体（合体先なし）の召喚
     | { type: "ownLifeDamageToTrashByKeyword"; keyword: Keyword } // 発生源の持ち主の、指定キーワードを持つスピリットのアタックで減る相手のライフのコアは、リザーブでなく相手のトラッシュに置かれる（battleResolve のライフ受けが見る）
+    | { type: "ownLifeDamageToTrashByFamily"; family: FamilyFilter } // 発生源の持ち主の、指定系統を持つスピリットのアタックで減る相手のライフのコアは、リザーブでなく相手のトラッシュに置かれる（F5253-16・BS52-CP03。battleResolve のライフ受けが見る）
     | { type: "noBpCompareDestroy" } // 両陣営のスピリットはBP比べでは破壊されない（バトル自体は成立し、効果による破壊は通常どおり）
     | { type: "nexusIndestructible" } // すべてのネクサスは破壊されない（両陣営）
     | { type: "allNexusesImmuneToEffects"; against: ImmuneSource[] } // お互いのネクサスすべては、発生源の持ち主から見た相手の against 種別の効果（バースト除く）を受けない（BSC22-X04-2・Q11778・Q11779）
@@ -146,7 +148,7 @@ export type GlobalConstraintDef =
           | { byOpponentOnly?: true; byOwnerOnly?: never }
           | { byOpponentOnly?: never; byOwnerOnly: true }
       )) // 両陣営のスピリット上のコアは、効果によってそのカードのコスト（Lv1コスト）を下回るまで取り除けない。「Lv1コスト」＝Lv1に必要なコア数（レベル表の表記。2026-08-14 ユーザー確認）。ownOnly＝発生源の持ち主のスピリットだけ。selfOnly＝発生源自身だけ（BS38-021・BS47-058）。filter＝それに合うスピリットだけ。byOpponentOnly＝相手の処理でのみ効く。byOwnerOnly＝持ち主自身の処理でのみ効く（G47-13・BS47-058・Q7617。byOpponentOnlyと同時指定不可）。removeCores/removeCoresToTrash/removeCoresToVoid の共通処理で判定し、コアの動かし方を問わず効く＝移動（moveCoresLeavingOne）と入れ替え（swapOpponentCores）も下限を割れない。入れ替えは同時の1つの動きなので、割るときは入れ替え自体を行わない（2026-08-24 ユーザー確認）
-    | { type: "summonExhausted"; self?: true; opponentOnly?: true; byEffectOnly?: true; cardTypes?: CardType[]; familyExclude?: FamilyFilter; colorExclude?: Color | Color[]; costFilter?: { max?: number; min?: number } } // お互い、条件を満たすカードを召喚するとき、疲労状態で召喚する。byEffectOnly＝効果召喚のみ（opponentOnly 併用時は自分の効果による相手召喚を除く。Q5795）。colorExclude＝指定色を含むカードを除外（多色含む）。ダイレクトブレイヴでは合体先のスピリットが疲労する（BS13_PLAN.md §1 #14）。「疲労する」であって「疲労状態になる」ではないため ownSpiritExhausted は発火せず、【装甲】等の耐性でも防げない（同 #24）。phase で「メインステップ」に絞る＝神速による召喚は対象外
+    | { type: "summonExhausted"; self?: true; opponentOnly?: true; byEffectOnly?: true; cardTypes?: CardType[]; familyExclude?: FamilyFilter; notOnlyColor?: Color; costFilter?: { max?: number; min?: number } } // お互い、条件を満たすカードを召喚するとき、疲労状態で召喚する。byEffectOnly＝効果召喚のみ（opponentOnly 併用時は自分の効果による相手召喚を除く。Q5795）。colorExclude＝指定色を含むカードを除外（多色含む）。ダイレクトブレイヴでは合体先のスピリットが疲労する（BS13_PLAN.md §1 #14）。「疲労する」であって「疲労状態になる」ではないため ownSpiritExhausted は発火せず、【装甲】等の耐性でも防げない（同 #24）。phase で「メインステップ」に絞る＝神速による召喚は対象外
     | { type: "handImmuneForPid"; includeNexus?: true } // 発生源の持ち主の手札は、相手のスピリット/ブレイヴ/マジックの効果を受けない（ネクサスの効果は防がない＝効果文に列挙が無いため意図的。EffectModules.handImmuneFor が判定し、discardOpponent 等の手札を対象に取る処理の冒頭で弾く）。includeNexus 指定時はネクサスの効果も防ぐ
     | { type: "handCardImmuneForPid"; pick: CardPick } // F46-21（BS46-090 Lv2）：発生源の持ち主の手札にある pick に合うカードは相手の効果を受けない（handImmunity.ts で1枚ごとに判定）
     | { type: "trashCardImmuneForPid"; pick: CardPick } // F1012-23（CB10-071 Lv2）：発生源の持ち主のトラッシュにある pick に合うカードは相手の効果を受けない（level.ts の isTrashCardProtected で1枚ごとに判定）
@@ -241,7 +243,9 @@ export type GlobalConstraintDef =
           ignoreBraveCost: boolean // 合体スピリットのブレイヴのコストを無視する（BS45-058: true、BS45-090: false。スピリット状態のブレイヴ自身のコストは無視しない：Q7386）
           forbidMainStep: boolean // メインステップで《煌臨》できない（BS45-090: true、BS45-058: false）
       } // G45-14（BS45-058 Lv2・BS45-090 Lv1-2）：お互い、色が完全一致する allowedOnto にしか《煌臨》できない（手札/手元と煌臨元の双方が耐性を持つ場合のみ通過：Q7387・Q22875）
-    | { type: "opponentNexusSymbolsZero"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: Color[] } // grandwalkerOnlyColor：書いてあれば、その色1色だけの創界神ネクサスに絞る（084-3 の赤1色/白1色。2色以上は0にならない）。 G46-1（BS46-005 Lv3: ["grandwalker"]、BS46-056 Lv2-3: ["nexus", "grandwalker"]）：発生源の持ち主から見た相手の対象ネクサス/創界神ネクサスのシンボルを0にする。発生源が場を離れたら即座に戻る
+    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor: Color[]; filter?: never } // side は発生源から見た対象の陣営（opponent＝相手だけ、both＝お互い両陣営。F5253-8）。grandwalkerOnlyColor：その色1色だけの創界神ネクサスに絞る（084-3 の赤1色/白1色。2色以上は0にならない）。filter とは同時に書けない（下の枝）。G46-1。発生源が場を離れたら即座に戻る
+    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: never; filter: ResolvedTargetFilter } // F5558-20（SD58-013-1）：side の陣営の、filter に合うネクサス／創界神ネクサスすべてのシンボルは0になる（区間はエントリの phase／turn）
+    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: never; filter?: never } // 絞り込みなし。G46-1（BS46-005 Lv3: ["grandwalker"]、BS46-056 Lv2-3: ["nexus", "grandwalker"]）
     | { type: "opponentOracleOncePerTurn" } // BS51-049-e2（G51-9・Q8086）：発生源の持ち主から見た相手の創界神ネクサスそれぞれは、ターンに1回しか《神託》できない（《神託》の記録は制約の有無によらず付ける。grandwalker/oracle.ts）
     | { type: "effectSummonSurcharge"; sourceColors: Color[]; cardTypes: ("spirit" | "brave" | "ultimate")[]; amount: number } // G46-3（BS46-020 Lv1-2）：お互い、sourceColors のいずれかの色を含む効果で cardTypes を召喚するとき、amount コスト余分に支払わなければ召喚できない（phase/turn はエントリ直下）。発生源の色は召喚の引数で渡す
     | { type: "spiritSummonSourceOnly"; allowed: ("burst" | "accel" | "grandwalker")[] } // G46-9（BS46-044 Lv2）：お互い、allowed に含まれる発生源の効果以外でスピリットカードを召喚できない（ブレイヴ・アルティメット・《煌臨》は止めない。phase/turn はエントリ直下）

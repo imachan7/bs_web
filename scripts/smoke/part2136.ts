@@ -175,11 +175,11 @@ console.log("=== 3. 数える（Q650：合計は含め、絞り込み・裏向�
     s.players.p2.tegamoto = [VANILLA]
     s.players.p2.tegamotoFaceDown = [MAGIC, MAGIC]
 
-    assert(countEffectCounter(s, "p1", null, "ownTegamotoFaceDown") === 3, "ownTegamotoFaceDownは裏向きのみ3枚")
-    assert(countEffectCounter(s, "p1", null, { div: ["ownTegamotoFaceDown", 2] }) === 1, "2枚につき（3/2=1）")
-    assert(countEffectCounter(s, "p1", null, "ownHandPlusTegamoto") === 5, "Q650: ownHandPlusTegamoto = 手札1+表1+裏3 = 5")
-    assert(countEffectCounter(s, "p1", null, "opponentTegamoto") === 3, "Q650: opponentTegamoto = 表1+裏2 = 3")
-    assert(countEffectCounter(s, "p1", null, "opponentHandPlusTegamoto") === s.players.p2.hand.length + 3, "Q650: opponentHandPlusTegamotoも裏向き含む")
+    assert(countEffectCounter(s, "p1", "p2", null, "ownTegamotoFaceDown") === 3, "ownTegamotoFaceDownは裏向きのみ3枚")
+    assert(countEffectCounter(s, "p1", "p2", null, { div: ["ownTegamotoFaceDown", 2] }) === 1, "2枚につき（3/2=1）")
+    assert(countEffectCounter(s, "p1", "p2", null, "ownHandPlusTegamoto") === 5, "Q650: ownHandPlusTegamoto = 手札1+表1+裏3 = 5")
+    assert(countEffectCounter(s, "p1", "p2", null, "opponentTegamoto") === 3, "Q650: opponentTegamoto = 表1+裏2 = 3")
+    assert(countEffectCounter(s, "p1", "p2", null, "opponentHandPlusTegamoto") === s.players.p2.hand.length + 3, "Q650: opponentHandPlusTegamotoも裏向き含む")
 }
 
 console.log("=== 4. debugBoard・restartGame・AI legalMoves ===")

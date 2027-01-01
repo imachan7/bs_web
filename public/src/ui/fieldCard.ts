@@ -5,7 +5,7 @@ import type { CardData, CardInstance, Color, GameView, PlayerId } from "../../..
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import {activeConstraints, attackingIds, battleSides, isAttacking, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolFaces, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
+import {activeConstraints, attackingIds, battleSides, isAttacking, canAttackInCurrentPosture, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolFaces, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, payingPreludeSpecs, paySourceSplitOf, spendableNormals } from "./paying"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { soulCoreRemovableOn, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
@@ -1454,13 +1454,13 @@ export function fieldCardEl(
         // フィールド全体制約（BS05白夜の虚空／青嵐の虚空／BS02グレートウォール）：コスト条件に合うスピリットはアタック/ブロック不可
         // （道化師クランの付与コストも考慮する instCostCantAct を使う）
         const costLocked = cantActByTimed(view, inst) || instCostCantAct(view, inst)
-        // アタック可能（先攻1ターン目はアタック禁止）
+        // アタック可能（先攻1ターン目はアタック禁止。疲労状態でも【追撃】なら重疲労アタック可）
         if (
             myTurn &&
             view.phase === "attack" &&
             view.turn !== 1 &&
             !view.battle &&
-            !inst.isRested &&
+            canAttackInCurrentPosture(view, ownerPid, inst) &&
             !singleCoreLocked &&
             !cantAttack &&
             !costLocked &&

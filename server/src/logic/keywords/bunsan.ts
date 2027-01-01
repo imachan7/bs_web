@@ -7,7 +7,7 @@
 // 印（isUse）は cast／effectUse から resolveMagic の引数で運ばれ、エントリの解決直前に
 // applyBunsan が action を書き換える。元のカードデータの action は書き換えず、コピーを返す
 import type { CardInstance, EffectAction, EffectCounter, EffectDef, GameState, PlayerId } from "../../type"
-import { currentLevel, findBattler, getCard } from "../GameState"
+import { currentLevel, findBattler, getCard, opponentOf } from "../GameState"
 import { attackingIds, bravesOf, combinedBraveEntryOk, effectActiveAtLevel, hostKindOf, instEffectsSuppressed, instIsCombined, timedKeywords } from "../../../../shared/rules"
 import { noteCoverage } from "../../../../shared/coverage"
 import { combinedGateOk } from "../../../../shared/rules/effectStop"
@@ -127,7 +127,7 @@ function classify(state: GameState, pid: PlayerId, node: Record<string, unknown>
             // countCounter 指定時は解決時の対象数を数え、1体のときだけ【分散】で書き換える（BS32-081-1。Q25439）
             const value =
                 node.countCounter !== undefined
-                    ? countEffectCounter(state, pid, null, node.countCounter as EffectCounter, "magic")
+                    ? countEffectCounter(state, pid, opponentOf(pid), null, node.countCounter as EffectCounter, "magic")
                     : typeof node.count === "number"
                       ? node.count
                       : node.count === undefined
@@ -159,7 +159,7 @@ function classify(state: GameState, pid: PlayerId, node: Record<string, unknown>
             // countCounter 指定時は解決時の対象数を数え、1体のときだけ【分散】で書き換える（Q914・Q25423）
             const value =
                 node.countCounter !== undefined
-                    ? countEffectCounter(state, pid, null, node.countCounter as EffectCounter, "magic")
+                    ? countEffectCounter(state, pid, opponentOf(pid), null, node.countCounter as EffectCounter, "magic")
                     : typeof node.count === "number"
                       ? node.count
                       : 1

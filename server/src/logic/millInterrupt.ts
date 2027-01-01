@@ -6,7 +6,7 @@ import type { ActionHandler, ActionRegistry } from "./actions/types"
 import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, suspend } from "./GameState"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectiveCost } from "../../../shared/cost"
-import { deckMillBlockedByRule, handCardBanned } from "../../../shared/rules"
+import { deckMillBlockedByRule, handCardBanned, type DeckMillSource } from "../../../shared/rules"
 import { beginMagicUse } from "./magic/inUse"
 import { effectMagicUseDenial } from "./magic/effectUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "./magic/payThenResolve"
@@ -137,12 +137,36 @@ function applySpiritMillInterrupt(state: GameState, holderPid: PlayerId, cardId:
     notifyHandDiscardedByEffect(state, holderPid, [cardId], null)
 }
 
+// continuation の発生源から、すでに止まっているかの判定に渡す発生源を作る（F5253-23 の exceptSource）。
+// self は fieldEvent の主語で発生源とずれることがあるので、sourceCardId と食い違う self の個体は使わない。
+// 発生源が分からなければ undefined（exceptSource の形では止まっていないとして聞く）
+function millSourceOf(state: GameState, actorPid: PlayerId, continuation: ActionFrame): DeckMillSource | undefined {
+    const selfInst = continuation.selfInstanceId !== null ? findInstanceAnywhere(state, continuation.selfInstanceId) : undefined
+    const sourceInst =
+        continuation.sourceInstanceId !== undefined
+            ? findInstanceAnywhere(state, continuation.sourceInstanceId)
+            : selfInst !== undefined && (continuation.sourceCardId === undefined || continuation.sourceCardId === selfInst.cardId)
+              ? selfInst
+              : undefined
+    const cardId = continuation.sourceCardId ?? sourceInst?.cardId ?? continuation.burst?.cardId
+    const type = continuation.sourceType ?? (cardId !== undefined ? getCard(cardId).type : undefined)
+    const instanceId = continuation.sourceInstanceId ?? sourceInst?.instanceId
+    if (type === undefined && cardId === undefined && instanceId === undefined) return undefined
+    return {
+        ...(type !== undefined ? { type } : {}),
+        ...(cardId !== undefined ? { cardId } : {}),
+        ...(instanceId !== undefined ? { instanceId } : {}),
+        ownerPid: actorPid,
+    }
+}
+
 // 割り込みの共通本体。元の効果を一時停止したとき（選択待ちを立てたとき）true を返す。
 // 非対話でマジックが同期解決し終えたときは false を返し、呼び出し元がそのまま元の効果を解決する
 function tryOfferMillInterrupt(state: GameState, actorPid: PlayerId, continuation: ActionFrame, millsHolderDeck: boolean): boolean {
     const holderPid = opponentOf(actorPid)
-    // すでに両デッキとも破棄されない状態（1枚目で防いだ後など）では聞かない
-    if (deckMillBlockedByRule(state, holderPid, true) && deckMillBlockedByRule(state, actorPid, false)) return false
+    // すでに両デッキとも破棄されない状態（1枚目で防いだ後・BS52-X09 で発生源ごと止まっている等）では聞かない
+    const millSource = millSourceOf(state, actorPid, continuation)
+    if (deckMillBlockedByRule(state, holderPid, true, millSource) && deckMillBlockedByRule(state, actorPid, false, millSource)) return false
     const candidates = millInterruptCandidates(state, holderPid, millsHolderDeck)
     if (candidates.length === 0) return false
     if (!state.interactiveTargets) {

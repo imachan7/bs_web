@@ -14,11 +14,13 @@ import type { CardInstance, PlayerId } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { pierces, type Pierce } from "./pierce"
 
-export type BounceTo = "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "trash"
+export type BounceTo = "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "trash" | "excluded"
 
 // asEffect：払えるかの判定（pay の成立判定）は効果の外で呼ばれるので、「効果による戻し」として聞く
 export function bounceDenial(board: Board, ownerPid: PlayerId, target: CardInstance, to: BounceTo, asEffect = false, src?: EffectSourceContext, pierce?: Pierce): string | null {
-    if (to === "burst" || to === "tegamoto" || to === "trash") return null
+    if (to === "burst" || to === "tegamoto" || to === "trash" || to === "excluded") return null
+    // FTS-4（Q17255）：相手の効果では防げないバースト効果は、相手の手札/デッキ戻し耐性を貫通する
+    if (src?.unpreventableByOpponent === true && src.pid !== ownerPid) return null
     const byEffect = asEffect || src !== undefined
     if (byEffect && cardSelfCantReturnOrSwap(target.cardId, "field", to === "hand" ? "hand" : "deck")) {
         return "効果で手札/デッキに戻らない"

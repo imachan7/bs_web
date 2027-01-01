@@ -1,6 +1,7 @@
 // 「〜を指定する。指定した〜」（DECLARE_UNIFY.md）。指定した値で then の中の declared を置き換えてから解決する
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "./types"
+import { uniquePids } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
 import { unknownCondition } from "../../../../shared/unknownCondition"
@@ -123,7 +124,7 @@ function substitute(node: unknown, what: DeclareAction["what"], values: Value[])
 const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, chosenOption, srcColors, srcType } = ctx
     const src = { sourceColors: srcColors, sourceType: srcType }
-    const choosers: PlayerId[] = action.chooser === "opponent" ? [opp] : action.chooser === "each" ? [owner, opp] : [owner]
+    const choosers: PlayerId[] = action.chooser === "opponent" ? [opp] : action.chooser === "each" ? uniquePids(owner, opp) : [owner]
     const zoneOf = (pid: PlayerId): CardInstance[] => {
         const side = action.fromSide === "opponent" ? (pid === "p1" ? "p2" : "p1") : pid
         return action.from === "nexuses" ? state.players[side].field.nexuses : state.players[side].field.spirits
@@ -132,7 +133,7 @@ const declareHandler: ActionHandler<"declare"> = (ctx, action) => {
         // range あり：1〜min(countCounter, max) を宣言（0なら候補なし＝不発）。options の形はデッキ枚数まで（0枚なら0だけ）
         if (action.what === "count") {
             if (action.range !== undefined) {
-                const upper = Math.min(action.range.max, countedAmount(state, pid, self, 1, action.range.countCounter, srcType))
+                const upper = Math.min(action.range.max, countedAmount(state, pid, pid === owner ? opp : (pid === "p1" ? "p2" : "p1"), self, 1, action.range.countCounter, srcType))
                 return upper > 0 ? Array.from({ length: upper }, (_, i) => i + 1) : []
             }
             const opts = action.options.filter((v) => v <= state.players[pid].deck.length)

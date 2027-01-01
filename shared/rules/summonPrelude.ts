@@ -234,15 +234,16 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string, 
                 prompt: `${sourceName}：疲労させる${sideLabel}のスピリットを選んでください（${countLabel}）`,
             })
         } else if (action.type === "moveCards") {
-            // トラッシュから手札へ戻す形だけ（BSC26-018）。候補はトラッシュの位置で運ぶ（同名複数を区別する）
-            if (action.from !== "trash" || action.dest !== "hand") {
+            // トラッシュから手札へ戻す形（BSC26-018）とゲームから除外する形（BS53-053）。候補はトラッシュの位置で運ぶ（同名複数を区別する）
+            if (action.from !== "trash" || (action.dest !== "hand" && action.dest !== "excluded")) {
                 throw new Error(`未対応の summonPrelude moveCards: ${action.from} -> ${action.dest}`)
             }
+            const toHand = action.dest === "hand"
             // 手札を増やせない・トラッシュから戻せないときは「ことで」が成り立たないので選ばせない
-            if (handGainDenial(board, { pid, from: "trash", cause: "effect", srcColors: card(sourceCardId).colors, cardId: null }) !== null) continue
+            if (toHand && handGainDenial(board, { pid, from: "trash", cause: "effect", srcColors: card(sourceCardId).colors, cardId: null }) !== null) continue
             const trash = board.players[pid].trashCards
             const candidates = trash.flatMap((cardId, i) =>
-                matchesPick(cardId, action.pick, undefined, sourceCardId, board, pid) && !isTrashCardProtected(cardId, board, pid, pid, sourceCardId) && !handGainDenial(board, { pid, from: "trash", cause: "effect", cardId })
+                matchesPick(cardId, action.pick, undefined, sourceCardId, board, pid) && !isTrashCardProtected(cardId, board, pid, pid, sourceCardId) && (!toHand || !handGainDenial(board, { pid, from: "trash", cause: "effect", cardId }))
                     ? [`trash:${i}`]
                     : [],
             )
@@ -263,7 +264,7 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string, 
                 optional,
                 reduceBy: effect.reduceBy,
                 effect,
-                prompt: `${sourceName}：手札に戻すトラッシュのカードを選んでください（${optional ? `${rawMax}枚まで` : `${maxCount}枚`}）`,
+                prompt: `${sourceName}：${toHand ? "手札に戻す" : "ゲームから除外する"}トラッシュのカードを選んでください（${optional ? `${rawMax}枚まで` : `${maxCount}枚`}）`,
             })
         } else if (action.type === "placeCores") {
             // 自分のライフのコアを指定個数トラッシュに置く形だけ（BS43-RV004-1）。任意（0か1）で、ライフが足りなければ候補にしない

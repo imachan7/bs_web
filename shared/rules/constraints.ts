@@ -1,6 +1,7 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grantedZoneNames } from "./cardPick"
+import { grantedZoneNames, matchesPick } from "./cardPick"
 import { nexusInstances, referencedNexuses } from "./grandwalker"
+import { millSourceMatchesExcept, type DeckMillSource } from "./deckMillBlock"
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
 import { noteCoverage } from "../coverage"
@@ -19,7 +20,7 @@ import { braveKindRules } from "./braveKind"
 import { isSagaBrave } from "./sagaBrave"
 import { braveConditionIgnored } from "./braveIgnore"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { instKind, hostsOf, hasKeyword, instColors, bravesOf, lentSpiritsOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { isOnlyColor, instKind, hostsOf, hasKeyword, instColors, bravesOf, lentSpiritsOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
@@ -311,7 +312,16 @@ export function trashFrozen(board: Board, trashOwnerPid?: PlayerId, cardId?: str
 }
 // トラッシュにあるカード自身の効果の発揮を止めるか。トラッシュだけで効く呼び出し元は zoneSpiritEffectsDisabled ではなくこちらを使う
 export function trashCardEffectsDisabled(board: Board, cardId: string, trashOwnerPid?: PlayerId): boolean {
-    return zoneSpiritEffectsDisabled(board, cardId) || trashFrozen(board, trashOwnerPid, cardId)
+    if (zoneSpiritEffectsDisabled(board, cardId) || trashFrozen(board, trashOwnerPid, cardId)) return true
+    if (trashOwnerPid !== undefined) {
+        return timedPlayerRules(board, trashOwnerPid).some(
+            (r) =>
+                r.type === "trashCardsImmuneForPid" &&
+                r.disableEffects === true &&
+                matchesPick(cardId, r.pick, undefined, undefined, board, trashOwnerPid, "other"),
+        )
+    }
+    return false
 }
 // 効果のコストとして疲労させられないか（BS23-071。Q22553）。スピリットだけが対象で、アタック・ブロック宣言の疲労はここを通らない
 export function costExhaustLocked(board: Board, pid: PlayerId, inst: CardInstance): boolean {
@@ -461,7 +471,7 @@ function noDeckMillSuppressedByCost(board: Board, sourcePid: PlayerId, source: C
 }
 
 // pid のデッキが破棄できないか（globalConstraint／このターンの playerRule の noDeckMill）。mill・コスト・【粉砕】の判定はここ1か所。
-export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: boolean): boolean {
+export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: boolean, millSource?: DeckMillSource): boolean {
     if (timedPlayerRules(board, pid).some((r) => r.type === "noDeckMill" && (r.by !== "opponent" || byOpponent))) return true
     return hasGlobalConstraint(board, "noDeckMill", (effect, sourcePid, source) => {
         const c = effect.constraint
@@ -470,6 +480,7 @@ export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: b
         if (c.by === "opponent" && !byOpponent) return false
         if (effect.phase !== undefined && effect.phase !== board.phase) return false
         if (c.whileSourceDeployedTurnOnly && source.summonedTurn !== board.turn) return false
+        if (c.exceptSource !== undefined && !millSourceMatchesExcept(board, c.exceptSource, millSource)) return false
         if (noDeckMillSuppressedByCost(board, sourcePid, source)) return false
         return true
     })
@@ -1410,7 +1421,7 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
         if (rule.cardType !== undefined && !cardIsType(board, pid, data, rule.cardType)) continue
         if (rule.minCost !== undefined && data.cost < rule.minCost) continue
         if (rule.costs !== undefined && !rule.costs.includes(data.cost)) continue
-        if (rule.allowedColor !== undefined && data.colors.includes(rule.allowedColor)) continue
+        if (rule.allowedOnlyColor !== undefined && isOnlyColor(data.colors, rule.allowedOnlyColor)) continue
         // bannedColors は置く時点（timedEffect.ts）で"last"を具体色へ解決済みなので、ここでは配列のみ来る
         if (Array.isArray(rule.bannedColors) && !rule.bannedColors.some((col) => data.colors.includes(col))) continue
         if (immuneEntry !== undefined && ownerPid !== pid) {

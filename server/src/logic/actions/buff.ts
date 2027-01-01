@@ -55,7 +55,7 @@ const bpBuffAll: ActionHandler<"bpBuffAll"> = (ctx, action) => {
 const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId, chosenOption } = ctx
     delete state.lastBpBuffTargetId
-    const amount = action.amount + (action.per ? countEffectCounter(state, owner, self, action.per.counter, srcType) * action.per.amount : 0) + bpMinusBonusTotal(state, owner, srcType)
+    const amount = action.amount + (action.per ? countEffectCounter(state, owner, opp, self, action.per.counter, srcType) * action.per.amount : 0) + bpMinusBonusTotal(state, owner, srcType)
     // F30（BS40-RV010-1）：1回目のBP-後に「もう1度だけ発揮できる」の確認待ちから再開
     if (action.repeatStage === "confirm") {
         const accumulated = action.newlyZeroSoFar ?? []
@@ -81,7 +81,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
             recordTargets(state, [])
             return
         }
-        const totalPicks = countEffectCounter(state, owner, self, action.simultaneousRepeatCounter, srcType)
+        const totalPicks = countEffectCounter(state, owner, opp, self, action.simultaneousRepeatCounter, srcType)
         if (totalPicks <= 0) {
             recordTargets(state, [])
             log(state, `${sourceName}のBP-：発揮回数が0回だった。`)
@@ -98,7 +98,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
             }
             finalPicked = nextPicked
         } else {
-            const list = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
+            const list = pickEnemyCandidates(state, opp, owner, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
             if (list.length === 0) {
                 finalPicked = pickedSoFar
             } else if (state.interactiveTargets && list.length > 1) {
@@ -164,7 +164,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
     const excluded = action.excludeIds ?? []
     const totalCount =
         action.excludeIds === undefined && action.countCounter !== undefined
-            ? countEffectCounter(state, owner, self, action.countCounter, srcType)
+            ? countEffectCounter(state, owner, opp, self, action.countCounter, srcType)
             : (action.count ?? 1)
     // F45-22（BS45-RV004）：自分の単体対象「BP-効果」の対象をすべてに書き換える継続効果
     let forceAll = false
@@ -199,7 +199,7 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         action.repeatStage === "second" || action.repeatLeft !== undefined || action.repeatCount !== undefined
             ? (action.newlyZeroSoFar ?? [])
             : lastTargetsOf(state)
-    const list = pickEnemyCandidates(state, opp, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
+    const list = pickEnemyCandidates(state, opp, owner, Infinity, (s) => !excluded.includes(s.instanceId) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
     // count 体を1体ずつ、選んだ個体を除いて繰り返す（exhaust と同じ形）
     const next = (t: CardInstance): void => {
         if (action.onResult !== undefined || totalCount <= 1) return
@@ -212,14 +212,14 @@ const bpMinus: ActionHandler<"bpMinus"> = (ctx, action) => {
         recordTargets(state, recordedIds)
         const left = action.repeatLeft ?? action.repeatCount
         if (left !== undefined && left > 1) {
-            const nextCandidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
+            const nextCandidates = pickEnemyCandidates(state, opp, owner, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
             if (nextCandidates.length === 0) return
             const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, repeatLeft: _rl, newlyZeroSoFar: _nz, ...cleanRest } = action
             ctx.resolve({ ...cleanRest, repeatLeft: left - 1, newlyZeroSoFar: recordedIds })
             return
         }
         if (action.repeatOptional !== true || action.repeatStage !== undefined) return
-        const nextCandidates = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
+        const nextCandidates = pickEnemyCandidates(state, opp, owner, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter, action.pierce)
         if (nextCandidates.length === 0) return
         const { chosenByPlayer: _c, picked: _p, countCounter: _cc, excludeIds: _ex, repeatStage: _rs, repeatLeft: _rl, newlyZeroSoFar: _nz, ...cleanRest } = action
         if (state.interactiveTargets) {

@@ -104,10 +104,10 @@ console.log("=== 「合体スピリット」を数える counter に入らない
 {
     const { s, ult, sp } = scene("cnt")
     attachBrave(s, "p1", ult, createInstance(BU, 1, 1))
-    assert(countEffectCounter(s, "p1", null, "ownCombinedSpirits", undefined) === 0, "合体アルティメットは ownCombinedSpirits に入らない")
+    assert(countEffectCounter(s, "p1", "p2", null, "ownCombinedSpirits", undefined) === 0, "合体アルティメットは ownCombinedSpirits に入らない")
     attachBrave(s, "p1", sp, createInstance(BSU, 1, 1))
-    assert(countEffectCounter(s, "p1", null, "ownCombinedSpirits", undefined) === 1, "合体スピリットだけ数える")
-    assert(countEffectCounter(s, "p1", null, "ownCombinedBraves", undefined) === 1, "「合体スピリットのブレイヴ」に合体アルティメットのブレイヴは入らない（B13）")
+    assert(countEffectCounter(s, "p1", "p2", null, "ownCombinedSpirits", undefined) === 1, "合体スピリットだけ数える")
+    assert(countEffectCounter(s, "p1", "p2", null, "ownCombinedBraves", undefined) === 1, "「合体スピリットのブレイヴ」に合体アルティメットのブレイヴは入らない（B13）")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part1079）")

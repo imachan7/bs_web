@@ -12,7 +12,7 @@ import { detachBravesOnLeave, findSpiritAny, pickEnemyByBp, pickEnemyCandidates,
 import { matchesTarget, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { recordMoved } from "../record"
-import { flushBouncesAfterOrder, returnSpiritToTegamoto, returnSpiritToTrash } from "../bounce"
+import { flushBouncesAfterOrder, returnSpiritToExcluded, returnSpiritToTegamoto, returnSpiritToTrash } from "../bounce"
 import { leaveField } from "../leaveField"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { leavesNothingBehind } from "../keywords/bunshin"
@@ -58,6 +58,15 @@ export function returnSelfToTrash(ctx: ActionCtx): void {
     if (!self) return
     if (battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId)) {
         if (returnSpiritToTrash(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
+    }
+}
+
+// 場にいる発生源自身をゲームから除外する（破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残すか除外へ。BS52-002・Q8171）
+export function returnSelfFieldToExcluded(ctx: ActionCtx): void {
+    const { state, owner, self, sourceName } = ctx
+    if (!self) return
+    if (battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId)) {
+        if (returnSpiritToExcluded(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
     }
 }
 
@@ -156,7 +165,7 @@ export function returnToTegamotoHandler(
         (resolvedFilter === undefined ||
             (resolvedFilter !== SELF_REQUIRED && matchesTarget(state, pid, s, resolvedFilter, self?.instanceId))) &&
         bounceDenial(state, pid, s, "tegamoto", false, action.pierce) === null
-    const pool = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter, action.pierce)
+    const pool = pickEnemyCandidates(state, opp, owner, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter, action.pierce)
     let ids: string[] | null
     if (state.interactiveTargets) {
         ids = pickTargets(ctx, action, {
@@ -172,7 +181,7 @@ export function returnToTegamotoHandler(
         ids = []
         for (let i = 0; i < count; i++) {
             const fresh = (s: CardInstance) => poolIds.has(s.instanceId) && !ids!.includes(s.instanceId)
-            const t = pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", poolFilter, action.pierce)
+            const t = pickEnemyByBp(state, opp, owner, Infinity, fresh, srcColors, srcType, "bounce", poolFilter, action.pierce)
             if (!t) break
             ids.push(t.instanceId)
         }

@@ -158,7 +158,7 @@ export const resumeDeclaredBurstInternalHandler: ActionHandler<"resumeDeclaredBu
     const resume = action.resume
     switch (resume.kind) {
         case "card":
-            activateBurstCard(state, action.burstPid, action.cardId, resume.origin, resume.ignoreCondition, true, resume.via, resume.targetAll, resume.viaSourceType, resume.treatOwnLifeAs, resume.burstTrackId, resume.suppressionId)
+            activateBurstCard(state, action.burstPid, action.cardId, resume.origin, resume.ignoreCondition, true, resume.via, resume.targetAll, resume.viaSourceType, resume.treatOwnLifeAs, resume.burstTrackId, resume.suppressionId, resume.unpreventableByOpponent)
             return
         case "declare":
             declareBurst(state, resume.record)
