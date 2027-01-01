@@ -37,6 +37,8 @@ export function pickSubjectCard(entry: Record<string, unknown>, exclude: string)
     const wantExactName = sf["nameIs"] as string | undefined
     const col = sf["color"] ?? entry["colorFilter"]
     const wantColors = typeof col === "string" ? [col] : Array.isArray(col) ? (col as string[]) : []
+    const onlyCol = sf["onlyColor"]
+    const wantOnlyColors = typeof onlyCol === "string" ? [onlyCol] : Array.isArray(onlyCol) ? (onlyCol as string[]) : []
     const rawKw = sf["keyword"] ?? entry["keywordFilter"]
     const kw = (Array.isArray(rawKw) ? rawKw[0] : rawKw) as string | undefined
     const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
@@ -70,6 +72,7 @@ export function pickSubjectCard(entry: Record<string, unknown>, exclude: string)
             (wantNames.length === 0 || wantNames.some((n) => c.name.includes(n))) &&
             (wantExactName === undefined || c.name === wantExactName) &&
             (wantColors.length === 0 || wantColors.some((x) => (c.colors ?? []).includes(x))) &&
+            (wantOnlyColors.length === 0 || ((c.colors ?? []).length > 0 && (c.colors ?? []).every((x) => wantOnlyColors.includes(x)))) &&
             // ラベルだけのキーワード（【連鎖】など）は、宣言でなく効果エントリの keyword ラベルで持つ
             (kw === undefined || (c.effects ?? []).some((e) => e["keyword"] === kw && (e["kind"] === "keyword" || LABELED_KEYWORDS.has(kw as Keyword)))) &&
             (maxCost === undefined || (c.cost ?? 99) <= maxCost) &&

@@ -80,7 +80,8 @@ console.log("=== 1. 移したカードデータ15か所が、正しい制約を�
         // サンダーストームは相手の手札が6枚以上の間だけ、アザートゥースはブロック前のフラッシュの間だけ効くので、単独の解決では見えない（part658・part661）
         // 風魔神はコストで破壊した相手スピリットの色（pay の束縛）を読むので、単独では置かない（part1824）
         // ウルトラセブンは直前に破壊したスピリットのコストを読むので、単独では置かない（part1968）
-        if (cardId === "BS11-060" || cardId === "BS26-045" || cardId === "BS17-083" || cardId === "BS18-078" || cardId === "BS18-X06" || cardId === "BSC25-X05" || cardId === "CB01-042") continue
+        // グロウスブースターは自分の起幻スピリットがアタックしている間だけ効くので、単独の解決では見えない（part2441）
+        if (cardId === "BS54-071" || cardId === "BS11-060" || cardId === "BS26-045" || cardId === "BS17-083" || cardId === "BS18-078" || cardId === "BS18-X06" || cardId === "BSC25-X05" || cardId === "CB01-042") continue
         const s = createGame("p371", { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "blue" })
         // 「このバトルの間」はバトル外では置かれない
         if (action.duration === "battle") {

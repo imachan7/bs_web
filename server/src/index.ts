@@ -369,6 +369,7 @@ function buildGameAttachment(gameId: string): Record<string, unknown> | null {
             ultimates: p.field.ultimates.map(describeInstance),
             nexuses: p.field.nexuses.map(describeInstance),
             grandwalkers: p.field.grandwalkers.map(describeInstance),
+            creationStones: p.field.creationStones.map(describeInstance),
             tegamoto: describeCards(p.tegamoto),
             tegamotoFaceDown: describeCards(p.tegamotoFaceDown),
             kimeraCards: describeCards(p.kimeraCards),

@@ -20,7 +20,7 @@ import { canBeTargeted, isWaiting } from "./waiting"
 export interface NexusKindRules {
     // 場の置き場。「ネクサス」を対象にする効果・【強襲】・コアの支払いは field.nexuses だけを見るので、
     // 別の置き場にあるカードには何も書かなくても届かない（Q599・Q602・Q607）
-    zone: "nexuses" | "grandwalkers"
+    zone: "nexuses" | "grandwalkers" | "creationStones"
     // 配置のときとメインステップにコアを置け、上のコアを移動・支払いに使え、「コア」を置く効果で置ける（Q605・Q607・Q630）
     coresMovable: boolean
     // 「ネクサス」「ネクサスのLv1コスト」と書いた効果を受ける（受けない種類は、いつでもコアを置かずに配置できる。Q599・Q601・Q606）
@@ -32,6 +32,7 @@ export interface NexusKindRules {
 const RULES: Record<NexusKind, NexusKindRules> = {
     normal: { zone: "nexuses", coresMovable: true, takesNexusEffects: true, coresOnLeave: "reserve" },
     grandwalker: { zone: "grandwalkers", coresMovable: false, takesNexusEffects: false, coresOnLeave: "void" },
+    creationStone: { zone: "creationStones", coresMovable: false, takesNexusEffects: false, coresOnLeave: "void" },
 }
 
 // ネクサス以外（種類の欄が無い）には、種類による制限が無い
@@ -39,12 +40,13 @@ export function nexusKindRules(cardId: string): NexusKindRules {
     return RULES[card(cardId).nexusKind ?? "normal"]
 }
 
-type NexusZones<T> = { field: { nexuses: T[]; grandwalkers: T[] } }
+type NexusZones<T> = { field: { nexuses: T[]; grandwalkers: T[]; creationStones: T[] } }
 
-// 「自分のネクサスが3つ以上」「自分の白のネクサスがいる間」のように、数える・いる・あるで参照するときのネクサス（Q618・Q635）。
-// 効果の対象を選ぶときは使わない（創界神ネクサスは「ネクサス」を対象にした効果を受けない）
+// 「自分のネクサスが3つ以上」「自分の白のネクサスがいる間」のように、数える・いる・あるで参照するときのネクサス（Q618・Q635・Q1391）。
+// 効果の対象を選ぶときは使わない（創界神・創界石ネクサスは「ネクサス」を対象にした効果を受けない）
 export function referencedNexuses<T = CardInstance>(player: NexusZones<T>): T[] {
-    return player.field.grandwalkers.length === 0 ? player.field.nexuses : [...player.field.nexuses, ...player.field.grandwalkers]
+    if (player.field.grandwalkers.length === 0 && player.field.creationStones.length === 0) return player.field.nexuses
+    return [...player.field.nexuses, ...player.field.grandwalkers, ...player.field.creationStones]
 }
 
 // 場にいるネクサスの個体すべて。効果の発生源を回すとき・instanceId で個体を探すときに使う。

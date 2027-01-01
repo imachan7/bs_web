@@ -190,11 +190,12 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
     }
     const targetIsNexus = board.players[ownerPid].field.nexuses.some((n) => n.instanceId === target.instanceId)
     const targetIsGrandwalker = board.players[ownerPid].field.grandwalkers.some((n) => n.instanceId === target.instanceId)
+    const targetIsCreationStone = board.players[ownerPid].field.creationStones.some((n) => n.instanceId === target.instanceId)
     for (const r of timedRecordsFor(board, ownerPid)) {
         if (pierces(effPierce, null, r.sourceType)) continue
         for (const c of r.content) {
             if (c.type !== "coresProtected" || !("scope" in c) || c.scope !== "allField") continue
-            if (targetIsGrandwalker) continue
+            if (targetIsGrandwalker || targetIsCreationStone) continue
             if (targetIsNexus && !c.includeNexuses) continue
             see(c)
         }
@@ -206,7 +207,8 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coresProtected") continue
                 const c = effect.constraint
-                // 創界神ネクサスは「ネクサス」に含まれない（Q12373）。includeGrandwalkers:true のときだけ対象にする（WSB-10・BS49-082-2）
+                // 創界神・創界石ネクサスは「ネクサス」に含まれない（Q12373・Q1376）。includeGrandwalkers:true のときだけ創界神を対象にする（WSB-10・BS49-082-2）
+                if (targetIsCreationStone) continue
                 if (targetIsGrandwalker && !("includeGrandwalkers" in c && c.includeGrandwalkers === true)) continue
                 // globalConstraint の coresProtected は通常スピリット/アルティメット対象（includeNexuses:true のときだけ通常ネクサスも含む。F3435-17・BSC35-020）
                 if (targetIsNexus && !("includeNexuses" in c && c.includeNexuses === true)) continue

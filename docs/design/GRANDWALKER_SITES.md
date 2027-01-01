@@ -16,14 +16,14 @@
 
 | 分け | 行数 | どうしたか | 理由 |
 | :-- | --: | :-- | :-- |
-| 対象にする | 128 | 足さない | 「ネクサス」を対象にした効果は受けない（Q599・Q601・Q602） |
+| 対象にする | 129 | 足さない | 「ネクサス」を対象にした効果は受けない（Q599・Q601・Q602） |
 | 数える・いる | 36 | `referencedNexuses` | 数える・いる・あるの参照ではネクサス（Q618・Q635） |
 | 発生源・個体を探す | 162 | `nexusInstances` | 創界神ネクサスの効果も働き、個体としても見つかる必要がある（Q603） |
-| コア | 78 | 足さない | 上のコアは支払い・移動・「フィールドのコアの数」に入らない（Q605・Q607・Q608） |
+| コア | 79 | 足さない | 上のコアは支払い・移動・「フィールドのコアの数」に入らない（Q605・Q607・Q608） |
 | 配置・離脱 | 29 | `nexusZone.ts` の共通関数 | 置き場とコアの行き先を種類の決まりで決める（Q629） |
 | 画面の表示・操作 | 16 | 下の表のとおり1行ずつ | 描く所は同じ列、コア・疲労の候補には足さない |
 | 対象外（型・文字・同じ名前の変数） | 35 | — | 場のネクサスを読んでいない |
-| 合計 | 484 | | |
+| 合計 | 486 | | |
 
 ## 置き場を見ずに「ネクサスか」で分かれる所
 
@@ -81,7 +81,7 @@
 | `server/src/logic/actions/moveCardsCandidates.ts` | 1 |
 | `server/src/logic/actions/pay.ts` | 5 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
-| `server/src/logic/actions/placeCoresGather.ts` | 1 |
+| `server/src/logic/actions/placeCoresGather.ts` | 3 |
 | `server/src/logic/actions/reduceCoresToTotal.ts` | 3 |
 | `server/src/logic/actions/removeOneCandidates.ts` | 1 |
 | `server/src/logic/actions/removeCores.ts` | 11 |
