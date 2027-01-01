@@ -317,12 +317,13 @@ function buildCountBadge(view: GameView, pid: PlayerId): HTMLElement | null {
         countState.flashUntil.p2 = 0
     }
     const player = view.players[pid]
-    const count = player.count
+    const rawCount = player.count
+    const count = Math.max(0, rawCount - deferredStatOffset(pid, "count"))
     if (count > countState.counts[pid]) {
         countState.flashUntil[pid] = Date.now() + 900
     }
     countState.counts[pid] = count
-    if (count <= 0 && !hasDoubleFacedOnField(player)) return null
+    if (rawCount <= 0 && !hasDoubleFacedOnField(player)) return null
 
     const badge = document.createElement("div")
     badge.className = "tensei-count-badge"

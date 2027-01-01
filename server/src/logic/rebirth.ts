@@ -1075,7 +1075,7 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
         // コア移動の途中で自身が場を離れていたら裏返せない
         if (!findFieldInstance(state, pid, inst.instanceId)) return
         if (getCard(inst.cardId).face !== "front") return
-        flipCard(state, pid, inst)
+        flipCard(state, pid, inst, { kind: "rebirth", name: rebirth.name })
         return
     }
 

@@ -16,6 +16,7 @@ import { activeDesignatedBlockerIds } from "./infoPanels"
 import { coreLockedNote, domainButtons, nexusRow, showsInSpiritZone, skillButtons, spiritRow } from "./grandwalkerCard"
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { cardName, tr, trMessage, trText } from "../../../shared/i18n"
+import { isFlipHidden } from "./vfx/rebirth"
 
 // スマホはカードの操作ボタンをカードに付けず、下の欄（ui/cardDock.ts）がここから読んで出す。カードに付けて CSS で隠すと、
 // 隠しが #game の中でしか効かず、消滅・破壊の演出でカードを写したときにボタンまで写っていた（2026-11-25 ユーザー指摘）。
@@ -126,13 +127,6 @@ function stateBadgesEl(states: CardStateEntry[]): HTMLElement {
     }
     return wrap
 }
-// 裏返り演出用：同じ instanceId で、同じ両面カードの反対の面に変わった直後だけ .card-flipping を付ける（煌臨などで上のカードが替わったときは付けない）
-const lastCardIdByInstance = new Map<string, string>()
-function isOtherFace(prevCardId: string, cardId: string): boolean {
-    const c = master(cardId)
-    return (c.face === "front" && c.backFace === prevCardId) || (c.face === "back" && c.frontFace === prevCardId)
-}
-
 function attachActivateBadge(el: HTMLElement, view: GameView, inst: CardInstance): void {
     const abilities = activatableAbilities(view, view.you, inst)
     if (abilities.length === 1) {
@@ -687,12 +681,9 @@ export function fieldCardEl(
     el.dataset.instanceId = inst.instanceId
     el.dataset.cardId = inst.cardId
     el.dataset.side = ownerPid === view.you ? "mine" : "opp"
-    const prevCardId = lastCardIdByInstance.get(inst.instanceId)
-    if (prevCardId !== undefined && prevCardId !== inst.cardId && isOtherFace(prevCardId, inst.cardId)) {
-        el.classList.add("card-flipping")
+    if (isFlipHidden(inst.instanceId)) {
+        el.classList.add("vfx-rebirth-hidden")
     }
-    lastCardIdByInstance.set(inst.instanceId, inst.cardId)
-    if (lastCardIdByInstance.size > 200) lastCardIdByInstance.clear()
     if (view.cardPick && view.cardPick.cards.some((c) => c.rebirth?.instanceId === inst.instanceId)) {
         el.classList.add("rebirth-candidate")
         if (activeRebirthInstanceId(view.cardPick) === inst.instanceId) el.classList.add("rebirth-focus")

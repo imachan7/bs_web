@@ -12,7 +12,7 @@ import { resolveEffectPay } from "../../../shared/rules/effectPay"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { noteCoverage } from "../../../shared/coverage"
 import { createInstance, currentLevel, findBattler, getCard, log, pushSameEffectContinuation, summonMinCores } from "./GameState"
-import { payAutoPlan, payCost, requestChoice, resolveAction } from "./EffectModules"
+import { emitEvent, payAutoPlan, payCost, requestChoice, resolveAction } from "./EffectModules"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
 import { placeDenial } from "./summonGate"
 import { payVoidToll } from "./summonSurcharge"
@@ -249,6 +249,16 @@ function runKongenDeploy(
     placeNexusOnField(player, nexusInst)
     if (soulMaintain) placeSoulCoreOnSummoned(player, nexusInst)
     log(state, `${player.name}は【根幻回帰】で${frontCard.name}をコスト${fullCost}を支払って配置した。`)
+    const fromCardId = action.backCardId ?? (frontCard.face === "front" ? frontCard.backFace : frontCardId)
+    emitEvent(state, {
+        type: "kongenKaiki",
+        pid,
+        fromCardId,
+        toCardId: frontCardId,
+        cardName: frontCard.name,
+        fromInstanceId: action.instanceId,
+        toInstanceId: nexusInst.instanceId,
+    })
     // 配置として扱う（配置時効果・配置したとき・《神託》が働き、カウントは増えず転醒時は働かない。Q1369）
     fireNexusDeployed(state, pid, nexusInst, [], false, action.paidWithSoulCore === true)
 }
@@ -318,6 +328,7 @@ const kongenKaikiInternalHandler: ActionHandler<"kongenKaikiInternal"> = (ctx, a
         leaveKind: action.leaveKind,
         stage: "deploy",
         frontCardId,
+        backCardId: inst.cardId,
     }
     if (state.pendingChoice && !state.winner) {
         pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: null, actorPid: pid, action: nextAction }])

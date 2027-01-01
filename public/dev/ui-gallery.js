@@ -355,6 +355,57 @@ async function checkCardSeats(c, zones = "#my-spirits") {
 }
 
 // ---- 場面（turn: 誰の番か／phase／ me・opp の盤面／ run: 操作。A=見る側、B=相手役） ----
+// 《転醒》の選択が出るまで待つ。「どれから解決しますか」が先に出たら、《転醒》の行を選ぶ
+async function reachRebirth(doc) {
+  for (let i = 0; i < 60; i++) {
+    if (doc.querySelector("#choice-options .card-pick.is-rebirth .card-pick-card")) return
+    const row = [...doc.querySelectorAll("#choice-options button")].find((b) => b.textContent.includes("転醒") && /カウント\d+以下/.test(b.textContent))
+    if (row) row.click()
+    await sleep(150)
+  }
+  throw new Error("《転醒》の選択が出ない")
+}
+
+// 流したまま見張る：裏返る前から終わりまで、カードがどこにも無い瞬間が無いこと（2027-01-02 ユーザー指摘「何もないところから出ている」）
+async function watchFlip(c, doc) {
+  const t0 = performance.now()
+  let overWait = 0, overLand = 0, panel = 0, gone = 0, waited = 0, flipped = 0, last = t0, prev = "", line = ""
+  while (performance.now() - t0 < 8000 && !(flipped > 0 && !doc.querySelector(".pc-vfx-rebirth-move") && !doc.documentElement.classList.contains("vfx-flipping"))) {
+    await new Promise((r) => setTimeout(r, 16))
+    const now = performance.now(), dt = now - last
+    last = now
+    const still = doc.querySelector(".pc-vfx-rebirth-still"), move = doc.querySelector(".pc-vfx-rebirth-move"), hidden = doc.querySelector(".card.vfx-rebirth-hidden")
+    const st = `${still ? "待" : ""}${move ? "回" : ""}${hidden ? "隠" : ""}${doc.documentElement.classList.contains("vfx-flipping") ? "欄" : ""}` || "-"
+    if (st !== prev) { line += ` ${Math.round(now - t0)}:${st}`; prev = st }
+    if (doc.documentElement.classList.contains("vfx-flipping")) panel += dt
+    // ほかのカードとの重なり：待つ間の絵と、着いたとき（終わる直前）の絵で測る
+    const faceRect = (el) => { const r = el && (el.querySelector(".pc-vfx-rebirth-card") ?? el).getBoundingClientRect(); return r && r.width > 0 ? r : null }
+    const over = (r) => r === null ? 0 : Math.max(0, ...[...doc.querySelectorAll(".spirit-zone .card, .nexus-zone .card, #my-nexuses .card, #opp-nexuses .card")].filter((k) => !k.classList.contains("vfx-rebirth-hidden") && k.dataset.instanceId !== (move && move.dataset.flipInstanceId)).map((k) => {
+      const q = k.getBoundingClientRect()
+      return Math.min(Math.min(r.right, q.right) - Math.max(r.left, q.left), Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top))
+    }))
+    if (still) overWait = Math.max(overWait, over(faceRect(still)))
+    if (move) overLand = over(faceRect(move))
+    if (still) waited += dt
+    if (move) flipped += dt
+    if (hidden && !still && !move && flipped === 0) gone += dt // 裏返った後に消滅するときは、見えなくなるのが正しい
+  }
+  if (flipped === 0) throw new Error("裏返る演出が出なかった")
+  if (gone > 60) throw new Error(`カードが見えない時間が ${Math.round(gone)}ms ある（${line}）`)
+  if (doc.documentElement.classList.contains("vfx-flipping")) throw new Error(`終わった後も選択の欄が隠れたまま（${line}）`)
+  if (/欄/.test(line) && panel > 2600) throw new Error(`選択の欄が ${Math.round(panel)}ms 隠れた`)
+  if (overWait > 4 || overLand > 4) throw new Error(`隣のカードにかぶる：待つ間 ${Math.round(overWait)}px・着いたとき ${Math.round(overLand)}px`)
+  c.notes.push(`かぶり：待つ間 ${Math.round(overWait)}px・着いたとき ${Math.round(overLand)}px・待つ間の絵 ${Math.round(waited)}ms・裏返り ${Math.round(flipped)}ms・見えない時間 ${Math.round(gone)}ms・欄を隠した時間 ${Math.round(panel)}ms`)
+}
+
+// 《転醒》の選択を決定する。候補が1つのときは初めから選ばれているので、押すと外れてしまう
+async function confirmRebirth(doc) {
+  const btn = () => [...doc.querySelectorAll("#choice-options button")].find((b) => b.textContent.trim() === "決定")
+  if (!btn()) throw new Error("《転醒》の「決定」が無い")
+  if (btn().disabled) await clickSel(doc, "#choice-options .card-pick.is-rebirth .card-pick-card")
+  btn().click()
+}
+
 const SCENES = [
   { id: "idle", name: "1 待機", board: standby, run: async () => {} },
   { id: "hand", name: "2 手札を押した", board: standby, run: async (c) => clickSel(c.A, "#hand .card") },
@@ -7852,6 +7903,222 @@ const SCENES = [
       if (orbs.length > 0) throw new Error(`見えない段の創界神へ粒が出ている: ${orbs.length}個`)
       if (!hasRim) throw new Error("見えない段の創界神に縁の光(vfx-coreflow-rim)が付いていない")
       c.notes.push("見えない段：粒=0個 / 縁の光(vfx-coreflow-rim)=ON OK")
+    },
+  },
+  {
+    id: "vfxRebirthSpirit", name: "57e 《転醒》スピリット→スピリット演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=180/350/500/950
+    board: () => ({
+      me: base({
+        count: 0, reserve: 4,
+        field: {
+          spirits: [
+            { cardId: "BS01-X01", cores: 3 },
+            { cardId: "BS53-004", cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 500
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-X01"]')
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 700) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card", 6000)
+        const hidden = c.A.querySelector('#my-spirits .card[data-card-id="BS53-004_B"].vfx-rebirth-hidden')
+        if (!hidden) throw new Error("回転中に本物のカードが隠れていない(vfx-rebirth-hidden)")
+        c.notes.push(`freeze=${freezeMs}ms / スピリット→スピリット半回転中・本物隠し OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+      const plate = c.A.querySelector("#pc-vfx-layer .pc-vfx-rebirth-plate")
+      const move = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-rebirth-move").length
+      if (move > 0) throw new Error(`700ms以降も回転オーバーレイが残っている: ${move}`)
+      c.notes.push(`freeze=${freezeMs}ms / 札「${(plate.textContent || "").trim()}」表示 OK`)
+    },
+  },
+  {
+    id: "vfxRebirthToNexus", name: "57f 《転醒》スピリット→創界神ネクサス（段を移る）演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=200/420/860/1300
+    board: () => ({
+      me: base({
+        count: 0, reserve: 4,
+        field: {
+          spirits: [{ cardId: FILL[0], cores: 2 }, { cardId: "BS53-TCP01", cores: 3 }, { cardId: FILL[1], cores: 2 }],
+          nexuses: [{ cardId: NEXUS, cores: 0 }, { cardId: "BS01-098", cores: 0 }], grandwalkers: [{ cardId: "BS46-CP01", cores: 1 }],
+        },
+      }),
+      opp: base({ hand: [GRIP], field: { spirits: [], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 350
+      // アタックしてライフを減らすと《転醒》できる
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS53-TCP01"]', 900)
+      for (let i = 0; i < 12 && !c.A.querySelector("#choice-options .card-pick.is-rebirth"); i++) {
+        if (await pressOpt(c.B, "ライフで受ける", 500)) continue
+        await pressOpt(c.B, "パス", 300)
+        await pressOpt(c.A, "パス", 300)
+      }
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 1020) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-move", 6000)
+        c.notes.push(`freeze=${freezeMs}ms / スピリット→ネクサス段移動＋半回転 OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+      c.notes.push(`freeze=${freezeMs}ms / 段移動後の札表示 OK`)
+    },
+  },
+  {
+    id: "vfxRebirthToSpirit", name: "57g 《転醒》ネクサス→スピリット段移動演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=200/420/860/1300
+    board: () => ({
+      me: base({
+        count: 0, reserve: 3, soulCore: "reserve",
+        field: {
+          spirits: [{ cardId: "SD55-TX01", cores: 1 }],
+          nexuses: [{ cardId: NEXUS, cores: 0 }, { cardId: "SD57-006", cores: 0 }, { cardId: "BS01-098", cores: 0 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 350
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD55-TX01"]')
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 1020) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-move", 6000)
+        c.notes.push(`freeze=${freezeMs}ms / ネクサス→スピリット段移動＋半回転 OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+      c.notes.push(`freeze=${freezeMs}ms / 段移動後の札表示 OK`)
+    },
+  },
+  {
+    id: "vfxRebirthRokuten", name: "57h 《六天転醒》6色の光演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=520/700/950
+    board: () => ({
+      me: base({
+        count: 0, reserve: 4,
+        field: {
+          spirits: [{ cardId: "SD57-TX01", cores: 2 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 700
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD57-TX01"]')
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs >= 350 && freezeMs < 850) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-burst", 6000)
+        const bursts = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-rebirth-burst").length
+        c.notes.push(`freeze=${freezeMs}ms / 六天転醒 6色波(${bursts}枚表示中) OK`)
+        return
+      }
+      if (freezeMs >= 700) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+        const badge = c.A.querySelector("#pc-vfx-layer .pc-vfx-rebirth-badge")?.textContent || ""
+        if (!badge.includes("六天転醒")) throw new Error(`六天転醒の札になっていない: ${badge}`)
+        c.notes.push(`freeze=${freezeMs}ms / 札「${badge}」OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card", 6000)
+      c.notes.push(`freeze=${freezeMs}ms / 六天転醒 半回転中 OK`)
+    },
+  },
+  {
+    id: "vfxRebirthVanish", name: "57i 《転醒》コア不足で消滅する演出の途中", turn: "opp", phase: "attack", expectNoStateVfx: true, // &freeze=200/460
+    board: () => ({
+      // [ソウルコア]がゲームから除外されているので、置けずに裏返ってコア0で消滅する
+      me: base({ count: 0, reserve: 3, soulCore: "removed", field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [{ cardId: "BS53-TX03", cores: 0 }] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 460
+      await clickSel(c.B, "#my-spirits .card.clickable", 900)
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card.is-vanish", 6000)
+      const plate = c.A.querySelector("#pc-vfx-layer .pc-vfx-rebirth-plate")
+      if (plate) throw new Error("消滅時に札が出てしまっている")
+      c.notes.push(`freeze=${freezeMs}ms / コア不足消滅（色褪せ・札なし）OK`)
+    },
+  },
+  {
+    id: "vfxRebirthRested", name: "57j 《転醒》疲労（横向き）カードの演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=180/350/500/950
+    board: () => ({
+      me: base({
+        count: 0, reserve: 4,
+        field: {
+          spirits: [{ cardId: "BS52-007", cores: 2 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 260
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS52-007"]')
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 700) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-orient", 6000)
+        const tf = c.A.querySelector("#pc-vfx-layer .pc-vfx-rebirth-orient")?.style.transform || ""
+        if (!tf) throw new Error("疲労カードの横向き回転が引き継がれていない")
+        c.notes.push(`freeze=${freezeMs}ms / 疲労カード横向きのまま半回転(${tf}) OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+      c.notes.push(`freeze=${freezeMs}ms / 疲労カード転醒後の札表示 OK`)
+    },
+  },
+  {
+    id: "vfxRebirthOpp", name: "57k 《転醒》相手側で裏返る演出の途中", turn: "opp", phase: "attack", expectNoStateVfx: true, // &freeze=200/500/950
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+      opp: base({
+        count: 0, reserve: 4,
+        field: { spirits: [{ cardId: "BS52-007", cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 500
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS52-007"]')
+      await reachRebirth(c.B)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.B)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 700) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card", 6000)
+        c.notes.push(`freeze=${freezeMs}ms / 相手側カードの半回転 OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+      c.notes.push(`freeze=${freezeMs}ms / 相手側転醒の札表示 OK`)
     },
   },
   // トラッシュからの《煌臨》（SD45-CP01 ホウオウモン）。トラッシュを開いて「煌臨」を押し、場のスピリットを選んで完了する

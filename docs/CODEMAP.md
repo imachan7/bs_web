@@ -2792,7 +2792,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/effectNotice.ts
 
 - `noticeOf`（fn）：節の対応付けは shared/rules/effectSectionMatch.ts（matchEffectSections）を使う（#1630）。
-- `resolvingEffectDefId`（fn）：いま解決する action が、発生源カードのどの効果（EffectDef.id）か。resolveAction の入口だけが呼ぶ。
+- `resolvingEffectDefId`（fn）：いま解決する action が、発生源カードのどの効果（EffectDef.id）か。resolveAction の入口と、順番を選ぶ札（GameState.triggerOrde…
 - `choiceEffectDefId`（fn）：選択待ちが、発生源カードのどの効果か。復活のコストなど、効果の番号を自分の欄に持つ待ちはそれを使い、
 - `emitEffectNotice`（fn）
 - `emitReservedNotice`（fn）：発生源の個体を持たない予約（ターン終了時・エンドステップ）の解決通知。どのカードの予約かは action の記録（sourceCardId）が運ぶ
@@ -4742,6 +4742,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SelfRelativeBpFilter`（型）：normalizeFilter() を通らない条件（battleOpponentMatches 等）で maxBp/minBp/exactBp に "selfBp" を書ける形。
 - `TriggerEvent`（型）：誘発イベント（data.md 5.1 のイベント層）。
 - `GameEvent`（型）：クライアント演出用のゲームイベント（アクション単位の一時データ）。
+- `FlipCause`（型）
 - `EndStepLock`（型）：ブロック可否などの制約定義（RuleValidator が参照する宣言的ルール）
 - `DestroyContext`（型）：破壊の発生源コンテキスト（省略可）。復活系効果（reviveOnDestroy）が参照する。
 - `MagicEntryDef`（型）：kind:"magic" エントリ（magicAsGrant の仮想エントリを含む）。使用決定時点で捕捉して解決まで運ぶ形（BS32-X05-1）
@@ -5973,6 +5974,32 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `centerInBoard`（fn）：盤面要素の相対座標（#pc-vfx-layer 基準）を取得する
 - `captureCardRects`（fn）：現在のフィールド上カード位置をスナップショット記録（次フレームで破壊/バウンスされた際の発生座標に使う）
 - `clearActiveCenterCutin`（fn）
+
+## public/src/ui/vfx/rebirth.ts
+
+- `REBIRTH_FLIP_MS`（const）
+- `REBIRTH_TOTAL_MS`（const）
+- `REBIRTH_VANISH_MS`（const）
+- `REBIRTH_EFFECT_MS`（const）
+- `KONGEN_FLIP_MS`（const）
+- `KONGEN_TOTAL_MS`（const）
+- `COUNT_UP_MS`（const）
+- `COUNT_UP_AFTER_FLIP_MS`（const）
+- `REBIRTH_TRAVEL_MS`（const）
+- `flipTravels`（fn）：表と裏で置き場（スピリットの段・ネクサスの段）が変わるか
+- `showFlipStill`（fn）
+- `holdGap`（fn）
+- `isFlipHidden`（fn）
+- `hideRealCardForFlip`（fn）
+- `revealRealCardAfterFlip`（fn）
+- `RebirthKind`（型）
+- `RebirthVfxParams`（型）
+- `playRebirth`（fn）：実戦と演出テストパネルの共通本体
+- `playFlipVfx`（fn）
+- `playKongenKaikiVfx`（fn）
+- `CountUpVfxParams`（型）
+- `playCountUp`（fn）：カウント増加：光の粒がカード（またはボイド側）からカウントの帯へ弧を描いて飛び、届いた瞬間に数字が切り替わる（0.4秒・操作を待たせない）
+- `playCountUpVfx`（fn）
 
 ## public/src/ui/vfx/removal.ts
 
