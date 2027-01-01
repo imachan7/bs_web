@@ -28,6 +28,7 @@ import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInterna
 import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
 import { burstThenPayFlashHandler } from "../keywords/burst"
 import { applyProvocationUseInternalHandler } from "../magic/cast"
+import { attackDeclareRedirectInternalHandler } from "../GameEngine"
 import { kourinStackFlashInternalHandler } from "../reviveCostHelpers"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
 import { finishHandPaySelfMagicNegateHandler } from "../magic/negate"
@@ -300,6 +301,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...rebirthActions,
     ...kongenKaikiActions,
     rebirthNexusVanishCommitInternal: rebirthNexusVanishCommitInternalHandler,
+    attackDeclareRedirectInternal: attackDeclareRedirectInternalHandler,
 }
 
 export default ACTION_HANDLERS

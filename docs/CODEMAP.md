@@ -1794,6 +1794,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MAGIC_FREE_OPTIONS`（const）：無償化の確認の選択肢。**この並び順に doResolveChoice が依存する**（0=無償で使う / 1=コストを払って使う）
 - `COUNT_IS_BODIES`（const）：count が「対象の体数」を表すアクション。ここに挙げたものだけを「複数体が対象なのに1体しか渡されていない」の判定にかける。
 - `doAttack`（fn）
+- `attackDeclareRedirectInternalHandler`（const）
 - `doBlock`（fn）
 - `payBlockDestroyTolls`（fn）：blockCost destroyOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで破壊する（from 番目から）。
 - `destroyBlockToll`（fn）：破壊はアタッカー側の効果（相手によって破壊された扱い。Q4429 で破壊時効果も発揮する）。帰属は rec（その破壊を求めた記録）の発生源
@@ -3011,11 +3012,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `RedirectEffect`（型）
 - `FieldRedirectOffer`（型）
 - `KourinOriginRedirectOffer`（型）
-- `kagemushaEffectOf`（fn）：カードが持つ手札の【影武者】/【真・影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
-- `kagemushaLabelOf`（fn）：画面・ログに出す効果名（【真・影武者】は【影武者】として扱わない。Q12128）
+- `TENMA_ONLY_SELF_LABEL`（const）
+- `TENMA_OPP_TO_SELF_LABEL`（const）
+- `kagemushaEffectOf`（fn）：カードが持つ手札の【影武者】/【真・影武者】/【天魔・影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
+- `kagemushaLabelOf`（fn）：画面・ログに出す効果名（【真・影武者】・【天魔・影武者】は【影武者】として扱わない。Q12128・Q17274）
 - `kourinOriginRedirectCandidates`（fn）：場の【煌空蝉】（to:"summoned", summonFrom:"kourinOrigin"）で召喚できる煌臨元カード候補を収集する（BS43_PARTS.md §7.3）
 - `kagemushaHandCandidates`（fn）：手札から今【影武者】として提示・召喚できるカードの cardId 一覧（重複は枚数ぶん返す。すでに提示済みの excludeCardIds は枚数ぶん除く）
+- `tenmaKagemushaHandCandidates`（fn）：【天魔・影武者】（orOpponentIsSelf: true）だけを手札から集める。
 - `askRedirectOrKagemusha`（fn）：場の付け替えと手札の【影武者】・場の【煌空蝉】を1回の確認にまとめて並べる（TARGET_REDIRECT.md §1：1つの指定で付け替えは1回）。
+- `canTurnOpponentToSelf`（fn）：【天魔・影武者】の②（「相手」を「自分」に変更）が使えるかの判定（docs/design/TENMA_KAGEMUSHA.md）。
 - `resolveKagemushaChoice`（fn）：choice.ts から呼ばれる pending.kagemusha の応答処理
 - `kourinOriginRedirectSummonInternalHandler`（const）
 - `runKagemushaStep`（fn）：再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】または【煌空蝉】を召喚し、最後に元の効果へ再入する
@@ -4718,6 +4723,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonConditionExhaustChoice`（型）：召喚条件を疲労で無視する発生源の選択の進行（SD36-005。logic/summonGate.ts）。
 - `FireEffectAction`（型）
 - `EffectAction`（型）
+- `isOpponentIsSelf`（fn）：【天魔・影武者】の②：効果の「相手」を「自分」に変更する実行時の印（docs/design/TENMA_KAGEMUSHA.md）。
+- `withOpponentIsSelf`（fn）
 
 ## server/src/types/effectActionAccel.ts
 

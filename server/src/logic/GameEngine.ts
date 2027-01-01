@@ -33,6 +33,7 @@ import { payVoidToll } from "./summonSurcharge"
 import { applySummonExtraExclude, consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
 import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
+import { askRedirectOrKagemusha, tenmaKagemushaHandCandidates } from "./kagemusha"
 import { doSetNexus } from "./setNexus"
 import { setNexusSourceOf } from "./nexusSource"
 import { doSetBurst } from "./setBurstAction"
@@ -105,7 +106,7 @@ import {
     type TrashCoreToFieldPayEntry, isFlashFreeSummon, noteHeldKeyword,
     battlers,
     mandatoryAttackTargets, directAttackFilter,
-    noExhaustOnAttackSource
+    noExhaustOnAttackSource, instColors
 } from "../../../shared/rules"
 import { attachBrave, checkExhaustOnCoreChange, recordCorePlaced, consumeSummonHandDiscardPay, destroySpirit, effectiveBp, emitEvent, exhaustSpirit, offerOpponentMainEndMagic, fireSummonSequence, flushPendingTenshoEvent, fireBpReachedTriggers, ensureBpSeen, fieldSoulToPlacedWhenFree, payCost, refreshLevelAsOverrides, resolveFunsai, resolveKoboOnBattleEnd, resolveTensho, returnSpiritToHand, returnNexusToDeckBottom, refreshSpirit } from "./EffectModules"
 import { effectiveCost, validateAttack, validateBlock, validateEndTurn, validatePass, validateResshinsokuSummon, validateSummon, validateTakeLife, renjinActive, renjinObligation, blockerDesignateOffer, designatedBlockers } from "./RuleValidator"
@@ -1442,11 +1443,66 @@ export function doAttack(
         log(state, coInsts.length > 0
             ? `${player.name}の${allNames}が同時にアタックし、${card.name}が${targetName}を指定した！`
             : `${player.name}の${card.name}は${targetName}を指定してアタックした！`)
-        applyDirectAttackTargetBonus(state, pid, inst, targetSpiritInstanceId)
     } else if (coInsts.length > 0) {
         log(state, `${player.name}の${allNames}が同時にアタックした！`)
     } else {
         log(state, attackOwnSide ? `${player.name}の${card.name}が${player.name}自身にアタックした！` : `${player.name}の${card.name}がアタックした！`)
+    }
+
+    // F5558-15（Q17280）：アタック宣言の指定に対する【天魔・影武者】の入口（【影武者】は聞かない）
+    if (targetSpiritInstanceId !== undefined && state.interactiveTargets && !attackOwnSide) {
+        const opp = opponentOf(pid)
+        const tenma = tenmaKagemushaHandCandidates(state, opp, card.type, [targetSpiritInstanceId], [])
+        if (tenma.length > 0) {
+            const attackCtx = {
+                state,
+                owner: pid,
+                opp,
+                self: inst,
+                sourceName: card.name,
+                sourceCardId: card.cardId,
+                srcType: card.type,
+                srcColors: instColors(inst),
+                srcInstanceId: inst.instanceId,
+            } as unknown as import("./actions/types").ActionCtx
+            askRedirectOrKagemusha(
+                attackCtx,
+                {
+                    type: "attackDeclareRedirectInternal",
+                    attackerInstanceId: inst.instanceId,
+                    coAttackerIds: coInsts.map((c) => c.instanceId),
+                    targetSpiritInstanceId,
+                    wasRested,
+                    directNoExhaust,
+                    coExhaustedIds,
+                },
+                [targetSpiritInstanceId],
+                [],
+                tenma,
+                [],
+                true,
+            )
+            return null
+        }
+    }
+
+    finishAttackDeclaration(state, pid, inst, coInsts, targetSpiritInstanceId, wasRested, directNoExhaust, coExhaustedIds)
+    return null
+}
+
+function finishAttackDeclaration(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    coInsts: CardInstance[],
+    targetSpiritInstanceId: string | undefined,
+    wasRested: boolean,
+    directNoExhaust: boolean,
+    coExhaustedIds: string[],
+): void {
+    const player = state.players[pid]
+    if (targetSpiritInstanceId !== undefined) {
+        applyDirectAttackTargetBonus(state, pid, inst, targetSpiritInstanceId)
     }
 
     // このターンのアタック回数を加算する（誘発より前に更新する）。持ち主自身へのアタックはターンプレイヤーのアタックに数えない（Q22984）
@@ -1468,12 +1524,39 @@ export function doAttack(
 
     // アタック時・『バトル時』・アタックしたとき・アタッカーが疲労したときは同時発揮。続けてアタック後バースト（attackDeclared.ts）
     if (!state.winner) resolveAttackDeclared(state, pid, inst, targetSpiritInstanceId !== undefined, !directNoExhaust && !wasRested, coExhaustedIds)
-    if (state.pendingChoice) return null
+    if (state.pendingChoice) return
     // アタック時の効果で場を離れてもフラッシュ①は行う（TIMING_CHART §1.8。2026-11-16 ユーザー確認）。
     // バトルの終了は、フラッシュ①が閉じた後に endBattleIfAttackerLeftField が見る
 
     if (state.winner) state.battle = null
-    return null
+}
+
+export const attackDeclareRedirectInternalHandler: import("./actions/types").ActionHandler<"attackDeclareRedirectInternal"> = (ctx, action) => {
+    const { state, owner, opp } = ctx
+    const inst = findBattler(state.players[owner], action.attackerInstanceId)
+    if (!inst) return
+    const coInsts = action.coAttackerIds
+        .map((id) => findBattler(state.players[owner], id))
+        .filter((c): c is CardInstance => c !== undefined)
+    let effectiveTarget: string | undefined = action.targetSpiritInstanceId
+    if (owner === opp) {
+        // Q17280：【天魔・影武者】の②：自分のスピリットは指定してアタックできないため通常のアタックになる
+        if (state.battle) {
+            state.battle.directed = false
+            delete state.battle.directedTargetInstanceId
+            delete state.battle.directedByEffectIds
+            delete state.battle.directedMustTarget
+        }
+        log(state, `${getCard(inst.cardId).name}：自分のスピリットは指定してアタックできないため、通常のアタックになった。`)
+        effectiveTarget = undefined
+    } else if (action.picked?.redirectedTo !== undefined) {
+        effectiveTarget = action.picked.redirectedTo
+        if (state.battle) {
+            state.battle.directed = true
+            state.battle.directedTargetInstanceId = effectiveTarget
+        }
+    }
+    finishAttackDeclaration(state, owner, inst, coInsts, effectiveTarget, action.wasRested, action.directNoExhaust, action.coExhaustedIds)
 }
 
 export function doBlock(state: GameState, pid: PlayerId, instanceId: string, paySources?: PaySource[], paySoulCoreFromReserve?: boolean, targetAttackerInstanceId?: string): string | null {

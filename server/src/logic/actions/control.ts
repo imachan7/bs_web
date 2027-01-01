@@ -14,6 +14,7 @@ import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { ifCondMet } from "../ifCond"
 import type { CardInstance, EffectAction, EffectDef, EventBurstCheck, MoveCardsSummonAction, PlayerId, TargetFilter } from "../../type"
+import { isOpponentIsSelf, withOpponentIsSelf } from "../../types/effectAction"
 import { placeCoresPoolCandidates, type PlaceCoresAction } from "./placeCores"
 import { applyRensaSymbolSnapshot, fireRensaActivated, markRensa } from "../keywords/rensa"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -49,7 +50,7 @@ import { magicEffectiveColors } from "../../../../shared/cost"
 import { askCostPay, canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
-import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
+import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, instEffectsSuppressed, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceNameUsed, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, lastMovedOf, newRecordScope, recordMoved } from "../record"
@@ -224,8 +225,15 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
             : applyRensaSymbolSnapshot(state, owner, bound)
         // 自分の枠を作る。前半を選ばなかった（「〜できる」）とき後ろの if が前の効果の記録を見ない・途中に挟まった別の効果の記録と混ざらない（IF_UNIFY.md §6）
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
+        const sourceSelf = self !== null && (ctx.sourceCardId === undefined || ctx.sourceCardId === self.cardId) && !instEffectsSuppressed(self) ? self : null
+        let stepIndex = 0
         resolveInOrder(state, actions, {
             resolve: (a) => {
+                const idx = stepIndex++
+                if (idx > 0 && sourceSelf !== null) {
+                    const live = findInstanceAnywhere(state, sourceSelf.instanceId)
+                    if (live && instEffectsSuppressed(live)) return
+                }
                 state.recordScope = scope
                 ctx.resolve(a, { ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}) })
             },
@@ -235,6 +243,7 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
                 action: a,
                 actorPid: owner,
                 recordScope: scope,
+                ...(sourceSelf !== null ? { requiresUnsuppressedSelf: sourceSelf.instanceId } : {}),
                 ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}),
                 ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
                 ...(srcType !== undefined ? { sourceType: srcType } : {}),
@@ -462,7 +471,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         memberChosen[i] = chosen
     }
     const runPlaceCores = (): void => {
-        for (const p of placeCoresPicks) ctx.resolve(p.action, { targetInstanceId: p.id })
+        for (const p of placeCoresPicks) ctx.resolve(isOpponentIsSelf(action) ? withOpponentIsSelf(p.action) : p.action, { targetInstanceId: p.id })
     }
     const finishEndBattle = (): void => {
         if (!hasEndBattle) return
@@ -672,7 +681,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
         }
     }
     // 付与は疲労の適用より先に置く（同時なので、疲労で誘発する効果からも付与が見える）
-    for (const t of timedPicks) ctx.resolve(t.action, { targetInstanceId: t.id })
+    for (const t of timedPicks) ctx.resolve(isOpponentIsSelf(action) ? withOpponentIsSelf(t.action) : t.action, { targetInstanceId: t.id })
     const passed = targets.length === 0
         ? []
         : gatePickedTargets(
