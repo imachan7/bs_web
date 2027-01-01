@@ -21,7 +21,7 @@ import {
 import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
 import { restedByKind } from "../../../shared/rules/braveKind"
 import { zoneCardId } from "../../../shared/rules/cardFace"
-import { isTrashWaiting } from "../../../shared/rules/waiting"
+import { canBeTargeted } from "../../../shared/rules/waiting"
 import { braveCombineCandidates } from "../../../shared/summon"
 import { attachBrave } from "./brave"
 import { askBraveCombineChoice } from "./braveCombineChoice"
@@ -250,7 +250,7 @@ export function ownSpiritOrReserveCoreSources(state: GameState, pid: PlayerId): 
     if (soulCoreInReserve(player)) {
         out.push({ label: "リザーブ（ソウルコア）", zone: "reserve", isSoulCore: true, spare: Infinity })
     }
-    const spirits = player.field.spirits.filter((s) => !isTrashWaiting(s))
+    const spirits = player.field.spirits.filter((s) => canBeTargeted(state, s))
     const nameCounts = new Map<string, number>()
     for (const s of spirits) {
         const name = getCard(s.cardId).name
