@@ -434,6 +434,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.nameReplacedContinuous
             delete inst.colorsAsContinuous
             delete inst.symbolColorsAsContinuous
+            delete inst.symbolPairAsContinuous
             delete inst.colorOnlyAsContinuous
             delete inst.colorOverrideContinuous
             delete inst.teamsAsContinuous
@@ -480,6 +481,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     const levelAsWritten = new Set<string>()
     const colorsWritten = new Map<string, Color[]>()
     const symbolColorsWritten = new Map<string, Color[]>()
+    const symbolPairAsWritten = new Map<string, [Color, Color]>()
     const ultimateSymbolAsWritten = new Map<string, Color[]>()
     const setLevelAs = (inst: CardInstance, level: number): void => {
         inst.levelAsContinuous = level
@@ -495,6 +497,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (seed.effectsOnly) inst.levelAsEffectsOnly = true
             if (seed.colors !== undefined) inst.colorsAsContinuous = [...seed.colors]
             if (seed.symbolColors !== undefined) inst.symbolColorsAsContinuous = [...seed.symbolColors]
+            if (seed.symbolPairAs !== undefined) inst.symbolPairAsContinuous = [...seed.symbolPairAs]
             if (seed.ultimateSymbolAs !== undefined) inst.ultimateSymbolAsContinuous = [...seed.ultimateSymbolAs]
         }
     }
@@ -1144,6 +1147,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.name !== undefined && !cardNameIs(target, effect.name)) continue
                         if (effect.nameIncludes !== undefined && !cardNameContains(target, effect.nameIncludes)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
+                        if ("symbolPairAs" in effect && effect.symbolPairAs !== undefined) { target.symbolPairAsContinuous = [...effect.symbolPairAs]; symbolPairAsWritten.set(target.instanceId, [...effect.symbolPairAs]); continue }
                         if (effect.colorOnly === true) {
                             target.colorOnlyAsContinuous = [...new Set([...(target.colorOnlyAsContinuous ?? []), ...effect.colors])]
                             continue
@@ -1608,6 +1612,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             const writtenSymbolColors = symbolColorsWritten.get(inst.instanceId)
             if (writtenSymbolColors === undefined) delete inst.symbolColorsAsContinuous
             else inst.symbolColorsAsContinuous = writtenSymbolColors
+            const writtenSymbolPair = symbolPairAsWritten.get(inst.instanceId); if (writtenSymbolPair === undefined) delete inst.symbolPairAsContinuous; else inst.symbolPairAsContinuous = writtenSymbolPair
             const writtenUltimate = ultimateSymbolAsWritten.get(inst.instanceId)
             if (writtenUltimate === undefined) delete inst.ultimateSymbolAsContinuous
             else inst.ultimateSymbolAsContinuous = writtenUltimate

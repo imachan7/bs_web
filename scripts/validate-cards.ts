@@ -3072,20 +3072,22 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined" && e.event !== "anyChangeResolved" && e.event !== "ownSoulCoreToReserve" && e.event !== "ownFlipped"))) {
                 add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
             }
-            // 転醒編の手札誘発召喚4枝（F52B-4・16・21／F53B-5）：共通欄はすべて必須で、枝ごとに beforeSummon / then / uniqueByName が決まる
-            if (e.kind === "freeSummonFromHand" && (e.event === "opponentKourined" || e.event === "ownFamilySpiritFlippedOrLeftByOpponent" || e.event === "ownCountIncreased" || e.event === "ownFlipped")) {
-                const raw = e as { zones?: unknown; pay?: unknown; beforeSummon?: { kind?: unknown; nameContains?: unknown }; then?: unknown; uniqueByName?: unknown; family?: unknown; countAtLeast?: unknown; subject?: { family?: unknown; onlyColor?: unknown; types?: unknown }; phaseTurn?: unknown }
+            // 転醒編の手札誘発召喚5枝（F52B-4・16・21／F53B-5／F55C-2）：共通欄はすべて必須で、枝ごとに beforeSummon / then / uniqueByName が決まる
+            if (e.kind === "freeSummonFromHand" && (e.event === "opponentKourined" || e.event === "ownFamilySpiritFlippedOrLeftByOpponent" || e.event === "ownCountIncreased" || e.event === "ownFlipped" || e.event === "anyFlipped")) {
+                const raw = e as { zones?: unknown; pay?: unknown; beforeSummon?: { kind?: unknown; nameContains?: unknown }; then?: unknown; uniqueByName?: unknown; family?: unknown; countAtLeast?: unknown; subject?: { family?: unknown; onlyColor?: unknown; types?: unknown }; phaseTurn?: unknown; kinds?: unknown }
                 const wantBefore = e.event === "opponentKourined" ? "eventSpiritStillOnField" : e.event === "ownFamilySpiritFlippedOrLeftByOpponent" ? "returnOpponentSpiritToDeckBottom" : e.event === "ownCountIncreased" ? "notSummonedNameContainsThisTurn" : "none"
-                const wantUnique = e.event === "ownFamilySpiritFlippedOrLeftByOpponent" || e.event === "ownFlipped"
-                if (JSON.stringify(raw.zones) !== '["hand"]' || raw.pay === undefined || raw.beforeSummon?.kind !== wantBefore || raw.uniqueByName !== wantUnique || (e.event === "ownFamilySpiritFlippedOrLeftByOpponent" ? raw.then !== null : typeof raw.then !== "object" || raw.then === null)) {
+                const wantUnique = e.event === "ownFamilySpiritFlippedOrLeftByOpponent" || e.event === "ownFlipped" || e.event === "anyFlipped"
+                const thenOk = e.event === "ownFamilySpiritFlippedOrLeftByOpponent" ? raw.then === null : e.event === "anyFlipped" ? raw.then === null || typeof raw.then === "object" : typeof raw.then === "object" && raw.then !== null
+                if (JSON.stringify(raw.zones) !== '["hand"]' || raw.pay === undefined || raw.beforeSummon?.kind !== wantBefore || raw.uniqueByName !== wantUnique || !thenOk) {
                     add(id, `freeSummonFromHand event:"${e.event}" の zones:["hand"] / pay / beforeSummon.kind:"${wantBefore}" / then / uniqueByName:${wantUnique} が不正または未指定: ${String(e.id)}`)
                 }
                 if (e.event === "ownFamilySpiritFlippedOrLeftByOpponent" && typeof raw.family !== "string") add(id, `freeSummonFromHand event:"ownFamilySpiritFlippedOrLeftByOpponent" の family が未指定: ${String(e.id)}`)
                 if (e.event === "ownCountIncreased" && (typeof raw.countAtLeast !== "number" || typeof raw.beforeSummon?.nameContains !== "string")) add(id, `freeSummonFromHand event:"ownCountIncreased" の countAtLeast / beforeSummon.nameContains が未指定: ${String(e.id)}`)
                 if (e.event === "ownFlipped" && (typeof raw.subject?.family !== "string" || typeof raw.subject?.onlyColor !== "string" || !Array.isArray(raw.subject?.types) || raw.subject.types.length === 0 || typeof raw.phaseTurn !== "object" || raw.phaseTurn === null)) add(id, `freeSummonFromHand event:"ownFlipped" の subject{family,onlyColor,types} / phaseTurn が未指定: ${String(e.id)}`)
+                if (e.event === "anyFlipped" && (!Array.isArray(raw.kinds) || raw.kinds.length === 0)) add(id, `freeSummonFromHand event:"anyFlipped" の kinds が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "opponentKourined" && e.event !== "ownFamilySpiritFlippedOrLeftByOpponent" && e.event !== "ownCountIncreased" && e.event !== "ownFlipped" && (e as { beforeSummon?: unknown }).beforeSummon !== undefined) {
-                add(id, `freeSummonFromHand の beforeSummon は転醒編の4 event 限定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event !== "opponentKourined" && e.event !== "ownFamilySpiritFlippedOrLeftByOpponent" && e.event !== "ownCountIncreased" && e.event !== "ownFlipped" && e.event !== "anyFlipped" && (e as { beforeSummon?: unknown }).beforeSummon !== undefined) {
+                add(id, `freeSummonFromHand の beforeSummon は転醒編の5 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {
                 add(id, `freeSummonFromHand の phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)

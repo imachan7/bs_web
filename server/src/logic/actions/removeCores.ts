@@ -1703,6 +1703,7 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx0, action0) => {
         if (!hasSource) return false
         return (
             tryReplaceOwnLifeGain(state, lifePid, {
+                source: { actorPid: owner, inst: ctx.self, srcType: ctx.srcType },
                 declinedIds: a.lifeGainReplaceDeclinedIds,
                 makeDeclineAction: (nextDeclinedIds) =>
                     makeResumeLifeGainAction(lifePid, owner, ctx.self, ctx.sourceCardId, ctx.srcType, {

@@ -298,6 +298,7 @@ export function placeCoresGather(inCtx: ActionCtx, action: WidePlaceCores): void
     }
     if (action.to === "life" && action.gathered === undefined && action.gatherPick === undefined) {
         const rep = tryReplaceOwnLifeGain(state, owner, {
+            source: { actorPid: owner, inst: self, srcType: ctx.srcType },
             declinedIds: action.lifeGainReplaceDeclinedIds,
             makeDeclineAction: (nextDeclinedIds) =>
                 makeResumeLifeGainAction(owner, owner, self, ctx.sourceCardId, ctx.srcType, {

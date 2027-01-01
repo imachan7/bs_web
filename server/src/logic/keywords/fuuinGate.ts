@@ -66,6 +66,7 @@ export function applyFuuin(
     const soul = player.soulCore
     if (soul !== null && soul.zone !== "life") {
         const rep = tryReplaceOwnLifeGain(state, owner, {
+            source: { actorPid: owner, inst: subject, srcType: cause?.srcType },
             ...(lifeGainReplaceDeclinedIds !== undefined ? { declinedIds: lifeGainReplaceDeclinedIds } : {}),
             makeDeclineAction: (nextDeclinedIds) => ({
                 type: "completeLifeGainInternal",
