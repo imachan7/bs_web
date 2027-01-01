@@ -18,13 +18,14 @@ import { wouldDeplete } from "./soulCore"
 import { fireTrigger } from "./triggers"
 import { fireFieldEventTriggers, resolveCollected } from "./fieldEventTriggers"
 import { collectOracle, oracleSelfDeployItems } from "./grandwalker/oracle"
+import { collectUnseal, unsealFlipItems } from "./creationStone/unseal"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import { pickTargets } from "./pickTargets"
 import { flippedHandItems } from "./tenseiHandSummon"
 
 function findFieldZone(state: GameState, pid: PlayerId, inst: CardInstance): CardInstance[] | null {
     const f = state.players[pid].field
-    for (const zone of [f.spirits, f.ultimates, f.nexuses, f.grandwalkers]) {
+    for (const zone of [f.spirits, f.ultimates, f.nexuses, f.grandwalkers, f.creationStones]) {
         if (zone.includes(inst)) return zone
     }
     return null
@@ -101,6 +102,8 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
     if (backCard.type === "nexus" && backCard.nexusKind === "grandwalker") {
         items.push(...collectOracle(state, oracleSelfDeployItems(state, pid, inst)))
     }
+    // 「転醒前カードを裏返す」効果で裏返ったときも転醒として扱うので、原因は見ない（Q1278）
+    items.push(...collectUnseal(state, unsealFlipItems(state, pid, flippedFrom)))
     fireFieldEventTriggers(
         state,
         pid,
@@ -142,7 +145,7 @@ function turnToBack(state: GameState, pid: PlayerId, inst: CardInstance, backCar
     } else if (backCard.type === "ultimate") {
         toZone = f.ultimates
     } else if (backCard.type === "nexus") {
-        toZone = backCard.nexusKind === "grandwalker" ? f.grandwalkers : f.nexuses
+        toZone = backCard.nexusKind === "grandwalker" ? f.grandwalkers : backCard.nexusKind === "creationStone" ? f.creationStones : f.nexuses
     } else if (backCard.type === "brave") {
         // ブレイヴへ裏返る形は転醒編後半で実装する（黙って素通りさせない）
         throw new Error(`転醒でブレイヴ（${backCard.cardId}）に裏返る処理は未実装です`)
@@ -165,7 +168,7 @@ export function previewFlip(state: GameState, pid: PlayerId, instanceId: string,
     sim.pendingChoice = null
     const player = sim.players[pid]
     const f = player.field
-    const inst = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.grandwalkers].find((i) => i.instanceId === instanceId)
+    const inst = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.grandwalkers, ...f.creationStones].find((i) => i.instanceId === instanceId)
     if (inst === undefined) throw new Error(`転醒の候補が場にいない: ${instanceId}`)
     delete inst.waiting
     inst.cores = afterCores

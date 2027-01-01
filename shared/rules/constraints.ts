@@ -170,6 +170,7 @@ export function activeConstraintsWithSource(
     const granted: ConstraintWithSource[] = inst.asSpiritCantCombine === true ? [{ constraint: { type: "cantCombine" }, sourceInstanceId: inst.instanceId }] : []
     const isNexus = board.players[pid].field.nexuses.includes(inst)
     const isGrandwalker = board.players[pid].field.grandwalkers.includes(inst)
+    const isCreationStone = board.players[pid].field.creationStones.includes(inst)
     const sources = effectSources(board, pid)
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
@@ -182,7 +183,7 @@ export function activeConstraintsWithSource(
             } else if (effect.target === "ownAllGrandwalkers") {
                 if (!isGrandwalker) continue
             } else {
-                if (isNexus) continue
+                if (isNexus || isCreationStone) continue
                 if (isGrandwalker && !isTenshin(inst)) continue
             }
             if (effect.lentOnly && !isVirtualSource(source)) continue
