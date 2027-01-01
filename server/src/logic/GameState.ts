@@ -22,7 +22,7 @@ import { globalConstraintsOf } from "../../../shared/rules/summonGate"
 import { japanMonthDay } from "../../../shared/rules/dateRange"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import { cardPickViewFor } from "./cardPickView"
-import { choiceEffectDefId } from "./effectNotice"
+import { choiceEffectDefId, resolvingEffectDefId } from "./effectNotice"
 import { finishAttackOwnSideBattle } from "./attackOwnSide"
 import { countOf } from "./count"
 import type {
@@ -776,7 +776,11 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
         const entry = getCard(self.cardId).effects.find((e) => "trigger" in e && e.trigger === ownTrigger)
         if (entry) return withOwner({ cardId: self.cardId, effectId: entry.id })
     }
-    if (self) return withOwner({ cardId: self.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) })
+    if (self) {
+        // 《転醒》《神託》【根幻回帰】など、フレームに効果の番号が無いものは action から引く（無いと、札に効果の文が出ない）
+        const defId = resolvingEffectDefId(self.cardId, first.action, undefined) ?? first.effectId
+        return withOwner({ cardId: self.cardId, ...(defId !== undefined ? { effectId: defId } : {}) })
+    }
     if (first.burst) return withOwner({ cardId: first.burst.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) })
     return null
 }

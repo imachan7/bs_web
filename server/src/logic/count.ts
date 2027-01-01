@@ -4,6 +4,7 @@ import type { GameState, PlayerId } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { ActionHandler } from "./actions/types"
 import { log } from "./GameState"
+import { emitEvent } from "./EffectModules"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 
 // プレイヤーの現在のカウントを読む唯一の入口。
@@ -21,7 +22,7 @@ export function addCount(
     pid: PlayerId,
     n: number,
     max?: number,
-    opts?: { collect?: CollectedTrigger[]; skipBurst?: boolean },
+    opts?: { collect?: CollectedTrigger[]; skipBurst?: boolean; sourceInstanceId?: string | null },
 ): number {
     if (state.winner || n <= 0) return 0
     const before = countOf(state, pid)
@@ -31,6 +32,13 @@ export function addCount(
     state.players[pid].count += actual
     const after = countOf(state, pid)
     log(state, `${state.players[pid].name}のカウント+${actual}（現在${after}）。`)
+    emitEvent(state, {
+        type: "countUp",
+        pid,
+        amount: actual,
+        total: after,
+        sourceInstanceId: opts?.sourceInstanceId ?? null,
+    })
     fireFieldEventTriggers(
         state,
         pid,

@@ -2,11 +2,12 @@
 // 《転醒》・裏返す効果のどちらもこの flipCard 1か所を通す（Q1278）。
 // コアの移動（§3 手順1）は呼び出し側（次の段の《転醒》）が行う。裏返す効果はコアを動かさない（Q1283）。
 // 召喚・配置・煌臨ではないので、それらの誘発・禁止・他神《神託》・ターン内記録は動かさない（Q1294）。
-import type { CardData, CardInstance, EventBurstCheck, GameState, PlayerId } from "../type"
+import type { CardData, CardInstance, EventBurstCheck, FlipCause, GameState, PlayerId } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { ActionHandler } from "./actions/types"
 import { effectiveBp, instColors, instKind, instLevels } from "../../../shared/rules"
 import { currentLevel, getCard, log, pushResumeFrames } from "./GameState"
+import { emitEvent } from "./EffectModules"
 import { addCount, countOf } from "./count"
 import { battleRoleOf, clearAttacker, clearBlockers } from "./battler"
 import { refreshLevelAsOverrides } from "./state/continuous"
@@ -30,7 +31,7 @@ function findFieldZone(state: GameState, pid: PlayerId, inst: CardInstance): Car
 }
 
 // §3 手順3 の残り（分離の選択待ちが立ったら、手順4〜6 を再開フレームへ積んで止める）
-function runSeparateAndFinish(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance): boolean {
+function runSeparateAndFinish(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance, cause: FlipCause): boolean {
     refreshLevelAsOverrides(state)
     separateBravesOfFlippedNexus(state, pid, inst)
     if (!state.pendingChoice && !state.winner) separateBravesLostCondition(state)
@@ -38,29 +39,45 @@ function runSeparateAndFinish(state: GameState, pid: PlayerId, inst: CardInstanc
     if (state.winner) return false
     if (state.pendingChoice) {
         pushResumeFrames(state, [
-            { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "flipAfterSeparateInternal", flippedFrom } },
+            { kind: "action", selfInstanceId: inst.instanceId, actorPid: pid, action: { type: "flipAfterSeparateInternal", flippedFrom, cause } },
         ])
         return true
     }
-    return finishFlipAfterSeparate(state, pid, inst, flippedFrom)
+    return finishFlipAfterSeparate(state, pid, inst, flippedFrom, cause)
 }
 
 // §3 手順4〜6：ブレイヴ分離（残す／残さない・コア支払い）がすべて終わってから、最低Lv消滅・カウント・誘発を行う
-function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance): boolean {
+function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance, cause: FlipCause): boolean {
     if (state.winner) return false
     refreshLevelAsOverrides(state)
-    // 分離のコア支払い等で既に場から消滅・離脱していたら、カウントは増えず転醒時も出ない（Q1315）
-    if (findFieldZone(state, pid, inst) === null) return false
-
     const frontCard = getCard(flippedFrom.cardId)
     const backCard = getCard(inst.cardId)
     if (backCard.face !== "back") return false
+    const emitFlip = (result: "stayed" | "vanished"): void => {
+        emitEvent(state, {
+            type: "flip",
+            pid,
+            cause,
+            fromCardId: flippedFrom.cardId,
+            toCardId: backCard.cardId,
+            cardName: backCard.name,
+            instanceId: inst.instanceId,
+            result,
+        })
+    }
+
+    // 分離のコア支払い等で既に場から消滅・離脱していたら、カウントは増えず転醒時も出ない（Q1315）
+    if (findFieldZone(state, pid, inst) === null) {
+        emitFlip("vanished")
+        return false
+    }
 
     // 4. 最低 Lv に足りなければ自分の効果で消滅。カウントは増えず、転醒時も出ない（Q1285・Q1315）
     const kind = instKind(inst)
     if (kind === "spirit" || kind === "ultimate") {
         const minCores = Math.min(...instLevels(inst).map((lv) => lv.cores))
         if (inst.cores < minCores) {
+            emitFlip("vanished")
             destroySpirit(state, pid, inst.instanceId, "deplete", {
                 sourcePid: pid,
                 sourceType: frontCard.type,
@@ -70,14 +87,16 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
     }
     // 裏がネクサスでも、Lvコストを上げられていて足りなければ同じ（BS15-015 など。Q1315・Q29459）
     if (state.players[pid].field.nexuses.includes(inst) && wouldDeplete(state, pid, inst)) {
+        emitFlip("vanished")
         vanishNexus(state, pid, inst.instanceId, pid)
         return false
     }
 
     // 5. countOnFlip のぶんカウントを増やす（効果ではないので効果無効で止まらない。Q1287）
     // 6. 『転醒時��・（創界神ネクサス自身のデッキ3枚《神託》）・「転醒したとき」・「カウントが増えたとき」を同じ誘発の列に並べる（Q8266・Q8272・Q8279）
+    emitFlip("stayed")
     const items: CollectedTrigger[] = []
-    const addedCount = addCount(state, pid, backCard.countOnFlip, undefined, { collect: items, skipBurst: true })
+    const addedCount = addCount(state, pid, backCard.countOnFlip, undefined, { collect: items, skipBurst: true, sourceInstanceId: inst.instanceId })
     fireTrigger(state, pid, inst, "onFlip", undefined, undefined, undefined, undefined, undefined, undefined, items)
     if (backCard.type === "nexus" && backCard.nexusKind === "grandwalker") {
         items.push(...collectOracle(state, oracleSelfDeployItems(state, pid, inst)))
@@ -166,7 +185,7 @@ export function previewFlip(state: GameState, pid: PlayerId, instanceId: string,
 
 // 場の転醒前カード inst を裏返す（docs/design/TENSEI.md §3 の2〜6。コア移動は呼び出し側）。
 // 消滅して裏返しが完結しなかったとき・裏返せないときは false を返す
-export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance): boolean {
+export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance, cause: FlipCause = { kind: "effect" }): boolean {
     if (state.winner) return false
     const frontCard = getCard(inst.cardId)
     if (frontCard.face !== "front") return false
@@ -189,12 +208,12 @@ export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance): b
     }
 
     // 3〜6. 合体ブレイヴの再確認（選択待ちが出たら手順4〜6を再開フレームへ積む）→ 消滅判定 → カウント → 誘発
-    return runSeparateAndFinish(state, pid, inst, flippedFrom)
+    return runSeparateAndFinish(state, pid, inst, flippedFrom, cause)
 }
 
 const flipAfterSeparateInternalHandler: ActionHandler<"flipAfterSeparateInternal"> = (ctx, action) => {
     if (ctx.self === null) return
-    runSeparateAndFinish(ctx.state, ctx.owner, ctx.self, action.flippedFrom)
+    runSeparateAndFinish(ctx.state, ctx.owner, ctx.self, action.flippedFrom, action.cause)
 }
 
 // 「自分の転醒前ネクサス/スピリット1つを裏返す」効果（SD55-X01・BS52-RV006）。
@@ -230,7 +249,7 @@ const flipHandler: ActionHandler<"flip"> = (ctx, action) => {
 
     const target = pool.find((c) => c.instanceId === chosenId)
     if (!target) return
-    flipCard(state, owner, target)
+    flipCard(state, owner, target, { kind: "effect" })
 }
 
 export default {

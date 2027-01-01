@@ -226,6 +226,11 @@ export type GameEvent =
     | { seq: number; type: "exhaust"; pid: PlayerId; cardName: string; instanceId: string }
     | { seq: number; type: "coreFlow"; pid: PlayerId; reason: "oracle" | "kaihou"; fromInstanceIds: string[] | "trash"; toInstanceId: string; count: number } // 《神託》・【界放】のコアの光の粒
     | { seq: number; type: "kourin"; pid: PlayerId; cardId: string; cardName: string; ontoCardId: string; instanceId: string; from: "hand" | "tegamoto" | "trash" | "other" } // 《煌臨》
+    | { seq: number; type: "flip"; pid: PlayerId; cause: FlipCause; fromCardId: string; toCardId: string; cardName: string; instanceId: string; result: "stayed" | "vanished" } // 《転醒》・裏返す効果
+    | { seq: number; type: "countUp"; pid: PlayerId; amount: number; total: number; sourceInstanceId: string | null } // カウントが増えた
+    | { seq: number; type: "kongenKaiki"; pid: PlayerId; fromCardId: string; toCardId: string; cardName: string; fromInstanceId: string; toInstanceId: string } // 【根幻回帰】
+
+export type FlipCause = { kind: "rebirth"; name: "転醒" | "六天転醒" | "零転醒" } | { kind: "effect" } // effect＝《転醒》ではない「裏返す」効果
 
 // ブロック可否などの制約定義（RuleValidator が参照する宣言的ルール）
 // **エンドステップを数える封印**（BS10-108 ルナティックシール）。

@@ -4,7 +4,7 @@
 import type { PlayerId } from "../../../server/src/type"
 import { onVfxQueueIdle } from "./vfx/queue"
 
-export type DeferredStatKey = "life" | "deck" | "hand" | "burst" | "trash"
+export type DeferredStatKey = "life" | "deck" | "hand" | "burst" | "trash" | "count"
 
 const HOLD_MAX_MS = 12000
 // `${pid}:${key}` -> まだ対応する演出の順番が来ていないぶんの加算差分
@@ -27,7 +27,8 @@ export function holdDeferredStat(pid: PlayerId, key: DeferredStatKey, delta: num
     if (prev !== undefined) clearTimeout(prev)
     // 演出が飛ばされた・積まれなかった場合でも古い値が残らないよう、演出キュー終了・最大時間で自動解放する
     timers.set(k, window.setTimeout(() => flushAllDeferredStats(), HOLD_MAX_MS))
-    window.setTimeout(() => onVfxQueueIdle(() => flushAllDeferredStats()), 0)
+    // count はキュー外（非ブロッキング 0.4 秒）で解放するため、キュー終了時の自動解放対象にしない
+    if (key !== "count") window.setTimeout(() => onVfxQueueIdle(() => flushQueuedDeferredStats()), 0)
 }
 
 export function releaseDeferredStat(pid: PlayerId, key: DeferredStatKey, delta: number): void {
@@ -48,6 +49,19 @@ export function releaseDeferredStat(pid: PlayerId, key: DeferredStatKey, delta: 
         heldDeltas.set(k, next)
     }
     onChange?.(pid, key)
+}
+
+function flushQueuedDeferredStats(): void {
+    let changed = false
+    for (const k of [...heldDeltas.keys()]) {
+        if (k.endsWith(":count")) continue
+        heldDeltas.delete(k)
+        const t = timers.get(k)
+        if (t !== undefined) { clearTimeout(t); timers.delete(k) }
+        changed = true
+    }
+    if (heldBurstCardIds.size > 0) { heldBurstCardIds.clear(); changed = true }
+    if (changed) onChange?.()
 }
 
 export function flushAllDeferredStats(): void {

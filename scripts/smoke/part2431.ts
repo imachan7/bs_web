@@ -1,6 +1,6 @@
 // smoke パート2431：全両面カード（face:"front"）の自動一斉検証（《転醒》・裏返り後・非転醒・消滅・合体・zoneCardId・【根幻回帰】・相手視点マスク）
 import {
-    act,
+    act as rawAct,
     assert,
     checkNoBackFaceOffField,
     createGame,
@@ -13,7 +13,7 @@ import {
 } from "./helpers"
 import { loadAllCards } from "../../data/loadCards"
 import { CARD_DB, findInstanceAnywhere, viewFor } from "../../server/src/logic/GameState"
-import type { CardData, Color, EffectAction, ResolvedTargetFilter } from "../../server/src/type"
+import type { CardData, Color, EffectAction, GameEvent, ResolvedTargetFilter } from "../../server/src/type"
 import type { RebirthCores, RebirthDef, RebirthPay, RebirthWhen } from "../../server/src/types/cardFace"
 import type { CardPick } from "../../server/src/types/cardPick"
 import { addCount, countOf } from "../../server/src/logic/count"
@@ -326,6 +326,34 @@ function makeMismatchBraveFor(front: FrontCard, back: BackCard): string {
 // ── 盤面・操作ヘルパー ──
 const DECK = { [VANILLA]: 40 }
 
+type FlipEvent = Extract<GameEvent, { type: "flip" }>
+const flipEventsByState = new WeakMap<GameState, FlipEvent[]>()
+let totalObservedFlipEvents = 0
+let totalExpectedFlips = 0
+
+function act(s: GameState, pid: PlayerId, action: Parameters<typeof rawAct>[2]): ReturnType<typeof rawAct> {
+    const err = rawAct(s, pid, action)
+    const bucket = flipEventsByState.get(s)
+    if (bucket) {
+        for (const ev of s.events) {
+            if (ev.type === "flip") {
+                bucket.push(ev)
+                totalObservedFlipEvents += 1
+            }
+        }
+    }
+    return err
+}
+
+function expectFlips(s: GameState, expected: number, label: string, expectedResult?: "stayed" | "vanished"): void {
+    totalExpectedFlips += expected
+    const got = flipEventsByState.get(s) ?? []
+    assert(got.length === expected, `${label}: flip 出来事の回数が一致 (expected ${expected}, got ${got.length})`)
+    if (expected === 1 && expectedResult !== undefined && got[0] !== undefined) {
+        assert(got[0].result === expectedResult, `${label}: flip.result === ${expectedResult} (got ${got[0].result})`)
+    }
+}
+
 function freshGame(phase: "main" | "attack" = "attack", turnPlayer: PlayerId = "p1"): GameState {
     const s = createGame("sweep-2431", { p1: "P1", p2: "P2" }, { p1: DECK, p2: DECK }, "p1", { soulCore: true })
     s.turn = 2
@@ -341,6 +369,7 @@ function freshGame(phase: "main" | "attack" = "attack", turnPlayer: PlayerId = "
     s.players.p2.hand = []
     s.players.p1.soulCore = { zone: "reserve" }
     s.players.p2.soulCore = { zone: "reserve" }
+    flipEventsByState.set(s, [])
     return s
 }
 
@@ -781,6 +810,7 @@ for (const front of FRONT_CARDS) {
             }
             assert(instColors(flipped!).includes(back.colors[0]!), `${front.cardId}: 裏面の色で動く`)
             assert(instBaseCost(flipped!) === back.cost, `${front.cardId}: 裏面のコスト(${back.cost})で動く (got ${instBaseCost(flipped!)})`)
+            expectFlips(s, 1, `${front.cardId} (${when.on})`, "stayed")
             checkNoBackFaceOffField(s)
         }
     }
@@ -811,6 +841,7 @@ for (const front of FRONT_CARDS) {
             const still = findInstanceAnywhere(s, self.instanceId)
             assert(still === undefined || still.cardId === front.cardId, `${front.cardId}: カウント超過で裏返らない`)
         }
+        expectFlips(s, 0, `${front.cardId} カウント超過`)
     }
 
     // 3b. Lv 不足（最小Lvが2以上のカード）
@@ -834,6 +865,7 @@ for (const front of FRONT_CARDS) {
             const still = findInstanceAnywhere(s, self.instanceId)
             assert(still === undefined || still.cardId === front.cardId, `${front.cardId}: Lv不足で裏返らない`)
         }
+        expectFlips(s, 0, `${front.cardId} Lv不足`)
     }
 
     // 3c. 断る（"転醒しない"）
@@ -851,6 +883,7 @@ for (const front of FRONT_CARDS) {
         assert(countOf(s, "p1") === 0, `${front.cardId}: 断ったらカウントは増えない`)
         const still = findInstanceAnywhere(s, self.instanceId)
         assert(still === undefined || still.cardId === front.cardId, `${front.cardId}: 断ったら表のまま（または離脱）`)
+        expectFlips(s, 0, `${front.cardId} 断る`)
     }
 
     // =========================================================================
@@ -904,6 +937,7 @@ for (const front of FRONT_CARDS) {
             assert(findInstanceAnywhere(s, self.instanceId) === undefined, `${front.cardId} 消滅場面: 場から消滅した`)
             assert(s.players.p1.trashCards.includes(front.cardId), `${front.cardId} 消滅場面: 表番号でトラッシュへ`)
             assert(countOf(s, "p1") === 0, `${front.cardId} 消滅場面: カウントは増えない`)
+            expectFlips(s, 1, `${front.cardId} 消滅場面`, "vanished")
             checkNoBackFaceOffField(s)
         } else {
             // 裏が創界神ネクサス（allToReserve・維持コア0で消滅しない仕様）
@@ -934,6 +968,7 @@ for (const front of FRONT_CARDS) {
                 const flipped = findInstanceAnywhere(s, self.instanceId)
                 assert(flipped?.cardId === back.cardId, `${front.cardId} 合体維持: 裏返った`)
                 assert(hostsOf(s.players.p1, brave).some((h) => h.instanceId === self.instanceId), `${front.cardId} 合体維持: 条件に合うブレイヴが合体したまま`)
+                expectFlips(s, 1, `${front.cardId} 合体維持`, "stayed")
             }
             // 5b. 裏の条件に合わないブレイヴ → 分離する
             {
@@ -954,6 +989,7 @@ for (const front of FRONT_CARDS) {
                 const flipped = findInstanceAnywhere(s, self.instanceId)
                 assert(flipped?.cardId === back.cardId, `${front.cardId} 合体分離: 裏返った`)
                 assert(!hostsOf(s.players.p1, brave).some((h) => h.instanceId === self.instanceId), `${front.cardId} 合体分離: 条件に合わないブレイヴが分離した`)
+                expectFlips(s, 1, `${front.cardId} 合体分離`, "stayed")
             }
         } else {
             // スピリット → ネクサス／創界神ネクサス：通常ブレイヴは必ず離れる
@@ -973,6 +1009,7 @@ for (const front of FRONT_CARDS) {
             const flipped = findInstanceAnywhere(s, self.instanceId)
             assert(flipped?.cardId === back.cardId, `${front.cardId} ネクサス化分離: 裏返った`)
             assert(!hostsOf(s.players.p1, brave).some((h) => h.instanceId === self.instanceId), `${front.cardId} ネクサス化分離: 通常ブレイヴが必ず離れた`)
+            expectFlips(s, 1, `${front.cardId} ネクサス化分離`, "stayed")
         }
     }
 
@@ -1047,6 +1084,7 @@ for (const front of FRONT_CARDS) {
             } else {
                 assert(s.players.p1.excludedCards.includes(front.cardId), `${front.cardId} 場外(excluded): 除外に表番号がある`)
             }
+            expectFlips(s, 0, `${front.cardId} 場外(${dest})`)
             checkNoBackFaceOffField(s)
         }
     }
@@ -1070,6 +1108,7 @@ for (const front of FRONT_CARDS) {
         assert(deployed!.instanceId !== oldInstId, `${front.cardId} 根幻回帰: 新しい instanceId で配置された`)
         assert(countOf(s, "p1") === 0, `${front.cardId} 根幻回帰: カウントは増えない`)
         assert(s.players.p1.trashCores === trashCoresBefore + front.cost, `${front.cardId} 根幻回帰: コストが支払われた`)
+        expectFlips(s, 0, `${front.cardId} 根幻回帰`)
         checkNoBackFaceOffField(s)
     }
 
@@ -1094,8 +1133,11 @@ for (const front of FRONT_CARDS) {
         assert(!choiceRaw.includes(front.cardId), `${front.cardId} 相手視点(pendingChoice): 表番号が漏れない`)
         assert(!choiceRaw.includes(back.cardId), `${front.cardId} 相手視点(pendingChoice): 裏番号が漏れない`)
         finishAfterRebirthChoice(s, false)
+        expectFlips(s, 0, `${front.cardId} 相手視点`)
     }
 }
+
+assert(totalObservedFlipEvents === totalExpectedFlips, `全体の裏返り回数(${totalExpectedFlips})と flip 出来事数(${totalObservedFlipEvents})が一致`)
 
 // 合成カードを掃除
 for (const id of REGISTERED_TEMP_IDS) CARD_DB.delete(id)
