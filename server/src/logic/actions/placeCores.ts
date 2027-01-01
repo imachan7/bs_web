@@ -932,6 +932,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         const underCap = action.maxLife === undefined || state.players[lifePid].life < action.maxLife
         if (sourceAvailable && underCap) {
             const rep = tryReplaceOwnLifeGain(state, lifePid, {
+                source: { actorPid: owner, inst: self, srcType: ctx.srcType },
                 declinedIds: action.lifeGainReplaceDeclinedIds,
                 makeDeclineAction: (nextDeclinedIds) =>
                     makeResumeLifeGainAction(lifePid, owner, self, ctx.sourceCardId, ctx.srcType, {

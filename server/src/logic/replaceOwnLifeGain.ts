@@ -1,10 +1,11 @@
-// F53B-9（BS53-X05・Q8433）：自分のライフが増えるときの汎用任意置換（かわりに action を発揮し、何体いても1回のみ置換）
+// F53B-9（BS53-X05・Q8433）／F55C-13（BS55-X07・Q8723）：自分のライフが増えるときの汎用任意置換（かわりに action を発揮し、何体いても1回のみ置換）
 import { noteCoverage } from "../../../shared/coverage"
-import { effectSources } from "../../../shared/rules"
+import { effectSources, matchesTarget } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, suspend } from "./GameState"
 
+export type LifeGainSource = { actorPid: PlayerId; inst: CardInstance | null; srcType: CardType | undefined }
 export type LifeGainReplaceResult = "notReplaced" | "replaced" | "asked"
 
 // ライフ増加を行うアクションを、元の発生源情報を保ったまま「置き換えない」時の再開アクションへ包む
@@ -36,6 +37,7 @@ export function tryReplaceOwnLifeGain(
     state: GameState,
     lifePid: PlayerId,
     opts: {
+        source: LifeGainSource | null
         declinedIds?: readonly string[] | undefined
         makeDeclineAction: (nextDeclinedIds: string[]) => EffectAction
         runReplacement: (action: EffectAction, source: CardInstance, effectId: string) => void
@@ -51,6 +53,11 @@ export function tryReplaceOwnLifeGain(
                 if (state.phase !== effect.phaseTurn.phase) continue
                 if (effect.phaseTurn.turn === "own" && lifePid !== state.turnPlayer) continue
                 if (effect.phaseTurn.turn === "opponent" && lifePid === state.turnPlayer) continue
+            }
+            if (effect.sourceFilter !== null) {
+                if (opts.source === null || opts.source.actorPid !== lifePid || opts.source.inst === null) continue
+                if (opts.source.srcType !== undefined && opts.source.srcType !== "spirit") continue
+                if (!matchesTarget(state, lifePid, opts.source.inst, effect.sourceFilter, source.instanceId)) continue
             }
             noteCoverage(effect, "replaceOwnLifeGain")
             if (effect.optional && state.interactiveTargets) {

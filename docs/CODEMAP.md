@@ -4048,6 +4048,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/replaceOwnLifeGain.ts
 
+- `LifeGainSource`（型）
 - `LifeGainReplaceResult`（型）
 - `makeResumeLifeGainAction`（fn）：ライフ増加を行うアクションを、元の発生源情報を保ったまま「置き換えない」時の再開アクションへ包む
 - `tryReplaceOwnLifeGain`（fn）：自分のライフが増える全経路の共通判定。

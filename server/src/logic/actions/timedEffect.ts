@@ -1503,15 +1503,16 @@ function placeDestroyedCoresTo(ctx: Parameters<ActionHandler<"timedEffect">>[0],
 
 // G51-21（BS51-10thX01-4）：期間中、お互いのスピリット/アルティメット/通常ネクサスすべてのコアを移動できない（創界神ネクサスは含めない）
 function placeFieldCoresProtected(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
-    const { state, owner, opp, sourceName } = ctx
-    const content = action.content.filter((c) => c.type === "coresProtected" && "scope" in c && c.scope === "allField")
+    const { state, owner, opp, self, sourceName } = ctx
+    const content = action.content.filter((c) => c.type === "coresProtected" && "scope" in c && (c.scope === "allField" || c.scope === "opponentFieldAndGrandwalkers"))
     if (content.length === 0) return
+    const isOppGw = content.some((c) => c.type === "coresProtected" && "scope" in c && c.scope === "opponentFieldAndGrandwalkers")
     const pids: PlayerId[] = action.side === "both" ? ["p1", "p2"] : [action.side === "own" ? owner : opp]
     for (const pid of pids) {
-        recordFrom(ctx, { content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner })
+        recordFrom(ctx, { content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner, ...(self ? { sourceInstanceId: self.instanceId } : {}) })
     }
-    const period = action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "battle" ? "このバトルの間" : "このターンの間"
-    log(state, `${sourceName}：${period}、スピリット/アルティメット/ネクサスすべてのコアは移動できない。`)
+    const period = action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentEndStep" ? "次の相手のエンドステップまで" : action.duration === "battle" ? "このバトルの間" : "このターンの間"
+    log(state, isOppGw ? `${sourceName}：${period}、相手は、相手のフィールド/創界神ネクサスの[ソウルコア]以外のコアを移動できない。` : `${sourceName}：${period}、スピリット/アルティメット/ネクサスすべてのコアは移動できない。`)
 }
 
 // G51-22（BS51-10thX02-4）：このターンの間、自分のマジックの効果発揮後、その効果をもう1度だけ発揮できる
@@ -1684,7 +1685,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeDestroyedCoresTo(ctx, action)
         return
     }
-    if (action.content.some((c) => c.type === "coresProtected" && "scope" in c && c.scope === "allField")) {
+    if (action.content.some((c) => c.type === "coresProtected" && "scope" in c && (c.scope === "allField" || c.scope === "opponentFieldAndGrandwalkers"))) {
         placeFieldCoresProtected(ctx, action)
         return
     }

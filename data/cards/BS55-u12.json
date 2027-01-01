@@ -1,0 +1,871 @@
+[
+  {
+    "cardId": "BS55-063",
+    "name": "時の番犬クロノ・ベロス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "時冠",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつをこのスピリットと、このスピリット以外の系統：「時冠」を持つ自分のスピリット1体に置く。\nLv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\n系統：「時冠」を持つ自分のスピリットによって相手のライフが減ったか、このスピリットが相手によってフィールドを離れるとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "BS55-063-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "slots": [
+            {
+              "to": "self"
+            },
+            {
+              "to": "spirit",
+              "filter": {
+                "family": "時冠",
+                "excludeSelf": true
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          2
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "opponentLifeReducedByOwnSpirit",
+            "filter": {
+              "family": "時冠"
+            }
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponent"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ],
+    "face": "front",
+    "backFace": "BS55-063_B"
+  },
+  {
+    "cardId": "BS55-063_B",
+    "name": "時の狭間",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "時冠"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このネクサスの転醒/破壊時』\n相手が相手の手札にあるマジックカード1枚を破棄しなければ、系統：「時冠」を持たないコスト8以下のスピリット/アルティメットすべてを破壊する。\nLv2『自分のアタックステップ』\n系統：「時冠」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、自分の手札1枚を破棄することで、疲労状態でフィールドに残る。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS55-063_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "chooser": "opponent",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "side": "opponent",
+            "dest": "trash",
+            "count": 1,
+            "chooserIsTarget": true,
+            "pick": {
+              "cardType": "magic"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": []
+          },
+          "else": {
+            "type": "destroy",
+            "anySide": true,
+            "all": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "cost": {
+                "max": 8
+              },
+              "familyExclude": "時冠"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS55-063_B-e1b",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "chooser": "opponent",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "side": "opponent",
+            "dest": "trash",
+            "count": 1,
+            "chooserIsTarget": true,
+            "pick": {
+              "cardType": "magic"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": []
+          },
+          "else": {
+            "type": "destroy",
+            "anySide": true,
+            "all": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "cost": {
+                "max": 8
+              },
+              "familyExclude": "時冠"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS55-063_B-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "optional": true,
+        "filter": {
+          "family": "時冠"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "cost": {
+          "handDiscardOne": true
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS55-063",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS55-RV006",
+    "name": "ティンダロ・ハウンド",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "時冠",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "〔重複不可〕手札にあるこのカードは、自分か相手の転醒前スピリット/転醒前ネクサスが転醒したとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv2･Lv3\n自分のカウント2以上の間、系統：「時冠」を持つ自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "BS55-RV006-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "anyFlipped",
+        "zones": [
+          "hand"
+        ],
+        "pay": "free",
+        "kinds": [
+          "spirit",
+          "nexus"
+        ],
+        "beforeSummon": {
+          "kind": "none"
+        },
+        "then": null,
+        "uniqueByName": true
+      },
+      {
+        "id": "BS55-RV006-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS55-RV006-e3",
+        "kind": "levelAs",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMinLevel": 2,
+        "target": "ownSpiritsByFamily",
+        "familyFilter": "時冠",
+        "treatAs": "max",
+        "condition": {
+          "count": "ownCount",
+          "atLeast": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-X05",
+    "name": "億年樹ガウル・シダー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "green",
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2【旋風：2】『このスピリットのアタック時』\n相手のスピリット/アルティメット2体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2【Cブレイク：4】『このスピリットのアタック時』\nカウント-4する(自分のカウントエリアのコア4個をボイドに置く)ことで、次の相手のエンドステップまで、相手は、相手のフィールド/創界神ネクサスの[ソウルコア]以外のコアを移動できない。\n【Cブレイク】はゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS55-X05-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "senpu",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "count": 2,
+          "pierce": null,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS55-X05-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "keyword": "cBreak",
+        "levels": [
+          2
+        ],
+        "oncePerGameByKeyword": "cBreak",
+        "optional": true,
+        "action": {
+          "type": "spendCount",
+          "side": "own",
+          "count": 4,
+          "then": {
+            "type": "timedEffect",
+            "duration": "nextOpponentEndStep",
+            "side": "opponent",
+            "content": [
+              {
+                "type": "coresProtected",
+                "scope": "opponentFieldAndGrandwalkers",
+                "onlyOpponentOfSource": true,
+                "includeNexuses": true,
+                "includeGrandwalkers": true,
+                "armorChecked": true,
+                "exceptSoulCore": true,
+                "causes": [
+                  "effect",
+                  "cost",
+                  "player"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-X07",
+    "name": "五英雄 星霊の乙女メルティアナ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-12000し、BP0になったとき破壊する。\n自分のカウント2以上のとき、この効果は相手の効果では防げない。\nこの効果発揮後、ターンに1回、ボイドからコア1個を自分のライフに置ける。\nLv2･Lv3『自分のアタックステップ』\n系統：「起幻」を持つ自分の黄のスピリットすべては、ブロックされず、そのスピリットの効果で自分のライフが増えるとき、増やすかわりに、相手のライフのコア1個をトラッシュに置ける。",
+    "effects": [
+      {
+        "id": "BS55-X07-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownCount",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "bpMinus",
+                    "amount": 12000,
+                    "count": 1,
+                    "onlyRecordNewlyZero": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    },
+                    "pierce": {
+                      "stoppedOnlyBy": []
+                    }
+                  },
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "bpZeroDestroy": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ],
+                      "lastTarget": true
+                    },
+                    "pierce": {
+                      "stoppedOnlyBy": []
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "bpMinus",
+                    "amount": 12000,
+                    "count": 1,
+                    "onlyRecordNewlyZero": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "bpZeroDestroy": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ],
+                      "lastTarget": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "BS55-X07-e1-life",
+              "optional": true,
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS55-X07-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownCount",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "bpMinus",
+                    "amount": 12000,
+                    "count": 1,
+                    "onlyRecordNewlyZero": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    },
+                    "pierce": {
+                      "stoppedOnlyBy": []
+                    }
+                  },
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "bpZeroDestroy": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ],
+                      "lastTarget": true
+                    },
+                    "pierce": {
+                      "stoppedOnlyBy": []
+                    }
+                  }
+                ]
+              },
+              "else": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "bpMinus",
+                    "amount": 12000,
+                    "count": 1,
+                    "onlyRecordNewlyZero": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "bpZeroDestroy": true,
+                    "filter": {
+                      "kinds": [
+                        "spirit",
+                        "ultimate"
+                      ],
+                      "lastTarget": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "BS55-X07-e1-life",
+              "optional": true,
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS55-X07-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "family": "起幻",
+          "color": "yellow"
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      },
+      {
+        "id": "BS55-X07-e3",
+        "kind": "replaceOwnLifeGain",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "optional": true,
+        "sourceFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "起幻",
+          "color": "yellow"
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "trash"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-X09",
+    "name": "創界神イザナギ＆イザナミ",
+    "type": "nexus",
+    "colors": [
+      "green",
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "green"
+    ],
+    "family": [
+      "創界神",
+      "起幻",
+      "アマハラ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god",
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "《神託》〔霊獣/樹魔＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスの本来のシンボル2つは緑1つと紫1つとしても扱う。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア4個をボイドに置く〕自分のトラッシュにあるコスト3/5/7の「黄泉」/「神産」1枚を、コストを支払わずに召喚する。\nこの効果で《神託》は発揮されない。\n【神域】\nLv2『自分のアタックステップ』\n系統：「霊獣」/「樹魔」を持つ自分のスピリットがアタックしている間、相手は、バースト効果を発揮できない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "霊獣",
+            "樹魔"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "BS55-X09-e1",
+        "kind": "colorAs",
+        "ability": null,
+        "levels": [
+          1,
+          2
+        ],
+        "symbolPairAs": [
+          "green",
+          "purple"
+        ]
+      },
+      {
+        "id": "BS55-X09-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "count": 1,
+            "pay": "free",
+            "skipOracle": true,
+            "pick": {
+              "costIn": [
+                3,
+                5,
+                7
+              ],
+              "nameIncludes": [
+                "黄泉",
+                "神産"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS55-X09-e3",
+        "kind": "globalConstraint",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "noBurstEffect",
+          "cost": {
+            "min": 0,
+            "max": 99
+          },
+          "whileOwnBattler": {
+            "kinds": [
+              "spirit"
+            ],
+            "family": [
+              "霊獣",
+              "樹魔"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]

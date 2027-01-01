@@ -816,6 +816,18 @@ export type EffectDefSelfSummon =
           uniqueByName: true // 「この効果は重複しない」
       }
     | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "anyFlipped" // F55C-2（BS55-RV006）：自分か相手の転醒前スピリット/転醒前ネクサスが転醒したとき。『転醒時』と同じ列に並ぶ
+          zones: ("hand")[]
+          pay: EffectPay
+          kinds: ("spirit" | "nexus")[] // 転醒前の面の種別
+          beforeSummon: Extract<HandSummonBefore, { kind: "none" }>
+          then: EffectAction | null
+          uniqueByName: true // 〔重複不可〕
+      }
+    | {
           // 「セットしているこのカードは、自分の◯◯がアタックしたとき、Nコスト支払って召喚できる。そうしたとき、〜」（SD46-005-1。Q17014〜Q17016）。
           // 宣言はアタック時効果の解決順を決める前に持ち主だけへ聞き、使うと宣言して初めてオープンする。
           // 断ればカード名・番号は相手に見せない。解決中に新しくセットした同名は同じアタックでは宣言できない。
