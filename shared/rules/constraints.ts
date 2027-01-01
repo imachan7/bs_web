@@ -1791,7 +1791,7 @@ export function blockPaymentRequired(
 ): boolean {
     for (const c of timedContentsOn(board, attackerInst)) {
         if (c.type !== "blockCost") continue
-        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && c.ultimateOnly && instKind(blockerInst) !== "ultimate") continue
+        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid" || c.cost === "lifeCoreToTrash") && c.ultimateOnly && instKind(blockerInst) !== "ultimate") continue
         return true
     }
     return activeConstraints(board, attackerPid, attackerInst).some(

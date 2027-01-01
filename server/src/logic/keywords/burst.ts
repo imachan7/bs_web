@@ -779,7 +779,7 @@ function matchBurstForEvent(
     event: FieldEvent,
     selfOverride: { pid: PlayerId; cardId?: string } | undefined,
     eventColors: Color[] | undefined,
-    eventInfo?: { byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; summonSourceType?: CardType; fromKourin?: true; countAfter?: number },
+    eventInfo?: EventBurstCheck["info"],
     fromHand = false,
     targetInstanceId?: string,
 ): { effect: Extract<EffectDef, { kind: "burst" }>; alsoOnSource?: NonNullable<DeclaredBurst["alsoOnSource"]>; ignoreCondition?: true } | undefined {
@@ -851,7 +851,7 @@ function matchBurstForEvent(
             (be): be is Extract<EffectDef, { kind: "burst" }> =>
                 be.kind === "burst" &&
                 be.alsoOn !== undefined &&
-                matchesBurstAlsoOn(be.alsoOn, holderPid, event, selfOverride),
+                matchesBurstAlsoOn(state, be.alsoOn, holderPid, event, selfOverride, eventInfo),
         )
         if (selfAlsoOn) return { effect: selfAlsoOn, ignoreCondition: true }
         const burstCard = getCard(burstCardId)
@@ -900,10 +900,12 @@ function matchBurstForEvent(
 
 // セット中バーストの alsoOn 判別共用体（F54C-3・F55A-6）の照合。種類を足すだけで増やせる形
 function matchesBurstAlsoOn(
+    state: GameState,
     trigger: BurstAlsoOnTrigger,
     holderPid: PlayerId,
     event: FieldEvent,
     selfOverride: { pid: PlayerId; cardId?: string } | undefined,
+    eventInfo: EventBurstCheck["info"],
 ): boolean {
     switch (trigger.kind) {
         case "opponentUltimateSummoned":
@@ -914,8 +916,35 @@ function matchesBurstAlsoOn(
                 selfOverride.cardId !== undefined &&
                 getCard(selfOverride.cardId).type === "ultimate"
             )
+        case "ownSpiritEffectDestroyedOpponentNexus": {
+            // Q8601・Q8602：指定系統の自分のスピリット（スピリットカードのバースト効果含む）の効果で相手のネクサスを破壊したとき
+            if (event !== "anyNexusDestroyed") return false
+            if (eventInfo?.destroyedOwnerPid === undefined || eventInfo.destroyedOwnerPid === holderPid) return false
+            const d = eventInfo.destroyer
+            if (d === undefined || d.pid !== holderPid || d.sourceType !== "spirit") return false
+            const fams = Array.isArray(trigger.family) ? trigger.family : [trigger.family]
+            return fams.some((f) => d.families.includes(f))
+        }
+        case "ownSpiritSummonedByEffect":
+            // Q8626：自分のスピリットが効果で召喚されたとき（アルティメットは対象外）
+            return (
+                event === "ownSpiritSummoned" &&
+                selfOverride?.pid === holderPid &&
+                (selfOverride.cardId === undefined || getCard(selfOverride.cardId).type !== "ultimate") &&
+                eventInfo?.byEffect === true
+            )
+        case "ownSpiritSummoned": {
+            // Q8632：条件に合う自分のスピリットが召喚されたとき（アルティメットは対象外）
+            if (event !== "ownSpiritSummoned" || selfOverride?.pid !== holderPid) return false
+            if (selfOverride.cardId !== undefined && getCard(selfOverride.cardId).type === "ultimate") return false
+            const id = eventInfo?.sourceInstanceId
+            if (id === undefined) return false
+            const inst = findBattler(state.players[holderPid], id)
+            if (inst === undefined) return false
+            return matchesTarget(state, holderPid, inst, trigger.filter)
+        }
         default: {
-            const _exhaustive: never = trigger.kind
+            const _exhaustive: never = trigger
             unknownCondition("burst.alsoOn", _exhaustive)
             return false
         }
@@ -1078,24 +1107,7 @@ export function fireBurstOnEvent(
     selfOverride: { pid: PlayerId; cardId?: string } | undefined,
     eventColors: Color[] | undefined,
     targetInstanceId: string | undefined,
-    eventInfo?: {
-        byOpponentEffect?: boolean
-        vanishedByOpponentEffect?: boolean
-        destroyedBp?: number
-        costs?: number[]
-        members?: BurstDestroyedMember[]
-        lifeLossByNoOwnBurst?: boolean
-        destroyedCardIds?: string[]
-        count?: number
-        lifeReduced?: number
-        destroyBurstForbiddenBy?: PlayerId
-        burstForbiddenFor?: PlayerId
-        burstEffectDeniedFor?: PlayerId | "both"
-        summonSourceType?: CardType
-        summonedInstanceId?: string
-        summonedByEffectId?: string
-        countAfter?: number
-    },
+    eventInfo?: EventBurstCheck["info"],
     setCardId?: string | null, // 確認を後回しにした経路だけ渡る（EventBurstCheck.setCardId）
 ): void {
     // 同時に条件を満たした場合は防御側（ターンプレイヤーでない側）の宣言を優先する＝走査順を固定するだけでよい

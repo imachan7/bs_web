@@ -584,6 +584,8 @@ export function collectSummonTriggerItems(
             firstSummonOfTurn,
             // 召喚の由来（【招雷】は "shorai"。051-1 の「かわりに」・082-1 のトラッシュ誘発が読む）
             summonedBy: inst.summonedBy,
+            // 効果による召喚か（F55A-6：BS55-023 のバースト条件無視発動が読む）
+            ...(summonedByEffect(inst) ? { byEffect: true as const } : {}),
             // 【神速】による召喚か（doSummon が立てる。BS11-065 満天の牧草地Lv2）
             bySoku: summoningBySoku,
             // 《継召》での召喚か。keishoExcludedCardIds は手札からの通常召喚のたびに上書きされるので、手札からの召喚に限って読む
