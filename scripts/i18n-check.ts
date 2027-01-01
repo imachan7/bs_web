@@ -8,6 +8,7 @@ import { CARD_TYPE_LABELS, PHASE_LABELS, SYMBOL_LABELS } from "../data/constants
 import { ERA_MARK_LABELS, NOTE_LABELS } from "../public/src/deck/logic/cardInfo"
 import { FAMILY_GROUPS } from "../public/src/deck/logic/families"
 import { SERIES_LABELS, SERIES_ROWS } from "../public/src/deck/logic/series"
+import { THEME_LABELS } from "../public/src/deck/logic/theme"
 import { BAN_STATUS_TEXT } from "../public/src/ui/banTimeline"
 import { PC_THEME_LABELS } from "../public/src/ui/pcThemeSwitcher"
 import { AFTER_ERA_LABEL, ERAS, OTHER_ERA_LABEL } from "../shared/deckEra"
@@ -35,6 +36,8 @@ const MESSAGE_TABLES: Record<string, string>[] = [
     Object.fromEntries(FIXED_CHOICES.map((c) => [c, c])),
     SYMBOL_LABELS,
     CARD_TYPE_LABELS,
+    { grandwalker: "創界神ネクサス" },
+    THEME_LABELS,
     PHASE_LABELS,
     NOTE_LABELS,
     ERA_MARK_LABELS,

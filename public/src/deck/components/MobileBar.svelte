@@ -3,7 +3,7 @@
     import { deckTotal } from "../state/deck.svelte"
     import {
         filters, filterColors, filterTypes, filterCosts, filterFlags,
-        filterSeries, filterKeywords, filterFamilies, filterNotes,
+        filterThemes, filterSeries, filterKeywords, filterFamilies, filterNotes,
     } from "../state/filters.svelte"
     import { activeChipCount, hasActiveFilter } from "../logic/filterState"
     import { tr } from "../../../../shared/i18n"
@@ -16,6 +16,7 @@
         types: filterTypes.size,
         costs: filterCosts.size,
         flags: filterFlags.size,
+        themes: filterThemes.size,
         series: filterSeries.size,
         keywords: filterKeywords.size,
         families: filterFamilies.size,

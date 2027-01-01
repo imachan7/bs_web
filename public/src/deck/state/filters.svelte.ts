@@ -1,15 +1,17 @@
 // 絞り込みと並び順。S1 で UI があるのは検索と並び順だけ。ほかの状態と判定は旧 deck.ts の passesFilter と同じ（UI は S3）
 import { cardName, cardText } from "../../../../shared/i18n"
-import type { CardData, CardType, Color } from "../../../../server/src/type"
+import type { CardData, Color } from "../../../../server/src/type"
 import { SvelteSet } from "svelte/reactivity"
+import { matchesTypeFilter, type FilterType } from "../logic/filterState"
 import { seriesGroupOf } from "../logic/series"
 import { matchesKeywordFilter } from "../logic/keywords"
 import { compareByColorTypeCost, groupKeyOf } from "../logic/poolGroup"
+import { themesOf, type Theme } from "../logic/theme"
 import { eraMarkOf } from "./buildEra.svelte"
 import { cardStore, type NoteStatus } from "./cards.svelte"
 import { favoriteLists } from "./favorites.svelte"
 
-export { groupKeyOf }
+export { groupKeyOf, type FilterType }
 export const COST_CHIP_MAX = 8 // コストのチップは 0〜7 と「8以上」
 export type SortOrder = "id" | "group" | "cost-asc" | "cost-desc"
 
@@ -24,9 +26,10 @@ export const filters = $state({
     favoriteOnly: false, // true のときお気に入りで絞る（favoriteList が "" なら全リスト、それ以外はそのリスト）。追加先を選んだだけでは絞らない
 })
 export const filterColors = new SvelteSet<Color>()
-export const filterTypes = new SvelteSet<CardType>()
+export const filterTypes = new SvelteSet<FilterType>()
 export const filterCosts = new SvelteSet<number>() // COST_CHIP_MAX は「それ以上」
 export const filterFlags = new SvelteSet<string>() // "multicolor"（2色以上のカードだけ）
+export const filterThemes = new SvelteSet<Theme>()
 export const filterSeries = new SvelteSet<string>()
 export const filterKeywords = new SvelteSet<string>()
 export const filterFamilies = new SvelteSet<string>()
@@ -39,7 +42,7 @@ function normalizeText(s: string): string {
 export function passesFilter(card: CardData): boolean {
     if (eraMarkOf(card) === "out") return false
     if (filterColors.size > 0 && !card.colors.some((c) => filterColors.has(c))) return false
-    if (filterTypes.size > 0 && !filterTypes.has(card.type)) return false
+    if (!matchesTypeFilter(card, filterTypes)) return false
     if (filterCosts.size > 0) {
         const hit = card.cost >= COST_CHIP_MAX ? filterCosts.has(COST_CHIP_MAX) : filterCosts.has(card.cost)
         if (!hit) return false
@@ -52,6 +55,7 @@ export function passesFilter(card: CardData): boolean {
     }
     // 混色は色の選択と重ねられる（赤＋混色＝赤を含む2色以上）。色の選択自体は「どれかを含む」のまま
     if (filterFlags.has("multicolor") && card.colors.length < 2) return false
+    if (filterThemes.size > 0 && !themesOf(card).some((t) => filterThemes.has(t))) return false
     if (filterSeries.size > 0 && !filterSeries.has(seriesGroupOf(card.cardId))) return false
     if (!matchesKeywordFilter(card, filterKeywords, cardStore.mentionedKeywords.get(card.cardId), filters.keywordHas, filters.keywordMention)) return false
     if (filterFamilies.size > 0) {
