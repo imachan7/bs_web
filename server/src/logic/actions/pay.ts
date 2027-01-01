@@ -76,6 +76,7 @@ import { matchesPick } from "./revealAction"
 import { needsPaidSpirit, paidValuesOf, bindPaidValues, paidSpiritCandidates, needsPaidSource, bindPaidSourceCost, paidSourceInstance, needsPaidDestination, bindPaidDestination, paidDestinationCandidates } from "./payPaidValues"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { deckDiscardKyokaCount } from "./mill"
+import { flipOwnFrontSpiritCandidates } from "./tenseiActions"
 import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
@@ -120,7 +121,7 @@ export const PAYABLE_TYPES = [
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
     "magicFreeUseFromHandOrTegamoto", "magicFreeUseFromTrash", "useMagicFromHand", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "destroyGrandwalker", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel", "negateOneSymbol", "pay",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "destroyGrandwalker", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel", "negateOneSymbol", "flipOwnFrontSpirit", "pay",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -313,6 +314,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // fireEffect：発揮できる効果を持つ候補がいなければ発動できない（BSC28-031。Q12058 の逆側も同じ）
     fireEffect: (state, owner, _self, action) =>
         action.type === "fireEffect" && fireEffectHasCandidate(state, owner, action),
+    flipBackToFront: (_state, _owner, self, action) =>
+        action.type === "flipBackToFront" && self !== null && getCard(self.cardId).face === "back",
+    flipOwnFrontSpirit: (state, owner, self, action) =>
+        action.type === "flipOwnFrontSpirit" && flipOwnFrontSpiritCandidates(state, owner, action.filter, self?.instanceId).length > 0,
     // keywordRepeatWrap/After/Fire：内部専用（キーワード解決の包みと、もう1度の判定）
     keywordRepeatWrap: () => true,
     keywordRepeatAfter: () => true,

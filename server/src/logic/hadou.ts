@@ -5,19 +5,19 @@
 // ・普通のフラッシュ使用では転醒できない（Q25751）
 // ・相手が「場に残す」「手札に戻す」「回復する」等で打ち消しても、条件を満たしていれば転醒できる（Q25749 など）
 // ・使い終わったマジックがトラッシュへ行く前に裏返す
-import type { CardData, EffectDef, GameState, PlayerId } from "../type"
+import type { CardData, EffectDef, GameState, MagicEntryDef, PlayerId } from "../type"
 import type { ActionHandler, ActionRegistry } from "./actions/types"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { FieldEventExtraItem, LifeLossCause } from "./fieldEventTriggers"
 import { hasMagicRestriction } from "../../../shared/cost"
 import { handCardBanned, timedFlashLocked, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
-import { getCard, log, pushResumeFrames, pushSameEffectContinuation, suspend } from "./GameState"
+import { getCard, log, suspend } from "./GameState"
 import { resolveAction } from "./EffectModules"
 import { queueHandReduced } from "./fieldEventTriggers"
-import { effectMagicUseDenial } from "./magic/effectUse"
-import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
-import { recordMagicUse, lastMovedOf, lastPlacedCoresOf, lastTargetsOf, lastVanishedOf, newRecordScope } from "./record"
+import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
+import { beginMagicUse } from "./magic/inUse"
+import { currentRecordScope, lastMovedOf, lastPlacedCoresOf, lastTargetsOf, lastVanishedOf } from "./record"
 import { chargeEffectFlashUse } from "./flashUseTax"
 import { countOf } from "./count"
 
@@ -187,36 +187,19 @@ export function useHadouMagic(state: GameState, pid: PlayerId, cardId: string, e
     queueHandReduced(state, pid, 1)
     log(state, `${player.name}は手札の${card.name}の【覇導】をコストを支払わずに使用した。`)
 
+    // 【覇導】は「手札にあるこのカードをコストを支払わずに使用する」効果（Q25748）。ほかの使用と同じ道を通し、
+    // 無効化・使用の記録・「マジックを使用したとき」も同じように働かせる。■の効果の解決がすべて終わってから《転醒》を見る
     const magicUseId = beginMagicUse(state, pid, cardId)
-    recordMagicUse(state, pid, card, "flash")
-    const scope = newRecordScope()
-    const finishAction = {
-        type: "finishHadouInternal" as const,
-        pid,
-        cardId,
-        effectId,
-        magicUseId,
-        recordScope: scope,
+    const entry: MagicEntryDef = {
+        id: effect.id,
+        kind: "magic",
+        timing: "flash",
+        action: {
+            type: "sequence",
+            actions: [effect.action, { type: "settleDerived" }, { type: "finishHadouInternal", pid, cardId, effectId, magicUseId }],
+        },
     }
-    const prevScope = state.recordScope
-    state.recordScope = scope
-    try {
-        resolveAction(state, pid, null, effect.action, undefined, card.colors, card.type, undefined, undefined, card.cardId)
-    } finally {
-        if (prevScope !== undefined) state.recordScope = prevScope
-        else delete state.recordScope
-    }
-    if (state.pendingChoice) {
-        pushSameEffectContinuation(state, [
-            { kind: "action", selfInstanceId: null, actorPid: pid, action: finishAction },
-        ])
-        pushResumeFrames(state, [
-            { kind: "action", selfInstanceId: null, action: { type: "finishMagicUse", magicUseId } },
-        ])
-        return
-    }
-    finishHadou(state, pid, cardId, effectId, magicUseId, scope)
-    finishMagicUseOrDefer(state, magicUseId)
+    useMagicByEffect(state, pid, cardId, "flash", false, undefined, true, undefined, undefined, true, [entry])
 }
 
 function finishHadou(state: GameState, pid: PlayerId, cardId: string, effectId: string, magicUseId: string, scope: string): void {
@@ -269,7 +252,7 @@ const resolveHadouMagicHandler: ActionHandler<"resolveHadouMagic"> = (ctx, actio
 }
 
 const finishHadouInternalHandler: ActionHandler<"finishHadouInternal"> = (ctx, action) => {
-    finishHadou(ctx.state, action.pid, action.cardId, action.effectId, action.magicUseId, action.recordScope)
+    finishHadou(ctx.state, action.pid, action.cardId, action.effectId, action.magicUseId, currentRecordScope(ctx.state))
 }
 
 const handlers = {

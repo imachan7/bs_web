@@ -960,4 +960,37 @@ console.log("=== 12. 対話でコアを置く ===")
     assert(s.players.p2.reserve === 0 && s.players.p2.trashCores === 2, "2コストはトラッシュへ、残り1個も置いた")
 }
 
+// ── 13. 【覇導】は「コストを支払わずに使用する」効果（Q25748）：無効にできる／「マジックを使用したとき」が働く ──
+console.log("=== 13. 使用として扱う（無効化・使用したとき）===")
+{
+    const attackWith = (interactive: boolean, prep: (s: GameState) => void): GameState => {
+        const s = createGame(interactive)
+        s.players.p2.hand.push(TCP04)
+        putOnField(s, "p1", T_NX_C3_ONDESTROY, 0)
+        const atk = putOnField(s, "p1", VANILLA, 1)
+        prep(s)
+        toAttackStep(s, "p1")
+        act(s, "p1", { type: "attack", instanceId: atk.instanceId })
+        for (let i = 0; i < 20 && s.pendingChoice; i++) {
+            const pc = s.pendingChoice
+            if (pc.kind === "option") act(s, pc.pid, { type: "resolveChoice", option: pc.options![0]! })
+            else if (pc.kind === "card") act(s, pc.pid, { type: "resolveChoice", cardIndex: pc.cardIndices?.[0] ?? 0 })
+            else if (pc.kind === "target") act(s, pc.pid, { type: "resolveChoice", instanceId: pc.candidates![0]! })
+            else break
+        }
+        return s
+    }
+    // BS55-071 リバースジャマー：自分のアタックステップに相手がマジックを使用したとき、効果発揮前に無効にする
+    const sN = attackWith(true, (s) => { s.players.p1.hand.push("BS55-071") })
+    assert(sN.players.p1.trashCards.includes("BS55-071"), "無効化：リバースジャマーを【覇導】に対して使えた")
+    assert(sN.players.p1.field.nexuses.length === 1, "無効化：ネクサスは破壊されない")
+    assert(sN.players.p2.trashCards.includes(TCP04) && !sN.players.p2.field.spirits.some((x) => x.cardId === TCP04_B), "無効化：【覇導】のマジックは転醒せずトラッシュへ")
+    assert(countOf(sN, "p2") === 0, "無効化：カウントは増えない")
+    // BS55-TX03：相手がマジックカードを使用したとき、回復して裏返せる
+    const sU = attackWith(true, (s) => { putOnField(s, "p1", "BS55-TX03", 1).isRested = true })
+    assert(sU.players.p1.field.spirits.some((x) => x.cardId === "BS55-TX03_B" && !x.isRested), "使用したとき：相手の【覇導】でロンバルディアが回復して転醒する")
+    assert(sU.players.p2.field.spirits.some((x) => x.cardId === TCP04_B), "使用したとき：【覇導】の側も転醒している")
+    assert((sU.magicsInUse ?? []).length === 0, "使い終わったマジックが残らない")
+}
+
 console.log("=== パート2463：すべて通過 ✅ ===")

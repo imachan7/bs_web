@@ -104,8 +104,8 @@ export function effectStoppedFor(
                                           ? "nexus"
                                           : null
                                     : null
-                        if (targetKind === null || !stop.kinds.includes(targetKind)) continue
-                        if (targetCard.cost > stop.maxPrintedCost) continue
+                        if (targetKind === null || !(stop.kinds as readonly string[]).includes(targetKind)) continue
+                        if (stop.maxPrintedCost !== undefined && targetCard.cost > stop.maxPrintedCost) continue
                         if (new Set(instColors(targetInst)).size < stop.minColors) continue
                         if (ownerPid !== stopperPid && !continuousEffectReaches(board, ownerPid, targetInst, { pid: stopperPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                     } else if (stop.side === "both") {

@@ -1,3 +1,4 @@
+import { fireSummonSequence } from "../../server/src/logic/summon"
 // smoke パート2431：全両面カード（face:"front"）の自動一斉検証（《転醒》・裏返り後・非転醒・消滅・合体・zoneCardId・【根幻回帰】・相手視点マスク）
 import {
     act as rawAct,
@@ -740,6 +741,23 @@ function fireRebirthWhen(
             act(s, "p2", { type: "takeLife" })
             return
         }
+        case "selfSummonedSpiritByEffect": {
+            const sp = putOnField(s, "p1", VANILLA, 1)
+            sp.summonedByEffectActor = "p1"
+            sp.summonedByEffectSourceId = self.instanceId
+            fireSummonSequence(s, "p1", sp)
+            return
+        }
+        case "opponentUsedMagicOrAccel": {
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "main"
+            s.players.p2.reserve = 10
+            s.players.p2.hand.push("BS01-130")
+            const err = act(s, "p2", { type: "castMagic", handIndex: s.players.p2.hand.length - 1 })
+            assert(err === null, `${front.cardId} opponentUsedMagicOrAccel: ${err ?? ""}`)
+            return
+        }
         default: {
             const _exhaustive: never = when
             throw new Error(`未対応の RebirthWhen.on: ${JSON.stringify(_exhaustive)}`)
@@ -890,7 +908,11 @@ for (const front of FRONT_CARDS) {
             )
             const backCannotRest = back.type === "brave" && back.braveKind === "imajin"
             if (testRested && !backSelfRefreshesOnFlip && !backCannotRest) {
-                assert(flipped!.isRested === restedBefore, `${front.cardId} (${when.on}): 疲労状態が引き継がれた`)
+                if (rb.refreshOnFlip === true) {
+                    assert(flipped!.isRested === false, `${front.cardId} (${when.on}): refreshOnFlip で回復してから裏返った`)
+                } else {
+                    assert(flipped!.isRested === restedBefore, `${front.cardId} (${when.on}): 疲労状態が引き継がれた`)
+                }
             }
 
             verifyCoresAfterFlip(s, flipped!, rb.cores, beforeCores, paySnap.beforeReserve, `${front.cardId} (${when.on})`, back)

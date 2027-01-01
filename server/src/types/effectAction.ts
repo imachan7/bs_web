@@ -402,6 +402,8 @@ export type EffectAction =
  | { type: "addCount"; side: "own" | "opponent" | "any"; count: number; max?: number; then?: EffectAction } // カウントを増やす（転醒編。TENSEI.md §5・F54C-9。side 必須。max 指定時は既に max を超えていても減らさない：Q26794。then は実際に増えたときだけ解決：Q8549）
  | { type: "spendCount"; side: "own" | "opponent" | "any"; count: number; then?: EffectAction } // カウントを減らす（TENSEI_LATTER.md §4・F54C-9。side 必須。count 個に満たないときは減らさず then も解決しない：Q8550・Q8552）
  | { type: "flip"; side: "own"; targetType: "nexus" | "spirit"; face: "front"; color?: Color | Color[]; count: 1; choosing?: Runtime<true>; picked?: Runtime<PickedTargets> } // 転醒カードを裏返す効果（TENSEI.md §3・§4。コアの欄は型に持たない：Q1283。転醒として扱う：Q1278。1枚のみ）
+ | { type: "flipBackToFront"; cores: "allToReserve" } // F55C-10（BS55-TX04(B)）：転醒後スピリットを転醒前ネクサスに戻す（全コアをリザーブへ・coresProtected貫通：Q23218。転醒ではないのでカウント増減・転醒時効果なし）
+ | { type: "flipOwnFrontSpirit"; filter: ResolvedTargetFilter; choosing?: Runtime<true>; picked?: Runtime<PickedTargets> } // F55C-11（BS55-X03）：条件一致する自分の転醒前スピリット1体を裏返す（payのコストとしても使用可）
  | { type: "placeSelfOnField"; ask?: true } // ask＝置く前に確認（BSC18-042）。このマジック自身を、破棄条件を満たすまで自分のフィールド（PlayerState.field.magics）に置く。
  // 使用直後（トラッシュへ置かれた直後）のこのカードをトラッシュから取り上げて移す。同じカードの他の効果エントリ（levels:null）が
  // effectSources() 経由で継続効果・fieldEvent として効き始める（BS19-099 等）

@@ -65,7 +65,7 @@
 | `server/src/index.ts` | 1 |
 | `server/src/logic/flashUseTax.ts` | 1 |
 | `server/src/logic/EffectModules.ts` | 4 |
-| `server/src/logic/effectCounters.ts` | 1 |
+| `server/src/logic/effectCounters.ts` | 2 |
 | `server/src/logic/GameEngine.ts` | 1 |
 | `server/src/logic/GameState.ts` | 2 |
 | `server/src/logic/PhaseManager.ts` | 7 |
@@ -89,6 +89,7 @@
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
 | `server/src/logic/actions/soulCoreEffects.ts` | 2 |
+| `server/src/logic/actions/tenseiActions.ts` | 1 |
 | `server/src/logic/actions/voidGainedCores.ts` | 1 |
 | `server/src/logic/brave.ts` | 2 |
 | `server/src/logic/braveConditionGate.ts` | 1 |

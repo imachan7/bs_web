@@ -107,7 +107,7 @@ export type InternalAction =
  | { type: "resolveHandSwapOnEvent"; pid: PlayerId; event: "ownSpiritAttackOrBlock"; targetInstanceId: string } // **内部専用**。kind:"handSwapOnEvent"（【換装】）で宣言したスピリットと手札のカードの入れ替えを確認・解決する（logic/keywords/kansou.ts）
  | { type: "resolveHandFreeMagic"; pid: PlayerId; cardId: string; effectId: string; flashTaxPaid?: true } // **内部専用**。kind:"freeMagicFromHandOnEvent"（BS43-090-1）で手札のマジック1枚分を解決する。任意確認の答えが ctx.chosenOption に入る
  | { type: "resolveHadouMagic"; pid: PlayerId; cardId: string; effectId: string; flashTaxPaid?: true } // **内部専用**。kind:"hadou"（BS55-TCP04〜TCP09・TENSEI_LATTER.md §3）で手札の【覇導】マジック1枚分を解決する。任意確認の答えが ctx.chosenOption に入る
- | { type: "finishHadouInternal"; pid: PlayerId; cardId: string; effectId: string; magicUseId: string; recordScope: string } // **内部専用**。【覇導】の効果の後に条件を判定し、満たしていれば転醒（hadouSucceeded）へ進む
+ | { type: "finishHadouInternal"; pid: PlayerId; cardId: string; effectId: string; magicUseId: string } // **内部専用**。【覇導】の効果の後に条件を判定し、満たしていれば転醒（hadouSucceeded）へ進む
  | { type: "flipMagicSpiritCoreInternal"; magicUseId: string; rebirthIndex: number; cause: import("../type").FlipCause; pickedCoreLabels?: string[] } // **内部専用**。マジックから裏のスピリットへ《転醒》するときのコア選択（自分のフィールド/リザーブから好きなだけ）
  | { type: "resolveMainStepStartFreeMagic"; pid: PlayerId; cardId: string; effectId: string; flashTaxPaid?: true } // **内部専用**。kind:"freeMagicOnStepStart"（BS46-RV009〜RV012。F46-7）で手札のマジック1枚分を解決する。任意確認の答えが ctx.chosenOption に入る
  | { type: "castKourinOriginMagicInternal"; stage: "summon"; cardId: string; trashIndex: number } // **内部専用**。castKourinOriginMagic（BS43-057-3）のフラッシュ効果発揮後、スピリットカードなら無償召喚する段。trashIndex は破棄したカードのトラッシュ内の位置（ずれていたら召喚しない）
