@@ -578,7 +578,7 @@ export type EffectDefTrigger =
       }
     | ({
           id: string
-          kind: "freeMagicFromHandOnEvent" // 手札にあるこのマジックカード自身の効果：特定の出来事でコストを支払わずに使用できる（BS43-090-1・SD58-014）
+          kind: "freeMagicFromHandOnEvent" // 手札にあるこのマジックカード自身の効果：特定の出来事でコストを支払わずに使用できる（BS43-090-1・SD58-014・SD56-RV008・SD56-RV009）
           levels: null
       } & (
           | {
@@ -590,6 +590,11 @@ export type EffectDefTrigger =
                 event: "ownSpiritLeftByOpponent" // 指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（F5558-21・SD58-014。離れた後に使う。Q26678・Q26679）
                 subjectFamily: FamilyFilter
                 oncePerTurnByName: true
+            }
+          | {
+                event: "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（F5558-9・SD56-RV008・SD56-RV009。減った後に ownLifeLost の列で使う。Q26665・Q26666・Q26669・Q26670）
+                subjectFamily?: never
+                oncePerTurnByName: false
             }
       ))
     | {

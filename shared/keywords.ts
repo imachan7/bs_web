@@ -190,6 +190,10 @@ export const KEYWORD_REGISTRY = {
     kouyousai: { label: "煌要塞", grant: "labelOnly", labeled: true, vfx: { caption: "回復中の煌臨スピリットに完全耐性", color: "#6A9EC7", style: "shield" } },
     // 数値の加算は keywords/kyoka.ts
     kyoka: { label: "強化", grant: "engine", vfx: { caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" } },
+    // SD58（Q17302〜Q17306）。挙動は triggered（onAttack）の sequence（revealOpen 1→moveCards dest:"summonOrPlace" summonedBy:"kyomei"。F5558-16）
+    kyomei: { label: "共鳴", grant: "labelOnly", labeled: true, vfx: { caption: "オープンして召喚/配置", color: "#E0679A", style: "speed" } },
+    // SD58（Q17308）。挙動は triggered（onAttack）の sequence（revealOpen 2→moveCards dest:"summonOrPlace" summonedBy:"kyomeihou"。F5558-16）
+    kyomeihou: { label: "共鳴砲", grant: "labelOnly", labeled: true, vfx: { caption: "2枚オープンして召喚/配置", color: "#D9432F", style: "speed" } },
     // keywordGrant はペア必須。期間付与だけは TIMED_KEYWORD_GRANT_FORMS で engine 上書き
     kyoshu: { label: "強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復", color: "#D9662F", style: "assault" } },
     // 26系。triggered（onBattleEnd）の keyword ラベル
