@@ -35,7 +35,7 @@ import { returnEachKindToDeck } from "./returnEachKind"
 import { resolveNegateDuringResolve, withOpponentEffectsNegated } from "./negateDuringResolve"
 import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/targetCandidates"
 import { returnFromTegamotoOrField } from "./returnTegamotoOrField"
-import { returnSelfToExcluded, returnSelfToTegamoto, returnSelfToTrash, returnToTegamotoHandler } from "./returnToTegamoto"
+import { returnSelfFieldToExcluded, returnSelfToExcluded, returnSelfToTegamoto, returnSelfToTrash, returnToTegamotoHandler } from "./returnToTegamoto"
 import { returnDeckBottomWithArea } from "./returnWithArea"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
@@ -1932,7 +1932,9 @@ const handlers = {
                           : returnToTegamotoHandler(ctx, action)
                       : action.to === "trash"
                         ? returnSelfToTrash(ctx)
-                        : returnToDeckBottomHandler(ctx, action),
+                        : action.to === "excluded"
+                          ? returnSelfFieldToExcluded(ctx)
+                          : returnToDeckBottomHandler(ctx, action),
         ),
     excludeFromGame: (ctx) => returnSelfToExcluded(ctx),
     returnEach: returnEachHandler,

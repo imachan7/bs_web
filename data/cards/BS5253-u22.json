@@ -1,0 +1,480 @@
+[
+  {
+    "cardId": "BS52-002",
+    "name": "シールダー・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "戦竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、アタックできず、相手の効果で疲労しない。\nLv1･Lv2･Lv3『このスピリットのブロック時』\nBP4000以下の相手のスピリット3体を破壊する。\nまたは、このスピリットを ゲームから除外することで、このターンの間、自分のライフは1しか減らない。\nLv2･Lv3\nこのスピリットは、相手の効果でフィールドを離れるとき、同じ状態でフィールドに残ることができる。",
+    "effects": [
+      {
+        "id": "BS52-002-e1a",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "BS52-002-e1b",
+        "kind": "exhaustImmunityGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self"
+      },
+      {
+        "id": "BS52-002-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "BP4000以下の相手のスピリット3体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 3,
+                  "filter": {
+                    "maxBp": 4000
+                  }
+                }
+              ]
+            },
+            {
+              "label": "このスピリットをゲームから除外し、このターンの間、自分のライフは1しか減らない",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "return",
+                    "to": "excluded",
+                    "target": "self"
+                  },
+                  "then": {
+                    "type": "timedEffect",
+                    "duration": "turn",
+                    "side": "own",
+                    "content": [
+                      {
+                        "type": "playerRule",
+                        "rule": {
+                          "type": "lifeGuard",
+                          "max": 1,
+                          "total": true
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-002-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "revived": {
+          "keepState": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-053",
+    "name": "角仮面の巨人ドゥーガルド",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから3枚ドローした後、手札2枚を破棄する。\nまたは、〔 ゲームに1回：同名〕自分のライフが3以下のとき、自分のトラッシュに系統：「起幻」を持つ青のスピリットカードが3枚以上あれば、相手は次のターンのアタックステップを行えない。",
+    "effects": [
+      {
+        "id": "BS52-053-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "デッキから3枚ドローした後、手札2枚を破棄する",
+              "actions": [
+                {
+                  "type": "sequence",
+                  "actions": [
+                    {
+                      "type": "draw",
+                      "count": 3
+                    },
+                    {
+                      "type": "discard",
+                      "from": "hand",
+                      "side": "own",
+                      "count": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "相手は次のターンのアタックステップを行えない",
+              "oncePerGameByName": true,
+              "cond": {
+                "allOf": [
+                  {
+                    "count": "ownLife",
+                    "atMost": 3
+                  },
+                  {
+                    "count": {
+                      "ownTrashCards": {
+                        "cardType": "spirit",
+                        "color": "blue",
+                        "family": "起幻"
+                      }
+                    },
+                    "atLeast": 3
+                  }
+                ]
+              },
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "nextOpponentTurn",
+                  "side": "opponent",
+                  "content": [
+                    {
+                      "type": "playerRule",
+                      "rule": {
+                        "type": "skipAttackStepNextTurn"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-016",
+    "name": "吸血刃鬼シュレーダー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nターンに1回、相手のスピリットのコア1個をリザーブに置ける。\nLv2･Lv3『自分のターン』\nこのスピリットの色を無色として扱う。",
+    "effects": [
+      {
+        "id": "BS53-016-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS53-016-e1",
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "spread",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS53-016-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS53-016-e1",
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "spread",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "BS53-016-e2",
+        "kind": "colorlessGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "turn": "own"
+        },
+        "keepSymbolColor": true,
+        "target": "self"
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-053",
+    "name": "ドルイドの怪力神官ベルネリタ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このカードを召喚するとき、自分のトラッシュにある系統：「起幻」を持つカード3枚までを ゲームから除外することで、除外したカード1枚につき、このカードのコストを-1する。\nLv1･Lv2･Lv3\n系統：「導魔」を持つコスト6/7/8の自分のスピリットすべては、相手の効果で破壊されたとき、自分のトラッシュにある系統：「導魔」を持つカード1枚を手札に戻すことで、回復状態でフィールドに残る。\nLv2･Lv3『自分のアタックステップ』\n相手は効果でアタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "BS53-053-e1",
+        "kind": "summonPrelude",
+        "onFreeSummon": "skip",
+        "scope": "self",
+        "levels": null,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "excluded",
+          "count": 3,
+          "upTo": true,
+          "pick": {
+            "family": "起幻"
+          }
+        },
+        "reduceBy": {
+          "kind": "perCount",
+          "amount": 1
+        }
+      },
+      {
+        "id": "BS53-053-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "includeSelf": true,
+        "filter": {
+          "family": "導魔",
+          "cost": {
+            "in": [
+              6,
+              7,
+              8
+            ]
+          }
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "optional": true,
+        "cost": {
+          "trashCardsToHand": {
+            "pick": {
+              "family": "導魔"
+            },
+            "count": 1
+          }
+        },
+        "revived": {
+          "rested": false
+        }
+      },
+      {
+        "id": "BS53-053-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  }
+]

@@ -362,21 +362,31 @@ export function executeSummonPreludes(
                 })
             }
         } else if (spec.op === "moveCards") {
-            // 候補は trash:<位置>。後ろから取り出して位置ずれを避け、手札へ戻す（BSC26-018）
+            const action = spec.effect.action
+            if (action.type !== "moveCards" || action.from !== "trash" || (action.dest !== "hand" && action.dest !== "excluded")) {
+                throw new Error(`未対応の summonPrelude moveCards: ${JSON.stringify(action)}`)
+            }
+            const toHand = action.dest === "hand"
+            // 候補は trash:<位置>。後ろから取り出して位置ずれを避け、手札へ戻す（BSC26-018）か除外する（BS53-053）
             const indices = ids
                 .map((id) => Number(id.slice("trash:".length)))
                 .filter((i) => Number.isInteger(i))
                 .sort((a, b) => b - a)
-            let returned = 0
+            let moved = 0
             for (const i of indices) {
                 const taken = takeFromTrash(state, pid, i, { effectOf: pid, sourceCardId: spec.sourceCardId })
                 if (taken !== null) {
-                    state.players[pid].hand.push(taken)
-                    returned++
-                    log(state, `トラッシュの${getCard(taken).name}を手札に戻した。`)
+                    if (toHand) {
+                        state.players[pid].hand.push(taken)
+                        log(state, `トラッシュの${getCard(taken).name}を手札に戻した。`)
+                    } else {
+                        state.players[pid].excludedCards.push(taken)
+                        log(state, `トラッシュの${getCard(taken).name}をゲームから除外した。`)
+                    }
+                    moved++
                 }
-            notifyHandGained(state, pid, returned, pid)
             }
+            if (toHand && moved > 0) notifyHandGained(state, pid, moved, pid)
         } else if (spec.op === "exhaust") {
             const cause = preludeExhaustCause(state, pid, spec)
             for (const id of ids) {
