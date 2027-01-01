@@ -94,6 +94,7 @@
 | `server/src/logic/debugBoard.ts` | 3 |
 | `server/src/logic/exhaustGate.ts` | 1 |
 | `server/src/logic/flip.ts` | 5 |
+| `server/src/logic/handFreeSummon.ts` | 1 |
 | `server/src/logic/handSwap.ts` | 2 |
 | `server/src/logic/keywords/change.ts` | 1 |
 | `server/src/logic/keywords/fuuinGate.ts` | 1 |
@@ -567,6 +568,12 @@
 | :-- | :-- | :-- | :-- |
 | `fieldEventConditionMet` | `const sources = [...player.field.spirits,...player.field.nexuses]` | 数える・いる | `referencedNexuses` |
 | `fieldEventConditionMet` | `return player.field.nexuses.some((n) => instHasColor(n, cond.ownFieldHasColorNexus))` | 数える・いる | `referencedNexuses` |
+
+### server/src/logic/handFreeSummon.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `handSummonBeforeMet` | `[...owner.field.spirits, ...owner.field.ultimates, ...owner.field.nexuses, ...owner.field.grandwalkers].find(` | 発生源・個体を探す | 創界神ネクサスも足してある（きっかけの個体が場に残っているか） |
 
 ### server/src/logic/gameRestart.ts
 
