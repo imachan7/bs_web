@@ -2136,6 +2136,7 @@
         "constraint": {
           "type": "noReductionBySummonCost",
           "side": "opponent",
+          "familyExclude": null,
           "maxCost": 3,
           "cardTypes": [
             "spirit"
