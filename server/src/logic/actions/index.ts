@@ -79,6 +79,7 @@ import causeMagic from "./causeMagic"
 import movedCardTrigger from "./movedCardTrigger"
 import voidGainedCores from "./voidGainedCores"
 import soulCoreEffects from "./soulCoreEffects"
+import swapOpponentTrashLife from "./swapOpponentTrashLife"
 import removeCores from "./removeCores"
 import revealAction from "./revealAction"
 import openBothSummon from "./openBothSummon"
@@ -196,6 +197,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...movedCardTrigger,
     ...voidGainedCores,
     ...soulCoreEffects,
+    ...swapOpponentTrashLife,
     ...removeCores,
     ...revealAction,
     ...openBothSummon,
