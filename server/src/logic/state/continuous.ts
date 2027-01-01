@@ -1819,8 +1819,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (zeroed) inst.symbolsZeroContinuous = true
         }
     }
-    // G46-1（BS46-005 Lv3・BS46-056 Lv2-3）／F5253-8（BS52-030・フィールドマジック・BS52-X09）：
-    // ネクサス／創界神ネクサスのシンボルを0にする。side:"opponent" は発生源の相手だけ、side:"both" は両陣営。
+    // G46-1（BS46-005 Lv3・BS46-056 Lv2-3）／F5253-8（BS52-030・フィールドマジック・BS52-X09）／
+    // F5558-20（SD58-013-1、filter で絞る）：ネクサス／創界神ネクサスのシンボルを0にする。
+    // side:"opponent" は発生源の相手だけ、side:"both" は両陣営。
     // refreshLevelAsOverridesOnce 冒頭で symbolsZeroContinuous を全消去してから再計算するため、発生源が場を離れたら即座に戻る
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, sourcePid)) {
@@ -1841,15 +1842,20 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                 const targetPids: PlayerId[] = effect.constraint.side === "both" ? ["p1", "p2"] : [sourcePid === "p1" ? "p2" : "p1"]
                 for (const pid of targetPids) {
                     const field = state.players[pid].field
+                    const filter = effect.constraint.filter
                     if (effect.constraint.target.includes("grandwalker")) {
                         const onlyColor = effect.constraint.grandwalkerOnlyColor
-                        const hit = field.grandwalkers.filter((gw) => onlyColor === undefined || isOnlyColor(instColors(gw), onlyColor))
+                        const hit = field.grandwalkers.filter((gw) =>
+                            (onlyColor === undefined || isOnlyColor(instColors(gw), onlyColor)) &&
+                            (filter === undefined || (matchesTarget(state, pid, gw, filter, source.instanceId) && continuousEffectReaches(state, pid, gw, src))),
+                        )
                         for (const gw of hit) gw.symbolsZeroContinuous = true
                         if (hit.length > 0) noteCoverage(effect, "globalConstraint")
                     }
                     if (effect.constraint.target.includes("nexus")) {
                         const normalNexuses = [...field.nexuses, ...field.spirits.filter((s) => getCard(s.cardId).type === "nexus")]
                         for (const nx of normalNexuses) {
+                            if (filter !== undefined && !matchesTarget(state, pid, nx, filter, source.instanceId)) continue
                             if (!continuousEffectReaches(state, pid, nx, src)) continue
                             nx.symbolsZeroContinuous = true
                             noteCoverage(effect, "globalConstraint")
