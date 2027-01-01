@@ -4,7 +4,8 @@ import { canDiscardHand, cardHasFamily, fieldInstanceAnyZone, instColors, isOnFi
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId } from "../type"
-import { findBattler, getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
+import { findBattler, getCard, instMinLevelCores, log, opponentOf, summonMinCores, pushSameEffectContinuation } from "./GameState"
+import { tryReplaceOwnLifeGain } from "./replaceOwnLifeGain"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
@@ -205,19 +206,47 @@ export function canPayVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: 
     return coreGainAllowance(state, ownerPid, srcType, "void", "life") < 1 ? "ボイドからライフにコアを置けない" : null
 }
 
-export function payVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance): boolean {
+export function payVoidOneToLife(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    source?: CardInstance,
+    lifeGainReplaceDeclinedIds?: readonly string[],
+    finishAction?: EffectAction,
+): "paid" | "failed" | "pending" {
     const src = source ?? inst
     const srcType = getCard(src.cardId).type
     if (tryVoidCoreGainToDrawDirect(state, ownerPid, { self: src, sourceCardId: src.cardId, srcColors: instColors(src) }) === "replaced") {
-        return true
+        return "paid"
     }
-    if (hasVoidCoreFromLife(state)) return false
-    if (coreGainBlocked(state, "void", "life", instColors(src), ownerPid)) return false
-    if (takeCoreGainAllowance(state, ownerPid, srcType, "void", "life", 1) < 1) return false
+    if (hasVoidCoreFromLife(state)) return "failed"
+    if (coreGainBlocked(state, "void", "life", instColors(src), ownerPid)) return "failed"
+    if (coreGainAllowance(state, ownerPid, srcType, "void", "life") < 1) return "failed"
+    const rep = tryReplaceOwnLifeGain(state, ownerPid, {
+        ...(lifeGainReplaceDeclinedIds !== undefined ? { declinedIds: lifeGainReplaceDeclinedIds } : {}),
+        makeDeclineAction: (nextDeclinedIds) => ({
+            type: "completeLifeGainInternal",
+            kind: "voidOneToLife",
+            lifePid: ownerPid,
+            instId: inst.instanceId,
+            sourceId: source ? source.instanceId : null,
+            lifeGainReplaceDeclinedIds: nextDeclinedIds,
+        }),
+        runReplacement: (repAction, repSource) => resolveAction(state, ownerPid, repSource, repAction),
+    })
+    if (rep === "asked") {
+        // Q8213：置換しても「〜することで」の後ろ（場に残る処理）は発揮できるため、確認の後ろに積む
+        if (finishAction !== undefined) {
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: src.instanceId, actorPid: ownerPid, action: finishAction }])
+        }
+        return "pending"
+    }
+    if (rep === "replaced") return "paid"
+    if (takeCoreGainAllowance(state, ownerPid, srcType, "void", "life", 1) < 1) return "failed"
     state.players[ownerPid].life += 1
     log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を自分のライフに置いた。`)
     fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentLifeCoreFromVoid", undefined, undefined, undefined, 1)
-    return true
+    return "paid"
 }
 
 // cost.trashNonSoulOneToLife の支払い可否と支払い本体（F46-8・BS46-018-2）
@@ -227,14 +256,39 @@ export function canPayTrashNonSoulOneToLife(state: GameState, ownerPid: PlayerId
     return normalTrashOf(state.players[ownerPid]) < 1 ? "トラッシュに[ソウルコア]以外のコアがない" : null
 }
 
-export function payTrashNonSoulOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance): boolean {
-    if (lifeNonSoulCoreBlockedByEffect(state, ownerPid) !== null) return false
+export function payTrashNonSoulOneToLife(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    lifeGainReplaceDeclinedIds?: readonly string[],
+    finishAction?: EffectAction,
+): "paid" | "failed" | "pending" {
+    if (lifeNonSoulCoreBlockedByEffect(state, ownerPid) !== null) return "failed"
     const player = state.players[ownerPid]
-    if (normalTrashOf(player) < 1) return false
+    if (normalTrashOf(player) < 1) return "failed"
+    const rep = tryReplaceOwnLifeGain(state, ownerPid, {
+        ...(lifeGainReplaceDeclinedIds !== undefined ? { declinedIds: lifeGainReplaceDeclinedIds } : {}),
+        makeDeclineAction: (nextDeclinedIds) => ({
+            type: "completeLifeGainInternal",
+            kind: "trashNonSoulOneToLife",
+            lifePid: ownerPid,
+            instId: inst.instanceId,
+            lifeGainReplaceDeclinedIds: nextDeclinedIds,
+        }),
+        runReplacement: (repAction, repSource) => resolveAction(state, ownerPid, repSource, repAction),
+    })
+    if (rep === "asked") {
+        // Q8213：置換しても「〜することで」の後ろ（場に残る処理）は発揮できるため、確認の後ろに積む
+        if (finishAction !== undefined) {
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: ownerPid, action: finishAction }])
+        }
+        return "pending"
+    }
+    if (rep === "replaced") return "paid"
     player.trashCores -= 1
     player.life += 1
     log(state, `${getCard(inst.cardId).name}：自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置いた。`)
-    return true
+    return "paid"
 }
 
 // cost.handDiscardMany（BS41-X02-3）の支払い可否判定。pay.ts の discardPayable と同じ扱い

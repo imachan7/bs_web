@@ -60,6 +60,7 @@ function effectPayPhrase(pay: EffectPay): string {
     if ("allFor" in pay) return `${pay.allFor}コストで召喚コストすべてを支払って`
     if ("fromGrandwalker" in pay) return `創界神ネクサスから${pay.fromGrandwalker.count}コストをボイドに支払って`
     if ("minusPerLastMoved" in pay) return `戻した枚数×-${pay.minusPerLastMoved}コストで`
+    if ("fixedWithOpponentCores" in pay) return `${pay.fixedWithOpponentCores.cost}コスト支払って`
     return `コスト${pay.as}として`
 }
 

@@ -1548,6 +1548,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "replaceOwnLifeGain" // F53B-9（BS53-X05・Q8433）：自分のライフが増えるとき、ライフを増やすかわりに action を発揮できる（何体いても1回のみ置換）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          optional: boolean
+          action: EffectAction
+      }
+    | {
+          id: string
           kind: "seimeiCoreCount" // 持ち主のスピリットの【聖命】でライフに置くコア数を count 個にする（複数あれば最大値。BSC20-016-2）
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }

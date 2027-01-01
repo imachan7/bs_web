@@ -8,7 +8,8 @@ import { isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waitin
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import type { CardInstance, CardType, Color, EffectAction, GameState, Keyword, PlayerId, TargetFilter } from "../../type"
+import type { CardInstance, CardType, Color, EffectAction, GameState, Keyword, PlayerId, TargetFilter, TimedContent } from "../../type"
+import { refreshLevelAsOverrides } from "../state/continuous"
 import { currentLevel, getCard, log } from "../GameState"
 import { resolveInOrder } from "../GameState"
 import { currentRecordScope, lastMovedOf, lastTargetsOf, recordMoved, recordTargets } from "../record"
@@ -810,8 +811,19 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     const count = action.count ?? 1
     const extraAttempt = action.pierce !== null ? { pierce: action.pierce } : undefined
     const isGrandwalker = (s: CardInstance): boolean => state.players[opp].field.grandwalkers.includes(s)
+    const isNormalNexus = (s: CardInstance): boolean => state.players[opp].field.nexuses.includes(s)
+    const allowAlreadyHeavy = action.lockUntil !== undefined && action.allowAlreadyHeavyExhausted
+    const includeNexuses = action.lockUntil !== undefined && action.alsoNexuses
     const candidates = (): CardInstance[] => [
-        ...pickEnemyCandidates(state, opp, owner, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined),
+        ...pickEnemyCandidates(state, opp, owner, Infinity, (s) => (allowAlreadyHeavy || !s.heavyRested) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined),
+        ...(includeNexuses
+            ? state.players[opp].field.nexuses.filter(
+                  (n) =>
+                      !isTrashWaiting(n) &&
+                      (allowAlreadyHeavy || !n.heavyRested) &&
+                      !isResisted(state, opp, n, { ...attemptOf(ctx, "exhaust", "targeted", extraAttempt), probing: true }),
+              )
+            : []),
         ...(action.alsoGrandwalkers
             ? heavyExhaustableGrandwalkers(state, opp, (g) => isResisted(state, opp, g, { ...attemptOf(ctx, "exhaust", "targeted", extraAttempt), probing: true }))
             : []),
@@ -821,7 +833,7 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
         const target = settleOne(ctx, action, from, candidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted", extraAttempt))
         if (target === null) return false
         // 付け替え先が絞り込みの外なら重疲労しない（LM18-G07・Q26776。destroy と同じ再判定）
-        if (target.heavyRested || (!isGrandwalker(target) && !matchesTarget(state, opp, target, filter, self?.instanceId))) {
+        if ((!allowAlreadyHeavy && target.heavyRested) || (!isGrandwalker(target) && !isNormalNexus(target) && !matchesTarget(state, opp, target, filter, self?.instanceId))) {
             log(state, `${getCard(target.cardId).name}は${sourceName}の重疲労の条件に合わなかった。`)
             return true
         }
@@ -835,15 +847,44 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
             log(state, exhaustLog(sourceName, getCard(target.cardId).name, false))
             return true
         }
-        heavyExhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted", { pierce: action.pierce }))
-        if (target.heavyRested) {
+        const wasHeavy = target.heavyRested === true
+        if (!wasHeavy) {
+            heavyExhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted", { pierce: action.pierce }))
+        }
+        if (target.heavyRested && !wasHeavy) {
             log(state, `${sourceName}の効果で、${getCard(target.cardId).name}は重疲労した。`)
+        }
+        // F53B-7（BS53-X03・Q8426・Q8427）：すでに重疲労の個体にも回復不可・効果すべて発揮不可を一体で付与する
+        if (action.lockUntil !== undefined) {
+            const lockContent: TimedContent[] = []
+            for (const eff of action.lockEffects) {
+                if (eff === "cantRefresh") {
+                    lockContent.push({ type: "cantRefresh", cardType: isNormalNexus(target) ? "nexus" : "spirit" })
+                } else if (eff === "effectsDisabled") {
+                    lockContent.push({ type: "effectsDisabled" })
+                }
+            }
+            if (lockContent.length > 0) {
+                recordTimed(state, {
+                    content: lockContent,
+                    target: { kind: "instance", instanceId: target.instanceId },
+                    until: action.lockUntil,
+                    ownerPid: owner,
+                    ...(self ? { sourceInstanceId: self.instanceId, sourceCardId: self.cardId } : ctx.sourceCardId ? { sourceCardId: ctx.sourceCardId } : {}),
+                    ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                    ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                })
+                refreshLevelAsOverrides(state)
+                log(state, `${sourceName}の効果で、${getCard(target.cardId).name}は次の相手のエンドステップまで回復できず、効果すべては発揮されない。`)
+            }
+        }
+        if (target.heavyRested || action.lockUntil !== undefined) {
             recordTargets(state, [...lastTargetsOf(state), target.instanceId])
         }
         return true
     }
     const prompt = (n: number): string =>
-        `${sourceName}：重疲労させる${action.chooserIsTarget ? "自分" : "相手"}の${action.alsoGrandwalkers ? "スピリット/アルティメット/創界神ネクサス" : "スピリット"}を選んでください（あと${n}${action.alsoGrandwalkers ? "つ" : "体"}${action.upTo ? "まで" : ""}）`
+        `${sourceName}：重疲労させる${action.chooserIsTarget ? "自分" : "相手"}の${includeNexuses ? "スピリット/アルティメット/ネクサス" : action.alsoGrandwalkers ? "スピリット/アルティメット/創界神ネクサス" : "スピリット"}を選んでください（あと${n}${includeNexuses || action.alsoGrandwalkers ? "つ" : "体"}${action.upTo ? "まで" : ""}）`
     const chooser = action.chooserIsTarget ? opp : undefined
     // 選択の解決として再入した（upTo は1体ずつ残数で聞き直す。それ以外の残りは resume スタックが持つ）
     // 付け替えの答えで再入したときは、選ばれていた元の1体（ctx.targetInstanceId は付け替え先の答え）

@@ -18,6 +18,7 @@ import { soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../sh
 import { minLevelCores, battlers } from "../../../../shared/rules"
 import { lastTargetsOf, recordPlacedCores } from "../record"
 import { coreGainAllowance, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "../coreGainCap"
+import { makeResumeLifeGainAction, tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
 
 type WidePlaceCores = PlaceCoresGatherAction
 type Single = Exclude<WidePlaceCores["from"], unknown[]>
@@ -191,6 +192,21 @@ export function placeCoresGather(inCtx: ActionCtx, action: WidePlaceCores): void
             recordPlacedCores(state, 0)
             return
         }
+    }
+    if (action.to === "life" && action.gathered === undefined && action.gatherPick === undefined) {
+        const rep = tryReplaceOwnLifeGain(state, owner, {
+            declinedIds: action.lifeGainReplaceDeclinedIds,
+            makeDeclineAction: (nextDeclinedIds) =>
+                makeResumeLifeGainAction(owner, owner, self, ctx.sourceCardId, ctx.srcType, {
+                    ...action,
+                    lifeGainReplaceDeclinedIds: nextDeclinedIds,
+                }),
+            runReplacement: (repAction, repSource) => {
+                const repCard = getCard(repSource.cardId)
+                ctx.resolve(repAction, { self: repSource, sourceCardId: repSource.cardId, sourceColors: [...repCard.colors], sourceType: repCard.type })
+            },
+        })
+        if (rep !== "notReplaced") return
     }
     const { gatherPick: _drop, gatherLifeCount: _dropLife, soulChoiceTarget: _dropSoul, ...base } = action
     const next = (patch: Partial<WidePlaceCores> = {}): WidePlaceCores => ({ ...base, gathered, gatherNeed: need, ...(lifeTaken() ? { lifeTaken: true as const, lifeTakenCount: lifeTakenCount() } : {}), ...patch })

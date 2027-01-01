@@ -49,7 +49,7 @@ import { returnSpiritToHand } from "./bounce"
 import { destroyDenial } from "./destroyGate"
 import { returnWaitingSpiritToHand } from "./actions/bounce"
 import { cardNameContains, fieldCandidates, matchesTarget } from "../../../shared/rules/targetFilter"
-import { detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand } from "./brave"
+import { destroyCombinedBrave, detachBravesOnLeave, detachBravesOnLeaveFree, returnCombinedBraveToHand } from "./brave"
 import { leftByOpponent } from "./leaveCause"
 import { unpayableLine } from "./actions/payReason"
 import { canDiscardBurstOf, discardBurstOf, ownHandDiscardModFor } from "./actions/drawDiscard"
@@ -1004,6 +1004,10 @@ export function tryReviveOnDestroy(
         // 破壊は通常の destroySpirit 経由で行う（破壊待機・誘発・耐性を通る）
         if (effect.cost?.destroySelf) {
             if (!source || isTrashWaiting(source)) return false
+            if (player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)) {
+                destroyCombinedBrave(state, ownerPid, inst, source, { sourcePid: ownerPid, sourceType: "brave" })
+                return true
+            }
             if (nexusInstances(player).some((n) => n.instanceId === source.instanceId)) {
                 return destroyNexus(state, ownerPid, source.instanceId, { sourcePid: ownerPid })
             }
@@ -1043,11 +1047,21 @@ export function tryReviveOnDestroy(
         if (effect.cost?.opponentLifeOneToVoid) {
             return payOpponentLifeOneToVoid(state, ownerPid, inst)
         }
-        if (effect.cost?.voidOneToLife) {
-            return payVoidOneToLife(state, ownerPid, inst, source)
-        }
-        if (effect.cost?.trashNonSoulOneToLife) {
-            return payTrashNonSoulOneToLife(state, ownerPid, inst)
+        if (effect.cost?.voidOneToLife || effect.cost?.trashNonSoulOneToLife) {
+            const rested = "keepState" in effect.revived ? inst.isRested === true : "rested" in effect.revived ? effect.revived.rested : true
+            const srcInst = source ?? inst
+            const finishAction = {
+                type: "reviveFinishInternal" as const,
+                targetInstanceId: inst.instanceId,
+                sourceInstanceId: srcInst.instanceId,
+                effectId: effect.id,
+                rested,
+                sourceName: getCard(srcInst.cardId).name,
+            }
+            const res = effect.cost.voidOneToLife
+                ? payVoidOneToLife(state, ownerPid, inst, source, undefined, finishAction)
+                : payTrashNonSoulOneToLife(state, ownerPid, inst, undefined, finishAction)
+            return res === "pending" ? "pending" : res === "paid"
         }
         if (effect.cost?.revealHandCard) {
             const pick = effect.cost.revealHandCard
@@ -1262,6 +1276,10 @@ export function tryReviveOnDestroy(
         }
         if (cost.destroySelf) {
             if (!source || isTrashWaiting(source)) return "破壊できない"
+            if (player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)) {
+                if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "brave" }) !== null) return "破壊できない"
+                return null
+            }
             if (nexusInstances(player).some((n) => n.instanceId === source.instanceId)) {
                 if (destroyDenial(state, { ownerPid: ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "nexus" }) !== null) return "破壊できない"
                 return null

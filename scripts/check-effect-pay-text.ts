@@ -35,7 +35,13 @@ function toHalfWidthNumber(raw: string): number {
 }
 
 function isFixedPay(pay: unknown, n: number): boolean {
-    return typeof pay === "object" && pay !== null && "fixed" in pay && !("as" in pay) && (pay as { fixed: unknown }).fixed === n
+    if (typeof pay !== "object" || pay === null || "as" in pay) return false
+    if ("fixed" in pay && (pay as { fixed: unknown }).fixed === n) return true
+    if ("fixedWithOpponentCores" in pay) {
+        const spec = (pay as { fixedWithOpponentCores: unknown }).fixedWithOpponentCores
+        return typeof spec === "object" && spec !== null && (spec as { cost: unknown }).cost === n
+    }
+    return false
 }
 
 function isAsPay(pay: unknown, n: number): boolean {

@@ -17,6 +17,10 @@ import { canPayCoresToLeaving, startCoresToLeaving } from "./reviveCoreDistribut
 import { alsoOnReturnCovers, findReviveOnReturnStay, reviveOnReturnStay } from "./bounceGate"
 import type { CollectedTrigger } from "./blockDeclared"
 import { needsLifeSoulChoice } from "./lifeCores"
+import { isTrashWaiting } from "../../../shared/rules/waiting"
+import { destroyCombinedBrave } from "./brave"
+import { destroyNexus, destroySpirit } from "./removal"
+import { destroyDenial } from "./destroyGate"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
@@ -26,7 +30,7 @@ type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 export const BOUNCE_STAY_COST_AXES = [
     "exhaustSelf", "sourceCoresToTrash", "handDiscardOne", "discardUnderOne", "voidOneToSelf", "voidOneToLife",
     "trashNonSoulOneToLife", "opponentLifeOneToVoid", "coresToLeaving", "summonSpiritFromHand",
-    "kourinStack", "ownLifeOneToSelf", "ownLifeOneToTrash", "reserveOneToSelf", "action",
+    "kourinStack", "ownLifeOneToSelf", "ownLifeOneToTrash", "reserveOneToSelf", "destroySelf", "action",
 ] as const
 
 function offerKey(instanceId: string, sourceInstanceId: string, effectId: string): string {
@@ -95,6 +99,18 @@ function canPayBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardIn
     if (cost.kourinStack !== undefined) return kourinStackCandidates(state, ownerPid, inst, effect).length > 0
     if (cost.ownLifeOneToSelf === true) return canPayOwnLifeOneToSelf(state, ownerPid, inst) === null
     if (cost.ownLifeOneToTrash === true) return canPayOwnLifeOneToTrash(state, ownerPid, inst) === null
+    if (cost.destroySelf === true) {
+        if (isTrashWaiting(source)) return false
+        const player = state.players[ownerPid]
+        if (player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)) {
+            return destroyDenial(state, { ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "brave" }) === null
+        }
+        if (nexusInstances(player).some((n) => n.instanceId === source.instanceId)) {
+            return destroyDenial(state, { ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "nexus" }) === null
+        }
+        if (!battlers(player).some((sp) => sp.instanceId === source.instanceId)) return false
+        return destroyDenial(state, { ownerPid, target: source, cause: "effect", actorPid: ownerPid, sourceType: "spirit" }) === null
+    }
     // ここへ来る cost 本軸は戻し経路で払えない形。alsoOnReturn 付きで書くと validate-cards が落ちる（#2398）
     return false
 }
@@ -124,12 +140,39 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
     }
     if (cost.discardUnderOne === true) return payDiscardUnderOne(state, ownerPid, inst)
     if (cost.voidOneToSelf === true) return payVoidOneToSelf(state, ownerPid, inst, source)
-    if (cost.voidOneToLife === true) return payVoidOneToLife(state, ownerPid, inst, source)
-    if (cost.trashNonSoulOneToLife === true) return payTrashNonSoulOneToLife(state, ownerPid, inst)
+    if (cost.voidOneToLife === true || cost.trashNonSoulOneToLife === true) {
+        const rested = "keepState" in effect.revived ? inst.isRested === true : "rested" in effect.revived ? effect.revived.rested : true
+        const finishAction = {
+            type: "reviveFinishInternal" as const,
+            targetInstanceId: inst.instanceId,
+            sourceInstanceId: source.instanceId,
+            effectId: effect.id,
+            rested,
+            sourceName: getCard(source.cardId).name,
+            mode: "bounce" as const,
+        }
+        const res = cost.voidOneToLife === true
+            ? payVoidOneToLife(state, ownerPid, inst, source, undefined, finishAction)
+            : payTrashNonSoulOneToLife(state, ownerPid, inst, undefined, finishAction)
+        return res === "paid"
+    }
     if (cost.reserveOneToSelf === true) return payReserveOneToSelf(state, ownerPid, inst)
     if (cost.opponentLifeOneToVoid === true) return payOpponentLifeOneToVoid(state, ownerPid, inst)
     if (cost.ownLifeOneToSelf === true) return payOwnLifeOneToSelf(state, ownerPid, inst, effect, soulFromLife)
     if (cost.ownLifeOneToTrash === true) return payOwnLifeOneToTrash(state, ownerPid, inst, effect, soulFromLife)
+    if (cost.destroySelf === true) {
+        if (isTrashWaiting(source)) return false
+        const player = state.players[ownerPid]
+        if (player.field.combinedBraves.some((b) => b.instanceId === source.instanceId)) {
+            destroyCombinedBrave(state, ownerPid, inst, source, { sourcePid: ownerPid, sourceType: "brave" })
+            return true
+        }
+        if (nexusInstances(player).some((n) => n.instanceId === source.instanceId)) {
+            return destroyNexus(state, ownerPid, source.instanceId, { sourcePid: ownerPid })
+        }
+        if (!battlers(player).some((sp) => sp.instanceId === source.instanceId)) return false
+        return destroySpirit(state, ownerPid, source.instanceId, "destroy", { sourcePid: ownerPid, sourceType: "spirit" })
+    }
     // kourinStack の支払い（重ねる手順）は、待機を解いて残したあと applyBounceStay が行う
     if (cost.kourinStack !== undefined) return kourinStackCandidates(state, ownerPid, inst, effect).length > 0
     return false

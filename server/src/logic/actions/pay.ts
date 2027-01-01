@@ -1,4 +1,5 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
+import { isTrashWaiting } from "../../../../shared/rules/waiting"
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
 import { discardPayable } from "./discardPayable"
@@ -257,6 +258,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     fuuinActivated: () => true,
     // reviveFinishInternal：reviveOnDestroy.cost.action の pay 完了後に場に残す内部専用（reviveCostHelpers）
     reviveFinishInternal: () => true,
+    completeLifeGainInternal: () => true,
     // grandwalkerSkillActivated：【神技】の発揮を伝える内部専用（pay が then の後ろに積む）
     grandwalkerSkillActivated: () => true,
     useGrandwalkerSkill: (state, owner, _self, action) => {
@@ -664,8 +666,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return false
         const opp = opponentOf(owner)
-        if (pickEnemyCandidates(state, opp, owner, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined).length >= 1) return true
+        const allowAlreadyHeavy = action.lockUntil !== undefined && action.allowAlreadyHeavyExhausted
+        if (pickEnemyCandidates(state, opp, owner, Infinity, (s) => (allowAlreadyHeavy || !s.heavyRested) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined).length >= 1) return true
         const attempt: EffectAttempt = { op: "exhaust", scope: "targeted", actorPid: owner, probing: true, ...(srcType ? { sourceType: srcType } : {}), ...(srcColors ? { sourceColors: srcColors } : {}), ...(action.pierce !== null ? { pierce: action.pierce } : {}) }
+        if (action.lockUntil !== undefined && action.alsoNexuses && state.players[opp].field.nexuses.some((n) => !isTrashWaiting(n) && (allowAlreadyHeavy || !n.heavyRested) && !isResisted(state, opp, n, attempt))) return true
         return action.alsoGrandwalkers === true && heavyExhaustableGrandwalkers(state, opp, (g) => isResisted(state, opp, g, attempt)).length >= 1
     },
     // 回復禁止（cantRefresh）で回復できない個体は数えない（BS23-X04。Q4606「回復できなければバーストも破棄できない」）

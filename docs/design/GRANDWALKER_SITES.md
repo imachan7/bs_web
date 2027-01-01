@@ -75,11 +75,11 @@
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
 | `server/src/logic/actions/destroy.ts` | 11 |
-| `server/src/logic/actions/exhaustRefresh.ts` | 2 |
+| `server/src/logic/actions/exhaustRefresh.ts` | 4 |
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 7 |
 | `server/src/logic/actions/moveCardsCandidates.ts` | 1 |
-| `server/src/logic/actions/pay.ts` | 4 |
+| `server/src/logic/actions/pay.ts` | 5 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
 | `server/src/logic/actions/reduceCoresToTotal.ts` | 3 |
@@ -106,6 +106,7 @@
 | `server/src/logic/magic/targetRequirement.ts` | 2 |
 | `server/src/logic/maintainCoreFrom.ts` | 3 |
 | `server/src/logic/nexusVanish.ts` | 1 |
+| `server/src/logic/opponentCorePay.ts` | 6 |
 | `server/src/logic/revive.ts` | 6 |
 | `server/src/logic/revivePickMany.ts` | 2 |
 | `server/src/logic/state/colorOverride.ts` | 2 |

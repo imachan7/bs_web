@@ -445,7 +445,7 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         // （targetLevels指定時はそのLvのネクサスだけ。BS16-041）。
         // さらに「**疲労状態の**ネクサスすべての効果は発揮されない」（BS10-074 きぐるみクマッター）は両陣営に効く
         ...player.field.nexuses.filter(
-            (n) => !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested) && !effectStoppedFor(board, pid, card(n.cardId), n),
+            (n) => !instEffectsSuppressed(n) && !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested) && !effectStoppedFor(board, pid, card(n.cardId), n),
         ),
         // 「ネクサスすべての効果は発揮されない」は受けない（Q599）
         ...player.field.grandwalkers,

@@ -1,4 +1,5 @@
 // オープン統合の器 reveal（docs/design/REVEAL_UNIFY.md §4）。
+import { resolveOpponentCorePay } from "../opponentCorePay"
 // reveal.ts（旧17 type の置き場）は増やさず、こちらに新設する。
 import { placeNexusOnField } from "../nexusZone"
 import { recordRevealedAddedToHand, recordTargets } from "../record"
@@ -372,8 +373,26 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             // placeCores が付いていれば、置くコアの選択待ちでコストは払い済み（summonCores.ts）
             const maintain = action.placeCores ?? summonMinCores(state, owner, card)
             const fullCost = resolved.cost
-            const cost = action.placeCores !== undefined ? 0 : fullCost
-            if (action.placeCores === undefined && askCores(fullCost, action)) return
+            let cost = action.placeCores !== undefined || action.costPaid ? 0 : fullCost
+            if (action.pay && typeof action.pay === "object" && "fixedWithOpponentCores" in action.pay && !action.costPaid && action.placeCores === undefined) {
+                const spec = action.pay.fixedWithOpponentCores
+                const tollCheck = summonVoidToll(state, card, owner, undefined)
+                const canPayOwn = voidTollPayable(state, owner, tollCheck) && summonPayPlan(state, owner, fullCost + maintain + tollCheck, false, false, undefined, maintain) !== null
+                const outcome = resolveOpponentCorePay(state, owner, sourceName, card, spec, {
+                    choice: action.opponentCorePayChoice,
+                    chosenOption: ctx.chosenOption,
+                    canPayOwn,
+                    makeResume: () => ({ ...action, opponentCorePayChoice: "asked" as const }),
+                    selfInstanceId: ctx.self ? ctx.self.instanceId : null,
+                    sourceCardId: ctx.sourceCardId,
+                    effectDefId: state.currentEffectSource?.effectDefId,
+                })
+                if (outcome.mode === "asked") return
+                if (outcome.mode === "paid") {
+                    cost = Math.max(0, cost - spec.cost)
+                }
+            }
+            if (action.placeCores === undefined && askCores(cost, cost === 0 && isPaid ? { ...action, costPaid: true as const } : action)) return
             const toll = summonVoidToll(state, card, owner, undefined)
             const cannotPay = isPaid
                 ? (action.placeCores !== undefined ? player.reserve < maintain + toll : !voidTollPayable(state, owner, toll) || summonPayPlan(state, owner, cost + maintain + toll, false, false, undefined, maintain) === null)
