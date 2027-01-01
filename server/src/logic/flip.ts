@@ -2,7 +2,7 @@
 // 《転醒》・裏返す効果のどちらもこの flipCard 1か所を通す（Q1278）。
 // コアの移動（§3 手順1）は呼び出し側（次の段の《転醒》）が行う。裏返す効果はコアを動かさない（Q1283）。
 // 召喚・配置・煌臨ではないので、それらの誘発・禁止・他神《神託》・ターン内記録は動かさない（Q1294）。
-import type { CardData, CardInstance, EventBurstCheck, FlipCause, GameState, PlayerId } from "../type"
+import type { CardData, CardInstance, EffectAction, EventBurstCheck, FlipCause, GameState, PlayerId } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { ActionHandler } from "./actions/types"
 import { effectiveBp, instColors, instKind, instLevels } from "../../../shared/rules"
@@ -216,19 +216,33 @@ const flipAfterSeparateInternalHandler: ActionHandler<"flipAfterSeparateInternal
     runSeparateAndFinish(ctx.state, ctx.owner, ctx.self, action.flippedFrom, action.cause)
 }
 
+type FlipAction = Extract<EffectAction, { type: "flip" }>
+
+function flipCandidates(state: GameState, owner: PlayerId, action: FlipAction): CardInstance[] {
+    const { nexuses, spirits } = state.players[owner].field
+    const colors = action.color === undefined ? undefined : Array.isArray(action.color) ? action.color : [action.color]
+    return (action.targetType === "nexus" ? nexuses : spirits).filter((inst) => {
+        if (getCard(inst.cardId).face !== action.face) return false
+        return colors === undefined || colors.some((c) => instColors(inst).includes(c))
+    })
+}
+
+// 裏返す効果はコアを動かせない（Q1283・Q24282）ので、乗っているコアが足りない候補は裏返すと消滅する。
+// 知らずに選ばないよう、選ぶ画面の文に名前を出す（2027-01-02 ユーザー要望）。該当が無ければ空
+export function flipVanishNote(state: GameState, owner: PlayerId, action: FlipAction): string {
+    const vanishing = flipCandidates(state, owner, action).filter((inst) => {
+        const front = getCard(inst.cardId)
+        return front.face === "front" && previewFlip(state, owner, inst.instanceId, getCard(front.backFace), inst.cores).willDeplete
+    })
+    if (vanishing.length === 0) return ""
+    return `（コアが足りず、裏返すと消滅します：${vanishing.map((i) => `${getCard(i.cardId).name}［コア${i.cores}個］`).join("、")}）`
+}
+
 // 「自分の転醒前ネクサス/スピリット1つを裏返す」効果（SD55-X01・BS52-RV006）。
 // コアの移動は行わない（Q1283）。創界神ネクサスは通常ネクサス対象に含めない（Q30229）
 const flipHandler: ActionHandler<"flip"> = (ctx, action) => {
     const { state, owner } = ctx
-    const player = state.players[owner]
-    const pool = action.targetType === "nexus" ? player.field.nexuses : player.field.spirits
-    const colors = action.color === undefined ? undefined : Array.isArray(action.color) ? action.color : [action.color]
-    const candidates = pool.filter((inst) => {
-        const card = getCard(inst.cardId)
-        if (card.face !== action.face) return false
-        if (colors !== undefined && !colors.some((c) => instColors(inst).includes(c))) return false
-        return true
-    })
+    const candidates = flipCandidates(state, owner, action)
     if (candidates.length === 0) return
 
     let chosenId: string | undefined
@@ -237,7 +251,7 @@ const flipHandler: ActionHandler<"flip"> = (ctx, action) => {
             candidates: candidates.map((c) => c.instanceId),
             count: 1,
             upTo: false,
-            prompt: "裏返すカードを選んでください",
+            prompt: `裏返すカードを選んでください${flipVanishNote(state, owner, action)}`,
             verb: "裏返す",
         })
         if (picked === null) return
@@ -247,7 +261,7 @@ const flipHandler: ActionHandler<"flip"> = (ctx, action) => {
     }
     if (chosenId === undefined) return
 
-    const target = pool.find((c) => c.instanceId === chosenId)
+    const target = candidates.find((c) => c.instanceId === chosenId)
     if (!target) return
     flipCard(state, owner, target, { kind: "effect" })
 }

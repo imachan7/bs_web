@@ -769,3 +769,29 @@ function putGrandwalker(s: GameState, pid: PlayerId, cardId: string, cores = 0):
     act(s2, "p1", { type: "activateAbility", instanceId: roro2.instanceId, effectId: "SD55-X01-e2" })
     assert(s2.pendingChoice === null && s2.players.p1.hand.length === handBefore2 + 1, "SD55-X01-e2: カウント3以上では裏返しを選べずドローのみ成立")
 }
+
+// 「裏返す」だけの効果はコアを動かせない（Q24282）ので、コアが足りないネクサスは消滅する。選ぶ画面で名前を出して知らせる
+{
+    const s = makeState("main", true)
+    s.players.p1.deck = [VANILLA, VANILLA]
+    const roro = putGrandwalker(s, "p1", "SD55-X01", 5)
+    const none = putNexus(s, "p1", "BS52-060", 0) // 決闘者たちの戦場
+    const one = putNexus(s, "p1", "BS52-065", 1) // 大海門
+    act(s, "p1", { type: "activateAbility", instanceId: roro.instanceId, effectId: "SD55-X01-e2" })
+    const modePrompt = s.pendingChoice?.prompt ?? ""
+    assert(modePrompt.includes("裏返すと消滅します：決闘者たちの戦場［コア0個］") && !modePrompt.includes("大海門"), `効果を選ぶ画面に、消滅するネクサスだけ名前が出る（${modePrompt}）`)
+    act(s, "p1", { type: "resolveChoice", option: "自分の転醒前ネクサス1つを裏返す" })
+    const pickPrompt = s.pendingChoice?.prompt ?? ""
+    assert(pickPrompt.includes("裏返すと消滅します：決闘者たちの戦場［コア0個］"), `裏返すネクサスを選ぶ画面にも出る（${pickPrompt}）`)
+    act(s, "p1", { type: "resolveChoice", instanceId: one.instanceId })
+    assert(s.players.p1.field.spirits.some((x) => x.instanceId === one.instanceId), "コア1個の大海門はスピリットとして残る")
+    assert(s.players.p1.field.nexuses.some((x) => x.instanceId === none.instanceId), "選ばなかった方はそのまま")
+
+    // 全部足りていれば、余計な文は出さない
+    const ok = makeState("main", true)
+    ok.players.p1.deck = [VANILLA]
+    const roro2 = putGrandwalker(ok, "p1", "SD55-X01", 5)
+    putNexus(ok, "p1", "BS52-060", 1)
+    act(ok, "p1", { type: "activateAbility", instanceId: roro2.instanceId, effectId: "SD55-X01-e2" })
+    assert(ok.pendingChoice !== null && !ok.pendingChoice.prompt.includes("消滅"), "コアが足りていれば注意は出ない")
+}
