@@ -732,6 +732,71 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         log(state, `${sourceName}：セットするマジックカードが見つからなかった。`)
         return
     }
+    if (action.to === "hand") {
+        const player = state.players[owner]
+        // 通常使用（magicUseId あり）か、バーストの thenPay 経由（magicUseId なし、カードはバーストエリアにある）かを特定する
+        const inUse = action.magicUseId !== undefined ? findMagicInUseById(state, owner, action.magicUseId) : null
+        if (action.magicUseId !== undefined && (!inUse || inUse.fromField)) {
+            if (!inUse) log(state, `${sourceName}：使用したマジックカードはすでに別の領域へ移動していた。`)
+            return
+        }
+        const fromBurst = action.magicUseId === undefined && ctx.sourceCardId !== undefined && player.burst === ctx.sourceCardId && player.burstRevealedCardId === ctx.sourceCardId
+        if (!inUse && !fromBurst) {
+            log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
+            return
+        }
+        const cardId = inUse ? inUse.entry.cardId : ctx.sourceCardId!
+        const card = getCard(cardId)
+        if (action.oncePerTurnByName === true) {
+            const onceKey = `${card.name}#redirectUsedMagicHand`
+            if (player.onceByNameUsed?.[onceKey] === state.turn) {
+                log(state, `${sourceName}：このターンすでに同名カードの手札に戻す効果を発揮しているため、手札に戻らない。`)
+                return
+            }
+        }
+        if (handGainDenial(state, { pid: owner, from: "other", cause: "effect" })) {
+            log(state, `${sourceName}：手札に加えられない効果により、${card.name}は手札に戻らなかった。`)
+            return
+        }
+        if (action.optional === true) {
+            if (chosenOption === undefined && state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：${card.name}を手札に戻しますか？`,
+                    [],
+                    false,
+                    action,
+                    self,
+                    "option",
+                    ["手札に戻す", "トラッシュに置く"],
+                    undefined,
+                    undefined,
+                    { sourceCardId: cardId },
+                )
+                return
+            }
+            if (chosenOption === "トラッシュに置く") return
+            if (chosenOption !== undefined && chosenOption !== "手札に戻す") {
+                unknownCondition("redirectUsedMagic.toHand.option", chosenOption as never)
+                return
+            }
+        }
+        if (action.oncePerTurnByName === true) {
+            ;(player.onceByNameUsed ??= {})[`${card.name}#redirectUsedMagicHand`] = state.turn
+        }
+        if (inUse) {
+            inUse.entry.dest = "hand"
+        } else {
+            player.burst = null
+            player.burstSet = false
+            delete player.burstRevealedCardId
+            player.hand.push(cardId)
+            log(state, `${card.name}は手札に戻った。`)
+            notifyHandGained(state, owner, 1)
+        }
+        return
+    }
     if (action.magicUseId === undefined) {
         log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
         return
@@ -834,15 +899,6 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                 return
             }
         }
-        return
-    }
-    if (action.to === "hand") {
-        if (fromField) return
-        if (handGainDenial(state, { pid: owner, from: "other", cause: "effect" })) {
-            log(state, `${sourceName}：手札に加えられない効果により、${card.name}は手札に戻らなかった。`)
-            return
-        }
-        entry.dest = "hand"
         return
     }
     if (action.to === "excluded") {

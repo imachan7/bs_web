@@ -174,6 +174,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.symbolless === true && card.symbol.length !== 0) return false
     if (pick.imajinOnly === true && !isImajinBrave(id)) return false
     if (pick.sagaOnly === true && !isSagaBrave(id)) return false
+    if (pick.doubleFaced === true && card.face !== "front" && card.face !== "back") return false
     if (pick.hasTrigger !== undefined && !hasTriggeredEffect(card, pick.hasTrigger)) return false
     // 【スピリットソウル】は印刷文言で持つ（「【スピリットソウル】を持つ」と書いただけのカードは含めない）
     if (pick.hasSpiritSoul === true && !card.effect.includes("【スピリットソウル：")) return false
