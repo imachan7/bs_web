@@ -1797,7 +1797,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MAGIC_FREE_OPTIONS`（const）：無償化の確認の選択肢。**この並び順に doResolveChoice が依存する**（0=無償で使う / 1=コストを払って使う）
 - `COUNT_IS_BODIES`（const）：count が「対象の体数」を表すアクション。ここに挙げたものだけを「複数体が対象なのに1体しか渡されていない」の判定にかける。
 - `doAttack`（fn）
-- `attackDeclareRedirectInternalHandler`（const）
 - `doBlock`（fn）
 - `payBlockDestroyTolls`（fn）：blockCost destroyOwnSpirit：ブロックするスピリット以外の自分のスピリットを、発生源ごとに1体ずつ選んで破壊する（from 番目から）。
 - `destroyBlockToll`（fn）：破壊はアタッカー側の効果（相手によって破壊された扱い。Q4429 で破壊時効果も発揮する）。帰属は rec（その破壊を求めた記録）の発生源
@@ -2325,6 +2324,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `revertActivatedUse`（fn）：起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
 - `doActivateAbility`（fn）：起動能力（kind: "activated"）。個別の効果は effect.action に載っており、この関数はコスト支払いと発動の枠組みのみを担う。
 - `executeActivatedEffect`（fn）：起動能力（kind:"activated"）の回数記録・解決・取り消しの共通入口。
+
+## server/src/logic/attackDeclaration.ts
+
+- `finishAttackDeclaration`（fn）
+- `attackDeclareRedirectInternalHandler`（const）
 
 ## server/src/logic/attackDeclared.ts
 

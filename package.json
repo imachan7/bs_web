@@ -11,7 +11,7 @@
     "build": "npm run build:client",
     "start": "tsx server/src/index.ts",
     "typecheck": "npm run typecheck:ts && npm run typecheck:svelte && tsx scripts/check-card-types.ts",
-    "typecheck:ts": "node node_modules/typescript7/bin/tsc --noEmit",
+    "typecheck:ts": "node node_modules/typescript7/bin/tsc --noEmit && tsx scripts/check-server-boot.ts",
     "typecheck:svelte": "svelte-check --threshold error --tsconfig ./tsconfig.svelte.json",
     "card-types:update": "tsx scripts/check-card-types.ts --update",
     "smoke": "BS_DEBUG_CHECKS=1 tsx scripts/smoke.ts",
