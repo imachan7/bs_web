@@ -30,6 +30,7 @@ import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
+import { spiritHasKeyword } from "../../../shared/rules/keywordState"
 import { payVoidToll } from "./summonSurcharge"
 import { applySummonExtraExclude, consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
 import { doUseHandAbility } from "./handAbility"
@@ -1356,7 +1357,7 @@ export function doAttack(
     if (usedTsuigeki) {
         // 「重疲労させることでアタックできる」は支払いと同じ。「アタックしても疲労しない」効果があっても重疲労する
         inst.heavyRested = true
-        noteHeldKeyword(state, pid, inst, "tsuigeki")
+        noteHeldKeyword(state, pid, inst, spiritHasKeyword(state, pid, inst, "daitsuigeki") ? "daitsuigeki" : "tsuigeki")
         exhaustedByAttack = true
     } else if (!directNoExhaust) {
         const noEx = noExhaustOnAttackSource(state, pid, inst)

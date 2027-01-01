@@ -272,7 +272,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/attack.ts
 
-- `canTsuigekiAttack`（fn）：疲労状態から【追撃】で重疲労アタックできるか（FTS-3・Q17234）。
+- `canTsuigekiAttack`（fn）：疲労状態から【追撃】／【大追撃】で重疲労アタックできるか（FTS-3・Q17234・Q8546）。
 - `canAttackInCurrentPosture`（fn）：疲労・重疲労の向きとしてアタック宣言できるか（回復状態、または【追撃】による疲労状態）。
 - `instCantAttack`（fn）：異魔神ブレイヴのスピリット状態は効果ではなくルールなので、効果打ち消しでは無効にならない（Q571）
 - `directedAttackEffectIds`（fn）：指定アタックを許可した canDirectAttack 制約の発生元効果 ID 一覧（BS42-RV002-e2→e3）
@@ -2682,6 +2682,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `countOf`（fn）：プレイヤーの現在のカウントを読む唯一の入口。
 - `addCount`（fn）：プレイヤーのカウントを増やす唯一の入口。実際に増えた数を返す。
+- `spendCount`（fn）：プレイヤーのカウントを減らす唯一の入口（TENSEI_LATTER.md §4）。
 
 ## server/src/logic/counted.ts
 
