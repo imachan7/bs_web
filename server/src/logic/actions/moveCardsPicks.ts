@@ -4,7 +4,7 @@
 // 両系統を持つカードはどちらの枠の候補にも入る（絞り込みは系統の有無で見るため）。同じカードの2枠使いは used で防ぐ
 import type { ActionCtx } from "./types"
 import type { CardPick, GameState, MoveCardsOtherAction, MoveCardsSummonAction, PlayerId } from "../../type"
-import { getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
+import { getCard, log, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
@@ -72,8 +72,8 @@ export function moveCardsPicksCandidates(picks: CardPick[], candsForPick: PickCa
 }
 
 export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: PickCandidateFn): void {
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
-    const pid = action.side === "opponent" ? opponentOf(owner) : owner
+    const { state, owner, opp, self, sourceName, chosenCardIndex } = ctx
+    const pid = action.side === "opponent" ? opp : owner
     const from = action.pendingZone !== undefined && action.pendingZone !== "burst" ? action.pendingZone : action.from
     const zonePid = from === "revealed" ? (state.revealedCards?.pid ?? owner) : pid
     const zone = zoneOf(state, zonePid, from)

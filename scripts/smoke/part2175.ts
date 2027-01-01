@@ -181,7 +181,7 @@ export function run(): void {
             assert(countedSpirits(state.players.p1).length === 0, "未転神は countedSpirits に入らない")
             assert(magicConditionFailure(state, "p1", { ownSpiritCountAtLeast: 1 }) !== null, "未転神は ownSpiritCountAtLeast:1 を満たさない")
             assert(!checkAuraCondition(state, "p1", { hasOwnColorSpirit: "red" }), "未転神は hasOwnColorSpirit:red を満たさない")
-            assert(countEffectCounter(state, "p1", null, { ownFamily: "創界神" }) === 0, "未転神は ownFamily スピリット数に入らない")
+            assert(countEffectCounter(state, "p1", "p2", null, { ownFamily: "創界神" }) === 0, "未転神は ownFamily スピリット数に入らない")
             assert(!ownFieldOnlyColor(state, "p1", "red", true), "未転神は spiritsOnly の色条件を満たさない")
             // ただし創界神ネクサスとしての条件は未転神でも満たす
             assert(checkAuraCondition(state, "p1", { ownNexusAtLeast: 1 }), "未転神でも ownNexusAtLeast:1 は満たす")
@@ -193,7 +193,7 @@ export function run(): void {
             assert(magicConditionFailure(state, "p1", { ownFieldHasColorSpirits: ["red"] }) === null, "転神中は ownFieldHasColorSpirits:red を満たす")
             assert(checkAuraCondition(state, "p1", { hasOwnColorSpirit: "red" }), "転神中は hasOwnColorSpirit:red を満たす")
             assert(checkAuraCondition(state, "p1", { ownFamilyCountAtLeast: { family: "創界神", count: 1 } }), "転神中も系統「創界神」を保持（Q30228）")
-            assert(countEffectCounter(state, "p1", null, { ownFamily: "創界神" }) === 1, "転神中は ownFamily スピリット数に数えられる（Q30228）")
+            assert(countEffectCounter(state, "p1", "p2", null, { ownFamily: "創界神" }) === 1, "転神中は ownFamily スピリット数に数えられる（Q30228）")
             assert(ownFieldOnlyColor(state, "p1", "red", true), "転神中は spiritsOnly の色条件を満たす")
             assert(checkAuraCondition(state, "p1", { ownNexusAtLeast: 1 }), "転神中も ownNexusAtLeast:1 を満たす（Q1176）")
         }

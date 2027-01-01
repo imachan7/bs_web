@@ -77,7 +77,7 @@ console.log("=== 候補を数えるだけ（probing）では払わない＝対�
     put(s, "p2", GUARDED.cardId)
     const handBefore = s.players.p2.hand.length
 
-    const candidates = pickEnemyCandidates(s, "p2", Infinity, undefined, ["red"], "spirit")
+    const candidates = pickEnemyCandidates(s, "p2", "p1", Infinity, undefined, ["red"], "spirit")
     assert(candidates.length === 2, "2体とも候補に残る（対象にはなるため）")
     assert(s.players.p2.hand.length === handBefore, "候補を数えただけでは手札が減らない")
 }

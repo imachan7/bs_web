@@ -263,10 +263,10 @@ console.log("=== 6. F8（selfKourinOrigins）＆ BS40-X06-e3：煌臨元枚数�
     // F8 カウンタの絞り込み確認
     const s = game("f8-counter")
     const host = putSpirit(s, "p1", TITUS, 3, [GINGER, DESTROAD, RED1])
-    assert(countEffectCounter(s, "p1", host, { selfKourinOrigins: {} }) === 3, "絞り込み無しは全3枚")
-    assert(countEffectCounter(s, "p1", host, { selfKourinOrigins: { color: "blue" } }) === 1, "青で絞ると1枚")
-    assert(countEffectCounter(s, "p1", host, { selfKourinOrigins: { nameIncludes: "魔界七将" } }) === 1, "名前で絞ると1枚")
-    assert(countEffectCounter(s, "p1", null, { selfKourinOrigins: {} }) === 0, "self=null は0")
+    assert(countEffectCounter(s, "p1", "p2", host, { selfKourinOrigins: {} }) === 3, "絞り込み無しは全3枚")
+    assert(countEffectCounter(s, "p1", "p2", host, { selfKourinOrigins: { color: "blue" } }) === 1, "青で絞ると1枚")
+    assert(countEffectCounter(s, "p1", "p2", host, { selfKourinOrigins: { nameIncludes: "魔界七将" } }) === 1, "名前で絞ると1枚")
+    assert(countEffectCounter(s, "p1", "p2", null, { selfKourinOrigins: {} }) === 0, "self=null は0")
 }
 {
     // 動く：【煌臨中】Lv2 タイタス（煌臨元2枚）のアタック時 → コスト9以下2体破壊、コスト10は残る

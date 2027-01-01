@@ -56,6 +56,16 @@ export type UsedMagicDestAction =
           // 【ゼロカウンター】（#2147）：この効果発揮後、固定コストを払って使用したこのマジックを手札に戻す
           type: "redirectUsedMagic"
           to: "hand"
+          optional?: never
+          oncePerTurnByName?: never
+          magicUseId?: Runtime<string>
+      }
+    | {
+          // FTS-2（SD55-012）：使用したこのマジックを任意で手札に戻す（同名でターンに1回・バーストの thenPay 経由も可）
+          type: "redirectUsedMagic"
+          to: "hand"
+          optional: true
+          oncePerTurnByName: true
           magicUseId?: Runtime<string>
       }
     | {

@@ -165,7 +165,7 @@ export function returnToTegamotoHandler(
         (resolvedFilter === undefined ||
             (resolvedFilter !== SELF_REQUIRED && matchesTarget(state, pid, s, resolvedFilter, self?.instanceId))) &&
         bounceDenial(state, pid, s, "tegamoto", false, action.pierce) === null
-    const pool = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter, action.pierce)
+    const pool = pickEnemyCandidates(state, opp, owner, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter, action.pierce)
     let ids: string[] | null
     if (state.interactiveTargets) {
         ids = pickTargets(ctx, action, {
@@ -181,7 +181,7 @@ export function returnToTegamotoHandler(
         ids = []
         for (let i = 0; i < count; i++) {
             const fresh = (s: CardInstance) => poolIds.has(s.instanceId) && !ids!.includes(s.instanceId)
-            const t = pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", poolFilter, action.pierce)
+            const t = pickEnemyByBp(state, opp, owner, Infinity, fresh, srcColors, srcType, "bounce", poolFilter, action.pierce)
             if (!t) break
             ids.push(t.instanceId)
         }

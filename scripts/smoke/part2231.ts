@@ -171,14 +171,14 @@ console.log("=== 1. 共通部品: combinedWithSagaBrave と ownBraves.sagaOnly�
     assert(matchesTarget(s, "p1", spNormal, { combinedWithSagaBrave: true }) === false, "通常ブレイヴ合体中は false")
     assert(matchesTarget(s, "p1", spFake, { combinedWithSagaBrave: true }) === false, "系統「神話」だけの通常ブレイヴ合体中は false（Q29236）")
 
-    assert(countEffectCounter(s, "p1", null, { ownBraves: { sagaOnly: true } }) === 1, "合体中神話ブレイヴ1つを数える")
+    assert(countEffectCounter(s, "p1", "p2", null, { ownBraves: { sagaOnly: true } }) === 1, "合体中神話ブレイヴ1つを数える")
 
     const spStateSaga = putSpirit(s, "p1", T_SAGA, 1)
-    assert(countEffectCounter(s, "p1", null, { ownBraves: { sagaOnly: true } }) === 2, "スピリット状態の神話ブレイヴも数える")
+    assert(countEffectCounter(s, "p1", "p2", null, { ownBraves: { sagaOnly: true } }) === 2, "スピリット状態の神話ブレイヴも数える")
 
     const gw = putGw(s, "p1", GW_APOLLO, 1)
     attachTestBrave(s, "p1", gw, T_SAGA)
-    assert(countEffectCounter(s, "p1", null, { ownBraves: { sagaOnly: true } }) === 3, "創界神ネクサスと合体中の神話ブレイヴも数える")
+    assert(countEffectCounter(s, "p1", "p2", null, { ownBraves: { sagaOnly: true } }) === 3, "創界神ネクサスと合体中の神話ブレイヴも数える")
     assert(spStateSaga !== null, "unused guard")
 }
 

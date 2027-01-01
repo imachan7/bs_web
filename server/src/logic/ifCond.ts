@@ -233,7 +233,7 @@ export function ifCondMet(
               : ((n) => (cond.atLeast === undefined || n >= cond.atLeast) && (cond.atMost === undefined || n <= cond.atMost))(
                     typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaSymbolSnapshot?.[cond.count.ownColorSymbols] !== undefined
                         ? rensaSymbolSnapshot[cond.count.ownColorSymbols]!
-                        : countEffectCounter(state, owner, self, cond.count, srcType, ctx.treatOwnLifeAs),
+                        : countEffectCounter(state, owner, ctx.opp, self, cond.count, srcType, ctx.treatOwnLifeAs),
                 )
           : unknownCondition("if", cond)
 }
