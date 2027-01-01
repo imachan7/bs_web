@@ -872,6 +872,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `continuousKeywordGrantCount`（fn）：継続付与（kind: "keywordGrant"）で持つキーワードの指定数（【強襲】等、数値を伴うキーワード用。
 - `targetArmorColorCount`（fn）：対象インスタンス自身が持つ【装甲】の指定色数（静的keyword・期間つきの付与・継続付与armorColorsGrantedを
 - `familiesSuppressed`（fn）：状態を考慮した系統判定：カード静的 ‖ 継続付与（kind: "familyGrant"。ポム／尖兵／音鳥クルーク）。
+- `flashSummonReturnSpiritCandidates`（fn）：F54C-2（BS54-057）：flashSummonFromHand（payment:"returnOwnSpiritToHand"）で手札に戻せる自分のスピリット候補
 - `flashSummonFromHandConditionMet`（fn）：kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
 - `activeFlashSummonFromHand`（fn）：kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026・BS49-X02 等）：いまフラッシュタイミングで有効なエントリ…
 - `flashSummonFromHandNow`（fn）
@@ -2216,6 +2217,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canMoveSoulFromZone`（const）：リザーブ／トラッシュからリザーブ／トラッシュ／スピリット／ネクサスへ置くときは[ソウルコア]も含められる
 - `availableFromSource`（fn）：from の残量（count:"all" の解決に使う。void は上限なしなので呼び出し側で扱う）。
 - `placeCoresPoolCandidates`（fn）：to:"spirit"/"nexus" の置き先候補（filter一致分のみ。target:"self"/"all"/"one" の絞り込みは
+
+## server/src/logic/actions/placeCoresCreationStone.ts
+
+- `placeCoresToCreationStone`（fn）
 
 ## server/src/logic/actions/placeCoresGather.ts
 
@@ -5148,10 +5153,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `PlaceCoresTo`（型）：placeCores の取り元と行き先・個数の組み合わせ（#1268）。void／destroyed／paidSpirit は
 - `PlaceCoresGatherFrom`（型）
+- `PlaceCoresSlot`（型）
 - `PlaceCoresCommon`（型）
 - `PlaceCoresOrTrashAction`（型）：orTrash＝「自分のスピリット/トラッシュに置く」（G51-5・BS51-027。1個ずつ置き先を選ぶ。
 - `PlaceCoresOrGrandwalkerAction`（型）：orGrandwalker＝「自分の条件に合う創界神ネクサスか、自分のスピリットに置く」（G50-11・BS50-044）。
-- `PlaceCoresGatherAction`（型）：slots＝「◯◯1体と△△1体にコア1個ずつを置く」枠ごとの絞り込み（BS51-055-2）。to:"spirit"・count は1枠あたりの個数。
+- `CreationStoneFilter`（型）：slots＝「◯◯1体と△△1体にコア1個ずつを置く」枠ごとの絞り込み（BS51-055-2）。to:"spirit"・count は1枠あたりの個数。
+- `PlaceCoresToCreationStoneAction`（型）
+- `PlaceCoresGatherAction`（型）
 
 ## server/src/types/playerState.ts
 

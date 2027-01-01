@@ -1520,9 +1520,15 @@ function canPayEnemyExhaustShared(
         (!heavy || (!s.heavyRested && (pierces(pierce, null) || !isExhaustImmuneOnBoard(board, opp, s, srcType)))) &&
         !costExhaustLocked(board, opp, s) &&
         matchesTarget(board, opp, s, filter, self?.instanceId)
-    const candidates = heavy
+    const spiritCandidates = heavy
         ? pickEnemyCandidates(board, opp, Number.POSITIVE_INFINITY, pred, srcColors, srcType, "exhaust", filter, pierce, ctx)
         : fieldCandidates(board.players[opp], filter).filter(pred)
+    // exhaust の nexus:"also"/"only" は相手ネクサスも対象（BS54-X04-1）。候補判定でも数える
+    const nexusCandidates =
+        action.type === "exhaust" && action.nexus
+            ? board.players[opp].field.nexuses.filter((n) => !n.isRested && !action.excludeIds?.includes(n.instanceId))
+            : []
+    const candidates = action.type === "exhaust" && action.nexus === "only" ? nexusCandidates : [...spiritCandidates, ...nexusCandidates]
     const grandwalkers = action.type === "heavyExhaust" && action.alsoGrandwalkers
         ? heavyExhaustableGrandwalkers(board, opp, (g) => boardResistanceAgainst(board, opp, g, { op: "exhaust", scope: "targeted", actorPid: owner, ...(srcType ? { sourceType: srcType } : {}), ...(srcColors ? { sourceColors: srcColors } : {}), ...(pierce ? { pierce } : {}) }) !== null)
         : []

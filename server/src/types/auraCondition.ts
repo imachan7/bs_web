@@ -66,6 +66,7 @@ export type AuraCondition =
     | { ownNexusAtLeast: number } // 自分のネクサスがN個以上ある間（26RBS01-080「自分のネクサスがあるなら」）
     | { ownNexusColorAtLeast: { color: Color; count: number } }
     | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある間（matchingGrandwalkers）
+    | { ownCreationStone: { color: Color | "any" } } // F54A-6（BS54-013・034 等）：条件に合う自分の創界石ネクサスがある間（color は必須で既定色を作らない）
     | { ownFieldHasAllNames: string[] } // 自分のフィールドに指定したカード名すべてが1体ずつ揃っている間（MagicCondition の同名軸と同じ判定。名前の完全一致。BS24-043）
     | { ownFieldNameIncludes: { nameContains: string; kinds: ("spirit" | "ultimate" | "brave" | "nexus")[] } } // F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体がある間（BS46-RV001・069・RV002）
     | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } } // カード名に nameContains を含む（nameIs は完全一致）自分のスピリットが count 体以上いる間（costMod の同名軸と同じ数え方。BSC33-054）

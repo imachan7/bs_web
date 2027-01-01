@@ -608,6 +608,7 @@ export type SummonCostWithPreludeOpts = {
     viaShinsoku?: boolean
     preventedKeys?: ReadonlySet<string>
     summonOrigin?: SummonOrigin
+    excludeSymbolIds?: ReadonlySet<string>
 }
 
 // 出どころが渡されていないとき：手札からの召喚として呼ばれていれば手札（番号は不明）、それ以外は置き場なし（手札限定の効果は出ない）
@@ -653,6 +654,7 @@ export function summonCostWithPrelude(
         undefined,
         opts.flashTrashExcludeCount ?? 0,
         opts.viaShinsoku === true,
+        opts.excludeSymbolIds,
     )
     const discount = summonPreludeReduction(board, pid, cardId, targets, opts.preventedKeys, origin)
     if (discount <= 0) return eff

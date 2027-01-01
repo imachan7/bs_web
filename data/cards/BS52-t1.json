@@ -189,7 +189,7 @@
         "when": [
           {
             "on": "selfAttacks",
-            "requireOwnBurstSet": false
+            "condition": null
           }
         ],
         "cores": {

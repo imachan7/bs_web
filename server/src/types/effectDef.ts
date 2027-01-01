@@ -277,6 +277,7 @@ type EffectDefBase =
           orGrandwalkerCost?: never
           alsoInMainReserveOnly?: never
           discardHandCost?: never
+          returnOwnSpiritFilter?: never
           then?: never
           oncePerTurn?: never
           onceScope?: never
@@ -291,6 +292,33 @@ type EffectDefBase =
           payment: "normalWithSoulCore" // 通常の召喚コストの支払いに[ソウルコア]を含めることが必須（リザーブか自分のフィールドから。トラッシュからは出せない）
           // 他の枝の欄はこの枝に書けない（F5253-22・F5253-28）
           from?: never
+          condition?: never
+          costAs?: never
+          fixedCost?: never
+          ownCost?: never
+          skipOracle?: never
+          requireOtherHandAtLeast?: never
+          trashExcludeCostMod?: never
+          orGrandwalkerCost?: never
+          grandwalkerPay?: never
+          alsoInMainReserveOnly?: never
+          discardHandCost?: never
+          returnOwnSpiritFilter?: never
+          then?: never
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          flashEffect: boolean
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          payment: "returnOwnSpiritToHand" // F54C-2（BS54-057・Q8536・Q8537）：条件に合う自分のスピリット1体を手札に戻す待機状態にして、通常の召喚コストを支払って召喚する（待機中のシンボルは軽減に使えず、コアを全部使って消滅しても手札に戻る）
+          returnOwnSpiritFilter: ResolvedTargetFilter
+          // 他の枝の欄はこの枝に書けない
+          from?: never
+          keyword?: never
           condition?: never
           costAs?: never
           fixedCost?: never

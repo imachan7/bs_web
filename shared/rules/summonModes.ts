@@ -9,7 +9,7 @@ import { checkMainTimingError } from "../magicTiming"
 import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
 import { activeSummonTrashCoreToFieldGrant, flashHandSummonKind, flashSummonGrandwalkerPaySources } from "./flashSummon"
 import { summonExhaustChoice } from "./summonExhaustChoice"
-import { activeFlashSummonFromHand, derivedKeywordLabel, flashSummonFromHandConditionMet } from "./keywordState"
+import { activeFlashSummonFromHand, derivedKeywordLabel, flashSummonFromHandConditionMet, flashSummonReturnSpiritCandidates } from "./keywordState"
 import type { SummonMode, SummonModeDef } from "./summonMode"
 
 export type { SummonMode, SummonModeDef, SummonModePayment } from "./summonMode"
@@ -49,6 +49,14 @@ export function summonModesFor(
                         defs.push({
                             mode: { kind: "flashSummon", effectId: entry.id, grandwalkerPaySourceId: gw.instanceId },
                             label: `${card(gw.cardId).name}のコア${entry.orGrandwalkerCost.count}個をボイドに置いて召喚する`,
+                            payment: "normal",
+                        })
+                    }
+                } else if (entry.payment === "returnOwnSpiritToHand") {
+                    for (const sp of flashSummonReturnSpiritCandidates(board, pid, entry.returnOwnSpiritFilter)) {
+                        defs.push({
+                            mode: { kind: "flashSummon", effectId: entry.id, returnSpiritInstanceId: sp.instanceId },
+                            label: `${card(sp.cardId).name}を手札に戻して召喚する`,
                             payment: "normal",
                         })
                     }
@@ -127,7 +135,8 @@ export function summonModeAvailable(
                 (mode.kind === "flashSummon" &&
                     d.mode.effectId === mode.effectId &&
                     d.mode.grandwalkerPaySourceId === mode.grandwalkerPaySourceId &&
-                    d.mode.trashCoreToFieldPay === mode.trashCoreToFieldPay)) &&
+                    d.mode.trashCoreToFieldPay === mode.trashCoreToFieldPay &&
+                    d.mode.returnSpiritInstanceId === mode.returnSpiritInstanceId)) &&
             (d.mode.kind !== "normal" || (mode.kind === "normal" && d.mode.exhausted === mode.exhausted)),
     )
 }

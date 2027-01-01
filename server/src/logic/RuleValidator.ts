@@ -511,7 +511,7 @@ export function validateSummon(
         viaShinsoku: isSoku,
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash || isFlashGwPay,
         payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay,
-        ...(payAllCost !== undefined ? { payAllCost } : {}),
+        ...(payAllCost !== undefined ? { payAllCost } : {}), ...(mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined ? { excludeSymbolIds: new Set([mode.returnSpiritInstanceId]) } : {}),
         summonOrigin: (fromTegamotoFaceDown === true
             ? { zone: "tegamotoFaceDown", index: tegamotoIndex ?? handIndex, handCopyIndex: handIndex }
             : fromTegamoto === true

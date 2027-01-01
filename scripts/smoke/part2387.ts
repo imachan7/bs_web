@@ -59,7 +59,7 @@ const sampleRebirth: RebirthDef = {
     name: "転醒",
     levels: [1, 2],
     countMax: 3,
-    when: [{ on: "selfAttacks", requireOwnBurstSet: false }],
+    when: [{ on: "selfAttacks", condition: null }],
     cores: { type: "none" },
     pay: null,
 }
