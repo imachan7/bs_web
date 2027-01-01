@@ -1,0 +1,213 @@
+[
+  {
+    "cardId": "BS54-TX03",
+    "name": "凶虎王の大創界石",
+    "type": "nexus",
+    "colors": [
+      "green",
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green",
+      "white"
+    ],
+    "family": [
+      "創界石",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "このネクサスは創界石ネクサス対象の効果しか受けない。\nこのネクサスには解封と創界石ネクサス対象の効果でしかコアを置けず、そのコアは創界石ネクサス対象の効果しか受けず移動できない。\n《解封》〔系統：「起幻」を持つ自分のスピリットによるボイドからのコアの増加〕\n◆解封条件を満たしたとき、ボイドからコア1個をこのネクサスに置ける。\nLv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\nこのネクサスのコアが3個以上になったとき、このネクサスを裏返せる(置かれているコアは1個を残してボイドに置かれる)。\n【神秘】\nLv1『お互いのアタックステップ』\n系統：「起幻」を持つ自分の緑1色/白1色のスピリットがアタック/ブロックしたとき、相手の創界神ネクサス1つのコア2個をボイドに置く。",
+    "nexusKind": "creationStone",
+    "unseal": {
+      "on": "voidCoreBySpirit",
+      "family": "起幻"
+    },
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "ownCoresReached",
+            "count": 3
+          }
+        ],
+        "cores": {
+          "type": "allButOneToVoid"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS54-TX03-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "起幻",
+          "onlyColor": [
+            "green",
+            "white"
+          ]
+        },
+        "action": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
+          "count": 2,
+          "share": "one",
+          "to": "void"
+        }
+      },
+      {
+        "id": "BS54-TX03-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDeclaredBlock",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "subjectFilter": {
+          "family": "起幻",
+          "onlyColor": [
+            "green",
+            "white"
+          ]
+        },
+        "action": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
+          "count": 2,
+          "share": "one",
+          "to": "void"
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-TX03_B"
+  },
+  {
+    "cardId": "BS54-TX03_B",
+    "name": "凶虎王ジェイ・ガゥル",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "凶王"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "green",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このスピリットの転醒時』\n自分のフィールドのコアを、このスピリット/自分のネクサスに好きなだけ置く。\nその後、自分はデッキから2枚ドローする。\nLv2『このスピリットのアタック時』\n相手のスピリット/アルティメット1体をデッキの下に戻す。\nその後、ターンに1回、自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "BS54-TX03_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "ownField",
+              "to": "selfOrOwnNexus",
+              "count": "any"
+            },
+            {
+              "type": "draw",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-TX03_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "BS54-TX03_B-e2-refresh",
+              "then": {
+                "type": "refresh",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-TX03",
+    "countOnFlip": 1
+  }
+]

@@ -449,6 +449,14 @@ const SCENES = [
     },
   },
   {
+    id: "creationStone", name: "58a 創界石ネクサス：たまったコア（自分2個・相手1個）",
+    board: () => ({
+      me: base({ reserve: 4, hand: [GRIP], field: { spirits: spirits(2), nexuses: [{ cardId: NEXUS, cores: 0 }], creationStones: [{ cardId: "BS54-TX03", cores: 2 }] } }),
+      opp: base({ field: { spirits: spirits(2), nexuses: [], creationStones: [{ cardId: "BS54-TX03", cores: 1 }] } }),
+    }),
+    run: async (c) => { await sleep(500) },
+  },
+  {
     id: "orderConfirm", name: "8d 戻す順番を全部振って決定した後",
     board: () => ({ me: base({ reserve: 6, hand: ["BS06-107", GRIP], deck: ["BS01-030", "SD06-001", "BS17-010", "BS17-019", GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
     run: async (c) => {

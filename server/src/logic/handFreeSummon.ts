@@ -536,7 +536,7 @@ export function handSummonBeforeMet(state: GameState, pid: PlayerId, cardId: str
             return bounceableOppSpiritsForHandCard(state, pid, cardId, "deckBottom").length > 0
         case "eventSpiritStillOnField": {
             const owner = state.players[before.ownerPid]
-            const inst = [...owner.field.spirits, ...owner.field.ultimates, ...owner.field.nexuses, ...owner.field.grandwalkers].find((i) => i.instanceId === before.instanceId)
+            const inst = [...owner.field.spirits, ...owner.field.ultimates, ...owner.field.nexuses, ...owner.field.grandwalkers, ...owner.field.creationStones].find((i) => i.instanceId === before.instanceId)
             return inst !== undefined && inst.waiting === undefined
         }
         case "notSummonedNameContainsThisTurn":
