@@ -165,6 +165,7 @@ export const ACTIVATED_PAY_TYPES = [
     "peekOpponentBurst",
     "negateActiveMagicOrAccel",
     "designate",
+    "placeSelfOnField",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -236,6 +237,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         case "chooseOneCost":
             return action.options.length > 0 && action.options.every((o) => payActionSupportedForShared(o.cost, hasCounted))
         case "draw":
+        case "placeSelfOnField":
             return true
         case "fireEffect":
             // 自身の『煌臨時』等を発揮させる形だけ共有で判定する（BS43-008）
@@ -945,7 +947,7 @@ export function canPayResolveShared(
         case "discard":
             if (action.from === "deck") {
                 const targetPid = action.side === "own" ? owner : opponentOf(owner)
-                if (isEndStepLocked(board, "deckMill") || deckMillBlockedByRule(board, targetPid, targetPid !== owner)) return false
+                if (isEndStepLocked(board, "deckMill") || deckMillBlockedByRule(board, targetPid, targetPid !== owner, { ...(srcType !== undefined ? { type: srcType } : {}), ...(self !== null ? { cardId: self.cardId, instanceId: self.instanceId } : {}), ownerPid: owner })) return false
                 const need = action.asMany === true || action.upTo === true ? 1 : action.count
                 return need >= 1 && deckCountOf(board.players[targetPid]) >= need
             }
@@ -1211,11 +1213,11 @@ export function canPayResolveShared(
                 const opp = opponentOf(owner)
                 return pickEnemyCandidates(board, opp, Infinity, (s) => matchesTarget(board, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce, ctx).length >= need
             }
-            if (action.to === "trash") {
+            if (action.to === "trash" || action.to === "excluded") {
                 return (
                     self !== null &&
                     battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
-                    bounceDenial(board, owner, self, "trash", true, ctx?.effectSource) === null
+                    bounceDenial(board, owner, self, action.to, true, ctx?.effectSource) === null
                 )
             }
             if (action.to !== "hand") {
@@ -1410,6 +1412,7 @@ export function canPayResolveShared(
         case "excludeDeckAndTrash":
             return deckCountOf(board.players[owner]) >= action.deckRemaining
         case "returnLastUsedMagicToHand":
+        case "placeSelfOnField":
             return true
         case "trashReturnToHandInternal": {
             if (handGainDenial(board, { pid: owner, from: "trash", cause: "effect", srcColors, cardId: action.cardId }, ctx?.effectSource) !== null) return false

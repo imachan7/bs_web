@@ -26,7 +26,7 @@ import { collectSelfBattleEndRebirths, resolveWithRebirths } from "./rebirth"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
-import { attackingIds, instKind, battleSides, battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, spiritHasKeywordOrLabel, timedBattleContents, timedContentsFor, timedPlayerRules, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
+import { attackingIds, instKind, battleSides, battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, isSpiritOnField, matchesFamilyFilter, spiritHasKeywordOrLabel, timedBattleContents, timedContentsFor, timedPlayerRules, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
 import { recordTimed } from "./state/continuous"
 import { unblockableReason } from "../../../shared/block"
 import {
@@ -484,15 +484,24 @@ function afterLifeDamage(
     })
 }
 
-// 発生源の持ち主（アタッカー側）の globalConstraint "ownLifeDamageToTrashByKeyword" が、このアタッカーに効くか
+// 発生源の持ち主（アタッカー側）の globalConstraint "ownLifeDamageToTrashByKeyword"／"ownLifeDamageToTrashByFamily" が、このアタッカーに効くか
 function lifeDamageToTrashByOwnerSource(state: GameState, attackerPid: PlayerId, attacker: CardInstance): boolean {
     for (const source of effectSources(state, attackerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownLifeDamageToTrashByKeyword") continue
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "ownLifeDamageToTrashByKeyword" && effect.constraint.type !== "ownLifeDamageToTrashByFamily") continue
             if (!entryActive(state, attackerPid, source, effect, level)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
-            if (spiritHasKeywordOrLabel(state, attackerPid, attacker, effect.constraint.keyword)) return true
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === attackerPid)) continue
+            const matched =
+                effect.constraint.type === "ownLifeDamageToTrashByKeyword"
+                    ? spiritHasKeywordOrLabel(state, attackerPid, attacker, effect.constraint.keyword)
+                    : isSpiritOnField(state, attackerPid, attacker.instanceId) && matchesFamilyFilter(state, attackerPid, attacker, effect.constraint.family)
+            if (matched) {
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
         }
     }
     return false

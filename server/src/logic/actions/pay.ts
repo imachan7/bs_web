@@ -85,6 +85,7 @@ import { pierces } from "../../../../shared/rules/pierce"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
+import { useMagicFromHandCandidates } from "./useMagicFromHand"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
 import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
 import { useAccelViable } from "../keywords/accelUse"
@@ -191,7 +192,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
+    "magicFreeUseFromHandOrTegamoto", "useMagicFromHand", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
     "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "destroyGrandwalker", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel",
 ] as const
 
@@ -588,8 +589,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             const need = action.upTo === true ? 1 : action.count
             return returnToTegamotoCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= need
         }
-        if (action.to === "trash") {
-            return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "trash", true) === null
+        if (action.to === "trash" || action.to === "excluded") {
+            return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, action.to, true) === null
         }
         if (action.to !== "hand") {
             if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, action.to, true) === null
@@ -720,8 +721,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         )
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
         // asMany（「可能な限り」）・upTo（「N枚まで」）：1枚以上破棄できれば成立する（Q5327。BS31-070-2・BSC32-020）
-        if (action.asMany || action.upTo) return state.players[targetPid].deck.length >= 1 && millAllowed(state, { pid: targetPid, count: 1, actorPid: owner, sourceType: srcType }) >= 1
-        return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType }) >= count
+        if (action.asMany || action.upTo) return state.players[targetPid].deck.length >= 1 && millAllowed(state, { pid: targetPid, count: 1, actorPid: owner, sourceType: srcType, sourceCardId: self?.cardId, sourceInstanceId: self?.instanceId }) >= 1
+        return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType, sourceCardId: self?.cardId, sourceInstanceId: self?.instanceId }) >= count
     },
     // refresh：self は疲労状態で回復できるとき（refreshByEffectDenial）。それ以外は条件に合う自分のスピリットが1体以上（回復状態も選べる。確定規則298行目。exhaustRefresh.ts の既定経路のみ。
     // eventTargetOnly／all／anySide を pay の then に書くケースは想定しない）
@@ -856,6 +857,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // magicFreeUseFromHandOrTegamoto：手札/手元にコストを支払わずに使用できるマジックカードが1枚以上（F14。tegamoto.ts の候補抽出と共用）
     magicFreeUseFromHandOrTegamoto: (state, owner, _self, action) =>
         action.type === "magicFreeUseFromHandOrTegamoto" && magicFreeUseCandidates(state, owner, action).all.length > 0,
+    // useMagicFromHand：手札にコストを支払って使用できるマジックカードが1枚以上（F5253-21）
+    useMagicFromHand: (state, owner, _self, action) =>
+        action.type === "useMagicFromHand" && useMagicFromHandCandidates(state, owner, action).length > 0,
     // kourinByEffect：1通り以上《煌臨》できるカードと重ね先の組がある（BS41 u09）
     kourinByEffect: (state, owner, self, action, _srcColors, _srcType, eventTarget) =>
         action.type === "kourinByEffect" && kourinByEffectViable(state, owner, self, action, eventTarget),
