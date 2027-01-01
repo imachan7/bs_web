@@ -77,7 +77,7 @@ function kindPhrase(entry: EffectDef): RegExp[] | undefined {
         case "magicBeforeOpponentMill":
             return [/発揮前に使用できる/]
         case "handActivated":
-            return ["keyword" in entry && entry.keyword === "change" ? /【チェンジ/ : "pay" in entry.cost ? /【アクセル/ : FROM_ZONE_RE]
+            return ["keyword" in entry && entry.keyword === "change" ? /【チェンジ：/ : "pay" in entry.cost ? /【アクセル：/ : FROM_ZONE_RE]
         case "accelUseWhenRevealed":
             return [/オープンされた/]
         case "onMilledFromDeck":

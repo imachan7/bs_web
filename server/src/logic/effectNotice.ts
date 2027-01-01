@@ -287,12 +287,12 @@ function grantedNoticeOf(card: CardData, action: EffectAction): { heading?: stri
 
 export function emitEffectNotice(state: GameState, owner: PlayerId, self: CardInstance, action: EffectAction): void {
     const card = getCard(self.cardId)
-    const effect = effectOf(card, action)
-    if (effect === undefined) {
+    // 与えた誘発の中身は、与えた側の効果にも含まれるので、先に見る（後だと「バトル終了時」などの誘発の名前が消える）
+    if (!card.effects.some((e) => "action" in e && e.action === action)) {
         const granted = grantedNoticeOf(card, action)
         if (granted) return emitNotice(state, owner, self, granted)
     }
-    emitEffectNoticeFor(state, owner, self, effect)
+    emitEffectNoticeFor(state, owner, self, effectOf(card, action))
 }
 
 // 発生源の個体を持たない予約（ターン終了時・エンドステップ）の解決通知。どのカードの予約かは action の記録（sourceCardId）が運ぶ
