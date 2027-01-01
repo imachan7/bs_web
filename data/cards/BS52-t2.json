@@ -1345,7 +1345,8 @@
         "levels": null,
         "event": "ownLifeLostByOpponent",
         "oncePerTurnByName": false,
-        "requireOwnTrashOnlyColor": "red"
+        "requireOwnTrashOnlyColor": "red",
+        "requireOwnTrashCardType": null
       },
       {
         "id": "BS52-067-e2",
@@ -1410,7 +1411,8 @@
         "levels": null,
         "event": "ownLifeLostByOpponent",
         "oncePerTurnByName": false,
-        "requireOwnTrashOnlyColor": "purple"
+        "requireOwnTrashOnlyColor": "purple",
+        "requireOwnTrashCardType": null
       },
       {
         "id": "BS52-069-e2",

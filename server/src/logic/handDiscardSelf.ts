@@ -13,6 +13,7 @@ import { notifyHandDiscardedByEffect, notifyHandPlacedToTegamotoOrTrash, type Fi
 import { findInstanceAnywhere, getCard, log, pushSameEffectContinuation } from "./GameState"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { pushDiscardedHandCards } from "./ownHandDiscardToTegamoto"
+import { deployReplacedNexusFromTrash, findDeployInsteadOnTrashed } from "./deployInsteadOnTrashed"
 import { takeFromTrash } from "./zones/trash"
 
 type OnHandDiscardedOrToTegamotoEffect = Extract<EffectDef, { kind: "onHandDiscardedOrToTegamoto" }>
@@ -233,7 +234,7 @@ export function commitDiscardedHandCards(
     const plainIds: string[] = []
     const offerIds: string[] = []
     for (const cardId of cardIds) {
-        if (findHandDiscardSelfToTegamoto(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta) !== undefined) {
+        if (findHandDiscardSelfToTegamoto(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta) !== undefined || findDeployInsteadOnTrashed(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta.sourceCardId, true) !== undefined) {
             offerIds.push(cardId)
         } else {
             plainIds.push(cardId)
@@ -247,6 +248,12 @@ export function commitDiscardedHandCards(
     if (!state.interactiveTargets) {
         if (opts.alreadyInTrash !== true && plainIds.length > 0) pushDiscardedHandCards(player, plainIds, false)
         for (const cardId of offerIds) {
+            const deployEff = findDeployInsteadOnTrashed(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta.sourceCardId, true)
+            if (deployEff !== undefined) {
+                if (opts.alreadyInTrash !== true) pushDiscardedHandCards(player, [cardId], false)
+                if (!deployReplacedNexusFromTrash(state, targetPid, cardId, deployEff)) plainIds.push(cardId)
+                continue
+            }
             const effect = findHandDiscardSelfToTegamoto(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta)
             if (effect !== undefined) noteCoverage(effect, "handDiscardSelfToTegamoto")
             if (opts.alreadyInTrash === true) moveFromTrashToTegamoto(state, targetPid, cardId)
@@ -290,7 +297,16 @@ function stepOfferHandDiscardSelfToTegamoto(
         const prevCardId = action.offerCardIds[action.cursor - 1]
         if (prevCardId !== undefined) {
             const card = getCard(prevCardId)
-            if (chosenOption === "手元に置く") {
+            if (chosenOption === "配置する") {
+                const deployEff = card.effects.find((e): e is Extract<EffectDef, { kind: "deployInsteadOnTrashedBy" }> => e.kind === "deployInsteadOnTrashedBy")
+                if (deployEff === undefined || !deployReplacedNexusFromTrash(state, action.pid, prevCardId, deployEff)) {
+                    putToTrashIds.push(prevCardId)
+                }
+                if (state.pendingChoice) {
+                    pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: null, actorPid: action.pid, action: { ...action, putToTrashIds } }])
+                    return
+                }
+            } else if (chosenOption === "手元に置く") {
                 if (moveFromTrashToTegamoto(state, action.pid, prevCardId)) {
                     const effect = card.effects.find((e): e is HandDiscardSelfToTegamotoEffect => e.kind === "handDiscardSelfToTegamoto")
                     if (effect !== undefined) noteCoverage(effect, "handDiscardSelfToTegamoto")
@@ -311,10 +327,16 @@ function stepOfferHandDiscardSelfToTegamoto(
         return
     }
     const nextCardId = action.offerCardIds[action.cursor]!
+    const nextCard = getCard(nextCardId)
+    const deployEff = nextCard.effects.find((e) => e.kind === "deployInsteadOnTrashedBy")
+    const tegamotoEff = nextCard.effects.find((e) => e.kind === "handDiscardSelfToTegamoto")
+    const isDeploy = deployEff !== undefined && tegamotoEff === undefined
     requestChoice(
         state,
         action.pid,
-        `${getCard(nextCardId).name}：トラッシュに置くかわりに手元に置きますか？`,
+        isDeploy
+            ? `${nextCard.name}：トラッシュに置くかわりにコストを支払って配置しますか？`
+            : `${nextCard.name}：トラッシュに置くかわりに手元に置きますか？`,
         [],
         false,
         {
@@ -324,10 +346,10 @@ function stepOfferHandDiscardSelfToTegamoto(
         },
         null,
         "option",
-        ["手元に置く", "トラッシュに置く"],
+        isDeploy ? ["配置する", "トラッシュに置く"] : ["手元に置く", "トラッシュに置く"],
         action.pid,
         undefined,
-        { sourceCardId: nextCardId },
+        { sourceCardId: nextCardId, ...((isDeploy ? deployEff : tegamotoEff) !== undefined ? { effectDefId: (isDeploy ? deployEff : tegamotoEff)!.id } : {}) },
     )
 }
 

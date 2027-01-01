@@ -2699,6 +2699,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeckEffectSourceInfo`（型）
 - `matchesDeckEffectSource`（fn）
 
+## server/src/logic/deployInsteadOnTrashed.ts
+
+- `DeployInsteadOnTrashedEffect`（型）
+- `canDeployNexusNormally`（fn）
+- `findDeployInsteadOnTrashed`（fn）：指定した自分のカード名の効果でトラッシュに置かれるカードが F53B-2 の配置置換を使えるか
+- `deployReplacedNexusFromTrash`（fn）
+- `startOracleDeployInstead`（fn）：配置時《神託》の3枚トラッシュ置きに対して F53B-2 の配置置換を挟み、残った札だけで《神託》のコア増加と後続処理を行う（Q23114）
+- `createOfferDeployInsteadHandler`（fn）
+
 ## server/src/logic/derivedSettle.ts
 
 - `hasPendingFramesOfEffect`（fn）：この効果の続きがまだ再開スタックに残っているか（残っているあいだは効果が終わっていない）
@@ -4276,7 +4285,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `opponentEffectSpiritSummonedHandMagicItems`（fn）：相手の効果でスピリットが召喚されたとき、手札の「コストを支払わずに使用できる」マジックすべて（BS43-090-1）。
 - `ownSpiritLeftByOpponentHandMagicItems`（fn）：指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（離れた後。割り込みではない。Q26678）、
 - `resolveOwnSpiritLeftByOpponentHandMagic`（fn）
-- `ownLifeLostByOpponentHandMagicItems`（fn）：相手によって自分のライフが減ったとき（減った後。ownLifeLost の列に混ぜる。F5558-9：SD56-RV008・SD56-RV009）、
+- `ownLifeLostByOpponentHandMagicItems`（fn）
 - `resolveHandFreeMagicAsk`（fn）：手札の無償使用マジック1枚分の任意確認。使う場合は resolveHandFreeMagic ハンドラ（magic/effectUse.ts）が使用手続きへ進める
 - `useHandFreeMagic`（fn）：手札の無償使用マジックを使う（使用の制限を受け、無効化・使用時の誘発も通常の使用と同じ）
 - `resolveHandFreeMagicHandler`（const）

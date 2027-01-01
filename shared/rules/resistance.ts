@@ -1,7 +1,7 @@
 // 効果耐性（装甲・効果を受けない・対象にならない）の一本化（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { nexusInstances } from "./grandwalker"
 import { entryActive } from "./effectStop"
-import { battlers } from "./level"
+import { battlers, hostsOf } from "./level"
 import { isAttacking } from "./battleSides"
 import { noteCoverage } from "../coverage"
 
@@ -222,6 +222,17 @@ function boardResistanceAgainstOne(
             : null
     }
     // ここから下はすべて「相手の効果」限定
+
+    // F53B-12（BS53-RV004）：【合体中】このスピリットのブレイヴは相手の効果を受けない（ホスト自身には付けない）
+    if (!pierceUnnamed && board.players[targetOwnerPid].field.combinedBraves.includes(target)) {
+        for (const host of hostsOf(board.players[targetOwnerPid], target)) {
+            for (const entry of activeConstraintsWithSource(board, targetOwnerPid, host)) {
+                if (entry.constraint.type !== "combinedBraveImmune") continue
+                if (pierces(attempt.pierce, null, sourceCardTypeOf(board, targetOwnerPid, entry.sourceInstanceId))) continue
+                return { category: "fullImmune", label: "相手の効果を受けない状態" }
+            }
+        }
+    }
 
     // Q6457（BS40-X05）：「このスピリットと《煌臨》を持つ相手のスピリット以外の効果を受けない」が働いている間は、
     // 自身を対象とした自身の耐性（「相手の効果を受けない」等）も受けないため、相手の《煌臨》を持つスピリットの効果は受ける

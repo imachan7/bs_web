@@ -586,19 +586,23 @@ export type EffectDefTrigger =
                 subjectFamily?: never
                 oncePerTurnByName?: never
                 requireOwnTrashOnlyColor?: never
+                requireOwnTrashCardType?: never
             }
           | {
                 event: "ownSpiritLeftByOpponent" // 指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（F5558-21・SD58-014。離れた後に使う。Q26678・Q26679）
                 subjectFamily: FamilyFilter
                 oncePerTurnByName: true
                 requireOwnTrashOnlyColor?: never
+                requireOwnTrashCardType?: never
             }
-          | {
-                event: "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（F5558-9・SD56-RV008・SD56-RV009・F52B-10 BS52-067・BS52-069。減った後に ownLifeLost の列で使う。Q26665・Q26666・Q26669・Q26670・Q8239・Q8247）
+          | ({
+                event: "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（F5558-9・SD56-RV008・SD56-RV009・F52B-10 BS52-067・BS52-069・BS53-074・BS53-076。減った後に ownLifeLost の列で使う。Q26665・Q26666・Q26669・Q26670・Q8239・Q8247）
                 subjectFamily?: never
                 oncePerTurnByName: false
-                requireOwnTrashOnlyColor: Color | null
-            }
+            } & (
+                | { requireOwnTrashOnlyColor: null; requireOwnTrashCardType?: never }
+                | { requireOwnTrashOnlyColor: Color; requireOwnTrashCardType: CardType | null }
+            ))
       ))
     | {
           id: string
@@ -749,6 +753,14 @@ export type EffectDefTrigger =
           kind: "handDiscardSelfToTegamoto" // F5253-35（BS53-061・062）：手札にあるこのカードが自分の指定発生源の効果で破棄されるとき、トラッシュに置くかわりに手元に置ける
           levels: null
           bySources: OwnHandEffectSource[]
+          optional: true
+      }
+    | {
+          id: string
+          kind: "deployInsteadOnTrashedBy" // F53B-2（BS53-066）：自分の指定カード名の効果（配置時《神託》・【転神】アタック時手札破棄等）でトラッシュに置かれるとき、トラッシュに置くかわりに通常コストを支払って配置できる（Q23114・Q23115）
+          levels: null
+          by: { ownCardName: string }
+          pay: "normal"
           optional: true
       }
     | {

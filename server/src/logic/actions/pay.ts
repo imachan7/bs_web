@@ -287,6 +287,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // offerDeckBottomToTegamoto：デッキ下戻し時の任意手元置きの内部専用（zones/deckBottomToTegamoto.ts）
     offerDeckBottomToTegamoto: () => true,
     onHandDiscardedOrToTegamotoInternal: () => true,
+    offerDeployInsteadOnTrashed: () => true,
     offerHandDiscardSelfToTegamoto: () => true,
     // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
     resolveCoreStepReplace: () => true,

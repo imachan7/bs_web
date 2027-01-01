@@ -1009,6 +1009,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
         if (action.count === "all") {
             if (target.hand.length === 0) {
                 recordMoved(state, [])
+                recordAllTargetedDiscarded(state, false)
                 log(state, `${sourceName}：手札がないため破棄しなかった。`)
                 return
             }
@@ -1036,6 +1037,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             revealSelfImmuneHandCards(state, targetPid, sourceName, immuneIds)
             if (discardIds.length === 0) {
                 recordMoved(state, discardIds)
+                recordAllTargetedDiscarded(state, false)
                 if (immuneIds.length === 0) log(state, `${sourceName}の手札破棄：対象になるカードがなかった。`)
                 return
             }
@@ -1043,6 +1045,7 @@ function discardHand(ctx: ActionCtx, action: StandardDiscardAction): void {
             if (destModeAll === "suspended") return
             const toTegamotoAll = destModeAll === "tegamoto"
             recordMoved(state, discardIds)
+            recordAllTargetedDiscarded(state, immuneIds.length === 0)
             target.hand = keptIds
             log(state, keptIds.length === 0 ? `${target.name}は手札${discardIds.length}枚をすべて破棄した。` : `${target.name}は手札${discardIds.length}枚を破棄した。`)
             queueHandReduced(state, targetPid, discardIds.length)
