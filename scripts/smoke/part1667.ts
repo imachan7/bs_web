@@ -191,7 +191,7 @@ console.log("=== 2. F23: BS35-059-2 / BS35-084-2 discard.downToOrLess（対話�
     assert(s3.pendingChoice === null && s3.players.p1.hand.length === 2, "2c: ドロー後に2枚残しで破棄完了")
 }
 
-console.log("=== 3. F24a: BS35-065-2 magicRestriction colorExclude / opponentOnly / fromHandOnly / condition ===")
+console.log("=== 3. F24a: BS35-065-2 magicRestriction notOnlyColor / opponentOnly / fromHandOnly / condition ===")
 {
     const s = game("f24-fujin")
     const fujin = putSpirit(s, "p1", FUJIN, 4) // Lv2

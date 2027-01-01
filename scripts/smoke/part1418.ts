@@ -1,4 +1,4 @@
-// smoke パート1418（BS33 u06：F11 moveCards.fullReduction／F12 selfSummonCost millDeckUpTo／F13 costMod colorExclude＋effectSummonOnly）
+// smoke パート1418（BS33 u06：F11 moveCards.fullReduction／F12 selfSummonCost millDeckUpTo／F13 costMod notOnlyColor＋effectSummonOnly）
 import {
     assert,
     createGame,
@@ -164,7 +164,7 @@ console.log("=== 2. F12: selfSummonCost mode:millDeckUpTo（BS33-019 紫煙獅�
     assert(s.players.p1.reserve === 0, "コスト6＋維持1＝7コア消費")
 }
 
-console.log("=== 3. F13: costMod colorExclude＋effectSummonOnly（BS33-019 紫煙獅子 Lv2-3） ===")
+console.log("=== 3. F13: costMod notOnlyColor＋effectSummonOnly（BS33-019 紫煙獅子 Lv2-3） ===")
 {
     // 3a. 動く場面：Lv2紫煙獅子が場にいるとき、効果で紫以外のスピリットを無償召喚すると5コスト余分が掛かる
     const s = game("f13-effect-spirit")

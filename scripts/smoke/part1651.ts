@@ -1,4 +1,4 @@
-// smoke パート1651（BS35 u05：F8 効果召喚疲労の byEffectOnly/colorExclude・F9 相手トラッシュ凍結の opponentOnly/cardTypes・F10 opponentDrewByEffect の sourceTypes＋同弾カード）
+// smoke パート1651（BS35 u05：F8 効果召喚疲労の byEffectOnly/notOnlyColor・F9 相手トラッシュ凍結の opponentOnly/cardTypes・F10 opponentDrewByEffect の sourceTypes＋同弾カード）
 import {
     assert,
     createGame,
@@ -22,7 +22,7 @@ import { hasSuperArmorAgainst } from "../../shared/rules/armor"
 import { trashCardEffectsDisabled, trashFrozen } from "../../shared/rules/constraints"
 import { trashTakeableByEffect } from "../../server/src/logic/zones/trash"
 
-const YURIKAMO = "BS35-026" // 癸の使徒ユリカモ（F8: summonExhausted byEffectOnly + colorExclude:"green"）
+const YURIKAMO = "BS35-026" // 癸の使徒ユリカモ（F8: summonExhausted byEffectOnly + notOnlyColor:"green"）
 const HUSKY = "BS35-027" // シルフィードハスキー（F9: trashFrozen opponentOnly + cardTypes:["spirit"]）
 const TENYOKUJU = "BS35-078" // 白雲に茂る天翼樹（F10: opponentDrewByEffect sourceTypes:["spirit"]）
 const FOROFOLLOW = "BS35-032" // フォロフォロー（緑・爪鳥・バニラ・コスト6）
