@@ -2055,7 +2055,7 @@
           "cardTypes": [
             "spirit"
           ],
-          "colorExclude": "green"
+          "notOnlyColor": "green"
         }
       },
       {
@@ -5487,7 +5487,7 @@
           2
         ],
         "restriction": "colorBanAll",
-        "colorExclude": "blue",
+        "notOnlyColor": "blue",
         "opponentOnly": true,
         "fromHandOnly": true,
         "phase": "attack",
