@@ -43,6 +43,7 @@ import { countSymbols, countTrashColorSymbols, ownFieldOnlySymbolColor, ownTrash
 import { findSpiritAny } from "./EffectModules"
 import { isOwnOracleTarget } from "./grandwalker/oracle"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
+import { countOf } from "./count"
 
 // 出来事の事実。渡されない経路では undefined＝その事実は無い、として判定する。
 // 欄自体は必須にして、呼び出し側が渡し忘れたら型検査で止める
@@ -178,7 +179,7 @@ export function triggeredConditionMet(
     } else if ("ownHandAtMost" in cond) {
         return state.players[owner].hand.length <= cond.ownHandAtMost
     } else if ("count" in cond && cond.count === "ownCount") {
-        return (state.players[owner].count ?? 0) >= cond.atLeast
+        return countOf(state, owner) >= cond.atLeast
     } else if ("bothFieldsHaveMinBpSpirit" in cond) {
         // BS11-008 爆竜ドラゴニックベアード：お互いのフィールドにBP10000以上のスピリットがいるとき
         const min = cond.bothFieldsHaveMinBpSpirit
