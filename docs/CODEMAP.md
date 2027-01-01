@@ -2376,6 +2376,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveExcludeTegamotoFaceDownOnly`（fn）：裏向きの手元カードだけをゲームから除外する（BS49-CP01-2）。
 - `resolveReturnTegamotoFaceDown`（fn）：自分の裏向きの手元を手札に戻す（BS50-026-3）。中身を見て1枚ずつ選ぶ。非対話は末尾
 
+## server/src/logic/actions/tenseiActions.ts
+
+- `flipOwnFrontSpiritCandidates`（fn）
+
 ## server/src/logic/actions/timedEffectCombo.ts
 
 - `isAllowedRuleCounter`（fn）
@@ -3948,6 +3952,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `collectOwnRefreshedRebirths`（fn）：10（回復。リフレッシュステップは除く Q23098）：ownBlocksOrRefreshed
 - `notifyOwnVoidCoreGainedRebirths`（fn）：10c（ボイドからコア増加。F54A-7・BS54-024・Q8502・Q1385・Q1397）：ownVoidCoreGained
 - `collectOwnBurstActivatedRebirths`（fn）：11（バースト発動後）：ownBurstActivated
+- `collectSelfSummonedSpiritRebirths`（fn）：F55C-7（BS55-TX02(A)）：このスピリットが効果でスピリットを召喚したとき
+- `collectOpponentUsedMagicOrAccelRebirths`（fn）：F55C-8（BS55-TX03(A)）：相手がマジックカード/【アクセル】を使用したとき（破壊待機中など離脱待機時は発火しない：Q8741）
 - `notifyTrashGained`（fn）：12（トラッシュにカードが増えた）：trashGained
 - `collectOpponentDeckDiscardedRebirths`（fn）：13（自分のアタックステップで相手のデッキからカードが破棄/除外された）：opponentDeckDiscarded
 - `collectSelfBattleEndRebirths`（fn）：14（このスピリットのバトル終了時）：selfBattleEnd
@@ -4769,7 +4775,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `millCapPerTurnRemaining`（fn）：globalConstraint "millCap" の perTurn:true 版（BS04侵されざる聖域Lv2）：pidのデッキが
 - `millAllowed`（fn）：デッキの破棄の問い合わせ（EFFECT_GATE.md §4 の 5h）：pid のデッキを count 枚破棄してよい枚数（0〜count）。
 - `noteMilled`（fn）：破棄した枚数をターンの累計に足す。millDeck を通らない破棄（効果のコストなど）もここで数える
-- `millDeck`（fn）：【粉砕】: デッキ上から count 枚を持ち主のトラッシュへ送る（不足時はある分だけ）。
+- `millDeck`（fn）
 - `collectMilledMagicToTegamoto`（fn）：kind:"milledMagicToTegamoto"（BS06混迷する魔法実験場Lv2）：破棄されたマジックカードを
 - `findDeckMillNegate`（fn）：kind:"deckMillNegate"（BS08鳳翼の聖剣Lv2）：この破棄を無効にできる発生源を探す。
 - `trySuspendDeckMillNegate`（fn）：破棄を見送って**その場で**確認を出す。出した（＝この破棄を保留した）なら true。

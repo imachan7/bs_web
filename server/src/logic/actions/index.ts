@@ -42,6 +42,7 @@ import { kourinNegateDecideHandler } from "./kourinNegate"
 import countActions from "../count"
 import turnDrawBonusActions from "../turnDrawBonus"
 import flipActions from "../flip"
+import tenseiActions from "./tenseiActions"
 import flipBraveActions from "../flipBrave"
 import rebirthActions from "../rebirth"
 import kongenKaikiActions from "../kongenKaiki"
@@ -306,6 +307,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...countActions,
     ...turnDrawBonusActions,
     ...flipActions,
+    ...tenseiActions,
     ...flipBraveActions,
     ...rebirthActions,
     ...unseal,

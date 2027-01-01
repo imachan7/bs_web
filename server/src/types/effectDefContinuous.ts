@@ -1161,6 +1161,16 @@ export type EffectDefContinuous =
               | { side: "both"; cardTypes: ["nexus", "magic"]; cost: number; phase: Phase }
               | { side: "opponent"; cardTypes: ["spirit"]; filter: TargetFilter }
               | { side: "both"; kinds: ("spirit" | "ultimate" | "nexus" | "grandwalker")[]; maxPrintedCost: number; minColors: number } // F54A-13（BS54-TX02(A)）：本来のコスト maxPrintedCost 以下かつ minColors 色以上の場の指定種別すべての効果を止める（離脱待機・創界神《神託》含む、ブレイヴ効果・場外カード状態・耐性持ちは除外：Q23196〜Q23203）
+              | { side: "both"; kinds: ("nexus" | "grandwalker")[]; maxPrintedCost?: never; minColors: number } // BS55-TX04(A) 【神秘】：minColors色以上の場の指定種別すべての効果を止める（Q23214〜Q23217）
+      }
+    | {
+          // F55C-6（BS55-TX01(B) Lv2）：このスピリットの「相手へのデッキ破棄効果」で破棄するカードすべての効果を発揮させない
+          id: string
+          kind: "suppressMilledCardEffects"
+          scope: "self"
+          levels: number[]
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition: AuraCondition
       }
     | {
           id: string

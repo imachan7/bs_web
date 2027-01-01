@@ -258,6 +258,10 @@ export function countEffectCounter(
         const onField = [...combatants(p), ...p.field.nexuses, ...p.field.combinedBraves].reduce((n, i) => n + i.cores, 0)
         return onField + p.reserve + p.trashCores
     }
+    if (counter === "ownFieldCores") {
+        const p = state.players[owner]
+        return [...combatants(p), ...p.field.nexuses, ...p.field.combinedBraves].reduce((n, i) => n + i.cores, 0)
+    }
     if (counter === "selfCores") return self?.cores ?? 0
     // targetSymbols：対象を選んだ後に logic/counted.ts が数えるため、このカウンタが直接ここに来ることは無い（フォールスルー防止のプレースホルダ）
     if (counter === "targetSymbols") return 0

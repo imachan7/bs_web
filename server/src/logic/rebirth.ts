@@ -28,6 +28,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { countOf } from "./count"
 import { flipCard, previewFlip } from "./flip"
+import { refreshSpirit } from "./state/exhaust"
 import { beginMagicFlipToBrave, previewMagicFlipToBrave } from "./flipBrave"
 import type { MagicInUseEntry } from "./magic/inUse"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
@@ -772,6 +773,42 @@ export function collectOwnBurstActivatedRebirths(
     appendRebirthBundle(state, pid, "自分のバースト発動後", matched, items, eventKey)
 }
 
+// F55C-7（BS55-TX02(A)）：このスピリットが効果でスピリットを召喚したとき
+export function collectSelfSummonedSpiritRebirths(
+    state: GameState,
+    pid: PlayerId,
+    summonedInst: CardInstance,
+): CollectedTrigger[] {
+    if (instKind(summonedInst) !== "spirit") return []
+    const srcId = summonedInst.summonedByEffectSourceId ?? state.currentEffectSource?.instanceId
+    const srcPid = summonedInst.summonedByEffectActor ?? state.currentEffectSource?.pid
+    if (srcId === undefined || srcPid !== pid) return []
+    const matched = matchFieldRebirths(
+        state,
+        pid,
+        (self, when) => when.on === "selfSummonedSpiritByEffect" && self.instanceId === srcId,
+    )
+    const items: CollectedTrigger[] = []
+    appendRebirthBundle(state, pid, "効果でスピリットを召喚したとき", matched, items, `selfSummon:${summonedInst.instanceId}`)
+    return items
+}
+
+// F55C-8（BS55-TX03(A)）：相手がマジックカード/【アクセル】を使用したとき（破壊待機中など離脱待機時は発火しない：Q8741）
+export function collectOpponentUsedMagicOrAccelRebirths(
+    state: GameState,
+    actorPid: PlayerId,
+): CollectedTrigger[] {
+    const opp = opponentOf(actorPid)
+    const matched = matchFieldRebirths(
+        state,
+        opp,
+        (_self, when) => when.on === "opponentUsedMagicOrAccel",
+    )
+    const items: CollectedTrigger[] = []
+    appendRebirthBundle(state, opp, "相手がマジック/【アクセル】を使用したとき", matched, items, `oppMagicOrAccel:${randomId()}`)
+    return items
+}
+
 // 12（トラッシュにカードが増えた）：trashGained
 export function notifyTrashGained(state: GameState, pid: PlayerId, cardIds: readonly string[]): void {
     if (cardIds.length === 0 || state.winner) return
@@ -1326,6 +1363,7 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
         // コア移動の途中で自身が場を離れていたら裏返せない
         if (!findFieldInstance(state, pid, inst.instanceId)) return
         if (getCard(inst.cardId).face !== "front") return
+        if (rebirth.refreshOnFlip === true) refreshSpirit(state, pid, inst, getCard(inst.cardId).type)
         flipCard(state, pid, inst, { kind: "rebirth", name: rebirth.name })
         return
     }
