@@ -40,3 +40,7 @@ SD はカードと一緒に、デッキのレシピと切り札も入れる。
 3. 転醒に触れないカードは、仕組みを待たずに入れてよい
 4. まとめ用ブランチは、超煌臨編が main に入ってから、最新の main から `feat/tensei-cards` を切る
 5. 途中の弾は `data/released-sets.json` に書かない（本番では見えない）
+
+## 後半
+
+BS54・BS55 で増える仕組みの設計は [TENSEI_LATTER.md](./TENSEI_LATTER.md)。公式Q&A の写しは `BS54_QA.md`（180件）・`BS55_QA.md`（264件）。
