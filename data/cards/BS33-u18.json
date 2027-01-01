@@ -24,7 +24,7 @@
         "constraint": {
           "type": "noHandGainByEffect",
           "from": ["deck", "revealed"],
-          "exceptSourceColors": ["blue"]
+          "exceptSourceOnlyColor": "blue"
         }
       },
       {
@@ -34,7 +34,7 @@
         "constraint": {
           "type": "noVoidCoreGainByEffect",
           "side": "both",
-          "exceptSourceColors": ["blue"]
+          "exceptSourceOnlyColor": "blue"
         }
       },
       {
@@ -52,7 +52,7 @@
             "count": 1,
             "all": true,
             "anySide": true,
-            "filter": { "kinds": ["spirit", "ultimate"], "colorExclude": "blue" }
+            "filter": { "kinds": ["spirit", "ultimate"], "notOnlyColor": "blue" }
           }
         }
       },
@@ -71,7 +71,7 @@
             "count": 1,
             "all": true,
             "anySide": true,
-            "filter": { "kinds": ["spirit", "ultimate"], "colorExclude": "blue" }
+            "filter": { "kinds": ["spirit", "ultimate"], "notOnlyColor": "blue" }
           }
         }
       },
@@ -90,7 +90,7 @@
             "count": 1,
             "all": true,
             "anySide": true,
-            "filter": { "kinds": ["spirit", "ultimate"], "colorExclude": "blue" }
+            "filter": { "kinds": ["spirit", "ultimate"], "notOnlyColor": "blue" }
           }
         }
       }

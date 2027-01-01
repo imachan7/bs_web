@@ -87,7 +87,7 @@ console.log("=== 1. F42 / XX02-1 動く: 青以外の効果でデッキから手
     assert(s.players.p2.hand.length === oppHandBefore, "超装甲：青を持つ白スピリットの効果でもドローできない（Q5606）")
 }
 
-console.log("=== 2. F42 / XX02-1 動かない: 青の効果・多色（青含む）・フィールドバウンス・ドローステップは止めない ===")
+console.log("=== 2. F42 / XX02-1 動かない: 青1色の効果・フィールドバウンス・ドローステップは止めない ===")
 {
     const s = game("xx02-hand-allow")
     put(s, "p1", TARGET, 1)
@@ -97,9 +97,9 @@ console.log("=== 2. F42 / XX02-1 動かない: 青の効果・多色（青含む
     handleAction(s, "p1", { type: "castMagic", handIndex: 0, timing: "main" })
     assert(s.players.p1.hand.length === 1 && s.players.p1.deck.length === deckBeforeStrong - 3, "青マジック（ストロングドロー）でドローできる")
 
-    // 青を含む多色の効果はドローできる
+    // 青を含む多色の効果は「青以外の効果」に入るのでドローできない（Q8271・2027-01-01 ユーザー確認）
     resolveAction(s, "p2", null, { type: "draw", count: 1 }, undefined, ["red", "blue"], "magic")
-    assert(s.players.p2.hand.length === 1, "青を含む多色の効果ではドローできる")
+    assert(s.players.p2.hand.length === 0, "青を含む多色の効果ではドローできない")
 
     // フィールドから手札に戻す青以外の効果は止めない
     put(s, "p2", VANILLA_RED, 1)
@@ -141,7 +141,7 @@ console.log("=== 3. F42 / XX02-1 動く: 青以外の効果でボイドからコ
     assert(s.players.p2.reserve === oppResBefore, "超装甲：青を持つ白スピリットの効果でもボイドからコアを増やせない（Q5606）")
 }
 
-console.log("=== 4. F42 / XX02-1 動かない: 青（多色含む）の効果とコアステップのルール処理は止めない ===")
+console.log("=== 4. F42 / XX02-1 動かない: 青1色の効果とコアステップのルール処理は止めない ===")
 {
     const s = game("xx02-core-allow")
     put(s, "p1", TARGET, 1)
@@ -150,7 +150,7 @@ console.log("=== 4. F42 / XX02-1 動かない: 青（多色含む）の効果と
     assert(s.players.p1.reserve === rBefore + 2, "青の効果ではボイドからリザーブにコアを置ける")
 
     resolveAction(s, "p1", null, { type: "placeCores", from: "void", to: "reserve", count: 1 }, undefined, ["red", "blue"], "magic")
-    assert(s.players.p1.reserve === rBefore + 3, "青を含む多色の効果ではボイドからコアを置ける")
+    assert(s.players.p1.reserve === rBefore + 2, "青を含む多色の効果ではボイドからコアを置けない")
 
     // コアステップのルール処理は止めない
     const p2ResBefore = s.players.p2.reserve

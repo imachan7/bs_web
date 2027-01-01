@@ -1,4 +1,5 @@
 // GameState / PlayerState の状態生成・更新の土台
+import { isOnlyColor } from "../../../shared/rules/level"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { attackingIds, battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
@@ -1167,11 +1168,11 @@ export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolea
             }
         }
     }
-    // BS29-071：バースト効果の解決中は、青を含まない色のカードのドローを止める。
+    // BS29-071：バースト効果の解決中は、青1色でないカードのドローを止める（青を含む多色も「青以外」。Q8271）。
     // バースト効果そのもの（currentEffectSource.burst）だけが対象。色は「色として扱う」を含む
     // （#877 の回答⑤）。thenPay のメイン/フラッシュ効果はバースト効果そのものではないので止めない。
     // 派生効果は別の効果なので止めない（#877 の回答③）
-    if (state.currentEffectSource?.burst === true && hasGlobalConstraint(state, "noDrawInNonBlueBurst") && !(state.currentEffectSource.colors ?? []).includes("blue")) {
+    if (state.currentEffectSource?.burst === true && hasGlobalConstraint(state, "noDrawInNonBlueBurst") && !isOnlyColor(state.currentEffectSource.colors ?? [], "blue")) {
         return "青以外のカードのバースト効果ではドローできない"
     }
     return null

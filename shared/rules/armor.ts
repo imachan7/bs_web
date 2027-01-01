@@ -1,7 +1,8 @@
 // 装甲・重装甲・超装甲・ブレイヴ耐性の判定（constraints.ts から分割。効果が届くかは resistance の boardResistanceAgainst を通す）
-import type { CardInstance, Color, PlayerId } from "../../server/src/type"
+import type { CardInstance, Color, EffectDef, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { ownFieldSymbolColors } from "../cost"
 import { noteCoverage, noteGrantedFrom } from "../coverage"
 import { timedKeywords } from "./constraints"
 import { effectActiveOnBoard, entryActive } from "./effectStop"
@@ -130,6 +131,20 @@ export function hasSuperArmorAgainst(board: Board, inst: CardInstance, sourceCol
 // 【超重装甲】（BS36・Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
 // 効果を受けない。発生源種別の除外は呼び出し側＝resistance.ts の判定表が持つ（全種別を防ぐため除外なし）。
 // 静的・一時付与・合体中ブレイヴ・継続付与（keywordGrant）をすべて board から直接走査する
+function superHeavyMatchesColors(
+    board: Board,
+    instPid: PlayerId,
+    effect: Extract<EffectDef, { kind: "keyword" }>,
+    sourceColors: Color[],
+): boolean {
+    if (effect.colorsFrom === "opponentFieldSymbols") {
+        const opp: PlayerId = instPid === "p1" ? "p2" : "p1"
+        const oppColors = ownFieldSymbolColors(board, opp)
+        return sourceColors.some((c) => oppColors.has(c))
+    }
+    return effect.colors?.some((c) => sourceColors.includes(c)) ?? false
+}
+
 export function hasSuperHeavyArmorAgainst(board: Board, inst: CardInstance, sourceColors: Color[] | undefined): boolean {
     if (sourceColors === undefined || sourceColors.length === 0) return false
     if (instEffectsSuppressed(inst)) return false
@@ -140,7 +155,7 @@ export function hasSuperHeavyArmorAgainst(board: Board, inst: CardInstance, sour
             e.kind === "keyword" &&
             e.keyword === "superHeavyArmor" &&
             effectActiveOnBoard(board, instPid, inst, e, level) &&
-            (e.colors?.some((c) => sourceColors.includes(c)) ?? false),
+            superHeavyMatchesColors(board, instPid, e, sourceColors),
     )
     if (staticSuperHeavy) {
         noteCoverage(staticSuperHeavy, "keyword")
@@ -155,7 +170,7 @@ export function hasSuperHeavyArmorAgainst(board: Board, inst: CardInstance, sour
         for (const effect of card(brave.cardId).effects) {
             if (effect.kind !== "keyword" || effect.keyword !== "superHeavyArmor") continue
             if (!entryActive(board, instPid, brave, effect, braveLevel, inst)) continue
-            if (!(effect.colors ?? []).some((c) => sourceColors.includes(c))) continue
+            if (!superHeavyMatchesColors(board, instPid, effect, sourceColors)) continue
             noteCoverage(effect, "keyword")
             return true
         }
