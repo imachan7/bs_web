@@ -2,6 +2,15 @@
 import type { EffectPay } from "./effectPay"
 import type { CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter } from "../type"
 
+export type HandDiscardByAtom =
+    | "opponentSpirit"
+    | "opponent"
+    | "ownEffect"
+    | "any"
+    | { ownGrandwalkerSkill: string }
+    | { ownSpiritNameContains: string }
+    | { ownCardName: string } // 自分の指定名のカードの効果（BS53-057「自分のカード名：「創界神ラクシュミー」の効果」。【転神】中も含む Q23115）
+
 export type EffectDefSelfSummon =
     | ({
           id: string
@@ -13,7 +22,7 @@ export type EffectDefSelfSummon =
           | {
               zone?: never
               alsoToDeck?: never
-              by: "opponentSpirit" | "opponent" | "ownEffect" | "any" | { ownGrandwalkerSkill: string } | { ownSpiritNameContains: string } // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）／{ ownGrandwalkerSkill }＝自分の指定名創界神ネクサスの【神技】（G46-6・BS47-019）
+              by: HandDiscardByAtom | { anyOf: [HandDiscardByAtom, HandDiscardByAtom, ...HandDiscardByAtom[]] } // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）／{ ownGrandwalkerSkill }＝自分の指定名創界神ネクサスの【神技】（G46-6・BS47-019）／{ anyOf }＝複数条件のOR（F5253-33・BS53-057）
             }
           // 手札では働かない。裏向きの手元からトラッシュへ動く直前に聞く（zones/tegamotoLeave.ts）。
           // alsoToDeck の「デッキに戻るとき」は、裏向きの手元をデッキへ戻す keepAndReturnRest が取り出す前に聞く

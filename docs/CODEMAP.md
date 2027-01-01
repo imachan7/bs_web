@@ -1094,6 +1094,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `designatePayableShared`（fn）
 - `designateThenDestroyPayableShared`（fn）：designate の直後に「指定した個体の実効BP以下を破壊する」（filter.maxBpAsLastTarget）が続く形の成立判定。
 
+## shared/rules/payDiscard.ts
+
+- `discardPayableShared`（fn）
+
 ## shared/rules/payEffectCost.ts
 
 - `effectCostDiscountNexusShared`（fn）：「Nコスト支払う」の肩代わりネクサス（effectCostExhaustDiscount）
@@ -2266,6 +2270,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ActionHandler`（型）：単一アクションのハンドラ。action は type で絞り込まれた具体型が渡る
 - `ActionRegistry`（型）：全 EffectAction.type を網羅するハンドラ表。
 
+## server/src/logic/actions/weightedHandDiscard.ts
+
+- `WeightedHandDiscardAction`（型）
+- `weightedHandDiscardPayable`（fn）
+- `resolveWeightedHandDiscard`（fn）
+
 ## server/src/logic/activateAbility.ts
 
 - `revertActivatedUse`（fn）：起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
@@ -2768,6 +2778,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `notifyHandGained`（fn）：フィールドイベント誘発「持ち主から見て相手の手札にカードが加えられたとき」：
 - `notifyHandOrTegamotoLostByOpponentEffect`（fn）：相手の効果で自分の手札/手元（裏向きを含む）のカードが破棄または除外されたとき（G50-11・BS50-044）。
 - `notifyHandDiscardedByEffect`（fn）：お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
+- `notifyHandPlacedToTegamotoOrTrash`（fn）：F5253-32（BS53-056 Q8397/Q8398/Q8400）：自分のカードが手札から破棄されたか手元/トラッシュに置かれたときの共通通知入口
 - `queueHandReduced`（fn）：手札からカードが離れた出来事（BS39-X06 Lv3）を列へ積む。
 - `fireQueuedHandReduced`（fn）：積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
 - `queueHandGained`（fn）：破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
@@ -2873,6 +2884,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveMagicBurstEffect`（fn）：マジックカードのバースト効果を発揮する共通本体（handBurstEffectGrant・BS36-043 allowBurstInsteadOfFlash 共用）。
 - `fireMagicBurstEffect`（fn）：上のうち、カードを動かさない部分（CB01-008 は原因のマジックがどこにあっても発揮する）
 - `doUseHandBurstEffect`（fn）：発動でも使用でもないので、効果税（on:"burst"）・usedMagicCardIds・【光芒】の回収・ownBurstActivated は通らない。
+
+## server/src/logic/handDiscardSelf.ts
+
+- `HandDiscardSourceMeta`（型）
+- `matchesOwnHandEffectSources`（fn）：自分の指定発生源（WBSスピリット／創界神ラクシュミー 等）の効果か判定する（F5253-34・F5253-35 共用）
+- `handDiscardedOrToTegamotoItems`（fn）：F5253-34：手札から破棄または手元行きしたカード自身の誘発項目を集める
+- `onHandDiscardedOrToTegamotoInternalHandler`（const）
+- `notifyHandPlacedToTegamotoByEffect`（fn）：効果によって手札から直接手元に置かれたときの F5253-34 誘発入口（破棄の置き換えでは notifyHandDiscardedByEffect 側で拾うため呼ばない）
+- `CommitDiscardedHandOptions`（型）
+- `commitDiscardedHandCards`（fn）：手札から破棄されるカードの配置（F5253-35 の手元置き換え込み）と通知・破棄時召喚を一本化する。
+- `offerHandDiscardSelfToTegamotoHandler`（const）
 
 ## server/src/logic/handDiscardedAction.ts
 
@@ -4757,6 +4779,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectDefSelfSummon.ts
 
+- `HandDiscardByAtom`（型）
 - `EffectDefSelfSummon`（型）
 
 ## server/src/types/effectDefSoulCoreRewrite.ts
@@ -4770,6 +4793,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectDefTrigger.ts
 
 - `PartnerFilter`（型）：partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
+- `OwnHandEffectSource`（型）
 - `EffectDefTrigger`（型）
 
 ## server/src/types/effectPay.ts
