@@ -655,12 +655,13 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
                 return
             }
             recordMoved(state, [...lastMovedOf(state), nexus.cardId])
+            const nxOpts = { byOpponent: pid !== owner, suppressLeaveEffects: action.suppressLeaveEffects === true }
             if (action.to === "deckTop") {
-                returnNexusToDeckTop(state, pid, nexus.instanceId)
+                returnNexusToDeckTop(state, pid, nexus.instanceId, nxOpts)
             } else if (action.to === "deckBottom") {
-                returnNexusToDeckBottom(state, pid, nexus.instanceId)
+                returnNexusToDeckBottom(state, pid, nexus.instanceId, nxOpts)
             } else {
-                returnNexusToHand(state, pid, nexus.instanceId)
+                returnNexusToHand(state, pid, nexus.instanceId, nxOpts)
             }
             if (pid !== owner && voidCore) {
                 ctx.resolve({ type: "placeCores", from: "void", to: "trash", count: voidCore })

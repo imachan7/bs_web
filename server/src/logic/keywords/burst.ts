@@ -925,6 +925,15 @@ function matchesBurstAlsoOn(
             const fams = Array.isArray(trigger.family) ? trigger.family : [trigger.family]
             return fams.some((f) => d.families.includes(f))
         }
+        case "ownSpiritAttacked": {
+            // Q8661・Q8662（BS55-047）：アタック宣言時点の自分のスピリット（系統・コスト）で判定し、場の全効果解決後に発揮する
+            if (event !== "anySpiritAttacked" || selfOverride?.pid !== holderPid) return false
+            const a = eventInfo?.attacker
+            if (a === undefined || a.kind !== "spirit") return false
+            const fams = Array.isArray(trigger.family) ? trigger.family : [trigger.family]
+            if (!fams.some((f) => a.families.includes(f))) return false
+            return (eventInfo?.costs ?? []).some((c) => c >= trigger.minCost)
+        }
         case "ownSpiritSummonedByEffect":
             // Q8626：自分のスピリットが効果で召喚されたとき（アルティメットは対象外）
             return (

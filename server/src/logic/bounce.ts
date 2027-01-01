@@ -630,6 +630,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                         inst,
                         to: pb.to,
                         ...(pb.byOpponent ? { byOpponent: true as const } : {}),
+                        ...(pb.suppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}),
                         ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}),
                         ...(pb.sourceType !== undefined ? { sourceType: pb.sourceType } : {}),
                         ...(pb.extraSourceTypes !== undefined ? { extraSourceTypes: pb.extraSourceTypes } : {}),
