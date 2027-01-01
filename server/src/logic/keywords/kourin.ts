@@ -74,6 +74,7 @@ import { findKourinOriginCountAsEffect, notifyKourinOriginDiscarded } from "./ko
 import { runBeforeOnKourinOpen } from "./beforeOnKourinOpen"
 import { resolvePostStackOriginEffects } from "./souten"
 import { destVerb } from "../destVerb"
+import { vacateBurst } from "../burstSlot"
 
 // 個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
 export function takeKourinOrigins(inst: CardInstance): string[] {
@@ -496,8 +497,7 @@ function takeKourinCardFromZone(state: GameState, pid: PlayerId, cardId: string,
             return state.revealedCards?.pid === pid ? take(state.revealedCards.cardIds) : false
         case "burst": {
             if (player.burst !== cardId) return false
-            player.burst = null
-            player.burstSet = false
+            vacateBurst(player)
             return true
         }
         default: {

@@ -52,6 +52,7 @@ import { zoneCardCostAs } from "../../../../shared/cost"
 import { interceptActionTaxNegate } from "../actionTaxNegate"
 import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonPayRewrite"
 import { askKeywordSummonPayRewrite } from "../keywords/keywordSummonPayRewrite"
+import { vacateBurst } from "../burstSlot"
 
 const funsaiOnBlockHandler: ActionHandler<"funsaiOnBlock"> = (ctx) => {
     const { state, owner, self } = ctx
@@ -514,8 +515,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
             }
             if (action.placeCores === undefined && askSummonCores(state, owner, card, 0, action)) return
             if (player.burst === cardId) {
-                player.burst = null
-                player.burstSet = false
+                vacateBurst(player)
             }
             const maintain = action.placeCores ?? summonMinCores(state, owner, card)
             const soul = soulAmongPlaced(action.placeCores)

@@ -49,6 +49,7 @@ import { refreshLevelAsOverrides } from "../state/continuous"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { takeLifeCores } from "../lifeCores"
 import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
+import { vacateBurst } from "../burstSlot"
 
 const grantKeywordToHandCardHandler: ActionHandler<"grantKeywordToHandCard"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
@@ -788,9 +789,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         if (inUse) {
             inUse.entry.dest = "hand"
         } else {
-            player.burst = null
-            player.burstSet = false
-            delete player.burstRevealedCardId
+            vacateBurst(player)
             player.hand.push(cardId)
             log(state, `${card.name}は手札に戻った。`)
             notifyHandGained(state, owner, 1)

@@ -45,6 +45,7 @@ import { matchesPick } from "../actions/revealAction"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 
 import { countNexusesWeighted, countSpiritsWeighted, instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
+import { vacateBurst, occupyBurstForActivation } from "../burstSlot"
 
 // burstMagicFreeEffect（BS16-070）の選択肢ラベル。actions/control.tsのburstMagicFreeOrThenPayHandlerと
 // 一致させること（circular import回避のためここでは定数を共有せず複製）
@@ -75,6 +76,14 @@ export function placeBurst(state: GameState, pid: PlayerId, cardId: string): voi
         // トラッシュは公開ゾーンなので、この時点でカード名を出しても非公開情報は漏れない
         log(state, `${player.name}は既にセットしていたバースト（${oldName}）をトラッシュに置いた。`)
     }
+    // 手札・オープンから発動中のバーストの効果で新しくセットしたとき：よけていた札も、上書きされてトラッシュへ置かれる
+    const aside = (player.burstAside ?? []).map((b) => b.cardId)
+    delete player.burstAside
+    for (const id of aside) {
+        player.trashCards.push(id)
+        notifyTrashGained(state, pid, [id])
+        log(state, `${player.name}は既にセットしていたバースト（${getCard(id).name}）をトラッシュに置いた。`)
+    }
     player.burst = cardId
     player.burstSet = true
     delete player.burstRevealedCardId
@@ -84,6 +93,7 @@ export function placeBurst(state: GameState, pid: PlayerId, cardId: string): voi
     fireFieldEventTriggers(state, pid, "ownBurstSet")
     fireFieldEventTriggers(state, opponentOf(pid), "opponentBurstSet")
     if (replaced !== null) tryBurstReturnOnSelfDiscard(state, pid, replaced)
+    for (const id of aside) tryBurstReturnOnSelfDiscard(state, pid, id)
 }
 
 // 発動した時点でバーストは公開される。効果の解決（対象選択を含む）より前に相手へ見せる
@@ -263,9 +273,7 @@ export function finishBurstActivation(
     // エリアに残るので、召喚せずトラッシュへ置かれる（2026-10-22 ユーザー確認。BURST.md §5.5）
     // 召喚後に同じカードIDの別カードをバーストとしてセットし直したとき（BS44-045等）は burstRevealedCardId が消えているので破棄しない
     if (player.burst === cardId && player.burstRevealedCardId === cardId) {
-        player.burst = null
-        player.burstSet = false
-        delete player.burstRevealedCardId
+        vacateBurst(player)
         if (opts.toHand && !handGainDenial(state, { pid: pid, from: "other", cause: "effect" })) {
             player.hand.push(cardId)
             log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、手札に戻った。`)
@@ -1662,8 +1670,12 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     if (onlyUsableDenial(state, owner, cardId)) return false
     if ((ignoreCondition && burstActivationBlocked(state, owner, cardId, origin, effect.event)) || burstFeeUnpayable(state, owner, cardId, origin)) return false
     noteCoverage(effect, "burst")
-    player.burst = cardId
-    player.burstSet = true
+    // 無効化を断られた後の呼び直しと、セットしている札の発動では、札は既にエリアにある
+    if (!negateChecked && origin !== "set") occupyBurstForActivation(player, cardId)
+    else {
+        player.burst = cardId
+        player.burstSet = true
+    }
     if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", origin, ignoreCondition, ...(via !== undefined ? { via } : {}), ...(viaSourceType !== undefined ? { viaSourceType } : {}), ...(targetAll ? { targetAll: true as const } : {}), ...(treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(suppressionId !== undefined ? { suppressionId } : {}), ...(unpreventableByOpponent ? { unpreventableByOpponent: true as const } : {}) })) return true
     payBurstActivationFee(state, owner, cardId, origin)
     announceBurstActivation(state, owner, cardId)
