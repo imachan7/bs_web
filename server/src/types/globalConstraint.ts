@@ -228,7 +228,7 @@ export type GlobalConstraintDef =
           type: "destroyedByOwnEffectSuppressed"
           by: "effect" | "effectOrBattle" | "battle"
           source: "any" | "self" | { kinds: ("spirit" | "ultimate" | "grandwalker")[]; family?: FamilyFilter; nameContains?: string | string[] }
-          targetKinds: ("spirit" | "ultimate")[]
+          targetKinds: ("spirit" | "ultimate" | "nexus")[]
           onlyOpponentDestroyed?: true // バトルで相手の対象だけを破壊したとき（相打ちは除く。G46-11・BS46-081）
           includeVanish?: true // 相手の効果による消滅でも対象自身の効果を抑止する（WS-6・BS48-075。Q20670）
       } // S6：発生源の持ち主の効果（by:"effectOrBattle" ならバトルも含む、by:"battle" ならバトルのみ）で破壊（includeVanish:true なら消滅も含む）した相手の targetKinds の効果は発揮されない（BS41-072・CB02-X08・BS46-008・BS46-011・BS46-081・BS48-075。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）

@@ -16,6 +16,7 @@ import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyTimedSymbolsZero } from "./playerRuleContinuous"
+import { applyStealOpponentSymbols } from "./stealOpponentSymbols"
 import { applyColorOverrides } from "./colorOverride"
 import { levelAsSnapshot, levelAsSnapshotEqual, type LevelAsSnapshot } from "./continuousSnapshot"
 import { applyProfileAsGrant } from "./profileAs"
@@ -1868,6 +1869,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         const borrowed = state.players[toPid].borrowedSymbolsContinuous ?? (state.players[toPid].borrowedSymbolsContinuous = [])
         for (let i = 0; i < symCount; i++) borrowed.push([color])
     }
+    applyStealOpponentSymbols(state)
     // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）
     // は継続効果のループで costAsContinuous / costDeltaContinuous へ書かれるため、ループより前
     // （上の組み直し）の時点ではまだ読めない。ループの後に全ホストで組み直す。

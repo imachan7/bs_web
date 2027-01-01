@@ -14,7 +14,7 @@ import type { Pierce } from "./pierce"
 import { combinePierce } from "./resistance"
 import { fieldCandidates, matchesTarget } from "./targetFilter"
 
-export type PierceGrantCategory = "exhaust" | "heavyExhaust" | "bounceToHand"
+export type PierceGrantCategory = "exhaust" | "heavyExhaust" | "bounceToHand" | "bounceToDeck"
 
 export interface PierceGrantSource {
     instanceId: string | undefined
@@ -22,16 +22,16 @@ export interface PierceGrantSource {
     usedVia?: string | undefined
 }
 
-function fieldActorInstances(board: Board, actorPid: PlayerId, instanceId: string): CardInstance[] {
+function fieldActorInstances(board: Board, actorPid: PlayerId, instanceId: string): { actors: CardInstance[]; combinedBrave?: CardInstance } {
     const p = board.players[actorPid]
     const direct =
         p.field.spirits.find((s) => s.instanceId === instanceId) ??
         p.field.ultimates.find((u) => u.instanceId === instanceId) ??
         nexusInstances(p).find((n) => n.instanceId === instanceId)
-    if (direct !== undefined) return [direct]
+    if (direct !== undefined) return { actors: [direct] }
     const brave = p.field.combinedBraves.find((b) => b.instanceId === instanceId)
-    if (brave !== undefined) return hostsOf(p, brave)
-    return []
+    if (brave !== undefined) return { actors: hostsOf(p, brave), combinedBrave: brave }
+    return { actors: [] }
 }
 
 export function grantedPierceFor(
@@ -42,8 +42,8 @@ export function grantedPierceFor(
 ): Pierce | undefined {
     // 手札の【アクセル】やバースト効果など、場の個体でない発生源は対象外（Q20690）
     if (source.burst === true || source.usedVia === "accel" || source.instanceId === undefined) return undefined
-    const actors = fieldActorInstances(board, actorPid, source.instanceId)
-    if (actors.length === 0) return undefined
+    const { actors, combinedBrave } = fieldActorInstances(board, actorPid, source.instanceId)
+    if (actors.length === 0 && combinedBrave === undefined) return undefined
     const player = board.players[actorPid]
     let result: Pierce | undefined
     for (const src of effectSources(board, actorPid)) {
@@ -64,10 +64,19 @@ export function grantedPierceFor(
                 effect.sourceFilter !== undefined &&
                 (() => {
                     const pool = fieldCandidates(player, effect.sourceFilter)
-                    return actors.some(
-                        (a) =>
-                            pool.some((p) => p.instanceId === a.instanceId) &&
-                            matchesTarget(board, actorPid, a, effect.sourceFilter, src.instanceId),
+                    if (
+                        actors.some(
+                            (a) =>
+                                pool.some((p) => p.instanceId === a.instanceId) &&
+                                matchesTarget(board, actorPid, a, effect.sourceFilter, src.instanceId),
+                        )
+                    ) {
+                        return true
+                    }
+                    return (
+                        effect.includeBraveSource === true &&
+                        combinedBrave !== undefined &&
+                        matchesTarget(board, actorPid, combinedBrave, effect.sourceFilter, src.instanceId)
                     )
                 })()
             if (!hitsSelfHost && !hitsFilter) continue

@@ -249,6 +249,30 @@ export function returnByOpponentHandItems(state: GameState, pid: PlayerId, retur
     return items
 }
 
+// Q8489（BS54-010）：場から相手の効果で手札に戻ったカード自身を手札から召喚する候補を返す（移動後に呼ぶ）
+export function selfReturnedToHandFreeSummonAction(state: GameState, pid: PlayerId, returned: CardInstance, handCardId: string): EffectAction | null {
+    if (!state.players[pid].hand.includes(handCardId)) return null
+    const effect = matchesLeftFieldHandCard(state, pid, handCardId, returned, { kind: "returnedByOpponent", to: "hand" }, "hand")
+    if (!effect) return null
+    noteCoverage(effect, "freeSummonFromHand")
+    const returnOneOpt = effect.returnOneLeavingOwnToHand
+    const thenPart =
+        returnOneOpt !== undefined
+            ? { then: { type: "returnOneLeavingByHandSummonInternal" as const, filter: returnOneOpt.filter, sourceName: getCard(handCardId).name, sourceCardId: handCardId } }
+            : effect.then !== undefined
+              ? { then: effect.then }
+              : {}
+    return {
+        type: "resolveHandFreeSummon",
+        pid,
+        cardId: handCardId,
+        pay: effect.pay,
+        ...(effect.oncePerTurnByName ? { oncePerTurnByName: true as const } : {}),
+        summonedBy: handCardId,
+        ...thenPart,
+    }
+}
+
 function matchesMagicUsedHandCard(
     state: GameState,
     pid: PlayerId,

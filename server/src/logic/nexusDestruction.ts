@@ -15,7 +15,7 @@ import { nexusReviveSource } from "./nexusRevive"
 import { takeNexusOffField } from "./nexusZone"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { notifyOwnGrandwalkerDestroyed } from "./grandwalkerDestroyedSummon"
-import { byOpponentEffectOf } from "./removal"
+import { byOpponentEffectOf, isOwnEffectsSuppressedByRemoval } from "./removal"
 import { collectNexusLeaveRebirths, notifyTrashGained } from "./rebirth"
 
 // ネクサスを破壊する。破壊耐性（nexusIndestructible）で不発なら false（呼び出し側はカウント・ドロー処理の可否を判定する）。
@@ -67,7 +67,8 @@ export function destroyNexus(
             : undefined
     const suppressOwn =
         context?.suppressOwnEffects === true ||
-        (typeof context?.suppressOwnEffects === "object" && instColors(inst).includes(context.suppressOwnEffects.color))
+        (typeof context?.suppressOwnEffects === "object" && instColors(inst).includes(context.suppressOwnEffects.color)) ||
+        isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, "destroy", context)
     const effectId = context?.effectId ?? state.currentEffectSource?.effectId
     if (effectId !== undefined && inst.waiting.kind === "destroy") {
         // 効果の中：待機に入れるだけ。列と確定は効果の出口（derivedSettle）
