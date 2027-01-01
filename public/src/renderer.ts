@@ -218,6 +218,7 @@ export interface UiState extends ChoiceFilterUi {
     exReductionSelect:
         | { kind: "exReduction"; handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; targetInstanceId?: string; phase: "ask" | "select"; groups: ExReductionGroup[] }
         | { kind: "extraExclude"; handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; requiredCount: number; groups: ExReductionGroup[]; resume: (picked: number[]) => void }
+        | { kind: "flashTrashExclude"; handIndex: number; fromTegamoto?: true; fromTegamotoFaceDown?: true; cardId: string; maxCount: number; groups: ExReductionGroup[]; resume: (picked: number[]) => void }
         | null
     // 《ソウルマジック》（kind:"soulCoreOnlyCast"）の選択モード:「自分の◯シンボルがあれば[ソウルコア]だけで使用できる」
     // 召喚の追加コスト（summonExtraDiscard）で破棄する手札を選ぶ段。選び終えると resume で支払いへ進む
@@ -1363,6 +1364,26 @@ export function render(view: GameView, ui: UiState): void {
                     picked.length > 0 ? tr`決定（コスト${base}→${reduced}）` : tr`使わない（コスト${base}）`
                 choiceOptionsEl.appendChild(confirmEx)
             }
+        } else if (sel.kind === "flashTrashExclude") {
+            // F54C-10（BS54-X06・Q8556）：フラッシュ召喚でトラッシュからゲームから除外してコストを下げる
+            const picked = exReductionPickedIndices(sel.groups)
+            const base = effectiveCost(view, view.you, card)
+            const reduced = effectiveCost(view, view.you, card, false, undefined, false, true, false, undefined, undefined, false, false, 0, undefined, undefined, picked.length)
+            for (const [i, g] of sel.groups.entries()) {
+                const b = document.createElement("button")
+                b.dataset.exGroup = String(i)
+                b.textContent = `${cardName(master(g.trashCardId))} `
+                const countSpan = document.createElement("span")
+                countSpan.className = "ex-trash-count"
+                countSpan.textContent = `${String(g.count)}/${String(g.indices.length)}`
+                b.appendChild(countSpan)
+                if (g.count > 0) b.classList.add("selected")
+                choiceOptionsEl.appendChild(b)
+            }
+            const confirmEx = document.createElement("button")
+            confirmEx.dataset.exConfirm = "1"
+            confirmEx.textContent = picked.length > 0 ? tr`決定（${picked.length}/${sel.maxCount}枚・コスト${base}→${reduced}）` : tr`除外せずに召喚（コスト${base}）`
+            choiceOptionsEl.appendChild(confirmEx)
         } else {
             // 召喚の追加コスト除外（kind:"summonExtraExclude"：CB06-041）
             const picked = exReductionPickedIndices(sel.groups)
@@ -1627,6 +1648,10 @@ export function render(view: GameView, ui: UiState): void {
                 sel.phase === "ask"
                     ? tr`《継召》：トラッシュのEXシンボルを除外して、コスト${effectiveCost(view, view.you, master(sel.cardId))}を軽減できます`
                     : tr`《継召》：除外するトラッシュのカードを選んでください（同じカードはまとめて1枚のボタンです）`
+        } else if (sel.kind === "flashTrashExclude") {
+            const card = master(sel.cardId)
+            const pickedCount = exReductionPickedIndices(sel.groups).length
+            $("targeting-info").textContent = tr`${cardName(card)}の召喚：コストを下げるために除外するトラッシュのカードを選んでください（${pickedCount}/${sel.maxCount}枚まで・0枚でも可）`
         } else {
             const card = master(sel.cardId)
             const pickedCount = extraExcludeDisplayCount(view, view.you, card, exReductionPickedIndices(sel.groups), sel.requiredCount)

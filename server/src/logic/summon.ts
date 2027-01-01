@@ -1470,7 +1470,9 @@ export function summonFreeFromTrashIndex(
     if (!paySummonLifeToll(state, owner, cardId, { from: "trash", cause: "effect" })) return
     payConditionExhaust()
     payUltimateToll()
+    const summonScope = currentRecordScope(state)
     const inst = createSummoned(state, owner, cardId, maintain, "trash", opts?.summonedBy, opts?.exhausted, opts?.byEffectActorPid ?? owner)
+    recordSummoned(state, [inst.instanceId], summonScope) // 手札からの召喚と同じく、直前に召喚した個体を残す（BS54-069）
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.skipOracle) inst.noOracle = true

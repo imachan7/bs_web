@@ -179,6 +179,7 @@ type EffectDefBase =
           ownCost?: { total: number; reduction: Color[] } // 効果に書かれた総コストと軽減で支払う（costAs・fixedCost とは併用しない）。手札のカードのコスト・軽減を変える効果は受けない（【武力介入】Q1236）
           skipOracle?: true // この効果で召喚したとき《神託》は発揮されない（BS45-058）
           requireOtherHandAtLeast?: number // 「ことで」：召喚するこのカード自身以外の自分の手札がこの枚数以上ないと召喚できない（BS49-X02・Q7853）
+          trashExcludeCostMod?: { pick: CardPick; max: number; amountPerCard: number } // この効果で召喚するとき、自分のトラッシュの pick に合うカードを max 枚までゲームから除外することで、1枚につきコストを amountPerCard だけ変更する（負の値で軽減。軽減シンボルはその後に適用：F54C-10・BS54-X06・Q8556）
           payment: "normal" // 支払い元制限なし（フィールドからも払える。【雷神速】Q6287）
           then?: EffectAction
           oncePerTurn?: true
@@ -264,6 +265,7 @@ type EffectDefBase =
           ownCost?: never
           skipOracle?: never
           requireOtherHandAtLeast?: never
+          trashExcludeCostMod?: never
           orGrandwalkerCost?: never
           alsoInMainReserveOnly?: never
           discardHandCost?: never
@@ -287,6 +289,7 @@ type EffectDefBase =
           ownCost?: never
           skipOracle?: never
           requireOtherHandAtLeast?: never
+          trashExcludeCostMod?: never
           orGrandwalkerCost?: never
           grandwalkerPay?: never
           alsoInMainReserveOnly?: never

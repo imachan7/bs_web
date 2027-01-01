@@ -89,6 +89,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `costSetOverride`（fn）：コスト置換（kind:"costMod"のmode:"set"）を求める。pid自身のeffectSources（フィールド＋
 - `exTrashReductionCandidateIndices`（fn）：トラッシュのEXシンボル持ちカード（軽減に使える候補）のインデックス一覧。
 - `exSymbolsOfTrashCard`（fn）：除外するトラッシュのカードのEXシンボルの色。もともとEXなら全シンボル、指定で扱うだけなら指定した1つ
+- `validateExReductionTrash`（fn）：《継召》のEXシンボル除外軽減の検証とシンボル列の取得（召喚・マジック使用の共通処理）
 - `selfSetCost`（fn）：「手札のこのカードを召喚する時、〜なら、コストNにする」が効いているときの N（召喚側が「ターンに1回」の記録に使う）
 - `optionalSummonCosts`（fn）：「手札にあるこのカードはコストNとして召喚できる」（任意コスト変更。BS36 五賢龍帝）で選べるコスト値の一覧。
 - `selfMillDeckSpec`（fn）
@@ -655,6 +656,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashSummonCostAs`（fn）：フラッシュ召喚（flashSummonFromHand）による総コスト置換（【雷神速】Q6287）。フラッシュ中のみ有効
 - `flashSummonFixedCost`（fn）：フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
 - `flashSummonOwnCost`（fn）：フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
+- `flashSummonTrashExcludeCostMod`（fn）：F54C-10（BS54-X06・Q8556）：flashSummonFromHand の召喚時トラッシュ除外コスト軽減の仕様（フラッシュ中のみ有効）
+- `flashSummonTrashExcludeCandidates`（fn）：F54C-10：トラッシュから除外してコストを変えられる候補のインデックス一覧
+- `flashSummonTrashExcludeCostDelta`（fn）：F54C-10：除外枚数ぶんの総コスト増減（軽減シンボル適用前に足す値。負の値でコスト減）
+- `validateFlashTrashExcludeIndices`（fn）：F54C-10（BS54-X06・Q8556）：フラッシュ召喚のトラッシュ除外指定を検証し、適用するコスト増減を返す
 - `flashSummonGrandwalkerPaySources`（fn）：W49-5（BS49-025）：flashSummonFromHand の「かわりに創界神ネクサスからNコストをボイドに支払って召喚」に使える創界神ネクサス一覧
 - `GrandwalkerPayEntry`（型）：【音速】（#2525・BS51-031・037・038）：召喚コストをリザーブか pick に合う創界神ネクサスのコア（ボイド行き）で支払う形。
 - `ReserveOrGrandwalkerEffect`（型）
@@ -4988,6 +4993,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `PartnerFilter`（型）：partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
 - `OwnHandEffectSource`（型）
+- `BurstAlsoOnTrigger`（型）：セット中バーストの「〜したとき、バースト条件を無視して発動できる」のきっかけ一覧（F54C-3・BS54-059／F55A-6）
 - `EffectDefTrigger`（型）
 
 ## server/src/types/effectPay.ts

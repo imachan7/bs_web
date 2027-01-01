@@ -737,6 +737,9 @@ export function fireTrigger(
         }
     }
     // 効果の中の回復は、出来事の時点で誘発を集め、効果の出口でまとめて解決する（derivedSettle.ts）
+    const pushDeploySource = (): void => {
+        ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level, cost: card.cost, colors: instColors(selfInstance) })
+    }
     const holdFor = collect === undefined ? derivedHoldId(state, event) : undefined
     const sink = collect ?? (holdFor !== undefined ? [] : undefined)
     if (sink !== undefined) {
@@ -752,7 +755,11 @@ export function fireTrigger(
                 firedKey: `${entry.src.instanceId}:${entry.effect.id}`,
                 sourceInstanceId: entry.src.instanceId,
                 label: brave ? `${state.players[owner].name}の${getCard(entry.src.cardId).name}` : isChoshinka ? `${label}【超進化】` : label,
-                run: () => resolveEntry(entry),
+                run: () => {
+                    if (event === "onDeploy") pushDeploySource()
+                    resolveEntry(entry)
+                    if (event === "onDeploy" && !state.pendingChoice) finishSummonEffect(state)
+                },
                 skip: () => !levelStillMet(state, { instanceId: entry.src.instanceId, effectId: entry.gainId ?? entry.effect.id }) || stoppedByChoshinka(entry),
                 frame: entryFrame(entry),
                 unclaim: () => unclaimEntry(entry),
@@ -767,7 +774,11 @@ export function fireTrigger(
                     : `${selfInstance.instanceId}:granted:${g.grantId ?? JSON.stringify(g.action)}`,
                 sourceInstanceId: selfInstance.instanceId,
                 label,
-                run: () => resolveGranted(g),
+                run: () => {
+                    if (event === "onDeploy") pushDeploySource()
+                    resolveGranted(g)
+                    if (event === "onDeploy" && !state.pendingChoice) finishSummonEffect(state)
+                },
                 skip: () => stoppedByChoshinka(),
                 frame: grantedFrame(g),
                 ...(g.grantId !== undefined ? { unclaim: () => revertOncePerTurn(state, selfInstance, g.grantId!) } : {}),
@@ -776,6 +787,7 @@ export function fireTrigger(
         if (holdFor !== undefined) holdDerived(state, holdFor, sink)
         return
     }
+    if (event === "onDeploy") pushDeploySource()
     for (let i = 0; i < entries.length; i++) {
         const entry = entries[i]
         const effect = entry?.effect
@@ -802,6 +814,7 @@ export function fireTrigger(
             return
         }
     }
+    if (event === "onDeploy" && !state.pendingChoice) finishSummonEffect(state)
 }
 
 // アタッカー側の『このスピリットのバトル時』(trigger:"onBattleStart")効果のうち、バトル相手を

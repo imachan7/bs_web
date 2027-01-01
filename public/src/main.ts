@@ -1785,6 +1785,9 @@ async function init(): Promise<void> {
                     const cur = exReductionEffectiveCount(card, exReductionSymbolsFor(view, [...others, ...group.indices.slice(0, group.count)]))
                     const nxt = exReductionEffectiveCount(card, exReductionSymbolsFor(view, [...others, ...group.indices.slice(0, group.count + 1)]))
                     group.count = nxt > cur ? group.count + 1 : 0
+                } else if (sel.kind === "flashTrashExclude") {
+                    const total = exReductionPickedIndices(sel.groups).length
+                    group.count = group.count < group.indices.length && total < sel.maxCount ? group.count + 1 : 0
                 } else {
                     const total = extraExcludeCountSum(view, view.you, master(sel.cardId), exReductionPickedIndices(sel.groups))
                     group.count = group.count < group.indices.length && total < sel.requiredCount ? group.count + 1 : 0
@@ -1801,7 +1804,7 @@ async function init(): Promise<void> {
                 const { handIndex, fromTegamoto, fromTegamotoFaceDown, cardId, targetInstanceId } = sel
                 ui.exReductionSelect = null
                 tryPlay(handIndex, master(cardId), targetInstanceId, undefined, undefined, undefined, undefined, picked.length > 0 ? picked : [], undefined, undefined, fromTegamoto, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoFaceDown)
-            } else if (extraExcludeSatisfies(view, view.you, master(sel.cardId), picked, sel.requiredCount)) {
+            } else if (sel.kind === "flashTrashExclude" || extraExcludeSatisfies(view, view.you, master(sel.cardId), picked, sel.requiredCount)) {
                 ui.exReductionSelect = null
                 sel.resume(picked)
             }

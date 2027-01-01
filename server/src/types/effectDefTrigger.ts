@@ -24,6 +24,10 @@ type BattleWinnerName = { winnerNameContains?: undefined } | { winnerName?: unde
 
 export type OwnHandEffectSource = { ownSpiritNameContains: string } | { ownCardName: string }
 
+// セット中バーストの「〜したとき、バースト条件を無視して発動できる」のきっかけ一覧（F54C-3・BS54-059／F55A-6）
+export type BurstAlsoOnTrigger =
+    | { kind: "opponentUltimateSummoned" } // 相手のアルティメットが召喚されたとき（Q8539：通常のバースト同様、場の全効果解決後に発揮）
+
 export type EffectDefTrigger =
     | {
           id: string
@@ -236,6 +240,7 @@ export type EffectDefTrigger =
           alsoOnOwnAttack?: { subjectFilter: ResolvedTargetFilter } // セットしているこのカードは、subjectFilter に合う自分のスピリットがアタックしたときバースト条件を無視して発動できる（CB10-009-1・Q13829）
           alsoOnOwnCountAtLeast?: number // セットしているこのカードは、自分のカウントが増えたときN以上なら、バースト条件を無視して発動できる（転醒編。Q8181：場の効果をすべて解決した後）
           alsoOnOpponentAttackStepStart?: { opponentSpiritsAtLeast: number } // セットしているこのカードは、相手のアタックステップ開始時に相手のスピリットが指定体数以上いれば、バースト条件を無視して発動できる（F1012-34・CB12-X01・Q14088）
+          alsoOn?: BurstAlsoOnTrigger // セットしているこのカードは、指定のきっかけでバースト条件を無視して発動できる（F54C-3・BS54-059・Q8539：場の全効果解決後に発揮）
       }
     | {
           id: string
@@ -589,6 +594,7 @@ export type EffectDefTrigger =
                 oncePerTurnByName?: never
                 requireOwnTrashOnlyColor?: never
                 requireOwnTrashCardType?: never
+                ownLifeAtMost?: never
             }
           | {
                 event: "ownSpiritLeftByOpponent" // 指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（F5558-21・SD58-014。離れた後に使う。Q26678・Q26679）
@@ -596,11 +602,13 @@ export type EffectDefTrigger =
                 oncePerTurnByName: true
                 requireOwnTrashOnlyColor?: never
                 requireOwnTrashCardType?: never
+                ownLifeAtMost?: never
             }
           | ({
                 event: "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（F5558-9・SD56-RV008・SD56-RV009・F52B-10 BS52-067・BS52-069・BS53-074・BS53-076。減った後に ownLifeLost の列で使う。Q26665・Q26666・Q26669・Q26670・Q8239・Q8247）
                 subjectFamily?: never
                 oncePerTurnByName: false
+                ownLifeAtMost?: number // 減った後の自分のライフがこの値以下のときだけ無償使用できる（F54C-4・BS54-068・BS54-072）
             } & (
                 | { requireOwnTrashOnlyColor: null; requireOwnTrashCardType?: never }
                 | { requireOwnTrashOnlyColor: Color; requireOwnTrashCardType: CardType | null }
@@ -609,6 +617,7 @@ export type EffectDefTrigger =
                 event: "opponentKaihouActivated" // 相手が効果名に「界放」を含む効果を発揮したとき（F52B-11・BS52-076。解決後・派生効果と同じ列でターンプレイヤーが順決め。コア移動0個でも可。Q25701〜Q25702）
                 subjectFamily?: never
                 oncePerTurnByName: false
+                ownLifeAtMost?: never
             } & (
                 | { requireOwnTrashOnlyColor: null; requireOwnTrashCardType?: never }
                 | { requireOwnTrashOnlyColor: Color; requireOwnTrashCardType: CardType | null }

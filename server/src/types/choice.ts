@@ -310,6 +310,7 @@ export interface PendingChoice {
                   oppReserveCores?: number
                   useOptionalCost?: number
                   modeArg?: import("../../../shared/rules/summonMode").SummonMode
+                  flashTrashExcludeIndices?: number[]
               }
             | { kind: "handFreeSummon"; info: HandFreeSummonInfo }
             | { kind: "handDiscardSelf"; effectId: string; handIndex: number; passFlash: boolean }
