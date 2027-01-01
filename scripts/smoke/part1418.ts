@@ -210,15 +210,15 @@ console.log("=== 3. F13: costMod notOnlyColor＋effectSummonOnly（BS33-019 紫�
     assert(s.players.p1.reserve === 0, "通常コスト1＋維持1＝2コアのみ消費")
 }
 {
-    // 3e. 動かない場面：紫単色・紫を含む多色カードの効果召喚には掛からない
+    // 3e. 紫単色の効果召喚には掛からない。紫を含む多色は「紫以外」に入るので掛かる（Q8271・2027-01-01 ユーザー確認）
     const s = game("f13-purple-exempt")
     put(s, "p2", SHISHIEN, 2)
     s.players.p1.hand = [KOBUSHI, PURPLE_RED]
     s.players.p1.reserve = 2 // 維持1×2 のみ
     resolveAction(s, "p1", null, { type: "moveCards", from: "hand", dest: "summon", pay: "free", count: 2 }, undefined)
     assert(s.players.p1.field.spirits.some((sp) => sp.cardId === KOBUSHI), "紫単色の効果召喚には余分は掛からない")
-    assert(s.players.p1.field.spirits.some((sp) => sp.cardId === PURPLE_RED), "紫を含む多色カードの効果召喚には余分は掛からない")
-    assert(s.players.p1.reserve === 0, "維持コア2個のみ消費")
+    assert(!s.players.p1.field.spirits.some((sp) => sp.cardId === PURPLE_RED), "紫を含む多色カードの効果召喚には余分が掛かり、払えず召喚できない")
+    assert(s.players.p1.reserve === 1, "紫単色の維持コア1個だけ消費")
 }
 {
     // 3f. 動かない場面：Lv1の紫煙獅子では掛からない

@@ -79,9 +79,9 @@ console.log("=== 1. F8：BS35-026 癸の使徒ユリカモ（相手の効果召�
     const oppGreenByEffect = createSummoned(s, "p2", FOROFOLLOW, 1, "hand", undefined, undefined, "p2")
     assert(oppGreenByEffect.isRested === false, "相手が効果で緑単色スピリットを召喚すると回復状態")
 
-    // 1-d. 相手が効果で緑を含む多色スピリット（赤/緑）を召喚 → 回復状態（緑を含むため「緑以外」ではない）
+    // 1-d. 相手が効果で緑を含む多色スピリット（赤/緑）を召喚 → 疲労状態（緑を含む多色も「緑以外」に入る。Q8271・2027-01-01 ユーザー確認）
     const oppMultiByEffect = createSummoned(s, "p2", RED_GREEN, 1, "hand", undefined, undefined, "p2")
-    assert(oppMultiByEffect.isRested === false, "相手が効果で赤緑多色スピリットを召喚すると回復状態")
+    assert(oppMultiByEffect.isRested === true, "相手が効果で赤緑多色スピリットを召喚すると疲労状態")
 
     // 1-e. 自分（p1）の効果で相手（p2）に赤スピリットを召喚させる → 回復状態（Q5795）
     const oppRedByMyEffect = createSummoned(s, "p2", RED_SPIRIT, 1, "deck", undefined, undefined, "p1")
