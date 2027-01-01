@@ -32,7 +32,7 @@ import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { lastBurstSummonedOf, recordGrandwalkerCores } from "../record"
 import { requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { addGrandwalkerCores } from "./oracle"
-import { tryVoidCoreGainToDrawDirect } from "../voidCoreGainToDraw"
+import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTION_CORE, voidCoreDrawOptionLabel, type VoidCoreGainToDrawMatch } from "../voidCoreGainToDraw"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "../coreGainCap"
 import { detachBravesOnLeave, flushBraveKeeps } from "../brave"
 
@@ -712,6 +712,29 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             : []),
     ]
 
+    const selfVoidSource = {
+        self,
+        ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+        ...(ctx.srcColors !== undefined ? { srcColors: ctx.srcColors } : {}),
+    }
+    const selfVoidDecision = current.selfVoidDrawPending === true ? parseVoidCoreDrawOption(chosenOption) : undefined
+    const askSelfVoidDraw = (resumeAction: typeof current, match: VoidCoreGainToDrawMatch): void => {
+        requestChoice(
+            state,
+            owner,
+            `${getCard(match.inst.cardId).name}：ボイドからコアを増やすかわりに、デッキから${match.effect.drawCount}枚ドローしますか？`,
+            [],
+            false,
+            { ...resumeAction, selfVoidDrawPending: true },
+            self,
+            "option",
+            [voidCoreDrawOptionLabel(match.effect.drawCount), VOID_CORE_OPTION_CORE],
+            undefined,
+            undefined,
+            { sourceCardId: match.inst.cardId, effectDefId: match.effect.id },
+        )
+    }
+
     const placeOntoDest = (dest: PlaceDest, n: number): number => {
         if (!dest.isSelf) return placeOnto(dest.pid, dest.inst, n)
         const actual = Math.min(n, availableFrom(true))
@@ -719,13 +742,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         const placeOpts = { srcType: ctx.srcType, srcExtraTypes: state.currentEffectSource?.extraSourceTypes, actorPid: owner }
         switch (action.from) {
             case "void": {
-                if (
-                    tryVoidCoreGainToDrawDirect(state, owner, {
-                        self,
-                        ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
-                        ...(ctx.srcColors !== undefined ? { srcColors: ctx.srcColors } : {}),
-                    }) === "replaced"
-                ) {
+                if (checkVoidCoreGainToDrawDirect(state, owner, selfVoidSource, selfVoidDecision).status === "replaced") {
                     return 0
                 }
                 const allowed = takeCoreGainAllowance(state, owner, ctx.srcType, "void", "field", actual, ctx.srcColors)
@@ -772,7 +789,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
     const maxForDest = (d: PlaceDest): number => (d.isSelf ? availableFrom(true) : Math.min(availableFrom(false), grandwalkerCoreCapacity(state, d.pid, d.inst)))
 
     // G47-15（BS47-083）：upTo:"N個まで"は 1〜上限から選ぶ（対話時は選択肢提示、非対話時は上限）
-    if (action.upTo === true && current.chosenAmount === undefined && current.spreadRemaining === undefined) {
+    if (action.upTo === true && current.chosenAmount === undefined && current.spreadRemaining === undefined && current.selfVoidDrawPending !== true) {
         if (chosenOption !== undefined) {
             const picked = Number(chosenOption)
             if (!Number.isFinite(picked) || picked < 1) {
@@ -817,11 +834,22 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
 
     if (action.share === "each") {
         const placeAll = (dests: PlaceDest[]): void => {
+            if (action.from === "void" && wanted > 0 && availableFrom(true) > 0 && dests.some((d) => d.isSelf) && current.selfVoidDrawPending !== true) {
+                const drawRes = checkVoidCoreGainToDrawDirect(state, owner, selfVoidSource)
+                if (drawRes.status === "ask") {
+                    askSelfVoidDraw({ ...current, chosenHosts: dests.map((d) => d.inst.instanceId) }, drawRes.match)
+                    return
+                }
+            }
             let total = 0
             for (const m of dests) {
                 total += placeOntoDest(m, wanted)
             }
             finish(total)
+        }
+        if (current.selfVoidDrawPending === true && current.chosenHosts !== undefined) {
+            placeAll(matches.filter((m) => current.chosenHosts!.includes(m.inst.instanceId)))
+            return
         }
         // hosts 以下なら聞かずに全部へ。上回るときは持ち主が置き先を1つずつ選び（同じものは選び直せない）、hosts 個を決めてから同時に置く
         const hosts = action.hosts
@@ -861,7 +889,9 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         const enough = matches.filter((m) => maxForDest(m) >= wanted)
         const cands = enough.length > 0 ? enough : matches
         let chosen: PlaceDest | undefined
-        if (targetInstanceId !== undefined && cands.some((m) => m.inst.instanceId === targetInstanceId)) {
+        if (current.selfVoidDrawPending === true && current.chosenHosts?.[0] !== undefined) {
+            chosen = matches.find((m) => m.inst.instanceId === current.chosenHosts![0])
+        } else if (targetInstanceId !== undefined && cands.some((m) => m.inst.instanceId === targetInstanceId)) {
             chosen = cands.find((m) => m.inst.instanceId === targetInstanceId)
         } else if (cands.length === 1) {
             chosen = cands[0]
@@ -885,6 +915,13 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             finish(0)
             return
         }
+        if (chosen.isSelf && action.from === "void" && wanted > 0 && availableFrom(true) > 0 && current.selfVoidDrawPending !== true) {
+            const drawRes = checkVoidCoreGainToDrawDirect(state, owner, selfVoidSource)
+            if (drawRes.status === "ask") {
+                askSelfVoidDraw({ ...current, chosenHosts: [chosen.inst.instanceId] }, drawRes.match)
+                return
+            }
+        }
         const moved = placeOntoDest(chosen, wanted)
         finish(moved)
         return
@@ -903,6 +940,13 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             return
         }
         if (cands.length === 1) {
+            if (cands[0]!.isSelf && action.from === "void" && availableFrom(true) > 0 && current.selfVoidDrawPending !== true) {
+                const drawRes = checkVoidCoreGainToDrawDirect(state, owner, selfVoidSource)
+                if (drawRes.status === "ask") {
+                    askSelfVoidDraw({ ...current, spreadRemaining: left, movedSoFar }, drawRes.match)
+                    return
+                }
+            }
             const moved = placeOntoDest(cands[0]!, left)
             finish(movedSoFar + moved)
             return
@@ -930,9 +974,36 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         step(left - moved)
     }
 
+    if (current.selfVoidDrawPending === true && current.spreadRemaining !== undefined) {
+        const chosen = current.chosenHosts?.[0] !== undefined ? matches.find((m) => m.inst.instanceId === current.chosenHosts![0]) : matches.find((m) => m.isSelf)
+        const remaining = current.spreadRemaining
+        const isSingle = current.chosenHosts === undefined
+        const { selfVoidDrawPending: _omitPending, chosenHosts: _omitHosts, ...cleared } = current
+        current = cleared
+        if (chosen !== undefined) {
+            const moved = placeOntoDest(chosen, isSingle ? remaining : 1)
+            movedSoFar += moved
+            if (isSingle) {
+                finish(movedSoFar)
+                return
+            }
+            step(remaining - (moved > 0 ? moved : 1))
+            return
+        }
+        step(remaining)
+        return
+    }
+
     if (current.spreadRemaining !== undefined && targetInstanceId !== undefined) {
         const chosen = matches.find((m) => m.inst.instanceId === targetInstanceId)
         if (chosen !== undefined) {
+            if (chosen.isSelf && action.from === "void" && availableFrom(true) > 0) {
+                const drawRes = checkVoidCoreGainToDrawDirect(state, owner, selfVoidSource)
+                if (drawRes.status === "ask") {
+                    askSelfVoidDraw({ ...current, spreadRemaining: current.spreadRemaining, movedSoFar, chosenHosts: [chosen.inst.instanceId] }, drawRes.match)
+                    return
+                }
+            }
             const moved = placeOntoDest(chosen, 1)
             movedSoFar += moved
             step(current.spreadRemaining - (moved > 0 ? moved : 1))

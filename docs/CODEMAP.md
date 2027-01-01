@@ -3788,6 +3788,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `openedReturnsToTrash`（fn）：owner（効果の使用者）の発生源のスピリットの効果で、deckPid（オープンされたデッキの持ち主）のカードをデッキに戻すとき、トラッシュへ置くか
 
+## server/src/logic/opponentCorePay.ts
+
+- `OpponentCorePool`（型）
+- `opponentPayableCores`（fn）
+- `OpponentCorePayOutcome`（型）
+- `resolveOpponentCorePay`（fn）
+
 ## server/src/logic/ownHandDiscardToTegamoto.ts
 
 - `findOwnHandDiscardToTegamoto`（fn）
@@ -3912,6 +3919,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyDestroyBatchAfter`（fn）：「この効果で破壊したスピリット1体につき」の後処理。
 - `byOpponentEffectOf`（fn）：「相手の効果で破壊されたとき」限定のエントリの判定材料。効果による破壊か（sourceType あり）＋発生源が持ち主自身でないか
 
+## server/src/logic/replaceOwnLifeGain.ts
+
+- `LifeGainReplaceResult`（型）
+- `makeResumeLifeGainAction`（fn）：ライフ増加を行うアクションを、元の発生源情報を保ったまま「置き換えない」時の再開アクションへ包む
+- `tryReplaceOwnLifeGain`（fn）：自分のライフが増える全経路の共通判定。
+
 ## server/src/logic/returnMoveOrder.ts
 
 - `markNexusBounce`（fn）
@@ -4009,7 +4022,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `suspendReviveConfirm`（fn）：「破壊される代わりに復活**できる**」の確認を**その場で**出す（保留リストに積まない）。
 - `suspendReviveCostPick`（fn）：「フィールドに残る」のコストの「使う1体／1つ／1枚」を持ち主に選ばせる選択待ち。
 - `suspendReviveLifeSoulChoice`（fn）：ライフからコアを外すコストの[ソウルコア]選択待ち（reviveCostPick.costOptions を再利用）。
-- `suspendReviveVoidCoreDrawChoice`（fn）：F52A-6（Q23130）：破壊時の cost.voidOneToSelf に対して任意の voidCoreGainToDraw でかわりにドローするかを選ぶ
+- `suspendReviveVoidCoreDrawChoice`（fn）：F52A-6（Q23130）：破壊時の cost.voidOneToSelf / cost.voidOneToLife / alsoVoidCoreToReserve / also…
 - `suspendReviveCostOption`（fn）：alsoFromTegamoto のコストで、破棄元（手札／手元のマジック名）を選ばせる。手元は同名を1つにまとめる
 
 ## server/src/logic/reviveReturnOpponent.ts
@@ -4511,8 +4524,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `findVoidCoreGainToDraw`（fn）：自分の効果でボイドからコアが増えるときに適用できる voidCoreGainToDraw を1件返す。
 - `canDrawForVoidCoreReplace`（fn）：ドロー置換がドロー制限で止められていないか（reviveOnDestroy の voidOneToSelf 支払い可否判定用）
 - `applyVoidCoreGainToDraw`（fn）：ボイドからのコア増加をかわりにドローへ置換して実行する
+- `VOID_CORE_OPTION_DRAW`（const）
+- `VOID_CORE_OPTION_CORE`（const）
+- `voidCoreDrawOptionLabel`（fn）
+- `parseVoidCoreDrawOption`（fn）
 - `clearVoidCoreGainToDrawDecision`（fn）：効果1回の解決終了時・voidCoreEffectRepeat の2回目開始時にその効果の置換記録を消す（Q23131）
-- `tryVoidCoreGainToDrawDirect`（fn）：placeCores 以外の直接コア増加経路（revive の alsoVoidCoreToReserve / voidOneToLife、placeGrandwalkerCore…
+- `VoidCoreDirectCheck`（型）
+- `checkVoidCoreGainToDrawDirect`（fn）：placeCores 以外の直接コア増加経路（revive の alsoVoidCoreToReserve / voidOneToLife / alsoVoidCoreToRevi…
+- `tryVoidCoreGainToDrawDirect`（fn）：非対話・強制置換専用の簡易入口（対話確認を持つ経路は checkVoidCoreGainToDrawDirect を使う）
 - `tryVoidCoreGainToDrawInPlaceCores`（fn）：placeCores（from:"void"）の入口で voidCoreGainToDraw を判定・適用する。
 
 ## server/src/logic/voidCoreReplace.ts
@@ -4932,6 +4951,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectPay.ts
 
 - `EffectPay`（型）
+- `OpponentCorePaySpec`（型）
 
 ## server/src/types/fieldEvent.ts
 

@@ -816,7 +816,7 @@ function resolveChoiceInner(
                 picked.soulFromLife !== undefined
                     ? { soulFromLife: picked.soulFromLife }
                     : picked.replaceVoidCoreWithDraw !== undefined
-                      ? { replaceVoidCoreWithDraw: picked.replaceVoidCoreWithDraw }
+                      ? { replaceVoidCoreWithDraw: picked.replaceVoidCoreWithDraw, ...(picked.afterCostPaid ? { afterCostPaid: true as const } : {}) }
                       : picked.kourinOriginKey !== undefined
                       ? { kourinOriginKey: picked.kourinOriginKey }
                       : picked.cardId !== undefined

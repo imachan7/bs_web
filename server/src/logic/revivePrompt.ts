@@ -159,7 +159,7 @@ export function suspendReviveLifeSoulChoice(
     return "pending"
 }
 
-// F52A-6（Q23130）：破壊時の cost.voidOneToSelf に対して任意の voidCoreGainToDraw でかわりにドローするかを選ぶ
+// F52A-6（Q23130）：破壊時の cost.voidOneToSelf / cost.voidOneToLife / alsoVoidCoreToReserve / alsoVoidCoreToRevived に対して任意の voidCoreGainToDraw でかわりにドローするかを選ぶ
 export function suspendReviveVoidCoreDrawChoice(
     state: GameState,
     ownerPid: PlayerId,
@@ -170,10 +170,13 @@ export function suspendReviveVoidCoreDrawChoice(
     replacerCardId: string,
     replacerEffectId: string,
     drawCount: number,
+    afterCostPaid?: true,
+    willDeplete = false,
 ): "pending" {
+    const drawBase = `かわりに${drawCount}枚ドローする`
     const costOptions = [
-        { label: `かわりに${drawCount}枚ドローする`, replaceVoidCoreWithDraw: true },
-        { label: "コアを増やす", replaceVoidCoreWithDraw: false },
+        { label: willDeplete ? `${drawBase}（消滅します）` : drawBase, replaceVoidCoreWithDraw: true, ...(afterCostPaid ? { afterCostPaid: true as const } : {}) },
+        { label: "コアを増やす", replaceVoidCoreWithDraw: false, ...(afterCostPaid ? { afterCostPaid: true as const } : {}) },
     ]
     suspend(state, {
         pid: ownerPid,
