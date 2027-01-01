@@ -104,7 +104,7 @@
               "field"
             ],
             "to": "reserve",
-            "target": "spread",
+            "target": "one",
             "count": 1,
             "countCounter": "ownSymbolColors",
             "filter": {

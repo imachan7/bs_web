@@ -106,6 +106,25 @@ console.log("=== 2. SD57-CP01 Lv1･Lv2 6色シンボル＋【神技：2】（Q2
     assert(oppSp.cores === 3, `相手スピリットから2色ぶん2個だけリザーブへ（Lv2【神域】の+1は足されない。5→3、実測=${oppSp.cores}）`)
 }
 
+console.log("=== 2b. 【神技：2】は相手のスピリット1体だけから取る（Q24625） ===")
+{
+    const s = game("sd57-cp01-skill-one")
+    s.interactiveTargets = true
+    const gw = putOnField(s, "p1", NOBUNAGA, 4)
+    const attacker = putOnField(s, "p1", VANILLA, 1)
+    const a = putOnField(s, "p2", VANILLA, 5)
+    const b = putOnField(s, "p2", VANILLA, 5)
+    s.phase = "attack"
+    s.isFlashTiming = true
+    s.battle = { attackerInstanceId: attacker.instanceId, blockerInstanceId: null, directed: false }
+    const err = handleAction(s, "p1", { type: "activateAbility", instanceId: gw.instanceId, effectId: "SD57-CP01-e2" })
+    assert(err === null, `【神技：2】起動成功: ${err}`)
+    assert(s.pendingChoice !== null, "取るスピリットを選ぶ")
+    assert(handleAction(s, "p1", { type: "resolveChoice", instanceId: b.instanceId }) === null, "bを選ぶ")
+    assert(s.pendingChoice === null, "2体目は選ばない")
+    assert(b.cores === 3 && a.cores === 5, `bから2個まとめて取り、aはそのまま（a=${a.cores}・b=${b.cores}）`)
+}
+
 console.log("=== 3. FTS-5 Lv2【神域】：【六天連鎖】if・globalConstraint・《六天転醒》で+1色（Lv1では無効） ===")
 {
     // (a) Lv2【神域】で SD57-RV001【六天連鎖：3色】が「信長Lv2(1色+ボーナス1色)＋零ノ型(紫1色)＝3色」で発揮
