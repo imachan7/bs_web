@@ -3807,6 +3807,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `collectSelfBattleEndRebirths`（fn）：14（このスピリットのバトル終了時）：selfBattleEnd
 - `validateRebirthFlash`（fn）：15（フラッシュタイミングの起動《転醒》。フラッシュ効果ではないのでフラッシュ効果使用禁止では止まらない）
 - `flashRebirthCandidates`（fn）
+- `flashRebirthOptions`（fn）：画面へ送る候補。使うかを決める前に、裏返した後の Lv・BP・コア・支払いを見せる
 - `doRebirthFlash`（fn）
 
 ## server/src/logic/record.ts
@@ -4261,6 +4262,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownSpiritLeftByOpponentHandMagicItems`（fn）：指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（離れた後。割り込みではない。Q26678）、
 - `resolveOwnSpiritLeftByOpponentHandMagic`（fn）
 - `ownLifeLostByOpponentHandMagicItems`（fn）：相手によって自分のライフが減ったとき（減った後。ownLifeLost の列に混ぜる。F5558-9：SD56-RV008・SD56-RV009）、
+- `opponentKaihouActivatedHandMagicItems`（fn）：F52B-11（BS52-076・Q25701〜Q25702）：相手が効果名に「界放」を含む効果を発揮したとき（コア移動0個でも可）、
 - `resolveHandFreeMagicAsk`（fn）：手札の無償使用マジック1枚分の任意確認。使う場合は resolveHandFreeMagic ハンドラ（magic/effectUse.ts）が使用手続きへ進める
 - `useHandFreeMagic`（fn）：手札の無償使用マジックを使う（使用の制限を受け、無効化・使用時の誘発も通常の使用と同じ）
 - `resolveHandFreeMagicHandler`（const）
@@ -5413,12 +5415,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/ui/cardPickPanel.ts
 
+- `activeRebirthInstanceId`（fn）
+- `clearRebirthFieldHighlight`（fn）
 - `toggleCardPick`（fn）：欄のカード（または欄に並んでいる場のカード）を押した。欄に無い key なら false
 - `isCardPicked`（fn）
 - `onCardPickClick`（fn）：欄の中を押したとき。欄の操作でなければ false。startPaying はコアが足りないときに支払いの画面へ移る（移ったら true）
 - `driveCardPick`（fn）：状態が届くたびに、描く前に呼ぶ。送った答えの続きがあれば次の1枚を送る
 - `cancelCardPickSend`（fn）：サーバーが断ったとき、もう一度選べる状態に戻す
 - `renderCardPick`（fn）
+- `rebirthFlashPick`（fn）：フラッシュの「転醒」ボタンを押した後に、前後の効果を見て決める欄。サーバーの選択待ちではないので、見出し以外は選ぶ欄と同じ形を画面で作る
 - `renderCardPickWatch`（fn）：見ているだけの人の欄。画面の上に出し、カードを押すと効果文だけが出る。× で閉じたら、その選択の間は出さない
 
 ## public/src/ui/choiceBanner.ts
@@ -5704,6 +5709,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `onMySpiritClick`（fn）
 - `sendAttack`（fn）：アタックの追加コスト（attackPayToll）：リザーブで払えるならそのまま送り、足りなければ支払いモードへ入る（ブロックと同じ。2026-10-11 ユーザー確認）
 - `onOppSpiritClick`（fn）
+
+## public/src/ui/rebirthFlash.ts
+
+- `onRebirthFlashButton`（fn）：すぐには使わず、転醒前と転醒後の効果を見て決める欄を開く（2027-01-01 ユーザー指摘）
+- `onRebirthConfirmClick`（fn）：決める欄が開いている間のクリック。開いていなければ何もしない
 
 ## public/src/ui/regulation.ts
 

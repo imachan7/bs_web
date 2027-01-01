@@ -1347,6 +1347,7 @@ export function fireFieldEventTriggers(
                 state.resumeEffectDefId = e.effect.id
                 const skillHost = selfHostOf(state.players[pid], e.inst)
                 const skillUsedVia = isGrandwalkerSkillEntry(state.players[pid], skillHost, e.inst, e.effect.id) ? "grandwalkerSkill" : undefined
+                state.resumeEffectDefId = e.effect.id
                 resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, skillUsedVia, paidOf(e) ? true : undefined)
                 // コストを払えないなどで何も起きなかったら、「ターンに1回」／同時破壊グループの消費を戻す（2026-09-16／fix/destroyed-trigger-once）
                 if (state.effectFizzled) {

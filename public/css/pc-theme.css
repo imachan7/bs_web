@@ -1242,6 +1242,11 @@
         color: var(--t-muted);
         background: var(--t-surface);
     }
+    :root[data-pc-theme]:not([data-pc-theme="legacy"]) .burst-zone .tensei-count-badge {
+        background: var(--t-surface);
+        border-color: var(--t-gold, #f5c542);
+        color: var(--t-text);
+    }
 
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-box.targetable,
     :root[data-pc-theme]:not([data-pc-theme="legacy"]) .mat-half.targetable {

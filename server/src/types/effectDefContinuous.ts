@@ -912,7 +912,7 @@ export type EffectDefContinuous =
           combinedOnly?: true // 対象を合体している個体だけに絞る（BS29-036 竜人職人ガガ Lv1･Lv2。whileCombined は発生源側の条件で別物）
           whileAttacking?: true
           target: "self" | "ownNexusesAll" | "opponentNexusesAll" | "ownSpiritsAll" | "ownSpiritsByKeyword" | "ownSpiritsByFamily" | "ownSpiritsVanilla" | "opponentSpiritsAll" | "opponentBlockersOfOwnKeyword" // ByKeyword＝keywordFilter 一致（Lv不問）／ByFamily＝familyFilter のどれか／Vanilla＝効果の記述を持たないスピリット
-          treatAs: number | "max" | "coresScaled" | { plus: number } | "source" // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。"source"=発生源の現在Lv。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
+          treatAs: number | "max" | "coresScaled" | { plus: number } | { plusCounter: AuraCounter } | "source" // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）／{plusCounter}=カウンタ分の相対加算（F52B-17：BS52-X06）。"source"=発生源の現在Lv。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
           costMinFilter?: number
           subjectEmptiedByDomain?: string // このカード名の【神域】の Lv1コスト固定で、コア0個になっているスピリットだけ（BS51-078）
           subjectFilter?: ResolvedTargetFilter // 対象個体ごとの絞り込み（matchesTarget で判定。BS32-053-1 は hasSoulCore）。⚠️ Lv で変わる軸（BP 等）を入れると Lv 扱いの計算が循環するため書かない
@@ -1099,11 +1099,12 @@ export type EffectDefContinuous =
           keywordFilter?: Keyword // 効果で得たキーワードも含む（2026-09-25 ユーザー確認）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
-          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // 発生源自身に[ソウルコア]が置かれている間／指定ゾーンに[ソウルコア]がある間だけ有効（F1・SD33-X01。読みは entryActive の1か所）
+          condition?: AuraCondition // 発生源の継続条件（selfHasSoulCore・soulCoreIn・count 等。F52B-15：BS52-X04。読みは entryActive と grantReaches）
           granted: {
               trigger: TriggerEvent
               action: EffectAction
               oncePerTurn?: true // 付与された個体ごとにターンに1回だけ（BS29-X01。Q5189）。記録は受け手個体の triggeredUsedTurn に付与エントリの id で乗せる（logic/triggers.ts の collectGrantedTriggerActions）。確認式で、断ったら消費しない
+              mandatoryOnce?: true // oncePerTurn:true を強制発揮にする（確認を出さない。F52B-15：BS52-X04「ターンに1回ずつ、回復する」）
               condition?: { targetMaxCost: number } | { targetMaxBp: number } | "selfWasAttacker" | "selfDestroyedByOpponent" // targetMaxBp は onBattleEnd 用。selfWasAttacker は付与された個体自身がこのバトルのアタッカーだったときだけ発火（BS14-032）。selfDestroyedByOpponent は onDestroy 限定で、相手によって破壊されたときだけ発火（バトルのBP比較も含む。triggered.condition の同名軸と同じ判定。BS30-028-1）
               keywordBody?: Keyword // この誘発がキーワードの本体（【聖命】等）。同じキーワードは重ねて持っても1回なので、元から持つ個体には付けず、付与が重なっても1回
           } // 付与される誘発効果（levelsは常に有効扱い）

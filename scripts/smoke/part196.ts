@@ -256,6 +256,9 @@ console.log("=== パート196：effectGrant で付与された効果が、付与
                     enableSoulCore(s)
                     s.players.p1.soulCore = { zone: "instance", instanceId: srcInst.instanceId }
                 }
+                // 「自分のカウントN以上の間」の付与（BS52-X04）は、カウントをその数にする
+                const cond = entry["condition"] as { count?: unknown; atLeast?: number } | undefined
+                if (cond?.count === "ownCount") s.players.p1.count = cond.atLeast ?? 0
                 // 【封印】中（ソウルコアが自分のライフにある間）の付与（SD33-X01-2）は、ソウルコアをライフに置く
                 const soulCoreIn = (entry["condition"] as Record<string, unknown> | undefined)?.["soulCoreIn"] as { whose?: string; zone?: string } | undefined
                 if (soulCoreIn?.zone === "life" && soulCoreIn.whose === "own") {
