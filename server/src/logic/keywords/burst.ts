@@ -748,20 +748,21 @@ function ownSetBurstAlsoOnActive(
     return true
 }
 
-// 解決直前の再検証（Q22774）：追加条件（addedEvent）をこのバーストカードへ与える有効な ownSetBurstAlsoOn がまだ場にあるか
+// 解決直前の再検証（Q22774・Q8583）：追加条件（addedEvent）をこのバーストカードへ与える有効な ownSetBurstAlsoOn がまだ場にあるか
 function hasActiveOwnSetBurstAlsoOn(
     state: GameState,
     holderPid: PlayerId,
     burstCardId: string,
     addedEvent: NonNullable<DeclaredBurst["alsoOnSource"]>["addedEvent"],
 ): boolean {
-    const burstColors = getCard(burstCardId).colors
+    const burstCard = getCard(burstCardId)
     for (const src of effectSources(state, holderPid)) {
         for (const e of getCard(src.cardId).effects) {
             if (e.kind !== "globalConstraint" || e.constraint.type !== "ownSetBurstAlsoOn") continue
             if (!ownSetBurstAlsoOnActive(state, holderPid, src, e)) continue
-            if (e.constraint.color !== undefined && !burstColors.includes(e.constraint.color)) continue
-            if (e.constraint.events.includes(addedEvent)) return true
+            if (e.constraint.color !== undefined && !burstCard.colors.includes(e.constraint.color)) continue
+            if (e.constraint.family !== undefined && !burstCard.family.includes(e.constraint.family)) continue
+            if ((e.constraint.events as readonly string[]).includes(addedEvent)) return true
         }
     }
     return false
@@ -853,27 +854,34 @@ function matchBurstForEvent(
                 matchesBurstAlsoOn(be.alsoOn, holderPid, event, selfOverride),
         )
         if (selfAlsoOn) return { effect: selfAlsoOn, ignoreCondition: true }
-        const burstColors = getCard(burstCardId).colors
+        const burstCard = getCard(burstCardId)
         for (const src of effectSources(state, holderPid)) {
             for (const e of getCard(src.cardId).effects) {
                 if (e.kind !== "globalConstraint" || e.constraint.type !== "ownSetBurstAlsoOn") continue
                 if (!ownSetBurstAlsoOnActive(state, holderPid, src, e)) continue
-                if (e.constraint.color !== undefined && !burstColors.includes(e.constraint.color)) continue
+                if (e.constraint.color !== undefined && !burstCard.colors.includes(e.constraint.color)) continue
+                if (e.constraint.family !== undefined && !burstCard.family.includes(e.constraint.family)) continue
+                const evs: readonly string[] = e.constraint.events
                 const addedEvent: NonNullable<DeclaredBurst["alsoOnSource"]>["addedEvent"] | undefined =
-                    e.constraint.events.includes("ownLifeDamaged") && event === "ownLifeDamaged"
+                    evs.includes("ownLifeDamaged") && event === "ownLifeDamaged"
                         ? "ownLifeDamaged"
-                        : e.constraint.events.includes("ownSpiritDestroyedOrVanishByOpponent") &&
+                        : evs.includes("ownSpiritDestroyedOrVanishByOpponent") &&
                             event === "ownSpiritDestroyed" &&
                             selfOverride?.pid === holderPid &&
                             (selfOverride.cardId === undefined || getCard(selfOverride.cardId).type !== "ultimate") &&
                             (eventInfo?.byOpponentEffect === true || eventInfo?.vanishedByOpponentEffect === true)
                           ? "ownSpiritDestroyedOrVanishByOpponent"
-                          : e.constraint.events.includes("opponentAttacked") &&
+                          : evs.includes("opponentAttacked") &&
                               event === "anySpiritAttacked" &&
                               selfOverride !== undefined &&
                               selfOverride.pid !== holderPid
                             ? "opponentAttacked"
-                            : undefined
+                            : evs.includes("opponentSpiritSummonEffectResolved") &&
+                                event === "opponentSummonEffectResolved" &&
+                                eventInfo?.fromKourin !== true &&
+                                (eventInfo?.summonSourceType ?? "spirit") === "spirit"
+                              ? "opponentSpiritSummonEffectResolved"
+                              : undefined
                 if (addedEvent === undefined) continue
                 const anyBurst = getCard(burstCardId).effects.find((be): be is Extract<EffectDef, { kind: "burst" }> => be.kind === "burst")
                 if (!anyBurst) continue
