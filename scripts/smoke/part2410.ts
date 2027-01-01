@@ -14,7 +14,7 @@ import {
     spiritHasKeyword,
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import type { CardData } from "../../server/src/type"
+import type { CardData, EffectAction } from "../../server/src/type"
 import { CARD_DB } from "../../server/src/logic/GameState"
 import {
     attackStepEndBlockedByEffect,
@@ -36,6 +36,8 @@ const ULT = "BS24-058" // アルティメット・ドラグサウルス（赤・
 const GW_APOLLON = "BS44-X07" // 創界神アポローン（創界神ネクサス・起幻なし）
 const OTHER_FLEUR = "BSC16-009" // ノア・フルール（黄・スピリット・カード名に「フルール」を含む）
 const END_ATK_MAGIC = "SD06-016" // 絶甲氷盾（フラッシュでバトル終了後アタックステップ終了）
+const PROTECTOR_NEXUS = "SD56-RV007" // 英雄皇の御盾（Lv2・自分のバーストセット中、覇皇のネクサス/創界神は破壊されない）
+const GW_HAJIME = "SD56-CP01" // 覇王 陽昇 ハジメ（創界神・覇皇・起幻なし）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -50,6 +52,8 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(GW_APOLLON).nexusKind === "grandwalker" && !getCard(GW_APOLLON).family.includes("起幻"), "GW_APOLLON確認")
     assert(getCard(OTHER_FLEUR).type === "spirit" && getCard(OTHER_FLEUR).name.includes("フルール"), "OTHER_FLEUR確認")
     assert(getCard(END_ATK_MAGIC).name === "絶甲氷盾", "END_ATK_MAGIC確認")
+    assert(getCard(PROTECTOR_NEXUS).name === "英雄皇の御盾" && getCard(PROTECTOR_NEXUS).type === "nexus", "PROTECTOR_NEXUS確認")
+    assert(getCard(GW_HAJIME).nexusKind === "grandwalker" && getCard(GW_HAJIME).family.includes("覇皇") && !getCard(GW_HAJIME).family.includes("起幻"), "GW_HAJIME確認")
 }
 
 // 系統：「起幻」を持つ創界神ネクサス（テスト用仮登録）
@@ -332,6 +336,45 @@ try {
         passFlash(s)
         assert(declareBlock(s, "p2", blocker3.instanceId) === null, "次ターンにブロック")
         assert(s.players.p2.life === lifeBefore3 - 2, "次ターンは再びブロック時ライフ減少が発揮する")
+    }
+
+
+    console.log("=== 9. SD56-RV010-e2 同時指定: 片方しか対象がいなくてももう片方は解決する／守るネクサスを戻しても創界神は破壊できない ===")
+    {
+        const burstAction = (getCard(RV010).effects.find((e) => e.id === "SD56-RV010-e2") as { action: EffectAction }).action
+        const fireBurst = (s: GameState) =>
+            resolveAction(s, "p1", null, burstAction, undefined, ["white"], "magic", undefined, undefined, RV010)
+
+        // 戻す対象だけ（起幻なし創界神がいない）: 戻しと「このゲームの間〜」は解決する
+        const s1 = game("rv010-return-only")
+        const onlySpirit = putOnField(s1, "p2", VANILLA, 1)
+        putOnField(s1, "p2", TEST_GW_KIGEN, 2)
+        fireBurst(s1)
+        assert(!s1.players.p2.field.spirits.some((x) => x.instanceId === onlySpirit.instanceId), "RV010同時: 創界神を破壊できなくても戻しは解決する")
+        assert(s1.players.p2.field.grandwalkers.length === 1, "RV010同時: 起幻持ち創界神は残る")
+        s1.players.p2.trashCards.push(GW_APOLLON)
+        assert(trashCardEffectsDisabled(s1, GW_APOLLON, "p2"), "RV010同時: 片方だけでも「このゲームの間〜」は付く")
+
+        // 破壊する創界神だけ（戻す対象がいない）: 破壊と「このゲームの間〜」は解決する
+        const s2 = game("rv010-destroy-only")
+        putOnField(s2, "p2", GW_APOLLON, 2)
+        fireBurst(s2)
+        assert(s2.players.p2.field.grandwalkers.length === 0 && s2.players.p2.trashCards.includes(GW_APOLLON), "RV010同時: 戻す対象がいなくても創界神破壊は解決する")
+        assert(trashCardEffectsDisabled(s2, GW_APOLLON, "p2"), "RV010同時: 破壊だけでも「このゲームの間〜」は付く")
+
+        // 戻すネクサスが創界神を「破壊されない」で守っている: 同時なので破壊できない
+        // （逐次で先に戻すと守りが消えて破壊できてしまう場面）
+        const s3 = game("rv010-protector", true)
+        const protector = putOnField(s3, "p2", PROTECTOR_NEXUS, 1) // Lv2
+        putOnField(s3, "p2", GW_HAJIME, 2)
+        placeBurst(s3, "p2", VANILLA)
+        fireBurst(s3)
+        // 戻し候補は御盾だけ（創界神は戻し候補に入らない）ので選択なしで確定し、破壊候補は守られて0
+        assert(s3.pendingChoice === null, "RV010同時: 候補が確定するので選択待ちにならない")
+        assert(!s3.players.p2.field.nexuses.some((x) => x.instanceId === protector.instanceId), "RV010同時: 守っていたネクサス自体はデッキの下に戻る")
+        assert(s3.players.p2.deck[s3.players.p2.deck.length - 1] === PROTECTOR_NEXUS, "RV010同時: 御盾がデッキの一番下にある")
+        assert(s3.players.p2.field.grandwalkers.some((x) => x.cardId === GW_HAJIME), "RV010同時: 同時指定の時点では守られていたので創界神は破壊されない")
+        assert(!s3.players.p2.trashCards.includes(GW_HAJIME), "RV010同時: 創界神はトラッシュに行っていない")
     }
 
     console.log("すべてのチェックに合格しました 🎉（part2410）")

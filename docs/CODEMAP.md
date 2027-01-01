@@ -2185,6 +2185,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeclaredSpreadOps`（型）
 - `resolveDeclaredSpread`（fn）
 
+## server/src/logic/actions/removeOneCandidates.ts
+
+- `RemoveOneAction`（型）
+- `removeOneResistance`（fn）
+- `collectRemoveOneCandidates`（fn）
+
 ## server/src/logic/actions/repeatBurst.ts
 
 - `lastBurstAction`（fn）：発動した本人でなければ（相手のバースト発動後に反応する書き方になったときのため）繰り返さない
@@ -2223,10 +2229,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `supportedDestroySpiritOrNexus`（fn）
 - `pickDestroySpiritOrNexusForSimultaneous`（fn）
 
-## server/src/logic/actions/simultaneousDrawGrandwalker.ts
+## server/src/logic/actions/simultaneousPickFirst.ts
 
-- `drawGrandwalkerMembers`（fn）：この形として書けるのは draw{count:数} 1つと destroyGrandwalker{count:数} 1つの組だけ
-- `simultaneousDrawGrandwalkerHandler`（fn）
+- `simultaneousPickFirstHandler`（fn）
+
+## server/src/logic/actions/simultaneousPickFirstMembers.ts
+
+- `DrawAction`（型）
+- `DestroyGrandwalkerAction`（型）
+- `RemoveOneAction`（型）
+- `TimedEffectAction`（型）
+- `PickFirstMember`（型）：resolveOrder：指定が全部済んでから解決する順。ドローは破壊より先（BS52-X09）、
+- `pickFirstMembers`（fn）：書ける組は次の2つだけ：
 
 ## server/src/logic/actions/soulCoreEffects.ts
 

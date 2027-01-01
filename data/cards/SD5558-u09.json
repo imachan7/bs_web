@@ -33,7 +33,7 @@
         ],
         "alsoOnKourin": true,
         "action": {
-          "type": "sequence",
+          "type": "simultaneous",
           "actions": [
             {
               "type": "removeOneOfAnyType",
