@@ -54,7 +54,7 @@ export function magicFreeUseCandidates(
         return wanted.filter(
             (t) =>
                 effects.some((e) => e.timing === t) &&
-                effectMagicUseDenial(state, owner, card, t, undefined, fromHand) === null,
+                effectMagicUseDenial(state, owner, card, t, undefined, fromHand, false, zone === "kourinOrigin" ? "trash" : zone) === null,
         )
     }
     const hand = player.hand
