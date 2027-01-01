@@ -10103,7 +10103,7 @@ SCENES.push(
 // ---- 転醒編 画面試作（docs/design/TENSEI.md §7） ----
 const tenseiProtoCards = () => [
   {
-    cardId: "BS52-TX01", name: "赤の世界", type: "nexus",
+    cardId: "BS52-TX01", name: "赤の世界", type: "nexus", rarity: "R",
     colors: ["red"], cost: 3, reduction: ["red", "red"], symbol: ["red"], family: ["起幻"],
     levels: [{ level: 1, cores: 0, bp: 0 }],
     face: "front", backFace: "BS52-TX01_b",
@@ -10116,7 +10116,7 @@ const tenseiProtoCards = () => [
     effects: [],
   },
   {
-    cardId: "BS52-TX01_b", name: "赤き神龍皇", type: "spirit",
+    cardId: "BS52-TX01_b", name: "赤き神龍皇", type: "spirit", rarity: "R",
     colors: ["red"], cost: 6, reduction: [], symbol: ["red"], family: ["起幻", "古竜"],
     levels: [{ level: 1, cores: 1, bp: 6000 }],
     face: "back", frontFace: "BS52-TX01", countOnFlip: 1,
@@ -10124,7 +10124,7 @@ const tenseiProtoCards = () => [
     effects: [{ id: "tx01b-kk", kind: "kongenKaiki", levels: [1] }],
   },
   {
-    cardId: "BS52-TX02", name: "白の世界", type: "nexus",
+    cardId: "BS52-TX02", name: "白の世界", type: "nexus", rarity: "R",
     colors: ["white"], cost: 3, reduction: ["white", "white"], symbol: ["white"], family: ["起幻"],
     levels: [{ level: 1, cores: 0, bp: 0 }],
     face: "front", backFace: "BS52-TX02_b",
@@ -10137,7 +10137,7 @@ const tenseiProtoCards = () => [
     effects: [],
   },
   {
-    cardId: "BS52-TX02_b", name: "白き機神", type: "spirit",
+    cardId: "BS52-TX02_b", name: "白き機神", type: "spirit", rarity: "R",
     colors: ["white"], cost: 6, reduction: [], symbol: ["white"], family: ["起幻", "武装"],
     levels: [{ level: 1, cores: 1, bp: 6000 }],
     face: "back", frontFace: "BS52-TX02", countOnFlip: 1,
@@ -10145,7 +10145,7 @@ const tenseiProtoCards = () => [
     effects: [],
   },
   {
-    cardId: "BS52-034", name: "醒皇機ラグナ・セイヴァー -飛行形態-", type: "spirit",
+    cardId: "BS52-034", name: "醒皇機ラグナ・セイヴァー -飛行形態-", type: "spirit", rarity: "R",
     colors: ["white"], cost: 5, reduction: ["white", "white", "white"], symbol: ["white"], family: ["起幻", "武装"],
     levels: [{ level: 1, cores: 1, bp: 5000 }, { level: 2, cores: 3, bp: 8000 }],
     face: "front", backFace: "BS52-034_b",
@@ -10165,7 +10165,7 @@ const tenseiProtoCards = () => [
     effects: [],
   },
   {
-    cardId: "BS52-034_b", name: "醒皇機ラグナ・セイヴァー -戦闘形態-", type: "spirit",
+    cardId: "BS52-034_b", name: "醒皇機ラグナ・セイヴァー -戦闘形態-", type: "spirit", rarity: "R",
     colors: ["white"], cost: 7, reduction: [], symbol: ["white"], family: ["起幻", "武装"],
     levels: [{ level: 1, cores: 1, bp: 6000 }, { level: 2, cores: 3, bp: 9000 }, { level: 3, cores: 4, bp: 12000 }],
     face: "back", frontFace: "BS52-034", countOnFlip: 1,
@@ -10173,7 +10173,7 @@ const tenseiProtoCards = () => [
     effects: [],
   },
   {
-    cardId: "ZZ99-TX01", name: "絵なし転醒カード（表）", type: "nexus",
+    cardId: "ZZ99-TX01", name: "絵なし転醒カード（表）", type: "nexus", rarity: "R",
     colors: ["purple"], cost: 3, reduction: ["purple"], symbol: ["purple"], family: ["起幻"],
     levels: [{ level: 1, cores: 0, bp: 0 }],
     face: "front", backFace: "ZZ99-TX01_b",
@@ -10186,7 +10186,7 @@ const tenseiProtoCards = () => [
     effects: [],
   },
   {
-    cardId: "ZZ99-TX01_b", name: "絵なし転醒カード（裏）", type: "spirit",
+    cardId: "ZZ99-TX01_b", name: "絵なし転醒カード（裏）", type: "spirit", rarity: "R",
     colors: ["purple"], cost: 5, reduction: [], symbol: ["purple"], family: ["起幻"],
     levels: [{ level: 1, cores: 1, bp: 5000 }],
     face: "back", frontFace: "ZZ99-TX01", countOnFlip: 1,
@@ -10194,7 +10194,7 @@ const tenseiProtoCards = () => [
     effects: [],
   },
   {
-    cardId: "ZZ99-MG01", name: "破壊テストマジック", type: "magic",
+    cardId: "ZZ99-MG01", name: "破壊テストマジック", type: "magic", rarity: "R",
     colors: ["red"], cost: 0, reduction: [], symbol: [], family: [],
     levels: [],
     effect: "メイン：相手のスピリットすべてを破壊する。",
