@@ -144,9 +144,16 @@ function main() {
     let incompleteOnly = 0
 
     for (const [cardId, card] of impl) {
-        const entries = (staging.get(cardId) ?? []).filter((e) => typeof e.card.type === "string")
+        const stagingId =
+            card.face === "front"
+                ? `${cardId}(A)`
+                : card.face === "back" && typeof card.frontFace === "string"
+                    ? `${card.frontFace}(B)`
+                    : cardId
+        const rawEntries = staging.get(stagingId) ?? staging.get(cardId) ?? []
+        const entries = rawEntries.filter((e) => typeof e.card.type === "string")
         if (entries.length === 0) {
-            if ((staging.get(cardId) ?? []).length > 0) incompleteOnly++
+            if (rawEntries.length > 0) incompleteOnly++
             else unchecked++
             continue
         }
