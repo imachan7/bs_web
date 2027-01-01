@@ -36,7 +36,7 @@ console.log("=== 封渦斬：手元のマジックも使用できない ===")
 console.log("=== 「黄以外の手札のカードを使えない」：手元からの召喚には掛からない ===")
 {
     const s = game("t939-handban")
-    resolveAction(s, "p2", null, { type: "timedEffect", content: [{ type: "playerRule", rule: { type: "cantUseHandCardsForPid", allowedColor: "yellow" } }], duration: "turn" } as never, undefined, undefined, "magic")
+    resolveAction(s, "p2", null, { type: "timedEffect", content: [{ type: "playerRule", rule: { type: "cantUseHandCardsForPid", allowedOnlyColor: "yellow" } }], duration: "turn" } as never, undefined, undefined, "magic")
     s.players.p1.hand = [VANILLA]
     s.players.p1.tegamoto = [VANILLA]
     assert(handleAction(s, "p1", { type: "summon", handIndex: 0 }) !== null, "テスト前提: 手札からは召喚できない")

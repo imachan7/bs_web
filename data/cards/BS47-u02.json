@@ -469,7 +469,7 @@
           "all": true,
           "side": "both",
           "filter": {
-            "colorExclude": "yellow",
+            "notOnlyColor": "yellow",
             "kinds": [
               "spirit",
               "ultimate"
