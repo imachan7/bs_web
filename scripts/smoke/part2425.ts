@@ -267,6 +267,26 @@ console.log("=== 4. BS52-X05-1：導魔スピリットが相手によって場�
     void douma
 }
 {
+    // 「相手によって」はバトルで破壊されたときも含む（CONFIRMED_RULES：相手によって＝効果とバトルの両方）
+    const s = game("x05e-battle", true)
+    const douma = putOnField(s, "p1", "BS52-042", 1)
+    const wall = putOnField(s, "p2", COST8_KIGEN, 1)
+    wall.cores = 6
+    putOnField(s, "p2", VANILLA, 1)
+    s.players.p1.hand = [TESMO]
+    s.phase = "attack"
+    assert(act(s, "p1", { type: "attack", instanceId: douma.instanceId }) === null, "導魔のスピリットでアタック")
+    let blocked = false
+    for (let i = 0; i < 30 && (s.battle || s.pendingChoice); i++) {
+        if (s.pendingChoice) answerAll(s, "テスモポロス")
+        else if (s.isFlashTiming) act(s, s.priorityPlayer, { type: "pass" })
+        else if (!blocked) blocked = act(s, "p2", { type: "block", instanceId: wall.instanceId }) === null
+        else break
+    }
+    assert(blocked && !onField(s, "p1", "BS52-042"), "バトルで破壊された")
+    assert(onField(s, "p1", TESMO), "X05: 相手とのバトルで破壊されたときも召喚できる")
+}
+{
     // 自身が相手の効果で手札に戻ったとき、そのカードを提示して召喚できる（Q8269）
     const s = game("x05f", true)
     const me = putOnField(s, "p1", TESMO, 1)
