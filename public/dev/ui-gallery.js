@@ -10269,6 +10269,7 @@ SCENES.push(
   },
   {
     id: "tenseiPick1",
+    motion: true,
     name: "転醒4 選ぶ欄：候補1枚",
     phase: "attack",
     board: () => ({
@@ -10289,6 +10290,7 @@ SCENES.push(
   },
   {
     id: "tenseiPick2",
+    motion: true,
     name: "転醒5 選ぶ欄：候補2枚（消滅警告＋コスト支払い）",
     phase: "attack",
     board: () => ({
@@ -10312,6 +10314,7 @@ SCENES.push(
   },
   {
     id: "tenseiPickDup",
+    motion: true,
     name: "転醒6 選ぶ欄：同じカードが2枚（場の強調）",
     phase: "attack",
     board: () => ({
@@ -10339,6 +10342,7 @@ SCENES.push(
   },
   {
     id: "tenseiPick4",
+    motion: true,
     name: "転醒7 選ぶ欄：候補4枚（絵なし含む）",
     phase: "attack",
     board: () => ({
