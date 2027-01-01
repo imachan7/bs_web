@@ -2,7 +2,7 @@
 // viewFor が本人にだけ渡し、handUsageOptions / tegamotoUsageOptions が denial に合流させる。
 import { currentSummonCost, optionalSummonCosts } from "../../../shared/cost"
 import { checkMainTimingError, magicTimingChoosable, magicUseTiming } from "../../../shared/magicTiming"
-import { accelOf, activeFlashSummonFromHand, cantSpiritStateBrave, isMagicCard, magicEffectsOf } from "../../../shared/rules"
+import { accelOf, activeFlashSummonFromHand, cantSpiritStateBrave, isMagicCard, magicEffectsOf, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { isFlashFreeSummon, normalWithSoulCoreEffect } from "../../../shared/rules/flashSummon"
 import { handUseDenialKey, modeTakesOptionalCost } from "../../../shared/rules/handUsage"
 import { summonModesFor, type SummonMode } from "../../../shared/rules/summonModes"
@@ -15,6 +15,7 @@ import { FROM_HAND, tegamotoUseFrom } from "../../../shared/rules/handCardTax"
 import { castMagicNonPaymentDenial, tenshoCandidateDenial, validateResshinsokuSummon } from "./RuleValidator"
 import { summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
 import { summonConditionIgnoreNeedsSoulCore, summonDenial } from "./summonGate"
+import { canPayResolve } from "./actions/pay"
 
 function summonNonPaymentDenial(
     state: GameState,
@@ -138,6 +139,15 @@ function collectZoneDenials(
             for (const eff of accelOf(state, pid, cardId, "hand")) {
                 const reason = accelUseTaxDenial(state, pid, FROM_HAND)
                 if (reason !== null) out[handUseDenialKey("hand", index, { kind: "handAbility", effectId: eff.id })] = reason
+            }
+        }
+        // 4. 手元から破棄して使う起動効果の対象不在（F5253-30・BS53-041）
+        if (zone === "tegamoto" && !zoneSpiritEffectsDisabled(state, cardId)) {
+            for (const eff of card.effects) {
+                if (eff.kind !== "handActivated" || !("discardSelfFromTegamoto" in eff.cost)) continue
+                if (!canPayResolve(state, pid, null, eff.action, card.colors, "spirit")) {
+                    out[handUseDenialKey("tegamoto", index, { kind: "handAbility", effectId: eff.id })] = "効果の対象がいないため使用できません"
+                }
             }
         }
     }
