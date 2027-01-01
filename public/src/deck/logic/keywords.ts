@@ -21,6 +21,8 @@ const TEXT_KEYWORDS = {
     kongenKaiki: { label: "根幻回帰", text: /【根幻回帰】/ },
     godSkill: { label: "神技", text: /【神技：/ },
     godDomain: { label: "神域", text: /^【神域】$/m },
+    unseal: { label: "解封", text: /《解封》〔/ },
+    mystery: { label: "神秘", text: /^(?:Lv[\d･Lv]+)?【神秘】/m },
 } as const
 type TextKeyword = keyof typeof TEXT_KEYWORDS
 export const UTRIGGER_KEYWORD = "uTrigger" as const

@@ -370,6 +370,9 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const rmMatch = JSON.stringify(entry["action"] ?? {}).match(/"type":"removeCores"[^}]*"target":"self"[^}]*"count":(\d+)/)
                 if (rmMatch) subject.cores = Math.max(subject.cores, Number(rmMatch[1]) + 1)
             }
+            if (JSON.stringify(entry["action"] ?? {}).includes('"firstBlockOfTurn":true')) {
+                s.blocksThisTurn = 1
+            }
             // action 内の ownSpirits.nameIs（BS34-021-2・025-2）は、指定名のカードを自分の場に置く
             const ownNameMatch = JSON.stringify(entry["action"] ?? {}).match(/"ownSpirits":\{[^}]*"nameIs":"([^"]+)"/)
             if (ownNameMatch) {

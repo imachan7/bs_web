@@ -1198,7 +1198,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         uniqueSymbolAddSeen.add(key)
                     }
                     const baseTargets =
-                        effect.target === "ownAll"
+                        effect.target === "ownCreationStones"
+                            ? player.field.creationStones.filter((cs) => effect.creationStoneFilter.color === "any" || instHasColor(cs, effect.creationStoneFilter.color))
+                            : effect.target === "ownAll"
                             ? fieldCandidates(player, effect.filter).filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined, source.instanceId))
                             : effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
                               ? hostsForWhileCombined(player, source, effect.whileCombined).filter((h) => matchesTarget(state, pid, h, effect.filter as ResolvedTargetFilter | undefined)) // 合体中のブレイヴの「このスピリットに」はホスト（BS23-066）。filter は「合体元が〜のとき」（BSC18-036-2）

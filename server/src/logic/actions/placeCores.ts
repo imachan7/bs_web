@@ -1,6 +1,8 @@
 // コアを「置く」器（R5。旧 coreGain/voidCoreToSelf/voidCoreToOther/voidCoreToOwnNexuses/
 // voidCoresToNexusLevel/trashCoresToSpirit/trashCoresToReserve/selfCoreToOwnLife/fieldCoreToLife/
 // 旧 lifeCharge 等の統合先）。旧ハンドラは data 移行が済むまで残す（cores.ts）。
+import { canBeTargeted } from "../../../../shared/rules/waiting"
+import { targetableNexuses } from "../targeting"
 import { grandwalkerCoreCapacity, grandwalkerVoidCoreGainBlocked, matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { coreGainAllowanceDetail, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { addGrandwalkerCores } from "../grandwalker/oracle"
@@ -31,6 +33,7 @@ import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { addPlacedCoresOnInstance, lastPlacedCoresOf, lastTargetsOf, recordPlacedCores, recordTargets, resetPlacedCoresByInstance } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
+import { placeCoresToCreationStone } from "./placeCoresCreationStone"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { makeResumeLifeGainAction, tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
 import { applyFuuin } from "../keywords/fuuinGate"
@@ -48,8 +51,8 @@ type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 export type PlaceCoresAction =
     | PlaceCoresOrTrashAction
     | PlaceCoresOrGrandwalkerAction
-    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus">; count: number | "all"; excludeSoulCore?: never })
-    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus">; count: number | "all"; excludeSoulCore?: true })
+    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus" | "creationStone" | "selfOrCreationStone">; count: number | "all"; excludeSoulCore?: never })
+    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus" | "creationStone" | "selfOrCreationStone">; count: number | "all"; excludeSoulCore?: true })
 
 // 置き先を問い合わせの区分へ（スピリット・ネクサスはフィールド。トラッシュなどはそのまま＝禁止も上限も掛からない）
 export function gainTo(to: PlaceCoresAction["to"]): string {
@@ -78,6 +81,8 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
             (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined || action.to === "spirit"))) &&
         action.to !== "self" &&
         action.to !== "selfOrOwnNexus" &&
+        action.to !== "creationStone" &&
+        action.to !== "selfOrCreationStone" &&
         action.count !== "any"
     )
 }
@@ -577,6 +582,10 @@ const placeCoresHandler: ActionHandler<"placeCores"> = (ctx, wide) => {
         return
     }
     // paidSpirit は pay が destroyed へ書き換えるのでここには来ない。来ても gather の取り元に無く置けない（従来どおり）
+    if (wide.to === "creationStone" || wide.to === "selfOrCreationStone") {
+        placeCoresToCreationStone(ctx, wide)
+        return
+    }
     if (!isLegacyPlaceCores(wide)) return placeCoresGather(ctx, wide as PlaceCoresGatherAction)
     let current: PlaceCoresAction = wide
     if (current.from === "void") {
@@ -831,6 +840,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         const spiritVoidBlocked = action.from === "void" && coreGainBlocked(ctx.state, "void", "spirit", ctx.srcColors, ctx.owner) !== null
         const canPlaceOn = (inst: CardInstance): boolean =>
             !chosen.includes(inst.instanceId) &&
+            canBeTargeted(ctx.state, inst) && // 離れるのを待っている個体には置けない
             (!spiritVoidBlocked || instKind(inst) !== "spirit") &&
             !coreIntakeRefused(inst, ctx.self?.instanceId)
         while (chosen.length < action.slots.length) {
@@ -838,7 +848,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             let candidates: CardInstance[]
             switch (slot.to) {
                 case "self": {
-                    const selfOnField = ctx.self && [...battlers(player), ...player.field.nexuses].includes(ctx.self) ? ctx.self : null
+                    const selfOnField = ctx.self && battlers(player).includes(ctx.self) ? ctx.self : null
                     candidates = selfOnField && canPlaceOn(selfOnField) ? [selfOnField] : []
                     break
                 }
@@ -851,7 +861,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 }
                 case "nexus": {
                     const slotFilter = normalizeFilter(ctx, { filter: slot.filter })
-                    candidates = slotFilter === SELF_REQUIRED ? [] : player.field.nexuses.filter(
+                    candidates = slotFilter === SELF_REQUIRED ? [] : targetableNexuses(ctx.state, ctx.owner).filter(
                         (c) => canPlaceOn(c) && matchesTarget(ctx.state, ctx.owner, c, slotFilter, ctx.self?.instanceId),
                     )
                     break

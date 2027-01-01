@@ -710,6 +710,7 @@ function fireRebirthWhen(
 function fieldZoneHas(s: GameState, pid: PlayerId, back: BackCard, instanceId: string): boolean {
     const f = s.players[pid].field
     if (back.type === "spirit") return f.spirits.some((x) => x.instanceId === instanceId)
+    if (back.type === "brave") return f.spirits.some((x) => x.instanceId === instanceId) || f.combinedBraves.some((x) => x.instanceId === instanceId)
     if (back.type === "nexus" && back.nexusKind === "grandwalker") return f.grandwalkers.some((x) => x.instanceId === instanceId)
     if (back.type === "nexus") return f.nexuses.some((x) => x.instanceId === instanceId)
     return false
@@ -722,6 +723,7 @@ function verifyCoresAfterFlip(
     beforeCores: number,
     beforeReserve: number,
     cardId: string,
+    back?: BackCard,
 ): void {
     switch (cores.type) {
         case "none":
@@ -738,9 +740,15 @@ function verifyCoresAfterFlip(
         case "allToReserve":
             assert(s.players.p1.reserve >= beforeReserve + beforeCores, `${cardId}: allToReserve でコアがリザーブへ移った`)
             break
-        case "allToVoid":
-            assert(inst.cores === 0, `${cardId}: allToVoid でコアがすべてボイドへ移った (after=${inst.cores})`)
+        case "allToVoid": {
+            const backPlacesCoresOnFlip = back?.effects.some(
+                (e) => e.kind === "triggered" && e.trigger === "onFlip" && JSON.stringify(e.action).includes('"type":"placeCores"'),
+            ) ?? false
+            if (!backPlacesCoresOnFlip) {
+                assert(inst.cores === 0, `${cardId}: allToVoid でコアがすべてボイドへ移った (after=${inst.cores})`)
+            }
             break
+        }
         case "allButOneToVoid":
             assert(inst.cores >= 1, `${cardId}: allButOneToVoid で1個以上残った (after=${inst.cores})`)
             break
@@ -794,15 +802,16 @@ for (const front of FRONT_CARDS) {
             assert(fieldZoneHas(s, "p1", back, self.instanceId), `${front.cardId} (${when.on}): 裏面の種類(${back.type})の置き場にいる`)
             assert(countOf(s, "p1") >= back.countOnFlip, `${front.cardId} (${when.on}): カウントが +${back.countOnFlip} 以上増えた (got ${countOf(s, "p1")})`)
 
-            // 疲労引継ぎ（転醒時効果で自身を回復するカードは除外して確認）
+            // 疲労引継ぎ（転醒時効果で自身を回復するカード、および疲労しない異魔神ブレイヴは除外して確認）
             const backSelfRefreshesOnFlip = back.effects.some(
                 (e) => e.kind === "triggered" && e.trigger === "onFlip" && JSON.stringify(e.action).includes('"type":"refresh"'),
             )
-            if (testRested && !backSelfRefreshesOnFlip) {
+            const backCannotRest = back.type === "brave" && back.braveKind === "imajin"
+            if (testRested && !backSelfRefreshesOnFlip && !backCannotRest) {
                 assert(flipped!.isRested === restedBefore, `${front.cardId} (${when.on}): 疲労状態が引き継がれた`)
             }
 
-            verifyCoresAfterFlip(s, flipped!, rb.cores, beforeCores, paySnap.beforeReserve, `${front.cardId} (${when.on})`)
+            verifyCoresAfterFlip(s, flipped!, rb.cores, beforeCores, paySnap.beforeReserve, `${front.cardId} (${when.on})`, back)
             if (rb.pay?.type === "cost") {
                 assert(s.players.p1.reserve <= paySnap.beforeReserve - rb.pay.cost, `${front.cardId}: 転醒の支払いコストが引かれた`)
             } else if (rb.pay?.type === "excludeOwnTrash") {

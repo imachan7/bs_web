@@ -72,6 +72,7 @@ export type IfCond =
     | { lastBuffed: TargetFilter }
     | { lastTargetMatches: TargetFilter }
     | { lastTargetGrandwalker: GrandwalkerPick }
+    | { ownCreationStone: { color: Color | "any" } } // F54A-6：条件に合う自分の創界石ネクサスがある（color は必須で既定色を作らない）
     | { ownMagicUsedThisTurn: CardPick }
     | { ownLifeLostThisTurn: true }
     | { ownLifeNotLostThisTurn: true }
