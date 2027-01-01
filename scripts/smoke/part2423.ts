@@ -740,24 +740,38 @@ console.log("=== 4. BS52-034 / BS52-034_B 醒皇機ラグナ・セイヴァー =
 
     // BS52-034-e2b / BS52-034_B-e3b: ブロック時回復
     const sBlkA = createGame()
-    const rA = putSpirit(sBlkA, "p1", "BS52-034", 1)
+    const rA = putSpirit(sBlkA, "p1", "BS52-034", 3) // Lv2
     const atkA = putSpirit(sBlkA, "p2", VANILLA, 1)
     sBlkA.turnPlayer = "p2"
     sBlkA.phase = "attack"
     assert(act(sBlkA, "p2", { type: "attack", instanceId: atkA.instanceId }) === null, "p2アタック(034-e2b)")
     act(sBlkA, "p1", { type: "pass" })
     act(sBlkA, "p2", { type: "pass" })
-    assert(act(sBlkA, "p1", { type: "block", instanceId: rA.instanceId }) === null, "034-e2b(動く): ブロック時回復")
+    assert(act(sBlkA, "p1", { type: "block", instanceId: rA.instanceId }) === null, "034-e2b: ブロックできる")
+    assert(rA.isRested === false, "034-e2b(動く): ブロックして疲労した後、ブロック時効果で回復する")
 
     const sBlkB = createGame()
-    const rB = putSpirit(sBlkB, "p1", "BS52-034_B", 1)
+    const rB = putSpirit(sBlkB, "p1", "BS52-034_B", 3) // Lv2
     const atkB = putSpirit(sBlkB, "p2", VANILLA, 1)
     sBlkB.turnPlayer = "p2"
     sBlkB.phase = "attack"
     assert(act(sBlkB, "p2", { type: "attack", instanceId: atkB.instanceId }) === null, "p2アタック(034_B-e3b)")
     act(sBlkB, "p1", { type: "pass" })
     act(sBlkB, "p2", { type: "pass" })
-    assert(act(sBlkB, "p1", { type: "block", instanceId: rB.instanceId }) === null, "034_B-e3b(動く): ブロック時回復")
+    assert(act(sBlkB, "p1", { type: "block", instanceId: rB.instanceId }) === null, "034_B-e3b: ブロックできる")
+    assert(rB.isRested === false, "034_B-e3b(動く): ブロックして疲労した後、ブロック時効果で回復する")
+
+    // Lv1 では回復しない（疲労したまま）
+    const sBlkC = createGame()
+    const rC = putSpirit(sBlkC, "p1", "BS52-034_B", 1)
+    const atkC = putSpirit(sBlkC, "p2", VANILLA, 1)
+    sBlkC.turnPlayer = "p2"
+    sBlkC.phase = "attack"
+    act(sBlkC, "p2", { type: "attack", instanceId: atkC.instanceId })
+    act(sBlkC, "p1", { type: "pass" })
+    act(sBlkC, "p2", { type: "pass" })
+    assert(act(sBlkC, "p1", { type: "block", instanceId: rC.instanceId }) === null, "034_B-e3b: Lv1でもブロックはできる")
+    assert(rC.isRested === true, "034_B-e3b(動かない): Lv1では回復しない")
     console.log("  BS52-034 / BS52-034_B OK")
 }
 
@@ -833,7 +847,8 @@ console.log("=== 6. BS52-038 浮遊要塞サルファ・ボトム (F52A-7 / Q275
     assert(act(sBlk38, "p2", { type: "attack", instanceId: atk38.instanceId }) === null, "p2アタック(038-e2b)")
     act(sBlk38, "p1", { type: "pass" })
     act(sBlk38, "p2", { type: "pass" })
-    assert(act(sBlk38, "p1", { type: "block", instanceId: sb.instanceId }) === null, "038-e2b(動く): Lv2ブロック時回復")
+    assert(act(sBlk38, "p1", { type: "block", instanceId: sb.instanceId }) === null, "038-e2b: ブロックできる")
+    assert(sb.isRested === false, "038-e2b(動く): Lv2ブロック時効果で回復する")
     console.log("  BS52-038 OK")
 }
 
