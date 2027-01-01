@@ -2,7 +2,8 @@
 // 手札から使うときと同じく「使用」で、使用の制限・無効化・使用時の誘発・使用回数の記録が掛かる。
 // タイミングの制限（メインステップか・フラッシュの窓）は効果が決めるので掛けない（RULES_BATSPI_WIKI §6。Q20060・Q2592。2026-11-14 ユーザー確認。#510・#511）
 import type { CardData, EffectAction, GameState, MagicEntryDef, PaySource, PlayerId } from "../../type"
-import { getCard, pushSameEffectContinuation } from "../GameState"
+import { getCard, log, pushSameEffectContinuation } from "../GameState"
+import { requestChoice } from "../EffectModules"
 import { hasMagicRestriction } from "../../../../shared/cost"
 import { fieldInstanceAnyZone, magicCastRestrictionDenial, magicMinPayCost, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
 import { magicUseRestriction } from "../magicUseRestriction"
@@ -91,5 +92,37 @@ export const useMagicCardHandler: ActionHandler<"useMagicCard"> = (ctx, action) 
         return
     }
     useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId, action.fromHand === true, action.magicEntries, ctx.paidWithSoulCore === true)
-    runAfterMagicUse(ctx, action.then, action.thenSelfInstanceId)
+    const repeatAction = action.repeatOptional === true && action.timing === "flash" ? { type: "repeatMagicFlashOptionalInternal" as const, cardId: action.cardId, timing: "flash" as const } : undefined
+    const combinedThen = repeatAction !== undefined
+        ? (action.then !== undefined ? { type: "sequence" as const, actions: [repeatAction, action.then] } : repeatAction)
+        : action.then
+    runAfterMagicUse(ctx, combinedThen, action.thenSelfInstanceId)
+}
+
+export const repeatMagicFlashOptionalInternalHandler: ActionHandler<"repeatMagicFlashOptionalInternal"> = (ctx, action) => {
+    const { state, owner, chosenOption } = ctx
+    const card = getCard(action.cardId)
+    if (chosenOption !== undefined) {
+        if (chosenOption === "発揮する") {
+            log(state, `${card.name}：同じフラッシュ効果をもう一度発揮する。`)
+            resolveMagic(state, owner, action.cardId, action.timing, undefined, false)
+        }
+        return
+    }
+    if (state.interactiveTargets) {
+        requestChoice(
+            state,
+            owner,
+            `${card.name}：同じフラッシュ効果をもう1度だけ発揮しますか？`,
+            [],
+            true,
+            action,
+            ctx.self,
+            "option",
+            ["発揮する"],
+        )
+        return
+    }
+    log(state, `${card.name}：同じフラッシュ効果をもう一度発揮する。`)
+    resolveMagic(state, owner, action.cardId, action.timing, undefined, false)
 }

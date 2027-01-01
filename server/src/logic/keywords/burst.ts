@@ -943,6 +943,9 @@ function matchesBurstAlsoOn(
             if (inst === undefined) return false
             return matchesTarget(state, holderPid, inst, trigger.filter)
         }
+        case "ownLifeIncreased":
+            // Q8680：自分のライフが増えたとき（通常のバースト同様、場の全効果解決後に発揮）
+            return event === "lifeCorePlaced" && eventInfo?.gainerPid === holderPid
         default: {
             const _exhaustive: never = trigger
             unknownCondition("burst.alsoOn", _exhaustive)

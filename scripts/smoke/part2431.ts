@@ -719,6 +719,26 @@ function fireRebirthWhen(
         case "selfMagicDestroysOpponent": {
             throw new Error("selfMagicDestroysOpponent はマジック使用経路で別検証する")
         }
+        case "ownSpiritLeavesField": {
+            const targetId = makeMatchingSpirit(when.filter)
+            const target = putOnField(s, "p1", targetId, 1)
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "main"
+            playMagicViaAction(s, "p2", H_DESTROY_SP, target.instanceId)
+            return target.instanceId
+        }
+        case "opponentLifeReducedByOwnSpirit": {
+            const atkId = makeMatchingSpirit(when.filter)
+            const atk = putOnField(s, "p1", atkId, 1)
+            s.turnPlayer = "p1"
+            s.priorityPlayer = "p1"
+            s.phase = "attack"
+            act(s, "p1", { type: "attack", instanceId: atk.instanceId })
+            passBothFlash(s)
+            act(s, "p2", { type: "takeLife" })
+            return
+        }
         default: {
             const _exhaustive: never = when
             throw new Error(`未対応の RebirthWhen.on: ${JSON.stringify(_exhaustive)}`)

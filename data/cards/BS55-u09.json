@@ -1,0 +1,1035 @@
+[
+  {
+    "cardId": "BS55-050",
+    "name": "モリフーリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "妖戒"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットが相手の効果でフィールドを離れるとき、自分のトラッシュにある系統：「魔弾」/「覇皇」を持つマジックカード1枚を手札に戻せる。\n自分のカウント3以上のとき、手札に戻すかわりに、そのフラッシュ効果を、コストを支払わずにただちに使用できる。",
+    "effects": [
+      {
+        "id": "BS55-050-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "selfOnly": true,
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 3
+          },
+          "then": {
+            "type": "magicFreeUseFromTrash",
+            "pick": {
+              "cardType": "magic",
+              "family": [
+                "魔弾",
+                "覇皇"
+              ]
+            },
+            "timing": "flash",
+            "optional": true
+          },
+          "else": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "count": 1,
+            "optional": true,
+            "pick": {
+              "cardType": "magic",
+              "family": [
+                "魔弾",
+                "覇皇"
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-051",
+    "name": "アルカナシュバリエ・オジェ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "四道"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3《転醒：自分のカウント3以下》(転醒は同時に使えない)\n自分の黄1色のスピリットが相手によってフィールドを離れるとき、このスピリットを裏返せる。\nLv2･Lv3\n系統：「想獣」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、ボイドからコア1個をこのスピリットに置くことで、疲労状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "BS55-051-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "family": "想獣"
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "optional": true,
+        "cost": {
+          "voidOneToSelf": true
+        },
+        "revived": {
+          "rested": true
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS55-051_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownSpiritLeavesField",
+            "by": "opponent",
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "onlyColor": "yellow"
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-051_B",
+    "name": "トランプタワー",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このネクサスの転醒時』\n自分のトラッシュにある系統：「起幻」を持つコスト3以下のスピリットカード1枚を、コストを支払わずに召喚できる。\nLv2\n系統：「四道」/「想獣」を持つ自分のスピリットすべては、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残ることができる。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS55-051_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "count": 1,
+          "pay": "free",
+          "pick": {
+            "cardType": "spirit",
+            "family": "起幻",
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "BS55-051_B-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "family": [
+            "四道",
+            "想獣"
+          ]
+        },
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "optional": true,
+        "revived": {
+          "rested": true
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS55-051",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS55-052",
+    "name": "宵闇の魔女ポリフォニア",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手が『このネクサスの配置時』効果を持つネクサスを配置したとき、コストを支払わずにただちに召喚できる。\nそうしたとき、このターンの間、相手のネクサスすべての効果は発揮されない。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローできる。",
+    "effects": [
+      {
+        "id": "BS55-052-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "opponentDeployTriggerNexusDeployed",
+        "beforeDeployTrigger": true,
+        "pay": "free",
+        "zones": [
+          "hand"
+        ],
+        "nexusPick": null,
+        "then": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "nexusEffectsDisabledForPid"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS55-052-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-053",
+    "name": "星霊獣ペルシフォーネ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキの下から1枚ドローできる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置く。\nLv2･Lv3《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのスピリットが、アタックしたか、相手の効果でフィールドを離れるとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "BS55-053-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "from": "bottom"
+        }
+      },
+      {
+        "id": "BS55-053-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "ownLifeAtMost": 5
+        },
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS55-053_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          2,
+          3
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "selfAttacks",
+            "condition": null
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponentEffect"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-053_B",
+    "name": "有角の星霊獣ペルシフォーネ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\n自分のライフのコア1個をこのスピリットに置ける。\nそうしたとき、ターンに1回、このスピリットは回復する。\nこの効果で自分は、バースト効果を発揮できない。\nLv2･Lv3\nフラッシュ『このスピリットのアタック時』\nターンに1回、ボイドからコア1個を自分のライフに置き、Lv1の相手のスピリット1体か、Lv3の相手のアルティメット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS55-053_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "denyBurstEffect",
+          "side": "own",
+          "action": {
+            "type": "pay",
+            "cost": {
+              "type": "placeCores",
+              "from": "life",
+              "to": "self",
+              "count": 1
+            },
+            "then": {
+              "type": "if",
+              "oncePerTurn": "BS55-053_B-e1",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            "costOnly": true
+          }
+        }
+      },
+      {
+        "id": "BS55-053_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "denyBurstEffect",
+          "side": "own",
+          "action": {
+            "type": "pay",
+            "cost": {
+              "type": "placeCores",
+              "from": "life",
+              "to": "self",
+              "count": 1
+            },
+            "then": {
+              "type": "if",
+              "oncePerTurn": "BS55-053_B-e1",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            },
+            "costOnly": true
+          }
+        }
+      },
+      {
+        "id": "BS55-053_B-e2",
+        "kind": "activated",
+        "timing": "flashBattle",
+        "condition": "selfAttacking",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "life",
+              "count": 1
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "anyOf": [
+                  {
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "level": [
+                      1
+                    ]
+                  },
+                  {
+                    "kinds": [
+                      "ultimate"
+                    ],
+                    "level": [
+                      3
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS55-053",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS55-055",
+    "name": "ドルイドの舞姫アシュリーカ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚破棄できる。\nその後、自分のトラッシュにある系統：「魔弾」/「覇皇」を持つマジックカード1枚を手札に戻せる。\nLv2･Lv3『このスピリットのアタック時』\n自分のトラッシュにある系統：「導魔」を持つカード4枚をゲームから除外できる。\nそうしたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS55-055-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "discard",
+                "from": "deck",
+                "side": "own",
+                "count": 3
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "magic",
+                "family": [
+                  "魔弾",
+                  "覇皇"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS55-055-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "optional": true,
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "excluded",
+              "count": 4,
+              "pick": {
+                "family": "導魔"
+              }
+            },
+            "then": {
+              "type": "refresh",
+              "target": "self"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-056",
+    "name": "大天使イスフィールX",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "天霊"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\n自分の手札にあるマジックカード1枚のフラッシュ効果を、コストを支払わずにただちに使用できる。\nその効果発揮後、同じ効果をもう1度だけ発揮できる。\nLv2･Lv3『このスピリットのアタック時』\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置く。\nその後、このターンの間、相手のスピリット/アルティメット1体をBP-3000する。\nこの「BP-効果」を自分のライフと同じ数発揮し、BP0になったとき破壊する。",
+    "effects": [
+      {
+        "id": "BS55-056-e1a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "magicFreeUseFromHandOrTegamoto",
+          "handOnly": true,
+          "repeatOptional": true
+        }
+      },
+      {
+        "id": "BS55-056-e1b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "magicFreeUseFromHandOrTegamoto",
+          "handOnly": true,
+          "repeatOptional": true
+        }
+      },
+      {
+        "id": "BS55-056-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownLife",
+                "atMost": 5
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              }
+            },
+            {
+              "type": "bpMinus",
+              "amount": 3000,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              },
+              "simultaneousRepeatCounter": "ownLife",
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "all": true,
+              "bpZeroDestroy": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-057",
+    "name": "星霊獣ゼフィール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "セットしているこのカードは、自分のライフが増えたとき、バースト条件を無視して発動できる。\n【バースト：相手による自分のスピリット破壊後】\nこのカードをコストを支払わずに召喚する。\nその後、アタックステップなら、自分の手札/トラッシュにあるカード名に「メルティアナ」を含むスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "BS55-057-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "alsoOn": {
+          "kind": "ownLifeIncreased"
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst",
+              "pay": "free"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "anyOf": [
+                  {
+                    "ownAttackStepNow": true
+                  },
+                  {
+                    "opponentAttackStepNow": true
+                  }
+                ]
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "hand",
+                "alsoFrom": "trash",
+                "dest": "summon",
+                "count": 1,
+                "pay": "free",
+                "optional": true,
+                "pick": {
+                  "cardType": "spirit",
+                  "nameIncludes": "メルティアナ"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-059",
+    "name": "予測不能の奇術師 WBSレスラー マスク・ザ・ミステリオ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、カード名に「WBS」を含む自分のスピリットの効果で破棄されるとき、お互いのアタックステップなら、トラッシュに置くかわりに、召喚できる。\nそうしたとき、ボイドからコア1個を自分のトラッシュに置く。\nこの効果はターンに1回しか使えない。\nLv2『このスピリットのアタック時』\n自分の手札にあるカード名に「WBS」を含むカード1枚を手元に置くことで、コスト6以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS55-059-e1",
+        "kind": "freeSummonFromHandOnDiscarded",
+        "levels": null,
+        "by": {
+          "ownSpiritNameContains": "WBS"
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurnByName": true,
+        "pay": "cost",
+        "then": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "trash",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS55-059-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "tegamoto",
+            "count": 1,
+            "pick": {
+              "nameIncludes": "WBS"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "cost": {
+                "max": 6
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+]

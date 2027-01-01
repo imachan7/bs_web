@@ -2111,6 +2111,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `handleLifeCrushUpTo`（fn）
 
+## server/src/logic/actions/magicFreeUseTrash.ts
+
+- `magicFreeUseFromTrashCandidates`（fn）：トラッシュからコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
+- `magicFreeUseFromTrashHandler`（const）
+
 ## server/src/logic/actions/mill.ts
 
 - `DeckDiscard`（型）
@@ -3146,6 +3151,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handSummonOnNexusDeploy.ts
 
+- `opponentDeployTriggerNexusBeforeItems`（fn）：F55B-6（BS55-052・Q8671）：相手が『このネクサスの配置時』効果を持つネクサスを配置したとき、その配置時効果より先に解決する手札召喚
 - `nexusDeployedHandItems`（fn）：ネクサス1つの配置に反応する、両方のプレイヤーの手札の項目（持ち主の「自分のネクサスが〜」と、相手の「相手がネクサスを〜」）
 
 ## server/src/logic/handSwap.ts
@@ -3686,6 +3692,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `useMagicByEffect`（fn）：使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み。
 - `runAfterMagicUse`（fn）：使ったマジックの効果に選択待ちが残っていれば、それを解決し終えてから続ける
 - `useMagicCardHandler`（const）
+- `repeatMagicFlashOptionalInternalHandler`（const）
 
 ## server/src/logic/magic/entryChoice.ts
 
@@ -3934,7 +3941,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveWithRebirths`（fn）：今ある誘発（fire）と《転醒》（rebirths）を、同じ出来事として解決する。
 - `collectAttackRebirths`（fn）：1・2・3・9（アタック宣言）：selfAttacks / ownAttacks（spirit・grandwalker）/ アタック疲労（exhausted。Q8202）
 - `collectBlockRebirths`（fn）：14・9（ブロック宣言）：selfBlockedBy / ブロック疲労（exhausted。Q8343）
-- `collectLifeReducedRebirths`（fn）：4（ライフ減少）：lifeReduced（own / opponent / both）
+- `collectLifeReducedRebirths`（fn）：4（ライフ減少）：lifeReduced（own / opponent / both）および F55B-5 opponentLifeReducedByOwnSpirit
 - `collectOwnLifeIncreasedRebirths`（fn）：5（自分のライフ増加）：ownLifeIncreased（指定系統を持つ効果で増加）
 - `collectSpiritLeaveRebirths`（fn）：6・7・8（スピリット/アルティメットの破壊・消滅）：selfLeavesField / opponentSpiritGone / ownDestroysOpponent
 - `collectNexusLeaveRebirths`（fn）：6（ネクサスの破壊・消滅）：selfLeavesField

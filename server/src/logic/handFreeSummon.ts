@@ -444,6 +444,13 @@ export function tryFreeSummonOnHandDiscard(
         (e): e is Extract<EffectDef, { kind: "freeSummonFromHandOnDiscarded" }> =>
             e.kind === "freeSummonFromHandOnDiscarded" && e.zone === undefined && matchesDiscardBy(e.by),
     )
+    if (own !== undefined) {
+        if (own.phaseTurn !== undefined) {
+            const turnOk = own.phaseTurn.turn === "both" || (own.phaseTurn.turn === "own" ? state.turnPlayer === targetPid : state.turnPlayer !== targetPid)
+            if (state.phase !== own.phaseTurn.phase || !turnOk) return false
+        }
+        if (own.oncePerTurnByName === true && isFreeSummonByNameUsed(state, targetPid, cardId)) return false
+    }
     const granted = own === undefined ? grantedHandDiscardSummon(state, targetPid, cardId, sourceType, sourcePid) : undefined
     if (own === undefined && granted === undefined) return false
     const pay: EffectPay = own !== undefined ? own.pay : granted!.pay
@@ -453,7 +460,11 @@ export function tryFreeSummonOnHandDiscard(
     if (!canPayHandSummon(state, targetPid, card, "trash", pay, handSummonMinMaintain(state, targetPid, card))) return false
     const index = player.trashCards.lastIndexOf(cardId)
     if (index === -1) return false
-    if (own !== undefined) noteCoverage(own, "freeSummonFromHandOnDiscarded")
+    // 「この効果はターンに1回しか使えない」は、召喚すると決めたときに使ったことになる（断っただけでは減らない）
+    const onceName = own?.oncePerTurnByName === true ? { oncePerTurnByName: true as const } : {}
+    if (own !== undefined) {
+        noteCoverage(own, "freeSummonFromHandOnDiscarded")
+    }
     else noteCoverage(granted!.def, "grantSummonOnHandDiscarded")
     if (state.pendingChoice) {
         // 同時に複数枚破棄された2枚目以降：前の確認待ちの解決後に続けて提示する（Q5928）
@@ -461,7 +472,7 @@ export function tryFreeSummonOnHandDiscard(
             kind: "action",
             selfInstanceId: null,
             actorPid: targetPid,
-            action: { type: "attackEndedZoneFreeSummonInternal", stage: "askNext", candidates: [{ pid: targetPid, cardId, zone: "trash", pay, ...(then !== undefined ? { then } : {}) }] },
+            action: { type: "attackEndedZoneFreeSummonInternal", stage: "askNext", candidates: [{ pid: targetPid, cardId, zone: "trash", pay, ...(then !== undefined ? { then } : {}), ...onceName }] },
         }])
         return true
     }
@@ -474,7 +485,7 @@ export function tryFreeSummonOnHandDiscard(
             options: ["召喚する"],
             optional: true,
             confirm: true,
-            trashFreeSummon: { pid: targetPid, cardId, trashIndex: index, pay, ...(then !== undefined ? { then } : {}) },
+            trashFreeSummon: { pid: targetPid, cardId, trashIndex: index, pay, ...(then !== undefined ? { then } : {}), ...onceName },
             action: { type: "noop" },
             selfInstanceId: null,
         })
@@ -487,6 +498,7 @@ export function tryFreeSummonOnHandDiscard(
                   ...(then !== undefined ? { then } : {}),
               }
             : undefined
+    if (onceName.oncePerTurnByName === true) markFreeSummonByNameUsed(state, targetPid, cardId)
     summonFreeFromTrashIndex(state, targetPid, card.name, index, summonOpts)
     return true
 }
@@ -978,7 +990,8 @@ export function resolveAttackEndedZoneFreeSummonInternal(
         }
         return
     }
-    const candidates = action.candidates ?? []
+    // 待っている間に同名の「ターンに1回」を使っていたら、もう聞かない
+    const candidates = (action.candidates ?? []).filter((c) => !(c.oncePerTurnByName === true && isFreeSummonByNameUsed(state, c.pid, c.cardId)))
     if (candidates.length === 0 || state.winner) return
     if (candidates[0]?.summonAllCandidates === true) {
         continueZoneFreeSummonCandidates(state, candidates)
@@ -1057,7 +1070,7 @@ export function isFreeSummonByNameUsed(state: GameState, pid: PlayerId, cardId: 
     return state.players[pid].onceByNameUsed?.[freeSummonByNameKey(cardId)] === state.turn
 }
 
-function markFreeSummonByNameUsed(state: GameState, pid: PlayerId, cardId: string): void {
+export function markFreeSummonByNameUsed(state: GameState, pid: PlayerId, cardId: string): void {
     ;(state.players[pid].onceByNameUsed ??= {})[freeSummonByNameKey(cardId)] = state.turn
 }
 

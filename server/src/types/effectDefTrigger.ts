@@ -30,6 +30,7 @@ export type BurstAlsoOnTrigger =
     | { kind: "ownSpiritEffectDestroyedOpponentNexus"; family: FamilyFilter } // 指定系統を持つ自分のスピリットの効果（スピリットカードのバースト効果含む）で相手のネクサスを破壊したとき（F55A-6・BS55-009・Q8601・Q8602）
     | { kind: "ownSpiritSummonedByEffect" } // 自分のスピリットが効果で召喚されたとき（F55A-6・BS55-023・Q8626）
     | { kind: "ownSpiritSummoned"; filter: ResolvedTargetFilter } // 条件に合う自分のスピリットが召喚されたとき（F55A-6・BS55-024・Q8632）
+    | { kind: "ownLifeIncreased" } // 自分のライフが増えたとき（F55A-6・BS55-057・Q8680：通常のバースト同様、場の全効果解決後に発揮）
 
 export type EffectDefTrigger =
     | {

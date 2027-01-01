@@ -505,18 +505,27 @@ export function collectBlockRebirths(
     appendRebirthBundle(state, blockerPid, byBlock ? "ブロックしたとき" : "疲労したとき", defenderMatched, items, eventKey)
 }
 
-// 4（ライフ減少）：lifeReduced（own / opponent / both）
+// 4（ライフ減少）：lifeReduced（own / opponent / both）および F55B-5 opponentLifeReducedByOwnSpirit
 export function collectLifeReducedRebirths(
     state: GameState,
     loserPid: PlayerId,
     sidePid: PlayerId,
     items: CollectedTrigger[],
     eventKey: string,
+    cause?: { pid: PlayerId; sourceType?: string | undefined; sourceInst?: CardInstance | null | undefined },
 ): void {
     const isOwn = sidePid === loserPid
-    const matched = matchFieldRebirths(state, sidePid, (_self, when) => {
-        if (when.on !== "lifeReduced") return false
-        return when.side === "both" || (isOwn ? when.side === "own" : when.side === "opponent")
+    const causeInst = !isOwn && cause !== undefined && cause.pid === sidePid && cause.sourceType === "spirit" && cause.sourceInst != null
+        ? findBattler(state.players[sidePid], cause.sourceInst.instanceId)
+        : undefined
+    const matched = matchFieldRebirths(state, sidePid, (self, when) => {
+        if (when.on === "lifeReduced") {
+            return when.side === "both" || (isOwn ? when.side === "own" : when.side === "opponent")
+        }
+        if (when.on === "opponentLifeReducedByOwnSpirit" && !isOwn && causeInst !== undefined) {
+            return matchesTarget(state, sidePid, causeInst, when.filter, self.instanceId)
+        }
+        return false
     })
     appendRebirthBundle(state, sidePid, isOwn ? "自分のライフが減ったとき" : "相手のライフが減ったとき", matched, items, eventKey)
 }
@@ -577,6 +586,20 @@ export function collectSpiritLeaveRebirths(
             { leaveKind, onlyInstances: [inst] },
         )
         appendRebirthBundle(state, ownerPid, isVanish ? "消滅でフィールドを離れるとき" : "破壊でフィールドを離れるとき", selfMatched, items, eventKey)
+        // F55B-5（BS55-051(A)）：自分の指定条件スピリット（自身含む）が相手によって/相手の効果でフィールドを離れるとき
+        if (instKind(inst) === "spirit") {
+            const ownPred = (self: CardInstance, when: RebirthWhen) => {
+                if (when.on !== "ownSpiritLeavesField") return false
+                const byOk = when.by === "opponent" ? byOpp : byOppEffect
+                return byOk && matchesTarget(state, ownerPid, inst, when.filter, self.instanceId)
+            }
+            const ownMatched = [
+                ...matchFieldRebirths(state, ownerPid, ownPred, { leaveKind, onlyInstances: [inst] }),
+                ...matchFieldRebirths(state, ownerPid, ownPred, { excludeIds: new Set([inst.instanceId]), allowSimultaneousDestroy: true }),
+            ]
+            const deduped = ownMatched.filter((m) => !selfMatched.some((s) => s.instanceId === m.instanceId && s.rebirthIndex === m.rebirthIndex))
+            appendRebirthBundle(state, ownerPid, isVanish ? "自分のスピリットが消滅で離れるとき" : "自分のスピリットが破壊で離れるとき", deduped, items, eventKey)
+        }
     }
     const oppPid = opponentOf(ownerPid)
     const destroyedKind = instKind(inst)
@@ -686,6 +709,21 @@ export function collectBounceLeaveRebirths(
             { leaveKind: "return", onlyInstances: targets },
         )
         appendRebirthBundle(state, pid, "フィールドを離れるとき", matched, items, eventKey)
+        // F55B-5（BS55-051(A)）：戻しで離れる自分のスピリット
+        const spiritTargets = targets.filter((t) => instKind(t) === "spirit")
+        if (spiritTargets.length > 0) {
+            const spiritTargetIds = new Set(spiritTargets.map((t) => t.instanceId))
+            const ownPred = (self: CardInstance, when: RebirthWhen) => {
+                if (when.on !== "ownSpiritLeavesField") return false
+                return spiritTargets.some((t) => matchesTarget(state, pid, t, when.filter, self.instanceId))
+            }
+            const ownMatched = [
+                ...matchFieldRebirths(state, pid, ownPred, { leaveKind: "return", onlyInstances: spiritTargets }),
+                ...matchFieldRebirths(state, pid, ownPred, { excludeIds: spiritTargetIds, allowSimultaneousDestroy: true }),
+            ]
+            const deduped = ownMatched.filter((m) => !matched.some((s) => s.instanceId === m.instanceId && s.rebirthIndex === m.rebirthIndex))
+            appendRebirthBundle(state, pid, "自分のスピリットがフィールドを離れるとき", deduped, items, eventKey)
+        }
     }
 }
 
