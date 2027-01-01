@@ -26,6 +26,7 @@ import { ALL_ARMOR_NAMES } from "../shared/rules/pierce"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
+import { pickFirstMembers } from "../server/src/logic/actions/simultaneousPickFirstMembers"
 import { loadAllCards } from "../data/loadCards"
 import { findFacePairIssues } from "../data/validateFaces"
 import { findUnknownCardNames } from "./check-card-name-refs"
@@ -1385,7 +1386,7 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         if ("exclude" in sc && "nonSoulTo" in sc) add(cardId, "removeCores の soulCore に exclude と nonSoulTo の両方がある（判別共用体のどちらか一方）")
     }
     if (obj["type"] === "simultaneous") {
-        for (const k of ["choosing", "chosenIds"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
+        for (const k of ["choosing", "chosenIds", "memberChosen", "choosingMember"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
     }
     if (obj["type"] === "directAttack") {
         for (const k of ["designatedId", "confirmed"]) if (k in obj) add(cardId, `directAttack に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
@@ -3286,12 +3287,11 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
         const r = o as Record<string, unknown>
         if (r["type"] === "simultaneous") {
             const acts = (r["actions"] as Record<string, unknown>[] | undefined) ?? []
-            // draw{count:数}＋destroyGrandwalker{count:数} の組だけはメンバー単体でなく組で見る（F5253-24）
-            const isDrawGrandwalker =
-                acts.length === 2 &&
-                acts.some((a) => a["type"] === "draw" && typeof a["count"] === "number" && a["side"] === undefined && a["countCounter"] === undefined) &&
-                acts.some((a) => a["type"] === "destroyGrandwalker" && typeof a["count"] === "number")
-            for (const a of isDrawGrandwalker ? [] : acts) {
+            // 「先に対象を全部決めて、まとめて解決する」組はメンバー単体でなく組で見る
+            // （draw＋創界神破壊 F5253-24／デッキ下戻し＋創界神破壊＋timedEffect SD56-RV010。
+            // 形の列挙は simultaneousPickFirstMembers.ts が正）
+            const isPickFirst = pickFirstMembers(r as never) !== null
+            for (const a of isPickFirst ? [] : acts) {
                 const thenObj = a["then"] as Record<string, unknown> | undefined
                 const ok = (a["type"] === "destroy" && (((a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")) && !a["nexus"]) ||
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||

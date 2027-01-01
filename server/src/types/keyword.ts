@@ -51,12 +51,12 @@ export const KEYWORD_ENTRY_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     resshinsoku: { axes: [] },
     tsuigeki: { axes: [] },
     // 装甲系：colors（固定色）か colorsFrom（都度算出）のどちらか一方。
-    // colorsFrom の読み手は opponentFieldSymbols＝armor/heavyArmor、
-    // selfColors＝heavyArmor/superArmor の組み合わせだけを見る（continuous.ts）
+    // colorsFrom の読み手は opponentFieldSymbols＝armor/heavyArmor/superHeavyArmor、
+    // selfColors＝heavyArmor/superArmor の組み合わせだけを見る（continuous.ts・armor.ts）
     armor: { axes: ["colors", "colorsFrom"], exactlyOneOf: [["colors", "colorsFrom"]], colorsFromValues: ["opponentFieldSymbols"] },
     heavyArmor: { axes: ["colors", "colorsFrom"], exactlyOneOf: [["colors", "colorsFrom"]], colorsFromValues: ["opponentFieldSymbols", "selfColors"] },
     superArmor: { axes: ["colors", "colorsFrom"], exactlyOneOf: [["colors", "colorsFrom"]], colorsFromValues: ["selfColors"] },
-    superHeavyArmor: { axes: ["colors"], required: ["colors"] },
+    superHeavyArmor: { axes: ["colors", "colorsFrom"], exactlyOneOf: [["colors", "colorsFrom"]], colorsFromValues: ["opponentFieldSymbols"] },
     psArmor: { axes: ["sourceMaxCost"], required: ["sourceMaxCost"] },
     danmaku: { axes: ["sourceMaxCost"], required: ["sourceMaxCost"] },
     // count＝指定数（省略時は読み手が1として扱う）
