@@ -320,7 +320,8 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
             m.nexus === undefined &&
             m.chooserIsTarget !== true &&
             typeof m.count === "number" &&
-            (m.to === "deckTop" || (m.leaveCount !== true && m.budget === undefined && m.countCounter === undefined))
+            m.countCounter === undefined &&
+            (m.to === "deckTop" || (m.leaveCount !== true && m.budget === undefined))
         ) {
             return { kind: "deck", to: m.to, count: m.count, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
         }
