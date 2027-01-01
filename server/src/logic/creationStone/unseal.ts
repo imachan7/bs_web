@@ -97,7 +97,7 @@ export function unsealSummonItems(
 
 // 2. 転醒（summonOrFlip）：条件は裏返る前の面（flippedFrom）で判定する（Q1313・Q1400）
 export function unsealFlipItems(state: GameState, pid: PlayerId, flippedFrom: CardInstance): FieldEventExtraItem[] {
-    if (getCard(flippedFrom.cardId).type !== "spirit") return []
+    if (instKind(flippedFrom) !== "spirit") return []
     const out: FieldEventExtraItem[] = []
     for (const stone of state.players[pid].field.creationStones) {
         if (stone.instanceId === flippedFrom.instanceId || !unsealActive(stone)) continue
