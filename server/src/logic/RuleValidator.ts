@@ -473,7 +473,7 @@ export function validateSummon(
         const millSpec = selfMillDeckSpec(state, pid, card, false, fromTegamoto === true ? "tegamoto" : "hand")
         if (!millSpec) return "このカードはデッキ破棄でコストを下げられません"
         if (!Number.isInteger(millDeckCount) || millDeckCount < 0 || millDeckCount > millSpec.maxCount) return `デッキから破棄できる枚数は${millSpec.maxCount}枚までです`
-        if (deckMillBlockedByRule(state, pid, false)) return "効果によりデッキを破棄できません"
+        if (deckMillBlockedByRule(state, pid, false, { type: card.type, cardId: card.cardId, ownerPid: pid })) return "効果によりデッキを破棄できません"
         if (millDeckCount > player.deck.length) return "デッキの残り枚数が足りません"
         // 破棄で下げた後のコストが召喚禁止の域に入る選び方はできない（Q5501）
         const millDenial = cantSummonByCostDenial(state, pid, card, "hand", currentSummonCost(state, pid, card, "hand") + millDeckCount * millSpec.per)
@@ -1348,7 +1348,7 @@ export function validateActivateAbility(
     // （受理すると「バウンスだけ起きて必須の召喚が不発」になるため。sequence/if の中も走査）
     for (const action of effectActionsDeep(effect.action)) {
         if (action.type === "moveCards" && action.requireCandidate === true) {
-            if (moveCardCandidates(state, pid, action, undefined, inst.cardId).length === 0) return "手札に召喚できる対象がありません"
+            if (moveCardCandidates(state, pid, opponentOf(pid), action, undefined, inst.cardId).length === 0) return "手札に召喚できる対象がありません"
         }
         if (action.type === "summon" && action.from === "hand" && action.requireCandidate === true) {
             const hasCandidate = summonZones(action).some((zone) =>

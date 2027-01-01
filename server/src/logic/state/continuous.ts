@@ -40,7 +40,7 @@ import {
     instanceSymbolCount,
     instanceSymbolFaces,
     symbolUnitToEntry,
-    colorlessWhenAttacking,
+    colorlessGrantKind,
     instEffectsSuppressed,
     instIsVanilla,
     isVanillaCard,
@@ -1196,7 +1196,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     }
                     const count =
                         effect.counter !== undefined
-                            ? countEffectCounter(state, pid, source, effect.counter, undefined)
+                            ? countEffectCounter(state, pid, opponentOf(pid), source, effect.counter, undefined)
                             : (effect.count ?? 1)
                     if (count <= 0) continue
                     if (effect.uniqueByName === true) {
@@ -1257,7 +1257,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // amountCounter（BS30-032-1・BS30-049-3）：量は amount × 数。数は発生源の持ち主基準で
                     // 1回だけ数える（対象ごとに変わる軸はこの欄では使わない）
                     const counterValue = effect.amountCounter !== undefined
-                        ? countEffectCounter(state, pid, source, effect.amountCounter, getCard(source.cardId).type)
+                        ? countEffectCounter(state, pid, opponentOf(pid), source, effect.amountCounter, getCard(source.cardId).type)
                         : 1
                     for (const spirit of costDeltaTargets) {
                         if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10
@@ -1770,14 +1770,17 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     // 常時無色・アタック/バトル中の無色（kind:"colorlessGrant"）。Lvを読むので、levelAs の上書きを組んだ後に判定する。
     // 宣言の時点から立つよう、アタック宣言の直後にもこの関数が呼ばれている（GameEngine）
     const blockerId = state.battle?.blockerInstanceId
+    const applyColorlessKind = (inst: CardInstance, kind: "full" | "colorOnly" | null): void => {
+        if (kind === "full") inst.colorless = true
+        else if (kind === "colorOnly") inst.colorlessColorOnly = true
+    }
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of battlers(state.players[pid])) {
-            if (colorlessWhenAttacking(state, pid, inst, "always")) {
-                inst.colorless = true
-                continue
-            }
-            if (isAttacking(state, inst.instanceId) && colorlessWhenAttacking(state, pid, inst)) inst.colorless = true
-            if (blockerId !== undefined && inst.instanceId === blockerId && colorlessWhenAttacking(state, pid, inst, "blocker")) inst.colorless = true
+            const alwaysKind = colorlessGrantKind(state, pid, inst, "always")
+            applyColorlessKind(inst, alwaysKind)
+            if (alwaysKind === "full") continue
+            if (isAttacking(state, inst.instanceId)) applyColorlessKind(inst, colorlessGrantKind(state, pid, inst))
+            if (blockerId !== undefined && inst.instanceId === blockerId) applyColorlessKind(inst, colorlessGrantKind(state, pid, inst, "blocker"))
         }
     }
     // お互いの異魔神ブレイヴのシンボルを0にする制約（globalConstraint:"imajinSymbolsZero"。BS41-081-1）。
@@ -1816,38 +1819,41 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (zeroed) inst.symbolsZeroContinuous = true
         }
     }
-    // G46-1（BS46-005 Lv3・BS46-056 Lv2-3）：相手のネクサス／創界神ネクサスのシンボルを0にする。
+    // G46-1（BS46-005 Lv3・BS46-056 Lv2-3）／F5253-8（BS52-030・フィールドマジック・BS52-X09）：
+    // ネクサス／創界神ネクサスのシンボルを0にする。side:"opponent" は発生源の相手だけ、side:"both" は両陣営。
     // refreshLevelAsOverridesOnce 冒頭で symbolsZeroContinuous を全消去してから再計算するため、発生源が場を離れたら即座に戻る
-    for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-        const field = state.players[pid].field
-        const normalNexuses = [...field.nexuses, ...field.spirits.filter((s) => getCard(s.cardId).type === "nexus")]
-        for (const source of effectSources(state, oppPid)) {
+    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(state, sourcePid)) {
             const level = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentNexusSymbolsZero") continue
-                if (!entryActive(state, oppPid, source, effect, level)) continue
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "nexusSymbolsZero") continue
+                if (!entryActive(state, sourcePid, source, effect, level)) continue
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
-                if (effect.turn === "own" && oppPid !== state.turnPlayer) continue
-                if (effect.turn === "opponent" && oppPid === state.turnPlayer) continue
+                if (effect.turn === "own" && sourcePid !== state.turnPlayer) continue
+                if (effect.turn === "opponent" && sourcePid === state.turnPlayer) continue
                 const src = {
-                    pid: oppPid,
+                    pid: sourcePid,
                     type: getCard(source.cardId).type,
                     colors: instColors(source),
                     instanceId: source.instanceId,
                     cardId: source.cardId,
                 }
-                if (effect.constraint.target.includes("grandwalker")) {
-                    const onlyColor = effect.constraint.grandwalkerOnlyColor
-                    const hit = field.grandwalkers.filter((gw) => onlyColor === undefined || isOnlyColor(instColors(gw), onlyColor))
-                    for (const gw of hit) gw.symbolsZeroContinuous = true
-                    if (hit.length > 0) noteCoverage(effect, "globalConstraint")
-                }
-                if (effect.constraint.target.includes("nexus")) {
-                    for (const nx of normalNexuses) {
-                        if (!continuousEffectReaches(state, pid, nx, src)) continue
-                        nx.symbolsZeroContinuous = true
-                        noteCoverage(effect, "globalConstraint")
+                const targetPids: PlayerId[] = effect.constraint.side === "both" ? ["p1", "p2"] : [sourcePid === "p1" ? "p2" : "p1"]
+                for (const pid of targetPids) {
+                    const field = state.players[pid].field
+                    if (effect.constraint.target.includes("grandwalker")) {
+                        const onlyColor = effect.constraint.grandwalkerOnlyColor
+                        const hit = field.grandwalkers.filter((gw) => onlyColor === undefined || isOnlyColor(instColors(gw), onlyColor))
+                        for (const gw of hit) gw.symbolsZeroContinuous = true
+                        if (hit.length > 0) noteCoverage(effect, "globalConstraint")
+                    }
+                    if (effect.constraint.target.includes("nexus")) {
+                        const normalNexuses = [...field.nexuses, ...field.spirits.filter((s) => getCard(s.cardId).type === "nexus")]
+                        for (const nx of normalNexuses) {
+                            if (!continuousEffectReaches(state, pid, nx, src)) continue
+                            nx.symbolsZeroContinuous = true
+                            noteCoverage(effect, "globalConstraint")
+                        }
                     }
                 }
             }

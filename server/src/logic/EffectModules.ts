@@ -410,7 +410,7 @@ export function tryLifeDamageMillGuard(
             }
             noteCoverage(effect, "lifeDamageMillGuard")
             const guardType = getCard(source.cardId).type
-            if (millAllowed(state, { pid: defenderPid, count: 1, actorPid: defenderPid, sourceType: guardType }) < 1) return false
+            if (millAllowed(state, { pid: defenderPid, count: 1, actorPid: defenderPid, sourceType: guardType, sourceCardId: source.cardId, sourceInstanceId: source.instanceId }) < 1) return false
             const cardId = player.deck.shift()
             if (cardId === undefined) {
                 log(state, `${player.name}のデッキが尽きているため、${getCard(source.cardId).name}の効果は発揮されなかった。`)
@@ -1436,7 +1436,7 @@ export function resolveAction(
     if (handBanKw !== undefined && hasFieldHandBanForKeyword(state, owner, handBanKw)) {
         state.effectHandBans = [
             ...(state.effectHandBans ?? []),
-            { ownerPid: owner, targetPid: opponentOf(owner), rootEffectId: effectId, sourceType: "nexus" },
+            { ownerPid: owner, targetPid: opp, rootEffectId: effectId, sourceType: "nexus" },
         ]
     }
     const handler = ACTION_HANDLERS[action.type] as (c: ActionCtx, a: EffectAction) => void

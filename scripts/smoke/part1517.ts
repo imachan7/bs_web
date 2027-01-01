@@ -73,7 +73,7 @@ console.log("=== 1. 動く場面：異なるチーム3体（2チーム持ちの�
 
     assert(ownDistinctTeamSpiritCount(s, "p1") === 3, "異なるチーム数は3（2チーム持ちをプリティアニマルズへ割り当て）")
     assert(countAuraCounter(s, "p1", "ownDistinctTeamSpirits", gantan) === 3, "AuraCounter も3")
-    assert(countEffectCounter(s, "p1", gantan, "ownDistinctTeamSpirits") === 3, "EffectCounter も3")
+    assert(countEffectCounter(s, "p1", "p2", gantan, "ownDistinctTeamSpirits") === 3, "EffectCounter も3")
     assert(effectiveBp(s, "p1", gantan) === 7000, "アタック前はBP上昇しない")
     assert(instanceSymbolCount(gantan) === 1, "アタック前はシンボル追加しない")
 

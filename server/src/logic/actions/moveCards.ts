@@ -321,8 +321,8 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/m
 // count は残りの枚数、costBudget は残りの予算として減らしていく
 function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): void {
     if (action.dest === "kimeraCards") return
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
-    const pid = action.side === "opponent" ? opponentOf(owner) : owner
+    const { state, owner, opp, self, sourceName, chosenCardIndex } = ctx
+    const pid = action.side === "opponent" ? opp : owner
     const player = state.players[pid]
     const zone = zoneOf(player, effectiveFrom(action))
     const done = action.done ?? []
@@ -423,7 +423,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             : null
     const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
     const shinkaRw = state.interactiveTargets && done.length === 0 && effectiveFrom(action) === "hand" && isSummonMove(action) && action.keywordPayRewriteDecided === undefined ? shinkaPayRewrite(state, owner, action) : null
-    if (shinkaRw !== null && moveCardCandidates(state, owner, shinkaRw.rewritten, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self).some((j) => (action.costBudget === undefined || zoneCardCost(state, shinkaRw.rewritten, pid, zone[j]!) <= action.costBudget) && affordable(state, pid, shinkaRw.rewritten, zone[j]!, viaSoryo(shinkaRw.rewritten), self, srcColors)) && askKeywordSummonPayRewrite(state, owner, self, shinkaRw.key, shinkaRw.rewritten, { ...action, keywordPayRewriteDecided: true as const } as MoveCards)) return
+    if (shinkaRw !== null && moveCardCandidates(state, owner, ctx.opp, shinkaRw.rewritten, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self).some((j) => (action.costBudget === undefined || zoneCardCost(state, shinkaRw.rewritten, pid, zone[j]!) <= action.costBudget) && affordable(state, pid, shinkaRw.rewritten, zone[j]!, viaSoryo(shinkaRw.rewritten), self, srcColors)) && askKeywordSummonPayRewrite(state, owner, self, shinkaRw.key, shinkaRw.rewritten, { ...action, keywordPayRewriteDecided: true as const } as MoveCards)) return
     const choosable = cands.filter(
         (j) =>
             (action.costBudget === undefined || zoneCardCost(state, action, pid, zone[j]!) <= action.costBudget) &&
@@ -512,7 +512,7 @@ function moveFromFieldOrTrash(ctx: ActionCtx, action: MoveCards): void {
     if (action.alsoFrom === "trash" && action.pendingZone === undefined) {
         const selfCardId = ctx.sourceCardId ?? self?.cardId
         const inField = fieldMagicCandidates(state, owner, action, selfCardId).length > 0
-        const inTrash = moveCardCandidates(state, owner, trashAction, ctx.targetInstanceId, selfCardId, self).length > 0
+        const inTrash = moveCardCandidates(state, owner, ctx.opp, trashAction, ctx.targetInstanceId, selfCardId, self).length > 0
         // 選び済み → そのゾーン。片方だけ候補 → そちら。両方なし → フィールド（対象なしのログへ）。両方あり → 対話は聞く・非対話はフィールド
         let zone: "fieldMagic" | "trash" | undefined
         if (chosenOption !== undefined) zone = chosenOption === "トラッシュから選ぶ" ? "trash" : "fieldMagic"
@@ -1253,7 +1253,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                     .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self, "revealed"))
                     .map((x) => x.i)
             }
-            return moveCardCandidates(state, owner, { ...rest, pick: p, ...(pendingZone !== undefined ? { pendingZone } : {}) } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
+            return moveCardCandidates(state, owner, opp, { ...rest, pick: p, ...(pendingZone !== undefined ? { pendingZone } : {}) } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
         }
         moveWithPicks(ctx, action, candsForPick)
         return
@@ -1268,7 +1268,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     // 対象なしログへ（pendingZone を from にして下へ進む）。対話＋両方ありはゾーンを先に聞く。
     // 片方だけならそのゾーン。非対話は from 優先・なければ alsoFrom
     if (!isSummonMove(action) && action.from === "tegamotoFaceDown" && action.dest === "excluded") {
-        resolveExcludeTegamotoFaceDownOnly(state, owner, self, action, chosenOption, sourceName, recordMoved)
+        resolveExcludeTegamotoFaceDownOnly(state, owner, opp, self, action, chosenOption, sourceName, recordMoved)
         return
     }
     const alsoZones = action.alsoFrom === undefined ? [] : Array.isArray(action.alsoFrom) ? action.alsoFrom : [action.alsoFrom]
@@ -1276,7 +1276,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         const zonePid = action.side === "opponent" ? opp : owner
         const faceUpZones = [action.from, ...alsoZones].filter((z): z is FaceUpExcludeZone => z === "trash" || z === "hand" || z === "tegamoto")
         const faceUpEntries = faceUpZones.flatMap((z) =>
-            moveCardCandidates(state, owner, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self).map((index) => ({
+            moveCardCandidates(state, owner, opp, { ...action, pendingZone: z }, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self).map((index) => ({
                 zone: z,
                 index,
                 cardId: zoneOf(state.players[zonePid], z)[index]!,
@@ -1285,6 +1285,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         resolveExcludeWithFaceDown(
             state,
             owner,
+            opp,
             self,
             action,
             chosenOption,
@@ -1326,7 +1327,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                     ? fieldMagicUnifiedEntries(state, owner, action, ctx.sourceCardId ?? self?.cardId, done, (cid) => (action.costBudget === undefined || zoneCardCost(state, { ...action, pendingZone: "fieldMagic" } as MoveCards, zonePid, cid) <= action.costBudget) && (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, cid])))
                     : z === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid)
                       ? []
-                      : moveCardCandidates(state, owner, { ...action, pendingZone: z } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
+                      : moveCardCandidates(state, owner, opp, { ...action, pendingZone: z } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
                             .filter((j) => {
                                 const id = zoneOf(state.players[zonePid], z)[j]!
                                 return (action.costBudget === undefined || zoneCardCost(state, { ...action, pendingZone: z } as MoveCards, zonePid, id) <= action.costBudget) && (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, id])) && (action.pick?.distinctNames !== true || !done.some((d) => getCard(d).name === getCard(id).name)) && (action.pick?.sameCost !== true || done.length === 0 || getCard(id).cost === getCard(done[0]!).cost)
@@ -1388,7 +1389,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             ctx.resolve({ ...action, pendingZone: zones[0] } as MoveCards, carry(ctx))
             return
         }
-        const cands = zones.map((z) => moveCardCandidates(state, owner, { ...action, pendingZone: z } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self))
+        const cands = zones.map((z) => moveCardCandidates(state, owner, opp, { ...action, pendingZone: z } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self))
         const nonEmptyZones = zones.filter((_, i) => cands[i]!.length > 0)
         if (nonEmptyZones.length === 0) {
             ctx.resolve({ ...action, pendingZone: zones[0] } as MoveCards, carry(ctx))
@@ -1449,7 +1450,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     }
     // countCounter：一度だけ数え、countCounter を落とした action へ入り直す（選択の再入で数え直さない）
     if (action.countCounter !== undefined) {
-        const n = countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType)
+        const n = countedAmount(state, owner, opp, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType)
         if (n === 0) {
             recordMoved(state, [])
             log(state, `${sourceName}：カウントが0のため発動しなかった。`)
@@ -1552,7 +1553,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
     const withPicked = (nextPicked: number[]): MoveCards => (isSummonMove(action) || action.dest === "kimeraCards" ? Object.assign({}, action, { picked: nextPicked }) : { ...action, picked: nextPicked })
     const chooser = action.chooserIsTarget ? zonePid : owner
     const toDeck = action.dest === "deckTop" || action.dest === "deckBottom"
-    const all = moveCardCandidates(state, owner, action, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
+    const all = moveCardCandidates(state, owner, opp, action, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)
     // F17（BS34-076-1）：最初に選んだカードと同じカード名だけを候補にする（既存の pick.name 照合をそのまま使う）
     const sameNameOk = (exclude: number[], j: number): boolean =>
         action.pick?.sameName !== true ||

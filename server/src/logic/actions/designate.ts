@@ -30,7 +30,7 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
     }
     const matches = (s: Parameters<typeof matchesTarget>[2]): boolean => !chosen.includes(s.instanceId) && matchesTarget(state, pid, s, filter, self?.instanceId)
     // 相手のスピリットは装甲などの「指定されない」を通す（自分のスピリットには働かない）
-    const candidates = action.side === "opponent" ? pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "other", filter) : targetableSpirits(state, owner, matches, filter)
+    const candidates = action.side === "opponent" ? pickEnemyCandidates(state, opp, owner, Infinity, matches, srcColors, srcType, "other", filter) : targetableSpirits(state, owner, matches, filter)
     // budget：合計の上限まで好きなだけ（選び方は exhaust の budget と同じ）。重さは選ぶ時点の値
     if (action.budget !== undefined) {
         const byCost = action.budget.by === "cost"
@@ -44,7 +44,7 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
             // 選んだものも候補に残す（もう一度押すと外れる）
             candidates: () => {
                 const any = (s: Parameters<typeof matchesTarget>[2]): boolean => matchesTarget(state, pid, s, filter, self?.instanceId)
-                return action.side === "opponent" ? pickEnemyCandidates(state, opp, Infinity, any, srcColors, srcType, "other", filter) : targetableSpirits(state, owner, any, filter)
+                return action.side === "opponent" ? pickEnemyCandidates(state, opp, owner, Infinity, any, srcColors, srcType, "other", filter) : targetableSpirits(state, owner, any, filter)
             },
             resume: (ids) => ({ ...action, choosing: true as const, chosen: ids }),
         })

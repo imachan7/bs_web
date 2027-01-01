@@ -343,7 +343,7 @@ export function fireStepTriggers(
                 markOnceUsed(state, e.pid, e.inst, e.effect, "stepUsedTurn")
             }
             // 動かせるカードが1枚も無いなら、発動の確認も出さない（requireCandidate。BS23-068）
-            if (e.effect.optional && e.effect.action.type === "moveCards" && e.effect.action.requireCandidate === true && moveCardCandidates(state, e.pid, e.effect.action, undefined, e.inst.cardId).length === 0) return
+            if (e.effect.optional && e.effect.action.type === "moveCards" && e.effect.action.requireCandidate === true && moveCardCandidates(state, e.pid, opponentOf(e.pid), e.effect.action, undefined, e.inst.cardId).length === 0) return
             const stepAction = stepActionOf(e)
             // 「〜できる」（optional）は実対戦では発動可否を確認する（triggered と同じ扱い）
             if (e.effect.optional && state.interactiveTargets) {

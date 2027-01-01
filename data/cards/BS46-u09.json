@@ -79,7 +79,8 @@
           3
         ],
         "constraint": {
-          "type": "opponentNexusSymbolsZero",
+          "type": "nexusSymbolsZero",
+          "side": "opponent",
           "target": [
             "grandwalker"
           ]
@@ -979,7 +980,8 @@
         "phase": "main",
         "turn": "opponent",
         "constraint": {
-          "type": "opponentNexusSymbolsZero",
+          "type": "nexusSymbolsZero",
+          "side": "opponent",
           "target": [
             "nexus",
             "grandwalker"
