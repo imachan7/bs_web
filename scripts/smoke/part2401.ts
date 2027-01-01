@@ -34,6 +34,9 @@ const NEXUS3 = "BS02-084" // 祝福されし大聖堂（黄・コスト3・ネ�
 const NEXUS4 = "BS01-099" // 百識の谷（赤・コスト4・ネクサス・シンボル赤1）
 const GW2 = "BS47-10thX02" // 創界神ダン（コスト2・創界神ネクサス・神シンボル1）
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）
+const BLUE_NEXUS_GUARD = "BS42-065" // 龍皇海賊団 操舵のビッグマウス（青・自分の青ネクサスは相手の効果で手札/デッキに戻らない）
+const BLUE_NEXUS = "BS42-088" // 龍皇海賊団の隠し港（青・ネクサス）
+const RED_NEXUS = "BS01-098" // 燃えさかる戦場（赤・ネクサス）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
@@ -191,6 +194,17 @@ console.log("=== 3. 001-3 Lv2 相手の効果で破壊・戻される「Dr」と
     resolveAction(s4, "p2", opp4, { type: "destroy", count: 1, filter: { nameContains: "ジャンヌ" } })
     drain(s4, "3d")
     assert(!s4.players.p1.field.spirits.some((i) => i.instanceId === dr4.instanceId), "3d: Lv1では残れない")
+
+    // 消滅したときは残れない（Q17301。相手の効果でコアを取り除かれて消滅）
+    const s5 = game("2401-001-revive-vanish")
+    putOnField(s5, "p1", C001, 2) // Lv2
+    const dr5 = putOnField(s5, "p1", C003, 1)
+    assert(dr5.cores === 1, "3e: 前提として「Dr」のコアは1個")
+    const opp5 = putOnField(s5, "p2", VANILLA, 1)
+    resolveAction(s5, "p2", opp5, { type: "removeCores", from: ["spirit"], side: "opponent", target: "one", count: 1, to: "reserve", filter: { nameContains: "ジャンヌ" } })
+    drain(s5, "3e")
+    assert(!s5.players.p1.field.spirits.some((i) => i.instanceId === dr5.instanceId), "3e: 消滅したときは残れない")
+    assert(s5.players.p1.trashCards.includes(C003), "3e: 消滅した「Dr」はトラッシュへ")
 }
 
 console.log("=== 4. 011-2/011-3【共鳴砲】で対象が開いたら召喚/配置より先にライフのコア1個（Q17309・Q17310） ===")
@@ -340,6 +354,35 @@ console.log("=== 8. 013-2 Lv2 自分のアタックステップに【共鳴】�
     act(s2, "p1", { type: "attack", instanceId: vanilla.instanceId })
     assert(s2.pendingChoice === null, "8b: 【共鳴】を持たないアタックでは確認が出ない")
     assert(s2.players.p1.deck[0] === VANILLA, "8b: デッキはそのまま")
+}
+
+console.log("=== 9. スピリット/ネクサス合計戻しでも、色で守られるネクサスは戻らない（手札・デッキの下） ===")
+{
+    assert(getCard(BLUE_NEXUS_GUARD).name === "龍皇海賊団 操舵のビッグマウス", "9: 前提として守る側はビッグマウス")
+    assert(getCard(BLUE_NEXUS).type === "nexus" && getCard(BLUE_NEXUS).colors.includes("blue"), "9: 前提として守られるネクサスは青")
+    assert(getCard(RED_NEXUS).type === "nexus" && !getCard(RED_NEXUS).colors.includes("blue"), "9: 前提として守られないネクサスは青でない")
+
+    for (const to of ["hand", "deckBottom"] as const) {
+        // 守られる色（青）のネクサスは戻らない
+        const s = game(`2401-nexus-guard-${to}`)
+        putOnField(s, "p2", BLUE_NEXUS_GUARD, 1)
+        const blue = putOnField(s, "p2", BLUE_NEXUS, 0)
+        const src = putOnField(s, "p1", VANILLA, 1)
+        resolveAction(s, "p1", src, { type: "return", to, count: 1, nexus: "also" })
+        drain(s, `9-${to}`, { targetIds: [blue.instanceId] })
+        assert(s.players.p2.field.nexuses.some((i) => i.instanceId === blue.instanceId), `9-${to}: 青ネクサスは${to === "hand" ? "手札" : "デッキの下"}に戻らない`)
+
+        // 違う色（赤）のネクサスは戻る
+        const s2 = game(`2401-nexus-guard-miss-${to}`)
+        putOnField(s2, "p2", BLUE_NEXUS_GUARD, 1)
+        const red = putOnField(s2, "p2", RED_NEXUS, 0)
+        const src2 = putOnField(s2, "p1", VANILLA, 1)
+        resolveAction(s2, "p1", src2, { type: "return", to, count: 1, nexus: "also" })
+        drain(s2, `9b-${to}`, { targetIds: [red.instanceId] })
+        assert(!s2.players.p2.field.nexuses.some((i) => i.instanceId === red.instanceId), `9b-${to}: 赤ネクサスは場を離れる`)
+        if (to === "hand") assert(s2.players.p2.hand.includes(RED_NEXUS), "9b-hand: 赤ネクサスは手札に戻った")
+        else assert(s2.players.p2.deck[s2.players.p2.deck.length - 1] === RED_NEXUS, "9b-deckBottom: 赤ネクサスはデッキの下に戻った")
+    }
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2401）")

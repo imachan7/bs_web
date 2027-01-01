@@ -857,7 +857,7 @@ function returnNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBottomRetu
         // ownNexusIndestructible の alsoBounce（BS28-068）・immunityGrant against:"bounce"（G45-5・BS45-087）：相手の効果では戻らない（戻す時点で止める）
         if (
             !pierces(action.pierce, null) &&
-            (hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { srcColors } : {}) }, toDeckBottom ? "deck" : "hand") ||
+            (hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, toDeckBottom ? "deck" : "hand") ||
                 hasBounceImmunity(state, opp, n, srcType, toDeckBottom ? "deck" : "hand"))
         ) {
             log(state, `${getCard(n.cardId).name}は${sourceName}の効果で${destLabel}に戻らなかった。`)
