@@ -1165,6 +1165,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "withSelf": true,
           "action": {
             "type": "lifeCrush",
@@ -9657,6 +9658,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "action": {
             "type": "moveCards",
             "from": "trash",
@@ -11555,6 +11557,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "action": {
             "type": "lifeCrush",
             "count": 1,

@@ -1291,6 +1291,7 @@
           "type": "atBattleResolve",
           "action": {
             "type": "atBattleEnd",
+            "requireSelfEntryActive": false,
             "onlyIfBlocked": true,
             "action": {
               "type": "destroy",
@@ -1316,6 +1317,7 @@
           "type": "atBattleResolve",
           "action": {
             "type": "atBattleEnd",
+            "requireSelfEntryActive": false,
             "action": {
               "type": "destroy",
               "count": 1,

@@ -5306,6 +5306,7 @@
     "optional": false,
     "action": {
      "type": "atBattleEnd",
+     "requireSelfEntryActive": true,
      "withSelf": true,
      "action": {
       "type": "fireShorai"

@@ -283,6 +283,7 @@
             },
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": true,
               "action": {
                 "type": "if",
                 "optional": true,
