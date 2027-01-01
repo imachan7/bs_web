@@ -488,7 +488,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `soulCoreInReserve`（fn）
 - `coreFloorFor`（fn）
 - `effectSourceKeywordMatches`（fn）
-- `grandwalkerCoresProtected`（fn）：創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）で止められているか（WSB-10・B…
+- `grandwalkerCoresProtected`（fn）：創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）または効果耐性（F5253-13）で…
 - `coreProtectionFloor`（fn）
 - `coreProtectionLeaveFloor`（fn）
 - `coreProtectedBy`（fn）
@@ -3868,6 +3868,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `startRevivePickManyPayAction`（fn）：pickMany＋cost.action の支払い本体。bodyIds.length 体ぶんのコストを pay 経由で支払い、
 - `canPayOwnLifeOneToSelf`（fn）：cost.ownLifeOneToSelf（BS33-046-1・BS48-070・CB09-056）の支払い可否と支払い本体。
 - `payOwnLifeOneToSelf`（fn）
+- `canPayOwnLifeOneToTrash`（fn）：cost.ownLifeOneToTrash（F5253-14・BS52-055）：自分のライフのコア1個を自分のトラッシュに置く。
+- `payOwnLifeOneToTrash`（fn）
 - `kourinStackCandidates`（fn）：cost.kourinStack（BS40-052・CB08-032）で重ねられる手札の添字一覧。条件は無視できず（Q6415。
 - `applyKourinStack`（fn）：cost.kourinStack の重ねる手順。待機（破壊・戻し）を解いて同じ状態で残ったあとに、
 - `kourinStackFlashInternalHandler`（const）

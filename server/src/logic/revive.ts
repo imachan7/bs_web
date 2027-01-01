@@ -64,7 +64,7 @@ import { bounceRedirectToDeckBottom } from "./bounceGate"
 import { ownFieldSymbolColors } from "../../../shared/cost"
 import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor, hostsOf, lentSpiritsOf, effectActiveAtLevel, effectiveBp, effectSources, hasArmorAgainst, spiritHasKeyword, isVirtualSource, matchesFamilyFilter, ownFieldOnlyColor, activeConstraintsWithSource, battlers, instColors, isMagicCard, effectSourceTypeMatches, boardResistanceAgainst, timedPlayerRules, trashCardNameMatches } from "../../../shared/rules"
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
-import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPaySourceCoresToTrash, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, matchesRevivePhaseTurn, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, paySourceCoresToTrash, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf } from "./reviveCostHelpers"
+import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPaySourceCoresToTrash, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, matchesRevivePhaseTurn, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, paySourceCoresToTrash, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, canPayOwnLifeOneToTrash, kourinStackCandidates, payOwnLifeOneToSelf, payOwnLifeOneToTrash } from "./reviveCostHelpers"
 import { unpayableReason } from "./actions/pay"
 
 type Revived = Extract<EffectDef, { kind: "reviveOnDestroy" }>["revived"]
@@ -748,6 +748,14 @@ export function tryReviveOnDestroy(
             }
             return payOwnLifeOneToSelf(state, ownerPid, inst, effect, chosen?.soulFromLife)
         }
+        // F5253-14（BS52-055）：自分のライフのコア1個を自分のトラッシュに置く。判定・支払いは戻し経路と共用
+        if (effect.cost?.ownLifeOneToTrash) {
+            if (canPayOwnLifeOneToTrash(state, ownerPid, inst) !== null) return false
+            if (chosen?.soulFromLife === undefined && !soulCoreToTrashBlocked(state, ownerPid) && needsLifeSoulChoice(state, ownerPid, 1, "trash")) {
+                return suspendReviveLifeSoulChoice(state, ownerPid, ownerPid, inst, effect, source, context, "trash")
+            }
+            return payOwnLifeOneToTrash(state, ownerPid, inst, effect, chosen?.soulFromLife)
+        }
         // BS26-040：相手のデッキを上から N 枚破棄する（持ち主が払う。相手のデッキ保護が効けば払えない）
         if (effect.cost?.opponentMillCount !== undefined) {
             return payOpponentMillCount(state, ownerPid, effect.cost.opponentMillCount, costSourceType(source))
@@ -1206,6 +1214,7 @@ export function tryReviveOnDestroy(
             return has ? null : "破壊できる自分のネクサスがない"
         }
         if (cost.ownLifeOneToSelf) return canPayOwnLifeOneToSelf(state, ownerPid, inst)
+        if (cost.ownLifeOneToTrash) return canPayOwnLifeOneToTrash(state, ownerPid, inst)
         if (cost.ownLifeOneToVoid || cost.ownLifeOneToReserve) return player.life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst)) ? "ライフを減らせない" : null
         if (cost.coresToLeaving) return canPayCoresToLeaving(state, ownerPid, source ?? inst, cost.coresToLeaving) ? null : "置けるコアがない"
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null

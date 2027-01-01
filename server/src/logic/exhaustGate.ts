@@ -6,6 +6,7 @@
 // 盤面のみで完結する判定（spiritExhaustDenial・exhaustBoardResistance・型）は shared/rules/exhaustGate.ts に置き、
 // 画面・サーバーで同じものを使う。ここではネクサス固有の判定（canExhaustNexus・バースト）だけを足す
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
+import { activeConstraints } from "../../../shared/rules/constraints"
 import { pierces } from "../../../shared/rules/pierce"
 import { boardResistanceAgainst, hasNexusEffectImmunity } from "../../../shared/rules/resistance"
 import {
@@ -28,6 +29,14 @@ export interface ExhaustAttempt {
 
 export function exhaustDenial(state: GameState, a: ExhaustAttempt): string | null {
     const { actorPid, sourceType } = exhaustCauseActor(a.cause)
+    if (
+        a.cause.kind === "effect" &&
+        !pierces(a.cause.source.pierce ?? undefined, null) &&
+        actorPid !== a.ownerPid &&
+        activeConstraints(state, a.ownerPid, a.target).some((c) => c.type === "cantExhaustByOpponentEffect")
+    ) {
+        return "相手の効果では疲労しない"
+    }
     if (state.players[a.ownerPid].field.nexuses.includes(a.target)) {
         if (
             a.cause.kind === "effect" &&

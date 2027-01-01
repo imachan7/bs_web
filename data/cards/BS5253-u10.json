@@ -1,0 +1,534 @@
+[
+  {
+    "cardId": "BS52-012",
+    "name": "冥府の守護騎士",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 1,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "天渡",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のカード名：「創界神ディオニュソス」がある間、このスピリットは、相手の効果を受けず、シンボル0になる。\nLv1･Lv2\nカード名に「ディオニュソス」を含む自分の創界神ネクサスすべては、相手の効果で、破壊されず、疲労しない。",
+    "effects": [
+      {
+        "id": "BS52-012-e1a",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "name": "創界神ディオニュソス"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate",
+            "brave",
+            "nexus",
+            "magic",
+            "burst"
+          ]
+        }
+      },
+      {
+        "id": "BS52-012-e1b",
+        "kind": "symbolFix",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "name": "創界神ディオニュソス"
+          }
+        },
+        "count": 0
+      },
+      {
+        "id": "BS52-012-e2a",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAllGrandwalkers",
+        "filter": {
+          "nameContains": "ディオニュソス"
+        },
+        "constraint": {
+          "type": "indestructibleByOpponentEffect"
+        }
+      },
+      {
+        "id": "BS52-012-e2b",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAllGrandwalkers",
+        "filter": {
+          "nameContains": "ディオニュソス"
+        },
+        "constraint": {
+          "type": "cantExhaustByOpponentEffect"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-021",
+    "name": "音獣ノーツヤマアラシ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 1,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "遊精"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分のカード名：「創界神サラスヴァティー」がある間、このスピリットは、相手の効果を受けず、シンボル0になる。\nLv1･Lv2\nカード名に「サラスヴァティー」を含む自分の創界神ネクサスすべては、相手のマジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS52-021-e1a",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "name": "創界神サラスヴァティー"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate",
+            "brave",
+            "nexus",
+            "magic",
+            "burst"
+          ]
+        }
+      },
+      {
+        "id": "BS52-021-e1b",
+        "kind": "symbolFix",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "self",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "name": "創界神サラスヴァティー"
+          }
+        },
+        "count": 0
+      },
+      {
+        "id": "BS52-021-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "ownAllGrandwalkers",
+        "filter": {
+          "nameContains": "サラスヴァティー"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "magic"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-042",
+    "name": "ドルイドの少女マリン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n系統：「導魔」を持つ自分のスピリットすべては、相手の効果でフィールドを離れるとき、自分の手札1枚を破棄することで、疲労状態でフィールドに残る。\nLv2･Lv3\nカード名に「デメテール」を含む自分の創界神ネクサスすべては、相手の青の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS52-042-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "導魔"
+        },
+        "optional": true,
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "cost": {
+          "handDiscardOne": true
+        },
+        "revived": {
+          "rested": true
+        }
+      },
+      {
+        "id": "BS52-042-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAllGrandwalkers",
+        "filter": {
+          "nameContains": "デメテール"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "againstColored": [
+            {
+              "source": "spirit",
+              "color": "blue"
+            },
+            {
+              "source": "brave",
+              "color": "blue"
+            },
+            {
+              "source": "magic",
+              "color": "blue"
+            },
+            {
+              "source": "nexus",
+              "color": "blue"
+            },
+            {
+              "source": "burst",
+              "color": "blue"
+            },
+            {
+              "source": "ultimate",
+              "color": "blue"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-054",
+    "name": "異海人ティブロ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、自分のトラッシュにある青1色のネクサスカード1枚をコストを支払わずに配置できる。\nそうしたとき、このスピリットは回復する。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから2枚ドローした後、手札1枚を破棄する。\n破棄したカードが青のネクサスカードのとき、このスピリットをBP+5000する。",
+    "effects": [
+      {
+        "id": "BS52-054-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "count": 1,
+              "dest": "placeNexus",
+              "pick": {
+                "cardType": "nexus",
+                "onlyColor": [
+                  "blue"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-054-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cardType": "nexus",
+                  "color": "blue"
+                }
+              },
+              "then": {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "battle",
+                "whileEntry": true,
+                "endsOnCardSwap": true,
+                "content": [
+                  {
+                    "type": "bp",
+                    "amount": 5000
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-055",
+    "name": "ソーダライト・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "天渡",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、自分のライフのコア1個をトラッシュに置くことで、同じ状態でフィールドに残る。\nこの効果で自分のバーストは発動できない。\nLv2『相手のアタックステップ』\n自分のライフは、「ブロックされない」相手のスピリットのアタックでは減らない。",
+    "effects": [
+      {
+        "id": "BS52-055-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "cost": {
+          "ownLifeOneToTrash": true,
+          "noOwnBurst": true
+        },
+        "revived": {
+          "keepState": true
+        }
+      },
+      {
+        "id": "BS52-055-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "lifeGuard",
+          "side": "own",
+          "from": "attack",
+          "max": 0,
+          "source": {
+            "kinds": [
+              "spirit"
+            ],
+            "unblockableOnly": true
+          }
+        }
+      }
+    ]
+  }
+]
