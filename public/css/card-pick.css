@@ -417,7 +417,8 @@ body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag, .pc-vfx-effec
     #game #choice-options .card-pick .card-pick-ask { font-size: 15px; height: auto; line-height: 22px; }
     #game #choice-options .card-pick .card-pick-effect { font-size: 14px; line-height: 1.55; }
     #game #choice-options .card-pick-foot > button { min-height: 50px; font-size: 16px; }
-    #game #choice-options .card-pick-peek { display: block; position: absolute; top: 16px; right: 16px; margin: 0; min-height: 32px; padding: 2px 12px; font-size: 13px; width: auto; }
+    #game #choice-options .card-pick-peek { display: block; position: absolute; top: 15px; right: 15px; margin: 0; min-height: 34px; padding: 2px 14px; font-size: 14px; font-weight: 700; width: auto; color: #1a1408; background: #d4a843; border: 1px solid #f0c765; border-radius: 4px; opacity: 1; z-index: 3; }
+    #game #choice-options .card-pick-src { padding-right: 130px; }
     /* 転醒：前後を並べる */
     #game #choice-options .card-pick .rebirth-face-tabs { display: none; }
     #game #choice-options .card-pick .rebirth-faces { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -426,10 +427,14 @@ body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag, .pc-vfx-effec
     #game #choice-options .card-pick .rebirth-face-art { display: block; width: 150px; height: 219px; border-radius: 6px; overflow: hidden; }
     #game #choice-options .card-pick .rebirth-face-art > .reveal-card { display: block; width: 100%; height: 100%; }
     #game #choice-options .card-pick .rebirth-faces .card-pick-effect { height: 219px; }
-    /* たたんだとき：見出しの帯だけを上に残す */
-    :root #game #choice-options:not(.hidden):has(.card-pick.is-peek) { top: 60px; transform: translateX(-50%); width: 420px; padding: 8px; }
+    /* たたんだとき：「相手手札」の行の空いている所に、見出しの帯だけを残す。盤面のカードには1枚も重ねない */
+    :root #game #choice-options:not(.hidden):has(.card-pick.is-peek) { top: 37px; transform: translateX(-50%); width: min(520px, calc(100vw - 480px)); height: 31px; padding: 0; overflow: hidden; box-shadow: 0 0 0 2px rgba(212, 168, 67, 0.5); }
+    #game #choice-options .card-pick.is-peek { display: flex; flex-direction: row; align-items: center; gap: 8px; height: 31px; min-height: 0; margin: 0; padding: 0 2px 0 8px; }
     #game #choice-options .card-pick.is-peek > :not(.card-pick-peek):not(.card-pick-rebirth-head):not(.card-pick-src) { display: none; }
-    #game #choice-options .card-pick.is-peek .card-pick-peek { top: 8px; right: 8px; }
+    #game #choice-options .card-pick.is-peek :is(.card-pick-src, .card-pick-rebirth-head) { flex: 1; min-width: 0; min-height: 0; height: 27px; margin: 0; padding: 0; border: 0; background: none; font-size: 14px; line-height: 27px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #game #choice-options .card-pick.is-peek .card-pick-src-name { font-size: 14px; line-height: 27px; }
+    #game #choice-options .card-pick.is-peek .card-pick-src :is(img, .card-pick-src-art) { height: 24px; width: auto; }
+    #game #choice-options .card-pick.is-peek .card-pick-peek { position: static; flex: none; min-height: 27px; height: 27px; line-height: 1; padding: 0 12px; }
 }
 @media (min-width: 1100px) {
     /* 候補が2枚以上なら2列に詰め、下の前後の効果と決定ボタンが必ず画面に収まるようにする */
