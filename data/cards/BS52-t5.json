@@ -482,10 +482,10 @@
         "filter": {
           "kinds": [
             "spirit"
-          ],
-          "color": "white",
-          "family": "起幻"
+          ]
         },
+        "colorFilter": "white",
+        "familyFilter": "起幻",
         "granted": {
           "trigger": "onBattleEnd",
           "oncePerTurn": true,
