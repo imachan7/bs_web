@@ -91,6 +91,7 @@ const ARMOR_YELLOW = regCard({
     effects: [{ id: "TEST-P2425-ARMOR-e1", kind: "keyword", keyword: "armor", levels: [1, 2], colors: ["yellow"] }] as CardData["effects"],
 })
 const COST8_KIGEN = regCard({ cardId: "TEST-P2425-C8", name: "テスト起幻8", type: "spirit", colors: ["red"], cost: 8, family: ["起幻"] })
+const ULT_BLOCKER = regCard({ cardId: "TEST-P2425-ULT", name: "テストアルティメット", type: "ultimate", colors: ["blue"], cost: 6, levels: [{ level: 3, cores: 1, bp: 20000 }] })
 
 function game(seed: string, interactive = false): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
@@ -479,6 +480,18 @@ console.log("=== 9. BS53-X01-2/3：指定アタック・指定アルティメッ
     answerAll(s)
     assert(effectiveBp(s, "p1", me) === bpBefore, "X01-2: スピリット指定ではBPは上がらない")
     void bpBefore
+}
+
+{
+    // 指定したアルティメットにブロックされたときBP+15000（BS53-X01-e3）
+    const s = game("x01e-ult", true)
+    const me = putOnField(s, "p1", TIZA, 2) // Lv2
+    const ult = putOnField(s, "p2", ULT_BLOCKER, 1)
+    s.phase = "attack"
+    const bpBefore = effectiveBp(s, "p1", me)
+    assert(act(s, "p1", { type: "attack", instanceId: me.instanceId, targetSpiritInstanceId: ult.instanceId }) === null, "X01-2: アルティメットを指定してアタックできる")
+    assert(s.battle?.blockerInstanceId === ult.instanceId, "X01-2: 指定したアルティメットがブロックする")
+    assert(effectiveBp(s, "p1", me) === bpBefore + 15000, "X01-2: 指定したアルティメットにブロックされBP+15000")
 }
 
 console.log("=== 10. BS53-XX01：カウント比例コスト減／召喚時破壊／バトル終了時ライフ削り ===")
