@@ -358,6 +358,9 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
         case "exhaust":
             return null
         case "kourin":
+        case "flip":
+        case "countUp":
+        case "kongenKaiki":
             return null
     }
 }
