@@ -5151,9 +5151,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/deck/logic/filterState.ts
 
-- `FilterSummaryInput`（型）：絞り込み条件が指定されているかの純粋判定（PC の検索強調・スマホの下バー件数表示で共用）
+- `FilterType`（型）
+- `FilterSummaryInput`（型）
 - `activeChipCount`（fn）
 - `hasActiveFilter`（fn）
+- `matchesTypeFilter`（fn）
 
 ## public/src/deck/logic/keywords.ts
 
@@ -5185,6 +5187,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SeriesRow`（型）
 - `SeriesEra`（型）
 - `seriesByEra`（fn）：弾の絞り込みの並び：編 → 通常弾・デッキ・BSC・プロモ（2026-12-23 ユーザー）。空の編は出さない
+
+## public/src/deck/logic/theme.ts
+
+- `Theme`（型）
+- `ThemeDef`（型）
+- `THEMES`（const）
+- `THEME_LABELS`（const）
+- `THEME_SERIES`（const）：テーマに属する弾（未収録の将来弾も含め、収録されたら自動で拾えるように並べておく）
+- `THEME_FAMILIES`（const）：収録弾に関係なくテーマに含める系統（両面カードは表の系統で見る）
+- `THEME_CARDS`（const）：プロモ・PB・LM など、パック外の単発カードで間違いなくテーマに属するもの
+- `themesOf`（fn）
 
 ## public/src/deck/state/buildEra.svelte.ts
 
@@ -5278,6 +5291,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `filterTypes`（const）
 - `filterCosts`（const）
 - `filterFlags`（const）
+- `filterThemes`（const）
 - `filterSeries`（const）
 - `filterKeywords`（const）
 - `filterFamilies`（const）
