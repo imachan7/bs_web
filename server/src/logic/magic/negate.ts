@@ -358,7 +358,7 @@ export function findMagicNegateSource(
                 // COST_MODEL：デッキが指定枚数未満、または破棄制限で全量破棄できないなら使えない（BS36-XX01）
                 const n = effect.cost.millSelfDeck
                 if (state.players[defenderPid].deck.length < n) continue
-                if (millAllowed(state, { pid: defenderPid, count: n, actorPid: defenderPid, sourceType: getCard(inst.cardId).type }) < n) continue
+                if (millAllowed(state, { pid: defenderPid, count: n, actorPid: defenderPid, sourceType: getCard(inst.cardId).type, sourceCardId: inst.cardId, sourceInstanceId: inst.instanceId }) < n) continue
             } else if ("excludeOwnTrash" in effect.cost) {
                 // FW1-23（SD51-CP01）：自分のトラッシュの pick に合うカードが count 枚未満なら使えない
                 const { pick, count } = effect.cost.excludeOwnTrash

@@ -141,7 +141,8 @@
      2
     ],
     "constraint": {
-     "type": "opponentNexusSymbolsZero",
+     "type": "nexusSymbolsZero",
+     "side": "opponent",
      "target": [
       "grandwalker"
      ]
