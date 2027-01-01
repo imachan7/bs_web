@@ -142,28 +142,28 @@ function putNexus(s: GameState, pid: PlayerId, cardId: string, cores = 0): CardI
 console.log("=== 1. 15種類のきっかけ（動く / 動かない） ===")
 // ============================================================
 
-// 1-1. selfAttacks（requireOwnBurstSet: false / true）
+// 1-1. selfAttacks（condition: null / "hasOwnBurstSet"）
 {
-    const p1 = registerPair("SELF_ATK", { when: [{ on: "selfAttacks", requireOwnBurstSet: false }] })
-    const p2 = registerPair("SELF_ATK_BURST", { when: [{ on: "selfAttacks", requireOwnBurstSet: true }] })
+    const p1 = registerPair("SELF_ATK", { when: [{ on: "selfAttacks", condition: null }] })
+    const p2 = registerPair("SELF_ATK_BURST", { when: [{ on: "selfAttacks", condition: "hasOwnBurstSet" }] })
 
     const s1 = makeState(false)
     const sp1 = putSpirit(s1, "p1", p1.frontId, 1)
     act(s1, "p1", { type: "attack", instanceId: sp1.instanceId })
     assert(sp1.cardId === p1.backId && countOf(s1, "p1") === 1, "selfAttacks: アタックで転醒する")
 
-    // requireOwnBurstSet: true でバースト未セット → 転醒しない
+    // condition: ownBurstSet でバースト未セット → 転醒しない
     const s2 = makeState(false)
     const sp2 = putSpirit(s2, "p1", p2.frontId, 1)
     act(s2, "p1", { type: "attack", instanceId: sp2.instanceId })
-    assert(sp2.cardId === p2.frontId, "selfAttacks(requireOwnBurstSet): バースト未セットでは転醒しない")
+    assert(sp2.cardId === p2.frontId, "selfAttacks(condition: ownBurstSet): バースト未セットでは転醒しない")
 
-    // requireOwnBurstSet: true でバーストセット済み → 転醒する
+    // condition: ownBurstSet でバーストセット済み → 転醒する
     const s3 = makeState(false)
     placeBurst(s3, "p1", VANILLA)
     const sp3 = putSpirit(s3, "p1", p2.frontId, 1)
     act(s3, "p1", { type: "attack", instanceId: sp3.instanceId })
-    assert(sp3.cardId === p2.backId, "selfAttacks(requireOwnBurstSet): バーストセット済みで転醒する")
+    assert(sp3.cardId === p2.backId, "selfAttacks(condition: ownBurstSet): バーストセット済みで転醒する")
 }
 
 // 1-2. ownAttacks（kind: "spirit"）
@@ -538,7 +538,7 @@ console.log("=== 3. コア移動（RebirthCores：soulCore / ownCore / voidCore 
 // ============================================================
 {
     // soulCore（Q23094: リザーブから強制移動 / Q1284・Q30230: 動かせなくても裏返る / ライフから動かしてバースト発動）
-    const pSoul = registerPair("CORE_SOUL", { when: [{ on: "selfAttacks", requireOwnBurstSet: false }], cores: { type: "soulCore" } })
+    const pSoul = registerPair("CORE_SOUL", { when: [{ on: "selfAttacks", condition: null }], cores: { type: "soulCore" } })
     const s1 = makeState(false)
     const sp1 = putSpirit(s1, "p1", pSoul.frontId, 1)
     s1.players.p1.soulCore = { zone: "reserve" }
@@ -570,7 +570,7 @@ console.log("=== 3. コア移動（RebirthCores：soulCore / ownCore / voidCore 
     assert(s3.players.p1.life === 4 && sp3.cardId === pSoul.backId && s3.players.p1.hand.length === handBefore + 1, "soulCore: ライフのソウルコア移動でライフ減少とバーストが起きる")
 
     // ownCore: 対話でフィールドのスピリットから取り、維持コア割れで消滅する
-    const pOwnCore = registerPair("CORE_OWN", { when: [{ on: "selfAttacks", requireOwnBurstSet: false }], cores: { type: "ownCore" } })
+    const pOwnCore = registerPair("CORE_OWN", { when: [{ on: "selfAttacks", condition: null }], cores: { type: "ownCore" } })
     const s4 = makeState(true)
     const sp4 = putSpirit(s4, "p1", pOwnCore.frontId, 1)
     const donor = putSpirit(s4, "p1", VANILLA, 1)
@@ -584,7 +584,7 @@ console.log("=== 3. コア移動（RebirthCores：soulCore / ownCore / voidCore 
 
     // allToReserve（Q8277: 「コアは取り除けない」を受けていてもすべてリザーブへ）
     const pAll = registerPair("CORE_ALL", {
-        when: [{ on: "selfAttacks", requireOwnBurstSet: false }],
+        when: [{ on: "selfAttacks", condition: null }],
         backType: "nexus",
         cores: { type: "allToReserve" },
     })
@@ -612,7 +612,7 @@ console.log("=== 4. 支払い（RebirthPay：excludeOwnTrash / opponentLifeIfSym
 {
     // excludeOwnTrash
     const pEx = registerPair("PAY_EX", {
-        when: [{ on: "selfAttacks", requireOwnBurstSet: false }],
+        when: [{ on: "selfAttacks", condition: null }],
         pay: { type: "excludeOwnTrash", pick: { color: "red" }, count: 1 },
     })
     const s1 = makeState(false)
@@ -628,7 +628,7 @@ console.log("=== 4. 支払い（RebirthPay：excludeOwnTrash / opponentLifeIfSym
 
     // opponentLifeIfSymbolColors（SD57-TX01：5色未満はライフ減少なし、5色以上は必ず相手のライフ1個をトラッシュへ）
     const p5c = registerPair("PAY_5C", {
-        when: [{ on: "selfAttacks", requireOwnBurstSet: false }],
+        when: [{ on: "selfAttacks", condition: null }],
         pay: { type: "opponentLifeIfSymbolColors", minColors: 5 },
     })
     const s3 = makeState(false)
@@ -741,7 +741,7 @@ console.log("=== 6. アタックで裏返ったとき（Q1297・Q8177） ===")
 // ============================================================
 {
     const pAtk = registerPair("ATK_FLIP", {
-        when: [{ on: "selfAttacks", requireOwnBurstSet: false }],
+        when: [{ on: "selfAttacks", condition: null }],
         backEffects: [
             // その場で起きる『アタック時』→ 裏返ったアタックでは出ない（Q1297）
             { id: "e-atk", kind: "triggered", trigger: "onAttack", levels: [1, 2], optional: false, action: { type: "draw", count: 2 } },
@@ -772,7 +772,7 @@ console.log("=== 7. CPU（pumpAiSync）が選択待ちで止まらないこと =
 // ============================================================
 {
     const pCpu = registerPair("CPU_REB", {
-        when: [{ on: "selfAttacks", requireOwnBurstSet: false }],
+        when: [{ on: "selfAttacks", condition: null }],
         cores: { type: "ownCore" },
     })
     const s = makeState(true)

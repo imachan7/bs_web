@@ -8,9 +8,9 @@ import type { OwnHandEffectSource } from "../types/effectDefTrigger"
 import type { ActionHandler } from "./actions/types"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, heldEffectId, holdDerived } from "./derivedSettle"
-import { requestChoice, tryFreeSummonOnHandDiscard } from "./EffectModules"
+import { requestChoice, resolveAction, tryFreeSummonOnHandDiscard } from "./EffectModules"
 import { notifyHandDiscardedByEffect, notifyHandPlacedToTegamotoOrTrash, type FieldEventExtraItem } from "./fieldEventTriggers"
-import { findInstanceAnywhere, getCard, log, pushSameEffectContinuation } from "./GameState"
+import { findInstanceAnywhere, getCard, log, pushResumeFrames, pushSameEffectContinuation } from "./GameState"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { pushDiscardedHandCards } from "./ownHandDiscardToTegamoto"
 import { deployReplacedNexusFromTrash, findDeployInsteadOnTrashed } from "./deployInsteadOnTrashed"
@@ -247,6 +247,7 @@ export function commitDiscardedHandCards(
     }
     if (!state.interactiveTargets) {
         if (opts.alreadyInTrash !== true && plainIds.length > 0) pushDiscardedHandCards(player, plainIds, false)
+        const pendingThen: { cardId: string; action: EffectAction }[] = []
         for (const cardId of offerIds) {
             const deployEff = findDeployInsteadOnTrashed(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta.sourceCardId, true)
             if (deployEff !== undefined) {
@@ -259,8 +260,13 @@ export function commitDiscardedHandCards(
             if (opts.alreadyInTrash === true) moveFromTrashToTegamoto(state, targetPid, cardId)
             else pushDiscardedHandCards(player, [cardId], true)
             log(state, `${player.name}は${getCard(cardId).name}の効果で、トラッシュに置くかわりに手元に置いた。`)
+            if (effect?.then !== undefined) pendingThen.push({ cardId, action: effect.then.action })
         }
         finishHandDiscardCommit(state, targetPid, cardIds, plainIds, opts.effectOwnerPid, opts.tryFreeSummon, opts.srcInstanceId, meta)
+        for (const item of pendingThen) {
+            const c = getCard(item.cardId)
+            resolveAction(state, targetPid, null, item.action, undefined, c.colors, c.type, undefined, undefined, item.cardId)
+        }
         return
     }
     // 対話モード：保存則を保つため一度トラッシュへ置き、選択結果で手元へ移す
@@ -311,6 +317,26 @@ function stepOfferHandDiscardSelfToTegamoto(
                     const effect = card.effects.find((e): e is HandDiscardSelfToTegamotoEffect => e.kind === "handDiscardSelfToTegamoto")
                     if (effect !== undefined) noteCoverage(effect, "handDiscardSelfToTegamoto")
                     log(state, `${player.name}は${card.name}の効果で、トラッシュに置くかわりに手元に置いた。`)
+                    if (effect?.then !== undefined) {
+                        pushResumeFrames(state, [
+                            {
+                                kind: "action",
+                                selfInstanceId: null,
+                                actorPid: action.pid,
+                                action: {
+                                    type: "onHandDiscardedOrToTegamotoInternal",
+                                    cardId: prevCardId,
+                                    effectId: effect.id,
+                                    optional: effect.then.optional,
+                                    oncePerTurnByName: false,
+                                    action: effect.then.action,
+                                },
+                                sourceCardId: prevCardId,
+                                sourceType: card.type,
+                                sourceColors: card.colors,
+                            },
+                        ])
+                    }
                 }
             } else {
                 putToTrashIds.push(prevCardId)

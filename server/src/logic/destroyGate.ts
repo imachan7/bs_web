@@ -221,8 +221,9 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
         return "効果を受けない状態"
     }
     if (nexusKindRules(q.target.cardId).takesNexusEffects) {
-        if (hasGlobalConstraint(state, "nexusIndestructible")) return "破壊耐性"
+        if (!pierces(q.pierce, null) && hasGlobalConstraint(state, "nexusIndestructible")) return "破壊耐性"
         if (
+            !pierces(q.pierce, null) &&
             q.cause === "effect" &&
             hasNexusEffectImmunity(state, q.actorPid, q.sourceType, q.extraSourceTypes ?? state.currentEffectSource?.extraSourceTypes, q.extraSourceTypes !== undefined ? undefined : state.currentEffectSource?.burst)
         ) {
@@ -234,7 +235,7 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
         ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),
         ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}),
     }
-    return hasOwnNexusIndestructible(state, q.ownerPid, q.target, context) ? "破壊耐性" : null
+    return !pierces(q.pierce, null) && hasOwnNexusIndestructible(state, q.ownerPid, q.target, context) ? "破壊耐性" : null
 }
 
 // 期間つき destroyedCoresTo の各条件（byBattle / renjinOnly / designatedBlockerOnly）がこの破壊個体に合うか

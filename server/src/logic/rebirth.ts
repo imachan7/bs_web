@@ -8,6 +8,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./actions/types"
 import {
     battlers,
     cardNameIs,
+    checkAuraCondition,
     instColors,
     instEffectsSuppressed,
     instKind,
@@ -914,14 +915,13 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
             const rebirth = card.rebirth[entry.rebirthIndex]
             if (!rebirth) continue
             if (!isRebirthBasicEligible(state, pid, inst, rebirth, entry.leaveKind)) continue
-            // 同タイミングのアタック時効果でバーストをセットしてから転醒できるよう（SD56-TX01）、
-            // requireOwnBurstSet は解決時点で判定する
-            if (
-                action.reason === "アタックしたとき" &&
-                rebirth.when.some((w) => w.on === "selfAttacks" && w.requireOwnBurstSet === true) &&
-                !rebirth.when.some((w) => w.on !== "selfAttacks") &&
-                state.players[pid].burst === null
-            ) {
+            // 同タイミングのアタック時効果でバーストをセットしたり手札・ネクサス条件を満たしてから転醒できるよう
+            // （SD56-TX01・BS54-055 等）、selfAttacks の condition は解決時点で判定する
+            const selfAtkCond =
+                action.reason === "アタックしたとき" && !rebirth.when.some((w) => w.on !== "selfAttacks")
+                    ? rebirth.when.find((w): w is Extract<RebirthWhen, { on: "selfAttacks" }> => w.on === "selfAttacks" && w.condition !== null)?.condition
+                    : undefined
+            if (selfAtkCond !== undefined && selfAtkCond !== null && !checkAuraCondition(state, pid, selfAtkCond, inst)) {
                 continue
             }
             valid.push({ entry, inst, rebirth })

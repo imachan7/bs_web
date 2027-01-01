@@ -23,17 +23,18 @@ import { collectUnseal, unsealFlipItems } from "./creationStone/unseal"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import { pickTargets } from "./pickTargets"
 import { flippedHandItems } from "./tenseiHandSummon"
+import { beginFlipToBrave, previewFlipToBrave } from "./flipBrave"
 
-function findFieldZone(state: GameState, pid: PlayerId, inst: CardInstance): CardInstance[] | null {
+export function findFieldZone(state: GameState, pid: PlayerId, inst: CardInstance): CardInstance[] | null {
     const f = state.players[pid].field
-    for (const zone of [f.spirits, f.ultimates, f.nexuses, f.grandwalkers, f.creationStones]) {
+    for (const zone of [f.spirits, f.ultimates, f.nexuses, f.grandwalkers, f.creationStones, f.combinedBraves]) {
         if (zone.includes(inst)) return zone
     }
     return null
 }
 
 // §3 手順3 の残り（分離の選択待ちが立ったら、手順4〜6 を再開フレームへ積んで止める）
-function runSeparateAndFinish(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance, cause: FlipCause): boolean {
+export function runSeparateAndFinish(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance, cause: FlipCause): boolean {
     refreshLevelAsOverrides(state)
     separateBravesOfFlippedNexus(state, pid, inst)
     if (!state.pendingChoice && !state.winner) separateBravesLostCondition(state)
@@ -76,7 +77,7 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
 
     // 4. 最低 Lv に足りなければ自分の効果で消滅。カウントは増えず、転醒時も出ない（Q1285・Q1315）
     const kind = instKind(inst)
-    if (kind === "spirit" || kind === "ultimate") {
+    if (kind === "spirit" || kind === "ultimate" || (kind === "brave" && state.players[pid].field.spirits.includes(inst))) {
         const minCores = Math.min(...instLevels(inst).map((lv) => lv.cores))
         if (inst.cores < minCores) {
             emitFlip("vanished")
@@ -95,7 +96,7 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
     }
 
     // 5. countOnFlip のぶんカウントを増やす（効果ではないので効果無効で止まらない。Q1287）
-    // 6. 『転醒時��・（創界神ネクサス自身のデッキ3枚《神託》）・「転醒したとき」・「カウントが増えたとき」を同じ誘発の列に並べる（Q8266・Q8272・Q8279）
+    // 6. 『転醒時』・（創界神ネクサス自身のデッキ3枚《神託》）・「転醒したとき」・「カウントが増えたとき」を同じ誘発の列に並べる（Q8266・Q8272・Q8279）
     emitFlip("stayed")
     const items: CollectedTrigger[] = []
     const addedCount = addCount(state, pid, backCard.countOnFlip, undefined, { collect: items, skipBurst: true, sourceInstanceId: inst.instanceId })
@@ -173,6 +174,7 @@ export function previewFlip(state: GameState, pid: PlayerId, instanceId: string,
     if (inst === undefined) throw new Error(`転醒の候補が場にいない: ${instanceId}`)
     delete inst.waiting
     inst.cores = afterCores
+    if (backCard.type === "brave") return previewFlipToBrave(sim, pid, inst, backCard)
     turnToBack(sim, pid, inst, backCard)
     refreshLevelAsOverrides(sim)
     // 分離したブレイヴを残すコアは持ち主が選ぶので、予告では裏返したカードのコアを減らさない
@@ -198,6 +200,9 @@ export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance, ca
     const backCard = getCard(backCardId)
     if (backCard.face !== "back") {
         throw new Error(`転醒先のカード ${backCardId} が裏面データ（face: "back"）ではない`)
+    }
+    if (backCard.type === "brave") {
+        return beginFlipToBrave(state, pid, inst, frontCard, backCard, cause)
     }
 
     // 2. 「〜が転醒したとき」（ownFlipped）の絞り込みは裏返る前の面で見るため、切替前の写しを残す（Q8267・Q8417・Q8436）

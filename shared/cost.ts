@@ -23,7 +23,7 @@ import { countTegamotoCards, hasTriggeredEffect } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
-import { countedSpirits, instanceSymbolCount, cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, currentLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, grantedSpiritSoulColors, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, accelOf, type AccelZone } from "./rules"
+import { countedSpirits, instanceSymbolCount, cardHasFamily, cardIsType, isMagicCard, magicFixedActivationFee, magicMinPayCost, magicMustPayOriginalCost, noReductionGrantFrom, trashFrozen, zoneSpiritEffectsDisabled, deckMillBlockedByRule, hasGlobalConstraint, cardHasTeam, cardMatchesSummonPick, canDiscardHand, timedPlayerRules, timedPlayerRulesWithOwner, cardHasColor, onlyColors, countSymbols, countNexusesWeighted, instanceSymbolUnits, flexibleSymbolUnits, symbolUnitsForInstance, countTrashSymbols, currentLevel, effectSources, hasKeyword, instHasColor, instBaseCost, isVirtualSource, matchesCostFilter, matchesFamilyFilter, noReductionBySummonCost, handReductionVoidFor, opponentFieldColorCount, grantedSpiritSoulColors, instMatchesCostFilter, isVanillaCard, battlers, cardNameContains, cardNameIs, accelOf, type AccelZone } from "./rules"
 import { countOwnFieldMagicsByPick, countTrashColorSymbols, isSymbolFixed, ownFieldSymbolUnits, ownSymbolFieldInstances, ownTrashOnlySymbolColor } from "./rules/symbols"
 import { hasHandAbilityFullReduction, selfHandAbilityCostDelta, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
 import { hasMagicRestriction } from "./rules/magicRestriction"
@@ -420,7 +420,7 @@ export function findMagicFreeGrant(
     requireTegamotoScope = false,
     fromHandOnly = !requireTegamotoScope,
 ): { source: CardInstance; effect: Extract<EffectDef, { kind: "magicFreeGrant" }> } | null {
-    if (magicMustPayOriginalCost(cardData)) return null
+    if (magicMustPayOriginalCost(cardData) || magicMinPayCost(cardData) > 0) return null
     const player = board.players[pid]
     const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
     for (const source of sources) {
@@ -1518,6 +1518,7 @@ export function effectiveCost(
     suppCtx?: SummonSuppressionContext,
     flashTrashExcludeCount = 0,
     viaShinsoku = false,
+    excludeSymbolIds?: ReadonlySet<string>,
 ): number {
     const isMagicUse = asMagic ?? cardData.type === "magic"
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
@@ -1624,7 +1625,14 @@ export function effectiveCost(
             const fromHandExact = fromHand && origin === undefined
             const symMode = isMagicUse ? "magic" : cardData.type === "nexus" ? "deploy" : "summon"
             const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact, symMode)
-            const excludeIds = symFx.excludeIds.size > 0 ? symFx.excludeIds : undefined
+            const excludeIds =
+                symFx.excludeIds.size > 0 && excludeSymbolIds !== undefined && excludeSymbolIds.size > 0
+                    ? new Set([...symFx.excludeIds, ...excludeSymbolIds])
+                    : symFx.excludeIds.size > 0
+                      ? symFx.excludeIds
+                      : excludeSymbolIds !== undefined && excludeSymbolIds.size > 0
+                        ? excludeSymbolIds
+                        : undefined
             const useKeyword = flashOwnCost !== undefined ? flashSummonKeyword(board, pid, cardData.cardId, flashZone) : undefined
             const bonusOf = (color: SymbolMark): number => symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0)
             const haveOf = (color: SymbolMark): number =>
@@ -1898,7 +1906,7 @@ export function hasMagicSoulCoreOnlyGrant(board: Board, pid: PlayerId): boolean 
 
 // マジックを[ソウルコア]1個でコスト全額支払いできるか（カード自身の soulCoreOnlyCast または場の magicSoulCoreOnlyGrant）
 export function canCastMagicBySoulCoreOnly(board: Board, pid: PlayerId, cardData: CardData): boolean {
-    if (magicMustPayOriginalCost(cardData)) return false
+    if (magicMustPayOriginalCost(cardData) || magicMinPayCost(cardData) > 1) return false
     if (cardData.effects.some((e) => e.kind === "soulCoreOnlyCast" && ownFieldSymbolColors(board, pid, e.symbolAs).has(e.color))) return true
     return hasMagicSoulCoreOnlyGrant(board, pid)
 }

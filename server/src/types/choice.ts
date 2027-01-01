@@ -916,7 +916,7 @@ export interface PendingChoice {
         stage: "present" | "addMore" | "order"
         responderPid: PlayerId
         actorPid: PlayerId
-        subjects: { instanceId: string; ownerPid: PlayerId; cardType: "spirit" | "brave"; freeByEffect?: boolean; paidZero?: boolean }[]
+        subjects: { instanceId: string; ownerPid: PlayerId; cardType: "spirit" | "ultimate" | "brave"; freeByEffect?: boolean; paidZero?: boolean }[]
         presented: string[]
         candidates: string[]
         ordered?: string[]

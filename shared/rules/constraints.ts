@@ -1343,6 +1343,17 @@ export function magicMustPayOriginalCost(cardData: { effects: readonly { kind: s
     })
 }
 
+// 「Nコスト以上支払わなければ使用できない」（F54C-6：BS54-076・Q27323）。必要な最小支払いコスト（無ければ 0）
+export function magicMinPayCost(cardData: { effects: readonly { kind: string; minPayCost?: number }[] }): number {
+    let min = 0
+    for (const e of cardData.effects) {
+        if (e.kind !== "castRestriction" || e.minPayCost === undefined) continue
+        noteCoverage(e, "castRestriction")
+        if (e.minPayCost > min) min = e.minPayCost
+    }
+    return min
+}
+
 // useWindow:"beforeBlock" および castRestriction のマジックを、いまの場面で使えるか。使えないなら理由
 export function magicUseWindowDenial(board: Board, pid: PlayerId, cardId: string, useTiming: "main" | "flash"): string | null {
     const castDenial = magicCastRestrictionDenial(board, pid, cardId)

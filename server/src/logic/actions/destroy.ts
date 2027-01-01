@@ -64,6 +64,7 @@ import { tryNexusReviveOnDestroy } from "../nexusRevive"
 import { runBounceStayItem, runBounceStayNonOptionalItem } from "../bounceStayChoice"
 import { recordDestroysOf, resolveAttackEndedZoneFreeSummonInternal, resolveHandFreeSummon } from "../removal"
 import { destroyEachOwnSymbolColor } from "./destroyByOwnSymbols"
+import { alsoDestroyTargets, destroyAlsoTargets } from "./destroyAlsoNexus"
 import destroyMutual from "./destroyMutual"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
@@ -769,9 +770,9 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
                     boardResistanceAgainst(state, opp, s, attemptOf(ctx, "destroy", "area", extraAttempt)) === null,
             )
             .map((s) => ({ pid: opp, inst: s }))
-        // anySide 指定時は自分側も対象に含める（装甲・マジック効果耐性は既存のanySide系アクションと
+        // anySide / side:"both" 指定時は自分側も対象に含める（装甲・マジック効果耐性は既存のanySide系アクションと
         // 同様に自分側には適用しない非対称ルール。BS04魔龍帝ジークフリードLv3）
-        const ownTargets = action.anySide || action.side === "own"
+        const ownTargets = action.anySide || action.side === "own" || action.side === "both"
             ? fieldCandidates(state.players[owner], areaFilter)
                   .filter(
                       (s) =>
@@ -799,11 +800,13 @@ function destroyAllTargets(
             log(state, `${sourceName}：BP参照元がいなかった。`)
             return
         }
+        const also = alsoDestroyTargets(ctx, action) // 破壊する前に、ネクサス・創界神ネクサスの対象も確定する（F54C-7）
         const allPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self, judgeCtxOf(state)) : undefined)
         const extraAttempt = pierceExtraAttempt(allPierce)
         const settled = settleList(ctx, action, list, attemptOf(ctx, "destroy", "area", extraAttempt))
         if (settled === null) return
-        destroyTargetList(ctx, settled, action)
+        if (settled.length > 0 || also === null) destroyTargetList(ctx, settled, action)
+        if (also !== null) destroyAlsoTargets(ctx, action, also, allPierce)
 }
 
 // 「1体を残し、それ以外すべてを破壊する」（F23。BS39-XX03・Q19482）。

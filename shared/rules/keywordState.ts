@@ -15,6 +15,7 @@ import type {
     FamilyFilter,
     Keyword,
     PlayerId,
+    ResolvedTargetFilter,
     WhileCombined,
 } from "../../server/src/type"
 import { countOfBoard, type Board } from "../board"
@@ -574,6 +575,15 @@ function countFlashSummonCounter(
     }
 }
 
+// F54C-2（BS54-057）：flashSummonFromHand（payment:"returnOwnSpiritToHand"）で手札に戻せる自分のスピリット候補
+export function flashSummonReturnSpiritCandidates(
+    board: Board,
+    pid: PlayerId,
+    filter: ResolvedTargetFilter,
+): CardInstance[] {
+    return board.players[pid].field.spirits.filter((sp) => !isWaiting(sp) && matchesTarget(board, pid, sp, filter))
+}
+
 // kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
 export function flashSummonFromHandConditionMet(
     board: Board,
@@ -585,6 +595,7 @@ export function flashSummonFromHandConditionMet(
     const me = board.players[pid]
     if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
     if (e.payment === "free" && e.discardHandCost !== undefined && !canDiscardHand(board, pid)) return false
+    if (e.payment === "returnOwnSpiritToHand" && flashSummonReturnSpiritCandidates(board, pid, e.returnOwnSpiritFilter).length === 0) return false
     if (e.payment === "normal" && "requireOtherHandAtLeast" in e && e.requireOtherHandAtLeast !== undefined) {
         const otherHand = zone === "hand" ? handSizeOf(me) - 1 : handSizeOf(me)
         if (otherHand < e.requireOtherHandAtLeast) return false

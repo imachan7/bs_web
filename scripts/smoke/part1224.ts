@@ -2,7 +2,8 @@
 import { assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { handCardBanned, isFlashLockedFor } from "../../shared/rules"
-import { magicUseRestriction, validateCastMagic } from "../../server/src/logic/RuleValidator"
+import { magicUseRestriction } from "../../server/src/logic/magicUseRestriction"
+import { validateCastMagic } from "../../server/src/logic/RuleValidator"
 
 const JAKO = "BS22-033" // 相手の効果すべて
 const TOWER = "BS12-067" // ネクサスの効果は防がない

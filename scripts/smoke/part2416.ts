@@ -108,7 +108,7 @@ const DF_SPIRIT = registerPair("SP", {
     family: ["獣頭"],
 })
 
-// 両面ネクサス（裏面はスピリット・転醒時1��ロー。コア不足消滅で転醒時・カウント+1が出ないことの検証用）
+// 両面ネクサス（裏面はスピリット・転醒時1ドロー。コア不足消滅で転醒時・カウント+1が出ないことの検証用）
 const DF_NEXUS = registerPair("NX", {
     frontType: "nexus",
     backType: "spirit",

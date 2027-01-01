@@ -248,7 +248,7 @@ console.log("=== 5. BSC29-015 クリムゾンストライク（e1: BP+10000＆�
     s2.players.p1.hand = [CRIMSON]
     assert(handleAction(s2, "p1", { type: "castMagic", handIndex: 0, timing: "main" }) === null, "ヴルムなしでメイン使用")
     assert(s2.players.p1.hand.length === 0, "e1: ヴルムがいないのでドローしない")
-    assert(effectiveBp(s2, "p1", target2) === 11000, "e1: ヴルムな���でもBP+10000は適用")
+    assert(effectiveBp(s2, "p1", target2) === 11000, "e1: ヴルムなしでもBP+10000は適用")
 
     // e2 フラッシュ効果 BP+3000
     const s3 = game("bsc29-015-flash")

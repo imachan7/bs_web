@@ -1,6 +1,8 @@
 // コアを「置く」器（R5。旧 coreGain/voidCoreToSelf/voidCoreToOther/voidCoreToOwnNexuses/
 // voidCoresToNexusLevel/trashCoresToSpirit/trashCoresToReserve/selfCoreToOwnLife/fieldCoreToLife/
 // 旧 lifeCharge 等の統合先）。旧ハンドラは data 移行が済むまで残す（cores.ts）。
+import { canBeTargeted } from "../../../../shared/rules/waiting"
+import { targetableNexuses } from "../targeting"
 import { grandwalkerCoreCapacity, grandwalkerVoidCoreGainBlocked, matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { coreGainAllowanceDetail, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { addGrandwalkerCores } from "../grandwalker/oracle"
@@ -31,6 +33,7 @@ import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { addPlacedCoresOnInstance, lastPlacedCoresOf, lastTargetsOf, recordPlacedCores, recordTargets, resetPlacedCoresByInstance } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
+import { placeCoresToCreationStone } from "./placeCoresCreationStone"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { makeResumeLifeGainAction, tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
 import { applyFuuin } from "../keywords/fuuinGate"
@@ -48,8 +51,8 @@ type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 export type PlaceCoresAction =
     | PlaceCoresOrTrashAction
     | PlaceCoresOrGrandwalkerAction
-    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus">; count: number | "all"; excludeSoulCore?: never })
-    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus">; count: number | "all"; excludeSoulCore?: true })
+    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus" | "creationStone" | "selfOrCreationStone">; count: number | "all"; excludeSoulCore?: never })
+    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus" | "creationStone" | "selfOrCreationStone">; count: number | "all"; excludeSoulCore?: true })
 
 // 置き先を問い合わせの区分へ（スピリット・ネクサスはフィールド。トラッシュなどはそのまま＝禁止も上限も掛からない）
 export function gainTo(to: PlaceCoresAction["to"]): string {
@@ -78,6 +81,8 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
             (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined || action.to === "spirit"))) &&
         action.to !== "self" &&
         action.to !== "selfOrOwnNexus" &&
+        action.to !== "creationStone" &&
+        action.to !== "selfOrCreationStone" &&
         action.count !== "any"
     )
 }
@@ -577,6 +582,10 @@ const placeCoresHandler: ActionHandler<"placeCores"> = (ctx, wide) => {
         return
     }
     // paidSpirit は pay が destroyed へ書き換えるのでここには来ない。来ても gather の取り元に無く置けない（従来どおり）
+    if (wide.to === "creationStone" || wide.to === "selfOrCreationStone") {
+        placeCoresToCreationStone(ctx, wide)
+        return
+    }
     if (!isLegacyPlaceCores(wide)) return placeCoresGather(ctx, wide as PlaceCoresGatherAction)
     let current: PlaceCoresAction = wide
     if (current.from === "void") {
@@ -697,6 +706,58 @@ function placeCoresOrGrandwalker(ctx: ActionCtx, action: PlaceCoresOrGrandwalker
         log(state, `${sourceName}：コアを置く対象がいなかった。`)
         return
     }
+    // spread：複数コアを1個ずつ自由に振り分ける（BS54-TCP02_B「ボイドからコア2個を、このネクサスか系統：「殻人」を持つ自分のスピリットに置く」）。
+    // 同じ対象にまとめても、創界神とスピリットに1個ずつ分けてもよい
+    if (action.spread && wanted > 1) {
+        let left = action.spreadRemaining ?? wanted
+        const pickedIds = [...(action.spreadChosen ?? [])]
+        if (action.spreadRemaining !== undefined && ctx.targetInstanceId !== undefined && candidates.some((c) => c.instanceId === ctx.targetInstanceId)) {
+            pickedIds.push(ctx.targetInstanceId)
+            left -= 1
+        }
+        if (left > 0) {
+            if (candidates.length === 1) {
+                for (let i = 0; i < left; i++) pickedIds.push(candidates[0]!.instanceId)
+                left = 0
+            } else if (state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：コアを置く対象を選んでください（あと${left}個）`,
+                    candidates.map((c) => c.instanceId),
+                    false,
+                    { ...action, spreadRemaining: left, spreadChosen: pickedIds },
+                    self,
+                    "target",
+                )
+                return
+            } else {
+                for (let i = 0; i < left; i++) pickedIds.push(candidates[0]!.instanceId)
+                left = 0
+            }
+        }
+        const counts = new Map<string, number>()
+        for (const id of pickedIds) counts.set(id, (counts.get(id) ?? 0) + 1)
+        let totalAdded = 0
+        const placedIds: string[] = []
+        const { orGrandwalker: _og, spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, ...base } = action
+        for (const [id, cnt] of counts) {
+            const targetInst = candidates.find((c) => c.instanceId === id)
+            if (!targetInst) continue
+            if (grandwalkers.includes(targetInst)) {
+                const added = addGrandwalkerCores(state, targetInst, cnt, sourceName, action.from === "void" ? owner : null)
+                totalAdded += added
+                if (added > 0) placedIds.push(targetInst.instanceId)
+            } else {
+                placeCoresLegacy({ ...ctx, targetInstanceId: targetInst.instanceId }, { ...base, count: cnt, accumulatePlaced: totalAdded })
+                totalAdded = lastPlacedCoresOf(state)
+                placedIds.push(targetInst.instanceId)
+            }
+        }
+        recordPlacedCores(state, totalAdded)
+        recordTargets(state, placedIds)
+        return
+    }
     let chosen: CardInstance | undefined
     if (ctx.targetInstanceId !== undefined) {
         chosen = candidates.find((c) => c.instanceId === ctx.targetInstanceId)
@@ -770,17 +831,46 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         action = { ...rest, targets: n }
     }
     if (action.spread) return placeCoresSpread(ctx, action)
-    // slots：「◯◯1体と△△1体にコア1個ずつを置く」（BS51-055-2）。枠ごとに別々の個体を選び、
+    // slots：「◯◯1体と△△1体にコア1個ずつを置く」（BS51-055-2・F54B-15）。枠ごとに別々の個体を選び、
     // 全枠の対象を決めてから同時に置く。候補の無い枠は置かずに次へ進む
     if (action.slots !== undefined) {
         const chosen: (string | null)[] = [...(action.slotsChosen ?? [])]
         if (action.slotsPicking === true && ctx.targetInstanceId !== undefined) chosen.push(ctx.targetInstanceId)
+        const player = ctx.state.players[ctx.owner]
+        const spiritVoidBlocked = action.from === "void" && coreGainBlocked(ctx.state, "void", "spirit", ctx.srcColors, ctx.owner) !== null
+        const canPlaceOn = (inst: CardInstance): boolean =>
+            !chosen.includes(inst.instanceId) &&
+            canBeTargeted(ctx.state, inst) && // 離れるのを待っている個体には置けない
+            (!spiritVoidBlocked || instKind(inst) !== "spirit") &&
+            !coreIntakeRefused(inst, ctx.self?.instanceId)
         while (chosen.length < action.slots.length) {
             const slot = action.slots[chosen.length]!
-            const slotFilter = normalizeFilter(ctx, { filter: slot.filter })
-            const candidates = slotFilter === SELF_REQUIRED ? [] : fieldCandidates(ctx.state.players[ctx.owner], slotFilter).filter(
-                (c) => !chosen.includes(c.instanceId) && matchesTarget(ctx.state, ctx.owner, c, slotFilter, ctx.self?.instanceId),
-            )
+            let candidates: CardInstance[]
+            switch (slot.to) {
+                case "self": {
+                    const selfOnField = ctx.self && battlers(player).includes(ctx.self) ? ctx.self : null
+                    candidates = selfOnField && canPlaceOn(selfOnField) ? [selfOnField] : []
+                    break
+                }
+                case "spirit": {
+                    const slotFilter = normalizeFilter(ctx, { filter: slot.filter })
+                    candidates = slotFilter === SELF_REQUIRED ? [] : fieldCandidates(player, slotFilter).filter(
+                        (c) => canPlaceOn(c) && matchesTarget(ctx.state, ctx.owner, c, slotFilter, ctx.self?.instanceId),
+                    )
+                    break
+                }
+                case "nexus": {
+                    const slotFilter = normalizeFilter(ctx, { filter: slot.filter })
+                    candidates = slotFilter === SELF_REQUIRED ? [] : targetableNexuses(ctx.state, ctx.owner).filter(
+                        (c) => canPlaceOn(c) && matchesTarget(ctx.state, ctx.owner, c, slotFilter, ctx.self?.instanceId),
+                    )
+                    break
+                }
+                default: {
+                    const _exhaustive: never = slot
+                    throw new Error(`未対応の placeCores slot: ${JSON.stringify(_exhaustive)}`)
+                }
+            }
             if (candidates.length === 0) {
                 chosen.push(null)
                 continue
@@ -806,7 +896,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             return
         }
         const { slots: _slots, slotsChosen: _chosen, slotsPicking: _picking, ...rest } = action
-        placeCoresLegacy({ ...ctx, targetInstanceId: undefined }, { ...rest, filter: { instanceIn: ids }, targets: ids.length })
+        placeCoresLegacy({ ...ctx, targetInstanceId: undefined }, { ...rest, anyField: true, filter: { kinds: ["spirit", "ultimate"], instanceIn: ids }, targets: ids.length })
         return
     }
     const { state, owner, self, sourceName, srcType, targetInstanceId, chosenOption } = ctx

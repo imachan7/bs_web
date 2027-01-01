@@ -116,6 +116,7 @@ export function countAuraCounter(
     if (counter === "ownReserve") return board.players[sourcePid].reserve
     if (counter === "bothReserve") return board.players.p1.reserve + board.players.p2.reserve
     if (counter === "ownLife") return board.players[sourcePid].life
+    if (counter === "opponentLife") return board.players[sourcePid === "p1" ? "p2" : "p1"].life
     if (typeof counter === "object" && "ownCountPer" in counter) return Math.floor((board.players[sourcePid].count ?? 0) / counter.ownCountPer)
     if (counter === "ownHand") return handSizeOf(board.players[sourcePid])
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
@@ -411,6 +412,9 @@ export function checkAuraCondition(
 ): boolean {
     const srcType = countingSourceType ?? (sourceInst ? card(sourceInst.cardId).type : undefined)
     const player = board.players[sourcePid]
+    if (typeof condition === "object" && "ownCreationStone" in condition) {
+        return player.field.creationStones.some((cs) => condition.ownCreationStone.color === "any" || instHasColor(cs, condition.ownCreationStone.color))
+    }
     if (typeof condition === "object" && "anyOf" in condition) return condition.anyOf.some((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType, opts))
     if (typeof condition === "object" && "allOf" in condition) return condition.allOf.every((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType, opts))
     if (typeof condition === "object" && "duringIkkidachi" in condition) return opts?.duringIkkidachi === true
@@ -661,7 +665,9 @@ export function checkAuraCondition(
         return combatants(board.players[oppPid]).some((s) => hasArmorNamedEffect(board, s))
     }
     if ("selfAttacking" in condition) {
-        return sourceInst !== undefined && isAttacking(board, sourceInst.instanceId)
+        if (sourceInst === undefined) return false
+        const hosts = hostsOf(player, sourceInst)
+        return hosts.length > 0 ? hosts.some((h) => isAttacking(board, h.instanceId)) : isAttacking(board, sourceInst.instanceId)
     }
     if ("count" in condition) {
         const n = countAuraCounter(board, sourcePid, condition.count, sourceInst, srcType)

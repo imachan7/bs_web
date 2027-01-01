@@ -1,0 +1,934 @@
+[
+  {
+    "cardId": "BS54-001",
+    "name": "ヨウガントビウオ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "溶魚"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分がカード名に「大創界石」を含むネクサスカードを配置するとき、このスピリットに青シンボル1つを追加する。\nLv2\n自分の赤の創界石ネクサスすべてに赤シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS54-001-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "on": [
+          "deploy"
+        ],
+        "pick": {
+          "cardType": "nexus",
+          "nameIncludes": "大創界石"
+        },
+        "color": "blue",
+        "count": 1
+      },
+      {
+        "id": "BS54-001-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownCreationStones",
+        "creationStoneFilter": {
+          "color": "red"
+        },
+        "color": "red",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-011",
+    "name": "ミストモンキー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "霊獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分がカード名に「大創界石」を含むネクサスカードを配置するとき、このスピリットに黄シンボル1つを追加する。\nLv2\n自分の紫の創界石ネクサスすべてに紫シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS54-011-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "on": [
+          "deploy"
+        ],
+        "pick": {
+          "cardType": "nexus",
+          "nameIncludes": "大創界石"
+        },
+        "color": "yellow",
+        "count": 1
+      },
+      {
+        "id": "BS54-011-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownCreationStones",
+        "creationStoneFilter": {
+          "color": "purple"
+        },
+        "color": "purple",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-013",
+    "name": "魔石の竜騎士ザクソン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の紫の創界石ネクサスカード1枚か、カード名：「魔石の竜騎士ザクソン」以外のカード名に「竜騎士」を含むスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2･Lv3\n自分の紫の創界石ネクサスがある間、このスピリットはアタック/ブロックできず、相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS54-013-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "nexus",
+                    "nexusKind": "creationStone",
+                    "color": "purple"
+                  },
+                  {
+                    "cardType": "spirit",
+                    "nameIncludes": "竜騎士",
+                    "differentNameFromSelf": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-013-e2a",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "ownCreationStone": {
+            "color": "purple"
+          }
+        },
+        "constraint": {
+          "type": "cantAttack"
+        }
+      },
+      {
+        "id": "BS54-013-e2b",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "ownCreationStone": {
+            "color": "purple"
+          }
+        },
+        "constraint": {
+          "type": "cantBlock"
+        }
+      },
+      {
+        "id": "BS54-013-e2c",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "ownCreationStone": {
+            "color": "purple"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate",
+            "brave",
+            "nexus",
+            "magic",
+            "burst"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-022",
+    "name": "ジグソーカミキリ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "刃虫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分がカード名に「大創界石」を含むネクサスカードを配置するとき、このスピリットに白シンボル1つを追加する。\nLv2\n自分の緑の創界石ネクサスすべてに緑シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS54-022-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "on": [
+          "deploy"
+        ],
+        "pick": {
+          "cardType": "nexus",
+          "nameIncludes": "大創界石"
+        },
+        "color": "white",
+        "count": 1
+      },
+      {
+        "id": "BS54-022-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownCreationStones",
+        "creationStoneFilter": {
+          "color": "green"
+        },
+        "color": "green",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-027",
+    "name": "守護樹ボタニカイザー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分のスピリットに置ける。\nその後、ボイドからコア1個を自分の緑の創界石ネクサスに置ける。\nLv1･Lv2【旋風：1】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2『このスピリットのアタック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS54-027-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 2,
+                "spread": true
+              }
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "creationStone",
+                "creationStoneFilter": {
+                  "color": "green"
+                },
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-027-e2",
+        "kind": "triggered",
+        "keyword": "senpu",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "pierce": null,
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS54-027-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-031",
+    "name": "涙戦ティアドロッパー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "動器"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分がカード名に「大創界石」を含むネクサスカードを配置するとき、このスピリットに緑シンボル1つを追加する。\nLv2\n自分の白の創界石ネクサスすべてに白シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS54-031-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "on": [
+          "deploy"
+        ],
+        "pick": {
+          "cardType": "nexus",
+          "nameIncludes": "大創界石"
+        },
+        "color": "green",
+        "count": 1
+      },
+      {
+        "id": "BS54-031-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownCreationStones",
+        "creationStoneFilter": {
+          "color": "white"
+        },
+        "color": "white",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-034",
+    "name": "スパイクテールリザード",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "甲竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『相手のアタックステップ』\nこのスピリットは疲労状態でブロックできる。\nさらに、自分の創界石ネクサスがある間、このスピリットは相手のスピリット/アルティメット/ネクサスの効果を受けない。\nLv2『このスピリットのブロック時』\nボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS54-034-e1a",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "constraint": {
+          "type": "canBlockWhileRested"
+        }
+      },
+      {
+        "id": "BS54-034-e1b",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "condition": {
+          "ownCreationStone": {
+            "color": "any"
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "ultimate",
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BS54-034-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-043",
+    "name": "ピム",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "小玩"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分がカード名に「大創界石」を含むネクサスカードを配置するとき、このスピリットに紫シンボル1つを追加する。\nLv2\n自分の黄の創界石ネクサスすべてに黄シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS54-043-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "on": [
+          "deploy"
+        ],
+        "pick": {
+          "cardType": "nexus",
+          "nameIncludes": "大創界石"
+        },
+        "color": "purple",
+        "count": 1
+      },
+      {
+        "id": "BS54-043-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownCreationStones",
+        "creationStoneFilter": {
+          "color": "yellow"
+        },
+        "color": "yellow",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-050",
+    "name": "堕天使モノクレール",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "天霊",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nこのターンの間、相手のスピリット2体をBP-10000でき、BP0になったとき破壊する。\nその後、ボイドからコア2個を自分の黄の創界石ネクサスに置ける。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキの下から1枚ドローする。\nさらに、系統：「起幻」を持つブレイヴとの合体中、このスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "BS54-050-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "sequence",
+                "actions": [
+                  {
+                    "type": "bpMinus",
+                    "amount": 10000,
+                    "count": 2,
+                    "onlyRecordNewlyZero": true
+                  },
+                  {
+                    "type": "destroy",
+                    "all": true,
+                    "bpZeroDestroy": true,
+                    "filter": {
+                      "lastTarget": true
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "creationStone",
+                "creationStoneFilter": {
+                  "color": "yellow"
+                },
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-050-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "from": "bottom"
+        }
+      },
+      {
+        "id": "BS54-050-e2b",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "allOf": [
+            {
+              "selfAttacking": true
+            },
+            {
+              "selfMatches": {
+                "braveFamily": "起幻"
+              }
+            }
+          ]
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-060",
+    "name": "WBSレスラー クトゥルー・ザ・ベイダー",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、カード名に「WBS」を含む自分のスピリット/自分のカード名：「創界神ラクシュミー」の効果で破棄されるとき、トラッシュに置くかわりに、手元に置ける。\nLv1･Lv2『このスピリットの召喚時』\n自分のメインステップなら、ボイドからコア4個を、このスピリット/自分の青1色の創界石ネクサスに置く。\nLv2『このスピリットのアタック時』\nブレイヴのコストを無視して、コスト9以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS54-060-e1",
+        "kind": "handDiscardSelfToTegamoto",
+        "levels": null,
+        "bySources": [
+          {
+            "ownSpiritNameContains": "WBS"
+          },
+          {
+            "ownCardName": "創界神ラクシュミー"
+          }
+        ],
+        "optional": true
+      },
+      {
+        "id": "BS54-060-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "ownMainStepNow": true
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "selfOrCreationStone",
+            "creationStoneFilter": {
+              "onlyColor": "blue"
+            },
+            "count": 4
+          }
+        }
+      },
+      {
+        "id": "BS54-060-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "costIgnoringBraves": {
+              "max": 9
+            }
+          }
+        }
+      }
+    ]
+  }
+]
