@@ -314,10 +314,10 @@ console.log("=== F3-1 ownBraves：スピリット状態＋合体スピリット�
     put(s, "p1", BRAVE_B, 1) // スピリット状態・剣刃・シンボル1
     put(s, "p1", BRAVE_C, 1) // スピリット状態・甲竜・シンボル0
     put(s, "p2", BRAVE_A, 1) // 相手のブレイヴは数えない
-    assert(countEffectCounter(s, "p1", null, { ownBraves: { symbolCount: 0 } }, undefined) === 4, "シンボル0は4つ（相手を除く）")
-    assert(countEffectCounter(s, "p1", null, { ownBraves: { family: "剣刃" } }, undefined) === 4, "剣刃は4つ")
-    assert(countEffectCounter(s, "p1", null, { ownBraves: { family: "甲竜" } }, undefined) === 1, "甲竜は1つ")
-    assert(countEffectCounter(s, "p1", null, { ownBraves: {} }, undefined) === 5, "絞りなしは5つ")
+    assert(countEffectCounter(s, "p1", "p2", null, { ownBraves: { symbolCount: 0 } }, undefined) === 4, "シンボル0は4つ（相手を除く）")
+    assert(countEffectCounter(s, "p1", "p2", null, { ownBraves: { family: "剣刃" } }, undefined) === 4, "剣刃は4つ")
+    assert(countEffectCounter(s, "p1", "p2", null, { ownBraves: { family: "甲竜" } }, undefined) === 1, "甲竜は1つ")
+    assert(countEffectCounter(s, "p1", "p2", null, { ownBraves: {} }, undefined) === 5, "絞りなしは5つ")
 }
 
 console.log("=== F3-2 066-1：シンボルを持たない自分のブレイヴ1つにつき赤シンボル1つ ===")
@@ -338,12 +338,12 @@ console.log("=== F3-3 ownColorSymbols の SymbolMark 化：究極シンボルを
 {
     const s = game("f3-3a")
     put(s, "p1", ULTW, 1) // 極シンボル2つ
-    assert(countEffectCounter(s, "p1", null, { ownColorSymbols: "ultimate" }, undefined) === 2, "ダブルシンボルのアルティメットは極2つ（X02-2 の読み）")
-    assert(countEffectCounter(s, "p1", null, { ownColorSymbols: "green" }, undefined) === 0, "極は緑に数えない")
+    assert(countEffectCounter(s, "p1", "p2", null, { ownColorSymbols: "ultimate" }, undefined) === 2, "ダブルシンボルのアルティメットは極2つ（X02-2 の読み）")
+    assert(countEffectCounter(s, "p1", "p2", null, { ownColorSymbols: "green" }, undefined) === 0, "極は緑に数えない")
     const t = game("f3-3b")
     put(t, "p1", GREEN, 1)
-    assert(countEffectCounter(t, "p1", null, { ownColorSymbols: "ultimate" }, undefined) === 0, "緑シンボルは極に数えない")
-    assert(countEffectCounter(t, "p1", null, { ownColorSymbols: "green" }, undefined) === 1, "緑は緑に数える")
+    assert(countEffectCounter(t, "p1", "p2", null, { ownColorSymbols: "ultimate" }, undefined) === 0, "緑シンボルは極に数えない")
+    assert(countEffectCounter(t, "p1", "p2", null, { ownColorSymbols: "green" }, undefined) === 1, "緑は緑に数える")
 }
 
 console.log("=== F3-4 072 の連鎖：緑＋究極シンボルがあるときだけ BP+10000 が続く ===")

@@ -79,6 +79,7 @@ export function destroyEachOwnSymbolColor(
     const pool = pickEnemyCandidatesIncludingPending(
         state,
         opp,
+        owner,
         Infinity,
         (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId) && instColors(s).length > 0,
         srcColors,

@@ -20,6 +20,7 @@ import {
 import type { GameState } from "./helpers"
 import { nexusEffectsDisabledFor } from "../../shared/rules/level"
 import { instanceSymbolCount } from "../../shared/rules/symbols"
+import { entryActive } from "../../shared/rules/effectStop"
 
 const C001 = "SD58-001" // ［スクールバンド］ローリア・シープス（黄・コスト2）
 const C002 = "SD58-002" // ［スクールバンド］ラビィ・ダーリン「Ba」（黄・コスト3）
@@ -299,7 +300,10 @@ console.log("=== 7. 013-1 メインステップ中、両陣営のコスト3以�
     refreshLevelAsOverrides(s)
     assert(instanceSymbolCount(ownNexus) === 0, "7: 自分のコスト3ネクサスのシンボルは0")
     assert(instanceSymbolCount(oppNexus) === 0, "7: 相手のコスト3ネクサスのシンボルは0")
-    assert(instanceSymbolCount(oppGw) === 0, "7: コスト2の創界神ネクサスのシンボルも0")
+    assert(instanceSymbolCount(oppGw) === 1, "7: コスト2でも創界神ネクサスのシンボルは0にならない（創界神ネクサス対象の効果しか受けない）")
+    const ownGw = putOnField(s, "p1", "SD55-X01", 0) // 放浪の創界神ロロ（コスト2。e1 は『自分のメインステップ』の【神域】）
+    const domain = getCard("SD55-X01").effects.find((e) => e.kind === "symbolWhenSummoning")
+    assert(domain?.kind === "symbolWhenSummoning" && entryActive(s, "p1", ownGw, domain, 1), "7: コスト2の創界神ネクサスの効果は止まらない")
     assert(instanceSymbolCount(oppNexus4) === 1, "7: コスト4のネクサスは通常どおり")
     assert(nexusEffectsDisabledFor(s, "p1", ownNexus), "7: 自分のコスト3ネクサスの効果は発揮されない")
     assert(nexusEffectsDisabledFor(s, "p2", oppNexus), "7: 相手のコスト3ネクサスの効果は発揮されない")

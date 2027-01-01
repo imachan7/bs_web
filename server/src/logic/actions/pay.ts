@@ -205,7 +205,7 @@ function summonFromHandPayable(state: GameState, owner: PlayerId, self: CardInst
     )
     if (action.countCounter === undefined) return candidates.length > 0
     // 払ったコアの数ぶん召喚できるか。召喚先に置くコアは、払った後に残るリザーブから出す（記録は pay の探索中の仮の値）
-    const n = countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+    const n = countedAmount(state, owner, opponentOf(owner), self, action.count ?? 1, action.countCounter, srcType)
     if (n === 0) return false
     if (candidates.length < n) return false
     const maintain = candidates.map((id) => summonMinCores(state, owner, getCard(id))).sort((a, b) => a - b).slice(0, n).reduce((a, b) => a + b, 0)
@@ -221,7 +221,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "draw") return false
         const count =
             action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+                ? countedAmount(state, owner, opponentOf(owner), self, action.count ?? 1, action.countCounter, srcType)
                 : action.count
         // 解決した枚数が 0 ならドローは成立しない（BS28-025-1：相手の手札 0 枚で pay 全体が不発になる）。
         // side:"opponent"（BS30-083-1）は相手のデッキを見る（相手のデッキが足りなければ破棄もしない）
@@ -425,7 +425,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             if (effectSources(state, opp).some((src) => getCard(src.cardId).effects.some((e) => e.kind === "globalConstraint" && e.constraint.type === "ownBraveIndestructibleByOpponent" && getCard(b.cardId).family.includes(e.constraint.family) && entryActive(state, opp, src, e, currentLevel(src).level)))) return false
             return true
         })
-        const need = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType) : (action.count ?? 1)
+        const need = action.countCounter !== undefined ? countedAmount(state, owner, opp, self, action.count ?? 1, action.countCounter, srcType) : (action.count ?? 1)
         return need >= 1 && spiritBraves.length + combinedBraves.length >= need
     },
     // sequence：中身のアクションすべてが成立するときだけ成立（一般則どおり「書いてある数どおり」全部）
@@ -549,7 +549,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const need = typeof action.count === "number" ? Math.max(1, action.count) : 1
         const found = pids.reduce((n, pid) => n + (pid === owner
             ? fieldCandidates(state.players[pid], filter).filter((s) => matchesTarget(state, pid, s, filter, self?.instanceId)).length
-            : pickEnemyCandidates(state, pid, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length), 0)
+            : pickEnemyCandidates(state, pid, owner, Infinity, (s) => matchesTarget(state, pid, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length), 0)
         return found >= need
     },
     bpMinus: (state, owner, self, action, srcColors, srcType) => {
@@ -567,9 +567,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.all) {
             return targetableSpirits(state, opp, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), filter).length > 0
         }
-        const need = action.countCounter !== undefined ? countEffectCounter(state, owner, self, action.countCounter, srcType) : (action.count ?? 1)
+        const need = action.countCounter !== undefined ? countEffectCounter(state, owner, opp, self, action.countCounter, srcType) : (action.count ?? 1)
         if (need <= 0) return false
-        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length >= need
+        return pickEnemyCandidates(state, opp, owner, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter).length >= need
     },
     destroy: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "destroy") return false
@@ -589,8 +589,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             const need = action.upTo === true ? 1 : action.count
             return returnToTegamotoCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= need
         }
-        if (action.to === "trash") {
-            return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, "trash", true) === null
+        if (action.to === "trash" || action.to === "excluded") {
+            return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, action.to, true) === null
         }
         if (action.to !== "hand") {
             if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") return self !== null && battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId) && bounceDenial(state, owner, self, action.to, true) === null
@@ -602,7 +602,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             }
             // count:"any"（F15）は1体以上戻せれば成立（上限は anyCapacity が後半と合わせて決める）。
             // countCounter は数えた体数どおり戻せること（画面側 payResolve と同じ。0体なら発揮できない。BS48-XX02）
-            const need = "countCounter" in action && typeof action.countCounter === "object" && action.countCounter !== null && "ownSpirits" in action.countCounter ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, action.to === "deckBottom" ? action.countMax : undefined) : (typeof action.count === "number" ? action.count : 1)
+            const need = "countCounter" in action && typeof action.countCounter === "object" && action.countCounter !== null && "ownSpirits" in action.countCounter ? countedAmount(state, owner, opponentOf(owner), self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, action.to === "deckBottom" ? action.countMax : undefined) : (typeof action.count === "number" ? action.count : 1)
             return need >= 1 && returnToDeckTopCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= need
         }
         if (action.costBudget !== undefined) return true
@@ -616,7 +616,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "ownBrave") return ownBraveCandidates(state, owner, self, action.filter).length >= (action.count ?? 1)
         // countCounter（PB13-02 の lastDestroyedCount 等）は数えた体数どおり戻せること。
         // pay の「好きなだけ」上限探索では probe が仮の破壊数を入れるので、後半を解決しきれる数で頭打ちになる
-        const need = action.countCounter !== undefined ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType) : (action.count ?? 1)
+        const need = action.countCounter !== undefined ? countedAmount(state, owner, opponentOf(owner), self, action.count ?? 1, action.countCounter, srcType) : (action.count ?? 1)
         return returnToHandCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= need
     },
     returnOwnNexusToDeckBottom: (state, owner, self, action) => {
@@ -635,7 +635,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             const spirits = state.players[action.side === "own" ? owner : opponentOf(owner)].field.spirits.length
             return achievable >= min && (action.targets === undefined || spirits >= action.targets)
         }
-        const need = (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax) : action.count) + removeCoresKyokaBonus(state, owner, action, srcType, undefined, self, self?.cardId)
+        const need = (action.countCounter !== undefined ? countedAmount(state, owner, opponentOf(owner), self, action.count, action.countCounter, srcType, action.countMax) : action.count) + removeCoresKyokaBonus(state, owner, action, srcType, undefined, self, self?.cardId)
         return achievable >= need
     },
     treatAsUnblocked: (state) => (state.battle?.blockerInstanceId ?? null) !== null,
@@ -697,7 +697,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const need = action.countFromBofu
             ? (self ? bofuCountFor(state, owner, self) : 0)
             : (action.countCounter !== undefined
-              ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+              ? countedAmount(state, owner, opponentOf(owner), self, action.count ?? 1, action.countCounter, srcType)
               : (action.count ?? 1)) + (action.anySide || action.nexus || action.all ? 0 : kyokaBonus(state, owner, "exhaust", srcType))
         if (need <= 0) return false
         const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
@@ -712,7 +712,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             state, owner, action,
             action.countCounter !== undefined
                 ? countedAmount(
-                      state, owner, self, action.count ?? 1, action.countCounter, srcType,
+                      state, owner, opponentOf(owner), self, action.count ?? 1, action.countCounter, srcType,
                       action.countMax !== undefined ? action.countMax + millCapBonusFor(state, owner) : undefined,
                   )
                 : action.count,
@@ -733,7 +733,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const filter = normalizeFilter(ctx, action)
         if (filter === SELF_REQUIRED) return false
         const opp = opponentOf(owner)
-        if (pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined).length >= 1) return true
+        if (pickEnemyCandidates(state, opp, owner, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined).length >= 1) return true
         const attempt: EffectAttempt = { op: "exhaust", scope: "targeted", actorPid: owner, probing: true, ...(srcType ? { sourceType: srcType } : {}), ...(srcColors ? { sourceColors: srcColors } : {}), ...(action.pierce !== null ? { pierce: action.pierce } : {}) }
         return action.alsoGrandwalkers === true && heavyExhaustableGrandwalkers(state, opp, (g) => isResisted(state, opp, g, attempt)).length >= 1
     },
@@ -769,7 +769,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const need = action.upTo === true ? 0
             : downToNeed !== undefined ? downToNeed
             : action.to === "life" && action.fillTo !== undefined ? Math.max(0, action.fillTo - state.players[owner].life)
-            : action.countCounter !== undefined && typeof action.count === "number" ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
+            : action.countCounter !== undefined && typeof action.count === "number" ? countedAmount(state, owner, opponentOf(owner), self, action.count, action.countCounter, srcType, action.countMax)
             : typeof action.count === "number" ? action.count : 1
         if (need > 0 && coreGainAllowed(state, { pid: owner, from: action.from, to: gainTo(action.to), count: need, srcType, srcColors }) < need) return false
         if (action.to === "spirit" || action.to === "nexus") {
@@ -834,7 +834,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.count === undefined) throw new Error("lifeCrush: declared が未置換のまま解決された")
         const count =
             action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count || 1, action.countCounter, srcType)
+                ? countedAmount(state, owner, opp, self, action.count || 1, action.countCounter, srcType)
                 : action.count
         if (count <= 0) return false
         const availableLife = action.dest === "void" ? normalLifeOf(state, opp) : state.players[opp].life
@@ -846,9 +846,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.type !== "negateLifeDamageFromTarget") return false
         if (action.filter !== undefined) {
             const f = { ...action.filter } as unknown as ResolvedTargetFilter
-            return pickEnemyCandidates(state, opponentOf(owner), Infinity, (s) => matchesTarget(state, owner, s, f, _self?.instanceId), srcColors, srcType).length > 0
+            return pickEnemyCandidates(state, opponentOf(owner), owner, Infinity, (s) => matchesTarget(state, owner, s, f, _self?.instanceId), srcColors, srcType).length > 0
         }
-        return pickEnemyByBp(state, opponentOf(owner), Infinity, undefined, srcColors, srcType) !== null
+        return pickEnemyByBp(state, opponentOf(owner), owner, Infinity, undefined, srcColors, srcType) !== null
     },
     // negateOpponentEffectsOnOwnOne：自分のスピリット/アルティメットが1体以上（N10）
     negateOpponentEffectsOnOwnOne: (state, owner, _self, action) =>
@@ -879,11 +879,11 @@ const anyCapacity = (state: GameState, owner: PlayerId, self: CardInstance | nul
     // moveCards の「好きなだけ」（count:"all"＋upTo）：いま動かせる枚数
     if (cost.type === "moveCards" && cost.upTo && typeof cost.count === "number" && cost.from === "hand" && cost.dest === "trash") {
         if (!canDiscardHand(state, owner)) return 0
-        return Math.min(cost.count, moveCardCandidates(state, owner, cost, undefined, self?.cardId).length)
+        return Math.min(cost.count, moveCardCandidates(state, owner, opponentOf(owner), cost, undefined, self?.cardId).length)
     }
     if (cost.type === "moveCards" && cost.count === "all" && cost.upTo) {
         if (cost.from === "hand" && cost.dest === "trash" && !canDiscardHand(state, owner)) return 0
-        return moveCardCandidates(state, owner, cost, undefined, self?.cardId).length
+        return moveCardCandidates(state, owner, opponentOf(owner), cost, undefined, self?.cardId).length
     }
     // return の「好きなだけ」（F15。BSC16-039-1）：自分の場で filter に合う候補の体数。
     // 後半は払った体数ぶんオープンするので、デッキ枚数でも抑える（戻すスピリットは待機のままなのでデッキには入っていない）
@@ -916,7 +916,7 @@ function payJudgeCtx(state: GameState, owner: PlayerId, srcType: CardType | unde
         ...(activated || state.currentEffectSource === undefined ? {} : { effectSource: state.currentEffectSource }),
         ...(eventTarget !== undefined ? { eventTarget } : {}),
         refreshContinuous: (board: Board) => refreshLevelAsOverrides(board as GameState),
-        counted: (counter, self, base, countMax) => countedAmount(state, owner, self, base, counter, srcType, countMax),
+        counted: (counter, self, base, countMax) => countedAmount(state, owner, opponentOf(owner), self, base, counter, srcType, countMax),
         movedProbe: (max, fn) => withMovedProbe(max, fn),
         burstBlocked: (burstCardId) => burstActivationBlockedFor(state, owner, burstCardId),
     }
@@ -1048,7 +1048,7 @@ function coreCostVanishesSelf(
         if (cost.count === "all") return true
         if (typeof cost.count === "number") {
             const need = cost.countCounter !== undefined
-                ? countedAmount(state, owner, self, cost.count, cost.countCounter, srcType)
+                ? countedAmount(state, owner, opponentOf(owner), self, cost.count, cost.countCounter, srcType)
                 : cost.count
             return self.cores - need < instMinLevelCores(self)
         }

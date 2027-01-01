@@ -13,6 +13,7 @@ import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import { hasVoidCoreFromLife } from "../voidCoreReplace"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
+import { uniquePids } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand } from "../EffectModules"
@@ -35,7 +36,7 @@ import { returnEachKindToDeck } from "./returnEachKind"
 import { resolveNegateDuringResolve, withOpponentEffectsNegated } from "./negateDuringResolve"
 import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/targetCandidates"
 import { returnFromTegamotoOrField } from "./returnTegamotoOrField"
-import { returnSelfToExcluded, returnSelfToTegamoto, returnSelfToTrash, returnToTegamotoHandler } from "./returnToTegamoto"
+import { returnSelfFieldToExcluded, returnSelfToExcluded, returnSelfToTegamoto, returnSelfToTrash, returnToTegamotoHandler } from "./returnToTegamoto"
 import { returnDeckBottomWithArea } from "./returnWithArea"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
@@ -65,7 +66,7 @@ export function returnToTegamotoCandidateCountForPay(
     if (filter === SELF_REQUIRED) return 0
     if (action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "tegamoto").length
     const opp = opponentOf(owner)
-    return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, selfInstanceId), srcColors, srcType, "bounce", filter, action.pierce).length
+    return pickEnemyCandidates(state, opp, owner, Infinity, (s) => matchesTarget(state, opp, s, filter, selfInstanceId), srcColors, srcType, "bounce", filter, action.pierce).length
 }
 
 // ponytail: self相対フィルタ（maxBp:"selfBp"等）は解決せずに比べる。pay で使うカードが出たら normalizeFilter を通す
@@ -83,8 +84,8 @@ export function returnToHandCandidateCountForPay(
     if (filter === SELF_REQUIRED) return 0
     if ("side" in action && action.side === "own") return ownSideBounceCandidates(state, owner, selfInstanceId, filter, "hand").length
     const matches = (s: CardInstance) => matchesTarget(state, opp, s, filter, selfInstanceId)
-    if (action.anySide) return pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce", undefined, action.pierce).length
-    return pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce).length
+    if (action.anySide) return pickAnySideCandidates(state, owner, opp, matches, srcColors, srcType, "bounce", undefined, action.pierce).length
+    return pickEnemyCandidates(state, opp, owner, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce).length
 }
 
 // pay の判定表（return の to:"deckTop"／"deckBottom"／"deckTopOrBottom"）が使う候補数
@@ -100,7 +101,7 @@ export function returnToDeckTopCandidateCountForPay(
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     if ("nexus" in action && action.nexus === "only") {
         if (!pierces(action.pierce, null) && hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) return 0
-        const side: PlayerId[] = "anySide" in action && action.anySide ? [opp, owner] : ["side" in action && action.side === "own" ? owner : opp]
+        const side: PlayerId[] = "anySide" in action && action.anySide ? uniquePids(opp, owner) : ["side" in action && action.side === "own" ? owner : opp]
         return side.reduce((n, pid) => n + targetableNexuses(state, pid, (nx) => action.filter === undefined || matchesTarget(state, pid, nx, filter, selfInstanceId)).length, 0)
     }
     const tegamotoCount = action.to === "deckBottom" && action.alsoFrom === "tegamoto" ? tegamotoReturnToDeckBottomCandidates(state, owner, action).length : 0
@@ -109,8 +110,8 @@ export function returnToDeckTopCandidateCountForPay(
     // filter を渡さないと kinds:["ultimate"] が候補から落ちる（BS30-050-2）
     return (
         ("anySide" in action && action.anySide
-            ? pickAnySideCandidates(state, owner, matches, srcColors, srcType, "bounce", filter, action.pierce).length
-            : pickEnemyCandidates(state, opp, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce).length) + tegamotoCount
+            ? pickAnySideCandidates(state, owner, opp, matches, srcColors, srcType, "bounce", filter, action.pierce).length
+            : pickEnemyCandidates(state, opp, owner, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce).length) + tegamotoCount
     )
 }
 
@@ -141,9 +142,9 @@ function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
         action.budgetLeft ??
         (action.budget !== undefined
             ? action.budget.counter !== undefined
-                ? countedAmount(state, owner, self, action.budget.amount ?? 1, action.budget.counter, srcType)
+                ? countedAmount(state, owner, opp, self, action.budget.amount ?? 1, action.budget.counter, srcType)
                 : (action.budget.amount ?? 0)
-            : countedAmount(state, owner, self, 1, action.costBudget!, srcType))
+            : countedAmount(state, owner, opp, self, 1, action.costBudget!, srcType))
     if (action.budgetLeft === undefined) {
         recordMoved(state, []) // 戻した記録はこの効果ぶんに付け替える（0体でも空にする。デッキの下版と同形）
         log(state, `${sourceName}：${unit}合計${remaining}まで、相手のスピリットを手札に戻せる。`)
@@ -153,6 +154,7 @@ function returnToHandByBudget(ctx: ActionCtx, action: HandReturn): void {
     const candidates = pickEnemyCandidates(
         state,
         opp,
+        owner,
         Infinity,
         (s) => matchesTarget(state, opp, s, filter, self?.instanceId),
         srcColors,
@@ -375,7 +377,7 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
             return
         }
         if (action.countCounter !== undefined) {
-            const n = countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+            const n = countedAmount(state, owner, opp, self, action.count ?? 1, action.countCounter, srcType)
             if (n <= 0) {
                 log(state, `${sourceName}：カウントが0のため手札に戻さなかった。`)
                 return
@@ -466,7 +468,7 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
             }
             const bounceAttempt = attemptOf(ctx, "bounce", "targeted", pierceOpt)
             // 付け替えの答えで再入すると picked が立つので、この分岐には来ない（汎用の選択経路が picked を読む）
-            const poolIds = pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce).map((s) => s.instanceId)
+            const poolIds = pickEnemyCandidates(state, opp, owner, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce).map((s) => s.instanceId)
             const moved = settleOne(ctx, action, found0.inst, poolIds, bounceAttempt)
             if (moved === null) return
             const found = findSpiritAny(state, moved.instanceId) ?? found0
@@ -521,8 +523,8 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
         const rawPool = own
             ? targetableSpirits(state, owner, ownMatchesBp)
             : action.anySide
-              ? pickAnySideCandidates(state, owner, matchesBp, srcColors, srcType, "bounce", filter, action.pierce)
-              : pickEnemyCandidates(state, opp, limitBp, matchesFilter, srcColors, srcType, "bounce", filter, action.pierce)
+              ? pickAnySideCandidates(state, owner, opp, matchesBp, srcColors, srcType, "bounce", filter, action.pierce)
+              : pickEnemyCandidates(state, opp, owner, limitBp, matchesFilter, srcColors, srcType, "bounce", filter, action.pierce)
         const roomFiltered = handLimit !== null ? rawPool.filter((s) => handCardsOf(s) <= handRoom) : rawPool
         const pool = (() => {
             if (!action.lowestCost || roomFiltered.length === 0) return roomFiltered
@@ -578,8 +580,8 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
                     : own || action.lowestCost
                     ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, own ? owner : opp, s) > effectiveBp(state, own ? owner : opp, b) ? s : b), null)
                     : action.anySide
-                      ? pickAnySideByBp(state, owner, limitBp, (s) => matchesBp(s) && fresh(s), srcColors, srcType, "bounce", true, action.pierce, filter)?.inst ?? null
-                      : pickEnemyByBp(state, opp, limitBp, (s) => matchesFilter(s) && fresh(s), srcColors, srcType, "bounce", filter, action.pierce)
+                      ? pickAnySideByBp(state, owner, opp, limitBp, (s) => matchesBp(s) && fresh(s), srcColors, srcType, "bounce", true, action.pierce, filter)?.inst ?? null
+                      : pickEnemyByBp(state, opp, owner, limitBp, (s) => matchesFilter(s) && fresh(s), srcColors, srcType, "bounce", filter, action.pierce)
                 if (!target) break
                 ids.push(target.instanceId)
                 if (handLimit !== null) usedRoom += handCardsOf(target)
@@ -803,7 +805,7 @@ function returnNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBottomRetu
     const coresToTrash = action.to === "hand" ? action.coresToTrash : undefined
     const bounceOpts = coresToTrash !== undefined || action.pierce !== undefined ? { ...(coresToTrash !== undefined ? { coresToTrash } : {}), ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) } : undefined
     const spirits = action.nexus === "also"
-        ? pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce)
+        ? pickEnemyCandidates(state, opp, ctx.owner, Infinity, (s) => matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce)
         : []
     const nexuses = !pierces(action.pierce, null) && hasNexusEffectImmunity(state, ctx.owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         ? []
@@ -1247,7 +1249,7 @@ function returnToDeckBottomByBudget(ctx: ActionCtx, action: DeckBottomReturn): v
     const remaining =
         action.budgetLeft ??
         (action.budget!.counter !== undefined
-            ? countedAmount(state, owner, self, action.budget!.amount ?? 1, action.budget!.counter, srcType)
+            ? countedAmount(state, owner, opp, self, action.budget!.amount ?? 1, action.budget!.counter, srcType)
             : (action.budget!.amount ?? 0))
     if (action.budgetLeft === undefined) {
         recordMoved(state, []) // 戻した記録はこの効果ぶんに付け替える（0体でも空にする）
@@ -1258,6 +1260,7 @@ function returnToDeckBottomByBudget(ctx: ActionCtx, action: DeckBottomReturn): v
     const candidates = pickEnemyCandidates(
         state,
         opp,
+        owner,
         Infinity,
         (s) => matchesTarget(state, opp, s, filter, self?.instanceId),
         srcColors,
@@ -1299,7 +1302,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         // 0も意味を持つ（全員戻す）ため、不発にしない
         if ("countCounter" in action && action.countCounter !== undefined) {
             const max = action.to === "deckBottom" ? action.countMax : undefined
-            const n = countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, max)
+            const n = countedAmount(state, owner, opp, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, max)
             const leave = action.to === "deckBottom" && action.leaveCount === true
             if (n <= 0 && !leave) {
                 log(state, `${sourceName}：カウントが0のためデッキに戻さなかった。`)
@@ -1331,7 +1334,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             }
             const deckAttempt = attemptOf(ctx, "bounce", "targeted", pierceOpt)
             // 付け替えの答えで再入すると picked が立つので、この分岐には来ない（汎用の選択経路が picked を読む）
-            const poolIds = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter, action.pierce).map((s) => s.instanceId)
+            const poolIds = pickEnemyCandidates(state, opp, owner, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter, action.pierce).map((s) => s.instanceId)
             const moved = settleOne(ctx, action, found0.inst, poolIds, deckAttempt)
             if (moved === null) return
             const found = findSpiritAny(state, moved.instanceId) ?? found0
@@ -1360,8 +1363,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         let pool = own
             ? targetableSpirits(state, owner, (s) => baseFilterOk(owner, s), basePoolFilter)
             : (action.anySide
-                  ? pickAnySideCandidates(state, owner, (s) => action.excludeIds?.includes(s.instanceId) !== true, srcColors, srcType, "bounce", basePoolFilter, action.pierce)
-                  : pickEnemyCandidates(state, opp, Infinity, (s) => baseFilterOk(opp, s), srcColors, srcType, "bounce", basePoolFilter, action.pierce)
+                  ? pickAnySideCandidates(state, owner, opp, (s) => action.excludeIds?.includes(s.instanceId) !== true, srcColors, srcType, "bounce", basePoolFilter, action.pierce)
+                  : pickEnemyCandidates(state, opp, owner, Infinity, (s) => baseFilterOk(opp, s), srcColors, srcType, "bounce", basePoolFilter, action.pierce)
               ).filter((s) => action.anySide === undefined || baseFilterOk(findSpiritAny(state, s.instanceId)?.pid ?? opp, s))
         if (wantHighestCores && pool.length > 0) {
             const maxCores = Math.max(...pool.map((s) => s.cores))
@@ -1419,8 +1422,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
                 const t = own
                     ? pool.filter(fresh).reduce<CardInstance | null>((b, s) => (b === null || effectiveBp(state, owner, s) > effectiveBp(state, owner, b) ? s : b), null)
                     : action.anySide
-                      ? pickAnySideByBp(state, owner, Infinity, fresh, srcColors, srcType, "bounce", true, action.pierce, basePoolFilter)?.inst ?? null
-                      : pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", basePoolFilter, action.pierce)
+                      ? pickAnySideByBp(state, owner, opp, Infinity, fresh, srcColors, srcType, "bounce", true, action.pierce, basePoolFilter)?.inst ?? null
+                      : pickEnemyByBp(state, opp, owner, Infinity, fresh, srcColors, srcType, "bounce", basePoolFilter, action.pierce)
                 if (!t) break
                 ids.push(t.instanceId)
             }
@@ -1709,6 +1712,7 @@ function returnEachHandler(
         return pickEnemyCandidates(
             state,
             opp,
+            owner,
             Infinity,
             (s) => (filter === undefined || matchesTarget(state, opp, s, filter, self?.instanceId)) && bounceDenial(state, opp, s, part.to, false) === null,
             srcColors,
@@ -1815,7 +1819,7 @@ const returnToDeckTopOrBottomHandler = (
     } else {
         const rawCount =
             action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+                ? countedAmount(state, owner, opp, self, action.count ?? 1, action.countCounter, srcType)
                 : (action.count ?? 1)
         if (rawCount <= 0) {
             if (action.upTo === true) recordMoved(state, [])
@@ -1827,6 +1831,7 @@ const returnToDeckTopOrBottomHandler = (
         const pool = pickEnemyCandidates(
             state,
             opp,
+            owner,
             Infinity,
             (s) =>
                 matchesTarget(state, opp, s, poolFilter, self?.instanceId) &&
@@ -1854,7 +1859,7 @@ const returnToDeckTopOrBottomHandler = (
             pickedIds = []
             for (let i = 0; i < count; i++) {
                 const fresh = (s: CardInstance) => poolIds.has(s.instanceId) && !pickedIds!.includes(s.instanceId)
-                const t = pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", poolFilter, action.pierce)
+                const t = pickEnemyByBp(state, opp, owner, Infinity, fresh, srcColors, srcType, "bounce", poolFilter, action.pierce)
                 if (!t) break
                 pickedIds.push(t.instanceId)
             }
@@ -1947,7 +1952,9 @@ const handlers = {
                           : returnToTegamotoHandler(ctx, action)
                       : action.to === "trash"
                         ? returnSelfToTrash(ctx)
-                        : returnToDeckBottomHandler(ctx, action),
+                        : action.to === "excluded"
+                          ? returnSelfFieldToExcluded(ctx)
+                          : returnToDeckBottomHandler(ctx, action),
         ),
     excludeFromGame: (ctx) => returnSelfToExcluded(ctx),
     returnEach: returnEachHandler,

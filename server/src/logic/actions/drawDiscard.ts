@@ -6,6 +6,7 @@ import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/hand
 import { tegamotoAllImmuneFor, tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
+import { uniquePids } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { battlers, currentLevel, isBurstSetDiscardImmune } from "../../../../shared/rules/level"
 import { pierces, type Pierce } from "../../../../shared/rules/pierce"
@@ -76,7 +77,7 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
                 : action.fillTo !== undefined && action.side !== "opponent"
                 ? action.fillTo - state.players[owner].hand.length
                 : action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType, action.countMax)
+                ? countedAmount(state, owner, ctx.opp, self, action.count ?? 1, action.countCounter, srcType, action.countMax)
                 : action.count
         if (action.countCounter !== undefined && count === 0) {
             log(state, `${sourceName}：カウントが0のためドローしなかった。`)
@@ -172,7 +173,7 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
                 : 0
         if (action.side === "both") {
             const pids = bothSidesPids(state, srcType, true)
-            for (const pid of [owner, opp]) {
+            for (const pid of uniquePids(owner, opp)) {
                 if (!pids.includes(pid)) continue
                 draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}) + drawBonusFor(pid), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
             }
@@ -419,7 +420,7 @@ export function discardHandAndTegamotoAll(ctx: ActionCtx, targetPid: PlayerId, k
 function discardBothHands(ctx: ActionCtx, action: StandardDiscardAction): void {
     const { state, owner, opp, self, srcType } = ctx
     const pids = bothSidesPids(state, srcType)
-    for (const pid of [owner, opp]) {
+    for (const pid of uniquePids(owner, opp)) {
         if (!pids.includes(pid)) continue
         if (pid !== owner && handImmuneFor(state, pid, srcType)) {
             log(state, `${ctx.sourceName}の手札破棄：${state.players[pid].name}の手札は効果を受けなかった。`)
@@ -791,7 +792,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
     const { state, owner, opp, self, srcType, srcColors, sourceName } = ctx
     // countCounter は枚数に直してから入り直す（side:"both" の各自にも同じ枚数）
     if (action.countCounter !== undefined) {
-        const n = countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType)
+        const n = countedAmount(state, owner, opp, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType)
         if (n <= 0) {
             log(state, `${sourceName}：カウントが0のため発動しなかった。`)
             return
@@ -811,7 +812,7 @@ const discardHandler: ActionHandler<"discard"> = (ctx, action) => {
         return
     }
     const sides = action.side === "both" ? bothSidesPids(state, srcType) : [action.side === "own" ? owner : opp]
-    for (const pid of [owner, opp]) {
+    for (const pid of uniquePids(owner, opp)) {
         if (!sides.includes(pid)) continue
         if (action.from === "burst") discardBurstOf(state, pid, sourceName, owner, action.dest === "hand" ? { ...(action.pierce !== undefined ? { pierce: action.pierce } : {}) } : undefined, ctx.self)
         else if (action.count === "all") discardTegamotoOf(state, pid, sourceName, owner, action.pick, action.faceUpOnly, action.faceDownOnly)

@@ -387,8 +387,7 @@
           "type": "nexusSymbolsZero",
           "side": "both",
           "target": [
-            "nexus",
-            "grandwalker"
+            "nexus"
           ],
           "filter": {
             "cost": {

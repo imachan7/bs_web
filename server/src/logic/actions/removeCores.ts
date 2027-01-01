@@ -3,6 +3,7 @@
 import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "../coreGainCap"
 import type { ActionHandler, ActionRegistry } from "./types"
+import { uniquePids } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { fireLifeLostTriggers, fireLifeReducedByEffect } from "../lifeReducedTriggers"
@@ -124,7 +125,7 @@ export function removeCoresKyokaBonus(
 function resolvedCount(ctx: ActionCtx, action: RemoveCoresAction, targetPid?: PlayerId): CountSpec {
     if (action.count === "any") return 0 // removeCoresHandler が数を決めてから入れ直すので、ここには来ない
     if (typeof action.count !== "number") return action.count
-    const base = action.countCounter === undefined ? action.count : countedAmount(ctx.state, ctx.owner, ctx.self, action.count, action.countCounter, ctx.srcType, action.countMax)
+    const base = action.countCounter === undefined ? action.count : countedAmount(ctx.state, ctx.owner, ctx.opp, ctx.self, action.count, action.countCounter, ctx.srcType, action.countMax)
     return base + removeCoresKyokaBonus(ctx.state, ctx.owner, action, ctx.srcType, targetPid, ctx.self, ctx.sourceCardId)
 }
 
@@ -461,7 +462,7 @@ function applyToSpirit(ctx: ActionCtx, pid: PlayerId, inst: CardInstance, amount
 // ここに来ることはない（型上だけ受け取れるようにしてある）
 function pidsFor(side: RemoveCoresAction["side"], owner: PlayerId, opp: PlayerId): PlayerId[] {
     if (side === "own") return [owner]
-    if (side === "any") return [owner, opp]
+    if (side === "any") return uniquePids(owner, opp)
     return [opp]
 }
 
@@ -536,7 +537,7 @@ export function removeCoresAchievableCountForPay(
         action.count === "any"
             ? "all"
             : typeof action.count === "number" && action.countCounter !== undefined
-            ? countedAmount(state, owner, self, action.count, action.countCounter, srcType, action.countMax)
+            ? countedAmount(state, owner, opp, self, action.count, action.countCounter, srcType, action.countMax)
             : action.count
 
     if (action.from.includes("life")) {
@@ -617,7 +618,7 @@ export function removeCoresAchievableCountForPay(
     }
     // targetsCounter（N体から1個ずつ）は、取れる体の数が N 以上か
     if (action.targetsCounter !== undefined) {
-        const n = countedAmount(state, owner, self, 1, action.targetsCounter, srcType)
+        const n = countedAmount(state, owner, opp, self, 1, action.targetsCounter, srcType)
         return perInst.filter((a) => a > 0).length >= n ? (typeof countSpec === "number" ? countSpec : 1) : 0
     }
     // 1体から取る形はその最大、それ以外（複数から合計・すべて）は合計
@@ -807,7 +808,7 @@ const resolveOneTarget = (ctx: ActionCtx, action: RemoveCoresAction): void => {
     // 体数をカウンタで決める（「破棄した枚数と同じ数の相手のスピリットから1個ずつ」）。最初に一度だけ数えて固定する
     if (action.targetsCounter !== undefined) {
         const { targetsCounter, ...rest } = action
-        const n = countedAmount(state, owner, self, 1, targetsCounter, srcType)
+        const n = countedAmount(state, owner, ctx.opp, self, 1, targetsCounter, srcType)
         if (n <= 0) {
             log(state, `${sourceName}のコア除去：対象の数が0のため発動しなかった。`)
             return

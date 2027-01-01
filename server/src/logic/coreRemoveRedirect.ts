@@ -446,7 +446,7 @@ function redesignateCandidates(state: GameState, resume: CoreRemoveRedirectResum
         action.count === "any"
             ? 0
             : typeof action.count === "number" && action.countCounter !== undefined
-              ? countedAmount(state, resume.actorPid, origSelf, action.count, action.countCounter, resume.effectSource?.type)
+              ? countedAmount(state, resume.actorPid, opponentOf(resume.actorPid), origSelf, action.count, action.countCounter, resume.effectSource?.type)
               : action.count
     const summoned = resume.summonedInstanceId ? findBattler(state.players[resume.holder], resume.summonedInstanceId) : undefined
     const out: { pid: PlayerId; inst: CardInstance }[] = []

@@ -2,12 +2,11 @@
 // 入れ替えでは増減の誘発・バーストを起こさず（Q8475）、ライフに置けない・トラッシュから移動できない制限の下では入れ替えられない（Q8477）
 import type { ActionHandler, ActionRegistry } from "./types"
 import { coreGainAllowance, coreGainBlocked } from "../coreGainCap"
-import { log, opponentOf } from "../GameState"
+import { log } from "../GameState"
 import { normalTrashOf } from "../soulCore"
 
 const swapOpponentTrashAndLifeNonSoulCoresHandler: ActionHandler<"swapOpponentTrashAndLifeNonSoulCores"> = (ctx) => {
-    const { state, owner, sourceName, srcType, srcColors } = ctx
-    const opp = opponentOf(owner)
+    const { state, owner, opp, sourceName, srcType, srcColors } = ctx
     const oppPlayer = state.players[opp]
     const trashNonSoul = normalTrashOf(oppPlayer)
     if (trashNonSoul <= 0) {

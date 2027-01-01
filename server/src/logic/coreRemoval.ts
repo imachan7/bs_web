@@ -1,6 +1,6 @@
 // 効果によるコアの除去（取り除ける上限・下限・ボーナス）
 import type { CardInstance, CardType, Color, GameState, PlayerId } from "../type"
-import { currentLevel, findBattler, getCard, log, instMinLevelCores } from "./GameState"
+import { currentLevel, findBattler, getCard, log, instMinLevelCores, opponentOf } from "./GameState"
 import { wouldDeplete, soulCoreOnInstance, moveSoulCore, normalCoresOn } from "./soulCore"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import type { Pierce } from "../../../shared/rules"
@@ -520,7 +520,7 @@ function coreReturnBonusFor(state: GameState, targetOwnerPid: PlayerId, toTrash 
                 }
                 noteCoverage(e, "coreReturnBonus")
                 bonus += "amountCounter" in e
-                    ? countEffectCounter(state, pid, source, e.amountCounter, getCard(source.cardId).type)
+                    ? countEffectCounter(state, pid, opponentOf(pid), source, e.amountCounter, getCard(source.cardId).type)
                     : e.amount
             }
         }

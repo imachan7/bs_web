@@ -1,9 +1,7 @@
 // F5253-10（BS52-045）：期間つきの全体シンボル0（playerRule:"symbolsZeroForPid"）を毎回再計算する。
 // 発生源の効果を受けなくなった個体は即座に元に戻る（Q8226）。
-import { noteCoverage } from "../../../../shared/coverage"
-import type { GameState, PlayerId } from "../../type"
-import { currentLevel, getCard } from "../GameState"
-import { entryActive } from "../../../../shared/rules/effectStop"
+import type { GameState } from "../../type"
+import { getCard } from "../GameState"
 import { checkAuraCondition } from "../../../../shared/rules/bp"
 import { whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { nexusKindRules, referencedNexuses } from "../../../../shared/rules/grandwalker"
@@ -55,4 +53,3 @@ export function applyTimedSymbolsZero(state: GameState): void {
         }
     }
 }
-
