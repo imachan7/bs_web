@@ -409,7 +409,7 @@ export function canTurnOpponentToSelf(
     // Q17293：創界神ネクサス・創界石ネクサスの効果には使えない
     if (srcCardId !== undefined) {
         const card = getCard(srcCardId)
-        if (card.type === "nexus" && (nexusKindRules(srcCardId).zone === "grandwalkers" || card.family.includes("創界石"))) return false
+        if (card.type === "nexus" && nexusKindRules(srcCardId).zone !== "nexuses") return false
     }
     // 相手のマジックの効果への②も使える（2027-01-01 ユーザー確定）
     if (source.effectSource?.type === "magic") return true
@@ -423,7 +423,7 @@ export function canTurnOpponentToSelf(
     }
     if (srcInst) {
         const srcCard = getCard(srcInst.cardId)
-        if (srcCard.type === "nexus" && (nexusKindRules(srcInst.cardId).zone === "grandwalkers" || srcCard.family.includes("創界石"))) return false
+        if (srcCard.type === "nexus" && nexusKindRules(srcInst.cardId).zone !== "nexuses") return false
         const summoned = source.summonedId !== undefined ? findBattler(state.players[source.holder], source.summonedId) : undefined
         const colors = summoned ? instColors(summoned) : getCard(source.tenmaCardId).colors
         const attempt = {

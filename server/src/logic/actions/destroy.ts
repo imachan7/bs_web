@@ -320,8 +320,8 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
     }
     // 後続の動作へ印を持ち越さないよう、この破壊だけのコピーに付ける
     const marks: Partial<DestroyContext> = {
-        ...(action.suppressOnDestroy || action.suppressOwnEffects ? { suppressOnDestroy: true as const } : {}),
-        ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+        ...(action.suppressOnDestroy || action.suppressOwnEffects === true ? { suppressOnDestroy: true as const } : {}),
+        ...(action.suppressOwnEffects !== undefined ? { suppressOwnEffects: action.suppressOwnEffects } : {}),
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
         ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : action.voidNonSoulCoreIfOpponent !== undefined ? { destroyRedirect: { kind: "voidNonSoulCoreIfOpponent" as const, count: action.voidNonSoulCoreIfOpponent, actorPid: owner } } : {}),
@@ -1028,13 +1028,15 @@ function destroyNexusRecorded(...args: Parameters<typeof destroyNexus>): boolean
 const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>): void => {
     // suppressOnDestroy／suppressOwnEffects の印は、スピリット側（destroyHandler）と同じく、この破壊だけの context のコピーへ載せる。
     // ここを通らないと、ネクサス破壊では印が context へ届かない（F13③）
-    const wantsSuppress = action.suppressOnDestroy || action.suppressOwnEffects
-    const hasSuppress = ctx.destroyContext?.suppressOnDestroy === true && (!action.suppressOwnEffects || ctx.destroyContext?.suppressOwnEffects === true)
+    const wantsSuppress = action.suppressOnDestroy === true || action.suppressOwnEffects !== undefined
+    const hasSuppress =
+        (!action.suppressOnDestroy && action.suppressOwnEffects !== true || ctx.destroyContext?.suppressOnDestroy === true) &&
+        (action.suppressOwnEffects === undefined || ctx.destroyContext?.suppressOwnEffects === action.suppressOwnEffects)
     if (wantsSuppress && !hasSuppress) {
         const destroyContext: DestroyContext = {
             ...ctx.destroyContext,
-            suppressOnDestroy: true,
-            ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+            ...(action.suppressOnDestroy || action.suppressOwnEffects === true ? { suppressOnDestroy: true as const } : {}),
+            ...(action.suppressOwnEffects !== undefined ? { suppressOwnEffects: action.suppressOwnEffects } : {}),
         }
         return destroyNexusHandler({ ...ctx, destroyContext }, action)
     }
@@ -1839,8 +1841,8 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
     }
     const extraMarks: Partial<DestroyContext> = {
         ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
-        ...(action.suppressOnDestroy || action.suppressOwnEffects ? { suppressOnDestroy: true as const } : {}),
-        ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+        ...(action.suppressOnDestroy || action.suppressOwnEffects === true ? { suppressOnDestroy: true as const } : {}),
+        ...(action.suppressOwnEffects !== undefined ? { suppressOwnEffects: action.suppressOwnEffects } : {}),
         ...(action.bpZeroDestroy || action.filter?.maxBp === 0 ? { byBpZero: true as const } : {}),
         ...(action.pierce !== undefined ? { pierce: action.pierce } : {}),
     }
@@ -1866,8 +1868,15 @@ const destroyEntryHandler: ActionHandler<"destroy"> = (ctx, action) => {
         // 合計の範囲で選ぶ形も破壊したカードを lastMoved に残す（「そうしたなら」が読む）。
         // 選択待ちで抜けた回は書かない：予算を lastMoved から引く形（maxCostAsLast 等）が、選び直しの再入で読むため
         const scope = currentRecordScope(ctx.state)
-        const budgetCtx = action.suppressOnDestroy || action.suppressOwnEffects
-            ? { ...ctx, destroyContext: { ...ctx.destroyContext, suppressOnDestroy: true as const, ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}) } }
+        const budgetCtx = action.suppressOnDestroy || action.suppressOwnEffects !== undefined
+            ? {
+                  ...ctx,
+                  destroyContext: {
+                      ...ctx.destroyContext,
+                      ...(action.suppressOnDestroy || action.suppressOwnEffects === true ? { suppressOnDestroy: true as const } : {}),
+                      ...(action.suppressOwnEffects !== undefined ? { suppressOwnEffects: action.suppressOwnEffects } : {}),
+                  },
+              }
             : ctx
         const ids = recordDestroysOf(budgetCtx.destroyContext, () => destroyWithinBudget(budgetCtx, action))
         if (ids.length > 0 || !ctx.state.pendingChoice) recordMoved(ctx.state, ids, scope)

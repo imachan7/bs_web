@@ -54,6 +54,7 @@ import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keyw
 import { noteKeywordThenRepeat } from "../keywords/keywordSummonReport"
 import { isEffectPayPaid, isValidEffectPay, resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
+import { pushHandFromTrashWithSummonOffer } from "../zones/trashToHandSummon"
 import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonPayRewrite"
 import { askKeywordSummonPayRewrite, shinkaPayRewrite } from "../keywords/keywordSummonPayRewrite"
 import type { MoveCards } from "./moveCardsCandidates"
@@ -1676,6 +1677,10 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             zone.push(...movedIds)
             recordMoved(state, [])
             log(state, `${player.name}：効果によって手札が増やせないため、${names}は元の場所に残った。`)
+            return
+        }
+        if (fromZone === "trash") {
+            pushHandFromTrashWithSummonOffer(state, zonePid, movedIds, owner, ctx.srcColors)
             return
         }
         pushHandAndRecord(state, zonePid, movedIds)

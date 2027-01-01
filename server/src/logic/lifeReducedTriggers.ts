@@ -11,6 +11,7 @@ import { log, opponentOf } from "./GameState"
 import { fireOwnSpiritReducedLife } from "./handFreeSummon"
 import { fireTrigger } from "./triggers"
 import { collectLifeReducedRebirths, resolveWithRebirths } from "./rebirth"
+import { collectUnseal, unsealLifeReducedItems } from "./creationStone/unseal"
 import { randomId } from "../../../shared/randomId"
 import type { CardInstance, CardType, GameState, PlayerId } from "../type"
 
@@ -61,6 +62,7 @@ function declareOwnLifeLostBurst(state: GameState, loserPid: PlayerId, info: Lif
 function lifeRebirths(state: GameState, loserPid: PlayerId, sides: PlayerId[]): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     const key = `lifeLost:${loserPid}:${randomId()}`
+    items.push(...collectUnseal(state, unsealLifeReducedItems(state, sides)))
     for (const pid of sides) collectLifeReducedRebirths(state, loserPid, pid, items, key)
     return items
 }

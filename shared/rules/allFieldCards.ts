@@ -6,7 +6,7 @@ import type { PlayerId } from "../../server/src/type"
 
 export function countAllFieldCards(board: Board, pid: PlayerId): number {
     const f = board.players[pid].field
-    const all = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.grandwalkers, ...f.combinedBraves, ...f.magics]
+    const all = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.grandwalkers, ...f.creationStones, ...f.combinedBraves, ...f.magics]
     let total = all.length
     for (const inst of all) {
         if (inst.underCards !== undefined) total += inst.underCards.length

@@ -395,8 +395,13 @@ function enterDestroyWaiting(
     const isBattleDestroy = context?.battle !== undefined || context?.bpCompare === true
     const destroyerPid = isBattleDestroy ? (context?.battleOpponent?.pid ?? context?.sourcePid) : context?.sourcePid
     const destroyerInstId = isBattleDestroy ? context?.battleOpponent?.instanceId : context?.sourceInstanceId
-    if (isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, cause, context)) {
+    const suppressByColor =
+        typeof context?.suppressOwnEffects === "object" && instColors(inst).includes(context.suppressOwnEffects.color)
+    if (isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, cause, context) || suppressByColor) {
         context = { ...context, suppressOnDestroy: true as const, suppressOwnEffects: true as const }
+    } else if (typeof context?.suppressOwnEffects === "object") {
+        const { suppressOwnEffects: _drop, ...restCtx } = context
+        context = restCtx
     }
 
     // 相手のスピリット/ブレイヴ/マジックの効果でコアが0個になったときは、維持コア割れ（deplete＝消滅・onDestroy不発火）ではなく

@@ -703,7 +703,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `NexusKindRules`（型）
 - `nexusKindRules`（fn）：ネクサス以外（種類の欄が無い）には、種類による制限が無い
-- `referencedNexuses`（fn）：「自分のネクサスが3つ以上」「自分の白のネクサスがいる間」のように、数える・いる・あるで参照するときのネクサス（Q618・Q635）。
+- `referencedNexuses`（fn）：「自分のネクサスが3つ以上」「自分の白のネクサスがいる間」のように、数える・いる・あるで参照するときのネクサス（Q618・Q635・Q1391）。
 - `nexusInstances`（fn）：場にいるネクサスの個体すべて。効果の発生源を回すとき・instanceId で個体を探すときに使う。
 - `grandwalkerSkillCostSetOnceMatches`（fn）：【神技】の支払い時に消費すべき oncePerTurn つき grandwalkerSkillCostSet 一覧（G47-24・Q22946）
 - `grandwalkerSkillCost`（fn）：【神技：N】/【転神：N】でボイドに置く数。printed は印刷された N。N を変える効果（BS44-075・BS45-090・BS46-X08・BS47-X07・BS49-0…
@@ -938,6 +938,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KyokaKind`（型）：の対象になる効果の種類（effectDef.ts の keyword エントリの kyoka 欄と同じ値）
 - `kyokaBonus`（fn）：効果の使用者（発生源の持ち主）pid の（種類 kind）の数。effectSources＝発生源のうち
 - `bpMinusBonusTotal`（fn）：自分の「BP-効果」への上乗せの合計（【強化】（黄）×1000＋bpMinusBonus の amount 合計）。
+- `coreRemoveBonusTotal`（fn）：【強化】ではない「コア除去効果」の個数加算（F54B-4・BS54-015）。
 
 ## shared/rules/lend.ts
 
@@ -2688,6 +2689,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `startCoverageIfRequested`（fn）
 
+## server/src/logic/creationStone/unseal.ts
+
+- `collectUnseal`（fn）：召喚・転醒・アタック・ライフ減少の列へ積む形（同じ創界石は1つの解決で1個まで：Q1394・Q23208）
+- `unsealSummonItems`（fn）：1. 召喚（summonOrFlip）：同時に2体召喚しても創界石1つにつき1個（Q1394）。創界石の配置と同時に召喚した分は置けない（Q1393）
+- `unsealFlipItems`（fn）：2. 転醒（summonOrFlip）：条件は裏返る前の面（flippedFrom）で判定する（Q1313・Q1400）
+- `unsealAttackItems`（fn）：3. アタック（attack）
+- `unsealLifeReducedItems`（fn）：4. ライフ減少（lifeReduced）
+- `notifyUnsealDraw`（fn）：5a. 場のスピリットによるドロー（drawBySpirit：相手がドローした場合も満たす Q1403）
+- `notifyUnsealVoidCore`（fn）：5b. 場のスピリットによるボイドからのコア増加（voidCoreBySpirit：創界神/創界石は対象外 Q1397、1効果2回は1個 Q23208、相手増加も可 Q1403）
+
 ## server/src/logic/debugBoard.ts
 
 - `DebugBraveSpec`（型）：場に置く1体の指定。cores を省略するとLv1に必要なコア数（最低でも1個）
@@ -3853,6 +3864,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `notifyTrashGained`（fn）：12（トラッシュにカードが増えた）：trashGained
 - `collectOpponentDeckDiscardedRebirths`（fn）：13（自分のアタックステップで相手のデッキからカードが破棄/除外された）：opponentDeckDiscarded
 - `collectSelfBattleEndRebirths`（fn）：14（このスピリットのバトル終了時）：selfBattleEnd
+- `notifyOwnCoresReached`（fn）：16（このネクサスのコアが指定個以上になったとき）：ownCoresReached（創界石ネクサスの《転醒》。TENSEI_LATTER.md §1・Q1389）
 - `validateRebirthFlash`（fn）：15（フラッシュタイミングの起動《転醒》。フラッシュ効果ではないのでフラッシュ効果使用禁止では止まらない）
 - `flashRebirthCandidates`（fn）
 - `flashRebirthOptions`（fn）：画面へ送る候補。使うかを決める前に、裏返した後の Lv・BP・コア・支払いを見せる
@@ -3873,6 +3885,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordCores`（fn）
 - `recordPlacedCores`（fn）：placeCores が実際に置いたコアの数（BS25-X03-2「コアが1個以上置かれたら」・BS45-075「ライフに置ける。そうしたとき」）
 - `lastPlacedCoresOf`（fn）
+- `resetPlacedCoresByInstance`（fn）
+- `addPlacedCoresOnInstance`（fn）
+- `lastPlacedCoresByInstanceOf`（fn）
 - `recordGrandwalkerCores`（fn）
 - `lastGrandwalkerCoresOf`（fn）
 - `recordEmptiedSpirits`（fn）
@@ -4687,6 +4702,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashTakeableByEffect`（fn）：効果がトラッシュから動かせるカードか（候補を作るときに使う。選ばせてから取り出せない、を避けるため）
 - `takeFromTrash`（fn）：index のカードを取り出して返す。無い・保護されていて取り出せないときは null（トラッシュはそのまま。保護のときはログを出す）
 
+## server/src/logic/zones/trashToHandSummon.ts
+
+- `OfferTrashToHandSummonAction`（型）
+- `pushHandFromTrashWithSummonOffer`（fn）：トラッシュから手札に戻すカードのうち summonInsteadOfTrashToHand に合うものは、かわりに無償召喚する（対話時は1枚ずつ確認）。
+- `offerTrashToHandSummonHandler`（const）
+
 ## server/src/logic/zones/underCards.ts
 
 - `trashUnderCards`（fn）：下のカードを持ち主のトラッシュへ破棄する。場を離れるとき（全枚）とコスト支払い（count 枚）の共用。
@@ -4791,7 +4812,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/cardFace.ts
 
-- `RebirthWhen`（型）：前半45枚（SD55〜SD57・BS52・BS53）に現れる《転醒》のきっかけ一覧。
+- `UnsealFrontFilter`（型）：創界石ネクサスの《解封》条件（docs/design/TENSEI_LATTER.md §1）。
+- `UnsealWhen`（型）
+- `RebirthWhen`（型）：前半45枚（SD55〜SD57・BS52・BS53）＋後半の創界石に現れる《転醒》のきっかけ一覧。
 - `RebirthCores`（型）
 - `RebirthPay`（型）
 - `RebirthDef`（型）
@@ -4930,6 +4953,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `FlashSummonCondition`（型）
 - `EffectDef`（型）
 - `MagicCondition`（型）：マジックの条件（判定は shared/magicCondition.ts）
+
+## server/src/types/effectDefAmountBonus.ts
+
+- `EffectDefAmountBonus`（型）
 
 ## server/src/types/effectDefContinuous.ts
 

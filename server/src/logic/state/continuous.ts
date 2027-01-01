@@ -961,11 +961,16 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         ...(kinds.includes("ultimate") ? state.players[targetPid].field.ultimates : []),
                     ]
                     for (const spirit of targets) {
+                        if (effect.excludeSelf && spirit.instanceId === source.instanceId) continue
                         if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10
                         // familyFilter（F7）：系統を持つスピリットだけ。field.spirits だけを走査するので
                         // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
                         if (effect.familyFilter && !matchesFamilyFilter(state, targetPid, spirit, effect.familyFilter)) continue
                         if (effect.color !== undefined && !instHasColor(spirit, effect.color)) continue
+                        if (effect.onlyColor !== undefined) {
+                            const cols = instColors(spirit)
+                            if (cols.length !== 1 || cols[0] !== effect.onlyColor) continue
+                        }
                         if (effect.name !== undefined && !cardNameIs(spirit, effect.name)) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue

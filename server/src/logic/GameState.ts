@@ -16,6 +16,7 @@ import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
 import { trashDeployableIndices } from "./setNexus"
 import { flashRebirthOptions } from "./rebirth"
+import { notifyUnsealDraw } from "./creationStone/unseal"
 import { computeHandUseDenials } from "./handUseDenials"
 import { noteCoverage, noteInstance } from "../../../shared/coverage"
 import { globalConstraintsOf } from "../../../shared/rules/summonGate"
@@ -242,7 +243,7 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore =
         tegamoto: [],
         tegamotoFaceDown: [],
         kimeraCards: [],
-        field: { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], combinedBraves: [], magics: [] },
+        field: { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], creationStones: [], combinedBraves: [], magics: [] },
         turnVirtualInstances: [],
         battleVirtualInstances: [],
         gameVirtualInstances: [],
@@ -1313,6 +1314,7 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
             causeType !== undefined ? { ...(causePid !== undefined ? { causePid } : {}), causeType, ...(causeExtraTypes !== undefined ? { causeExtraTypes: [...causeExtraTypes] } : {}) } : undefined,
         )
     }
+    if (!fromDrawStep) notifyUnsealDraw(state)
     // フィールドイベント誘発「相手の手札にカードが加えられたとき」（犬人マードック／英雄の喪失）
     const resolvedBurstForbiddenFor = typeof burstForbiddenFor === "function" ? burstForbiddenFor() : burstForbiddenFor
     notifyHandGained(state, pid, count, undefined, resolvedBurstForbiddenFor, undefined, suppressedPid)
@@ -1531,6 +1533,7 @@ function fieldView(player: PlayerState, hideOwn: boolean): PlayerView["field"] {
         ultimates: player.field.ultimates.map((s) => forView(s, hideOwn)),
         nexuses: player.field.nexuses.map((s) => forView(s, hideOwn)),
         grandwalkers: player.field.grandwalkers.map((s) => forView(s, hideOwn)),
+        creationStones: player.field.creationStones.map((s) => forView(s, hideOwn)),
         combinedBraves: player.field.combinedBraves.map((s) => forView(s, hideOwn)),
         magics: player.field.magics.map((s) => forView(s, hideOwn)),
     }

@@ -35,6 +35,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers, allBraveHosts, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers, fireNexusDeployed, queueHandReduced, resolveCollected } from "./fieldEventTriggers"
 import { collectOracle, oracleArrivalItems } from "./grandwalker/oracle"
+import { collectUnseal, unsealSummonItems } from "./creationStone/unseal"
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { ownBraveSummonedHandKourinItems, ownSummonedHandItems } from "./handFreeSummon"
 import { opponentBattlerSummonedOrKourinedHandItems, opponentBraveSummonedHandItems, opponentSpiritFreeSummonedHandItems, opponentEffectSpiritSummonedHandMagicItems, opponentSummonedWithoutPayingHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
@@ -84,7 +85,7 @@ export function startSummonBatch(state: GameState): void {
 
 // まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
 export function deployWithSummonBatch(state: GameState, inst: CardInstance): boolean {
-    if (state.summonBatch === undefined || nexusKindRules(inst.cardId).zone !== "grandwalkers") return false
+    if (state.summonBatch === undefined || nexusKindRules(inst.cardId).zone === "nexuses") return false
     state.summonBatch.push({ instanceId: inst.instanceId, only: "deploy" })
     return true
 }
@@ -114,7 +115,7 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
         const summoned = entries
             .filter((e) => e.only !== "deploy" && isOnFieldAnyZone(player, e.instanceId))
             .flatMap((e) => findInstanceAnywhere(state, e.instanceId) ?? [])
-        return collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed))
+        return [...collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed)), ...collectUnseal(state, unsealSummonItems(state, pid, summoned, deployed))]
     }
     const fireOne = (entry: (typeof entries)[number], oppFreeSummonChecked = false): void => {
         const inst = findInstanceAnywhere(state, entry.instanceId)
@@ -130,7 +131,7 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
             ...(entry.groupId !== undefined ? { groupId: entry.groupId } : {}),
         }, entry.forbidOpponentBurst)
     }
-    const present = (entry: (typeof entries)[number]): boolean => isOnFieldAnyZone(state.players[entry.ownerPid ?? pid], entry.instanceId) || (entry.only === "deploy" && player.field.grandwalkers.some((gw) => gw.instanceId === entry.instanceId))
+    const present = (entry: (typeof entries)[number]): boolean => isOnFieldAnyZone(state.players[entry.ownerPid ?? pid], entry.instanceId) || (entry.only === "deploy" && (player.field.grandwalkers.some((gw) => gw.instanceId === entry.instanceId) || player.field.creationStones.some((cs) => cs.instanceId === entry.instanceId)))
     // 効果の中では順番を聞かず、各体の誘発をそのまま効果の出口の1本の列へ積む
     const holdId = heldEffectId(state)
     if (holdId !== undefined) {
@@ -193,7 +194,7 @@ export function resolveSummonBatchSequences(state: GameState, pid: PlayerId, ent
     const oracleItems = (): CollectedTrigger[] => {
         if (!together) return []
         const summoned = entries.filter((e) => e.only !== "deploy" && isOnFieldAnyZone(state.players[e.ownerPid ?? pid], e.instanceId)).flatMap((e) => findInstanceAnywhere(state, e.instanceId) ?? [])
-        return collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed))
+        return [...collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed)), ...collectUnseal(state, unsealSummonItems(state, pid, summoned, deployed))]
     }
     const sequences = entries.filter((entry) => entry.only !== "oracle").map((entry): CollectedTrigger => {
         const inst = findInstanceAnywhere(state, entry.instanceId)
@@ -634,6 +635,7 @@ export function collectSummonTriggerItems(
     }
     if (!state.winner && opts?.oracleHandled !== true && isOnFieldAnyZone(player, inst.instanceId)) {
         items.push(...collectOracle(state, oracleArrivalItems(state, pid, [inst], "summonOrKourin", [])))
+        items.push(...collectUnseal(state, unsealSummonItems(state, pid, [inst], [])))
     }
     return { checks, summoningPaid }
 }
@@ -1470,7 +1472,9 @@ export function summonFreeFromTrashIndex(
     if (!paySummonLifeToll(state, owner, cardId, { from: "trash", cause: "effect" })) return
     payConditionExhaust()
     payUltimateToll()
+    const summonScope = currentRecordScope(state)
     const inst = createSummoned(state, owner, cardId, maintain, "trash", opts?.summonedBy, opts?.exhausted, opts?.byEffectActorPid ?? owner)
+    recordSummoned(state, [inst.instanceId], summonScope) // 手札からの召喚と同じく、直前に召喚した個体を残す（BS54-069）
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.skipOracle) inst.noOracle = true

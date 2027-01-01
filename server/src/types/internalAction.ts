@@ -53,6 +53,7 @@ export type InternalAction =
  // 次の3つの self は、《神託》・【神技】を発揮する創界神ネクサス。confirmed＝「〜しますか？」に「はい」と答えた後の再入
  | { type: "oracleArrival"; kind: OracleArrivalKind; fromInstanceIds: string[]; confirmed?: true }
  | { type: "oracleDeploy"; confirmed?: true }
+ | { type: "unsealTrigger"; confirmed?: true } // 創界石ネクサスの《解封》（self は対象の創界石ネクサス。TENSEI_LATTER.md §1）
  | { type: "grandwalkerSkillActivated"; source: CardInstance } // source は支払う前の写し（解決の間に場を離れても主体として渡す）
  | { type: "discardDeclaredBurstInternal"; burstPid: PlayerId; cardId: string; origin: import("./choice").BurstOrigin; result: Runtime<{ discarded: boolean }> } // 内部専用。FW1-24（SD51-X03）：手札から召喚した直後に、発動を宣言されたそのバースト1つを破棄する（破棄できないバーストは破棄せず result に残す。Q17115）。カードデータには書かない
  | { type: "resumeDeclaredBurstInternal"; burstPid: PlayerId; cardId: string; resume: import("./choice").BurstNegateResume; result: Runtime<{ discarded: boolean }> } // 内部専用。FW1-24：破棄できなかった宣言バーストを、続きの効果のあとに発揮する（破棄できたときは何もしない）。カードデータには書かない
@@ -234,6 +235,7 @@ export type InternalAction =
  | { type: "swapSelfWithZoneInternal"; targetInstanceId: string; sourceCardId: string; entries: { zone: "hand" | "trash"; cardId: string }[]; refreshed?: true } // 内部専用。swapSelfWithZone（FC4-10・CB04-057、F49-10・BS49-020）の選択待ちからの再開
  | { type: "offerTrashToHand"; items: { pid: PlayerId; cardId: string; effectId: string; dest?: "tegamoto"; thenAction?: EffectAction; summonPay?: { fixed: number } | "free"; placePayFixed?: number; payGrandwalkerPick?: GrandwalkerPick; stayInTrashAction?: EffectAction; stayInTrashOptional?: boolean }[]; cursor: number } // 内部専用。onMilledFromDeck（by:"source"・《神託》含む）でトラッシュに置かれたカードを1枚ずつ手札に加えるか（dest:"tegamoto" は手元に置くか、summonPay 指定時は固定コスト支払いまたは無償で召喚するか、placePayFixed 指定時は固定コスト配置か強制手札回収か、stayInTrashAction 指定時はトラッシュに残ったまま強制/任意でアクションを解決するか）聞き、加えたときだけ thenAction を実行する（BS44-086/088/092・BS45-034・BS48-001/004・BS50-001/015/037・BSC32-009・BS52-074・BS53-078）
  | { type: "offerDeckBottomToTegamoto"; pid: PlayerId; cardIds: string[]; cursor: number } // 内部専用。onDeckBottomToTegamoto（G45-16・BS45-062）：自分の青の効果でデッキの下に戻すカードを1枚ずつオープンして手元に置くか聞く
+ | { type: "offerTrashToHandSummon"; pid: PlayerId; cardIds: string[]; cursor: number; srcColors?: Color[]; actorPid?: PlayerId } // 内部専用。summonInsteadOfTrashToHand（F54B-3・BS54-012）：トラッシュから手札に戻るカードを1枚ずつ無償召喚するか聞く
  | { type: "onHandDiscardedByOpponentEffectInternal"; cardId: string; effectId: string; optional: boolean; action: EffectAction } // 内部専用。F44-12（BS44-032）：手札から相手の効果で破棄されたカード自身の効果解決と任意確認
  | { type: "onHandDiscardedOrToTegamotoInternal"; cardId: string; effectId: string; optional: boolean; oncePerTurnByName: boolean; action: EffectAction } // 内部専用。F5253-34（BS53-059）：手札から自分の指定発生源の効果で破棄/手元行きしたカード自身の効果解決
  | { type: "offerDeployInsteadOnTrashed"; pid: PlayerId; gwInstanceId: string; placedCardIds: string[]; offerItems: { cardId: string; effectId: string }[]; cursor: number; acceptedCardIds: string[] } // 内部専用。F53B-2（BS53-066）：配置時《神託》でトラッシュに置かれるカードを配置置換するか聞く

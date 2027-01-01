@@ -5,17 +5,21 @@ import type { GameState } from "../../type"
 import { getCard } from "../GameState"
 
 // カードの種類ごとの、場の置き場。合体していないブレイヴはスピリット状態としてスピリットの置き場に入る
-export function fieldZoneOf(cardId: string): "spirits" | "ultimates" | "nexuses" | "grandwalkers" {
+export function fieldZoneOf(cardId: string): "spirits" | "ultimates" | "nexuses" | "grandwalkers" | "creationStones" {
     const card = getCard(cardId)
     if (card.type === "ultimate") return "ultimates"
-    if (card.type === "nexus") return card.nexusKind === "grandwalker" ? "grandwalkers" : "nexuses"
+    if (card.type === "nexus") {
+        if (card.nexusKind === "grandwalker") return "grandwalkers"
+        if (card.nexusKind === "creationStone") return "creationStones"
+        return "nexuses"
+    }
     return "spirits"
 }
 
 export function checkFieldZones(state: GameState): void {
     if (process.env.BS_DEBUG_CHECKS !== "1") return
     for (const { field } of Object.values(state.players)) {
-        for (const zone of ["spirits", "ultimates", "nexuses", "grandwalkers"] as const) {
+        for (const zone of ["spirits", "ultimates", "nexuses", "grandwalkers", "creationStones"] as const) {
             // ネクサスは「スピリットとして扱う」効果でスピリットの置き場に移るので、スピリットの置き場にいてもよい
             const wrong = field[zone].find((i) => fieldZoneOf(i.cardId) !== zone && !(zone === "spirits" && getCard(i.cardId).type === "nexus"))
             if (wrong) throw new Error(`場の置き場 ${zone} に ${wrong.cardId} がいる（正しい置き場は ${fieldZoneOf(wrong.cardId)}。テストは helpers の putOnField で置く）`)

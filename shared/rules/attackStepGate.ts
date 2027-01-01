@@ -3,6 +3,8 @@ import type { PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { hasGlobalConstraint, timedPlayerRules } from "./constraints"
 import { isEndStepLocked } from "./endStepLock"
+import { battlers } from "./level"
+import { matchesTarget } from "./targetFilter"
 
 // F31-2：pid のこのターンのアタックステップを行えないか（playerRule skipAttackStepNextTurn）。
 // 記録は duration:"nextOpponentTurn" で置かれ、timedRecordsFor が相手ターン中だけ有効にする。
@@ -20,7 +22,15 @@ export function attackStepUnavailable(board: Board, pid: PlayerId): boolean {
 export function attackStepEndBlockedByEffect(board: Board, actorPid: PlayerId): boolean {
     if (board.battle?.attackStepEndPreventedFor?.includes(actorPid)) return true
     const opp: PlayerId = actorPid === "p1" ? "p2" : "p1"
-    if (timedPlayerRules(board, opp).some((r) => r.type === "attackStepEndPrevented" && r.byEffectOf === "opponent" && r.attackerFilter === undefined)) {
+    const attackerPid = board.battle?.attackerPid ?? board.turnPlayer
+    const liveAttacker = board.battle !== null && attackerPid === opp
+        ? battlers(board.players[opp]).find((b) => b.instanceId === board.battle!.attackerInstanceId)
+        : undefined
+    if (timedPlayerRules(board, opp).some((r) => {
+        if (r.type !== "attackStepEndPrevented" || r.byEffectOf !== "opponent") return false
+        if (r.attackerFilter === undefined) return true
+        return liveAttacker !== undefined && matchesTarget(board, opp, liveAttacker, r.attackerFilter)
+    })) {
         return true
     }
     return hasGlobalConstraint(board, "cantEndAttackStepByEffect", (effect, p) => {

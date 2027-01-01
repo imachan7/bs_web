@@ -345,10 +345,8 @@ export type EffectDefCost =
           kind: "levelCostMod" // 発生源が場にありレベル有効の間、対象スピリット／ネクサスすべての「Lvコスト」（各レベルに必要なコア数）を変更する。
           // Lv1のコストも上がるので、コアが足りなくなった個体は維持コア割れで消滅する（2026-08-14確認。BS09-017蛇凰神バァラル）
           levels: number[] | null
-          target: "opponentAll" | "ownAll" | "opponentNexusesAll" | "ownGrandwalkers" | "opponentGrandwalkers" | "self" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて。ownGrandwalkers=自分の創界神ネクサスすべて（BS44-073・Q636）。opponentGrandwalkers=相手の創界神ネクサスすべて（BS46-X08・Q19529）。self=F44-7（BS44-020）発生源自身のみ（召喚時コア計算には効かない Q7182）
           kinds?: ("spirit" | "ultimate")[] // 対象の種類（省くと ["spirit"]。target が opponentNexusesAll のときは無視。BS41-RV004-4 は ["spirit", "ultimate"]）
           familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
-          color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
           name?: string // 指定時はこのカード名と完全一致する対象のみ（BS44-073「カード名：「創界神アポローン」」。Q636）
           nameContains?: string // 指定時はこの文字列をカード名に含む（nameAsGrant 込み）スピリットのみ（CB01 FC1-5e・CB01-054-2）
           nameExcludes?: string[] // 指定時はこれらとカード名が一致する（nameAsGrant 込み）対象を除く（CB06-039「『アークオルフェノク』以外の」）
@@ -356,6 +354,24 @@ export type EffectDefCost =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップ・ターン中のみ有効（BS45-089 Lv2）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { selfHasSoulCore: true } // [ソウルコア]が指定の場所にある間だけ（F5。BS31-017-2）／発生源に[ソウルコア]が置かれている間だけ（BS32-X02-2）。読みはどちらも entryActive 1か所
       } & (
+          | {
+                target: "ownAll" | "opponentAll" | "opponentNexusesAll" | "ownGrandwalkers" | "opponentGrandwalkers" | "self" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて。ownGrandwalkers=自分の創界神ネクサスすべて（BS44-073・Q636）。opponentGrandwalkers=相手の創界神ネクサスすべて（BS46-X08・Q19529）。self=F44-7（BS44-020）発生源自身のみ（召喚時コア計算には効かない Q7182）
+                excludeSelf?: never
+            }
+          | {
+                target: "ownAll"
+                excludeSelf: true // 発生源自身を除く（同名の別個体は対象に含む。F54B-7・BS54-017・Q8495）
+            }
+      ) & (
+          | {
+                color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
+                onlyColor?: never
+            }
+          | {
+                color?: never
+                onlyColor: Color // 指定時はこの1色だけのスピリットのみ（多色不可。F54B-7・BS54-017）
+            }
+      ) & (
           | {
                 amount: number // 各Lv（または targetLevels のLv）のコストへの増減値（負は軽減）
                 targetLevels: "all" | number[] // どのLvのコストに効くか（"all"＝全Lv、配列＝指定したLvのみ。省略不可。F21・BS40-068-2）

@@ -16,7 +16,7 @@ import { countSymbols, handPlusTegamotoSizeOf, ownCardsWithColorCount, tegamotoS
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { countSelfBraves } from "../../../shared/rules/bp"
 import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
-import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
+import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresByInstanceOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
 
 // selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：
@@ -199,6 +199,18 @@ export function countEffectCounter(
     if (counter === "lastTargetCount") return lastTargetsOf(state).length
     if (counter === "lastCores") return lastCoresCount(state)
     if (counter === "lastPlacedCores") return lastPlacedCoresOf(state)
+    if (typeof counter === "object" && "lastPlacedCores" in counter) {
+        const byInst = lastPlacedCoresByInstanceOf(state)
+        let total = 0
+        for (const [id, n] of Object.entries(byInst)) {
+            if (n <= 0) continue
+            const found = findCombatantAny(state, id)
+            if (found && matchesTarget(state, found.pid, found.inst, counter.lastPlacedCores, self?.instanceId)) {
+                total += n
+            }
+        }
+        return total
+    }
     if (counter === "lastGrandwalkerCores") return lastGrandwalkerCoresOf(state)
     if (typeof counter === "object" && "grandwalkers" in counter) {
         const found = matchingGrandwalkers(state, owner, counter.grandwalkers)

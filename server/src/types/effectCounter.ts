@@ -2,7 +2,7 @@
 import type { CardPick } from "./effectAction";
 import type { GrandwalkerPick } from "./grandwalkerAction";
 import { TargetFilter } from "./targetFilter";
-import { Color, FamilyFilter, Keyword, SymbolMark } from "../type";
+import { Color, FamilyFilter, Keyword, ResolvedTargetFilter, SymbolMark } from "../type";
 
 // 効果の実行内容。EffectModules のアクションハンドラと 1:1 で対応する。
 // 新しい効果を足すときは「ここに型を追加」→「ハンドラを追加」の2手で完結する。
@@ -66,6 +66,7 @@ export type EffectCounter =
     | "lastDrawn" // 直前のドローで引いた枚数（logic/record.ts。26RBS02-X17「ドローしたカード1枚につき」）
     | "lastCores" // 直前の removeCores が取り除いたコアの数（logic/record.ts）
     | "lastPlacedCores" // 直前の placeCores が実際に置いたコアの数（logic/record.ts。「〜に置ける。そうしたとき、〜」に使う）
+    | { lastPlacedCores: ResolvedTargetFilter } // 直前の placeCores で ResolvedTargetFilter に合う置き先（複数体なら合算）に実際に置いたコアの数（F54B-1・BS54-006）
     | "lastGrandwalkerCores" // 直前の placeGrandwalkerCores／takeGrandwalkerCores が実際に動かしたコアの数（logic/record.ts）
     | { grandwalkers: GrandwalkerPick; distinctByName?: true } // 条件に合う創界神ネクサスの数（matchingGrandwalkers。distinctByName:true はカード名の種類数。BSC32-040）
     | { grandwalkerCores: GrandwalkerPick } // 条件に合う創界神ネクサス上のコアの合計数（G46-2・BS46-010）
