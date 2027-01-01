@@ -141,7 +141,7 @@ export type DeclaredBurst = {
     summonedInstanceIds?: string[] // opponentEffectSummoned：その効果で召喚されたスピリット/ブレイヴの個体ID（BS39-009。適用の直前に filter.eventTargets へ束縛する）
     summonedByEffectId?: string // opponentEffectSummoned：同じ効果の解決で複数体召喚された分だけを summonedInstanceIds へ合流させるための effectId（派生召喚は別 effectId なので混ざらない。Q6224）
     alsoOnSource?: {
-        addedEvent: "ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked"
+        addedEvent: "ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked" | "opponentSpiritSummonEffectResolved"
         recheckOnApply?: true
         selfSetImmune?: true
         lifeAs?: { name: string; life: number }
