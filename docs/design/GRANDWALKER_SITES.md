@@ -75,7 +75,7 @@
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
 | `server/src/logic/actions/destroy.ts` | 11 |
-| `server/src/logic/actions/exhaustRefresh.ts` | 5 |
+| `server/src/logic/actions/exhaustRefresh.ts` | 4 |
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 7 |
 | `server/src/logic/actions/moveCardsCandidates.ts` | 1 |

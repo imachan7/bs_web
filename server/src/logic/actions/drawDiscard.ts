@@ -27,6 +27,7 @@ import { commitTegamotoDiscardOrExclude, type TegamotoLeaveEntry } from "../zone
 import { resolveOwnHandDiscardToTegamoto } from "../ownHandDiscardToTegamoto"
 import { commitDiscardedHandCards } from "../handDiscardSelf"
 import { resolveWeightedHandDiscard } from "./weightedHandDiscard"
+import { vacateBurst } from "../burstSlot"
 
 // ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
 // 発生源の色・種別で絞る。entryActive が phaseTurn（『自分のアタックステップ』）を読む。
@@ -472,9 +473,7 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
             log(state, `${sourceName}：${player.name}は手札を増やせないため、バーストはセットしたままになった。`)
             return
         }
-        player.burst = null
-        player.burstSet = false
-        delete player.burstRevealedCardId
+        vacateBurst(player)
         player.hand.push(cardId)
         recordMoved(state, [cardId])
         log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」を手札に戻した。`)
@@ -498,9 +497,7 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
         log(state, `${sourceName}：${player.name}のバーストは破棄されなかった。`)
         return
     }
-    player.burst = null
-    player.burstSet = false
-    delete player.burstRevealedCardId
+    vacateBurst(player)
     player.trashCards.push(cardId)
     notifyTrashGained(state, pid, [cardId])
     recordMoved(state, [cardId])

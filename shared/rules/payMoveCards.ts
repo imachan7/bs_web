@@ -79,6 +79,8 @@ export function moveCardCandidatesShared(
     const countedForCondition = ctx?.counted
         ? (counter: Parameters<NonNullable<PayJudgeContext["counted"]>>[0]) => ctx.counted!(counter, null, 1)
         : undefined
+    // server の moveCardCandidates と同じ：「召喚/配置」はネクサスなら配置・それ以外なら召喚として判定し、マジックは候補にしない
+    const destFor = (id: string): typeof action.dest => (action.dest === "summonOrPlace" ? (card(id).type === "nexus" ? "placeNexus" : "summon") : action.dest)
     return zone
         .map((id, j) => ({ id, j }))
         .filter(
@@ -89,8 +91,9 @@ export function moveCardCandidatesShared(
                           fchangeAsCostMatches(id)) &&
                       nameOk(id)) &&
                 (!action.unlessSameNameOnField || !sameNameOnFieldShared(board, owner, id)) &&
-                (action.dest !== "summon" ||
-                    !summonDenial(
+                (!(action.dest === "summon" || action.dest === "summonOrPlace") ||
+                    destFor(id) !== "summon" ||
+                    (card(id).type !== "magic" && card(id).type !== "nexus" && !summonDenial(
                         board,
                         {
                             pid: owner,
@@ -104,8 +107,8 @@ export function moveCardCandidatesShared(
                         },
                         ctx?.effectSource,
                         countedForCondition,
-                    )) &&
-                (action.dest !== "placeNexus" || placeDenial(id, isEffectPayPaid(action.pay)) === null) &&
+                    ))) &&
+                (destFor(id) !== "placeNexus" || placeDenial(id, isEffectPayPaid(action.pay)) === null) &&
                 (!action.onlyEventCard || id === targetInstanceId) &&
                 (!action.onlySelfCard || id === selfCardId) &&
                 (!action.onlyCardIds || action.onlyCardIds.includes(id)) &&

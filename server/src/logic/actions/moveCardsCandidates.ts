@@ -205,6 +205,9 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, oppPid: Pl
         const granted = grantedZoneNames(state, zonePid, id)
         return nameNeedles.some((n) => (effectiveFrom(action) === "trash" ? trashCardNameMatches(id, n, state) : getCard(id).name.includes(n)) || granted.some((g) => g.includes(n)))
     }
+    // 「召喚/配置」（summonOrPlace）は、ネクサスなら配置・それ以外なら召喚として判定する。
+    // マジックはどちらもできないので候補にならない（SD58-X01 が「Dr」を含むマジックを選べて例外になっていた）
+    const destFor = (id: string): MoveCards["dest"] => (action.dest === "summonOrPlace" ? (getCard(id).type === "nexus" ? "placeNexus" : "summon") : action.dest)
     return zone
         .map((id, j) => ({ id, j }))
         .filter(
@@ -214,8 +217,8 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, oppPid: Pl
                     : (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" || effectiveFrom(action) === "deck" || effectiveFrom(action) === "tegamoto" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "trash" ? "trash" : undefined) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId, selfInstance)) &&
                       nameOk(id)) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, zonePid, id)) &&
-                ((action.dest !== "summon" && !(action.dest === "summonOrPlace" && getCard(id).type !== "nexus")) || ((getCard(id).type === "spirit" || getCard(id).type === "brave" || getCard(id).type === "ultimate") && !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : effectiveFrom(action) === "burst" ? "burst" : "trash", cause: "effect", mayCombine: true, ...(effectiveFrom(action) === "burst" ? { viaBurstAction: true as const } : {}), ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(state.currentEffectSource === undefined && selfInstance ? { effectSource: { pid: owner, type: getCard(selfInstance.cardId).type, cardId: selfInstance.cardId, instanceId: selfInstance.instanceId } } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }))) &&
-                ((action.dest !== "placeNexus" && !(action.dest === "summonOrPlace" && getCard(id).type === "nexus")) || placeDenial(id, isPaidMove(action)) === null) &&
+                (!isSummonMove(action) || destFor(id) !== "summon" || ((getCard(id).type === "spirit" || getCard(id).type === "brave" || getCard(id).type === "ultimate") && !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : effectiveFrom(action) === "burst" ? "burst" : "trash", cause: "effect", mayCombine: true, ...(effectiveFrom(action) === "burst" ? { viaBurstAction: true as const } : {}), ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(state.currentEffectSource === undefined && selfInstance ? { effectSource: { pid: owner, type: getCard(selfInstance.cardId).type, cardId: selfInstance.cardId, instanceId: selfInstance.instanceId } } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }))) &&
+                (destFor(id) !== "placeNexus" || placeDenial(id, isPaidMove(action)) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner, selfCardId ?? selfInstance?.cardId ?? null)) &&
                 (effectiveFrom(action) !== "trash" || action.dest !== "hand" || !ownCantReturnFromTrashToHand(state, zonePid, id)) &&

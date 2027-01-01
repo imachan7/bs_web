@@ -90,6 +90,7 @@ const ARMOR_YELLOW = regCard({
     cardId: "TEST-P2425-ARMOR", name: "テスト黄装甲", type: "spirit", colors: ["yellow"], cost: 9,
     effects: [{ id: "TEST-P2425-ARMOR-e1", kind: "keyword", keyword: "armor", levels: [1, 2], colors: ["yellow"] }] as CardData["effects"],
 })
+const ULT_BLOCKER = regCard({ cardId: "TEST-P2425-ULT", name: "テストアルティメット", type: "ultimate", colors: ["blue"], cost: 6, levels: [{ level: 3, cores: 1, bp: 20000 }] })
 const COST8_KIGEN = regCard({ cardId: "TEST-P2425-C8", name: "テスト起幻8", type: "spirit", colors: ["red"], cost: 8, family: ["起幻"] })
 
 function game(seed: string, interactive = false): GameState {
@@ -499,6 +500,26 @@ console.log("=== 9. BS53-X01-2/3：指定アタック・指定アルティメッ
     answerAll(s)
     assert(effectiveBp(s, "p1", me) === bpBefore, "X01-2: スピリット指定ではBPは上がらない")
     void bpBefore
+}
+
+for (const directed of [true, false]) {
+    // 実際のバトル：指定したアルティメットにブロックされたらBP+15000。指定していないアルティメットのブロックでは上がらない
+    const s = game(`x01-ult-${directed}`, true)
+    const me = putOnField(s, "p1", TIZA, 1)
+    const ult = putOnField(s, "p2", ULT_BLOCKER, 3)
+    s.phase = "attack"
+    const before = effectiveBp(s, "p1", me)
+    const err = handleAction(s, "p1", { type: "attack", instanceId: me.instanceId, ...(directed ? { targetSpiritInstanceId: ult.instanceId } : {}) })
+    assert(err === null, `X01-2: アルティメットを${directed ? "指定して" : "指定せずに"}アタックできる（${err ?? ""}）`)
+    let peak = before
+    for (let i = 0; i < 30 && s.battle; i++) {
+        if (s.pendingChoice) answerAll(s)
+        else if (s.isFlashTiming) act(s, s.priorityPlayer, { type: "pass" })
+        else if (act(s, "p2", { type: "block", instanceId: ult.instanceId }) !== null) break
+        if (onField(s, "p1", TIZA)) peak = Math.max(peak, effectiveBp(s, "p1", me))
+    }
+    assert(peak === before + (directed ? 15000 : 0), `X01-2: ${directed ? "指定したアルティメットにブロックされてBP+15000" : "指定していなければ上がらない"}（${before}→${peak}）`)
+    assert(s.players.p2.field.ultimates.some((u) => u.instanceId === ult.instanceId) === !directed, "X01-2: BPを比べた結果も変わる")
 }
 
 console.log("=== 10. BS53-XX01：カウント比例コスト減／召喚時破壊／バトル終了時ライフ削り ===")

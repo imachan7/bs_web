@@ -4,7 +4,7 @@ import { boardResistanceAgainst, hasNexusEffectImmunity } from "../../../../shar
 import { heavyExhaustableGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { refreshGrandwalkersHandler } from "../grandwalker/refresh"
-import { isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { isReturnWaiting } from "../../../../shared/rules/waiting"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -816,9 +816,8 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     const list: CardInstance[] = [
         ...pickEnemyCandidates(state, opp, owner, Infinity, (s) => (allowAlreadyHeavy || !s.heavyRested) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined),
         ...(includeNexuses
-            ? state.players[opp].field.nexuses.filter(
+            ? targetableNexuses(state, opp).filter(
                   (n) =>
-                      !isTrashWaiting(n) &&
                       (allowAlreadyHeavy || !n.heavyRested) &&
                       !isResisted(state, opp, n, { ...attemptOf(ctx, "exhaust", "targeted", extraAttempt), probing: true }),
               )

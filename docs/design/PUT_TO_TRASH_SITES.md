@@ -47,7 +47,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/keywords/accelUse.ts` | 1 | 0 | オープン【アクセル】発揮と同時に破棄（Q6757、使用後） | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/keywords/beforeOnKourinOpen.ts` | 2 | 2 | — | 呼ぶ（共通入口経由） |
 | `server/src/logic/keywords/bunshin.ts` | 1 | 0 | フィールドの分身を表にした非スピリット | 呼ぶ（直接呼ぶ） |
-| `server/src/logic/keywords/burst.ts` | 4 | 0 | 上書き・宣言バースト解決後・バーストエリア解決後／バースト効果を持たないカードの防御コード（通らない） | 3件で直接呼ぶ（宣言バースト解決後は `origin === "trash"` の戻しを除外）。防御コード1件は呼ばない（通らない） |
+| `server/src/logic/keywords/burst.ts` | 5 | 0 | 上書き・よけていた札の上書き（手札/オープンから発動中のバーストの効果で新しくセットしたとき）・宣言バースト解決後・バーストエリア解決後／バースト効果を持たないカードの防御コード（通らない） | 4件で直接呼ぶ（宣言バースト解決後は `origin === "trash"` の戻しを除外）。防御コード1件は呼ばない（通らない） |
 | `server/src/logic/keywords/godatsu.ts` | 2 | 2 | — | 呼ぶ（共通入口経由） |
 | `server/src/logic/keywords/kourin.ts` | 3 | 1 | 煌臨元が本体の行き先に追随・煌臨元破棄（いずれも場の下） | 呼ぶ（1件は共通入口経由、残り2件は直接呼ぶ） |
 | `server/src/logic/keywords/kourinAdd.ts` | 1 | 0 | フィールド個体の下の裏向きカード | 呼ぶ（直接呼ぶ） |

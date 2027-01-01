@@ -57,6 +57,7 @@ import { placeSummonedOnField } from "../summonPlacement"
 import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { keywordRevealCount } from "../keywords/keywordReveal"
 import { noteKeywordSummoned } from "../keywords/keywordSummonReport"
+import { vacateBurst } from "../burstSlot"
 
 type RevealDest = NonNullable<Extract<EffectAction, { type: "revealApplyOne" }>["dest"]>
 
@@ -65,8 +66,7 @@ function takeOwnBurst(state: GameState, holderPid: PlayerId, effectOwnerPid: Pla
     const player = state.players[holderPid]
     const cardId = player.burst
     if (cardId === null || burstCardIgnoresEffects(state, holderPid, cardId, effectOwnerPid)) return []
-    player.burst = null
-    player.burstSet = false
+    vacateBurst(player)
     return [cardId]
 }
 
