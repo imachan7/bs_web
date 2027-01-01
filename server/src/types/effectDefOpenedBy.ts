@@ -5,6 +5,13 @@ import type { EffectPay } from "./effectPay"
 import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, PlayerId } from "../type"
 
+// openedExtraToHand の手札に加える枚数（F52A-4：基本枚数＋条件つき加算を判別できる共用体）
+export type OpenedExtraToHandCount =
+    | 1
+    | "all"
+    | "any"
+    | { base: number; plusWhen: { cond: AuraCondition; amount: number } }
+
 // オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
 export interface RevealedExtraToHandSlot {
     ownerPid: PlayerId
@@ -12,7 +19,7 @@ export interface RevealedExtraToHandSlot {
     sourceName: string
     effectId: string
     pick: CardPick
-    count: 1 | "all" | "any" // any＝好きなだけ（0枚も可）。対話では1枚ずつ聞き、やめたら次の控えへ（BS50-064-e2）
+    count: number | "all" | "any" // 残り枚数（数値）・すべて・好きなだけ（0枚も可。対話では1枚ずつ聞き、やめたら次の控えへ：BS50-064-e2）
 }
 
 // オープンした時点で有効だった openedDirectCombineSummon の控え（WSB-6）
@@ -140,7 +147,7 @@ export type EffectDefOpenedBy =
           opener: "self" | "ownSpirit" | "ownEffect" | { kind: "ownSpirit"; family: FamilyFilter } // オープンした効果の主体（self＝このスピリット自身／ownSpirit＝自分のスピリット／{ kind: "ownSpirit", family }＝指定系統を持つ自分のスピリット（F5558-4。SD56-RV002）／ownEffect＝自分の効果すべて。マジック・ネクサスも含み、発生源がスピリットであることを問わない。BS50-064）
           openerColor?: Color // オープンした効果の色（BS51-033「自分の緑の効果で」）
           pick: CardPick // 手札に加えるカードの絞り込み
-          count: 1 | "all" | "any" // 手札に加える枚数（1枚・すべて・好きなだけ）
+          count: OpenedExtraToHandCount // 手札に加える枚数（1枚・すべて・好きなだけ・条件つき加算）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase 省略＝ステップを問わないターン指定
           condition?: AuraCondition
       }

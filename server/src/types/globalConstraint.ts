@@ -55,7 +55,7 @@ export type GlobalConstraintDef =
     | { type: "ownSetBurstImmune"; from: "opponent"; families: string[] } // F5558-7（SD56-RV007 Lv2）：持ち主のセット中バーストのうち、指定系統のいずれかを持つものは相手の効果を受けない。プレイヤー対象の「バースト効果を発揮できない」は防がない（Q24286）。判定は shared/rules/level.ts の isBurstSetImmune
     | CantRefreshDef
     | { type: "refreshOnlyOneUncombined" } // 両陣営とも、リフレッシュステップで合体していないスピリットは1体しか回復できない（どれかはそのステップのプレイヤーが選ぶ）
-    | { type: "noRefreshTrashCoreReturn"; side?: "opponent" | "both" } // リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない（F61・BSC24-X05-1。既定 side:"opponent"＝発生源の持ち主の相手だけ。同ステップ中の効果による戻しは止めない）
+    | { type: "noRefreshTrashCoreReturn"; scope: "all" | "soulCore"; side?: "opponent" | "both" } // リフレッシュステップの手順でトラッシュのコア（scope:"all"＝すべて／"soulCore"＝[ソウルコア]のみ。F61・BSC24-X05-1／F52A-2・BS52-015_B）をリザーブに戻せない（既定 side:"opponent"＝発生源の持ち主の相手だけ。同ステップ中の効果による戻しは止めない）
     | { type: "refreshTrashCoreReturnMinus"; side: "opponent" | "both"; counter: AuraCounter; maxPerSource: number } // リフレッシュステップの手順でトラッシュのコアをリザーブに戻せる個数を、counter の値（1つの発生源につき最大 maxPerSource 個）だけ減らす。発生源が複数なら合計（F3435-18・BSC35-027。Q12385・Q12386）。効果による戻しは止めない
     | { type: "opponentBraveConditionMinCost"; minCost: number } // 発生源の持ち主から見た相手のブレイヴ/ブレイヴカードの合体条件に「コストminCost以上」を足す（元の条件と両方。判定は shared/rules/constraints.ts の braveExtraMinCostFor。満たさなくなった合体は logic/braveConditionGate.ts が分離。BS21-X06）
     | { type: "opponentCantSpiritStateBrave" } // 発生源の持ち主から見た相手は、ブレイヴをスピリット状態にできない（片側のみ）。止めるのは3経路：メインステップの任意分離／場を離れるときの「残す」／ブレイヴ単体（合体先なし）の召喚
