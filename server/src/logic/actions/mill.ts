@@ -2,7 +2,7 @@
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { matchesPick } from "./revealAction"
 import type { CardType, EffectAction, EffectCounter, GameState, PlayerId } from "../../type"
-import { getCard, log, opponentOf } from "../GameState"
+import { getCard, log } from "../GameState"
 import { millCapBonusFor, millDeck, requestCardChoice, requestChoice } from "../EffectModules"
 import { placeDeckTopToTrash, resolveMilledFromDeck, stepOfferTrashToHand } from "../zones/mill"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
@@ -39,7 +39,7 @@ export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
         // countMax にはマキシマムブレイク（kind:"millCapBonus"）の加算が乗る
         const count =
             counter !== undefined
-                ? countedAmount(state, owner, self, action.count ?? 1, counter, srcType,
+                ? countedAmount(state, owner, opp, self, action.count ?? 1, counter, srcType,
                       action.countMax !== undefined ? action.countMax + millCapBonusFor(state, owner) : undefined)
                 : action.count
         if (action.countCounter !== undefined && count === 0) {
@@ -53,10 +53,10 @@ export function discardFromDeck(ctx: ActionCtx, action: DeckDiscard): void {
         }
         // デッキ破棄への税（effectTax on:"deckMill"）：破棄する側が払えなければ破棄ごと不発。再入印が無いときだけ包む（デッキ除外へ変換時は対象外）
         if (action.side === "opponent" && action.deckMillTaxed !== true && !isDeckMillConvertedToExclude(state, owner, millSource) && hasDeckMillTax(state, owner)) {
-            ctx.resolve(withDeckMillTax(state, owner, state.players[opponentOf(owner)].name, { ...action, deckMillTaxed: true }))
+            ctx.resolve(withDeckMillTax(state, owner, state.players[ctx.opp].name, { ...action, deckMillTaxed: true }))
             return
         }
-        const targetPid = action.side === "own" ? owner : opponentOf(owner)
+        const targetPid = action.side === "own" ? owner : ctx.opp
         let effectiveCount = count
         if (action.upTo === true) {
             if (action.upToChosen !== undefined) {
@@ -197,8 +197,8 @@ const offerTrashToHandHandler: ActionHandler<"offerTrashToHand"> = (ctx, action)
 }
 
 const placeDeckTopToTrashHandler: ActionHandler<"placeDeckTopToTrash"> = (ctx, action) => {
-    const { state, owner, sourceName } = ctx
-    const targetPid = action.side === "own" ? owner : opponentOf(owner)
+    const { state, owner, opp, sourceName } = ctx
+    const targetPid = action.side === "own" ? owner : opp
     const placed = placeDeckTopToTrash(state, targetPid, action.count)
     recordMoved(state, placed)
     log(state, `${sourceName}：${state.players[targetPid].name}のデッキの上から${placed.length}枚をトラッシュに置いた。`)

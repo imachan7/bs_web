@@ -1417,7 +1417,7 @@ export function tryReviveOnDestroy(
             return oppColors.size <= condition.opponentFieldSymbolColorsAtMost
         }
         if ("count" in condition) {
-            const n = countEffectCounter(state, ownerPid, source, condition.count, costSourceType(source))
+            const n = countEffectCounter(state, ownerPid, opponentOf(ownerPid), source, condition.count, costSourceType(source))
             return (condition.atLeast === undefined || n >= condition.atLeast) && (condition.atMost === undefined || n <= condition.atMost)
         }
         const _exhaustive: never = condition

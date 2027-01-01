@@ -200,7 +200,7 @@ function oldSelfBuffBp(cardId: string, action: OldSelfBuff, seed: string): numbe
     const s = game(seed)
     const self = putSpirit(s, "p1", cardId)
     setupForCounter(s, self, "p1", "p2", action.amountCounter)
-    const add = action.amountCounter !== undefined ? countedAmount(s, "p1", self, action.amount, action.amountCounter, undefined) : action.amount
+    const add = action.amountCounter !== undefined ? countedAmount(s, "p1", "p2", self, action.amount, action.amountCounter, undefined) : action.amount
     giveBp(s, self, add)
     return effectiveBp(s, "p1", self)
 }
@@ -228,7 +228,7 @@ console.log("=== 1. 新旧一致：selfBuff を持つ全カード（変換後の
             const s = game(`count-${cardId}`)
             const self = putSpirit(s, "p1", cardId)
             setupForCounter(s, self, "p1", "p2", action.amountCounter)
-            const raw = countedAmount(s, "p1", self, action.amount, action.amountCounter, getCard(cardId).type)
+            const raw = countedAmount(s, "p1", "p2", self, action.amount, action.amountCounter, getCard(cardId).type)
             if (raw === 0) zeroCount++
         }
         if (oldBp !== newBp) {

@@ -1348,7 +1348,7 @@ export function validateActivateAbility(
     // （受理すると「バウンスだけ起きて必須の召喚が不発」になるため。sequence/if の中も走査）
     for (const action of effectActionsDeep(effect.action)) {
         if (action.type === "moveCards" && action.requireCandidate === true) {
-            if (moveCardCandidates(state, pid, action, undefined, inst.cardId).length === 0) return "手札に召喚できる対象がありません"
+            if (moveCardCandidates(state, pid, opponentOf(pid), action, undefined, inst.cardId).length === 0) return "手札に召喚できる対象がありません"
         }
         if (action.type === "summon" && action.from === "hand" && action.requireCandidate === true) {
             const hasCandidate = summonZones(action).some((zone) =>

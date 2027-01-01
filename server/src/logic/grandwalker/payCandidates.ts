@@ -2,6 +2,7 @@
 import type { CardInstance, CardType, EffectAction, GameState, PlayerId } from "../../type"
 import { coreIntakeRefused } from "../../../../shared/rules/coreIntake"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { opponentOf } from "../GameState"
 import { countedAmount } from "../counted"
 import { canPayResolve } from "../actions/pay"
 import { usableGrandwalkerDomains, usableGrandwalkerSkills } from "./skill"
@@ -11,7 +12,7 @@ type TakeCores = Extract<EffectAction, { type: "takeGrandwalkerCores" }>
 // コアを移動した**あと**の状態で usable が成り立つ創界神ネクサス
 function candidatesAfterTake(state: GameState, owner: PlayerId, self: CardInstance | null, cost: TakeCores, srcType: CardType | undefined, usable: (gw: CardInstance, delta: number) => boolean): CardInstance[] {
     if (cost.to === "self" && (self === null || coreIntakeRefused(self, self.instanceId))) return []
-    const need = cost.count === "all" ? 1 : cost.countCounter !== undefined ? countedAmount(state, owner, self, cost.count, cost.countCounter, srcType) : cost.count
+    const need = cost.count === "all" ? 1 : cost.countCounter !== undefined ? countedAmount(state, owner, opponentOf(owner), self, cost.count, cost.countCounter, srcType) : cost.count
     if (need <= 0) return []
     return matchingGrandwalkers(state, owner, cost.pick)
         .filter((m) => m.pid === owner)

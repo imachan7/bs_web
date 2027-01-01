@@ -200,7 +200,7 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
     const { state, owner, self, srcColors, srcType } = ctx
         const bound = action.bindCount !== undefined
             ? (() => {
-                const n = countEffectCounter(state, owner, self ?? null, action.bindCount, srcType)
+                const n = countEffectCounter(state, owner, ctx.opp, self ?? null, action.bindCount, srcType)
                 return action.actions.map((a) => withBoundCount(a, n))
             })()
             : action.actions
@@ -338,7 +338,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
             return targetableSpirits(state, owner, ok, resolvedFilter)
         }
         const ok = (s: CardInstance): boolean => resolvedFilter === undefined || matchesTarget(state, opp, s, resolvedFilter, self?.instanceId)
-        return pickEnemyCandidates(state, opp, Infinity, ok, srcColors, srcType, "bounce", resolvedFilter)
+        return pickEnemyCandidates(state, opp, owner, Infinity, ok, srcColors, srcType, "bounce", resolvedFilter)
     }
     const leavePool = leaveMember === undefined ? undefined : candidatesFor(leaveMember)
     const oppPoolIds: string[] = leavePool === undefined ? [] : leavePool.map((s) => s.instanceId)
@@ -638,7 +638,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
         const filter = normalizeFilter(ctx, a)
         if (filter === SELF_REQUIRED) continue
         for (let i = 0; i < (a.count as number); i++) {
-            const candidates = pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "exhaust", filter).filter( // 疲労状態も選べる（確定規則298行目）
+            const candidates = pickEnemyCandidates(state, opp, owner, Infinity, () => true, srcColors, srcType, "exhaust", filter).filter( // 疲労状態も選べる（確定規則298行目）
                 (s) => !targets.includes(s.instanceId),
             )
             for (const c of candidates) if (!poolIds.includes(c.instanceId)) poolIds.push(c.instanceId)
@@ -786,7 +786,7 @@ const simultaneousMoveSummonHandler: ActionHandler<"simultaneous"> = (ctx, actio
         const from = m.from as "hand" | "trash"
         const zone = zoneOf(from)
         const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
-        const valid = moveCardCandidates(state, owner, m, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId).filter(
+        const valid = moveCardCandidates(state, owner, ctx.opp, m, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId).filter(
             (j) => !usedByZone[from].has(j) && canPayFreeSummonSurcharge(state, owner, getCard(zone[j]!), 0, true, false, undefined, srcColors, suppressionContextFromEffect(owner, false, getCard(zone[j]!), undefined, state.currentEffectSource)),
         )
         if (valid.length === 0) {
@@ -982,7 +982,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         for (let i = 0; i < (a.count as number); i++) {
             const candidates = (own
                 ? ownSideDestroyCandidates(state, owner, self?.instanceId, filter)
-                : pickEnemyCandidates(state, opp, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
+                : pickEnemyCandidates(state, opp, owner, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "other", filter)
             ).filter((s) => !targets.some((x) => x.instanceId === s.instanceId))
             let id = picked[pickIdx++]
             if (id === undefined) {
@@ -1319,12 +1319,11 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
 // who:"turnPlayer"（BS13-046/071青バッチ）は誰のターンかを問わず、メインステップにいれば終了させる
 // （「お互い、マジックの効果を使用したとき」＝自分がマジックを使っても自分のメインステップが終わる）
 const forceEndMainStepHandler: ActionHandler<"forceEndMainStep"> = (ctx, action) => {
-    const { state, owner, sourceName } = ctx
+    const { state, opp, sourceName } = ctx
     if (state.phase !== "main") return
     // 第2メインステップはアタックステップの後なので、終了させてもアタックステップへは進めない。何もしない
     if (state.secondMainStep === true) return
     if ((action.who ?? "opponent") === "opponent") {
-        const opp = opponentOf(owner)
         if (state.turnPlayer !== opp) return
         log(state, `${sourceName}：${state.players[opp].name}のメインステップを終了させた。`)
     } else {

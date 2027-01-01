@@ -97,7 +97,7 @@ console.log("=== N3 コスト合計の数え方：スピリットとアルティ
     host(s, GODZILLA, [])
     host(s, GODZILLA, [])
     host(s, VAN, [])
-    assert(countEffectCounter(s, "p1", null, "ownSpiritsCostTotal") === 6 + 7 + 8 + 8 + 1, "コスト合計は30")
+    assert(countEffectCounter(s, "p1", "p2", null, "ownSpiritsCostTotal") === 6 + 7 + 8 + 8 + 1, "コスト合計は30")
 }
 
 // ---- P14-39 ヒット後の究極シンボル・X02 究極シンボルの色 ----

@@ -1436,7 +1436,7 @@ export function resolveAction(
     if (handBanKw !== undefined && hasFieldHandBanForKeyword(state, owner, handBanKw)) {
         state.effectHandBans = [
             ...(state.effectHandBans ?? []),
-            { ownerPid: owner, targetPid: opponentOf(owner), rootEffectId: effectId, sourceType: "nexus" },
+            { ownerPid: owner, targetPid: opp, rootEffectId: effectId, sourceType: "nexus" },
         ]
     }
     const handler = ACTION_HANDLERS[action.type] as (c: ActionCtx, a: EffectAction) => void

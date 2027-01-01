@@ -298,7 +298,7 @@ const takeGrandwalkerCoresHandler: ActionHandler<"takeGrandwalkerCores"> = (ctx,
             : action.count === "all"
               ? "all"
               : action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count, action.countCounter, ctx.srcType)
+                ? countedAmount(state, owner, ctx.opp, self, action.count, action.countCounter, ctx.srcType)
                 : action.count
 
     let current = withDest
@@ -601,7 +601,7 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
             : action.count === "all"
               ? Infinity
               : action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count, action.countCounter, ctx.srcType)
+                ? countedAmount(state, owner, ctx.opp, self, action.count, action.countCounter, ctx.srcType)
                 : action.count
     if (wanted <= 0) {
         recordGrandwalkerCores(state, action.movedSoFar ?? 0)

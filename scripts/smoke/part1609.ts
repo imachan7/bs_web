@@ -88,7 +88,7 @@ try {
         s.players.p2.tegamoto.push(ACCEL_1)
 
         const sharedCount = countAuraCounter(s, "p1", auraCounter, me)
-        const serverCount = countEffectCounter(s, "p1", me, effectTegamotoCounter)
+        const serverCount = countEffectCounter(s, "p1", "p2", me, effectTegamotoCounter)
         assert(sharedCount === 2, `countAuraCounter は2（実際=${sharedCount}）`)
         assert(serverCount === 2, `countEffectCounter は2（実際=${serverCount}）`)
         assert(sharedCount === serverCount, "共有層とサーバーで同じ値になる")
@@ -111,7 +111,7 @@ try {
         s.players.p2.tegamoto.push(ACCEL_1, ACCEL_2)
 
         const sharedCount = countAuraCounter(s, "p1", auraCounter, me)
-        const serverCount = countEffectCounter(s, "p1", me, effectTegamotoCounter)
+        const serverCount = countEffectCounter(s, "p1", "p2", me, effectTegamotoCounter)
         assert(sharedCount === 0, `条件不一致なら countAuraCounter は0（実際=${sharedCount}）`)
         assert(serverCount === 0, `条件不一致なら countEffectCounter は0（実際=${serverCount}）`)
         assert(effectiveBp(s, "p1", me) === baseBp, `BPは素のまま（期待=${baseBp}、実際=${effectiveBp(s, "p1", me)}）`)
@@ -135,7 +135,7 @@ console.log("=== 3. EffectCounter distinctNameSpirits: 成立する場面（同�
     put(s, "p2", DRAG_1, 1)
     put(s, "p2", DRAG_2, 1)
 
-    const n = countEffectCounter(s, "p1", null, distinctCounter)
+    const n = countEffectCounter(s, "p1", "p2", null, distinctCounter)
     assert(n === 3, `同名重複・条件外を除き、相手の場の同名も1種類で3種類（実際=${n}）`)
 
     const handBefore = s.players.p1.hand.length
@@ -150,7 +150,7 @@ console.log("=== 4. EffectCounter distinctNameSpirits: 相手の場だけ・条�
     put(s, "p2", DRAG_1, 1)
     put(s, "p2", DRAG_2, 1)
 
-    const n = countEffectCounter(s, "p1", null, distinctCounter)
+    const n = countEffectCounter(s, "p1", "p2", null, distinctCounter)
     assert(n === 2, `相手の場の2種類も数える（実際=${n}）`)
 
     const handBefore = s.players.p1.hand.length
@@ -160,7 +160,7 @@ console.log("=== 4. EffectCounter distinctNameSpirits: 相手の場だけ・条�
     const t = game("distinct-none")
     put(t, "p1", VANILLA, 1)
     put(t, "p2", VANILLA, 1)
-    const m = countEffectCounter(t, "p1", null, distinctCounter)
+    const m = countEffectCounter(t, "p1", "p2", null, distinctCounter)
     assert(m === 0, `条件に合うスピリットがどちらの場にもいなければ0（実際=${m}）`)
 }
 
