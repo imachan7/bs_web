@@ -1,0 +1,915 @@
+[
+  {
+    "cardId": "BS52-051",
+    "name": "パイオニア 異海人ドルフィーナ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「導きの少女ヴィーナ」1枚と、系統：「起幻」を持つ青のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『自分のメインステップ』\nこのスピリットの効果でデッキからオープンされた青の転醒カード1枚を手札に加える。\n自分のカウント2以上のとき、この効果で手札に加えるカードの枚数を+1枚する。",
+    "effects": [
+      {
+        "id": "BS52-051-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand",
+              "picks": [
+                {
+                  "name": "導きの少女ヴィーナ"
+                },
+                {
+                  "family": "起幻",
+                  "color": "blue"
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-051-e2",
+        "kind": "openedExtraToHand",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "opener": "self",
+        "pick": {
+          "color": "blue",
+          "doubleFaced": true
+        },
+        "count": {
+          "base": 1,
+          "plusWhen": {
+            "cond": {
+              "count": "ownCount",
+              "atLeast": 2
+            },
+            "amount": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-056",
+    "name": "エンシェントハイドラ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nブレイヴのコストを無視して、コスト4以下の相手のスピリット3体を破壊し、破壊したスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\nLv2『このスピリットのアタック時』\n自分のカウント2以上のとき、このスピリットに青シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS52-056-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 3,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "costIgnoringBraves": {
+              "max": 4
+            }
+          },
+          "voidCoreToSelfPerDestroyed": true
+        }
+      },
+      {
+        "id": "BS52-056-e2",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "filter": {
+          "attackingOnly": true
+        },
+        "color": "blue",
+        "count": 1,
+        "condition": {
+          "count": "ownCount",
+          "atLeast": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-071",
+    "name": "バインディングメロディ",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\n系統：「起幻」を持つ自分の緑のスピリットの効果でデッキからオープンされたこのカードは、手札に加えられる。\nフラッシュ：\n疲労状態の相手のスピリット1体をデッキの下に戻す。\n自分のカウント1以上のとき、この効果は相手の効果では防げない。",
+    "effects": [
+      {
+        "id": "BS52-071-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS52-071-e2",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardType": "spirit",
+          "color": "green",
+          "family": "起幻"
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "BS52-071-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 1
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "rested": true
+            },
+            "pierce": {
+              "stoppedOnlyBy": []
+            }
+          },
+          "else": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "rested": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-076",
+    "name": "ネガティブアタック",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\n手札にあるこのカードは、相手が効果名に「界放」を含む効果を発揮したとき、自分のトラッシュに青1色のカードがあれば、コストを支払わずに使用できる。\nフラッシュ：\nブレイヴのコストを無視して、コスト7以下の相手のスピリット1体を破壊する。\nさらに、自分のカウント1以上のとき、この効果は相手の効果では防げない。",
+    "effects": [
+      {
+        "id": "BS52-076-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS52-076-e2",
+        "kind": "freeMagicFromHandOnEvent",
+        "levels": null,
+        "event": "opponentKaihouActivated",
+        "oncePerTurnByName": false,
+        "requireOwnTrashOnlyColor": "blue"
+      },
+      {
+        "id": "BS52-076-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 1
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "costIgnoringBraves": {
+                "max": 7
+              }
+            },
+            "pierce": {
+              "stoppedOnlyBy": []
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "costIgnoringBraves": {
+                "max": 7
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-X04",
+    "name": "角醒皇ユニコーン・テイカー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【超重装甲：紫/緑/白】\nこのスピリットは、相手の紫/緑/白の効果を受けない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体をデッキの下に戻す。\nさらに、ターンに1回、このスピリットは回復できる。\nLv2･Lv3『自分のアタックステップ』\n自分のカウント3以上の間、系統：「起幻」を持つ自分の白のスピリットすべては、ブロックされず、バトル終了時、ターンに1回ずつ、回復する。",
+    "effects": [
+      {
+        "id": "BS52-X04-e1",
+        "kind": "keyword",
+        "keyword": "superHeavyArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "purple",
+          "green",
+          "white"
+        ]
+      },
+      {
+        "id": "BS52-X04-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "BS52-X04-e2-refresh",
+              "optional": true,
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-X04-e3a",
+        "kind": "constraintGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "count": "ownCount",
+          "atLeast": 3
+        },
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "color": "white",
+          "family": "起幻"
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      },
+      {
+        "id": "BS52-X04-e3b",
+        "kind": "effectGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "count": "ownCount",
+          "atLeast": 3
+        },
+        "filter": {
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "colorFilter": "white",
+        "familyFilter": "起幻",
+        "granted": {
+          "trigger": "onBattleEnd",
+          "oncePerTurn": true,
+          "mandatoryOnce": true,
+          "action": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-X06",
+    "name": "醒海皇ヴァルシャルク",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      },
+      {
+        "level": 4,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3･Lv4『自分のターン』\n自分のカウント1につき、系統：「起幻」を持つ自分の青のスピリットすべてのLvを1つ上のものとして扱う。\nLv2･Lv3･Lv4『このスピリットのアタック時』\nお互い、手札/手元の青以外のカードを使用できない。\nLv4『このスピリットのアタック時』\n相手のライフのコア1個をリザーブに置く。\nバトル終了時、自分のカウント4以上で、相手のスピリットがいれば、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "BS52-X06-e1",
+        "kind": "levelAs",
+        "levels": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "turn": "own",
+        "target": "ownSpiritsByFamily",
+        "familyFilter": "起幻",
+        "subjectFilter": {
+          "color": "blue"
+        },
+        "treatAs": {
+          "plusCounter": "ownCount"
+        }
+      },
+      {
+        "id": "BS52-X06-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3,
+          4
+        ],
+        "constraint": {
+          "type": "battleLockWhileBattling",
+          "lock": "handAndTegamoto",
+          "role": "attacker",
+          "bothSides": true,
+          "notOnlyColor": "blue"
+        }
+      },
+      {
+        "id": "BS52-X06-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      },
+      {
+        "id": "BS52-X06-e3b",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          4
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "allOf": [
+              {
+                "count": "ownCount",
+                "atLeast": 4
+              },
+              {
+                "count": {
+                  "opponentSpirits": {}
+                },
+                "atLeast": 1
+              }
+            ]
+          },
+          "optional": true,
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        },
+        "condition": "selfWasAttacker"
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-X07",
+    "name": "創界神デメテール",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow"
+    ],
+    "family": [
+      "創界神",
+      "起幻",
+      "オリン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔導魔/起幻＆コスト3以上〕〔転醒ネクサス〕\n◆対象の自分のスピリット/ネクサスを召喚/煌臨/配置したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは黄としても扱う。\n【神技：3】\nLv1･Lv2『自分のメインステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕自分のデッキを上から2枚破棄することで、自分はデッキの下から1枚ドローする。\n【神域】\nLv2『自分のアタックステップ』\n系統：「導魔」を持つ本来のコストが6/7/8の自分のスピリットすべては、黄シンボル2つになり、ブロックされない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS52-X07-e1",
+        "kind": "colorAs",
+        "symbolOnly": true,
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "yellow"
+        ],
+        "ability": null
+      },
+      {
+        "id": "BS52-X07-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "levels": [
+          1,
+          2
+        ],
+        "timing": "main",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "costOnly": true,
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "discard",
+              "from": "deck",
+              "side": "own",
+              "count": 2
+            },
+            "then": {
+              "type": "draw",
+              "count": 1,
+              "from": "bottom"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS52-X07-e3a",
+        "kind": "symbolFix",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "familyFilter": "導魔",
+        "filter": {
+          "minPrintedCost": 6,
+          "maxPrintedCost": 8
+        },
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "count": 2,
+        "color": "yellow"
+      },
+      {
+        "id": "BS52-X07-e3b",
+        "kind": "constraintGrant",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "導魔",
+          "minPrintedCost": 6,
+          "maxPrintedCost": 8
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "導魔",
+            "起幻"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "nexus",
+          "doubleFaced": true
+        }
+      ],
+      "limit": null
+    }
+  },
+  {
+    "cardId": "BS52-X08",
+    "name": "導きの少女ヴィーナ",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 1,
+    "reduction": [],
+    "family": [
+      "創界神",
+      "起幻",
+      "案内人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "《神託》〔起幻＆コスト3以上〕〔転醒ネクサス〕\n◆対象の自分のスピリット/ネクサスを召喚/煌臨/配置したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスの《神託》でトラッシュに置かれた転醒カード1枚を手札に加える。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア4個をボイドに置く〕系統：「起幻」を持つ自分のスピリット1体を回復させる。\n【神域】\nLv2\n〔重複不可〕自分が系統：「起幻」を持つカードを召喚/配置/使用するとき、その軽減シンボル1つを満たす。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS52-X08-e1",
+        "kind": "fieldEvent",
+        "event": "ownOraclePlaced",
+        "ability": null,
+        "levels": [
+          1,
+          2
+        ],
+        "selfOnly": true,
+        "placedPick": {
+          "doubleFaced": true
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "onlyEventCard": true,
+          "dest": "hand",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS52-X08-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "levels": [
+          1,
+          2
+        ],
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "family": "起幻"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS52-X08-e3",
+        "kind": "reductionFill",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "on": [
+          "summon",
+          "deploy",
+          "magic"
+        ],
+        "pick": {
+          "family": "起幻"
+        },
+        "count": 1,
+        "uniqueByName": true
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": "起幻",
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "nexus",
+          "doubleFaced": true
+        }
+      ],
+      "limit": null
+    }
+  }
+]

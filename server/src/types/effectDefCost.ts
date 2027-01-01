@@ -4,6 +4,15 @@ import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 
 export type EffectDefCost =
+    | {
+          id: string
+          kind: "reductionFill" // F52B-20（BS52-X08 Lv2【神域】）：指定条件のカードを召喚/配置/使用するとき、色・種別を問わず軽減シンボルを count 個満たす
+          levels: number[] | null
+          on: ("summon" | "deploy" | "magic")[]
+          pick: CardPick
+          count: number
+          uniqueByName: boolean // true＝〔重複不可〕（同名カードが複数あっても1枚分だけ）
+      }
     | ({
           id: string
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）

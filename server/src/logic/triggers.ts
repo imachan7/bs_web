@@ -915,13 +915,13 @@ function collectGrantedTriggerActions(
     battleRole?: "attacker" | "blocker",
     wasAttacker?: boolean, // onDestroy・onBattleEnd：この個体がアタッカーだったか（resolveOwnDestroyTriggers／fireBattleEndFor から渡す。BS14-032・BS31-044）
     byOpponent?: boolean, // 相手によって破壊されたか（onDestroy限定。granted.condition の selfDestroyedByOpponent が読む。BS30-028-1）
-): { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef }[] {
+): { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef; mandatoryOnce?: true }[] {
     // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。BS03ブリッツ）も含める。
     // 破壊後に誘発する『バトル時』破壊されたとき等は、場を離れた直前の状態を見るので、誘発している個体自身も発生源に含める
     // ponytail: 同時に場を離れた別の発生源は拾わない。要るカードが出たら破壊直前の発生源を控える
     const fieldSources = effectSources(state, owner)
     const sources = fieldSources.includes(selfInstance) ? fieldSources : [...fieldSources, selfInstance]
-    const actions: { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef }[] = []
+    const actions: { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef; mandatoryOnce?: true }[] = []
     const grantedBodies = new Set<Keyword>()
     const grantedKidoColors = new Set<string>()
     const seenUniqueByName = new Set<string>()
@@ -991,7 +991,7 @@ function collectGrantedTriggerActions(
                 // 使用済みなら候補に出さない（記録と巻き戻しは解決側＝fireTrigger の resolveGranted／grantedFrame）
                 if (isOnceUsed(state, owner, selfInstance, { id: effect.id }, "triggeredUsedTurn")) continue
                 noteCoverage(effect, "effectGrant")
-                actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantId: effect.id, grantSource })
+                actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantId: effect.id, grantSource, ...(effect.granted.mandatoryOnce === true ? { mandatoryOnce: true as const } : {}) })
             } else {
                 noteCoverage(effect, "effectGrant")
                 actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantSource })
