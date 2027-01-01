@@ -11,6 +11,7 @@ import { kaihouCoreTreatedAsPaid } from "./kaihou"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import { containsTenshinAction, isTenshin } from "./tenshin"
 import { symbolUnitsWithOrigin } from "./symbols"
+import { actionIsOnlyBurstStop, burstStopEffectsBlocked } from "./burstStop"
 import type {
     CardData,
     CardInstance,
@@ -1849,6 +1850,9 @@ export function judgePayShared(
     ctx?: PayJudgeContext,
     skipThen = false,
 ): { cost: EffectAction; reason: string | null } {
+    if (burstStopEffectsBlocked(board) && actionIsOnlyBurstStop(action.then)) {
+        return { cost: action.cost, reason: "バーストを止める効果は使えない" }
+    }
     let c: EffectAction = action.cost.type === "destroy" && action.cost.nexus === "only" ? { ...action.cost, asCost: true } : action.cost
     if (c.type === "grandwalkerCores" && containsTenshinAction(action.then)) c = { ...c, forTenshin: true }
     const narrowed = narrowCostByLastRecordShared(board, owner, self, action, c)

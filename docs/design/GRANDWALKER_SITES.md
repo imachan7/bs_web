@@ -74,6 +74,7 @@
 | `server/src/logic/actions/control.ts` | 2 |
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
+| `server/src/logic/actions/designate.ts` | 2 |
 | `server/src/logic/actions/destroy.ts` | 11 |
 | `server/src/logic/actions/destroyAlsoNexus.ts` | 1 |
 | `server/src/logic/actions/exhaustRefresh.ts` | 4 |
@@ -89,6 +90,7 @@
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
 | `server/src/logic/actions/soulCoreEffects.ts` | 2 |
+| `server/src/logic/actions/timedEffect.ts` | 1 |
 | `server/src/logic/actions/voidGainedCores.ts` | 1 |
 | `server/src/logic/brave.ts` | 2 |
 | `server/src/logic/braveConditionGate.ts` | 1 |

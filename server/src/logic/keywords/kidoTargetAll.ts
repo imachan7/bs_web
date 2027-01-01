@@ -108,7 +108,7 @@ function rewriteAction(action: EffectAction): EffectAction {
             return { ...action, all: true as const }
         }
         case "removeOneOfAnyType": {
-            if (action.countCounter !== undefined || (action.count ?? 1) !== 1) return action
+            if (action.countCounter !== undefined || (action.count ?? 1) !== 1 || action.grandwalkerFilter !== undefined) return action
             const types = action.types ?? ["spirit", "brave", "nexus"]
             if (!types.includes("spirit")) return action
             const spiritAll: EffectAction =

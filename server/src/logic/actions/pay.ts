@@ -13,6 +13,7 @@ import { grandwalkerDestroyCandidates } from "../grandwalker/cores"
 import { heavyExhaustableGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
+import { actionIsOnlyBurstStop, burstStopEffectsBlocked } from "../../../../shared/rules/burstStop"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked, nexusRuleZone, soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
@@ -1017,6 +1018,9 @@ function judgePay(
     state: GameState, owner: PlayerId, self: CardInstance | null, action: Extract<EffectAction, { type: "pay" }>,
     srcColors: Color[] | undefined, srcType: CardType | undefined, eventTargetId?: string, skipThen = false, activated = false,
 ): { cost: EffectAction; reason: string | null } {
+    if (burstStopEffectsBlocked(state) && actionIsOnlyBurstStop(action.then)) {
+        return { cost: action.cost, reason: "バーストを止める効果は使えない" }
+    }
     // 共有範囲（起動 pay の type・形）は共有判定が唯一の実装。強襲・ソウルドライブの代替支払いと範囲外だけ従来判定
     if (
         !isKyoshuNexusPay(action) &&

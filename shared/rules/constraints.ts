@@ -2,6 +2,7 @@
 export { instAttackRequiresCoreToll, attackSelfCoreTollCheck, blockSelfCoreTollCheck, attackSelfCoreToll, blockSelfCoreToll, selfCoreToVoidToll, attackPayTollCount, attackTollTotal } from "./declareToll"
 import { grantedZoneNames, matchesPick } from "./cardPick"
 import { nexusInstances, referencedNexuses } from "./grandwalker"
+import { burstStopEffectsBlocked, setBurstLeaveBlocked } from "./burstStop"
 import { millSourceMatchesExcept, type DeckMillSource } from "./deckMillBlock"
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
@@ -415,6 +416,7 @@ export function grandwalkerCorePlacementBlocked(board: Board): boolean {
 // globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
 // 破棄アクション（discardBurstOf）だけでなく、自分で上書きセットする経路も同じ判定で止める（Q17994）
 export function ownBurstDiscardBlocked(board: Board, pid: PlayerId): boolean {
+    if (setBurstLeaveBlocked(board, pid, "discard")) return true
     return hasGlobalConstraint(board, "noOwnBurstDiscard", (effect, sourcePid) =>
         sourcePid === pid &&
         (effect.phase === undefined || board.phase === effect.phase) &&
@@ -1547,6 +1549,7 @@ export function globalConstraintWindowOpen(board: Board, effect: { phase?: strin
 // globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動できないか。
 // burstCardId は色の軸（noBurstActivationByColor・battleLock colors）の判定に使う。省略時は色の軸を見ない
 export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: BurstEvent, burstCardId?: string, destroyedBp?: number, ignoreOpponentProhibition = false): boolean {
+    if (burstStopEffectsBlocked(board)) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     if (!ignoreOpponentProhibition) {
         if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true

@@ -6,6 +6,7 @@ import { card } from "../cardDb"
 import { pierces } from "./pierce"
 import { matchesPick } from "./cardPick"
 import { canDiscardHand, ownBurstDiscardBlocked } from "./constraints"
+import { setBurstLeaveBlocked } from "./burstStop"
 import { handGainDenial, ownHandDiscardModFor } from "./handGate"
 import { handCardSelfImmune, handImmuneFor } from "./handImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
@@ -47,7 +48,7 @@ export function discardPayableShared(
             const hasBurst = "you" in board ? p.burstSet : raw.burst !== undefined ? raw.burst !== null : p.burstSet
             if (!hasBurst) return false
             if (cardId !== null && !pierces(action.pierce, null) && isBurstSetImmune(board, pid, cardId, owner)) return false
-            if (action.dest === "hand") return handGainDenial(board, { pid, from: "other", cause: "effect" }) === null
+            if (action.dest === "hand") return !setBurstLeaveBlocked(board, pid, "hand") && handGainDenial(board, { pid, from: "other", cause: "effect" }) === null
             if (cardId !== null && pid !== owner && isBurstSetDiscardImmune(board, pid, cardId)) return false
             if (ownBurstDiscardBlocked(board, pid)) return false
             return true

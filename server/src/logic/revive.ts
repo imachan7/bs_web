@@ -1268,7 +1268,7 @@ export function tryReviveOnDestroy(
         if (cost.opponentLifeOneToTrash) return state.players[opponentOf(ownerPid)].life <= 0 || !canPayLife(state, lifeCostQuery(opponentOf(ownerPid), 1, inst, ownerPid)) ? "相手のライフを減らせない" : null
         if (cost.reserveOneToSelf) return canPayReserveOneToSelf(state, ownerPid)
         if (cost.opponentLifeOneToVoid) return canPayOpponentLifeOneToVoid(state, ownerPid, inst)
-        if (cost.discardOwnBurst) return player.burst === null ? "破棄できるバーストがセットされていない" : null
+        if (cost.discardOwnBurst) return player.burst === null || ownBurstDiscardBlocked(state, ownerPid) ? "破棄できるバーストがセットされていない" : null
         if (cost.discardOpponentBurst) return canDiscardBurstOf(state, opponentOf(ownerPid), ownerPid) ? null : "破棄できる相手のバーストがない"
         if (cost.opponentHandDiscardRandomOne) {
             const oppPid = opponentOf(ownerPid)

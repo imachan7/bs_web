@@ -9,6 +9,7 @@ import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { handGainDenial } from "../handGate"
 import { opponentHandLimitFor } from "../../../../shared/rules/handGate"
 import { bounceDenial, bounceRedirectToDeckBottom } from "../bounceGate"
+import { setBurstLeaveBlocked } from "../../../../shared/rules/burstStop"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -809,7 +810,12 @@ function returnNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBottomRetu
         : []
     const nexuses = !pierces(action.pierce, null) && hasNexusEffectImmunity(state, ctx.owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         ? []
-        : [...oppField.nexuses]
+        : oppField.nexuses.filter(
+              (n) =>
+                  n.waiting === undefined &&
+                  (filter?.instanceIn === undefined || filter.instanceIn.includes(n.instanceId)) &&
+                  (filter?.instanceIds === undefined || filter.instanceIds.includes(n.instanceId)),
+          )
     const count = typeof action.count === "number" ? action.count : 1
     let ids: string[] | null
     if (state.interactiveTargets) {
@@ -868,7 +874,7 @@ function returnNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBottomRetu
         if (toDeckBottom) {
             if (markNexusBounce(state, opp, n, "deckBottom", pierceOpt)) moved.push(n.cardId)
         } else {
-            returnNexusToHand(state, opp, n.instanceId, { byOpponent: true })
+            returnNexusToHand(state, opp, n.instanceId, { byOpponent: true, ...(action.suppressLeaveEffects === true ? { suppressLeaveEffects: true } : {}) })
             moved.push(n.cardId)
         }
     }
@@ -1075,7 +1081,9 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         if (includeBurst && !ordered.includes(burstId)) {
             const burstCardId = state.players[targetPid].burst
             if (burstCardId !== null) {
-                if (!pierces(action.pierce, null) && burstCardIgnoresEffects(state, targetPid, burstCardId, owner)) {
+                if (setBurstLeaveBlocked(state, targetPid, "deck")) {
+                    if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバーストはデッキの下に戻らなかった。`)
+                } else if (!pierces(action.pierce, null) && burstCardIgnoresEffects(state, targetPid, burstCardId, owner)) {
                     if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバースト「${getCard(burstCardId).name}」は効果を受けないためデッキの下に戻らなかった。`)
                 } else {
                     remainingIds.push(burstId)
