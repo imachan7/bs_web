@@ -2000,6 +2000,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyWithinBudget`（fn）：「BP／コスト合計○○まで、相手のスピリットを好きなだけ破壊する」（destroy の budget 軸。ACTION_UNIFY_PLAN §4 PR 8）。
 - `reviveLastDestroyedNexusBlockReason`（fn）：払えないなら理由を返す（確認の前の判定＝pay.ts の skipUnpayablePay と、本体の両方が使う。COST_MODEL §10）
 
+## server/src/logic/actions/destroyAlsoNexus.ts
+
+- `alsoDestroyTargets`（fn）：同時に破壊するネクサス・創界神ネクサス。1つも無ければ null
+- `destroyAlsoTargets`（fn）
+
 ## server/src/logic/actions/destroyByOwnSymbols.ts
 
 - `destroyEachOwnSymbolColor`（fn）

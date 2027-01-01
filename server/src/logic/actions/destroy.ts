@@ -4,7 +4,7 @@ import { placeNexusOnField } from "../nexusZone"
 import { restedByKind } from "../../../../shared/rules/braveKind"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { nexusDestroyAllowedGrandwalkers } from "../../../../shared/rules/nexusDestroyGrandwalker"
-import { destroyGrandwalkerTargets, destroyOneGrandwalker } from "../grandwalker/cores"
+import { destroyOneGrandwalker } from "../grandwalker/cores"
 import { costEdge } from "../../../../shared/rules/targetFilter"
 import { placeDenial } from "../summonGate"
 import { resolveHandKourinHandler, resolveMainStepStartFreeMagicHandler } from "../handFreeSummon"
@@ -64,6 +64,7 @@ import { tryNexusReviveOnDestroy } from "../nexusRevive"
 import { runBounceStayItem, runBounceStayNonOptionalItem } from "../bounceStayChoice"
 import { recordDestroysOf, resolveAttackEndedZoneFreeSummonInternal, resolveHandFreeSummon } from "../removal"
 import { destroyEachOwnSymbolColor } from "./destroyByOwnSymbols"
+import { alsoDestroyTargets, destroyAlsoTargets } from "./destroyAlsoNexus"
 import destroyMutual from "./destroyMutual"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
@@ -799,56 +800,13 @@ function destroyAllTargets(
             log(state, `${sourceName}：BP参照元がいなかった。`)
             return
         }
-        // F54C-7（BS54-076）：スピリット/アルティメットと同時にネクサス・創界神ネクサスも破壊するときは、破壊前に全対象を確定する
-        const areaFilter = action.alsoNexus === true || action.alsoGrandwalker === true ? normalizeFilter(ctx, action) : null
-        const keepPid = bothSidesRedirectKeepPid(state, ctx.srcType)
-        const sides: PlayerId[] = (action.side === "own" ? [ctx.owner] : action.anySide || action.side === "both" ? [ctx.opp, ctx.owner] : [ctx.opp]).filter(
-            (p) => keepPid === null || p === keepPid,
-        )
-        const nexusTargets =
-            action.alsoNexus === true && areaFilter !== null && areaFilter !== SELF_REQUIRED
-                ? sides.flatMap((pid) =>
-                      state.players[pid].field.nexuses
-                          .filter((n) => !isTrashWaiting(n) && matchesTarget(state, pid, n, areaFilter, ctx.self?.instanceId))
-                          .map((n) => ({ pid, instanceId: n.instanceId })),
-                  )
-                : []
-        const gwTargets =
-            action.alsoGrandwalker === true && areaFilter !== null && areaFilter !== SELF_REQUIRED
-                ? sides.flatMap((pid) =>
-                      state.players[pid].field.grandwalkers
-                          .filter((gw) => !isTrashWaiting(gw) && matchesTarget(state, pid, gw, areaFilter, ctx.self?.instanceId))
-                          .map((gw) => ({ pid, m: gw })),
-                  )
-                : []
+        const also = alsoDestroyTargets(ctx, action) // 破壊する前に、ネクサス・創界神ネクサスの対象も確定する（F54C-7）
         const allPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self, judgeCtxOf(state)) : undefined)
         const extraAttempt = pierceExtraAttempt(allPierce)
         const settled = settleList(ctx, action, list, attemptOf(ctx, "destroy", "area", extraAttempt))
         if (settled === null) return
-        if (settled.length > 0 || (nexusTargets.length === 0 && gwTargets.length === 0)) {
-            destroyTargetList(ctx, settled, action)
-        }
-        if (nexusTargets.length > 0) {
-            const nexusCtx = allPierce !== undefined && ctx.destroyContext.pierce !== allPierce ? { ...ctx.destroyContext, pierce: allPierce } : ctx.destroyContext
-            for (const t of nexusTargets) destroyNexus(state, t.pid, t.instanceId, nexusCtx)
-        }
-        if (gwTargets.length > 0) {
-            const srcIsGw = ctx.self !== null && getCard(ctx.self.cardId).nexusKind === "grandwalker"
-            destroyGrandwalkerTargets(
-                state,
-                ctx.owner,
-                gwTargets,
-                sourceName,
-                srcIsGw,
-                ctx.srcType,
-                ctx.srcColors,
-                ctx.self?.cardId ?? state.currentEffectSource?.cardId,
-                ctx.self?.instanceId,
-                false,
-                allPierce,
-                action.braveCantRemain === true,
-            )
-        }
+        if (settled.length > 0 || also === null) destroyTargetList(ctx, settled, action)
+        if (also !== null) destroyAlsoTargets(ctx, action, also, allPierce)
 }
 
 // 「1体を残し、それ以外すべてを破壊する」（F23。BS39-XX03・Q19482）。

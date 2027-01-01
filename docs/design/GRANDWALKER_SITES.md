@@ -74,7 +74,8 @@
 | `server/src/logic/actions/control.ts` | 2 |
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
-| `server/src/logic/actions/destroy.ts` | 12 |
+| `server/src/logic/actions/destroy.ts` | 11 |
+| `server/src/logic/actions/destroyAlsoNexus.ts` | 1 |
 | `server/src/logic/actions/exhaustRefresh.ts` | 4 |
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 7 |
@@ -897,6 +898,12 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `ownHandDiscardModFor` | `for (const source of [...battlers(player), ...player.field.nexuses]) {` | 発生源・個体を探す | `nexusInstances` |
+
+### server/src/logic/actions/destroyAlsoNexus.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `alsoDestroyTargets` | `action.alsoNexus === true ? pick("nexuses")` | 対象にする | 足さない（創界神ネクサスは `alsoGrandwalker` で別に集める。BS54-076） |
 
 ### server/src/logic/actions/exhaustRefresh.ts
 
