@@ -11,6 +11,7 @@ import {
     type GameState,
     type PlayerId,
 } from "./helpers"
+import { loadAllCards } from "../../data/loadCards"
 import { CARD_DB, findInstanceAnywhere, viewFor } from "../../server/src/logic/GameState"
 import type { CardData, Color, EffectAction, ResolvedTargetFilter } from "../../server/src/type"
 import type { RebirthCores, RebirthDef, RebirthPay, RebirthWhen } from "../../server/src/types/cardFace"
@@ -151,7 +152,8 @@ const STATIC_HELPERS: CardData[] = [
 ]
 
 // テスト開始前にカードDBから自動抽出（合成カードを混ぜる前に取得）
-const FRONT_CARDS: FrontCard[] = [...CARD_DB.values()]
+// CI では複数の part を1つのプロセスで続けて回すので、CARD_DB にはほかの part が登録した架空のカードが残っている。実在のカードだけを見る
+const FRONT_CARDS: FrontCard[] = loadAllCards()
     .filter((c): c is FrontCard => c.face === "front")
     .sort((a, b) => a.cardId.localeCompare(b.cardId))
 
