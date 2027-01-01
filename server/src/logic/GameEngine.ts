@@ -936,7 +936,7 @@ export function doSummon(
             }
             const gw = player.field.grandwalkers.find((g) => g.instanceId === entry.instanceId)
             if (gw !== undefined) {
-                const added = addGrandwalkerCores(state, gw, entry.count, `${card.name}の召喚コスト`)
+                const added = addGrandwalkerCores(state, gw, entry.count, `${card.name}の召喚コスト`, null)
                 player.trashCores -= added
             }
         }
