@@ -11,7 +11,7 @@ import {
 import { CARD_DB } from "../../server/src/logic/GameState"
 import { handleAction } from "../../server/src/logic/GameEngine"
 import { countOf } from "../../server/src/logic/count"
-import { effectiveBp } from "../../shared/rules"
+import { effectiveBp, spiritHasKeyword } from "../../shared/rules"
 import { cardHasFamily } from "../../shared/rules/keywordState"
 import { beginMagicFlipToSpirit } from "../../server/src/logic/flipMagicToSpirit"
 import { finishMagicUseOrDefer } from "../../server/src/logic/magic/inUse"
@@ -918,6 +918,12 @@ console.log("=== 11. TCP04_B 消滅/破壊の3とおり ===")
     const lifeB = sB.players.p2.life
     flashPassBoth(sB)
     assert(sB.battle === null && !sB.players.p2.field.spirits.includes(atk) && sB.players.p2.life === lifeB, "ブロックで勝っても、バトルが終わってもライフは減らない")
+}
+
+{
+    const s = createGame()
+    const sai = putOnField(s, "p1", "BS55-TCP09_B", 1)
+    assert(spiritHasKeyword(s, "p1", sai, "daifunsai"), "TCP09_B は【大粉砕】を持つ")
 }
 
 // ── 12. 対話：使うか→転醒するか→コアを1個ずつ。同じ名前の2体も別々に選べる ──
