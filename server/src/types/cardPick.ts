@@ -22,6 +22,7 @@ export type CardPick = {
     symbolless?: true
     imajinOnly?: true
     sagaOnly?: true // 神話ブレイヴだけ（braveKind＝isSagaBrave で判定。系統「神話」では決めない。Q29236）
+    doubleFaced?: true // 両面カード（転醒カード等。face === "front" || face === "back"）。手札・デッキ・トラッシュでは必ず表を見る（Q1262・Q1273）
     name?: string
     keyword?: Keyword
     keywordExclude?: Keyword
