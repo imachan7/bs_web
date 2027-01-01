@@ -108,7 +108,8 @@ export function countIncreasedHandItems(state: GameState, pid: PlayerId, countAf
 }
 
 // BS52-X05-1（場離れ側）：系統 family の自分のスピリットが相手によって場を離れたとき。
-// 破壊・消滅は破壊の列（removal.ts）、手札/デッキ等への移動は移動後（bounce.ts）から呼ばれる。
+// 破壊・消滅は破壊の列（removal.ts）、手札/デッキ等への移動は戻りの誘発の列（bounce.ts）から呼ばれる。
+// 自身が手札へ戻る分だけは集める時点で手札に無いので、移動後（bounce.ts の fireBounceTriggers）からも呼ばれる（Q8269）。
 // families は離れる直前の系統（付与分を含む）。groupKey は同時の場離れで1回だけにするための鍵
 export function leftByOpponentHandItems(state: GameState, pid: PlayerId, families: readonly string[], groupKey: string, requiresPendingLeaveOf?: string): FieldEventExtraItem[] {
     const out: FieldEventExtraItem[] = []
