@@ -23,6 +23,7 @@ const TRIGGER_HEADINGS: Record<string, string[]> = {
     onAttack: ["アタック時", "アタック/ブロック時"],
     onBlock: ["ブロック時", "アタック/ブロック時"],
     onSummon: ["召喚時"],
+    onFlip: ["転醒時", "転醒/"],
     onDeploy: ["配置時"],
     onKourin: ["煌臨時", "煌臨/アタック時", "煌臨/破壊時"],
     onDestroy: ["破壊時", "破壊/消滅時"],
@@ -200,6 +201,8 @@ function headingTimingWords(entry: EffectDef): string[] {
         if (entry.turn === "opponent") return ["相手のターン"]
         if (entry.turn === "both") return ["お互いのターン"]
     }
+    if ("phaseTurn" in entry && entry.phaseTurn !== undefined && "phase" in entry.phaseTurn && entry.phaseTurn.phase !== undefined) return phaseHeadingWords(entry.phaseTurn.phase, entry.phaseTurn.turn)
+    if (entry.kind === "drawStepBonus") return ["ドローステップ"]
     return []
 }
 
@@ -228,6 +231,9 @@ export function matchEffectSections(
     // 《煌臨》《神煌臨》の行は、その効果だけの節（「フラッシュ」だけを見ると、手札から使う効果がこの節を引いてしまう）
     const kourinSections = candidates.filter((s) => KOURIN_HEAD_RE.test(s.heading) === (entry.kind === "kourin"))
     if (kourinSections.length > 0) candidates = kourinSections
+    // 《転醒》は effects の外にあるので、効果の候補にはならない（番号は rebirthEffectId）
+    const notRebirth = candidates.filter((s) => !REBIRTH_HEAD_RE.test(s.heading))
+    if (notRebirth.length > 0) candidates = notRebirth
 
     // 効果の種類ごとに決まった言い回しがあるもの（見出しの無い「手札にあるこのカードは、〜召喚できる」など）
     const phrase = kindPhrase(entry)
