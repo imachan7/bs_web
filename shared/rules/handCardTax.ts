@@ -143,6 +143,7 @@ export function handCardUseTax(
         const level = currentLevel(source).level
         for (const e of c.effects) {
             if (e.kind !== "effectTax" || e.on !== "handCard" || e.blocksUse !== true) continue
+            if (e.flashTimingOnly === true && !(board.battle && board.isFlashTiming)) continue
             if (!entryActive(board, opp, source, e, level)) continue
             if (e.phaseTurn) {
                 if (board.phase !== e.phaseTurn.phase) continue

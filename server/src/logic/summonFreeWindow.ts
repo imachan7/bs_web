@@ -26,7 +26,7 @@ export function freeSummonSubjects(state: GameState, entries: { instanceId: stri
         const inst = findInstanceAnywhere(state, e.instanceId)
         if (!inst || !isOnFieldAnyZone(state.players[e.ownerPid], e.instanceId)) return []
         const type = getCard(inst.cardId).type
-        return type === "spirit" || type === "brave" ? [{ instanceId: e.instanceId, ownerPid: e.ownerPid, cardType: type }] : []
+        return type === "spirit" || type === "ultimate" || type === "brave" ? [{ instanceId: e.instanceId, ownerPid: e.ownerPid, cardType: type }] : []
     })
 }
 
@@ -99,7 +99,7 @@ export function collectFreeSummonWindowItems(state: GameState, subjects: ZeroCou
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === responderPid)) return false
             const constraint = effect.constraint
             const srcCard = getCard(source.cardId)
-            for (const subject of taggedSubjects.filter((x) => constraint.cardTypes.includes(x.cardType))) {
+            for (const subject of taggedSubjects.filter((x) => x.cardType !== "ultimate" && constraint.cardTypes.includes(x.cardType))) {
                 const coreAction: EffectAction = constraint.to === "life"
                     ? { type: "placeCores", from: "void", to: "life", count: constraint.cores }
                     : { type: "placeCores", from: "void", to: "spirit", target: "self", count: constraint.cores }

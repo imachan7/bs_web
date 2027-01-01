@@ -2,7 +2,7 @@
 // 誘発は『召喚時』『煌臨時』『配置時』と同じ列に並べ、順番はターンプレイヤーが決める（Q24312）
 import { ORACLE_EFFECT_ID } from "../../../../shared/rules/effectSectionMatch"
 import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instNonContinuousEffectsSuppressed, nexusEffectsStopped } from "../../../../shared/rules"
-import { grandwalkerCorePlacementBlocked, hasGlobalConstraint } from "../../../../shared/rules/constraints"
+import { grandwalkerCorePlacementBlocked, hasGlobalConstraint, timedPlayerRules } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { grandwalkerCoreCapacity, grandwalkerCoreGainAllowance, grandwalkerVoidCoreGainBlocked, matchesGrandwalker } from "../../../../shared/rules/grandwalker"
@@ -29,9 +29,15 @@ function oracleOf(gw: CardInstance): Oracle {
     return oracle
 }
 
-// 効果を無効にされている間は《神託》も止まる（Q632・Q633）
+// 効果を無効にされている間、またはプレイヤーの《神託》禁止中は《神託》も止まる（Q632・Q633・Q25722）
 function oracleActive(state: GameState, pid: PlayerId, gw: CardInstance): boolean {
-    return gw.waiting === undefined && !instEffectsSuppressed(gw) && !instNonContinuousEffectsSuppressed(gw) && !nexusEffectsStopped(state, pid, gw)
+    return (
+        gw.waiting === undefined &&
+        !instEffectsSuppressed(gw) &&
+        !instNonContinuousEffectsSuppressed(gw) &&
+        !nexusEffectsStopped(state, pid, gw) &&
+        !timedPlayerRules(state, pid).some((r) => r.type === "noOracleForPid")
+    )
 }
 
 function coreRoom(gw: CardInstance): number {
