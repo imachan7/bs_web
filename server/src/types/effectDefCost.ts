@@ -251,7 +251,7 @@ export type EffectDefCost =
           amountCounter?: EffectCounter // 指定時、amountはカウンタ1につきの増分にする
           beforeReduction?: true // 指定時、この加算は軽減の前に総コストへ足す
           colorFilter?: Color | Color[] // 対象カードの色（配列＝OR。省略時は色不問。両陣営に効く）
-          colorExclude?: Color // この色を含むカードは対象外（多色でも含むなら除外）
+          notOnlyColor?: Color // 「紫以外の」＝この色1色だけのカードは対象外（この色を含む多色は対象。Q8271）
           familyFilter?: FamilyFilter // 対象カードが持つ系統（配列＝OR。置換の枝と同じ判定）
           cardType?: CardType // 対象カードの種別
           cardTypes?: CardType[] // cardType の複数版（どれかに一致）。Q4338：コストは印刷のコストで見る

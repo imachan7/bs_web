@@ -88,7 +88,7 @@ export type EffectDefMagic =
           whileCombined?: WhileCombined
           maxCost?: number | AuraCounter // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする（AuraCounter 指定時は参照のたびに持ち主基準で数える。BS37-X06）
           colors?: Color[] // restriction:"colorBanAll"専用：使用できない色
-          colorExclude?: Color // restriction:"colorBanAll"専用：この色を含まないマジックを使用できなくする（F24・BS35-065-2）
+          notOnlyColor?: Color // restriction:"colorBanAll"専用：「青以外の」＝この色1色だけのマジックのほかを使用できなくする（この色を含む多色も使えない。Q8271）（F24・BS35-065-2）
           opponentOnly?: true // restriction:"costLimitAll"／"colorBanAll"用：発生源の持ち主の相手だけに効かせる（F24・BS35-065-2・072-2）
           fromHandOnly?: true // restriction:"costLimitAll"／"colorBanAll"用：手札からの使用だけに効かせる（F24・BS35-065-2・072-2）
           condition?: AuraCondition // 発生源が有効になる盤面条件（F24・BS35-065-2）

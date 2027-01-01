@@ -1,4 +1,5 @@
 // マジック・【アクセル】の使用を制限する継続効果（kind: "magicRestriction"）の判定（cost.ts から移設。cost.ts が再エクスポートする）
+import { isOnlyColor, cardColorsInZone } from "./level"
 import type { CardData, CardInstance, PlayerId } from "../../server/src/type"
 import type { EffectDef } from "../../server/src/types/effectDef"
 import type { Board } from "../board"
@@ -189,7 +190,7 @@ export function hasMagicCostLock(board: Board, cardData: CardData, handUser?: Pl
 
 // 色によるマジック使用制約（restriction:"colorBanAll"）の判定。お互いに効くので
 // 使用者と発生源の持ち主の一致チェックはしない（opponentOnly指定時は相手のみ。costLimitAll と同じ）。
-// colors 指定時はそのいずれかの色を含むマジック、colorExclude 指定時はその色を含まないマジックを使用できない
+// colors 指定時はそのいずれかの色を含むマジック、notOnlyColor 指定時はその色1色だけのマジックのほかを使用できない
 // （BS19-066「お互い、緑/白/黄のマジックカードを使用できない」／BS35-065「相手は、手札にある青以外のマジックカードを使用できない」）
 export function hasMagicColorBan(board: Board, cardData: CardData, handUser?: PlayerId, usingPid: PlayerId | undefined = handUser): boolean {
     for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
@@ -207,8 +208,8 @@ export function hasMagicColorBan(board: Board, cardData: CardData, handUser?: Pl
                 if (effect.turn === "own" && ownerPid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && ownerPid === board.turnPlayer) continue
                 if (effect.condition !== undefined && !checkAuraCondition(board, ownerPid, effect.condition, source, undefined, { keyword: effect.keyword })) continue
-                if (effect.colorExclude !== undefined) {
-                    if (cardHasColor(cardData, effect.colorExclude)) continue
+                if (effect.notOnlyColor !== undefined) {
+                    if (isOnlyColor(cardColorsInZone(cardData), effect.notOnlyColor)) continue
                 } else if (effect.colors !== undefined) {
                     if (!effect.colors.some((c) => cardHasColor(cardData, c))) continue
                 } else {

@@ -2,7 +2,7 @@
 import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerTenshinBlockedFor, grandwalkerSkillCost, grandwalkerSkillPayableCores, grandwalkerTakeableCores, matchingGrandwalkers, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
-import { battlers } from "./level"
+import { isOnlyColor, battlers } from "./level"
 import { sagaOnceHost } from "./sagaBrave"
 import { combatants, containsTenshinAction } from "./tenshin"
 import { activatedConditionsDenial } from "./activatedCondition"
@@ -352,7 +352,7 @@ export function summonExhausted(
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && sourcePid === board.turnPlayer) continue
-                const { cardTypes, familyExclude, colorExclude, costFilter, opponentOnly, byEffectOnly } = effect.constraint
+                const { cardTypes, familyExclude, notOnlyColor, costFilter, opponentOnly, byEffectOnly } = effect.constraint
                 if (effect.constraint.self || cardTypes === undefined) continue
                 if (opponentOnly && (summoningPid === undefined || summoningPid === sourcePid)) continue
                 if (byEffectOnly) {
@@ -361,9 +361,9 @@ export function summonExhausted(
                     if (opponentOnly && summonByEffect.actorPid === sourcePid) continue
                 }
                 if (!cardTypes.includes(summonedCard.type)) continue
-                if (colorExclude !== undefined) {
+                if (notOnlyColor !== undefined) {
                     const cols = summonedCard.colors ?? ("cardId" in summonedCard ? card((summonedCard as CardData).cardId).colors : [])
-                    if (cols.some((c) => (Array.isArray(colorExclude) ? colorExclude.includes(c) : c === colorExclude))) continue
+                    if (isOnlyColor(cols, notOnlyColor)) continue
                 }
                 const fams = summoningPid !== undefined && "cardId" in summonedCard ? cardFamilies(board, summoningPid, summonedCard as CardData) : summonedCard.family
                 if (familyExclude && fams.some((f) => (Array.isArray(familyExclude) ? familyExclude.includes(f) : f === familyExclude))) continue
