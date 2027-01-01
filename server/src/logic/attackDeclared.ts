@@ -21,6 +21,7 @@ import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
 import { opponentBattlerAttackedCandidates, opponentBattlerAttackedItems } from "./summonOnOpponentAction"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { collectAttackRebirths } from "./rebirth"
+import { collectUnseal, unsealAttackItems } from "./creationStone/unseal"
 
 // アタック宣言の列に入る効果を集める（解決はしない）。宣言時だけでなく、列を1つ解決するたびの
 // 集め直し（#1090）でも同じものを呼ぶ。バースト判定は宣言時に1回だけなので、checks を渡した
@@ -120,6 +121,16 @@ export function collectAttackTriggers(
                 checks?.push({ pid: ev.pid, event: ev.event, subject: { pid, cardId: cur.cardId }, colors, info: ev.info })
             }
         }
+    }
+    const seenUnseal = new Set<string>()
+    for (const a of attackers) {
+        const extras = unsealAttackItems(state, pid, a.inst).filter((x) => {
+            const id = x.selfInstanceId ?? ""
+            if (seenUnseal.has(id)) return false
+            seenUnseal.add(id)
+            return true
+        })
+        items.push(...collectUnseal(state, extras))
     }
     collectAttackRebirths(
         state,

@@ -447,8 +447,9 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         ...player.field.nexuses.filter(
             (n) => !instEffectsSuppressed(n) && !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested) && !effectStoppedFor(board, pid, card(n.cardId), n),
         ),
-        // 「ネクサスすべての効果は発揮されない」は受けない（Q599）
+        // 「ネクサスすべての効果は発揮されない」は受けない（Q599・Q1376）。創界石自身への効果発揮不可は止まる（Q1399）
         ...player.field.grandwalkers,
+        ...player.field.creationStones.filter((c) => !instEffectsSuppressed(c)),
         // **合体中のブレイヴ**（BRAVE.md §4）。これで aura / constraint / keywordGrant / fieldEvent /
         // reviveOnDestroy / mustBlockGrant など走査すべてが【合体中】効果に対応する。
         // ⚠️ ホストが「持つ効果すべては発揮されない」を受けていたら、**合体中ブレイヴの効果も止まる**
