@@ -1214,7 +1214,7 @@ function fireReviveOnDestroy(
             }
             refreshLevelAsOverrides(rb.s)
         }
-        if (e.condition) {
+        if (e.condition && typeof e.condition === "object") {
             if ("ownBurstSet" in e.condition) p1.burstSet = e.condition.ownBurstSet
             if ("ownSpiritMatches" in e.condition && e.condition.ownSpiritMatches.kinds?.includes("ultimate") && p1.field.ultimates.length === 0) {
                 const ult = CARDS.find((c) => c.type === "ultimate")

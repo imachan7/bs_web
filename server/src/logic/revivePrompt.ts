@@ -159,6 +159,45 @@ export function suspendReviveLifeSoulChoice(
     return "pending"
 }
 
+// F52A-6（Q23130）：破壊時の cost.voidOneToSelf に対して任意の voidCoreGainToDraw でかわりにドローするかを選ぶ
+export function suspendReviveVoidCoreDrawChoice(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+    source: CardInstance | undefined,
+    context: DestroyContext | undefined,
+    replacerCardId: string,
+    replacerEffectId: string,
+    drawCount: number,
+): "pending" {
+    const costOptions = [
+        { label: `かわりに${drawCount}枚ドローする`, replaceVoidCoreWithDraw: true },
+        { label: "コアを増やす", replaceVoidCoreWithDraw: false },
+    ]
+    suspend(state, {
+        pid: ownerPid,
+        kind: "option",
+        prompt: `${getCard(replacerCardId).name}：ボイドからコアを置くかわりに、デッキから${drawCount}枚ドローしますか？`,
+        candidates: [],
+        options: costOptions.map((o) => o.label),
+        optional: false,
+        sourceCardId: replacerCardId,
+        effectDefId: replacerEffectId,
+        reviveCostPick: {
+            pid: ownerPid,
+            instanceId: inst.instanceId,
+            effectId: effect.id,
+            sourceInstanceId: source?.instanceId ?? inst.instanceId,
+            ...(context ? { context } : {}),
+            costOptions,
+        },
+        action: { type: "noop" },
+        selfInstanceId: inst.instanceId,
+    })
+    return "pending"
+}
+
 // alsoFromTegamoto のコストで、破棄元（手札／手元のマジック名）を選ばせる。手元は同名を1つにまとめる
 export function suspendReviveCostOption(
     state: GameState,

@@ -17,6 +17,7 @@ import {
 } from "../../../shared/rules"
 import { matchesPick } from "./actions/revealAction"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
+import { tryVoidCoreGainToDrawDirect } from "./voidCoreGainToDraw"
 import { effectStoppedFor } from "../../../shared/rules/effectStop"
 import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
@@ -1007,6 +1008,9 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
                 break
             }
             case "voidCore": {
+                if (tryVoidCoreGainToDrawDirect(state, pid, { self: inst, sourceCardId: inst.cardId, srcColors: instColors(inst) }) === "replaced") {
+                    break
+                }
                 const allowed = takeCoreGainAllowance(state, pid, frontCard.type, "void", "field", 1, instColors(inst))
                 if (allowed >= 1) {
                     placeOneCoreOnInstance(state, pid, inst)

@@ -32,6 +32,7 @@ import { fireLifeLostTriggers } from "../lifeReducedTriggers"
 import { lastBurstSummonedOf, recordGrandwalkerCores } from "../record"
 import { requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { addGrandwalkerCores } from "./oracle"
+import { tryVoidCoreGainToDrawDirect } from "../voidCoreGainToDraw"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "../coreGainCap"
 import { detachBravesOnLeave, flushBraveKeeps } from "../brave"
 
@@ -718,6 +719,15 @@ const placeGrandwalkerCoresHandler: ActionHandler<"placeGrandwalkerCores"> = (ct
         const placeOpts = { srcType: ctx.srcType, srcExtraTypes: state.currentEffectSource?.extraSourceTypes, actorPid: owner }
         switch (action.from) {
             case "void": {
+                if (
+                    tryVoidCoreGainToDrawDirect(state, owner, {
+                        self,
+                        ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+                        ...(ctx.srcColors !== undefined ? { srcColors: ctx.srcColors } : {}),
+                    }) === "replaced"
+                ) {
+                    return 0
+                }
                 const allowed = takeCoreGainAllowance(state, owner, ctx.srcType, "void", "field", actual, ctx.srcColors)
                 if (allowed <= 0) return 0
                 placeCoresOnSpirit(state, dest.inst, allowed, owner, { ...placeOpts, from: "void" })

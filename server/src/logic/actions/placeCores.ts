@@ -35,6 +35,7 @@ import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { needsLifeSoulChoice, normalLifeOf, takeLifeCores } from "../lifeCores"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
+import { tryVoidCoreGainToDrawInPlaceCores } from "../voidCoreGainToDraw"
 
 type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 // 単一の取り元・従来の行き先・数値/all の個数だけを受ける形。それ以外は placeCoresGather が処理する。
@@ -542,13 +543,28 @@ const placeCoresHandler: ActionHandler<"placeCores"> = (ctx, wide) => {
     // side つき（ボイド→リザーブ）は置かれる側ごとに、従来の自分のリザーブの形で解決する。コアの増加制限・置換は置かれる側で見る
     if ("side" in wide) {
         const receivers = wide.side === "both" ? uniquePids(ctx.owner, ctx.opp) : [ctx.opp]
-        for (const pid of receivers) placeCoresHandler({ ...ctx, owner: pid, opp: opponentOf(pid) }, { type: "placeCores", from: "void", to: "reserve", count: wide.count })
+        for (const pid of receivers) {
+            placeCoresHandler(
+                { ...ctx, owner: pid, opp: opponentOf(pid) },
+                { type: "placeCores", from: "void", to: "reserve", count: wide.count, ...(pid !== ctx.owner ? { voidCoreDrawDeclined: true as const } : {}) },
+            )
+        }
         return
     }
     // paidSpirit は pay が destroyed へ書き換えるのでここには来ない。来ても gather の取り元に無く置けない（従来どおり）
     if (!isLegacyPlaceCores(wide)) return placeCoresGather(ctx, wide as PlaceCoresGatherAction)
     let current: PlaceCoresAction = wide
     if (current.from === "void") {
+        const hasGainTarget = (): boolean => {
+            if (current.to === "reserve" || current.to === "life" || current.to === "trash" || current.to === "deckSide" || current.to === "deckSideToReserve") return true
+            if (current.target === "self") return ctx.self !== null
+            if (current.orReserve === true || current.orTrash === true) return true
+            const cands = placeCoresPoolCandidates(ctx, current)
+            return cands !== SELF_REQUIRED && cands.length > 0
+        }
+        const drawRes = tryVoidCoreGainToDrawInPlaceCores(ctx, current, hasGainTarget)
+        if (drawRes === "replaced" || drawRes === "asked") return
+        if (drawRes === "declined") current = { ...current, voidCoreDrawDeclined: true }
         const redirected = voidCoreRedirectAction(ctx, current)
         if (redirected) current = redirected as PlaceCoresAction
         if (hasVoidCoreFromLife(ctx.state)) current = { ...current, from: "life", replacedFromVoid: true }
