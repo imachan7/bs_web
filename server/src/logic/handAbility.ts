@@ -9,6 +9,7 @@ import { accelOf } from "../../../shared/rules"
 import type { EffectAction, EffectDef, GameState, PaySource, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
+import { commitTegamotoDiscardOrExclude } from "./zones/tegamotoLeave"
 import { validateUseHandAbility } from "./handAbilityGate"
 import { payHandCardUseTax } from "./effectTax"
 import { markPayConfirmed } from "./actions/pay"
@@ -49,13 +50,13 @@ export function doUseHandAbility(
     const effect = fromTegamoto
         ? card.effects.find(
               (e): e is Extract<EffectDef, { kind: "handActivated" }> =>
-                  e.kind === "handActivated" && isChangeEntry(e) && e.id === effectId,
+                  e.kind === "handActivated" && e.id === effectId && ("discardSelfFromTegamoto" in e.cost || isChangeEntry(e)),
           )
         : accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
           (!fromTrash
               ? card.effects.find(
                     (e): e is Extract<EffectDef, { kind: "handActivated" }> =>
-                        e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId,
+                        e.kind === "handActivated" && !("discardSelfFromTegamoto" in e.cost) && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId,
                 )
               : undefined)
     if (!effect) return "効果が見つかりません"
@@ -68,6 +69,19 @@ export function doUseHandAbility(
             if (res === "asked" || res === "negated") return null
         }
         executeHandDiscardSelf(state, pid, cardId, effect, handIndex, effect.timing === "flash" ? passFlash : undefined)
+        return null
+    }
+
+    if ("discardSelfFromTegamoto" in effect.cost) {
+        const idx = player.tegamoto[handIndex] === cardId ? handIndex : player.tegamoto.indexOf(cardId)
+        if (idx < 0) return "手元にカードがありません"
+        payHandCardUseTax(state, pid, tegamotoUseFrom(false, cardId), card.type === "spirit" ? "spiritEffect" : "normal")
+        if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
+        player.tegamoto.splice(idx, 1)
+        commitTegamotoDiscardOrExclude(state, pid, pid, "trash", [{ cardId, faceDown: false }], card.name, { srcColors: card.colors, srcType: "spirit" })
+        log(state, `${player.name}は手元の${card.name}を破棄して効果を発動した。`)
+        resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
+        if (effect.timing === "flash") passFlash(state, pid)
         return null
     }
 

@@ -690,13 +690,14 @@ export function onActivateSetBurstClick(t: HTMLElement): boolean {
     return true
 }
 
-export function onHandAbilityClick(handIndex: number, effectId: string): void {
+export function onHandAbilityClick(handIndex: number, effectId: string, fromTegamoto?: true): void {
     if (!view) return
-    const cardId = view.players[view.you].hand?.[handIndex]
+    // 手元の起動効果は表向き手元のみ（裏向き手元は使用不可：Q653）
+    const cardId = fromTegamoto === true ? view.players[view.you].tegamoto[handIndex] : view.players[view.you].hand?.[handIndex]
     if (cardId === undefined) return
     const card = master(cardId)
     const effect =
-        accelOf(view, view.you, cardId, "hand").find((e) => e.id === effectId) ??
+        (fromTegamoto ? undefined : accelOf(view, view.you, cardId, "hand").find((e) => e.id === effectId)) ??
         card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
     if (effect && effect.kind === "handActivated" && "pay" in effect.cost) {
         const cost = handAbilityEffectiveCost(view, view.you, effect.cost.pay, effect.cost.reduction, card, "hand", isChangeEntry(effect) ? "change" : "accel")
@@ -721,7 +722,7 @@ export function onHandAbilityClick(handIndex: number, effectId: string): void {
         rerender()
         return
     }
-    send({ type: "useHandAbility", handIndex, effectId })
+    send({ type: "useHandAbility", handIndex, effectId, ...(fromTegamoto ? { fromTegamoto: true as const } : {}) })
 }
 
 // トラッシュから直接使う【アクセル】（BS42-XX01-1）。手札の onHandAbilityClick と同じ支払いUIへ入る
@@ -890,7 +891,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
     } else if (opt.kind === "magic") {
         startMagic(handIndex, card, opt.timing, chosen, fromTegamoto, fromTegamotoFaceDown)
     } else if (opt.kind === "handAbility") {
-        onHandAbilityClick(handIndex, opt.effectId)
+        onHandAbilityClick(handIndex, opt.effectId, fromTegamoto)
     } else if (opt.kind === "handBurstEffect") {
         onHandBurstEffectClick(handIndex)
     } else if (opt.kind === "handSwap") {

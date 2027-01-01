@@ -1,0 +1,270 @@
+[
+  {
+    "cardId": "BS53-CP07",
+    "name": "「運命の図柄を描く者」ラケシス",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [],
+    "family": [
+      "導魔",
+      "ミニオン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、一切の効果を受けない。\nLv1･Lv2『このスピリットの召喚時』\n本来のコストを支払って召喚したとき、相手のトラッシュの[ソウルコア]以外のコアすべてと相手のライフの[ソウルコア]以外のコアすべてを入れ替える。\nこの効果は相手のトラッシュに[ソウルコア]以外のコアがあるときしか使えない。",
+    "effects": [
+      {
+        "id": "BS53-CP07-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "BS53-CP07-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "paidOriginalCost": true
+        },
+        "action": {
+          "type": "if",
+          "cond": {
+            "opponentTrashNonSoulCoreAtLeast": 1
+          },
+          "then": {
+            "type": "swapOpponentTrashAndLifeNonSoulCores"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-CP08",
+    "name": "九神龍「闘」アラバスター",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 10,
+    "reduction": [
+      "god",
+      "god",
+      "god",
+      "god"
+    ],
+    "family": [
+      "滅龍",
+      "ミニオン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "god",
+      "god"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1･Lv2･Lv3『自分のアタックステップ』\nこのスピリットが召喚されたターンの最初にアタックするとき、このスピリットは疲労せずにアタックできる。\nLv3『このスピリットのアタック時』\nバトル終了時、相手のライフのコア3個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS53-CP08-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS53-CP08-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "constraint": {
+          "type": "noExhaustOnAttack",
+          "firstAttackOfTurnOnly": true,
+          "summonedThisTurnOnly": true
+        }
+      },
+      {
+        "id": "BS53-CP08-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
+          "action": {
+            "type": "lifeCrush",
+            "count": 3,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-041",
+    "name": "放浪の鋼鉄機士デウカリオン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "界渡",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手元にあるこのカードを破棄することで、カード名に「鋼鉄」を含む自分のスピリット1体を回復させる。\nフラッシュ：\n【アクセル：コスト5(2)】\n(この効果は手札から使用できる)\n系統：「起幻」/「機人」を持つ自分のスピリット1体を回復させる。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "BS53-041-e1",
+        "kind": "handActivated",
+        "timing": "flash",
+        "phase": "attack",
+        "cost": {
+          "discardSelfFromTegamoto": true
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "nameContains": "鋼鉄"
+          }
+        }
+      },
+      {
+        "id": "BS53-041-e2",
+        "kind": "handActivated",
+        "timing": "flash",
+        "cost": {
+          "pay": 5,
+          "reduction": [
+            "white",
+            "white"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "count": 1,
+              "filter": {
+                "family": [
+                  "起幻",
+                  "機人"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

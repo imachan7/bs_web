@@ -572,7 +572,7 @@ export function handUsageOptions(
     // 3. 手札から使う効果（kind:"handActivated"。印刷アクセル＋handAccelGrant 付与分＋ミーアバット等）
     const nonAccelAbilities = zoneSpiritEffectsDisabled(board, cardId)
         ? []
-        : m.effects.filter((e) => e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)))
+        : m.effects.filter((e) => e.kind === "handActivated" && !("discardSelfFromTegamoto" in e.cost) && (!("pay" in e.cost) || isChangeEntry(e)))
     const handAbilities = [...accelOf(board, pid, cardId, "hand"), ...nonAccelAbilities]
     for (const handAbility of handAbilities) {
         if (handAbility.kind !== "handActivated") continue
@@ -927,6 +927,36 @@ export function tegamotoUsageOptions(
                 cost: abilityCost,
                 need: abilityCost,
                 minNeed: abilityCost,
+                action: { type: "useHandAbility", handIndex: tegamotoIndex, effectId: handAbility.id, fromTegamoto: true },
+            })
+        }
+    }
+
+    // 4b. 手元から自身を破棄して使う起動効果（F5253-30・BS53-041）
+    if (!zoneSpiritEffectsDisabled(board, cardId)) {
+        for (const handAbility of m.effects) {
+            if (handAbility.kind !== "handActivated" || !("discardSelfFromTegamoto" in handAbility.cost)) continue
+            const banDenial = tegamotoCardsBanned(board, pid, cardId)
+            const phaseDenial = handAbility.phase !== undefined && board.phase !== handAbility.phase ? "このステップでは使用できません" : null
+            const turnDenial =
+                (handAbility.turn === "own" && board.turnPlayer !== pid) ||
+                (handAbility.turn === "opponent" && board.turnPlayer === pid)
+                    ? "このターンでは使用できません"
+                    : null
+            const onceDenial = handAbility.oncePerTurnByName ? oncePerTurnByNameDenial(board, pid, m.name, handAbility.timing) : null
+            const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
+            const serverDenial =
+                board.handUseDenials?.[handUseDenialKey("tegamoto", tegamotoIndex, { kind: "handAbility", effectId: handAbility.id })] ?? null
+            const denial = pendingDenial ?? banDenial ?? phaseDenial ?? turnDenial ?? onceDenial ?? timingDenial ?? serverDenial
+            options.push({
+                kind: "handAbility",
+                effectId: handAbility.id,
+                label: "効果を使う",
+                denial,
+                usable: denial === null,
+                usableField: false,
+                need: 0,
+                minNeed: 0,
                 action: { type: "useHandAbility", handIndex: tegamotoIndex, effectId: handAbility.id, fromTegamoto: true },
             })
         }

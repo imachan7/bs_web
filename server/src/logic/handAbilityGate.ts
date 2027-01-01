@@ -12,6 +12,7 @@ import { handAbilityEffectiveCost } from "../../../shared/cost"
 import { changeOppReservePayAmount, validateChangeOppReserve } from "../../../shared/rules/handAbilityCost"
 import { handAbilityTimingError } from "../../../shared/magicTiming"
 import { validatePaySources } from "./RuleValidator"
+import { canPayResolve } from "./actions/pay"
 
 // 手札から使う効果（kind:"handActivated"）の検証。タイミング判定は shared/magicTiming.ts の handAbilityTimingError を画面と共有する
 export function validateUseHandAbility(
@@ -40,12 +41,17 @@ export function validateUseHandAbility(
     const accelDenial = fromTegamoto ? null : handAccelUseDenial(state, pid, card, zone)
     if (accelDenial) return accelDenial
     const effect = fromTegamoto
-        ? !zoneSpiritEffectsDisabled(state, cardId) && tegamotoGrantedAllows(state, pid, cardId, "change")
-            ? card.effects.find((e) => e.kind === "handActivated" && isChangeEntry(e) && e.id === effectId)
+        ? !zoneSpiritEffectsDisabled(state, cardId)
+            ? card.effects.find(
+                  (e) =>
+                      e.kind === "handActivated" &&
+                      e.id === effectId &&
+                      ("discardSelfFromTegamoto" in e.cost || (isChangeEntry(e) && tegamotoGrantedAllows(state, pid, cardId, "change"))),
+              )
             : undefined
         : accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
           (!fromTrash && !zoneSpiritEffectsDisabled(state, cardId)
-              ? card.effects.find((e) => e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId)
+              ? card.effects.find((e) => e.kind === "handActivated" && !("discardSelfFromTegamoto" in e.cost) && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId)
               : undefined)
     if (!effect || effect.kind !== "handActivated") return "その効果は使用できません"
     if (effect.phase !== undefined && state.phase !== effect.phase) return "このステップでは使用できません"
@@ -65,6 +71,11 @@ export function validateUseHandAbility(
     if ("discardSelf" in effect.cost) {
         if (!canDiscardHand(state, pid)) return "手札を破棄できません"
         return zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0, FROM_HAND, abilityTaxUsage, 0)
+    }
+    if ("discardSelfFromTegamoto" in effect.cost) {
+        if (zone !== "tegamoto") return "手元からしか使用できません"
+        if (!canPayResolve(state, pid, null, effect.action, card.colors, "spirit")) return "効果の対象がいないため使用できません"
+        return handCardUseTaxDenial(state, pid, 0, tegamotoUseFrom(false, cardId), abilityTaxUsage, 0)
     }
     if ("present" in effect.cost) {
         return presentHandAbilityDenial(state, pid, cardId, effect) ?? (zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0, FROM_HAND, abilityTaxUsage, 0))
