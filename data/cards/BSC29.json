@@ -1888,6 +1888,7 @@
               },
               {
                 "type": "atBattleEnd",
+                "requireSelfEntryActive": false,
                 "action": {
                   "type": "placeCores",
                   "from": "void",

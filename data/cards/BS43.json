@@ -956,6 +956,7 @@
           "then": [
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": true,
               "onlyIfBlocked": true,
               "withSelf": true,
               "action": {

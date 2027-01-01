@@ -79,6 +79,7 @@
             },
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": true,
               "withSelf": true,
               "action": {
                 "type": "if",

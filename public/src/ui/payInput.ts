@@ -249,6 +249,7 @@ export function submitPaying(): void {
         pay.fromTegamotoFaceDown,
         grandwalkerPay.length > 0 ? grandwalkerPay : undefined,
         trashCoreToFieldPay.length > 0 ? trashCoreToFieldPay : undefined,
+        pay.flashTrashExcludeIndices && pay.flashTrashExcludeIndices.length > 0 ? pay.flashTrashExcludeIndices : undefined,
     )
     ui.paying = null
 }

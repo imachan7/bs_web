@@ -441,6 +441,7 @@
             },
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": false,
               "withSelf": true,
               "withLast": true,
               "action": {

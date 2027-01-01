@@ -17,6 +17,7 @@ import { flashRebirthCandidates } from "../logic/rebirth"
 import { changeFreeCandidates } from "../logic/keywords/change"
 import { ifCondMet } from "../logic/ifCond"
 import { summonModesFor } from "../../../shared/rules/summonModes"
+import { flashSummonTrashExcludeCandidates, flashSummonTrashExcludeCostMod } from "../../../shared/rules/flashSummon"
 import { hasOwnAllNormalCorePay, kourinCheck, kourinWouldDeplete } from "../../../shared/rules/kourin"
 import { defaultGrandwalkerCoreAllocations, summonPreludeExhaustEffective, summonPreludeSpecs, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { instBaseCost } from "../../../shared/rules/level"
@@ -417,10 +418,30 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             const paySoulRes = (needSoulForCond || soulAsTwo || needSoulForFlash) && soulCoreInReserve(player) ? (true as const) : undefined
             const basePrelude = mandatoryPreludeTargets(state, pid, cardId, summonOrigin)
             let chosenPrelude: SummonPreludeTarget[] | undefined = basePrelude.length > 0 ? basePrelude : undefined
-            const makeCheck = (pt: SummonPreludeTarget[] | undefined) => (lv: number, ps?: PaySource[]) =>
-                validateSummon(state, pid, checkIndex, withSoul(ps), lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined)
+            let chosenFlashTrashExclude: number[] | undefined
+            const makeCheck = (pt: SummonPreludeTarget[] | undefined, fte?: number[]) => (lv: number, ps?: PaySource[]) =>
+                validateSummon(state, pid, checkIndex, withSoul(ps), lv, undefined, undefined, undefined, undefined, undefined, undefined, paySoulRes, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined, undefined, fte)
             let checkSummon = makeCheck(chosenPrelude)
             let summonOpts = payLevels(state, pid, levelsDesc, true, checkSummon)
+            // F54C-10（BS54-X06）：トラッシュから除外してコストを下げられるなら、最小限の除外枚数で召喚できる手を探す
+            if (summonOpts.length === 0 && mode?.kind === "flashSummon") {
+                const mod = flashSummonTrashExcludeCostMod(state, pid, cardId, zone)
+                if (mod !== undefined) {
+                    const cands = flashSummonTrashExcludeCandidates(state, pid, cardId, zone)
+                    const limit = Math.min(mod.max, cands.length)
+                    for (let k = 1; k <= limit; k++) {
+                        const fte = cands.slice(0, k)
+                        const tryCheck = makeCheck(chosenPrelude, fte)
+                        const tryOpts = payLevels(state, pid, levelsDesc, true, tryCheck)
+                        if (tryOpts.length > 0) {
+                            chosenFlashTrashExclude = fte
+                            checkSummon = tryCheck
+                            summonOpts = tryOpts
+                            break
+                        }
+                    }
+                }
+            }
             // 漂精を破壊しなくても払えるなら破壊しない。払えない場合のみ最小限の破壊を試す
             if (summonOpts.length === 0) {
                 for (const pt of optionalPreludeTargetSets(state, pid, cardId, basePrelude, summonOrigin)) {
@@ -454,7 +475,7 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
             if (soulHost !== undefined) for (const o of summonOpts) o.paySources = withSoul(o.paySources)!
             for (const o of summonOpts) {
                 moves.push({
-                    action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(paySoulRes ? { paySoulCoreFromReserve: true as const } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(chosenPrelude ? { preludeTargets: chosenPrelude } : {}) },
+                    action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(paySoulRes ? { paySoulCoreFromReserve: true as const } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(chosenPrelude ? { preludeTargets: chosenPrelude } : {}), ...(chosenFlashTrashExclude ? { flashTrashExcludeIndices: chosenFlashTrashExclude } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
                     ...(o.added || isTegamoto ? { added: true as const } : {}),
                 })

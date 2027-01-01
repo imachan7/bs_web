@@ -16,7 +16,7 @@ import { deckCountOf, type Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
-import { flashSummonCostAs, flashSummonFixedCost, flashSummonKeyword, flashSummonOwnCost, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
+import { flashSummonCostAs, flashSummonFixedCost, flashSummonKeyword, flashSummonOwnCost, flashSummonTrashExcludeCostDelta, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
 import { countTegamotoCards, hasTriggeredEffect } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
@@ -1177,6 +1177,25 @@ export function exSymbolsOfTrashCard(board: Board, pid: PlayerId, index: number)
     return as === undefined ? [] : [as]
 }
 
+// 《継召》のEXシンボル除外軽減の検証とシンボル列の取得（召喚・マジック使用の共通処理）
+export function validateExReductionTrash(
+    board: Board,
+    pid: PlayerId,
+    cardData: CardData,
+    indices: number[],
+    selfTrashIndex?: number,
+): { error: string } | { symbols: Color[] } {
+    const candidates = exTrashReductionCandidateIndices(board, pid, cardData)
+    const seen = new Set<number>()
+    for (const idx of indices) {
+        if (selfTrashIndex !== undefined && idx === selfTrashIndex) return { error: "使用するカード自身は《継召》の軽減に使えません" }
+        if (!candidates.includes(idx)) return { error: "指定したトラッシュのカードは《継召》の軽減に使えません" }
+        if (seen.has(idx)) return { error: "同じカードを重複して指定しています" }
+        seen.add(idx)
+    }
+    return { symbols: indices.flatMap((idx) => exSymbolsOfTrashCard(board, pid, idx)) }
+}
+
 // kind:"selfSummonCost"（手札・手元等のこのカードの召喚コスト注記）のうち、条件を満たす mode のもの。
 // viaSoryo 付きは【操霊】での召喚（effectiveCost の viaSoryo 引数）のときだけ有効。from 付きはその領域からの召喚のときだけ有効
 function selfSummonCostNotes(
@@ -1473,6 +1492,7 @@ export function effectiveCost(
     millDeckCount = 0,
     effectSourceColors?: readonly Color[],
     suppCtx?: SummonSuppressionContext,
+    flashTrashExcludeCount = 0,
 ): number {
     const isMagicUse = asMagic ?? cardData.type === "magic"
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
@@ -1514,7 +1534,11 @@ export function effectiveCost(
     const zone = zoneOrigin === "tegamotoFaceDown" ? "other" : zoneOrigin ?? (fromHand ? "hand" : "other")
     const millSpec = millDeckCount > 0 ? selfMillDeckSpec(board, pid, cardData, viaSoryo, zone) : null
     const millAdjust = millSpec ? millDeckCount * millSpec.per : 0
-    const totalCost = flashOwnCost !== undefined ? flashOwnCost.total : Math.max(0, baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse, effectSummon) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) + millAdjust)
+    const flashTrashExcludeAdjust =
+        fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") && flashTrashExcludeCount > 0
+            ? flashSummonTrashExcludeCostDelta(board, pid, cardData.cardId, flashTrashExcludeCount, flashZone)
+            : 0
+    const totalCost = flashOwnCost !== undefined ? flashOwnCost.total : Math.max(0, baseCost + costModTotal(board, pid, cardData, true, zone, isMagicUse, effectSummon) + ownFamilySpiritCostAdjust(board, pid, cardData, viaSoryo) + millAdjust + flashTrashExcludeAdjust)
     let base: number
     {
         // handReductionVoidForPid（BS19-078「相手の手札にある〜」）：該当カードの軽減シンボルすべてを

@@ -679,6 +679,8 @@
               },
               {
                 "type": "atBattleEnd",
+                "withSelf": true,
+                "requireGrantActive": true,
                 "onlyIfBlocked": true,
                 "action": {
                   "type": "lifeCrush",

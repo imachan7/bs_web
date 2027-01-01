@@ -189,6 +189,7 @@
         "oncePerTurn": true,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "action": {
             "type": "lifeCrush",
             "dest": "reserve",

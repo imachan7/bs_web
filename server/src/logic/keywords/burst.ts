@@ -25,6 +25,7 @@ import { stripBurstSelfMove } from "./opponentDiscardedBurst"
 import { emitEvent, hasBurstMagicFreeEffect, resolveAction, settleEffectExit } from "../EffectModules"
 import { anyWaiting } from "../../../../shared/rules/waiting"
 import type { BurstDestroyedMember, BurstFinishOrigin, BurstOrigin, BurstEvent, CardInstance, CardType, Color, DeclaredBurst, EffectAction, EffectDef, EventBurstCheck, FieldEvent, GameState, PendingChoice, PlayerId, ResumeFrame } from "../../type"
+import type { BurstAlsoOnTrigger } from "../../types/effectDefTrigger"
 import type { PresentedHandCard } from "../../types/choice"
 import { currentLevel, fieldInstanceIdsOf, findBattler, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend } from "../GameState"
 import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
@@ -844,6 +845,14 @@ function matchBurstForEvent(
             )
             if (countAlso) return { effect: countAlso, ignoreCondition: true }
         }
+        // F54C-3（BS54-059・Q8539）／F55A-6：セットしているこのカードは、指定のきっかけでバースト条件を無視して発動できる（場の全効果解決後に発揮）
+        const selfAlsoOn = getCard(burstCardId).effects.find(
+            (be): be is Extract<EffectDef, { kind: "burst" }> =>
+                be.kind === "burst" &&
+                be.alsoOn !== undefined &&
+                matchesBurstAlsoOn(be.alsoOn, holderPid, event, selfOverride),
+        )
+        if (selfAlsoOn) return { effect: selfAlsoOn, ignoreCondition: true }
         const burstColors = getCard(burstCardId).colors
         for (const src of effectSources(state, holderPid)) {
             for (const e of getCard(src.cardId).effects) {
@@ -879,6 +888,30 @@ function matchBurstForEvent(
         }
     }
     return undefined
+}
+
+// セット中バーストの alsoOn 判別共用体（F54C-3・F55A-6）の照合。種類を足すだけで増やせる形
+function matchesBurstAlsoOn(
+    trigger: BurstAlsoOnTrigger,
+    holderPid: PlayerId,
+    event: FieldEvent,
+    selfOverride: { pid: PlayerId; cardId?: string } | undefined,
+): boolean {
+    switch (trigger.kind) {
+        case "opponentUltimateSummoned":
+            return (
+                event === "anySpiritSummoned" &&
+                selfOverride !== undefined &&
+                selfOverride.pid !== holderPid &&
+                selfOverride.cardId !== undefined &&
+                getCard(selfOverride.cardId).type === "ultimate"
+            )
+        default: {
+            const _exhaustive: never = trigger.kind
+            unknownCondition("burst.alsoOn", _exhaustive)
+            return false
+        }
+    }
 }
 
 // subjectSide / subjectKinds / byOpponentEffectOnly / destroyedColorFilter / destroyedFamilyFilter の照合
