@@ -95,7 +95,7 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
     }
 
     // 5. countOnFlip のぶんカウントを増やす（効果ではないので効果無効で止まらない。Q1287）
-    // 6. 『転醒時��・（創界神ネクサス自身のデッキ3枚《神託》）・「転醒したとき」・「カウントが増えたとき」を同じ誘発の列に並べる（Q8266・Q8272・Q8279）
+    // 6. 『転醒時』・（創界神ネクサス自身のデッキ3枚《神託》）・「転醒したとき」・「カウントが増えたとき」を同じ誘発の列に並べる（Q8266・Q8272・Q8279）
     emitFlip("stayed")
     const items: CollectedTrigger[] = []
     const addedCount = addCount(state, pid, backCard.countOnFlip, undefined, { collect: items, skipBurst: true, sourceInstanceId: inst.instanceId })

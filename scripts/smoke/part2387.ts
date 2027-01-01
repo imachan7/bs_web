@@ -860,7 +860,7 @@ try {
         assert(stateSurvive.players.p1.hand.length === hand2 + 1, "再開後に転醒時効果（1ドロー）が発動する")
     }
 
-    console.log("=== 5. 裏が創界神ネクサス（コア除去不可でも全戻し Q8277／自身3枚《神託》と転醒時の同時選択 Q8279／他神《神託》���発 Q1294） ===")
+    console.log("=== 5. 裏が創界神ネクサス（コア除去不可でも全戻し Q8277／自身3枚《神託》と転醒時の同時選択 Q8279／他神《神託》誘発 Q1294） ===")
     {
         const state = makeState()
         const otherGw = putNexus(state, "p1", OTHER_GW, 0)
