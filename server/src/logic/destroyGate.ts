@@ -6,7 +6,7 @@ import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalke
 import { entryActive } from "../../../shared/rules/effectStop"
 import { activeConstraints, boardResistanceAgainst, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, hasNexusEffectImmunity, instHasColor, selfHostOf, timedContentsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
-import type { Pierce } from "../../../shared/rules/pierce"
+import { pierces, type Pierce } from "../../../shared/rules/pierce"
 import type { CardInstance, CardType, Color, DestroyContext, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
 
@@ -155,6 +155,15 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
     if (q.cause === "effect" && timedContentsOn(state, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
     if (q.cause === "effect" && hasTimedEffectDestroyImmunity(state, q.ownerPid, q.target, q.actorPid)) return "破壊されない"
     if (hasIndestructibleConstraint(state, q.ownerPid, q.target)) return "破壊されない"
+    if (
+        q.cause === "effect" &&
+        q.actorPid !== undefined &&
+        q.actorPid !== q.ownerPid &&
+        !pierces(q.pierce, null) &&
+        activeConstraints(state, q.ownerPid, q.target).some((c) => c.type === "indestructibleByOpponentEffect")
+    ) {
+        return "相手の効果では破壊されない"
+    }
     const srcInstId = q.sourceInstanceId ?? state.currentEffectSource?.instanceId
     const srcCardId = q.sourceCardId ?? state.currentEffectSource?.cardId
     if (

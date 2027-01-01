@@ -491,6 +491,31 @@ export function payOwnLifeOneToSelf(state: GameState, ownerPid: PlayerId, inst: 
     return true
 }
 
+// cost.ownLifeOneToTrash（F5253-14・BS52-055）：自分のライフのコア1個を自分のトラッシュに置く。
+// 破壊（revive.ts）と戻し（bounceStayChoice.ts）で共用する。
+export function canPayOwnLifeOneToTrash(state: GameState, ownerPid: PlayerId, inst: CardInstance): string | null {
+    if (state.players[ownerPid].life <= 0 || !canPayLife(state, lifeCostQuery(ownerPid, 1, inst))) return "ライフを減らせない"
+    if (soulCoreToTrashBlocked(state, ownerPid) && normalLifeOf(state, ownerPid) <= 0) return "[ソウルコア]はトラッシュに置けない"
+    return null
+}
+
+export function payOwnLifeOneToTrash(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: ReviveDef, soulFromLife?: boolean): boolean {
+    const player = state.players[ownerPid]
+    if (canPayOwnLifeOneToTrash(state, ownerPid, inst) !== null) return false
+    const { taken } = takeLifeCores(state, ownerPid, 1, "trash", { ...(soulFromLife ? { soulFromLife: true } : {}) })
+    recordLifeLoss(state, ownerPid, taken, inst, "cost")
+    player.trashCores += taken
+    log(state, `${player.name}はライフのコア${taken}個をトラッシュに置いた。（残りライフ${player.life}）`)
+    if (settleLifeZero(state, ownerPid) !== "lost") {
+        fireLifeLostTriggers(state, ownerPid, {
+            lifeReduced: taken,
+            lifeLossCause: { pid: ownerPid, kind: "cost", sourceInst: inst },
+            ...(effect.cost?.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
+        }, "ownFirst")
+    }
+    return true
+}
+
 // cost.kourinStack（BS40-052・CB08-032）で重ねられる手札の添字一覧。条件は無視できず（Q6415。
 // BS42-025 は mode.condition:"ignore"）、[ソウルコア]の扱いもその回の重ね方どおりに判定する（KOURIN.md §4）
 export function kourinStackCandidates(state: GameState, ownerPid: PlayerId, inst: CardInstance, effect: ReviveDef): number[] {
