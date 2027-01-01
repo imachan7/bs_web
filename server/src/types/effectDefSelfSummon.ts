@@ -24,6 +24,8 @@ export type EffectDefSelfSummon =
               zone?: never
               alsoToDeck?: never
               by: HandDiscardByAtom | { anyOf: [HandDiscardByAtom, HandDiscardByAtom, ...HandDiscardByAtom[]] } // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）／{ ownGrandwalkerSkill }＝自分の指定名創界神ネクサスの【神技】（G46-6・BS47-019）／{ anyOf }＝複数条件のOR（F5253-33・BS53-057）
+              phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // F55B-8（BS55-059）：指定ステップ・ターン限定（「お互いのアタックステップなら」等）
+              oncePerTurnByName?: true // F55B-8（BS55-059・Q8684）：プレイヤー・同名カードごとにターン1回まで
             }
           // 手札では働かない。裏向きの手元からトラッシュへ動く直前に聞く（zones/tegamotoLeave.ts）。
           // alsoToDeck の「デッキに戻るとき」は、裏向きの手元をデッキへ戻す keepAndReturnRest が取り出す前に聞く
@@ -31,6 +33,8 @@ export type EffectDefSelfSummon =
               zone: "tegamotoFaceDown"
               by: "opponent"
               alsoToDeck?: true
+              phaseTurn?: never
+              oncePerTurnByName?: never
             }
       ))
     | {
@@ -117,6 +121,36 @@ export type EffectDefSelfSummon =
           kind: "freeSummonFromHand"
           levels: null
           event: "ownNexusDeployed" | "opponentNexusDeployed"
+          pay: EffectPay
+          zones: ("hand" | "trash")[]
+          nexusPick: CardPick | null
+          beforeDeployTrigger?: never
+          then?: EffectAction
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          reducedOpponentLife?: never
+          oncePerTurnByName?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          ownerSide?: never
+          alsoOracle?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
+          // F55B-6（BS55-052・Q8671）：相手が『このネクサスの配置時』効果を持つネクサスを配置したとき、その配置時効果より先に手札から召喚する割り込み
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentDeployTriggerNexusDeployed"
+          beforeDeployTrigger: true
           pay: EffectPay
           zones: ("hand" | "trash")[]
           nexusPick: CardPick | null

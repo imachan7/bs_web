@@ -30,7 +30,7 @@ import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { normalLifeOf, takeLifeCores } from "../lifeCores"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import { lastBurstSummonedOf, recordGrandwalkerCores } from "../record"
+import { lastBurstSummonedOf, recordGrandwalkerCores, recordMoved } from "../record"
 import { requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { addGrandwalkerCores } from "./oracle"
 import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTION_CORE, voidCoreDrawOptionLabel, type VoidCoreGainToDrawMatch } from "../voidCoreGainToDraw"
@@ -1109,6 +1109,7 @@ export function destroyGrandwalkerTargets(
         destroyOneGrandwalker(state, owner, pid, m, sourceName, sourceIsGrandwalker, sourceType, sourceColors, piercesTenshinOnly, true, sourceCardId, sourceInstanceId, pierce, braveCantRemain, suppressOwnEffects),
     )
     if (destroyed.length > 0) {
+        recordMoved(state, destroyed.map(({ m }) => m.cardId))
         refreshLevelAsOverrides(state)
         flushBraveKeeps(state)
         for (const { pid, m } of destroyed) notifyOwnGrandwalkerDestroyed(state, pid, m)

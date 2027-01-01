@@ -267,7 +267,7 @@ export interface DestroyContext {
     levelAtVanish?: number // 消滅（deplete）限定：Lvコスト上昇で維持コア割れしたとき、上昇前のLvを消滅待機へ運ぶ（Q6610）
     suppressOnDestroy?: true
     pierce?: Pierce // 耐性の貫通（S1。BS45-X01・Q7409〜Q7411。破壊時復活は残る）
-    suppressOwnEffects?: true | { color: Color } // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）。{ color } はその色を含む個体だけ抑止（F54B-2・BS54-008）
+    suppressOwnEffects?: true | { color: Color } | { maxCost: number } // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）。{ color } はその色を含む個体だけ抑止（F54B-2・BS54-008）。{ maxCost } はコスト maxCost 以下だけ抑止（BS55-TCP04）
     braveCantRemain?: true // 合体スピリットが破壊されるとき、ブレイヴを残す確認を出さずトラッシュへ（BS22-016）
     braveRemainedAction?: { actorPid: PlayerId; action: EffectAction; sourceType?: CardType; sourceCardId?: string } // 合体スピリットの破壊でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊の確定とブレイヴを残すかの確認は効果の出口（derivedSettle）なので、破壊アクションの直後には解決できない）。sourceType／sourceCardId＝発生源（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
     forbidOpponentDestroyBurst?: true // この破壊では、効果の持ち主（sourcePid）以外のプレイヤーは破壊後バーストを発動できない（BS24-099）
@@ -497,6 +497,7 @@ export interface BattleState {
     skipBpCompare?: true // 器AV：バトル解決時にBP比較（とその結果の破壊）自体を飛ばす。outcomeが"none"になり、勝敗判定・onBattleWin/onBattleLose・fireBattleWonTriggersは発火しない。【呪撃】・endBattleDestroy等のBP比較に依らない処理はそのまま動く（BS13-082ペガサスフラップ）
     battleEndedFired?: 1 | 2 // fieldEvent:"battleEnded" の1バトル1回ガード（1＝ターン側発火済み、2＝両者発火済み）
     deferredCollectedKeys?: string[] // バトル解決時／終了時に集め直した『アタック時』『ブロック時』の予約型効果（発生源個体:効果エントリ）の記録。集め直しは選択待ちで同じ段を何度も通るため、1バトルで1回だけ出す（#2245）
+    usedMagics?: { pid: PlayerId; cardId: string }[] // F55C-4（BS55-TCP08_B）：このバトル中に各プレイヤーが使用したマジックカード（clearBattle でリセット）
     usedMagicCardIds?: { p1: string[]; p2: string[] } // このバトル中に使用されたマジックのcardId（光芒用）
     treatAsUnblocked?: ("blockerDestroyed" | "always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerMinCost: number } | { blockerBpBelowSelf: true; selfInstanceId: string })[] // バトルの解決で条件を満たせば、BPを比べずブロックされなかったものとして扱う（action treatAsUnblocked）。blockerBpBelowSelf の selfInstanceId は置くときに発生源を埋める
     // oncePerBattle 指定の magicFreeGrant / magicRepeatGrant を、このバトルで既に使い切った発生源のinstanceId

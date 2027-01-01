@@ -83,6 +83,7 @@ import { kaihouCoreTreatedAsPaid } from "../../../../shared/rules/kaihou"
 import { resolveKaihouPayAsPlaced } from "./payKaihou"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
+import { magicFreeUseFromTrashCandidates } from "./magicFreeUseTrash"
 import { useMagicFromHandCandidates } from "./useMagicFromHand"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
 import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
@@ -118,7 +119,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "useMagicFromHand", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
+    "magicFreeUseFromHandOrTegamoto", "magicFreeUseFromTrash", "useMagicFromHand", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
     "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "destroyGrandwalker", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel", "negateOneSymbol", "pay",
 ] as const
 
@@ -802,6 +803,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // magicFreeUseFromHandOrTegamoto：手札/手元にコストを支払わずに使用できるマジックカードが1枚以上（F14。tegamoto.ts の候補抽出と共用）
     magicFreeUseFromHandOrTegamoto: (state, owner, _self, action) =>
         action.type === "magicFreeUseFromHandOrTegamoto" && magicFreeUseCandidates(state, owner, action).all.length > 0,
+    // magicFreeUseFromTrash：トラッシュにコストを支払わずに使用できるマジックカードが1枚以上（F55B-4・BS55-050）
+    magicFreeUseFromTrash: (state, owner, self, action) =>
+        action.type === "magicFreeUseFromTrash" && magicFreeUseFromTrashCandidates(state, owner, action, self?.cardId ?? null).length > 0,
     // useMagicFromHand：手札にコストを支払って使用できるマジックカードが1枚以上（F5253-21）
     useMagicFromHand: (state, owner, _self, action) =>
         action.type === "useMagicFromHand" && useMagicFromHandCandidates(state, owner, action).length > 0,

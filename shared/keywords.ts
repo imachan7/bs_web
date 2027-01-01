@@ -119,6 +119,8 @@ export const KEYWORD_REGISTRY = {
     godatsu: { label: "強奪", grant: "labelOnly", labeled: true, vfx: { caption: "相手の手札のマジックを奪って発揮", color: "#2F80C7", style: "ambush" } },
     // BSC33。挙動は triggered（onAttack）の pay（自身を手札に戻す）→ moveCards（系統「神衣装」指定名を1コスト召喚。Q12277・Q12278）
     grandstage: { label: "グランステージ", grant: "labelOnly", labeled: true, vfx: { caption: "神衣装と入れ替えて召喚", color: "#E6A635", style: "speed" } },
+    // BS55（Q25749〜Q25778）。手札のマジックを、条件を満たしたときにコストを支払わずに使用する（ターンに1回はプレイヤーごと）。挙動は logic/hadou.ts
+    hadou: { label: "覇導", grant: "labelOnly", labeled: true, vfx: { caption: "条件達成で手札から無償使用", color: "#D9662F", style: "awaken" } },
     // BS12。【装甲】とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認）。ブレイヴ効果も防ぐ
     heavyArmor: { label: "重装甲", grant: "engine", vfx: { caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" } },
     // 封印中のアタック時に blockableWhileRested 付与＋バトル終了時に1コスト支払いで回復（Q5829・Q5830）

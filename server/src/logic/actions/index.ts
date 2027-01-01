@@ -7,7 +7,8 @@ import { finishMagicUseHandler } from "../magic/inUse"
 import { zeroCounterWindowHandler } from "../zeroCounter"
 import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
-import { useMagicCardHandler } from "../magic/effectUse"
+import { repeatMagicFlashOptionalInternalHandler, useMagicCardHandler } from "../magic/effectUse"
+import { magicFreeUseFromTrashHandler } from "./magicFreeUseTrash"
 import { useMagicFromHandHandler } from "./useMagicFromHand"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
 import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
@@ -43,6 +44,8 @@ import countActions from "../count"
 import turnDrawBonusActions from "../turnDrawBonus"
 import flipActions from "../flip"
 import flipBraveActions from "../flipBrave"
+import flipMagicToSpiritActions from "../flipMagicToSpirit"
+import hadouActions from "../hadou"
 import rebirthActions from "../rebirth"
 import kongenKaikiActions from "../kongenKaiki"
 import negateOneSymbol from "./negateOneSymbol"
@@ -187,6 +190,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     endCurrentStep: endCurrentStepHandler,
     endCurrentStepTransition: endCurrentStepTransitionHandler,
     useMagicCard: useMagicCardHandler,
+    repeatMagicFlashOptionalInternal: repeatMagicFlashOptionalInternalHandler,
+    magicFreeUseFromTrash: magicFreeUseFromTrashHandler,
     useMagicFromHand: useMagicFromHandHandler,
     applyAttackLifeDamageInternal: applyAttackLifeDamageInternalHandler,
     applyAttackLifeDamageGuardInternal: applyAttackLifeDamageGuardInternalHandler,
@@ -307,6 +312,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...turnDrawBonusActions,
     ...flipActions,
     ...flipBraveActions,
+    ...flipMagicToSpiritActions,
+    ...hadouActions,
     ...rebirthActions,
     ...unseal,
     ...kongenKaikiActions,

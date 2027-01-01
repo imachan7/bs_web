@@ -31,6 +31,7 @@ export type BurstAlsoOnTrigger =
     | { kind: "ownSpiritSummonedByEffect" } // 自分のスピリットが効果で召喚されたとき（F55A-6・BS55-023・Q8626）
     | { kind: "ownSpiritSummoned"; filter: ResolvedTargetFilter } // 条件に合う自分のスピリットが召喚されたとき（F55A-6・BS55-024・Q8632）
     | { kind: "ownSpiritAttacked"; family: FamilyFilter; minCost: number } // 指定系統・コスト以上の自分のスピリットがアタックしたとき（F55B-3・BS55-047・Q8661・Q8662：宣言時点で判定し場の全効果解決後に発揮）
+    | { kind: "ownLifeIncreased" } // 自分のライフが増えたとき（F55A-6・BS55-057・Q8680：通常のバースト同様、場の全効果解決後に発揮）
 
 export type EffectDefTrigger =
     | {
@@ -641,6 +642,24 @@ export type EffectDefTrigger =
           step: "main"
           turn: "own"
           cost: { kind: "moveAllTrashCoresToReserve"; minCores: number }
+      }
+    | {
+          id: string
+          kind: "hadou" // 【覇導】（BS55-TCP04〜TCP09・TENSEI_LATTER.md §3）：手札にあるこのマジックを、決まった出来事のときにコストを支払わずに使用する。ターンに1回はプレイヤーごと（Q25750）
+          levels: null
+          event:
+              | "opponentBattlerAttacked" // 相手のスピリット/アルティメットがアタックしたとき（BS55-TCP04）
+              | "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（BS55-TCP05・TCP07・TCP08）
+              | "ownSpiritDestroyedOrVanishedByOpponent" // 相手によって自分のスピリットが消滅/破壊されたとき（BS55-TCP06）
+              | "opponentSummonEffectResolved" // 相手の『このスピリット/アルティメットの召喚時』効果が発揮したとき（BS55-TCP09）
+          action: EffectAction // ■〜の効果
+          rebirthIf:
+              | { kind: "lastDestroyedCountAtLeast"; count: number } // TCP04：破壊したとき
+              | { kind: "lastVanishedAtLeast"; count: number } // TCP05：消滅したとき
+              | { kind: "lastTargetsAtLeast"; count: number } // TCP06：重疲労したとき
+              | { kind: "lastMovedAtLeast"; count: number } // TCP04（ネクサス破壊）/ TCP07（戻したとき）
+              | { kind: "lastPlacedCoresAtLeast"; count: number } // TCP08：ライフが増えたとき
+              | { kind: "lastMovedIncludesCardType"; cardType: CardType; nexusKind?: "grandwalker" | "creationStone" } // TCP09：創界神ネクサスカードが破棄されたとき
       }
     | EffectDefMilled
     | {

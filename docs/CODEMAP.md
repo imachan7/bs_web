@@ -2113,6 +2113,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `handleLifeCrushUpTo`（fn）
 
+## server/src/logic/actions/magicFreeUseTrash.ts
+
+- `magicFreeUseFromTrashCandidates`（fn）：トラッシュからコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
+- `magicFreeUseFromTrashHandler`（const）
+
 ## server/src/logic/actions/mill.ts
 
 - `DeckDiscard`（型）
@@ -2139,6 +2144,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `effectiveFrom`（fn）：alsoFrom のゾーン選択が済んでいればそちら、まだなら from（deployNexus の pendingZone と同じ形）
 - `zoneCardCost`（fn）：ゾーンにあるカードのコスト。手札／トラッシュ／デッキではその場所にある間の置換（zoneCardCostAs）で見る
 - `optionalEffectSummonCosts`（fn）：F55A-22（BS55-039）：「手札/トラッシュにあるカードを召喚する」効果を発揮するとき、任意でコストを変更できる値（optionalEffectSummonCost）
+- `noteOptionalEffectSummonCost`（fn）：計測用：「コスト setTo にできる」で実際に支払うときに記録する
 - `optionalEffectSummonPay`（fn）：有償の召喚で、コスト setTo として支払うときの支払い方。pick がそのコストでも当てはまるときだけ（「コスト6以上」のように本来のコストでしか選べない効果では変えない）。
 - `cardPickZone`（fn）：カード選択の中断でクライアントへ見せるゾーン（effectiveFrom を cardZone の型へ畳む。
 - `moveCardCandidates`（fn）：候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
@@ -3001,6 +3007,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `beginMagicFlipToBrave`（fn）：使用中のマジックを裏のブレイヴへ裏返す入口（docs/design/TENSEI_LATTER.md §2・BS54-TX04）
 - `previewMagicFlipToBrave`（fn）
 
+## server/src/logic/flipMagicToSpirit.ts
+
+- `beginMagicFlipToSpirit`（fn）
+- `previewMagicFlipToSpirit`（fn）
+
 ## server/src/logic/forcedBlock.ts
 
 - `resolveForcedBlock`（fn）
@@ -3062,6 +3073,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryGrandwalkerSkillOpenSummon`（fn）：moveRevealed から呼ばれる入口。公開ゾーンに【神技】同時召喚（withSkillSummon）の対象が1枚以上あるときだけ引き取る
 - `grandwalkerSkillOpenSummonHandler`（const）
 
+## server/src/logic/hadou.ts
+
+- `opponentBattlerAttackedHadouItems`（fn）
+- `ownLifeLostByOpponentHadouItems`（fn）
+- `ownSpiritDestroyedOrVanishedByOpponentHadouItems`（fn）
+- `opponentSummonEffectResolvedHadouItems`（fn）
+- `resolveHadouMagicAsk`（fn）
+- `useHadouMagic`（fn）
+
 ## server/src/logic/handAbility.ts
 
 - `doUseHandAbility`（fn）
@@ -3117,6 +3137,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveAttackEndedZoneFreeSummonInternal`（fn）：再開フレーム attackEndedZoneFreeSummonInternal の解決（actions/destroy.ts のハンドラから呼ぶ）
 - `tryAttackEndedZoneFreeSummon`（fn）：自分のスピリットのアタック終了時（生存しているアタッカー）、手札/トラッシュの「アタック終了時〜召喚する」を確認する（BS34-XX02-1）
 - `isFreeSummonByNameUsed`（fn）
+- `markFreeSummonByNameUsed`（fn）
 - `ownSummonedHandItems`（fn）：自分の召喚をきっかけにした、手札/トラッシュの「召喚できる」すべて（1枚ずつ列に並ぶ。Q19150・Q11953・Q11959）。
 - `ownKourinStackedHandItems`（fn）：自分のスピリットが《煌臨》したとき、手札/トラッシュ/手元の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-060・Q6593・BSC32-006）。
 - `ownBraveSummonedHandKourinItems`（fn）：相手がブレイヴを召喚したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。BS41-XX01・Q6643〜Q6647）。
@@ -3151,6 +3172,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/handSummonOnNexusDeploy.ts
 
+- `opponentDeployTriggerNexusBeforeItems`（fn）：F55B-6（BS55-052・Q8671）：相手が『このネクサスの配置時』効果を持つネクサスを配置したとき、その配置時効果より先に解決する手札召喚
 - `nexusDeployedHandItems`（fn）：ネクサス1つの配置に反応する、両方のプレイヤーの手札の項目（持ち主の「自分のネクサスが〜」と、相手の「相手がネクサスを〜」）
 
 ## server/src/logic/handSwap.ts
@@ -3691,6 +3713,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `useMagicByEffect`（fn）：使用を確定して解決する。カードは呼び出し側がゾーンから抜き、コストも払い済み。
 - `runAfterMagicUse`（fn）：使ったマジックの効果に選択待ちが残っていれば、それを解決し終えてから続ける
 - `useMagicCardHandler`（const）
+- `repeatMagicFlashOptionalInternalHandler`（const）
 
 ## server/src/logic/magic/entryChoice.ts
 
@@ -3940,7 +3963,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveWithRebirths`（fn）：今ある誘発（fire）と《転醒》（rebirths）を、同じ出来事として解決する。
 - `collectAttackRebirths`（fn）：1・2・3・9（アタック宣言）：selfAttacks / ownAttacks（spirit・grandwalker）/ アタック疲労（exhausted。Q8202）
 - `collectBlockRebirths`（fn）：14・9（ブロック宣言）：selfBlockedBy / ブロック疲労（exhausted。Q8343）
-- `collectLifeReducedRebirths`（fn）：4（ライフ減少）：lifeReduced（own / opponent / both）
+- `collectLifeReducedRebirths`（fn）：4（ライフ減少）：lifeReduced（own / opponent / both）および F55B-5 opponentLifeReducedByOwnSpirit
 - `collectOwnLifeIncreasedRebirths`（fn）：5（自分のライフ増加）：ownLifeIncreased（指定系統を持つ効果で増加）
 - `collectSpiritLeaveRebirths`（fn）：6・7・8（スピリット/アルティメットの破壊・消滅）：selfLeavesField / opponentSpiritGone / ownDestroysOpponent
 - `collectNexusLeaveRebirths`（fn）：6（ネクサスの破壊・消滅）：selfLeavesField

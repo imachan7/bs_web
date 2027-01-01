@@ -45,6 +45,7 @@ let picks: string[] = []
 let focused: string | null = null // 効果文を出しているカードの key。"source"＝何の効果か
 let rowScroll = 0
 let hoveredRebirthId: string | null = null
+let peeking = false // 「盤面を見る」でたたんでいる
 let rebirthFace: "front" | "back" = "back" // 《転醒》の候補の、どちらの面の効果を出しているか
 // 「何枚か選ぶ」の答えは今までどおり1枚ずつ送る。送り終えるまでは、押したときの見た目のまま止めておく
 let sending: { view: CardPickView; last: string; rest: string[] } | null = null
@@ -80,6 +81,7 @@ function reset(key: string): void {
     rowScroll = 0
     hoveredRebirthId = null
     rebirthFace = "back"
+    peeking = false
     sending = null
     sent = false
     syncRebirthFieldHighlight(null)
@@ -121,6 +123,10 @@ function answerOf(view: GameView, _cp: CardPickView, key: string): GameAction {
 // 欄の中を押したとき。欄の操作でなければ false。startPaying はコアが足りないときに支払いの画面へ移る（移ったら true）
 export function onCardPickClick(target: HTMLElement, view: GameView, send: (a: GameAction) => void, startPaying: (cardIndex: number) => boolean): boolean {
     const cp = view.cardPick
+    if (target.closest("[data-pick-peek]")) {
+        peeking = !peeking
+        return true
+    }
     const face = target.closest<HTMLElement>("[data-rebirth-face]")?.dataset.rebirthFace
     if (face === "front" || face === "back") {
         rebirthFace = face
@@ -304,11 +310,21 @@ function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement[] {
                 t.setAttribute("aria-pressed", String(rebirthFace === face))
                 tabs.append(t)
             }
-            const card = master(rebirthFace === "back" ? rb.backCardId : picked.cardId)
-            const text = el("div", "")
-            text.innerHTML = effectInlineHtml(cardText(card) || tr`効果なし`, escapeHtml, card.colors)
-            box.append(el("div", "card-pick-effect-name", cardName(card)), text)
-            return [tabs, box]
+            // PC は前後を並べて出し、スマホは切り替えて片方だけを出す（card-pick.css）
+            const faces = el("div", "rebirth-faces")
+            for (const face of ["front", "back"] as const) {
+                const card = master(face === "back" ? rb.backCardId : picked.cardId)
+                const col = el("div", `rebirth-face-col${rebirthFace === face ? " is-on" : ""}`)
+                const art = el("div", "rebirth-face-art")
+                art.append(revealCardEl(card.cardId))
+                const text = el("div", "")
+                text.innerHTML = effectInlineHtml(cardText(card) || tr`効果なし`, escapeHtml, card.colors)
+                const effect = el("div", "card-pick-effect")
+                effect.append(el("div", "card-pick-effect-name", cardName(card)), text)
+                col.append(el("div", "rebirth-face-label", face === "back" ? tr`転醒後` : tr`転醒前`), art, effect)
+                faces.append(col)
+            }
+            return [tabs, faces]
         }
         box.append(el("div", "card-pick-hint", tr`候補を押すと、転醒前と転醒後の効果が出ます`))
         return [box]
@@ -391,6 +407,11 @@ export function renderCardPick(host: HTMLElement, current: CardPickView): void {
     ok.disabled = sent || picks.length < minOf(cp)
     foot.append(ok)
     panel.append(foot)
+    // PC は画面の真ん中に大きく出すので、場を見たいときにたためるようにする（スマホでは出さない）
+    const peek = el("button", "card-pick-peek", peeking ? tr`選ぶ画面に戻る` : tr`盤面を見る`)
+    peek.dataset.pickPeek = "1"
+    panel.append(peek)
+    panel.classList.toggle("is-peek", peeking)
     host.append(panel)
     if (rebirth) {
         row.scrollTop = rowScroll

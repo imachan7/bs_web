@@ -397,6 +397,7 @@
     .stat-label { display: none; }
     .spirit-zone .card.has-art > .card-overlay { top: 40%; padding: 1px 2px 2px; }
     .nexus-zone .card.has-art > .card-overlay { top: 25%; padding: 1px 2px 2px; }
+    .nexus-zone .card.has-art { --shade-from: 25%; }
     .spirit-zone .card.has-art > .card-overlay .stats,
     .spirit-zone .card.has-art > .card-overlay .cores,
     .nexus-zone .card.has-art > .card-overlay .stats,

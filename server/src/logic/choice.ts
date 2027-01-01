@@ -30,7 +30,7 @@ import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeF
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
 import { claimGroupOnce, groupOnceUsed, killerMatchesOnField, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
 import { hasPendingFramesOfEffect } from "./derivedSettle"
-import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
+import { markFreeSummonByNameUsed, TRASH_SUMMON_OPTION } from "./handFreeSummon"
 import { attackStepSkippedFor, instColors, instEffectsSuppressed } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { claimOnce, ownerPidOfInstance, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -705,6 +705,7 @@ function resolveChoiceInner(
                               ...(info.then !== undefined ? { then: info.then } : {}),
                           }
                         : undefined
+                if (info.oncePerTurnByName === true) markFreeSummonByNameUsed(state, info.pid, info.cardId)
                 summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index, summonOpts)
             }
         } else {

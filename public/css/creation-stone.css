@@ -1,0 +1,14 @@
+/* 創界石ネクサス（docs/design/TENSEI_LATTER.md §6）。《解封》でたまったコアを、必要な数だけの玉と「2/3」で見せる */
+.card.creation-stone .cores { justify-content: center; }
+.card.creation-stone .unseal-count { font-weight: 800; color: #ffe08a; text-shadow: 0 0 4px #000, 0 0 2px #000; }
+.card.creation-stone .unseal-gauge { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); display: flex; gap: 3px; z-index: 4; padding: 2px 4px; border-radius: 8px; background: rgba(6, 10, 18, 0.72); }
+.card.creation-stone .unseal-gauge > i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #b9c7da; background: #141b28; box-sizing: border-box; }
+.card.creation-stone .unseal-gauge > i.on { border-color: #fff3c4; background: radial-gradient(circle at 35% 30%, #fff, #ffd257 45%, #d98a12); box-shadow: 0 0 5px rgba(255, 205, 80, 0.9); }
+/* 必要な数がたまったら、転醒できることが一目で分かるよう光らせる */
+.card.creation-stone.unseal-full .unseal-gauge { box-shadow: 0 0 0 1px #ffd257, 0 0 10px rgba(255, 205, 80, 0.9); }
+.card.creation-stone.unseal-full .unseal-count { color: #fff; }
+/* スマホはカードが小さく、左上のコストの印に玉が隠れるので、少し下げて小さくする */
+@media (max-width: 768px) {
+    .card.creation-stone .unseal-gauge { top: 36%; gap: 2px; padding: 1px 3px; }
+    .card.creation-stone .unseal-gauge > i { width: 7px; height: 7px; }
+}

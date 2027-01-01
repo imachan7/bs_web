@@ -1,4 +1,5 @@
 // moveCards の候補と支払いの判定（どのカードを選べるか・払えるか。動かす処理は moveCards.ts）
+import { noteCoverage } from "../../../../shared/coverage"
 import { ownCantReturnFromTrashToHand } from "../../../../shared/rules/constraints"
 import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { cardSelfCantReturnOrSwap } from "../../../../shared/rules/cardSelfImmunity"
@@ -165,6 +166,11 @@ export function optionalEffectSummonCosts(id: string, from: string): number[] {
         }
     }
     return out
+}
+
+// 計測用：「コスト setTo にできる」で実際に支払うときに記録する
+export function noteOptionalEffectSummonCost(id: string): void {
+    noteCoverage(getCard(id).effects.find((e) => e.kind === "optionalEffectSummonCost"), "optionalEffectSummonCost")
 }
 
 // 有償の召喚で、コスト setTo として支払うときの支払い方。pick がそのコストでも当てはまるときだけ（「コスト6以上」のように本来のコストでしか選べない効果では変えない）。

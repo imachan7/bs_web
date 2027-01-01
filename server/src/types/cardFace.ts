@@ -25,6 +25,8 @@ export type RebirthWhen =
     | { on: "lifeReduced"; side: "own" | "opponent" | "both" }
     | { on: "ownLifeIncreased"; family: string }
     | { on: "selfLeavesField"; by: "opponent" | "opponentEffect" }
+    | { on: "ownSpiritLeavesField"; by: "opponent" | "opponentEffect"; filter: ResolvedTargetFilter } // F55B-5（BS55-051(A)）：条件に合う自分のスピリット（自身含む）が相手によって/相手の効果でフィールドを離れるとき
+    | { on: "opponentLifeReducedByOwnSpirit"; filter: ResolvedTargetFilter } // F55B-5（BS55-063(A)）：条件に合う自分のスピリットによって相手のライフが減ったとき
     | { on: "opponentSpiritGone" } // 消滅/破壊した主体は問わない（Q8187・Q8317）
     | { on: "ownDestroysOpponent"; filter: ResolvedTargetFilter }
     | { on: "exhausted"; side: "own" | "opponent"; filter: ResolvedTargetFilter }
@@ -38,6 +40,7 @@ export type RebirthWhen =
     | { on: "flashTiming" } // お互いのアタックステップのフラッシュタイミング
     | { on: "ownCoresReached"; count: 3 | 4 } // 創界石ネクサス上のコアが指定個以上になったとき（TENSEI_LATTER.md §1）
     | { on: "selfMagicDestroysOpponent"; kinds: ("spirit" | "ultimate")[] } // 使用中のこのマジックの効果で相手のスピリット/アルティメットを破壊したとき（TENSEI_LATTER.md §2・BS54-TX04・Q25788〜Q25792）
+    | { on: "hadouSucceeded" } // 【覇導】の効果で条件を満たしたとき（TENSEI_LATTER.md §3。相手の「場に残す」「手札に戻す」「回復する」等で打ち消しても成り立つ：Q25749・Q25755・Q25761・Q25768・Q25775）
 
 export type RebirthCores =
     | { type: "none" } // コアを動かさない
@@ -48,6 +51,7 @@ export type RebirthCores =
     | { type: "allToVoid" } // 全部ボイドへ（創界石ネクサスで裏がブレイヴ等。TENSEI_LATTER.md §1）
     | { type: "allButOneToVoid" } // 1個残して残りをボイドへ（創界石ネクサスで裏がスピリット。BS54-TX01〜04）
     | { type: "ownSpiritOrReserveOnSpiritState" } // スピリット状態にするときだけ、自分のスピリット/リザーブのコア1個を置く。置けなければ消滅（BS54-TX04・Q25789）
+    | { type: "ownFieldOrReserveAny" } // 自分のフィールド/リザーブからコアを好きなだけ、この転醒後スピリットに置く。最低Lvに足りなければ消滅（TENSEI_LATTER.md §3・Q1315）
 
 export type RebirthPay =
     | { type: "cost"; cost: number } // Nコスト支払う（BS52-034）
