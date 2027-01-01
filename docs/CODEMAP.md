@@ -4247,6 +4247,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownSpiritLeftByOpponentHandMagicItems`（fn）：指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（離れた後。割り込みではない。Q26678）、
 - `resolveOwnSpiritLeftByOpponentHandMagic`（fn）
 - `ownLifeLostByOpponentHandMagicItems`（fn）：相手によって自分のライフが減ったとき（減った後。ownLifeLost の列に混ぜる。F5558-9：SD56-RV008・SD56-RV009）、
+- `opponentKaihouActivatedHandMagicItems`（fn）：F52B-11（BS52-076・Q25701〜Q25702）：相手が効果名に「界放」を含む効果を発揮したとき（コア移動0個でも可）、
 - `resolveHandFreeMagicAsk`（fn）：手札の無償使用マジック1枚分の任意確認。使う場合は resolveHandFreeMagic ハンドラ（magic/effectUse.ts）が使用手続きへ進める
 - `useHandFreeMagic`（fn）：手札の無償使用マジックを使う（使用の制限を受け、無効化・使用時の誘発も通常の使用と同じ）
 - `resolveHandFreeMagicHandler`（const）

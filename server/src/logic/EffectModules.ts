@@ -34,9 +34,10 @@ import type { CollectedTrigger } from "./blockDeclared"
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
 import { destroySpirit, grantedFamilies, vanishNexus } from "./removal"
 import { coresGainedFromVoidHandItems } from "./handFreeSummon"
-import { presentSoulCoreTrashedHandCardsForPids, queueSoulCoreTrashedAfterEffect, resolveSoulCoreTrashedHandItems, takeQueuedSoulCoreTrashedPids } from "./summonOnOpponentAction"
+import { opponentKaihouActivatedHandMagicItems, presentSoulCoreTrashedHandCardsForPids, queueSoulCoreTrashedAfterEffect, resolveSoulCoreTrashedHandItems, takeQueuedSoulCoreTrashedPids } from "./summonOnOpponentAction"
+import { effectSourceKeywordMatches } from "../../../shared/rules/coreGate"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
-import { hasDerivedForEffect, settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
+import { holdDerived, hasDerivedForEffect, settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete } from "./soulCore"
 import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import ACTION_HANDLERS from "./actions"
@@ -1496,6 +1497,19 @@ export function resolveAction(
     // コアの居場所を突き合わせ、増えた側だけを合計して "opponentCorePlaced" を発火する。
     // **currentEffectSource を戻す前に**呼ぶ（sourceColorFilter がこれを読むため）
     if (coreSnapshot) fireCorePlacedFromDiff(state, coreSnapshot)
+    // F52B-11（BS52-076・Q25701〜Q25702）：効果名に「界放」を含む効果を発揮し終えたとき、
+    // 相手の手札の無償使用マジックをこの効果の派生効果の列へ積む（コア移動0個でも可）
+    if (
+        isOutermostEffect &&
+        !state.winner &&
+        !state.pendingChoice &&
+        !hasPendingFramesOfEffect(state, effectId) &&
+        state.effectFizzled !== true &&
+        effectSourceKeywordMatches(state.currentEffectSource, "界放")
+    ) {
+        const kaihouMagicItems = opponentKaihouActivatedHandMagicItems(state, owner)
+        if (kaihouMagicItems.length > 0) holdDerived(state, effectId, kaihouMagicItems)
+    }
     // exactOptionalPropertyTypes：undefined の代入ではなくプロパティごと消す
     if (outerEffectSource === undefined) delete state.currentEffectSource
     else state.currentEffectSource = outerEffectSource
