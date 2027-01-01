@@ -783,6 +783,7 @@ function checkFilterObject(
 ): void {
     for (const key of Object.keys(filter)) {
         if (field === "lastVanished" && key === "hadSoulCore") continue
+        if (field === "filter" && key === "piercesTenshinOnly") continue // destroyGrandwalker 形②専用の軸（TargetFilter ではない。型検査が置き場所を縛る）
         if (!VALID_FILTER_KEYS.has(key)) {
             add(cardId, `${effectId} の ${field} に未知の軸 "${key}" がある（TargetFilter に無いキーは無言で無視される）`)
         }
@@ -3273,7 +3274,7 @@ export function findUnmarkedBpZeroDestroy(cards: CardData[]): { cardId: string; 
     return out
 }
 
-// simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバー・if の then の timedEffect{side:own,count:1}だけ（それ以外はハンドラが発揮しない）
+// simultaneous の中は draw{count:数}＋destroyGrandwalker{count:数} の組、destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバー・if の then の timedEffect{side:own,count:1}だけ（それ以外はハンドラが発揮しない）
 export function findBadSimultaneous(cards: CardData[]): { cardId: string; message: string }[] {
     const out: { cardId: string; message: string }[] = []
     const walk = (o: unknown, cardId: string): void => {
@@ -3284,7 +3285,13 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
         if (o === null || typeof o !== "object") return
         const r = o as Record<string, unknown>
         if (r["type"] === "simultaneous") {
-            for (const a of (r["actions"] as Record<string, unknown>[] | undefined) ?? []) {
+            const acts = (r["actions"] as Record<string, unknown>[] | undefined) ?? []
+            // draw{count:数}＋destroyGrandwalker{count:数} の組だけはメンバー単体でなく組で見る（F5253-24）
+            const isDrawGrandwalker =
+                acts.length === 2 &&
+                acts.some((a) => a["type"] === "draw" && typeof a["count"] === "number" && a["side"] === undefined && a["countCounter"] === undefined) &&
+                acts.some((a) => a["type"] === "destroyGrandwalker" && typeof a["count"] === "number")
+            for (const a of isDrawGrandwalker ? [] : acts) {
                 const thenObj = a["then"] as Record<string, unknown> | undefined
                 const ok = (a["type"] === "destroy" && (((a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")) && !a["nexus"]) ||
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||

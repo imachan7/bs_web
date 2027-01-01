@@ -1,0 +1,595 @@
+[
+  {
+    "cardId": "BS52-030",
+    "name": "メタルラージ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv2\nお互いの創界神ネクサスすべてのシンボルを0にする。",
+    "effects": [
+      {
+        "id": "BS52-030-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS52-030-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-066",
+    "name": "レッドフィールド",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0に固定する。\nメイン：\n自分はデッキから2枚ドローする。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS52-066-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS52-066-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      },
+      {
+        "id": "BS52-066-e3",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-068",
+    "name": "ヴァイオレットフィールド",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0にする。\nメイン：\n自分の手札にある紫のスピリットカード1枚を破棄することで、自分はデッキから3枚ドローする。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS52-068-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS52-068-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      },
+      {
+        "id": "BS52-068-e3",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "hand",
+            "count": 1,
+            "dest": "trash",
+            "pick": {
+              "cardType": "spirit",
+              "color": "purple"
+            }
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 3
+              },
+              {
+                "type": "placeSelfOnField"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-070",
+    "name": "ビリジアンフィールド",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0にする。\nメイン：\nボイドからコア1個を自分のトラッシュに置く。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS52-070-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS52-070-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      },
+      {
+        "id": "BS52-070-e3",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "trash",
+              "count": 1
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-072",
+    "name": "ホワイトフィールド",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0にする。\nメイン：\n自分のデッキを上から3枚オープンする。\nその中の系統：「起幻」を持つコスト5以下の白のスピリットカード1枚か、白のネクサスカード1枚を、コストを支払わずに召喚/配置する。\n残ったカードはデッキの上か下だけに戻す。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS52-072-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS52-072-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      },
+      {
+        "id": "BS52-072-e3",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summonOrPlace",
+              "pay": "free",
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "spirit",
+                    "family": "起幻",
+                    "color": "white",
+                    "cost": {
+                      "max": 5
+                    }
+                  },
+                  {
+                    "cardType": "nexus",
+                    "color": "white"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckTopOrBottom"
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-073",
+    "name": "イエローフィールド",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0にする。\nメイン：\n自分のデッキを上から2枚オープンする。\nその中のカード1枚を手札に加える。\n残ったカードは破棄する。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS52-073-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS52-073-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      },
+      {
+        "id": "BS52-073-e3",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "hand"
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-075",
+    "name": "ブルーフィールド",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0に固定する。\nメイン：\n自分はデッキから2枚ドローした後、手札1枚を破棄する。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS52-075-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      },
+      {
+        "id": "BS52-075-e2",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-X09",
+    "name": "ゴッドブレイク",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【タイプ：フィールド】\n(フィールドにある間、次の効果すべてを発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0に固定する。\n■お互いのデッキは、系統：「起幻」を持たないスピリット/アルティメットの効果で破棄されない。\nフラッシュ：\n自分はデッキから1枚ドローする。\nさらに、系統：「起幻」を持たない相手の創界神ネクサス1つを破壊する。\nこの効果は【転神】では防げない。\nその後、このカードを自分のフィールドに置く。",
+    "limitCount": 1,
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "BS52-X09-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      },
+      {
+        "id": "BS52-X09-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "noDeckMill",
+          "side": "both",
+          "by": "any",
+          "exceptSource": {
+            "types": [
+              "spirit",
+              "ultimate"
+            ],
+            "withoutFamily": "起幻"
+          }
+        }
+      },
+      {
+        "id": "BS52-X09-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "simultaneous",
+              "actions": [
+                {
+                  "type": "draw",
+                  "count": 1
+                },
+                {
+                  "type": "destroyGrandwalker",
+                  "side": "opponent",
+                  "count": 1,
+                  "filter": {
+                    "familyExclude": "起幻",
+                    "piercesTenshinOnly": true
+                  }
+                }
+              ]
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

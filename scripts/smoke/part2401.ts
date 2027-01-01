@@ -368,7 +368,7 @@ console.log("=== 9. スピリット/ネクサス合計戻しでも、色で守�
         putOnField(s, "p2", BLUE_NEXUS_GUARD, 1)
         const blue = putOnField(s, "p2", BLUE_NEXUS, 0)
         const src = putOnField(s, "p1", VANILLA, 1)
-        resolveAction(s, "p1", src, { type: "return", to, count: 1, nexus: "also" })
+        resolveAction(s, "p1", src, to === "hand" ? { type: "return", to: "hand", count: 1, nexus: "also" } : { type: "return", to: "deckBottom", count: 1, nexus: "also" })
         drain(s, `9-${to}`, { targetIds: [blue.instanceId] })
         assert(s.players.p2.field.nexuses.some((i) => i.instanceId === blue.instanceId), `9-${to}: 青ネクサスは${to === "hand" ? "手札" : "デッキの下"}に戻らない`)
 
@@ -377,7 +377,7 @@ console.log("=== 9. スピリット/ネクサス合計戻しでも、色で守�
         putOnField(s2, "p2", BLUE_NEXUS_GUARD, 1)
         const red = putOnField(s2, "p2", RED_NEXUS, 0)
         const src2 = putOnField(s2, "p1", VANILLA, 1)
-        resolveAction(s2, "p1", src2, { type: "return", to, count: 1, nexus: "also" })
+        resolveAction(s2, "p1", src2, to === "hand" ? { type: "return", to: "hand", count: 1, nexus: "also" } : { type: "return", to: "deckBottom", count: 1, nexus: "also" })
         drain(s2, `9b-${to}`, { targetIds: [red.instanceId] })
         assert(!s2.players.p2.field.nexuses.some((i) => i.instanceId === red.instanceId), `9b-${to}: 赤ネクサスは場を離れる`)
         if (to === "hand") assert(s2.players.p2.hand.includes(RED_NEXUS), "9b-hand: 赤ネクサスは手札に戻った")
