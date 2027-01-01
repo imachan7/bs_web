@@ -1,4 +1,5 @@
 // 盤面の出来事（fieldEvent）で起きる誘発の収集と解決。手札を得た・ネクサスを配置したときの通知もここ
+import { bindEventTargetCostPick, bindEventSubjectTeamPick, bindEventSubjectFamilyPick, bindEventSubjectColorFilter } from "./bindEventPick"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
@@ -8,7 +9,8 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
-import { lifeReducedHandItems, opponentNexusDeployedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { lifeReducedHandItems } from "./handFreeSummon"
+import { nexusDeployedHandItems } from "./handSummonOnNexusDeploy"
 import { countIncreasedHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems, ownLifeLostByOpponentHandMagicItems } from "./summonOnOpponentAction"
@@ -42,94 +44,6 @@ import { fieldEventConditionMet } from "./fieldEventCondition"
 // 主体（selfOverride）がアルティメットでも、subjectFilter 無しのエントリを発揮するイベント。
 // 《煌臨》の2つは重ね先がアルティメットのこともある（「自分が《煌臨》で〜重ねるとき」は重ね先の種別を問わない）
 export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked", "ownKourinStacking", "ownKourinStacked", "ownFlipped"])
-
-// カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
-// sequence・if・pay などに入れ子になった action まで辿る（magicHasEndAttackStep の判定。BS25-011）
-// pick の costVsEventTarget を「イベント対象のコスト未満／より高い」（cost.max / cost.min）に置き換えた action を返す。含まなければ undefined。
-// sequence の直下の moveCards にも効く（BS26-067。先に revealOpen してから比べる形）。
-function bindEventTargetCostPick(action: EffectAction, eventCost: number): EffectAction | undefined {
-    if (action.type === "moveCards" && action.pick?.costVsEventTarget !== undefined) {
-        const { costVsEventTarget, ...pickRest } = action.pick
-        let boundCost: { min?: number; max?: number }
-        if (costVsEventTarget === "lower") {
-            boundCost = { max: eventCost - 1 }
-        } else if (costVsEventTarget === "higher") {
-            boundCost = { min: eventCost + 1 }
-        } else {
-            const _exhaustive: never = costVsEventTarget
-            throw new Error(`想定外の costVsEventTarget: ${String(_exhaustive)}`)
-        }
-        return { ...action, pick: { ...pickRest, cost: boundCost } }
-    }
-    if (action.type === "sequence") {
-        let changed = false
-        const actions = action.actions.map((a) => {
-            const bound = bindEventTargetCostPick(a, eventCost)
-            if (bound === undefined) return a
-            changed = true
-            return bound
-        })
-        return changed ? { ...action, actions } : undefined
-    }
-    return undefined
-}
-
-// pick の sameTeamAsEventSubject をイベント主体のチーム集合（team 配列）に置き換えた action を返す（BSC23-045-2）
-function bindEventSubjectTeamPick(action: EffectAction, teams: string[]): EffectAction | undefined {
-    if (action.type === "moveCards" && action.pick?.sameTeamAsEventSubject) {
-        const { sameTeamAsEventSubject: _s, ...pickRest } = action.pick
-        return { ...action, pick: { ...pickRest, team: teams } }
-    }
-    if (action.type === "sequence") {
-        let changed = false
-        const actions = action.actions.map((a) => {
-            const bound = bindEventSubjectTeamPick(a, teams)
-            if (bound === undefined) return a
-            changed = true
-            return bound
-        })
-        return changed ? { ...action, actions } : undefined
-    }
-    return undefined
-}
-
-// pick の sameFamilyAsEventSubject をイベント主体の系統集合（family 配列）に置き換えた action を返す（BS38-RVX05-2）
-function bindEventSubjectFamilyPick(action: EffectAction, families: string[]): EffectAction | undefined {
-    if (action.type === "moveCards" && action.pick?.sameFamilyAsEventSubject) {
-        const { sameFamilyAsEventSubject: _s, ...pickRest } = action.pick
-        return { ...action, pick: { ...pickRest, family: families } }
-    }
-    if (action.type === "sequence") {
-        let changed = false
-        const actions = action.actions.map((a) => {
-            const bound = bindEventSubjectFamilyPick(a, families)
-            if (bound === undefined) return a
-            changed = true
-            return bound
-        })
-        return changed ? { ...action, actions } : undefined
-    }
-    return undefined
-}
-
-// removeOneOfAnyType の sameColorAsEventSubject をイベント主体の色集合（colors 配列）に置き換えた action を返す（BS43-078-1）
-function bindEventSubjectColorFilter(action: EffectAction, colors: Color[]): EffectAction | undefined {
-    if (action.type === "removeOneOfAnyType" && action.sameColorAsEventSubject) {
-        const { sameColorAsEventSubject: _s, ...rest } = action
-        return { ...rest, colors }
-    }
-    if (action.type === "sequence") {
-        let changed = false
-        const actions = action.actions.map((a) => {
-            const bound = bindEventSubjectColorFilter(a, colors)
-            if (bound === undefined) return a
-            changed = true
-            return bound
-        })
-        return changed ? { ...action, actions } : undefined
-    }
-    return undefined
-}
 
 function treeHasEndAttackStep(node: unknown): boolean {
     if (Array.isArray(node)) return node.some(treeHasEndAttackStep)
@@ -1756,11 +1670,7 @@ export function fireQueuedHandGained(state: GameState): void {
 export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId, inst?: CardInstance): void {
     if (state.winner) return
     const info = inst ? { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] } : undefined
-    const handItems = [
-        ...ownNexusDeployedHandItems(state, ownerPid, inst),
-        ...opponentNexusDeployedHandItems(state, opponentOf(ownerPid), ownerPid, inst),
-    ]
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, info, undefined, handItems)
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, info, undefined, nexusDeployedHandItems(state, ownerPid, inst))
 }
 
 // ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
@@ -1828,11 +1738,7 @@ export function fireDeployColumn(state: GameState, ownerPid: PlayerId, inst: Car
     items.push(...oracle)
     if (state.winner) return
     const deployInfo = { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] }
-    const handItems = [
-        ...ownNexusDeployedHandItems(state, ownerPid, inst),
-        ...opponentNexusDeployedHandItems(state, opponentOf(ownerPid), ownerPid, inst),
-    ]
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, deployInfo, undefined, handItems, undefined, undefined, items)
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, deployInfo, undefined, nexusDeployedHandItems(state, ownerPid, inst), undefined, undefined, items)
     resolveCollected(state, items)
 }
 

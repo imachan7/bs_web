@@ -9,13 +9,13 @@ import { isGrandwalkerSkillEffect } from "../../../shared/rules/grandwalker"
 import { cardNameContains } from "../../../shared/rules/targetFilter"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
-import { effectSources, hasAtLeastColors, instColors } from "../../../shared/rules/level"
+import { effectSources } from "../../../shared/rules/level"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { effectSourceTypeMatches } from "../../../shared/rules/resistance"
 import { spiritHasFamily } from "../../../shared/rules/keywordState"
 import { matchesPick as matchesCardPick } from "../../../shared/rules/cardPick"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardData, CardInstance, CardPick, CardType, Color, EffectAction, EffectDef, EffectPay, GameState, Keyword, KourinMode, PendingChoice, PlayerId, ResumeFrame } from "../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, EffectDef, EffectPay, GameState, Keyword, KourinMode, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import type { HandFreeSummonInfo, MagicUsedDecision, PresentedHandCard } from "../types/choice"
 import type { HandSummonBeforeResolved } from "../types/handSummonBefore"
 import type { ActionHandler } from "./actions/types"
@@ -1692,54 +1692,6 @@ export function keywordActivatedHandItems(state: GameState, pid: PlayerId, keywo
         })
     }
     return items
-}
-
-function nexusDeployedMatches(state: GameState, nexusOwnerPid: PlayerId, inst: CardInstance | undefined, pick: CardPick | null): boolean {
-    if (pick === null) return true
-    if (inst === undefined) return false
-    if (pick.minColors !== undefined) {
-        if (!hasAtLeastColors(instColors(inst), pick.minColors)) return false
-        const { minColors: _omit, ...rest } = pick
-        return matchesCardPick(inst.cardId, rest, undefined, undefined, state, nexusOwnerPid)
-    }
-    return matchesCardPick(inst.cardId, pick, undefined, undefined, state, nexusOwnerPid)
-}
-
-function collectNexusDeployedHandItems(
-    state: GameState,
-    pid: PlayerId,
-    nexusOwnerPid: PlayerId,
-    event: "ownNexusDeployed" | "opponentNexusDeployed",
-    deployedInst?: CardInstance,
-): FieldEventExtraItem[] {
-    const items: FieldEventExtraItem[] = []
-    for (const cardId of state.players[pid].hand) {
-        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
-        const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === event)
-        if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== event) continue
-        if (!effect.zones.includes("hand")) continue
-        if (!nexusDeployedMatches(state, nexusOwnerPid, deployedInst, effect.nexusPick)) continue
-        noteCoverage(effect, "freeSummonFromHand")
-        items.push({
-            key: `handFreeSummonOn:${event}:${pid}:${cardId}`,
-            label: effectPayLabel(cardId, "hand", effect.pay),
-            action: { type: "resolveHandFreeSummon", pid, cardId, pay: effect.pay, ...(effect.then !== undefined ? { then: effect.then } : {}) },
-            selfInstanceId: null,
-            actorPid: pid,
-        })
-    }
-    return items
-}
-
-// 自分のネクサスが配置されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
-// fieldEvent ownNexusDeployed の extraItems として、場の誘発と同じ列に混ぜる（BS14-060・BS55-026）
-export function ownNexusDeployedHandItems(state: GameState, pid: PlayerId, deployedInst?: CardInstance): FieldEventExtraItem[] {
-    return collectNexusDeployedHandItems(state, pid, pid, "ownNexusDeployed", deployedInst)
-}
-
-// 相手のネクサスが配置されたとき、手札の「コストを支払わずに召喚できる」すべて（F55A-16・BS55-030）
-export function opponentNexusDeployedHandItems(state: GameState, pid: PlayerId, deployedOwnerPid: PlayerId, deployedInst?: CardInstance): FieldEventExtraItem[] {
-    return collectNexusDeployedHandItems(state, pid, deployedOwnerPid, "opponentNexusDeployed", deployedInst)
 }
 
 // 自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。

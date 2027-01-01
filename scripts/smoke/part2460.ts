@@ -371,6 +371,13 @@ console.log("=== 2. BS55-004 / BS55-004_B ===")
     assert(!s4.players.p2.field.spirits.some((x) => x.instanceId === imm.instanceId), "004_B-e1a+e2(Q8591): 完全耐性を貫通して破壊")
     assert(s4.players.p2.hand.length === p2Hand4, "004_B-e1a: 破壊したスピリットの破壊時効果を発揮させない")
 
+    // 2d-2. 裏面のアタック時：BP10000以下1体を破壊（BP11000以上は残る）
+    const sAtkB = makeGame("p2460-004b-attack")
+    sAtkB.phase = "attack"
+    const small = putOnField(sAtkB, "p2", RED_VANILLA, 1)
+    act(sAtkB, "p1", { type: "attack", instanceId: putOnField(sAtkB, "p1", C004B, 1).instanceId })
+    assert(!sAtkB.players.p2.field.spirits.some((x) => x.instanceId === small.instanceId), "004_B-e1b: アタック時にBP10000以下1体を破壊")
+
     // 2e. F55A-4（Q8592）バーストのBP破壊効果も防げない＋動かない条件（Lv1・相手ターン・コスト5以下）
     const s5 = makeGame("p2460-004b-burst")
     s5.phase = "main"
