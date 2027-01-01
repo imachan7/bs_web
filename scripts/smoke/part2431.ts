@@ -1003,7 +1003,13 @@ for (const front of FRONT_CARDS) {
                                         : H_EXCLUDE_SP
                 playMagicViaAction(s, "p2", magicId)
                 // 【根幻回帰】を持つ裏は、使うと表のネクサスとして場に残る。ここでは使わずに場を離れさせる（使う場面は 7）
-                if (s.pendingChoice?.prompt.includes("【根幻回帰】")) act(s, "p1", { type: "resolveChoice", option: "使わない" })
+                // 場を離れるときの効果がほかにもあると（BS53-TX02_B。Q23120）、先に解決順を選ぶ選択が出る
+                for (let i = 0; i < 6 && s.pendingChoice; i += 1) {
+                    const pc = s.pendingChoice
+                    if (pc.options?.includes("使わない")) act(s, pc.pid, { type: "resolveChoice", option: "使わない" })
+                    else if (pc.options?.some((o) => o.includes("【根幻回帰】"))) act(s, pc.pid, { type: "resolveChoice", option: pc.options.find((o) => !o.includes("【根幻回帰】")) ?? pc.options[0]! })
+                    else break
+                }
                 finishAfterRebirthChoice(s, false)
             } else if (back.type === "nexus" && back.nexusKind === "normal") {
                 if (dest === "tegamoto" || dest === "excluded") {
