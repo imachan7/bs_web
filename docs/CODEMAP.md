@@ -3245,6 +3245,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/keywords/openedBy.ts
 
+- `OpenSummonKeyword`（型）：オープン召喚の選択（moveCards from:"revealed"）に、オープンされたカード自身の
+- `openSummonKeyword`（fn）
 - `OpenedByEntry`（型）
 - `OpenedByKeywordEntry`（型）
 - `OpenedByKeywordLabelEntry`（型）
