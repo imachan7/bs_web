@@ -603,7 +603,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
             }
             // drawPerDestroyed（BS11-006）は「実際に破壊できた数」を数える必要があるので、
             // 数え方と中断の扱いを持っている destroyTargetsBatch を通す
-            if (action.drawPerDestroyed || action.millPerDestroyed || action.thenDrawFixed || action.addToSelf) {
+            if (action.drawPerDestroyed || action.millPerDestroyed || action.thenDrawFixed || action.addToSelf || action.voidCoreToSelfPerDestroyed) {
                 destroyTargetsBatch(
                     state,
                     owner,
@@ -613,6 +613,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                         ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
                         ...millPerDestroyedAfter(ctx, action.millPerDestroyed),
                         ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
+                        ...(action.voidCoreToSelfPerDestroyed ? { voidCoreToSelfPerDestroyed: true as const } : {}),
                         ...addToSelfAfter(ctx, action, found.pid, found.inst),
                         ...(self ? { selfInstanceId: self.instanceId } : {}),
                     },
@@ -729,6 +730,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                 ...(action.drawPerDestroyed ? { drawPerDestroyed: action.drawPerDestroyed } : {}),
                 ...millPerDestroyedAfter(ctx, action.millPerDestroyed),
                 ...(action.thenDrawFixed ? { thenDrawFixed: action.thenDrawFixed } : {}),
+                ...(action.voidCoreToSelfPerDestroyed ? { voidCoreToSelfPerDestroyed: true as const } : {}),
                 ...(passed.length === 1 ? addToSelfAfter(ctx, action, findSpiritAny(state, passed[0]!)!.pid, findSpiritAny(state, passed[0]!)!.inst) : {}),
                 ...(self ? { selfInstanceId: self.instanceId } : {}),
             },
