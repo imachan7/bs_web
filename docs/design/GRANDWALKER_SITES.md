@@ -128,7 +128,7 @@
 | `shared/rules/kourin.ts` | 2 |
 | `shared/rules/level.ts` | 3 |
 | `shared/rules/payMoveSoulCore.ts` | 1 |
-| `shared/rules/payResolve.ts` | 12 |
+| `shared/rules/payResolve.ts` | 13 |
 | `shared/rules/resistance.ts` | 1 |
 | `shared/rules/summonGate.ts` | 1 |
 | `shared/rules/targetCandidates.ts` | 4 |
@@ -318,6 +318,7 @@
 | `canPayResolveShared` | `return self !== null && [...battlers(board.players[owner]), ...board.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)` | 発生源・個体を探す | `nexusInstances` |
 | `canPayResolveShared` | `board.players[owner].field.nexuses.filter((n) => !n.isRested && (filter === undefined \|\| matchesTarget` | 対象にする | 足さない |
 | `canPayResolveShared` | `if (![...battlers(board.players[owner]), ...board.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)) return false` | 発生源・個体を探す | `nexusInstances` |
+| `canPayResolveShared` | `const pool = action.targetType === "nexus" ? p.field.nexuses : p.field.spirits` | 対象にする | 足さない（Q30229：裏返し対象は通常ネクサスのみ） |
 
 ### shared/rules/resistance.ts
 
