@@ -392,3 +392,50 @@ body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag, .pc-vfx-effec
 }
 /* 選んだ印が、右上でカード名に重ならないようにする */
 #game .card-pick.is-rebirth .rebirth-back-name { padding-right: 24px; }
+
+/* 前後の効果の列。スマホは選んでいる面だけを出す */
+#game .card-pick .rebirth-faces > .rebirth-face-col:not(.is-on),
+#game .card-pick :is(.rebirth-face-label, .rebirth-face-art),
+#game .card-pick-peek { display: none; }
+
+/* PC：カードから選ぶ欄は、画面の真ん中に大きく出す（2027-01-01 ユーザー） */
+@media (min-width: 1100px) {
+    :root #game #choice-options:not(.hidden):has(.card-pick) {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        right: auto;
+        bottom: auto;
+        transform: translate(-50%, -50%);
+        width: min(860px, calc(100vw - 80px));
+        max-width: none;
+        max-height: calc(100vh - 100px);
+        padding: 16px;
+        z-index: 60;
+        box-shadow: 0 18px 60px rgba(0, 0, 0, 0.75);
+    }
+    #game:has(#choice-options:not(.hidden) .card-pick) #center-info-area { padding-right: 0; }
+    #game #choice-options .card-pick { gap: 10px; }
+    #game #choice-options .card-pick :is(.card-pick-src-name, .card-pick-rebirth-head) { font-size: 16px; }
+    #game #choice-options .card-pick .card-pick-ask { font-size: 15px; height: auto; line-height: 22px; }
+    #game #choice-options .card-pick .card-pick-effect { font-size: 14px; line-height: 1.55; }
+    #game #choice-options .card-pick-foot > button { min-height: 50px; font-size: 16px; }
+    #game #choice-options .card-pick-peek { display: block; position: absolute; top: 16px; right: 16px; margin: 0; min-height: 32px; padding: 2px 12px; font-size: 13px; width: auto; }
+    /* 転醒：前後を並べる */
+    #game #choice-options .card-pick .rebirth-face-tabs { display: none; }
+    #game #choice-options .card-pick .rebirth-faces { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    #game #choice-options .card-pick .rebirth-faces > .rebirth-face-col { display: grid; grid-template-columns: 150px 1fr; gap: 4px 10px; min-width: 0; }
+    #game #choice-options .card-pick .rebirth-face-label { display: block; grid-column: 1 / -1; font-weight: 700; color: #fbbf24; }
+    #game #choice-options .card-pick .rebirth-face-art { display: block; width: 150px; height: 219px; border-radius: 6px; overflow: hidden; }
+    #game #choice-options .card-pick .rebirth-face-art > .reveal-card { display: block; width: 100%; height: 100%; }
+    #game #choice-options .card-pick .rebirth-faces .card-pick-effect { height: 219px; }
+    /* たたんだとき：見出しの帯だけを上に残す */
+    :root #game #choice-options:not(.hidden):has(.card-pick.is-peek) { top: 60px; transform: translateX(-50%); width: 420px; padding: 8px; }
+    #game #choice-options .card-pick.is-peek > :not(.card-pick-peek):not(.card-pick-rebirth-head):not(.card-pick-src) { display: none; }
+    #game #choice-options .card-pick.is-peek .card-pick-peek { top: 8px; right: 8px; }
+}
+@media (min-width: 1100px) {
+    /* 候補が2枚以上なら2列に詰め、下の前後の効果と決定ボタンが必ず画面に収まるようにする */
+    #game #choice-options .card-pick.is-rebirth .card-pick-row:has(.card-pick-rebirth-item:nth-child(2)) { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; max-height: 206px; }
+    #game #choice-options .card-pick.is-rebirth { --pick-effect-h: 219px; }
+}
