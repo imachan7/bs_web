@@ -112,10 +112,10 @@ export function countAuraCounter(
     targetInst?: CardInstance,
     countingSourceType?: CardType, // 数えている効果の発生源の種別（spiritCountWeight の限定に使う）
 ): number {
+    if (counter === "ownCount") return board.players[sourcePid].count ?? 0
     if (counter === "ownReserve") return board.players[sourcePid].reserve
     if (counter === "bothReserve") return board.players.p1.reserve + board.players.p2.reserve
     if (counter === "ownLife") return board.players[sourcePid].life
-    if (counter === "ownCount") return board.players[sourcePid].count ?? 0
     if (typeof counter === "object" && "ownCountPer" in counter) return Math.floor((board.players[sourcePid].count ?? 0) / counter.ownCountPer)
     if (counter === "ownHand") return handSizeOf(board.players[sourcePid])
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])

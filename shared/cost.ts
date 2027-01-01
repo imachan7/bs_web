@@ -1284,6 +1284,29 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // costMod（例: ルビーの太陽の白カード+1コスト）を加算した実コスト。
 // reductionGrant（ペンタン／天使バーチュ）で付与された軽減シンボルは cardData.reduction に連結してから計算する。
 // noReductionOpponent（イワトビペンタン）が有効なマジックは軽減シンボルによる軽減自体ができない
+// F52B-20（BS52-X08 Lv2【神域】）：指定条件のカードを召喚/配置/使用するとき、色・種別を問わず軽減シンボルを満たす数
+function reductionFillTotal(board: Board, pid: PlayerId, cardData: CardData, mode: "summon" | "deploy" | "magic"): number {
+    let total = 0
+    const seen = new Set<string>()
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "reductionFill") continue
+            if (!effect.on.includes(mode)) continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (!cardMatchesSummonPick(cardData, effect.pick, board, pid)) continue
+            if (effect.uniqueByName) {
+                const key = `${card(source.cardId).name}:${effect.id}`
+                if (seen.has(key)) continue
+                seen.add(key)
+            }
+            noteCoverage(effect, "reductionFill")
+            total += effect.count
+        }
+    }
+    return total
+}
+
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
@@ -1577,6 +1600,11 @@ export function effectiveCost(
             // 相手のリザーブのコア1個につき、色を問わず軽減シンボル1つを満たせる（満たしていない分が上限）
             if (flashOwnCost === undefined && !fullReduction && selfSummonCostNotes(board, pid, cardData, "perOppReserveCore", viaSoryo).length > 0) {
                 reduction += Math.min(reductionColors.length - reduction, board.players[pid === "p1" ? "p2" : "p1"].reserve)
+            }
+            // F52B-20（BS52-X08 Lv2【神域】）：色・種別を問わず軽減シンボルを指定個数満たす（満たしていない分が上限）
+            if (flashOwnCost === undefined && !fullReduction) {
+                const fill = reductionFillTotal(board, pid, cardData, symMode)
+                if (fill > 0) reduction += Math.min(reductionColors.length - reduction, fill)
             }
         }
         base = Math.max(totalCost - reduction, 0)

@@ -187,7 +187,7 @@ export function resolveOwnSpiritLeftByOpponentHandMagic(
 function matchesRequireOwnTrash(
     state: GameState,
     pid: PlayerId,
-    effect: Extract<EffectDef, { kind: "freeMagicFromHandOnEvent"; event: "ownLifeLostByOpponent" }>,
+    effect: Extract<EffectDef, { kind: "freeMagicFromHandOnEvent"; event: "ownLifeLostByOpponent" | "opponentKaihouActivated" }>,
 ): boolean {
     if (effect.requireOwnTrashOnlyColor === null) return true
     return state.players[pid].trashCards.some((cid) => {
@@ -227,6 +227,44 @@ export function ownLifeLostByOpponentHandMagicItems(
     return items
 }
 
+// F52B-11（BS52-076・Q25701〜Q25702）：相手が効果名に「界放」を含む効果を発揮したとき（コア移動0個でも可）、
+// その効果の解決後・派生効果の列に混ぜる手札の無償使用マジック（ターンプレイヤーが解決順を決める）
+export function opponentKaihouActivatedHandMagicItems(
+    state: GameState,
+    actorPid: PlayerId,
+): CollectedTrigger[] {
+    if (state.winner !== null) return []
+    const holderPid = opponentOf(actorPid)
+    const items: CollectedTrigger[] = []
+    for (let i = 0; i < state.players[holderPid].hand.length; i++) {
+        const cardId = state.players[holderPid].hand[i]!
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, holderPid, cardId) !== null) continue
+        const card = getCard(cardId)
+        const effect = card.effects.find(
+            (e) => e.kind === "freeMagicFromHandOnEvent" && e.event === "opponentKaihouActivated",
+        )
+        if (!effect || effect.kind !== "freeMagicFromHandOnEvent" || effect.event !== "opponentKaihouActivated") continue
+        if (!matchesRequireOwnTrash(state, holderPid, effect)) continue
+        if (timedFlashLocked(state, holderPid, true, cardId)) continue
+        if (effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) continue
+        if (!card.effects.some((e) => e.kind === "magic" && e.timing === "flash")) continue
+        const key = `handFreeMagicOnOppKaihou:${holderPid}:${cardId}:${i}`
+        items.push({
+            key,
+            mergeKey: key,
+            label: `${card.name}（手札からのコスト不払い使用）`,
+            run: () => resolveHandFreeMagicAsk(state, holderPid, cardId, effect.id),
+            frame: {
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: holderPid,
+                action: { type: "resolveHandFreeMagic", pid: holderPid, cardId, effectId: effect.id },
+            },
+        })
+    }
+    return items
+}
+
 // 手札の無償使用マジック1枚分の任意確認。使う場合は resolveHandFreeMagic ハンドラ（magic/effectUse.ts）が使用手続きへ進める
 export function resolveHandFreeMagicAsk(state: GameState, pid: PlayerId, cardId: string, effectId: string): void {
     if (state.winner !== null) return
@@ -234,7 +272,7 @@ export function resolveHandFreeMagicAsk(state: GameState, pid: PlayerId, cardId:
     const card = getCard(cardId)
     const effect = card.effects.find((e) => e.kind === "freeMagicFromHandOnEvent" && e.id === effectId)
     if (effect?.kind === "freeMagicFromHandOnEvent" && effect.oncePerTurnByName === true && isOnceNameUsed(state, pid, cardId, effectId)) return
-    if (effect?.kind === "freeMagicFromHandOnEvent" && effect.event === "ownLifeLostByOpponent" && !matchesRequireOwnTrash(state, pid, effect)) return
+    if (effect?.kind === "freeMagicFromHandOnEvent" && (effect.event === "ownLifeLostByOpponent" || effect.event === "opponentKaihouActivated") && !matchesRequireOwnTrash(state, pid, effect)) return
     if (timedFlashLocked(state, pid, true, cardId)) return
     if (effectMagicUseDenial(state, pid, card, "flash", undefined, true) !== null) return
     if (state.interactiveTargets) {
@@ -264,7 +302,7 @@ export function useHandFreeMagic(state: GameState, pid: PlayerId, cardId: string
     const card = getCard(cardId)
     const effect = card.effects.find((e) => e.kind === "freeMagicFromHandOnEvent" && e.id === effectId)
     if (effect?.kind === "freeMagicFromHandOnEvent" && effect.oncePerTurnByName === true && isOnceNameUsed(state, pid, cardId, effectId)) return
-    if (effect?.kind === "freeMagicFromHandOnEvent" && effect.event === "ownLifeLostByOpponent" && !matchesRequireOwnTrash(state, pid, effect)) return
+    if (effect?.kind === "freeMagicFromHandOnEvent" && (effect.event === "ownLifeLostByOpponent" || effect.event === "opponentKaihouActivated") && !matchesRequireOwnTrash(state, pid, effect)) return
     if (handCardBanned(state, pid, cardId) !== null) return
     if (timedFlashLocked(state, pid, true, cardId)) return
     if (effectMagicUseDenial(state, pid, card, "flash", undefined, true) !== null) return

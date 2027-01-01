@@ -1376,43 +1376,47 @@ export function timedBattleContents(board: Board): TimedContent[] {
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
 export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false, faceDown = false): boolean {
     if (!board.battle) return false
-    const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
-    for (const source of effectSources(board, opp)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "battleLockWhileBattling") continue
-            const c = effect.constraint
-            const lockMatches =
-                c.lock === lock ||
-                (c.lock === "magicOrAccel" && (lock === "magic" || lock === "accel")) ||
-                (c.lock === "handAndTegamoto" && (lock === "handCards" || lock === "tegamotoCards"))
-            if (!lockMatches) continue
-            if (c.fromHandOnly && !fromHand) continue // 手札にあるカードの使用だけを止める（BS39-047-2。手元・トラッシュからは使える）
-            if (handIgnoresBan(board, holderPid, fromHand, opp, card(source.cardId).type, cardId)) continue
-            if (lock === "tegamotoCards" || (lock === "handAndTegamoto" && !fromHand)) {
-                if (faceDown ? tegamotoImmuneFor(board, holderPid, opp, { kind: "card", faceDown: true }) : cardId !== undefined && tegamotoImmuneFor(board, holderPid, opp, { kind: "card", cardId, faceDown: false })) continue
-            }
-            if (c.colors !== undefined && (cardId === undefined || !card(cardId).colors.some((col) => c.colors!.includes(col)))) continue
-            if (c.uTriggerHitting !== undefined) {
-                if (!uTriggerHittingNow(board, opp, c.uTriggerHitting) || !entryActive(board, opp, source, effect, level)) continue
+    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(board, sourcePid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "battleLockWhileBattling") continue
+                const c = effect.constraint
+                if (sourcePid === holderPid && c.bothSides !== true) continue
+                const lockMatches =
+                    c.lock === lock ||
+                    (c.lock === "magicOrAccel" && (lock === "magic" || lock === "accel")) ||
+                    (c.lock === "handAndTegamoto" && (lock === "handCards" || lock === "tegamotoCards"))
+                if (!lockMatches) continue
+                if (c.fromHandOnly && !fromHand) continue // 手札にあるカードの使用だけを止める（BS39-047-2。手元・トラッシュからは使える）
+                if (handIgnoresBan(board, holderPid, fromHand, sourcePid, card(source.cardId).type, cardId)) continue
+                if (lock === "tegamotoCards" || (lock === "handAndTegamoto" && !fromHand)) {
+                    if (faceDown ? tegamotoImmuneFor(board, holderPid, sourcePid, { kind: "card", faceDown: true }) : cardId !== undefined && tegamotoImmuneFor(board, holderPid, sourcePid, { kind: "card", cardId, faceDown: false })) continue
+                }
+                if (c.colors !== undefined && (cardId === undefined || !card(cardId).colors.some((col) => c.colors!.includes(col)))) continue
+                // 指定色1色だけを通し、それ以外（指定色を含む多色も）を使用不可にする（F52B-18：BS52-X06・Q23089・Q8271）
+                if (c.notOnlyColor !== undefined && !faceDown && cardId !== undefined && isOnlyColor(card(cardId).colors, c.notOnlyColor)) continue
+                if (c.uTriggerHitting !== undefined) {
+                    if (!uTriggerHittingNow(board, sourcePid, c.uTriggerHitting) || !entryActive(board, sourcePid, source, effect, level)) continue
+                    noteCoverage(effect, "globalConstraint")
+                    return true
+                }
+                const bodies = c.ownBattler !== undefined
+                    ? combatants(board.players[sourcePid]).filter((b) => (isAttacking(board, b.instanceId) || battleBlockerIds(board.battle).includes(b.instanceId)) && matchesTarget(board, sourcePid, b, c.ownBattler))
+                    : (() => {
+                          const hosts = hostsForWhileCombined(board.players[sourcePid], source, effect.whileCombined)
+                          return hosts.length > 0 ? hosts : [source]
+                      })()
+                const body = bodies.find((b) => {
+                    const isAttacker = isAttacking(board, b.instanceId)
+                    const isBlocker = battleBlockerIds(board.battle).includes(b.instanceId)
+                    return c.role === "attacker" ? isAttacker : c.role === "blocker" ? isBlocker : isAttacker || isBlocker
+                })
+                if (body === undefined) continue
+                if (!entryActive(board, sourcePid, source, effect, level, c.ownBattler === undefined && body !== source ? body : undefined)) continue
                 noteCoverage(effect, "globalConstraint")
                 return true
             }
-            const bodies = c.ownBattler !== undefined
-                ? combatants(board.players[opp]).filter((b) => (isAttacking(board, b.instanceId) || battleBlockerIds(board.battle).includes(b.instanceId)) && matchesTarget(board, opp, b, c.ownBattler))
-                : (() => {
-                      const hosts = hostsForWhileCombined(board.players[opp], source, effect.whileCombined)
-                      return hosts.length > 0 ? hosts : [source]
-                  })()
-            const body = bodies.find((b) => {
-                const isAttacker = isAttacking(board, b.instanceId)
-                const isBlocker = battleBlockerIds(board.battle).includes(b.instanceId)
-                return c.role === "attacker" ? isAttacker : c.role === "blocker" ? isBlocker : isAttacker || isBlocker
-            })
-            if (body === undefined) continue
-            if (!entryActive(board, opp, source, effect, level, c.ownBattler === undefined && body !== source ? body : undefined)) continue
-            noteCoverage(effect, "globalConstraint")
-            return true
         }
     }
     return false

@@ -3238,7 +3238,7 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12"]) // BS53-CP09〜12＝コードマンの創界神ネクサス。staging の symbol は []（神シンボルを持たない印刷）
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS52-X08", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12"]) // BS53-CP09〜12＝コードマンの創界神ネクサス。staging の symbol は []（神シンボルを持たない印刷）
 const AWAITING_MIGRATION = new Set<string>([
     "tenshin",
     // 転醒編のカード（SD55-006・SD55-X01・BS52-RV006 ほか）で使う

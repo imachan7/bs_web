@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { card as cardFromDb } from "../../../../shared/cardDb"
     import { cardName, tr } from "../../../../shared/i18n"
     import PinIcon from "./PinIcon.svelte"
     import { cardImageUrl } from "../../cardArt"
@@ -14,7 +15,14 @@
     let { mobile = false }: { mobile?: boolean } = $props()
 
     const card = $derived(cardStore.cards.find((c) => c.cardId === detail.cardId))
-    const art = $derived(card ? cardImageUrl(card.cardId, "lg") : null)
+    let showingBack = $state(false)
+    $effect(() => {
+        detail.cardId
+        showingBack = false
+    })
+    const backCard = $derived(card && card.face === "front" ? cardFromDb(card.backFace) : undefined)
+    const displayCard = $derived(showingBack && backCard ? backCard : card)
+    const art = $derived(displayCard ? cardImageUrl(displayCard.cardId, "lg") : null)
     let artFailed = $state("")
     const inDeckCount = $derived(card ? (deckCards.get(card.cardId) ?? 0) : 0)
     const isCover = $derived(card !== undefined && deck.name.trim() !== "" && deckCoverOf(deck.name.trim()) === card.cardId)
@@ -26,18 +34,25 @@
     if (mobile && !(e.target as HTMLElement).closest("button")) detail.mobile = false
 }}>
     <div class="scroll">
-        {#if !card}
+        {#if !card || !displayCard}
             <p class="hint">{tr`カードにマウスを載せると詳しく表示します`}</p>
         {:else}
             {#if detail.pinned && !mobile}
                 <div class="pin"><span><PinIcon /> {tr`固定中`}</span><button type="button" class="deck-btn-normal" onclick={unpinDetail}>{tr`固定を外す`}</button></div>
             {/if}
-            {#key card.cardId}
+            {#key displayCard.cardId}
                 {#if art && artFailed !== art}
-                    <img class="art" src={art} alt={cardName(card)} onerror={() => (artFailed = art)} />
+                    <img class="art" src={art} alt={cardName(displayCard)} onerror={() => (artFailed = art)} />
                 {/if}
             {/key}
-            <CardText {card} />
+            {#if backCard}
+                <div class="face-row">
+                    <button type="button" class="deck-btn-chip flip-face-btn" onclick={() => (showingBack = !showingBack)}>
+                        {showingBack ? tr`表を見る` : tr`裏を見る`}
+                    </button>
+                </div>
+            {/if}
+            <CardText card={displayCard} />
             <div class="adjust">
                 <AdjustButtons {card} />
                 <span class="n">{tr`採用 ${inDeckCount} 枚`}</span>
@@ -72,6 +87,7 @@
     .pin { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #8fa8ff; }
     .pin button { font-size: 12px; }
     .art { width: 100%; max-width: 260px; align-self: center; height: auto; aspect-ratio: 675 / 985; border-radius: 8px; background: #0003; }
+    .face-row { display: flex; justify-content: center; }
     .adjust { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .cover-btn { margin-left: auto; }
     .n { color: #8fa8ff; font-weight: bold; }

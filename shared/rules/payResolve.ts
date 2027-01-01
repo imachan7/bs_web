@@ -1888,6 +1888,10 @@ export function judgePayShared(
     if (!skipThen && action.then.type === "timedEffect" && action.then.target === "lastTargets" && costHasMoveSoulCoreToInstance(c)) {
         return { cost: c, reason: null }
     }
+    // 自分のデッキ破棄＋自分のドローの「ことで」同時処理：破棄とドローを合わせてデッキ枚数が足りなければ解決不可（Q23110・BS52-X07）
+    if (!skipThen && c.type === "discard" && c.from === "deck" && c.side === "own" && !c.asMany && !c.upTo && c.countCounter === undefined && action.then.type === "draw" && action.then.side !== "opponent" && action.then.countCounter === undefined) {
+        if (deckCountOf(board.players[owner]) < c.count + action.then.count) return { cost: c, reason: "デッキの枚数が足りない" }
+    }
     const thenReason = (): string | null => (skipThen ? null : unpayableReasonShared(board, owner, self, action.then, srcColors, srcType, ctx))
     const capacity = anyCapacityShared(board, owner, self, c, ctx)
     if (capacity === undefined) return { cost: c, reason: thenReason() }

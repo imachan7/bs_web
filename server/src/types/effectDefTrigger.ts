@@ -603,6 +603,14 @@ export type EffectDefTrigger =
                 | { requireOwnTrashOnlyColor: null; requireOwnTrashCardType?: never }
                 | { requireOwnTrashOnlyColor: Color; requireOwnTrashCardType: CardType | null }
             ))
+          | ({
+                event: "opponentKaihouActivated" // 相手が効果名に「界放」を含む効果を発揮したとき（F52B-11・BS52-076。解決後・派生効果と同じ列でターンプレイヤーが順決め。コア移動0個でも可。Q25701〜Q25702）
+                subjectFamily?: never
+                oncePerTurnByName: false
+            } & (
+                | { requireOwnTrashOnlyColor: null; requireOwnTrashCardType?: never }
+                | { requireOwnTrashOnlyColor: Color; requireOwnTrashCardType: CardType | null }
+            ))
       ))
     | {
           id: string
