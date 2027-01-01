@@ -9,7 +9,7 @@ import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { getCard, log } from "../GameState"
 import { battleRoleOf, clearAttacker, clearBlockers } from "../battler"
 import { separateBravesOfFlippedNexus } from "../braveConditionGate"
-import { findFieldZone, flipCard } from "../flip"
+import { findFieldZone, flipCard, vanishNoteOf } from "../flip"
 import { pickTargets } from "../pickTargets"
 import { soulCoreLeavesField } from "../soulCore"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
@@ -97,7 +97,7 @@ const flipOwnFrontSpiritHandler: ActionHandler<"flipOwnFrontSpirit"> = (ctx, act
             candidates: candidates.map((c) => c.instanceId),
             count: 1,
             upTo: false,
-            prompt: "裏返すスピリットを選んでください",
+            prompt: `裏返すスピリットを選んでください${vanishNoteOf(state, owner, candidates)}`,
             verb: "裏返す",
         })
         if (picked === null) return

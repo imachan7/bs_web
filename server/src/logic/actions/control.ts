@@ -1,5 +1,6 @@
 // 効果の**流れ**を決めるだけのアクション（何かを破壊したりコアを動かしたりはしない）。
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
+import { flipVanishNote } from "../flip"
 import { onlyColors } from "../../../../shared/rules/symbols"
 import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { burstStopEffectsBlocked } from "../../../../shared/rules/burstStop"
@@ -161,7 +162,7 @@ const chooseActionModeHandler: ActionHandler<"chooseActionMode"> = (ctx, action)
                 owner,
                 action.modes.every((m) => m.actions.length === 1 && m.actions[0]!.type === "pay")
                     ? `${sourceName}：どちらを支払いますか`
-                    : `${sourceName}：どちらの効果にしますか`,
+                    : `${sourceName}：どちらの効果にしますか${payable.flatMap((i) => action.modes[i]!.actions).map((a) => (a.type === "flip" ? flipVanishNote(state, owner, a) : "")).join("")}`,
                 [],
                 false,
                 action,

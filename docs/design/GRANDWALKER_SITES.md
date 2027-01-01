@@ -97,7 +97,7 @@
 | `server/src/logic/braveConditionGate.ts` | 1 |
 | `server/src/logic/debugBoard.ts` | 3 |
 | `server/src/logic/exhaustGate.ts` | 1 |
-| `server/src/logic/flip.ts` | 5 |
+| `server/src/logic/flip.ts` | 4 |
 | `server/src/logic/flipMagicToSpirit.ts` | 4 |
 | `server/src/logic/handFreeSummon.ts` | 1 |
 | `server/src/logic/handSwap.ts` | 2 |
