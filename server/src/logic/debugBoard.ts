@@ -51,6 +51,7 @@ export interface DebugPlayerBoard {
         ultimates?: DebugInstance[]
         nexuses?: DebugInstance[]
         grandwalkers?: DebugInstance[]
+        creationStones?: DebugInstance[]
     }
 }
 
@@ -136,10 +137,11 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             checkCardIds(spec.field?.ultimates?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
             checkCardIds(spec.field?.nexuses?.map((s) => s.cardId), `${pid}のフィールド（ネクサス）`) ??
             checkCardIds(spec.field?.grandwalkers?.map((s) => s.cardId), `${pid}のフィールド（創界神ネクサス）`) ??
-            checkCardIds(spec.field?.grandwalkers?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`)
+            checkCardIds(spec.field?.grandwalkers?.flatMap((s) => (s.braves ?? []).map(braveCardIdOf)), `${pid}のフィールド（ブレイヴ）`) ??
+            checkCardIds(spec.field?.creationStones?.map((s) => s.cardId), `${pid}のフィールド（創界石ネクサス）`)
         if (err) return err
         // 置き場を取り違えると、種類の決まりが外れた盤面になる
-        for (const zone of ["nexuses", "grandwalkers"] as const) {
+        for (const zone of ["nexuses", "grandwalkers", "creationStones"] as const) {
             const wrong = spec.field?.[zone]?.find((s) => nexusKindRules(s.cardId).zone !== zone)
             if (wrong) return `${pid}のフィールド（${zone}）に置けないカードがあります: ${wrong.cardId}`
         }
@@ -206,6 +208,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             p.field.ultimates = toInstances(spec.field.ultimates, state.turn)
             p.field.nexuses = toInstances(spec.field.nexuses, state.turn)
             p.field.grandwalkers = toInstances(spec.field.grandwalkers, state.turn)
+            p.field.creationStones = toInstances(spec.field.creationStones, state.turn)
             p.field.combinedBraves = []
             const sharedBraves = new Map<string, CardInstance>()
             const attachDebugBrave = (host: CardInstance, b: DebugBraveSpec): void => {

@@ -53,6 +53,7 @@ export type InternalAction =
  // 次の3つの self は、《神託》・【神技】を発揮する創界神ネクサス。confirmed＝「〜しますか？」に「はい」と答えた後の再入
  | { type: "oracleArrival"; kind: OracleArrivalKind; fromInstanceIds: string[]; confirmed?: true }
  | { type: "oracleDeploy"; confirmed?: true }
+ | { type: "unsealTrigger"; confirmed?: true } // 創界石ネクサスの《解封》（self は対象の創界石ネクサス。TENSEI_LATTER.md §1）
  | { type: "grandwalkerSkillActivated"; source: CardInstance } // source は支払う前の写し（解決の間に場を離れても主体として渡す）
  | { type: "discardDeclaredBurstInternal"; burstPid: PlayerId; cardId: string; origin: import("./choice").BurstOrigin; result: Runtime<{ discarded: boolean }> } // 内部専用。FW1-24（SD51-X03）：手札から召喚した直後に、発動を宣言されたそのバースト1つを破棄する（破棄できないバーストは破棄せず result に残す。Q17115）。カードデータには書かない
  | { type: "resumeDeclaredBurstInternal"; burstPid: PlayerId; cardId: string; resume: import("./choice").BurstNegateResume; result: Runtime<{ discarded: boolean }> } // 内部専用。FW1-24：破棄できなかった宣言バーストを、続きの効果のあとに発揮する（破棄できたときは何もしない）。カードデータには書かない

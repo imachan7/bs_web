@@ -48,8 +48,8 @@ type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 export type PlaceCoresAction =
     | PlaceCoresOrTrashAction
     | PlaceCoresOrGrandwalkerAction
-    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self">; count: number | "all"; excludeSoulCore?: never })
-    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self">; count: number | "all"; excludeSoulCore?: true })
+    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus">; count: number | "all"; excludeSoulCore?: never })
+    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus">; count: number | "all"; excludeSoulCore?: true })
 
 // 置き先を問い合わせの区分へ（スピリット・ネクサスはフィールド。トラッシュなどはそのまま＝禁止も上限も掛からない）
 export function gainTo(to: PlaceCoresAction["to"]): string {
@@ -77,6 +77,7 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
             action.from === "destroyed" ||
             (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined || action.to === "spirit"))) &&
         action.to !== "self" &&
+        action.to !== "selfOrOwnNexus" &&
         action.count !== "any"
     )
 }

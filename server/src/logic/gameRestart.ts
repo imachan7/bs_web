@@ -42,7 +42,7 @@ export function restartGame(state: GameState): void {
         p.tegamoto = []
         p.tegamotoFaceDown = []
         p.kimeraCards = []
-        p.field = { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], combinedBraves: [], magics: [] }
+        p.field = { spirits: [], ultimates: [], nexuses: [], grandwalkers: [], creationStones: [], combinedBraves: [], magics: [] }
         p.burst = null
         p.burstSet = false
         p.burstSetThisTurn = false

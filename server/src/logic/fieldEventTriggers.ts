@@ -270,7 +270,7 @@ export function fireFieldEventTriggers(
         // event: "coresGainedFromVoid" 限定：《神託》によってコアが増えたときの印（alsoOracle: true を持つ誘発だけ発火する）
         byOracle?: true
         // event: "ownNexusDeployed" 限定：配置されたネクサスの種類（nexusKind:"grandwalker" の絞り込みに使う）
-        nexusKind?: "normal" | "grandwalker"
+        nexusKind?: "normal" | "grandwalker" | "creationStone"
         // event: "anyHandAdded" 限定：手札が増えた直後の手札枚数（handCountAtLeast の判定に使う。N3・BS35-X06）
         handCountAfter?: number
         // event: "ownCountIncreased" 限定：カウントが増えた直後のカウント数（alsoOnOwnCountAtLeast の判定に使う。Q8181）
