@@ -1,6 +1,8 @@
 // コアを「置く」器（R5。旧 coreGain/voidCoreToSelf/voidCoreToOther/voidCoreToOwnNexuses/
 // voidCoresToNexusLevel/trashCoresToSpirit/trashCoresToReserve/selfCoreToOwnLife/fieldCoreToLife/
 // 旧 lifeCharge 等の統合先）。旧ハンドラは data 移行が済むまで残す（cores.ts）。
+import { canBeTargeted } from "../../../../shared/rules/waiting"
+import { targetableNexuses } from "../targeting"
 import { grandwalkerCoreCapacity, grandwalkerVoidCoreGainBlocked, matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { coreGainAllowanceDetail, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { addGrandwalkerCores } from "../grandwalker/oracle"
@@ -786,6 +788,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         const spiritVoidBlocked = action.from === "void" && coreGainBlocked(ctx.state, "void", "spirit", ctx.srcColors, ctx.owner) !== null
         const canPlaceOn = (inst: CardInstance): boolean =>
             !chosen.includes(inst.instanceId) &&
+            canBeTargeted(ctx.state, inst) && // 離れるのを待っている個体には置けない
             (!spiritVoidBlocked || instKind(inst) !== "spirit") &&
             !coreIntakeRefused(inst, ctx.self?.instanceId)
         while (chosen.length < action.slots.length) {
@@ -793,7 +796,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             let candidates: CardInstance[]
             switch (slot.to) {
                 case "self": {
-                    const selfOnField = ctx.self && [...battlers(player), ...player.field.nexuses].includes(ctx.self) ? ctx.self : null
+                    const selfOnField = ctx.self && battlers(player).includes(ctx.self) ? ctx.self : null
                     candidates = selfOnField && canPlaceOn(selfOnField) ? [selfOnField] : []
                     break
                 }
@@ -806,7 +809,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 }
                 case "nexus": {
                     const slotFilter = normalizeFilter(ctx, { filter: slot.filter })
-                    candidates = slotFilter === SELF_REQUIRED ? [] : player.field.nexuses.filter(
+                    candidates = slotFilter === SELF_REQUIRED ? [] : targetableNexuses(ctx.state, ctx.owner).filter(
                         (c) => canPlaceOn(c) && matchesTarget(ctx.state, ctx.owner, c, slotFilter, ctx.self?.instanceId),
                     )
                     break
