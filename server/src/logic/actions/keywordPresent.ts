@@ -60,7 +60,7 @@ export function resolveChoshinkaPresent(
     action: Extract<EffectAction, { type: "pay" }>,
     eventTargetId: string | undefined,
 ): ChoshinkaPresentResult {
-    const { state, owner, self, sourceName, sourceCardId, srcColors, srcType } = ctx
+    const { state, owner, opp, self, sourceName, sourceCardId, srcColors, srcType } = ctx
     if (
         action.resolvedKeyword !== "choshinka" ||
         action.presentedDone === true ||
@@ -76,7 +76,7 @@ export function resolveChoshinkaPresent(
     const player = state.players[owner]
     const hand = player.hand
     const colors = srcColors ?? getCard(self.cardId).colors
-    const rawCands = moveCardCandidates(state, owner, thenAction, eventTargetId, sourceCardId ?? self.cardId, self)
+    const rawCands = moveCardCandidates(state, owner, opp, thenAction, eventTargetId, sourceCardId ?? self.cardId, self)
     const cands = rawCands.filter(
         (j) =>
             thenAction.pay !== "free" ||

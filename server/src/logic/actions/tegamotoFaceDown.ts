@@ -3,7 +3,7 @@ import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import type { MoveCardsOtherAction } from "../../types/moveCardsAction"
 import { notifyHandGained } from "../fieldEventTriggers"
-import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
+import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { pushHandAndRecord } from "../handGate"
 import { onDeckRemoveAt } from "../zones/deckFaceUp"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
@@ -67,6 +67,7 @@ export type FaceUpExcludeZone = "trash" | "hand" | "tegamoto"
 export function resolveExcludeWithFaceDown(
     state: GameState,
     owner: PlayerId,
+    oppPid: PlayerId,
     self: CardInstance | null,
     action: MoveCardsOtherAction,
     chosenOption: string | undefined,
@@ -76,7 +77,7 @@ export function resolveExcludeWithFaceDown(
     resolveNext: (nextAction: MoveCardsOtherAction) => void,
     srcMeta?: { srcColors?: import("../../type").Color[]; srcType?: import("../../type").CardType },
 ): void {
-    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const zonePid = action.side === "opponent" ? oppPid : owner
     const player = state.players[zonePid]
     const done = action.done ?? []
     const remaining = action.count === "all" ? Infinity : (action.count ?? 1)
@@ -165,13 +166,14 @@ export function resolveExcludeWithFaceDown(
 export function resolveExcludeTegamotoFaceDownOnly(
     state: GameState,
     owner: PlayerId,
+    oppPid: PlayerId,
     self: CardInstance | null,
     action: MoveCardsOtherAction,
     chosenOption: string | undefined,
     sourceName: string,
     recordMoved: (state: GameState, ids: string[]) => void,
 ): void {
-    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const zonePid = action.side === "opponent" ? oppPid : owner
     const player = state.players[zonePid]
     const immune = tegamotoImmuneFor(state, zonePid, owner, { kind: "card", faceDown: true })
     if (immune || player.tegamotoFaceDown.length === 0) {
@@ -219,7 +221,7 @@ export function resolveExcludeTegamotoFaceDownOnly(
     // count 2以上（BS48-019 の残す体数分・BS48-X02 の4枚）は1枚ずつ選んで繰り返す
     if (need > 1 && res.committed.length > 0 && player.tegamotoFaceDown.length > 0) {
         const rest: string[] = []
-        resolveExcludeTegamotoFaceDownOnly(state, owner, self, { ...action, count: need - 1 }, undefined, sourceName, (_st, ids) => rest.push(...ids))
+        resolveExcludeTegamotoFaceDownOnly(state, owner, oppPid, self, { ...action, count: need - 1 }, undefined, sourceName, (_st, ids) => rest.push(...ids))
         recordMoved(state, [...res.committed, ...rest])
         return
     }

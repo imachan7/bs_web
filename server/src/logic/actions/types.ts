@@ -102,6 +102,11 @@ export type ActionHandler<K extends EffectAction["type"]> = (
     action: Extract<EffectAction, { type: K }>,
 ) => void
 
+// 両陣営を順に見るとき、ctx.opp === ctx.owner でも同じ側を2回数えないようにする
+export function uniquePids(a: PlayerId, b: PlayerId): PlayerId[] {
+    return a === b ? [a] : [a, b]
+}
+
 // 全 EffectAction.type を網羅するハンドラ表。
 // 分割モジュールは Partial<ActionRegistry> を返し、合成結果をこの型に代入することで
 // **case の書き漏れをコンパイル時に検出する**（旧 switch が持っていた網羅性チェックの代替）

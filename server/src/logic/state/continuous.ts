@@ -1196,7 +1196,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     }
                     const count =
                         effect.counter !== undefined
-                            ? countEffectCounter(state, pid, source, effect.counter, undefined)
+                            ? countEffectCounter(state, pid, opponentOf(pid), source, effect.counter, undefined)
                             : (effect.count ?? 1)
                     if (count <= 0) continue
                     if (effect.uniqueByName === true) {
@@ -1257,7 +1257,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // amountCounter（BS30-032-1・BS30-049-3）：量は amount × 数。数は発生源の持ち主基準で
                     // 1回だけ数える（対象ごとに変わる軸はこの欄では使わない）
                     const counterValue = effect.amountCounter !== undefined
-                        ? countEffectCounter(state, pid, source, effect.amountCounter, getCard(source.cardId).type)
+                        ? countEffectCounter(state, pid, opponentOf(pid), source, effect.amountCounter, getCard(source.cardId).type)
                         : 1
                     for (const spirit of costDeltaTargets) {
                         if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10

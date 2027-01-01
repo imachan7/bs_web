@@ -3,7 +3,7 @@ import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/t
 import type { CardInstance, EffectAction, PlayerId } from "../../type"
 import { flushBounces, markBounce } from "../bounce"
 import { findSpiritAny } from "../EffectModules"
-import { getCard, log, opponentOf, suspend } from "../GameState"
+import { getCard, log, suspend } from "../GameState"
 import { gatePickedTargets } from "../pickTargets"
 import { recordMoved } from "../record"
 import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
@@ -13,8 +13,7 @@ import type { ActionCtx } from "./types"
 type TegamotoOrFieldReturn = Extract<EffectAction, { type: "return"; to: "deckBottom"; alsoFrom?: "tegamoto" }>
 
 export function returnFromTegamotoOrField(ctx: ActionCtx, action: TegamotoOrFieldReturn, pool: CardInstance[]): void {
-    const { state, owner, self, srcColors, sourceName } = ctx
-    const opp = opponentOf(owner)
+    const { state, owner, opp, self, srcColors, sourceName } = ctx
     const returnOneTegamoto = (pid: PlayerId, index: number, cardId: string): void => {
         const targetPlayer = state.players[pid]
         if (targetPlayer.tegamoto[index] !== cardId) {

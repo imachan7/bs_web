@@ -750,7 +750,7 @@ function extraStepConditionMet(state: GameState, inst: CardInstance, effect: Ext
     if ("ownFieldHasNames" in effect.condition) return ownFieldHasNames(state, state.turnPlayer, effect.condition.ownFieldHasNames)
     if ("selfHasSoulCore" in effect.condition) return selfHasSoulCore(state, inst)
     if ("soulCoreIn" in effect.condition) return soulCoreInZone(state, state.turnPlayer, effect.condition.soulCoreIn)
-    if ("count" in effect.condition) return countEffectCounter(state, state.turnPlayer, inst, effect.condition.count) >= effect.condition.atLeast
+    if ("count" in effect.condition) return countEffectCounter(state, state.turnPlayer, opponentOf(state.turnPlayer), inst, effect.condition.count) >= effect.condition.atLeast
     const _exhaustive: never = effect.condition
     return unknownCondition("extraStepAfterAttackStep", _exhaustive)
 }

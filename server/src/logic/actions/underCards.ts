@@ -96,7 +96,7 @@ const handlers = {
         const count = action.count + (countBonusKeyword && self ? keywordCountBonus(state, owner, self, countBonusKeyword) : 0)
         const deck = state.players[opp].deck
         if (count <= 0 || deck.length === 0) return
-        const candidates = pickEnemyCandidates(state, opp, Infinity, () => true, ctx.srcColors, ctx.srcType, "other", { kinds: ["spirit", "ultimate"] })
+        const candidates = pickEnemyCandidates(state, opp, owner, Infinity, () => true, ctx.srcColors, ctx.srcType, "other", { kinds: ["spirit", "ultimate"] })
         const next = { ...rest, count }
         let target = candidates.find((c) => c.instanceId === targetInstanceId)
         if (!target) {
@@ -118,7 +118,7 @@ const handlers = {
         const from = findInstanceAnywhere(state, lastTargetsOf(state)[0] ?? "")
         const moved = from?.underCards ?? []
         if (!from || moved.length === 0) return
-        const candidates = pickEnemyCandidates(state, opp, Infinity, (c) => c.instanceId !== from.instanceId, ctx.srcColors, ctx.srcType, "other", { kinds: ["spirit", "ultimate"] })
+        const candidates = pickEnemyCandidates(state, opp, owner, Infinity, (c) => c.instanceId !== from.instanceId, ctx.srcColors, ctx.srcType, "other", { kinds: ["spirit", "ultimate"] })
         let target = candidates.find((c) => c.instanceId === targetInstanceId)
         if (!target) {
             if (candidates.length === 0) return

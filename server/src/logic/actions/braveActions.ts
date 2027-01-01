@@ -5,6 +5,7 @@ import { restedByKind } from "../../../../shared/rules/braveKind"
 import { requestUpToChoice, targetableSpirits } from "../targeting"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import type { ActionHandler } from "./types"
+import { uniquePids } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
@@ -49,7 +50,7 @@ const destroyBraveHandler: ActionHandler<"destroyBrave"> = (ctx, action) => {
     const braveFilter = action.filter === undefined ? undefined : normalizeFilter(ctx, { filter: action.filter })
     if (braveFilter === SELF_REQUIRED) return
     // side:"both"（BS25-016「合体スピリットのブレイヴすべて」）は allHosts と併用する
-    const pids: PlayerId[] = action.side === "both" ? [owner, opp] : [opp]
+    const pids: PlayerId[] = action.side === "both" ? uniquePids(owner, opp) : [opp]
     const candidates = (host: CardInstance, pid: PlayerId): CardInstance[] => destroyableBravesOfHost(ctx, host, scope, braveFilter, pid)
     const hosts = destroyBraveHostCandidates(ctx, scope, braveFilter, undefined, action.hostKinds)
     if (hosts.length === 0 && (action.side !== "both" || destroyBraveHostCandidates(ctx, scope, braveFilter, owner, action.hostKinds).length === 0)) {
