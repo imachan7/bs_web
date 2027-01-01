@@ -517,7 +517,7 @@ console.log("=== 8. BS54-RV003 ガブノハシ ===")
 // =========================================================================
 console.log("=== 9. BS54-RV005 氷剣使モリガン ===")
 {
-    // 相手アタックステップ：疲労状態でブロックでき、重疲労状態ではできない
+    // 相手アタックステップ：疲労状態でも重疲労状態でもブロックできる（Q596）
     const s = game("bs54-rv005-block")
     const morrigan = putOnField(s, "p1", RV005, 1)
     morrigan.isRested = true
@@ -542,7 +542,7 @@ console.log("=== 9. BS54-RV005 氷剣使モリガン ===")
     sHeavy.phase = "attack"
     assert(act(sHeavy, "p2", { type: "attack", instanceId: atk2.instanceId }) === null, "RV005-e1: 重疲労へ相手アタック")
     finishFlash(sHeavy)
-    assert(act(sHeavy, "p1", { type: "block", instanceId: mHeavy.instanceId }) !== null, "RV005-e1 動かない: 重疲労状態ではブロック不可")
+    assert(act(sHeavy, "p1", { type: "block", instanceId: mHeavy.instanceId }) === null, "RV005-e1 動く: 重疲労状態でもブロックできる（Q596）")
 }
 {
     // アタック時BP+8000＋Lv2ターン1回回復（2回目は回復しない）
