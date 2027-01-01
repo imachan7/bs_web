@@ -94,7 +94,9 @@ import { answerFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { finishActivateSetBurst } from "./flashBurstAction"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
-import { lastBurstSummonedOf, newRecordScope, recordTargets } from "./record"
+import { claimGameKeyword, releaseGameKeyword } from "./oncePerGameKeyword"
+import { burstSummonedEffectsStopped } from "./burstSummonedStop"
+import { newRecordScope, recordTargets } from "./record"
 import { effectStoppedFor } from "../../../shared/rules/effectStop"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { noteCoverage } from "../../../shared/coverage"
@@ -130,10 +132,7 @@ function revertActivatedIfSkipped(state: GameState, pending: PendingChoice): voi
             }
         }
         if (t.oncePerGameKeyword) {
-            const p = state.players[t.oncePerGameKeyword.pid]
-            if (p.usedOncePerGameKeywords) {
-                p.usedOncePerGameKeywords = p.usedOncePerGameKeywords.filter((k) => k !== t.oncePerGameKeyword!.keyword)
-            }
+            releaseGameKeyword(state, t.oncePerGameKeyword.pid, t.oncePerGameKeyword.keyword)
         }
     }
 }
@@ -154,8 +153,7 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
             if (gp.usedOncePerGameNames) gp.usedOncePerGameNames = gp.usedOncePerGameNames.filter((n) => n !== decline.revertOnce!.oncePerGameName!.name)
         }
         if (decline.revertOnce.oncePerGameKeyword) {
-            const gp = state.players[decline.revertOnce.oncePerGameKeyword.pid]
-            if (gp.usedOncePerGameKeywords) gp.usedOncePerGameKeywords = gp.usedOncePerGameKeywords.filter((k) => k !== decline.revertOnce!.oncePerGameKeyword!.keyword)
+            releaseGameKeyword(state, decline.revertOnce.oncePerGameKeyword.pid, decline.revertOnce.oncePerGameKeyword.keyword)
         }
     }
     if (decline.kyoshu) {
@@ -1678,11 +1676,7 @@ export function runActionFrame(
         const selfInst = findInstanceAnywhere(state, frame.requiresUnsuppressedSelf)
         if (selfInst !== undefined && (instEffectsSuppressed(selfInst) || effectStoppedFor(state, frame.actorPid ?? pid, getCard(selfInst.cardId), selfInst))) return
     }
-    if (frame.requiresUnsuppressedBurstSummoned === true) {
-        const burstId = lastBurstSummonedOf(state)
-        const burstInst = burstId !== undefined ? findInstanceAnywhere(state, burstId) : undefined
-        if (burstInst !== undefined && (instEffectsSuppressed(burstInst) || effectStoppedFor(state, frame.actorPid ?? pid, getCard(burstInst.cardId), burstInst))) return
-    }
+    if (frame.requiresUnsuppressedBurstSummoned === true && burstSummonedEffectsStopped(state, frame.actorPid ?? pid)) return
     // 消滅待機ガードは、付いていれば無条件に見る。バッチの最中は、消滅待機中の
     // スピリットが先に解決した効果で手札・デッキへ戻れば、その消滅は無かったことになるので発揮しない
     // （CONFIRMED_RULES 2026-11-26）。コスト支払いの消滅で遅らせた誘発（COST_PAYMENT hold。
@@ -1728,9 +1722,7 @@ export function runActionFrame(
         state.players[gamePid].usedOncePerGameNames = [...names, gameName]
     }
     if (frame.onceRevert?.oncePerGameKeyword !== undefined) {
-        const { pid: gamePid, keyword: gameKeyword } = frame.onceRevert.oncePerGameKeyword
-        const kws = state.players[gamePid].usedOncePerGameKeywords ?? []
-        if (!kws.includes(gameKeyword)) state.players[gamePid].usedOncePerGameKeywords = [...kws, gameKeyword]
+        claimGameKeyword(state, frame.onceRevert.oncePerGameKeyword.pid, frame.onceRevert.oncePerGameKeyword.keyword)
     }
     // logText：ステップ誘発の「〜の効果が発動した」を、再開経路でも同じ位置に残す
     if (frame.logText !== undefined) log(state, frame.logText)

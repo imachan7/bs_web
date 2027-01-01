@@ -69,13 +69,13 @@ function registerSynthetic(card: CardData): () => void {
 
 // ---- 1. 負の型テスト（@ts-expect-error：必須欄の欠落や他枝の欄混入を型で弾く） ----
 function _typeErrorChecks(): void {
+    // @ts-expect-error colors は必須
     const _badFill1: EffectDef = {
         id: "ERR-FILL-1",
         kind: "reductionFill",
         scope: "colored",
         levels: [1],
         targets: [{ on: ["summon"], pick: { family: "起幻" } }],
-        // @ts-expect-error colors は必須
         count: 2,
         uniqueByName: true,
     }
@@ -97,12 +97,12 @@ function _typeErrorChecks(): void {
         // @ts-expect-error kinds 枝は maxPrintedCost・minColors が必須
         stop: { side: "both", kinds: ["spirit"] },
     }
+    // @ts-expect-error oncePerEffect・optional は必須
     const _badBonus: EffectAction = {
         type: "registerTurnDrawBonus",
         amount: 2,
         sourceFilter: { family: "起幻", onlyColor: "purple" },
         sourceType: "spirit",
-        // @ts-expect-error oncePerEffect・optional は必須
     }
     const _badStartDiscard: CardDataSource = {
         cardId: "ERR-START-1",
@@ -271,7 +271,7 @@ const SIX_COLOR_C6_NEXUS: CardData = {
     rarity: "R",
     limited: false,
     effect: "",
-    effects: [{ id: "TEST-2459-6C-C6-NX-e1", kind: "aura", levels: [1], aura: { type: "bp", target: "ownAll", bp: 2000 } }],
+    effects: [{ id: "TEST-2459-6C-C6-NX-e1", kind: "aura", levels: [1], aura: { type: "bp", target: "ownAll", amount: 2000 } }],
 }
 const SIX_COLOR_C4_GW: CardData = {
     cardId: "TEST-2459-6C-C4-GW",
@@ -290,7 +290,7 @@ const SIX_COLOR_C4_GW: CardData = {
     rarity: "X",
     limited: false,
     effect: "",
-    effects: [{ id: "TEST-2459-6C-C4-GW-e1", kind: "aura", levels: [1], aura: { type: "bp", target: "ownAll", bp: 2000 } }],
+    effects: [{ id: "TEST-2459-6C-C4-GW-e1", kind: "aura", levels: [1], aura: { type: "bp", target: "ownAll", amount: 2000 } }],
 }
 const SIX_COLOR_IMMUNE_SP: CardData = {
     ...SIX_COLOR_C6_SPIRIT,

@@ -2635,6 +2635,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `vacateBurst`（fn）
 - `occupyBurstForActivation`（fn）：手札・オープンしたカードのバーストを発動中の札としてエリアに置く。セット中の札があればよける
 
+## server/src/logic/burstSummonedStop.ts
+
+- `burstSummonedEffectsStopped`（fn）
+
 ## server/src/logic/cardPickView.ts
 
 - `cardPickViewFor`（fn）：viewer＝null は観戦者。pc は発生源を補ったもの（withChoiceSourceCard）。null＝この欄では出さない（はい・いいえ、数、場や手札をそのまま押す選択…
@@ -3841,6 +3845,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `placeNexusOnField`（fn）
 - `takeNexusOffField`（fn）：場にいなければ undefined。onSoulToReserve は[ソウルコア]がリザーブへ移ったことを呼び出し側へ運ぶ必須コールバック（CB09-037-1）
+
+## server/src/logic/oncePerGameKeyword.ts
+
+- `claimGameKeyword`（fn）
+- `releaseGameKeyword`（fn）：断った・成立しなかったときに、使ったことにしない
 
 ## server/src/logic/oncePerTurn.ts
 

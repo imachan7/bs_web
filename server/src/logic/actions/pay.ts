@@ -1,4 +1,5 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
+import { releaseGameKeyword } from "../oncePerGameKeyword"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
@@ -1236,8 +1237,7 @@ function revertOnceRevert(state: GameState, once: { instanceId: string; effectId
         if (p.usedOncePerGameNames) p.usedOncePerGameNames = p.usedOncePerGameNames.filter((n) => n !== once.oncePerGameName!.name)
     }
     if (once.oncePerGameKeyword) {
-        const p = state.players[once.oncePerGameKeyword.pid]
-        if (p.usedOncePerGameKeywords) p.usedOncePerGameKeywords = p.usedOncePerGameKeywords.filter((k) => k !== once.oncePerGameKeyword!.keyword)
+        releaseGameKeyword(state, once.oncePerGameKeyword.pid, once.oncePerGameKeyword.keyword)
     }
 }
 

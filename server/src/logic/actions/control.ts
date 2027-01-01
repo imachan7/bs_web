@@ -56,7 +56,8 @@ import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, instEffectsSuppressed, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceNameUsed, markOnceUsed } from "../oncePerTurn"
-import { currentRecordScope, lastBurstSummonedOf, lastMovedOf, newRecordScope, recordMoved } from "../record"
+import { burstSummonedEffectsStopped } from "../burstSummonedStop"
+import { currentRecordScope, lastMovedOf, newRecordScope, recordMoved } from "../record"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { modeHasDestroyTarget, modeNeedsEventTarget } from "./chooseActionMode"
 import { vacateBurst } from "../burstSlot"
@@ -241,11 +242,7 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
                     if (live && (instEffectsSuppressed(live) || effectStoppedFor(state, owner, getCard(live.cardId), live))) return
                 }
                 // Q23200（BS54-TX02＋BS43-071等）：バースト効果で召喚したスピリットが着地直後に効果停止されたら、「その後」の処理は発揮しない
-                if (idx > 0 && burstSource) {
-                    const burstId = lastBurstSummonedOf(state)
-                    const live = burstId !== undefined ? findInstanceAnywhere(state, burstId) : undefined
-                    if (live && (instEffectsSuppressed(live) || effectStoppedFor(state, owner, getCard(live.cardId), live))) return
-                }
+                if (idx > 0 && burstSource && burstSummonedEffectsStopped(state, owner)) return
                 state.recordScope = scope
                 ctx.resolve(a, { ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}) })
             },

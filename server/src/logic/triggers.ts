@@ -1,4 +1,5 @@
 // 誘発の発火とマジックの解決（EffectModules.ts から分割。2026-08-10）
+import { claimGameKeyword, releaseGameKeyword } from "./oncePerGameKeyword"
 import { bindEntry } from "./entryBinding"
 import { gainedTrashTriggers } from "./gainedTriggers"
 import { checkSummonEffectLifeToll } from "./lifeToll"
@@ -585,9 +586,7 @@ export function fireTrigger(
             delete state.effectFizzled
         }
         if (effect.oncePerGameByKeyword !== undefined) {
-            const kw = effect.oncePerGameByKeyword
-            const kws = state.players[owner].usedOncePerGameKeywords ?? []
-            if (!kws.includes(kw)) state.players[owner].usedOncePerGameKeywords = [...kws, kw]
+            claimGameKeyword(state, owner, effect.oncePerGameByKeyword)
             delete state.effectFizzled
         }
             const actOf = (a: EffectAction): EffectAction => {
@@ -642,8 +641,7 @@ export function fireTrigger(
             delete state.effectFizzled
         }
         if (effect.oncePerGameByKeyword !== undefined && state.effectFizzled) {
-            const kw = effect.oncePerGameByKeyword
-            state.players[owner].usedOncePerGameKeywords = (state.players[owner].usedOncePerGameKeywords ?? []).filter((k) => k !== kw)
+            releaseGameKeyword(state, owner, effect.oncePerGameByKeyword)
             delete state.effectFizzled
         }
     })
@@ -675,9 +673,7 @@ export function fireTrigger(
             if (!names.includes(name)) state.players[owner].usedOncePerGameNames = [...names, name]
         }
         if (effect.oncePerGameByKeyword !== undefined) {
-            const kw = effect.oncePerGameByKeyword
-            const kws = state.players[owner].usedOncePerGameKeywords ?? []
-            if (!kws.includes(kw)) state.players[owner].usedOncePerGameKeywords = [...kws, kw]
+            claimGameKeyword(state, owner, effect.oncePerGameByKeyword)
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
@@ -726,8 +722,7 @@ export function fireTrigger(
             state.players[owner].usedOncePerGameNames = (state.players[owner].usedOncePerGameNames ?? []).filter((n) => n !== name)
         }
         if (effect.oncePerGameByKeyword !== undefined) {
-            const kw = effect.oncePerGameByKeyword
-            state.players[owner].usedOncePerGameKeywords = (state.players[owner].usedOncePerGameKeywords ?? []).filter((k) => k !== kw)
+            releaseGameKeyword(state, owner, effect.oncePerGameByKeyword)
         }
     }
     // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
