@@ -2447,6 +2447,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveBurstSetSummon`（fn）：列で順番が来たら召喚する。宣言後にセット中カードが替わっていたら不発
 - `resolveBurstSetSummonHandler`（const）
 
+## server/src/logic/burstSlot.ts
+
+- `vacateBurst`（fn）
+- `occupyBurstForActivation`（fn）：手札・オープンしたカードのバーストを発動中の札としてエリアに置く。セット中の札があればよける
+
 ## server/src/logic/cardPickView.ts
 
 - `cardPickViewFor`（fn）：viewer＝null は観戦者。pc は発生源を補ったもの（withChoiceSourceCard）。null＝この欄では出さない（はい・いいえ、数、場や手札をそのまま押す選択…

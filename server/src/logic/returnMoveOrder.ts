@@ -11,6 +11,7 @@ import type { Pierce } from "../../../shared/rules/pierce"
 import { recordLeftCost } from "./record"
 import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { battlers, instBaseCost } from "../../../shared/rules"
+import { vacateBurst } from "./burstSlot"
 
 const PIDS: PlayerId[] = ["p1", "p2"]
 
@@ -100,9 +101,7 @@ export function returnBurstToDeckBottom(state: GameState, pid: PlayerId, sourceN
     const player = state.players[pid]
     const cardId = player.burst
     if (cardId === null) return false
-    player.burst = null
-    player.burstSet = false
-    delete player.burstRevealedCardId
+    vacateBurst(player)
     player.deck.push(cardId)
     const prefix = sourceName !== undefined ? `${sourceName}：` : ""
     log(state, `${prefix}${player.name}のバーストはデッキの一番下に戻った。`)

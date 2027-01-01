@@ -45,7 +45,9 @@ export function countCards(state: GameState): number {
             p.field.magics.length +
             // バーストエリアに伏せている1枚（2026-09-16。数え忘れると、バーストから
             // 自身を召喚する効果で「カードが1枚増えた」と誤検出される）
-            (p.burst === null ? 0 : 1)
+            (p.burst === null ? 0 : 1) +
+            // 手札・オープンしたバーストの発動中に、よけてあるセット中の札（burstSlot.ts）
+            (p.burstAside?.length ?? 0)
     }
     // 公開ゾーンは解決中だけ存在する一時領域。ここに滞留したぶんも数に入れる
     total += state.revealedCards?.cardIds.length ?? 0

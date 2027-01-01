@@ -64,6 +64,7 @@ import { cardHasColor, cardHasFamily, cardIsType, canDiscardHand, handImmuneFor,
 import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex, countEffectCounter } from "./EffectModules"
 import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPaySourceCoresToTrash, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, matchesRevivePhaseTurn, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, paySourceCoresToTrash, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, kourinStackCandidates, payOwnLifeOneToSelf } from "./reviveCostHelpers"
 import { unpayableReason } from "./actions/pay"
+import { vacateBurst } from "./burstSlot"
 
 type Revived = Extract<EffectDef, { kind: "reviveOnDestroy" }>["revived"]
 
@@ -828,8 +829,7 @@ export function tryReviveOnDestroy(
             if (player.burst === null) return false
             const discardedBurst = player.burst
             player.trashCards.push(discardedBurst)
-            player.burst = null
-            player.burstSet = false
+            vacateBurst(player)
             log(state, `${player.name}は${getCard(inst.cardId).name}のコストとして自分のバーストを破棄した。`)
             tryBurstReturnOnSelfDiscard(state, ownerPid, discardedBurst)
             return true

@@ -12,6 +12,7 @@ import { notifyHandGained } from "../fieldEventTriggers"
 import { recordMoved } from "../record"
 import { notifyOwnFieldMagicPlaced } from "../handFreeSummon"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
+import { vacateBurst } from "../burstSlot"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
@@ -193,8 +194,7 @@ export function placeMagicCardOnField(state: GameState, owner: PlayerId, sourceC
     }
     // バーストの thenPay から発揮されたマジックはバーストエリアに残っている（finishBurstActivation で二重にトラッシュへ送らないようここで抜く）
     if (player.burst === sourceCardId) {
-        player.burst = null
-        player.burstSet = false
+        vacateBurst(player)
         player.field.magics.push(placed)
         log(state, `${cardName}は${player.name}のフィールドに置かれた。`)
         notifyOwnFieldMagicPlaced(state, owner, sourceCardId)

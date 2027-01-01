@@ -47,6 +47,7 @@ export function restartGame(state: GameState): void {
         p.burstSet = false
         p.burstSetThisTurn = false
         delete p.burstRevealedCardId
+        delete p.burstAside
         delete p.burstWaiting
         p.reserve = RESTART_RESERVE
         p.trashCores = 0
