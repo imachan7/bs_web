@@ -148,7 +148,7 @@ console.log("=== 1. BS52-058-1：相手の《煌臨》で1コスト召喚、タ�
     assert(onField(s, "p1", GRANATO), "058: 1コストで召喚できた")
     assert(!onField(s, "p2", KOURIN_CARD), "058: カウント2以上で煌臨したスピリットを破壊した")
     assert(s.players.p2.deck.length === deckBefore, "058: 先に破壊されたので『煌臨時』（ドロー）は発揮しない（Q8241）")
-    assert(s.turnPlayer === "p1" && s.turn === 4, "058: 残りの効果解決後にターンが終了した（Q8242）")
+    assert((s.turnPlayer as PlayerId) === "p1" && s.turn === 4, "058: 残りの効果解決後にターンが終了した（Q8242）")
 }
 {
     // カウント1以下：破壊はせず、ターン終了予約だけ
@@ -163,7 +163,7 @@ console.log("=== 1. BS52-058-1：相手の《煌臨》で1コスト召喚、タ�
     handleAction(s, "p2", { type: "kourin", handIndex: 0, targetInstanceId: host.instanceId })
     answerAll(s)
     assert(onField(s, "p1", GRANATO) && onField(s, "p2", KOURIN_CARD), "058: カウント1では煌臨スピリットは残る")
-    assert(s.turnPlayer === "p1" && s.turn === 4, "058: ターンは終了する")
+    assert((s.turnPlayer as PlayerId) === "p1" && s.turn === 4, "058: ターンは終了する")
 }
 {
     // 払えない（1コスト＋維持コア不足）：召喚できない
@@ -475,7 +475,7 @@ console.log("=== 9. BS53-X01-2/3：指定アタック・指定アルティメッ
     opp.isRested = true
     s.phase = "attack"
     const bpBefore = effectiveBp(s, "p1", me)
-    handleAction(s, "p1", { type: "attack", instanceId: me.instanceId, targetInstanceId: opp.instanceId })
+    handleAction(s, "p1", { type: "attack", instanceId: me.instanceId, targetSpiritInstanceId: opp.instanceId })
     answerAll(s)
     assert(effectiveBp(s, "p1", me) === bpBefore, "X01-2: スピリット指定ではBPは上がらない")
     void bpBefore

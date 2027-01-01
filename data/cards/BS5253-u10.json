@@ -751,8 +751,7 @@
         "oncePerTurn": true,
         "onceScope": "name",
         "condition": {
-          "count": "ownCount",
-          "atLeast": 1
+          "ownCountAtLeast": 1
         },
         "action": {
           "type": "moveCards",
@@ -1021,8 +1020,7 @@
         ],
         "optional": false,
         "condition": {
-          "count": "ownCount",
-          "atLeast": 5
+          "ownCountAtLeast": 5
         },
         "action": {
           "type": "lifeCrush",
