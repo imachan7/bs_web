@@ -108,6 +108,7 @@ function isPlayCardChoice(choice: PendingChoice): boolean {
         actType === "deployNexus" ||
         actType === "activateBurstIgnoringCondition" ||
         actType === "magicFreeUseFromHandOrTegamoto" ||
+        actType === "useMagicFromHand" ||
         actType === "setBurstFromHand" ||
         (actType === "moveCards" && (actDest === "summon" || actDest === "placeNexus" || actDest === "cast" || actDest === "summonOrPlace" || actDest === "activateBurst"))
     ) {

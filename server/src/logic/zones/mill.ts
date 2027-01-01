@@ -184,17 +184,29 @@ function recordedMillCaps(state: GameState, pid: PlayerId, sourceType: CardType 
 
 // デッキの破棄の問い合わせ（EFFECT_GATE.md §4 の 5h）：pid のデッキを count 枚破棄してよい枚数（0〜count）。
 // 「〜することで」のコストは効果の一部なので、actorPid／sourceType は効果と同じに渡す（10-30）
-export function millAllowed(state: GameState, a: { pid: PlayerId; count: number; actorPid?: PlayerId | undefined; sourceType?: CardType | undefined; extraSourceTypes?: CardType[] | undefined }): number {
+export function millAllowed(state: GameState, a: { pid: PlayerId; count: number; actorPid?: PlayerId | undefined; sourceType?: CardType | undefined; extraSourceTypes?: CardType[] | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined }): number {
     const byOpponent = a.actorPid !== undefined && a.actorPid !== a.pid
-    if (millBlockReason(state, a.pid, byOpponent)) return 0
+    if (millBlockReason(state, a.pid, byOpponent, a)) return 0
     let n = a.count
     if (byOpponent) n = Math.min(n, millCapFor(state, a.pid, a.sourceType, a.extraSourceTypes, a.count), millCapPerTurnRemaining(state, a.pid, a.sourceType, a.extraSourceTypes), ...recordedMillCaps(state, a.pid, a.sourceType, a.extraSourceTypes).map((r) => r.maxCount - (r.used ?? 0)))
     return Math.max(0, Math.min(n, mutualMillCapRemainingFor(state, a.pid)))
 }
 
-function millBlockReason(state: GameState, pid: PlayerId, byOpponent: boolean): string | null {
+function millBlockReason(
+    state: GameState,
+    pid: PlayerId,
+    byOpponent: boolean,
+    a: { actorPid?: PlayerId | undefined; sourceType?: CardType | undefined; extraSourceTypes?: CardType[] | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined },
+): string | null {
     if (isEndStepLocked(state, "deckMill")) return "効果により破棄されない"
-    if (deckMillBlockedByRule(state, pid, byOpponent)) return "デッキは破棄されない"
+    const millSource = {
+        ...(a.sourceType !== undefined ? { type: a.sourceType } : {}),
+        ...(a.extraSourceTypes !== undefined ? { extraTypes: a.extraSourceTypes } : {}),
+        ...(a.sourceCardId !== undefined ? { cardId: a.sourceCardId } : {}),
+        ...(a.sourceInstanceId !== undefined ? { instanceId: a.sourceInstanceId } : {}),
+        ...(a.actorPid !== undefined ? { ownerPid: a.actorPid } : {}),
+    }
+    if (deckMillBlockedByRule(state, pid, byOpponent, millSource)) return "デッキは破棄されない"
     return null
 }
 
@@ -268,7 +280,13 @@ export function millDeck(
             return 0
         }
     }
-    const blocked = millBlockReason(state, pid, byOpponent)
+    const blocked = millBlockReason(state, pid, byOpponent, {
+        actorPid,
+        sourceType: cause?.sourceType,
+        extraSourceTypes: cause?.extraSourceTypes,
+        sourceCardId: cause?.sourceCardId,
+        sourceInstanceId: cause?.sourceInstanceId,
+    })
     if (blocked) {
         // 破棄が0枚でも直前の破棄の記録を空で上書きする（F7。lastMilledMagic・{ lastMilled } が
         // 前の破棄を数えないため）
@@ -283,7 +301,7 @@ export function millDeck(
     if (byOpponent && !options?.skipNegate && trySuspendDeckMillNegate(state, pid, count, actorPid, cause)) {
         return 0
     }
-    const effectiveCount = millAllowed(state, { pid, count, actorPid, sourceType: cause?.sourceType, extraSourceTypes: cause?.extraSourceTypes })
+    const effectiveCount = millAllowed(state, { pid, count, actorPid, sourceType: cause?.sourceType, extraSourceTypes: cause?.extraSourceTypes, sourceCardId: cause?.sourceCardId, sourceInstanceId: cause?.sourceInstanceId })
     const player = state.players[pid]
     const plannedCount = Math.min(effectiveCount, player.deck.length)
     const milled: string[] = []
@@ -910,6 +928,16 @@ export function offerMilledSourceToHand(
             if (fromZone === "revealed" && !("alsoFromRevealed" in effect && effect.alsoFromRevealed === true)) continue
             if (fromZone === "hand" && !("alsoFromHandDiscard" in effect && effect.alsoFromHandDiscard === true)) continue
             if (!matchesDeckEffectSource(state, pid, effect.source, source)) continue
+            if (effect.thenAction !== undefined) {
+                items.push({
+                    pid,
+                    cardId,
+                    effectId: effect.id,
+                    stayInTrashAction: effect.thenAction,
+                    stayInTrashOptional: effect.optional,
+                })
+                break
+            }
             if (effect.then === "summonThis") {
                 if (!trashSummonAvailable(state, pid, cardId, effect.pay)) continue
                 items.push({ pid, cardId, effectId: effect.id, summonPay: effect.pay })
@@ -960,14 +988,16 @@ export function stepOfferTrashToHand(
     targetInstanceId?: string,
 ): void {
     const itemAvailable = (item: OfferTrashToHandAction["items"][number]): boolean =>
-        item.summonPay !== undefined
-            ? trashSummonAvailable(state, item.pid, item.cardId, item.summonPay)
-            : item.placePayFixed !== undefined
-              ? trashToHandAvailable(state, item.pid, item.cardId) || trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)
-              : item.dest === "tegamoto"
-                ? trashToTegamotoAvailable(state, item.pid, item.cardId)
-                : trashToHandAvailable(state, item.pid, item.cardId) &&
-                  (item.payGrandwalkerPick === undefined || payGrandwalkerCandidates(state, item.pid, item.payGrandwalkerPick).length > 0)
+        item.stayInTrashAction !== undefined
+            ? state.players[item.pid].trashCards.includes(item.cardId) && !trashCardEffectsDisabled(state, item.cardId, item.pid)
+            : item.summonPay !== undefined
+              ? trashSummonAvailable(state, item.pid, item.cardId, item.summonPay)
+              : item.placePayFixed !== undefined
+                ? trashToHandAvailable(state, item.pid, item.cardId) || trashPlaceFixedAvailable(state, item.pid, item.cardId, item.placePayFixed)
+                : item.dest === "tegamoto"
+                  ? trashToTegamotoAvailable(state, item.pid, item.cardId)
+                  : trashToHandAvailable(state, item.pid, item.cardId) &&
+                    (item.payGrandwalkerPick === undefined || payGrandwalkerCandidates(state, item.pid, item.payGrandwalkerPick).length > 0)
 
     const moveOne = (item: OfferTrashToHandAction["items"][number], mode?: "hand" | "placeNexus", payTargetId?: string): void => {
         const player = state.players[item.pid]
@@ -975,6 +1005,13 @@ export function stepOfferTrashToHand(
         if (idx === -1) return
         const card = getCard(item.cardId)
         const entry = card.effects.find((e) => e.kind === "onMilledFromDeck" && e.id === item.effectId)
+        if (item.stayInTrashAction !== undefined) {
+            if (trashCardEffectsDisabled(state, item.cardId, item.pid)) return
+            if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
+            log(state, `${player.name}はトラッシュの${card.name}の効果を発揮した。`)
+            resolveAction(state, item.pid, null, item.stayInTrashAction, undefined, card.colors, card.type, undefined, undefined, item.cardId)
+            return
+        }
         if (item.summonPay !== undefined) {
             if (!trashSummonAvailable(state, item.pid, item.cardId, item.summonPay)) return
             if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
@@ -1066,11 +1103,13 @@ export function stepOfferTrashToHand(
                 }
             } else {
                 const accept =
-                    prev.summonPay !== undefined
-                        ? chosenOption === "召喚する"
-                        : prev.dest === "tegamoto"
-                          ? chosenOption === "手元に置く"
-                          : chosenOption === "手札に加える" || (prev.payGrandwalkerPick !== undefined && targetInstanceId !== undefined)
+                    prev.stayInTrashAction !== undefined
+                        ? chosenOption === "発揮する"
+                        : prev.summonPay !== undefined
+                          ? chosenOption === "召喚する"
+                          : prev.dest === "tegamoto"
+                            ? chosenOption === "手元に置く"
+                            : chosenOption === "手札に加える" || (prev.payGrandwalkerPick !== undefined && targetInstanceId !== undefined)
                 if (accept) {
                     // 支払い先の創界神が複数あるときは持ち主が選ぶ（PR19-1）
                     if (prev.payGrandwalkerPick !== undefined && targetInstanceId === undefined && state.interactiveTargets) {
@@ -1151,6 +1190,38 @@ export function stepOfferTrashToHand(
                 return
             }
             moveOne(item, "placeNexus")
+            if (state.pendingChoice) {
+                if (i + 1 < action.items.length) {
+                    pushSameEffectContinuation(state, [{
+                        kind: "action",
+                        selfInstanceId: null,
+                        actorPid: owner,
+                        action: { type: "offerTrashToHand", items: action.items, cursor: i + 1 },
+                    }])
+                }
+                return
+            }
+            continue
+        }
+        if (item.stayInTrashAction !== undefined) {
+            if (state.interactiveTargets && item.stayInTrashOptional === true) {
+                requestChoice(
+                    state,
+                    item.pid,
+                    `${getCard(item.cardId).name}：トラッシュに置かれたこのカードの効果を発揮しますか？`,
+                    [],
+                    false,
+                    { type: "offerTrashToHand", items: action.items, cursor: i + 1 },
+                    null,
+                    "option",
+                    ["発揮する", "発揮しない"],
+                    item.pid,
+                    undefined,
+                    { sourceCardId: item.cardId },
+                )
+                return
+            }
+            moveOne(item)
             if (state.pendingChoice) {
                 if (i + 1 < action.items.length) {
                     pushSameEffectContinuation(state, [{

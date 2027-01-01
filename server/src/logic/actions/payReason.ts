@@ -44,6 +44,7 @@ export const UNPAYABLE_REASONS: Partial<Record<EffectAction["type"], string>> = 
     peekOwnDeckTop: "デッキに見るカードがない",
     openBothSummon: "お互いのデッキにオープンできるカードがない",
     magicFreeUseFromHandOrTegamoto: "コストを支払わずに使用できるマジックカードがない",
+    useMagicFromHand: "コストを支払って使用できる手札のマジックカードがない",
     kourinByEffect: "《煌臨》できるカード・対象がいない",
     useAccel: "発揮できる【アクセル】がない",
     useChangeFree: "使用できる【チェンジ】がない",

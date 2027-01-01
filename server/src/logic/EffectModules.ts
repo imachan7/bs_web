@@ -410,7 +410,7 @@ export function tryLifeDamageMillGuard(
             }
             noteCoverage(effect, "lifeDamageMillGuard")
             const guardType = getCard(source.cardId).type
-            if (millAllowed(state, { pid: defenderPid, count: 1, actorPid: defenderPid, sourceType: guardType }) < 1) return false
+            if (millAllowed(state, { pid: defenderPid, count: 1, actorPid: defenderPid, sourceType: guardType, sourceCardId: source.cardId, sourceInstanceId: source.instanceId }) < 1) return false
             const cardId = player.deck.shift()
             if (cardId === undefined) {
                 log(state, `${player.name}のデッキが尽きているため、${getCard(source.cardId).name}の効果は発揮されなかった。`)
