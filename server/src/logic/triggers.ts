@@ -654,6 +654,7 @@ export function fireTrigger(
             ...(startedDestroyWaiting ? { requiresPendingDestructionOf: selfInstance.instanceId } : {}),
             ...(stopsAfterChoshinka(entry) ? { requiresActiveOnFieldOf: selfInstance.instanceId } : {}),
             levelRecheck: { instanceId: entry.src.instanceId, effectId: entry.gainId ?? effect.id },
+            effectDefId: effect.id, // 列の後ろで解決しても、画面がどの効果かを出せるようにする
             // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
             sourceCardId: entry.src.cardId,
             sourceInstanceId: entry.src.instanceId,

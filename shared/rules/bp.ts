@@ -37,6 +37,7 @@ import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isOnlyColor, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { isSagaBrave } from "./sagaBrave"
 import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
+import { rokutenSymbolColorCount } from "./rokuten"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, cardNameIs, countedCandidates, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
@@ -577,7 +578,8 @@ export function checkAuraCondition(
         return countSymbols(player, [condition.ownColorSymbolsAtLeast.color]) >= condition.ownColorSymbolsAtLeast.count
     }
     if ("ownSymbolColorsAtLeast" in condition) {
-        return ownSymbolColorCount(player) >= condition.ownSymbolColorsAtLeast
+        const colors = opts?.keyword === "rokutenRensha" ? rokutenSymbolColorCount(board, sourcePid) : ownSymbolColorCount(player)
+        return colors >= condition.ownSymbolColorsAtLeast
     }
     if ("ownAllSpiritsHaveFamily" in condition) {
         return ownAllSpiritsHaveFamily(board, sourcePid, condition.ownAllSpiritsHaveFamily, condition.costIn)

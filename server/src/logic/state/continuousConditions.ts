@@ -9,7 +9,7 @@ import { unknownCondition } from "../../../../shared/unknownCondition"
 import { getCard, opponentOf } from "../GameState"
 import { entryConditionMet } from "../../../../shared/rules/effectStop"
 import { matchesPick } from "../actions/revealAction"
-import { checkAuraCondition, instHasColor, cardNameContains, cardNameIs, isCombinedWithSymbollessBrave, matchesTarget, fieldCandidates, spiritHasFamily, opponentFieldColorCount, ownAllSpiritsHaveFamily, ownAllUltimatesHaveFamily, ownFieldOnlySelfAndNamed, ownSymbolColorCount, ownTeamAtLeast } from "../../../../shared/rules"
+import { checkAuraCondition, instHasColor, cardNameContains, cardNameIs, isCombinedWithSymbollessBrave, matchesTarget, fieldCandidates, spiritHasFamily, opponentFieldColorCount, ownAllSpiritsHaveFamily, ownAllUltimatesHaveFamily, ownFieldOnlySelfAndNamed, ownSymbolColorCount, ownTeamAtLeast, rokutenSymbolColorCount } from "../../../../shared/rules"
 
 // kind:"symbolAddGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
 // 判定を書き忘れると型検査が落ちる。effect は【連鎖】の条件無視（count 軸）を見るために渡す。
@@ -61,6 +61,7 @@ export function symbolFixConditionMet(
     pid: PlayerId,
     source: CardInstance,
     cond: NonNullable<Extract<EffectDef, { kind: "symbolFix" }>["condition"]>,
+    keyword?: string,
 ): boolean {
     const player = state.players[pid]
     if ("ownBurstSet" in cond) {
@@ -70,7 +71,8 @@ export function symbolFixConditionMet(
     } else if ("soulCoreIn" in cond) {
         return soulCoreInZone(state, pid, cond.soulCoreIn)
     } else if ("ownSymbolColorsAtLeast" in cond) {
-        return ownSymbolColorCount(player) >= cond.ownSymbolColorsAtLeast
+        const colors = keyword === "rokutenRensha" ? rokutenSymbolColorCount(state, pid) : ownSymbolColorCount(player)
+        return colors >= cond.ownSymbolColorsAtLeast
     } else if ("ownFieldOnlySelfAndNamed" in cond) {
         return ownFieldOnlySelfAndNamed(state, pid, source, cond.ownFieldOnlySelfAndNamed.nameContains)
     } else if ("ownSpiritNameCountAtLeast" in cond) {

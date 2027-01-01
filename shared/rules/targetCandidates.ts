@@ -75,7 +75,8 @@ function meisaiTollResistance(board: Board, targetOwnerPid: PlayerId, target: Ca
 }
 
 export function probingResistanceAgainst(board: Board, targetOwnerPid: PlayerId, target: CardInstance, attempt: EffectAttempt, ctx?: PayJudgeContext): Resistance | null {
-    const aware = withEffectSource(attempt, ctx)
+    const unpreventable = ctx?.effectSource?.unpreventableByOpponent === true && attempt.actorPid === ctx.effectSource.pid && attempt.actorPid !== targetOwnerPid
+    const aware = withEffectSource(unpreventable ? { ...attempt, pierce: { stoppedOnlyBy: [] } } : attempt, ctx)
     const summonPid = board.resolvingSummonTriggerPid
     if (
         !pierces(aware.pierce, null) &&
@@ -570,6 +571,7 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
     }
     if (q.cause === "effect" && timedContentsOn(board, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
     if (q.cause === "effect" && hasTimedEffectDestroyImmunity(board, q.ownerPid, q.target, q.actorPid)) return "破壊されない"
+    if (ctx?.effectSource?.unpreventableByOpponent === true && q.cause === "effect" && q.actorPid === ctx.effectSource.pid && q.actorPid !== q.ownerPid) return null
     if (hasIndestructibleConstraint(board, q.ownerPid, q.target)) return "破壊されない"
     const srcInstId = q.sourceInstanceId ?? ctx?.effectSource?.instanceId
     const srcCardId = q.sourceCardId ?? ctx?.effectSource?.cardId
@@ -703,7 +705,7 @@ export function returnToDeckTopCandidateCountForPay(
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     if ("nexus" in action && action.nexus === "only") {
-        if (!pierces(action.pierce, null) && hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst)) return 0
+        if (!pierces(action.pierce, null) && !(ctx?.effectSource?.unpreventableByOpponent === true && ctx.effectSource.pid === owner) && hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst)) return 0
         const sides: PlayerId[] = "anySide" in action && action.anySide ? [opp, owner] : ["side" in action && action.side === "own" ? owner : opp]
         return sides.reduce((n, pid) => n + targetableNexuses(board, pid, (nx) => action.filter === undefined || matchesTarget(board, pid, nx, filter, selfInstanceId), ctx).length, 0)
     }

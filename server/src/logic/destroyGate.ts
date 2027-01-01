@@ -90,6 +90,7 @@ export function hasOwnNexusBounceProtection(
     context?: DestroyContext,
     dest: "hand" | "deck" = "hand",
 ): boolean {
+    if (state.currentEffectSource?.unpreventableByOpponent === true && context?.sourcePid === state.currentEffectSource.pid && context.sourcePid !== ownerPid) return false
     const player = state.players[ownerPid]
     const instances = [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]
     const targetIsGrandwalker = !nexusKindRules(target.cardId).takesNexusEffects
@@ -159,6 +160,8 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
             hasDestroyImmunity(state, q.ownerPid, q.target, undefined, q.ownerPid === "p1" ? "p2" : "p1", { battleOnly: true })
         return guarded ? "BP比べでは破壊されない" : null
     }
+    // FTS-4（Q17255）：相手の効果では防げないバースト効果は、相手の破壊耐性・破壊禁止をすべて貫通する
+    if (state.currentEffectSource?.unpreventableByOpponent === true && q.cause === "effect" && q.actorPid === state.currentEffectSource.pid && q.actorPid !== q.ownerPid) return null
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
     if (
         q.cause === "effect" &&
