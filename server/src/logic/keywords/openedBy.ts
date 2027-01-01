@@ -1,4 +1,4 @@
-// /でオープンされたカード自身の節（openedBy）と、オープン中のコストの扱い
+// 【フレンド】/【増食】/【共鳴】/【共鳴砲】でオープンされたカード自身の節（openedBy）と、オープン中のコストの扱い
 // （keywordRevealCostAs）の判定（docs/design/TWELVE_GODS.md §4.2 A・B。#1563）。
 // 判定する場所は revealOpen が keyword つきのエントリから呼ばれたとき（immediate）と、
 // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき。option・costAs）だけ。
@@ -30,6 +30,23 @@ import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
 import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
 import { recordRevealedAddedToHand } from "../record"
+
+// オープン召喚の選択（moveCards from:"revealed"）に、オープンされたカード自身の
+// option 節を同じ場面の選択肢として足すキーワード。どのキーワードかは summonedBy で運ぶ。
+// 【共鳴】/【共鳴砲】は召喚だけでなく配置もできる（dest:"summonOrPlace"。F5558-16）
+export type OpenSummonKeyword = "friend" | "zoushoku" | "kyomei" | "kyomeihou"
+
+export function openSummonKeyword(summonedBy: string | undefined): OpenSummonKeyword | undefined {
+    switch (summonedBy) {
+        case "friend":
+        case "zoushoku":
+        case "kyomei":
+        case "kyomeihou":
+            return summonedBy
+        default:
+            return undefined
+    }
+}
 
 export type OpenedByEntry = Extract<EffectDef, { kind: "openedBy" }>
 export type OpenedByKeywordEntry = Extract<OpenedByEntry, { keyword: Keyword }>
