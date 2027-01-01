@@ -1,5 +1,5 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grantedZoneNames } from "./cardPick"
+import { grantedZoneNames, matchesPick } from "./cardPick"
 import { nexusInstances, referencedNexuses } from "./grandwalker"
 import { millSourceMatchesExcept, type DeckMillSource } from "./deckMillBlock"
 import { cardIsType } from "./magicAs"
@@ -19,8 +19,8 @@ import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
 import { isSagaBrave } from "./sagaBrave"
 import { braveConditionIgnored } from "./braveIgnore"
-import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { instKind, hostsOf, hasKeyword, instColors, bravesOf, lentSpiritsOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { cardHasFamily, hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
+import { isOnlyColor, instKind, hostsOf, hasKeyword, instColors, bravesOf, lentSpiritsOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
@@ -312,7 +312,16 @@ export function trashFrozen(board: Board, trashOwnerPid?: PlayerId, cardId?: str
 }
 // トラッシュにあるカード自身の効果の発揮を止めるか。トラッシュだけで効く呼び出し元は zoneSpiritEffectsDisabled ではなくこちらを使う
 export function trashCardEffectsDisabled(board: Board, cardId: string, trashOwnerPid?: PlayerId): boolean {
-    return zoneSpiritEffectsDisabled(board, cardId) || trashFrozen(board, trashOwnerPid, cardId)
+    if (zoneSpiritEffectsDisabled(board, cardId) || trashFrozen(board, trashOwnerPid, cardId)) return true
+    if (trashOwnerPid !== undefined) {
+        return timedPlayerRules(board, trashOwnerPid).some(
+            (r) =>
+                r.type === "trashCardsImmuneForPid" &&
+                r.disableEffects === true &&
+                matchesPick(cardId, r.pick, undefined, undefined, board, trashOwnerPid, "other"),
+        )
+    }
+    return false
 }
 // 効果のコストとして疲労させられないか（BS23-071。Q22553）。スピリットだけが対象で、アタック・ブロック宣言の疲労はここを通らない
 export function costExhaustLocked(board: Board, pid: PlayerId, inst: CardInstance): boolean {
@@ -618,9 +627,11 @@ export function refreshRestrictionsFor(board: Board): { onlyOneUncombined: boole
     return result
 }
 
-// F61（BSC24-X05-1）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
-// 同ステップ中の効果によるコア戻しは止めない（手順側の refreshStepCore だけが呼ぶ）
-export function refreshTrashCoreReturnBlocked(board: Board, pid: PlayerId): boolean {
+// F61（BSC24-X05-1）・F52A-2（BS52-015_B）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
+// 同ステップ中の効果によるコア戻しは止めない（手順側の refreshStepCore だけが呼ぶ）。
+// 複数あるときは "all" を優先し、なければ "soulCore"、該当なしなら null を返す
+export function refreshTrashCoreReturnBlocked(board: Board, pid: PlayerId): "all" | "soulCore" | null {
+    let soulCoreOnly = false
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, sourcePid)) {
             const level = currentLevel(source).level
@@ -632,11 +643,12 @@ export function refreshTrashCoreReturnBlocked(board: Board, pid: PlayerId): bool
                 if (effect.turn === "own" && board.turnPlayer !== sourcePid) continue
                 if (effect.turn === "opponent" && board.turnPlayer === sourcePid) continue
                 noteCoverage(effect, "globalConstraint")
-                return true
+                if (effect.constraint.scope === "all") return "all"
+                soulCoreOnly = true
             }
         }
     }
-    return false
+    return soulCoreOnly ? "soulCore" : null
 }
 
 // F3435-18（BSC35-027）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない個数の合計。
@@ -1259,9 +1271,24 @@ export function noReductionBySummonCost(board: Board, staticCost: number, summon
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "noReductionBySummonCost") continue
                 if (cardData !== undefined && !effect.constraint.cardTypes.includes(cardData.type)) continue
+                if (
+                    cardData !== undefined &&
+                    effect.constraint.familyExclude !== null &&
+                    (summonerPid !== undefined
+                        ? cardHasFamily(board, summonerPid, cardData, effect.constraint.familyExclude)
+                        : [effect.constraint.familyExclude].flat().some((f) => cardData.family.includes(f)))
+                ) {
+                    continue
+                }
                 if (!entryActive(board, pid, source, effect, level)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
                 if (effect.constraint.side === "opponent" && summonerPid === pid) continue
-                if (staticCost <= effect.constraint.maxCost) return true
+                if (staticCost <= effect.constraint.maxCost) {
+                    noteCoverage(effect, "globalConstraint")
+                    return true
+                }
             }
         }
     }
@@ -1412,7 +1439,7 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
         if (rule.cardType !== undefined && !cardIsType(board, pid, data, rule.cardType)) continue
         if (rule.minCost !== undefined && data.cost < rule.minCost) continue
         if (rule.costs !== undefined && !rule.costs.includes(data.cost)) continue
-        if (rule.allowedColor !== undefined && data.colors.includes(rule.allowedColor)) continue
+        if (rule.allowedOnlyColor !== undefined && isOnlyColor(data.colors, rule.allowedOnlyColor)) continue
         // bannedColors は置く時点（timedEffect.ts）で"last"を具体色へ解決済みなので、ここでは配列のみ来る
         if (Array.isArray(rule.bannedColors) && !rule.bannedColors.some((col) => data.colors.includes(col))) continue
         if (immuneEntry !== undefined && ownerPid !== pid) {

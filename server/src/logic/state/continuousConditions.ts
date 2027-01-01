@@ -85,6 +85,8 @@ export function symbolFixConditionMet(
         return player.field.spirits.some((s) => isAttacking(state, s.instanceId) && cardNameIs(s, cond.ownSpiritNameAttacking))
     } else if ("grandwalkers" in cond) {
         return grandwalkersCondMet(state, pid, source, cond.grandwalkers)
+    } else if ("count" in cond) {
+        return checkAuraCondition(state, pid, cond, source)
     }
     const _exhaustive: never = cond
     return unknownCondition("symbolFix", _exhaustive)

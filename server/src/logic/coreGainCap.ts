@@ -1,6 +1,7 @@
 // globalConstraint "coreGainCap"（BS17-063 黒き聖杯）。
 // 2026-10-17 ユーザー確認：マジックの効果は数えない／累計は相手の効果すべての合計／
 // コアステップ・コストの支払い（効果ではない）は対象外。
+import { isOnlyColor } from "../../../shared/rules/level"
 import { entryActive } from "../../../shared/rules/effectStop"
 import type { CardType, Color, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
@@ -151,8 +152,8 @@ export function coreGainBlocked(state: GameState, from: string, to: string, srcC
             if (c.to !== undefined) {
                 return (to === "reserve" && c.to.includes("reserve")) || ((to === "spirit" || to === "field") && c.to.includes("spirit"))
             }
-            const except = c.exceptSourceColors
-            if (except !== undefined && colors?.some((col) => except.includes(col))) return false
+            const except = c.exceptSourceOnlyColor
+            if (except !== undefined && colors !== undefined && isOnlyColor(colors, except)) return false
             return true
         })) return "効果によってボイドからコアを増やせない"
     }

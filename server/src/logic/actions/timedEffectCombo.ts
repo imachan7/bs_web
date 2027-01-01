@@ -9,6 +9,7 @@ const ONLY_NEXT_REFRESH = ["cantRefresh", "trashCoreReturnCap", "trashCoreReturn
 const RULE_COUNTERS = [
     "ownExhausted",
     "ownLife",
+    "ownCount",
     "opponentHand",
     "exhaustedEnemies",
     "targetSymbols",

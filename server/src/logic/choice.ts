@@ -30,7 +30,7 @@ import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
 import { hasPendingFramesOfEffect } from "./derivedSettle"
 import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
-import { attackStepSkippedFor, instColors } from "../../../shared/rules"
+import { attackStepSkippedFor, instColors, instEffectsSuppressed } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { claimOnce, ownerPidOfInstance, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
@@ -1639,6 +1639,10 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         const activeInst = findInstanceAnywhere(state, frame.requiresActiveOnFieldOf)
         if (activeInst === undefined || isReturnWaiting(activeInst)) return
     }
+    if (frame.requiresUnsuppressedSelf !== undefined) {
+        const selfInst = findInstanceAnywhere(state, frame.requiresUnsuppressedSelf)
+        if (selfInst !== undefined && instEffectsSuppressed(selfInst)) return
+    }
     // 消滅待機ガードは、付いていれば無条件に見る。バッチの最中は、消滅待機中の
     // スピリットが先に解決した効果で手札・デッキへ戻れば、その消滅は無かったことになるので発揮しない
     // （CONFIRMED_RULES 2026-11-26）。コスト支払いの消滅で遅らせた誘発（COST_PAYMENT hold。
@@ -1698,6 +1702,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     const srcColors = frame.sourceColorsBound === true ? frame.sourceColors : srcInst ? instColors(srcInst) : frame.sourceColors
     // optional な誘発の残りは、解決ではなく**発動確認から**再開する
     if (frame.confirmPrompt !== undefined) {
+        if (frame.effectDefId !== undefined) state.resumeEffectDefId = frame.effectDefId
         // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）。
         // 付与された誘発（grantId）は、断ったらフレームが運んできた付与エントリの id で
         // 「ターンに1回」の記録を戻す（受け手のカードデータに付与エントリは無いので onceClaim は使えない）

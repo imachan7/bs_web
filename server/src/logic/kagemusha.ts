@@ -1,8 +1,10 @@
 // 【影武者】・【煌空蝉】（targetRedirect to:"summoned"）の候補収集・確認・召喚再開（BS32 u07・N2／BS43 u14c）
 // docs/design/TARGET_REDIRECT.md §1・Q955〜Q968／BS43_PARTS.md §7.3・Q7035〜Q7042
-import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardInstance, CardType, Color, EffectAction, GameState, KagemushaResume, PendingChoice, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../type"
-import { currentLevel, effectSourceTypeMatches, effectSources, instColors, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { withOpponentIsSelf } from "../types/effectAction"
+import { boardResistanceAgainst, currentLevel, effectSourceTypeMatches, effectSources, instColors, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { targetableSpirits } from "../../../shared/rules/targetCandidates"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { braveCombineCandidates } from "../../../shared/summon"
@@ -32,8 +34,10 @@ export interface KourinOriginRedirectOffer {
 const DUMMY_PAY_SUMMON = { type: "summon" as const, from: "hand" as const, payCost: true as const, summonedBy: "kagemusha" }
 const DUMMY_FREE_SUMMON = { type: "summon" as const, from: "hand" as const, summonedBy: "kagemusha" }
 const NORMAL_PAY_LABEL = "通常どおりコストを支払って召喚する"
+export const TENMA_ONLY_SELF_LABEL = "対象をこのスピリットのみにする"
+export const TENMA_OPP_TO_SELF_LABEL = "「相手」を「自分」に変更する"
 
-// カードが持つ手札の【影武者】/【真・影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
+// カードが持つ手札の【影武者】/【真・影武者】/【天魔・影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
 export function kagemushaEffectOf(cardId: string): Extract<RedirectEffect, { to: "summoned"; summonFrom: "hand" }> | undefined {
     return getCard(cardId).effects.find(
         (e): e is Extract<RedirectEffect, { to: "summoned"; summonFrom: "hand" }> =>
@@ -41,9 +45,12 @@ export function kagemushaEffectOf(cardId: string): Extract<RedirectEffect, { to:
     )
 }
 
-// 画面・ログに出す効果名（【真・影武者】は【影武者】として扱わない。Q12128）
+// 画面・ログに出す効果名（【真・影武者】・【天魔・影武者】は【影武者】として扱わない。Q12128・Q17274）
 export function kagemushaLabelOf(cardId: string): string {
-    return kagemushaEffectOf(cardId)?.keyword === "shinKagemusha" ? "【真・影武者】" : "【影武者】"
+    const kw = kagemushaEffectOf(cardId)?.keyword
+    if (kw === "tenmaKagemusha") return "【天魔・影武者】"
+    if (kw === "shinKagemusha") return "【真・影武者】"
+    return "【影武者】"
 }
 
 function canSummonKourinOriginRedirect(state: GameState, holder: PlayerId, cardId: string, sourceColors: readonly Color[]): boolean {
@@ -123,11 +130,14 @@ function freeByExhaustNexuses(state: GameState, holder: PlayerId): { nexus: Card
 }
 
 // 召喚できるかの判定（コスト・維持コア・召喚できない制約・召喚条件）は既存の summonFromHandFreeCandidateMatches をそのまま使う
-function canSummonKagemusha(state: GameState, holder: PlayerId, cardId: string): { canPay: boolean; canFree: boolean } {
+// 【天魔・影武者】は「効果で召喚できない」が無ければコスト不足でも提示できる（Q30256：召喚できなくても「その後」は発揮し、①は選べない）
+function canSummonKagemusha(state: GameState, holder: PlayerId, cardId: string): { canPay: boolean; canFree: boolean; canPresentNoSummon: boolean } {
+    const eff = kagemushaEffectOf(cardId)
     const canPay = summonFromHandFreeCandidateMatches(state, holder, null, DUMMY_PAY_SUMMON, cardId)
-    // 無償化（BS32-066）は【影武者】だけ。【真・影武者】には効かない（Q12128）
-    const canFree = kagemushaEffectOf(cardId)?.keyword === "kagemusha" && freeByExhaustNexuses(state, holder).length > 0 && summonFromHandFreeCandidateMatches(state, holder, null, DUMMY_FREE_SUMMON, cardId)
-    return { canPay, canFree }
+    // 無償化（BS32-066）は【影武者】だけ。【真・影武者】・【天魔・影武者】には効かない（Q12128・Q17274）
+    const canFree = eff?.keyword === "kagemusha" && freeByExhaustNexuses(state, holder).length > 0 && summonFromHandFreeCandidateMatches(state, holder, null, DUMMY_FREE_SUMMON, cardId)
+    const canPresentNoSummon = eff?.orOpponentIsSelf === true && !canPay && summonDenial(state, { pid: holder, cardId, from: "hand", cause: "effect" }) === null
+    return { canPay, canFree, canPresentNoSummon }
 }
 
 // ids の中に、この【影武者】の includes 条件（例：ソウルコアが置かれている自分のスピリット）または場の緩和条件を満たす自分のスピリットが含まれるか
@@ -175,11 +185,26 @@ export function kagemushaHandCandidates(
         const eff = kagemushaEffectOf(cardId)
         if (!eff) continue
         if (!kagemushaIncludesMatch(state, holder, srcType, ids, eff, srcExtraTypes)) continue
-        const { canPay, canFree } = canSummonKagemusha(state, holder, cardId)
-        if (!canPay && !canFree) continue
+        const { canPay, canFree, canPresentNoSummon } = canSummonKagemusha(state, holder, cardId)
+        if (!canPay && !canFree && !canPresentNoSummon) continue
         result.push(cardId)
     }
     return result
+}
+
+// 【天魔・影武者】（orOpponentIsSelf: true）だけを手札から集める。
+// 【影武者】を今聞いていない対象指定に【天魔・影武者】の入口だけを足すときに使う（TENMA_KAGEMUSHA.md）
+export function tenmaKagemushaHandCandidates(
+    state: GameState,
+    holder: PlayerId,
+    srcType: CardType | undefined,
+    ids: string[],
+    excludeCardIds: string[] = [],
+    srcExtraTypes?: CardType[],
+): string[] {
+    return kagemushaHandCandidates(state, holder, srcType, ids, excludeCardIds, srcExtraTypes).filter(
+        (id) => kagemushaEffectOf(id)?.orOpponentIsSelf === true,
+    )
 }
 
 function uniqueHandOptions(cardIds: string[], suffix: string): { label: string; cardId: string }[] {
@@ -255,6 +280,7 @@ export function askRedirectOrKagemusha(
     fieldOffers: FieldRedirectOffer[],
     handCardIds: string[],
     kourinOffers: KourinOriginRedirectOffer[] = [],
+    tenmaOnly = false,
 ): void {
     const { state, owner, self } = ctx
     const holder = owner === "p1" ? "p2" : "p1"
@@ -289,6 +315,7 @@ export function askRedirectOrKagemusha(
         },
         ...(state.recordScope !== undefined ? { recordScope: state.recordScope } : {}),
         ...(state.waitingEvent !== undefined ? { waitingEvent: state.waitingEvent } : {}),
+        ...(tenmaOnly ? { tenmaOnly: true as const } : {}),
     }
     const handLabels = [...new Set(handCardIds.map((id) => kagemushaLabelOf(id)))].join("・")
     const prompt =
@@ -315,6 +342,8 @@ export function askRedirectOrKagemusha(
         action,
         selfInstanceId: self ? self.instanceId : null,
         actorPid: owner,
+        ...(info.sourceCardId !== undefined ? { sourceCardId: info.sourceCardId } : {}),
+        ...(info.effectDefId !== undefined ? { effectDefId: info.effectDefId } : {}),
     })
 }
 
@@ -328,6 +357,7 @@ function toStepFrame(info: KagemushaResume, queue: string[]): Extract<ResumeFram
         action: info.action,
         queue,
         ...(info.effectId !== undefined ? { effectId: info.effectId } : {}),
+        ...(info.effectDefId !== undefined ? { effectDefId: info.effectDefId } : {}),
         ...(info.burst !== undefined ? { burst: info.burst } : {}),
         ...(info.flashEffect ? { flashEffect: true as const } : {}),
         ...(info.sourceCardId !== undefined ? { sourceCardId: info.sourceCardId } : {}),
@@ -335,6 +365,124 @@ function toStepFrame(info: KagemushaResume, queue: string[]): Extract<ResumeFram
         ...(info.recordScope !== undefined ? { recordScope: info.recordScope } : {}),
         ...(info.waitingEvent !== undefined ? { waitingEvent: info.waitingEvent } : {}),
     }
+}
+
+function stepFrameToResume(frame: Extract<ResumeFrame, { kind: "kagemushaStep" }>, stage: KagemushaResume["stage"]): KagemushaResume {
+    return {
+        holder: frame.holder,
+        actorPid: frame.actorPid,
+        selfInstanceId: frame.selfInstanceId,
+        originalIds: frame.originalIds,
+        action: frame.action,
+        stage,
+        presented: [],
+        ...(frame.effectId !== undefined ? { effectId: frame.effectId } : {}),
+        ...(frame.effectDefId !== undefined ? { effectDefId: frame.effectDefId } : {}),
+        ...(frame.burst !== undefined ? { burst: frame.burst } : {}),
+        ...(frame.flashEffect ? { flashEffect: true as const } : {}),
+        ...(frame.sourceCardId !== undefined ? { sourceCardId: frame.sourceCardId } : {}),
+        ...(frame.effectSource !== undefined ? { effectSource: frame.effectSource } : {}),
+        ...(frame.recordScope !== undefined ? { recordScope: frame.recordScope } : {}),
+        ...(frame.waitingEvent !== undefined ? { waitingEvent: frame.waitingEvent } : {}),
+    }
+}
+
+// 【天魔・影武者】の②（「相手」を「自分」に変更）が使えるかの判定（docs/design/TENMA_KAGEMUSHA.md）。
+// Q17275・Q17292・Q17293 に従い、発揮元が「効果を受けない」・バースト状態のバースト・創界神/創界石ネクサスのときは不可。
+// 相手のマジックの効果への②は Q&A が無いため、読みとして「使える」にしている（判定はこの関数の中だけ）
+export function canTurnOpponentToSelf(
+    state: GameState,
+    source: {
+        actorPid: PlayerId
+        selfInstanceId: string | null
+        burst?: { pid: PlayerId; cardId: string }
+        effectSource?: PendingChoice["effectSource"]
+        sourceCardId?: string
+        holder: PlayerId
+        tenmaCardId: string
+        summonedId?: string
+    },
+): boolean {
+    // Q17293：バースト状態のバースト効果には使えない（バーストから召喚した後の続き＝BS43-X04 は場にいるので可）
+    if (source.burst !== undefined && state.players[source.burst.pid].burst === source.burst.cardId) return false
+    const srcCardId = source.sourceCardId ?? source.burst?.cardId
+    // Q17293：創界神ネクサス・創界石ネクサスの効果には使えない
+    if (srcCardId !== undefined) {
+        const card = getCard(srcCardId)
+        if (card.type === "nexus" && (nexusKindRules(srcCardId).zone === "grandwalkers" || card.family.includes("創界石"))) return false
+    }
+    // 相手のマジックの効果への②は Q&A が無いため、読みとして「使える」で扱う
+    if (source.effectSource?.type === "magic") return true
+    // Q17275：発揮元が場にいる場合、この【天魔・影武者】の効果を受けない耐性を持っていれば使えない
+    const srcInstId = source.effectSource?.instanceId ?? source.selfInstanceId
+    let srcInst: CardInstance | undefined = srcInstId !== null ? findInstanceAnywhere(state, srcInstId) : undefined
+    if (!srcInst && source.burst !== undefined) {
+        const burstCardId = source.burst.cardId
+        const candidates = targetableSpirits(state, source.actorPid, (s) => s.cardId === burstCardId)
+        if (candidates.length > 0) srcInst = candidates[candidates.length - 1]
+    }
+    if (srcInst) {
+        const srcCard = getCard(srcInst.cardId)
+        if (srcCard.type === "nexus" && (nexusKindRules(srcInst.cardId).zone === "grandwalkers" || srcCard.family.includes("創界石"))) return false
+        const summoned = source.summonedId !== undefined ? findBattler(state.players[source.holder], source.summonedId) : undefined
+        const colors = summoned ? instColors(summoned) : getCard(source.tenmaCardId).colors
+        const attempt = {
+            actorPid: source.holder,
+            op: "other" as const,
+            scope: "targeted" as const,
+            sourceType: "spirit" as const,
+            sourceColors: colors,
+            sourceCardId: source.tenmaCardId,
+            ...(summoned ? { sourceInstanceId: summoned.instanceId } : {}),
+        }
+        if (boardResistanceAgainst(state, source.actorPid, srcInst, attempt) !== null) return false
+    }
+    return true
+}
+
+const OPPONENT_IS_SELF_STRIP_KEYS = new Set([
+    "picked",
+    "choosing",
+    "chosenIds",
+    "awaiting",
+    "protectChecked",
+    "eachChosen",
+    "pendingTargets",
+    "withAreaReturnIds",
+    "memberChosen",
+    "choosingMember",
+    "keptFieldIds",
+    "keptHandIndices",
+    "keptTegamotoIndices",
+    "keptTegamotoFaceDownIndices",
+    "keptKimeraIndices",
+    "kourinPhase",
+    "restNonFieldDone",
+    "faceDownSummon",
+    "keptSlots",
+    "redirectedFieldId",
+    "designatedId",
+    "spreadRemaining",
+    "excludeIds",
+    "spreadBodiesUsed",
+    "spreadPicked",
+    "upTo",
+    "upToChosen",
+    "optionalByTarget",
+    "declinable",
+    "cancelable",
+])
+
+// ②（「相手」を「自分」に変更）で対象を選びなおすため、元の対象選択の途中経過と「〜まで」を外し、
+// 発動済みの「〜できる」をやめられないようにして opponentIsSelf: true を付ける（Q17277・Q17291）
+function prepareOpponentIsSelfAction(action: EffectAction): EffectAction {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(action as unknown as Record<string, unknown>)) {
+        if (!OPPONENT_IS_SELF_STRIP_KEYS.has(k)) out[k] = v
+    }
+    if (out["optional"] === true) out["confirmed"] = true
+    out["opponentIsSelf"] = true
+    return out as unknown as EffectAction
 }
 
 function askOrderOrQueue(state: GameState, info: KagemushaResume, presented: string[]): void {
@@ -373,10 +521,12 @@ function askNextOrder(state: GameState, info: KagemushaResume, ordered: string[]
         action: info.action,
         selfInstanceId: info.selfInstanceId,
         actorPid: info.actorPid,
+        ...(info.sourceCardId !== undefined ? { sourceCardId: info.sourceCardId } : {}),
+        ...(info.effectDefId !== undefined ? { effectDefId: info.effectDefId } : {}),
     })
 }
 
-function reenterOriginal(state: GameState, info: KagemushaResume, fieldRedirectId?: string, redirectedTo?: string): void {
+function reenterOriginal(state: GameState, info: KagemushaResume, fieldRedirectId?: string, redirectedTo?: string, opponentIsSelf?: boolean): void {
     const prevBurst = state.resumeBurst
     const prevFlash = state.flashEffect
     state.recordScope = info.recordScope ?? newRecordScope()
@@ -386,23 +536,33 @@ function reenterOriginal(state: GameState, info: KagemushaResume, fieldRedirectI
     if (info.burst !== undefined) state.resumeBurst = info.burst
     if (info.flashEffect) state.flashEffect = true
     const origSelf = info.selfInstanceId ? findInstanceAnywhere(state, info.selfInstanceId) ?? null : null
-    const reentryAction = {
-        ...info.action,
-        choosing: true as const,
-        picked: {
-            ids: info.originalIds,
-            passed: [],
-            failed: [],
-            settled: true as const,
-            ...(redirectedTo !== undefined ? { redirectedTo } : {}),
-        },
-    } as unknown as EffectAction
+    // Q17281・Q17282：Uトリガーのヒット効果と同時発揮する追加ヒットにも opponentIsSelf をまとめて付ける
+    if (opponentIsSelf === true && info.effectId !== undefined && state.resumeStack !== undefined) {
+        for (const f of state.resumeStack) {
+            if (f.kind === "action" && f.uTriggerSimultaneousOf === info.effectId) {
+                f.action = withOpponentIsSelf(f.action)
+            }
+        }
+    }
+    const reentryAction: EffectAction = opponentIsSelf === true
+        ? prepareOpponentIsSelfAction(info.action)
+        : ({
+              ...info.action,
+              choosing: true as const,
+              picked: {
+                  ids: info.originalIds,
+                  passed: [],
+                  failed: [],
+                  settled: true as const,
+                  ...(redirectedTo !== undefined ? { redirectedTo } : {}),
+              },
+          } as unknown as EffectAction)
     resolveAction(
         state,
         info.actorPid,
         origSelf,
         reentryAction,
-        fieldRedirectId,
+        opponentIsSelf === true ? undefined : fieldRedirectId,
         info.effectSource?.colors,
         info.effectSource?.type,
         undefined,
@@ -424,7 +584,9 @@ function reenterOriginal(state: GameState, info: KagemushaResume, fieldRedirectI
 }
 
 function askAddMoreOrOrder(state: GameState, info: KagemushaResume, presented: string[]): void {
-    const more = kagemushaHandCandidates(state, info.holder, info.effectSource?.type, info.originalIds, presented, info.effectSource?.extraSourceTypes)
+    const more = info.tenmaOnly === true
+        ? tenmaKagemushaHandCandidates(state, info.holder, info.effectSource?.type, info.originalIds, presented, info.effectSource?.extraSourceTypes)
+        : kagemushaHandCandidates(state, info.holder, info.effectSource?.type, info.originalIds, presented, info.effectSource?.extraSourceTypes)
     if (more.length > 0) {
         const handOptions = uniqueHandOptions(more, "を追加で提示する")
         const { fieldOptions: _f, ...baseInfo } = info
@@ -442,6 +604,8 @@ function askAddMoreOrOrder(state: GameState, info: KagemushaResume, presented: s
             action: info.action,
             selfInstanceId: info.selfInstanceId,
             actorPid: info.actorPid,
+            ...(info.sourceCardId !== undefined ? { sourceCardId: info.sourceCardId } : {}),
+            ...(info.effectDefId !== undefined ? { effectDefId: info.effectDefId } : {}),
         })
         return
     }
@@ -454,6 +618,7 @@ export function resolveKagemushaChoice(state: GameState, pending: PendingChoice,
     if (option !== undefined && !(pending.options ?? []).includes(option)) return "選択できない候補です"
     if (option === undefined && !pending.optional) return "選択してください"
     state.pendingChoice = null
+    state.resumeInsertAt = 0
 
     if (info.stage === "choose") {
         if (option === undefined) {
@@ -520,6 +685,24 @@ export function resolveKagemushaChoice(state: GameState, pending: PendingChoice,
         return "選択できない候補です"
     }
 
+    if (info.stage === "tenmaMode") {
+        const tm = info.tenmaMode!
+        const baseFrame = toStepFrame(info, tm.queue)
+        if (option === TENMA_ONLY_SELF_LABEL && tm.summonedInstanceId !== undefined) {
+            baseFrame.currentTargetId = tm.summonedInstanceId
+            baseFrame.tenmaResolved = true
+            pushResumeFrames(state, [baseFrame])
+            return null
+        }
+        if (option === TENMA_OPP_TO_SELF_LABEL) {
+            baseFrame.opponentIsSelf = true
+            baseFrame.tenmaResolved = true
+            pushResumeFrames(state, [baseFrame])
+            return null
+        }
+        return "選択できない候補です"
+    }
+
     // stage === "order"（ターンプレイヤーによる解決順の決定。Q959）
     const pick = info.handOptions?.find((o) => o.label === option)
     if (!pick) return "選択できない候補です"
@@ -544,6 +727,7 @@ function launchKagemushaSummon(
     nextCardId: string,
     handIndex: number,
     payCost: boolean,
+    tenmaCardId?: string,
 ): void {
     const beforeSpiritIds = state.players[frame.holder].field.spirits.map((s) => s.instanceId)
     // 続きのフレームを先に積むことで、召喚の派生（召喚時効果等）が元の効果の解決後に回る（derivedSettle.hasPendingFramesOfEffect）
@@ -552,6 +736,7 @@ function launchKagemushaSummon(
         queue,
         beforeSpiritIds,
         ...(currentTargetId !== undefined ? { currentTargetId } : {}),
+        ...(tenmaCardId !== undefined ? { tenmaCardId } : {}),
     }
     pushResumeFrames(state, [nextFrame])
     const prevEffectId = state.resumeEffectId
@@ -649,10 +834,74 @@ export const kourinOriginRedirectSummonInternalHandler: ActionHandler<"kourinOri
     )
 }
 
+// 【天魔・影武者】の召喚後（または召喚不発後）の「その後」（①対象をこのスピリットのみ／②「相手」を「自分」に変更）。
+// 両方選べるときだけ確認を出し true を返す。片方だけなら自動で適用して false を返す
+function settleTenmaAfterSummon(
+    state: GameState,
+    frame: Extract<ResumeFrame, { kind: "kagemushaStep" }>,
+    queue: string[],
+    tenmaCardId: string,
+    summonedId: string | undefined,
+    stateOut: { currentTargetId: string | undefined; opponentIsSelf: boolean; tenmaResolved: boolean },
+): boolean {
+    const eff = kagemushaEffectOf(tenmaCardId)
+    if (eff) noteCoverage(eff, "targetRedirect")
+    const canOnlySelf = summonedId !== undefined
+    const canTurn = canTurnOpponentToSelf(state, { ...frame, tenmaCardId, ...(summonedId !== undefined ? { summonedId } : {}) })
+    if (canOnlySelf && canTurn) {
+        const info: KagemushaResume = {
+            ...stepFrameToResume(frame, "tenmaMode"),
+            tenmaMode: {
+                cardId: tenmaCardId,
+                summonedInstanceId: summonedId,
+                queue,
+                ...(stateOut.currentTargetId !== undefined ? { currentTargetId: stateOut.currentTargetId } : {}),
+            },
+        }
+        suspend(state, {
+            pid: frame.holder,
+            kind: "option",
+            prompt: `${kagemushaLabelOf(tenmaCardId)}${getCard(tenmaCardId).name}：どちらの効果を発揮しますか？`,
+            candidates: [],
+            options: [TENMA_ONLY_SELF_LABEL, TENMA_OPP_TO_SELF_LABEL],
+            optional: false,
+            kagemusha: info,
+            action: frame.action,
+            selfInstanceId: frame.selfInstanceId,
+            actorPid: frame.actorPid,
+            sourceCardId: tenmaCardId,
+            ...(eff !== undefined ? { effectDefId: eff.id } : {}),
+        })
+        return true
+    }
+    if (canOnlySelf) {
+        stateOut.currentTargetId = summonedId
+        stateOut.tenmaResolved = true
+        return false
+    }
+    if (canTurn) {
+        stateOut.opponentIsSelf = true
+        stateOut.currentTargetId = undefined
+        stateOut.tenmaResolved = true
+        return false
+    }
+    log(state, `${getCard(tenmaCardId).name}の${kagemushaLabelOf(tenmaCardId)}は対象を変更できなかった。`)
+    return false
+}
+
 // 再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】または【煌空蝉】を召喚し、最後に元の効果へ再入する
 export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, { kind: "kagemushaStep" }>): void {
-    let currentTargetId = frame.currentTargetId
-    if (frame.beforeSpiritIds !== undefined) {
+    const step = {
+        currentTargetId: frame.currentTargetId,
+        opponentIsSelf: frame.opponentIsSelf === true,
+        tenmaResolved: frame.tenmaResolved === true,
+    }
+    const queue = [...frame.queue]
+    if (frame.tenmaCardId !== undefined) {
+        const before = new Set(frame.beforeSpiritIds ?? [])
+        const summoned = state.players[frame.holder].field.spirits.find((s) => !before.has(s.instanceId))
+        if (settleTenmaAfterSummon(state, frame, queue, frame.tenmaCardId, summoned?.instanceId, step)) return
+    } else if (frame.beforeSpiritIds !== undefined) {
         const before = new Set(frame.beforeSpiritIds)
         const summoned = state.players[frame.holder].field.spirits.find((s) => !before.has(s.instanceId))
         if (frame.kourinSource !== undefined) {
@@ -663,32 +912,45 @@ export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, {
                 ? getCard(srcInst.cardId).effects.find((e): e is RedirectEffect => e.kind === "targetRedirect" && e.id === frame.kourinSource!.effectId)
                 : undefined
             if (summoned && srcInst && srcEff && entryActive(state, frame.holder, srcInst, srcEff, currentLevel(srcInst).level)) {
-                currentTargetId = summoned.instanceId
+                step.currentTargetId = summoned.instanceId
             }
         } else if (summoned) {
-            currentTargetId = summoned.instanceId
+            step.currentTargetId = summoned.instanceId
             const eff = kagemushaEffectOf(summoned.cardId)
             if (eff) noteCoverage(eff, "targetRedirect")
         }
     }
 
-    const queue = [...frame.queue]
     while (queue.length > 0) {
         const nextCardId = queue.shift()!
         const eff = kagemushaEffectOf(nextCardId)
-        const targetIds = currentTargetId !== undefined ? [currentTargetId] : frame.originalIds
+        // ②を選んだ後、または【天魔・影武者】が既に解決済みの2枚目以降は使用できず手札に戻る（Q17279）
+        if (step.opponentIsSelf || (eff?.orOpponentIsSelf === true && step.tenmaResolved)) {
+            log(state, `${getCard(nextCardId).name}は${kagemushaLabelOf(nextCardId)}の条件を満たせないため召喚されず手札に残った。`)
+            continue
+        }
+        const targetIds = step.currentTargetId !== undefined ? [step.currentTargetId] : frame.originalIds
         // 2枚目以降は直前に召喚したスピリットが【影武者】の条件（ソウルコア等）を満たしているか見直す（Q959）。
         // 手札の位置は1枚目の召喚でずれるため、cardId で使う直前に引き直す
         const handIndex = state.players[frame.holder].hand.indexOf(nextCardId)
-        const { canPay, canFree } = handIndex >= 0 ? canSummonKagemusha(state, frame.holder, nextCardId) : { canPay: false, canFree: false }
-        const canSummon =
+        const { canPay, canFree, canPresentNoSummon } = handIndex >= 0 ? canSummonKagemusha(state, frame.holder, nextCardId) : { canPay: false, canFree: false, canPresentNoSummon: false }
+        const matches =
             eff !== undefined &&
             handIndex >= 0 &&
             !zoneSpiritEffectsDisabled(state, nextCardId) &&
-            kagemushaIncludesMatch(state, frame.holder, frame.effectSource?.type, targetIds, eff) &&
-            (canPay || canFree)
-        if (!canSummon) {
+            kagemushaIncludesMatch(state, frame.holder, frame.effectSource?.type, targetIds, eff, frame.effectSource?.extraSourceTypes)
+        if (!matches || (!canPay && !canFree && !canPresentNoSummon)) {
             log(state, `${getCard(nextCardId).name}は${kagemushaLabelOf(nextCardId)}の条件を満たせないため召喚されず手札に残った。`)
+            continue
+        }
+        if (eff.orOpponentIsSelf === true) {
+            if (canPay) {
+                launchKagemushaSummon(state, frame, queue, step.currentTargetId, nextCardId, handIndex, true, nextCardId)
+                return
+            }
+            // Q30256：コストを支払えず召喚できない場合でも、「その後」は発揮する（①は選べない）
+            log(state, `${getCard(nextCardId).name}はコストを支払えず召喚できなかった。`)
+            if (settleTenmaAfterSummon(state, frame, queue, nextCardId, undefined, step)) return
             continue
         }
         if (canFree) {
@@ -703,27 +965,14 @@ export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, {
                 })
             }
             const info: KagemushaResume = {
-                holder: frame.holder,
-                actorPid: frame.actorPid,
-                selfInstanceId: frame.selfInstanceId,
-                originalIds: frame.originalIds,
-                action: frame.action,
-                stage: "freePay",
-                presented: [],
+                ...stepFrameToResume(frame, "freePay"),
                 freePay: {
                     cardId: nextCardId,
                     nexusOptions,
                     canPay,
                     queue,
-                    ...(currentTargetId !== undefined ? { currentTargetId } : {}),
+                    ...(step.currentTargetId !== undefined ? { currentTargetId: step.currentTargetId } : {}),
                 },
-                ...(frame.effectId !== undefined ? { effectId: frame.effectId } : {}),
-                ...(frame.burst !== undefined ? { burst: frame.burst } : {}),
-                ...(frame.flashEffect ? { flashEffect: true as const } : {}),
-                ...(frame.sourceCardId !== undefined ? { sourceCardId: frame.sourceCardId } : {}),
-                ...(frame.effectSource !== undefined ? { effectSource: frame.effectSource } : {}),
-                ...(frame.recordScope !== undefined ? { recordScope: frame.recordScope } : {}),
-                ...(frame.waitingEvent !== undefined ? { waitingEvent: frame.waitingEvent } : {}),
             }
             suspend(state, {
                 pid: frame.holder,
@@ -738,37 +987,30 @@ export function runKagemushaStep(state: GameState, frame: Extract<ResumeFrame, {
                 action: frame.action,
                 selfInstanceId: frame.selfInstanceId,
                 actorPid: frame.actorPid,
+                sourceCardId: nextCardId,
+                effectDefId: eff.id,
             })
             return
         }
-        launchKagemushaSummon(state, frame, queue, currentTargetId, nextCardId, handIndex, true)
+        launchKagemushaSummon(state, frame, queue, step.currentTargetId, nextCardId, handIndex, true)
         return
     }
 
-    // 召喚がすべて終わった：元の効果の対象を最後に召喚したスピリットのみにして再入する
-    if (currentTargetId !== undefined) {
-        const targetSpirit = findBattler(state.players[frame.holder], currentTargetId)
+    // 召喚がすべて終わった：元の効果の対象を変更して再入する
+    if (step.opponentIsSelf) {
+        log(state, `効果の「相手」を「自分」に変更し、対象を選びなおす（【天魔・影武者】）。`)
+        const info = stepFrameToResume(frame, "choose")
+        reenterOriginal(state, info, undefined, undefined, true)
+        return
+    }
+    if (step.currentTargetId !== undefined) {
+        const targetSpirit = findBattler(state.players[frame.holder], step.currentTargetId)
         if (targetSpirit) {
             log(state, `${getCard(targetSpirit.cardId).name}に効果の対象を変更した（${frame.kourinSource !== undefined ? "【煌空蝉】" : kagemushaLabelOf(targetSpirit.cardId)}）。`)
         }
     }
-    const info: KagemushaResume = {
-        holder: frame.holder,
-        actorPid: frame.actorPid,
-        selfInstanceId: frame.selfInstanceId,
-        originalIds: frame.originalIds,
-        action: frame.action,
-        stage: "choose",
-        presented: [],
-        ...(frame.effectId !== undefined ? { effectId: frame.effectId } : {}),
-        ...(frame.burst !== undefined ? { burst: frame.burst } : {}),
-        ...(frame.flashEffect ? { flashEffect: true as const } : {}),
-        ...(frame.sourceCardId !== undefined ? { sourceCardId: frame.sourceCardId } : {}),
-        ...(frame.effectSource !== undefined ? { effectSource: frame.effectSource } : {}),
-        ...(frame.recordScope !== undefined ? { recordScope: frame.recordScope } : {}),
-        ...(frame.waitingEvent !== undefined ? { waitingEvent: frame.waitingEvent } : {}),
-    }
-    reenterOriginal(state, info, undefined, currentTargetId)
+    const info = stepFrameToResume(frame, "choose")
+    reenterOriginal(state, info, undefined, step.currentTargetId)
 }
 
 // コア除去の指定し直し（coreRemoveRedirect.ts）の確認で【影武者】／【煌空蝉】が選ばれたときの入口。

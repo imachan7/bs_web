@@ -8,6 +8,7 @@ import { Color, FamilyFilter } from "../type";
 // 常時BP修正（オーラ）のカウンタ。発生源の持ち主基準で数える。
 export type AuraCounter =
     | "ownLife" // 自分のライフのコア数
+    | "ownCount" // 自分のカウントエリアのコア数（F52A-1・BS52-026/037/048/RV004）
     | "ownReserve" // 自分のリザーブのコア数
     | "bothReserve" // お互いのリザーブのコア数の合計（CB07-019）
     | "ownNexuses" // 自分のネクサス数

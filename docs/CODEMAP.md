@@ -245,6 +245,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstFixedActivationFee`（const）
 - `magicFixedActivationFee`（const）
 
+## shared/rules/activeEffect.ts
+
+- `MagicEffectTiming`（型）
+- `ActiveEffectRef`（型）
+- `activeEffectText`（fn）
+
 ## shared/rules/allFieldCards.ts
 
 - `countAllFieldCards`（fn）
@@ -255,7 +261,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasHeavyArmorAgainst`（fn）：【重装甲】。装甲との差は**ブレイヴの効果も防ぐ**ことだけ（アルティメットの効果はどちらも防げない。
 - `matchesOwnHeavyArmorColor`（fn）：スピリット inst の【重装甲】（付与された色も含む）の色と相手スピリットの色が一致するか。
 - `hasSuperArmorAgainst`（fn）：【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ（shared/rules/resistance.ts）。
-- `hasSuperHeavyArmorAgainst`（fn）：【超重装甲】（BS36・Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
+- `hasSuperHeavyArmorAgainst`（fn）
 - `hasCostArmorAgainst`（fn）：【PS装甲】【弾幕】（SD52・SD54。Q1213〜Q1218・Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない。
 - `heavyArmorColorsOf`（fn）：器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
 - `hasBraveImmuneAgainst`（fn）：第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
@@ -412,7 +418,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cantSpiritStateBrave`（fn）：pid は「ブレイヴをスピリット状態にできない」側か（BS11-X02 滅神星龍ダークヴルム・ノヴァLv3）。
 - `braveExtraMinCostFor`（fn）：globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足…
 - `refreshRestrictionsFor`（fn）：リフレッシュステップで合体していないスピリットを1体しか回復できないか（両陣営の発生源を見る。回復の禁止は cantRefresh.ts）
-- `refreshTrashCoreReturnBlocked`（fn）：F61（BSC24-X05-1）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
+- `refreshTrashCoreReturnBlocked`（fn）：F61（BSC24-X05-1）・F52A-2（BS52-015_B）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
 - `refreshTrashCoreReturnMinusFor`（fn）：F3435-18（BSC35-027）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない個数の合計。
 - `costCantAct`（fn）：フィールド全体制約 costCantAct（両陣営）：コストがmaxCost以下（またはcostsに完全一致）のスピリットは
 - `instCostCantAct`（fn）：フィールド上のインスタンスに対する「全体制約による行動不可」判定。実コストに加えて、道化師クランの
@@ -561,8 +567,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EffectSection`（型）
 - `parseEffectSections`（fn）
 - `matchEffectSections`（fn）：効果エントリに対応する候補の節を返す（1件＝一意特定、複数＝候補すべて）。
+- `rebirthEffectId`（const）：《転醒》は effects の外（CardData.rebirth）にあるので、効果の番号の代わりにこの形で指す。番号はカードの中だけで通じる
+- `hasEffectId`（fn）：効果の番号（EffectDef.id か rebirthEffectId）が、このカードのものか
+- `sectionsOfEffectId`（fn）：効果の番号から、対応する候補の節を引く。番号から節を引く表示は、すべてここを通す
 - `effectSectionChoiceText`（fn）：起動効果の選択肢に出す見出しと本文。節が1つに決まるときだけ返し、決まらないときは null
-- `effectSectionText`（fn）：効果エントリに対応する表示用の節テキスト。1つに決まらないときは候補の節をすべてつないで返す
+
+## shared/rules/effectSectionTable.ts
+
+- `EFFECT_SECTION_TABLE`（const）：見出し（Lv・タイミング・キーワード）が同じ効果が2つあり、見出しだけでは決まらない効果エントリの、効果文の節の番号。
 
 ## shared/rules/effectSections.ts
 
@@ -1384,6 +1396,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `reductionColorCount`（fn）：軽減シンボルの色数（6色のみを数え、究極シンボル等は色として数えない：Q22719）
 - `grantedColorsOf`（fn）：「◯色としても扱う」で与えられた色（期間つき・継続・合体中のブレイヴに与えられた色）。
 - `grantedSymbolColorsOf`（fn）：シンボルの色として数える付与色（grantedColorsOf に symbolColorsAsContinuous を合わせたもの）。
+- `symbolUnitsWithOrigin`（fn）：個体が持つシンボルの列と各シンボルの由来（F52B-9・BS52-064_B Q23081〜Q23084）。
 - `isSymbolFixed`（fn）：個体のシンボルが固定効果（symbolFix・timedSymbolsOverride・symbolsZeroContinuous 等）を受けているか
 - `instanceSymbolColors`（fn）：画面に出すシンボルの色の列（効果の増減・合体を含む今の値）。ダブルハートの追加は持っている色で埋める
 - `instanceSymbolMarks`（fn）：個体が持つシンボルの内訳（究極込み・合体ブレイヴ分・追加分込み）。破壊した個体のシンボルすべてを
@@ -1506,10 +1519,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/triggerCounterFree.ts
 
 - `triggerCounterFree`（fn）
-
-## shared/rules/triggerOrderText.ts
-
-- `triggerOrderEffectText`（fn）
 
 ## shared/rules/triggerSuppression.ts
 
@@ -2104,6 +2113,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveNegateDuringResolve`（fn）：無効化段の「払って受けない」確認を1体ずつ済ませる。確認で中断したら null、完了したら外す個体一覧と確認済み印付き action を返す
 - `withOpponentEffectsNegated`（fn）
 
+## server/src/logic/actions/negateOneSymbol.ts
+
+- `hasNegatableSymbolTarget`（fn）
+
 ## server/src/logic/actions/oncePerGameMode.ts
 
 - `modeAllowedOncePerGame`（fn）
@@ -2192,6 +2205,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeclaredSpreadOps`（型）
 - `resolveDeclaredSpread`（fn）
 
+## server/src/logic/actions/removeOneCandidates.ts
+
+- `RemoveOneAction`（型）
+- `removeOneResistance`（fn）
+- `collectRemoveOneCandidates`（fn）
+
 ## server/src/logic/actions/repeatBurst.ts
 
 - `lastBurstAction`（fn）：発動した本人でなければ（相手のバースト発動後に反応する書き方になったときのため）繰り返さない
@@ -2230,10 +2249,22 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `supportedDestroySpiritOrNexus`（fn）
 - `pickDestroySpiritOrNexusForSimultaneous`（fn）
 
-## server/src/logic/actions/simultaneousDrawGrandwalker.ts
+## server/src/logic/actions/simultaneousMoveSummon.ts
 
-- `drawGrandwalkerMembers`（fn）：この形として書けるのは draw{count:数} 1つと destroyGrandwalker{count:数} 1つの組だけ
-- `simultaneousDrawGrandwalkerHandler`（fn）
+- `simultaneousMoveSummonHandler`（const）
+
+## server/src/logic/actions/simultaneousPickFirst.ts
+
+- `simultaneousPickFirstHandler`（fn）
+
+## server/src/logic/actions/simultaneousPickFirstMembers.ts
+
+- `DrawAction`（型）
+- `DestroyGrandwalkerAction`（型）
+- `RemoveOneAction`（型）
+- `TimedEffectAction`（型）
+- `PickFirstMember`（型）：resolveOrder：指定が全部済んでから解決する順。ドローは破壊より先（BS52-X09）、
+- `pickFirstMembers`（fn）：書ける組は次の2つだけ：
 
 ## server/src/logic/actions/soulCoreEffects.ts
 
@@ -2311,6 +2342,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `revertActivatedUse`（fn）：起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
 - `doActivateAbility`（fn）：起動能力（kind: "activated"）。個別の効果は effect.action に載っており、この関数はコスト支払いと発動の枠組みのみを担う。
 - `executeActivatedEffect`（fn）：起動能力（kind:"activated"）の回数記録・解決・取り消しの共通入口。
+
+## server/src/logic/attackDeclaration.ts
+
+- `finishAttackDeclaration`（fn）
+- `attackDeclareRedirectInternalHandler`（const）
 
 ## server/src/logic/attackDeclared.ts
 
@@ -3021,11 +3057,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `RedirectEffect`（型）
 - `FieldRedirectOffer`（型）
 - `KourinOriginRedirectOffer`（型）
-- `kagemushaEffectOf`（fn）：カードが持つ手札の【影武者】/【真・影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
-- `kagemushaLabelOf`（fn）：画面・ログに出す効果名（【真・影武者】は【影武者】として扱わない。Q12128）
+- `TENMA_ONLY_SELF_LABEL`（const）
+- `TENMA_OPP_TO_SELF_LABEL`（const）
+- `kagemushaEffectOf`（fn）：カードが持つ手札の【影武者】/【真・影武者】/【天魔・影武者】（to:"summoned", summonFrom:"hand"）エントリを返す
+- `kagemushaLabelOf`（fn）：画面・ログに出す効果名（【真・影武者】・【天魔・影武者】は【影武者】として扱わない。Q12128・Q17274）
 - `kourinOriginRedirectCandidates`（fn）：場の【煌空蝉】（to:"summoned", summonFrom:"kourinOrigin"）で召喚できる煌臨元カード候補を収集する（BS43_PARTS.md §7.3）
 - `kagemushaHandCandidates`（fn）：手札から今【影武者】として提示・召喚できるカードの cardId 一覧（重複は枚数ぶん返す。すでに提示済みの excludeCardIds は枚数ぶん除く）
+- `tenmaKagemushaHandCandidates`（fn）：【天魔・影武者】（orOpponentIsSelf: true）だけを手札から集める。
 - `askRedirectOrKagemusha`（fn）：場の付け替えと手札の【影武者】・場の【煌空蝉】を1回の確認にまとめて並べる（TARGET_REDIRECT.md §1：1つの指定で付け替えは1回）。
+- `canTurnOpponentToSelf`（fn）：【天魔・影武者】の②（「相手」を「自分」に変更）が使えるかの判定（docs/design/TENMA_KAGEMUSHA.md）。
 - `resolveKagemushaChoice`（fn）：choice.ts から呼ばれる pending.kagemusha の応答処理
 - `kourinOriginRedirectSummonInternalHandler`（const）
 - `runKagemushaStep`（fn）：再開スタック（drainResumeStack）から呼ばれる：提示した【影武者】または【煌空蝉】を召喚し、最後に元の効果へ再入する
@@ -3331,6 +3371,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openedByAnyDeckOpenEntries`（fn）：オープンしたカードが持つ openedBy のうち、お互いのどの効果でデッキからオープンされたときでも反応するもの（F-SD2。SD40-004・SD40-X03。Q16887・Q…
 - `openedByGrandwalkerSkillEntries`（fn）：自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4。BS47-030/032）
 - `openedBySourceDeckOpenActionEntries`（fn）：FW1-6（BS48-065・BS47-034）：発生源絞り込みでデッキからオープンされたとき、カードを動かさずアクションだけを実行する節
+- `OpenerOpenedImmediateEntry`（型）
+- `openerOpenedImmediateEntries`（fn）：F5558-17（SD58-011-3。Q17309・Q17310）：オープンした側のスピリット自身が、自分の keyword の
 - `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 - `friendCostOverridePick`（fn）：F31-4：発生源自身の【フレンド】のコスト条件の差し替え（BSC31-019-2）。
@@ -4000,6 +4042,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveOwnSoulCoreToReserveHandItems`（fn）：離脱・コア除去・創界神など、fieldEvent の外でリザーブへ[ソウルコア]が移ったときの入口。
 - `resolveOwnSoulCoreToReserveHandler`（fn）
 
+## server/src/logic/state/braveComposite.ts
+
+- `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
+
 ## server/src/logic/state/braveSymbolByHost.ts
 
 - `zeroBraveSymbolByHost`（fn）
@@ -4014,7 +4060,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `consumeNextAttackTimedEffects`（fn）
 - `recordPlayerRule`（fn）：pid にこのターンの間の制約を掛ける（効果の中の「さらに、このターンの間〜」から書く）
 - `recordBp`（fn）：1体を BP+（このターン／このバトルの間）。ownerPid＝効果を出した側
-- `braveCompositeOf`（fn）：ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
 - `refreshLevelAsOverrides`（fn）
 
 ## server/src/logic/state/continuousConditions.ts
@@ -4728,6 +4773,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SummonConditionExhaustChoice`（型）：召喚条件を疲労で無視する発生源の選択の進行（SD36-005。logic/summonGate.ts）。
 - `FireEffectAction`（型）
 - `EffectAction`（型）
+- `isOpponentIsSelf`（fn）：【天魔・影武者】の②：効果の「相手」を「自分」に変更する実行時の印（docs/design/TENMA_KAGEMUSHA.md）。
+- `withOpponentIsSelf`（fn）
 
 ## server/src/types/effectActionAccel.ts
 
@@ -4806,6 +4853,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectDefOpenedBy.ts
 
+- `OpenedExtraToHandCount`（型）：openedExtraToHand の手札に加える枚数（F52A-4：基本枚数＋条件つき加算を判別できる共用体）
 - `RevealedExtraToHandSlot`（型）：オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
 - `OpenedDirectCombineSlot`（型）：オープンした時点で有効だった openedDirectCombineSummon の控え（WSB-6）
 - `EffectDefOpenedBy`（型）
@@ -4988,6 +5036,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/timedContent.ts
 
 - `FlashTax`（型）：フラッシュ効果を使うときの代価（shared/rules/flashUseTax.ts）
+- `SymbolNegateOrigin`（型）：選んだシンボル1つの由来（F52B-9・BS52-064_B Q23081〜Q23084）
 - `TimedContent`（型）
 
 ## server/src/types/useFrom.ts
@@ -5261,7 +5310,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/effectText.ts
 
-- `displayEffectSection`（fn）：効果文の一部の節だけを切り出す箇所用：英語では節の数が合わず別の節が出るため全文を出す
 - `EffectBadgeKind`（型）
 - `EffectSegment`（型）
 - `effectBadgeKind`（fn）：【…】の中の文字だけで札の種類を決める（実物カードの印刷に対応）
@@ -5269,7 +5317,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `effectInlineHtml`（fn）：文字列中の【…】を種別ごとの札 HTML に変える。cardColors は、その文が載っているカードの色
 - `effectLineSegments`（fn）：バースト効果の「召喚する／配置する」は、「コストを支払わずに」と書かれていなくても無償
 - `burstConditionText`（fn）：【バースト：条件】／【Sバースト：条件】の条件部分。見出しが無ければ空
-- `burstEffectSection`（fn）：バーストの効果文から、【バースト…】／【Sバースト…】の行と、その直後の本文（次の見出し行の手前まで）だけを取り出す。
 
 ## public/src/handToggleChoice.ts
 
@@ -5325,6 +5372,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `showWaiting`（fn）：ロビー側の表示制御
 - `hideWaiting`（fn）
 - `showToast`（fn）
+
+## public/src/ui/activeEffect.ts
+
+- `activeEffectPlain`（fn）：その効果の文（文字だけ）。どの効果か分からなければ空（カードと案内だけを出す）。
+- `activeEffectHtml`（fn）
+- `activeEffectThumb`（fn）：発動しているカードの小さな絵。画像が無ければ null
 
 ## public/src/ui/aiPacing.ts
 
@@ -5428,7 +5481,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `NoticeKind`（型）
 - `NoticeInput`（型）
-- `effectBodyText`（fn）：見出し行のある節の本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形。
 - `clearEffectNotice`（fn）
 - `enqueueNotices`（fn）
 - `syncEffectNotice`（fn）：描画のたびに呼ぶ。ステップが進んだ古い通知は画面とキューから即座に外し、発生源のカードが場にいるときだけ光らせ直す

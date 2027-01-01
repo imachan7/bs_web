@@ -284,6 +284,7 @@ export type EffectAction =
  | ScheduledAction
  | { type: "negateContinuousMagicByName"; nameIncludes: string } // 相手側が発揮中のendStepLockのうち、発生源カード名にこの文字列を含むものだけを解除する。トラッシュ・手札のカードには何もしない
  | { type: "negateActiveMagicOrAccel"; color: Color; count: number | "all"; side?: "opponent" | "both"; excludeField?: true } // 効果発揮中の指定色の【アクセル】/マジックの効果を無効にする（BS46-030・BS49-XX02。timedEffects／仮想発生源／endStepLocks／battleEndActions／endAttackStepAfterBattle から選ぶ）
+ | { type: "negateOneSymbol"; side: "opponent"; kinds: ("spirit" | "grandwalker")[]; duration: "turn"; chosenInstanceId?: Runtime<string> } // F52B-9（BS52-064_B。Q23081〜Q23084）：相手のスピリット/創界神ネクサスが持つシンボル1つを選び、このターンの間ないものとして扱う
  | { type: "lifeCoresBySymbolDiff"; selfBonusCounter?: EffectCounter; dest: "reserve" | "trash" | "void" } // onBlocked（self=アタッカー、targetInstanceId=ブロッカー）で解決。シンボル数の差が正のとき、その数ぶん相手のライフのコアを相手のリザーブへ（dest 指定時は相手のトラッシュ／ボイドへ。lifeCrush.dest へそのまま渡す。BS39-RVX01。内部でlifeCrushへ委譲）。selfBonusCounter＝「この効果でシンボルの数を比べるとき」だけ自分に足すシンボル数（常時のシンボル追加にしない。軽減に効いてしまったため。2026-11-12）
  | { type: "battleLoserCoresToVoid" } // 直前のバトルで破壊された相手のスピリット上のコアすべてを、リザーブでなく**ボイド**へ送る。破壊待機中（コアが乗ったまま）に呼ぶ前提
  | { type: "extraTurnAfterThis"; sameTurn: "once" | "stack"; skipSteps?: ("core" | "main")[]; handCounterChecked?: Runtime<true> } // このターン終了後に追加ターン（GameState.extraTurns）。sameTurn:"stack"=重複可/"once"=同ターン2回目以降不発（BS41-X01）。skipSteps=追加ターンで行えないステップの並び（BS46-X09=["main"]・CB10-011=["core","main"]）。handCounterChecked=手札誘発確認済み
@@ -337,7 +338,7 @@ export type EffectAction =
  // **発生源自身も数える**（効果文が「このスピリット以外の」と書いていない）。
  // interactiveTargets 時は kind:"option" で系統を選ばせ、非対話では**引ける枚数が多い方**を選ぶ決定的簡略化
  | { type: "sequence"; actions: EffectAction[]; keepScope?: true; passEventTarget?: true; bindCount?: EffectCounter } // bindCount＝解決開始時に1回だけ数え、actions 内の countCounter:"boundCount" へ展開して運ぶ（BS34-009-2） // passEventTarget＝誘発が渡すイベント対象を各アクションにも渡す（既定は渡さない。eventSourceAsTarget の後ろの removeCores target:"event" 用）。keepScope＝記録の枠を新しく作らない（外の「〜したなら」が中の記録を読む）。効果文の「Aする。その後、Bする。」（CONJUNCTION.md）：actionsを常に順番どおり全部解決する。Aが不完全にしか解決できなくてもBは解決する（例：疲労させる対象がいなくてもその後の回復は行う）。選択で中断したら残りは resolveInOrder が再開スタックへ積む
- | { type: "simultaneous"; actions: EffectAction[]; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; picked?: Runtime<PickedTargets>; memberChosen?: Runtime<string[][]>; choosingMember?: Runtime<number>} // 「Aして、B」＝同時（CONJUNCTION.md）。対象をすべて集めて1回で破壊待機に入れる。書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}（side 省略。BS30-X07-4）・相手のネクサスを選ぶ destroy{nexus:"only", count:数}（BS30-006-1）・if の then の destroyBrave（相手の合体ブレイヴ1つを選ぶ形。BS31-074-1）・if の then の destroy{nexus:"only", count:数}（条件つきで相手のネクサスを選ぶ形。BS31-006-1）・if の then の destroy{all}（条件つきで相手すべてを破壊する形。BS34-058-1）・if の then の相手側を選ぶ destroy{count:数}（条件つきで相手のスピリット/アルティメットを選ぶ形。BS31-022-2・SD29-009-1・010-2）、相手側を選ぶ exhaust{count:数}（filter あり可。BS30-X02-2）＋if の then の timedEffect{side:"own", count:1}（BS33-077）＋自分のスピリットを選ぶ refresh（素・if の then。P15-10-1）、moveCards{from:"hand"|"trash", dest:"summon", count:1}（手札とトラッシュから同時召喚。BS39-X02【神軍】Q6285）、return メンバー（return{to:"deckBottom", leaveCount}・if の then の return{to:"hand"}・return{to:"deckTop"/"deckBottom", count}。Q19172：デッキの下へ戻す体と手札に戻す体を同時に指定する。BS25-X06。上1体＋下1体で相手が1体だけのときは上か下かを使う人が選ぶ。BSC28-X02）、および draw{count:数}＋destroyGrandwalker{count:数} の組（ドロー前に破壊対象を指定する。F5253-24・BS52-X09-3・Q29696）。choosing／chosenIds・memberChosen／choosingMember は内部用
+ | { type: "simultaneous"; actions: EffectAction[]; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; picked?: Runtime<PickedTargets>; memberChosen?: Runtime<string[][]>; choosingMember?: Runtime<number>} // 「Aして、B」＝同時（CONJUNCTION.md）。対象をすべて集めて1回で破壊待機に入れる。書けるのは destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}（side 省略。BS30-X07-4）・相手のネクサスを選ぶ destroy{nexus:"only", count:数}（BS30-006-1）・if の then の destroyBrave（相手の合体ブレイヴ1つを選ぶ形。BS31-074-1）・if の then の destroy{nexus:"only", count:数}（条件つきで相手のネクサスを選ぶ形。BS31-006-1）・if の then の destroy{all}（条件つきで相手すべてを破壊する形。BS34-058-1）・if の then の相手側を選ぶ destroy{count:数}（条件つきで相手のスピリット/アルティメットを選ぶ形。BS31-022-2・SD29-009-1・010-2）、相手側を選ぶ exhaust{count:数}（filter あり可。BS30-X02-2）＋if の then の timedEffect{side:"own", count:1}（BS33-077）＋自分のスピリットを選ぶ refresh（素・if の then。P15-10-1）、moveCards{from:"hand"|"trash", dest:"summon", count:1}（手札とトラッシュから同時召喚。BS39-X02【神軍】Q6285）、return メンバー（return{to:"deckBottom", leaveCount}・if の then の return{to:"hand"}・return{to:"deckTop"/"deckBottom", count}。Q19172：デッキの下へ戻す体と手札に戻す体を同時に指定する。BS25-X06。上1体＋下1体で相手が1体だけのときは上か下かを使う人が選ぶ。BSC28-X02）、および「先に対象を全部決めて、まとめて解決する」組（draw{count:数}＋destroyGrandwalker{count:数}：ドロー前に破壊対象を指定する。F5253-24・BS52-X09-3・Q29696／removeOneOfAnyType{toDeckBottom}＋destroyGrandwalker{count:数}＋timedEffect{duration:"game"}：戻す対象と破壊する創界神を先に両方指定する。SD56-RV010。組の列挙は simultaneousPickFirstMembers.ts）。choosing／chosenIds・memberChosen／choosingMember は内部用
  | { type: "chooseActionMode"; modes: { label: string; cond?: IfCond; oncePerTurnInstance?: string; oncePerGameInstance?: string; oncePerGameByName?: true; colorless?: true; actions: EffectAction[] }[]; chooser?: "opponent"; viableOnly?: true } // 効果文の「〜する。**または**、〜する」。使用者が modes からどれか1つを選び、その actions を順に解決する。viableOnly＝成立するモードだけ提示（BSC15-X01・BSC16-036・038）。cond＝その枝を選べる条件（満たさない枝は選択肢に出さない。BSC28-CP02-2、Q12090〜Q12092）。oncePerTurnInstance＝この枝を個体ごとターン1回に絞る（SD51-X02 Q17111）。colorless＝この枝の解決中だけ無色の効果として扱う（SD51-X02 Q17110）
  // 選択肢は**常に全部出す**：破壊は「〜することで」ではないので、対象が足りなくても発揮でき、いる分だけ破壊する
  // （2026-08-16 ユーザー確認。docs/design/COST_MODEL.md の「コストではない」側）。
@@ -436,6 +437,15 @@ export type EffectAction =
  | UseChangeFreeAction
  | BorrowedEffectAction
  | DeckSideCoreAction
+
+// 【天魔・影武者】の②：効果の「相手」を「自分」に変更する実行時の印（docs/design/TENMA_KAGEMUSHA.md）。
+// resolveAction の入口で opp = owner にして解決する。カードデータには書けない
+export function isOpponentIsSelf(action: EffectAction): boolean {
+    return (action as { opponentIsSelf?: Runtime<true> }).opponentIsSelf === true
+}
+export function withOpponentIsSelf<T extends EffectAction>(action: T): T {
+    return { ...action, opponentIsSelf: true as Runtime<true> }
+}
 
 // selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ定義。
 // { ownFamily: string } は自分のフィールドの指定系統スピリット数、{ ownNameIncludes: string } は

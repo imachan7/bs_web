@@ -498,6 +498,7 @@ export function continueChangeUse(
         fromZone: fromZone,
     }
     const wrapped = swapMode === "effectOnly" ? null : wrapChangeBodyWithSwap(effect.action.then, [{ type: "settleDerived" }, swapAction])
+    state.resumeEffectDefId = effect.id // 選択の画面が、その効果の文だけを出す
     if (wrapped !== null) {
         resolveAction(state, pid, null, wrapped, undefined, srcColors, srcType, undefined, undefined, cardId)
         finishMagicUseOrDefer(state, magicUseId)

@@ -24,7 +24,7 @@ import { normalReserveOf, placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, 
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import type { CardInstance, CardPick, EffectAction, GameState, Keyword, KeywordResolvedRecord, PlayerId, PlayerState } from "../../type"
 import { createInstance, currentLevel, getCard, log, opponentOf, summonMinCores, pushResumeFrames, resolveInOrder, suspend } from "../GameState"
-import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedBySourceDeckOpenActionEntries, openedBySourceEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
+import { anyDeckOpenItems, deckOpenSourceFromCtx, offerAnyDeckOpenToHand, openedByEntries, openedBySourceDeckOpenActionEntries, openedBySourceEntries, openerOpenedImmediateEntries, stepAnyDeckOpenToHand } from "../keywords/openedBy"
 import { collectOpenedExtraToHand, runOpenedExtraToHand } from "../keywords/openedExtraToHand"
 import { collectOpenedDirectCombineSlots } from "../keywords/openedDirectCombineSummon"
 import { makeOpenBothAccelDeclareAction, makeRevealedAccelDeclareAction, stepDeclareRevealedAccel } from "../keywords/revealedAccel"
@@ -1103,6 +1103,12 @@ const revealOpenHandler: ActionHandler<"revealOpen"> = (ctx, action) => {
                 }),
         )
         postOpen.push(...immediates)
+        // F5558-17（SD58-011-3。Q17309・Q17310）：オープンした側自身の節は、召喚/配置の選択
+        // （後続の moveCards）より前にただちに1回だけ解決する
+        for (const entry of openerOpenedImmediateEntries(state, owner, self, keyword, revealed)) {
+            noteCoverage(entry, "openerOpenedImmediate")
+            postOpen.push({ action: entry.action })
+        }
     }
     // 特定カード名の効果でオープンされたカードの召喚宣言（openedBy sourceName timing:"onHandReturn"。BS38-002・006。Q6095・Q6105）。
     // オープンした時点で召喚するかを宣言し、ライフ減少後・手札に加えるタイミングで無償召喚する

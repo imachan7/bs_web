@@ -115,6 +115,7 @@ export function countAuraCounter(
     if (counter === "ownReserve") return board.players[sourcePid].reserve
     if (counter === "bothReserve") return board.players.p1.reserve + board.players.p2.reserve
     if (counter === "ownLife") return board.players[sourcePid].life
+    if (counter === "ownCount") return board.players[sourcePid].count ?? 0
     if (counter === "ownHand") return handSizeOf(board.players[sourcePid])
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
     if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid])

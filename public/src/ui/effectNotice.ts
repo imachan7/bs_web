@@ -4,7 +4,8 @@ import type { GameEvent, GameView, Phase } from "../../../server/src/type"
 import { tr, trMessage, trText } from "../../../shared/i18n"
 import { stepOrderIndex } from "../../../shared/rules/stepOrder"
 import { escapeHtml, master } from "../renderer"
-import { displayEffectSection, effectInlineHtml, effectSections } from "../effectText"
+import { effectInlineHtml } from "../effectText"
+import { activeEffectPlain } from "./activeEffect"
 import { sideWord } from "./spectate"
 
 export type NoticeKind = "effect" | "magic" | "burst" | "utrigger"
@@ -96,21 +97,6 @@ function isCardOnField(view: GameView, instanceId: string): boolean {
     return false
 }
 
-// 見出し行のある節の本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形。
-// 節の頭に付いた【封印時】だけの行も本文の先頭に出す（見出しだけでは封印時と分からない。#1761）
-export function effectBodyText(cardId: string, heading: string | undefined): string {
-    if (heading === undefined) return ""
-    return displayEffectSection(master(cardId), (effect) => {
-        for (const section of effectSections(effect)) {
-            const start = section.findIndex((l) => l.startsWith(heading))
-            if (start === -1) continue
-            const rest = section[start]!.slice(heading.length).trim()
-            return [...section.slice(0, start), rest, ...section.slice(start + 1)].filter((l) => l !== "").join("\n")
-        }
-        return ""
-    })
-}
-
 // 本文は「何が起きたか」（この通知が出てから増えたログの行）を優先する。
 // まだ何も起きていない（対象を選んでいる途中など）ときだけ効果文を出す（2026-11-24 今関さん指摘）
 function freezeLogBodies(view: GameView): void {
@@ -147,7 +133,7 @@ function freezeLogBodies(view: GameView): void {
 
 function resolveBody(item: NoticeItem): string {
     if (item.resultBody !== undefined && item.resultBody !== "") return item.resultBody
-    if (item.kind === "effect" && item.cardId !== undefined) return effectBodyText(item.cardId, item.effectHeading)
+    if (item.kind === "effect" && item.cardId !== undefined) return activeEffectPlain(master(item.cardId), { by: "heading", heading: item.effectHeading })
     return item.body
 }
 
