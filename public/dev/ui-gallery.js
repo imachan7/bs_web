@@ -7262,6 +7262,24 @@ const SCENES = [
     },
   },
   {
+    id: "flipVanish", name: "60c1 「裏返す」効果で、コアが足りず消滅するネクサスを知らせる（放浪の創界神ロロ）",
+    board: () => ({
+      me: base({ reserve: 3, field: { spirits: spirits(1), nexuses: [{ cardId: "BS52-060", cores: 0 }, { cardId: "BS52-065", cores: 1 }], grandwalkers: [{ cardId: "SD55-X01", cores: 5 }] } }), opp: base(),
+    }),
+    run: async (c) => {
+      await sleep(1200)
+      const card = '#my-nexuses .card[data-card-id="SD55-X01"]'
+      if (isMobile(c)) await clickSel(c.A, card, 600)
+      const b = [...c.A.querySelectorAll(isMobile(c) ? "#card-dock-buttons button" : `${card} button`)].find((x) => vis(x) && x.textContent.includes("神技"))
+      if (!b) throw new Error("【神技】のボタンが無い")
+      b.click()
+      await sleep(700)
+      await pressOpt(c.A, "決定")
+      await sleep(400)
+      if (!c.A.body.textContent.includes("裏返すと消滅します")) throw new Error("消滅の注意が出ていない")
+    },
+  },
+  {
     id: "gwSkillUse", name: "60c2 【神技：2】を使ってコアを取り除く（オシリス）", phase: "attack",
     board: () => sceneOf("gwSkillTwo").board(),
     run: async (c) => {
