@@ -183,7 +183,7 @@ function modeKey(mode: SummonMode): string {
 
 function sameMode(a: SummonMode, b: SummonMode): boolean {
     if (a.kind !== b.kind) return false
-    if (a.kind === "flashSummon" && b.kind === "flashSummon") return a.effectId === b.effectId
+    if (a.kind === "flashSummon" && b.kind === "flashSummon") return a.effectId === b.effectId && a.trashCoreToFieldPay === b.trashCoreToFieldPay
     return true
 }
 

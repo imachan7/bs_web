@@ -4,7 +4,7 @@ import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCo
 import type { SummonMode } from "../../../shared/rules/summonModes"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
-import { activeFlashSummonFromTrash, battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, grandwalkerPayCoresAvailable, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, reserveOrGrandwalkerEffect, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, handSizeOf, payAssistCandidates, type GrandwalkerPayEntry, type ReserveOrGrandwalkerEffect } from "../../../shared/rules"
+import { activeFlashSummonFromTrash, activeSummonTrashCoreToFieldGrant, battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, grandwalkerPayCoresAvailable, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, reserveOrGrandwalkerEffect, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, trashCoreToFieldCandidates, handSizeOf, payAssistCandidates, type GrandwalkerPayEntry, type ReserveOrGrandwalkerEffect, type SummonTrashCoreToFieldGrant, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
 import { master } from "../renderer"
 import { oppReservePayAllowance } from "../../../shared/rules/oppReservePay"
 import { changeOppReservePayAllowance } from "../../../shared/rules/handAbilityCost"
@@ -407,7 +407,7 @@ export function payingShinsokuAssistDiscount(view: GameView, paying: PayingState
 // 【音速】（#2525）の支払い中か。①コスト段で創界神ネクサスを押した分（costAssigned のうち候補の個体）が
 // 創界神支払いになり、残り計算（payingStageFilled）にもそのまま入る
 export function payingOnsokuEntry(view: GameView, paying: PayingState): ReserveOrGrandwalkerEffect | undefined {
-    if (paying.asMagic === true || paying.fromTrash === true || paying.forChoiceCardIndex !== undefined || paying.mode?.kind !== "flashSummon") return undefined
+    if (paying.asMagic === true || paying.fromTrash === true || paying.forChoiceCardIndex !== undefined || paying.mode?.kind !== "flashSummon" || paying.mode.trashCoreToFieldPay === true) return undefined
     const cardId = payingCardId(view, paying)
     if (cardId === undefined) return undefined
     const entry = reserveOrGrandwalkerEffect(view, view.you, cardId, paying.fromTegamoto === true ? "tegamoto" : "hand")
@@ -419,6 +419,24 @@ export function payingGrandwalkerAssigned(view: GameView, paying: PayingState): 
     const entry = payingOnsokuEntry(view, paying)
     if (entry === undefined) return []
     const candidateIds = new Set(grandwalkerPayCandidates(view, view.you, entry.grandwalkerPay.pick).map((i) => i.instanceId))
+    return Object.entries(paying.costAssigned ?? {})
+        .filter(([id, n]) => candidateIds.has(id) && n > 0)
+        .map(([instanceId, count]) => ({ instanceId, count }))
+}
+
+// F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて払う支払い中か
+export function payingTrashCoreToFieldGrant(view: GameView, paying: PayingState): SummonTrashCoreToFieldGrant | undefined {
+    if (paying.asMagic === true || paying.fromTrash === true || paying.forChoiceCardIndex !== undefined || paying.mode?.kind !== "flashSummon" || paying.mode.trashCoreToFieldPay !== true) return undefined
+    const cardId = payingCardId(view, paying)
+    if (cardId === undefined) return undefined
+    return activeSummonTrashCoreToFieldGrant(view, view.you, cardId)
+}
+
+// ①コスト段でスピリット/創界神ネクサスに割り当てたトラッシュからのコア置き先（paySources とは分けて送る）
+export function payingTrashCoreToFieldAssigned(view: GameView, paying: PayingState): TrashCoreToFieldPayEntry[] {
+    const grant = payingTrashCoreToFieldGrant(view, paying)
+    if (grant === undefined) return []
+    const candidateIds = new Set(trashCoreToFieldCandidates(view, view.you, grant.to).map((c) => c.inst.instanceId))
     return Object.entries(paying.costAssigned ?? {})
         .filter(([id, n]) => candidateIds.has(id) && n > 0)
         .map(([instanceId, count]) => ({ instanceId, count }))
