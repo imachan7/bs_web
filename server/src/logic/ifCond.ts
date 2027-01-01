@@ -8,6 +8,7 @@ import { matchesPick } from "./actions/revealAction"
 import { countEffectCounter, findSpiritAny } from "./EffectModules"
 import { findInstanceAnywhere, getCard } from "./GameState"
 import { lastAllTargetedDiscardedOf, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
+import { normalTrashOf } from "./soulCore"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 import type { CardPick, Color, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
 import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, hostOnlyColorIgnoringBraves, instColors, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
@@ -218,6 +219,8 @@ export function ifCondMet(
           ? false // 適用の直前に withStackedOnto が真偽に解決済み（ここに来たのは『煌臨時』誘発の外・誤用）
           : "ownTegamotoSameCostAtLeast" in cond
           ? ownTegamotoSameCostAtLeast(state, owner, cond.ownTegamotoSameCostAtLeast)
+          : "opponentTrashNonSoulCoreAtLeast" in cond
+          ? normalTrashOf(state.players[ctx.opp]) >= cond.opponentTrashNonSoulCoreAtLeast
           : "burstActivatedFromHand" in cond
           ? false // バースト適用の直前に withBurstActivatedFromHand が真偽に解決済み（ここに来たのは誤用）
           : "burstDestroyed" in cond

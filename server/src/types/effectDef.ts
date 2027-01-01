@@ -157,7 +157,7 @@ type EffectDefBase =
           timing: "flash" | "main" | "onOpponentMagicUse" // main＝自分のメインステップ・バトル外／onOpponentMagicUse＝相手がマジックを使用した効果発揮前の割り込み（BS37-X03）
           phase?: Phase // 指定時、このステップ中のみ使用できる
           turn?: "own" | "opponent" | "both" // 指定時、そのターン中のみ使用できる（省略時は制限なし）
-          cost: { discardSelf: true } | { pay: number; reduction: SymbolMark[] } | { present: true } // pay＝【アクセル：コストN(軽減)】のNと軽減（神シンボル "god" も含む）／present＝手札のこのカードを提示して手札に残したまま解決（【アーマー進化】・【ジョグレス進化】）
+          cost: { discardSelf: true } | { discardSelfFromTegamoto: true } | { pay: number; reduction: SymbolMark[] } | { present: true } // discardSelfFromTegamoto＝手元にあるこのカードを破棄して使う（F5253-30・BS53-041）／pay＝【アクセル：コストN(軽減)】のNと軽減（神シンボル "god" も含む）／present＝手札のこのカードを提示して手札に残したまま解決（【アーマー進化】・【ジョグレス進化】）
           alsoFromTrash?: true // トラッシュからでも使用できる（BS42-XX01-1）
           asSpiritEffect?: true // resolveActionにsrcColors=このカードの色／srcType="spirit"を渡す印
           colorless?: true // この効果（【チェンジ】等）を解決している間だけこのカードの色を無色として扱う（FCB06-4・CB06-011 Q13292・Q13294）

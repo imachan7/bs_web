@@ -951,6 +951,7 @@ export function noExhaustOnAttackSource(board: Board, pid: PlayerId, inst: CardI
         const c = entry.constraint
         if (c.type !== "noExhaustOnAttack") continue
         if (c.firstAttackOfTurnOnly && board.attacksThisTurn > 0) continue
+        if (c.summonedThisTurnOnly && inst.summonedTurn !== board.turn) continue
         if (c.oncePerTurn) {
             const eid = entry.effectId ?? "noExhaustOnAttack"
             const src = [...battlers(p), ...nexusInstances(p), ...p.field.combinedBraves].find((x) => x.instanceId === entry.sourceInstanceId)
