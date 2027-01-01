@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { assert, getCard, viewFor } from "./helpers"
 import { parseEffectSections, sectionsOfEffectId } from "../../shared/rules/effectSectionMatch"
+import type { CardData, PendingChoice } from "../../server/src/type"
 import { CARDS, fireAll, parseShard } from "./fireAll"
 
 const { fired, crashed, crashes } = fireAll({}, parseShard(process.env.SMOKE_SHARD))
@@ -29,8 +30,13 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
     const families = new Set(CARDS.flatMap((c) => c.family))
     const baseline = JSON.parse(readFileSync(join(__dirname, "../../data/choice-source-baseline.json"), "utf8")) as Record<"noSource" | "nameOnly" | "noEffect", Record<string, string>>
     const found = { noSource: new Map<string, string>(), nameOnly: new Map<string, string>(), noEffect: new Map<string, string>() }
-    // 効果ではなく、合体の操作を聞いている待ち（異魔神の左右）。効果の文は出さない
-    const NOT_EFFECT = new Set<string>(["attachImajinSlotInternal"])
+    // 発生源のカードの効果を聞いているのではない待ち。カードと案内だけを出す：
+    // 異魔神の左右／場を離れるブレイヴを残すか／ほかのカードの効果で出すカードの、合体先と置くコアの数
+    const SELF_DEPLOY = new Set(["freeSummonFromHand", "triggerCounterSummon", "onMilledFromDeck", "freeSummonFromHandOnDiscarded", "flashSummonFromHand", "accelUseWhenRevealed"])
+    const notEffect = (pc: PendingChoice, card: CardData): boolean =>
+        pc.action.type === "attachImajinSlotInternal" ||
+        pc.braveKeep !== undefined ||
+        (["summonFreeIndexInternal", "revealApplyOne", "summon"].includes(pc.action.type) && !card.effects.some((e) => SELF_DEPLOY.has(e.kind)))
     // 同じ文は1回だけ調べる（カード名7,000件×選択待ちの数だけ回り、part190 が15分かかっていた。2026-12-27）
     const nameHits = new Map<string, string[]>()
     const containsName = (text: string, own: string | undefined): boolean => {
@@ -53,9 +59,9 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
             const sent = viewFor(s, { kind: "player", pid: pc.pid }).pendingChoice
             if (sent?.sourceCardId === undefined) found.noSource.set(key, `${label}「${pc.prompt}」`)
             // 2つ以上の効果を持つカードは、どの効果かまで1つに決まること（決まらないと、画面に効果の文が出ない。shared/rules/activeEffect.ts）
-            else if (!NOT_EFFECT.has(pc.action.type)) {
+            else {
                 const source = getCard(sent.sourceCardId)
-                if (parseEffectSections(source.effect, { stripReminders: true }).length > 1) {
+                if (!notEffect(pc, source) && parseEffectSections(source.effect, { stripReminders: true }).length > 1) {
                     const hits = sectionsOfEffectId(source, sent.effectDefId, { stripReminders: true }).length
                     if (hits !== 1) found.noEffect.set(key, `${label}「${pc.prompt}」（効果の番号 ${sent.effectDefId ?? "なし"}・候補${hits}）`)
                 }

@@ -563,10 +563,12 @@ function trashReturnAction(e: TrashReturn): EffectAction {
 
 function resolveTrashReturn(state: GameState, e: TrashReturn): void {
     const card = getCard(e.cardId)
-    noteCoverage(card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === e.step), "trashReturnAtStep")
+    const effect = card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === e.step)
+    noteCoverage(effect, "trashReturnAtStep")
     const action = trashReturnAction(e)
     if (action.type === "pay" && unpayablePayReason(state, e.pid, action, card, null) !== null) return
     log(state, `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS[e.step]}）`)
+    if (effect !== undefined) state.resumeEffectDefId = effect.id
     resolveAction(state, e.pid, null, action, undefined, card.colors, card.type, undefined, undefined, e.cardId)
 }
 

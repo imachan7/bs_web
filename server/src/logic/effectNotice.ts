@@ -1,5 +1,5 @@
 // 効果の解決通知（画面の「どのカードのどの効果か」の表示）。スピリット・ネクサス・ブレイヴの効果だけで、マジック・バーストは別の出来事を持つ
-import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
+import type { CardData, CardInstance, EffectAction, EffectDef, GameState, Keyword, PendingChoice, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { emitEvent } from "./EffectModules"
 import { hasEffectId, matchEffectSections, rebirthEffectId, sectionsOfEffectId, type EffectSection } from "../../../shared/rules/effectSectionMatch"
@@ -197,11 +197,45 @@ function shapeOf(action: unknown): string {
     return JSON.stringify(action, (k, v) => (k === "confirmed" || k === "onceRevert" || k === "rensa" || k === "fromOnAttack" || k === "magicSlot" || RUNTIME_KEYS.has(k) ? undefined : v))
 }
 
-// 手札・トラッシュから召喚できる効果の待ち（するか・合体先・置くコア）。1枚に1つしか無いので、種類で決まる
-function handSummonIdOf(card: CardData, pc: PendingChoice): string | undefined {
-    if (pc.handFreeSummon === undefined && pc.action.type !== "summonFreeIndexInternal" && pc.action.type !== "resolveHandFreeSummon") return undefined
-    const hits = card.effects.filter((e) => e.kind === "freeSummonFromHand")
-    return hits.length === 1 ? hits[0]!.id : undefined
+// 効果の action ではなく専用の手順で聞く待ちの、もとになる効果の種類。番号を運んでいないので、種類で引く
+const SELF_DEPLOY: readonly EffectDef["kind"][] = ["freeSummonFromHand", "triggerCounterSummon", "onMilledFromDeck", "freeSummonFromHandOnDiscarded", "flashSummonFromHand", "accelUseWhenRevealed"]
+function waitKinds(pc: PendingChoice): { kinds: readonly EffectDef["kind"][]; keyword?: Keyword } | undefined {
+    if (pc.handFreeSummon !== undefined || pc.trashFreeSummon !== undefined || pc.spiritMillFreeSummon !== undefined) return { kinds: SELF_DEPLOY }
+    if (pc.milledMagicFreeCast !== undefined) return { kinds: ["onMilledFromDeck"] }
+    if (pc.burstActivate !== undefined) return { kinds: ["burst"] }
+    if (pc.renjinSecondBlocker !== undefined) return { kinds: ["keyword"], keyword: "renjin" }
+    if (pc.magicRepeat !== undefined) return { kinds: ["magicRepeatGrant"] }
+    if (pc.reviveCostPick !== undefined || pc.reviveDestination !== undefined || pc.reviveConfirm !== undefined) return { kinds: ["reviveOnDestroy"] }
+    if ("tegamotoGuardDecided" in pc.action && pc.kind === "option") return { kinds: ["tegamotoLifeDamageGuard"] }
+    switch (pc.action.type) {
+        case "summonFreeIndexInternal":
+        case "resolveHandFreeSummon":
+        case "trashSummonPaidInternal":
+        case "summon":
+            return { kinds: SELF_DEPLOY }
+        case "offerTrashToHand":
+            return { kinds: ["onMilledFromDeck"] }
+        case "trashReturnToHandInternal":
+            return { kinds: ["trashReturnAtStep"] }
+        case "declareRevealedAccel":
+        case "resolveRevealedAccel":
+            return { kinds: ["accelUseWhenRevealed"] }
+        case "changeSwapInternal":
+            return { kinds: ["handActivated"], keyword: "change" }
+        case "shoraiDecide":
+            return { kinds: ["keyword"], keyword: "shorai" }
+        default:
+            return undefined
+    }
+}
+
+// 種類の合う効果が、どれも同じ節なら、その番号を返す
+function ownKindIdOf(card: CardData, pc: PendingChoice): string | undefined {
+    const want = waitKinds(pc)
+    if (want === undefined) return undefined
+    const hits = card.effects.filter((e) => want.kinds.includes(e.kind) && (want.keyword === undefined || ("keyword" in e && e.keyword === want.keyword)))
+    const sections = new Set(hits.map((e) => sectionsOfEffectId(card, e.id, { stripReminders: true }).map((s) => s.index).join(",")))
+    return sections.size === 1 ? hits[0]!.id : undefined
 }
 
 // 《転醒》の手順（選ぶ・払う・コアを置く・裏返す）は、どの段でもその《転醒》の効果
@@ -227,7 +261,7 @@ export function choiceEffectDefId(cardId: string, pc: PendingChoice): string | u
     const card = getCard(cardId)
     const own = Object.values(pc).map((v) => (v !== null && typeof v === "object" && "effectId" in v ? (v as { effectId?: unknown }).effectId : undefined))
     const hit = card.effects.find((e) => own.includes(e.id))?.id ?? rebirthIdOf(card, pc.action) ?? (hasEffectId(card, pc.effectDefId) ? pc.effectDefId : undefined)
-    return hit ?? effectOf(card, pc.action)?.id ?? handSummonIdOf(card, pc)
+    return hit ?? effectOf(card, pc.action)?.id ?? ownKindIdOf(card, pc)
 }
 
 // timedEffect の grantTrigger で与えられた誘発の中身（バトル終了時など）は、カードの効果の入れ子の奥にある。

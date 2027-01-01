@@ -726,6 +726,7 @@ export function resolveMilledFromDeck(
                             action: whole,
                             selfInstanceId: null,
                             sourceCardId: cardId,
+                            effectDefId: effect.id,
                             effectSource: { type: getCard(cardId).type, colors: getCard(cardId).colors },
                         })
                     } else {

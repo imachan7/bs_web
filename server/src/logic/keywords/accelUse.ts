@@ -161,6 +161,7 @@ export function resolveAccelBody(
     // 無色化（ownMagicColorless target:"accel"）は「使用」に関する効果のため as:"use" のときだけ適用（Q6716）
     const srcColors = opts.as === "use" ? accelEffectiveColors(state, pid, card) : card.colors
     const srcType = effect.asSpiritEffect ? "spirit" : card.type
+    state.resumeEffectDefId = effect.id // 選択の画面が、その効果の文だけを出す
     if (opts.after === "asPrinted") {
         if (opts.fieldInstanceId !== undefined) {
             const boundAction = bindFieldAccelAction(effect.action, opts.fieldInstanceId, card.cardId, opts.as === "use")

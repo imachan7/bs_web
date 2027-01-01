@@ -64,7 +64,31 @@ const REMINDER_LINE_RE = /^[（(].*[)）]$/
 const COMBINED_HEAD_RE = /【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中)】/
 const BURST_HEAD_RE = /【S?バースト/
 const KOURIN_HEAD_RE = /^(?:フラッシュ|メイン)?《(?:檀黎斗神|神|超)?煌臨：/m
-const FROM_ZONE_SUMMON_RE = /^(?:手札|手元|トラッシュ)[^。]*にあるこの[^。]*召喚/
+const FROM_ZONE_RE = /^(?:自分の)?(?:手札|手元|トラッシュ)[^。]*にあるこの/
+
+// その種類の効果なら必ず書いてある言い回し（先のものから順に見る）。見出しだけでは決まらないときに節を絞る
+function kindPhrase(entry: EffectDef): RegExp[] | undefined {
+    switch (entry.kind) {
+        case "freeSummonFromHand":
+        case "trashReturnAtStep":
+            return [FROM_ZONE_RE]
+        case "tegamotoLifeDamageGuard":
+            return [/ライフが減るとき/]
+        case "magicBeforeOpponentMill":
+            return [/発揮前に使用できる/]
+        case "handActivated":
+            return ["keyword" in entry && entry.keyword === "change" ? /【チェンジ/ : "pay" in entry.cost ? /【アクセル/ : FROM_ZONE_RE]
+        case "accelUseWhenRevealed":
+            return [/オープンされた/]
+        case "onMilledFromDeck":
+        case "freeSummonFromHandOnDiscarded":
+            return [/破棄されるこの|(?:破棄|除外)された(?:とき|この)|(?:破棄|除外)されるとき|トラッシュに置かれ(?:た|る)/]
+        case "reviveOnDestroy":
+            return [/フィールドに残/, /(?:手札|手元|デッキ)[^。]*戻/] // 残す効果が先。無ければ、行き先を変える効果
+        default:
+            return undefined
+    }
+}
 const REBIRTH_HEAD_RE = /《(?:六天|零)?転醒：/
 const NON_KW_BADGE_RE = /^【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中|封印時|S?バースト[^】]*|召喚条件[^】]*|ミラージュ[^】]*)】$/
 
@@ -205,10 +229,15 @@ export function matchEffectSections(
     const kourinSections = candidates.filter((s) => KOURIN_HEAD_RE.test(s.heading) === (entry.kind === "kourin"))
     if (kourinSections.length > 0) candidates = kourinSections
 
-    // 手札・手元・トラッシュから召喚できる効果は、見出しの無い「手札にあるこのカードは、〜召喚できる」の節
-    if (entry.kind === "freeSummonFromHand") {
-        const fromZone = candidates.filter((s) => s.lines.some((l) => FROM_ZONE_SUMMON_RE.test(l)))
-        if (fromZone.length > 0) candidates = fromZone
+    // 効果の種類ごとに決まった言い回しがあるもの（見出しの無い「手札にあるこのカードは、〜召喚できる」など）
+    const phrase = kindPhrase(entry)
+    if (phrase !== undefined) {
+        for (const re of phrase) {
+            const byPhrase = candidates.filter((s) => s.lines.some((l) => re.test(l)))
+            if (byPhrase.length === 0) continue
+            candidates = byPhrase
+            break
+        }
     }
 
     // 2. 合体時・合体中の見出し
