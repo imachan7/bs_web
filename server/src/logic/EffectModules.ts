@@ -154,19 +154,22 @@ export function resistanceAgainst(
     target: CardInstance,
     attempt: EffectAttempt,
 ): Resistance | null {
+    // FTS-4（Q17255）：「相手の効果では防げない」バースト効果の解決中は、相手の耐性をすべて貫通する
+    const unpreventable = state.currentEffectSource?.unpreventableByOpponent === true && attempt.actorPid === state.currentEffectSource.pid && attempt.actorPid !== targetOwnerPid
+    const effectiveAttempt = unpreventable ? { ...attempt, pierce: { stoppedOnlyBy: [] } } : attempt
     // ② 発生源がスピリットで、いま召喚時効果を解決中、かつその持ち主が対象の持ち主と異なるときだけ効く
     const summonPid = state.resolvingSummonTriggerPid
     if (
-        !pierces(attempt.pierce, null) &&
+        !pierces(effectiveAttempt.pierce, null) &&
         summonPid !== undefined &&
-        attempt.sourceType === "spirit" &&
+        effectiveAttempt.sourceType === "spirit" &&
         summonPid !== targetOwnerPid &&
         activeConstraints(state, targetOwnerPid, target).some((c) => c.type === "immuneToOpponentSummonEffects")
     ) {
         return { category: "summonEffectImmune", label: "相手のスピリットの召喚時効果を受けない" }
     }
     // バースト効果の解決中は burst を立てる（against:"burst"の耐性が読む。発生源の種別とは別の軸）
-    const withBurst = state.currentEffectSource?.burst === true && attempt.burst === undefined ? { ...attempt, burst: true as const } : attempt
+    const withBurst = state.currentEffectSource?.burst === true && effectiveAttempt.burst === undefined ? { ...effectiveAttempt, burst: true as const } : effectiveAttempt
     const srcInstanceId = state.currentEffectSource?.instanceId
     const withInstance = withBurst.sourceInstanceId === undefined && srcInstanceId !== undefined ? { ...withBurst, sourceInstanceId: srcInstanceId } : withBurst
     const srcCardId = state.currentEffectSource?.cardId
@@ -182,8 +185,8 @@ export function resistanceAgainst(
     if (meisaiToll) return meisaiToll
     // ④ コストを払って受けない耐性（円卓）。③同様、盤面の耐性を全部見たあとに判定する（先に払うと、元々防げていた対象化にまで手札を使ってしまう）。
     // 名前の無い耐性を貫通するなら防げない（Q7603：対話で手元戻しコストを払った場合も decision を消費しつつ貫通させる）。【迷彩】は防ぐ効果ではなくコスト要求なので上で残す
-    if (pierces(attempt.pierce, null)) {
-        if (!attempt.probing && state.payNegateDecision?.targetInstanceId === target.instanceId) delete state.payNegateDecision
+    if (pierces(effectiveAttempt.pierce, null)) {
+        if (!effectiveAttempt.probing && state.payNegateDecision?.targetInstanceId === target.instanceId) delete state.payNegateDecision
         return null
     }
     return tryPayableTargetNegate(state, targetOwnerPid, target, burstAware)
@@ -1227,6 +1230,8 @@ export function resolveAction(
     deferOpponentBursts?: boolean,
     // CB12-018（Q14058）：この効果で誘発したバーストは発動できるが効果を発揮できない
     denyBurstEffect?: PlayerId | "both",
+    // FTS-4（SD56-TX01・Q17255）：発動したバースト効果の解決中だけ「相手の効果では防げない」を付与する
+    unpreventableByOpponent?: true,
 ): void {
     // 宣言した操作自身の解決に入った時点で、その1回限りの代価免除を解く（効果の中で別のフラッシュ効果を使うときは改めて払う）
     delete state.flashTaxSettled
@@ -1319,6 +1324,7 @@ export function resolveAction(
     const alreadyActivated = state.resumeAlreadyActivated === true || (outerEffectSource?.alreadyActivated === true && outerEffectSource.pid === owner && outerEffectSource.cardId === srcCardId)
     delete state.resumeAlreadyActivated
     const activeBurstTrackId = inBurst ? (burstTrackId ?? outerEffectSource?.burstTrackId) : undefined
+    const activeUnpreventable = inBurst ? (unpreventableByOpponent ?? outerEffectSource?.unpreventableByOpponent) : undefined
     const activeUsedVia =
         usedVia ??
         (outerEffectSource?.pid === owner && self === null && srcCardId === outerEffectSource.cardId ? outerEffectSource.usedVia : undefined)
@@ -1392,6 +1398,7 @@ export function resolveAction(
         ...(denyBurstEffect !== undefined ? { denyBurstEffect } : {}),
         treatOwnLifeAs,
         burstTrackId: activeBurstTrackId,
+        unpreventableByOpponent: activeUnpreventable,
         fromGrandwalkerSkill,
         ...(notifySoulCoreTrashed !== undefined ? { notifySoulCoreTrashed } : {}),
         // 発生源（色・種別・カード）は、self を差し替えない限り引き継ぐ。効果の途中で発生源は変わらないため
@@ -1429,6 +1436,7 @@ export function resolveAction(
                 opts?.suppressOpponentBurstAfterCond ?? (sameSource ? suppressOpponentBurstAfterCond : undefined),
                 opts?.deferOpponentBursts ?? (sameSource ? deferOpponentBursts : undefined),
                 opts?.denyBurstEffect ?? (sameSource ? denyBurstEffect : undefined),
+                opts?.unpreventableByOpponent ?? (sameSource ? activeUnpreventable : undefined),
             )
         },
     }
@@ -1464,6 +1472,7 @@ export function resolveAction(
         ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         ...(inBurst && treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}),
         ...(activeBurstTrackId !== undefined ? { burstTrackId: activeBurstTrackId } : {}),
+        ...(activeUnpreventable === true ? { unpreventableByOpponent: true as const } : {}),
         ...(magicSlot !== undefined ? { magicSlot } : {}),
         ...(fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill } : {}),
         ...(deferOpponentBursts === true ? { deferOpponentBursts: true as const } : {}),

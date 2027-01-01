@@ -16,6 +16,7 @@ import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import { rensaIgnoresCondition } from "../../../shared/rules/rensa"
+import { rokutenSymbolColorCount } from "../../../shared/rules/rokuten"
 import { selfHasSoulCore, soulCoreInZone } from "../../../shared/rules/soulCore"
 import { uTriggerHittingNow } from "../../../shared/rules/uTrigger"
 import { isYamiOugiKeyword, yamiOugiConditionIgnored } from "../../../shared/rules/bp"
@@ -233,9 +234,19 @@ export function ifCondMet(
               : ((n) => (cond.atLeast === undefined || n >= cond.atLeast) && (cond.atMost === undefined || n <= cond.atMost))(
                     typeof cond.count === "object" && "ownColorSymbols" in cond.count && rensaSymbolSnapshot?.[cond.count.ownColorSymbols] !== undefined
                         ? rensaSymbolSnapshot[cond.count.ownColorSymbols]!
+                        : cond.count === "ownSymbolColors" && !isNonRokutenEffect(state)
+                        ? rokutenSymbolColorCount(state, owner)
                         : countEffectCounter(state, owner, ctx.opp, self, cond.count, srcType, ctx.treatOwnLifeAs),
                 )
           : unknownCondition("if", cond)
+}
+
+// 解決中の効果が明示的に【六天連鎖】以外の効果（keyword !== "rokutenRensha"）なら、rokutenColorBonus を足さない（Q24300）
+function isNonRokutenEffect(state: GameState): boolean {
+    const src = state.currentEffectSource
+    if (src?.cardId === undefined || src.effectDefId === undefined) return false
+    const def = getCard(src.cardId).effects.find((e) => e.id === src.effectDefId)
+    return def !== undefined && (!("keyword" in def) || def.keyword !== "rokutenRensha")
 }
 
 // 直前の placeCores などでコアを置いたスピリット2体が同じブレイヴと合体しているか（BSC25 F8・BSC25-022）

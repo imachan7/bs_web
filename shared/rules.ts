@@ -10,6 +10,7 @@
 
 export * from "./rules/level"
 export * from "./rules/symbols"
+export * from "./rules/rokuten"
 export * from "./rules/keywordState"
 export * from "./rules/pierce"
 export * from "./rules/pierceGrant"

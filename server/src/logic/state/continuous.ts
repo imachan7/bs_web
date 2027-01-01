@@ -753,7 +753,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) return
             if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) return
         }
-        if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) return
+        if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition, effect.keyword)) return
         if (zeroBraveSymbolByHost(state, pid, source, effect)) return
         // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
         const symbolFixTargets = effect.target === "self" ? [source] : [...((effect.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []), ...((effect.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : [])]
@@ -1693,7 +1693,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
                     if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
                 }
-                if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) continue
+                if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition, effect.keyword)) continue
                 const soulGated = effect.condition !== undefined && "selfHasSoulCore" in effect.condition
                 const sourceSymbols = (soulGated ? symbolCopySourceSymbols.get(source.instanceId) : undefined) ?? sourceSymbolEntries(source)
                 const activation = soulCopyActivation(player, source)

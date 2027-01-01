@@ -1206,6 +1206,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `additionalCandidatesForGroups`（fn）：1枚ずつ追加選択用（FC1-6）：未選択かつ追加しても割り当て可能な添字
 - `findBeforeOnKourinOpenSources`（fn）：場の beforeOnKourinOpen の発生源のうち、ステップ・ターン・対象スピリットの条件を満たすものをすべて返す
 
+## shared/rules/rokuten.ts
+
+- `rokutenColorBonus`（fn）：自分の【六天連鎖】/《六天転醒》の条件に足すシンボル色数の合計（重複不可ではないため合算）
+- `rokutenSymbolColorCount`（fn）：【六天連鎖】/《六天転醒》の条件で数える自分のシンボル色数（実シンボル色数＋rokutenColorBonus。上限6色）
+
 ## shared/rules/sagaBrave.ts
 
 - `isSagaBrave`（fn）：神話ブレイヴかどうかは種類の表で決める（系統「神話」からは推し量らない。Q29236）
