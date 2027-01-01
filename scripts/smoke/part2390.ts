@@ -152,18 +152,18 @@ console.log("=== 1. 15種類のきっかけ（動く / 動かない） ===")
     act(s1, "p1", { type: "attack", instanceId: sp1.instanceId })
     assert(sp1.cardId === p1.backId && countOf(s1, "p1") === 1, "selfAttacks: アタックで転醒する")
 
-    // requireOwnBurstSet: true でバースト未セット → 転醒しない
+    // condition: ownBurstSet でバースト未セット → 転醒しない
     const s2 = makeState(false)
     const sp2 = putSpirit(s2, "p1", p2.frontId, 1)
     act(s2, "p1", { type: "attack", instanceId: sp2.instanceId })
-    assert(sp2.cardId === p2.frontId, "selfAttacks(requireOwnBurstSet): バースト未セットでは転醒しない")
+    assert(sp2.cardId === p2.frontId, "selfAttacks(condition: ownBurstSet): バースト未セットでは転醒しない")
 
-    // requireOwnBurstSet: true でバーストセット済み → 転醒する
+    // condition: ownBurstSet でバーストセット済み → 転醒する
     const s3 = makeState(false)
     placeBurst(s3, "p1", VANILLA)
     const sp3 = putSpirit(s3, "p1", p2.frontId, 1)
     act(s3, "p1", { type: "attack", instanceId: sp3.instanceId })
-    assert(sp3.cardId === p2.backId, "selfAttacks(requireOwnBurstSet): バーストセット済みで転醒する")
+    assert(sp3.cardId === p2.backId, "selfAttacks(condition: ownBurstSet): バーストセット済みで転醒する")
 }
 
 // 1-2. ownAttacks（kind: "spirit"）
