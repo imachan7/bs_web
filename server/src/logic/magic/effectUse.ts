@@ -5,7 +5,7 @@ import type { CardData, EffectAction, GameState, MagicEntryDef, PaySource, Playe
 import { getCard, pushSameEffectContinuation } from "../GameState"
 import { hasMagicRestriction } from "../../../../shared/cost"
 import { fieldInstanceAnyZone, magicCastRestrictionDenial, magicMinPayCost, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
-import { magicUseRestriction } from "../RuleValidator"
+import { magicUseRestriction } from "../magicUseRestriction"
 import { flashUseDenial } from "../../../../shared/rules/flashUse"
 import { recordMagicUse } from "../record"
 import { beginMagicUse, finishMagicUseOrDefer } from "./inUse"
