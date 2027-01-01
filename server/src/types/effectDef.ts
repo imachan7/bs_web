@@ -571,6 +571,11 @@ type EffectDefBase =
           keyword: Keyword
           uncombinedOnly: boolean
       }
+    | {
+          id: string
+          kind: "kongenKaiki" // 【根幻回帰】相手の効果でフィールドを離れるとき、裏返して配置できる（転醒編。TENSEI.md §6。裏のカードのデータにしか書けない）
+          levels: [number, ...number[]]
+      }
 
 export type EffectDef = WithBraveHostKinds<EffectDefBase>
 

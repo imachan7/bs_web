@@ -1,0 +1,280 @@
+[
+  {
+    "cardId": "BS53-059",
+    "name": "WBSレスラー マスク・ザ・ミステリオ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードが、カード名に「WBS」を含む自分のスピリット/自分のカード名：「創界神ラクシュミー」の効果で破棄されたか手元に置かれたとき、ボイドからコア1個を自分のリザーブに置く。\nこの効果はターンに1回しか使えない。\nLv1･Lv2『このスピリットのアタック時』\nボイドからコア1個を自分のリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS53-059-e1",
+        "kind": "onHandDiscardedOrToTegamoto",
+        "levels": null,
+        "bySources": [
+          {
+            "ownSpiritNameContains": "WBS"
+          },
+          {
+            "ownCardName": "創界神ラクシュミー"
+          }
+        ],
+        "oncePerTurnByName": true,
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS53-059-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-061",
+    "name": "WBSレジェンド タイガーマスター",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードは、カード名に「WBS」を含む自分のスピリット/自分のカード名：「創界神ラクシュミー」の効果で破棄されるとき、トラッシュに置くかわりに、手元に置ける。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を自分のネクサスに置く。\nLv2『このスピリットのアタック時』\n自分はデッキから2枚ドローした後、手札2枚を破棄するか、手札にあるカード名に「WBS」を含むスピリットカード1枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS53-061-e1",
+        "kind": "handDiscardSelfToTegamoto",
+        "levels": null,
+        "bySources": [
+          {
+            "ownSpiritNameContains": "WBS"
+          },
+          {
+            "ownCardName": "創界神ラクシュミー"
+          }
+        ],
+        "optional": true
+      },
+      {
+        "id": "BS53-061-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "nexus",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS53-061-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2,
+              "weighted": {
+                "pick": {
+                  "cardType": "spirit",
+                  "nameIncludes": "WBS"
+                },
+                "weight": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-062",
+    "name": "WBSレスラー ガビーア",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、カード名に「WBS」を含む自分のスピリット/自分のカード名：「創界神ラクシュミー」の効果で破棄されるとき、トラッシュに置くかわりに、手元に置ける。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから3枚ドローできる。\nそうしたとき、自分は手札2枚を破棄する。\nLv2･Lv3『このスピリットのアタック時』\n最もコストの低い相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS53-062-e1",
+        "kind": "handDiscardSelfToTegamoto",
+        "levels": null,
+        "bySources": [
+          {
+            "ownSpiritNameContains": "WBS"
+          },
+          {
+            "ownCardName": "創界神ラクシュミー"
+          }
+        ],
+        "optional": true
+      },
+      {
+        "id": "BS53-062-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 3
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-062-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "lowestCost": true
+          }
+        }
+      }
+    ]
+  }
+]

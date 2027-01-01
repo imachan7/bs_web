@@ -21,6 +21,7 @@ import { effectiveCost } from "../../../shared/cost"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { askNextPickMany } from "./revivePickMany"
 import { collectSpiritLeaveRebirths, notifyTrashGained } from "./rebirth"
+import { collectSpiritLeaveKongenKaiki } from "./kongenKaiki"
 import type { BurstDestroyedMember, CardInstance, CardType, Color, EventBurstCheck, FamilyFilter, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
 import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
@@ -1023,6 +1024,12 @@ function collectDestroyTriggers(
         suppressOwnEffects: dctx?.suppressOwnEffects === true,
         ...(killerPid !== undefined ? { killerPid } : {}),
         ...(killerInstanceId !== undefined ? { killerInstanceId } : {}),
+    }, items, `leave:${inst.instanceId}`)
+    collectSpiritLeaveKongenKaiki(state, ownerPid, inst, {
+        byOpponentEffect,
+        byBattle,
+        bpCompare: dctx?.bpCompare === true,
+        suppressOwnEffects: dctx?.suppressOwnEffects === true,
     }, items, `leave:${inst.instanceId}`)
     if (battleWinner) collectBattleOutcomeTriggers(state, ownerPid, inst, battleWinner, items, battleOutcomeSeen)
     // 【連刃】で破壊した相手スピリット1体につき（BS31-X01-3）。敗者ごとに同じ項目が集まるので seen で1回にする

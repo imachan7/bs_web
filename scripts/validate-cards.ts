@@ -1896,6 +1896,9 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                         add(c.cardId, `${where} の cost.${axis} は ${requiredList.map((n) => `cost.${n}`).join(" / ")} と併用しないと読まれない（死に軸）`)
                     }
                 }
+                if ("noOwnBurst" in cost && "denyBurstEffect" in cost) {
+                    add(c.cardId, `${where} は cost.noOwnBurst と cost.denyBurstEffect を併用できない`)
+                }
                 if ("pickMany" in obj && "alsoFromTegamoto" in cost) {
                     add(c.cardId, `${where} は pickMany と cost.alsoFromTegamoto を併用できない`)
                 }
@@ -2529,7 +2532,7 @@ function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) =>
             add(c.cardId, `if の共有キー "${key}" を使うエントリ同士で then が違う（『アタック/破壊時』共有は同じ中身のはず。FP18-3）`)
         }
     }
-    const selfNullKinds = new Set(["handActivated", "magic", "burst", "onHandDiscardedByOpponentEffect", "onSelfPutToTrashByEffect"])
+    const selfNullKinds = new Set(["handActivated", "magic", "burst", "onHandDiscardedByOpponentEffect", "onHandDiscardedOrToTegamoto", "onSelfPutToTrashByEffect"])
     for (const e of c.effects as unknown as Record<string, unknown>[]) {
         const action = e["action"] as Record<string, unknown> | undefined
         if (e["oncePerTurn"] === true && action?.["type"] === "if" && typeof action["oncePerTurn"] === "string") {

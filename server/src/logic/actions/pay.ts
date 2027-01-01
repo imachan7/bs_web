@@ -75,6 +75,7 @@ import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
 import { ownHandDiscardModFor } from "./drawDiscard"
+import { weightedHandDiscardPayable } from "./weightedHandDiscard"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { handGainDenial } from "../../../../shared/rules/handGate"
 import { kaihouCoreTreatedAsPaid } from "../../../../shared/rules/kaihou"
@@ -154,6 +155,7 @@ function discardPayable(state: GameState, owner: PlayerId, action: Extract<Effec
             return handCount + tegCount >= 1
         }
         if (handImmune) return false
+        if (action.weighted !== undefined) return weightedHandDiscardPayable(state, pid, action, srcColors, srcType)
         if (action.downToOrLess !== undefined) {
             return p.hand.some((id) => !(pid !== owner && handCardSelfImmune(state, pid, id))) && canDiscardHand(state, pid)
         }
@@ -359,6 +361,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     offerTrashToHand: () => true,
     // offerDeckBottomToTegamoto：デッキ下戻し時の任意手元置きの内部専用（zones/deckBottomToTegamoto.ts）
     offerDeckBottomToTegamoto: () => true,
+    onHandDiscardedOrToTegamotoInternal: () => true,
+    offerHandDiscardSelfToTegamoto: () => true,
     // resolveCoreStepReplace：コアステップ置き換えの選択待ち再開専用（coreStepControl.ts）
     resolveCoreStepReplace: () => true,
     // keywordActivatedInternal：起動効果の解決完了を伝える内部専用（doActivateAbility が末尾に積む）
