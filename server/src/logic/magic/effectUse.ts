@@ -4,7 +4,7 @@
 import type { CardData, EffectAction, GameState, MagicEntryDef, PaySource, PlayerId } from "../../type"
 import { getCard, pushSameEffectContinuation } from "../GameState"
 import { hasMagicRestriction } from "../../../../shared/cost"
-import { magicCastRestrictionDenial, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
+import { fieldInstanceAnyZone, magicCastRestrictionDenial, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
 import { magicUseRestriction } from "../RuleValidator"
 import { flashUseDenial } from "../../../../shared/rules/flashUse"
 import { recordMagicUse } from "../record"
@@ -67,13 +67,15 @@ export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string
 }
 
 // 使ったマジックの効果に選択待ちが残っていれば、それを解決し終えてから続ける
-export function runAfterMagicUse(ctx: ActionCtx, then: EffectAction | undefined): void {
-    const { state, owner, self } = ctx
+export function runAfterMagicUse(ctx: ActionCtx, then: EffectAction | undefined, selfInstanceId?: string): void {
+    const { state, owner } = ctx
     if (then === undefined) return
+    const sid = ctx.self?.instanceId ?? selfInstanceId ?? null
     if (state.pendingChoice) {
-        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self?.instanceId ?? null, actorPid: owner, action: then }])
+        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: sid, actorPid: owner, action: then }])
     } else if (!state.winner) {
-        ctx.resolve(then)
+        const resolvedSelf = ctx.self ?? (sid !== null ? (fieldInstanceAnyZone(state.players[owner], sid) ?? null) : null)
+        ctx.resolve(then, { self: resolvedSelf })
     }
 }
 
@@ -81,9 +83,9 @@ export const useMagicCardHandler: ActionHandler<"useMagicCard"> = (ctx, action) 
     if (action.asBurst === true) {
         if (action.inUse === true) ctx.state.magicsInUse?.pop()
         resolveMagicBurstEffect(ctx.state, ctx.owner, action.cardId)
-        runAfterMagicUse(ctx, action.then)
+        runAfterMagicUse(ctx, action.then, action.thenSelfInstanceId)
         return
     }
     useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId, action.fromHand === true, action.magicEntries, ctx.paidWithSoulCore === true)
-    runAfterMagicUse(ctx, action.then)
+    runAfterMagicUse(ctx, action.then, action.thenSelfInstanceId)
 }
