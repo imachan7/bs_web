@@ -2,7 +2,7 @@
 import type { CardData, CardInstance, EffectAction, EffectDef, GameState, Keyword, PendingChoice, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { emitEvent } from "./EffectModules"
-import { hasEffectId, matchEffectSections, rebirthEffectId, sectionsOfEffectId, type EffectSection } from "../../../shared/rules/effectSectionMatch"
+import { hasEffectId, matchEffectSections, ORACLE_EFFECT_ID, rebirthEffectId, sectionsOfEffectId, type EffectSection } from "../../../shared/rules/effectSectionMatch"
 
 // 誘発の種類ごとに、効果文の段落を探す語。head は見出し行（『このスピリットのアタック時』）、trig は本文の「〜したとき、」の文。
 // head が当たる段落を先に採り、無ければ trig で探す。trig だけで探した場合と fieldEvent・battleWon は、画面に誘発の文を出す
@@ -245,14 +245,21 @@ function rebirthIdOf(card: CardData, action: EffectAction): string | undefined {
     return entry === undefined ? undefined : rebirthEffectId(entry.rebirthIndex)
 }
 
-// いま解決する action が、発生源カードのどの効果（EffectDef.id）か。resolveAction の入口だけが呼ぶ。
+// 《神託》（effects の外）と【根幻回帰】。どちらも手順の action に効果の番号を持たない
+function fixedIdOf(card: CardData, action: EffectAction): string | undefined {
+    if (action.type === "oracleArrival" || action.type === "oracleDeploy") return hasEffectId(card, ORACLE_EFFECT_ID) ? ORACLE_EFFECT_ID : undefined
+    if (action.type === "kongenKaikiInternal") return card.effects.find((e) => e.kind === "kongenKaiki")?.id
+    return undefined
+}
+
+// いま解決する action が、発生源カードのどの効果（EffectDef.id）か。resolveAction の入口と、順番を選ぶ札（GameState.triggerOrderSource）が呼ぶ。
 // 効果の途中の手は、別の効果の action と同じ形でも、外側・中断前の効果（inherited）の続きとして扱う。分からなければ undefined（画面は効果文の全体を出す）
 export function resolvingEffectDefId(cardId: string | undefined, action: EffectAction, inherited: string | undefined): string | undefined {
     if (cardId === undefined) return inherited
     const card = getCard(cardId)
     const same = card.effects.find((e) => "action" in e && e.action === action)
     if (same !== undefined) return same.id
-    return rebirthIdOf(card, action) ?? (hasEffectId(card, inherited) ? inherited : effectOf(card, action)?.id)
+    return rebirthIdOf(card, action) ?? fixedIdOf(card, action) ?? (hasEffectId(card, inherited) ? inherited : effectOf(card, action)?.id)
 }
 
 // 選択待ちが、発生源カードのどの効果か。復活のコストなど、効果の番号を自分の欄に持つ待ちはそれを使い、

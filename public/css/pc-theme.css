@@ -7215,3 +7215,404 @@
         font-size: 12px;
     }
 }
+
+/* ============================================================
+   《転醒》・《六天転醒》・【根幻回帰】・カウント増加の演出
+   （transform と opacity のみアニメーション。レイアウトシフトなし）
+   ============================================================ */
+.vfx-rebirth-hidden {
+    visibility: hidden !important;
+}
+
+/* 段を移る動きは、裏が見える瞬間（半分）までに終える。光はその後に、着いた場所で広がる */
+@keyframes pcVfxRebirthArc {
+    0% {
+        transform: translate3d(calc(-50% + var(--rx0, 0px)), calc(-50% + var(--ry0, 0px)), 0);
+    }
+    12.5% {
+        transform: translate3d(calc(-50% + var(--rx25, 0px)), calc(-50% + var(--ry25, 0px)), 0);
+    }
+    25% {
+        transform: translate3d(calc(-50% + var(--rx50, 0px)), calc(-50% + var(--ry50, 0px)), 0);
+    }
+    37.5% {
+        transform: translate3d(calc(-50% + var(--rx75, 0px)), calc(-50% + var(--ry75, 0px)), 0);
+    }
+    50%, 100% {
+        transform: translate3d(-50%, -50%, 0);
+    }
+}
+
+.pc-vfx-rebirth-move {
+    position: absolute;
+    z-index: 72;
+    pointer-events: none;
+    transform-origin: center center;
+    will-change: transform;
+    animation: pcVfxRebirthArc var(--vfx-flip-ms, 700ms) linear forwards;
+}
+
+.pc-vfx-rebirth-orient {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-origin: center center;
+}
+
+/* 4倍の大きさで描いて 1/4 に縮める。カードの大きさのまま回すと、細かい画面で絵が粗くなる。中の長さ（枠・影・角）はどれも4倍で書く */
+.pc-vfx-rebirth-super {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 400%;
+    height: 400%;
+    transform: scale(0.25);
+    transform-origin: 0 0;
+    perspective: 2880px;
+}
+
+@keyframes pcVfxRebirthShadow {
+    0% {
+        transform: scale(0.96);
+        opacity: 0;
+    }
+    48% {
+        transform: scale(1.08);
+        opacity: 0.92;
+    }
+    85% {
+        transform: scale(1.02);
+        opacity: 0.45;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 0;
+    }
+}
+
+.pc-vfx-rebirth-shadow {
+    position: absolute;
+    inset: 8px;
+    border-radius: 24px;
+    background: rgba(0, 0, 0, 0.45);
+    box-shadow: 0 72px 136px rgba(0, 0, 0, 0.72), 0 24px 56px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: pcVfxRebirthShadow var(--vfx-flip-ms, 700ms) ease-in-out forwards;
+}
+
+@keyframes pcVfxRebirthFlip {
+    0% {
+        transform: rotateY(0deg) scale(1);
+        animation-timing-function: cubic-bezier(0.55, 0.05, 0.85, 0.35);
+    }
+    50% {
+        transform: rotateY(90deg) scale(1.08);
+        animation-timing-function: cubic-bezier(0.16, 0.88, 0.32, 1);
+    }
+    86% {
+        transform: rotateY(188deg) scale(1.02);
+        animation-timing-function: ease-out;
+    }
+    100% {
+        transform: rotateY(180deg) scale(1);
+    }
+}
+
+@keyframes pcVfxRebirthFlipReverse {
+    0% {
+        transform: rotateY(0deg) scale(1);
+        animation-timing-function: cubic-bezier(0.55, 0.05, 0.85, 0.35);
+    }
+    50% {
+        transform: rotateY(-90deg) scale(1.07);
+        animation-timing-function: cubic-bezier(0.16, 0.88, 0.32, 1);
+    }
+    86% {
+        transform: rotateY(-186deg) scale(1.02);
+        animation-timing-function: ease-out;
+    }
+    100% {
+        transform: rotateY(-180deg) scale(1);
+    }
+}
+
+@keyframes pcVfxRebirthFlipVanish {
+    0% {
+        transform: rotateY(0deg) scale(1);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.55, 0.05, 0.85, 0.35);
+    }
+    58% {
+        transform: rotateY(90deg) scale(1.07);
+        opacity: 1;
+        animation-timing-function: cubic-bezier(0.16, 0.88, 0.32, 1);
+    }
+    88% {
+        transform: rotateY(180deg) scale(1.01);
+        opacity: 0.92;
+        animation-timing-function: ease-out;
+    }
+    100% {
+        transform: rotateY(180deg) scale(0.96);
+        opacity: 0.72;
+    }
+}
+
+.pc-vfx-rebirth-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transform-origin: center center;
+    will-change: transform;
+    animation: pcVfxRebirthFlip var(--vfx-flip-ms, 700ms) linear forwards;
+}
+
+.pc-vfx-rebirth-card.is-reverse {
+    animation-name: pcVfxRebirthFlipReverse;
+}
+
+.pc-vfx-rebirth-card.is-vanish {
+    will-change: transform, opacity;
+    animation-name: pcVfxRebirthFlipVanish;
+}
+
+.pc-vfx-rebirth-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 24px;
+    overflow: hidden;
+    border: 8px solid var(--vfx-rebirth-face-color, #E8C252);
+    background: #0c1014;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+.pc-vfx-rebirth-face.is-front {
+    transform: rotateY(0deg);
+}
+
+.pc-vfx-rebirth-face.is-back {
+    transform: rotateY(180deg);
+}
+
+.pc-vfx-rebirth-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* 消滅時：裏が開いた瞬間に色が抜けて暗く沈む（filter ではなく opacity のみ） */
+@keyframes pcVfxRebirthDrain {
+    0%, 56% {
+        opacity: 0;
+    }
+    76%, 100% {
+        opacity: 1;
+    }
+}
+
+.pc-vfx-rebirth-drain {
+    position: absolute;
+    inset: 0;
+    background: rgba(18, 22, 30, 0.72);
+    opacity: 0;
+    will-change: opacity;
+    animation: pcVfxRebirthDrain var(--vfx-flip-ms, 600ms) linear forwards;
+}
+
+/* ② 光：カードの縁から裏の色の光が外へ広がる（500ms） */
+@keyframes pcVfxRebirthBurst {
+    0% {
+        transform: translate3d(-50%, -50%, 0) scale(0.92);
+        opacity: 0;
+    }
+    20% {
+        transform: translate3d(-50%, -50%, 0) scale(1.06);
+        opacity: 0.95;
+    }
+    100% {
+        transform: translate3d(-50%, -50%, 0) scale(1.58);
+        opacity: 0;
+    }
+}
+
+.pc-vfx-rebirth-burst {
+    position: absolute;
+    z-index: 71;
+    pointer-events: none;
+    border-radius: 8px;
+    border: 2.5px solid #FFFFFF;
+    box-shadow: 0 0 12px #FFFFFF, 0 0 30px 8px var(--vfx-rebirth-color, #E8C252), inset 0 0 16px var(--vfx-rebirth-color, #E8C252);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: pcVfxRebirthBurst 500ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ② 細い光の筋がカードの面を左から右へ1回走る（450ms） */
+.pc-vfx-rebirth-shimmer-wrap {
+    position: absolute;
+    z-index: 73;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: 6px;
+}
+
+@keyframes pcVfxRebirthShimmer {
+    0% {
+        transform: translate3d(-160%, 0, 0) skewX(-18deg);
+        opacity: 0;
+    }
+    18% {
+        opacity: 0.95;
+    }
+    82% {
+        opacity: 0.85;
+    }
+    100% {
+        transform: translate3d(340%, 0, 0) skewX(-18deg);
+        opacity: 0;
+    }
+}
+
+.pc-vfx-rebirth-shimmer {
+    position: absolute;
+    top: -20%;
+    left: 0;
+    width: 38%;
+    height: 140%;
+    background: linear-gradient(
+        105deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.16) 28%,
+        rgba(255, 255, 255, 0.94) 50%,
+        var(--vfx-rebirth-color, #E8C252) 66%,
+        transparent 100%
+    );
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: pcVfxRebirthShimmer 450ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ③ 札：「《転醒》裏の名前」「《六天転醒》裏の名前」「【根幻回帰】表の名前」 */
+@keyframes pcVfxRebirthPlate {
+    0% {
+        transform: translate3d(-50%, -8px, 0) scale(0.95);
+        opacity: 0;
+    }
+    16% {
+        transform: translate3d(-50%, 0, 0) scale(1);
+        opacity: 1;
+    }
+    84% {
+        transform: translate3d(-50%, 0, 0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translate3d(-50%, -4px, 0) scale(0.98);
+        opacity: 0;
+    }
+}
+
+.pc-vfx-rebirth-plate {
+    position: absolute;
+    top: 46px;
+    left: 50%;
+    z-index: 75;
+    pointer-events: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: min(440px, 88vw);
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: rgba(12, 16, 14, 0.88);
+    border: 2px solid var(--vfx-rebirth-color, #E8C252);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), 0 0 12px var(--vfx-rebirth-color, #E8C252);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: pcVfxRebirthPlate var(--vfx-plate-ms, 900ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.pc-vfx-rebirth-badge {
+    font-size: 12px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--vfx-rebirth-word-color, var(--c-red));
+    white-space: nowrap;
+}
+
+.pc-vfx-rebirth-name {
+    font-size: 14px;
+    font-weight: 800;
+    color: #F4EFE4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* カウント増加：光の粒が弧を描いてカウントの帯へ飛ぶ（400ms） */
+@keyframes pcVfxCountOrb {
+    0% {
+        transform: translate3d(-50%, -50%, 0) scale(0.6);
+        opacity: 0;
+    }
+    25% {
+        transform: translate3d(calc(-50% + var(--x25, 0px)), calc(-50% + var(--y25, 0px)), 0) scale(1.12);
+        opacity: 1;
+    }
+    50% {
+        transform: translate3d(calc(-50% + var(--x50, 0px)), calc(-50% + var(--y50, 0px)), 0) scale(1);
+        opacity: 1;
+    }
+    75% {
+        transform: translate3d(calc(-50% + var(--x75, 0px)), calc(-50% + var(--y75, 0px)), 0) scale(0.95);
+        opacity: 0.95;
+    }
+    100% {
+        transform: translate3d(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px)), 0) scale(0.45);
+        opacity: 0;
+    }
+}
+
+.pc-vfx-count-orb {
+    position: absolute;
+    z-index: 74;
+    pointer-events: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #FFFCE8 0%, #FFE38A 48%, #E8A838 100%);
+    box-shadow: 0 0 12px #FFE38A, 0 0 22px rgba(232, 168, 56, 0.85);
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: pcVfxCountOrb 400ms linear forwards;
+}
+
+/* 裏返っている間（0.7秒）は、次の選択の欄を出さない。回っているカードに重なって見えなかった */
+.vfx-flipping #action-buttons-container:has(#choice-options:not(.hidden)),
+.vfx-flipping #action-buttons-container:has(#choice-options:not(.hidden)) *,
+.vfx-flipping #choice-options,
+.vfx-flipping #card-dock {
+    visibility: hidden;
+}
+
+@media (max-width: 768px) {
+    .pc-vfx-rebirth-plate {
+        top: 38px;
+        padding: 4px 12px;
+        gap: 6px;
+    }
+    .pc-vfx-rebirth-badge {
+        font-size: 11px;
+    }
+    .pc-vfx-rebirth-name {
+        font-size: 12px;
+    }
+    .pc-vfx-count-orb {
+        width: 11px;
+        height: 11px;
+    }
+}

@@ -680,7 +680,7 @@ setDeferredStatsListener((releasedPid, key) => {
     const opp: PlayerId = you === "p1" ? "p2" : "p1"
     renderInfo("opp-info", lastInfoView, lastInfoUi, opp, false, key === "life" && releasedPid === opp)
     renderInfo("my-info", lastInfoView, lastInfoUi, you, true, key === "life" && releasedPid === you)
-    if (key === undefined || key === "burst") {
+    if (key === undefined || key === "burst" || key === "count") {
         renderBurst("opp-burst", lastInfoView, opp, false)
         renderBurst("my-burst", lastInfoView, you, true)
     }
@@ -696,6 +696,10 @@ function processNewEvents(view: GameView): Set<PlayerId> {
     const vfxHandled = isVfxQueueHandlingEvents()
     const notices: NoticeInput[] = []
     for (const ev of newEvents) {
+        if (ev.type === "countUp") {
+            if (vfxHandled && ev.amount > 0) holdDeferredStat(ev.pid, "count", ev.amount)
+            continue
+        }
         if (ev.type === "lifeDamage") {
             if (vfxHandled && ev.amount > 0) {
                 // 演出の順番（Uトリガー結果など）が終わって lifeDamage 演出が始まるまで減る前のライフを保つ（#1114）

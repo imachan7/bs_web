@@ -122,6 +122,15 @@ export const STUDIO_SECTIONS: readonly StudioSection[] = [
         ],
     },
     {
+        title: "転醒",
+        items: [
+            { id: "vfx-rebirth", label: "《転醒》", tone: "red" },
+            { id: "vfx-rokuten", label: "《六天転醒》", tone: "blue" },
+            { id: "vfx-kongen", label: "【根幻回帰】", tone: "purple" },
+            { id: "vfx-rebirth-vanish", label: "転醒して消滅", tone: "blue" },
+        ],
+    },
+    {
         title: "破壊・消滅・領域移動・ドロー",
         items: [
             { id: "removal-destroy", label: "破壊（X字斬撃）", tone: "crimson" },
@@ -168,6 +177,9 @@ export function flashHideStudioForDemo(kind: string): void {
                             : kind.startsWith("burst") ? 2280
                                 : kind.startsWith("summon") && kind !== "summon-normal" ? 1600
                                     : kind === "vfx-kourin" ? 1900
+                                        : kind === "vfx-rebirth" || kind === "vfx-rokuten" ? 1700
+                                            : kind === "vfx-rebirth-vanish" ? 1600
+                                                : kind === "vfx-kongen" ? 1300
                                         : kind.startsWith("magic") ? 1400
                                             : 1250
     panel.classList.add("playing-hidden")
