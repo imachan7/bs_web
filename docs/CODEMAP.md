@@ -261,7 +261,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasHeavyArmorAgainst`（fn）：【重装甲】。装甲との差は**ブレイヴの効果も防ぐ**ことだけ（アルティメットの効果はどちらも防げない。
 - `matchesOwnHeavyArmorColor`（fn）：スピリット inst の【重装甲】（付与された色も含む）の色と相手スピリットの色が一致するか。
 - `hasSuperArmorAgainst`（fn）：【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ（shared/rules/resistance.ts）。
-- `hasSuperHeavyArmorAgainst`（fn）：【超重装甲】（BS36・Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
+- `hasSuperHeavyArmorAgainst`（fn）
 - `hasCostArmorAgainst`（fn）：【PS装甲】【弾幕】（SD52・SD54。Q1213〜Q1218・Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない。
 - `heavyArmorColorsOf`（fn）：器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
 - `hasBraveImmuneAgainst`（fn）：第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
@@ -2195,6 +2195,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeclaredSpreadOps`（型）
 - `resolveDeclaredSpread`（fn）
 
+## server/src/logic/actions/removeOneCandidates.ts
+
+- `RemoveOneAction`（型）
+- `removeOneResistance`（fn）
+- `collectRemoveOneCandidates`（fn）
+
 ## server/src/logic/actions/repeatBurst.ts
 
 - `lastBurstAction`（fn）：発動した本人でなければ（相手のバースト発動後に反応する書き方になったときのため）繰り返さない
@@ -2233,10 +2239,18 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `supportedDestroySpiritOrNexus`（fn）
 - `pickDestroySpiritOrNexusForSimultaneous`（fn）
 
-## server/src/logic/actions/simultaneousDrawGrandwalker.ts
+## server/src/logic/actions/simultaneousPickFirst.ts
 
-- `drawGrandwalkerMembers`（fn）：この形として書けるのは draw{count:数} 1つと destroyGrandwalker{count:数} 1つの組だけ
-- `simultaneousDrawGrandwalkerHandler`（fn）
+- `simultaneousPickFirstHandler`（fn）
+
+## server/src/logic/actions/simultaneousPickFirstMembers.ts
+
+- `DrawAction`（型）
+- `DestroyGrandwalkerAction`（型）
+- `RemoveOneAction`（型）
+- `TimedEffectAction`（型）
+- `PickFirstMember`（型）：resolveOrder：指定が全部済んでから解決する順。ドローは破壊より先（BS52-X09）、
+- `pickFirstMembers`（fn）：書ける組は次の2つだけ：
 
 ## server/src/logic/actions/soulCoreEffects.ts
 

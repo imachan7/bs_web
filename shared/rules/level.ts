@@ -24,7 +24,7 @@ import { deckCountOf, type Board, type BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
-import { activeConstraints, braveBpBonusZeroFor, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "./constraints"
+import { activeConstraints, braveBpBonusZeroFor, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, timedPlayerRulesWithOwner, trashCardEffectsDisabled, trashFrozen } from "./constraints"
 import { braveConditionIgnored } from "./braveIgnore"
 import { tegamotoEffectsBanned } from "./tegamotoBan"
 import { resolveSourceCosts } from "./immunity"
@@ -243,11 +243,14 @@ export function isTrashCardProtected(
 ): boolean {
     if (beforeTrash !== true && trashFrozen(board, trashOwnerPid, cardId)) return true
     if (
-        timedPlayerRules(board, trashOwnerPid).some(
-            (r) =>
-                r.type === "trashCardsImmuneForPid" &&
-                !(effectOwnerPid === trashOwnerPid && sourceCardId !== null && card(sourceCardId).name === r.exceptOwnCardName),
-        )
+        timedPlayerRulesWithOwner(board, trashOwnerPid).some(({ rule: r, ownerPid }) => {
+            if (r.type !== "trashCardsImmuneForPid") return false
+            if (r.pick !== undefined) {
+                if (!matchesPick(cardId, r.pick, undefined, undefined, board, trashOwnerPid, "other")) return false
+                return !(effectOwnerPid === ownerPid && sourceCardId !== null && card(sourceCardId).name === r.exceptCardName)
+            }
+            return !(effectOwnerPid === trashOwnerPid && sourceCardId !== null && card(sourceCardId).name === r.exceptOwnCardName)
+        })
     ) {
         return true
     }
