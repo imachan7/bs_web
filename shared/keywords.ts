@@ -329,6 +329,8 @@ export const KEYWORD_REGISTRY = {
     transam: { label: "トランザム", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻しトラッシュから無償召喚", color: "#E05232", style: "speed" } },
     // マジックは kind:"magic" timing:"triggerCounter"、スピリット／ブレイヴは kind:"triggerCounterSummon" に付与
     triggerCounter: { label: "トリガーカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" } },
+    // SD56-001_B（FTS-3・Q17234）。疲労状態のこのスピリットは重疲労させることでアタックできる
+    tsuigeki: { label: "追撃", grant: "engine", vfx: { caption: "重疲労で再アタック", color: "#D94A32", style: "assault" } },
     // BS28。挙動は keywords/burst.ts
     uHand: { label: "Uハンド", grant: "labelOnly", vfx: { caption: "手札からバースト発動", color: "#E6A635", style: "awaken" } },
     // BS50〜。挙動は pay（cost: takeGrandwalkerCores to:"self"）→ lifeCrush（kaihouVoid）。【天界放】とは別枠

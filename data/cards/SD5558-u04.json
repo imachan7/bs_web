@@ -1,0 +1,437 @@
+[
+  {
+    "cardId": "SD58-001",
+    "name": "［スクールバンド］ローリア・シープス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/シャイニーハーツ】\nカード名に「スクールバンド」を含む自分のスピリットの効果でデッキからオープンされたこのカードは、コストを支払わずに疲労状態で召喚できる。\nこの効果は重複しない。\nLv2\nこのスピリットとカード名に「Dr」を含む自分のスピリットすべては、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残ることができる。",
+    "team": [
+      "プリティアニマルズ",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "SD58-001-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardType": "spirit",
+          "cardNameIncludes": "スクールバンド"
+        },
+        "timing": "immediate",
+        "dest": "summon",
+        "optional": true,
+        "pay": "free",
+        "exhausted": true,
+        "uniquePerOpen": true
+      },
+      {
+        "id": "SD58-001-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2
+        ],
+        "scope": "ownAll",
+        "filter": {
+          "nameContains": "Dr"
+        },
+        "includeSelf": true,
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "optional": true,
+        "revived": {
+          "rested": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-011",
+    "name": "［スクールバンド］リオル・ティーダ「Vo/Gt」",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【チーム：プリティアニマルズ/シャイニーハーツ】\nLv1･Lv2･Lv3【共鳴砲：Key/Ba/Dr】『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中のカード名に「Key」/「Ba」/「Dr」を含むカード1枚を、コストを支払わずに召喚/配置できる。\n残ったカードは破棄する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットの【共鳴砲】で、「リアス・ウロヴォルン」か、系統：「詩姫」を持つコスト6以上のカードがオープンされたとき、ただちに相手のライフのコア1個をリザーブに置く。",
+    "team": [
+      "プリティアニマルズ",
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "SD58-011-e1",
+        "kind": "triggered",
+        "keyword": "kyomeihou",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "kyomeihou",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summonOrPlace",
+              "pay": "free",
+              "optional": true,
+              "summonedBy": "kyomeihou",
+              "pick": {
+                "nameIncludes": [
+                  "Key",
+                  "Ba",
+                  "Dr"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "kyomeihou"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-011-e2",
+        "kind": "openerOpenedImmediate",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "kyomeihou",
+        "pick": {
+          "anyOf": [
+            {
+              "nameIncludes": "リアス・ウロヴォルン"
+            },
+            {
+              "family": "詩姫",
+              "cost": {
+                "min": 6
+              }
+            }
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-012",
+    "name": "［スクールバンド］モモ・ギュウモンジェ「Gt」",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 8,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【チーム：アブソリューツ】\n【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n相手のスピリット/ネクサス2つをデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3【共鳴：Key/Ba/Dr】『このスピリットのアタック時』\n自分のデッキを上から1枚オープンできる。\nそれが「Key」/「Ba」/「Dr」のとき、コストを支払わずに召喚/配置できる。\n残ったカードは破棄する。",
+    "team": [
+      "アブソリューツ"
+    ],
+    "effects": [
+      {
+        "id": "SD58-012-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 2,
+              "nexus": "also",
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-012-e2",
+        "kind": "triggered",
+        "keyword": "kyomei",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "keyword": "kyomei",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summonOrPlace",
+              "pay": "free",
+              "optional": true,
+              "summonedBy": "kyomei",
+              "pick": {
+                "nameIncludes": [
+                  "Key",
+                  "Ba",
+                  "Dr"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash",
+              "keyword": "kyomei"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-013",
+    "name": "開演！ スクールバンド「Vo/Gt/Key/Ba/Dr」",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのメインステップ』\nコスト3以下のネクサスすべては、効果が発揮されず、シンボルが0になる。\nLv2『自分のアタックステップ』\n【共鳴】/【共鳴砲】を持つ自分のスピリットがアタックしたとき、自分のデッキを上から1枚オープンできる。\nそのカードをデッキの上か下に戻す。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "SD58-013-e1a",
+        "kind": "nexusEffectsDisabled",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "bothAll",
+        "phase": "main",
+        "filter": {
+          "cost": {
+            "max": 3
+          }
+        }
+      },
+      {
+        "id": "SD58-013-e1b",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "main",
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "nexus"
+          ],
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "SD58-013-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "keyword": [
+            "kyomei",
+            "kyomeihou"
+          ],
+          "kinds": [
+            "spirit"
+          ]
+        },
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckTopOrBottom"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

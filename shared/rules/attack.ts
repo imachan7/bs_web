@@ -8,6 +8,26 @@ import { entryActive } from "./effectStop"
 import { handCardImmuneFor } from "./handImmunity"
 import { currentLevel, effectSources, instAllCosts } from "./level"
 import { braveKindRules } from "./braveKind"
+import { spiritHasKeyword } from "./keywordState"
+
+// 疲労状態から【追撃】で重疲労アタックできるか（FTS-3・Q17234）。
+// サーバー（validateAttack / doAttack）・画面（fieldCard.ts）・CPU（validateAttack 経由）が同じ判定を見る
+export function canTsuigekiAttack(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    return (
+        board.turnPlayer === pid &&
+        board.phase === "attack" &&
+        inst.isRested &&
+        !inst.heavyRested &&
+        spiritHasKeyword(board, pid, inst, "tsuigeki")
+    )
+}
+
+// 疲労・重疲労の向きとしてアタック宣言できるか（回復状態、または【追撃】による疲労状態）。
+// サーバー（validateAttack）・画面（fieldCard.ts）・CPU（validateAttack 経由）が同じ判定を見る
+export function canAttackInCurrentPosture(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    if (!inst.isRested) return true
+    return canTsuigekiAttack(board, pid, inst)
+}
 
 // 異魔神ブレイヴのスピリット状態は効果ではなくルールなので、効果打ち消しでは無効にならない（Q571）
 export function instCantAttack(board: Board, pid: PlayerId, inst: CardInstance): boolean {

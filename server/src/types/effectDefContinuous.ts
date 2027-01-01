@@ -893,7 +893,8 @@ export type EffectDefContinuous =
           whileBattling?: true // バトルしている間だけ（アタック側もブロック側も）。whileAttacking とどちらか一方を書く（BS27-071。Q22614・Q22615）
           whileCombined?: WhileCombined
           whileKourin?: true // 【煌臨中】の間だけ（F30-5。BSC30-007-3）
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS38-015）
+          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ（phase 省略はターン全体。BS38-015・BS53-016）
+          keepSymbolColor?: true // Q8313・Q17272：スピリットの色だけ無色にし、シンボルの色は残す（BS53-016）
           target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリット（subjectFilter.kinds 指定時はアルティメットも含める）のうち subjectFilter に合うもの
           subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット/アルティメット」の◯◯（fieldEvent の subjectFilter と同じ判定）
       }

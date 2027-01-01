@@ -119,6 +119,7 @@ export function matchesPick(
     if (pick.symbolless === true && c.symbol.length !== 0) return false
     if (pick.imajinOnly === true && !isImajinBrave(id)) return false
     if (pick.sagaOnly === true && !isSagaBrave(id)) return false
+    if (pick.doubleFaced === true && c.face !== "front" && c.face !== "back") return false
     if (pick.hasTrigger !== undefined && !hasTriggeredEffect(c, pick.hasTrigger)) return false
     if (pick.hasSpiritSoul === true && !c.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
