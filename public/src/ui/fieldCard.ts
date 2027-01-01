@@ -25,6 +25,20 @@ import { isFlipHidden } from "./vfx/rebirth"
 const mobile = { get matches(): boolean { return typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches } }
 export interface DockAction { btn: HTMLButtonElement; brave?: string }
 const dockActions = new WeakMap<HTMLElement, DockAction[]>()
+function el2(tag: string, className: string, text: string): HTMLElement {
+    const e = document.createElement(tag)
+    e.className = className
+    e.textContent = text
+    return e
+}
+
+// 創界石ネクサスが《転醒》するのに要るコアの数。創界石でなければ null
+function unsealNeedOf(m: CardData): number | null {
+    if (m.nexusKind !== "creationStone") return null
+    for (const r of m.rebirth ?? []) for (const w of r.when) if (w.on === "ownCoresReached") return w.count
+    return null
+}
+
 export function dockActionsOf(card: HTMLElement): DockAction[] {
     return dockActions.get(card) ?? []
 }
@@ -1019,6 +1033,18 @@ export function fieldCardEl(
     const paySoulHere = ui.paying?.soulPayInstanceId === inst.instanceId ? 1 : 0
     const afterPay = inst.cores - payAssigned - paySoulHere
     cores.append(coreIcon(), labelEl(`${tr`コア`} `), `${inst.cores}${!mobile.matches && afterPay !== inst.cores ? `→${afterPay}` : ""}`)
+    // 創界石ネクサスは「たまった数/裏返すのに要る数」と、その数だけの玉を出す（docs/design/TENSEI_LATTER.md §6）
+    const unsealNeed = unsealNeedOf(m)
+    if (unsealNeed !== null) {
+        el.classList.add("creation-stone")
+        if (inst.cores >= unsealNeed) el.classList.add("unseal-full")
+        cores.replaceChildren(el2("span", "unseal-count", `${inst.cores}/${unsealNeed}`))
+        cores.title = tr`《解封》でたまったコア${inst.cores}個（${unsealNeed}個以上で転醒できる）`
+        const gauge = document.createElement("div")
+        gauge.className = "unseal-gauge"
+        for (let i = 0; i < unsealNeed; i++) gauge.appendChild(el2("i", i < inst.cores ? "on" : "", ""))
+        el.appendChild(gauge)
+    }
     overlay.appendChild(cores)
     el.appendChild(overlay)
     // §8.4：数字は合計（ソウルコア込み）。印はカードに重ねるこの1つだけにする（数字の横にも添えると2個載っているように見えた。2026-12-13 ユーザー決定）
