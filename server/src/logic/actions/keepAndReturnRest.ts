@@ -10,7 +10,8 @@ import { continueZoneFreeSummonCandidates } from "../handFreeSummon"
 import { markNexusBounce } from "../returnMoveOrder"
 import { redirectedTargetId, settleTargets } from "../designation"
 import { discardHandAndTegamotoAll } from "./drawDiscard"
-import { askRedirectOrKagemusha, kourinOriginRedirectCandidates } from "../kagemusha"
+import { askRedirectOrKagemusha, kourinOriginRedirectCandidates, tenmaKagemushaHandCandidates } from "../kagemusha"
+import { bounceDenial } from "../bounceGate"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import { canBeTargeted, isWaiting } from "../../../../shared/rules/waiting"
@@ -227,36 +228,41 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
     let redirectDone = false
 
     if (!action.restNonFieldDone && useField && chosenOrder === undefined && action.faceDownSummon === undefined) {
-        // 2a: 指定された側（keptFieldIds）に【煌空蝉】があるか（Q7042 前段）
-        if (action.kourinPhase === undefined) {
+        // 2a: 指定された側（keptFieldIds）に【煌空蝉】・【天魔・影武者】があるか（Q7042 前段・Q17283）
+        if (action.kourinPhase === undefined && targetPid !== owner) {
             const keptKourin = state.interactiveTargets
                 ? kourinOriginRedirectCandidates(state, targetPid, srcType, keptFieldIds, ctx.srcExtraTypes)
                 : []
-            if (keptKourin.length > 0) {
+            const keptTenma = state.interactiveTargets
+                ? tenmaKagemushaHandCandidates(state, targetPid, srcType, keptFieldIds, [], ctx.srcExtraTypes)
+                : []
+            if (keptKourin.length > 0 || keptTenma.length > 0) {
                 askRedirectOrKagemusha(
                     ctx,
                     { ...action, keptFieldIds, keptHandIndices, keptTegamotoIndices, keptTegamotoFaceDownIndices, keptKimeraIndices, kourinPhase: "kept" },
                     keptFieldIds,
                     [],
-                    [],
+                    keptTenma,
                     keptKourin,
+                    true,
                 )
                 return
             }
         } else if (action.kourinPhase === "kept" && action.picked?.settled === true) {
             const redirected = action.picked.redirectedTo
             if (redirected !== undefined) {
-                // Q7042 前段：指定したカードが【煌空蝉】で召喚したスピリットのみになり、それ以外の効果を受けるカードを戻す
+                // Q7042 前段：指定したカードが【煌空蝉】／【天魔・影武者】で召喚したスピリットのみになり、それ以外の効果を受けるカードを戻す
                 keptFieldIds = [redirected]
                 redirectDone = true
             }
         }
 
-        // 2b: 指定されなかった側（restFieldIds）の【煌空蝉】・【影武者】（Q7042 後段・Q7049）
+        // 2b: 指定されなかった側（restFieldIds）の【煌空蝉】・【影武者】・【天魔・影武者】（Q7042 後段・Q7049・Q17283）
         if (!redirectDone) {
             const latestField = fieldSelectableCards(state, targetPid, attempt)
+            // Q17283：すでに「フィールドからデッキに戻らない」効果を受けていて指定されなかったスピリットは戻す対象に含まれない
             const restAllFieldIds = [
-                ...latestField.battlerList.map((i) => i.instanceId),
+                ...latestField.battlerList.filter((i) => bounceDenial(state, targetPid, i, "deckBottom", true) === null).map((i) => i.instanceId),
                 ...latestField.nexusList.map((i) => i.instanceId),
             ].filter((id) => !keptFieldIds.includes(id))
 

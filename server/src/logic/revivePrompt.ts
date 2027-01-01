@@ -105,6 +105,7 @@ export function suspendReviveCostPick(
         },
         action: { type: "noop" },
         selfInstanceId: inst.instanceId,
+        sourceCardId: (source ?? inst).cardId, // 残す効果を持つカード（破壊されるスピリット自身とは限らない）
     })
     return "pending"
 }
@@ -153,6 +154,7 @@ export function suspendReviveLifeSoulChoice(
         },
         action: { type: "noop" },
         selfInstanceId: inst.instanceId,
+        sourceCardId: (source ?? inst).cardId, // 残す効果を持つカード（破壊されるスピリット自身とは限らない）
     })
     return "pending"
 }
@@ -229,6 +231,7 @@ export function suspendReviveCostOption(
         },
         action: { type: "noop" },
         selfInstanceId: inst.instanceId,
+        sourceCardId: (source ?? inst).cardId, // 残す効果を持つカード（破壊されるスピリット自身とは限らない）
     })
     return "pending"
 }

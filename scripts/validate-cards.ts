@@ -26,6 +26,7 @@ import { ALL_ARMOR_NAMES } from "../shared/rules/pierce"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
+import { pickFirstMembers } from "../server/src/logic/actions/simultaneousPickFirstMembers"
 import { loadAllCards } from "../data/loadCards"
 import { findFacePairIssues } from "../data/validateFaces"
 import { findUnknownCardNames } from "./check-card-name-refs"
@@ -713,7 +714,7 @@ function checkCostSetEffects(
 // 「絞り込みが無言で消えて効果が広く当たる」という最悪の壊れ方をする。ここで落とす。
 const LEGACY_FILTER_FIELDS = [
     "maxBp", "maxBpFromSelf", "bpEqualsSelf", "keywordFilter", "colorFilter",
-    "colorExclude", "familyFilter", "costFilter", "levelFilter", "vanillaFilter",
+    "notOnlyColor", "familyFilter", "costFilter", "levelFilter", "vanillaFilter",
     "minSymbols", "symbolCount", "excludeSelf",
 ] as const
 
@@ -1385,7 +1386,7 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         if ("exclude" in sc && "nonSoulTo" in sc) add(cardId, "removeCores の soulCore に exclude と nonSoulTo の両方がある（判別共用体のどちらか一方）")
     }
     if (obj["type"] === "simultaneous") {
-        for (const k of ["choosing", "chosenIds"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
+        for (const k of ["choosing", "chosenIds", "memberChosen", "choosingMember"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
     }
     if (obj["type"] === "directAttack") {
         for (const k of ["designatedId", "confirmed"]) if (k in obj) add(cardId, `directAttack に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
@@ -2102,7 +2103,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             // pay は有償の EffectPay（"free" への書き換えは意味が無い）
             // coresProtected の onlyOpponentOfSource／armorChecked／includeNexuses：
             // 判別共用体の2枝（BSC32-003 と BSC35-020）以外の組み合わせを弾く
-            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined || constraint["includeNexuses"] !== undefined || constraint["includeGrandwalkers"] !== undefined || constraint["exceptKeywordNameContains"] !== undefined)) {
+            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined || constraint["includeNexuses"] !== undefined || constraint["includeGrandwalkers"] !== undefined || constraint["excludeUltimates"] !== undefined || constraint["exceptKeywordNameContains"] !== undefined)) {
                 const filter = constraint["filter"] as Record<string, unknown> | undefined
                 const isBsc32Shape =
                     constraint["onlyOpponentOfSource"] === true &&
@@ -2173,8 +2174,21 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     constraint["exceptKeywordNameContains"] === undefined &&
                     constraint["by"] === undefined &&
                     constraint["leaveAtLeast"] === undefined
-                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape && !isCb12Shape && !isBs52Cp04Shape && !isBs52Rv003Shape) {
-                    add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers）の軸の組み合わせが不正`)
+                const isBs52062BShape =
+                    constraint["side"] === "opponent" &&
+                    constraint["includeGrandwalkers"] === true &&
+                    constraint["excludeUltimates"] === true &&
+                    constraint["armorChecked"] === true &&
+                    constraint["exceptSoulCore"] === true &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["exceptKeywordNameContains"] === undefined &&
+                    filter === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape && !isCb12Shape && !isBs52Cp04Shape && !isBs52Rv003Shape && !isBs52062BShape) {
+                    add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers／excludeUltimates）の軸の組み合わせが不正`)
                 }
             }
             if (constraint["type"] === "refreshTrashCoreReturnMinus") {
@@ -3286,12 +3300,11 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
         const r = o as Record<string, unknown>
         if (r["type"] === "simultaneous") {
             const acts = (r["actions"] as Record<string, unknown>[] | undefined) ?? []
-            // draw{count:数}＋destroyGrandwalker{count:数} の組だけはメンバー単体でなく組で見る（F5253-24）
-            const isDrawGrandwalker =
-                acts.length === 2 &&
-                acts.some((a) => a["type"] === "draw" && typeof a["count"] === "number" && a["side"] === undefined && a["countCounter"] === undefined) &&
-                acts.some((a) => a["type"] === "destroyGrandwalker" && typeof a["count"] === "number")
-            for (const a of isDrawGrandwalker ? [] : acts) {
+            // 「先に対象を全部決めて、まとめて解決する」組はメンバー単体でなく組で見る
+            // （draw＋創界神破壊 F5253-24／デッキ下戻し＋創界神破壊＋timedEffect SD56-RV010。
+            // 形の列挙は simultaneousPickFirstMembers.ts が正）
+            const isPickFirst = pickFirstMembers(r as never) !== null
+            for (const a of isPickFirst ? [] : acts) {
                 const thenObj = a["then"] as Record<string, unknown> | undefined
                 const ok = (a["type"] === "destroy" && (((a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")) && !a["nexus"]) ||
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||

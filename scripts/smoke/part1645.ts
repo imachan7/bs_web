@@ -5,7 +5,7 @@
 // あわせて札に発生源の持ち主（自分／相手）を出すため、サーバーが ownerPid を渡す。
 import { assert, createGame, createInstance, getCard, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import { destroyTargetsBatch } from "../../server/src/logic/removal"
-import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
+import { activeEffectText } from "../../shared/rules/activeEffect"
 import type { GameState } from "./helpers"
 
 console.log("=== 前提: カードの機械確認 ===")
@@ -17,11 +17,11 @@ console.log("=== 前提: カードの機械確認 ===")
 console.log("=== 効果文の節対応: fieldEvent は見出しと Lv で引く ===")
 {
     const card = getCard("SD26-007")
-    const e2 = triggerOrderEffectText(card, "SD26-007-e2")
+    const e2 = activeEffectText(card, { by: "id", effectId: "SD26-007-e2" })!
     assert(e2.startsWith("Lv4『自分のアタックステップ』"), `e2はLv4の節（実際: ${e2.split("\n")[0]}）`)
     assert(e2.includes("デッキから1枚ドロー"), "e2はドローの本文")
     assert(!e2.includes("Uトリガー"), "e2にUトリガーの節が混ざらない")
-    const e1 = triggerOrderEffectText(card, "SD26-007-e1")
+    const e1 = activeEffectText(card, { by: "id", effectId: "SD26-007-e1" })!
     assert(e1.includes("【Uトリガー】Lv3･Lv4『このアルティメットのバトル時』"), `e1はUトリガーの節（実際: ${e1.split("\n")[0]}）`)
     assert(!e1.includes("ドロー"), "e1にLv4の節が混ざらない")
 }
@@ -33,7 +33,7 @@ console.log("=== 効果文の節対応: 同じ見出しが複数あるときは 
     const onAttack = card.effects.filter((e) => e.kind === "triggered" && e.trigger === "onAttack")
     assert(onAttack.length >= 1, "アタック時エントリがある")
     for (const e of onAttack) {
-        const text = triggerOrderEffectText(card, e.id)
+        const text = activeEffectText(card, { by: "id", effectId: e.id })!
         const levels = "levels" in e ? e.levels : null
         if (levels !== null && levels !== undefined) {
             const heading = text.split("\n")[0]!

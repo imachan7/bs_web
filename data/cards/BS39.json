@@ -2443,6 +2443,8 @@
         "constraint": {
           "type": "noReductionBySummonCost",
           "maxCost": 3,
+          "side": "both",
+          "familyExclude": null,
           "cardTypes": [
             "spirit",
             "ultimate"

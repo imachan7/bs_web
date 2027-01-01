@@ -58,7 +58,12 @@ export function applyLiveTimedSymbolAdds(state: GameState): void {
             for (const c of r.content) {
                 if (c.type !== "symbolAdd" || c.liveCounter === undefined) continue
                 const n = countEffectCounter(state, r.ownerPid, opponentOf(r.ownerPid), inst, c.liveCounter, r.sourceType)
-                if (n > 0) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(n).fill(c.color))
+                if (n > 0) {
+                    ;(inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark>(n).fill(c.color))
+                    const seq = r.symbolAddSeq ?? -1
+                    const entries = (inst.timedSymbolsAddedEntries ??= [])
+                    for (let i = 0; i < n; i++) entries.push({ recordSeq: seq, index: i, mark: c.color })
+                }
             }
         }
     }

@@ -196,6 +196,7 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
                 if (targetIsGrandwalker && !("includeGrandwalkers" in c && c.includeGrandwalkers === true)) continue
                 // globalConstraint の coresProtected は通常スピリット/アルティメット対象（includeNexuses:true のときだけ通常ネクサスも含む。F3435-17・BSC35-020）
                 if (targetIsNexus && !("includeNexuses" in c && c.includeNexuses === true)) continue
+                if ("excludeUltimates" in c && c.excludeUltimates === true && instKind(target) === "ultimate") continue
                 if (!entryActive(board, sourcePid, inst, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
@@ -243,6 +244,7 @@ export function grandwalkerCoresProtected(
     effectSource?: EffectSourceContext,
 ): boolean {
     if (gw.cores <= 0) return false
+    if (cause === "effect" && effectSource?.unpreventableByOpponent === true && effectSource.pid === actorPid && actorPid !== gwOwner) return false
     if (
         cause === "effect" &&
         actorPid !== gwOwner &&
@@ -260,7 +262,8 @@ export function grandwalkerCoresProtected(
     ) {
         return true
     }
-    return protectionFloors(board, { ownerPid: gwOwner, target: gw, amount: gw.cores, cause, actorPid }, false, effectSource).allFloor !== null
+    const floors = protectionFloors(board, { ownerPid: gwOwner, target: gw, amount: gw.cores, cause, actorPid }, false, effectSource)
+    return floors.allFloor !== null || (floors.normalFloor !== null && normalCoresOn(board.players[gwOwner], gw) > 0)
 }
 
 export function coreProtectionFloor(board: Board, a: CoreRemovalAttempt): number | null {
@@ -288,7 +291,7 @@ function coreRemovalBounds(board: Board, a: CoreRemovalAttempt, effectSource?: E
     const normalHave = normalCoresOn(player, target)
     const have = Math.max(0, Math.min(a.amount, target.cores))
     if (have === 0 || !nexusKindRules(target.cardId).coresMovable) return { normal: 0, soul: false, total: 0 }
-    if (pierces(a.pierce, null) && cause === "effect") {
+    if (cause === "effect" && (pierces(a.pierce, null) || (effectSource?.unpreventableByOpponent === true && effectSource.pid === actorPid && actorPid !== ownerPid))) {
         return { normal: Math.min(have, normalHave), soul: hasSoul, total: have }
     }
     let totalCap = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid)))

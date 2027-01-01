@@ -68,6 +68,22 @@ export type EffectDefContinuous =
           includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
           to: "summoned"
           summonFrom: "hand"
+          orOpponentIsSelf?: never
+          requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
+          optional?: true
+      }
+    | {
+          id: string
+          kind: "targetRedirect" // 設計は docs/design/TENMA_KAGEMUSHA.md（SD57-X02・Q17274〜Q17293。【影武者】としては扱わない）
+          keyword: "tenmaKagemusha"
+          levels: number[] | null
+          turn?: "own" | "opponent"
+          phase?: Phase
+          sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
+          includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
+          to: "summoned"
+          summonFrom: "hand"
+          orOpponentIsSelf: true
           requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
           optional?: true
       }
@@ -1681,4 +1697,10 @@ export type EffectDefContinuous =
           includeSelfHost?: true // 発生源自身（合体中ブレイヴは合体先ホスト）が発揮する効果も含める
           categories: ("exhaust" | "heavyExhaust" | "bounceToHand")[]
           pierce: Pierce
+      }
+    | {
+          id: string
+          kind: "rokutenColorBonus" // FTS-5（SD57-CP01 Lv2【神域】Q24300）：自分の【六天連鎖】/《六天転醒》の条件にあるシンボルの色数を+amount色満たす。通常の「自分のシンボルの色1色につき」等には足さない
+          levels: number[]
+          amount: number
       }

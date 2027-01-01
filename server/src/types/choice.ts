@@ -192,7 +192,7 @@ export type OptionCard = { cardId: string; zone: OptionCardZone; note?: string; 
 // 断ったとき・破棄できなかったときは resume で本来の発動を（確認済みとして）続ける
 export type BurstNegateResume =
     | { kind: "confirm"; original: PendingChoice; option: string }
-    | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string; suppressionId?: string }
+    | { kind: "card"; origin: BurstOrigin; ignoreCondition: boolean; via?: "kido"; viaSourceType?: CardType; targetAll?: true; treatOwnLifeAs?: number; burstTrackId?: string; suppressionId?: string; unpreventableByOpponent?: true }
     | { kind: "declare"; record: DeclaredBurst }
 
 export interface BurstNegateInfo {
@@ -227,7 +227,7 @@ export interface PendingChoice {
     flashEffect?: true // 中断した効果がフラッシュ効果だったか（再開時に GameState.flashEffect へ戻す）
     confirmTargetInstanceId?: string // confirm を承認したら resolveAction に渡す効果の対象（イベント対象）
     sourceCardId?: string // 画面で「どのカードの効果か」を出して効果文を見られるようにするため（選ぶ本人にだけ送る。2026-11-12 ユーザー要望）
-    effectSource?: { type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; fromGrandwalkerSkill?: string; denyBurstEffect?: PlayerId | "both" } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
+    effectSource?: { type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; instanceId?: string; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; fromGrandwalkerSkill?: string; denyBurstEffect?: PlayerId | "both"; unpreventableByOpponent?: true } // 中断した効果の発生源の種別・色・個体（個体は fieldEvent で self と別になる。#682）。再開時に渡し直す（渡さないとマジックの効果が種別なしで続き、耐性や封印された魔導書が効かない）。usedVia＝バースト thenPay の使用経路（支払い待ちを挟んでも if の magicUsedVia 判定が読めるように運ぶ。BS29-078）
     kind: "target" | "option" | "card" // target=フィールド上のインスタンスから選択／option=固定の選択肢ラベルから選択／card=自分の手札かトラッシュのカードから選択
     prompt: string // クライアント表示用の説明文（日本語）
     candidates: string[] // kind:"target" のとき使用する候補instanceId（kind:"option"/"card"のときは空配列）
@@ -963,6 +963,8 @@ export type ResumeFrame =
           requiresRestStateOf?: { instanceId: string; rested: boolean } // 『疲労したとき』『回復したとき』の続き。解決する時点でこの個体の疲労状態が rested と違えば空振りさせる（公式Q230。#537・#567）
           requiresReturnWaitingOf?: string // 「手札に戻るとき／戻ったとき」の続き。解決する時点でこのカードが戻す待機でなければ空振りさせる（破壊されて待機が変わった。PENDING_STATE §3 C4）
           requiresActiveOnFieldOf?: string // 【超進化】を持つスピリットの残りのアタック時・ブロック時効果。解決時点でそのスピリットが場にいないか戻す待機に入っていれば発揮しない（Q1124・CB02_PARTS 決まったこと #2）
+          requiresUnsuppressedSelf?: string // 途中の効果で発生源自身の効果が発揮できなくなったとき（Q17285）、残りの手順を解決しない
+          uTriggerSimultaneousOf?: string // Uトリガーのヒット効果と同時発揮の追加ヒットを束ねる effectId（【天魔・影武者】②でまとめて「相手」→「自分」にする。Q17281・Q17282）
           requiresVanishWaitingOf?: string // 同時消滅の続き。解決する時点でこの消滅の出来事（vanishEvent）の消滅待機が1体でも残っていなければ空振りさせる（CONFIRMED_RULES 2026-11-26。BS30-013-1）。バッチの後に解決する遅らせた誘発（COST_PAYMENT hold。BS27-071 ジュデッカ）には付けない（遅らせる側が skipVanishGuard で明示する）
           // 名前スコープの「ターンに1回」（onceScope:"name"）や主体ごとの「ターンに1回」（oncePerTurnPerSubject）の効果。消化時に枠を取り、取れなければ何もしない
           onceClaim?: { instanceId: string; effectId: string; key?: string }
@@ -985,6 +987,7 @@ export type ResumeFrame =
           soulCoreAtLeave?: true // 破壊／消滅の時点で[ソウルコア]が置かれていた（BS31-021-1。選択待ちをまたいで IfCond の selfHasSoulCore が読む）
           fromGrandwalkerSkill?: string // 創界神ネクサスの【神技】で解決中（G47-4・G47-6。revealOpen へ運ぶ）
           denyBurstEffect?: PlayerId | "both" // denyBurstEffect の解決中（CB12-018 Q14058。中断・再開をまたいで運ぶ）
+          unpreventableByOpponent?: true // FTS-4（SD56-TX01(B) Q17254〜Q17258）：相手の効果では防げないバースト効果の解決中（バースト自身のフレームだけ）
           treatOwnLifeAs?: number // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1。バースト自身のフレームだけ）
           burstTrackId?: string // 起導で発動したバースト効果の追跡 id（バースト自身のフレームだけ）
           clearBurstTrackId?: string // 起導の then フレームに付け、解決後・空振り時に state.kidoBurstRemovedCounts[id] を消す（BSC21-X01-2）
@@ -1229,8 +1232,12 @@ export type ResumeFrame =
           queue: string[] // これから召喚する影武者の cardId（handIndex は持たず使う直前に引き直す）
           currentTargetId?: string // 直前に召喚したスピリットの instanceId（次の影武者の条件判定と最終的な付け替え先）
           beforeSpiritIds?: string[] // 直前の召喚前の holder の field.spirits の instanceId 一覧
+          tenmaCardId?: string // 直前に召喚した【天魔・影武者】の cardId（召喚の後に①②の選択段へ進む）
+          tenmaResolved?: true // 【天魔・影武者】の①または②を解決済み（2枚目以降は使えず手札に戻る。Q17279）
+          opponentIsSelf?: true // 【天魔・影武者】の②を選んだ（元の効果に opponentIsSelf:true を付けて再入する）
           kourinSource?: { instanceId: string; effectId: string } // 【煌空蝉】（summonFrom:"kourinOrigin"）の発生源。召喚後も Lv2 以上で有効かを判定する（Q7038）
           effectId?: string
+          effectDefId?: string
           burst?: { pid: PlayerId; cardId: string }
           flashEffect?: true
           sourceCardId?: string
@@ -1263,7 +1270,7 @@ export type KagemushaResume = {
     selfInstanceId: string | null
     originalIds: string[]
     action: EffectAction
-    stage: "choose" | "addMore" | "order" | "freePay"
+    stage: "choose" | "addMore" | "order" | "freePay" | "tenmaMode"
     fieldOptions?: { label: string; instanceId: string }[]
     handOptions?: { label: string; cardId: string }[]
     kourinOptions?: { label: string; sourceInstanceId: string; effectId: string; cardId: string; originIndex: number }[]
@@ -1271,6 +1278,12 @@ export type KagemushaResume = {
         cardId: string
         nexusOptions: { label: string; instanceId: string }[]
         canPay: boolean
+        queue: string[]
+        currentTargetId?: string
+    }
+    tenmaMode?: {
+        cardId: string
+        summonedInstanceId?: string
         queue: string[]
         currentTargetId?: string
     }
@@ -1285,6 +1298,7 @@ export type KagemushaResume = {
     effectSource?: PendingChoice["effectSource"]
     recordScope?: string
     waitingEvent?: string
+    tenmaOnly?: true
 }
 
 // コア除去の対象指定し直し（targetRedirect to:"summonedAndRedesignate"。BS47-033 F47-4・Q7576〜Q7582）の選択待ち。

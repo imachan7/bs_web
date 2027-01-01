@@ -1,4 +1,5 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
+import { braveCompositeOf } from "./braveComposite"
 import { levelAsConditionMet, symbolAddGrantConditionMet, symbolFixConditionMet } from "./continuousConditions"
 import { checkFieldZones } from "./fieldZoneCheck"
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
@@ -30,7 +31,6 @@ import {
     effectSources,
     tegamotoEffectsBanned,
     hostsForWhileCombined,
-    instBaseCost,
     instHasStaticKeyword,
     instAllCosts,
     instColors,
@@ -78,6 +78,7 @@ export function recordTimed(state: GameState, given: TimedRecord): void {
         ...(src?.usedVia === "accel" && record.fromAccel === undefined ? { fromAccel: true as const } : {}),
         ...record,
         ...(record.content.some((c) => c.type === "levelCostUp") ? { levelCostSeq: nextInstanceSeq() } : {}),
+        ...(record.content.some((c) => c.type === "symbolAdd") ? { symbolAddSeq: nextInstanceSeq() } : {}),
     }
     state.timedEffects.push(stamped)
     refreshLevelAsOverrides(state)
@@ -148,6 +149,8 @@ function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
             delete inst.timedLevel
             delete inst.timedExtraSymbols
             delete inst.timedSymbolsAdded
+            delete inst.timedSymbolsAddedEntries
+            delete inst.timedSymbolNegations
             delete inst.timedCostDelta
             delete inst.timedCostSetTo
             inst.tempAlsoCosts = []
@@ -189,8 +192,16 @@ function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
                 if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
                 // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
                 if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
-                if (c.type === "symbolAdd" && c.color && c.liveCounter === undefined) (inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark | { anyOf: Color[] }>(c.count ?? 1).fill(c.color))
-                else if (c.type === "symbolAdd" && c.liveCounter === undefined) inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
+                if (c.type === "symbolAdd" && c.color && c.liveCounter === undefined) {
+                    const count = c.count ?? 1
+                    ;(inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark | { anyOf: Color[] }>(count).fill(c.color))
+                    const seq = r.symbolAddSeq ?? -1
+                    const entries = (inst.timedSymbolsAddedEntries ??= [])
+                    for (let i = 0; i < count; i++) entries.push({ recordSeq: seq, index: i, mark: c.color })
+                } else if (c.type === "symbolAdd" && c.liveCounter === undefined) {
+                    inst.timedExtraSymbols = (inst.timedExtraSymbols ?? 0) + 1
+                }
+                if (c.type === "symbolNegateOne") (inst.timedSymbolNegations ??= []).push(c.origin)
                 if (c.type === "effectsDisabled" && c.exceptContinuous === true) inst.timedEffectsDisabledExceptContinuous = true
                 else if (c.type === "effectsDisabled") inst.timedEffectsDisabled = true
                 if (c.type === "vanillaAs") inst.timedVanillaAs = true
@@ -325,24 +336,6 @@ export function recordBp(state: GameState, ownerPid: PlayerId, inst: CardInstanc
     if (state.flashEffect && amount > 0 && state.players[ownerPid].field.spirits.some((x) => x.instanceId === inst.instanceId)) {
         fireFieldEventTriggers(state, ownerPid, "ownSpiritBpUpByFlash", { pid: ownerPid, inst }, instColors(inst))
     }
-}
-
-// ブレイヴ群がホストへ足すぶん。合体条件の確かめ直しが「そのブレイヴを除いた」ホストを作るときにも使う
-export function braveCompositeOf(state: GameState, pid: PlayerId, braves: CardInstance[], host?: CardInstance): NonNullable<CardInstance["braveComposite"]> {
-    const composite = { cost: 0, colors: [] as Color[], symbols: [] as SymbolMark[], grantedColors: [] as Color[] }
-    for (const brave of braves) {
-        const master = getCard(brave.cardId)
-        // ブレイヴの寄与は印刷コストではなく実効コスト（instBaseCost）。ブレイヴ自身への costDelta
-        // （BS30-058-2「このブレイヴをコスト2として扱う」）や、ブレイヴに合体したさらに下のブレイヴの
-        // コストも合体コストへ反映する。costAsContinuous は継続効果のループで書かれるため、読めるのは
-        // ループの後（refreshLevelAsOverrides の末尾の組み直し）。braveCostAs（BS30-X08-3 の value:2 等）があればその値を足す
-        composite.cost += braveCostAsFor(state, pid, brave, host) ?? instBaseCost(brave)
-        for (const c of master.colors) if (!composite.colors.includes(c)) composite.colors.push(c)
-        if (!brave.symbolsZeroContinuous) composite.symbols.push(...master.symbol)
-        // ブレイヴに与えられた色（「本来の色とは別に与える」）は、合体スピリットに与えられた色になる（#507）
-        for (const c of [...brave.timedColors, ...(brave.colorsAsContinuous ?? [])]) if (!composite.grantedColors.includes(c)) composite.grantedColors.push(c)
-    }
-    return composite
 }
 
 // ソウルコアで働く写し効果（levelAs treatAs:"source"／bpEqualizeFamily／symbolFix copyFromSource。
@@ -753,7 +746,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) return
             if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) return
         }
-        if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) return
+        if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition, effect.keyword)) return
         if (zeroBraveSymbolByHost(state, pid, source, effect)) return
         // target:"self" は発生源自身だけ（BS11-039 天使ティアエル）
         const symbolFixTargets = effect.target === "self" ? [source] : [...((effect.kinds ?? ["spirit"]).includes("spirit") ? player.field.spirits : []), ...((effect.kinds ?? ["spirit"]).includes("ultimate") ? player.field.ultimates : [])]
@@ -1693,7 +1686,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
                     if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
                 }
-                if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition)) continue
+                if (effect.condition && !symbolFixConditionMet(state, pid, source, effect.condition, effect.keyword)) continue
                 const soulGated = effect.condition !== undefined && "selfHasSoulCore" in effect.condition
                 const sourceSymbols = (soulGated ? symbolCopySourceSymbols.get(source.instanceId) : undefined) ?? sourceSymbolEntries(source)
                 const activation = soulCopyActivation(player, source)

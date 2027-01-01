@@ -5,9 +5,11 @@
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { matchesGrandwalkerDestroyFilter, nexusInstances } from "./grandwalker"
+import { ownSymbolColorCount } from "./symbols"
 import { kaihouCoreTreatedAsPaid } from "./kaihou"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import { containsTenshinAction, isTenshin } from "./tenshin"
+import { symbolUnitsWithOrigin } from "./symbols"
 import type {
     CardData,
     CardInstance,
@@ -77,7 +79,7 @@ import { bofuCountFor } from "./keywordState"
 import { countSpiritsWeighted } from "./bp"
 import { kyokaBonus } from "./kyoka"
 import { canPayRewrittenSoulCoreCost, isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "./soulCorePayRewrite"
-import { instColors, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
+import { isOnlyColor, instColors, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
 import { magicFreeUseCandidates } from "./magicUse"
 import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, isExhaustImmuneOnBoard } from "./resistance"
 import {
@@ -164,6 +166,7 @@ export const ACTIVATED_PAY_TYPES = [
     "trashReturnToHandInternal",
     "peekOpponentBurst",
     "negateActiveMagicOrAccel",
+    "negateOneSymbol",
     "designate",
     "flip",
     "placeSelfOnField",
@@ -213,7 +216,7 @@ function boardCountableOwnSpirits(counter: unknown): ResolvedTargetFilter | null
 export function payActionSupportedForShared(action: EffectAction, hasCounted = false): boolean {
     if (!ACTIVATED_PAY_TYPE_SET.has(action.type)) return false
     if (needsPaidSpirit(action)) return false // 払ったスピリットの値を見る形は、サーバーだけが判定する（X13-17）
-    if (!hasCounted && hasCounter(action) && boardCountableOwnSpirits((action as { countCounter?: unknown }).countCounter) === null) return false
+    if (!hasCounted && hasCounter(action) && (action as { countCounter?: unknown }).countCounter !== "ownSymbolColors" && boardCountableOwnSpirits((action as { countCounter?: unknown }).countCounter) === null) return false
     const filter = (action as { filter?: TargetFilter }).filter
     if (filterHasRecordAxis(filter)) return false
     switch (action.type) {
@@ -433,6 +436,10 @@ function countedAmountShared(
     countMax?: number,
 ): number {
     if (ctx?.counted) return ctx.counted(counter, self, base, countMax)
+    if (counter === "ownSymbolColors") {
+        const raw = base * ownSymbolColorCount(board.players[owner])
+        return countMax !== undefined ? Math.min(raw, countMax) : raw
+    }
     const filter = boardCountableOwnSpirits(counter)
     if (filter !== null) {
         const raw = base * countSpiritsWeighted(board, owner, owner, (s) => matchesTarget(board, owner, s, filter, self?.instanceId), undefined, filter)
@@ -578,8 +585,8 @@ function coreGainAllowedShared(
                 if (c.to !== undefined) {
                     return (a.to === "reserve" && c.to.includes("reserve")) || ((a.to === "spirit" || a.to === "field") && c.to.includes("spirit"))
                 }
-                const except = c.exceptSourceColors
-                if (except !== undefined && colors?.some((col) => except.includes(col))) return false
+                const except = c.exceptSourceOnlyColor
+                if (except !== undefined && colors !== undefined && isOnlyColor(colors, except)) return false
                 return true
             })
         ) {
@@ -857,6 +864,21 @@ export function canPayResolveShared(
             return self !== null && board.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)
         case "negateActiveMagicOrAccel":
             return true
+        case "negateOneSymbol": {
+            const opp = opponentOf(owner)
+            const pool: CardInstance[] = []
+            if (action.kinds.includes("spirit")) pool.push(...board.players[opp].field.spirits)
+            if (action.kinds.includes("grandwalker")) pool.push(...board.players[opp].field.grandwalkers)
+            const attempt = {
+                op: "other" as const,
+                scope: "targeted" as const,
+                actorPid: owner,
+                ...(srcType !== undefined ? { sourceType: srcType } : self ? { sourceType: card(self.cardId).type } : {}),
+                ...(srcColors !== undefined ? { sourceColors: srcColors } : self ? { sourceColors: card(self.cardId).colors } : {}),
+                ...(self ? { sourceInstanceId: self.instanceId, sourceCardId: self.cardId } : {}),
+            }
+            return pool.some((inst) => !isWaiting(inst) && boardResistanceAgainst(board, opp, inst, attempt) === null && symbolUnitsWithOrigin(inst).entries.length > 0)
+        }
         case "destroyGrandwalker": {
             // 候補（side の創界神ネクサス。filter に合うもの）が1つも無ければ発揮できない（takeGrandwalkerCores と同じ。BS50-XX02）
             if (action.count === undefined) return true

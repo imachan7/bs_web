@@ -4380,7 +4380,9 @@
     "constraint": {
      "type": "noReductionBySummonCost",
      "cardTypes": ["spirit"],
-     "maxCost": 3
+     "maxCost": 3,
+     "side": "both",
+     "familyExclude": null
     }
    },
    {

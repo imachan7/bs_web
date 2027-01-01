@@ -11,26 +11,29 @@ import { payMagicCostThenResolve } from "../magic/payThenResolve"
 import { chargeEffectFlashUse } from "../flashUseTax"
 import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
-import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
+import type { ActionHandler, ActionRegistry } from "./types"
+import { simultaneousMoveSummonHandler } from "./simultaneousMoveSummon"
 import { ifCondMet } from "../ifCond"
-import type { CardInstance, EffectAction, EffectDef, EventBurstCheck, MoveCardsSummonAction, PlayerId, TargetFilter } from "../../type"
+import type { CardInstance, EffectAction, EffectDef, EventBurstCheck, PlayerId, TargetFilter } from "../../type"
+import { isOpponentIsSelf, withOpponentIsSelf } from "../../types/effectAction"
 import { placeCoresPoolCandidates, type PlaceCoresAction } from "./placeCores"
 import { applyRensaSymbolSnapshot, fireRensaActivated, markRensa } from "../keywords/rensa"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { keywordActivatedHandItems } from "../handFreeSummon"
 import { findInstanceAnywhere, getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder, suspend } from "../GameState"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
-import { costPayPlan, countEffectCounter, destroyCombinedBraves, payAutoPlan, recordTimed, findSpiritAny, flushBounces, markBounce, placeBurst, requestChoice, resistanceAgainst, resolveAction, summonFreeFromHandIndex, summonFreeFromTrashIndex, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
-import { moveCardCandidates } from "./moveCardsCandidates"
+import { costPayPlan, countEffectCounter, destroyCombinedBraves, payAutoPlan, recordTimed, findSpiritAny, flushBounces, markBounce, placeBurst, requestChoice, resistanceAgainst, resolveAction, tryInteractiveCardChoice, requestCardChoice } from "../EffectModules"
+
 import { handGainDenial } from "../handGate"
-import { flushSummonBatch, startSummonBatch } from "../summon"
-import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
+
+
 import { destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
 import { matchesPick } from "./revealAction"
 import { withBoundCount } from "../eventCards"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
 import { pickDestroySpiritOrNexusForSimultaneous, supportedDestroySpiritOrNexus } from "./simultaneousDestroySpiritOrNexus"
-import { simultaneousDrawGrandwalkerHandler } from "./simultaneousDrawGrandwalker"
+import { simultaneousPickFirstHandler } from "./simultaneousPickFirst"
+import { pickFirstMembers } from "./simultaneousPickFirstMembers"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { markPays, viableModeIndexes } from "./pay"
 import { applyOncePerGameMode, modeAllowedOncePerGame } from "./oncePerGameMode"
@@ -46,10 +49,10 @@ import { refreshOneOwnCandidates } from "./exhaustRefresh"
 import { endTurn, toAttackPhase } from "../PhaseManager"
 import { nextStep } from "../../../../shared/rules/stepOrder"
 import { magicEffectiveColors } from "../../../../shared/cost"
-import { askCostPay, canPayFreeSummonSurcharge } from "../summonSurcharge"
-import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
+import { askCostPay } from "../summonSurcharge"
+
 import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
-import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
+import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, instEffectsSuppressed, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceNameUsed, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, lastMovedOf, newRecordScope, recordMoved } from "../record"
@@ -224,8 +227,15 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
             : applyRensaSymbolSnapshot(state, owner, bound)
         // 自分の枠を作る。前半を選ばなかった（「〜できる」）とき後ろの if が前の効果の記録を見ない・途中に挟まった別の効果の記録と混ざらない（IF_UNIFY.md §6）
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
+        const sourceSelf = self !== null && (ctx.sourceCardId === undefined || ctx.sourceCardId === self.cardId) && !instEffectsSuppressed(self) ? self : null
+        let stepIndex = 0
         resolveInOrder(state, actions, {
             resolve: (a) => {
+                const idx = stepIndex++
+                if (idx > 0 && sourceSelf !== null) {
+                    const live = findInstanceAnywhere(state, sourceSelf.instanceId)
+                    if (live && instEffectsSuppressed(live)) return
+                }
                 state.recordScope = scope
                 ctx.resolve(a, { ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}) })
             },
@@ -235,6 +245,7 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
                 action: a,
                 actorPid: owner,
                 recordScope: scope,
+                ...(sourceSelf !== null ? { requiresUnsuppressedSelf: sourceSelf.instanceId } : {}),
                 ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}),
                 ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
                 ...(srcType !== undefined ? { sourceType: srcType } : {}),
@@ -469,7 +480,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         memberChosen[i] = chosen
     }
     const runPlaceCores = (): void => {
-        for (const p of placeCoresPicks) ctx.resolve(p.action, { targetInstanceId: p.id })
+        for (const p of placeCoresPicks) ctx.resolve(isOpponentIsSelf(action) ? withOpponentIsSelf(p.action) : p.action, { targetInstanceId: p.id })
     }
     const finishEndBattle = (): void => {
         if (!hasEndBattle) return
@@ -679,7 +690,7 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
         }
     }
     // 付与は疲労の適用より先に置く（同時なので、疲労で誘発する効果からも付与が見える）
-    for (const t of timedPicks) ctx.resolve(t.action, { targetInstanceId: t.id })
+    for (const t of timedPicks) ctx.resolve(isOpponentIsSelf(action) ? withOpponentIsSelf(t.action) : t.action, { targetInstanceId: t.id })
     const passed = targets.length === 0
         ? []
         : gatePickedTargets(
@@ -710,145 +721,14 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
 
 // 「Aして、B」＝同時に解決する（CONJUNCTION.md。BS04-108。2026-09-27 ユーザー確認）。
 // 対象はすべて解決の開始時に決め、1回の破壊にまとめる（片方の破壊時の誘発がもう片方の対象を変えないように）。
-// moveCards 召喚メンバーの simultaneous（BS39-X02【神軍】「手札とトラッシュにある…1枚ずつを…召喚できる」Q6285）。
-// 書けるのは from:"hand"|"trash"・dest:"summon"・count:1 の単一召喚（picks・alsoFrom・combineToEach・side・chooserIsTarget・pay なし）。
-// 各メンバーのカードを先に全部選び（optional なら枠ごとに「選ばない」も可）、選び終えてから startSummonBatch でまとめて同時召喚する。
-// 選択途中の経過は memberChosen（枠ごとの選んだインデックス配列、空配列は「選ばない」確定）と choosingMember で持ち、
-// 召喚実行キューは chosenIds（"<memberIdx>:<cardId>" の列）と memberChosen[0]（召喚済み cardId の列）で持つ
-const isSupportedSimultaneousMoveSummon = (a: EffectAction): a is MoveCardsSummonAction =>
-    a.type === "moveCards" &&
-    a.dest === "summon" &&
-    (a.from === "hand" || a.from === "trash") &&
-    a.count === 1 &&
-    a.picks === undefined &&
-    a.alsoFrom === undefined &&
-    a.combineToEach === undefined &&
-    a.side === undefined &&
-    a.chooserIsTarget !== true &&
-    a.pay === "free"
-
-const simultaneousMoveSummonHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
-    if (!action.actions.every(isSupportedSimultaneousMoveSummon)) {
-        log(state, `${sourceName}：同時に解決できない効果が含まれているため発揮しなかった。`)
-        return
-    }
-    const members = action.actions as MoveCardsSummonAction[]
-    const zoneOf = (from: "hand" | "trash"): string[] => (from === "hand" ? state.players[owner].hand : state.players[owner].trashCards)
-
-    // 召喚キュー実行中（chosenIds が立っている）
-    if (action.chosenIds !== undefined) {
-        const queue = action.chosenIds
-        const done = action.memberChosen?.[0] ?? []
-        if (queue.length === 0) {
-            recordMoved(state, done)
-            flushSummonBatch(state, owner)
-            return
-        }
-        const entry = queue[0]!
-        const sep = entry.indexOf(":")
-        const memberIdx = Number(entry.slice(0, sep))
-        const cardId = entry.slice(sep + 1)
-        const restQueue = queue.slice(1)
-        const m = members[memberIdx]!
-        const from = m.from as "hand" | "trash"
-        const zone = zoneOf(from)
-        const j = zone.indexOf(cardId)
-        if (j !== -1) {
-            const opts = {
-                surchargeBatch: true as const,
-                ...(m.skipOnSummon ? { skipOnSummon: true as const } : {}),
-                ...(m.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
-                ...(m.summonedBy !== undefined ? { summonedBy: m.summonedBy } : {}),
-                ...(summonExhaustedAfterMods(state, owner, self, m.summonedBy, m.exhausted) ? { exhausted: true as const } : {}),
-            }
-            if (from === "hand") summonFreeFromHandIndex(state, owner, sourceName, j, m.skipTensho, opts)
-            else summonFreeFromTrashIndex(state, owner, sourceName, j, { ...opts, ...(m.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}) })
-        }
-        const { choosingMember: _cm, ...baseAction } = action
-        const next: Extract<EffectAction, { type: "simultaneous" }> = {
-            ...baseAction,
-            chosenIds: restQueue,
-            memberChosen: [j !== -1 ? [...done, cardId] : done],
-        }
-        if (state.winner) return
-        if (state.pendingChoice) pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self ? self.instanceId : null, actorPid: owner, action: next }])
-        else ctx.resolve(next, { chosenCardIndex: undefined })
-        return
-    }
-
-    // 選択フェーズ：メンバーを順に確定する（choosingMember からの再開は chosenCardIndex 無しなら「選ばない」で確定）
-    const memberChosen: string[][] = (action.memberChosen ?? []).map((xs) => [...xs])
-    if (action.choosingMember !== undefined) {
-        memberChosen[action.choosingMember] = chosenCardIndex !== undefined ? [String(chosenCardIndex)] : []
-    }
-    const usedByZone: Record<"hand" | "trash", Set<number>> = { hand: new Set(), trash: new Set() }
-    for (let k = 0; k < memberChosen.length; k++) {
-        const from = members[k]!.from as "hand" | "trash"
-        for (const s of memberChosen[k] ?? []) usedByZone[from].add(Number(s))
-    }
-
-    while (memberChosen.length < members.length) {
-        const i = memberChosen.length
-        const m = members[i]!
-        const from = m.from as "hand" | "trash"
-        const zone = zoneOf(from)
-        const srcColors = ctx.srcColors ?? (self ? getCard(self.cardId).colors : ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : [])
-        const valid = moveCardCandidates(state, owner, ctx.opp, m, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId).filter(
-            (j) => !usedByZone[from].has(j) && canPayFreeSummonSurcharge(state, owner, getCard(zone[j]!), 0, true, false, undefined, srcColors, suppressionContextFromEffect(owner, false, getCard(zone[j]!), undefined, state.currentEffectSource)),
-        )
-        if (valid.length === 0) {
-            memberChosen.push([])
-            continue
-        }
-        const optional = m.optional === true
-        if (state.interactiveTargets && (valid.length >= 2 || optional)) {
-            const zoneName = from === "hand" ? "手札" : "トラッシュ"
-            suspend(state, {
-                pid: owner,
-                kind: "card",
-                prompt: `${sourceName}：${zoneName}から召喚するカードを選んでください（${i + 1}/${members.length}枠目）`,
-                candidates: [],
-                cardZone: from,
-                cardOwner: owner,
-                cardIndices: valid,
-                optional,
-                ...(optional ? { resolveOnSkip: true as const } : {}),
-                action: { ...action, memberChosen, choosingMember: i },
-                selfInstanceId: self ? self.instanceId : null,
-            })
-            return
-        }
-        memberChosen.push([String(valid[0]!)])
-        usedByZone[from].add(valid[0]!)
-    }
-
-    const queue: string[] = []
-    for (let i = 0; i < members.length; i++) {
-        const idxStr = memberChosen[i]?.[0]
-        if (idxStr === undefined) continue
-        const from = members[i]!.from as "hand" | "trash"
-        const cardId = zoneOf(from)[Number(idxStr)]
-        if (cardId !== undefined) queue.push(`${i}:${cardId}`)
-    }
-    if (queue.length === 0) {
-        recordMoved(state, [])
-        log(state, `${sourceName}：対象がなかった。`)
-        return
-    }
-    delete state.summonSurchargePaid
-    if (queue.length >= 2) startSummonBatch(state)
-    const { choosingMember: _cm, ...baseAction } = action
-    ctx.resolve({ ...baseAction, chosenIds: queue, memberChosen: [[]] }, { chosenCardIndex: undefined })
-}
-
 // 「このスピリットと自分の〜1体を破壊することで」（BS13-004）の2体も同時（2026-10-02 ユーザー確認）。
 // 選ぶ分（destroy{side:"own"}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}）は持ち主が先に全部決め、
 // 途中経過は choosing／chosenIds で持ち回る。破壊待機には全部選び終えてからまとめて入れる（BS30-X07-4・BS30-006-1）
 const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
-    if (action.actions.some((a) => a.type === "draw" || a.type === "destroyGrandwalker")) {
-        simultaneousDrawGrandwalkerHandler(ctx, action)
+    // 「先に対象を全部決めて、まとめて解決する」組（draw＋創界神破壊／デッキ下戻し＋創界神破壊）
+    if (pickFirstMembers(action) !== null) {
+        simultaneousPickFirstHandler(ctx, action)
         return
     }
     if (action.actions.some((a) => a.type === "moveCards")) {
