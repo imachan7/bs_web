@@ -57,6 +57,7 @@ const REMINDER_LINE_RE = /^[（(].*[)）]$/
 const COMBINED_HEAD_RE = /【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中)】/
 const BURST_HEAD_RE = /【S?バースト/
 const KOURIN_HEAD_RE = /^(?:フラッシュ|メイン)?《(?:檀黎斗神|神|超)?煌臨：/m
+const REBIRTH_HEAD_RE = /《(?:六天|零)?転醒：/
 const NON_KW_BADGE_RE = /^【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中|封印時|S?バースト[^】]*|召喚条件[^】]*|ミラージュ[^】]*)】$/
 
 function escapeRegex(s: string): string {
@@ -264,6 +265,27 @@ export function matchEffectSections(
     return candidates
 }
 
+// 《転醒》は effects の外（CardData.rebirth）にあるので、効果の番号の代わりにこの形で指す。番号はカードの中だけで通じる
+export const rebirthEffectId = (rebirthIndex: number): string => `rebirth:${rebirthIndex}`
+const REBIRTH_ID_RE = /^rebirth:(\d+)$/
+
+// 効果の番号（EffectDef.id か rebirthEffectId）が、このカードのものか
+export function hasEffectId(card: CardData, effectId: string | undefined): boolean {
+    if (effectId === undefined) return false
+    const rebirth = effectId.match(REBIRTH_ID_RE)
+    return rebirth ? card.face === "front" && card.rebirth[Number(rebirth[1])] !== undefined : card.effects.some((e) => e.id === effectId)
+}
+
+// 効果の番号から、対応する候補の節を引く。番号から節を引く表示は、すべてここを通す
+export function sectionsOfEffectId(card: CardData, effectId: string | undefined, opts?: { stripReminders?: boolean }): EffectSection[] {
+    if (effectId === undefined || !hasEffectId(card, effectId)) return []
+    const rebirth = effectId.match(REBIRTH_ID_RE)
+    if (!rebirth) return matchEffectSections(card, card.effects.find((e) => e.id === effectId)!, opts)
+    // 《転醒》の節は、効果文に出てくる順が rebirth の並びと同じ（validate:text が数を照らす）
+    const hit = parseEffectSections(card.effect, opts).filter((s) => REBIRTH_HEAD_RE.test(s.heading))[Number(rebirth[1])]
+    return hit ? [hit] : []
+}
+
 // 起動効果の選択肢に出す見出しと本文。節が1つに決まるときだけ返し、決まらないときは null
 // （推測で1節を選ぶと、違う効果の文言で選ばせることになる）
 export function effectSectionChoiceText(
@@ -276,14 +298,4 @@ export function effectSectionChoiceText(
     if (matched.length !== 1) return null
     const section = matched[0]!
     return { heading: section.headingLines.join(" "), body: section.body }
-}
-
-// 効果エントリに対応する表示用の節テキスト。1つに決まらないときは候補の節をすべてつないで返す
-export function effectSectionText(card: CardData, effectId?: string): string {
-    if (effectId === undefined) return card.effect
-    const entry = card.effects.find((e) => e.id === effectId)
-    if (entry === undefined) return card.effect
-    const matched = matchEffectSections(card, entry, { stripReminders: true })
-    if (matched.length === 0) return card.effect
-    return matched.map((s) => s.lines.join("\n")).join("\n")
 }

@@ -1,7 +1,8 @@
 // カードにホバーしたときの効果ツールチップ
 import { SYMBOL_LABELS } from "../../../data/constants"
 import { cardName, cardText, tr, trText } from "../../../shared/i18n"
-import { effectLineSegments, effectSegmentHtml, isEffectBadgeOnlyLine } from "../effectText"
+import { effectLineSegments, effectSegmentHtml } from "../effectText"
+import { isEffectBadgeOnlyLine } from "../../../shared/rules/effectSections"
 import { master, COLOR_SYMBOLS, escapeHtml } from "../renderer"
 import { hoverArt } from "../cardArt"
 import { braveStackOf, cardStatesOf } from "./fieldCard"

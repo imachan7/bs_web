@@ -1,12 +1,11 @@
 // 選択待ちの案内の帯（場・手札のカードをそのまま押すとき、はい・いいえの確認、相手が選んでいる間）。
-// 何の効果かは、サーバーが送る発生源のカードと効果の番号だけから出す。分からないときは推測せず、効果文の全体を出す
+// 何の効果かは、サーバーが送る発生源のカードと効果の番号だけから出す。分からないときは推測せず、カードと案内だけを出す
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardData, CardInstance, GameView } from "../../../server/src/type"
 import { cardName, tr, trMessage } from "../../../shared/i18n"
-import { matchEffectSections } from "../../../shared/rules/effectSectionMatch"
-import { triggerOrderEffectText } from "../../../shared/rules/triggerOrderText"
-import { cardImageSrcset, cardImageUrl } from "../cardArt"
-import { displayEffectSection, effectInlineHtml } from "../effectText"
+import { sectionsOfEffectId } from "../../../shared/rules/effectSectionMatch"
+import { effectInlineHtml } from "../effectText"
+import { activeEffectHtml, activeEffectThumb } from "./activeEffect"
 import { cardByName, escapeHtml, master } from "../renderer"
 import { isSpectating } from "./spectate"
 
@@ -30,12 +29,13 @@ function sourceCardOf(view: GameView, choice: Choice): CardData | null {
 
 // 「処理中」の札に添える短い見出し（『召喚時』・強襲 など）。節が1つに決まったときだけ出す
 function sectionTitle(card: CardData, effectDefId: string | undefined): string {
-    const entry = card.effects.find((e) => e.id === effectDefId)
-    const hits = entry ? matchEffectSections(card, entry) : []
+    const hits = sectionsOfEffectId(card, effectDefId)
     if (hits.length !== 1) return ""
     const heading = hits[0]!.heading
     const kourin = heading.match(/《((?:檀黎斗神|神|超)?煌臨)：/)?.[1]
     if (kourin !== undefined) return `《${kourin}》`
+    const rebirth = heading.match(/《((?:六天|零)?転醒)：/)?.[1]
+    if (rebirth !== undefined) return `《${rebirth}》`
     return heading.match(/『[^』]+』/)?.[0] ?? heading.match(/【([^】：:]+)/)?.[1] ?? ""
 }
 
@@ -73,17 +73,8 @@ export function renderPendingChoiceBanner(el: HTMLElement, view: GameView, choic
         const chip = document.createElement("span")
         chip.className = "tip-card choice-ctx-source"
         chip.dataset.cardId = card.cardId
-        const artUrl = cardImageUrl(card.cardId, "md")
-        if (artUrl) {
-            const img = document.createElement("img")
-            img.src = artUrl
-            // 幅769〜999pxでは幅84pxで出す（style.css）ので、高精細の画面では大サイズを読む
-            img.srcset = cardImageSrcset(card.cardId) ?? ""
-            img.alt = ""
-            img.className = "choice-ctx-thumb"
-            img.onerror = () => img.remove()
-            chip.append(img)
-        }
+        const thumb = activeEffectThumb(card, "choice-ctx-thumb")
+        if (thumb) chip.append(thumb)
         const name = document.createElement("span")
         name.textContent = cardName(card)
         chip.append(name)
@@ -93,8 +84,8 @@ export function renderPendingChoiceBanner(el: HTMLElement, view: GameView, choic
     const colon = choice.prompt.indexOf("：")
     const prompt = card && colon > 0 && (choice.prompt.startsWith(card.name) || choice.prompt.startsWith("効果：")) ? choice.prompt.slice(colon + 1) : choice.prompt
     wrap.append(head, div("choice-ctx-prompt", effectInlineHtml(trMessage(prompt), escapeHtml, card?.colors)))
-    const text = card && !isOpp ? displayEffectSection(card, () => triggerOrderEffectText(card, choice.effectDefId)) : ""
-    if (card && text) wrap.append(div("choice-ctx-excerpt", effectInlineHtml(text, escapeHtml, card.colors)))
+    const text = card && !isOpp ? activeEffectHtml(card, { by: "id", effectId: choice.effectDefId }) : ""
+    if (card && text) wrap.append(div("choice-ctx-excerpt", text))
     el.replaceChildren(wrap)
 }
 

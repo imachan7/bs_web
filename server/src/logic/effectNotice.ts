@@ -2,7 +2,7 @@
 import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { emitEvent } from "./EffectModules"
-import { matchEffectSections, type EffectSection } from "../../../shared/rules/effectSectionMatch"
+import { hasEffectId, matchEffectSections, rebirthEffectId, type EffectSection } from "../../../shared/rules/effectSectionMatch"
 
 // 誘発の種類ごとに、効果文の段落を探す語。head は見出し行（『このスピリットのアタック時』）、trig は本文の「〜したとき、」の文。
 // head が当たる段落を先に採り、無ければ trig で探す。trig だけで探した場合と fieldEvent・battleWon は、画面に誘発の文を出す
@@ -180,6 +180,13 @@ function shapeOf(action: unknown): string {
     return JSON.stringify(action, (k, v) => (k === "confirmed" || k === "onceRevert" || k === "rensa" || k === "fromOnAttack" || k === "magicSlot" ? undefined : v))
 }
 
+// 《転醒》の手順（選ぶ・払う・コアを置く・裏返す）は、どの段でもその《転醒》の効果
+function rebirthIdOf(card: CardData, action: EffectAction): string | undefined {
+    if (action.type !== "rebirthBundleInternal" || card.face !== "front") return undefined
+    const entry = action.chosen ?? action.entries[0]
+    return entry === undefined ? undefined : rebirthEffectId(entry.rebirthIndex)
+}
+
 // いま解決する action が、発生源カードのどの効果（EffectDef.id）か。resolveAction の入口だけが呼ぶ。
 // 効果の途中の手は、別の効果の action と同じ形でも、外側・中断前の効果（inherited）の続きとして扱う。分からなければ undefined（画面は効果文の全体を出す）
 export function resolvingEffectDefId(cardId: string | undefined, action: EffectAction, inherited: string | undefined): string | undefined {
@@ -187,7 +194,7 @@ export function resolvingEffectDefId(cardId: string | undefined, action: EffectA
     const card = getCard(cardId)
     const same = card.effects.find((e) => "action" in e && e.action === action)
     if (same !== undefined) return same.id
-    return card.effects.some((e) => e.id === inherited) ? inherited : effectOf(card, action)?.id
+    return rebirthIdOf(card, action) ?? (hasEffectId(card, inherited) ? inherited : effectOf(card, action)?.id)
 }
 
 // 選択待ちが、発生源カードのどの効果か。復活のコストなど、効果の番号を自分の欄に持つ待ちはそれを使い、
@@ -195,8 +202,8 @@ export function resolvingEffectDefId(cardId: string | undefined, action: EffectA
 export function choiceEffectDefId(cardId: string, pc: PendingChoice): string | undefined {
     const card = getCard(cardId)
     const own = Object.values(pc).map((v) => (v !== null && typeof v === "object" && "effectId" in v ? (v as { effectId?: unknown }).effectId : undefined))
-    const hit = card.effects.find((e) => own.includes(e.id)) ?? card.effects.find((e) => e.id === pc.effectDefId)
-    return (hit ?? effectOf(card, pc.action))?.id
+    const hit = card.effects.find((e) => own.includes(e.id))?.id ?? rebirthIdOf(card, pc.action) ?? (hasEffectId(card, pc.effectDefId) ? pc.effectDefId : undefined)
+    return hit ?? effectOf(card, pc.action)?.id
 }
 
 // timedEffect の grantTrigger で与えられた誘発の中身（バトル終了時など）は、カードの効果の入れ子の奥にある。

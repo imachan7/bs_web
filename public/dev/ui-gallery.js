@@ -10435,8 +10435,8 @@ SCENES.push(
       if (tgt) { tgt.click(); await sleep(300) }
       await waitSel(c.A, ".card-pick .card-pick-card")
       const effText = c.A.querySelector(".card-pick .card-pick-effect")?.textContent || ""
-      if (!effText.includes("赤の世界") || !effText.includes("自分のカウント5以下") || !effText.includes("転醒は同時に使えない") || effText.includes("この面に裏返ったとき")) {
-        throw new Error(`【根幻回帰】の効果文が配置する面（赤の世界）ではない: ${effText.slice(0, 80)}`)
+      if (!effText.includes("根幻回帰") || effText.includes("この面に裏返ったとき")) {
+        throw new Error(`発動している【根幻回帰】の文だけになっていない: ${effText.slice(0, 80)}`)
       }
       c.notes.push("【根幻回帰】の選択表示（配置面の効果文）OK")
     },
@@ -10470,6 +10470,37 @@ SCENES.push(
         if (!btn || !vis(btn)) throw new Error("フラッシュ《転醒》ボタンが出ていない")
       }
       c.notes.push("フラッシュ《転醒》ボタン OK")
+    },
+  },
+  {
+    id: "tenseiKongenBrave",
+    name: "転醒13 【根幻回帰】：合体スピリット",
+    turn: "opp",
+    phase: "main",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({
+        count: 1, reserve: 5,
+        field: { spirits: [{ cardId: "BS52-TX01_b", cores: 2, braves: [BRAVE1] }], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 5,
+        hand: ["ZZ99-MG01"],
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="ZZ99-MG01"]')
+      await sleep(300)
+      if (!(await pressOpt(c.B, "メイン効果を使う", 300))) await pressOpt(c.B, "使う", 300)
+      const tgt = c.B.querySelector('#opp-spirits .card.targetable')
+      if (tgt) { tgt.click(); await sleep(300) }
+      await waitSel(c.A, ".card-pick .card-pick-card")
+      const effText = c.A.querySelector(".card-pick .card-pick-effect")?.textContent || ""
+      if (!effText.includes("根幻回帰") || effText.includes("この面に裏返ったとき")) {
+        throw new Error(`発動している【根幻回帰】の文だけになっていない: ${effText.slice(0, 80)}`)
+      }
+      c.notes.push("【根幻回帰】の選択表示（配置面の効果文）OK")
     },
   },
 )

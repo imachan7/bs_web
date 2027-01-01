@@ -1,7 +1,8 @@
 // smoke パート1717（#1717 表示系の漏れ：Sバースト見出し・ステップ条件・合体条件の表示文言）
 // 画面そのものはスクショで確かめる。ここでは表示が読む純粋な判定・文言だけを固定する
 import { assert, createGame, createInstance, getCard, viewFor } from "./helpers"
-import { burstConditionText, burstEffectSection, effectLineSegments } from "../../public/src/effectText"
+import { burstConditionText, effectLineSegments } from "../../public/src/effectText"
+import { activeEffectText } from "../../shared/rules/activeEffect"
 import { braveConditionText, braveSlotsText } from "../../public/src/deck/logic/cardInfo"
 import { stepConditionMet } from "../../shared/rules/stepCondition"
 
@@ -17,7 +18,7 @@ console.log("=== 1. Sバースト見出しを3か所とも拾う ===")
 {
     const effect = getCard("BS32-007").effect
     assert(burstConditionText(effect) === "相手による自分のスピリット破壊後", "演出の条件表示がSバーストの条件を拾う")
-    const section = burstEffectSection(effect)
+    const section = activeEffectText(getCard("BS32-007"), { by: "burst" })!
     assert(section.startsWith("【Sバースト：") && !section.includes("Lv2"), "バースト通知はSバーストの節だけ（Lv2の本文を含まない）")
     // 補足注記（コストを支払わずに）はSバーストの本文にも付く
     const segs = effectLineSegments("【Sバースト：自分のライフ減少後】\nこのスピリットカードを召喚する。")

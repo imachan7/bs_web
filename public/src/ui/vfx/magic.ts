@@ -4,7 +4,7 @@ import { CARD_TYPE_LABELS } from "../../../../data/constants"
 import { tr } from "../../../../shared/i18n"
 import { effectiveBp, instColors, instanceSymbolUnits, KEYWORDS, spiritHasKeyword } from "../../../../shared/rules"
 import { cardImageUrl } from "../../cardArt"
-import { displayEffectSection } from "../../effectText"
+import { activeEffectPlain } from "../activeEffect"
 import { master } from "../../renderer"
 import { getAllDeckCoverIds, SYMBOL_IMG } from "../deckVisuals"
 import { blockObligationReason } from "../infoPanels"
@@ -141,12 +141,7 @@ export function buildMagicSealCrest(color: Color, isFlash: boolean): HTMLElement
 
 export function extractMagicSummary(card: CardData | null, timing: "main" | "flash" | "zeroCounter" | "paidZeroCounter" | undefined): string {
     if (!card?.effect) return ""
-    const raw = displayEffectSection(card, () => {
-        const text = card.effect
-        const marker = timing === "flash" ? "フラッシュ：" : timing === "main" ? "メイン：" : timing === "zeroCounter" || timing === "paidZeroCounter" ? "■" : ""
-        const idx = marker ? text.indexOf(marker) : -1
-        return idx >= 0 ? text.slice(idx + marker.length) : text
-    })
+    const raw = activeEffectPlain(card, { by: "magic", timing })
     const body = raw.replace(/\s+/g, " ").trim()
     return body.length > 46 ? `${body.slice(0, 46)}…` : body
 }
