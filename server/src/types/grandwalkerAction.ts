@@ -38,6 +38,12 @@ export type GrandwalkerSkillDiscount = {
 }
 
 // 「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalker.ts）で求める
+export type GrandwalkerDestroyFilter =
+    | null // 条件なしの創界神ネクサス破壊（BS54-X02「相手の創界神ネクサス1つを破壊する」）
+    | { tenshinOnly: true; familyExclude?: never; piercesTenshinOnly?: never } // 【転神】している創界神ネクサスだけ
+    | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly?: never } // 指定系統を持たない創界神ネクサスだけ
+    | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly: true } // F5253-24（BS52-X09-3）：指定系統を持たない創界神ネクサスを、【転神】だけ貫通して破壊する（効果を受けない・【転神】以外の破壊されない効果では防げる。Q25706）
+
 export type GrandwalkerAction =
     | { type: "grandwalkerCores"; count: number; discount?: GrandwalkerSkillDiscount; exactPrintedCount?: true; forTenshin?: Runtime<true> }
     | {
@@ -113,6 +119,8 @@ export type GrandwalkerAction =
                 side: "opponent" | "own" | "any" // 対象にする陣営（BS46-023: "opponent"）
                 keepPerName: number // 同名の創界神ネクサスごとに残す個数（BS46-023: 1）
                 optional: boolean // 「破壊できる」の任意実行（BS46-023: true）
+                all?: never
+                pick?: never
                 keepTotal?: never
                 count?: never
                 filter?: never
@@ -126,11 +134,9 @@ export type GrandwalkerAction =
                 type: "destroyGrandwalker"
                 side: "opponent" | "own" | "any"
                 count: number
-                filter:
-                    | null // 条件なしの創界神ネクサス破壊（BS54-X02「相手の創界神ネクサス1つを破壊する」）
-                    | { tenshinOnly: true; familyExclude?: never; piercesTenshinOnly?: never } // 【転神】している創界神ネクサスだけ
-                    | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly?: never } // 指定系統を持たない創界神ネクサスだけ
-                    | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly: true } // F5253-24（BS52-X09-3）：指定系統を持たない創界神ネクサスを、【転神】だけ貫通して破壊する（効果を受けない・【転神】以外の破壊されない効果では防げる。Q25706）
+                filter: GrandwalkerDestroyFilter
+                all?: never
+                pick?: never
                 keepPerName?: never
                 keepTotal?: never
                 optional?: never
@@ -147,6 +153,8 @@ export type GrandwalkerAction =
                 keepTotal: number
                 optional: boolean
                 thenOnDestroyed?: EffectAction // 1つ以上実際に破壊したときに実行する後続（BS55-033）
+                all?: never
+                pick?: never
                 keepPerName?: never
                 count?: never
                 filter?: never
@@ -155,6 +163,22 @@ export type GrandwalkerAction =
                 // 再入用（内部専用）
                 confirmed?: Runtime<true>
                 keptIds?: Runtime<string[]>
+            }
+          | {
+                // 形④：pick に合う創界神ネクサスすべてを破壊する（F55C-3・BS55-X01「6色の創界神ネクサスすべてを破壊でき、破壊したスピリット/ネクサスの効果を発揮させない」）
+                type: "destroyGrandwalker"
+                all: true
+                pick: GrandwalkerPick
+                suppressOwnEffects: boolean
+                side?: never
+                keepPerName?: never
+                keepTotal?: never
+                count?: never
+                filter?: never
+                optional?: never
+                keptIds?: never
+                pickedIds?: never
+                thenOnDestroyed?: never
             }
       )
     | {

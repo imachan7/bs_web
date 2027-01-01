@@ -1392,7 +1392,7 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
     if (obj["type"] === "simultaneous") {
         const members = Array.isArray(obj["actions"]) ? (obj["actions"] as Record<string, unknown>[]) : []
         const suppressed = members.filter((m) => JSON.stringify(m).includes('"suppressOwnEffects"') || JSON.stringify(m).includes('"suppressOnDestroy"'))
-        if (suppressed.length > 0 && !members.every((m) => m["type"] === "destroy" && m["suppressOwnEffects"] === true)) {
+        if (suppressed.length > 0 && !members.every((m) => (m["type"] === "destroy" || (m["type"] === "destroyGrandwalker" && m["all"] === true)) && m["suppressOwnEffects"] === true)) {
             add(cardId, "simultaneous の suppressOwnEffects は、全メンバーが destroy で suppressOwnEffects:true のときだけ効く（一部だけ・色つき・if の中は黙って無視される）")
         }
         for (const k of ["choosing", "chosenIds", "memberChosen", "choosingMember"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
@@ -2369,6 +2369,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const isGrandwalkerPick =
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
+                    obj["type"] === "destroyGrandwalker" ||
                     obj["type"] === "useGrandwalkerTenshin" ||
                     obj["type"] === "grandwalkerCoreFloorByOpponent" ||
                     obj["type"] === "grandwalkerDomainDisabled" ||
@@ -3281,7 +3282,7 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS52-X08", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12"]) // BS53-CP09〜12＝コードマンの創界神ネクサス。staging の symbol は []（神シンボルを持たない印刷）
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS52-X08", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12", "BS55-TCP10_B"]) // BS53-CP09〜12・BS55-TCP10_B＝シンボルを持たない創界神ネクサス（staging の symbol は []）
 const AWAITING_MIGRATION = new Set<string>([
     "tenshin",
     // 転醒編のカード（SD55-006・SD55-X01・BS52-RV006 ほか）で使う
@@ -3352,8 +3353,10 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
             for (const a of isPickFirst ? [] : acts) {
                 const thenObj = a["then"] as Record<string, unknown> | undefined
                 const ok = (a["type"] === "destroy" && (((a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")) && !a["nexus"]) ||
+                    (a["nexus"] === "only" && a["all"] === true && a["side"] === undefined && a["anySide"] !== true && a["filter"] === undefined) ||
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
                     (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined)))
+                    || (a["type"] === "destroyGrandwalker" && a["all"] === true)
                     || (a["type"] === "destroyBrave" && a["side"] === undefined && a["allHosts"] !== true && a["allBraves"] !== true && a["recordHost"] !== true)
                     || (a["type"] === "removeOneOfAnyType" && a["mode"] === "destroy" && Array.isArray(a["types"]) && ((a["types"].length === 1 && a["types"][0] === "brave") || (a["types"].length === 2 && a["types"].includes("spirit") && a["types"].includes("nexus"))) && a["imajinOnly"] !== true && a["maxBpFromSelf"] !== true && a["sameColorAsEventSubject"] !== true && a["colors"] === undefined && (a["count"] === undefined || a["count"] === 1) && a["countCounter"] === undefined && a["all"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "removeOneOfAnyType" && thenObj["mode"] === "destroy" && Array.isArray(thenObj["types"]) && ((thenObj["types"].length === 1 && thenObj["types"][0] === "brave") || (thenObj["types"].length === 2 && thenObj["types"].includes("spirit") && thenObj["types"].includes("nexus"))) && thenObj["imajinOnly"] !== true && thenObj["maxBpFromSelf"] !== true && thenObj["sameColorAsEventSubject"] !== true && thenObj["colors"] === undefined && (thenObj["count"] === undefined || thenObj["count"] === 1) && thenObj["countCounter"] === undefined && thenObj["all"] !== true)

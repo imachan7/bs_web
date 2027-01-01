@@ -1152,7 +1152,6 @@ export function grandwalkerDestroyCandidates(
 
 const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, action) => {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
-    const targetPids: PlayerId[] = action.side === "opponent" ? [opponentOf(owner)] : action.side === "own" ? [owner] : ["p1", "p2"]
     const sourceType = ctx.srcType ?? state.currentEffectSource?.type ?? (self !== null ? getCard(self.cardId).type : undefined)
     const sourceColors =
         state.currentEffectSource?.colors ??
@@ -1174,6 +1173,14 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
         (self !== null &&
             (getCard(self.cardId).nexusKind === "grandwalker" ||
                 hostsOf(state.players[owner], self).some((h) => getCard(h.cardId).nexusKind === "grandwalker")))
+    // 形④：pick に合う創界神ネクサスすべてを破壊する（F55C-3・BS55-X01）
+    if (action.all === true) {
+        const targets = matchingGrandwalkers(state, owner, action.pick, self).map(({ pid, inst }) => ({ pid, m: inst }))
+        if (targets.length === 0) return
+        destroyGrandwalkerTargets(state, owner, targets, sourceName, sourceIsGrandwalker, sourceType, sourceColors, sourceCardId, sourceInstanceId, false, undefined, false, action.suppressOwnEffects)
+        return
+    }
+    const targetPids: PlayerId[] = action.side === "opponent" ? [opponentOf(owner)] : action.side === "own" ? [owner] : ["p1", "p2"]
     // 形②：候補から使った側が count 個を選んで破壊する（候補が count 以下なら聞かずに対象を確定する）
     if (action.count !== undefined) {
         const candidates = grandwalkerDestroyCandidates(state, owner, action, {

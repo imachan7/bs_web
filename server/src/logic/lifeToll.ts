@@ -12,6 +12,7 @@ import { takeLifeCores } from "./lifeCores"
 import { recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { getCard, log, pushResumeFrames, suspend } from "./GameState"
+import { burstStopEffectsBlocked } from "../../../shared/rules/burstStop"
 
 export const LIFE_TOLL_OPT_PAY = "ボイドに置く"
 export const LIFE_TOLL_OPT_PAY_TRASH = "トラッシュに置く"
@@ -59,7 +60,13 @@ export function payLifeTolls(state: GameState, pid: PlayerId, reqs: readonly Lif
     const allNoActivation = reqs.every((r) => r.burstBlock === "noActivation")
     const allBlocked = reqs.every((r) => r.burstBlock === "noActivation" || r.burstBlock === "noEffect")
     const anyNoEffect = reqs.some((r) => r.burstBlock === "noEffect")
-    const burst = allNoActivation ? "noActivation" : allBlocked && anyNoEffect ? "noEffect" : null
+    const burst = burstStopEffectsBlocked(state)
+        ? null
+        : allNoActivation
+          ? "noActivation"
+          : allBlocked && anyNoEffect
+            ? "noEffect"
+            : null
     // 対話では必ず支払いの確認を通るので、答えの後に再開の列が流れる。いちばん後ろに置き、召喚時効果などの続きより後に解決する
     if (losses === "afterSummon" && state.interactiveTargets) {
         state.resumeStack.push({ kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "lifeTollLostInternal", lifeReduced: taken, burst } })

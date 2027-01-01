@@ -13,6 +13,7 @@ import { bothSidesPids } from "../magic/redirect"
 import { redirectedTargetId, redirectReentryId, settleList, settleOne, settleTargets } from "../designation"
 import { pickTargets } from "../pickTargets"
 import { COLOR_LABELS } from "../../../../data/constants"
+import { burstStopEffectsBlocked, isBurstStopTimedContent } from "../../../../shared/rules/burstStop"
 import { lastLeftCostOf, lastMovedOf, lastTargetsOf, recordTargets } from "../record"
 import { bpMinusBonusTotal } from "../../../../shared/rules/kyoka"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
@@ -431,9 +432,16 @@ function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
     }
     const { lastTarget: _lt, ...rest } = action.filter ?? {}
     const filter = { kinds: ["spirit", "ultimate"] as const, ...rest } as unknown as ResolvedTargetFilter
+    const findNormalNexus = (id: string): { pid: PlayerId; inst: CardInstance } | undefined => {
+        for (const p of ["p1", "p2"] as const) {
+            const n = state.players[p].field.nexuses.find((x) => x.instanceId === id && canBeTargeted(state, x))
+            if (n) return { pid: p, inst: n }
+        }
+        return undefined
+    }
     let n = 0
     for (const id of lastTargetsOf(state)) {
-        const found = findSpiritAny(state, id)
+        const found = findSpiritAny(state, id) ?? findNormalNexus(id)
         if (!found || !matchesTarget(state, found.pid, found.inst, filter, self?.instanceId)) continue
         for (const c of action.content) {
             if (c.type === "bp") recordBp(state, owner, found.inst, c.amount, bpUntil(action))
@@ -804,8 +812,10 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         return
     }
     const pids: PlayerId[] = action.side === "both" ? bothSidesPids(state, ctx.srcType) : [action.side === "own" ? owner : opp]
+    const burstStopBlocked = burstStopEffectsBlocked(state)
     const rules = action.content
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c.type === "playerRule")
+        .filter((c) => !burstStopBlocked || !isBurstStopTimedContent(c))
         .map((c) => resolvePlayerRuleContent(state, c))
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c !== null)
         .map((c) => (c.rule.type === "effectTaxForPid" && c.rule.source === undefined ? { ...c, rule: { ...c.rule, source: sourceName, ...(c.rule.on === "handOrTegamotoCard" && ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}) } } : c))
@@ -986,7 +996,11 @@ function placeCountAs(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: 
 // 「このターンの間」は lock:"magic" だけ（BS14-112 封渦斬。手札に限らない使用禁止なので手元・効果による使用も止める。#528）
 function placeBattleLock(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, sourceName } = ctx
-    const locks = action.content.filter((c) => c.type === "battleLock")
+    const burstStopBlocked = burstStopEffectsBlocked(state)
+    const locks = action.content
+        .filter((c): c is Extract<Content, { type: "battleLock" }> => c.type === "battleLock")
+        .filter((c) => !burstStopBlocked || !isBurstStopTimedContent(c))
+    if (locks.length === 0) return
     const turnLong = action.duration === "turn" && locks.every((c) => c.lock === "magic")
     const firstAttackBattle = action.duration === "firstAttackBattle"
     if (!turnLong && !firstAttackBattle && !state.battle) {

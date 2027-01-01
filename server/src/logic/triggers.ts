@@ -17,6 +17,7 @@ import { levelStillMet } from "./levelRecheck"
 // 呼び出し側の互換のため、EffectModules.ts がここの export を再エクスポートしている
 import { noteCoverage } from "../../../shared/coverage"
 import { fixedCountFor } from "../../../shared/rules/count"
+import { burstStopEffectsBlocked } from "../../../shared/rules/burstStop"
 import { countOf } from "./count"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { markPays } from "./actions/pay"
@@ -249,6 +250,7 @@ export function fireSummonTrigger(
 
 // F49-11（BS49-024-3）：召喚元スピリットが suppressOpponentBurstOnSummonedBySelf を有効に持っているか
 function summonEffectSuppressesOpponentBurst(state: GameState, owner: PlayerId, summoned: CardInstance): boolean {
+    if (burstStopEffectsBlocked(state)) return false
     const srcId = summoned.summonedByEffectSourceId
     if (srcId === undefined || instKind(summoned) !== "spirit") return false
     for (const source of effectSources(state, owner)) {

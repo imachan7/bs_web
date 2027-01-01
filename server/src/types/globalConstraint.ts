@@ -283,3 +283,5 @@ export type GlobalConstraintDef =
     | { type: "grandwalkerSkillExtraCost"; pick: GrandwalkerPick; count: number; from: ("field" | "reserve")[]; to: "trash" } // F55A-12（BS55-014 Lv1-2）：お互いの pick に合う創界神ネクサスの【神技】を発揮するとき、その持ち主の from のコア count 個を to に置かなければ発揮できない（【転神】は対象外。判定は shared/rules/grandwalker.ts、支払いは grandwalker/skill.ts）
     | { type: "opponentSpiritCoreFloorByOpponent"; floor: number } // F55A-18（BS55-028 Lv1-3）：発生源の持ち主から見た相手のスピリットすべてのコアは、相手自身による操作（効果・コスト支払い・コア移動すべて）で floor 個より少なくならない（shared/rules/coreGate.ts と server/src/logic/coreRemoval.ts の coreFloorFor）
     | { type: "treatCountAs"; side: "own"; value: number } // TENSEI_LATTER.md §4（BS54-TX01_B）：自分のカウントを value として扱う（固定値扱い中はカウントの増減もできない：Q1336・Q1337・Q8549・Q8550・Q23189・Q23190）
+    | { type: "noSetBurstLeave"; side: "both"; prevent: ("discard" | "hand" | "deck")[] } // F55C-15（BS55-XX02・Q8757・Q8758）：お互いのセット中のバーストは prevent（破棄／手札／デッキ）へ離れない（発動して発揮中のバーストは対象外。判定は shared/rules/burstStop.ts）
+    | { type: "noBurstStopEffects"; side: "both" } // F55C-16（BS55-XX03・Q8759〜Q8762）：お互い、「バーストは発動できない/バースト効果を発揮できない」効果は使えない（プレイヤー対象のため耐性貫通・既に適用済みの時限効果は消さない・複合効果はバーストを止める部分だけ止める。判定は shared/rules/burstStop.ts）

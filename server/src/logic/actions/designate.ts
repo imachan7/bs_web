@@ -2,7 +2,8 @@
 // 「指定する。それを回復させる。さらに〜なら、それをBP+N」のように、1つの指定に複数の効果をつなぐ書き方用
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, suspend } from "../GameState"
-import { effectiveBp, matchesTarget } from "../../../../shared/rules"
+import { boardResistanceAgainst, effectiveBp, matchesTarget } from "../../../../shared/rules"
+import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { pickEnemyCandidates, targetableSpirits } from "../targeting"
 import { lastTargetsOf, recordTargets } from "../record"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
@@ -12,12 +13,17 @@ import { pickWithinBudget } from "./budgetPick"
 const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
     const pid = action.side === "opponent" ? opp : owner
+    const nexusAlso = action.side === "opponent" && action.nexus === "also"
     const filter = normalizeFilter(ctx, action)
     const chosen = action.chosen ?? []
     const finish = (ids: string[]): void => {
         recordTargets(state, action.add ? [...lastTargetsOf(state), ...ids] : ids)
         if (ids.length === 0) log(state, `${sourceName}：指定できる対象がいなかった。`)
-        else log(state, `${sourceName}：${ids.map((id) => getCard([...state.players[pid].field.spirits, ...state.players[pid].field.ultimates].find((s) => s.instanceId === id)!.cardId).name).join("、")}を指定した。`)
+        else {
+            const f = state.players[pid].field
+            const pool = nexusAlso ? [...f.spirits, ...f.ultimates, ...f.nexuses] : [...f.spirits, ...f.ultimates]
+            log(state, `${sourceName}：${ids.map((id) => getCard(pool.find((s) => s.instanceId === id)!.cardId).name).join("、")}を指定した。`)
+        }
     }
     if (filter === SELF_REQUIRED) {
         finish([])
@@ -29,8 +35,20 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
         if (settled !== null) finish(settled)
     }
     const matches = (s: Parameters<typeof matchesTarget>[2]): boolean => !chosen.includes(s.instanceId) && matchesTarget(state, pid, s, filter, self?.instanceId)
-    // 相手のスピリットは装甲などの「指定されない」を通す（自分のスピリットには働かない）
-    const candidates = action.side === "opponent" ? pickEnemyCandidates(state, opp, owner, Infinity, matches, srcColors, srcType, "other", filter) : targetableSpirits(state, owner, matches, filter)
+    // 相手のスピリットは装甲などの「指定されない」を通す（自分のスピリットには働かない）。nexus:"also" は通常ネクサスだけを含める（創界神・創界石は除く）
+    const nexusCandidates = nexusAlso
+        ? state.players[opp].field.nexuses.filter(
+              (n) =>
+                  !chosen.includes(n.instanceId) &&
+                  canBeTargeted(state, n) &&
+                  boardResistanceAgainst(state, opp, n, attemptOf(ctx, "other", "targeted")) === null &&
+                  (filter === undefined || matchesTarget(state, opp, n, filter, self?.instanceId)),
+          )
+        : []
+    const candidates = [
+        ...(action.side === "opponent" ? pickEnemyCandidates(state, opp, owner, Infinity, matches, srcColors, srcType, "other", filter) : targetableSpirits(state, owner, matches, filter)),
+        ...nexusCandidates,
+    ]
     // budget：合計の上限まで好きなだけ（選び方は exhaust の budget と同じ）。重さは選ぶ時点の値
     if (action.budget !== undefined) {
         const byCost = action.budget.by === "cost"
@@ -82,10 +100,12 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
     }
     // 候補2体以上なら聞く。「まで」は1体でも聞く（選ばずに終えられる）
     if (state.interactiveTargets && (candidates.length >= 2 || upTo)) {
+        const what = nexusAlso ? "スピリット/ネクサス" : "スピリット"
+        const unit = nexusAlso ? "つ目" : "体目"
         suspend(state, {
             pid: owner,
             kind: "target",
-            prompt: `${sourceName}：指定するスピリットを選んでください（${chosen.length + 1}/${count}体目${upTo ? "。選ばずに終えることもできる" : ""}）`,
+            prompt: `${sourceName}：指定する${what}を選んでください（${chosen.length + 1}/${count}${unit}${upTo ? "。選ばずに終えることもできる" : ""}）`,
             candidates: candidates.map((s) => s.instanceId),
             optional: upTo,
             ...(upTo ? { resolveOnSkip: true } : {}),
@@ -94,8 +114,9 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
         })
         return
     }
-    // 非対話と選ぶ余地が無いとき：実効BPの高い順
-    const ordered = [...candidates].sort((a, b) => effectiveBp(state, pid, b) - effectiveBp(state, pid, a))
+    // 非対話と選ぶ余地が無いとき：実効BPの高い順（ネクサスはスピリットの後ろ）
+    const scoreOf = (c: (typeof candidates)[number]): number => (getCard(c.cardId).type === "nexus" ? -1 : effectiveBp(state, pid, c))
+    const ordered = [...candidates].sort((a, b) => scoreOf(b) - scoreOf(a))
     settleAndFinish([...chosen, ...ordered.slice(0, count - chosen.length).map((s) => s.instanceId)], candidates.map((s) => s.instanceId))
 }
 

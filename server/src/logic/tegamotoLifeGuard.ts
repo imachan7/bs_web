@@ -319,6 +319,7 @@ function guardCandidates(
         for (const effect of data.effects) {
             if (effect.kind !== "lifeDamageDeckMillGuard") continue
             if (effect.byAttackOnly && cause !== "attack") continue
+            if ("byEffectOnly" in effect && effect.byEffectOnly && cause !== "effect") continue
             if (!entryActive(state, targetPid, source, effect, level)) continue
             if (effect.phaseTurn) {
                 if (state.phase !== effect.phaseTurn.phase) continue
@@ -326,7 +327,7 @@ function guardCandidates(
                 if (effect.phaseTurn.turn === "opponent" && targetPid === state.turnPlayer) continue
             }
             if (effect.cost === "grandwalkerCores") {
-                if (isOnceUsed(state, targetPid, source, effect, "triggeredUsedTurn")) continue
+                if (effect.oncePerTurn === true && isOnceUsed(state, targetPid, source, effect, "triggeredUsedTurn")) continue
                 if (!canPayDomainCores(state, targetPid, source, effect.count)) continue
                 list.push({ kind: "grandwalkerCores", source, effect, name: data.name, label: `${data.name}：このネクサスのコア${effect.count}個をボイドに置いてライフを守る` })
                 continue
@@ -658,9 +659,9 @@ function applyGuardCandidate(
         return { kind: "guarded" }
     }
     if (c.kind === "grandwalkerCores") {
-        if (isOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn") || !canPayDomainCores(state, targetPid, c.source, c.effect.count)) return { kind: "none" }
+        if ((c.effect.oncePerTurn === true && isOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn")) || !canPayDomainCores(state, targetPid, c.source, c.effect.count)) return { kind: "none" }
         noteCoverage(c.effect, "lifeDamageDeckMillGuard")
-        markOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn")
+        if (c.effect.oncePerTurn === true) markOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn")
         takeCoresFromGrandwalker(state, targetPid, c.source, c.effect.count, "void", targetPid, null, `${c.name}の【神域】`)
         log(state, `${player.name}は${c.name}のコア${c.effect.count}個をボイドに置き、ライフの減少を防いだ。`)
         return { kind: "guarded" }

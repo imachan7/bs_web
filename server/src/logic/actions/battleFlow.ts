@@ -30,7 +30,7 @@ import { resolveFunsai } from "../keywords/funsai"
 import { extraTurnOrStepBlocked } from "../extraTurn"
 import { resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import { handleLifeCrushUpTo } from "./lifeCrushUpTo"
-import { collectRemoveOneCandidates, removeOneResistance } from "./removeOneCandidates"
+import { collectRemoveOneCandidates, destroyRemoveOneGrandwalkers, destroyRemoveOneSimultaneous, removeOneResistance } from "./removeOneCandidates"
 import type { CardInstance, EffectAction } from "../../type"
 import { clearBattle, createInstance, currentLevel, draw, findNexus, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
 import { discardWaitingEffectsForStepEnd, transitionAfterStepEnd } from "../stepEnd"
@@ -1641,7 +1641,11 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
     const resistanceFor = (c: CardInstance, braves: CardInstance[], scope: "targeted" | "area", probing: boolean) =>
         removeOneResistance(ctx, action, c, braves, scope, probing)
     const collect = (scope: "targeted" | "area") => collectRemoveOneCandidates(ctx, action, scope)
-    const removeOne = (chosen: CardInstance, spirits: CardInstance[], braves: CardInstance[], scope: "targeted" | "area" = "targeted"): void => {
+    const removeOne = (chosen: CardInstance, spirits: CardInstance[], braves: CardInstance[], grandwalkers: CardInstance[], scope: "targeted" | "area" = "targeted"): void => {
+        if (grandwalkers.some((g) => g.instanceId === chosen.instanceId)) {
+            destroyRemoveOneGrandwalkers(ctx, action, [chosen])
+            return
+        }
         const resisted = resistanceFor(chosen, braves, scope, false)
         if (resisted) {
             log(state, `${sourceName}：${getCard(chosen.cardId).name}は${resisted.label}により効果を受けない。`)
@@ -1679,59 +1683,33 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
         }
     }
     if (action.all === true) {
-        const { candidates, spirits, braves } = collect("area")
+        const { candidates, spirits, braves, grandwalkers } = collect("area")
         if (candidates.length === 0) {
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
         if (action.mode === "destroy") {
-            const spiritIds = new Set(spirits.map((s) => s.instanceId))
-            const braveIds = new Set(braves.map((b) => b.instanceId))
-            const passedBraves: { host: CardInstance; brave: CardInstance }[] = []
-            const passedSpirits: CardInstance[] = []
-            const passedNexuses: CardInstance[] = []
-            for (const c of candidates) {
-                const resisted = resistanceFor(c, braves, "area", false)
-                if (resisted) {
-                    log(state, `${sourceName}：${getCard(c.cardId).name}は${resisted.label}により効果を受けない。`)
-                    continue
-                }
-                if (spiritIds.has(c.instanceId)) passedSpirits.push(c)
-                else if (braveIds.has(c.instanceId)) {
-                    const host = battlers(oppPlayer).find((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === c.instanceId))
-                    if (host) passedBraves.push({ host, brave: c })
-                } else {
-                    passedNexuses.push(c)
-                }
-            }
-            if (passedBraves.length > 0) destroyCombinedBraves(state, opp, passedBraves, destroyContext)
-            for (const sp of passedSpirits) {
-                const ok = destroySpirit(state, opp, sp.instanceId, "destroy", destroyContext)
-                if (ok) recordDestroyedCount(state, lastDestroyedCountOf(state) + 1)
-            }
-            for (const nx of passedNexuses) {
-                const ok = destroyNexus(state, opp, nx.instanceId, destroyContext)
-                if (ok) recordDestroyedCount(state, lastDestroyedCountOf(state) + 1)
-            }
+            destroyRemoveOneSimultaneous(ctx, action, candidates, spirits, braves, grandwalkers, "area")
             return
         }
         for (const c of candidates) {
             if (state.winner) return
-            removeOne(c, spirits, braves, "area")
+            removeOne(c, spirits, braves, grandwalkers, "area")
         }
         return
     }
-    // count/countCounter（器：BS13-X06巨人勇者ペルセウス「自分のネクサス1つにつき」）：
-    // countCounter指定時はcount(??1)×EffectCounterの値、無指定なら1回。0なら不発（候補が尽きたぶんは不発＝COST_MODEL.mdの「あるだけ処理」）
-    const resolvedCount =
+    // count/countCounter（器：BS13-X06巨人勇者ペルセウス「自分のネクサス1つにつき」／BS55-X02 countMax）：
+    // countCounter指定時はcount(??1)×EffectCounterの値（countMax で上限）、無指定なら1回。0なら不発
+    const rawCount =
         action.countCounter !== undefined
             ? countedAmount(state, owner, ctx.opp, self, action.count ?? 1, action.countCounter, srcType)
             : (action.count ?? 1)
+    const resolvedCount = action.countMax !== undefined ? Math.min(rawCount, action.countMax) : rawCount
     if (resolvedCount === 0) {
         log(state, `${sourceName}：カウントが0のため発動しなかった。`)
         return
     }
-    const { candidates, spirits, braves } = collect("targeted")
+    const { candidates, spirits, braves, grandwalkers } = collect("targeted")
     if (candidates.length === 0) {
         log(state, `${sourceName}：対象がいなかった。`)
         return
@@ -1742,7 +1720,38 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
             : action.mode === "toDeckBottom"
               ? `${sourceName}：デッキの下に戻す相手のスピリット/ブレイヴ/ネクサスを選んでください`
               : `${sourceName}：手札に戻す相手のスピリット/ブレイヴ/ネクサスを選んでください`
-    const { count: _c, countCounter: _cc, ...actionForChoice } = action
+    const { count: _c, countCounter: _cc, countMax: _cm, chosenIds: _ci, ...actionForChoice } = action
+    // 複数対象の破壊は、選び終えてからまとめて同時に破壊する（同じ個体は2回選べない）
+    if (action.mode === "destroy" && (resolvedCount > 1 || action.chosenIds !== undefined)) {
+        const chosenIds = [...(action.chosenIds ?? [])]
+        if (targetInstanceId !== undefined && !chosenIds.includes(targetInstanceId) && candidates.some((c) => c.instanceId === targetInstanceId)) {
+            chosenIds.push(targetInstanceId)
+        }
+        const remaining = candidates.filter((c) => !chosenIds.includes(c.instanceId))
+        const need = resolvedCount - chosenIds.length
+        if (need > 0 && remaining.length > 0) {
+            if (state.interactiveTargets && remaining.length > need) {
+                const total = Math.min(resolvedCount, chosenIds.length + remaining.length)
+                requestChoice(
+                    state,
+                    owner,
+                    `${prompt}（${chosenIds.length + 1}/${total}）`,
+                    remaining.map((c) => c.instanceId),
+                    false,
+                    { ...actionForChoice, count: resolvedCount, chosenIds } as EffectAction,
+                    self,
+                    "target",
+                )
+                return
+            }
+            for (const c of remaining.slice(0, need)) chosenIds.push(c.instanceId)
+        }
+        const chosenList = chosenIds
+            .map((id) => candidates.find((c) => c.instanceId === id))
+            .filter((c): c is CardInstance => c !== undefined)
+        if (chosenList.length > 0) destroyRemoveOneSimultaneous(ctx, action, chosenList, spirits, braves, grandwalkers, "targeted")
+        return
+    }
     const remainingAction =
         resolvedCount > 1 ? { ...actionForChoice, count: resolvedCount - 1 } : null
     const reentry = redirectReentryId(action)
@@ -1766,7 +1775,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
         }
         return
     }
-    removeOne(chosen, spirits, braves)
+    removeOne(chosen, spirits, braves, grandwalkers)
     for (let i = 1; i < resolvedCount; i++) {
         if (state.winner) return
         const next = collect("targeted")
@@ -1774,7 +1783,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
-        removeOne(next.candidates[0]!, next.spirits, next.braves)
+        removeOne(next.candidates[0]!, next.spirits, next.braves, next.grandwalkers)
     }
 }
 

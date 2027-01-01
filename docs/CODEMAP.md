@@ -342,6 +342,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `braveKindRules`（fn）：ブレイヴ以外（種類の欄が無い）には種類による制限が無い
 - `restedByKind`（fn）：場に出す・合体元から離すときの疲労状態
 
+## shared/rules/burstStop.ts
+
+- `setBurstLeaveBlocked`（fn）：F55C-15（BS55-XX02・Q8757・Q8758）：pid のセット中のバーストが dest へ離れられない状態か。
+- `burstStopEffectsBlocked`（fn）：F55C-16（BS55-XX03・Q8759〜Q8762）：お互い、「バーストは発動できない/バースト効果を発揮できない」効果が使えない状態か。
+- `isBurstStopTimedContent`（fn）：F55C-16（Q8762）：timedEffect の中身のうち「バーストは発動できない／バースト効果を発揮できない」にあたるものか
+- `actionIsOnlyBurstStop`（fn）：F55C-16（Q8760）：「〜することで」の後続がバーストを止める効果だけかどうか（支払うこと自体ができない判定）
+
 ## shared/rules/cantRefresh.ts
 
 - `RefreshPath`（型）
@@ -2280,6 +2287,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `RemoveOneAction`（型）
 - `removeOneResistance`（fn）
 - `collectRemoveOneCandidates`（fn）
+- `destroyRemoveOneGrandwalkers`（fn）：removeOneOfAnyType で選んだ創界神ネクサスを destroyGrandwalkerTargets 経由で破壊する
+- `destroyRemoveOneSimultaneous`（fn）：removeOneOfAnyType の複数対象（all または複数選択）をまとめて同時に破壊する
 
 ## server/src/logic/actions/repeatBurst.ts
 
@@ -5186,7 +5195,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `GrandwalkerCoreTo`（型）
 - `GrandwalkerCoreShare`（型）
 - `GrandwalkerSkillDiscount`（型）：【神技】自身の割引（G46-29・BS46-X11：手元の系統「機人」1枚につき-1個、最大-3個）
-- `GrandwalkerAction`（型）：「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalke…
+- `GrandwalkerDestroyFilter`（型）：「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalke…
+- `GrandwalkerAction`（型）
 - `OracleArrivalKind`（型）：《神託》の誘発の種類。「配置での神託」は、条件に合うほかのネクサスを配置したときのこと。《神託》を持つネクサス自身の配置は含まない（Q622）
 
 ## server/src/types/handSummonBefore.ts

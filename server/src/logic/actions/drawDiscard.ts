@@ -19,6 +19,7 @@ import { burstCardIgnoresEffects, fireDiscardedBurstCheck, tryBurstReturnOnSelfD
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, drawEffectBonusFor, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
+import { setBurstLeaveBlocked } from "../../../../shared/rules/burstStop"
 import { countedAmount } from "../counted"
 import { handGainCapRemaining, handGainDenial } from "../handGate"
 import { lastMovedOf, recordAllTargetedDiscarded, recordDrawn, recordMoved } from "../record"
@@ -484,6 +485,11 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     // 内容は公開される（ログに名前を出す）。破棄の誘発（ownBurstDiscardedByOpponent 等）は出さない。
     // 相手の効果を受けないバーストは戻せない（Q11483）
     if (toHand !== undefined) {
+        if (setBurstLeaveBlocked(state, pid, "hand")) {
+            recordMoved(state, [])
+            log(state, `${sourceName}：${player.name}のバーストは手札に戻らなかった。`)
+            return
+        }
         if (!pierces(toHand.pierce, null) && burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
             recordMoved(state, [])
             log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)
