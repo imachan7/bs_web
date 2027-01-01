@@ -1,13 +1,14 @@
 // CPU 同士の対戦で、指定したデッキ・弾のカードが対戦を止めないかを見る（公開の前に回す。定型の検証には入れない）。
 // 2026-12 に「CPU が馬神 弾を使うとゲームが終わる」ことがあり、1枚ずつのテストでは見つからなかったため作った。
 // 見るのは壊れ方だけ：例外・手が尽きて進まない・カードの総数が変わる。BS_DEBUG_CHECKS=1 なら、中断した後に盤面が動いていないかも見る。
-// 使い方: tsx scripts/ai-decks.ts <レシピのキー…> [--sets=BS52,BS53] [--n=局数（1組あたり。既定2）] [--seed=数] [--only=再現したい1局の名前]
+// 使い方: tsx scripts/ai-decks.ts <レシピのキー…> [--sets=BS52,BS53] [--n=局数（1組あたり。既定2）] [--seed=数] [--only=再現したい1局の名前] [--part=1/4（4つに分けた1つ目）]
 //   --sets を付けると、その弾のカードだけで組んだデッキ（3枚ずつ13種＋1枚）を、全部のカードが1度は入るまで作って総当たりする
 import { createGame } from "../server/src/logic/GameState"
 import { runTurnStart } from "../server/src/logic/PhaseManager"
 import { pumpAiSync } from "../server/src/ai/runner"
 import { loadAllCards } from "../data/loadCards"
 import { DECK_RECIPES } from "../data/constants"
+import { isTokenCard } from "../shared/cardDb"
 import { isBackFace } from "../shared/rules/cardFace"
 import type { DeckSpec, GameState, PlayerId } from "../server/src/type"
 import { countCards } from "./smoke/countCards"
@@ -18,6 +19,8 @@ const N = Number(opt("n") ?? 2)
 const MAX_ACTIONS = 6000
 const BASE_SEED = Number(opt("seed") ?? 20270101)
 const ONLY = opt("only")
+const PART = (opt("part") ?? "1/1").split("/").map(Number) // 分けて同時に回す（例: --part=1/4 〜 4/4）
+let pairNo = 0
 let seed = BASE_SEED
 const rnd = (): number => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32)
 // 対戦の中（シャッフル・CPU の選び方）も同じ種で動かし、見つけた壊れ方を再現できるようにする
@@ -30,7 +33,7 @@ for (const key of args.filter((a) => !a.startsWith("--"))) {
 }
 const sets = opt("sets")?.split(",") ?? []
 if (sets.length > 0) {
-    const pool = loadAllCards().filter((c) => sets.some((s) => c.cardId.startsWith(`${s}-`)) && !isBackFace(c)).map((c) => c.cardId)
+    const pool = loadAllCards().filter((c) => sets.some((s) => c.cardId.startsWith(`${s}-`)) && !isBackFace(c) && !isTokenCard(c.cardId)).map((c) => c.cardId)
     for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1))
         ;[pool[i], pool[j]] = [pool[j]!, pool[i]!]
@@ -58,6 +61,7 @@ for (let a = 0; a < decks.length; a++) {
         for (let n = 0; n < N; n++) {
             const pair = `${decks[a]!.name}-${decks[b]!.name}-${n}`
             if (ONLY !== undefined && ONLY !== pair) continue
+            if (pairNo++ % PART[1]! !== PART[0]! - 1) continue
             // 1局ごとに種を決め直す（--only= で、その1局だけを同じ手順で再現できる）
             seed = [...`${BASE_SEED}:${pair}`].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) >>> 0, 7)
             const label = `${decks[a]!.name} 対 ${decks[b]!.name} #${n}（再現: --only=${pair}）`
