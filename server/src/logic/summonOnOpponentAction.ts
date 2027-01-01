@@ -212,6 +212,7 @@ export function ownLifeLostByOpponentHandMagicItems(
             (e) => e.kind === "freeMagicFromHandOnEvent" && e.event === "ownLifeLostByOpponent",
         )
         if (!effect || effect.kind !== "freeMagicFromHandOnEvent" || effect.event !== "ownLifeLostByOpponent") continue
+        if (effect.ownLifeAtMost !== undefined && state.players[holderPid].life > effect.ownLifeAtMost) continue
         if (!matchesRequireOwnTrash(state, holderPid, effect)) continue
         if (timedFlashLocked(state, holderPid, true, cardId)) continue
         if (effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) continue

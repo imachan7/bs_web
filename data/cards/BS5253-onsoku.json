@@ -190,6 +190,7 @@
             },
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": true,
               "action": {
                 "type": "lifeCrush",
                 "count": 1,
@@ -225,6 +226,7 @@
             },
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": true,
               "action": {
                 "type": "lifeCrush",
                 "count": 1,

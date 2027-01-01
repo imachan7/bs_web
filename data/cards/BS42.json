@@ -998,6 +998,7 @@
         },
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "action": {
             "type": "lifeCrush",
             "count": 1,
@@ -2729,6 +2730,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "withSelf": true,
           "action": {
             "type": "pay",

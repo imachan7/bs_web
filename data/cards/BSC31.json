@@ -6556,6 +6556,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "onlyIfBlocked": true,
           "action": {
             "type": "if",

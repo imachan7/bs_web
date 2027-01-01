@@ -5742,6 +5742,7 @@
     "optional": false,
     "action": {
      "type": "atBattleEnd",
+     "requireSelfEntryActive": true,
      "action": {
       "type": "destroy",
       "count": 1,
@@ -8241,6 +8242,7 @@
       },
       "then": {
        "type": "atBattleEnd",
+       "requireSelfEntryActive": false,
        "action": {
         "type": "returnLastUsedMagicToHand",
         "dest": "hand",

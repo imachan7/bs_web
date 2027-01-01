@@ -510,6 +510,7 @@
             },
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": true,
               "onlyIfBlocked": true,
               "action": {
                 "type": "lifeCrush",
