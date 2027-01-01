@@ -510,8 +510,9 @@ export function matchesGrandwalkerDestroyFilter(
     board: Board,
     pid: PlayerId,
     gw: CardInstance,
-    filter: { tenshinOnly: true } | { familyExclude: FamilyFilter } | { familyExclude: FamilyFilter; piercesTenshinOnly: true },
+    filter: null | { tenshinOnly: true } | { familyExclude: FamilyFilter } | { familyExclude: FamilyFilter; piercesTenshinOnly: true },
 ): boolean {
+    if (filter === null) return true
     if ("tenshinOnly" in filter) return isTenshin(gw)
     if ("familyExclude" in filter) return !matchesFamilyFilter(board, pid, gw, filter.familyExclude)
     const _exhaustive: never = filter

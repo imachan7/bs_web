@@ -397,7 +397,8 @@ export type EffectAction =
  | { type: "lendSelfThisBattle" } // 積む先が PlayerState.battleVirtualInstances になるだけで、貸与の仕組みは同一
  | { type: "gainTegamotoImajinSide" } // 自分の手元にある系統：「異魔神」を持つブレイヴカードすべてのシンボルと、【左合体時】/【右合体時】効果すべてをこのバトルの間得る（N5・BS39-X04。Q6293/Q6295/Q29461）
  | { type: "gainPlacedSpiritEffects"; count: number; picked?: Runtime<number[]> } // フィールドに置かれた自分のスピリットカードを count 枚指定し、このターンの間そのシンボルと効果すべてを得る（SJ19-02 カオティック・キマイラガン。Q18795〜Q18811）
- | { type: "addCount"; count: number; max?: number } // 自分のカウントを増やす（転醒編。TENSEI.md §5。max 指定時は既に max を超えていても減らさない：Q26794。条件付きは if で組む）
+ | { type: "addCount"; side: "own" | "opponent" | "any"; count: number; max?: number; then?: EffectAction } // カウントを増やす（転醒編。TENSEI.md §5・F54C-9。side 必須。max 指定時は既に max を超えていても減らさない：Q26794。then は実際に増えたときだけ解決：Q8549）
+ | { type: "spendCount"; side: "own" | "opponent" | "any"; count: number; then?: EffectAction } // カウントを減らす（TENSEI_LATTER.md §4・F54C-9。side 必須。count 個に満たないときは減らさず then も解決しない：Q8550・Q8552）
  | { type: "flip"; side: "own"; targetType: "nexus" | "spirit"; face: "front"; color?: Color | Color[]; count: 1; choosing?: Runtime<true>; picked?: Runtime<PickedTargets> } // 転醒カードを裏返す効果（TENSEI.md §3・§4。コアの欄は型に持たない：Q1283。転醒として扱う：Q1278。1枚のみ）
  | { type: "placeSelfOnField"; ask?: true } // ask＝置く前に確認（BSC18-042）。このマジック自身を、破棄条件を満たすまで自分のフィールド（PlayerState.field.magics）に置く。
  // 使用直後（トラッシュへ置かれた直後）のこのカードをトラッシュから取り上げて移す。同じカードの他の効果エントリ（levels:null）が

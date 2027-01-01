@@ -10,7 +10,7 @@ import { currentLevel, effectSources, instAllCosts } from "./level"
 import { braveKindRules } from "./braveKind"
 import { spiritHasKeyword } from "./keywordState"
 
-// 疲労状態から【追撃】で重疲労アタックできるか（FTS-3・Q17234）。
+// 疲労状態から【追撃】／【大追撃】で重疲労アタックできるか（FTS-3・Q17234・Q8546）。
 // サーバー（validateAttack / doAttack）・画面（fieldCard.ts）・CPU（validateAttack 経由）が同じ判定を見る
 export function canTsuigekiAttack(board: Board, pid: PlayerId, inst: CardInstance): boolean {
     return (
@@ -18,7 +18,7 @@ export function canTsuigekiAttack(board: Board, pid: PlayerId, inst: CardInstanc
         board.phase === "attack" &&
         inst.isRested &&
         !inst.heavyRested &&
-        spiritHasKeyword(board, pid, inst, "tsuigeki")
+        (spiritHasKeyword(board, pid, inst, "tsuigeki") || spiritHasKeyword(board, pid, inst, "daitsuigeki"))
     )
 }
 

@@ -125,6 +125,7 @@ export type GrandwalkerAction =
                 side: "opponent" | "own" | "any"
                 count: number
                 filter:
+                    | null // 条件なしの創界神ネクサス破壊（BS54-X02「相手の創界神ネクサス1つを破壊する」）
                     | { tenshinOnly: true; familyExclude?: never; piercesTenshinOnly?: never } // 【転神】している創界神ネクサスだけ
                     | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly?: never } // 指定系統を持たない創界神ネクサスだけ
                     | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly: true } // F5253-24（BS52-X09-3）：指定系統を持たない創界神ネクサスを、【転神】だけ貫通して破壊する（効果を受けない・【転神】以外の破壊されない効果では防げる。Q25706）

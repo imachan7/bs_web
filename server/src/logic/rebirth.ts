@@ -451,16 +451,19 @@ export function collectBlockRebirths(
         return false
     })
     appendRebirthBundle(state, attackerPid, "ブロックされたとき", attackerMatched, items, eventKey)
+    let byBlock = false // 見出しの言葉だけに使う（ブロックそのものがきっかけの転醒が1つでもあるか）
     const defenderMatched = matchFieldRebirths(state, blockerPid, (self, when) => {
-        if (when.on === "ownBlocks") {
-            return blockers.some((b) => matchesTarget(state, blockerPid, b, when.filter, self.instanceId))
+        if (when.on === "ownBlocksOrRefreshed") {
+            const hit = blockers.some((b) => matchesTarget(state, blockerPid, b, when.filter, self.instanceId))
+            byBlock ||= hit
+            return hit
         }
         if (when.on === "exhausted" && when.side === "own" && exhaustedBlockers.length > 0) {
             return exhaustedBlockers.some((ex) => matchesTarget(state, blockerPid, ex, when.filter, self.instanceId))
         }
         return false
     })
-    appendRebirthBundle(state, blockerPid, "ブロックしたとき", defenderMatched, items, eventKey)
+    appendRebirthBundle(state, blockerPid, byBlock ? "ブロックしたとき" : "疲労したとき", defenderMatched, items, eventKey)
 }
 
 // 4（ライフ減少）：lifeReduced（own / opponent / both）
@@ -626,7 +629,7 @@ export function collectExhaustedRebirths(
     appendRebirthBundle(state, oppPid, "相手のスピリットが疲労したとき", oppMatched, items, eventKey)
 }
 
-// 10（回復。リフレッシュステップは除く Q23098）：ownRefreshed
+// 10（回復。リフレッシュステップは除く Q23098）：ownBlocksOrRefreshed
 export function collectOwnRefreshedRebirths(
     state: GameState,
     ownerPid: PlayerId,
@@ -635,7 +638,7 @@ export function collectOwnRefreshedRebirths(
     eventKey: string,
 ): void {
     const matched = matchFieldRebirths(state, ownerPid, (self, when) => {
-        if (when.on !== "ownRefreshed") return false
+        if (when.on !== "ownBlocksOrRefreshed") return false
         return matchesTarget(state, ownerPid, inst, when.filter, self.instanceId)
     })
     appendRebirthBundle(state, ownerPid, "自分のスピリットが回復したとき", matched, items, eventKey)

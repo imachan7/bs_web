@@ -908,7 +908,7 @@
         "countMax": 5,
         "when": [
           {
-            "on": "ownRefreshed",
+            "on": "ownBlocksOrRefreshed",
             "filter": {
               "color": "white"
             }

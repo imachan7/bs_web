@@ -706,7 +706,7 @@
               "type": "moveCards",
               "from": "revealed",
               "dest": "deckBottom",
-              "all": true
+              "count": "all"
             }
           ]
         }
@@ -752,7 +752,7 @@
               "type": "moveCards",
               "from": "revealed",
               "dest": "deckBottom",
-              "all": true
+              "count": "all"
             }
           ]
         },
@@ -770,16 +770,7 @@
         "countMax": 3,
         "when": [
           {
-            "on": "ownBlocks",
-            "filter": {
-              "kinds": [
-                "spirit"
-              ],
-              "onlyColor": "white"
-            }
-          },
-          {
-            "on": "ownRefreshed",
+            "on": "ownBlocksOrRefreshed",
             "filter": {
               "kinds": [
                 "spirit"

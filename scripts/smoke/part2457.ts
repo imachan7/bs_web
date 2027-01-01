@@ -54,8 +54,8 @@ function _typeErrorChecks(): void {
         name: "転醒",
         levels: [2],
         maxCount: 3,
-        // @ts-expect-error BS54-032: ownBlocks に filter は必須
-        when: [{ on: "ownBlocks" }],
+        // @ts-expect-error BS54-032: ownBlocksOrRefreshed に filter は必須
+        when: [{ on: "ownBlocksOrRefreshed" }],
         coreMove: null,
         pay: null,
     }

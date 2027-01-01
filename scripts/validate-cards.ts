@@ -1182,6 +1182,7 @@ function checkTargetFilters(
 
         const filter = entry["filter"]
         if (filter === undefined) continue
+        if (a.type === "destroyGrandwalker" && filter === null) continue
         if (typeof filter !== "object" || filter === null || Array.isArray(filter)) {
             add(cardId, `${a.type} の filter がオブジェクトでない`)
             continue
