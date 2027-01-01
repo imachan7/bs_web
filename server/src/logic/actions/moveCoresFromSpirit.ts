@@ -43,8 +43,8 @@ export function moveCoresFromSpiritPayable(
 ): boolean {
     const opp = opponentOf(owner)
     const pool = action.anySide
-        ? pickAnySideCandidates(state, owner, () => true, srcColors, srcType, "coreRemove")
-        : pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "coreRemove")
+        ? pickAnySideCandidates(state, owner, opp, () => true, srcColors, srcType, "coreRemove")
+        : pickEnemyCandidates(state, opp, owner, Infinity, () => true, srcColors, srcType, "coreRemove")
     const need = action.exactCount ? action.maxCount : 1
     return pool.some((s) => {
         const pid = action.anySide ? ownerOfSpirit(state, s) : opp
@@ -68,8 +68,8 @@ const moveCoresFromSpiritHandler: ActionHandler<"moveCoresFromSpirit"> = (ctx, a
     if (sourceId === undefined) {
         const reentry = redirectReentryId(action)
         const basePool = action.anySide
-            ? pickAnySideCandidates(state, owner, () => true, srcColors, srcType, "coreRemove")
-            : pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "coreRemove")
+            ? pickAnySideCandidates(state, owner, opp, () => true, srcColors, srcType, "coreRemove")
+            : pickEnemyCandidates(state, opp, owner, Infinity, () => true, srcColors, srcType, "coreRemove")
         const pool = action.exactCount
             ? basePool.filter((s) => {
                   const sPid = action.anySide ? ownerOfSpirit(state, s) : opp
@@ -105,9 +105,9 @@ const moveCoresFromSpiritHandler: ActionHandler<"moveCoresFromSpirit"> = (ctx, a
             const first = pool[0]!
             found = { pid: action.anySide ? ownerOfSpirit(state, first) : opp, inst: first }
         } else if (action.anySide) {
-            found = pickAnySideByBp(state, owner, Infinity, () => true, srcColors, srcType, "coreRemove", true)
+            found = pickAnySideByBp(state, owner, opp, Infinity, () => true, srcColors, srcType, "coreRemove", true)
         } else {
-            const t = pickEnemyByBp(state, opp, Infinity, undefined, srcColors, srcType, "coreRemove")
+            const t = pickEnemyByBp(state, opp, owner, Infinity, undefined, srcColors, srcType, "coreRemove")
             found = t ? { pid: opp, inst: t } : null
         }
         if (!found) {

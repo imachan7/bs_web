@@ -160,7 +160,7 @@ console.log("=== §H 双魚賊神ピスケガレオン：coreDrainAllOthers.rewa
     const koudou = ALL_CARDS.find((c) => c.family.includes("光導"))
     assert(koudou !== undefined, "テスト前提：系統「光導」を持つカードが1枚は存在する")
     put(s2, "p1", koudou!.cardId, koudou!.levels[0]!.cores)
-    const n = countEffectCounter(s2, "p1", null, { ownFamily: ["光導", "星魂"] }, undefined)
+    const n = countEffectCounter(s2, "p1", "p2", null, { ownFamily: ["光導", "星魂"] }, undefined)
     assert(n === 1, "配列OR：系統「光導」/「星魂」のいずれかを持つスピリット数を数えられる")
     s2.players.p1.hand = ["BS01-001", "BS01-001"]
     s2.players.p2.hand = ["BS01-001", "BS01-001"]

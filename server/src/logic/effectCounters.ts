@@ -8,14 +8,14 @@ import { noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import type { CardInstance, CardType, Color, EffectCounter, GameState, PlayerId, ResolvedTargetFilter } from "../type"
 import { imajinPartnerHost, battlers, combatants, countedSpirits, fieldCandidates, findCombatantAny, isAttacking, isMagicCard } from "../../../shared/rules"
-import { currentLevel, findInstanceAnywhere, getCard, opponentOf, findBattler } from "./GameState"
+import { currentLevel, findInstanceAnywhere, getCard, findBattler } from "./GameState"
 import { countOf } from "./count"
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
 import { countSymbols, handPlusTegamotoSizeOf, ownCardsWithColorCount, tegamotoSizeOf } from "../../../shared/rules/symbols"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { countSelfBraves } from "../../../shared/rules/bp"
-import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, opponentFieldColorCount, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
+import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
 
@@ -25,6 +25,7 @@ import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
 export function countEffectCounter(
     state: GameState,
     owner: PlayerId,
+    opp: PlayerId,
     self: CardInstance | null,
     counter: EffectCounter,
     // 数えている効果の発生源の種別（ActionHandler の ctx.srcType をそのまま渡す）。
@@ -33,7 +34,6 @@ export function countEffectCounter(
     // 発動したバーストの解決中だけ自分のライフをこの値として扱う（BS34-006-1）
     treatOwnLifeAs?: number,
 ): number {
-    const opp = opponentOf(owner)
     if (counter === "ownCount") return countOf(state, owner)
     if (counter === "ownAttacksThisTurn") return state.turnPlayer === owner ? state.attacksThisTurn : 0
     if (counter === "readyEnemies") {
@@ -66,15 +66,15 @@ export function countEffectCounter(
         return (state.keishoExcludedCardIds ?? []).filter((id) => getCard(id).family.some((f) => counter.keishoExcludedFamily.includes(f))).length
     }
     if (counter === "opponentUnderCardsTotal") return combatants(state.players[opp]).reduce((n, s) => n + (s.underCards?.length ?? 0), 0)
-    if (counter === "opponentReserve") return state.players[opponentOf(owner)].reserve
+    if (counter === "opponentReserve") return state.players[opp].reserve
     if (counter === "ownLife") {
         const as = treatOwnLifeAs ?? (self === null && state.currentEffectSource?.burst === true && state.currentEffectSource.pid === owner ? state.currentEffectSource.treatOwnLifeAs : undefined)
         return as ?? state.players[owner].life
     }
-    if (counter === "opponentLife") return state.players[opponentOf(owner)].life
-    if (counter === "opponentFieldColors") return opponentFieldColorCount(state, owner)
-    if (counter === "opponentFieldColorsWithUltimates") return opponentFieldColorCount(state, owner, false, true)
-    if (counter === "opponentFieldSpiritColors") return opponentFieldColorCount(state, owner, true)
+    if (counter === "opponentLife") return state.players[opp].life
+    if (counter === "opponentFieldColors") return fieldColorCount(state, opp)
+    if (counter === "opponentFieldColorsWithUltimates") return fieldColorCount(state, opp, false, true)
+    if (counter === "opponentFieldSpiritColors") return fieldColorCount(state, opp, true)
     if (counter === "ownMonoColorSpiritDistinctColors") {
         const monoColors = new Set<Color>()
         for (const s of countedSpirits(state.players[owner])) {
@@ -227,15 +227,15 @@ export function countEffectCounter(
     }
     if (typeof counter === "object" && "div" in counter) {
         const [a, d] = counter.div
-        return Math.floor(countEffectCounter(state, owner, self, a, sourceType, treatOwnLifeAs) / d)
+        return Math.floor(countEffectCounter(state, owner, opp, self, a, sourceType, treatOwnLifeAs) / d)
     }
     if (typeof counter === "object" && "plus" in counter) {
         const [a, n] = counter.plus
-        return countEffectCounter(state, owner, self, a, sourceType, treatOwnLifeAs) + (typeof n === "number" ? n : countEffectCounter(state, owner, self, n, sourceType, treatOwnLifeAs))
+        return countEffectCounter(state, owner, opp, self, a, sourceType, treatOwnLifeAs) + (typeof n === "number" ? n : countEffectCounter(state, owner, opp, self, n, sourceType, treatOwnLifeAs))
     }
     if (typeof counter === "object" && "minus" in counter) {
         const [a, b] = counter.minus
-        return Math.max(0, countEffectCounter(state, owner, self, a, sourceType, treatOwnLifeAs) - countEffectCounter(state, owner, self, b, sourceType, treatOwnLifeAs))
+        return Math.max(0, countEffectCounter(state, owner, opp, self, a, sourceType, treatOwnLifeAs) - countEffectCounter(state, owner, opp, self, b, sourceType, treatOwnLifeAs))
     }
     if (counter === "ownReserveBattlerCores") {
         const p = state.players[owner]
@@ -325,7 +325,7 @@ export function countEffectCounter(
         return countSpiritsWeighted(state, owner, opp, (s) => matchesTarget(state, opp, s, filter), sourceType, filter)
     }
     if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "opponentTegamotoCards" in counter || "selfKourinOrigins" in counter || "allFieldKourinOrigins" in counter || "ownFieldMagics" in counter) {
-        return countZoneCards(state, owner, self, counter)
+        return countZoneCards(state, owner, opp, self, counter)
     }
     // { ownCardsWithColor }：自分のフィールド・トラッシュ等の、指定色を1色でも含むカードの枚数（G50-32・BS50-X01。Q7985）
     if ("ownCardsWithColor" in counter) {
@@ -416,7 +416,7 @@ export function countEffectCounter(
         )
     }
     // timedEffect の target:"self" は置くときに束縛するので、ここへ来るのは解決時に1回だけ数える経路（countOnce など）
-    if ("lastTargetBp" in counter) return countEffectCounter(state, owner, self, "lastBp", sourceType)
+    if ("lastTargetBp" in counter) return countEffectCounter(state, owner, opp, self, "lastBp", sourceType)
     if ("ownAttackerBp" in counter) {
         if (!state.battle) return 0
         const filter = counter.ownAttackerBp as unknown as ResolvedTargetFilter

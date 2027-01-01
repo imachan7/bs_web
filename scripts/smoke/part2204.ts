@@ -376,7 +376,7 @@ console.log("=== 4. BS48-005 宮殿龍タージドラゴン (e1 FW1-3 / e2 / e3)
     s.players.p2.tegamoto.push(VANILLA)
     s.players.p2.tegamotoFaceDown.push(D_BLUE_SRC)
     const returnFaceUp: MoveCardsAction = { type: "moveCards", from: "tegamoto", dest: "hand", count: 1 }
-    assert(moveCardCandidates(s, "p2", returnFaceUp).length === 0, "4a: server候補は0件")
+    assert(moveCardCandidates(s, "p2", "p1", returnFaceUp).length === 0, "4a: server候補は0件")
     assert(moveCardCandidatesShared(s, "p2", returnFaceUp).length === 0, "4a: shared候補も0件")
     assert(!moveCardsPayableShared(s, "p2", oppSrc, returnFaceUp, "spirit"), "4a: shared payable=false")
     assert(moveCardsHandGainBlocked(s, "p2", returnFaceUp), "4a: server moveCardsHandGainBlocked=true")
@@ -385,7 +385,7 @@ console.log("=== 4. BS48-005 宮殿龍タージドラゴン (e1 FW1-3 / e2 / e3)
 
     // 裏向き手元も同様に止められる（alsoFrom:"tegamotoFaceDown" 経由での候補・実行の両面）
     const returnFaceDown: MoveCardsAction = { type: "moveCards", from: "tegamoto", alsoFrom: "tegamotoFaceDown", dest: "hand", count: 1 }
-    assert(moveCardCandidates(s, "p2", returnFaceDown).length === 0, "4a-fd: 裏向き手元のserver候補は0件")
+    assert(moveCardCandidates(s, "p2", "p1", returnFaceDown).length === 0, "4a-fd: 裏向き手元のserver候補は0件")
     assert(moveCardCandidatesShared(s, "p2", returnFaceDown).length === 0, "4a-fd: 裏向き手元のshared候補も0件")
     resolveAction(s, "p2", oppSrc, returnFaceDown)
     assert(s.players.p2.tegamotoFaceDown.includes(D_BLUE_SRC) && s.players.p2.hand.length === 0, "4a-fd: 裏向き手元も戻せない")
@@ -393,7 +393,7 @@ console.log("=== 4. BS48-005 宮殿龍タージドラゴン (e1 FW1-3 / e2 / e3)
     // 4b: 自分（005持ち主）の効果で相手の手元を手札に戻すことは止めない
     const ownReturnOpp: MoveCardsAction = { type: "moveCards", from: "tegamoto", side: "opponent", dest: "hand", count: 1 }
     const mySrc = putSpirit(s, "p1", VANILLA, 1)
-    assert(moveCardCandidates(s, "p1", ownReturnOpp).length === 1, "4b: 005持ち主の効果なら相手手元の候補が出る")
+    assert(moveCardCandidates(s, "p1", "p2", ownReturnOpp).length === 1, "4b: 005持ち主の効果なら相手手元の候補が出る")
     assert(moveCardCandidatesShared(s, "p1", ownReturnOpp).length === 1, "4b: sharedも一致")
     resolveAction(s, "p1", mySrc, ownReturnOpp)
     assert(s.players.p2.tegamoto.length === 0 && s.players.p2.hand.includes(VANILLA), "4b: 005持ち主の効果で相手手元を手札に戻せた")

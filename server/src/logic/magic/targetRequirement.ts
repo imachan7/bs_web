@@ -131,11 +131,11 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         if (action.side !== "opponent") return null
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
-        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "other", filter).length === 0
+        return pickEnemyCandidates(state, opp, pid, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "other", filter).length === 0
     }
     if (action.type === "moveUnder") return true
     // トラッシュなどから選んで動かすマジックは、動かせるカードが無ければ使用できない（CONFIRMED_RULES 2026-11-26。requireCandidate を書いたものだけ）
-    if (action.type === "moveCards" && action.requireCandidate === true) return moveCardCandidates(state, pid, action, undefined, card.cardId).length === 0
+    if (action.type === "moveCards" && action.requireCandidate === true) return moveCardCandidates(state, pid, opponentOf(pid), action, undefined, card.cardId).length === 0
     if (action.type === "declare") {
         if (!action.from) return null
         const side = action.fromSide === "opponent" ? opponentOf(pid) : pid
@@ -160,7 +160,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         // 疲労済みも選べる。アタッカー自身は「アタックしていない」で除外（actions/forcedBlock.ts と同じ候補）
         const opp = opponentOf(pid)
         const matches = (s: CardInstance) => !isAttacking(state, s.instanceId) && matchesTarget(state, opp, s, (action.filter ?? {}) as never)
-        return pickEnemyCandidates(state, opp, Infinity, matches, colors, "magic", "exhaust").length === 0
+        return pickEnemyCandidates(state, opp, pid, Infinity, matches, colors, "magic", "exhaust").length === 0
     }
     if (action.type === "bpMinus") {
         // 相手のスピリット1体を選ぶ形だけ（「すべて」は対象を取らない）。
@@ -168,7 +168,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         if (action.all || action.filter?.lastTarget || action.countCounter !== undefined) return null
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
-        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "other", filter).length === 0
+        return pickEnemyCandidates(state, opp, pid, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "other", filter).length === 0
     }
     if (action.type === "removeCores") {
         // 「すべて」から取る形と合計N個を分けて取る形は、候補が1つも無ければ何も起きないので使用できない
@@ -181,7 +181,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
             if (action.count === "any" || action.downTo !== undefined || action.filter?.lastTarget !== undefined) return null
             // 数える数が0なら何も起きない（「闇騎士1体につき1個」で闇騎士がいない等。BS17-076）
             if (typeof action.count === "number") {
-                const counted = action.countCounter === undefined ? action.count : countedAmount(state, pid, null, action.count, action.countCounter, "magic")
+                const counted = action.countCounter === undefined ? action.count : countedAmount(state, pid, opponentOf(pid), null, action.count, action.countCounter, "magic")
                 if (counted + removeCoresKyokaBonus(state, pid, action, "magic") <= 0) return true
             }
             // side:"both" は陣営ごとに解決するので、どちらか一方でも候補がいれば何か起きる
@@ -198,7 +198,7 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         if (action.from !== undefined && !(action.from.length === 1 && action.from[0] === "spirit")) return null
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
-        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "other").length === 0
+        return pickEnemyCandidates(state, opp, pid, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "other").length === 0
     }
     if (action.type === "lendSelfThisTurn") {
         // 自身の他の節が対象に作用したときしか発火しない見張り（bySelfEffectOnly）だけを貸す節は、単独では対象を取らない効果にならない
@@ -210,13 +210,13 @@ function targetMissing(state: GameState, pid: PlayerId, action: EffectAction, ca
         // 1体しかいなくても使える（入れ替える相手がいないため何も起きない。2026-12-16 ユーザー確認）。0体なら使用不可
         const opp = opponentOf(pid)
         const filter = (action.filter ?? {}) as never
-        return pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "coreRemove", filter).length === 0
+        return pickEnemyCandidates(state, opp, pid, Infinity, (s) => matchesTarget(state, opp, s, filter), colors, "magic", "coreRemove", filter).length === 0
     }
     if (action.type === "moveCoresFromSpirit") {
         const opp = opponentOf(pid)
         const pool = action.anySide
-            ? pickAnySideCandidates(state, pid, () => true, colors, "magic", "coreRemove")
-            : pickEnemyCandidates(state, opp, Infinity, () => true, colors, "magic", "coreRemove")
+            ? pickAnySideCandidates(state, pid, opp, () => true, colors, "magic", "coreRemove")
+            : pickEnemyCandidates(state, opp, pid, Infinity, () => true, colors, "magic", "coreRemove")
         return pool.length === 0
     }
     if (action.type === "exhaust" || (action.type === "refresh" && action.target !== "self") || action.type === "placeCores") return anyStateMissing(state, pid, action, card)
@@ -250,7 +250,7 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     if (action.type === "exhaust") {
         if (action.all || action.target === "self" || action.nexus || action.nexusOnly || action.countFromBofu) return null
         // 数え方つき（「手札2枚につき1体」）は、数が0なら疲労させる対象を取れず使用できない
-        if (action.countCounter !== undefined && countEffectCounter(state, pid, null, action.countCounter) === 0) return true
+        if (action.countCounter !== undefined && countEffectCounter(state, pid, opp, null, action.countCounter) === 0) return true
         pids = action.anySide ? [pid, opp] : action.side === "own" ? [pid] : [opp]
     } else if (action.type === "refresh") {
         if (action.all || action.eventTargetOnly || action.countCounter !== undefined) return null
@@ -264,7 +264,7 @@ function anyStateMissing(state: GameState, pid: PlayerId, action: Extract<Effect
     const found = pids.some((side) =>
         side === pid
             ? state.players[side].field.spirits.some(matches(side))
-            : pickEnemyCandidates(state, side, Infinity, matches(side), colors, "magic", action.type === "exhaust" ? "exhaust" : "other").length > 0,
+            : pickEnemyCandidates(state, side, pid, Infinity, matches(side), colors, "magic", action.type === "exhaust" ? "exhaust" : "other").length > 0,
     )
     return !found
 }

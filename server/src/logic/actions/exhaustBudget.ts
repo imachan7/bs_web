@@ -21,7 +21,7 @@ export function exhaustWithinBudget(ctx: ActionCtx, action: ExhaustAction): void
         noneLabel: "疲労させない",
         what: "スピリット",
         weightOf: (s) => (byCost ? getCard(s.cardId).cost : effectiveBp(state, opp, s)),
-        candidates: () => pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "exhaust", action.filter, action.pierce), // 疲労状態も選べる（確定規則298行目）。filter はアルティメット限定（PX14-08）等
+        candidates: () => pickEnemyCandidates(state, opp, owner, Infinity, () => true, srcColors, srcType, "exhaust", action.filter, action.pierce), // 疲労状態も選べる（確定規則298行目）。filter はアルティメット限定（PX14-08）等
         prefer: (cands) => cands.filter((s) => !s.isRested), // 非対話は回復状態を先に（疲労済みは予算が余ったときだけ）
         resume: (ids) => ({ ...action, choosing: true as const, chosenIds: ids }),
     })

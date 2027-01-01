@@ -325,9 +325,8 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
 // 置き終えてから lastMoved に書く（マジックブックの「置いた枚数ドロー」は pay の then が置き終えた後に読む。
 // 1枚ごとに引くと引いたマジックをそのまま置けてしまう。2026-08-10 の不具合）
 const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    const { state, owner, opp, self, sourceName, chosenCardIndex } = ctx
     if ("side" in action) {
-        const opp = opponentOf(owner)
         const oppPlayer = state.players[opp]
         if (handImmuneFor(state, opp, ctx.srcType)) {
             log(state, `${sourceName}：${oppPlayer.name}の手札は効果を受けない。`)
