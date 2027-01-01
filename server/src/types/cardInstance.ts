@@ -321,6 +321,7 @@ export type DerivedDestroy = {
 
 // ネクサスの破壊が、効果の出口で列を集めるために持つ控え（after＝破壊した側の「破壊したとき〜」）
 // suppressOwnEffects＝DestroyContext の印の引き継ぎ（F13③。立っているときは破壊されたネクサス自身を発生源とする項目と「フィールドに残す」項目を出さない）
-export type DerivedNexusDestroy = { byOpponentEffect: boolean; effectActorPid?: PlayerId; after?: { actorPid: PlayerId; action: EffectAction }; suppressOwnEffects?: true }
+export type NexusDestroyerInfo = { pid: PlayerId; sourceType: CardType; families: string[] }
+export type DerivedNexusDestroy = { byOpponentEffect: boolean; effectActorPid?: PlayerId; after?: { actorPid: PlayerId; action: EffectAction }; suppressOwnEffects?: true; destroyer?: NexusDestroyerInfo }
 
 export type DestroyBurstInfo = { byOpponentEffect: boolean; bp: number; sourceType?: CardType; extraSourceTypes?: CardType[]; forbiddenBy?: PlayerId }

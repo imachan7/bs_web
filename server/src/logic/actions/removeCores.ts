@@ -3,6 +3,7 @@
 import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "../coreGainCap"
 import { makeResumeLifeGainAction, tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
+import { resolveOptionalCoreRemoveBonus } from "../coreRemoveBonusAsk"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { uniquePids } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -125,7 +126,7 @@ export function removeCoresKyokaBonus(
     // Q761 が除くのは「1個残して残りすべて」（count:"all"）だけ。数値の count に「0個にはできない」が付いた除去には足す（2026-11-08）
     if (action.downTo !== undefined || (action.leaveAtLeast !== undefined && action.count === "all")) return 0
     const kyoka = effectiveTo === "reserve" ? kyokaBonus(state, owner, "coreRemove", srcType) : 0
-    return kyoka + coreRemoveBonusTotal(state, owner, effectiveTo, sourceInst)
+    return kyoka + coreRemoveBonusTotal(state, owner, effectiveTo, sourceInst) + (action.extraCoreRemoveBonus ?? 0)
 }
 
 // countCounter を解決した後の count（typeof action.count === "number" のときだけ EffectCounter を適用）
@@ -1718,6 +1719,9 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx0, action0) => {
         )
     }
     if (offerLifeGainReplace(action)) return
+    const bonusRes = resolveOptionalCoreRemoveBonus(ctx, action)
+    if (bonusRes.suspended) return
+    action = bonusRes.action
     if (action.count === "any") {
         resolveAny(ctx, action)
         return

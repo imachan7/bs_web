@@ -123,7 +123,7 @@
 | `shared/rules/effectStop.ts` | 1 |
 | `shared/rules/fieldNameCount.ts` | 1 |
 | `shared/rules/filterNormalize.ts` | 1 |
-| `shared/rules/grandwalker.ts` | 2 |
+| `shared/rules/grandwalker.ts` | 3 |
 | `shared/rules/handCardTax.ts` | 1 |
 | `shared/rules/handSwap.ts` | 2 |
 | `shared/rules/handUsage.ts` | 6 |
@@ -234,6 +234,7 @@
 | `RULES` | `normal: { zone: "nexuses", coresMovable: true, levelCostChangeable: true, coresOnLeave: "res` | 対象外（型・文字・同じ名前の変数） | — |
 | `nexusKindRules` | `type NexusZones = { field: { nexuses: CardInstance[]; grandwalkers: CardInstance[] } }` | 対象外（型・文字・同じ名前の変数） | — |
 | `referencedNexuses` | `return player.field.grandwalkers.length === 0 ? player.field.nexuses : [...player.field.nexuses, ...player.field.grandwalkers]` | 対象外（型・文字・同じ名前の変数） | — |
+| `fieldAndReservePayableToTrash` | `for (const inst of [...battlers(player), ...player.field.nexuses])` | コアの支払い（創界神・創界石は対象外 Q607） | そのまま |
 
 ### shared/rules/handGate.ts
 

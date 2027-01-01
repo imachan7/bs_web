@@ -6,6 +6,7 @@ import type { CardData, CardInstance, EventBurstCheck, FlipCause, GameState, Pla
 import type { CollectedTrigger } from "./blockDeclared"
 import type { ActionHandler } from "./actions/types"
 import { effectiveBp, instColors, instKind, instLevels } from "../../../shared/rules"
+import { isNexusFlipBlocked } from "../../../shared/rules/rebirthBan"
 import { currentLevel, getCard, log, pushResumeFrames } from "./GameState"
 import { emitEvent } from "./EffectModules"
 import { addCount, countOf } from "./count"
@@ -192,6 +193,7 @@ export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance, ca
     if (state.winner) return false
     const frontCard = getCard(inst.cardId)
     if (frontCard.face !== "front") return false
+    if (isNexusFlipBlocked(state, pid, inst)) return false
     const backCardId = frontCard.backFace
     const backCard = getCard(backCardId)
     if (backCard.face !== "back") {
@@ -229,6 +231,7 @@ const flipHandler: ActionHandler<"flip"> = (ctx, action) => {
     const candidates = pool.filter((inst) => {
         const card = getCard(inst.cardId)
         if (card.face !== action.face) return false
+        if (isNexusFlipBlocked(state, owner, inst)) return false
         if (colors !== undefined && !colors.some((c) => instColors(inst).includes(c))) return false
         return true
     })

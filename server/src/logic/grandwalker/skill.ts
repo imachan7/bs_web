@@ -2,7 +2,7 @@
 import { COLOR_LABELS } from "../../../../data/constants"
 import { activatedConditionsDenial } from "../../../../shared/rules/activatedCondition"
 import { normalCoresOn } from "../../../../shared/rules/coreGate"
-import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
+import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerSkillExtraCoreCount, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
 import { sagaOnceHost } from "../../../../shared/rules/sagaBrave"
@@ -297,6 +297,20 @@ const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action)
     }
     if (cost === 0) {
         log(state, `${player.name}は${gwName}の${kindLabel}で、コア0個をボイドに置いた。`)
+    }
+    // F55A-12（BS55-014）：条件に合う創界神ネクサスの【神技】発揮時の追加コア支払い（フィールド/リザーブ→トラッシュ）
+    if (!forTenshin) {
+        const extra = grandwalkerSkillExtraCoreCount(state, owner, self)
+        if (extra > 0) {
+            ctx.resolve({
+                type: "removeCores",
+                side: "own",
+                from: ["field", "reserve"],
+                target: "spread",
+                to: "trash",
+                count: extra,
+            })
+        }
     }
 }
 

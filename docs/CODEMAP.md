@@ -712,6 +712,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `printedSkillDiscount`（fn）：支払いに「このネクサスのコアN個をボイドに置く」を含む効果の、自身の割引（G46-29）
 - `activeGrandwalkerSkillCoreRedirects`（fn）：この創界神ネクサスに効いている grandwalkerSkillCoreRedirect 一覧（WS-12・BS48-X07）。
 - `grandwalkerSkillPayableCores`（fn）：【神技】/【転神】の支払いに使えるコア数。通常は[ソウルコア]を除く通常コアのみ（Q22727）だが、
+- `grandwalkerSkillExtraCoreCount`（fn）：F55A-12（BS55-014）：条件に合う創界神ネクサスの【神技】を発揮するとき、持ち主のフィールド/リザーブからトラッシュへ追加で置くコア数（重複加算）。
 - `canPayGrandwalkerSkill`（fn）：[ソウルコア]はボイドに置けないので通常は数えない（Q22727）。exactPrintedCount=true のときは実効コストが印刷数と一致しなければ払えない（BS46-X0…
 - `grandwalkerTenshinBlockedFor`（fn）：期間つき（BS50-094-2 の playerRule "grandwalkerTenshinCantActivateForPid"）：pid の創界神ネクサスすべてが【転神】を…
 - `grandwalkerCoreRoom`（fn）：この創界神ネクサスにまだ置けるコア数（上限 coreLimit を守る。Q22925）
@@ -940,6 +941,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `kyokaBonus`（fn）：効果の使用者（発生源の持ち主）pid の（種類 kind）の数。effectSources＝発生源のうち
 - `bpMinusBonusTotal`（fn）：自分の「BP-効果」への上乗せの合計（【強化】（黄）×1000＋bpMinusBonus の amount 合計）。
 - `coreRemoveBonusTotal`（fn）：【強化】ではない「コア除去効果」の個数加算（F54B-4・BS54-015）。
+- `OptionalCoreRemoveBonusEntry`（型）
+- `optionalCoreRemoveBonuses`（fn）：F54B-4 拡張（BS55-024・Q8633）：任意かつ同名ターン1回の coreRemoveBonus（scope:"ownAll"）候補一覧。
 
 ## shared/rules/lend.ts
 
@@ -1184,6 +1187,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnSummonAffordability`（fn）：「自分のスピリットを手札に戻して召喚する」（【アーマー進化】・【ジョグレス進化】等）について、
 - `minTrashReturnCountForSummon`（fn）：「トラッシュの〜を N 枚まで手札に戻すことで、戻した枚数×K コスト軽減して召喚する」（CB05-054-e1）について、
 - `presentHandAbilityDenial`（fn）
+
+## shared/rules/rebirthBan.ts
+
+- `isNexusFlipBlocked`（fn）
 
 ## shared/rules/regulation.ts
 
@@ -2446,8 +2453,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/blockDiscardToll.ts
 
-- `askBlockDiscardIfNeeded`（fn）：対話時に、ブロックの追加コストで破棄する手札を選ぶ余地があれば選択待ちを立てて true を返す。
-- `applyBlockDiscardTolls`（fn）：選んだ（または非対話で自動決定した）手札をまとめて破棄する。元のインデックスがずれないよう降順で抜く
+- `activeBlockCosts`（fn）：noStackId を持つ blockCost は同一IDにつき最初の1件だけ適用する（F55A-14・BS55-018 の〔重複不可〕）
+- `validateBlockCostTolls`（fn）：RuleValidator.validateBlock から呼ぶ blockCost の支払い可否検証（lifeCoreToTrash・excludeHand・noStackId …
+- `askBlockDiscardIfNeeded`（fn）：対話時に、ブロックの追加コストで破棄/除外する手札を選ぶ余地があれば選択待ちを立てて true を返す。
+- `applyBlockDiscardTolls`（fn）：選んだ（または非対話で自動決定した）手札をまとめて破棄/除外する。元のインデックスがずれないよう降順で抜く
 
 ## server/src/logic/blockHeavyExhaustToll.ts
 
@@ -2655,6 +2664,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `takeCoresFromSpirit`（fn）
 - `removeCoresToVoid`（fn）：コアを取り除いてボイドへ送る（消滅させる。リザーブ・トラッシュどちらも増えない）。
 - `coreFloorFor`（fn）：globalConstraint "coreFloorByCost"：有効な発生源があれば、スピリット上のコアはそのカードのコスト（Lv1コスト）を下回るまで取り除けない。
+
+## server/src/logic/coreRemoveBonusAsk.ts
+
+- `resolveOptionalCoreRemoveBonus`（fn）
 
 ## server/src/logic/coreRemoveRedirect.ts
 
@@ -4829,7 +4842,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `BounceRedirectThen`（型）
 - `WaitingState`（型）：kind は「何を待っているか」。destroy・vanish（維持コア割れ）はトラッシュ、return は to の場所へ移る。
 - `DerivedDestroy`（型）：効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
-- `DerivedNexusDestroy`（型）：ネクサスの破壊が、効果の出口で列を集めるために持つ控え（after＝破壊した側の「破壊したとき〜」）
+- `NexusDestroyerInfo`（型）：ネクサスの破壊が、効果の出口で列を集めるために持つ控え（after＝破壊した側の「破壊したとき〜」）
+- `DerivedNexusDestroy`（型）
 - `DestroyBurstInfo`（型）
 
 ## server/src/types/cardPick.ts

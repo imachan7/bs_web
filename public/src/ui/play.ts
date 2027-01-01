@@ -76,6 +76,9 @@ export function confirmExtraCost(action: GameAction): boolean {
         if (costs.some((c) => c.type === "blockCost" && c.cost === "discardHand")) {
             return window.confirm(tr`ブロックするには、手札1枚を破棄する必要があります。\n\n破棄してブロックしますか？`)
         }
+        if (costs.some((c) => c.type === "blockCost" && c.cost === "excludeHand")) {
+            return window.confirm(tr`ブロックするには、手札をゲームから除外する必要があります。\n\n除外してブロックしますか？`)
+        }
         if (!costs.some((c) => c.type === "blockCost" && c.cost === "discardMagic")) return true
         return window.confirm(
             tr`ブロックするには、手札のマジックカード1枚を破棄する必要があります。\n\n破棄してブロックしますか？`,

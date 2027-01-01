@@ -1,5 +1,5 @@
 // 効果の定義のうち、ほかの効果で動かす数や、効果の基準の値を足す継続効果（〜Bonus）
-import type { AuraCondition, AuraCounter, CardType, Color, EffectCounter, FamilyFilter, GrandwalkerPick, Phase, WhileCombined } from "../type"
+import type { AuraCondition, AuraCounter, CardType, Color, EffectCounter, FamilyFilter, GrandwalkerPick, Phase, ResolvedTargetFilter, WhileCombined } from "../type"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
 import type { DateRange } from "../../../shared/rules/dateRange"
 import type { Pierce } from "../../../shared/rules/pierce"
@@ -176,11 +176,30 @@ export type EffectDefAmountBonus =
       }
     | {
           id: string
-          kind: "coreRemoveBonus" // F54B-4（BS54-015。後続 BS55-024 は scope:"ownAll" の枝で足せる形）：【強化】ではない「コア除去効果」で to の行き先に置くコア数に amount を足す。読み手は shared/rules/kyoka.ts の coreRemoveBonusTotal 1か所で、opponentKyokaSuppressed には掛からない
+          kind: "coreRemoveBonus" // F54B-4（BS54-015）：【強化】ではない「コア除去効果」で to の行き先に置くコア数に amount を足す。読み手は shared/rules/kyoka.ts の coreRemoveBonusTotal 1か所で、opponentKyokaSuppressed には掛からない
           levels: number[] | null
           scope: "self" // 発生源自身のコア除去効果（合体中ブレイヴ由来の効果もホストが self なので含む）
-          to: ("reserve" | "trash")[] // 加算が乗る行き先（BS54-015 は ["reserve"]、BS55-024 は ["reserve", "trash"]）
+          to: ("reserve" | "trash")[] // 加算が乗る行き先（BS54-015 は ["reserve"]）
           amount: number
+          condition?: AuraCondition
+          phaseTurn?: never
+          sourceFilter?: never
+          optional?: never
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          id: string
+          kind: "coreRemoveBonus" // F54B-4 拡張（BS55-024・Q8633）：条件に合う自分のスピリットすべての「コア除去効果」で to に置くコア数を任意で +amount できる（使わなければターン1回を消費しない）
+          levels: number[] | null
+          scope: "ownAll"
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          sourceFilter: ResolvedTargetFilter
+          to: ("reserve" | "trash")[]
+          amount: number
+          optional: true
+          oncePerTurn: true
+          onceScope: "name"
           condition?: AuraCondition
       }
     | {

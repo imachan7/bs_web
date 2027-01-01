@@ -1386,6 +1386,11 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         if ("exclude" in sc && "nonSoulTo" in sc) add(cardId, "removeCores の soulCore に exclude と nonSoulTo の両方がある（判別共用体のどちらか一方）")
     }
     if (obj["type"] === "simultaneous") {
+        const members = Array.isArray(obj["actions"]) ? (obj["actions"] as Record<string, unknown>[]) : []
+        const suppressed = members.filter((m) => JSON.stringify(m).includes('"suppressOwnEffects"') || JSON.stringify(m).includes('"suppressOnDestroy"'))
+        if (suppressed.length > 0 && !members.every((m) => m["type"] === "destroy" && m["suppressOwnEffects"] === true)) {
+            add(cardId, "simultaneous の suppressOwnEffects は、全メンバーが destroy で suppressOwnEffects:true のときだけ効く（一部だけ・色つき・if の中は黙って無視される）")
+        }
         for (const k of ["choosing", "chosenIds", "memberChosen", "choosingMember"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
     }
     if (obj["type"] === "directAttack") {
@@ -2362,6 +2367,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     obj["type"] === "placeGrandwalkerCores" ||
                     obj["type"] === "useGrandwalkerTenshin" ||
                     obj["type"] === "grandwalkerCoreFloorByOpponent" ||
+                    obj["type"] === "grandwalkerSkillExtraCost" ||
                     obj["kind"] === "oracleDeployReplace" ||
                     // refreshGrandwalkers（G50-12）：pick は GrandwalkerPick（side・tenshin・excludeName を持つ）
                     obj["type"] === "refreshGrandwalkers") ||

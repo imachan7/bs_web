@@ -359,12 +359,12 @@ function collectBraveNexusItems(state: GameState, effectId: string, items: Colle
         for (const inst of [...nexusInstances(state.players[pid])]) {
             const w = inst.waiting
             if (w?.kind !== "destroy" || w.effectId !== effectId || w.nexus === undefined) continue
-            const { byOpponentEffect, effectActorPid, after, suppressOwnEffects } = w.nexus
+            const { byOpponentEffect, effectActorPid, after, suppressOwnEffects, destroyer } = w.nexus
             delete w.effectId
             delete w.nexus
             if (!isTrashWaiting(inst)) continue
             collectNexusDestructionItems(state, pid, inst, byOpponentEffect, items, suppressOwnEffects === true, effectActorPid)
-            tail.push({ kind: "destroyNexusCommit", pid, instanceId: inst.instanceId, byOpponentEffect, ...(after ? { after } : {}) })
+            tail.push({ kind: "destroyNexusCommit", pid, instanceId: inst.instanceId, byOpponentEffect, ...(after ? { after } : {}), ...(destroyer ? { destroyer } : {}) })
         }
     }
     return tail
@@ -439,11 +439,11 @@ function settleNexuses(state: GameState, effectId: string): void {
         for (const inst of [...nexusInstances(state.players[pid])]) {
             const w = inst.waiting
             if (w?.kind !== "destroy" || w.effectId !== effectId || w.nexus === undefined) continue
-            const { byOpponentEffect, effectActorPid, after, suppressOwnEffects } = w.nexus
+            const { byOpponentEffect, effectActorPid, after, suppressOwnEffects, destroyer } = w.nexus
             delete w.effectId
             delete w.nexus
             if (!isTrashWaiting(inst)) continue
-            driveNexusDestruction(state, pid, inst, byOpponentEffect, after, suppressOwnEffects === true, effectActorPid)
+            driveNexusDestruction(state, pid, inst, byOpponentEffect, after, suppressOwnEffects === true, effectActorPid, destroyer)
             if (state.pendingChoice && !state.winner) return
         }
     }
