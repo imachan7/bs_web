@@ -84,7 +84,7 @@ function kindPhrase(entry: EffectDef): RegExp[] | undefined {
         case "freeSummonFromHandOnDiscarded":
             return [/破棄されるこの|(?:破棄|除外)された(?:とき|この)|(?:破棄|除外)されるとき|トラッシュに置かれ(?:た|る)/]
         case "reviveOnDestroy":
-            return [/フィールドに残/, /(?:手札|手元|デッキ)[^。]*戻/] // 残す効果が先。無ければ、行き先を変える効果
+            return [/フィールドに(?:残|戻)/, /(?:手札|手元|デッキ)[^。]*戻/] // 残す効果が先。無ければ、行き先を変える効果
         default:
             return undefined
     }
