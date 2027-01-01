@@ -1260,10 +1260,11 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 
 // このプレイヤーに掛かっている期間つき効果の記録
 // fromHand：手札のカードを使えるかを見るとき true（handIgnoresBan）
-export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false, cardId?: string): TimedRecord[] {
+// pick：見たい種類の記録だけに先に絞る（whileEntry の確かめは effectSources を読むので、effectSources の中から呼ぶときは必ず絞る。part2077 が無限に呼び合って落ちた）
+export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false, cardId?: string, pick?: (r: TimedRecord) => boolean): TimedRecord[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.filter((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && (r.until !== "nextOpponentTurn" || board.turnPlayer !== r.ownerPid) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType, cardId),
+        (pick === undefined || pick(r)) && r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && (r.until !== "nextOpponentTurn" || board.turnPlayer !== r.ownerPid) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType, cardId),
     )
 }
 

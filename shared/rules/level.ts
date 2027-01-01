@@ -641,6 +641,19 @@ function nexusImmuneToTimedDisable(board: Board, pid: PlayerId, nexus: CardInsta
     return false
 }
 
+let checkingTimedDisable = false // 記録が有効かの確かめ（whileEntry）が effectSources を通ってここへ戻ってきたとき、もう一度は見ない
+function nexusTimedDisabled(board: Board, pid: PlayerId, nexus: CardInstance | undefined, isGw: boolean): boolean {
+    if (checkingTimedDisable) return false
+    const hits = (c: TimedRecord["content"][number]): boolean =>
+        c.type === "playerRule" && c.rule.type === "nexusEffectsDisabledForPid" && (!isGw || c.rule.includeGrandwalkers === true)
+    checkingTimedDisable = true
+    try {
+        return timedRecordsFor(board, pid, false, undefined, (r) => r.content.some(hits)).some((r) => nexus === undefined || !nexusImmuneToTimedDisable(board, pid, nexus, r))
+    } finally {
+        checkingTimedDisable = false
+    }
+}
+
 export function nexusEffectsDisabledFor(
     board: Board,
     pid: PlayerId,
@@ -650,14 +663,7 @@ export function nexusEffectsDisabledFor(
     const isGw = nexus !== undefined && board.players[pid].field.grandwalkers.includes(nexus)
     const isStone = nexus !== undefined && board.players[pid].field.creationStones.includes(nexus)
     if (isStone) return false
-    for (const r of timedRecordsFor(board, pid)) {
-        for (const c of r.content) {
-            if (c.type !== "playerRule" || c.rule.type !== "nexusEffectsDisabledForPid") continue
-            if (isGw && c.rule.includeGrandwalkers !== true) continue
-            if (nexus !== undefined && nexusImmuneToTimedDisable(board, pid, nexus, r)) continue
-            return true
-        }
-    }
+    if (nexusTimedDisabled(board, pid, nexus, isGw)) return true
     if (isGw) return false
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const opp = board.players[oppPid]
