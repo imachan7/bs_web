@@ -169,7 +169,7 @@
         grid-template-areas: ". ." "nexus nexus" "spirits reserve" "spirits life" "spirits burst" "spirits .";
     }
     .field-row > .nexus-row { display: contents; }
-    .field-row .burst-zone { grid-area: burst; }
+    .field-row .burst-zone { grid-area: burst; position: relative; }
     .field-row .nexus-zone { grid-area: nexus; align-self: end; }
     #opponent-area .field-row .nexus-zone { align-self: start; }
     .field-row > .spirit-zone { grid-area: spirits; }
