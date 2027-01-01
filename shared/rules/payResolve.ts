@@ -569,18 +569,20 @@ function coreGainAllowedShared(
     a: { pid: PlayerId; from: string; to: string; count: number; srcType?: CardType | undefined; srcColors?: Color[] | undefined },
     ctx?: PayJudgeContext,
 ): number {
-    // coreGainBlocked
+    // coreGainBlocked（FTS-4 Q17258：相手の効果では防げないバースト解決中は相手のコア/ライフ増加阻害を受けない）
+    const unpreventable = ctx?.effectSource?.unpreventableByOpponent === true && ctx.effectSource.pid === a.pid
     if (a.to === "life") {
-        if ((a.from === "void" || a.from === "reserve") && isEndStepLocked(board, "lifeChargeFromVoidOrReserve")) return 0
-        if (a.from === "void" && hasGlobalConstraint(board, "noVoidToLife")) return 0
+        if (!unpreventable && (a.from === "void" || a.from === "reserve") && isEndStepLocked(board, "lifeChargeFromVoidOrReserve")) return 0
+        if (a.from === "void" && hasGlobalConstraint(board, "noVoidToLife", (_effect, srcPid) => !unpreventable || srcPid === a.pid)) return 0
     }
-    if (a.from === "void" && (a.to === "field" || a.to === "reserve") && board.phase !== "core" && hasGlobalConstraint(board, "voidCoreBlockedOutsideCoreStep")) return 0
+    if (a.from === "void" && (a.to === "field" || a.to === "reserve") && board.phase !== "core" && hasGlobalConstraint(board, "voidCoreBlockedOutsideCoreStep", (_effect, srcPid) => !unpreventable || srcPid === a.pid)) return 0
     if (a.from === "void") {
         const colors = a.srcColors ?? ctx?.effectSource?.colors
         if (
             hasGlobalConstraint(board, "noVoidCoreGainByEffect", (effect, srcPid) => {
                 const c = effect.constraint
                 if (c.type !== "noVoidCoreGainByEffect") return false
+                if (unpreventable && srcPid !== a.pid) return false
                 if (c.side === "opponent" && srcPid === a.pid) return false
                 if (c.to !== undefined) {
                     return (a.to === "reserve" && c.to.includes("reserve")) || ((a.to === "spirit" || a.to === "field") && c.to.includes("spirit"))
@@ -598,6 +600,7 @@ function coreGainAllowedShared(
     if (a.to !== "life" && a.to !== "field" && a.to !== "reserve") return a.count
     let remaining = Number.POSITIVE_INFINITY
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        if (unpreventable && sourcePid !== a.pid) continue
         for (const source of effectSources(board, sourcePid)) {
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
