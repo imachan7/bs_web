@@ -438,6 +438,15 @@ export type EffectAction =
  | BorrowedEffectAction
  | DeckSideCoreAction
 
+// 【天魔・影武者】の②：効果の「相手」を「自分」に変更する実行時の印（docs/design/TENMA_KAGEMUSHA.md）。
+// resolveAction の入口で opp = owner にして解決する。カードデータには書けない
+export function isOpponentIsSelf(action: EffectAction): boolean {
+    return (action as { opponentIsSelf?: Runtime<true> }).opponentIsSelf === true
+}
+export function withOpponentIsSelf<T extends EffectAction>(action: T): T {
+    return { ...action, opponentIsSelf: true as Runtime<true> }
+}
+
 // selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ定義。
 // { ownFamily: string } は自分のフィールドの指定系統スピリット数、{ ownNameIncludes: string } は
 // 自分のフィールドでカード名にこの文字列を含むスピリット数（いずれも onDestroy 等では発火時点で

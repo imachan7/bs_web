@@ -1449,6 +1449,8 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
 // 対話では任意（選ばない＝指定しない）。「〜できる」は確認式なので、候補が1体でも自動では決めない
 const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, sourceCardId, srcColors, srcType, targetInstanceId } = ctx
+    // Q17280：【天魔・影武者】の②で「相手」が「自分」になったとき、自分のスピリットは指定してアタックできないため通常のアタックになる
+    if (owner === opp) { log(state, `${sourceName}：自分のスピリットは指定してアタックできないため、通常のアタックになった。`); return }
     const battle = state.battle
     if (action.designatedId !== undefined && action.confirmed) {
         if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || !isAttacking(state, self.instanceId)) return

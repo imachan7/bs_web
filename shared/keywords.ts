@@ -312,6 +312,8 @@ export const KEYWORD_REGISTRY = {
     tenkaihou: { label: "天界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E68A35", style: "awaken" } },
     // BS47-094。挙動は fieldEvent（ownSpiritSummoned）の moveSoulCore reserve→life
     tenkuFuuin: { label: "天空封印", grant: "labelOnly", labeled: true, vfx: { caption: "リザーブのソウルコアをライフに置く", color: "#5EB870", style: "soul" } },
+    // SD57-X02。【影武者】とは別枠（Q17274）。挙動は targetRedirect（to:"summoned", summonFrom:"hand", keyword:"tenmaKagemusha", orOpponentIsSelf:true）
+    tenmaKagemusha: { label: "天魔・影武者", grant: "labelOnly", labeled: true, vfx: { caption: "手札から召喚し対象を変更", color: "#5A6B8A", style: "speed" } },
     // BS48〜。挙動は pay（cost: grandwalkerCores）→ action:"tenshin"（docs/design/SAGA_BRAVE.md §3。Q1170〜Q1193）
     tenshin: { label: "転神", grant: "labelOnly", labeled: true, vfx: { caption: "スピリットとしても扱う", color: "#E6A635", style: "awaken" } },
     // 転召の判定はカード静的エントリのみ
