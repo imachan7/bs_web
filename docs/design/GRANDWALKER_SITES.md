@@ -74,7 +74,7 @@
 | `server/src/logic/actions/control.ts` | 2 |
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
-| `server/src/logic/actions/designate.ts` | 2 |
+| `server/src/logic/actions/designate.ts` | 1 |
 | `server/src/logic/actions/destroy.ts` | 11 |
 | `server/src/logic/actions/destroyAlsoNexus.ts` | 1 |
 | `server/src/logic/actions/exhaustRefresh.ts` | 4 |

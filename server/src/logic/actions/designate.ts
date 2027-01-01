@@ -3,8 +3,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, suspend } from "../GameState"
 import { boardResistanceAgainst, effectiveBp, matchesTarget } from "../../../../shared/rules"
-import { canBeTargeted } from "../../../../shared/rules/waiting"
-import { pickEnemyCandidates, targetableSpirits } from "../targeting"
+import { pickEnemyCandidates, targetableNexuses, targetableSpirits } from "../targeting"
 import { lastTargetsOf, recordTargets } from "../record"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { settleTargets } from "../designation"
@@ -37,10 +36,9 @@ const designateHandler: ActionHandler<"designate"> = (ctx, action) => {
     const matches = (s: Parameters<typeof matchesTarget>[2]): boolean => !chosen.includes(s.instanceId) && matchesTarget(state, pid, s, filter, self?.instanceId)
     // 相手のスピリットは装甲などの「指定されない」を通す（自分のスピリットには働かない）。nexus:"also" は通常ネクサスだけを含める（創界神・創界石は除く）
     const nexusCandidates = nexusAlso
-        ? state.players[opp].field.nexuses.filter(
+        ? targetableNexuses(state, opp).filter(
               (n) =>
                   !chosen.includes(n.instanceId) &&
-                  canBeTargeted(state, n) &&
                   boardResistanceAgainst(state, opp, n, attemptOf(ctx, "other", "targeted")) === null &&
                   (filter === undefined || matchesTarget(state, opp, n, filter, self?.instanceId)),
           )

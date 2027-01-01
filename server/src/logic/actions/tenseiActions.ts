@@ -5,11 +5,11 @@ import type { CardInstance, GameState, PlayerId, ResolvedTargetFilter } from "..
 import type { ActionHandler, ActionRegistry } from "./types"
 import { matchesTarget } from "../../../../shared/rules"
 import { isNexusFlipBlocked } from "../../../../shared/rules/rebirthBan"
-import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { getCard, log } from "../GameState"
 import { battleRoleOf, clearAttacker, clearBlockers } from "../battler"
 import { separateBravesOfFlippedNexus } from "../braveConditionGate"
 import { findFieldZone, flipCard, vanishNoteOf } from "../flip"
+import { targetableSpirits } from "../targeting"
 import { pickTargets } from "../pickTargets"
 import { soulCoreLeavesField } from "../soulCore"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
@@ -21,12 +21,7 @@ export function flipOwnFrontSpiritCandidates(
     filter: ResolvedTargetFilter,
     selfInstanceId?: string,
 ): CardInstance[] {
-    return state.players[owner].field.spirits.filter((inst) => {
-        if (!canBeTargeted(state, inst)) return false
-        if (getCard(inst.cardId).face !== "front") return false
-        if (isNexusFlipBlocked(state, owner, inst)) return false
-        return matchesTarget(state, owner, inst, filter, selfInstanceId)
-    })
+    return targetableSpirits(state, owner, (inst) => getCard(inst.cardId).face === "front" && !isNexusFlipBlocked(state, owner, inst) && matchesTarget(state, owner, inst, filter, selfInstanceId), filter)
 }
 
 const flipBackToFrontHandler: ActionHandler<"flipBackToFront"> = (ctx, action) => {
