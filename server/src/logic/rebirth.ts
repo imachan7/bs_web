@@ -23,7 +23,8 @@ import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalke
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { countOf } from "./count"
-import { flipCard } from "./flip"
+import { flipCard, previewFlip } from "./flip"
+import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { currentLevel, findBattler, findNexus, getCard, log, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder } from "./GameState"
 import { placeCoresOnSpirit, requestChoice, resolveAction } from "./EffectModules"
 import { resolveCollected } from "./fieldEventTriggers"
@@ -247,23 +248,6 @@ function payDescription(state: GameState, pid: PlayerId, pay: RebirthPay | null)
     }
 }
 
-function levelAndBpForBack(backCard: CardData, cores: number): { level: number; bp: number | null; willDeplete: boolean } {
-    if (backCard.type === "nexus") {
-        let level = 1
-        for (const lv of backCard.levels) {
-            if (cores >= lv.cores) level = lv.level
-        }
-        return { level, bp: null, willDeplete: false }
-    }
-    const minCores = Math.min(...backCard.levels.map((lv) => lv.cores))
-    if (cores < minCores) return { level: 0, bp: 0, willDeplete: true }
-    let matched = backCard.levels[0]!
-    for (const lv of backCard.levels) {
-        if (cores >= lv.cores) matched = lv
-    }
-    return { level: matched.level, bp: matched.bp, willDeplete: false }
-}
-
 function buildRebirthOptionInfo(state: GameState, pid: PlayerId, inst: CardInstance, rebirth: RebirthDef): RebirthOptionInfo {
     const frontCard = getCard(inst.cardId)
     if (frontCard.face !== "front") throw new Error(`裏返せないカードが転醒候補に入った: ${inst.cardId}`)
@@ -289,7 +273,7 @@ function buildRebirthOptionInfo(state: GameState, pid: PlayerId, inst: CardInsta
             throw new Error(`想定外の RebirthCores: ${JSON.stringify(_never)}`)
         }
     }
-    const { level, bp, willDeplete } = levelAndBpForBack(backCard, afterCores)
+    const { level, bp, willDeplete } = previewFlip(state, pid, inst.instanceId, backCard, afterCores)
     return {
         backCardId: frontCard.backFace,
         afterLevel: level,
@@ -816,14 +800,15 @@ function executeAllToReserve(state: GameState, pid: PlayerId, inst: CardInstance
     if (inst.cores <= 0) return
     const total = inst.cores
     // Q8277：「コアは取り除けない」を受けていてもすべてリザーブへ戻す
-    if (soulCoreOnInstance(player, inst.instanceId)) {
-        moveSoulCore(player, { zone: "reserve" })
-    }
+    const soulMoved = soulCoreOnInstance(player, inst.instanceId)
+    if (soulMoved) moveSoulCore(player, { zone: "reserve" })
     if (inst.cores > 0) {
         player.reserve += inst.cores
         inst.cores = 0
     }
     log(state, `${getCard(inst.cardId).name}のコア${total}個をリザーブに置いた。`)
+    // 裏返し終えてから聞く（効果の中なので、出口まで遅れて並ぶ。CB09-037）
+    if (soulMoved) resolveOwnSoulCoreToReserveHandItems(state, [pid])
 }
 
 // === 束ねた《転醒》の解決ハンドラ ===
@@ -1011,6 +996,7 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
             }
             case "allToReserve": {
                 executeAllToReserve(state, pid, inst)
+                if (queueFlipIfSuspended()) return
                 break
             }
             default: {

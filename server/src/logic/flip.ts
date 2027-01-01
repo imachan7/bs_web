@@ -2,16 +2,18 @@
 // 《転醒》・裏返す効果のどちらもこの flipCard 1か所を通す（Q1278）。
 // コアの移動（§3 手順1）は呼び出し側（次の段の《転醒》）が行う。裏返す効果はコアを動かさない（Q1283）。
 // 召喚・配置・煌臨ではないので、それらの誘発・禁止・他神《神託》・ターン内記録は動かさない（Q1294）。
-import type { CardInstance, EventBurstCheck, GameState, PlayerId } from "../type"
+import type { CardData, CardInstance, EventBurstCheck, GameState, PlayerId } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { ActionHandler } from "./actions/types"
-import { instColors, instKind, instLevels } from "../../../shared/rules"
-import { getCard, log, pushResumeFrames } from "./GameState"
+import { effectiveBp, instColors, instKind, instLevels } from "../../../shared/rules"
+import { currentLevel, getCard, log, pushResumeFrames } from "./GameState"
 import { addCount, countOf } from "./count"
 import { battleRoleOf, clearAttacker, clearBlockers } from "./battler"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { separateBravesLostCondition, separateBravesOfFlippedNexus, separateBravesOverLimit } from "./braveConditionGate"
 import { destroySpirit } from "./removal"
+import { vanishNexus } from "./nexusVanish"
+import { wouldDeplete } from "./soulCore"
 import { fireTrigger } from "./triggers"
 import { fireFieldEventTriggers, resolveCollected } from "./fieldEventTriggers"
 import { collectOracle, oracleSelfDeployItems } from "./grandwalker/oracle"
@@ -65,6 +67,11 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
             return false
         }
     }
+    // 裏がネクサスでも、Lvコストを上げられていて足りなければ同じ（BS15-015 など。Q1315・Q29459）
+    if (state.players[pid].field.nexuses.includes(inst) && wouldDeplete(state, pid, inst)) {
+        vanishNexus(state, pid, inst.instanceId, pid)
+        return false
+    }
 
     // 5. countOnFlip のぶんカウントを増やす（効果ではないので効果無効で止まらない。Q1287）
     // 6. 『転醒時��・（創界神ネクサス自身のデッキ3枚《神託》）・「転醒したとき」・「カウントが増えたとき」を同じ誘発の列に並べる（Q8266・Q8272・Q8279）
@@ -104,6 +111,58 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
     return true
 }
 
+// 裏の番号に替え、種類が変われば置き場を移す。instanceId・疲労/回復はそのまま（Q1276）
+function turnToBack(state: GameState, pid: PlayerId, inst: CardInstance, backCard: CardData): boolean {
+    const fromZone = findFieldZone(state, pid, inst)
+    if (fromZone === null) return false
+    const f = state.players[pid].field
+    let toZone: CardInstance[]
+    if (backCard.type === "spirit") {
+        toZone = f.spirits
+    } else if (backCard.type === "ultimate") {
+        toZone = f.ultimates
+    } else if (backCard.type === "nexus") {
+        toZone = backCard.nexusKind === "grandwalker" ? f.grandwalkers : f.nexuses
+    } else if (backCard.type === "brave") {
+        // ブレイヴへ裏返る形は転醒編後半で実装する（黙って素通りさせない）
+        throw new Error(`転醒でブレイヴ（${backCard.cardId}）に裏返る処理は未実装です`)
+    } else {
+        throw new Error(`転醒先のカード種別が不正です: ${backCard.cardId} (${backCard.type})`)
+    }
+    inst.cardId = backCard.cardId
+    if (fromZone !== toZone) {
+        const idx = fromZone.indexOf(inst)
+        if (idx !== -1) fromZone.splice(idx, 1)
+        toZone.push(inst)
+    }
+    return true
+}
+
+// 裏返した後の Lv・BP・消滅するかの予告。Lvコストの増減と、付いたままのブレイヴも数えるため、盤面の写しで裏返して求める
+export function previewFlip(state: GameState, pid: PlayerId, instanceId: string, backCard: CardData, afterCores: number): { level: number; bp: number | null; willDeplete: boolean } {
+    const sim = structuredClone(state)
+    sim.interactiveTargets = false
+    sim.pendingChoice = null
+    const player = sim.players[pid]
+    const f = player.field
+    const inst = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.grandwalkers].find((i) => i.instanceId === instanceId)
+    if (inst === undefined) throw new Error(`転醒の候補が場にいない: ${instanceId}`)
+    delete inst.waiting
+    inst.cores = afterCores
+    turnToBack(sim, pid, inst, backCard)
+    refreshLevelAsOverrides(sim)
+    // 分離したブレイヴを残すコアは持ち主が選ぶので、予告では裏返したカードのコアを減らさない
+    const reserve = player.reserve
+    player.reserve += 100
+    separateBravesOfFlippedNexus(sim, pid, inst)
+    separateBravesLostCondition(sim)
+    player.reserve = reserve
+    refreshLevelAsOverrides(sim)
+    const isNexus = instKind(inst) === "nexus"
+    if (inst.cores < Math.min(...instLevels(inst).map((lv) => lv.cores))) return { level: 0, bp: isNexus ? null : 0, willDeplete: true }
+    return { level: currentLevel(inst).level, bp: isNexus ? null : effectiveBp(sim, pid, inst), willDeplete: false }
+}
+
 // 場の転醒前カード inst を裏返す（docs/design/TENSEI.md §3 の2〜6。コア移動は呼び出し側）。
 // 消滅して裏返しが完結しなかったとき・裏返せないときは false を返す
 export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance): boolean {
@@ -115,33 +174,10 @@ export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance): b
     if (backCard.face !== "back") {
         throw new Error(`転醒先のカード ${backCardId} が裏面データ（face: "back"）ではない`)
     }
-    const fromZone = findFieldZone(state, pid, inst)
-    if (fromZone === null) return false
 
-    // 2. 裏の番号に替え、種類が変われば置き場を移す。instanceId・疲労/回復はそのまま（Q1276）
-    // 「〜が転醒したとき」（ownFlipped）の絞り込みは裏返る前の面で見るため、切替前の写しを残す（Q8267・Q8417・Q8436）
+    // 2. 「〜が転醒したとき」（ownFlipped）の絞り込みは裏返る前の面で見るため、切替前の写しを残す（Q8267・Q8417・Q8436）
     const flippedFrom: CardInstance = { ...inst }
-    const f = state.players[pid].field
-    let toZone: CardInstance[]
-    if (backCard.type === "spirit") {
-        toZone = f.spirits
-    } else if (backCard.type === "ultimate") {
-        toZone = f.ultimates
-    } else if (backCard.type === "nexus") {
-        toZone = backCard.nexusKind === "grandwalker" ? f.grandwalkers : f.nexuses
-    } else if (backCard.type === "brave") {
-        // ブレイヴへ裏返る形は転醒編後半で実装する（黙って素通りさせない）
-        throw new Error(`転醒でブレイヴ（${backCardId}）に裏返る処理は未実装です`)
-    } else {
-        throw new Error(`転醒先のカード種別が不正です: ${backCardId} (${backCard.type})`)
-    }
-
-    inst.cardId = backCardId
-    if (fromZone !== toZone) {
-        const idx = fromZone.indexOf(inst)
-        if (idx !== -1) fromZone.splice(idx, 1)
-        toZone.push(inst)
-    }
+    if (!turnToBack(state, pid, inst, backCard)) return false
     log(state, `${state.players[pid].name}の${frontCard.name}が${backCard.name}に転醒した！`)
 
     // アタック中・ブロック中にネクサスへ裏返ったら、バトルは続けたままバトル中のスピリットだけを外す
