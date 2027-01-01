@@ -1,0 +1,256 @@
+[
+  {
+    "cardId": "SD56-RV007",
+    "name": "英雄皇の御盾",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "覇皇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのネクサスの色とシンボルは赤としても扱う。\nLv2\nセットしている系統：「覇皇」/「雄将」を持つ自分のバーストは相手の効果を受けない。\nさらに、自分のバーストをセットしている間、系統：「覇皇」を持つ自分のネクサス/創界神ネクサスすべては破壊されない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "SD56-RV007-e1",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "SD56-RV007-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "ownSetBurstImmune",
+          "from": "opponent",
+          "families": [
+            "覇皇",
+            "雄将"
+          ]
+        }
+      },
+      {
+        "id": "SD56-RV007-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "whileOwnBurstSet": true,
+        "constraint": {
+          "type": "ownNexusIndestructible",
+          "families": [
+            "覇皇"
+          ],
+          "includeGrandwalkers": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD56-RV008",
+    "name": "覇王爆炎撃",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、一切の効果を受けない。\n手札にあるこのカードは、相手の効果を受けず、相手によって自分のライフが減ったとき、コストを支払わずに使用できる。\n【バースト：相手のスピリット/アルティメットのアタック後】\nBP12000以下の相手のスピリット/アルティメット3体を破壊する。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手の合体スピリット/合体アルティメット1体を破壊するか、BP20000以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "SD56-RV008-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "SD56-RV008-e2",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "hand"
+        ],
+        "from": "opponent"
+      },
+      {
+        "id": "SD56-RV008-e3",
+        "kind": "freeMagicFromHandOnEvent",
+        "levels": null,
+        "event": "ownLifeLostByOpponent",
+        "oncePerTurnByName": false
+      },
+      {
+        "id": "SD56-RV008-e4",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "destroy",
+          "count": 3,
+          "filter": {
+            "maxBp": 12000,
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        },
+        "thenPay": "flash"
+      },
+      {
+        "id": "SD56-RV008-e5",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手の合体スピリット/合体アルティメット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "combined": true,
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "BP20000以下の相手のスピリット/アルティメット1体を破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "maxBp": 20000,
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD56-RV009",
+    "name": "絶甲氷盾",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、一切の効果を受けない。\n手札にあるこのカードは、相手の効果を受けず、相手によって自分のライフが減ったとき、コストを支払わずに使用できる。\n【バースト：自分のライフ減少後】\nボイドからコア1個を自分のライフに置く。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\nこのバトルが終了したとき、アタックステップを終了する。",
+    "effects": [
+      {
+        "id": "SD56-RV009-e1",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "trash"
+        ],
+        "from": "any"
+      },
+      {
+        "id": "SD56-RV009-e2",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "hand"
+        ],
+        "from": "opponent"
+      },
+      {
+        "id": "SD56-RV009-e3",
+        "kind": "freeMagicFromHandOnEvent",
+        "levels": null,
+        "event": "ownLifeLostByOpponent",
+        "oncePerTurnByName": false
+      },
+      {
+        "id": "SD56-RV009-e4",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        },
+        "thenPay": "flash"
+      },
+      {
+        "id": "SD56-RV009-e5",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "endAttackStepAfterBattle"
+        }
+      }
+    ]
+  }
+]

@@ -1110,8 +1110,9 @@ function stackKourin(
     takeKourinCardFromZone(state, pid, kourinCardId, mode)
     const scope = currentRecordScope(state)
     const oldCardId = target.cardId
-    const originCardId = zoneCardId(target)
+    const originCardId = target.faceDownCardId ?? zoneCardId(target)
     target.kourinOrigins = [originCardId, ...addedExtraOrigins, ...(target.kourinOrigins ?? [])]
+    delete target.faceDownCardId
     target.cardId = kourinCardId
     relocateKourinTarget(state, pid, target)
     // 効果による《煌臨》の続き（「この効果で《煌臨》したとき」BS41-045）が if{last} で読めるよう記録する

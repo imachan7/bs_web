@@ -15,7 +15,7 @@ import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
 import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, instBaseCost, instColors, instCostWithoutBraves, instHasColor, isOnlyColor, selfHostOf } from "./level"
 import { instanceSymbolCount } from "./symbols"
-import { matchesFamilyFilter } from "./keywordState"
+import { matchesFamilyFilter, spiritHasFamily } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { pierces } from "./pierce"
 import { grantedPierceFor } from "./pierceGrant"
@@ -535,8 +535,9 @@ function hasOwnNexusIndestructible(board: Board, ownerPid: PlayerId, target: Car
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownNexusIndestructible") continue
-            if (targetIsGrandwalker && effect.constraint.selfOnly !== true) continue
+            if (targetIsGrandwalker && effect.constraint.selfOnly !== true && effect.constraint.includeGrandwalkers !== true) continue
             if (!entryActive(board, ownerPid, inst, effect, level)) continue
+            if (effect.constraint.families !== undefined && !effect.constraint.families.some((f) => spiritHasFamily(board, ownerPid, target, f))) continue
             if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
             if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
             if (effect.constraint.selfOnly === true && target.instanceId !== selfHostOf(board.players[ownerPid], inst).instanceId) continue

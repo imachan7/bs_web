@@ -164,6 +164,7 @@ export function entryActive(
         whileCombined?: WhileCombined
         hostKinds?: readonly BraveHostKind[]
         whileKourin?: true
+        whileOwnBurstSet?: true
         kind?: string
         trigger?: string
         phaseTurn?: { phase?: Phase | "any"; turn?: TurnSide }
@@ -189,6 +190,7 @@ export function entryActive(
     if (!combinedBraveEntryOk(source, effect)) return false
     if (!combinedGateOk(board, pid, source, effect, host ?? lentHost)) return false
     if (effect.whileKourin === true && !instIsKourin(selfInst)) return false
+    if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (effect.immuneToOpponentEffect !== true) {
         if (instEffectsSuppressed(source)) return false

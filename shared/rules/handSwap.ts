@@ -91,7 +91,7 @@ export function canSwapWithFieldSpirit(
     opts: { sourceCardId: string; isChange: boolean; oldDest: "hand" | "trash" },
 ): boolean {
     if (isWaiting(target)) return false
-    if (target.bunshinOf !== undefined) return false
+    if (target.bunshinOf !== undefined || target.faceDownCardId !== undefined) return false
     if (target.asSpiritThisTurn !== undefined) return false
     const allowedAsBrave = opts.isChange && allowsChangeSwapAsBrave(board, pid, target, opts.sourceCardId)
     if (instKind(target) !== "spirit" && !allowedAsBrave) return false

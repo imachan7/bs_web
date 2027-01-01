@@ -191,6 +191,7 @@ export type EffectAction =
  | { type: "godatsu" } // 【強奪】（BS39-X06。keywords/godatsu.ts）。相手の手札すべてを見てマジック1枚（godatsuAllowAccel 適用時は【アクセル】持ちスピリットも可）を破棄し、そのメイン/フラッシュ効果（または【アクセル】）を自分の効果としてコストを支払わずにただちに発揮できる。カードはトラッシュから移動しない（Q6299〜Q6304・Q22783）
  | { type: "bunshinStack"; hostInstanceId?: Runtime<string>;} // バトル中の自分の分身スピリット（self）に、回復状態の別の自分の分身スピリット1体を上に重ねる（BS25-023。keywords/bunshin.ts）。hostInstanceId／pickedId は選択から戻る再入用
  | { type: "flipBunshin";} // 自分の分身1体を表にし、スピリットなら無償召喚・他種別は破棄（BS33-076。keywords/bunshin.ts）
+ | { type: "placeDeckFaceDownAsSpirit"; max: number; profileCardId: string; coreFrom: "trash"; excludeSoulCore: true; coresPerCard: number } // F5253-41（BS53-CP01）：デッキの上から max 枚までを裏向きでフィールドに置き、トラッシュの[ソウルコア]以外のコアを1枚ごとに coresPerCard 個置くことで profileCardId のスピリットにする（召喚扱いではない Q8469）
  | { type: "moveSoulCore"; side?: never; from?: "reserve" | "trash" | "self" | "field" | "life" | ("reserve" | "trash" | "self" | "field" | "life")[]; fromFilter?: TargetFilter; to: "reserve" | "trash" | "removed"; target?: never; destKind?: never; filter?: never; optional?: never }
  | { type: "moveSoulCore"; side?: never; from?: "reserve" | "trash" | "self" | "field" | ("reserve" | "trash" | "self" | "field")[]; fromFilter?: TargetFilter; to: "life"; target?: never; destKind?: never; filter?: never; optional?: true }
  | { type: "moveSoulCore"; side?: never; from?: "reserve" | "trash" | "self" | "field" | "life" | ("reserve" | "trash" | "self" | "field" | "life")[]; fromFilter?: TargetFilter; to: "instance"; target: "self"; destKind?: never; filter?: never; optional?: true }
@@ -317,7 +318,7 @@ export type EffectAction =
  | { type: "destructionCoresToOwnSpirit" } // 破壊時：selfが破壊直前に置いていたコア数（coresAtDestruction）ぶんを、リザーブから自分の実効BP最大のスピリットへ移す（destroySpiritがリザーブへ移した分の付け替え。対象がいなければリザーブに残る。決定的簡略化）
  // targetInstanceIdが見つからなければ不発（ログのみ）
  | { type: "reviveLastDestroyedNexus"; coreCost?: number; costFrom?: "ownFieldOrReserve" } // costFrom:"ownFieldOrReserve"＝コストをself上ではなく自分のフィールド/リザーブのコアから払う（リザーブ優先）。coreCost省略時はself上のコアすべて。コア不足なら不発。GameState.lastDestroyedNexus をトラッシュから戻す
- | { type: "negateLifeDamageFromTarget"; picked?: Runtime<PickedTargets>; cap?: number; filter?: TargetFilter; includeEffects?: true } // cap 指定時は「減らない」ではなく「このターン、それから合計capしか減らされない」（lifeCap。filter で相手のスピリットを絞る）。対象のアタックでは、このターン自分のライフが減らない（CardInstance.lifeDamageNegatedFor）。includeEffects＝対象のスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）。対話中は対象を持ち主が選び、非対話はBP最大の相手
+ | { type: "negateLifeDamageFromTarget"; picked?: Runtime<PickedTargets>; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; count?: number; cap?: number; filter?: TargetFilter; includeEffects?: true } // count 指定時は重複しない count 体まで指定する（F5253-39・BS53-073）。cap 指定時は「減らない」ではなく「このターン、それから合計capしか減らされない」（lifeCap。filter で相手のスピリットを絞る）。対象のアタックでは、このターン自分のライフが減らない（CardInstance.lifeDamageNegatedFor）。includeEffects＝対象のスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）。対話中は対象を持ち主が選び、非対話はBP最大の相手
  | { type: "returnToHandEachHeavyArmorColor"; remainingColors?: Runtime<Color[]>} // selfが**その時点で実際に持つ【重装甲】の色**（静的keyword＋heavyArmorColorsGranted。hasHeavyArmorAgainstと同じ元データ）ごとに、
  // その色を持つ相手のスピリット1体ずつを手札に戻す（色が無ければ何もしない。多色1体で複数の色枠を埋めない＝色ごとに独立した対象選択）。
  // remainingColorsは選択待ちで中断したときの**残り色の再開用内部専用**。destroyOnePerCost.costsの再開と同型）

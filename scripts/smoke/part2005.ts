@@ -13,7 +13,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
-import { fireQueuedDestroyBursts } from "../../server/src/logic/removal"
+import { fireQueuedDestroyBursts } from "../../server/src/logic/destroyedBursts"
 import { effectiveCost } from "../../shared/cost"
 import { isBurstSetImmune } from "../../shared/rules/level"
 

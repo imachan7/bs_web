@@ -7,6 +7,7 @@ import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { requestActivationConfirm, targetableSpirits, targetableNexuses } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
+import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { findMagicInUseById, redirectMagicInUse } from "../magic/inUse"
 import { coreRemovalAllowed } from "../coreGate"
 import { handGainDenial } from "../handGate"
@@ -336,6 +337,48 @@ const negateLifeDamageFromTargetHandler: ActionHandler<"negateLifeDamageFromTarg
         // 「相手のスピリット1体を指定する」＝対話中は常に持ち主が選ぶ（非対話は従来どおり自動。2026-10-02 ユーザー確認）
         const filter = normalizeFilter(ctx, action)
         const pool = filter === SELF_REQUIRED ? [] : pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), srcColors, srcType)
+        if (action.count !== undefined) {
+            const candidateIds = pool.map((s) => s.instanceId)
+            const pickedIds = state.interactiveTargets
+                ? pickTargets(ctx, action, {
+                      candidates: candidateIds,
+                      count: action.count,
+                      upTo: false,
+                      prompt: `${sourceName}：ライフを守る相手のスピリットを選んでください`,
+                      verb: "指定する",
+                  })
+                : [...pool]
+                      .sort((a, b) => effectiveBp(state, opp, b) - effectiveBp(state, opp, a))
+                      .slice(0, action.count)
+                      .map((s) => s.instanceId)
+            if (pickedIds === null) return
+            if (pickedIds.length === 0) {
+                log(state, `${sourceName}：対象がいなかった。`)
+                return
+            }
+            const passed = gatePickedTargets(
+                ctx,
+                action,
+                pickedIds,
+                candidateIds,
+                (id) => findSpiritAny(state, id) ?? undefined,
+                attemptOf(ctx, "other", "targeted"),
+                (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+            )
+            if (passed === null) return
+            for (const id of passed) {
+                const found = findSpiritAny(state, id)
+                if (!found) continue
+                recordTimed(state, { content: [action.cap !== undefined ? { type: "lifeCap", max: action.cap } : { type: "noLifeDamage", ...(action.includeEffects ? { includeEffects: true } : {}) }], target: { kind: "instance", instanceId: found.inst.instanceId }, until: "turn", ownerPid: owner })
+                log(
+                    state,
+                    action.cap !== undefined
+                        ? `${sourceName}：このターン、${state.players[owner].name}のライフは${getCard(found.inst.cardId).name}から${action.cap}しか減らされない。`
+                        : `${sourceName}：このターン、${getCard(found.inst.cardId).name}のアタック${action.includeEffects ? "/効果" : ""}では${state.players[owner].name}のライフは減らない。`,
+                )
+            }
+            return
+        }
         if (targetInstanceId === undefined && redirectReentryId(action) === undefined && state.interactiveTargets && pool.length > 0) {
             requestChoice(
                 state,

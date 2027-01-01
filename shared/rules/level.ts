@@ -268,24 +268,44 @@ export function isBurstSetImmune(
     trashCountLimit?: number,
 ): boolean {
     const found = card(cardId).effects.find((e) => e.kind === "burstSetImmunity")
-    if (!found || found.kind !== "burstSetImmunity") return false
-    if (found.from === "opponent" && effectOwnerPid === holderPid) return false
-    if (found.condition !== undefined) {
-        const trash = board.players[holderPid].trashCards
-        const viewed = trashCountLimit !== undefined && trashCountLimit < trash.length ? trash.slice(0, trashCountLimit) : trash
-        if (!viewed.some((cid) => matchesPick(cid, found.condition!, undefined, undefined, board, holderPid, "other"))) return false
+    if (found && found.kind === "burstSetImmunity") {
+        let selfOk = true
+        if (found.from === "opponent" && effectOwnerPid === holderPid) selfOk = false
+        if (selfOk && found.condition !== undefined) {
+            const trash = board.players[holderPid].trashCards
+            const viewed = trashCountLimit !== undefined && trashCountLimit < trash.length ? trash.slice(0, trashCountLimit) : trash
+            if (!viewed.some((cid) => matchesPick(cid, found.condition!, undefined, undefined, board, holderPid, "other"))) selfOk = false
+        }
+        if (selfOk && found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) selfOk = false
+        if (selfOk && found.ownDeckAtLeast !== undefined && deckCountOf(board.players[holderPid]) < found.ownDeckAtLeast) selfOk = false
+        if (selfOk && found.auraCondition !== undefined && !checkAuraCondition(board, holderPid, found.auraCondition)) selfOk = false
+        if (
+            selfOk &&
+            found.ownSpiritNameIncludes !== undefined &&
+            !board.players[holderPid].field.spirits.some((s) => found.ownSpiritNameIncludes!.some((sub) => cardNameContains(s, sub)))
+        ) {
+            selfOk = false
+        }
+        if (selfOk) {
+            noteCoverage(found, "burstSetImmunity")
+            return true
+        }
     }
-    if (found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) return false
-    if (found.ownDeckAtLeast !== undefined && deckCountOf(board.players[holderPid]) < found.ownDeckAtLeast) return false
-    if (found.auraCondition !== undefined && !checkAuraCondition(board, holderPid, found.auraCondition)) return false
-    if (
-        found.ownSpiritNameIncludes !== undefined &&
-        !board.players[holderPid].field.spirits.some((s) => found.ownSpiritNameIncludes!.some((sub) => cardNameContains(s, sub)))
-    ) {
-        return false
+    // F5558-7（SD56-RV007 Lv2）：場の発生源から系統指定の自分のセット中バーストへ相手効果への耐性を付与する
+    const player = board.players[holderPid]
+    const fams = cardFamilies(board, holderPid, card(cardId))
+    for (const inst of [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]) {
+        const level = currentLevel(inst).level
+        for (const effect of card(inst.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownSetBurstImmune") continue
+            if (effect.constraint.from === "opponent" && effectOwnerPid === holderPid) continue
+            if (!entryActive(board, holderPid, inst, effect, level)) continue
+            if (!effect.constraint.families.some((f) => fams.includes(f))) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
     }
-    noteCoverage(found, "burstSetImmunity")
-    return true
+    return false
 }
 
 // セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity" または kind:"burstSetImmunity"）。

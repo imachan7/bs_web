@@ -641,6 +641,29 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 log(state, `${prefix}${player.name}の分身スピリットは場を離れ、元のカードがトラッシュに置かれた。`)
                 continue
             }
+            if (inst.faceDownCardId !== undefined) {
+                // F5253-41（BS53-CP01・Q8467）：待機状態の解決後、手札・手元・デッキに戻るときは破棄（トラッシュへ）
+                const kourinOrigins = takeKourinOrigins(inst)
+                if (pb.to === "excluded") {
+                    player.excludedCards.push(inst.faceDownCardId, ...kourinOrigins)
+                    log(state, `${prefix}${player.name}の${name}はゲームから除外された。`)
+                } else if (pb.to === "burst") {
+                    player.burst = inst.faceDownCardId
+                    player.burstSet = true
+                    delete player.burstRevealedCardId
+                    if (kourinOrigins.length > 0) {
+                        player.trashCards.push(...kourinOrigins)
+                        notifyTrashGained(state, pid, kourinOrigins)
+                    }
+                    log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
+                } else {
+                    const trashed = [inst.faceDownCardId, ...kourinOrigins]
+                    player.trashCards.push(...trashed)
+                    notifyTrashGained(state, pid, trashed)
+                    log(state, `${prefix}${player.name}の${name}は手札・手元・デッキに戻らず破棄され、トラッシュに置かれた。`)
+                }
+                continue
+            }
             const kourinOrigins = takeKourinOrigins(inst)
             const originBlocked = (id: string, to: "hand" | "deck" | "tegamoto"): boolean =>
                 (to !== "tegamoto" && cardSelfCantReturnOrSwap(id, "field", to)) ||

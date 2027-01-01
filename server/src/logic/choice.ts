@@ -206,6 +206,9 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
             player.trashCards.push(ret.cardId)
         }
     }
+    if (decline.magicNegateDecline) {
+        declineMagicNegateChoice(state, decline.magicNegateDecline)
+    }
 }
 
 // pendingChoice（効果解決中のプレイヤー選択）への応答を処理する。

@@ -39,7 +39,7 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { countedAmount } from "../counted"
 import { destVerb } from "../destVerb"
 import { matchesPick } from "./revealAction"
-import { friendCostOverridePick, keywordRevealCost, openedByEntries, resolveKeywordRevealCostMod, resolveOpenedWithLifeCrush } from "../keywords/openedBy"
+import { friendCostOverridePick, keywordRevealCost, openedByEntries, openSummonKeyword, resolveKeywordRevealCostMod, resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import type { OpenedByEntry } from "../keywords/openedBy"
 import { noteCoverage } from "../../../../shared/coverage"
 import { ownHandDiscardModFor } from "./drawDiscard"
@@ -481,8 +481,8 @@ function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
     // 付与を読む持ち主は、選ぶカードがあるゾーンの持ち主（オープン中のカードは zone.pid）
     const zonePid = action.from === "revealed" ? (ctx.state.revealedCards?.pid ?? ctx.owner) : action.side === "opponent" ? ctx.opp : ctx.owner
     const ids = action.from === "revealed" ? ctx.state.revealedCards?.cardIds ?? [] : zoneOf(p, action.from)
-    // 【フレンド】/【増食】の条件判定はオープン中のコストの扱いを通す（moveRevealed と同じ判定。#1563）
-    const keyword = action.from === "revealed" && isSummonMove(action) && (action.summonedBy === "friend" || action.summonedBy === "zoushoku") ? action.summonedBy : undefined
+    // オープン召喚のキーワード（【フレンド】/【増食】/【共鳴】/【共鳴砲】）の条件判定はオープン中のコストの扱いを通す（moveRevealed と同じ判定。#1563・F5558-16）
+    const keyword = action.from === "revealed" && isSummonMove(action) ? openSummonKeyword(action.summonedBy) : undefined
     const pick = keyword === "friend" ? friendCostOverridePick(ctx.state, ctx.owner, ctx.self, action.pick) : action.pick
     return ids.some((id) =>
         matchesPick(
@@ -618,10 +618,10 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     if (dest === "deckTop" || dest === "deckTopOrBottom") throw new Error(`オープンしたカードを ${dest} へ戻す未対応の書き方: ${JSON.stringify(action)}`)
     // G47-4（BS47-030/032・Q7575）：創界神【神技】のオープン召喚と openedBy(withSkillSummon) の同時宣言・同時召喚
     if (isSummonMove(action) && tryGrandwalkerSkillOpenSummon(ctx, action, zone)) return
-    // 【フレンド】/【増食】の召喚の選択（#1563）：条件の判定はオープン中のコストの扱い
+    // オープン召喚のキーワード（【フレンド】/【増食】/【共鳴】/【共鳴砲】）の召喚/配置の選択（#1563・F5558-16）：条件の判定はオープン中のコストの扱い
     // （openedBy costAs・keywordRevealCostAs）を通し、オープンしたカード自身の option 節を
     // 同じ場面の選択肢に足す。どのキーワードかは summonedBy で運ぶ
-    const keyword = isSummonMove(action) && action.count === 1 && (action.summonedBy === "friend" || action.summonedBy === "zoushoku") ? action.summonedBy : undefined
+    const keyword = isSummonMove(action) && action.count === 1 ? openSummonKeyword(action.summonedBy) : undefined
     const revealCtx = { ownerPid: owner, zonePid: zone.pid, source: self }
     let revealCostDeltas: Record<number, number> | undefined = isSummonMove(action) ? action.revealCostDeltas : undefined
     let chosenOptionForMove = ctx.chosenOption
@@ -775,7 +775,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     }
     const cands = candidates()
     if (cands.length === 0 && zone.taken === undefined) zone.noMatch = true
-    // 【フレンド】/【増食】でオープンされたカード自身の option 節（#1563）：キーワードの条件を
+    // オープン召喚のキーワードでオープンされたカード自身の option 節（#1563・F5558-16）：キーワードの条件を
     // 満たさなくても選べ、使う人がキーワードの召喚とどちらかを選ぶ（Q12073・Q12076）。
     // 【増食】では条件に合うほかのカード1枚と同時に召喚する（Q5951）
     if (keyword !== undefined) {
@@ -791,7 +791,11 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
             }
         })
         if (optionSends.length > 0) {
-            const conditionSends: Send[] = cands.map((i) => ({ index: i, dest: "summon" as const }))
+            // 【共鳴】/【共鳴砲】はネクサスを配置するので、選択肢の文言もカードの種類で分ける（F5558-16）
+            const conditionSends: Send[] = cands.map((i) => ({
+                index: i,
+                dest: action.dest === "summonOrPlace" && getCard(zone.cardIds[i]!).type === "nexus" ? ("placeNexus" as const) : ("summon" as const),
+            }))
             const sendLabel = (s: Send): string => {
                 const name = getCard(zone.cardIds[s.index]!).name
                 return s.dest === "hand" ? `${name}を手札に加える` : s.dest === "placeNexus" ? `${name}を配置する` : `${name}を召喚する`
