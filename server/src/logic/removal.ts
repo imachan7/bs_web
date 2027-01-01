@@ -47,6 +47,7 @@ import { currentRecordScope, lastDestroyedFamiliesOf, recordDestroyedCount, reco
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/bunshin"
+import { commitFaceDownSpiritDestroy } from "./actions/faceDownSpirit"
 import { handGainDenial } from "./handGate"
 import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
@@ -1304,7 +1305,7 @@ export function commitPendingDestruction(
     // トークンはトラッシュに置かれずトークン置き場へ戻る＝破壊後バーストも起きない（「破壊時」は発揮済み）
     const token = leavesNothingBehind(inst)
     // トラッシュに置かれない破壊（デッキの下へ行く／手札へ戻る）では破壊後バーストを発動できない（2026-11-14 ユーザー確認。#552／SD34-011 Q24202）
-    const canRedirect = !token && inst.bunshinOf === undefined
+    const canRedirect = !token && inst.bunshinOf === undefined && inst.faceDownCardId === undefined
     const destroyOrVanishW = inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const handRedirectByWaiting = canRedirect ? destroyOrVanishW?.redirectToHand : undefined
     const toDeckBottom =
@@ -1371,6 +1372,11 @@ export function commitPendingDestruction(
             placeCardsExcludedByDestroyedVanished(state, ownerPid, [inst.bunshinOf], excludedSources)
         } else {
             player.trashCards.push(inst.bunshinOf) // Q787：元のカードが表向きでトラッシュへ（BP0でもデッキ下へは行かない）
+            if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
+            trashed = true
+        }
+    } else if (inst.faceDownCardId !== undefined) {
+        if (commitFaceDownSpiritDestroy(state, ownerPid, inst, toExcluded, excludedSources)) {
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
             trashed = true
         }

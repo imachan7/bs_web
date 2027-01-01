@@ -1481,7 +1481,10 @@ function forView(inst: CardInstance, hideOwn: boolean): CardInstance {
         base.underCount = base.underCards.length
         delete base.underCards
     }
-    if (hideOwn) delete base.bunshinOf
+    if (hideOwn) {
+        delete base.bunshinOf
+        delete base.faceDownCardId
+    }
     // 消滅の原因（発生源のカードなど）はサーバーの誘発だけが読む。手札などの非公開のカードのこともあるので送らない
     if (base.waiting?.kind === "vanish" && base.waiting.coreRemoval !== undefined) {
         const { coreRemoval: _cause, ...waiting } = base.waiting

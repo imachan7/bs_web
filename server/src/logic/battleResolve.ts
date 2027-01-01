@@ -198,7 +198,7 @@ function resolveLifeDamageFor(
     // ここに集約してある。0 なら従来どおり「受けなかった」扱い（2026-08-16 ユーザー提案）
     const limit = lifeDamageLimit(state, defenderPid, attacker)
     // hasLifeDamageNegate だけは GameState 依存でまだ shared に移せていないので個別に見る
-    if (limit.max === 0 || hasLifeDamageNegate(state, defenderPid, attackerPid, attacker)) {
+    if (limit.max === 0 || (limit.reduce > 0 && attackPlannedDamage(state, attackerPid, attacker, limit) === 0) || hasLifeDamageNegate(state, defenderPid, attackerPid, attacker)) {
         log(
             state,
             `${defender.name}は${getCard(attacker.cardId).name}のアタックによるライフダメージを受けなかった（効果）。`,
@@ -233,13 +233,13 @@ function settleAttackLifeDamage(
     const { defenderPid } = battleSides(state)
     const defender = state.players[defenderPid]
     const limit = lifeDamageLimit(state, defenderPid, attacker)
-    if (limit.max === 0) {
+    if (limit.max === 0 || (limit.reduce > 0 && attackPlannedDamage(state, attackerPid, attacker, limit) === 0)) {
         log(state, `${defender.name}は${getCard(attacker.cardId).name}のアタックによるライフダメージを受けなかった（効果）。`)
         finishUnblockedBattle(state, attackerPid, attacker, coAttackerLifeOnly)
         return
     }
     if (!guardsAsked && defender.life > 0) {
-        const guard = attackLifeDamageGuardDecision(state, attackerPid, defenderPid, attacker, attackPlannedDamage(state, attackerPid, attacker, limit.max), usedExcludeRecordIds)
+        const guard = attackLifeDamageGuardDecision(state, attackerPid, defenderPid, attacker, attackPlannedDamage(state, attackerPid, attacker, limit), usedExcludeRecordIds)
         if (guard.kind === "asked") return
         if (guard.kind === "guarded") {
             finishUnblockedBattle(state, attackerPid, attacker, coAttackerLifeOnly)
@@ -257,7 +257,7 @@ function settleAttackLifeDamage(
         if (replace.immediate) resumeLifeDamageResolution(state, frame)
         return
     }
-    applyNormalLifeDamage(state, attackerPid, attacker, limit.max, coAttackerLifeOnly)
+    applyNormalLifeDamage(state, attackerPid, attacker, limit, coAttackerLifeOnly)
 }
 
 // マジックの解決が選択待ちで止まったら、その後に聞き直す
@@ -290,9 +290,9 @@ function afterAttackGuardMagic(
     ])
 }
 
-function attackPlannedDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, max: number): number {
+function attackPlannedDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, limit: { max: number; reduce: number }): number {
     const bonus = activeConstraints(state, attackerPid, attacker).reduce((n, c) => n + (c.type === "lifeDamageBonus" && (!c.ifOwnEffectVanishedOpponentSpirit || state.oppSpiritRemovedByEffectThisTurn?.[attackerPid]?.includes("vanish")) && (!c.ifOwnTrashAtLeast || state.players[attackerPid].trashCards.filter((id) => matchesPick(id, c.ifOwnTrashAtLeast!.pick)).length >= c.ifOwnTrashAtLeast.count) ? c.amount : 0), 0)
-    return Math.min(instanceSymbolCount(attacker) + bonus, max)
+    return Math.min(Math.max(0, instanceSymbolCount(attacker) + bonus - limit.reduce), limit.max)
 }
 
 // BS42-092 コープバリア：シンボル数一致のブレイヴと合体したスピリットのアタックによるライフ減少を相手（アタッカー側）へ肩代わりさせる
@@ -310,7 +310,7 @@ function applyNormalLifeDamage(
     state: GameState,
     attackerPid: PlayerId,
     attacker: CardInstance,
-    max: number,
+    limit: { max: number; reduce: number },
     coAttackerLifeOnly = false,
 ): void {
     const { defenderPid } = battleSides(state)
@@ -321,7 +321,7 @@ function applyNormalLifeDamage(
     // ライフのコアは通常リザーブへ、ただしアタッカーが lifeDamageToVoid をレベル有効で持つ場合はボイドへ（スライミーLv3）
     // ダメージはアタッカーのシンボル数。**上限があればそこで切り下げる**
     //（ブリザードウォール＝1しか減らない）。ライフの残りも超えられない
-    const damage = attackPlannedDamage(state, attackerPid, attacker, max)
+    const damage = attackPlannedDamage(state, attackerPid, attacker, limit)
     const want = Math.min(damage, victim.life)
     const timedTo = redirected ? undefined : timedContentsFor(state, defenderPid).flatMap((c) => (c.type === "lifeDamageCoresTo" ? [c.to] : [])).at(-1)
     const redirectedDest = redirected ? null : lifeCoresRedirectDest(state, defenderPid, { pid: attackerPid, inst: attacker })
@@ -438,7 +438,7 @@ export const applyAttackLifeDamageGuardInternalHandler: ActionHandler<"applyAtta
         settleAttackLifeDamage(ctx.state, action.attackerPid, attacker, false, action.usedExcludeRecordIds ?? [], coOnly)
         return
     }
-    const plannedLoss = attackPlannedDamage(ctx.state, action.attackerPid, attacker, lifeDamageLimit(ctx.state, defenderPid, attacker).max)
+    const plannedLoss = attackPlannedDamage(ctx.state, action.attackerPid, attacker, lifeDamageLimit(ctx.state, defenderPid, attacker))
     const res = resolveAttackLifeDamageGuardChoice(ctx.state, action.attackerPid, defenderPid, attacker, ctx.chosenOption, plannedLoss, action.usedExcludeRecordIds ?? [])
     if (res.kind === "asked") return
     if (res.kind === "guarded") finishUnblockedBattle(ctx.state, action.attackerPid, attacker, coOnly)
@@ -625,13 +625,13 @@ function settleLifeDamageReplace(state: GameState, frame: LifeDamageResolveFrame
         if (frame.settle.executed) {
             afterLifeDamage(state, attackerPid, attacker, 0, undefined, coOnly)
         } else {
-            applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, defenderPid, attacker).max, coOnly)
+            applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, defenderPid, attacker), coOnly)
         }
         return
     }
     const reduced = frame.settle!.lifeBefore - defender.life
     if (reduced <= 0) {
-        applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, defenderPid, attacker).max, coOnly)
+        applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, defenderPid, attacker), coOnly)
         return
     }
     addLifeDealt(attacker, defenderPid, reduced)

@@ -41,6 +41,7 @@ const ALLOW: Record<string, string> = {
     // 独自の選択待ちで数・出どころを聞く
     "server/src/logic/actions/summonRepeat.ts:summonAll": "同時有償召喚。独自 askLevels＋askCostPay で聞く（共通化は #2359）",
     "server/src/logic/keywords/bunshin.ts:bunshinHandler": "【分身】。枚数・1体ごとのコア数を独自に聞く（出どころはリザーブ固定が規則どおり）",
+    "server/src/logic/actions/faceDownSpirit.ts:placeDeckFaceDownAsSpiritHandler": "F5253-41（BS53-CP01）。召喚でなく（Q8469）、枚数を独自に聞き1枚ごとにトラッシュの通常コア固定個数を置く",
     "server/src/logic/keywords/bunshin.ts:separateStackedBunshin": "分身の分離。コア1個固定（Q4775）、出どころは選択待ちで聞く",
     // 場に出ない・デバッグ・コア概念なし
     "server/src/logic/actions/drawDiscard.ts:discardBurstOf": "仮個体。場に出ない",

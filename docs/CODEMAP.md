@@ -1014,7 +1014,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/lifeGuard.ts
 
 - `lifeGuardsApplying`（fn）：この減少に当たる lifeGuard を集める。アタックでは sourceInstance がアタッカー
-- `lifeGuardBounds`（fn）：当たった lifeGuard 全部を畳んだ「減らせる量」の上限と、下回れない値
+- `lifeGuardBounds`（fn）：当たった lifeGuard 全部を畳んだ「減らせる量」の上限・下回れない値・相対減算量の合計
 - `noteLifeGuardTotal`（fn）：実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す（アタック・効果・コスト支払いすべて。recordLifeLoss から呼ぶ）。
 - `noteLifeGuardedDealt`（fn）：per:"sourceWhileActive" の累計に足す。ライフが減る前の盤面でこの制限が効いていたかを見るので、呼び出し側が
 
@@ -1979,6 +1979,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/exhaustRefresh.ts
 
 - `refreshOneOwnCandidates`（fn）：refresh の「own側・filter一致」の候補集め（all/eventTargetOnly/anySideは含まない、
+
+## server/src/logic/actions/faceDownSpirit.ts
+
+- `commitFaceDownSpiritDestroy`（fn）：破壊・消滅確定時の裏向きスピリット本体と煌臨元カードの行き先解決（Q8466）。トラッシュへ置いたとき true
 
 ## server/src/logic/actions/filter.ts
 

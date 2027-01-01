@@ -191,6 +191,7 @@ export type EffectAction =
  | { type: "godatsu" } // 【強奪】（BS39-X06。keywords/godatsu.ts）。相手の手札すべてを見てマジック1枚（godatsuAllowAccel 適用時は【アクセル】持ちスピリットも可）を破棄し、そのメイン/フラッシュ効果（または【アクセル】）を自分の効果としてコストを支払わずにただちに発揮できる。カードはトラッシュから移動しない（Q6299〜Q6304・Q22783）
  | { type: "bunshinStack"; hostInstanceId?: Runtime<string>;} // バトル中の自分の分身スピリット（self）に、回復状態の別の自分の分身スピリット1体を上に重ねる（BS25-023。keywords/bunshin.ts）。hostInstanceId／pickedId は選択から戻る再入用
  | { type: "flipBunshin";} // 自分の分身1体を表にし、スピリットなら無償召喚・他種別は破棄（BS33-076。keywords/bunshin.ts）
+ | { type: "placeDeckFaceDownAsSpirit"; max: number; profileCardId: string; coreFrom: "trash"; excludeSoulCore: true; coresPerCard: number } // F5253-41（BS53-CP01）：デッキの上から max 枚までを裏向きでフィールドに置き、トラッシュの[ソウルコア]以外のコアを1枚ごとに coresPerCard 個置くことで profileCardId のスピリットにする（召喚扱いではない Q8469）
  | { type: "moveSoulCore"; side?: never; from?: "reserve" | "trash" | "self" | "field" | "life" | ("reserve" | "trash" | "self" | "field" | "life")[]; fromFilter?: TargetFilter; to: "reserve" | "trash" | "removed"; target?: never; destKind?: never; filter?: never; optional?: never }
  | { type: "moveSoulCore"; side?: never; from?: "reserve" | "trash" | "self" | "field" | ("reserve" | "trash" | "self" | "field")[]; fromFilter?: TargetFilter; to: "life"; target?: never; destKind?: never; filter?: never; optional?: true }
  | { type: "moveSoulCore"; side?: never; from?: "reserve" | "trash" | "self" | "field" | "life" | ("reserve" | "trash" | "self" | "field" | "life")[]; fromFilter?: TargetFilter; to: "instance"; target: "self"; destKind?: never; filter?: never; optional?: true }
