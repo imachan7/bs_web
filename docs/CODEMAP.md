@@ -518,6 +518,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `inDateRange`（fn）：start > end の範囲は年またぎ（12/1〜2/29）。2/29 はうるう年でない年には存在しない日付なので、
 - `japanMonthDay`（fn）：日本標準時（UTC+9。夏時間なし）の月日
 
+## shared/rules/deckMillBlock.ts
+
+- `DeckMillSource`（型）：デッキ破棄を起こす効果の発生源（F5253-23 の exceptSource 判定用）。種別が分からない経路
+- `millSourceMatchesExcept`（fn）：F5253-23：破棄を起こした効果が「指定系統を持たない types の効果」か。
+
 ## shared/rules/declineLabel.ts
 
 - `declineLabelOf`（fn）：断るボタンの既定の文言。「発動しますか」型の確認（confirm）は、選択肢の動詞の打ち消しにする（「発動する」→「発動しない」、「戻す」→「戻さない」）。
@@ -2216,6 +2221,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `supportedDestroySpiritOrNexus`（fn）
 - `pickDestroySpiritOrNexusForSimultaneous`（fn）
 
+## server/src/logic/actions/simultaneousDrawGrandwalker.ts
+
+- `drawGrandwalkerMembers`（fn）：この形として書けるのは draw{count:数} 1つと destroyGrandwalker{count:数} 1つの組だけ
+- `simultaneousDrawGrandwalkerHandler`（fn）
+
 ## server/src/logic/actions/soulCoreEffects.ts
 
 - `moveSoulCoreSourceInstance`（fn）：[ソウルコア]が載っている場の個体のうち fromFilter（省略時は場のスピリット／アルティメット／ネクサス）に合うものを返す
@@ -2844,6 +2854,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `takeCoresFromGrandwalker`（fn）：創界神ネクサスからコアを減らす唯一の入口。[ソウルコア]はボイドに置けないので to:"void" では数えない（Q22727）
 - `leaveGrandwalkerToTrash`（fn）：創界神ネクサスが破壊などでフィールドを離れてトラッシュへ置かれる共通処理（docs/design/GRANDWALKER.md 62・69行：通常コアはボイドへ、[ソウルコア]はリ…
 - `destroyOneGrandwalker`（fn）：創界神ネクサス1つを破壊する共通の入口（destroyGrandwalkerTargets と nexusDestroyGrandwalkerGrant で共用）
+- `grandwalkerDestroyCandidates`（fn）：destroyGrandwalker 形②の候補（filter に合い、この効果の対象に取れる創界神ネクサス）。
 
 ## server/src/logic/grandwalker/oracle.ts
 

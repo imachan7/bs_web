@@ -184,17 +184,29 @@ function recordedMillCaps(state: GameState, pid: PlayerId, sourceType: CardType 
 
 // デッキの破棄の問い合わせ（EFFECT_GATE.md §4 の 5h）：pid のデッキを count 枚破棄してよい枚数（0〜count）。
 // 「〜することで」のコストは効果の一部なので、actorPid／sourceType は効果と同じに渡す（10-30）
-export function millAllowed(state: GameState, a: { pid: PlayerId; count: number; actorPid?: PlayerId | undefined; sourceType?: CardType | undefined; extraSourceTypes?: CardType[] | undefined }): number {
+export function millAllowed(state: GameState, a: { pid: PlayerId; count: number; actorPid?: PlayerId | undefined; sourceType?: CardType | undefined; extraSourceTypes?: CardType[] | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined }): number {
     const byOpponent = a.actorPid !== undefined && a.actorPid !== a.pid
-    if (millBlockReason(state, a.pid, byOpponent)) return 0
+    if (millBlockReason(state, a.pid, byOpponent, a)) return 0
     let n = a.count
     if (byOpponent) n = Math.min(n, millCapFor(state, a.pid, a.sourceType, a.extraSourceTypes, a.count), millCapPerTurnRemaining(state, a.pid, a.sourceType, a.extraSourceTypes), ...recordedMillCaps(state, a.pid, a.sourceType, a.extraSourceTypes).map((r) => r.maxCount - (r.used ?? 0)))
     return Math.max(0, Math.min(n, mutualMillCapRemainingFor(state, a.pid)))
 }
 
-function millBlockReason(state: GameState, pid: PlayerId, byOpponent: boolean): string | null {
+function millBlockReason(
+    state: GameState,
+    pid: PlayerId,
+    byOpponent: boolean,
+    a: { actorPid?: PlayerId | undefined; sourceType?: CardType | undefined; extraSourceTypes?: CardType[] | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined },
+): string | null {
     if (isEndStepLocked(state, "deckMill")) return "効果により破棄されない"
-    if (deckMillBlockedByRule(state, pid, byOpponent)) return "デッキは破棄されない"
+    const millSource = {
+        ...(a.sourceType !== undefined ? { type: a.sourceType } : {}),
+        ...(a.extraSourceTypes !== undefined ? { extraTypes: a.extraSourceTypes } : {}),
+        ...(a.sourceCardId !== undefined ? { cardId: a.sourceCardId } : {}),
+        ...(a.sourceInstanceId !== undefined ? { instanceId: a.sourceInstanceId } : {}),
+        ...(a.actorPid !== undefined ? { ownerPid: a.actorPid } : {}),
+    }
+    if (deckMillBlockedByRule(state, pid, byOpponent, millSource)) return "デッキは破棄されない"
     return null
 }
 
@@ -268,7 +280,13 @@ export function millDeck(
             return 0
         }
     }
-    const blocked = millBlockReason(state, pid, byOpponent)
+    const blocked = millBlockReason(state, pid, byOpponent, {
+        actorPid,
+        sourceType: cause?.sourceType,
+        extraSourceTypes: cause?.extraSourceTypes,
+        sourceCardId: cause?.sourceCardId,
+        sourceInstanceId: cause?.sourceInstanceId,
+    })
     if (blocked) {
         // 破棄が0枚でも直前の破棄の記録を空で上書きする（F7。lastMilledMagic・{ lastMilled } が
         // 前の破棄を数えないため）
@@ -283,7 +301,7 @@ export function millDeck(
     if (byOpponent && !options?.skipNegate && trySuspendDeckMillNegate(state, pid, count, actorPid, cause)) {
         return 0
     }
-    const effectiveCount = millAllowed(state, { pid, count, actorPid, sourceType: cause?.sourceType, extraSourceTypes: cause?.extraSourceTypes })
+    const effectiveCount = millAllowed(state, { pid, count, actorPid, sourceType: cause?.sourceType, extraSourceTypes: cause?.extraSourceTypes, sourceCardId: cause?.sourceCardId, sourceInstanceId: cause?.sourceInstanceId })
     const player = state.players[pid]
     const plannedCount = Math.min(effectiveCount, player.deck.length)
     const milled: string[] = []

@@ -721,8 +721,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         )
         const targetPid = action.side === "own" ? owner : opponentOf(owner)
         // asMany（「可能な限り」）・upTo（「N枚まで」）：1枚以上破棄できれば成立する（Q5327。BS31-070-2・BSC32-020）
-        if (action.asMany || action.upTo) return state.players[targetPid].deck.length >= 1 && millAllowed(state, { pid: targetPid, count: 1, actorPid: owner, sourceType: srcType }) >= 1
-        return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType }) >= count
+        if (action.asMany || action.upTo) return state.players[targetPid].deck.length >= 1 && millAllowed(state, { pid: targetPid, count: 1, actorPid: owner, sourceType: srcType, sourceCardId: self?.cardId, sourceInstanceId: self?.instanceId }) >= 1
+        return state.players[targetPid].deck.length >= count && millAllowed(state, { pid: targetPid, count, actorPid: owner, sourceType: srcType, sourceCardId: self?.cardId, sourceInstanceId: self?.instanceId }) >= count
     },
     // refresh：self は疲労状態で回復できるとき（refreshByEffectDenial）。それ以外は条件に合う自分のスピリットが1体以上（回復状態も選べる。確定規則298行目。exhaustRefresh.ts の既定経路のみ。
     // eventTargetOnly／all／anySide を pay の then に書くケースは想定しない）
