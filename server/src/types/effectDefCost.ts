@@ -7,11 +7,23 @@ export type EffectDefCost =
     | {
           id: string
           kind: "reductionFill" // F52B-20（BS52-X08 Lv2【神域】）：指定条件のカードを召喚/配置/使用するとき、色・種別を問わず軽減シンボルを count 個満たす
+          scope?: never
           levels: number[] | null
           on: ("summon" | "deploy" | "magic")[]
           pick: CardPick
           count: number
           uniqueByName: boolean // true＝〔重複不可〕（同名カードが複数あっても1枚分だけ）
+      }
+    | {
+          id: string
+          kind: "reductionFill" // F54B-10（BS54-021・BS55-011）：手札にあるこのカード自身の召喚時に、条件とタイミングを満たせば軽減シンボルを count 個満たす
+          scope: "self"
+          levels: null
+          from: "hand"
+          via: "soku" | "any" // "soku"＝【神速】での召喚時のみ（BS54-021）、"any"＝召喚方法不問（BS55-011）
+          phaseTurn: { phase: Phase | "any"; turn: "own" | "opponent" | "both" }
+          condition: AuraCondition
+          count: number
       }
     | ({
           id: string
@@ -506,6 +518,16 @@ export type EffectDefCost =
           per?: number
           maxCount?: number
           maxTotal?: number
+      }
+    | {
+          id: string
+          kind: "selfSummonCost" // F54B-9（BS54-020）：自分の条件に合うネクサス（創界石含む）1つにつき手札のこのカードのコストを per ずつ増減（maxTotal 上限付き）
+          levels: null
+          mode: "perOwnNexus"
+          from: "hand"
+          nexusFilter: ResolvedTargetFilter
+          per: number
+          maxTotal: number
       }
     | {
           id: string

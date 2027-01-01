@@ -442,7 +442,10 @@
         "kind": "magic",
         "timing": "flash",
         "action": {
-          "type": "flipBunshin"
+          "type": "flipBunshin",
+          "pick": {
+            "cardType": "spirit"
+          }
         }
       }
     ]

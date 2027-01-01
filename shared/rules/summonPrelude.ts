@@ -605,6 +605,7 @@ export type SummonCostWithPreludeOpts = {
     costOverride?: number
     millDeckCount?: number
     flashTrashExcludeCount?: number
+    viaShinsoku?: boolean
     preventedKeys?: ReadonlySet<string>
     summonOrigin?: SummonOrigin
 }
@@ -651,6 +652,7 @@ export function summonCostWithPrelude(
         undefined,
         undefined,
         opts.flashTrashExcludeCount ?? 0,
+        opts.viaShinsoku === true,
     )
     const discount = summonPreludeReduction(board, pid, cardId, targets, opts.preventedKeys, origin)
     if (discount <= 0) return eff
