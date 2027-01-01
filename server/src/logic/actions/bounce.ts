@@ -272,9 +272,11 @@ function returnOpponentBrave(ctx: ActionCtx, action: HandReturn): void {
     const oppPlayer = state.players[opp]
     const battlingIds = state.battle ? [...attackingIds(state), state.battle.blockerInstanceId, state.battle.coBlockerInstanceId] : []
     const scope = action.all ? "area" : "targeted"
+    const seenBraves = new Set<string>()
     const pairs = opponentBraveHosts(oppPlayer, action.hostKinds)
         .filter((sp) => !action.battlingOnly || battlingIds.includes(sp.instanceId))
         .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", scope, undefined, action.pierce).map((brave) => ({ host, brave })))
+        .filter(({ brave }) => (seenBraves.has(brave.instanceId) ? false : (seenBraves.add(brave.instanceId), true)))
     if (pairs.length === 0) {
         log(state, `${sourceName}：手札に戻せる相手のブレイヴがいなかった。`)
         return
@@ -323,9 +325,11 @@ function returnOpponentBraveToDeck(ctx: ActionCtx, action: Extract<EffectAction,
     const posLabel = action.to === "deckTop" ? "上" : "下"
     const hostKinds = action.to === "deckTop" ? action.hostKinds : undefined
     const hostFilter = action.to === "deckBottom" ? action.hostFilter : undefined
+    const seenBraves = new Set<string>()
     const pairs = opponentBraveHosts(oppPlayer, hostKinds)
         .filter((host) => hostFilter === undefined || matchesTarget(state, opp, host, hostFilter, self?.instanceId))
         .flatMap((host) => affectableBraves(ctx, opp, host, "bounce", "targeted", undefined, action.pierce).map((brave) => ({ host, brave })))
+        .filter(({ brave }) => (seenBraves.has(brave.instanceId) ? false : (seenBraves.add(brave.instanceId), true)))
     if (pairs.length === 0) {
         log(state, `${sourceName}：デッキの${posLabel}に戻せる相手のブレイヴがいなかった。`)
         return

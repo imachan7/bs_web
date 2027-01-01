@@ -62,10 +62,20 @@ export function countCards(state: GameState): number {
     total += state.magicsInUse?.length ?? 0
     // 宣言済みで適用待ちの【Uハンド】バースト（宣言の時点で手札から抜かれている。
     // セット済みのバーストはスロットに残るので declaredBursts には数えない＝重複させない）
-    total += (state.declaredBursts ?? []).filter((d) => d.origin === "uHand").length
-    // 適用中の【Uハンド】バースト（維持コアの選択待ちで burstFinish フレームに滞留している間、
-    // カードはどのゾーンにも無い。宣言済み列からは抜けているので重複しない）
-    total += (state.resumeStack ?? []).filter((f) => f.kind === "burstFinish" && (f as { origin?: { route?: string; origin?: string } }).origin?.route === "declared" && (f as { origin?: { origin?: string } }).origin?.origin === "uHand").length
+    total += (state.declaredBursts ?? []).filter((d) => d.origin === "uHand" || d.origin === "hand" || d.origin === "tegamotoFaceDown" || (d.origin === "trash" && !d.stayInTrash)).length
+    // 適用中の非セット由来バースト（維持コアの選択待ち等で burstFinish フレームに滞留している間、
+    // まだ場・トラッシュ等へ移っていないカードはどのゾーンにも無い。宣言済み列からは抜けているので重複しない）
+    total += (state.resumeStack ?? []).filter((f) => {
+        if (f.kind !== "burstFinish" || f.trashReturnOnly || f.stayInTrash) return false
+        const o = (f as { origin?: { route?: string; origin?: string } }).origin
+        if (o?.route !== "declared") return false
+        if (o.origin !== "uHand" && o.origin !== "hand" && o.origin !== "tegamotoFaceDown" && o.origin !== "trash") return false
+        if (f.stage === "notify" || f.stage === "handFollow") return false
+        const pl = state.players[f.pid]
+        const before = f.before ?? []
+        const onField = [...pl.field.spirits, ...pl.field.ultimates, ...nexusInstances(pl), ...pl.field.combinedBraves, ...pl.field.magics].some((s) => s.cardId === f.cardId && !before.includes(s.instanceId))
+        return !onField
+    }).length
     // openBothCompareCost（BS29-081）が開いた2枚：then の対象選択で中断している間、カードは
     // どのゾーンにも無く再開フレーム（returnOpenedToDeckBottom）の action が持つ。フレームが
     // 積まれている間だけ2枚を数える（積んだまま＝まだデッキに戻っていない、と同値。同期戻しで
