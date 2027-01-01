@@ -1275,6 +1275,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "action": {
             "type": "pay",
             "cost": {
