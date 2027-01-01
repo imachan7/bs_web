@@ -18,7 +18,8 @@ import type {
     ResolvedTargetFilter,
     WhileCombined,
 } from "../../server/src/type"
-import { countOfBoard, type Board } from "../board"
+import type { Board } from "../board"
+import { boardCountOf } from "./count"
 import { handSizeOf } from "./symbols"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
@@ -618,7 +619,7 @@ export function flashSummonFromHandConditionMet(
         if (!attackers.some((attacker) => matchesTarget(board, opp, attacker, c.opponentAttacker!))) return false
     }
     if (c.ownCount !== undefined) {
-        const n = countOfBoard(me)
+        const n = boardCountOf(board, pid)
         if (c.ownCount.atLeast !== undefined && n < c.ownCount.atLeast) return false
         if (c.ownCount.atMost !== undefined && n > c.ownCount.atMost) return false
     }

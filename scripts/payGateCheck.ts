@@ -45,6 +45,7 @@ const GATE_KINDS = new Set([
     "summonPayOff", // 召喚アクションが破壊する個体を指定したときだけ使う（指定しなければ通常の召喚）
     "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
     "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
+    "handStartStepDiscard", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
     "tegamotoLifeDamageGuard", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS37-049・055・CP03）
     "trashExcludeLifeLossReduce", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（F5253-4・BS52-013）
     "beforeOwnLifeDamagedFromHand", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS38-073）
@@ -62,7 +63,7 @@ const GATE_KINDS = new Set([
 // cost 欄があるときだけ関門になる kind
 const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
-const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai", "tsuigeki", "daitsuigeki"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）。tsuigeki・daitsuigeki はプレイヤーが疲労スピリットでアタック宣言したときだけ重疲労する
+const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai", "tsuigeki", "daitsuigeki", "cBreak"]) // shorai・cBreak は発動確認を必ず出す（候補/カウント不足なら聞かない）。tsuigeki・daitsuigeki はプレイヤーが疲労スピリットでアタック宣言したときだけ重疲労する
 // 支払いを引数で持つ action の欄
 const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay", "afterPay"]
 

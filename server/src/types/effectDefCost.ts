@@ -25,6 +25,16 @@ export type EffectDefCost =
           condition: AuraCondition
           count: number
       }
+    | {
+          id: string
+          kind: "reductionFill" // F54A-12（BS54-TX01(A)）：指定条件（OR配列）のカードを召喚/配置/使用するとき、指定色の軽減シンボルだけを count 個満たす
+          scope: "colored"
+          levels: number[] | null
+          targets: { on: ("summon" | "deploy" | "magic")[]; pick: CardPick }[]
+          colors: Color[] // 満たせる軽減シンボルの色（他色や究極軽減は満たさない）
+          count: number
+          uniqueByName: boolean // true＝〔重複不可〕（同名カードが複数あっても1枚分だけ）
+      }
     | ({
           id: string
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）

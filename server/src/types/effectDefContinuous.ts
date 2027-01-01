@@ -862,6 +862,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "colorlessOnCoreRemove" // F54A-10（BS54-062 Lv1-2・Q23159）：相手のスピリットのコアを取り除く効果を発揮している間だけ、条件に合う自分のスピリットを無色として扱う（解決後は元の色に戻る）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          sourceFilter: ResolvedTargetFilter
+      }
+    | {
+          id: string
           kind: "handSelfColorless" // 手札にある間、このカード自身の色を無色（[]）として扱う（CB02-053・056・057。Q12978・Q12990・Q12994）
           levels: null
       }
@@ -1153,6 +1160,7 @@ export type EffectDefContinuous =
           stop:
               | { side: "both"; cardTypes: ["nexus", "magic"]; cost: number; phase: Phase }
               | { side: "opponent"; cardTypes: ["spirit"]; filter: TargetFilter }
+              | { side: "both"; kinds: ("spirit" | "ultimate" | "nexus" | "grandwalker")[]; maxPrintedCost: number; minColors: number } // F54A-13（BS54-TX02(A)）：本来のコスト maxPrintedCost 以下かつ minColors 色以上の場の指定種別すべての効果を止める（離脱待機・創界神《神託》含む、ブレイヴ効果・場外カード状態・耐性持ちは除外：Q23196〜Q23203）
       }
     | {
           id: string

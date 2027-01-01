@@ -37,6 +37,7 @@ export type RebirthWhen =
     | { on: "selfBlockedBy"; minCores: number }
     | { on: "flashTiming" } // お互いのアタックステップのフラッシュタイミング
     | { on: "ownCoresReached"; count: 3 | 4 } // 創界石ネクサス上のコアが指定個以上になったとき（TENSEI_LATTER.md §1）
+    | { on: "selfMagicDestroysOpponent"; kinds: ("spirit" | "ultimate")[] } // 使用中のこのマジックの効果で相手のスピリット/アルティメットを破壊したとき（TENSEI_LATTER.md §2・BS54-TX04・Q25788〜Q25792）
 
 export type RebirthCores =
     | { type: "none" } // コアを動かさない
@@ -46,6 +47,7 @@ export type RebirthCores =
     | { type: "allToReserve" } // 全部リザーブへ（裏が創界神ネクサスの6枚）
     | { type: "allToVoid" } // 全部ボイドへ（創界石ネクサスで裏がブレイヴ等。TENSEI_LATTER.md §1）
     | { type: "allButOneToVoid" } // 1個残して残りをボイドへ（創界石ネクサスで裏がスピリット。BS54-TX01〜04）
+    | { type: "ownSpiritOrReserveOnSpiritState" } // スピリット状態にするときだけ、自分のスピリット/リザーブのコア1個を置く。置けなければ消滅（BS54-TX04・Q25789）
 
 export type RebirthPay =
     | { type: "cost"; cost: number } // Nコスト支払う（BS52-034）
@@ -54,7 +56,7 @@ export type RebirthPay =
 
 export interface RebirthDef {
     name: "転醒" | "六天転醒" // 《零転醒》などは、その弾を入れるときに足す
-    levels: [number, ...number[]]
+    levels: [number, ...number[]] | null // マジック等のレベルを持たないカードは null
     countMax: 3 | 5
     when: [RebirthWhen, ...RebirthWhen[]] // 決まった出来事の一覧から選ぶ。自由な条件は書けない
     cores: RebirthCores

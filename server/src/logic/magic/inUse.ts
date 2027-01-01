@@ -7,6 +7,7 @@ import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
 import { claimCostForMagic, settleMagicCost } from "../derivedSettle"
 import { notifyTrashGained } from "../rebirth"
 import { randomId } from "../../../../shared/randomId"
+import { battlers } from "../../../../shared/rules"
 
 export type MagicInUseEntry = NonNullable<GameState["magicsInUse"]>[number]
 
@@ -39,10 +40,39 @@ export function finishMagicUseOrDefer(state: GameState, magicUseId?: string, opt
     finishMagicUse(state, magicUseId)
 }
 
+// 《転醒》を持つマジックが壊した相手が、まだ破壊待ちなら、その破壊を起こした効果の id（BS54-TX04・Q25792）。
+// 別の効果の中でマジックを使うと（BS08-X33）、破壊の派生は外側の効果の出口まで待つ。それまで使用中のままにしないと転醒を選べない
+function ownDestroyWaitingEffectId(state: GameState, entry: MagicInUseEntry): string | undefined {
+    if (entry.dest !== undefined || state.winner) return undefined
+    const card = getCard(entry.cardId)
+    if (card.face !== "front" || !card.rebirth.some((r) => r.when.some((w) => w.on === "selfMagicDestroysOpponent"))) return undefined
+    for (const inst of battlers(state.players[opponentOf(entry.pid)])) {
+        const w = inst.waiting
+        if (w?.kind !== "destroy" || w.derived === undefined || w.effectId === undefined) continue
+        if ((w.derived.context ?? w.context)?.sourceCardId === entry.cardId) return w.effectId
+    }
+    return undefined
+}
+
+// この効果の派生の解決が終わった（選択待ちなら、その続きの後）ので、待たせていたマジックを片付ける
+export function finishMagicsWaitingFor(state: GameState, effectId: string): void {
+    for (const entry of [...(state.magicsInUse ?? [])]) {
+        if (entry.finishAfterEffectId !== effectId) continue
+        delete entry.finishAfterEffectId
+        finishMagicUseOrDefer(state, entry.id)
+    }
+}
+
 // 使用中のマジックを、行き先（既定はトラッシュ）へ置く。場に置かれたもの・手元へ置かれたもの・召喚されたものは置き済み
 function finishMagicUse(state: GameState, magicUseId?: string): void {
     const list = state.magicsInUse
     if (!list || list.length === 0) return
+    const target = magicUseId !== undefined ? list.find((e) => e.id === magicUseId) : list[list.length - 1]
+    const waitingEffectId = target !== undefined ? ownDestroyWaitingEffectId(state, target) : undefined
+    if (target !== undefined && waitingEffectId !== undefined) {
+        target.finishAfterEffectId = waitingEffectId
+        return
+    }
     let entry: MagicInUseEntry | undefined
     if (magicUseId !== undefined) {
         const idx = list.findIndex((e) => e.id === magicUseId)

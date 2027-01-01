@@ -389,6 +389,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `canCoAttackPair`（fn）：2枚で同時アタックできるか判定する（null = 可）
 - `coAttackCandidatesFor`（fn）：1体目 first と既に選んだ coAttackers に追加して同時アタックできる候補の一覧
 
+## shared/rules/colorlessOnCoreRemove.ts
+
+- `isColorlessOnCoreRemove`（fn）
+
 ## shared/rules/combineBan.ts
 
 - `isCombineBanned`（fn）：新規合体が combineBan で禁じられているか。
@@ -516,6 +520,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/coreRedirect.ts
 
 - `coresToOpponentReserveGoToTrash`（fn）：globalConstraint "coresToOpponentReserveGoToTrash"（BS12-X02魔羯邪神シュタイン・ボルグLv2-3）:
+
+## shared/rules/count.ts
+
+- `fixedCountFor`（fn）：pid のカウントが「Nとして扱う」効果（globalConstraint: treatCountAs）で固定されているならその値、そうでなければ null。
+- `boardCountOf`（fn）：Board からプレイヤーの現在のカウントを読む入口（treatCountAs を反映）
 
 ## shared/rules/dateRange.ts
 
@@ -1163,6 +1172,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payActionSupportedForShared`（fn）：共有判定でサーバーと同じ答えが出せる形か。hasCounted はサーバーが countEffectCounter を
 - `activatedPayUnsupportedReason`（fn）：起動能力の pay が共有判定の範囲外なら理由を返す（validate の全カード走査用。範囲内なら null）
 - `removeCoresKyokaBonusShared`（fn）
+- `lifePayableTo`（fn）：自分のライフから to へ置けるコアの数。ライフの[ソウルコア]はボイドに置けない（トラッシュも、置けない効果を受けている間は同じ）
 - `removeCoresAchievableCountForPayShared`（fn）
 - `canPayResolveShared`（fn）
 - `unpayableReasonShared`（fn）
@@ -2625,6 +2635,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `vacateBurst`（fn）
 - `occupyBurstForActivation`（fn）：手札・オープンしたカードのバーストを発動中の札としてエリアに置く。セット中の札があればよける
 
+## server/src/logic/burstSummonedStop.ts
+
+- `burstSummonedEffectsStopped`（fn）
+
 ## server/src/logic/cardPickView.ts
 
 - `cardPickViewFor`（fn）：viewer＝null は観戦者。pc は発生源を補ったもの（withChoiceSourceCard）。null＝この欄では出さない（はい・いいえ、数、場や手札をそのまま押す選択…
@@ -2962,6 +2976,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `beginFlipToBrave`（fn）：裏面がブレイヴのカードを裏返す入口（flipCard から呼ばれる）
 - `previewFlipToBrave`（fn）：転醒選択画面の予告（previewFlip から呼ばれる）。合体可能ならコア不足でも消滅予告にしない
+- `ownSpiritOrReserveCoreSources`（fn）：スピリット状態で転醒するときに置けるコア1個の取り元（自分のスピリット／リザーブのみ。ネクサス・アルティメットは不可）
+- `beginMagicFlipToBrave`（fn）：使用中のマジックを裏のブレイヴへ裏返す入口（docs/design/TENSEI_LATTER.md §2・BS54-TX04）
+- `previewMagicFlipToBrave`（fn）
 
 ## server/src/logic/forcedBlock.ts
 
@@ -3665,6 +3682,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `MagicInUseEntry`（型）
 - `beginMagicUse`（fn）
 - `finishMagicUseOrDefer`（fn）：解決が選択待ちで止まっていれば、トラッシュへ置くのを再開スタックに積む（使用は解決の外側の層なので、
+- `finishMagicsWaitingFor`（fn）：この効果の派生の解決が終わった（選択待ちなら、その続きの後）ので、待たせていたマジックを片付ける
 - `inUseOf`（fn）：このマジックが使用中で、まだ行き先が決まっていないか
 - `redirectMagicInUse`（fn）：使用中のこのマジックの行き先を変える（「このマジックカードは手札/デッキの下に戻る」・場に残るマジック）。使用中でなければ false
 - `findMagicInUseById`（fn）：F16（BS32-039-1・X05-2）：一意IDで指定された使用中マジックを取得する。
@@ -3828,6 +3846,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `placeNexusOnField`（fn）
 - `takeNexusOffField`（fn）：場にいなければ undefined。onSoulToReserve は[ソウルコア]がリザーブへ移ったことを呼び出し側へ運ぶ必須コールバック（CB09-037-1）
 
+## server/src/logic/oncePerGameKeyword.ts
+
+- `claimGameKeyword`（fn）
+- `releaseGameKeyword`（fn）：断った・成立しなかったときに、使ったことにしない
+
 ## server/src/logic/oncePerTurn.ts
 
 - `OnceSlot`（型）
@@ -3886,6 +3909,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/rebirth.ts
 
 - `RebirthLeaveKind`（型）
+- `RebirthFieldEntry`（型）
+- `RebirthMagicEntry`（型）
 - `RebirthEntry`（型）
 - `resolveWithRebirths`（fn）：今ある誘発（fire）と《転醒》（rebirths）を、同じ出来事として解決する。
 - `collectAttackRebirths`（fn）：1・2・3・9（アタック宣言）：selfAttacks / ownAttacks（spirit・grandwalker）/ アタック疲労（exhausted。Q8202）
@@ -4574,6 +4599,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isStillOnField`（fn）：発生源がまだ持ち主のフィールドに居るか（スピリット／ネクサスのどちらでも）。
 - `notifySpiritCoresRemovedByOpponent`（fn）：フィールドイベント誘発「自分のスピリット上のコアが相手の効果でリザーブ/トラッシュへ置かれたとき」
 - `stampOnAttackMill`（fn）：『このスピリットのアタック時』から解決するアクション木の中のデッキ破棄に fromOnAttack を貼る
+
+## server/src/logic/turnDrawBonus.ts
+
+- `registerTurnDrawBonusHandler`（const）
+- `TurnDrawBonusMatch`（型）
+- `findMatchingTurnDrawBonus`（fn）：今のドローに使えるターン中ドロー追加権利の先頭を返す（1効果1回の制限済み・条件不一致なら null）
+- `consumeTurnDrawBonus`（fn）：マッチした権利を消費し、同一効果への2回目適用を塞ぐ（Q8551・Q8554）
 
 ## server/src/logic/uTrigger.ts
 

@@ -48,6 +48,7 @@ const ALLOW: Record<string, string> = {
     "server/src/logic/actions/drawDiscard.ts:discardBurstOf": "仮個体。場に出ない",
     "server/src/logic/actions/gainTegamotoImajinSide.ts:gainTegamotoImajinSideHandler": "手元に置く個体。場に出ない",
     "server/src/logic/kongenKaiki.ts:canAffordKongenDeploy": "【根幻回帰】が払えるかの試算。残すブレイヴを仮に置いて軽減を数え、同じ関数の中で必ず戻す（Q1372）",
+    "server/src/logic/flipBrave.ts:applyMagicFlipToBrave": "使用中のマジックの《転醒》（BS54-TX04）。召喚でも配置でもなく、スピリット状態で置くコアは「自分のスピリット/リザーブのコア1個」と決まっていて、専用の選択（spiritCore）で聞く",
     "server/src/logic/flipBrave.ts:previewFlipToBrave": "裏がブレイヴの《転醒》の事前試算。複製した仮盤面上で Lv・消滅判定を行うだけで場に出ない",
     "server/src/logic/actions/gainPlacedSpiritEffects.ts:lendSpiritCard": "仮想発生源。場に出ない",
     "server/src/logic/actions/grant.ts:pushVirtualSource": "仮想発生源。場に出ない",

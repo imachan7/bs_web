@@ -1,7 +1,7 @@
 // プレイヤー1人の状態 PlayerState（ライフ・リザーブ・手札・デッキ・フィールド）
 import { CardInstance } from "./cardInstance"
 import { Keyword } from "./keyword"
-import { PlayerId, SoulCoreLocation, SymbolMark } from "../type"
+import { Color, FamilyFilter, PlayerId, SoulCoreLocation, SymbolMark } from "../type"
 
 // 《神託》の設定
 export type OracleMode = "auto" | "ask"
@@ -99,4 +99,14 @@ export interface PlayerState {
     borrowedSymbolsContinuous?: SymbolMark[][]
     // cantUseTegamotoCardsForPid（G45-32・BS45-X03・Q7426）により手元の効果が発揮されないカードID一覧
     tegamotoSymbolBannedIdsContinuous?: string[]
+    // F54A-15（BS54-X03・Q8551・Q8554）：このターンの間、条件に合う自分のスピリットの効果ドローを1効果1回だけ+amount枚できる権利のキュー（ターン終了でリセット）
+    turnEffectDrawBonuses?: {
+        amount: number
+        sourceFilter: { family: FamilyFilter; onlyColor: Color }
+        sourceType: "spirit"
+        oncePerEffect: true
+        optional: boolean
+        sourceName: string
+    }[]
+    turnEffectDrawBonusUsedEffectIds?: string[] // このターンに1度適用した effectId（1効果1回の制限：Q8554）
 }
