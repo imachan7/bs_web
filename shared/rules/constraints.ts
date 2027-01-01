@@ -1,6 +1,7 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { grantedZoneNames } from "./cardPick"
 import { nexusInstances, referencedNexuses } from "./grandwalker"
+import { millSourceMatchesExcept, type DeckMillSource } from "./deckMillBlock"
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
 import { noteCoverage } from "../coverage"
@@ -18,7 +19,7 @@ import { hostsForWhileCombined } from "./imajin"
 import { braveKindRules } from "./braveKind"
 import { isSagaBrave } from "./sagaBrave"
 import { braveConditionIgnored } from "./braveIgnore"
-import { cardHasFamily, hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
+import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { instKind, hostsOf, hasKeyword, instColors, bravesOf, lentSpiritsOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
@@ -460,17 +461,6 @@ function noDeckMillSuppressedByCost(board: Board, sourcePid: PlayerId, source: C
     return false
 }
 
-// デッキ破棄を起こす効果の発生源（F5253-23 の exceptSource 判定用）。種別が分からない経路
-// （ネクサスの配置コスト支払い・AI の見積もり等）は渡さない。その場合 exceptSource の形は止めない
-// （止めるのは指定系統を持たないスピリット／アルティメットの効果だと分かっているときだけ）
-export interface DeckMillSource {
-    type?: CardType
-    extraTypes?: CardType[]
-    cardId?: string
-    instanceId?: string
-    ownerPid?: PlayerId
-}
-
 // pid のデッキが破棄できないか（globalConstraint／このターンの playerRule の noDeckMill）。mill・コスト・【粉砕】の判定はここ1か所。
 export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: boolean, millSource?: DeckMillSource): boolean {
     if (timedPlayerRules(board, pid).some((r) => r.type === "noDeckMill" && (r.by !== "opponent" || byOpponent))) return true
@@ -485,29 +475,6 @@ export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: b
         if (noDeckMillSuppressedByCost(board, sourcePid, source)) return false
         return true
     })
-}
-
-// F5253-23：破棄を起こした効果が「指定系統を持たない types の効果」か。
-// 系統は場の個体があれば付与込み（matchesFamilyFilter）、無ければカード自体（cardHasFamily）で見る
-function millSourceMatchesExcept(
-    board: Board,
-    except: { types: ("spirit" | "ultimate")[]; withoutFamily: string },
-    millSource: DeckMillSource | undefined,
-): boolean {
-    if (millSource === undefined) return false
-    const types = [millSource.type, ...(millSource.extraTypes ?? [])]
-    if (!types.some((t) => t !== undefined && except.types.includes(t as "spirit" | "ultimate"))) return false
-    if (millSource.instanceId !== undefined) {
-        for (const ownerPid of ["p1", "p2"] as PlayerId[]) {
-            const f = board.players[ownerPid].field
-            const inst = [...f.spirits, ...f.ultimates, ...nexusInstances(board.players[ownerPid]), ...f.combinedBraves, ...f.magics].find(
-                (i) => i.instanceId === millSource.instanceId,
-            )
-            if (inst !== undefined) return !matchesFamilyFilter(board, ownerPid, inst, except.withoutFamily)
-        }
-    }
-    if (millSource.cardId !== undefined) return !cardHasFamily(board, millSource.ownerPid ?? "p1", card(millSource.cardId), except.withoutFamily)
-    return false
 }
 
 const hostHasActiveXU = (board: Board, pid: PlayerId, host: CardInstance): boolean =>

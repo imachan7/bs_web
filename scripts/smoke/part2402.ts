@@ -13,6 +13,7 @@ import {
     runTurnStart,
 } from "./helpers"
 import type { GameState } from "./helpers"
+import { resolveFunsai } from "../../server/src/logic/keywords/funsai"
 import { instanceSymbolCount } from "../../shared/rules/symbols"
 import { cardHasFamily } from "../../shared/rules/keywordState"
 
@@ -254,6 +255,53 @@ console.log("=== 11. BS52-X09 同時指定：候補2つのときドロー前に�
     assert(!s.players.p2.field.grandwalkers.some((g) => g.instanceId === gw2.instanceId), "指定した創界神が破壊された")
     assert(s.players.p2.field.grandwalkers.some((g) => g.instanceId === gw1.instanceId), "指定しなかった創界神は残る")
     assert(s.players.p1.field.magics.some((m) => m.cardId === GOD_BREAK), "その後フィールドに置かれた")
+}
+
+console.log("=== 12. BS52-X09 フィールド中：止まっている破棄では割り込み（BS43-RV003）を聞かない／マジックでは聞く ===")
+{
+    const MILL_INTERRUPT = "BS43-RV003" // 天槍の勇者アーク（手札から破棄/無償召喚でお互いのデッキ破棄を防ぐ）
+    assert(getCard(MILL_INTERRUPT).effects.some((e) => e.kind === "spiritBeforeOpponentMill"), "MILL_INTERRUPTは割り込み持ち")
+
+    // 起幻でないスピリットの破棄はすでに止まっているので、対話ありでも聞かない
+    const s = game("x09-interrupt-spirit", true)
+    putOnField(s, "p1", GOD_BREAK, 0)
+    const spirit = putOnField(s, "p1", VANILLA, 1)
+    s.players.p2.hand = [MILL_INTERRUPT]
+    const deckBefore = s.players.p2.deck.length
+    resolveAction(s, "p1", spirit, { type: "discard", from: "deck", side: "opponent", count: 2 }, undefined, ["red"], "spirit")
+    assert(s.pendingChoice === null, "止まっている破棄では割り込みを聞かない")
+    assert(s.players.p2.hand.includes(MILL_INTERRUPT), "手札の割り込みカードは残る")
+    assert(s.players.p2.deck.length === deckBefore, "デッキは破棄されない")
+
+    // 非対話（CPU）でも手札を捨てない
+    const cpu = game("x09-interrupt-cpu")
+    putOnField(cpu, "p1", GOD_BREAK, 0)
+    const cpuSpirit = putOnField(cpu, "p1", VANILLA, 1)
+    cpu.players.p2.hand = [MILL_INTERRUPT]
+    resolveAction(cpu, "p1", cpuSpirit, { type: "discard", from: "deck", side: "opponent", count: 2 }, undefined, ["red"], "spirit")
+    assert(cpu.pendingChoice === null, "非対話でも選択待ちにならない")
+    assert(cpu.players.p2.hand.includes(MILL_INTERRUPT), "CPUは手札を捨てない")
+    assert(!cpu.players.p2.trashCards.includes(MILL_INTERRUPT), "割り込みカードはトラッシュに行かない")
+
+    // マジックの破棄は止まっていないので今までどおり聞く
+    const m = game("x09-interrupt-magic", true)
+    putOnField(m, "p1", GOD_BREAK, 0)
+    m.players.p2.hand = [MILL_INTERRUPT]
+    resolveAction(m, "p1", null, { type: "discard", from: "deck", side: "opponent", count: 2 }, undefined, ["red"], "magic")
+    assert(m.pendingChoice !== null && m.pendingChoice.pid === "p2", "マジックの破棄では割り込みを聞く")
+    assert(m.pendingChoice?.action.type === "millInterruptUse", "割り込みの確認である")
+
+    // 【粉砕】入口（continuation に発生源の欄が無く selfInstanceId だけ）でも聞かない
+    const f = game("x09-interrupt-funsai", true)
+    putOnField(f, "p1", GOD_BREAK, 0)
+    const funsaiSpirit = putOnField(f, "p1", "BS04-063", 3) // 二刀流のアムブローズ（【粉砕】・起幻でない）
+    assert(!getCard("BS04-063").family.includes("起幻"), "粉砕スピリットは起幻でない")
+    f.players.p2.hand = [MILL_INTERRUPT]
+    const fDeckBefore = f.players.p2.deck.length
+    resolveFunsai(f, "p1", funsaiSpirit)
+    assert(f.pendingChoice === null, "【粉砕】でも止まっている破棄では聞かない")
+    assert(f.players.p2.hand.includes(MILL_INTERRUPT), "【粉砕】でも手札は残る")
+    assert(f.players.p2.deck.length === fDeckBefore, "【粉砕】の破棄は止まる")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2402）")
