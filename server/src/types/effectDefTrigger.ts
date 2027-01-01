@@ -997,3 +997,14 @@ export type EffectDefTrigger =
               | { type: "effectUnbounceable"; by: "opponent" | "any"; to: ("hand" | "deck")[] }
           )[]
       }
+    | {
+          id: string
+          kind: "onSelfSummonedByEffect" // F54B-8（BS54-018）：手札/トラッシュから自分の指定色の効果で召喚されたときの自己誘発（『召喚時』ではないため召喚時封じで止まらない。Q8496）
+          levels: null
+          from: ("hand" | "trash")[]
+          sourceColor: Color
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          oncePerTurn: true
+          onceScope: "name"
+          action: EffectAction
+      }

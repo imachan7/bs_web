@@ -437,7 +437,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     }
     // 代替召喚（kind:"altSummonFromHand"）は召喚コストを支払わない。維持コアは通常どおり必要
     const isSoulSoku = !actAsMagic && fromTegamotoFaceDown !== true && isSoulSokuSummon(view, view.you, card.cardId)
-    const cost = payAllCost ?? (altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card, false, [], undefined) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), false, !(actAsMagic && fromAnyTegamoto), false, costOrigin, actAsMagic ? undefined : useOptionalCost, actAsMagic, false, 0, undefined, undefined, flashTrashExclude?.length ?? 0))
+    const cost = payAllCost ?? (altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card, false, [], undefined) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), false, !(actAsMagic && fromAnyTegamoto), false, costOrigin, actAsMagic ? undefined : useOptionalCost, actAsMagic, false, 0, undefined, undefined, flashTrashExclude?.length ?? 0, !actAsMagic && mode?.kind === "soku"))
     
     const reserve = view.players[view.you].reserve
     // 栄光の表彰台Lv1：ネクサスの配置コストを、コアの代わりにデッキ破棄で払える。

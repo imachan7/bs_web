@@ -26,6 +26,7 @@ import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "./lifeToll"
 import { askFreeSummonPrelude, executeSummonPreludes } from "./summonPrelude"
 import { freeSummonPreludeSetCost, summonPreludeSetCost, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
+import { claimOnce, isOnceNameUsed } from "./oncePerTurn"
 import type { SummonEffectRef } from "../types/summonEffectRef"
 import { heldEffectId, holdBeforeDerived, holdDerived, takeCostItems } from "./derivedSettle"
 import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
@@ -509,6 +510,41 @@ export function collectSummonTriggerItems(
             run: () => fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore, paidOriginalCost, false, undefined, summoningPaid),
         })
     } else if (inst.noOnSummon !== true) fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore, paidOriginalCost, false, undefined, summoningPaid)
+    // F54B-8（BS54-018）：手札/トラッシュから自分の指定色の効果で召喚されたときの自己誘発。
+    // 『このスピリットの召喚時』効果ではないため inst.noOnSummon（召喚時効果封じ）では止まらない
+    if (summonedByEffect(inst) && (opts?.actorPid ?? inst.summonedByEffectActor ?? pid) === pid) {
+        const effColors = inst.summonedByEffectColors ?? []
+        for (const eff of getCard(inst.cardId).effects) {
+            if (eff.kind !== "onSelfSummonedByEffect") continue
+            if (inst.summonedFrom === undefined || !(eff.from as readonly string[]).includes(inst.summonedFrom)) continue
+            if (!effColors.includes(eff.sourceColor)) continue
+            if (state.phase !== eff.phaseTurn.phase) continue
+            if (eff.phaseTurn.turn !== "both" && (eff.phaseTurn.turn === "own") !== (state.turnPlayer === pid)) continue
+            if (isOnceNameUsed(state, pid, inst.cardId, eff.id)) continue
+            items.push({
+                key: `${pid}:${inst.cardId}:${eff.id}`,
+                label: `${player.name}の${getCard(inst.cardId).name}（効果による召喚時）`,
+                skip: () => !isOnFieldAnyZone(player, inst.instanceId) || inst.waiting !== undefined || isOnceNameUsed(state, pid, inst.cardId, eff.id),
+                frame: {
+                    kind: "action",
+                    selfInstanceId: inst.instanceId,
+                    actorPid: pid,
+                    action: eff.action,
+                    sourceCardId: inst.cardId,
+                    sourceColors: instColors(inst),
+                    sourceType: getCard(inst.cardId).type,
+                    sourceInstanceId: inst.instanceId,
+                    effectDefId: eff.id,
+                    onceClaim: { instanceId: inst.instanceId, effectId: eff.id },
+                },
+                run: () => {
+                    if (!claimOnce(state, pid, inst, eff, "triggeredUsedTurn")) return
+                    noteCoverage(eff, "onSelfSummonedByEffect")
+                    resolveAction(state, pid, inst, eff.action, undefined, instColors(inst), getCard(inst.cardId).type, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, eff.id)
+                },
+            })
+        }
+    }
     const takeover = opts?.takeover
     if (takeover !== undefined) {
         items.push({
@@ -1059,6 +1095,8 @@ export function summonFreeFromHandIndex(
     payUltimateToll()
     const summonScope = currentRecordScope(state)
     const inst = createSummoned(state, owner, cardId, maintain, summonZone, opts?.summonedBy, opts?.exhausted, opts?.byEffectActorPid ?? owner)
+    const summonedEffColors = srcColors.length > 0 ? srcColors : state.currentEffectSource?.cardId !== undefined ? getCard(state.currentEffectSource.cardId).colors : []
+    if (summonedEffColors.length > 0) inst.summonedByEffectColors = [...summonedEffColors]
     recordSummoned(state, [inst.instanceId], summonScope)
     if (opts?.keywordResolvedRecord !== undefined) {
         opts.keywordResolvedRecord.summonedInstanceIds.push(inst.instanceId)
@@ -1473,6 +1511,8 @@ export function summonFreeFromTrashIndex(
     const summonScope = currentRecordScope(state)
     const inst = createSummoned(state, owner, cardId, maintain, "trash", opts?.summonedBy, opts?.exhausted, opts?.byEffectActorPid ?? owner)
     recordSummoned(state, [inst.instanceId], summonScope) // 手札からの召喚と同じく、直前に召喚した個体を残す（BS54-069）
+    const summonedEffColors = srcColors.length > 0 ? srcColors : state.currentEffectSource?.cardId !== undefined ? getCard(state.currentEffectSource.cardId).colors : []
+    if (summonedEffColors.length > 0) inst.summonedByEffectColors = [...summonedEffColors]
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.skipOracle) inst.noOracle = true

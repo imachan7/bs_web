@@ -24,7 +24,7 @@ import { handGainDenial, moveCardsHandGainBlocked } from "../handGate"
 import { canDiscardHand, instMinLevelCores, isTrashCardProtected, trashCardNameMatches } from "../../../../shared/rules"
 import { effectiveCost } from "../RuleValidator"
 import { freeSummonPreludeSetCost } from "../../../../shared/rules/summonPrelude"
-import { selfMillDeckSpec, zoneCardCostAs } from "../../../../shared/cost"
+import { fixedMagicCost, selfMillDeckSpec, zoneCardCostAs } from "../../../../shared/cost"
 import { normalCoresOn } from "../soulCore"
 import { countedAmount } from "../counted"
 import { grantedZoneNames, matchesPick } from "./revealAction"
@@ -360,7 +360,11 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
         if (sourceKeep !== undefined) return summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, false, sourceKeep, minCores) !== null
         return player.reserve + fieldCores >= totalNeed
     }
-    if (action.dest === "cast") return action.pay === "cost" ? canPayMagicCost(state, pid, effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined)) : true
+    if (action.dest === "cast") {
+        if (action.pay === "cost") return canPayMagicCost(state, pid, effectiveCost(state, pid, card, false, [], false, true, false, effectiveFrom(action) === "trash" ? "trash" : undefined))
+        if (typeof action.pay === "object" && "fixed" in action.pay) return canPayMagicCost(state, pid, fixedMagicCost(state, pid, card, action.pay.fixed))
+        return true
+    }
     if (action.pay === "fieldCoresOnly") {
         const { cost } = resolveEffectPay(state, pid, card, "fieldCoresOnly", { fromHand: true, ...(effectiveFrom(action) === "trash" ? { origin: "trash" as const } : {}), summonSuppression: undefined })
         return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= cost

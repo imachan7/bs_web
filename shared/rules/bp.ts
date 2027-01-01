@@ -132,6 +132,10 @@ export function countAuraCounter(
         const [a, b] = counter.minus
         return countAuraCounter(board, sourcePid, a, targetInst, countingSourceType) - countAuraCounter(board, sourcePid, b, targetInst, countingSourceType)
     }
+    if (typeof counter === "object" && "div" in counter) {
+        const [a, d] = counter.div
+        return Math.floor(countAuraCounter(board, sourcePid, a, targetInst, countingSourceType) / d)
+    }
     if (typeof counter === "object" && "ownBraves" in counter) {
         return countOwnBraves(board, sourcePid, counter.ownBraves)
     }
@@ -927,6 +931,30 @@ export function receivesBpPlus(board: Board, ownerPid: PlayerId, inst: CardInsta
         for (const x of r.content) {
             if (x.type !== "bp") continue
             if (x.amountCounter === undefined ? x.amount > 0 : x.amount * countAuraCounter(board, r.ownerPid, x.amountCounter as AuraCounter, inst) > 0) return true
+        }
+    }
+    return false
+}
+
+// 「BP-効果」を受けているか（F54B-13・BS54-041・Q8520）。期間つき・常時（オーラ）のどちらでもよく、
+// BP+効果と併用されて実効BPが元々のBP以上になっていても、負のBP修正が1つでも掛かっていれば真
+export function receivesBpMinus(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
+    let minus = false
+    eachBpAura(board, ownerPid, inst, (amount) => {
+        if (amount < 0) minus = true
+    })
+    if (minus) return true
+    for (const r of board.timedEffects) {
+        if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === board.turn)) continue
+        const t = r.target
+        const hit =
+            (t.kind === "instance" && t.instanceId === inst.instanceId) ||
+            (t.kind === "rule" && !board.players[ownerPid].field.grandwalkers.includes(inst) && (t.pid === undefined || t.pid === ownerPid) && matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId))
+        if (!hit) continue
+        if (!whileEntryHolds(board, r)) continue
+        for (const x of r.content) {
+            if (x.type !== "bp") continue
+            if (x.amountCounter === undefined ? x.amount < 0 : x.amount * countAuraCounter(board, r.ownerPid, x.amountCounter as AuraCounter, inst, r.sourceType) < 0) return true
         }
     }
     return false
