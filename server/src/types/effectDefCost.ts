@@ -9,6 +9,8 @@ export type EffectDefCost =
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）
           on: ("summon" | "deploy" | "change" | "magic")[] // どのタイミングの軽減計算に効くか（必須。FCB06-5。magic＝マジックカード使用時：W49-11。deploy＝ネクサス配置時：PR19-8）
           levels: number[] | null
+          whileCombined?: WhileCombined // ブレイヴの【合体中】（hostKinds・ability と一緒に書く。F5253-37・BS53-064）
+          hostKinds?: readonly BraveHostKind[]
           count?: number
           perOwnFieldMagics?: CardPick // 自分のフィールドにある条件一致マジック1枚につき count 個ぶんの指定色軽減シンボルを満たす（W49-11：BS49-053・095）
           team?: string

@@ -5,7 +5,7 @@ import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { notifyTrashGained } from "../rebirth"
 import { repeatAccelAfter, takeAccelGrants } from "../keywords/accel"
 import { resolveAccelBody } from "../keywords/accelUse"
-import { costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { canDiscardHand, costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { normalCoresOn } from "../soulCore"
 import { coreRemovalAllowed } from "../coreGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -13,8 +13,8 @@ import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
 import { grandwalkerAbilities, grandwalkerTakeableCores, nexusKindRules } from "../../../../shared/rules/grandwalker"
-import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
-import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isAttacking, isVirtualSource, selfHostOf, battlers, matchesTarget, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
+import { accelEffectiveColors, effectiveCost, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
+import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isAttacking, isMagicCard, isVirtualSource, selfHostOf, battlers, matchesTarget, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
 import { autoPayPlan, canExhaustNexus, costPayPlan, exhaustNexus, exhaustSpirit, payAutoPlan, resolveAction } from "../EffectModules"
 import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
@@ -37,6 +37,9 @@ import { matchesPick } from "../../../../shared/rules/cardPick"
 import { continueChangeUse } from "../keywords/change"
 import { executeHandDiscardSelf } from "../handAbility"
 import { summonFreeFromHandIndex } from "../summon"
+import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
+import { askCostPay } from "../summonSurcharge"
+import type { ActionHandler } from "../actions/types"
 
 // マジックを無効にできる発生源（kind:"magicNegate"）を、使用者の相手側のフィールドから探す。
 // 見つからない条件（レベル・色・ステップ・ターン・ターン1回・コストが払えない）はすべてここで弾くので、
@@ -219,7 +222,7 @@ type MagicNegateFoundBase = {
 
 export type MagicNegateFound =
     | (MagicNegateFoundBase & { from: "field"; inst: CardInstance })
-    | (MagicNegateFoundBase & { from: "hand"; cardId: string; handIndex: number })
+    | (MagicNegateFoundBase & { from: "hand"; cardId: string; handIndex: number; selfCost?: number; selfCostPlan?: NonNullable<ReturnType<typeof costPayPlan>> })
 
 export function magicNegateSourceName(found: MagicNegateFound): string {
     return getCard(found.from === "field" ? found.inst.cardId : found.cardId).name
@@ -246,7 +249,7 @@ function magicNegateMatchesSource(
 
 // BS50-X03：手札から無効化したあと、自身を手札からコストを支払わずに召喚する
 export function afterHandNegateSummon(state: GameState, found: MagicNegateFound): void {
-    if (found.from !== "hand" || found.effect.fromHand?.summonAfter !== "free") return
+    if (found.from !== "hand" || found.effect.fromHand === undefined || !("summonAfter" in found.effect.fromHand) || found.effect.fromHand.summonAfter !== "free") return
     const hand = state.players[found.pid].hand
     const idx = hand[found.handIndex] === found.cardId ? found.handIndex : hand.indexOf(found.cardId)
     if (idx < 0) return
@@ -405,7 +408,8 @@ export function findMagicNegateSource(
             } else {
                 if (handUseKind === "burst" && !effect.alsoBurst) continue
                 if (handUseKind === "accel" && !effect.alsoAccel) continue
-                if (handUseKind !== "magic" && handUseKind !== "burst" && handUseKind !== "accel") continue
+                if (handUseKind === "handDiscardEffect" && !(effect.alsoHandDiscardMagic && isMagicCard(card, opts?.useZone === "tegamoto" ? "tegamoto" : "hand", state, casterPid))) continue
+                if (handUseKind !== "magic" && handUseKind !== "burst" && handUseKind !== "accel" && handUseKind !== "handDiscardEffect") continue
             }
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
             if (effect.turn === "own" && defenderPid !== state.turnPlayer) continue
@@ -416,7 +420,15 @@ export function findMagicNegateSource(
             )
                 continue
             let grandwalkerCandidates: CardInstance[] | undefined
-            if ("exhaustOwnGrandwalker" in effect.cost) {
+            let selfCost: number | undefined
+            let selfCostPlan: NonNullable<ReturnType<typeof costPayPlan>> | undefined
+            if ("paySelfCost" in effect.cost) {
+                if (!canDiscardHand(state, defenderPid)) continue
+                selfCost = effectiveCost(state, defenderPid, handCard, true)
+                const plan = costPayPlan(state, defenderPid, selfCost, undefined, false)
+                if (plan === null) continue
+                selfCostPlan = plan
+            } else if ("exhaustOwnGrandwalker" in effect.cost) {
                 grandwalkerCandidates = magicNegateGrandwalkerCandidates(state, defenderPid, effect.cost.exhaustOwnGrandwalker.name)
                 if (grandwalkerCandidates.length === 0) continue
             } else if (!("none" in effect.cost)) {
@@ -429,10 +441,21 @@ export function findMagicNegateSource(
                 handIndex,
                 effect,
                 ...(grandwalkerCandidates !== undefined ? { grandwalkerCandidates } : {}),
+                ...(selfCost !== undefined && selfCostPlan !== undefined ? { selfCost, selfCostPlan } : {}),
             }
         }
     }
     return null
+}
+
+function discardHandPaySelfNegateCard(state: GameState, pid: PlayerId, cardId: string, handIndex: number): void {
+    const hand = state.players[pid].hand
+    const idx = hand[handIndex] === cardId ? handIndex : hand.indexOf(cardId)
+    if (idx < 0) return
+    hand.splice(idx, 1)
+    state.players[pid].trashCards.push(cardId)
+    queueHandReduced(state, pid, 1)
+    notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "hand" }])
 }
 
 // 無効化のコストを支払い、ログを残す。呼び出し側はこのあとマジックの効果を解決しない
@@ -447,7 +470,14 @@ export function payMagicNegate(
     const sourceName = magicNegateSourceName(found)
     noteCoverage(effect, "magicNegate")
     if (found.from === "hand") {
-        if ("exhaustOwnGrandwalker" in effect.cost) {
+        if ("paySelfCost" in effect.cost) {
+            const handCard = getCard(found.cardId)
+            const selfCost = found.selfCost ?? effectiveCost(state, pid, handCard, true)
+            const plan = found.selfCostPlan ?? costPayPlan(state, pid, selfCost, undefined, false)
+            if (selfCost > 0 && plan !== null) payAutoPlan(state, pid, selfCost, 0, plan)
+            discardHandPaySelfNegateCard(state, pid, found.cardId, found.handIndex)
+            log(state, `${sourceName}：コスト${selfCost}を支払って手札から破棄した。`)
+        } else if ("exhaustOwnGrandwalker" in effect.cost) {
             const candidates = found.grandwalkerCandidates ?? magicNegateGrandwalkerCandidates(state, pid, effect.cost.exhaustOwnGrandwalker.name)
             const payer = candidates.find((c) => c.instanceId === exhaustPayerInstanceId) ?? candidates[0]
             if (payer) {
@@ -997,6 +1027,112 @@ export function tryOfferHandUseNegate(
     return "negated"
 }
 
+// F5253-38（BS53-072）：手札のコスト支払い無効化で支払い元選択（effectCostPay）が必要なら待ちを立てて true。
+// 支払い完了後に finishHandPaySelfMagicNegateHandler が手札破棄と無効化の後処理を続ける
+function tryAskHandPaySelfMagicNegate(
+    state: GameState,
+    found: MagicNegateFound,
+    card: CardData,
+    info: NonNullable<PendingChoice["magicNegate"]>,
+): boolean {
+    if (found.from !== "hand" || !("paySelfCost" in found.effect.cost)) return false
+    const handCard = getCard(found.cardId)
+    const selfCost = found.selfCost ?? effectiveCost(state, found.pid, handCard, true)
+    return askCostPay(
+        state,
+        found.pid,
+        selfCost,
+        0,
+        `${handCard.name}：コスト${String(selfCost)}を支払って${card.name}の効果を無効にしますか？`,
+        found.cardId,
+        {
+            type: "finishHandPaySelfMagicNegate",
+            pid: found.pid,
+            cardId: found.cardId,
+            handIndex: found.handIndex,
+            effectId: found.effect.id,
+            info,
+        },
+        {
+            declineLabel: "無効にしない",
+            decline: { magicNegateDecline: info },
+        },
+    )
+}
+
+function finishMagicNegateAfterPay(
+    state: GameState,
+    info: NonNullable<PendingChoice["magicNegate"]>,
+    found: MagicNegateFound | undefined,
+): void {
+    const card = getCard(info.cardId)
+    if (info.handUse !== undefined) {
+        if (info.handUse.kind === "change") {
+            finishMagicUseOrDefer(state, info.handUse.magicUseId, { negated: true })
+            if (info.handUse.passFlash) passFlashPriority(state, info.casterPid)
+            if (found) afterHandNegateSummon(state, found)
+            return
+        }
+        discardNegatedHandCard(
+            state,
+            info.casterPid,
+            info.cardId,
+            info.handUse.kind === "shinsoku" ? info.handUse.handIndex : undefined,
+            info.useZone ?? "hand",
+        )
+        if (info.handUse.kind === "shinsoku") passFlashPriority(state, info.casterPid)
+        else if (info.handUse.kind === "kourin" && info.handUse.passFlash) passFlashPriority(state, info.casterPid)
+        else if (info.handUse.kind === "handDiscardSelf" && info.handUse.passFlash) passFlashPriority(state, info.casterPid)
+        else if (info.handUse.kind === "tegamotoLifeGuard") pushResumeHandLifeGuard(state, info.handUse)
+        if (found) afterHandNegateSummon(state, found)
+        return
+    }
+    if (info.accel !== undefined) {
+        // Q6617：無効にされた【アクセル】は手元に置かれず、トラッシュに置かれる
+        finishMagicUseOrDefer(state, info.accel.magicUseId)
+        if (info.timing === "flash" && info.accel.passFlash) passFlashPriority(state, info.casterPid)
+        if (found) afterHandNegateSummon(state, found)
+        return
+    }
+    if (found) afterHandNegateSummon(state, found)
+    if (state.pendingChoice !== null) {
+        pushResumeFrames(state, [
+            {
+                kind: "action",
+                actorPid: info.casterPid,
+                selfInstanceId: null,
+                action: {
+                    type: "resumeMagicAfterEffects",
+                    cardId: info.cardId,
+                    timing: info.timing,
+                    paidCost: info.paidCost,
+                    triggers: info.triggers,
+                    ...(info.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                    ...(info.soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
+                    ...(info.useZone === "hand" ? { fromHand: true as const } : {}),
+                    ...(info.taxFrom !== undefined ? { taxFrom: info.taxFrom } : {}),
+                    ...(info.hitCardId !== undefined ? { hitCardId: info.hitCardId } : {}),
+                    ...(info.magicEntries !== undefined ? { magicEntries: info.magicEntries } : {}),
+                },
+            },
+        ])
+        return
+    }
+    runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed, undefined, info.useZone === "hand")
+}
+
+// 支払い待ち（effectCostPay）でコストを払い終えた後に手札から破棄して相手マジックを無効にする（BS53-072）
+export const finishHandPaySelfMagicNegateHandler: ActionHandler<"finishHandPaySelfMagicNegate"> = (ctx, action) => {
+    const { state } = ctx
+    const { pid, cardId, handIndex, effectId, info } = action
+    const handCard = getCard(cardId)
+    const effect = handCard.effects.find((e) => e.id === effectId && e.kind === "magicNegate")
+    if (effect) noteCoverage(effect, "magicNegate")
+    discardHandPaySelfNegateCard(state, pid, cardId, handIndex)
+    log(state, `${handCard.name}を手札から破棄し、${getCard(info.cardId).name}の効果を無効にした。`)
+    finishMagicNegateAfterPay(state, info, undefined)
+}
+
 // pendingChoice（無効化の確認）で「無効にする」が選ばれたときの後処理。
 // GameEngine.doResolveChoice から呼ぶ
 export function applyMagicNegateChoice(
@@ -1017,25 +1153,9 @@ export function applyMagicNegateChoice(
             resumeHandUseAfterDecline(state, info.casterPid, info.cardId, info.handUse)
             return
         }
+        if (tryAskHandPaySelfMagicNegate(state, found, card, info)) return
         payMagicNegate(state, found, card, exhaustPayer, chosenOption)
-        if (info.handUse.kind === "change") {
-            finishMagicUseOrDefer(state, info.handUse.magicUseId, { negated: true })
-            if (info.handUse.passFlash) passFlashPriority(state, info.casterPid)
-            afterHandNegateSummon(state, found)
-            return
-        }
-        discardNegatedHandCard(
-            state,
-            info.casterPid,
-            info.cardId,
-            info.handUse.kind === "shinsoku" ? info.handUse.handIndex : undefined,
-            info.useZone ?? "hand",
-        )
-        if (info.handUse.kind === "shinsoku") passFlashPriority(state, info.casterPid)
-        else if (info.handUse.kind === "kourin" && info.handUse.passFlash) passFlashPriority(state, info.casterPid)
-        else if (info.handUse.kind === "handDiscardSelf" && info.handUse.passFlash) passFlashPriority(state, info.casterPid)
-        else if (info.handUse.kind === "tegamotoLifeGuard") pushResumeHandLifeGuard(state, info.handUse)
-        afterHandNegateSummon(state, found)
+        finishMagicNegateAfterPay(state, info, found)
         return
     }
     if (info.accel !== undefined) {
@@ -1045,11 +1165,9 @@ export function applyMagicNegateChoice(
             resumeAccelEffect(state, info)
             return
         }
+        if (tryAskHandPaySelfMagicNegate(state, found, card, info)) return
         payMagicNegate(state, found, card, exhaustPayer, chosenOption)
-        // Q6617：無効にされた【アクセル】は手元に置かれず、トラッシュに置かれる
-        finishMagicUseOrDefer(state, info.accel.magicUseId)
-        if (info.timing === "flash" && info.accel.passFlash) passFlashPriority(state, info.casterPid)
-        afterHandNegateSummon(state, found)
+        finishMagicNegateAfterPay(state, info, found)
         return
     }
     if (info.source.from === "handKourin") {
@@ -1100,32 +1218,9 @@ export function applyMagicNegateChoice(
         resolveMagicEffects(state, info.casterPid, info.cardId, info.timing, info.targetInstanceId, info.paidCost, info.triggers, info.hitCardId, info.isUse, info.eventTargetInstanceId, info.paidWithSoulCore, info.magicEntries, info.soulCoreTrashed, info.taxFrom?.zone === "hand", info.taxFrom)
         return
     }
+    if (tryAskHandPaySelfMagicNegate(state, found, card, info)) return
     payMagicNegate(state, found, card, exhaustPayer, chosenOption)
-    afterHandNegateSummon(state, found)
-    if (state.pendingChoice !== null) {
-        pushResumeFrames(state, [
-            {
-                kind: "action",
-                actorPid: info.casterPid,
-                selfInstanceId: null,
-                action: {
-                    type: "resumeMagicAfterEffects",
-                    cardId: info.cardId,
-                    timing: info.timing,
-                    paidCost: info.paidCost,
-                    triggers: info.triggers,
-                    ...(info.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
-                    ...(info.soulCoreTrashed === true ? { soulCoreTrashed: true as const } : {}),
-                    ...(info.useZone === "hand" ? { fromHand: true as const } : {}),
-                    ...(info.taxFrom !== undefined ? { taxFrom: info.taxFrom } : {}),
-                    ...(info.hitCardId !== undefined ? { hitCardId: info.hitCardId } : {}),
-                    ...(info.magicEntries !== undefined ? { magicEntries: info.magicEntries } : {}),
-                },
-            },
-        ])
-        return
-    }
-    runMagicUsedTriggers(state, info.casterPid, card, info.triggers, undefined, info.soulCoreTrashed, undefined, info.useZone === "hand")
+    finishMagicNegateAfterPay(state, info, found)
 }
 
 // pendingChoice（無効化の確認）で「無効にしない」が選ばれたときの後処理。中断していた解決を続ける

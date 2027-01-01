@@ -317,7 +317,7 @@ export type EffectAction =
  | { type: "destructionCoresToOwnSpirit" } // 破壊時：selfが破壊直前に置いていたコア数（coresAtDestruction）ぶんを、リザーブから自分の実効BP最大のスピリットへ移す（destroySpiritがリザーブへ移した分の付け替え。対象がいなければリザーブに残る。決定的簡略化）
  // targetInstanceIdが見つからなければ不発（ログのみ）
  | { type: "reviveLastDestroyedNexus"; coreCost?: number; costFrom?: "ownFieldOrReserve" } // costFrom:"ownFieldOrReserve"＝コストをself上ではなく自分のフィールド/リザーブのコアから払う（リザーブ優先）。coreCost省略時はself上のコアすべて。コア不足なら不発。GameState.lastDestroyedNexus をトラッシュから戻す
- | { type: "negateLifeDamageFromTarget"; picked?: Runtime<PickedTargets>; cap?: number; filter?: TargetFilter; includeEffects?: true } // cap 指定時は「減らない」ではなく「このターン、それから合計capしか減らされない」（lifeCap。filter で相手のスピリットを絞る）。対象のアタックでは、このターン自分のライフが減らない（CardInstance.lifeDamageNegatedFor）。includeEffects＝対象のスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）。対話中は対象を持ち主が選び、非対話はBP最大の相手
+ | { type: "negateLifeDamageFromTarget"; picked?: Runtime<PickedTargets>; choosing?: Runtime<true>; chosenIds?: Runtime<string[]>; count?: number; cap?: number; filter?: TargetFilter; includeEffects?: true } // count 指定時は重複しない count 体まで指定する（F5253-39・BS53-073）。cap 指定時は「減らない」ではなく「このターン、それから合計capしか減らされない」（lifeCap。filter で相手のスピリットを絞る）。対象のアタックでは、このターン自分のライフが減らない（CardInstance.lifeDamageNegatedFor）。includeEffects＝対象のスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）。対話中は対象を持ち主が選び、非対話はBP最大の相手
  | { type: "returnToHandEachHeavyArmorColor"; remainingColors?: Runtime<Color[]>} // selfが**その時点で実際に持つ【重装甲】の色**（静的keyword＋heavyArmorColorsGranted。hasHeavyArmorAgainstと同じ元データ）ごとに、
  // その色を持つ相手のスピリット1体ずつを手札に戻す（色が無ければ何もしない。多色1体で複数の色枠を埋めない＝色ごとに独立した対象選択）。
  // remainingColorsは選択待ちで中断したときの**残り色の再開用内部専用**。destroyOnePerCost.costsの再開と同型）

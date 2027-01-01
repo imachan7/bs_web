@@ -28,6 +28,7 @@ import { burstThenPayFlashHandler } from "../keywords/burst"
 import { applyProvocationUseInternalHandler } from "../magic/cast"
 import { kourinStackFlashInternalHandler } from "../reviveCostHelpers"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
+import { finishHandPaySelfMagicNegateHandler } from "../magic/negate"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
 import { attackOwnSideTriggerHandler } from "../attackOwnSide"
@@ -170,6 +171,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     resumeMagicEntry: resumeMagicEntryHandler,
     resumeMagicAfterEffects: resumeMagicAfterEffectsHandler,
     finishMagicUse: finishMagicUseHandler,
+    finishHandPaySelfMagicNegate: finishHandPaySelfMagicNegateHandler,
     zeroCounterWindow: zeroCounterWindowHandler,
     endCurrentStep: endCurrentStepHandler,
     endCurrentStepTransition: endCurrentStepTransitionHandler,
