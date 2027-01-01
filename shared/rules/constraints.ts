@@ -627,9 +627,11 @@ export function refreshRestrictionsFor(board: Board): { onlyOneUncombined: boole
     return result
 }
 
-// F61（BSC24-X05-1）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
-// 同ステップ中の効果によるコア戻しは止めない（手順側の refreshStepCore だけが呼ぶ）
-export function refreshTrashCoreReturnBlocked(board: Board, pid: PlayerId): boolean {
+// F61（BSC24-X05-1）・F52A-2（BS52-015_B）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
+// 同ステップ中の効果によるコア戻しは止めない（手順側の refreshStepCore だけが呼ぶ）。
+// 複数あるときは "all" を優先し、なければ "soulCore"、該当なしなら null を返す
+export function refreshTrashCoreReturnBlocked(board: Board, pid: PlayerId): "all" | "soulCore" | null {
+    let soulCoreOnly = false
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, sourcePid)) {
             const level = currentLevel(source).level
@@ -641,11 +643,12 @@ export function refreshTrashCoreReturnBlocked(board: Board, pid: PlayerId): bool
                 if (effect.turn === "own" && board.turnPlayer !== sourcePid) continue
                 if (effect.turn === "opponent" && board.turnPlayer === sourcePid) continue
                 noteCoverage(effect, "globalConstraint")
-                return true
+                if (effect.constraint.scope === "all") return "all"
+                soulCoreOnly = true
             }
         }
     }
-    return false
+    return soulCoreOnly ? "soulCore" : null
 }
 
 // F3435-18（BSC35-027）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない個数の合計。
