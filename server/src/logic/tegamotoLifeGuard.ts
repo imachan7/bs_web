@@ -312,7 +312,7 @@ function guardCandidates(
                 blocked.push(`${data.name}：デッキが${effect.millCount}枚未満のため、ライフを守れない。`)
                 continue
             }
-            if (millAllowed(state, { pid: targetPid, count: effect.millCount, actorPid: targetPid, sourceType: data.type }) < effect.millCount) {
+            if (millAllowed(state, { pid: targetPid, count: effect.millCount, actorPid: targetPid, sourceType: data.type, sourceCardId: data.cardId }) < effect.millCount) {
                 blocked.push(`${data.name}：効果によりデッキを${effect.millCount}枚破棄できないため、ライフを守れない。`)
                 continue
             }

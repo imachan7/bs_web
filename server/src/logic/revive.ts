@@ -635,7 +635,7 @@ export function tryReviveOnDestroy(
             const spec = effect.cost.millOneMatching
             const deckPid = spec.deck === "own" ? ownerPid : opponentOf(ownerPid)
             const deckPlayer = state.players[deckPid]
-            if (millAllowed(state, { pid: deckPid, count: 1, actorPid: ownerPid, sourceType: costSourceType(source) }) < 1) return false
+            if (millAllowed(state, { pid: deckPid, count: 1, actorPid: ownerPid, sourceType: costSourceType(source), sourceCardId: source?.cardId, sourceInstanceId: source?.instanceId }) < 1) return false
             const cardId = deckPlayer.deck.shift()
             if (cardId === undefined) {
                 log(state, `${deckPlayer.name}のデッキが尽きているため、破壊時の効果は成立しなかった。`)
@@ -790,7 +790,7 @@ export function tryReviveOnDestroy(
         if (effect.cost?.millSelfCount !== undefined) {
             // 枚数が足りなければ払えない（2026-09-24 ユーザー確定「数も完全に」。COST_MODEL）
             const n = effect.cost.millSelfCount
-            if (player.deck.length < n || millAllowed(state, { pid: ownerPid, count: n, actorPid: ownerPid, sourceType: costSourceType(source) }) < n) return false
+            if (player.deck.length < n || millAllowed(state, { pid: ownerPid, count: n, actorPid: ownerPid, sourceType: costSourceType(source), sourceCardId: source?.cardId, sourceInstanceId: source?.instanceId }) < n) return false
             const milledIds = player.deck.splice(0, n)
             onDeckRemoveTop(player, milledIds.length)
             player.trashCards.push(...milledIds)
@@ -1161,7 +1161,7 @@ export function tryReviveOnDestroy(
             const combined = source !== undefined && player.field.combinedBraves.some((b) => b.instanceId === source.instanceId) && hostsOf(player, source).some((h) => h.instanceId === inst.instanceId)
             return combined ? null : "ブレイヴを手札に戻せない"
         }
-        if (cost.millSelfCount !== undefined && millAllowed(state, { pid: ownerPid, count: cost.millSelfCount, actorPid: ownerPid, sourceType: costSourceType(source) }) < cost.millSelfCount) return "デッキを破棄できない"
+        if (cost.millSelfCount !== undefined && millAllowed(state, { pid: ownerPid, count: cost.millSelfCount, actorPid: ownerPid, sourceType: costSourceType(source), sourceCardId: source?.cardId, sourceInstanceId: source?.instanceId }) < cost.millSelfCount) return "デッキを破棄できない"
         if (cost.millSelfCount !== undefined) return player.deck.length < cost.millSelfCount ? "デッキが足りない" : null
         if (cost.opponentMillCount !== undefined) {
             return canPayOpponentMillCount(state, ownerPid, cost.opponentMillCount, costSourceType(source)) ? null : "相手のデッキが足りない"
@@ -1194,7 +1194,7 @@ export function tryReviveOnDestroy(
         if (cost.millOneMatching) {
             const deckPid = cost.millOneMatching.deck === "own" ? ownerPid : opponentOf(ownerPid)
             if (state.players[deckPid].deck.length === 0) return deckPid === ownerPid ? "デッキがない" : "相手のデッキがない"
-            return millAllowed(state, { pid: deckPid, count: 1, actorPid: ownerPid, sourceType: costSourceType(source) }) < 1 ? "デッキを破棄できない" : null
+            return millAllowed(state, { pid: deckPid, count: 1, actorPid: ownerPid, sourceType: costSourceType(source), sourceCardId: source?.cardId, sourceInstanceId: source?.instanceId }) < 1 ? "デッキを破棄できない" : null
         }
         if (cost.exhaustOwnFamilyOne || cost.exhaustOwnSameFamilyOne || cost.exhaustOwnOne) {
             const has = exhaustCostCandidates(effect).length > 0

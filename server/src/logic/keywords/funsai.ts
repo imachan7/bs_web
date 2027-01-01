@@ -110,7 +110,7 @@ export function resolveFunsai(
     // 【粉砕】も【強化】（青）および deckMillBonus の「相手へのデッキ破棄効果」の枚数に含まれる（Q757）
     const actual = millDeck(state, opponentPid, level + bonus + opponentDeckMillBonus(state, ownerPid, "spirit", { cardId: spirit.cardId, inst: spirit }), ownerPid, { sourceType: "spirit", funsai: true, sourceInstanceId: spirit.instanceId, sourceCardId: spirit.cardId })
     // 山札が破棄されない間も【粉砕】は0枚の破棄として成立する（2026-10-23 ユーザー確認）。後続は0枚として動く
-    if (actual === 0 && deckMillBlockedByRule(state, opponentPid, true)) {
+    if (actual === 0 && deckMillBlockedByRule(state, opponentPid, true, { type: "spirit", cardId: spirit.cardId, instanceId: spirit.instanceId, ownerPid })) {
         state.lastFunsai = { total: 0, spirits: 0, nexuses: 0, magics: 0, costAtLeast4: 0, bursts: 0 }
     }
     if (actual > 0) {

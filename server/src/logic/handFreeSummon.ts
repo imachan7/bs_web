@@ -493,7 +493,12 @@ export function lifeReducedHandItems(state: GameState, pid: PlayerId, cause: Lif
             // 維持コア・召喚コストを払えないなら召喚できないので、列にも並べない
             if (!canPayHandSummon(state, pid, getCard(cardId), zone, effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
             noteCoverage(effect, "freeSummonFromHand")
-            const then = effect.thenOnEffectLoss !== undefined && cause?.kind === "effect" ? effect.thenOnEffectLoss : undefined
+            const then =
+                effect.then !== undefined
+                    ? effect.then
+                    : effect.thenOnEffectLoss !== undefined && cause?.kind === "effect"
+                      ? effect.thenOnEffectLoss
+                      : undefined
             items.push({
                 key: `handFreeSummonOnLifeReduced:${zone}:${pid}:${cardId}`,
                 label: effectPayLabel(cardId, zone, effect.pay),

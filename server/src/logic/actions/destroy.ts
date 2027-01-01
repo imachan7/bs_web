@@ -1034,7 +1034,7 @@ const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>
             drawAfter?: { actorPid: PlayerId; action: EffectAction },
         ): boolean => {
             if (getCard(target.cardId).nexusKind === "grandwalker") {
-                const ok = destroyOneGrandwalker(state, owner, pid, target, sourceName, false, srcType, opts.sourceColors)
+                const ok = destroyOneGrandwalker(state, owner, pid, target, sourceName, false, srcType, opts.sourceColors, false)
                 if (ok && drawAfter !== undefined) ctx.resolve(drawAfter.action)
                 return ok
             }

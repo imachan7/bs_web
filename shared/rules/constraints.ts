@@ -1,6 +1,7 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { grantedZoneNames } from "./cardPick"
 import { nexusInstances, referencedNexuses } from "./grandwalker"
+import { millSourceMatchesExcept, type DeckMillSource } from "./deckMillBlock"
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
 import { noteCoverage } from "../coverage"
@@ -461,7 +462,7 @@ function noDeckMillSuppressedByCost(board: Board, sourcePid: PlayerId, source: C
 }
 
 // pid のデッキが破棄できないか（globalConstraint／このターンの playerRule の noDeckMill）。mill・コスト・【粉砕】の判定はここ1か所。
-export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: boolean): boolean {
+export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: boolean, millSource?: DeckMillSource): boolean {
     if (timedPlayerRules(board, pid).some((r) => r.type === "noDeckMill" && (r.by !== "opponent" || byOpponent))) return true
     return hasGlobalConstraint(board, "noDeckMill", (effect, sourcePid, source) => {
         const c = effect.constraint
@@ -470,6 +471,7 @@ export function deckMillBlockedByRule(board: Board, pid: PlayerId, byOpponent: b
         if (c.by === "opponent" && !byOpponent) return false
         if (effect.phase !== undefined && effect.phase !== board.phase) return false
         if (c.whileSourceDeployedTurnOnly && source.summonedTurn !== board.turn) return false
+        if (c.exceptSource !== undefined && !millSourceMatchesExcept(board, c.exceptSource, millSource)) return false
         if (noDeckMillSuppressedByCost(board, sourcePid, source)) return false
         return true
     })
