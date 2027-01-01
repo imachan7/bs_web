@@ -78,7 +78,7 @@ import { bofuCountFor } from "./keywordState"
 import { countSpiritsWeighted } from "./bp"
 import { kyokaBonus } from "./kyoka"
 import { canPayRewrittenSoulCoreCost, isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "./soulCorePayRewrite"
-import { instColors, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
+import { isOnlyColor, instColors, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
 import { magicFreeUseCandidates } from "./magicUse"
 import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, isExhaustImmuneOnBoard } from "./resistance"
 import {
@@ -580,8 +580,8 @@ function coreGainAllowedShared(
                 if (c.to !== undefined) {
                     return (a.to === "reserve" && c.to.includes("reserve")) || ((a.to === "spirit" || a.to === "field") && c.to.includes("spirit"))
                 }
-                const except = c.exceptSourceColors
-                if (except !== undefined && colors?.some((col) => except.includes(col))) return false
+                const except = c.exceptSourceOnlyColor
+                if (except !== undefined && colors !== undefined && isOnlyColor(colors, except)) return false
                 return true
             })
         ) {

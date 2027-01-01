@@ -8,7 +8,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { hasGlobalConstraint, opponentCantReturnFromTrashToHand, ownCantReturnFromTrashToHand, timedPlayerRules, trashFrozen } from "./constraints"
 import { entryActive } from "./effectStop"
-import { battlers, currentLevel } from "./level"
+import { isOnlyColor, battlers, currentLevel } from "./level"
 import { effectSourceTypeMatches } from "./resistance"
 
 export type { HandGainFrom }
@@ -90,8 +90,8 @@ export function handGainDenial(
             const c = effect.constraint
             if (c.type !== "noHandGainByEffect") return false
             if (c.from !== undefined && !c.from.includes(q.from)) return false
-            const except = c.exceptSourceColors
-            if (except !== undefined && srcColors?.some((col) => except.includes(col))) return false
+            const except = c.exceptSourceOnlyColor
+            if (except !== undefined && srcColors !== undefined && isOnlyColor(srcColors, except)) return false
             return true
         })) return "効果によって手札が増やせない"
         if (handGainCapFor(board, q, effectSource) === 0) return "効果によって手札が増やせない"

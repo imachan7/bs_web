@@ -17,9 +17,9 @@ export interface TargetFilter {
     orMinBp?: number // maxBp と併用：実効BPが maxBp 以下、または orMinBp 以上（26RBS02-045「5000以下か8000以上」）
     exactBp?: "selfBp" // 発生源と実効BPが同じものだけ（BS01プテラトマホーク）
     color?: Color | Color[] // この色を持つ（多色カードはOR判定。instHasColor/cardHasColor 経由）。配列＝いずれかの色を持てばよい（OR）
-    colorExclude?: Color // この色を持つものを除外
+    colorExclude?: Color // この色を持つものを除外（「赤のスピリット以外の」。多色でもその色を持てば除外）
+    notOnlyColor?: Color // 「青以外の」＝この色1色だけのものを除外。この色を含む多色は「以外」に入る（Q5349・Q8271・Q23089）
     onlyColor?: Color | Color[] // 今の色がちょうどこの1色だけ（配列＝そのいずれか1色だけ。合体ブレイヴの色・付与された色込みの instColors で判定。BS32-056-3「赤1色」Q20554・CB05-027-2「緑1色/紫1色」）
-    notOnlyColor?: Color // 今の色がちょうどこの1色だけのものを除外（この色を含む多色や無色は残る。BS52-065・Q23089）
     minColors?: number // 今の色の種類数がこれ以上（colorAs や合体ブレイヴの色込みの instColors で判定。Q16779）
     reductionColorsAtLeast?: number // 軽減シンボルの色数（6色のみ、究極シンボル等は数えない：Q22719）がこれ以上（BS34-068-2）
     reductionSymbol?: SymbolMark // カードの軽減シンボルにこのシンボル（"god" を含む）を持つ（BS52-005-2）
