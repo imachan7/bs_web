@@ -43,6 +43,10 @@ export const ALLOWED_LEAK_PATHS: readonly AllowedLeakRule[] = [
     { role: "選ぶ人", path: "pendingChoice.effectCostPay.sourceCardId", actionType: "openBothSummonStep", reason: "openBothSummonStep で公開済みカードの支払い対象" },
     { role: "選ぶ人", path: "pendingChoice.action.cardId", actionType: "revealApplyOne", reason: "配置・召喚が決まったカードのコア数を選ぶ待ちで、選ぶ本人にだけ渡る（BS42-063 の手札ネクサス配置。相手視点は maskPendingChoiceForOpponent で action ごと落とす）" },
     { role: "選ぶ人", path: "pendingChoice.effectCostPay.sourceCardId", actionType: "revealApplyOne", reason: "同上（配置・召喚するカードの支払い対象。相手視点には effectCostPay ごと届かない）" },
+    { role: "選ぶ人", path: "pendingChoice.action.cardId", actionType: "useMagicCard", reason: "自分で選んで使うと決めた自分の手札のマジックの、コストの支払い待ち（BS52-RV005）。選ぶ本人にだけ渡り、相手視点は maskPendingChoiceForOpponent で action ごと落とす" },
+    { role: "選ぶ人", path: "pendingChoice.effectCostPay.sourceCardId", actionType: "useMagicCard", reason: "同上（支払い対象。相手視点には effectCostPay ごと届かない）" },
+    { role: "選ぶ人", path: "pendingChoice.effectCostPay.decline.magicReturn.cardId", actionType: "useMagicCard", reason: "同上（支払いをやめたとき手札に戻すカード）" },
+    { role: "選ぶ人", path: "pendingChoice.sourceCardId", actionType: "useMagicCard", reason: "同上（支払い画面に出す発生源）" },
     { role: "選ぶ人", path: "pendingChoice.action.done[]", actionType: "moveCards", reason: "オープンした（両者に見えた）カードから1枚ずつデッキの下へ戻している途中の記録（CB06-058）。選ぶ本人にだけ渡り、相手視点は action ごと落とす" },
     { role: "選ぶ人", path: "pendingChoice.orderPick.cardIds[]", actionType: "keepAndReturnRest", reason: "keepAndReturnRest（BS43-X04・Q7044）でデッキの下に戻すことが確定した相手の手札・裏向きの手元の内容を確認しながら順番を選ぶ待ちで、選ぶ本人にだけ渡る。指定する段階ではどちらも裏面で cardId は送らない（Q7046・#2555）" },
 ]
