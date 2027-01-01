@@ -174,15 +174,17 @@ function makeMatchingSpirit(filter: ResolvedTargetFilter, opts?: { ability?: Eff
     synthCounter += 1
     const cardId = `SWEEP-SP-${synthCounter}`
     // 知らない条件を黙って落とすと、合わないカードで「転醒しない」ように見えるので止める
-    const known = new Set(["color", "family", "cost", "nameContains", "kinds", "minColors"])
+    const known = new Set(["color", "onlyColor", "family", "cost", "nameContains", "kinds", "minColors"])
     const unknown = Object.keys(filter).filter((k) => !known.has(k))
     if (unknown.length > 0) throw new Error(`makeMatchingSpirit が知らない条件：${unknown.join("・")}（作り方を足すこと）`)
     const baseColors: Color[] = opts?.colors ?? (
-        typeof filter.color === "string"
-            ? [filter.color]
-            : Array.isArray(filter.color) && filter.color.length > 0
-                ? [filter.color[0]!]
-                : ["red"]
+        typeof filter.onlyColor === "string"
+            ? [filter.onlyColor]
+            : typeof filter.color === "string"
+                ? [filter.color]
+                : Array.isArray(filter.color) && filter.color.length > 0
+                    ? [filter.color[0]!]
+                    : ["red"]
     )
     const others = (["red", "purple", "green", "white", "yellow", "blue"] as const).filter((c) => !baseColors.includes(c))
     const colors: Color[] = [...baseColors, ...others.slice(0, Math.max(0, (filter.minColors ?? 1) - baseColors.length))]
@@ -515,6 +517,9 @@ function fireRebirthWhen(
         case "selfAttacks": {
             if (when.condition === "hasOwnBurstSet") placeBurst(s, "p1", H_BURST_DRAW)
             else if (when.condition !== null && typeof when.condition === "object" && "count" in when.condition && when.condition.count === "allNexuses") putOnField(s, "p1", makeMatchingCardForPick({ cardType: "nexus" }), 1)
+            else if (when.condition !== null && typeof when.condition === "object" && "count" in when.condition && when.condition.count === "ownHand" && when.condition.atLeast !== undefined) {
+                while (s.players.p1.hand.length < when.condition.atLeast) s.players.p1.hand.push(VANILLA)
+            }
             s.turnPlayer = "p1"
             s.phase = "attack"
             const err = act(s, "p1", { type: "attack", instanceId: self.instanceId })
@@ -627,6 +632,30 @@ function fireRebirthWhen(
             s.phase = "main"
             playMagicViaAction(s, "p1", H_REFRESH_OWN)
             return target.instanceId
+        }
+        case "ownBlocks": {
+            const blkId = makeMatchingSpirit(when.filter)
+            const blk = putOnField(s, "p1", blkId, 1)
+            const atk = putOnField(s, "p2", VANILLA, 1)
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "attack"
+            const aErr = act(s, "p2", { type: "attack", instanceId: atk.instanceId })
+            assert(aErr === null, `${front.cardId} ownBlocks attack: ${aErr ?? ""}`)
+            passBothFlash(s)
+            const bErr = act(s, "p1", { type: "block", instanceId: blk.instanceId })
+            assert(bErr === null, `${front.cardId} ownBlocks block: ${bErr ?? ""}`)
+            return blk.instanceId
+        }
+        case "ownVoidCoreGained": {
+            const helperId = makeMatchingSpirit(when.filter, { ability: { type: "placeCores", from: "void", to: "reserve", count: 1 } })
+            const helper = putOnField(s, "p1", helperId, 1)
+            s.turnPlayer = "p1"
+            s.priorityPlayer = "p1"
+            s.phase = "main"
+            const err = act(s, "p1", { type: "activateAbility", instanceId: helper.instanceId, effectId: `${helperId}-e1` })
+            assert(err === null, `${front.cardId} ownVoidCoreGained: ${err ?? ""}`)
+            return helper.instanceId
         }
         case "ownBurstActivated": {
             placeBurst(s, "p1", H_BURST_DRAW)
