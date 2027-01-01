@@ -2814,6 +2814,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "withSelf": true,
           "action": {
             "type": "destroy",
@@ -2835,6 +2836,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "withSelf": true,
           "action": {
             "type": "destroy",
@@ -11128,6 +11130,7 @@
               },
               "then": {
                 "type": "atBattleEnd",
+                "requireSelfEntryActive": false,
                 "action": {
                   "type": "placeCores",
                   "from": "void",

@@ -894,6 +894,7 @@
             },
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": false,
               "action": {
                 "type": "placeSelfOnField",
                 "ask": true

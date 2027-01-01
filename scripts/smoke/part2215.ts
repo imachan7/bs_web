@@ -165,7 +165,7 @@ registerCard({
             id: `${T_W_MAGIC_BEND}-e1`,
             kind: "magic",
             timing: "flash",
-            action: { type: "atBattleEnd", action: { type: "draw", count: 1 } },
+            action: { type: "atBattleEnd", requireSelfEntryActive: false, action: { type: "draw", count: 1 } },
         },
     ],
 })

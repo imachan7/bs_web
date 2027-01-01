@@ -1149,6 +1149,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "withSelf": true,
           "action": {
             "type": "pay",
@@ -1178,6 +1179,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "withSelf": true,
           "action": {
             "type": "pay",
@@ -1278,6 +1280,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "withSelf": true,
           "action": {
             "type": "pay",
@@ -1308,6 +1311,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "withSelf": true,
           "action": {
             "type": "pay",

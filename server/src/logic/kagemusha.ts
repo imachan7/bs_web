@@ -389,7 +389,7 @@ function stepFrameToResume(frame: Extract<ResumeFrame, { kind: "kagemushaStep" }
 
 // 【天魔・影武者】の②（「相手」を「自分」に変更）が使えるかの判定（docs/design/TENMA_KAGEMUSHA.md）。
 // Q17275・Q17292・Q17293 に従い、発揮元が「効果を受けない」・バースト状態のバースト・創界神/創界石ネクサスのときは不可。
-// 相手のマジックの効果への②は Q&A が無いため、読みとして「使える」にしている（判定はこの関数の中だけ）
+// 相手のマジックの効果への②も使える（公式Q&A に無い。2027-01-01 ユーザー確定。判定はこの関数の中だけ）
 export function canTurnOpponentToSelf(
     state: GameState,
     source: {
@@ -411,7 +411,7 @@ export function canTurnOpponentToSelf(
         const card = getCard(srcCardId)
         if (card.type === "nexus" && (nexusKindRules(srcCardId).zone === "grandwalkers" || card.family.includes("創界石"))) return false
     }
-    // 相手のマジックの効果への②は Q&A が無いため、読みとして「使える」で扱う
+    // 相手のマジックの効果への②も使える（2027-01-01 ユーザー確定）
     if (source.effectSource?.type === "magic") return true
     // Q17275：発揮元が場にいる場合、この【天魔・影武者】の効果を受けない耐性を持っていれば使えない
     const srcInstId = source.effectSource?.instanceId ?? source.selfInstanceId
