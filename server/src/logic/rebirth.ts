@@ -226,6 +226,10 @@ function coresDescription(cores: RebirthCores): string {
             return "ボイドからコア1個を置く"
         case "allToReserve":
             return "置かれているコアすべてをリザーブへ"
+        case "allToVoid":
+            return "置かれているコアすべてをボイドへ"
+        case "allButOneToVoid":
+            return "1個残して残りのコアをボイドへ"
         default: {
             const _never: never = cores
             throw new Error(`想定外の RebirthCores: ${JSON.stringify(_never)}`)
@@ -269,7 +273,11 @@ function buildRebirthOptionInfo(state: GameState, pid: PlayerId, inst: CardInsta
             if (!coreGainBlocked(state, "void", "field", instColors(inst), pid)) afterCores += 1
             break
         case "allToReserve":
+        case "allToVoid":
             afterCores = 0
+            break
+        case "allButOneToVoid":
+            afterCores = Math.min(1, inst.cores)
             break
         default: {
             const _never: never = rebirth.cores
@@ -697,6 +705,29 @@ export function collectSelfBattleEndRebirths(
     appendRebirthBundle(state, pid, "バトル終了時", matched, items, eventKey)
 }
 
+// 16（このネクサスのコアが指定個以上になったとき）：ownCoresReached（創界石ネクサスの《転醒》。TENSEI_LATTER.md §1・Q1389）
+// 各創界石の《解封》が別々にコアを置くため、2つの創界石が同じ召喚で達しても別々の出来事になり両方《転醒》できる
+export function notifyOwnCoresReached(state: GameState, pid: PlayerId, inst: CardInstance): void {
+    if (state.winner) return
+    const matched = matchFieldRebirths(
+        state,
+        pid,
+        (self, when) => when.on === "ownCoresReached" && self.cores >= when.count,
+        { onlyInstances: [inst] },
+    )
+    if (matched.length === 0) return
+    const items: CollectedTrigger[] = []
+    appendRebirthBundle(state, pid, "コアが規定数以上になったとき", matched, items, `ownCoresReached:${inst.instanceId}:${randomId()}`)
+    const held = heldEffectId(state)
+    if (held !== undefined) {
+        holdDerived(state, held, items)
+    } else if (state.pendingChoice) {
+        pushResumeFrames(state, items.map((i) => i.frame))
+    } else {
+        resolveCollected(state, items)
+    }
+}
+
 // 15（フラッシュタイミングの起動《転醒》。フラッシュ効果ではないのでフラッシュ効果使用禁止では止まらない）
 export function validateRebirthFlash(state: GameState, pid: PlayerId, instanceId: string): string | null {
     if (state.winner) return "ゲームは終了しています"
@@ -829,6 +860,24 @@ function executeAllToReserve(state: GameState, pid: PlayerId, inst: CardInstance
     log(state, `${getCard(inst.cardId).name}のコア${total}個をリザーブに置いた。`)
     // 裏返し終えてから聞く（効果の中なので、出口まで遅れて並ぶ。CB09-037）
     if (soulMoved) resolveOwnSoulCoreToReserveHandItems(state, [pid])
+}
+
+function executeAllToVoid(state: GameState, pid: PlayerId, inst: CardInstance, leaveOne: boolean): void {
+    const player = state.players[pid]
+    const keep = leaveOne && inst.cores > 0 ? 1 : 0
+    const toVoid = inst.cores - keep
+    if (toVoid <= 0) return
+    let soulToReserve = false
+    if (soulCoreOnInstance(player, inst.instanceId) && !leaveOne) {
+        moveSoulCore(player, { zone: "reserve" })
+        soulToReserve = true
+    }
+    const actualVoid = Math.min(toVoid, inst.cores - keep)
+    if (actualVoid > 0) {
+        inst.cores -= actualVoid
+        log(state, `${getCard(inst.cardId).name}のコア${actualVoid}個をボイドに置いた。`)
+    }
+    if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
 }
 
 // === 束ねた《転醒》の解決ハンドラ ===
@@ -1059,6 +1108,16 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
             }
             case "allToReserve": {
                 executeAllToReserve(state, pid, inst)
+                if (queueFlipIfSuspended()) return
+                break
+            }
+            case "allToVoid": {
+                executeAllToVoid(state, pid, inst, false)
+                if (queueFlipIfSuspended()) return
+                break
+            }
+            case "allButOneToVoid": {
+                executeAllToVoid(state, pid, inst, true)
                 if (queueFlipIfSuspended()) return
                 break
             }

@@ -197,7 +197,7 @@
 
 | # | 読み（処理順） | 根拠 | 実装 | テスト：動く／動かない |
 | --- | --- | --- | --- | --- |
-| 1 | 「Lv1･Lv2『相手のアタックステップ』 このスピリットは疲労状態でブロックできる。」：相手のアタックステップ中、このスピリットは疲労状態でもブロック宣言できる（重疲労状態では不可） | `CONFIRMED_RULES.md` | 既存部品：`constraint`（`levels: [1, 2]`, `phaseTurn: { phase: "attack", turn: "opponent" }`, `type: "canBlockWhileRested"`）（先例：BS52-037等） | 動く：疲労状態でブロック宣言可／動かない：重疲労状態ではブロック不可 |
+| 1 | 「Lv1･Lv2『相手のアタックステップ』 このスピリットは疲労状態でブロックできる。」：相手のアタックステップ中、このスピリットは疲労状態でもブロック宣言できる（重疲労状態でもできる：Q596） | `CONFIRMED_RULES.md` | 既存部品：`constraint`（`levels: [1, 2]`, `phaseTurn: { phase: "attack", turn: "opponent" }`, `type: "canBlockWhileRested"`）（先例：BS52-037等） | 動く：疲労状態・重疲労状態でブロック宣言可／動かない：自分のアタックステップ |
 | 2 | 「Lv1･Lv2『このスピリットのアタック/ブロック時』 このスピリットをBP+8000する。」：アタックまたはブロック時、このバトル終了まで自身をBP+8000する | `CONFIRMED_RULES.md` | 既存部品：`triggered`（`onAttack`・`onBlock`, `levels: [1, 2]`）＋ `timedEffect`（`target: "self"`, `duration: "battle"`, `content: { type: "bp", amount: 8000 }`）（先例：SD55-005等） | 動く：アタック時・ブロック時にバトル中BP+8000／動かない：バトル終了後は元のBPに戻る |
 | 3 | 「Lv2『このスピリットのアタック時』 ターンに1回、このスピリットは回復できる。」：Lv2アタック時、ターンに1回、任意でこのスピリットを回復させる（重疲労なら疲労状態になる） | `CONFIRMED_RULES.md` | 既存部品：`triggered`（`onAttack`, `levels: [2]`, `oncePerTurn: true`, `optional: true`）＋ `refresh`（`target: "self"`）（先例：BS52-038等） | 動く：Lv2アタック時に1ターン1回回復／動かない：同一ターン2回目のアタック・Lv1 |
 | 4 | 「【合体中】Lv2『このスピリットのアタック時』 このスピリットは相手の効果を受けない。」：ブレイヴと合体中かつLv2のこのスピリットがアタックしている間（バトル終了まで）、このスピリットは相手の効果を一切受けない | `CONFIRMED_RULES.md` | 既存部品：`immunity`（`levels: [2]`, `whileCombined: true`, `heading: "attack"`, `from: "opponent"`, `all: true`）（先例：BS48-042等） | 動く：合体中Lv2でアタック中、相手のマジック・スピリット等の効果を受けない／動かない：非合体時・Lv1・ブロック時 |

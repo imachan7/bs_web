@@ -42,8 +42,8 @@ export { KOURIN_MODE_AS_PRINTED } from "./types/kourin"
 import type { GrandwalkerPick } from "./types/grandwalkerAction"
 export type { GrandwalkerCoreFrom, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick, GrandwalkerSkillDiscount } from "./types/grandwalkerAction"
 export type { EffectPay } from "./types/effectPay"
-import type { Face } from "./types/cardFace"
-export type { Face, RebirthCores, RebirthDef, RebirthPay, RebirthWhen } from "./types/cardFace"
+import type { Face, UnsealWhen } from "./types/cardFace"
+export type { Face, RebirthCores, RebirthDef, RebirthPay, RebirthWhen, UnsealFrontFilter, UnsealWhen } from "./types/cardFace"
 
 // プレイヤーIDやステップ名を厳格に定義（タイポを防ぎます）
 // サーバー・クライアント両方から参照する共有型定義
@@ -267,7 +267,7 @@ export interface DestroyContext {
     levelAtVanish?: number // 消滅（deplete）限定：Lvコスト上昇で維持コア割れしたとき、上昇前のLvを消滅待機へ運ぶ（Q6610）
     suppressOnDestroy?: true
     pierce?: Pierce // 耐性の貫通（S1。BS45-X01・Q7409〜Q7411。破壊時復活は残る）
-    suppressOwnEffects?: true // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）
+    suppressOwnEffects?: true | { color: Color } // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）。{ color } はその色を含む個体だけ抑止（F54B-2・BS54-008）
     braveCantRemain?: true // 合体スピリットが破壊されるとき、ブレイヴを残す確認を出さずトラッシュへ（BS22-016）
     braveRemainedAction?: { actorPid: PlayerId; action: EffectAction; sourceType?: CardType; sourceCardId?: string } // 合体スピリットの破壊でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊の確定とブレイヴを残すかの確認は効果の出口（derivedSettle）なので、破壊アクションの直後には解決できない）。sourceType／sourceCardId＝発生源（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
     forbidOpponentDestroyBurst?: true // この破壊では、効果の持ち主（sourcePid）以外のプレイヤーは破壊後バーストを発動できない（BS24-099）
@@ -375,7 +375,7 @@ interface NotBrave {
 
 // ネクサスの種類。種類が共通して持つ決まりは shared/rules/grandwalker.ts の表に置き、カードの effects には書かない
 // （共通の文が印刷されていない創界神ネクサスも、無効にされた創界神ネクサスも同じ決まり。Q599・Q632）。系統「創界神」からは決めない
-export type NexusKind = "normal" | "grandwalker"
+export type NexusKind = "normal" | "grandwalker" | "creationStone"
 
 interface NexusBase {
     type: "nexus"
@@ -384,17 +384,26 @@ interface NormalNexus extends NexusBase {
     nexusKind: "normal"
     oracle?: never
     coreLimit?: never
+    unseal?: never
 }
 interface Grandwalker extends NexusBase {
     nexusKind: "grandwalker"
     oracle: Oracle
     coreLimit: number | null // 「このネクサスに置けるコアは最大6個」。効果を無効にされても消えない（Q22925）。制限が無ければ null
+    unseal?: never
+}
+interface CreationStone extends NexusBase {
+    nexusKind: "creationStone"
+    unseal: UnsealWhen // 《解封》の条件（TENSEI_LATTER.md §1）。創界石ネクサスだけが必須で持つ
+    oracle?: never
+    coreLimit?: never
 }
 interface NotNexus {
     type: Exclude<CardType, "nexus">
     nexusKind?: never
     oracle?: never
     coreLimit?: never
+    unseal?: never
 }
 // 《神託》の条件
 export interface Oracle {
@@ -402,7 +411,7 @@ export interface Oracle {
     // (召喚/煌臨での神託はターンに1回)。このネクサス自身を配置したときの分は数えない（Q622）。無ければ null
     limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy" | "magicUse")[] } | null
 }
-export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus) & Face
+export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | CreationStone | NotNexus) & Face
 // 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 export type GrandwalkerEffectDef = EffectDef & { ability: "skill" | "domain" | null }
 // 神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、
@@ -661,6 +670,7 @@ export interface PlayerView {
         ultimates: CardInstance[]
         nexuses: CardInstance[]
         grandwalkers: CardInstance[]
+        creationStones: CardInstance[]
         combinedBraves: CardInstance[] // 公開情報のため自分/相手とも常に配信する（合体表示に要る）
         magics: CardInstance[] // 場に残るマジック（BS19-099 等）。公開情報のため両者に配信する
     }

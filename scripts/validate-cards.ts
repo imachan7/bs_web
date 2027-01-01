@@ -2755,7 +2755,7 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             }
             // ブレイヴは「シンボル：なし」が実在する（BS10-062 砲凰竜フェニック・キャノン。BRAVE.md §1.5）。
             // ネクサスでは PB13-05 グラウンド・オブ・ロロが「シンボル：なし」（公式 Q24445）
-            if (c.symbol.length === 0 && c.type !== "brave" && !SYMBOLLESS_VERIFIED.has(c.cardId)) add(id, `${c.type} なのに symbol が空`)
+            if (c.symbol.length === 0 && c.type !== "brave" && c.nexusKind !== "creationStone" && !SYMBOLLESS_VERIFIED.has(c.cardId)) add(id, `${c.type} なのに symbol が空`)
         }
 
         // --- ブレイヴ（docs/design/BRAVE.md §9）---
@@ -2841,11 +2841,18 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
         if (c.type === "nexus") {
             // 種類は系統・効果文と照らす（書いた種類が違えば、種類の決まりが丸ごと外れる）
             const grandwalker = c.family.includes("創界神")
-            if (c.nexusKind !== (grandwalker ? "grandwalker" : "normal")) add(id, `nexusKind が ${String(c.nexusKind)} だが、系統は${grandwalker ? "創界神" : "普通"}のネクサス`)
+            const creationStone = c.family.includes("創界石")
+            const expectedKind = grandwalker ? "grandwalker" : creationStone ? "creationStone" : "normal"
+            if (c.nexusKind !== expectedKind) add(id, `nexusKind が ${String(c.nexusKind)} だが、系統は${expectedKind}のネクサス`)
             if (c.nexusKind === "grandwalker") checkGrandwalker(id, c, add)
             else if (c.oracle !== undefined || c.coreLimit !== undefined) add(id, "創界神ネクサスでないのに oracle/coreLimit を持つ")
-        } else if (c.nexusKind !== undefined || c.oracle !== undefined || c.coreLimit !== undefined) {
-            add(id, "ネクサスでないのに nexusKind/oracle/coreLimit を持つ")
+            if (c.nexusKind === "creationStone") {
+                if ((c as { unseal?: unknown }).unseal === undefined) add(id, "創界石ネクサスなのに unseal が無い")
+            } else if ((c as { unseal?: unknown }).unseal !== undefined) {
+                add(id, "創界石ネクサスでないのに unseal を持つ")
+            }
+        } else if (c.nexusKind !== undefined || c.oracle !== undefined || c.coreLimit !== undefined || (c as { unseal?: unknown }).unseal !== undefined) {
+            add(id, "ネクサスでないのに nexusKind/oracle/coreLimit/unseal を持つ")
         }
 
         // --- 効果 ---

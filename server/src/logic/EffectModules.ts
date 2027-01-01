@@ -32,6 +32,7 @@ import type { CardInstance, CardType, Color, DestroyContext, EffectAction, Effec
 import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, instFamilies, isOnFieldAnyZone, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
 import { CARD_DB, currentLevel, drawActionDenied, findInstanceAnywhere, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
 import { collectOwnLifeIncreasedRebirths, notifyTrashGained, resolveWithRebirths } from "./rebirth"
+import { notifyUnsealVoidCore } from "./creationStone/unseal"
 import type { CollectedTrigger } from "./blockDeclared"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -980,6 +981,7 @@ function hasCorePlacedWatcher(state: GameState): boolean {
         for (const inst of [...battlers(player), ...nexusInstances(player)]) {
             const card = getCard(inst.cardId)
             if (card.rebirth?.some((r) => r.when.some((w) => w.on === "ownLifeIncreased"))) return true
+            if (card.unseal?.on === "voidCoreBySpirit") return true
             for (const effect of card.effects) {
                 if (effect.kind === "fieldEvent" && (effect.event === "opponentCorePlaced" || effect.event === "coresGainedFromVoid" || effect.event === "lifeCorePlaced")) return true
             }
@@ -1054,6 +1056,7 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
         entries.push({ pid, gained, lifeUp, places, info })
     }
     const totalGained = entries.reduce((sum, e) => sum + Math.max(0, e.gained), 0)
+    if (totalGained > 0) notifyUnsealVoidCore(state)
     const oppHandTargetPid = src !== undefined && totalGained > 0 ? opponentOf(src.pid) : undefined
     const ownHandTargetPid = src !== undefined && totalGained > 0 ? src.pid : undefined
     const handDelivered = new Set<PlayerId>()

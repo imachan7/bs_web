@@ -21,8 +21,8 @@ export function spiritRow(player: BoardPlayer): CardInstance[] {
 
 // 普通のネクサスと、場に出た順に1列で並べる（置き場ごとに並べると、配置のたびに後ろの置き場のカードがずれる）。instanceId は出た順の通し番号。
 // 【転神】中でスピリット段に移している創界神ネクサスはここから外し、2か所に出さない
-export function nexusRow(field: { nexuses: CardInstance[]; grandwalkers: CardInstance[] }): CardInstance[] {
-    const rest = field.grandwalkers.filter((g) => !showsInSpiritZone(g))
+export function nexusRow(field: { nexuses: CardInstance[]; grandwalkers: CardInstance[]; creationStones: CardInstance[] }): CardInstance[] {
+    const rest = [...field.grandwalkers.filter((g) => !showsInSpiritZone(g)), ...field.creationStones].sort((a, b) => (a.instanceId < b.instanceId ? -1 : a.instanceId > b.instanceId ? 1 : 0))
     const row: CardInstance[] = []
     for (const nexus of field.nexuses) {
         while (rest[0] !== undefined && rest[0].instanceId < nexus.instanceId) row.push(rest.shift()!)

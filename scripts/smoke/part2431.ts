@@ -17,6 +17,7 @@ import type { CardData, Color, EffectAction, GameEvent, ResolvedTargetFilter } f
 import type { RebirthCores, RebirthDef, RebirthPay, RebirthWhen } from "../../server/src/types/cardFace"
 import type { CardPick } from "../../server/src/types/cardPick"
 import { addCount, countOf } from "../../server/src/logic/count"
+import { notifyOwnCoresReached } from "../../server/src/logic/rebirth"
 import { attachBrave } from "../../server/src/logic/brave"
 import {
     effectiveBp,
@@ -694,6 +695,11 @@ function fireRebirthWhen(
             assert(err === null, `${front.cardId} flashTiming: ${err ?? ""}`)
             return
         }
+        case "ownCoresReached": {
+            self.cores = when.count
+            notifyOwnCoresReached(s, "p1", self)
+            return
+        }
         default: {
             const _exhaustive: never = when
             throw new Error(`未対応の RebirthWhen.on: ${JSON.stringify(_exhaustive)}`)
@@ -731,6 +737,12 @@ function verifyCoresAfterFlip(
             break
         case "allToReserve":
             assert(s.players.p1.reserve >= beforeReserve + beforeCores, `${cardId}: allToReserve でコアがリザーブへ移った`)
+            break
+        case "allToVoid":
+            assert(inst.cores === 0, `${cardId}: allToVoid でコアがすべてボイドへ移った (after=${inst.cores})`)
+            break
+        case "allButOneToVoid":
+            assert(inst.cores >= 1, `${cardId}: allButOneToVoid で1個以上残った (after=${inst.cores})`)
             break
         default: {
             const _exhaustive: never = cores

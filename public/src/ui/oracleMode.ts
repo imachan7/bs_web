@@ -49,7 +49,7 @@ export function resetOracleSync(): void {
 
 // 盤面が届くたびに呼ぶ。ボタンは自分の場に創界神ネクサスがあるときだけ見せる
 export function syncOracleMode(view: GameView, btn: HTMLElement): void {
-    btn.classList.toggle("hidden", view.spectating === true || view.players[view.you].field.grandwalkers.length === 0)
+    btn.classList.toggle("hidden", view.spectating === true || (view.players[view.you].field.grandwalkers.length === 0 && view.players[view.you].field.creationStones.length === 0))
     if (view.spectating) return
     if (view.winner) synced = false // 再戦は新しい対戦になり、サーバーの設定は自動に戻る
     else if (!synced) {

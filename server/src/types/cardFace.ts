@@ -1,9 +1,22 @@
-// 両面カード（転醒カード）の面と《転醒》の型（docs/design/TENSEI.md §2・§4）。
+// 両面カード（転醒カード）の面と《転醒》・《解封》の型（docs/design/TENSEI.md §2・§4、TENSEI_LATTER.md §1）。
 // 《転醒》は effects に書かず、表のカードだけが持つ rebirth に限定し、転醒以外の挙動を書けない形にする。
 import type { AuraCondition, ResolvedTargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 
-// 前半45枚（SD55〜SD57・BS52・BS53）に現れる《転醒》のきっかけ一覧。
+// 創界石ネクサスの《解封》条件（docs/design/TENSEI_LATTER.md §1）。
+// 創界石ネクサスだけが持つ必須の欄 unseal に書く。書けるのは条件だけで、置くのはいつもボイドから1個。
+export type UnsealFrontFilter =
+    | { family: string; nameIncludes?: never }
+    | { nameIncludes: string; family?: never }
+
+export type UnsealWhen =
+    | { on: "summonOrFlip"; filter: UnsealFrontFilter; minCost: 3 } // BS54-061〜066（系統か、カード名に「竜騎士」）
+    | { on: "attack"; filter: UnsealFrontFilter; minCost: 3 } // BS54-TX01
+    | { on: "drawBySpirit"; family: "起幻" } // BS54-TX02
+    | { on: "voidCoreBySpirit"; family: "起幻" } // BS54-TX03
+    | { on: "lifeReduced"; side: "both" } // BS55-TX04
+
+// 前半45枚（SD55〜SD57・BS52・BS53）＋後半の創界石に現れる《転醒》のきっかけ一覧。
 // すべての欄を必須にし、省略時の既定値は作らない。絞り込みは既存の ResolvedTargetFilter / CardPick を使う。
 export type RebirthWhen =
     | { on: "selfAttacks"; condition: AuraCondition | null }
@@ -22,6 +35,7 @@ export type RebirthWhen =
     | { on: "selfBattleEnd" }
     | { on: "selfBlockedBy"; minCores: number }
     | { on: "flashTiming" } // お互いのアタックステップのフラッシュタイミング
+    | { on: "ownCoresReached"; count: 3 | 4 } // 創界石ネクサス上のコアが指定個以上になったとき（TENSEI_LATTER.md §1）
 
 export type RebirthCores =
     | { type: "none" } // コアを動かさない
@@ -29,6 +43,8 @@ export type RebirthCores =
     | { type: "ownCore" } // 自分のフィールド/リザーブの1個を置ける
     | { type: "voidCore" } // ボイドから1個を置く
     | { type: "allToReserve" } // 全部リザーブへ（裏が創界神ネクサスの6枚）
+    | { type: "allToVoid" } // 全部ボイドへ（創界石ネクサスで裏がブレイヴ等。TENSEI_LATTER.md §1）
+    | { type: "allButOneToVoid" } // 1個残して残りをボイドへ（創界石ネクサスで裏がスピリット。BS54-TX01〜04）
 
 export type RebirthPay =
     | { type: "cost"; cost: number } // Nコスト支払う（BS52-034）
