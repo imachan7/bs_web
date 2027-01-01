@@ -41,6 +41,7 @@ import { braveSwapNegateDecideHandler } from "./braveSwapNegate"
 import { kourinNegateDecideHandler } from "./kourinNegate"
 import countActions from "../count"
 import flipActions from "../flip"
+import flipBraveActions from "../flipBrave"
 import rebirthActions from "../rebirth"
 import kongenKaikiActions from "../kongenKaiki"
 import negateOneSymbol from "./negateOneSymbol"
@@ -303,6 +304,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...keywordPresent,
     ...countActions,
     ...flipActions,
+    ...flipBraveActions,
     ...rebirthActions,
     ...unseal,
     ...kongenKaikiActions,

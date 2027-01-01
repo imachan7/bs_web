@@ -33,6 +33,7 @@ import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { addPlacedCoresOnInstance, lastPlacedCoresOf, lastTargetsOf, recordPlacedCores, recordTargets, resetPlacedCoresByInstance } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
+import { placeCoresToCreationStone } from "./placeCoresCreationStone"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { makeResumeLifeGainAction, tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
 import { applyFuuin } from "../keywords/fuuinGate"
@@ -50,8 +51,8 @@ type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 export type PlaceCoresAction =
     | PlaceCoresOrTrashAction
     | PlaceCoresOrGrandwalkerAction
-    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus">; count: number | "all"; excludeSoulCore?: never })
-    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus">; count: number | "all"; excludeSoulCore?: true })
+    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus" | "creationStone" | "selfOrCreationStone">; count: number | "all"; excludeSoulCore?: never })
+    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus" | "creationStone" | "selfOrCreationStone">; count: number | "all"; excludeSoulCore?: true })
 
 // 置き先を問い合わせの区分へ（スピリット・ネクサスはフィールド。トラッシュなどはそのまま＝禁止も上限も掛からない）
 export function gainTo(to: PlaceCoresAction["to"]): string {
@@ -80,6 +81,8 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
             (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined || action.to === "spirit"))) &&
         action.to !== "self" &&
         action.to !== "selfOrOwnNexus" &&
+        action.to !== "creationStone" &&
+        action.to !== "selfOrCreationStone" &&
         action.count !== "any"
     )
 }
@@ -579,6 +582,10 @@ const placeCoresHandler: ActionHandler<"placeCores"> = (ctx, wide) => {
         return
     }
     // paidSpirit は pay が destroyed へ書き換えるのでここには来ない。来ても gather の取り元に無く置けない（従来どおり）
+    if (wide.to === "creationStone" || wide.to === "selfOrCreationStone") {
+        placeCoresToCreationStone(ctx, wide)
+        return
+    }
     if (!isLegacyPlaceCores(wide)) return placeCoresGather(ctx, wide as PlaceCoresGatherAction)
     let current: PlaceCoresAction = wide
     if (current.from === "void") {
@@ -697,6 +704,58 @@ function placeCoresOrGrandwalker(ctx: ActionCtx, action: PlaceCoresOrGrandwalker
     if (candidates.length === 0) {
         recordPlacedCores(state, 0)
         log(state, `${sourceName}：コアを置く対象がいなかった。`)
+        return
+    }
+    // spread：複数コアを1個ずつ自由に振り分ける（BS54-TCP02_B「ボイドからコア2個を、このネクサスか系統：「殻人」を持つ自分のスピリットに置く」）。
+    // 同じ対象にまとめても、創界神とスピリットに1個ずつ分けてもよい
+    if (action.spread && wanted > 1) {
+        let left = action.spreadRemaining ?? wanted
+        const pickedIds = [...(action.spreadChosen ?? [])]
+        if (action.spreadRemaining !== undefined && ctx.targetInstanceId !== undefined && candidates.some((c) => c.instanceId === ctx.targetInstanceId)) {
+            pickedIds.push(ctx.targetInstanceId)
+            left -= 1
+        }
+        if (left > 0) {
+            if (candidates.length === 1) {
+                for (let i = 0; i < left; i++) pickedIds.push(candidates[0]!.instanceId)
+                left = 0
+            } else if (state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：コアを置く対象を選んでください（あと${left}個）`,
+                    candidates.map((c) => c.instanceId),
+                    false,
+                    { ...action, spreadRemaining: left, spreadChosen: pickedIds },
+                    self,
+                    "target",
+                )
+                return
+            } else {
+                for (let i = 0; i < left; i++) pickedIds.push(candidates[0]!.instanceId)
+                left = 0
+            }
+        }
+        const counts = new Map<string, number>()
+        for (const id of pickedIds) counts.set(id, (counts.get(id) ?? 0) + 1)
+        let totalAdded = 0
+        const placedIds: string[] = []
+        const { orGrandwalker: _og, spread: _sp, spreadRemaining: _spr, spreadChosen: _spc, ...base } = action
+        for (const [id, cnt] of counts) {
+            const targetInst = candidates.find((c) => c.instanceId === id)
+            if (!targetInst) continue
+            if (grandwalkers.includes(targetInst)) {
+                const added = addGrandwalkerCores(state, targetInst, cnt, sourceName, action.from === "void" ? owner : null)
+                totalAdded += added
+                if (added > 0) placedIds.push(targetInst.instanceId)
+            } else {
+                placeCoresLegacy({ ...ctx, targetInstanceId: targetInst.instanceId }, { ...base, count: cnt, accumulatePlaced: totalAdded })
+                totalAdded = lastPlacedCoresOf(state)
+                placedIds.push(targetInst.instanceId)
+            }
+        }
+        recordPlacedCores(state, totalAdded)
+        recordTargets(state, placedIds)
         return
     }
     let chosen: CardInstance | undefined

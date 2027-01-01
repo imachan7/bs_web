@@ -272,7 +272,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/attack.ts
 
-- `canTsuigekiAttack`（fn）：疲労状態から【追撃】で重疲労アタックできるか（FTS-3・Q17234）。
+- `canTsuigekiAttack`（fn）：疲労状態から【追撃】／【大追撃】で重疲労アタックできるか（FTS-3・Q17234・Q8546）。
 - `canAttackInCurrentPosture`（fn）：疲労・重疲労の向きとしてアタック宣言できるか（回復状態、または【追撃】による疲労状態）。
 - `instCantAttack`（fn）：異魔神ブレイヴのスピリット状態は効果ではなくルールなので、効果打ち消しでは無効にならない（Q571）
 - `directedAttackEffectIds`（fn）：指定アタックを許可した canDirectAttack 制約の発生元効果 ID 一覧（BS42-RV002-e2→e3）
@@ -2218,6 +2218,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `availableFromSource`（fn）：from の残量（count:"all" の解決に使う。void は上限なしなので呼び出し側で扱う）。
 - `placeCoresPoolCandidates`（fn）：to:"spirit"/"nexus" の置き先候補（filter一致分のみ。target:"self"/"all"/"one" の絞り込みは
 
+## server/src/logic/actions/placeCoresCreationStone.ts
+
+- `placeCoresToCreationStone`（fn）
+
 ## server/src/logic/actions/placeCoresGather.ts
 
 - `gatherPayable`（fn）：pay の成立判定からも使う。行き先が成立し、取り元に count 個以上あるか（好きなだけ／fillTo は成立）
@@ -2682,6 +2686,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `countOf`（fn）：プレイヤーの現在のカウントを読む唯一の入口。
 - `addCount`（fn）：プレイヤーのカウントを増やす唯一の入口。実際に増えた数を返す。
+- `spendCount`（fn）：プレイヤーのカウントを減らす唯一の入口（TENSEI_LATTER.md §4）。
 
 ## server/src/logic/counted.ts
 
@@ -2935,8 +2940,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/flip.ts
 
+- `findFieldZone`（fn）
+- `runSeparateAndFinish`（fn）：§3 手順3 の残り（分離の選択待ちが立ったら、手順4〜6 を再開フレームへ積んで止める）
 - `previewFlip`（fn）：裏返した後の Lv・BP・消滅するかの予告。Lvコストの増減と、付いたままのブレイヴも数えるため、盤面の写しで裏返して求める
 - `flipCard`（fn）：場の転醒前カード inst を裏返す（docs/design/TENSEI.md §3 の2〜6。コア移動は呼び出し側）。
+
+## server/src/logic/flipBrave.ts
+
+- `beginFlipToBrave`（fn）：裏面がブレイヴのカードを裏返す入口（flipCard から呼ばれる）
+- `previewFlipToBrave`（fn）：転醒選択画面の予告（previewFlip から呼ばれる）。合体可能ならコア不足でも消滅予告にしない
 
 ## server/src/logic/forcedBlock.ts
 
@@ -5146,7 +5158,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresCommon`（型）
 - `PlaceCoresOrTrashAction`（型）：orTrash＝「自分のスピリット/トラッシュに置く」（G51-5・BS51-027。1個ずつ置き先を選ぶ。
 - `PlaceCoresOrGrandwalkerAction`（型）：orGrandwalker＝「自分の条件に合う創界神ネクサスか、自分のスピリットに置く」（G50-11・BS50-044）。
-- `PlaceCoresGatherAction`（型）：slots＝「◯◯1体と△△1体にコア1個ずつを置く」枠ごとの絞り込み（BS51-055-2）。to:"spirit"・count は1枠あたりの個数。
+- `CreationStoneFilter`（型）：slots＝「◯◯1体と△△1体にコア1個ずつを置く」枠ごとの絞り込み（BS51-055-2）。to:"spirit"・count は1枠あたりの個数。
+- `PlaceCoresToCreationStoneAction`（型）
+- `PlaceCoresGatherAction`（型）
 
 ## server/src/types/playerState.ts
 

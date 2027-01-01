@@ -158,6 +158,7 @@ export function matchesPick(
         if (!hit) return false
     }
     if (pick.costIn !== undefined && !costs.some((cost) => pick.costIn!.includes(cost))) return false
+    if (pick.costNotIn !== undefined && costs.every((cost) => pick.costNotIn!.includes(cost))) return false
     if (pick.vanilla === true && !isVanillaCard(c)) return false
     if (pick.keisho === true && !c.effects.some((e) => e.kind === "exTrashReduction")) return false
     if (pick.hasBurst === true && !c.effects.some((e) => e.kind === "burst")) return false

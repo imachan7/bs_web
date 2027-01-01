@@ -1,6 +1,6 @@
 // if アクションの条件（IfCond）の判定。actions/control.ts から切り出した（#1523）。
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
-import { instKind } from "../../../shared/rules/level"
+import { instHasColor, instKind } from "../../../shared/rules/level"
 import { zoneCardCostAs } from "../../../shared/cost"
 import type { ActionCtx } from "./actions/types"
 import { normalizeFilter, SELF_REQUIRED } from "./actions/filter"
@@ -40,6 +40,8 @@ export function ifCondMet(
     const { state, owner, self, srcType } = ctx
     return cond === undefined
         ? true
+        : "ownCreationStone" in cond
+        ? state.players[owner].field.creationStones.some((cs) => cond.ownCreationStone.color === "any" || instHasColor(cs, cond.ownCreationStone.color))
         : "allOf" in cond
         ? cond.allOf.every((c) => ifCondMet(ctx, c, rensaSymbolSnapshot))
         : "anyOf" in cond

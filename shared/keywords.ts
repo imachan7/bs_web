@@ -88,6 +88,8 @@ export const KEYWORD_REGISTRY = {
     daikoukai: { label: "大煌海", grant: "labelOnly", labeled: true, vfx: { caption: "ネクサスを煌臨元に追加し破壊", color: "#2F80C7", style: "awaken" } },
     // BS41-CP09。【強襲】とは別枠（KEYWORD_INCLUDES に入れない）。回数上限・使用回数も【強襲】と別に数える
     daikyoshu: { label: "大強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復・5枚破棄", color: "#D9662F", style: "assault" } },
+    // BS54-X01（Q8546）。疲労状態（重疲労含む）の間は相手の効果を受けず、疲労状態から重疲労させてアタックできる
+    daitsuigeki: { label: "大追撃", grant: "engine", vfx: { caption: "疲労中は無敵・重疲労で再アタック", color: "#D94A32", style: "assault" } },
     // SD52・SD54（Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない
     danmaku: { label: "弾幕", grant: "engine", vfx: { caption: "指定コスト以下の全効果無効", color: "#F2F7FB", style: "shield" } },
     // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）

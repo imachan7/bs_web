@@ -1176,7 +1176,7 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
             cardId: sourceCardId,
             instanceId: sourceInstanceId,
         })
-        const piercesTenshinOnly = "piercesTenshinOnly" in action.filter && action.filter.piercesTenshinOnly === true
+        const piercesTenshinOnly = action.filter !== null && "piercesTenshinOnly" in action.filter && action.filter.piercesTenshinOnly === true
         if (candidates.length === 0) return
         if (candidates.length <= action.count) {
             destroyGrandwalkerTargets(state, owner, candidates, sourceName, sourceIsGrandwalker, sourceType, sourceColors, sourceCardId, sourceInstanceId, piercesTenshinOnly)

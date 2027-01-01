@@ -48,6 +48,7 @@ export type CardPick = {
     vanilla?: true
     keisho?: true
     costIn?: number[]
+    costNotIn?: number[] // F54B-6（BS54-016_B）：印刷コスト（領域コスト変更込み）がこの一覧に含まれない
     hasEx?: true
     hasTrigger?: TriggerEvent
     hasSpiritSoul?: true
