@@ -30,7 +30,11 @@ function hasOwnNexusIndestructible(
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint") continue
             if (effect.constraint.type !== "ownNexusIndestructible") continue
-            if (targetIsGrandwalker && effect.constraint.selfOnly !== true && effect.constraint.includeGrandwalkers !== true) continue
+            if (effect.constraint.grandwalkersOnly === true) {
+                if (!target || getCard(target.cardId).nexusKind !== "grandwalker") continue
+            } else if (targetIsGrandwalker && effect.constraint.selfOnly !== true && effect.constraint.includeGrandwalkers !== true) {
+                continue
+            }
             if (!entryActive(state, ownerPid, inst, effect, level)) continue
             // families（F5558-8：SD56-RV007 Lv2＝指定系統を持つ自分のネクサス/創界神ネクサスだけ）：対象が分からないときは守らない側に倒す
             if (effect.constraint.families !== undefined) {

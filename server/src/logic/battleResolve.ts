@@ -29,6 +29,7 @@ import type { EffectAttempt } from "../../../shared/rules"
 import { attackingIds, instKind, battleSides, battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, isSpiritOnField, matchesFamilyFilter, spiritHasKeywordOrLabel, timedBattleContents, timedContentsFor, timedPlayerRules, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
 import { recordTimed } from "./state/continuous"
 import { unblockableReason } from "../../../shared/block"
+import { ALL_ARMOR_NAMES } from "../../../shared/rules/pierce"
 import {
     activeConstraints,
     destroySpirit,
@@ -794,12 +795,14 @@ export function resolveDirectedBlock(state: GameState): void {
         if (targetId === undefined || !attacker) return false
         const target = findBattler(state.players[defenderPid], targetId)
         if (!target) return false
+        const daFilter = directAttackFilter(state, attackerPid, attacker)
         const resisted = boardResistanceAgainst(state, defenderPid, target, {
             actorPid: attackerPid,
             op: "other",
             scope: "targeted",
             sourceType: "spirit",
             sourceColors: instColors(attacker),
+            ...(daFilter?.ignoresArmor ? { pierce: { notStoppedBy: ALL_ARMOR_NAMES } } : {}),
         })
         if (resisted) return false
         const mustTargetInvalid =
