@@ -139,6 +139,22 @@ function firesOnVanish(effect: Extract<EffectDef, { kind: "fieldEvent" }>): bool
     )
 }
 
+// F55B-10（BS55-068・Q25732）：破壊した自分のスピリットが解決時点でも場にいて条件を満たすか再確認する
+export function killerMatchesOnField(
+    state: GameState,
+    pid: PlayerId,
+    killerInstanceId: string,
+    filter: ResolvedTargetFilter,
+    sourceInstanceId?: string,
+): boolean {
+    const rawKiller = findInstanceAnywhere(state, killerInstanceId)
+    if (rawKiller === undefined) return false
+    const killer = selfHostOf(state.players[pid], rawKiller)
+    if (!isStillOnField(state, pid, killer.instanceId)) return false
+    if (killer.waiting !== undefined) return false
+    return matchesTarget(state, pid, killer, filter, sourceInstanceId)
+}
+
 export function fireFieldEventTriggers(
     state: GameState,
     pid: PlayerId,
@@ -1226,7 +1242,8 @@ export function fireFieldEventTriggers(
             (e.extra === undefined && restGuard !== undefined && !restStateHolds(state, restGuard)) ||
             (e.extra === undefined && returnGuard !== undefined && !isReturnWaiting(findInstanceAnywhere(state, returnGuard))) ||
             (e.extra === undefined && (event === "opponentSpiritVanished" || event === "anySpiritVanished" || eventInfo?.vanishEvent !== undefined) && !vanishWaitingHolds(state, eventInfo)) ||
-            (e.extra === undefined && !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id })),
+            (e.extra === undefined && !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id })) ||
+            (e.extra === undefined && e.effect.recheckKillerAtResolve === true && e.effect.killerFilter !== undefined && (eventInfo?.killerInstanceId === undefined || !killerMatchesOnField(state, pid, eventInfo.killerInstanceId, e.effect.killerFilter, e.inst.instanceId))),
         resolve: (e) => withWaitingEvent(state, waitingEventFor(related || e.extra !== undefined, subjectOf(e), state.waitingEvent), () => {
             claimGroupOnce(state, groupOnceOf(e))
             if (e.extra !== undefined) {
@@ -1299,6 +1316,7 @@ export function fireFieldEventTriggers(
                 action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } }) : bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount),
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(e.lateLevel === true ? { lateLevel: true as const } : {}) },
+                ...(e.effect.recheckKillerAtResolve === true && e.effect.killerFilter !== undefined && eventInfo?.killerInstanceId !== undefined ? { killerRecheck: { pid, killerInstanceId: eventInfo.killerInstanceId, filter: e.effect.killerFilter, sourceInstanceId: e.inst.instanceId } } : {}),
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
                 ...(destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) ? { requiresPendingDestructionOf: destroyGuard } : {}),
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),

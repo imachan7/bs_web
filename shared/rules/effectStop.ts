@@ -236,7 +236,7 @@ export function entryActive(
     if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, selfInst)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst, undefined, { keyword: effect.keyword })) return false
     if (effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst)) return false
     if (!entryConditionMet(board, pid, selfInst, effect.condition)) return false
-    if (!board.players[pid].field.nexuses.includes(source)) return true
+    if (!board.players[pid].field.nexuses.includes(source) && !board.players[pid].field.grandwalkers.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
 }
 

@@ -28,7 +28,7 @@ import { continueAttackDeclared, resolveAttackDeclared, resolveAttackTriggers } 
 import { declareBurstSetSummon } from "./burstSetSummon"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
-import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
+import { claimGroupOnce, groupOnceUsed, killerMatchesOnField, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
 import { hasPendingFramesOfEffect } from "./derivedSettle"
 import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
 import { attackStepSkippedFor, instColors, instEffectsSuppressed } from "../../../shared/rules"
@@ -1684,6 +1684,7 @@ export function runActionFrame(
     // 解決の時点で「今バッチの中か」を state から読んで切り替えてはいけない（設計の3原則の3）
     if (frame.requiresVanishWaitingOf !== undefined && !vanishWaitingHolds(state, { vanishEvent: frame.requiresVanishWaitingOf })) return
     if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return
+    if (frame.killerRecheck !== undefined && !killerMatchesOnField(state, frame.killerRecheck.pid, frame.killerRecheck.killerInstanceId, frame.killerRecheck.filter, frame.killerRecheck.sourceInstanceId)) return
     // 集めた時点で Lv が足りなかった項目は、解決に入る時点で coverage を記録する（集めた時点では記録しない。#2415 レビュー）
     if (frame.levelRecheck?.lateLevel === true) {
         const lateSrc = findInstanceAnywhere(state, frame.levelRecheck.instanceId)

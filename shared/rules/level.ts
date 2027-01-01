@@ -17,6 +17,7 @@ import type {
     Keyword,
     LevelDef,
     PlayerId,
+    TimedRecord,
     TriggerEvent,
     WhileCombined,
 } from "../../server/src/type"
@@ -24,7 +25,7 @@ import { deckCountOf, type Board, type BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
-import { activeConstraints, braveBpBonusZeroFor, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, timedPlayerRulesWithOwner, trashCardEffectsDisabled, trashFrozen } from "./constraints"
+import { activeConstraints, braveBpBonusZeroFor, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, timedPlayerRulesWithOwner, timedRecordsFor, timedRecordsOn, trashCardEffectsDisabled, trashFrozen } from "./constraints"
 import { braveConditionIgnored } from "./braveIgnore"
 import { tegamotoEffectsBanned } from "./tegamotoBan"
 import { resolveSourceCosts } from "./immunity"
@@ -448,8 +449,8 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         ...player.field.nexuses.filter(
             (n) => !instEffectsSuppressed(n) && !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested) && !effectStoppedFor(board, pid, card(n.cardId), n),
         ),
-        // 「ネクサスすべての効果は発揮されない」は受けない（Q599・Q1376）。創界石自身への効果発揮不可は止まる（Q1399）
-        ...player.field.grandwalkers,
+        // 「ネクサスすべての効果は発揮されない」は受けない（Q599・Q1376）。includeGrandwalkers:true の期間効果だけ止まる（F55B-13・BS55-075・Q25740〜Q25742）。創界石自身への効果発揮不可は止まる（Q1399）
+        ...player.field.grandwalkers.filter((g) => !nexusEffectsDisabledFor(board, pid, g)),
         ...player.field.creationStones.filter((c) => !instEffectsSuppressed(c)),
         // **合体中のブレイヴ**（BRAVE.md §4）。これで aura / constraint / keywordGrant / fieldEvent /
         // reviveOnDestroy / mustBlockGrant など走査すべてが【合体中】効果に対応する。
@@ -512,6 +513,9 @@ export function effectSourcesWithTrash(board: Board, pid: PlayerId): CardInstanc
 // 場のネクサス1つの効果が止められているか。常在効果は effectSources が外すが、誘発・ステップ効果は
 // 場の配列を直接走査するので、その入口はこちらで止める（BS15-034 の雪の結晶樹のステップ効果など）
 export function nexusEffectsStopped(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    if (board.players[pid].field.grandwalkers.includes(inst)) {
+        return nexusEffectsDisabledFor(board, pid, inst) || effectStoppedFor(board, pid, card(inst.cardId), inst)
+    }
     if (!board.players[pid].field.nexuses.includes(inst)) return false
     return nexusEffectsDisabledFor(board, pid, inst) || (restedNexusEffectsDisabled(board) && inst.isRested) || effectStoppedFor(board, pid, card(inst.cardId), inst)
 }
@@ -589,13 +593,72 @@ function nexusSelfImmuneTo(board: Board, nexus: CardInstance, source: CardInstan
     return false
 }
 
+// 期間つき「ネクサス/創界神ネクサスすべての効果は発揮されない」（nexusEffectsDisabledForPid）に対する耐性判定。
+// effectSources を呼ばず直接走査して無限再帰を避ける（F55B-13・BS55-075・Q25740）
+function nexusImmuneToTimedDisable(board: Board, pid: PlayerId, nexus: CardInstance, record: TimedRecord): boolean {
+    if (record.ownerPid === pid) return false
+    if (nexus.immuneToOpponentThisTurn || nexus.immuneToAllThisTurn) return true
+    const isGw = board.players[pid].field.grandwalkers.includes(nexus)
+    if (!isGw && record.sourceType !== undefined && nexusImmuneToOpponentEffect(board, pid, record.sourceType)) return true
+    const srcColors = record.sourceColors ?? []
+    const srcType = record.sourceType
+    const armorCovers = (colors: readonly Color[] | undefined): boolean =>
+        colors !== undefined && colors.some((c) => srcColors.includes(c))
+    const checkCardEffects = (cardId: string, level: number, combinedOnly: boolean): boolean => {
+        for (const e of card(cardId).effects) {
+            if (combinedOnly && !("whileCombined" in e && e.whileCombined !== undefined)) continue
+            if (e.kind === "constraint" && e.constraint.type === "immuneToEffects") {
+                if (!effectActiveAtLevel(e.levels, level)) continue
+                const c = e.constraint
+                if (c.from !== "any" && c.from !== "opponent") continue
+                if (c.against !== undefined && (srcType === undefined || !(Array.isArray(c.against) ? c.against.includes(srcType) : c.against === srcType))) continue
+                return true
+            }
+            if (e.kind === "keyword" && (e.keyword === "armor" || e.keyword === "heavyArmor" || e.keyword === "superArmor" || e.keyword === "superHeavyArmor")) {
+                if (!effectActiveAtLevel(e.levels, level)) continue
+                if (armorCovers(e.colors)) return true
+            }
+            if (e.kind === "keyword" && e.keyword === "danmaku" && e.sourceMaxCost !== undefined) {
+                if (!effectActiveAtLevel(e.levels, level)) continue
+                if (record.sourceCardId !== undefined && card(record.sourceCardId).cost <= e.sourceMaxCost) return true
+            }
+        }
+        return false
+    }
+    const level = currentLevel(nexus).level
+    if (checkCardEffects(nexus.cardId, level, false)) return true
+    for (const brave of bravesOf(board.players[pid], nexus)) {
+        if (checkCardEffects(brave.cardId, level, true)) return true
+    }
+    for (const r of timedRecordsOn(board, nexus)) {
+        for (const c of r.content) {
+            if (c.type === "immune" && (c.from === undefined || c.from === "opponent" || c.from === "any")) {
+                if (c.against === undefined || (srcType !== undefined && c.against.includes(srcType))) return true
+            }
+            if (c.type === "keyword" && (c.keyword === "armor" || c.keyword === "heavyArmor" || c.keyword === "superArmor" || c.keyword === "superHeavyArmor") && armorCovers(c.colors)) return true
+        }
+    }
+    return false
+}
+
 export function nexusEffectsDisabledFor(
     board: Board,
     pid: PlayerId,
     nexus?: CardInstance,
     entry?: { levels: number[] | null },
 ): boolean {
-    if (timedPlayerRules(board, pid).some((c) => c.type === "nexusEffectsDisabledForPid")) return true
+    const isGw = nexus !== undefined && board.players[pid].field.grandwalkers.includes(nexus)
+    const isStone = nexus !== undefined && board.players[pid].field.creationStones.includes(nexus)
+    if (isStone) return false
+    for (const r of timedRecordsFor(board, pid)) {
+        for (const c of r.content) {
+            if (c.type !== "playerRule" || c.rule.type !== "nexusEffectsDisabledForPid") continue
+            if (isGw && c.rule.includeGrandwalkers !== true) continue
+            if (nexus !== undefined && nexusImmuneToTimedDisable(board, pid, nexus, r)) continue
+            return true
+        }
+    }
+    if (isGw) return false
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const opp = board.players[oppPid]
     const sources = [

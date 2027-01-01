@@ -5,6 +5,7 @@ import type { GameState, PlayerId } from "../../type"
 import { currentLevel, getCard } from "../GameState"
 import { cardNameContains, cardNameIs, effectSources, instColors, isVirtualSource } from "../../../../shared/rules"
 import { entryActive } from "../../../../shared/rules/effectStop"
+import { checkAuraCondition } from "../../../../shared/rules/bp"
 import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { noteCoverage } from "../../../../shared/coverage"
 
@@ -17,6 +18,7 @@ export function applyColorOverrides(state: GameState): void {
                 if (effect.kind !== "colorAs" || effect.replace !== true) continue
                 if (effect.lentOnly && !isVirtualSource(source)) continue
                 if (!entryActive(state, pid, source, effect, level)) continue
+                if (effect.condition !== undefined && !checkAuraCondition(state, pid, effect.condition, source)) continue
                 if (effect.phaseTurn) {
                     if (effect.phaseTurn.phase !== undefined && state.phase !== effect.phaseTurn.phase) continue
                     if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue

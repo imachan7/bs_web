@@ -4,7 +4,7 @@ import { levelAsConditionMet, symbolAddGrantConditionMet, symbolFixConditionMet 
 import { checkFieldZones } from "./fieldZoneCheck"
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { isAttacking } from "../../../../shared/rules/battleSides"
-import { countAuraCounter } from "../../../../shared/rules/bp"
+import { checkAuraCondition, countAuraCounter } from "../../../../shared/rules/bp"
 import { selfHasSoulCore } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
@@ -1120,6 +1120,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // （継続。百面相のフラットフェイス／妖精ティングリー）
                     if (effect.lentOnly && !isVirtualSource(source)) continue
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    if (effect.condition !== undefined && !checkAuraCondition(state, pid, effect.condition, source)) continue
                     noteCoverage(effect, "colorAs")
                     // 仮想発生源は場に実在しないため、target:"self" の対象にはできない（TURN_EFFECT_SOURCES.md §4.1）
                     const targets =

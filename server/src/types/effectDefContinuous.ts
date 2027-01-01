@@ -1003,6 +1003,7 @@ export type EffectDefContinuous =
           name?: string
           nameIncludes?: string
           turn?: "own" | "opponent"
+          condition?: AuraCondition
       } & (
           | {
                 symbolOnly?: true // シンボルのみ（F3435-27・Q18137）

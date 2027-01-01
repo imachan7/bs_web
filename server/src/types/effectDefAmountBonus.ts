@@ -172,6 +172,7 @@ export type EffectDefAmountBonus =
           levels: number[] | null
           whileCombined?: WhileCombined // 合体中だけ効く（BS51-RV008。読み手は entryActive の合体ゲート）
           amount: number
+          counter?: AuraCounter // F55C-1（BS55-RV005）：指定時は countAuraCounter × amount を加算する（省略時は固定 amount）
           condition?: AuraCondition
       }
     | {

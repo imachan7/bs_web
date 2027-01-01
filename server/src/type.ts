@@ -598,7 +598,7 @@ export type PlayerRuleDef =
     | Extract<GlobalConstraintDef, { type: "millCap" }> // 記録してから合計 maxCount 枚まで（total:true）。相手の効果による破棄だけを数える（BS05-076）
     | LifeGuardDef // ライフを減らす処理への制限（このターンの間の写し。timedEffect の playerRule。守られるのは積まれた側）
     | { type: "bounceToDeckTopForPid" } // このプレイヤーの効果で手札に戻すスピリットは、手札の代わりにデッキの上へ
-    | { type: "nexusEffectsDisabledForPid" } // ネクサスすべての効果が発揮されない
+    | { type: "nexusEffectsDisabledForPid"; includeGrandwalkers?: true } // ネクサスすべての効果が発揮されない（includeGrandwalkers:true で創界神ネクサスの個別効果・《神託》も含む。F55B-13・BS55-075）
     | { type: "handReductionColorAsForPid"; color: Color; cardType: CardType } // 手札にある cardType のカードすべての軽減シンボルを color 一色として扱う（件数は変えない）
     | { type: "handReductionVoidForPid"; cardType?: CardType; keywordExclude?: Keyword } // 手札にある、cardType が一致し keywordExclude を持たないカードすべての軽減シンボルを無いものとして扱う（BS19-078「相手の手札にある【連鎖】を持たないマジックカードすべての軽減シンボルすべてを無いものとして扱う」）
     | { type: "noDeckMill"; by?: "any" | "opponent" } // このターンの間デッキが破棄されない。by:"opponent" は相手の効果による破棄だけ止める（BS13-034）。既定は any
