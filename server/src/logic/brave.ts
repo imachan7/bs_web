@@ -184,7 +184,8 @@ export function detachBraveByEffect(state: GameState, ownerPid: PlayerId, host: 
         if (h.braveRefs.length === 0) delete h.braveRefs
     }
     const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
-    if (at !== -1) player.field.combinedBraves.splice(at, 1)
+    if (at === -1) return
+    player.field.combinedBraves.splice(at, 1)
     brave.isRested = restedByKind(brave.cardId, host.isRested)
     player.field.spirits.push(brave)
     refreshLevelAsOverrides(state)
@@ -224,7 +225,8 @@ export function detachBraveByOwnerChoice(state: GameState, ownerPid: PlayerId, h
         if (h.braveRefs.length === 0) delete h.braveRefs
     }
     const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
-    if (at !== -1) player.field.combinedBraves.splice(at, 1)
+    if (at === -1) return
+    player.field.combinedBraves.splice(at, 1)
     brave.isRested = restedByKind(brave.cardId, host.isRested) // 分離時に疲労状態を引き継ぐ（§12.5。異魔神は疲労しない）
     state.pendingBraveKeeps = [...(state.pendingBraveKeeps ?? []), { pid: ownerPid, brave, wasAttacker: false, wasBlocker: false }]
     log(state, `${player.name}の${getCard(host.cardId).name}は分離させられた。`)
@@ -335,7 +337,13 @@ type BraveDestroyFrame = Extract<ResumeFrame, { kind: "braveDestroy" }>
 // 選択待ちで止まったら braveDestroy フレームに続きを預けて返る
 export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targets: { host: CardInstance; brave: CardInstance }[], context?: DestroyContext): void {
     const player = state.players[ownerPid]
-    const passed = targets.filter(({ host, brave }) => {
+    const seenIds = new Set<string>()
+    const uniqueTargets = targets.filter(({ brave }) => {
+        if (seenIds.has(brave.instanceId)) return false
+        seenIds.add(brave.instanceId)
+        return true
+    })
+    const passed = uniqueTargets.filter(({ host, brave }) => {
         if (!combinedBraveIndestructibleFor(state, ownerPid, host) && !braveProtectedFromOpponent(state, ownerPid, brave, context)) return true
         log(state, `${getCard(host.cardId).name}のブレイヴ「${getCard(brave.cardId).name}」は破壊されない。`)
         return false
@@ -429,13 +437,19 @@ function queueBraveOnlyLeave(state: GameState, pid: PlayerId, brave: CardInstanc
     ;(state.pendingBraveKeeps ??= []).push({ pid, brave, wasAttacker: false, wasBlocker: false, noKeep: true, mayTegamoto: true, dest })
 }
 
-// 合体中のブレイヴ**だけ**を戻す3つの行き先の共通部分：合体を解いて場から抜く。手元に置けるなら確認に回して true
+// 合体中のブレイヴ**だけ**を戻す3つの行き先の共通部分：合体を解いて場から抜く。
+// 異魔神ブレイヴの左右合体も含めすべてのホストから参照を外し、既に抜けていれば true（呼び出し元で二重移動させない）
 function takeCombinedBraveOut(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, dest: "hand" | "deckBottom" | "deckTop", byOpponent: boolean): boolean {
     const player = state.players[ownerPid]
-    host.braveRefs = (host.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
-    if (host.braveRefs.length === 0) delete host.braveRefs
+    for (const h of new Set([host, ...allBraveHosts(player)])) {
+        if (!(h.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId)) continue
+        h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== brave.instanceId)
+        if (h.braveRefs.length === 0) delete h.braveRefs
+    }
     const at = player.field.combinedBraves.findIndex((b) => b.instanceId === brave.instanceId)
-    if (at !== -1) player.field.combinedBraves.splice(at, 1)
+    if (at === -1) return true
+    player.field.combinedBraves.splice(at, 1)
+    delete brave.braveCombined
     if (!byOpponent || !braveMayGoToTegamoto(state, ownerPid, brave)) return false
     refreshLevelAsOverrides(state)
     queueBraveOnlyLeave(state, ownerPid, brave, dest)
@@ -618,7 +632,26 @@ function payableCores(state: GameState, pid: PlayerId): number {
 // 確認が別の中断に上書きされても、次の flush で聞き直される
 export function flushBraveKeeps(state: GameState): void {
     if (state.winner) {
+        const rest = state.pendingBraveKeeps ?? []
         delete state.pendingBraveKeeps
+        for (const entry of rest) {
+            const p = state.players[entry.pid]
+            const dest = entry.dest ?? "trash"
+            const zoneId = zoneCardId(entry.brave)
+            if (typeof dest === "object" && dest.kind === "kourinOrigin") {
+                const destHost = battlers(p).find((s) => s.instanceId === dest.hostInstanceId)
+                if (destHost) destHost.kourinOrigins = [...(destHost.kourinOrigins ?? []), zoneId]
+                else p.trashCards.push(zoneId)
+            } else if (dest === "hand") p.hand.push(zoneId)
+            else if (dest === "tegamoto") p.tegamoto.push(zoneId)
+            else if (dest === "deckTop") {
+                const at = entry.hostInstanceId === undefined ? 0 : Math.min(1, p.deck.length)
+                p.deck.splice(at, 0, zoneId)
+                onDeckInsertAt(p, at, 1)
+            } else if (dest === "deckBottom") p.deck.push(zoneId)
+            else if (dest === "excluded") p.excludedCards.push(zoneId)
+            else p.trashCards.push(zoneId)
+        }
         return
     }
     // ターンプレイヤー側から決める（両陣営にまたがるとき。同じ陣営の中は並び順のまま。BRAVE.md §6.3.2）
