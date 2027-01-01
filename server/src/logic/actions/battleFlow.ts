@@ -1674,8 +1674,8 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
                 log(state, `${getCard(chosen.cardId).name}は${sourceName}の効果で${toDeck ? "デッキ" : "手札"}に戻らなかった。`)
                 return
             }
-            if (toDeck) returnNexusToDeckBottom(state, opp, chosen.instanceId)
-            else returnNexusToHand(state, opp, chosen.instanceId)
+            if (toDeck) returnNexusToDeckBottom(state, opp, chosen.instanceId, { byOpponent: true })
+            else returnNexusToHand(state, opp, chosen.instanceId, { byOpponent: true })
         }
     }
     if (action.all === true) {
