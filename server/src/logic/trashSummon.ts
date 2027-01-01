@@ -407,8 +407,10 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     const permit = activeTrashSummonPermit(state, pid, cardId)
     // 計測の検査（part160）は kind を文字列のまま探すので、分けて書く
     if (permit?.kind === "trashSummonGrant") noteCoverage(permit.effect, "trashSummonGrant")
-    else if (permit?.kind === "flashSummonFromTrash") noteCoverage(permit.effect, "flashSummonFromTrash")
-    else if (permit?.kind === "flashSummonFromHand") {
+    else if (permit?.kind === "flashSummonFromTrash") {
+        noteCoverage(permit.effect, "flashSummonFromTrash")
+        if (permit.effect.onceScope === "name") markOnceNameUsed(state, pid, cardId, permit.effect.id)
+    } else if (permit?.kind === "flashSummonFromHand") {
         noteCoverage(permit.effect, "flashSummonFromHand")
         if (permit.effect.onceScope === "name") markOnceNameUsed(state, pid, cardId, permit.effect.id)
     }

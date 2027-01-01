@@ -84,10 +84,12 @@ export function canTakeCoresFrom(
     srcType?: CardType,
     pierce?: Pierce,
 ): boolean {
+    const srcInstId = state.currentEffectSource?.pid === actorPid ? state.currentEffectSource.instanceId : undefined
     return !isResisted(state, ownerPid, inst, {
         op: "coreRemove",
         scope: "area",
         actorPid,
+        ...(srcInstId !== undefined ? { sourceInstanceId: srcInstId } : {}),
         ...(srcType !== undefined ? { sourceType: srcType } : {}),
         ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
         ...(pierce !== undefined ? { pierce } : {}),

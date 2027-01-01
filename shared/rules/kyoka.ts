@@ -4,12 +4,13 @@
 import { entryActive } from "./effectStop"
 import { checkAuraCondition } from "./bp"
 import { noteCoverage } from "../coverage"
-import type { CardInstance, CardType, PlayerId } from "../../server/src/type"
+import type { CardInstance, CardType, EffectDef, PlayerId } from "../../server/src/type"
 import type { Board} from "../board"
 import { card} from "../cardDb"
-import { currentLevel, effectSources, instEffectsSuppressed, battlers} from "./level"
+import { currentLevel, effectSources, instEffectsSuppressed, instKind, battlers} from "./level"
 import { hasGlobalConstraint} from "./constraints"
 import { continuousKeywordGrantCount} from "./keywordState"
+import { matchesTarget } from "./targetFilter"
 
 // の対象になる効果の種類（effectDef.ts の keyword エントリの kyoka 欄と同じ値）
 export type KyokaKind = "bpDestroy" | "coreRemove" | "exhaust" | "refresh" | "bpMinus" | "deckMill"
@@ -75,8 +76,9 @@ export function coreRemoveBonusTotal(
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "coreRemoveBonus") continue
+            if (effect.scope !== "self") continue
             if (!effect.to.includes(dest)) continue
-            if (effect.scope === "self" && (hostId === undefined || source.instanceId !== hostId)) continue
+            if (hostId === undefined || source.instanceId !== hostId) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.condition !== undefined && !checkAuraCondition(board, pid, effect.condition, source)) continue
             noteCoverage(effect, "coreRemoveBonus")
@@ -84,4 +86,52 @@ export function coreRemoveBonusTotal(
         }
     }
     return total
+}
+
+export interface OptionalCoreRemoveBonusEntry {
+    cardId: string
+    effectId: string
+    name: string
+    amount: number
+    key: string
+    effect: Extract<EffectDef, { kind: "coreRemoveBonus"; scope: "ownAll" }>
+}
+
+// F54B-4 拡張（BS55-024・Q8633）：任意かつ同名ターン1回の coreRemoveBonus（scope:"ownAll"）候補一覧。
+// 同名で1回なので同じカード名＋効果番号は重複排除して返す。使わなければターン1回を消費しない
+export function optionalCoreRemoveBonuses(
+    board: Board,
+    pid: PlayerId,
+    dest: "reserve" | "trash" | "void" | "life",
+    sourceInst?: CardInstance | null,
+): OptionalCoreRemoveBonusEntry[] {
+    if (dest !== "reserve" && dest !== "trash") return []
+    if (sourceInst == null) return []
+    const hostInst = sourceInst.braveCombined === true
+        ? (battlers(board.players[pid]).find((b) => b.braveRefs?.some((r) => r.instanceId === sourceInst.instanceId)) ?? sourceInst)
+        : sourceInst
+    if (instKind(hostInst) !== "spirit") return []
+    const me = board.players[pid]
+    const seen = new Set<string>()
+    const out: OptionalCoreRemoveBonusEntry[] = []
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "coreRemoveBonus" || effect.scope !== "ownAll") continue
+            if (!effect.to.includes(dest)) continue
+            if (board.phase !== effect.phaseTurn.phase) continue
+            if (effect.phaseTurn.turn === "own" && board.turnPlayer !== pid) continue
+            if (effect.phaseTurn.turn === "opponent" && board.turnPlayer === pid) continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (effect.condition !== undefined && !checkAuraCondition(board, pid, effect.condition, source)) continue
+            if (!matchesTarget(board, pid, hostInst, effect.sourceFilter)) continue
+            const name = card(source.cardId).name
+            const key = name + effect.id.slice(effect.id.lastIndexOf("-e"))
+            if (seen.has(key)) continue
+            if (me.onceByNameUsed?.[key] === board.turn) continue
+            seen.add(key)
+            out.push({ cardId: source.cardId, effectId: effect.id, name, amount: effect.amount, key, effect })
+        }
+    }
+    return out
 }

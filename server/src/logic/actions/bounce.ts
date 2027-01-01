@@ -1939,9 +1939,15 @@ const handlers = {
                       returnToHandHandler(ctx, p !== undefined ? { ...action, pierce: p } : action)
                   })
                 : action.to === "deckTop"
-                  ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToDeckTopHandler(ctx, action))
+                  ? withBounceBraveCantRemain(action.braveCantRemain === true, () => {
+                        const p = action.side !== "own" ? effectivePierceFor(ctx, "bounceToDeck", action.pierce) : undefined
+                        returnToDeckTopHandler(ctx, p !== undefined ? { ...action, pierce: p } : action)
+                    })
                   : action.to === "deckTopOrBottom"
-                    ? returnToDeckTopOrBottomHandler(ctx, action)
+                    ? (() => {
+                          const p = effectivePierceFor(ctx, "bounceToDeck", action.pierce)
+                          return returnToDeckTopOrBottomHandler(ctx, p !== undefined ? { ...action, pierce: p } : action)
+                      })()
                     : action.to === "tegamoto"
                       ? action.target === "self"
                           ? returnSelfToTegamoto(ctx)
@@ -1950,7 +1956,10 @@ const handlers = {
                         ? returnSelfToTrash(ctx)
                         : action.to === "excluded"
                           ? returnSelfFieldToExcluded(ctx)
-                          : returnToDeckBottomHandler(ctx, action),
+                          : (() => {
+                                const p = action.side !== "own" ? effectivePierceFor(ctx, "bounceToDeck", action.pierce) : undefined
+                                return returnToDeckBottomHandler(ctx, p !== undefined ? { ...action, pierce: p } : action)
+                            })(),
         ),
     excludeFromGame: (ctx) => returnSelfToExcluded(ctx),
     returnEach: returnEachHandler,

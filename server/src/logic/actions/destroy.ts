@@ -357,7 +357,24 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         // （1文の破壊は同時。sequence で分けると1体ごとに破壊誘発とバーストが挟まる。2026-11-14 ユーザー確認。#552）。
         // eachChosen は選択の再入で持ち回る途中経過（候補のいない条件は ""）
         if (action.eachFilter) {
-            const resolvedFilters = action.eachFilter.map((f) => applyDestroyFilterBonuses(state, owner, srcType, self?.cardId, self ?? undefined, f))
+            const resolvedFilters = action.eachFilter.map((f) => {
+                const res = applyDestroyFilterBonuses(state, owner, srcType, self?.cardId, self ?? undefined, f)
+                // highestCost／lowestCost：この破壊効果を受けるものの中での最大・最小（Q23183）
+                if (res.filter.highestCost || res.filter.lowestCost) {
+                    const rf = { ...res.filter }
+                    const highest = rf.highestCost === true
+                    delete rf.highestCost
+                    delete rf.lowestCost
+                    const pierce = combinePierce(action.pierce, res.pierce)
+                    const pool = action.anySide
+                        ? pickAnySideCandidates(state, owner, opp, (s) => !isTrashWaiting(s) && matchesTarget(state, findSpiritAny(state, s.instanceId)?.pid ?? opp, s, rf, self?.instanceId), srcColors, srcType, "other", rf, pierce)
+                        : pickEnemyCandidates(state, opp, owner, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, rf, self?.instanceId), srcColors, srcType, "other", rf, pierce)
+                    const edge = costEdge(pool, highest)
+                    if (edge !== undefined) rf.cost = { ...(rf.cost ?? {}), min: edge, max: edge }
+                    return { ...res, filter: rf }
+                }
+                return res
+            })
             const bestEachPierce = resolvedFilters.reduce<Pierce | undefined>((acc, r) => combinePierce(acc, r.pierce), action.pierce)
             const eachExtraAttempt = pierceExtraAttempt(bestEachPierce)
             let ids = action.picked?.ids

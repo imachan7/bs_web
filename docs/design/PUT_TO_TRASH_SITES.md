@@ -39,7 +39,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/braveConditionGate.ts` | 1 | 0 | フィールドのスピリット状態ブレイヴ | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/burstNegate.ts` | 2 | 0 | バーストエリア／【Uハンド】で手札から発動して無効化された分（決定：発動・宣言したカードなので呼ばない。2026-12-27） | 呼ぶ（全2件で直接呼ぶ） |
 | `server/src/logic/choice.ts` | 2 | 1 | トラッシュから使用したマジックの支払い辞退でトラッシュへ戻す分 | 1件は共通入口経由。残り1件は呼ばない（トラッシュから一度抜いて戻すだけなので増えたに数えない） |
-| `server/src/logic/flipBrave.ts` | 1 | 0 | 裏ブレイヴ転醒の中断（合体もスピリット状態も不可、Q1314。フィールドにあったカード） | 呼ぶ（直接呼ぶ） |
+| `server/src/logic/flipBrave.ts` | 2 | 0 | 裏ブレイヴ転醒の中断（合体もスピリット状態も不可、Q1314・Q25789。フィールドにあったカードと、使用中のマジック） | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/grandwalker/cores.ts` | 1 | 0 | フィールドの創界神 | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/grandwalker/skill.ts` | 1 | 1 | —（ヘラの【神技】の手札破棄。`notifyHandDiscardedByEffect` の中で通知） | 呼ぶ（共通入口経由） |
 | `server/src/logic/handAbility.ts` | 1 | 1 | — | 呼ぶ（共通入口経由） |

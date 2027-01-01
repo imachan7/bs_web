@@ -747,6 +747,9 @@ export type EffectDefCost =
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           ownBattler?: ResolvedTargetFilter // 指定時は、自分のバトルしているスピリット（アタック/ブロック両方）がこの絞り込みに合う間だけ有効（F1012-20）
           payRequirement: "soulCore" // 召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）
+          condition?: never
+          oncePerTurn?: never
+          onceScope?: never
       }
     | {
           id: string
@@ -756,6 +759,9 @@ export type EffectDefCost =
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           ownBattler?: ResolvedTargetFilter
           payRequirement: "reserveOnly"
+          condition?: never
+          oncePerTurn?: never
+          onceScope?: never
       }
     | {
           id: string
@@ -765,6 +771,22 @@ export type EffectDefCost =
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           ownBattler?: ResolvedTargetFilter
           payRequirement: "normal"
+          condition?: never
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          // F55A-13（BS55-016-1・Q8608）：場の条件を満たすとき、同名でターンに1回、通常の召喚コスト支払いでトラッシュから召喚できる
+          id: string
+          kind: "flashSummonFromTrash"
+          flashEffect: boolean
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          ownBattler?: never
+          payRequirement: "normal"
+          condition: AuraCondition
+          oncePerTurn: true
+          onceScope: "name"
       }
     | {
           // F5253-3（BS52-011-1・Q8182）：トラッシュにあるこのカード自身を、相手の場に条件に合うスピリットがいるとき、
@@ -778,6 +800,9 @@ export type EffectDefCost =
           ownBattler?: never
           payRequirement: "fixed"
           fixedCost: number
+          condition?: never
+          oncePerTurn?: never
+          onceScope?: never
       }
     | {
           id: string

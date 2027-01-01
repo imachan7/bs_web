@@ -174,15 +174,17 @@ function makeMatchingSpirit(filter: ResolvedTargetFilter, opts?: { ability?: Eff
     synthCounter += 1
     const cardId = `SWEEP-SP-${synthCounter}`
     // 知らない条件を黙って落とすと、合わないカードで「転醒しない」ように見えるので止める
-    const known = new Set(["color", "family", "cost", "nameContains", "kinds", "minColors"])
+    const known = new Set(["color", "onlyColor", "family", "cost", "nameContains", "kinds", "minColors"])
     const unknown = Object.keys(filter).filter((k) => !known.has(k))
     if (unknown.length > 0) throw new Error(`makeMatchingSpirit が知らない条件：${unknown.join("・")}（作り方を足すこと）`)
     const baseColors: Color[] = opts?.colors ?? (
-        typeof filter.color === "string"
-            ? [filter.color]
-            : Array.isArray(filter.color) && filter.color.length > 0
-                ? [filter.color[0]!]
-                : ["red"]
+        typeof filter.onlyColor === "string"
+            ? [filter.onlyColor]
+            : typeof filter.color === "string"
+                ? [filter.color]
+                : Array.isArray(filter.color) && filter.color.length > 0
+                    ? [filter.color[0]!]
+                    : ["red"]
     )
     const others = (["red", "purple", "green", "white", "yellow", "blue"] as const).filter((c) => !baseColors.includes(c))
     const colors: Color[] = [...baseColors, ...others.slice(0, Math.max(0, (filter.minColors ?? 1) - baseColors.length))]
@@ -380,6 +382,7 @@ function minCoresForLevel(card: CardData, level: number): number {
 }
 
 function coresForRebirth(front: FrontCard, rb: RebirthDef): number {
+    if (rb.levels === null) return 0
     const minLv = Math.min(...rb.levels)
     const need = minCoresForLevel(front, minLv)
     // スピリットは最低1コア、ネクサスはLv1なら0（または必要コア）
@@ -621,7 +624,7 @@ function fireRebirthWhen(
             }
             return
         }
-        case "ownRefreshed": {
+        case "ownBlocksOrRefreshed": { // ブロックの方は part2390 で見る
             const targetId = makeMatchingSpirit(when.filter)
             const target = putOnField(s, "p1", targetId, 1)
             target.isRested = true
@@ -630,6 +633,16 @@ function fireRebirthWhen(
             s.phase = "main"
             playMagicViaAction(s, "p1", H_REFRESH_OWN)
             return target.instanceId
+        }
+        case "ownVoidCoreGained": {
+            const helperId = makeMatchingSpirit(when.filter, { ability: { type: "placeCores", from: "void", to: "reserve", count: 1 } })
+            const helper = putOnField(s, "p1", helperId, 1)
+            s.turnPlayer = "p1"
+            s.priorityPlayer = "p1"
+            s.phase = "main"
+            const err = act(s, "p1", { type: "activateAbility", instanceId: helper.instanceId, effectId: `${helperId}-e1` })
+            assert(err === null, `${front.cardId} ownVoidCoreGained: ${err ?? ""}`)
+            return helper.instanceId
         }
         case "ownBurstActivated": {
             placeBurst(s, "p1", H_BURST_DRAW)
@@ -703,6 +716,9 @@ function fireRebirthWhen(
             notifyOwnCoresReached(s, "p1", self)
             return
         }
+        case "selfMagicDestroysOpponent": {
+            throw new Error("selfMagicDestroysOpponent はマジック使用経路で別検証する")
+        }
         default: {
             const _exhaustive: never = when
             throw new Error(`未対応の RebirthWhen.on: ${JSON.stringify(_exhaustive)}`)
@@ -755,6 +771,8 @@ function verifyCoresAfterFlip(
         case "allButOneToVoid":
             assert(inst.cores >= 1, `${cardId}: allButOneToVoid で1個以上残った (after=${inst.cores})`)
             break
+        case "ownSpiritOrReserveOnSpiritState":
+            break
         default: {
             const _exhaustive: never = cores
             throw new Error(`未対応の RebirthCores: ${JSON.stringify(_exhaustive)}`)
@@ -773,6 +791,41 @@ for (const front of FRONT_CARDS) {
     const backRaw = getCard(front.backFace)
     assert(backRaw.face === "back", `${front.cardId}: backFace(${front.backFace}) が face:"back"`)
     const back = backRaw as BackCard
+
+    // 表面がマジックの転醒カード（例：BS54-TX04）：フィールドに置かずに手札から使用して転醒を検証する
+    if (front.type === "magic") {
+        const rb = front.rebirth[0]
+        scenarioCount += 1
+        const s = freshGame()
+        s.phase = "main" // バトル外のフラッシュ効果はメインステップで使う
+        s.priorityPlayer = "p1"
+        s.players.p1.reserve = 10
+        const oppSpirit = putOnField(s, "p2", VANILLA, 1)
+        playMagicViaAction(s, "p1", front.cardId, oppSpirit.instanceId)
+        const gotPrompt = drainUntilRebirthOrDone(s, front, true)
+        assert(gotPrompt, `${front.cardId} (magic): 転醒の選択待ちが出る`)
+        const opt = findRebirthOption(s, front)!
+        const err = act(s, "p1", { type: "resolveChoice", option: opt })
+        assert(err === null, `${front.cardId} (magic): 転醒選択の確定成功 (${err ?? ""})`)
+        finishAfterRebirthChoice(s, true)
+        const flipped = [...s.players.p1.field.spirits, ...s.players.p1.field.combinedBraves].find((x) => x.cardId === back.cardId)
+        expectFlips(s, 1, `${front.cardId} (magic)`, "stayed")
+        assert(flipped !== undefined, `${front.cardId} (magic): 裏面 ${back.cardId} がフィールドに出た`)
+        assert(countOf(s, "p1") >= back.countOnFlip, `${front.cardId} (magic): カウントが +${back.countOnFlip} 以上増えた`)
+
+        // カウント超過では転醒できない
+        scenarioCount += 1
+        const s2 = freshGame()
+        s2.phase = "main" // バトル外のフラッシュ効果はメインステップで使う
+        s2.priorityPlayer = "p1"
+        s2.players.p1.reserve = 10
+        s2.players.p1.count = rb.countMax + 1
+        const oppSpirit2 = putOnField(s2, "p2", VANILLA, 1)
+        playMagicViaAction(s2, "p1", front.cardId, oppSpirit2.instanceId)
+        const gotPrompt2 = drainUntilRebirthOrDone(s2, front, true)
+        assert(!gotPrompt2, `${front.cardId} (magic): カウント超過(${rb.countMax + 1})では転醒選択が出ない`)
+        continue
+    }
 
     // =========================================================================
     // 1 & 2. 《転醒》の各条件で裏返り、コア移動・支払い・状態引継ぎ・カウント・裏面能力を検証
@@ -870,7 +923,7 @@ for (const front of FRONT_CARDS) {
     }
 
     // 3b. Lv 不足（最小Lvが2以上のカード）
-    const minRbLv = Math.min(...primaryRb.levels)
+    const minRbLv = primaryRb.levels === null ? 1 : Math.min(...primaryRb.levels)
     if (minRbLv > 1) {
         scenarioCount += 1
         const s = freshGame()

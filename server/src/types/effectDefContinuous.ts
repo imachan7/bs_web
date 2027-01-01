@@ -862,6 +862,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "colorlessOnCoreRemove" // F54A-10（BS54-062 Lv1-2・Q23159）：相手のスピリットのコアを取り除く効果を発揮している間だけ、条件に合う自分のスピリットを無色として扱う（解決後は元の色に戻る）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          sourceFilter: ResolvedTargetFilter
+      }
+    | {
+          id: string
           kind: "handSelfColorless" // 手札にある間、このカード自身の色を無色（[]）として扱う（CB02-053・056・057。Q12978・Q12990・Q12994）
           levels: null
       }
@@ -1524,14 +1531,27 @@ export type EffectDefContinuous =
           to: "ownTrash" // 振り替え先（必須）
           oncePerTurn: boolean // ターンに1回（個体ごと。使わないと選んだら消費しない）
       }
-    | {
+    | ({
           id: string
-          kind: "pierceGrant" // 継続効果による耐性貫通付与（WSB-9・BS49-082-1・BS49-083-2）。shared/rules/pierceGrant.ts の grantedPierceFor が読む
+          kind: "pierceGrant" // 継続効果による耐性貫通付与（WSB-9・BS49-082-1・BS49-083-2・F54A-8・BS54-032_B）。shared/rules/pierceGrant.ts の grantedPierceFor が読む
           levels: number[] | null
-          whileCombined?: WhileCombined
-          whileSelfAttacking?: true // 発生源自身（合体中ブレイヴはホスト）がアタックしている間だけ有効（BS49-082-1）
-          sourceFilter?: ResolvedTargetFilter // 場にいる自分のスピリット/アルティメットの絞り込み（手札【アクセル】・バーストは対象外：Q20690）
-          includeSelfHost?: true // 発生源自身（合体中ブレイヴは合体先ホスト）が発揮する効果も含める
-          categories: ("exhaust" | "heavyExhaust" | "bounceToHand")[]
+          categories: ("exhaust" | "heavyExhaust" | "bounceToHand" | "bounceToDeck")[]
           pierce: Pierce
-      }
+      } & (
+          | {
+                whileCombined?: WhileCombined
+                whileSelfAttacking?: true // 発生源自身（合体中ブレイヴはホスト）がアタックしている間だけ有効（BS49-082-1）
+                sourceFilter?: ResolvedTargetFilter // 場にいる自分のスピリット/アルティメットの絞り込み（手札【アクセル】・バーストは対象外：Q20690）
+                includeSelfHost?: true // 発生源自身（合体中ブレイヴは合体先ホスト）が発揮する効果も含める
+                phaseTurn?: never
+                includeBraveSource?: never
+            }
+          | {
+                phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } // F54A-8（BS54-032_B）：有効区間・発生源条件・ブレイヴ発生源フラグを必須にする
+                sourceFilter: ResolvedTargetFilter
+                includeBraveSource: boolean
+                whileCombined?: never
+                whileSelfAttacking?: never
+                includeSelfHost?: never
+            }
+      ))

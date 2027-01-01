@@ -22,7 +22,8 @@ export function drawHandTriggersSuppressedFor(
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "suppressOpponentDrawHandTriggers") continue
             const c = effect.constraint
             const typeMatches = causeType === c.sourceType || (causeExtraTypes?.includes(c.sourceType) ?? false)
-            if (!typeMatches || !isOnlyColor(colors, [c.onlyColor])) continue
+            const colorMatches = c.onlyColor !== undefined ? isOnlyColor(colors, [c.onlyColor]) : colors.includes(c.color)
+            if (!typeMatches || !colorMatches) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn === "own" && causePid !== board.turnPlayer) continue
             if (effect.turn === "opponent" && causePid === board.turnPlayer) continue
