@@ -54,6 +54,20 @@ export interface ConstraintWithSource {
 // 制約だけが要る呼び出し（大多数）はこちら。判定の本体は activeConstraintsWithSource に1本化してある
 // fromOpponent：相手から与えられた制約（constraintGrant の opponentAll）も含めるか。耐性の判定の内側は false で呼ぶ
 // （自分が持つ耐性だけを見る。相手の制約が届くかの判定が耐性を読み、耐性がまた相手の制約を読むと回り続けるため）
+// 制約の発生源インスタンスIDからカード種別を引く（F53A-8：ignoreSourceTypes の判定用）
+export function sourceCardTypeOf(board: Board, pid: PlayerId, sourceInstanceId: string): CardType | undefined {
+    const p = board.players[pid]
+    const own = [...battlers(p), ...nexusInstances(p), ...p.field.combinedBraves, ...p.field.magics].find(
+        (s) => s.instanceId === sourceInstanceId,
+    )
+    if (own) return card(own.cardId).type
+    const opp = board.players[pid === "p1" ? "p2" : "p1"]
+    const other = [...battlers(opp), ...nexusInstances(opp), ...opp.field.combinedBraves, ...opp.field.magics].find(
+        (s) => s.instanceId === sourceInstanceId,
+    )
+    return other ? card(other.cardId).type : undefined
+}
+
 export function activeConstraints(
     board: Board,
     pid: PlayerId,

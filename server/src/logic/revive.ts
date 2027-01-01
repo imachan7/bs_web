@@ -1418,6 +1418,7 @@ export function tryReviveOnDestroy(
         }
         if ("count" in condition) {
             const n = countEffectCounter(state, ownerPid, opponentOf(ownerPid), source, condition.count, costSourceType(source))
+            if (condition.in !== undefined) return condition.in.includes(n)
             return (condition.atLeast === undefined || n >= condition.atLeast) && (condition.atMost === undefined || n <= condition.atMost)
         }
         const _exhaustive: never = condition

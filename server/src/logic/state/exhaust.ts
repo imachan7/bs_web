@@ -118,7 +118,7 @@ function exhaustBlocked(
     const bofu = cause.kind === "effect" ? cause.bofu : undefined
     if (
         cause.kind === "effect" &&
-        !pierces(cause.source.pierce, null) &&
+        !pierces(cause.source.pierce, null, getCard(inst.cardId).type) &&
         !cause.skipPrevention &&
         causeType !== undefined &&
         preventExhaustByPay(state, ownerPid, inst, {

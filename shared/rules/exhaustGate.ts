@@ -55,7 +55,7 @@ export function spiritExhaustDenial(board: Board, ownerPid: PlayerId, target: Ca
     const { actorPid, sourceType } = exhaustCauseActor(cause)
     // 異魔神ブレイヴは疲労しない（効果ではなくルールのため打ち消せない。Q564・Q568・Q571）
     if (!braveKindRules(target.cardId).exhausts) return "異魔神ブレイヴは疲労しない"
-    if (cause.kind === "effect" && !pierces(cause.source.pierce, null) && actorPid !== ownerPid && isExhaustImmuneOnBoard(board, ownerPid, target, sourceType)) {
+    if (cause.kind === "effect" && !pierces(cause.source.pierce, null) && actorPid !== ownerPid && isExhaustImmuneOnBoard(board, ownerPid, target, sourceType, cause.source.pierce)) {
         return "相手の効果で疲労しない"
     }
     // 効果による疲労だけが対象（アタック・ブロック宣言・コストは通す）

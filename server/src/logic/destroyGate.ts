@@ -5,7 +5,7 @@
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { spiritHasFamily } from "../../../shared/rules/keywordState"
-import { activeConstraints, boardResistanceAgainst, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, hasNexusEffectImmunity, instHasColor, selfHostOf, timedContentsOn, battlers } from "../../../shared/rules"
+import { activeConstraints, activeConstraintsWithSource, boardResistanceAgainst, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, hasNexusEffectImmunity, instHasColor, selfHostOf, sourceCardTypeOf, timedContentsOn, timedRecordsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import { pierces, type Pierce } from "../../../shared/rules/pierce"
 import type { CardInstance, CardType, Color, DestroyContext, GameState, PlayerId } from "../type"
@@ -127,8 +127,10 @@ export function hasOwnNexusBounceProtection(
 }
 
 // kind:"constraint" の indestructible（「このスピリットは破壊されない」。相手の効果に限らない）
-export function hasIndestructibleConstraint(state: GameState, ownerPid: PlayerId, inst: CardInstance): boolean {
-    return activeConstraints(state, ownerPid, inst).some((c) => c.type === "indestructible")
+export function hasIndestructibleConstraint(state: GameState, ownerPid: PlayerId, inst: CardInstance, pierce?: Pierce): boolean {
+    return activeConstraintsWithSource(state, ownerPid, inst).some(
+        ({ constraint: c, sourceInstanceId }) => c.type === "indestructible" && !pierces(pierce, null, sourceCardTypeOf(state, ownerPid, sourceInstanceId)),
+    )
 }
 
 export interface DestroyDenialQuery {
@@ -158,15 +160,23 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
         return guarded ? "BP比べでは破壊されない" : null
     }
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
-    if (q.cause === "effect" && timedContentsOn(state, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
-    if (q.cause === "effect" && hasTimedEffectDestroyImmunity(state, q.ownerPid, q.target, q.actorPid)) return "破壊されない"
-    if (hasIndestructibleConstraint(state, q.ownerPid, q.target)) return "破壊されない"
+    if (
+        q.cause === "effect" &&
+        timedRecordsOn(state, q.target).some((r) => !pierces(q.pierce, null, r.sourceType) && r.content.some((c) => c.type === "indestructible"))
+    ) {
+        return "破壊されない"
+    }
+    if (q.cause === "effect" && hasTimedEffectDestroyImmunity(state, q.ownerPid, q.target, q.actorPid, q.pierce)) return "破壊されない"
+    if (hasIndestructibleConstraint(state, q.ownerPid, q.target, q.cause === "effect" ? q.pierce : undefined)) return "破壊されない"
     if (
         q.cause === "effect" &&
         q.actorPid !== undefined &&
         q.actorPid !== q.ownerPid &&
         !pierces(q.pierce, null) &&
-        activeConstraints(state, q.ownerPid, q.target).some((c) => c.type === "indestructibleByOpponentEffect")
+        activeConstraintsWithSource(state, q.ownerPid, q.target).some(
+            ({ constraint: c, sourceInstanceId }) =>
+                c.type === "indestructibleByOpponentEffect" && !pierces(q.pierce, null, sourceCardTypeOf(state, q.ownerPid, sourceInstanceId)),
+        )
     ) {
         return "相手の効果では破壊されない"
     }
@@ -179,6 +189,7 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
             ...(q.sourceCost !== undefined ? { sourceCost: q.sourceCost } : {}),
             ...(srcInstId !== undefined ? { sourceInstanceId: srcInstId } : {}),
             ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+            ...(q.pierce !== undefined ? { pierce: q.pierce } : {}),
         })
     ) {
         return "破壊耐性"

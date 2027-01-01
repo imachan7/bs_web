@@ -252,7 +252,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## shared/rules/armor.ts
 
-- `hasArmorAgainst`（fn）：untargetableByOpponentと異なり範囲効果（destroy{all}/exhaust{all}等）にも効く「効果を受けない」判定。
+- `hasArmorAgainst`（fn）
 - `hasHeavyArmorAgainst`（fn）：【重装甲】。装甲との差は**ブレイヴの効果も防ぐ**ことだけ（アルティメットの効果はどちらも防げない。
 - `matchesOwnHeavyArmorColor`（fn）：スピリット inst の【重装甲】（付与された色も含む）の色と相手スピリットの色が一致するか。
 - `hasSuperArmorAgainst`（fn）：【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ（shared/rules/resistance.ts）。
@@ -388,7 +388,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/constraints.ts
 
 - `ConstraintWithSource`（型）：指定インスタンスが現在レベルで持つ制約定義の一覧（RuleValidator の validateBlock が参照する）
-- `activeConstraints`（fn）：制約だけが要る呼び出し（大多数）はこちら。判定の本体は activeConstraintsWithSource に1本化してある
+- `sourceCardTypeOf`（fn）：制約だけが要る呼び出し（大多数）はこちら。判定の本体は activeConstraintsWithSource に1本化してある
+- `activeConstraints`（fn）
 - `cantCombineWithBrave`（fn）：このホストに、このブレイヴを合体できないか（cantCombine の読み所はすべてここを通る）。
 - `activeConstraintsWithSource`（fn）
 - `noReductionGrantFrom`（fn）：軽減シンボルの付与（reductionGrant）を、種別 sourceType の発生源からは行えないか
@@ -1144,8 +1145,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `ArmorName`（型）
 - `ALL_ARMOR_NAMES`（const）：効果名に「装甲」を含む耐性のすべて（【弾幕】は「装甲」を含まないため入れない）
-- `Pierce`（型）：名前で挙げた耐性だけが防げる（空なら何でも貫く）／名前で挙げた耐性だけを貫く
-- `pierces`（fn）：貫通 pierce が、耐性 by（null＝「効果を受けない」「破壊されない」「疲労しない」など名前の無い耐性）を貫くか
+- `Pierce`（型）：名前で挙げた耐性だけが防げる（空なら何でも貫く）／名前で挙げた耐性だけを貫く／
+- `pierces`（fn）：貫通 pierce が、耐性 by（null＝「効果を受けない」「破壊されない」「疲労しない」「コア除去耐性」など名前の無い耐性）を貫くか。
+- `hasSourceTypePierce`（fn）：発生源種別による貫通（ignoreSourceTypes）を含むか。含まないときは従来の高速経路（boolean写し等）をそのまま使える
 
 ## shared/rules/pierceGrant.ts
 

@@ -308,7 +308,7 @@ function soulFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst
 // ソウルコアの確認より先に聞く（何個取られるかが決まってからソウルコアを聞く）。非対話は取り除く瞬間に自動で払う
 function floorPayFor(ctx: ActionCtx, resume0: RemoveCoresAction, pid: PlayerId, inst: CardInstance, amount: number): boolean | "asked" {
     const resume = continueWith(ctx, resume0)
-    if (pierces(resume0.pierce, null)) return false
+    if (pierces(resume0.pierce, null, getCard(inst.cardId).type)) return false
     if (!battlers(ctx.state.players[pid]).includes(inst)) return false
     if (!coreFloorPayApplicable(ctx.state, pid, inst, amount, ctx.owner, ctx.srcType)) return false
     const answered = resume.floorPayAnswers?.[inst.instanceId]
@@ -1133,7 +1133,7 @@ function spreadSpiritRemovable(ctx: ActionCtx, pid: PlayerId, s: CardInstance, l
     }
     const floorLimit = pierces(pierce, null)
         ? (leaveAtLeast ?? 0)
-        : Math.max(coreFloorFor(state, s, pid, effActor), coreProtectionLeaveFloor(state, attempt), leaveAtLeast ?? 0)
+        : Math.max(coreFloorFor(state, s, pid, effActor, pierce), coreProtectionLeaveFloor(state, attempt), leaveAtLeast ?? 0)
     const removable = s.cores - floorLimit
     return Math.min(removable, removableCoresAt(state, pid, { kind: "instance", inst: s }, to))
 }

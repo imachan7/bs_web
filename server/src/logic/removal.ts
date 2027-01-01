@@ -95,7 +95,7 @@ import {
     matchesFamilyFilter,
     spiritHasFamily,
     spiritHasKeyword,
-    timedContentsOn, timedRecordsFor,
+    timedContentsOn, timedRecordsFor, timedRecordsOn,
     cardHasFamily
 } from "../../../shared/rules"
 import { grantedZoneNames } from "../../../shared/rules/cardPick"
@@ -362,7 +362,12 @@ function enterDestroyWaiting(
     const master = getCard(inst.cardId)
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
     // 名前の無い耐性を貫通する効果（BS45-X01【龍射撃】・Q7409〜Q7410）は「破壊されない」・破壊耐性を貫通する
-    if (cause === "destroy" && !pierces(context?.pierce, null) && (timedContentsOn(state, inst).some((c) => c.type === "indestructible") || hasIndestructibleConstraint(state, ownerPid, inst))) {
+    if (
+        cause === "destroy" &&
+        !pierces(context?.pierce, null) &&
+        (timedRecordsOn(state, inst).some((r) => !pierces(context?.pierce, null, r.sourceType) && r.content.some((c) => c.type === "indestructible")) ||
+            hasIndestructibleConstraint(state, ownerPid, inst, context?.pierce))
+    ) {
         log(state, `${player.name}の${master.name}は破壊されなかった（破壊されない）。`)
         return null
     }
@@ -378,6 +383,7 @@ function enterDestroyWaiting(
             sourceType: context.sourceType,
             ...(context.extraSourceTypes !== undefined ? { extraSourceTypes: context.extraSourceTypes } : {}),
             ...(context.sourceColors !== undefined ? { sourceColors: context.sourceColors } : {}),
+            ...(context.pierce !== undefined ? { pierce: context.pierce } : {}),
         })
         if (denial !== null) {
             log(state, `${player.name}の${master.name}は破壊されなかった（${denial}）。`)
