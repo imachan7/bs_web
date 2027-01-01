@@ -14,6 +14,8 @@ import type { ActionCtx } from "./types"
 
 type SimultaneousAction = Extract<EffectAction, { type: "simultaneous" }>
 
+const RETURN_TYPE_LABELS: Record<string, string> = { spirit: "スピリット", ultimate: "アルティメット", nexus: "ネクサス" }
+
 export function simultaneousPickFirstHandler(ctx: ActionCtx, action: SimultaneousAction): void {
     const { state, owner, self, sourceName } = ctx
     const members = pickFirstMembers(action)
@@ -60,7 +62,7 @@ export function simultaneousPickFirstHandler(ctx: ActionCtx, action: Simultaneou
             ? m.action.count > 1
                 ? `${sourceName}：破壊する創界神ネクサスを選んでください（${picked + 1}/${m.action.count}）`
                 : `${sourceName}：破壊する創界神ネクサスを選んでください`
-            : `${sourceName}：デッキの下に戻す相手のスピリット/ブレイヴ/ネクサスを選んでください`
+            : `${sourceName}：デッキの下に戻す相手の${(m.kind === "removeOne" ? (m.action.types ?? []) : []).map((t) => RETURN_TYPE_LABELS[t]).join("/")}を選んでください`
 
     // 効果文の順に、選ぶメンバーを全部指定し終える。候補が指定数以下なら聞かずに確定し、
     // 候補が無ければそのメンバーは指定なし（解決時に空振り）で次へ進む
