@@ -7,7 +7,6 @@ import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, des
 import { entryActive } from "../../../shared/rules/effectStop"
 import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, instIsCombined, isAttacking, pierces, selfHostsOf, trashCardEffectsDisabled } from "../../../shared/rules"
 import { allBraveHosts } from "../../../shared/rules/sagaBrave"
-import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { opponentDeckMillBonus } from "./deckMillBonus"
 import { noteCoverage } from "../../../shared/coverage"
@@ -1827,15 +1826,10 @@ export function applyDestroyBatchAfter(
             log(state, `${getCard(self.cardId).name}は、破壊したスピリット/アルティメットの${bp !== undefined ? `BP${bp}と` : ""}シンボル${symbols.length}つをこのバトルの間追加した。`)
         }
     }
-    if (after.voidCoreToSelfPerDestroyed && after.selfInstanceId) {
+    if (after.voidCoreToSelfPerDestroyed && after.selfInstanceId && destroyed > 0) {
         const self = findInstanceAnywhere(state, after.selfInstanceId)
         if (self) {
-            const name = getCard(self.cardId).name
-            const { placed, fromLife } = takeVoidOrLifeCores(state, ownerPid, self, getCard(self.cardId).type, "field", destroyed, name, instColors(self), self.instanceId)
-            if (placed <= 0) return
-            placeCoresOnSpirit(state, self, placed, ownerPid, { from: "void", srcType: getCard(self.cardId).type })
-            log(state, `${name}は、破壊した${destroyed}体につき${fromLife ? "ライフ" : "ボイド"}からコア${placed}個を自身の上に置いた。`)
-            if (fromLife) finishReplacedLifeLoss(state, ownerPid, placed, self, getCard(self.cardId).type)
+            resolveAction(state, ownerPid, self, { type: "placeCores", from: "void", to: "spirit", target: "self", count: destroyed })
         }
     }
 }

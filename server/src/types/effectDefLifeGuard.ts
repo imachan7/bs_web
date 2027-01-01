@@ -31,7 +31,18 @@ export type EffectDefLifeGuard =
           cause?: never // 召喚枝専用の軸。破棄枝は相手の効果限定で固定
           from?: never // 召喚枝専用の軸。破棄枝は手札固定
           maxDamage: number // 0＝減らない、1＝1しか減らない
+          reduceBy?: never
           thenPay: "flash" | "main" | "none" | { summonSelf: Exclude<EffectPay, "free">; skipOracle?: true } | { action: EffectAction } // 破棄後、コストを支払って自身のマジック効果を発揮するか、固定コスト等で自身を召喚するか、続きのアクションをそのまま発揮するか（G47-8・BS47-040・FW1-5 BS48-036）
+      }
+    | {
+          id: string
+          kind: "beforeOwnLifeDamagedFromHand" // 相手の効果で自分のライフが減るとき、手札にあるこのカードを破棄することで、その1回の減るコアの数を -reduceBy 個する（F52A-8・BS52-RV008）
+          mode?: never
+          cause?: never
+          from?: never
+          maxDamage?: never
+          reduceBy: number
+          thenPay: "none"
       }
     | {
           id: string

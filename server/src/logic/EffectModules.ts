@@ -25,6 +25,7 @@ import { offerSummonEffectTakeover } from "./summonEffectTakeover"
 import { consumeVoidCoreWrapSnapshotCapture, hasVoidCoreEffectRepeatCard, maybeWrapVoidCoreEffectRepeat, noteVoidCoreGained } from "./voidCoreEffectRepeat"
 import { requestCardChoice } from "./targeting"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
+import { clearVoidCoreGainToDrawDecision } from "./voidCoreGainToDraw"
 import type { CardInstance, CardType, Color, DestroyContext, EffectAction, EffectDef, GameEvent, GameState, Keyword, PaySource, PlayerId } from "../type"
 import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, instFamilies, isOnFieldAnyZone, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
 import { CARD_DB, currentLevel, drawActionDenied, findInstanceAnywhere, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
@@ -1501,6 +1502,9 @@ export function resolveAction(
             if (state.effectDrawnByUse !== undefined && Object.keys(state.effectDrawnByUse.drawnByEffect).length === 0) delete state.effectDrawnByUse
             delete state.effectHandGainedByUse?.gainedByEffect?.[effectId]
             if (state.effectHandGainedByUse !== undefined && Object.keys(state.effectHandGainedByUse.gainedByEffect).length === 0) delete state.effectHandGainedByUse
+        }
+        if (!hasPendingFramesOfEffect(state, effectId)) {
+            clearVoidCoreGainToDrawDecision(state, effectId)
         }
         if (state.timedEffects.some((r) => r.until === "effect")) {
             state.timedEffects = state.timedEffects.filter((r) => r.until !== "effect")

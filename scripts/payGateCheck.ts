@@ -157,7 +157,9 @@ function countGates(node: unknown): number {
 export function checkPayGates(card: CardData, add: (cardId: string, message: string) => void): void {
     const clauses = (card.effect?.match(/ことで/g) ?? []).length
     if (clauses === 0 || VERIFIED[card.cardId] !== undefined) return
-    const gates = countGates(card.effects)
+    // 《転醒》の pay（1コスト支払う／トラッシュの導魔を除外する等）も転醒の確認関門を通る
+    const rebirthGates = card.rebirth?.filter((r) => r.pay !== null).length ?? 0
+    const gates = countGates(card.effects) + rebirthGates
     if (gates < clauses) {
         add(card.cardId, `効果文の「ことで」${clauses}か所に対し、確認関門を通る器が${gates}つしかない（pay か関門を持つ器で書く。正しい例外なら scripts/payGateCheck.ts の VERIFIED に理由つきで足す）`)
     }

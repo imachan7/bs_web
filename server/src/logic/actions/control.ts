@@ -365,14 +365,18 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
             memberChosen[target.i] = [pool[0]!.instanceId]
         }
     }
-    // メンバーを順に選ぶ。moved＝前のメンバーで移動が決まった対象（後のメンバーの候補から除く）
+    // メンバーを順に選ぶ。moved＝前のメンバーで移動が決まった対象（通常は後のメンバーの候補から除く。
+    // allowOverlapFirstWins のときは各段とも初期候補から重複選択を許し、解決時に前段の移動先を優先する：F52A-7・Q27527）
+    const allowOverlap = action.allowOverlapFirstWins === true
     const moved = new Set<string>()
     // 選び済みの対象は後のメンバーの候補から除く（上／下の割り当てで後ろのメンバーだけ選ばれている形でも、
     // 前のメンバーが同じ体を選び直さない。leave の chosen は「残す体」なので除かない）
-    members.forEach((m, i) => {
-        if (m === null || m === "unsupported" || m.kind === "leave" || m.kind === "endBattle" || m.kind === "placeCores") return
-        for (const id of memberChosen[i] ?? []) moved.add(id)
-    })
+    if (!allowOverlap) {
+        members.forEach((m, i) => {
+            if (m === null || m === "unsupported" || m.kind === "leave" || m.kind === "endBattle" || m.kind === "placeCores") return
+            for (const id of memberChosen[i] ?? []) moved.add(id)
+        })
+    }
     const deckTopIds: string[] = []
     const deckBottomIds: string[] = []
     const nexusDeckBottomIds: string[] = []
@@ -388,7 +392,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         if (isOppBattler) {
             for (const s of rawPool) if (!oppPoolIds.includes(s.instanceId)) oppPoolIds.push(s.instanceId)
         }
-        const candidates = rawPool.filter((s) => !moved.has(s.instanceId))
+        const candidates = allowOverlap ? rawPool : rawPool.filter((s) => !moved.has(s.instanceId))
         const need = m.kind === "placeCores" ? Math.min(1, candidates.length) : Math.min(m.count, candidates.length)
         const member = m
         const settleMember = (): void => {
@@ -401,11 +405,13 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
             } else if (member.kind === "deck") {
                 const dest = member.to === "deckTop" ? deckTopIds : deckBottomIds
                 for (const id of chosen) {
+                    if (allowOverlap && moved.has(id)) continue
                     moved.add(id)
                     dest.push(id)
                 }
             } else if (member.kind === "nexusDeckBottom") {
                 for (const id of chosen) {
+                    if (allowOverlap && moved.has(id)) continue
                     moved.add(id)
                     nexusDeckBottomIds.push(id)
                 }
@@ -414,6 +420,7 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
             } else {
                 const dest = member.side === "own" ? ownHandIds : oppHandIds
                 for (const id of chosen) {
+                    if (allowOverlap && moved.has(id)) continue
                     moved.add(id)
                     dest.push(id)
                 }

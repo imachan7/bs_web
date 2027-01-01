@@ -197,9 +197,11 @@ function guardCandidates(
             const effect = data.effects.find((e): e is Extract<EffectDef, { kind: "beforeOwnLifeDamagedFromHand"; mode?: never }> => e.kind === "beforeOwnLifeDamagedFromHand" && e.mode === undefined)
             if (!effect) continue
             const label =
-                effect.maxDamage <= 0
-                    ? `手札の${data.name}を破棄してライフを守る`
-                    : `手札の${data.name}を破棄してライフ減少を${effect.maxDamage}に抑える`
+                effect.reduceBy !== undefined
+                    ? `手札の${data.name}を破棄してライフ減少を-${effect.reduceBy}する`
+                    : effect.maxDamage <= 0
+                      ? `手札の${data.name}を破棄してライフを守る`
+                      : `手札の${data.name}を破棄してライフ減少を${effect.maxDamage}に抑える`
             list.push({ kind: "handDiscard", index: i, cardId, effect, name: data.name, label })
         }
         // F5253-4（BS52-013・Q8183・Q8184）：トラッシュにあるこのカードを除外して、相手の効果によるその1回のライフ減少を -reduceBy する
@@ -492,6 +494,15 @@ function applyGuardCandidate(
         player.hand.splice(c.index, 1)
         player.trashCards.push(cardId)
         notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "hand" }])
+        if (c.effect.reduceBy !== undefined) {
+            const nextLoss = Math.max(0, currentLoss - c.effect.reduceBy)
+            if (nextLoss <= 0) {
+                log(state, `${player.name}は手札の${c.name}を破棄し、効果によるライフの減少を0にした。`)
+                return { kind: "guarded" }
+            }
+            log(state, `${player.name}は手札の${c.name}を破棄し、効果によるライフの減少を-${c.effect.reduceBy}した（残り${nextLoss}）。`)
+            return { kind: "reduced", nextLoss }
+        }
         if (c.effect.maxDamage <= 0) {
             log(state, `${player.name}は手札の${c.name}を破棄し、効果によるライフの減少を防いだ。`)
         } else {
