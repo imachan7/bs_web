@@ -264,13 +264,10 @@
             },
             {
               "type": "combineOwnBrave",
+              "hostTarget": "lastSummoned",
               "alsoCombinedBraves": true,
               "count": 1,
-              "upTo": true,
-              "hostFilter": {
-                "nameContains": "竜騎士",
-                "summonedThisTurn": true
-              }
+              "upTo": true
             }
           ]
         }
@@ -334,7 +331,8 @@
               "spirit",
               "ultimate"
             ]
-          }
+          },
+          "target": "one"
         }
       }
     ]

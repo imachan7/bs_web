@@ -1,4 +1,5 @@
 // smoke パート2441（BS54-u02 12枚：転醒編後半最初の12枚。docs/design/TENSEI_PLAN_BS54C.md）
+import { timedPlayerRules } from "../../shared/rules/constraints"
 import { act, assert, createGame, effectiveBp, fireTrigger, getCard, handleAction, putOnField, resolveAction, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
@@ -102,6 +103,24 @@ console.log("=== 069 トラッシュ竜騎士召喚・合体 ===")
     assert((host.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId), "召喚したスピリットに合体")
 }
 
+{
+    // 同じターンに召喚した別の「竜騎士」がいても、合体できるのはこの効果で召喚した1体だけ
+    const s = game("069-other", true)
+    const other = putOnField(s, "p1", "BS52-016", 1)
+    other.summonedTurn = s.turn
+    s.players.p1.trashCards = ["BS52-016"]
+    const brave = putOnField(s, "p1", "BS10-065", 1)
+    resolveAction(s, "p1", null, getCard("BS54-069").effects.find((e) => e.id === "BS54-069-e2" && e.kind === "magic")!.action!)
+    for (let i = 0; i < 6 && s.pendingChoice; i++) {
+        const pc = s.pendingChoice
+        const ids = pc.candidates ?? []
+        assert(!ids.includes(other.instanceId), "069：別の「竜騎士」は合体先に出ない")
+        act(s, pc.pid, ids.length > 0 ? { type: "resolveChoice", instanceId: ids[0]! } : pc.cardOptions !== undefined || pc.kind === "card" ? { type: "resolveChoice", cardIndex: 0 } : { type: "resolveChoice", option: pc.options?.[0] ?? "" })
+    }
+    const fresh = s.players.p1.field.spirits.find((x) => x.cardId === "BS52-016" && x.instanceId !== other.instanceId)
+    assert(fresh !== undefined && (fresh.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId), "069：召喚したその1体に合体する")
+    assert((other.braveRefs ?? []).length === 0, "069：別の「竜騎士」には合体しない")
+}
 console.log("=== 070 コア除去・無色 / 074 デッキ下 ===")
 {
     const s = game("070")
@@ -130,6 +149,22 @@ console.log("=== 071 起幻回復・バースト不可 ===")
     openFlash(s)
     assert(cast(s, "p1", "BS54-071", "flash") === null, "071使用")
     assert(!a.isRested && !b.isRested, "起幻2体回復")
+}
+{
+    // 起幻のスピリットがアタックしている間だけ、相手はバースト効果を発揮できない。カウント1以下・起幻でないスピリットのアタックでは止まらない
+    const blocked = (count: number, attackerId: string): boolean => {
+        const s = game(`071-burst-${count}-${attackerId}`)
+        s.players.p1.count = count
+        const atk = putOnField(s, "p1", attackerId, 1)
+        resolveAction(s, "p1", null, getCard("BS54-071").effects.find((e) => e.id === "BS54-071-e2" && e.kind === "magic")!.action!)
+        assert(!timedPlayerRules(s, "p2").some((r) => r.type === "noBurstEffectForPid"), `071：アタックしていない間は止まらない（カウント${count}）`)
+        s.phase = "attack"
+        assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "071：アタックする")
+        return timedPlayerRules(s, "p2").some((r) => r.type === "noBurstEffectForPid")
+    }
+    assert(blocked(2, "BS52-029"), "071：カウント2で起幻がアタックしている間、相手はバースト効果を発揮できない")
+    assert(!blocked(1, "BS52-029"), "071：カウント1では止まらない")
+    assert(!blocked(2, VANILLA), "071：起幻でないスピリットのアタックでは止まらない")
 }
 
 console.log("=== 073 オープン召喚 ===")
