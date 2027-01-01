@@ -71,6 +71,7 @@ const VERIFIED: Record<string, string> = {
     "P19-17": "「ことで」は onMilledFromDeck の payGrandwalkerCore（PR19-1）。神託で置かれた直後に「コア1個をボイドに置いて手札に加えるか」を対話では必ず聞き、断ればトラッシュに残る（zones/mill.ts）",
     "BS52-X03": "「ことで」は【絶対音速】（flashSummonFromHand payment:normalWithSoulCore）の召喚コストに[ソウルコア]を含める条件で、プレイヤーが手札の使い方と支払いシートで選ぶ（F5253-22・Q8263）",
     "BS54-X06": "「ことで」は flashSummonFromHand の trashExcludeCostMod（0〜4枚トラッシュから除外してコスト-1）で、プレイヤーがフラッシュ召喚の除外選択画面で0〜4枚を選び、払えない選び方は検証で弾いて除外しない（F54C-10・Q8556）",
+    "BS54-057": "「ことで」は flashSummonFromHand（payment: returnOwnSpiritToHand）の自分の青1色の転醒後スピリット1体を手札に戻す条件で、プレイヤーが手札の使い方から戻すスピリットを選んで召喚する（F54C-2・Q8536・Q8537）",
     "BS44-X07": "「ことで」は【神技：2】の中。【神技】はまだ作っていない（card-notes.json に未実装と書いてある）。作ったらこの行を消す",
     "BS42-060": "「ことで」は煌臨時・アタック時の moveKourinOrigin（optional:true。トラッシュの天霊を煌臨元カードとして追加するか対話では必ず聞き、断ればブロック不可は付かない）。pay の moveKourinOrigin は煌臨元から動かす形専用で、追加する形は sequence＋if lastMoved で書く",
     "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",

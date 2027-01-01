@@ -46,20 +46,16 @@
         ],
         "optional": false,
         "action": {
-          "type": "sequence",
-          "actions": [
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "slots": [
             {
-              "type": "placeCores",
-              "from": "void",
-              "to": "spirit",
-              "target": "self",
-              "count": 1
+              "to": "self"
             },
             {
-              "type": "placeCores",
-              "from": "void",
               "to": "nexus",
-              "count": 1,
               "filter": {
                 "color": "blue"
               }
@@ -113,7 +109,7 @@
         "when": [
           {
             "on": "selfAttacks",
-            "requireOwnBurstSet": false
+            "condition": null
           }
         ],
         "cores": {

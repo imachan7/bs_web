@@ -84,6 +84,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const isSoulSoku = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
     const isSoulCoreToTrash = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "soulCoreToTrash"
     const isFlashGwPay = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "flashSummon" && paying.mode.grandwalkerPaySourceId !== undefined
+    const excludeSymbolIds = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "flashSummon" && paying.mode.returnSpiritInstanceId !== undefined ? new Set([paying.mode.returnSpiritInstanceId]) : undefined
     const millDeckCount = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
     const costOrigin = fromTrash ? "trash" : paying.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : paying.fromTegamoto === true ? "tegamoto" : undefined
     const canPrelude = !isMagicUse && !fromTrash && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
@@ -115,8 +116,9 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
                       ...(millDeckCount > 0 ? { millDeckCount } : {}),
                       ...(paying.flashTrashExcludeIndices && paying.flashTrashExcludeIndices.length > 0 ? { flashTrashExcludeCount: paying.flashTrashExcludeIndices.length } : {}),
                       ...(isSoku ? { viaShinsoku: true } : {}),
+                      ...(excludeSymbolIds !== undefined ? { excludeSymbolIds } : {}),
                   })
-                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount, undefined, undefined, paying.flashTrashExcludeIndices?.length ?? 0, isSoku)
+                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount, undefined, undefined, paying.flashTrashExcludeIndices?.length ?? 0, isSoku, excludeSymbolIds)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =

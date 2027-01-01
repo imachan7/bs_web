@@ -3038,13 +3038,21 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     add(id, `freeSummonFromHand の reviveOneDestroyedOwn は event:"ownSpiritDestroyed" 限定で filter が必須: ${String(e.id)}`)
                 }
             }
-            // placeCores slots（BS51-055-2）：枠は空でない配列で各枠に filter が必須。to:"spirit" 以外・spread／targets との併用は無言で壊れるので止める
-            for (const m of JSON.stringify(e).matchAll(/\{[^{}]*"type":"placeCores"[^{}]*"slots":(\[[^\]]*\])[^{}]*\}/g)) {
-                let slots: unknown
-                try { slots = JSON.parse(m[1]!) } catch { slots = undefined }
-                const validSlots = Array.isArray(slots) && slots.length > 0 && slots.every((s) => typeof s === "object" && s !== null && typeof (s as { filter?: unknown }).filter === "object" && (s as { filter?: unknown }).filter !== null)
-                if (!validSlots || !m[0].includes('"to":"spirit"') || m[0].includes('"spread"') || m[0].includes('"targets"')) {
-                    add(id, `placeCores slots は to:"spirit" で filter つきの空でない枠配列が必須（spread／targets と併用不可）: ${String(e.id)}`)
+            // placeCores slots（BS51-055-2・F54B-15）：枠は空でない配列で各枠に to が必須（self は filter 不可、spirit/nexus は filter 必須）。to:"spirit" 以外・spread／targets との併用は無言で壊れるので止める
+            const slotActs: Record<string, unknown>[] = []
+            collectActions(e, slotActs)
+            for (const a of slotActs) {
+                if (a.type !== "placeCores" || a.slots === undefined) continue
+                const slots = a.slots
+                const validSlots = Array.isArray(slots) && slots.length > 0 && slots.every((s) => {
+                    if (typeof s !== "object" || s === null) return false
+                    const slot = s as { to?: unknown; filter?: unknown }
+                    if (slot.to === "self") return slot.filter === undefined
+                    if (slot.to === "spirit" || slot.to === "nexus") return typeof slot.filter === "object" && slot.filter !== null
+                    return false
+                })
+                if (!validSlots || a.to !== "spirit" || a.spread !== undefined || a.targets !== undefined) {
+                    add(id, `placeCores slots は to:"spirit" で各枠に to（self または spirit/nexus+filter）が必須（spread／targets と併用不可）: ${String(e.id)}`)
                 }
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced" && (typeof (e as { typeTag?: unknown }).typeTag !== "string" || !Array.isArray((e as { zones?: unknown }).zones) || (e as { uniqueByName?: unknown }).uniqueByName !== true)) {
