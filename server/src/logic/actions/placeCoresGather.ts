@@ -424,8 +424,7 @@ function askNextDest(ctx: ActionCtx, action: WidePlaceCores, gathered: number): 
         pushResumeFrames(state, [{ kind: "action", selfInstanceId: self?.instanceId ?? null, actorPid: owner, action: nextAction }])
         return true
     }
-    const { chosenOption: _chosen, ...nextCtx } = ctx
-    placeCoresGather(nextCtx, nextAction)
+    placeCoresGather({ ...ctx, chosenOption: undefined }, nextAction)
     return true
 }
 
