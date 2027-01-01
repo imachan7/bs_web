@@ -3,6 +3,7 @@
 // 置く先の数が書かれていない効果は複数体へ分けて置ける（CONFIRMED_RULES）
 import type { CardInstance, PlaceCoresToCreationStoneAction } from "../../type"
 import { battlers, coreIntakeRefused, instColors, instHasColor, isOnlyColor } from "../../../../shared/rules"
+import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { coreGainAllowanceDetail, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { notifyOwnCoresReached } from "../rebirth"
 import { placeCoresOnSpirit, requestChoice } from "../EffectModules"
@@ -24,7 +25,7 @@ export function placeCoresToCreationStone(ctx: ActionCtx, action: PlaceCoresToCr
         return
     }
     const player = state.players[owner]
-    const stones = player.field.creationStones.filter((cs) => matchesCreationStoneFilter(cs, action.creationStoneFilter))
+    const stones = player.field.creationStones.filter((cs) => canBeTargeted(state, cs) && matchesCreationStoneFilter(cs, action.creationStoneFilter))
     const canPlaceOnSelf =
         action.to === "selfOrCreationStone" &&
         self !== null &&
