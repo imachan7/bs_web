@@ -12,7 +12,7 @@ import { detachBravesOnLeave, findSpiritAny, pickEnemyByBp, pickEnemyCandidates,
 import { matchesTarget, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { recordMoved } from "../record"
-import { flushBouncesAfterOrder, returnSpiritToTegamoto, returnSpiritToTrash } from "../bounce"
+import { flushBouncesAfterOrder, returnSpiritToExcluded, returnSpiritToTegamoto, returnSpiritToTrash } from "../bounce"
 import { leaveField } from "../leaveField"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { leavesNothingBehind } from "../keywords/bunshin"
@@ -58,6 +58,15 @@ export function returnSelfToTrash(ctx: ActionCtx): void {
     if (!self) return
     if (battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId)) {
         if (returnSpiritToTrash(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
+    }
+}
+
+// 場にいる発生源自身をゲームから除外する（破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残すか除外へ。BS52-002・Q8171）
+export function returnSelfFieldToExcluded(ctx: ActionCtx): void {
+    const { state, owner, self, sourceName } = ctx
+    if (!self) return
+    if (battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId)) {
+        if (returnSpiritToExcluded(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
     }
 }
 
