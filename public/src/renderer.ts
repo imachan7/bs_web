@@ -23,7 +23,7 @@ import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
 import { renderLeadOptionsChoice, type ChoiceFilterUi } from "./ui/choiceList"
 import { highlightActiveEffectSource, renderPendingChoiceBanner } from "./ui/choiceBanner"
-import { renderCardPick, renderCardPickWatch } from "./ui/cardPickPanel"
+import { rebirthFlashPick, renderCardPick, renderCardPickWatch } from "./ui/cardPickPanel"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
 import { flashSummonOwnCost } from "../../shared/rules/flashSummon"
@@ -268,6 +268,7 @@ export interface UiState extends ChoiceFilterUi {
     coreSpreadOpen: boolean // spread の帯で一覧を開いているか（最初は帯だけ）
     // バーストを再セットするときの確認待ち（既存のバーストはトラッシュへ送られるため確認をはさむ）
     burstResetConfirm: { handIndex: number; fromTegamoto?: true } | null
+    rebirthConfirm: string | null // フラッシュの「転醒」ボタンを押したカードの instanceId。前後の効果を見て、使うかを決めている
 }
 
 // 指定アタック（canDirectAttack）を現在レベルで持っていれば対象条件を返す（共有実装）
@@ -971,14 +972,14 @@ export function render(view: GameView, ui: UiState): void {
         canDefend && !view.battle?.blockerInstanceId && !pendingChoiceActive && ui.blockTarget === null && blockObligationReason(view, view.you) === null,
     )
     const anyMode =
-        ui.targeting !== null || ui.awakenTarget !== null || ui.awakenSoulPick !== null || ui.paying !== null || ui.directedAttack !== null || ui.coAttack !== null || ui.blockTarget !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.extraDiscardPick !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+        ui.targeting !== null || ui.awakenTarget !== null || ui.awakenSoulPick !== null || ui.paying !== null || ui.directedAttack !== null || ui.coAttack !== null || ui.blockTarget !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.extraDiscardPick !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.rebirthConfirm !== null
     // 画面側の選択の途中は出さない（選ぶボタンの隣に並び、押し間違えると優先権を失う）
     show("btn-pass", inFlash && !pendingChoiceActive && !anyMode)
     // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）。
     // ui.burstResetConfirm（「いいえ」）・ui.abilitySelect（「やめる」）・ui.magicConfirm（「やめる」）も選択肢の中に断るボタンがあるため二重に出さない
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
     const inPaySheet = ui.paying?.step !== undefined
-    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null || ui.awakenSoulPick !== null || ui.extraDiscardPick?.optional === true
+    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.rebirthConfirm !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null || ui.awakenSoulPick !== null || ui.extraDiscardPick?.optional === true
     show("btn-cancel-target", anyMode && !hasInlineCancel)
     $("btn-cancel-target").textContent =
         ui.combineBrave !== null
@@ -1000,8 +1001,10 @@ export function render(view: GameView, ui: UiState): void {
                 : tr`1枚でアタック`
             : tr`プレイヤーへアタック`
     // カードから選ぶ欄は、何の効果か・何をするかを自分の中に出すので、案内の帯は重ねない
-    const cardPick = myPendingChoice && !inPaySheet ? view.cardPick : undefined
-    show("targeting-info", anyMode || (pendingChoiceActive && !cardPick))
+    const rebirthConfirm = ui.rebirthConfirm !== null && !view.pendingChoice ? rebirthFlashPick(view, ui.rebirthConfirm) : null
+    if (rebirthConfirm === null) ui.rebirthConfirm = null
+    const cardPick = rebirthConfirm ?? (myPendingChoice && !inPaySheet ? view.cardPick : undefined)
+    show("targeting-info", (anyMode && !rebirthConfirm) || (pendingChoiceActive && !cardPick))
     // 任意の召喚・配置の支払い（#743）は、支払いのシートを開いている間も「召喚しない」でやめられるようにする
     const skippable = myPendingChoice ?? (view.pendingChoice?.pid === view.you && view.pendingChoice.effectCostPay ? view.pendingChoice : null)
     // #choice-options に選択肢を出す任意選択（効果発動の確認・オープン/トラッシュ選択等）は、断るボタンを同じ欄の中に並べて外側の「選ばない」と離れないようにする

@@ -185,6 +185,7 @@ function headingTimingWords(entry: EffectDef): string[] {
     if (entry.kind === "flashSummonFromHand" || entry.kind === "battleSwapSummon" || entry.kind === "flashSummonFromTrash") {
         return ["フラッシュ"]
     }
+    if (entry.kind === "kongenKaiki") return ["【根幻回帰】"]
     if (entry.kind === "triggerCounterSummon") {
         return ["【トリガーカウンター】"]
     }
