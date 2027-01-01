@@ -6,7 +6,7 @@ import { activeConstraints, boardResistanceAgainst, braveExtraMinCostFor, braves
 import { matchesNexusBraveCondition } from "../../../shared/rules/sagaBrave"
 import { braveCompositeOf, refreshLevelAsOverrides } from "./state/continuous"
 import { isHostBravesOverLimit } from "../../../shared/summon"
-import { detachBraveByOwnerChoice } from "./brave"
+import { separateBraveFromHost } from "./brave"
 import { isExistingCombineBanned } from "../../../shared/rules/combineBan"
 import { cantSpiritStateBrave } from "../../../shared/rules/constraints"
 import { leaveField } from "./leaveField"
@@ -44,7 +44,7 @@ export function separateBravesOfFlippedNexus(state: GameState, pid: PlayerId, ho
     for (const brave of [...bravesOf(player, host)]) {
         const keeps = isGrandwalker && !isExistingCombineBanned(state, pid, host, brave) && matchesNexusBraveCondition(state, pid, host, brave.cardId, true)
         if (keeps) continue
-        detachBraveByOwnerChoice(state, pid, host, brave)
+        separateBraveFromHost(state, pid, host, brave)
         if (state.pendingChoice) return
     }
 }
@@ -64,7 +64,7 @@ function separateOnce(state: GameState): void {
                 (brave) => isExistingCombineBanned(state, pid, host, brave) || !matchesWithout(state, pid, host, braves, brave, resisted),
             )
             for (const brave of lost) {
-                detachBraveByOwnerChoice(state, pid, host, brave)
+                separateBraveFromHost(state, pid, host, brave)
                 if (state.pendingChoice) return
             }
         }
@@ -137,7 +137,7 @@ export function separateBravesOverLimit(state: GameState): void {
                 }
                 const target = braves.at(-1)!.brave
                 const before = refs.length
-                detachBraveByOwnerChoice(state, pid, host, target)
+                separateBraveFromHost(state, pid, host, target)
                 if (state.pendingChoice || (host.braveRefs ?? []).length === before) return
             }
         }

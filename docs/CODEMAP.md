@@ -2434,6 +2434,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `detachBraveByEffect`（fn）：効果によるブレイヴの分離（§12.5）。**コアは要らない**（「場を離れるときに残す」＝
 - `detachImajinOneSideByEffect`（fn）：効果による2体合体異魔神の片側分離（Q6326）。選んだホストからだけ参照を外し、
 - `detachBraveByOwnerChoice`（fn）：相手の効果で分離させられるとき、**コアの移動はブレイヴの持ち主が行う**（BRAVE.md §12.5.1）。
+- `separateBraveFromHost`（fn）：合体条件を外れた（上限を超えた）ブレイヴを host から外す。異魔神ブレイヴがもう1体とも合体していれば、
 - `separateBravesCantCombine`（fn）：下にカードがある相手スピリットの既合体の即時強制分離（Q5003〜Q5007）。
 - `destroyCombinedBrave`（fn）：合体中のブレイヴ**だけ**を破壊する（BRAVE.md §6.5。2026-09-02 ユーザー確認）。
 - `destroyCombinedBraves`（fn）：1つの効果で破壊されるブレイヴは同時破壊（1つでも同じ手順。PENDING_STATE §3 C6〜C8。2026-11-16 ユーザー確認）。
@@ -2823,6 +2824,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/flip.ts
 
+- `previewFlip`（fn）：裏返した後の Lv・BP・消滅するかの予告。Lvコストの増減と、付いたままのブレイヴも数えるため、盤面の写しで裏返して求める
 - `flipCard`（fn）：場の転醒前カード inst を裏返す（docs/design/TENSEI.md §3 の2〜6。コア移動は呼び出し側）。
 
 ## server/src/logic/forcedBlock.ts
