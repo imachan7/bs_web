@@ -8,6 +8,7 @@
 // 状態の形だけを差し替えて通常の配信（broadcastState）に載せる。
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { CARD_DB, createInstance, getCard } from "./GameState"
+import { addCount, countOf } from "./count"
 import { refreshLevelAsOverrides } from "./EffectModules"
 import { attachBrave } from "./brave"
 import { lendSpiritCard } from "./actions/gainPlacedSpiritEffects"
@@ -34,6 +35,7 @@ export interface DebugPlayerBoard {
     life?: number
     reserve?: number
     trashCores?: number
+    count?: number
     hand?: string[]
     deck?: string[] // 先頭がデッキトップ。**省略時は現状維持**（引くカードを固定したいときだけ書く）
     trashCards?: string[]
@@ -145,6 +147,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
             ["ライフ", spec.life],
             ["リザーブ", spec.reserve],
             ["トラッシュのコア", spec.trashCores],
+            ["カウント", spec.count],
         ] as const) {
             if (v !== undefined && (!Number.isFinite(v) || v < 0)) return `${pid}の${label}が不正です: ${String(v)}`
         }
@@ -170,6 +173,7 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         if (spec.life !== undefined) p.life = spec.life
         if (spec.reserve !== undefined) p.reserve = spec.reserve
         if (spec.trashCores !== undefined) p.trashCores = spec.trashCores
+        if (spec.count !== undefined && spec.count > countOf(state, pid)) addCount(state, pid, spec.count - countOf(state, pid))
         if (spec.soulCore !== undefined) p.soulCore = spec.soulCore === null ? null : { zone: spec.soulCore }
         if (spec.hand !== undefined) p.hand = [...spec.hand]
         if (spec.deck !== undefined) {

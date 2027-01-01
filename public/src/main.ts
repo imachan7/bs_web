@@ -889,6 +889,12 @@ function cardButtonAction(t: HTMLElement): boolean {
         return true
     }
     if (onActivateSetBurstClick(t)) return true // セット中バーストのフラッシュ発動（flashActivate。G51-4）
+    // フラッシュタイミングの《転醒》ボタン（起動能力と同じ見た目・同じ場所）
+    const rebirthFlashBtn = t.closest<HTMLElement>("[data-rebirth-flash]")
+    if (rebirthFlashBtn) {
+        send({ type: "rebirthFlash", instanceId: String(rebirthFlashBtn.dataset.rebirthFlash) })
+        return true
+    }
     // 起動能力バッジ（覚醒と同様、カードクリックより先に判定）
     const activateBtn = t.closest<HTMLElement>("[data-activate]")
     if (activateBtn) {

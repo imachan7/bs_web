@@ -5317,6 +5317,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/ui/cardPickPanel.ts
 
+- `activeRebirthInstanceId`（fn）
+- `clearRebirthFieldHighlight`（fn）
 - `toggleCardPick`（fn）：欄のカード（または欄に並んでいる場のカード）を押した。欄に無い key なら false
 - `isCardPicked`（fn）
 - `onCardPickClick`（fn）：欄の中を押したとき。欄の操作でなければ false。startPaying はコアが足りないときに支払いの画面へ移る（移ったら true）

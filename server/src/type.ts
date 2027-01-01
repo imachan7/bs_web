@@ -733,6 +733,7 @@ export interface GameView {
     events: GameEvent[] // クライアント演出用の一時イベント列（隠匿情報なし。viewForがそのまま渡す）
     trashSummonable?: number[] // 自分のトラッシュのうち、いま召喚できるカードのインデックス（kind:"trashSummonGrant"。F8。本人にだけ返す）
     trashDeployable?: number[] // 自分のトラッシュのうち、いま配置できるネクサスカードのインデックス（kind:"deployFromTrash"。F1012-22。本人にだけ返す）
+    rebirthFlashIds?: string[] // フラッシュタイミングの《転醒》が使える自分の場のカードの instanceId（本人にだけ返す）
     handUseDenials?: Record<string, string> // 自分の手札・手元の使い方ごとの、コア支払い以外の使用不可理由（本人にだけ返す）
     summonConditionRequiresSoulCore?: string[] // 自分の手札のうち、召喚コストに[ソウルコア]を含めることで召喚条件を無視できるカード（BS34-002-1）
     costSpendable?: Record<string, number> // 自分の場の各カードから支払いに使える通常コアの数（コアの下限・[ソウルコア]を除く。coreGate.ts costSpendableOn。#743）

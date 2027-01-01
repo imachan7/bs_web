@@ -292,7 +292,7 @@ const kongenKaikiInternalHandler: ActionHandler<"kongenKaikiInternal"> = (ctx, a
             [USE_KONGEN_KAIKI, DECLINE_KONGEN_KAIKI],
             pid,
             undefined,
-            { optionCards: [{ cardId: frontCardId, zone: "field", note: "裏返して配置" }, null], sourceCardId: inst.cardId },
+            { optionCards: [{ cardId: frontCardId, zone: "field", note: "配置する" }, null], sourceCardId: inst.cardId },
         )
         return
     }

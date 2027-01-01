@@ -44,11 +44,31 @@ let pickKey = ""
 let picks: string[] = []
 let focused: string | null = null // 効果文を出しているカードの key。"source"＝何の効果か
 let rowScroll = 0
+let hoveredRebirthId: string | null = null
 // 「何枚か選ぶ」の答えは今までどおり1枚ずつ送る。送り終えるまでは、押したときの見た目のまま止めておく
 let sending: { view: CardPickView; last: string; rest: string[] } | null = null
 let sent = false
 let watchClosed = ""
 let watchFocused: string | null = null
+
+const isRebirthPick = (cp: CardPickView): boolean => cp.cards.some((c) => c.rebirth !== undefined)
+
+function syncRebirthFieldHighlight(instanceId: string | null): void {
+    document.querySelectorAll(".card.rebirth-focus").forEach((c) => c.classList.remove("rebirth-focus"))
+    if (!instanceId) return
+    document.querySelectorAll(`.card[data-instance-id="${CSS.escape(instanceId)}"]`).forEach((c) => c.classList.add("rebirth-focus"))
+}
+
+export function activeRebirthInstanceId(cp: CardPickView): string | null {
+    if (hoveredRebirthId !== null) return hoveredRebirthId
+    const key = picks[0] ?? focused
+    return cp.cards.find((c) => c.key === key)?.rebirth?.instanceId ?? null
+}
+
+export function clearRebirthFieldHighlight(): void {
+    hoveredRebirthId = null
+    syncRebirthFieldHighlight(null)
+}
 
 const keyOf = (cp: CardPickView): string => `${cp.source?.cardId ?? ""}|${cp.ask}|${cp.mode.kind}|${cp.cards.map((c) => c.key + (c.cardId ?? "")).join(",")}`
 
@@ -57,8 +77,10 @@ function reset(key: string): void {
     picks = []
     focused = null
     rowScroll = 0
+    hoveredRebirthId = null
     sending = null
     sent = false
+    syncRebirthFieldHighlight(null)
 }
 
 function maxOf(cp: CardPickView): number {
@@ -214,30 +236,131 @@ function sourceEl(source: Source): HTMLButtonElement {
     return b
 }
 
+function rebirthTileEl(cp: CardPickView, card: PickCard, chosen: string[], focus: string | null): HTMLButtonElement {
+    const rb = card.rebirth!
+    const backCard = master(rb.backCardId)
+    const b = el("button", "card-pick-card card-pick-rebirth-item")
+    b.type = "button"
+    b.dataset.pickKey = card.key
+    b.dataset.pickZone = card.zone
+    b.dataset.rebirthInstanceId = rb.instanceId
+
+    const arts = el("div", "rebirth-arts")
+    const frontWrap = el("div", "rebirth-art-face")
+    if (card.cardId !== null) frontWrap.append(revealCardEl(card.cardId))
+    const arrow = el("span", "rebirth-arrow", "→")
+    arrow.setAttribute("aria-hidden", "true")
+    const backWrap = el("div", "rebirth-art-face")
+    backWrap.append(revealCardEl(rb.backCardId))
+    arts.append(frontWrap, arrow, backWrap)
+
+    const meta = el("div", "rebirth-meta")
+    const dupMatch = card.key.match(/（\d+）/)
+    const backNameText = dupMatch ? `${cardName(backCard)}${dupMatch[0]}` : cardName(backCard)
+    meta.append(el("div", "rebirth-back-name", backNameText))
+
+    const stats = el("div", "rebirth-stats")
+    if (rb.willDeplete) {
+        stats.append(el("span", "rebirth-deplete", tr`消滅します`), el("span", "rebirth-lv", "Lv0"))
+    } else {
+        const bpPart = rb.afterBp !== null ? ` / BP${rb.afterBp}` : ""
+        stats.append(el("span", "rebirth-lv", `Lv${rb.afterLevel}${bpPart}`))
+    }
+    meta.append(stats)
+    meta.append(el("div", "rebirth-cores", trMessage(rb.coresText)))
+    if (rb.payText !== null) meta.append(el("div", "rebirth-pay", trMessage(rb.payText)))
+
+    b.append(arts, meta)
+
+    const at = chosen.indexOf(card.key)
+    if (at >= 0) {
+        b.classList.add("is-picked")
+        b.append(el("span", "card-pick-mark", "✓"))
+    }
+    if (focus === card.key) b.classList.add("is-focus")
+    b.setAttribute("aria-pressed", String(at >= 0))
+
+    const onEnter = (): void => {
+        hoveredRebirthId = rb.instanceId
+        syncRebirthFieldHighlight(rb.instanceId)
+    }
+    const onLeave = (): void => {
+        if (hoveredRebirthId === rb.instanceId) {
+            hoveredRebirthId = null
+            syncRebirthFieldHighlight(activeRebirthInstanceId(cp))
+        }
+    }
+    b.addEventListener("pointerenter", onEnter)
+    b.addEventListener("pointerleave", onLeave)
+    b.addEventListener("focusin", onEnter)
+    b.addEventListener("focusout", onLeave)
+    return b
+}
+
 function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement {
     const box = el("div", "card-pick-effect")
     const picked = cp.cards.find((c) => c.key === focus)
-    // カードを押すまでは、今の効果の全文を出しておく（上の行に短く切って出すと、何枚・何を選ぶかが切れて読めない）
-    const source = picked ? null : cp.source
-    const id = source?.cardId ?? picked?.cardId
+    if (isRebirthPick(cp)) {
+        const rb = picked?.rebirth
+        if (rb) {
+            const backCard = master(rb.backCardId)
+            box.append(el("div", "card-pick-effect-name", cardName(backCard)))
+            const text = el("div", "")
+            text.innerHTML = effectInlineHtml(cardText(backCard) || tr`効果なし`, escapeHtml, backCard.colors)
+            box.append(text)
+        } else {
+            box.append(el("div", "card-pick-hint", tr`候補を押すと裏面の効果が出ます`))
+        }
+        return box
+    }
+    // カードを押すまでは、今の効果の全文を出しておく（上の行に短く切って出すと、何枚・何を選ぶかが切れて読めない）。
+    // ただし候補が両面カードの反対面1枚だけ（【根幻回帰】など）のときは、絵と一致するその面の効果文を出す
+    const singleOtherFace =
+        !picked && cp.cards.length === 1 && cp.cards[0]?.cardId !== null && cp.cards[0]?.cardId !== undefined && cp.source !== null
+            ? (() => {
+                  const srcCard = master(cp.source.cardId)
+                  const cid = cp.cards[0]!.cardId!
+                  return (srcCard.face === "front" && srcCard.backFace === cid) || (srcCard.face === "back" && srcCard.frontFace === cid)
+                      ? cp.cards[0]!
+                      : undefined
+              })()
+            : undefined
+    const shownCard = picked ?? singleOtherFace
+    const source = shownCard ? null : cp.source
+    const id = source?.cardId ?? shownCard?.cardId
     if (id) {
         const card = master(id)
         if (!source) box.append(el("div", "card-pick-effect-name", cardName(card)))
-        if (!source && picked?.effectNote !== undefined) box.append(el("div", "card-pick-effect-note", trMessage(picked.effectNote)))
+        if (!source && shownCard?.effectNote !== undefined) box.append(el("div", "card-pick-effect-note", trMessage(shownCard.effectNote)))
         const text = el("div", "")
         text.innerHTML = effectInlineHtml((source ? sourceText(source) : cardText(card)) || tr`効果なし`, escapeHtml, card.colors)
         box.append(text)
-    } else box.append(el("div", "card-pick-hint", picked ? tr`裏向きのカードです` : tr`カードを押すと効果が出ます`))
+    } else box.append(el("div", "card-pick-hint", shownCard ? tr`裏向きのカードです` : tr`カードを押すと効果が出ます`))
     return box
 }
 
 function build(cp: CardPickView, chosen: string[], focus: string | null, watching = false): { panel: HTMLDivElement; row: HTMLDivElement } {
-    const panel = el("div", "card-pick")
+    const rebirth = isRebirthPick(cp)
+    const panel = el("div", rebirth ? "card-pick is-rebirth" : "card-pick")
     const ask = el("div", "card-pick-ask")
+    const row = el("div", "card-pick-row")
+    if (rebirth) {
+        const head = el("div", "card-pick-rebirth-head")
+        head.append(el("span", "card-pick-src-name", tr`転醒させるカードを選ぶ（使えるのは1枚だけ）`))
+        const sep = cp.ask.indexOf("：")
+        const reason = sep > 0 ? cp.ask.slice(0, sep) : cp.ask
+        const askText = el("span", "")
+        askText.textContent = trMessage(reason)
+        ask.append(askText)
+        for (const card of cp.cards) {
+            if (card.rebirth) row.append(rebirthTileEl(cp, card, chosen, focus))
+        }
+        panel.append(head, ask, row, effectEl(cp, focus))
+        return { panel, row }
+    }
     const askText = el("span", "")
     askText.innerHTML = effectInlineHtml(trMessage(cp.ask), escapeHtml)
     ask.append(el("span", `card-pick-audience is-${cp.audience}`, audienceLabel(cp, watching)), askText)
-    const row = el("div", "card-pick-row")
     const zones = new Set(cp.cards.map((c) => c.zone)).size > 1
     for (const tile of tilesOf(cp, chosen)) row.append(tileEl(cp, tile, chosen, focus, zones))
     if (cp.source) panel.append(sourceEl(cp.source))
@@ -248,11 +371,13 @@ function build(cp: CardPickView, chosen: string[], focus: string | null, watchin
 export function renderCardPick(host: HTMLElement, current: CardPickView): void {
     const cp = sending?.view ?? current
     if (!sent && pickKey !== keyOf(cp)) reset(keyOf(cp))
+    const rebirth = isRebirthPick(cp)
     const { panel, row } = build(cp, picks, focused)
     const foot = el("div", "card-pick-foot")
     for (const opt of cp.others) {
         const b = el("button", "", trMessage(opt))
         b.dataset.option = opt
+        if (rebirth) b.dataset.btnRole = "ghost"
         b.disabled = sent
         foot.append(b)
     }
@@ -272,8 +397,15 @@ export function renderCardPick(host: HTMLElement, current: CardPickView): void {
     foot.append(ok)
     panel.append(foot)
     host.append(panel)
-    row.scrollLeft = rowScroll
-    row.addEventListener("scroll", () => (rowScroll = row.scrollLeft))
+    if (rebirth) {
+        row.scrollTop = rowScroll
+        row.addEventListener("scroll", () => (rowScroll = row.scrollTop))
+        syncRebirthFieldHighlight(activeRebirthInstanceId(cp))
+    } else {
+        row.scrollLeft = rowScroll
+        row.addEventListener("scroll", () => (rowScroll = row.scrollLeft))
+        clearRebirthFieldHighlight()
+    }
 }
 
 // 見ているだけの人の欄。画面の上に出し、カードを押すと効果文だけが出る。× で閉じたら、その選択の間は出さない

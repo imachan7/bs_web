@@ -1,6 +1,6 @@
 // フィールドのスピリット・ネクサス1枚の表示（コア・レベル・ボタン）
 import { coreIcon } from "./coreIcon"
-import { isCardPicked } from "./cardPickPanel"
+import { activeRebirthInstanceId, isCardPicked } from "./cardPickPanel"
 import type { CardData, CardInstance, Color, GameView, PlayerId } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
@@ -126,6 +126,13 @@ function stateBadgesEl(states: CardStateEntry[]): HTMLElement {
     }
     return wrap
 }
+// 裏返り演出用：同じ instanceId で、同じ両面カードの反対の面に変わった直後だけ .card-flipping を付ける（煌臨などで上のカードが替わったときは付けない）
+const lastCardIdByInstance = new Map<string, string>()
+function isOtherFace(prevCardId: string, cardId: string): boolean {
+    const c = master(cardId)
+    return (c.face === "front" && c.backFace === prevCardId) || (c.face === "back" && c.frontFace === prevCardId)
+}
+
 function attachActivateBadge(el: HTMLElement, view: GameView, inst: CardInstance): void {
     const abilities = activatableAbilities(view, view.you, inst)
     if (abilities.length === 1) {
@@ -144,6 +151,14 @@ function attachActivateBadge(el: HTMLElement, view: GameView, inst: CardInstance
         badge.dataset.activateChoice = inst.instanceId
         badge.textContent = tr`起動`
         badge.title = tr`発動できる効果が複数あります。クリックして選ぶ`
+        offer(el, badge, (b) => cardActions(el).appendChild(b))
+    }
+    if (view.rebirthFlashIds?.includes(inst.instanceId)) {
+        const badge = document.createElement("button")
+        badge.className = "activate-badge"
+        badge.dataset.rebirthFlash = inst.instanceId
+        badge.textContent = tr`転醒`
+        badge.title = tr`フラッシュタイミングの《転醒》を使う`
         offer(el, badge, (b) => cardActions(el).appendChild(b))
     }
 }
@@ -672,6 +687,16 @@ export function fieldCardEl(
     el.dataset.instanceId = inst.instanceId
     el.dataset.cardId = inst.cardId
     el.dataset.side = ownerPid === view.you ? "mine" : "opp"
+    const prevCardId = lastCardIdByInstance.get(inst.instanceId)
+    if (prevCardId !== undefined && prevCardId !== inst.cardId && isOtherFace(prevCardId, inst.cardId)) {
+        el.classList.add("card-flipping")
+    }
+    lastCardIdByInstance.set(inst.instanceId, inst.cardId)
+    if (lastCardIdByInstance.size > 200) lastCardIdByInstance.clear()
+    if (view.cardPick && view.cardPick.cards.some((c) => c.rebirth?.instanceId === inst.instanceId)) {
+        el.classList.add("rebirth-candidate")
+        if (activeRebirthInstanceId(view.cardPick) === inst.instanceId) el.classList.add("rebirth-focus")
+    }
 
     // 現在のフェーズで発動しているステップ効果があるか。step:"each"（【呪縛】）は全ステップ、
     // condition（soulCoreIn 等）はサーバーの発火判定と同じ stepConditionMet で見る（#1717）。

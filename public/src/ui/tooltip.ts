@@ -75,12 +75,18 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         }
     }
 
+    let lastShownCard: HTMLElement | null = null
+    let lastShownLongPress = false
+
     // longPress：スマホの長押し。カードの絵を大きく出し、吹き出しを画面の真ん中に置く（2026-11-25 ユーザー要望）
-    const showFor = (card: HTMLElement, longPress = false): void => {
+    const showFor = (card: HTMLElement, longPress = false, overrideCardId?: string): void => {
         cancelHide()
         const braveCardId = card.dataset.braveCardId
-        const cardId = braveCardId || card.dataset.cardId
+        const baseCardId = braveCardId || card.dataset.cardId
+        const cardId = overrideCardId ?? baseCardId
         if (!cardId) return
+        lastShownCard = card
+        lastShownLongPress = longPress
         if (braveCardId) highlightBrave(card.dataset.braveInstanceId)
         else clearBraveHighlight()
         const m = master(cardId)
@@ -105,6 +111,16 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         title.style.borderBottom = "none"
         title.style.paddingBottom = "0"
         titleArea.appendChild(title)
+        const otherFaceId = m.face === "front" ? m.backFace : m.face === "back" ? m.frontFace : null
+        if (otherFaceId) {
+            const flipBtn = document.createElement("button")
+            flipBtn.type = "button"
+            flipBtn.className = "tooltip-flip-btn"
+            flipBtn.dataset.flipCardId = otherFaceId
+            flipBtn.textContent = m.face === "front" ? tr`裏を見る` : tr`表を見る`
+            titleArea.appendChild(flipBtn)
+            tip.classList.add("interactive")
+        }
         tip.appendChild(titleArea)
 
         // 場のカードに付いている状態（発動中・疲労不可・アタック不可・スピリット化中・六天）をすべて文で出す
@@ -447,9 +463,11 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         (e) => {
             if (longPressed) {
                 longPressed = false
-                e.preventDefault()
-                e.stopPropagation()
-                return
+                if (!tip.contains(e.target as Node)) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    return
+                }
             }
             // 左右合体中の異魔神の絵／帯（.imajin-bridge）は押したときも説明を出す（PC/スマホ共通）
             const imajin = (e.target as HTMLElement).closest<HTMLElement>(".imajin-bridge .brave-combined")
@@ -461,6 +479,12 @@ export function setupEffectTooltip(onFieldAction?: (btn: HTMLElement) => void): 
         true,
     )
     tip.addEventListener("click", (e) => {
+        const flipBtn = (e.target as HTMLElement).closest<HTMLElement>("[data-flip-card-id]")
+        if (flipBtn && lastShownCard) {
+            e.stopPropagation()
+            showFor(lastShownCard, lastShownLongPress, flipBtn.dataset.flipCardId)
+            return
+        }
         const actionBtn = (e.target as HTMLElement).closest<HTMLElement>("[data-detach], [data-exchange], [data-combine]")
         if (actionBtn && onFieldAction) {
             e.stopPropagation()
