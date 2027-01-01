@@ -537,7 +537,7 @@ function restedNexusEffectsDisabled(board: Board): boolean {
 // entry 省略時は targetEffectLevels を持つ効果を無視する（個体丸ごとは止めない。エントリ単位は entryActive が見る）
 // 自分の場のネクサス以外の発生源が constraintGrant(target:"ownAllNexuses", immuneToEffects) で
 // ネクサスへ相手効果耐性を与えているか。nexusEffectsDisabledFor から呼ばれるため effectSources は使わない
-function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: CardType): boolean {
+function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, nexus: CardInstance, sourceType: CardType): boolean {
     const own = board.players[pid]
     const sources = [
         ...own.field.spirits.filter((s) => !instEffectsSuppressed(s)),
@@ -558,6 +558,7 @@ function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: Ca
             const against = effect.constraint.against
             if (against !== undefined && !(Array.isArray(against) ? against.includes(sourceType) : against === sourceType)) continue
             if (!effectActiveOnBoard(board, pid, source, effect, level)) continue
+            if (effect.filter && !matchesTarget(board, pid, nexus, effect.filter, source.instanceId)) continue
             if (effect.phaseTurn) {
                 if (board.phase !== effect.phaseTurn.phase) continue
                 if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
@@ -688,7 +689,7 @@ export function nexusEffectsDisabledFor(
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
             if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
-            if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, card(source.cardId).type)) continue
+            if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, nexus, card(source.cardId).type)) continue
             if (nexus !== undefined && nexusSelfImmuneTo(board, nexus, source, true)) continue
             noteCoverage(effect, "nexusEffectsDisabled")
             return true
