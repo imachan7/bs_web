@@ -31,7 +31,9 @@ function lifeTollPromptLabels(reqs: readonly LifeTollRequirement[]): { destLabel
 
 // ライフのコアをそれぞれの dest（ボイド／トラッシュ）に置き、ライフ0敗北判定・ライフ減少時誘発/バーストを処理する。
 // 支払い後に敗北確定（winner が立った）またはライフ不足なら false を返す
-export function payLifeTolls(state: GameState, pid: PlayerId, reqs: readonly LifeTollRequirement[]): boolean {
+// losses："now"＝減った後の誘発・バーストをその場で解決する（効果の発揮前に払うとき。呼び出し側が中断に対応する）
+//        "afterSummon"＝召喚の支払いの途中なので、召喚が終わってから解決する（途中で選択待ちを立てると、コストの支払いや場に出す処理が後から進む）
+export function payLifeTolls(state: GameState, pid: PlayerId, reqs: readonly LifeTollRequirement[], losses: "now" | "afterSummon"): boolean {
     const { voidTotal, trashTotal, total } = lifeTollCountsByDest(reqs)
     if (total === 0) return true
     if (!lifeTollCanPay(state, pid, reqs)) return false
@@ -57,21 +59,28 @@ export function payLifeTolls(state: GameState, pid: PlayerId, reqs: readonly Lif
     const allNoActivation = reqs.every((r) => r.burstBlock === "noActivation")
     const allBlocked = reqs.every((r) => r.burstBlock === "noActivation" || r.burstBlock === "noEffect")
     const anyNoEffect = reqs.some((r) => r.burstBlock === "noEffect")
+    const burst = allNoActivation ? "noActivation" : allBlocked && anyNoEffect ? "noEffect" : null
+    // 対話では必ず支払いの確認を通るので、答えの後に再開の列が流れる。いちばん後ろに置き、召喚時効果などの続きより後に解決する
+    if (losses === "afterSummon" && state.interactiveTargets) {
+        state.resumeStack.push({ kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "lifeTollLostInternal", lifeReduced: taken, burst } })
+    } else {
+        fireLifeTollLost(state, pid, taken, burst)
+    }
+    return !state.winner
+}
+
+// 払ったライフが減った後の誘発・バースト
+export function fireLifeTollLost(state: GameState, pid: PlayerId, lifeReduced: number, burst: "noActivation" | "noEffect" | null): void {
     fireLifeLostTriggers(
         state,
         pid,
         {
-            lifeReduced: taken,
+            lifeReduced,
             lifeLossCause: { pid, kind: "cost", sourceInst: null },
-            ...(allNoActivation
-                ? { lifeLossByNoOwnBurst: true as const }
-                : allBlocked && anyNoEffect
-                  ? { burstEffectDeniedFor: "both" as const }
-                  : {}),
+            ...(burst === "noActivation" ? { lifeLossByNoOwnBurst: true as const } : burst === "noEffect" ? { burstEffectDeniedFor: "both" as const } : {}),
         },
         "ownFirst",
     )
-    return !state.winner
 }
 
 // 『召喚時』/『配置時』効果の発揮前ゲート。
@@ -108,7 +117,7 @@ export function checkSummonEffectLifeToll(
         })
         return "suspended"
     }
-    const ok = payLifeTolls(state, ownerPid, reqs)
+    const ok = payLifeTolls(state, ownerPid, reqs, "now")
     if (!ok) return "blocked"
     if (state.pendingChoice) {
         // 支払いに伴うバースト確認等で中断したら、解決後に召喚時/配置時効果を再開する
@@ -210,7 +219,7 @@ export function paySummonLifeToll(
         paidSourceIds: state.summonBatch !== undefined ? state.summonBatchLifeTollPaid : undefined,
     })
     if (reqs.length === 0) return true
-    if (!payLifeTolls(state, pid, reqs)) return false
+    if (!payLifeTolls(state, pid, reqs, "afterSummon")) return false
     if (state.summonBatch !== undefined) {
         const onceIds = reqs.filter((r) => r.perCard === false).map((r) => r.sourceInstanceId)
         if (onceIds.length > 0) {

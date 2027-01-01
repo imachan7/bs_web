@@ -3543,6 +3543,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `LIFE_TOLL_OPT_SKIP`（const）
 - `isLifeTollPayOption`（fn）
 - `payLifeTolls`（fn）：ライフのコアをそれぞれの dest（ボイド／トラッシュ）に置き、ライフ0敗北判定・ライフ減少時誘発/バーストを処理する。
+- `fireLifeTollLost`（fn）：払ったライフが減った後の誘発・バースト
 - `checkSummonEffectLifeToll`（fn）：『召喚時』/『配置時』効果の発揮前ゲート。
 - `askPlayerSummonLifeToll`（fn）：プレイヤーの通常召喚（doSummon / doSummonFromTrash）の確認待ち。
 - `askEffectSummonLifeTollChoice`（fn）：効果による召喚の確認待ち（1枚につき）。

@@ -3,7 +3,7 @@
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { lifeTollRequirementsForSummonEffect } from "../../../../shared/rules/lifeToll"
-import { isLifeTollPayOption, payLifeTolls } from "../lifeToll"
+import { fireLifeTollLost, isLifeTollPayOption, payLifeTolls } from "../lifeToll"
 import { findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
 import { fireSummonTrigger } from "../triggers"
 import { fireDeployColumn, fireNexusDeployed, notifyNexusDeployed } from "../fieldEventTriggers"
@@ -18,7 +18,7 @@ const summonEffectLifeTollResumeHandler: ActionHandler<"summonEffectLifeTollResu
             return
         }
         const reqs = lifeTollRequirementsForSummonEffect(state, owner, inst, false)
-        const ok = payLifeTolls(state, owner, reqs)
+        const ok = payLifeTolls(state, owner, reqs, "now")
         if (!ok) return
         if (state.pendingChoice) {
             pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: owner, action: { ...action, paid: true } }])
@@ -55,7 +55,7 @@ const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume
             return
         }
         const reqs = lifeTollRequirementsForSummonEffect(state, owner, inst, true)
-        const ok = payLifeTolls(state, owner, reqs)
+        const ok = payLifeTolls(state, owner, reqs, "now")
         if (!ok) return
         if (state.pendingChoice) {
             pushResumeFrames(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: owner, action: { ...action, paid: true } }])
@@ -65,7 +65,11 @@ const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume
     fireNexusDeployed(state, owner, inst, action.placedTogether, action.fromHand === true, action.paidWithSoulCore, true)
 }
 
+// 召喚のために払ったライフが減った後の誘発・バースト（召喚が終わってから解決する）
+const lifeTollLostInternalHandler: ActionHandler<"lifeTollLostInternal"> = (ctx, action) => fireLifeTollLost(ctx.state, ctx.owner, action.lifeReduced, action.burst)
+
 export default {
+    lifeTollLostInternal: lifeTollLostInternalHandler,
     summonEffectLifeTollResume: summonEffectLifeTollResumeHandler,
     nexusDeployLifeTollResume: nexusDeployLifeTollResumeHandler,
 } satisfies Partial<ActionRegistry>
