@@ -3367,6 +3367,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `collectTosshinTriggers`（fn）：破壊待機の列へ【突進】の次の対象指定を並べる（Q5954・Q5964・Q5965）。
 - `tryTosshinChainBlock`（fn）：【突進】で指定した次のスピリットへブロック宣言タイミングから強制ブロックさせる（Q5954・Q5962・Q5966・Q5967）。
 
+## server/src/logic/kongenKaiki.ts
+
+- `KongenLeaveKind`（型）
+- `collectSpiritLeaveKongenKaiki`（fn）：スピリット/アルティメットの破壊・消滅の列へ【根幻回帰】を並べる（removal.ts から呼ぶ）。
+- `collectBounceLeaveKongenKaiki`（fn）：手札・手元・デッキへの戻し／除外の列へ【根幻回帰】を並べる（bounce.ts から呼ぶ）
+
 ## server/src/logic/leaveCause.ts
 
 - `leaveCauseOf`（fn）
@@ -4545,7 +4551,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CardData`（型）
 - `GrandwalkerEffectDef`（型）：創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 - `SagaBraveEffectDef`（型）：神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、
-- `BackFaceEffectDef`（型）：裏のカードだけに書ける効果（『このスピリット/ネクサスの転醒時』など。TENSEI.md §4）
+- `BackFaceEffectDef`（型）：裏のカードだけに書ける効果（『このスピリット/ネクサスの転醒時』・【根幻回帰】。TENSEI.md §4・§6）
 - `CardDataSource`（型）：カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態
