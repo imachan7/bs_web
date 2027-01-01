@@ -3,7 +3,7 @@
 import { currentSummonCost, optionalSummonCosts } from "../../../shared/cost"
 import { checkMainTimingError, magicTimingChoosable, magicUseTiming } from "../../../shared/magicTiming"
 import { accelOf, activeFlashSummonFromHand, cantSpiritStateBrave, isMagicCard, magicEffectsOf } from "../../../shared/rules"
-import { isFlashFreeSummon } from "../../../shared/rules/flashSummon"
+import { isFlashFreeSummon, normalWithSoulCoreEffect } from "../../../shared/rules/flashSummon"
 import { handUseDenialKey, modeTakesOptionalCost } from "../../../shared/rules/handUsage"
 import { summonModesFor, type SummonMode } from "../../../shared/rules/summonModes"
 import { summonCostAllOptions } from "../../../shared/rules/summonCostAll"
@@ -49,6 +49,12 @@ function summonNonPaymentDenial(
         const sc = state.players[pid].soulCore
         if (sc === null || sc.zone === "trash" || sc.zone === "removed") {
             return "召喚条件を満たしていません"
+        }
+    }
+    if (mode.kind === "flashSummon" && mode.trashCoreToFieldPay !== true && normalWithSoulCoreEffect(state, pid, cardId, zone) !== undefined) {
+        const sc = state.players[pid].soulCore
+        if (sc === null || (sc.zone !== "reserve" && sc.zone !== "instance")) {
+            return "[ソウルコア]が支払いに使えません"
         }
     }
     if (card.effects.some((e) => e.kind === "noFreeSummon") && isFlashFree) {

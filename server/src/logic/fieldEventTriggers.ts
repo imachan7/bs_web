@@ -13,6 +13,7 @@ import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems } from "./summonOnOpponentAction"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
+import { handDiscardedOrToTegamotoItems, type HandDiscardSourceMeta } from "./handDiscardSelf"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { collectOracle, oracleDeployItems } from "./grandwalker/oracle"
 import { markPays } from "./actions/pay"
@@ -735,6 +736,7 @@ export function fireFieldEventTriggers(
             if (effect.millSourceOnAttackOnly && eventInfo?.byOnAttackEffect !== true) continue
             if (effect.milledPick !== undefined && !(eventInfo?.milledCardIds ?? []).some((id) => matchesPick(id, effect.milledPick!, undefined, inst.cardId, state, pid))) continue
             if (effect.discardedPick !== undefined && !(eventInfo?.discardedCardIds ?? []).some((id) => matchesPick(id, effect.discardedPick!, undefined, inst.cardId, state, pid))) continue
+            if (effect.event === "ownHandDiscardedOrPlacedToTegamotoOrTrash" && !(eventInfo?.discardedCardIds ?? []).some((id) => matchesPick(id, effect.handPlacedPick, undefined, inst.cardId, state, pid))) continue
             const lostMatchedCount =
                 effect.lostPick !== undefined
                     ? (eventInfo?.lostCardIds ?? []).filter((id) => matchesPick(id, effect.lostPick!, undefined, inst.cardId, state, pid)).length
@@ -1625,11 +1627,25 @@ export function notifyHandDiscardedByEffect(
     discardedCardIds: string[],
     effectOwnerPid: PlayerId | null,
     sourceInstanceId?: string,
+    putToTrashCardIds?: string[],
+    sourceMeta?: HandDiscardSourceMeta,
 ): void {
     if (discardedCardIds.length < 1 || state.winner) return
     // F47-28：破棄されたカード自身の「効果によって手札からトラッシュに置かれたとき」も同じ入口で拾う
-    notifyCardsPutToTrashByEffect(state, pid, discardedCardIds.map((cardId) => ({ cardId, from: "hand" as const })))
-    const extraItems = handDiscardedOpponentEffectItems(state, pid, discardedCardIds)
+    const trashedIds = putToTrashCardIds ?? discardedCardIds
+    if (trashedIds.length > 0) {
+        notifyCardsPutToTrashByEffect(state, pid, trashedIds.map((cardId) => ({ cardId, from: "hand" as const })))
+    }
+    // トラッシュのかわりに手元に置かれても「手札から破棄された」ことに変わりはない（Q8403・Q8405）。トラッシュに置かれた分は上で知らせている
+    if (trashedIds.length < discardedCardIds.length) {
+        const rest = [...discardedCardIds]
+        for (const id of trashedIds) rest.splice(rest.indexOf(id), 1)
+        notifyHandPlacedToTegamotoOrTrash(state, pid, rest)
+    }
+    const extraItems = [
+        ...handDiscardedOpponentEffectItems(state, pid, discardedCardIds),
+        ...handDiscardedOrToTegamotoItems(state, pid, discardedCardIds, effectOwnerPid, sourceInstanceId, sourceMeta),
+    ]
     fireFieldEventTriggers(
         state,
         pid,
@@ -1648,6 +1664,12 @@ export function notifyHandDiscardedByEffect(
     if (effectOwnerPid !== null && effectOwnerPid !== pid) {
         notifyHandOrTegamotoLostByOpponentEffect(state, pid, discardedCardIds)
     }
+}
+
+// F5253-32（BS53-056 Q8397/Q8398/Q8400）：自分のカードが手札から破棄されたか手元/トラッシュに置かれたときの共通通知入口
+export function notifyHandPlacedToTegamotoOrTrash(state: GameState, pid: PlayerId, cardIds: string[]): void {
+    if (cardIds.length < 1 || state.winner) return
+    fireFieldEventTriggers(state, pid, "ownHandDiscardedOrPlacedToTegamotoOrTrash", undefined, undefined, undefined, cardIds.length, { discardedCardIds: cardIds })
 }
 
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。

@@ -41,7 +41,7 @@ import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, flashSummonEntryIsFlashEffect, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, type GrandwalkerPayEntry } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, activeSummonTrashCoreToFieldGrant, flashSummonEntryIsFlashEffect, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, normalWithSoulCoreEffect, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, trashCoreToFieldPayTotal, trashCoreToFieldPrecheck, validateTrashCoreToFieldPay, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { trashMagicConditionDenial } from "../../../shared/rules/trashMagic"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
@@ -217,6 +217,7 @@ export function validateSummon(
     fromTegamotoFaceDown?: boolean, // 裏向きの手元から召喚する（Q649・Q653〜Q658）
     grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：召喚コストのうち創界神ネクサスのコアをボイドに置いて支払う分
     tegamotoIndex?: number, // 手元／裏向き手元での元の位置（handIndex は手札末尾の写しの位置。#2559）
+    trashCoreToFieldPay?: TrashCoreToFieldPayEntry[], // F5253-29（BS53-029）：召喚コストを自分のトラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置いて支払う分
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -294,12 +295,22 @@ export function validateSummon(
     }
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
     const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
-    // 【音速】（#2525）：この方式で召喚するときだけ創界神支払い（grandwalkerPay）を受け付ける
-    const onsokuEntry = mode.kind === "flashSummon" ? reserveOrGrandwalkerEffect(state, pid, cardId, flashZone) : undefined
+    const isTrashCoreToField = mode.kind === "flashSummon" && mode.trashCoreToFieldPay === true
+    const trashCoreGrant = isTrashCoreToField ? activeSummonTrashCoreToFieldGrant(state, pid, cardId) : undefined
+    const trashCorePreErr = trashCoreToFieldPrecheck(
+        isTrashCoreToField,
+        trashCoreGrant,
+        trashCoreToFieldPay,
+        altSummonNexusInstanceIds !== undefined || payOffInstanceId !== undefined || (discardHandIndices?.length ?? 0) > 0 || (shinsokuAssistInstanceIds?.length ?? 0) > 0 || (oppReserveCores ?? 0) > 0 || (millDeckCount ?? 0) > 0 || payAllCost !== undefined,
+    )
+    if (trashCorePreErr) return trashCorePreErr
+    // 【音速】（#2525）：この方式で召喚するときだけ創界神支払い（grandwalkerPay）を受け付ける（トラッシュコア払い時は混ぜられない・Q8347）
+    const onsokuEntry = mode.kind === "flashSummon" && !isTrashCoreToField ? reserveOrGrandwalkerEffect(state, pid, cardId, flashZone) : undefined
     const isOnsoku = onsokuEntry !== undefined && mode.kind === "flashSummon" && mode.effectId === onsokuEntry.id
     if (!isOnsoku && grandwalkerPay !== undefined && grandwalkerPay.length > 0) {
         return "この召喚では創界神ネクサスのコアで召喚コストを支払えません"
     }
+    const isNormalWithSoulCore = mode.kind === "flashSummon" && !isTrashCoreToField && normalWithSoulCoreEffect(state, pid, cardId, flashZone)?.id === mode.effectId
     const flashSummon = mode.kind !== "normal" && !isSoulCoreToTrash
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
@@ -519,7 +530,21 @@ export function validateSummon(
         if (gwError) return gwError
         grandwalkerPaid = grandwalkerPayTotal(grandwalkerPay)
     }
-    const cost = Math.max(0, costBeforeAssist - shinsokuDiscount - grandwalkerPaid)
+    // F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置いて召喚コストすべてを支払う
+    let trashCorePaid = 0
+    if (isTrashCoreToField && trashCoreGrant !== undefined) {
+        const cap = Math.max(0, costBeforeAssist - summonSurcharge(state, pid, card, false, [], undefined))
+        const tcError = validateTrashCoreToFieldPay(state, pid, trashCoreGrant.to, trashCoreToFieldPay, cap)
+        if (tcError) return tcError
+        trashCorePaid = trashCoreToFieldPayTotal(trashCoreToFieldPay)
+        noteCoverage(trashCoreGrant, "summonTrashCoreToFieldGrant")
+    }
+    const cost = Math.max(0, costBeforeAssist - shinsokuDiscount - grandwalkerPaid - trashCorePaid)
+    if (isNormalWithSoulCore) {
+        if (sokuFree || altSummon !== null || isFlashFree) return "コストの支払いに[ソウルコア]を使用する必要があります"
+        const soulError = soulCorePaymentError({ cost, paySoulCoreFromReserve: paySoulCoreFromReserve === true, paySources, soulCore: player.soulCore })
+        if (soulError) return soulError
+    }
     if (card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, pid, card, "hand", true)) {
         // 代替コスト・無償化は召喚コストに[ソウルコア]を使用できない（Q5624）
         if (sokuFree || altSummon !== null || isFlashFree) return "召喚条件を満たしていません"

@@ -3,7 +3,7 @@ import type { GameView, PaySource } from "../../../server/src/type"
 import { tr } from "../../../shared/i18n"
 import { effectiveCost, master } from "../renderer"
 import { battlers, ownHandKeyword } from "../../../shared/rules"
-import { payingAltPay, payingGrandwalkerAssigned, payingOnsokuEntry, payingOppReserveMax, spendableNormals } from "./paying"
+import { payingAltPay, payingGrandwalkerAssigned, payingOnsokuEntry, payingOppReserveMax, payingTrashCoreToFieldAssigned, spendableNormals } from "./paying"
 import { flashHandSummonKind, flashSummonPayableInstanceIds, placedCoresForSummon, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, minLevelCores } from "../../../shared/rules"
 import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { view, ui, send, rerender } from "../main"
@@ -176,10 +176,11 @@ export function submitPaying(): void {
         return
     }
     const card = master(cardId)
-    // 【音速】（#2525）：①で創界神ネクサスに割り当てた分は paySources でなく grandwalkerPay で送る
+    // 【音速】（#2525）・BS53-029（F5253-29）：①で割り当てた創界神払い／トラッシュコア置き先は paySources とは分けて送る
     const grandwalkerPay = payingGrandwalkerAssigned(view, pay)
+    const trashCoreToFieldPay = payingTrashCoreToFieldAssigned(view, pay)
     const assignedForSources = { ...pay.assigned }
-    for (const entry of grandwalkerPay) {
+    for (const entry of [...grandwalkerPay, ...trashCoreToFieldPay]) {
         const left = (assignedForSources[entry.instanceId] ?? 0) - entry.count
         if (left > 0) assignedForSources[entry.instanceId] = left
         else delete assignedForSources[entry.instanceId]
@@ -247,6 +248,7 @@ export function submitPaying(): void {
         pay.extraExcludeTrashIndices && pay.extraExcludeTrashIndices.length > 0 ? pay.extraExcludeTrashIndices : undefined,
         pay.fromTegamotoFaceDown,
         grandwalkerPay.length > 0 ? grandwalkerPay : undefined,
+        trashCoreToFieldPay.length > 0 ? trashCoreToFieldPay : undefined,
     )
     ui.paying = null
 }

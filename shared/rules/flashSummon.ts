@@ -4,12 +4,15 @@ import type { CardData, CardInstance, Color, EffectDef, Keyword, PaySource, Play
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
+import { noteCoverage } from "../coverage"
 import { sokuPayableInstanceIds } from "./activation"
 import { isAttacking } from "./battleSides"
-import { ownHandKeyword, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
-import { normalCoresOn } from "./coreGate"
-import { matchingGrandwalkers } from "./grandwalker"
+import { globalConstraintWindowOpen, ownHandKeyword, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
+import { normalCoresOn, normalTrashOf } from "./coreGate"
+import { grandwalkerCoreCapacity, matchingGrandwalkers } from "./grandwalker"
 import { activeFlashSummonFromHand, hasHandKeywordGrant } from "./keywordState"
+import { currentLevel, effectSources, hasKeyword } from "./level"
+import { entryActive } from "./effectStop"
 import { matchesTarget } from "./targetFilter"
 import { combatants } from "./tenshin"
 
@@ -235,6 +238,162 @@ export function validateGrandwalkerPay(
         if (entry.count > normalCoresOn(board.players[cand.pid], cand.inst)) return "創界神ネクサスのコアが足りません"
     }
     if (grandwalkerPayTotal(pay) > cap) return "創界神ネクサスのコアで支払えるのは召喚コストまでです（余分コストは支払えません）"
+    return null
+}
+
+// 【絶対音速】（F5253-22・BS52-X03・Q8263）：通常の召喚コストの支払いに[ソウルコア]を含めるフラッシュ召喚。
+// 【音速】としては扱わない
+export type NormalWithSoulCoreEffect = Extract<EffectDef, { kind: "flashSummonFromHand"; payment: "normalWithSoulCore" }>
+
+export function normalWithSoulCoreEffect(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
+): NormalWithSoulCoreEffect | undefined {
+    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+    return entry?.payment === "normalWithSoulCore" ? entry : undefined
+}
+
+// F5253-29（BS53-029-e1・Q8346〜Q8349）：【音速】/【絶対音速】を持つカードを召喚するとき、
+// 召喚コストすべてを自分のトラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置いて支払える
+export type SummonTrashCoreToFieldGrant = Extract<EffectDef, { kind: "summonTrashCoreToFieldGrant" }>
+
+export interface TrashCoreToFieldPayEntry {
+    instanceId: string
+    count: number
+}
+
+// 「お互い、トラッシュのコアをフィールドに置くことができない」（BS21-013 Lv2）が掛かっているか。
+// 原因を問わない禁止だけを見る。効果の種類で絞る上限（BS17-063・BS47-095）は、コストの支払いを対象にしない（2026-10-17 ユーザー確認）
+function trashToFieldForbidden(board: Board, pid: PlayerId): boolean {
+    for (const sourcePid of ["p1", "p2"] as const) {
+        for (const source of effectSources(board, sourcePid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreGainCap") continue
+                const c = effect.constraint
+                if (c.max !== 0 || c.sourceTypes !== undefined || c.sourceColors !== undefined) continue
+                if (!c.from.includes("trash") || !c.to.includes("field")) continue
+                if (c.side !== "both" && sourcePid === pid) continue
+                if (!entryActive(board, sourcePid, source, effect, level) || !globalConstraintWindowOpen(board, effect, sourcePid)) continue
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
+        }
+    }
+    return false
+}
+
+export function activeSummonTrashCoreToFieldGrant(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+): SummonTrashCoreToFieldGrant | undefined {
+    if (trashToFieldForbidden(board, pid)) return undefined
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "summonTrashCoreToFieldGrant") continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (board.phase !== effect.phaseTurn.phase) continue
+            if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
+            if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
+            if (!hasKeyword(cardId, effect.keywords)) continue
+            noteCoverage(effect, "summonTrashCoreToFieldGrant")
+            return effect
+        }
+    }
+    return undefined
+}
+
+export function trashCoreToFieldPayTotal(pay: TrashCoreToFieldPayEntry[] | undefined): number {
+    return (pay ?? []).reduce((sum, e) => sum + e.count, 0)
+}
+
+export function trashCoreToFieldCandidates(
+    board: Board,
+    pid: PlayerId,
+    to: SummonTrashCoreToFieldGrant["to"],
+): { inst: CardInstance; kind: "spirit" | "grandwalker"; capacity: number }[] {
+    const player = board.players[pid]
+    const out: { inst: CardInstance; kind: "spirit" | "grandwalker"; capacity: number }[] = []
+    if (to.includes("spirit")) {
+        for (const sp of player.field.spirits) out.push({ inst: sp, kind: "spirit", capacity: Infinity })
+    }
+    if (to.includes("grandwalker")) {
+        for (const gw of player.field.grandwalkers) {
+            const cap = grandwalkerCoreCapacity(board, pid, gw)
+            if (cap > 0) out.push({ inst: gw, kind: "grandwalker", capacity: cap })
+        }
+    }
+    return out
+}
+
+export function trashCoreToFieldCapacity(
+    board: Board,
+    pid: PlayerId,
+    to: SummonTrashCoreToFieldGrant["to"],
+): number {
+    let total = 0
+    for (const cand of trashCoreToFieldCandidates(board, pid, to)) {
+        if (cand.capacity === Infinity) return Infinity
+        total += cand.capacity
+    }
+    return total
+}
+
+// トラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置く支払いの検証（Q8346〜Q8349）。
+// exactCost＝軽減後・余分コスト除外の召喚コスト（混ぜ払い不可・軽減必須）
+export function validateTrashCoreToFieldPay(
+    board: Board,
+    pid: PlayerId,
+    to: SummonTrashCoreToFieldGrant["to"],
+    pay: TrashCoreToFieldPayEntry[] | undefined,
+    exactCost: number,
+): string | null {
+    if (exactCost <= 0) {
+        if (pay !== undefined && pay.length > 0) return "軽減後の召喚コストを超える数のコアは置けません"
+        return null
+    }
+    if (normalTrashOf(board.players[pid]) < exactCost) {
+        return "トラッシュに[ソウルコア]以外のコアが足りません"
+    }
+    if (pay === undefined || pay.length === 0) {
+        return "トラッシュのコアの置き先（スピリット/創界神ネクサス）を指定してください"
+    }
+    const candidates = new Map(trashCoreToFieldCandidates(board, pid, to).map((c) => [c.inst.instanceId, c]))
+    const seen = new Set<string>()
+    for (const entry of pay) {
+        if (seen.has(entry.instanceId)) return "同じ対象を重複して指定しています"
+        seen.add(entry.instanceId)
+        if (!Number.isInteger(entry.count) || entry.count < 1) return "トラッシュから置くコア数が不正です"
+        const cand = candidates.get(entry.instanceId)
+        if (cand === undefined) return "指定した対象にはトラッシュのコアを置けません"
+        if (entry.count > cand.capacity) return "創界神ネクサスに置けるコアの上限を超えています"
+    }
+    const total = trashCoreToFieldPayTotal(pay)
+    if (total < exactCost) return "トラッシュのコアだけで召喚コストすべてを支払う必要があります（ほかの支払い方法とは混ぜられません）"
+    if (total > exactCost) return "軽減後の召喚コストを超える数のコアは置けません"
+    return null
+}
+
+// F5253-29（BS53-029）：トラッシュコア払いの前提（方式・効果有効・混ぜ払い不可）をまとめて検査
+export function trashCoreToFieldPrecheck(
+    isTrashCoreToField: boolean,
+    grant: SummonTrashCoreToFieldGrant | undefined,
+    pay: TrashCoreToFieldPayEntry[] | undefined,
+    hasOtherPayment: boolean,
+): string | null {
+    if (!isTrashCoreToField && pay !== undefined && pay.length > 0) {
+        return "この召喚ではトラッシュのコアを置いて召喚コストを支払えません"
+    }
+    if (isTrashCoreToField && grant === undefined) {
+        return "トラッシュのコアを置いて召喚コストを支払えません"
+    }
+    if (isTrashCoreToField && hasOtherPayment) {
+        return "トラッシュのコアを置く支払い方ではほかの支払い方法と混ぜられません"
+    }
     return null
 }
 

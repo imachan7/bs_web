@@ -639,6 +639,16 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `grandwalkerPayCandidates`（fn）：pick に合う創界神ネクサスのうち、通常コアを持つもの（[ソウルコア]はボイドに置けないので数えない。Q22727）
 - `grandwalkerPayCoresAvailable`（fn）：pick に合う創界神ネクサスから支払える通常コアの合計
 - `validateGrandwalkerPay`（fn）：創界神支払いの指定の検証。cap＝余分コストを除く召喚コスト（Q1028：余分コストは創界神のコアで払えない）
+- `NormalWithSoulCoreEffect`（型）：【絶対音速】（F5253-22・BS52-X03・Q8263）：通常の召喚コストの支払いに[ソウルコア]を含めるフラッシュ召喚。
+- `normalWithSoulCoreEffect`（fn）
+- `SummonTrashCoreToFieldGrant`（型）：F5253-29（BS53-029-e1・Q8346〜Q8349）：【音速】/【絶対音速】を持つカードを召喚するとき、
+- `TrashCoreToFieldPayEntry`（型）
+- `activeSummonTrashCoreToFieldGrant`（fn）
+- `trashCoreToFieldPayTotal`（fn）
+- `trashCoreToFieldCandidates`（fn）
+- `trashCoreToFieldCapacity`（fn）
+- `validateTrashCoreToFieldPay`（fn）：トラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置く支払いの検証（Q8346〜Q8349）。
+- `trashCoreToFieldPrecheck`（fn）：F5253-29（BS53-029）：トラッシュコア払いの前提（方式・効果有効・混ぜ払い不可）をまとめて検査
 - `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
 - `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
 - `isFlashHandSummon`（fn）
@@ -1083,6 +1093,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `designatePayableShared`（fn）
 - `designateThenDestroyPayableShared`（fn）：designate の直後に「指定した個体の実効BP以下を破壊する」（filter.maxBpAsLastTarget）が続く形の成立判定。
+
+## shared/rules/payDiscard.ts
+
+- `discardPayableShared`（fn）
 
 ## shared/rules/payEffectCost.ts
 
@@ -2256,6 +2270,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ActionHandler`（型）：単一アクションのハンドラ。action は type で絞り込まれた具体型が渡る
 - `ActionRegistry`（型）：全 EffectAction.type を網羅するハンドラ表。
 
+## server/src/logic/actions/weightedHandDiscard.ts
+
+- `WeightedHandDiscardAction`（型）
+- `weightedHandDiscardPayable`（fn）
+- `resolveWeightedHandDiscard`（fn）
+
 ## server/src/logic/activateAbility.ts
 
 - `revertActivatedUse`（fn）：起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
@@ -2758,6 +2778,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `notifyHandGained`（fn）：フィールドイベント誘発「持ち主から見て相手の手札にカードが加えられたとき」：
 - `notifyHandOrTegamotoLostByOpponentEffect`（fn）：相手の効果で自分の手札/手元（裏向きを含む）のカードが破棄または除外されたとき（G50-11・BS50-044）。
 - `notifyHandDiscardedByEffect`（fn）：お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
+- `notifyHandPlacedToTegamotoOrTrash`（fn）：F5253-32（BS53-056 Q8397/Q8398/Q8400）：自分のカードが手札から破棄されたか手元/トラッシュに置かれたときの共通通知入口
 - `queueHandReduced`（fn）：手札からカードが離れた出来事（BS39-X06 Lv3）を列へ積む。
 - `fireQueuedHandReduced`（fn）：積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
 - `queueHandGained`（fn）：破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
@@ -2863,6 +2884,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveMagicBurstEffect`（fn）：マジックカードのバースト効果を発揮する共通本体（handBurstEffectGrant・BS36-043 allowBurstInsteadOfFlash 共用）。
 - `fireMagicBurstEffect`（fn）：上のうち、カードを動かさない部分（CB01-008 は原因のマジックがどこにあっても発揮する）
 - `doUseHandBurstEffect`（fn）：発動でも使用でもないので、効果税（on:"burst"）・usedMagicCardIds・【光芒】の回収・ownBurstActivated は通らない。
+
+## server/src/logic/handDiscardSelf.ts
+
+- `HandDiscardSourceMeta`（型）
+- `matchesOwnHandEffectSources`（fn）：自分の指定発生源（WBSスピリット／創界神ラクシュミー 等）の効果か判定する（F5253-34・F5253-35 共用）
+- `handDiscardedOrToTegamotoItems`（fn）：F5253-34：手札から破棄または手元行きしたカード自身の誘発項目を集める
+- `onHandDiscardedOrToTegamotoInternalHandler`（const）
+- `notifyHandPlacedToTegamotoByEffect`（fn）：効果によって手札から直接手元に置かれたときの F5253-34 誘発入口（破棄の置き換えでは notifyHandDiscardedByEffect 側で拾うため呼ばない）
+- `CommitDiscardedHandOptions`（型）
+- `commitDiscardedHandCards`（fn）：手札から破棄されるカードの配置（F5253-35 の手元置き換え込み）と通知・破棄時召喚を一本化する。
+- `offerHandDiscardSelfToTegamotoHandler`（const）
 
 ## server/src/logic/handDiscardedAction.ts
 
@@ -3358,6 +3390,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tosshinCandidates`（fn）：【突進】で指定できる相手スピリットのうち最もコストが低い個体群（Q5956）
 - `collectTosshinTriggers`（fn）：破壊待機の列へ【突進】の次の対象指定を並べる（Q5954・Q5964・Q5965）。
 - `tryTosshinChainBlock`（fn）：【突進】で指定した次のスピリットへブロック宣言タイミングから強制ブロックさせる（Q5954・Q5962・Q5966・Q5967）。
+
+## server/src/logic/kongenKaiki.ts
+
+- `KongenLeaveKind`（型）
+- `collectSpiritLeaveKongenKaiki`（fn）：スピリット/アルティメットの破壊・消滅の列へ【根幻回帰】を並べる（removal.ts から呼ぶ）。
+- `collectBounceLeaveKongenKaiki`（fn）：手札・手元・デッキへの戻し／除外の列へ【根幻回帰】を並べる（bounce.ts から呼ぶ）
 
 ## server/src/logic/leaveCause.ts
 
@@ -4537,7 +4575,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `CardData`（型）
 - `GrandwalkerEffectDef`（型）：創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 - `SagaBraveEffectDef`（型）：神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、
-- `BackFaceEffectDef`（型）：裏のカードだけに書ける効果（『このスピリット/ネクサスの転醒時』など。TENSEI.md §4）
+- `BackFaceEffectDef`（型）：裏のカードだけに書ける効果（『このスピリット/ネクサスの転醒時』・【根幻回帰】。TENSEI.md §4・§6）
 - `CardDataSource`（型）：カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
 - `SoulCoreLocation`（型）：ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 - `BattleState`（型）：バトル（アタック〜解決まで）の状態
@@ -4743,6 +4781,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectDefSelfSummon.ts
 
+- `HandDiscardByAtom`（型）
 - `EffectDefSelfSummon`（型）
 
 ## server/src/types/effectDefSoulCoreRewrite.ts
@@ -4756,6 +4795,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectDefTrigger.ts
 
 - `PartnerFilter`（型）：partnerFilter の maxBp だけ、ResolvedTargetFilter に無い "subjectBp"（イベント主体の実効BP以下）を書ける。
+- `OwnHandEffectSource`（型）
 - `EffectDefTrigger`（型）
 
 ## server/src/types/effectPay.ts
@@ -5503,6 +5543,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `payingShinsokuAssistDiscount`（fn）：選択済みの肩代わり候補ぶんの合計割引
 - `payingOnsokuEntry`（fn）：【音速】（#2525）の支払い中か。①コスト段で創界神ネクサスを押した分（costAssigned のうち候補の個体）が
 - `payingGrandwalkerAssigned`（fn）：①コスト段で創界神ネクサスに割り当てた分（payingShinsokuAssistDiscount と並ぶ肩代わり額）
+- `payingTrashCoreToFieldGrant`（fn）：F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて払う支払い中か
+- `payingTrashCoreToFieldAssigned`（fn）：①コスト段でスピリット/創界神ネクサスに割り当てたトラッシュからのコア置き先（paySources とは分けて送る）
 - `payingOppReserveMax`（fn）：相手リザーブから召喚コストに充当できる上限（BS36-016-2）。効果が無い／対象外の支払いでは0。
 - `payingBlockFieldSatisfied`（fn）：ブロックの fieldCoreToTrash 分（フィールドのコアでしか払えない分）を満たしているか。
 - `payingMillDeckMax`（fn）：F12（BS33-019-1）：召喚時にデッキ上から破棄できる最大枚数（対象外の支払いなら 0）

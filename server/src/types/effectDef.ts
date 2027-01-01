@@ -272,6 +272,30 @@ type EffectDefBase =
       }
     | {
           id: string
+          kind: "flashSummonFromHand"
+          flashEffect: boolean
+          keyword: "zettaiOnsoku" // 【絶対音速】（BS52-X03・Q8263）。【音速】としては扱わない
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          payment: "normalWithSoulCore" // 通常の召喚コストの支払いに[ソウルコア]を含めることが必須（リザーブか自分のフィールドから。トラッシュからは出せない）
+          // 他の枝の欄はこの枝に書けない（F5253-22・F5253-28）
+          from?: never
+          condition?: never
+          costAs?: never
+          fixedCost?: never
+          ownCost?: never
+          skipOracle?: never
+          requireOtherHandAtLeast?: never
+          orGrandwalkerCost?: never
+          grandwalkerPay?: never
+          alsoInMainReserveOnly?: never
+          discardHandCost?: never
+          then?: never
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          id: string
           kind: "jugekiCoreToVoid" // 発生源が場にありレベル有効の間、持ち主のスピリットの【呪撃】で破壊される相手スピリット上のコアをcount個ボイドへ
           levels: number[] | null
           count: number
@@ -546,6 +570,11 @@ type EffectDefBase =
           levels: number[]
           keyword: Keyword
           uncombinedOnly: boolean
+      }
+    | {
+          id: string
+          kind: "kongenKaiki" // 【根幻回帰】相手の効果でフィールドを離れるとき、裏返して配置できる（転醒編。TENSEI.md §6。裏のカードのデータにしか書けない）
+          levels: [number, ...number[]]
       }
 
 export type EffectDef = WithBraveHostKinds<EffectDefBase>

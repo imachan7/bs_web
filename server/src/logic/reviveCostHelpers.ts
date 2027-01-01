@@ -485,6 +485,7 @@ export function payOwnLifeOneToSelf(state: GameState, ownerPid: PlayerId, inst: 
             lifeReduced: taken,
             lifeLossCause: { pid: ownerPid, kind: "cost", sourceInst: inst },
             ...(effect.cost?.noOwnBurst === true ? { lifeLossByNoOwnBurst: true as const } : {}),
+            ...(effect.cost?.denyBurstEffect === true ? { burstEffectDeniedFor: "both" as const } : {}),
         }, "ownFirst")
     }
     return true

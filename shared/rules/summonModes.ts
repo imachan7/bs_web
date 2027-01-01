@@ -7,7 +7,7 @@ import { card } from "../cardDb"
 import { KEYWORD_REGISTRY } from "../keywords"
 import { checkMainTimingError } from "../magicTiming"
 import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
-import { flashHandSummonKind, flashSummonGrandwalkerPaySources } from "./flashSummon"
+import { activeSummonTrashCoreToFieldGrant, flashHandSummonKind, flashSummonGrandwalkerPaySources } from "./flashSummon"
 import { summonExhaustChoice } from "./summonExhaustChoice"
 import { activeFlashSummonFromHand, derivedKeywordLabel, flashSummonFromHandConditionMet } from "./keywordState"
 import type { SummonMode, SummonModeDef } from "./summonMode"
@@ -56,8 +56,22 @@ export function summonModesFor(
                     defs.push({
                         mode: { kind: "flashSummon", effectId: entry.id },
                         label: flashSummonLabel(entry),
-                        payment: entry.payment === "reserveOnly" ? "reserveOnly" : entry.payment === "reserveOrGrandwalker" ? "reserveOrGrandwalker" : "normal",
+                        payment:
+                            entry.payment === "reserveOnly"
+                                ? "reserveOnly"
+                                : entry.payment === "reserveOrGrandwalker"
+                                  ? "reserveOrGrandwalker"
+                                  : entry.payment === "normalWithSoulCore"
+                                    ? "normalWithSoulCore"
+                                    : "normal",
                     })
+                    if (activeSummonTrashCoreToFieldGrant(board, pid, cardId) !== undefined) {
+                        defs.push({
+                            mode: { kind: "flashSummon", effectId: entry.id, trashCoreToFieldPay: true },
+                            label: `${flashSummonLabel(entry)}（トラッシュのコアを置いて払う）`,
+                            payment: "trashCoreToField",
+                        })
+                    }
                 }
             }
         }
@@ -112,7 +126,8 @@ export function summonModeAvailable(
             (d.mode.kind !== "flashSummon" ||
                 (mode.kind === "flashSummon" &&
                     d.mode.effectId === mode.effectId &&
-                    d.mode.grandwalkerPaySourceId === mode.grandwalkerPaySourceId)) &&
+                    d.mode.grandwalkerPaySourceId === mode.grandwalkerPaySourceId &&
+                    d.mode.trashCoreToFieldPay === mode.trashCoreToFieldPay)) &&
             (d.mode.kind !== "normal" || (mode.kind === "normal" && d.mode.exhausted === mode.exhausted)),
     )
 }

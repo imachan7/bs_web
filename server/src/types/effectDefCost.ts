@@ -70,6 +70,14 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "summonTrashCoreToFieldGrant" // F5253-29（BS53-029-e1・Q8346〜Q8349）：発生源が場にありレベル有効の間、持ち主が keywords のいずれかを持つカードを召喚するとき、召喚コストすべてを自分のトラッシュの[ソウルコア]以外のコアを to の自分の個体へ置くことでも支払える（混ぜ払い不可・軽減必須）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          keywords: Keyword[]
+          to: ("spirit" | "grandwalker")[]
+      }
+    | {
+          id: string
           kind: "effectCostExhaustDiscount" // 発生源が場にありレベル有効の間、持ち主の「team を持つカードの効果」の「Nコスト支払う」（pay の removeCores／起動の reserveToTrash）で、発生源を疲労させて amount コスト払ったものとして扱える（任意。〔重複不可〕＝1回の支払いにつき1つだけ）。カードの召喚・使用コストは対象外。効果による召喚の支払いは未対応
           levels: number[] | null
           team: string // 払う効果の発生源が持つチーム

@@ -158,6 +158,8 @@ export const KEYWORD_REGISTRY = {
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
     // BS43-X02。挙動は kind:"coreCap"（相手スピリットのコア上限2個・超過分はリザーブへ。Q7025〜Q7026・Q7032・Q30234）
     kokuuiki: { label: "虚空域", grant: "labelOnly", labeled: true, vfx: { caption: "相手スピリットのコアを2個以下に制限", color: "#8A4FBF", style: "curse" } },
+    // BS52〜BS53（裏の7枚）。挙動は kind:"kongenKaiki"（logic/kongenKaiki.ts。TENSEI.md §6・Q1369〜Q1372・Q31613）
+    kongenKaiki: { label: "根幻回帰", grant: "labelOnly", vfx: { caption: "相手の効果で離れるとき裏返して配置", color: "#5A8CC8", style: "awaken" } },
     // BS43-X01。挙動は activated（flashBattle・selfAttacking）の pay（煌臨元「ジークフリード」無償召喚）→ライフ→リザーブ
     koryuha: { label: "煌龍覇", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元を召喚しライフを削る", color: "#D93B3B", style: "clash" } },
     // BS40-CP01〜03。挙動は kind:"kourinSoulToLife"（《煌臨》の[ソウルコア]をライフに置ける。KOURIN.md §6 F5）
@@ -336,6 +338,8 @@ export const KEYWORD_REGISTRY = {
     // マジックは kind:"magic" timing:"zeroCounter" に付与（logic/zeroCounter.ts）
     zennoukaihou: { label: "全能界放", grant: "labelOnly", labeled: true, vfx: { caption: "全能の創界神のコアを置いて発揮", color: "#E6C245", style: "awaken" } },
     zeroCounter: { label: "ゼロカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "無償召喚に割り込む", color: "#7A9CC6", style: "speed" } },
+    // BS52-X03（F5253-22・Q8263）。挙動は flashSummonFromHand（payment:"normalWithSoulCore"）。【音速】としては扱わない
+    zettaiOnsoku: { label: "絶対音速", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを含めてフラッシュ召喚", color: "#3FA7A0", style: "speed" } },
     // 26系。起動効果（activated）の keyword ラベル
     zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },
     // 挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards summonedBy:"zoushoku"。#1557）
