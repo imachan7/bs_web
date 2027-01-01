@@ -17,6 +17,7 @@ import {
 } from "../../../shared/rules"
 import { matchesPick } from "./actions/revealAction"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
+import { tryVoidCoreGainToDrawDirect } from "./voidCoreGainToDraw"
 import { effectStoppedFor } from "../../../shared/rules/effectStop"
 import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
@@ -393,8 +394,7 @@ export function collectAttackRebirths(
     const attackerIds = new Set(attackers.map((a) => a.instanceId))
     const ownMatched = matchFieldRebirths(state, attackerPid, (self, when) => {
         if (when.on === "selfAttacks") {
-            if (!attackerIds.has(self.instanceId)) return false
-            return !when.requireOwnBurstSet || state.players[attackerPid].burst !== null
+            return attackerIds.has(self.instanceId)
         }
         if (when.on === "ownAttacks") {
             return attackers.some((atk) => {
@@ -863,6 +863,16 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
             const rebirth = card.rebirth[entry.rebirthIndex]
             if (!rebirth) continue
             if (!isRebirthBasicEligible(state, pid, inst, rebirth, entry.leaveKind)) continue
+            // 同タイミングのアタック時効果でバーストをセットしてから転醒できるよう（SD56-TX01）、
+            // requireOwnBurstSet は解決時点で判定する
+            if (
+                action.reason === "アタックしたとき" &&
+                rebirth.when.some((w) => w.on === "selfAttacks" && w.requireOwnBurstSet === true) &&
+                !rebirth.when.some((w) => w.on !== "selfAttacks") &&
+                state.players[pid].burst === null
+            ) {
+                continue
+            }
             valid.push({ entry, inst, rebirth })
         }
         if (valid.length === 0) return
@@ -1015,6 +1025,9 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
                 break
             }
             case "voidCore": {
+                if (tryVoidCoreGainToDrawDirect(state, pid, { self: inst, sourceCardId: inst.cardId, srcColors: instColors(inst) }) === "replaced") {
+                    break
+                }
                 const allowed = takeCoreGainAllowance(state, pid, frontCard.type, "void", "field", 1, instColors(inst))
                 if (allowed >= 1) {
                     placeOneCoreOnInstance(state, pid, inst)

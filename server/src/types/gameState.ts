@@ -312,6 +312,7 @@ export interface GameState {
     effectDrawnByUse?: { drawnByEffect: Record<string, Partial<Record<PlayerId, number>>> } // 効果の発揮ごとに各プレイヤーが引いた枚数（effectId ごと。opponentEffectDrawCap・BS29-068 の上限判定用。派生効果は別の effectId で数えるので、別の発揮のドローは混ざらない。一番外側の効果を解決し終えた時点でその効果の分を消す。バースト効果の分は burstFinish が読んでから消す。バースト→thenPay の合算は payMagicCostThenResolve が drawnSeed で引き継ぐ）
     effectHandGainedByUse?: { gainedByEffect: Record<string, Partial<Record<PlayerId, number>>> } // 1つの効果（同じタイミングで解決する別の効果を含む）で各プレイヤーが手札を増やした枚数（effectId ごと。F50-5 handGainCap・BS50-028・Q7926・Q7927 の上限判定用。effectDrawnByUse と同じ時点で消す）
     effectDrawStreak?: Record<string, { effectOwner: PlayerId; streak: Partial<Record<PlayerId, number>>; reachedTwoBy: PlayerId[] }> // 効果ごとに他の効果の割り込みなく連続で引いた枚数（Q5413。別効果の解決開始で streak を切る。効果の出口の settleDerived で必ず消す）
+    voidCoreDrawByEffect?: Record<string, "replaced" | "declined"> // 効果1回の解決（effectId×プレイヤー）ごとの voidCoreGainToDraw 置換結果（F52A-6・Q8211・Q8212。一番外側の解決終了時と voidCoreEffectRepeat 再発揮時に消す）
     recordScope?: string
     // いま解決している効果を誘発した待機の出来事（CardInstance.waiting.event）。誘発の入口が立てる。無ければ、待機中のカードを対象に取れない
     waitingEvent?: string

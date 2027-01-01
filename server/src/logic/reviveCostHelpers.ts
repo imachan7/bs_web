@@ -19,6 +19,7 @@ import { summonPayPlan } from "./summonCores"
 import { summonDenial } from "./summonGate"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
+import { applyVoidCoreGainToDraw, canDrawForVoidCoreReplace, findVoidCoreGainToDraw, tryVoidCoreGainToDrawDirect } from "./voidCoreGainToDraw"
 import { moveSoulCore, normalCoresOn, normalTrashOf, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { trashUnderCards } from "./zones/underCards"
@@ -105,13 +106,43 @@ export function payDiscardUnderOne(state: GameState, ownerPid: PlayerId, inst: C
 export function canPayVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance): string | null {
     const src = source ?? inst
     const srcType = getCard(src.cardId).type
+    const isVanish = inst.waiting?.kind === "vanish" || inst.cores <= 0
+    const drawReplace = findVoidCoreGainToDraw(state, ownerPid, { self: src, sourceCardId: src.cardId, srcColors: instColors(src) })
+    if (drawReplace !== null && !drawReplace.effect.optional) {
+        // Q8213：強制置換下では、消滅時はコアが増えず場に残れないため1ドローも不可。破壊時のみドローで残れる
+        if (isVanish) return "消滅時はドローに置換するとフィールドに残れない"
+        return canDrawForVoidCoreReplace(state, ownerPid, drawReplace) ? null : "ドローできない"
+    }
     if (hasVoidCoreFromLife(state)) return availableReplacedLifeCores(state, ownerPid, src, srcType, 1) < 1 ? "ライフからコアを置けない" : null
     return coreGainBlocked(state, "void", "field", instColors(src), ownerPid) || coreGainAllowance(state, ownerPid, srcType, "void", "field") < 1 ? "ボイドからコアを置けない" : null
 }
 
-export function payVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance, soulFromLife?: boolean): boolean {
+export function payVoidOneToSelf(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    source?: CardInstance,
+    soulFromLife?: boolean,
+    replaceVoidCoreWithDraw?: boolean,
+): boolean {
     const src = source ?? inst
     const srcType = getCard(src.cardId).type
+    const isVanish = inst.waiting?.kind === "vanish" || inst.cores <= 0
+    const drawReplace = findVoidCoreGainToDraw(state, ownerPid, { self: src, sourceCardId: src.cardId, srcColors: instColors(src) })
+    if (drawReplace !== null) {
+        if (!drawReplace.effect.optional) {
+            if (isVanish || !canDrawForVoidCoreReplace(state, ownerPid, drawReplace)) return false
+            applyVoidCoreGainToDraw(state, ownerPid, drawReplace)
+            return true
+        }
+        // Q23130：任意置換は破壊時のみ選べる（消滅時は場に残れないため1ドロー不可＝通常のコア置きへ進む）
+        if (!isVanish && replaceVoidCoreWithDraw !== false && (replaceVoidCoreWithDraw === true || !state.interactiveTargets)) {
+            if (canDrawForVoidCoreReplace(state, ownerPid, drawReplace)) {
+                applyVoidCoreGainToDraw(state, ownerPid, drawReplace)
+                return true
+            }
+        }
+    }
     if (hasVoidCoreFromLife(state)) {
         if (availableReplacedLifeCores(state, ownerPid, src, srcType, 1) < 1) return false
         const taken = takeReplacedVoidCores(state, ownerPid, src, srcType, 1, "instance", inst.instanceId, soulFromLife)
@@ -131,6 +162,13 @@ export function payVoidOneToSelf(state: GameState, ownerPid: PlayerId, inst: Car
 // alsoVoidCoreToRevived（F47-25・SD47-003-2）：残した個体にボイドからコアを置く。
 // 置けない制限下では置かれずに終わる（消滅で残した個体は維持コア割れで消滅する側に倒れる）
 export function placeVoidCoresOnRevived(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance | undefined, count: number): void {
+    const src = source ?? inst
+    const drawReplace = findVoidCoreGainToDraw(state, ownerPid, { self: src, sourceCardId: src.cardId, srcColors: instColors(src) })
+    if (drawReplace !== null && (!drawReplace.effect.optional || !state.interactiveTargets)) {
+        // 複数個置く効果でもドロー置換は1回だけ（Q8212）
+        payVoidOneToSelf(state, ownerPid, inst, source)
+        return
+    }
     for (let i = 0; i < count; i += 1) {
         if (!payVoidOneToSelf(state, ownerPid, inst, source)) return
     }
@@ -157,6 +195,10 @@ export function payReserveOneToSelf(state: GameState, ownerPid: PlayerId, inst: 
 export function canPayVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance): string | null {
     const src = source ?? inst
     const srcType = getCard(src.cardId).type
+    const drawReplace = findVoidCoreGainToDraw(state, ownerPid, { self: src, sourceCardId: src.cardId, srcColors: instColors(src) })
+    if (drawReplace !== null && !drawReplace.effect.optional) {
+        return canDrawForVoidCoreReplace(state, ownerPid, drawReplace) ? null : "ドローできない"
+    }
     if (hasVoidCoreFromLife(state)) return "ライフからライフにコアを置けない"
     const blocked = coreGainBlocked(state, "void", "life", instColors(src), ownerPid)
     if (blocked !== null) return blocked
@@ -166,6 +208,9 @@ export function canPayVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: 
 export function payVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance): boolean {
     const src = source ?? inst
     const srcType = getCard(src.cardId).type
+    if (tryVoidCoreGainToDrawDirect(state, ownerPid, { self: src, sourceCardId: src.cardId, srcColors: instColors(src) }) === "replaced") {
+        return true
+    }
     if (hasVoidCoreFromLife(state)) return false
     if (coreGainBlocked(state, "void", "life", instColors(src), ownerPid)) return false
     if (takeCoreGainAllowance(state, ownerPid, srcType, "void", "life", 1) < 1) return false

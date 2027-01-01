@@ -1,12 +1,24 @@
 // 破壊・手札戻しなどでフィールドを離れるときに残る／戻る効果（reviveOnDestroy）の定義と、scope ごとに読まれる軸の表
 import type { EffectPay } from "./effectPay"
-import type { BraveHostKind, CardPick, CardType, Color, EffectAction, EffectCounter, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
+import type { BraveHostKind, CardPick, CardType, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter, WhileCombined } from "../type"
 import type { IfCond } from "./ifCond"
 import type { MoveKourinOriginFromOriginAction } from "./kourinOrigin"
 import type { KourinMode } from "./kourin"
 import type { GrandwalkerPick } from "./grandwalkerAction"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
+import type { AuraCondition } from "./auraCondition"
 import type { DateRange } from "../../../shared/rules/dateRange"
+
+// reviveOnDestroy 固有の条件（AuraCondition と共通の条件は AuraCondition 側で受ける。F52A-5）
+export type ReviveOnlyCondition =
+    | { opponentFieldSymbolColorsAtMost: number }
+    | { ownBurstSet: boolean }
+    | { ownHandAtLeast: number }
+    | { ownSpiritMatches: ResolvedTargetFilter }
+    | { selfHasSoulCore: boolean }
+    | { selfLinedUp: true }
+    | { dateRange: DateRange }
+    | { count: "ownCount"; in: number[] } // 「自分のカウント1/3/5/7で」（BS53-050）
 
 export type EffectDefRevive =
     | ({
@@ -109,7 +121,7 @@ export type EffectDefRevive =
               kourinStack?: KourinMode & { pick?: CardPick } // このスピリットに《煌臨》でカードを重ねることがコスト（N5・BS40-052、BS42-025-2）。その回の重ね方を全部書く（KOURIN.md §4.5）。pick は重ねるカードへの絞り込み（省略時は制限なし）。残ったあと『煌臨時』も「《煌臨》したとき」も起きる
               drawOwn?: number // 自分のデッキからN枚ドローすることがコスト（BS41-073-2）。デッキがN枚未満またはドローできない効果を受けているときは払えない
           }
-          condition?: { soulCoreIn: SoulCoreZoneCond } | { opponentFieldSymbolColorsAtMost: number } | { ownBurstSet: boolean } | { ownFieldOnlyColor: Color; spiritsOnly?: true } | { ownHandAtLeast: number } | { ownLifeAtMost: number } | { ownSpiritMatches: ResolvedTargetFilter } | { selfHasSoulCore: boolean } | { selfLinedUp: true } | { dateRange: DateRange } | { count: EffectCounter; atLeast?: number; atMost?: number; in?: never } | { count: EffectCounter; in: number[]; atLeast?: never; atMost?: never } // selfLinedUp＝発生源自身がマイユニットで並べられている間（N9・BSC23-030-2）。AtMost＝相手シンボル色数（重複除く）がこの値以下／ownBurstSet＝セット中(true)/未(false)／ownLifeAtMost＝破壊された時点で自分のライフがこの値以下（BSC22-X01-3）／selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間(true)／置かれていない間(false)（F28・F26）／count＝if の count 条件と同型（BS41-025-2）
+          condition?: ReviveOnlyCondition | AuraCondition // selfLinedUp＝発生源自身がマイユニットで並べられている間（N9・BSC23-030-2）。AtMost＝相手シンボル色数（重複除く）がこの値以下／ownBurstSet＝セット中(true)/未(false)／selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間(true)／置かれていない間(false)（F28・F26）／count＝if の count 条件と同型（BS41-025-2）。それ以外の条件（anyOf・allOf 等）は AuraCondition として checkAuraCondition で評価する（F52A-5）
           alsoVoidCoreToReserve?: number // 復活の成立とセットで、ボイドからリザーブに置くコアの数
           alsoVoidCoreToSelf?: number // F45-17（BS45-X04）：復活の成立とセットで、ボイドからこのスピリット自身に置くコアの数（置けない制限下でも破壊・バウンスなら残れるが消滅は残れない。Q7429・Q7431）
           alsoVoidCoreToRevived?: number // F47-25（SD47-003-2）：残した各個体にボイドから置くコアの数（scope:\"ownAll\"／\"chosenInstance\" 専用。scope:\"self\" は alsoVoidCoreToSelf を使う。revived が場に残る形（rested／keepState）だけ。validate-cards が検査。置けない制限下ではコアは置かれず、消滅で残した個体は維持コア割れで消滅する）

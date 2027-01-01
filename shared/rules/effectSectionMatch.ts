@@ -72,7 +72,15 @@ function kindPhrase(entry: EffectDef): RegExp[] | undefined {
     switch (entry.kind) {
         case "freeSummonFromHand":
         case "trashReturnAtStep":
+        case "freeMagicFromHandOnEvent":
+        case "beforeOwnLifeDamagedFromHand":
+        case "handDiscardSelfToTegamoto":
+        case "onHandDiscardedOrToTegamoto":
+        case "trashReturnOnNameSummoned":
+        case "flashSummonFromHand":
             return [FROM_ZONE_RE]
+        case "openedBy":
+            return [/オープンされたこの/]
         case "tegamotoLifeDamageGuard":
             return [/ライフが減るとき/]
         case "magicBeforeOpponentMill":
@@ -139,6 +147,27 @@ export function parseEffectSections(effect: string, opts?: { stripReminders?: bo
             hasKeywordBadge: badges.some((b) => !NON_KW_BADGE_RE.test(b)),
         }
     })
+}
+
+// 【連鎖】【六天連鎖】は「上に書かれている効果に続けて発揮する効果」（Q24294）なので、上の節とつなげて1つの効果として扱う
+const RENSA_HEAD_RE = /^【(?:六天)?連鎖[：】]/
+function joinRensa(sections: EffectSection[]): EffectSection[] {
+    const out: EffectSection[] = []
+    for (const s of sections) {
+        const prev = out[out.length - 1]
+        if (prev === undefined || !RENSA_HEAD_RE.test(s.heading)) {
+            out.push(s)
+            continue
+        }
+        out[out.length - 1] = {
+            ...prev,
+            heading: `${prev.heading}\n${s.heading}`,
+            headingLines: [...prev.headingLines, ...s.headingLines],
+            lines: [...prev.lines, ...s.lines],
+            body: [prev.body, ...s.lines].filter((l) => l !== "").join("\n"),
+        }
+    }
+    return out
 }
 
 function phaseHeadingWords(phase: string, turn?: string): string[] {
@@ -214,7 +243,7 @@ export function matchEffectSections(
     entry: EffectDef,
     opts?: { stripReminders?: boolean },
 ): EffectSection[] {
-    const sections = parseEffectSections(card.effect, opts)
+    const sections = joinRensa(parseEffectSections(card.effect, opts))
     if (sections.length <= 1) return sections
 
     let candidates = sections
