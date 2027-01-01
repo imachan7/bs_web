@@ -427,6 +427,7 @@ export type EffectDefTrigger =
               | { ownColorTotalAtLeast: { color: Color; count: number } } // スピリット+ネクサス合計
               | { ownHandAtLeast: number } // 自分の手札枚数
               | { ownFieldHasColorNexus: Color } // 自分のフィールド
+              | { allOwnNexusesHaveColor: Color } // 自分のネクサスすべてがこの色（創界神ネクサスも含む。6色ネクサスも可。BS53-TX02 Q23121）
               | { ownFieldNameIncludes: { nameContains: string; kinds: ("spirit" | "ultimate" | "brave" | "nexus")[] } } // F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体がある間（BS46-069）
               | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある（matchingGrandwalkers）
               | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // family 配列＝OR
