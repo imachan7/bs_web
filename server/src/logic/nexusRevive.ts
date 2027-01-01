@@ -6,7 +6,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { matchesTarget } from "../../../shared/rules/targetFilter"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { instColors } from "../../../shared/rules"
-import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
+import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResolvedTargetFilter } from "../type"
 import { canExhaustNexus, exhaustNexus } from "./EffectModules"
 import { unpayableReason } from "./actions/pay"
 import { currentLevel, getCard, log, suspend } from "./GameState"
@@ -39,8 +39,9 @@ export function findSelfNexusRevive(
         const cond = effect.condition
         if (
             cond !== undefined &&
+            typeof cond === "object" &&
             "ownSpiritMatches" in cond &&
-            !state.players[ownerPid].field.spirits.some((s) => matchesTarget(state, ownerPid, s, cond.ownSpiritMatches, inst.instanceId))
+            !state.players[ownerPid].field.spirits.some((s) => matchesTarget(state, ownerPid, s, cond.ownSpiritMatches as ResolvedTargetFilter, inst.instanceId))
         ) continue
         if (!canPayNexusReviveCost(state, ownerPid, inst, effect)) continue
         return { source: inst, effect }

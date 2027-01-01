@@ -11,12 +11,11 @@ import { opponentHandLimitFor } from "../../../../shared/rules/handGate"
 import { bounceDenial, bounceRedirectToDeckBottom } from "../bounceGate"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
-import { hasVoidCoreFromLife } from "../voidCoreReplace"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { uniquePids } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
-import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, voidCoreToOwnTrash, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand } from "../EffectModules"
+import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand } from "../EffectModules"
 import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, hasBounceImmunity, heavyArmorColorsOf, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers, pierces } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
@@ -660,15 +659,7 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
                 returnNexusToHand(state, pid, nexus.instanceId)
             }
             if (pid !== owner && voidCore) {
-                if (hasVoidCoreFromLife(state)) {
-                    ctx.resolve({ type: "placeCores", from: "life", replacedFromVoid: true, to: "trash", count: voidCore })
-                } else {
-                    voidCoreToOwnTrash(state, owner, voidCore)
-                    log(
-                        state,
-                        `${sourceName}：相手のネクサスを手札に戻したため、ボイドからコア${voidCore}個を自分のトラッシュに置いた。`,
-                    )
-                }
+                ctx.resolve({ type: "placeCores", from: "void", to: "trash", count: voidCore })
             }
         }
         // all：countを無視し、side（省略時はopponent）が指すネクサスすべてを戻す。

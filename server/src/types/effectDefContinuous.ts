@@ -151,6 +151,18 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          // F52A-6（BS52-031-2 Q8209〜Q8213・BS53-TX03 Q23127〜Q23132）：自分の効果でボイドからコアが増えるとき、
+          // コアを増やすかわりにデッキから drawCount 枚ドローする（optional:false＝強制）／できる（optional:true＝任意）。
+          // 創界神ネクサスへの配置・カウント増加は対象外。重複せず1回のみ
+          kind: "voidCoreGainToDraw"
+          levels: number[] | null
+          optional: boolean // 必須：false＝必ずドロー（BS52-031）、true＝ドローできる（BS53-TX03）
+          drawCount: number
+          sourceFilter?: { color?: Color; family?: FamilyFilter }
+          excludeSelf?: true
+      }
+    | {
+          id: string
           kind: "countAsMultiple" // 持ち主の効果が「スピリットの数を数える」とき（ネクサスでは数を数える効果すべてで）、この個体をcount体／つ分として数える
           levels: number[] | null
           count: number

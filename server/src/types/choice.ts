@@ -403,7 +403,7 @@ export interface PendingChoice {
         effectId: string
         sourceInstanceId: string
         context?: DestroyContext
-        costOptions?: { label: string; cardId?: string; soulFromLife?: boolean; kourinOriginKey?: string }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、cardId なし＝手札から、あり＝手元のそのマジック
+        costOptions?: { label: string; cardId?: string; soulFromLife?: boolean; kourinOriginKey?: string; replaceVoidCoreWithDraw?: boolean }[] // alsoFromTegamoto の破棄元選び／ライフの[ソウルコア]選択／ボイドコア増加のドロー置換選択（kind:"option"）。soulFromLife あり＝ライフの[ソウルコア]選択、replaceVoidCoreWithDraw あり＝F52A-6 任意ドロー置換選択、cardId なし＝手札から、あり＝手元のそのマジック
         pickedCardIndices?: number[] // trashCardsToHand（count: number）・handDiscardMany で複数枚選ぶ途中の選択済みインデックス
     }
     reviveDestination?: {

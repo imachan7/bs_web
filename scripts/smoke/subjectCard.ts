@@ -15,6 +15,7 @@ export interface CardRow {
     effects?: Record<string, unknown>[]
     levels?: { level?: number; cores: number; bp: number }[]
     braveCondition?: { minCost?: number }
+    face?: "front" | "back"
 }
 export const CARDS = loadAllCards() as unknown as CardRow[]
 
@@ -56,14 +57,14 @@ export function pickSubjectCard(entry: Record<string, unknown>, exclude: string)
     // subjectFilter.maxBp があるときは Lv1 の BP がそれ以下の札を主体にする（置くコア数も Lv1 に合わせる）
     const maxBp = sf["maxBp"] as number | undefined
     const minColors = sf["minColors"] as number | undefined
-    const wantFace = sf["face"] as string | undefined
+    const wantFace = sf["face"] as "front" | "back" | "any" | undefined
     return CARDS.find(
         (c) =>
             wantTypes.includes(c.type ?? "") &&
             (!imajinOnly || (c as { braveSlots?: unknown }).braveSlots !== undefined) &&
             (maxBp === undefined || (c.levels?.[0]?.bp ?? 999999) <= maxBp) &&
             (minColors === undefined || (c.colors ?? []).length >= minColors) &&
-            (wantFace === undefined || (c as { face?: string }).face === wantFace) &&
+            (wantFace === undefined || (wantFace === "any" ? c.face === "front" || c.face === "back" : c.face === wantFace)) &&
             c.cardId !== exclude &&
             (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
             (wantNames.length === 0 || wantNames.some((n) => c.name.includes(n))) &&

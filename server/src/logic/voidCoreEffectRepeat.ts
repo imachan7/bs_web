@@ -22,6 +22,7 @@ import { resolveAction } from "./EffectModules"
 import { requestActivationConfirm } from "./targeting"
 import { ownerPidOfInstance } from "./oncePerTurn"
 import { markPayConfirmed } from "./actions/pay"
+import { clearVoidCoreGainToDrawDecision } from "./voidCoreGainToDraw"
 
 type VoidCoreEffectRepeat = Extract<EffectDef, { kind: "voidCoreEffectRepeat" }>
 type RepeatInternal = Extract<EffectAction, { type: "voidCoreEffectRepeatInternal" }>
@@ -340,6 +341,8 @@ function fireRepeatedEffect(state: GameState, owner: PlayerId, info: RepeatInter
     const self = info.selfInstanceId !== null ? findInstanceAnywhere(state, info.selfInstanceId) ?? null : null
     const srcName = getCard(info.sourceCardId).name
     log(state, `${repeaterName}：${srcName}の効果をもう1度発揮する。`)
+    // 2回目は別の1回の発揮として voidCoreGainToDraw の置換判定をやり直す（Q23131・Q23132）
+    clearVoidCoreGainToDrawDecision(state, state.currentEffectSource?.effectId)
     // 2回目は包まない（skipVoidCoreRepeat: true）・paidWithSoulCore は渡さない（Q6837・Q6838）・
     // 【連鎖】のシンボルは解決時に見直す（Q6836）
     resolveAction(
