@@ -4692,6 +4692,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `SelfRelativeBpFilter`（型）：normalizeFilter() を通らない条件（battleOpponentMatches 等）で maxBp/minBp/exactBp に "selfBp" を書ける形。
 - `TriggerEvent`（型）：誘発イベント（data.md 5.1 のイベント層）。
 - `GameEvent`（型）：クライアント演出用のゲームイベント（アクション単位の一時データ）。
+- `FlipCause`（型）
 - `EndStepLock`（型）：ブロック可否などの制約定義（RuleValidator が参照する宣言的ルール）
 - `DestroyContext`（型）：破壊の発生源コンテキスト（省略可）。復活系効果（reviveOnDestroy）が参照する。
 - `MagicEntryDef`（型）：kind:"magic" エントリ（magicAsGrant の仮想エントリを含む）。使用決定時点で捕捉して解決まで運ぶ形（BS32-X05-1）
