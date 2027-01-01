@@ -30,6 +30,8 @@ export type BurstAlsoOnTrigger =
     | { kind: "ownSpiritEffectDestroyedOpponentNexus"; family: FamilyFilter } // 指定系統を持つ自分のスピリットの効果（スピリットカードのバースト効果含む）で相手のネクサスを破壊したとき（F55A-6・BS55-009・Q8601・Q8602）
     | { kind: "ownSpiritSummonedByEffect" } // 自分のスピリットが効果で召喚されたとき（F55A-6・BS55-023・Q8626）
     | { kind: "ownSpiritSummoned"; filter: ResolvedTargetFilter } // 条件に合う自分のスピリットが召喚されたとき（F55A-6・BS55-024・Q8632）
+    | { kind: "ownSpiritAttacked"; family: FamilyFilter; minCost: number } // 指定系統・コスト以上の自分のスピリットがアタックしたとき（F55B-3・BS55-047・Q8661・Q8662：宣言時点で判定し場の全効果解決後に発揮）
+    | { kind: "ownLifeIncreased" } // 自分のライフが増えたとき（F55A-6・BS55-057・Q8680：通常のバースト同様、場の全効果解決後に発揮）
 
 export type EffectDefTrigger =
     | {
@@ -61,7 +63,7 @@ export type EffectDefTrigger =
           turn: "own" | "both" // 必須："own"＝持ち主の『自分の〜ステップ』、"both"＝『お互いの〜ステップ』（PB18-U05）
           maxCount?: number // cardIdごとの1ターンの上限枚数
           oncePerTurnByName?: true // カード名ごとにターン1回（同名別版も候補に含め、複数枚あれば持ち主が1枚選ぶ。Q26143）
-          condition?: { soulCoreIn: SoulCoreZoneCond } | { ownSpiritMatches: ResolvedTargetFilter } | { count: { ownTrashCards: CardPick }; atLeast: number } // あれば集める時点で条件を満たすときだけ戻る（BS34-080-1・BS35-094-1）。count は既存の ownTrashCards の count/atLeast 形（BS50-071「トラッシュに系統：「造兵」を持つカードが4枚以上」。自身も数える）
+          condition?: { soulCoreIn: SoulCoreZoneCond } | { ownSpiritMatches: ResolvedTargetFilter } | { count: { ownTrashCards: CardPick }; atLeast: number } | { grandwalkers: GrandwalkerPick } // あれば集める時点で条件を満たすときだけ戻る（BS34-080-1・BS35-094-1）。count は既存の ownTrashCards の count/atLeast 形（BS50-071「トラッシュに系統：「造兵」を持つカードが4枚以上」。自身も数える）。grandwalkers は指定の創界神ネクサスがあるとき（F55B-12・BS55-072）
           optional?: true // 任意（「手札に戻すことで〜」など。BS39-073）
           then?: EffectAction // 手札に戻したあとに続けて解決する効果（pay の cost として使う。A も B も完全に解決できるときだけ発揮可。BS39-073）
           cost?: EffectAction // 手札に戻すための支払いコスト（「〇〇することで、手札に戻る」。BS44-CP03。pay の cost として解決し、then で手札に戻す）
@@ -392,6 +394,7 @@ export type EffectDefTrigger =
           alsoOnVanish?: true // opponentSpiritDestroyed／ownSpiritDestroyed 限定。「消滅/破壊されたとき」。書かなければ破壊だけ（消滅は破壊ではない。CONFIRMED_RULES）
           destroyedByOwn?: true // opponentSpiritDestroyed 限定。自分のスピリット/アルティメットとのバトル、または自分の効果による破壊だけ（相手自身の効果・コスト・消滅は除く）
           killerFilter?: ResolvedTargetFilter // opponentSpiritDestroyed 限定。破壊・消滅させた自分のフィールド個体（バトル＝battleOpponent、効果＝sourceInstanceId、消滅＝alsoOnVanish 時のみ coreRemoval.sourceInstanceId。アクセル・チェンジ・マジックなど場外の発生源は不成立＝Q29491）を matchesTarget で絞る（F3・F1012-14/33）
+          recheckKillerAtResolve?: true // F55B-10（BS55-068・Q25732）：killerFilter を解決直前にも再確認する。破壊した自分のスピリットが《転醒》等で条件から外れたら不発にする
           killerIsSelf?: true // opponentSpiritDestroyed／ownSpiritDestroyed 限定。破壊した自分の個体が発生源個体そのもの（合体中はホスト・合体中ブレイヴのいずれか）のときだけ（消滅・バトルによる破壊は除く。BS34-CP07-3・BSC24-010-2。ownSpiritDestroyed では eventInfo.sourceInstanceId と突合する）
           bySelfCombinedBraveWhileCombinedEffect?: true // opponentSpiritDestroyed／opponentSpiritVanished 限定。発生源（合体中のブレイヴならホスト）に合体しているブレイヴの【合体時】効果（異魔神の【右合体時】/【左合体時】含む）で相手スピリットを消滅/破壊したときだけ（バトル破壊・ホスト自身の効果・他のカードの効果は除く。SD34-008 Q16808）
           destroyedMaxBp?: number // opponentSpiritDestroyed 限定。破壊直前の実効BP
@@ -640,6 +643,24 @@ export type EffectDefTrigger =
           turn: "own"
           cost: { kind: "moveAllTrashCoresToReserve"; minCores: number }
       }
+    | {
+          id: string
+          kind: "hadou" // 【覇導】（BS55-TCP04〜TCP09・TENSEI_LATTER.md §3）：手札にあるこのマジックを、決まった出来事のときにコストを支払わずに使用する。ターンに1回はプレイヤーごと（Q25750）
+          levels: null
+          event:
+              | "opponentBattlerAttacked" // 相手のスピリット/アルティメットがアタックしたとき（BS55-TCP04）
+              | "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（BS55-TCP05・TCP07・TCP08）
+              | "ownSpiritDestroyedOrVanishedByOpponent" // 相手によって自分のスピリットが消滅/破壊されたとき（BS55-TCP06）
+              | "opponentSummonEffectResolved" // 相手の『このスピリット/アルティメットの召喚時』効果が発揮したとき（BS55-TCP09）
+          action: EffectAction // ■〜の効果
+          rebirthIf:
+              | { kind: "lastDestroyedCountAtLeast"; count: number } // TCP04：破壊したとき
+              | { kind: "lastVanishedAtLeast"; count: number } // TCP05：消滅したとき
+              | { kind: "lastTargetsAtLeast"; count: number } // TCP06：重疲労したとき
+              | { kind: "lastMovedAtLeast"; count: number } // TCP04（ネクサス破壊）/ TCP07（戻したとき）
+              | { kind: "lastPlacedCoresAtLeast"; count: number } // TCP08：ライフが増えたとき
+              | { kind: "lastMovedIncludesCardType"; cardType: CardType; nexusKind?: "grandwalker" | "creationStone" } // TCP09：創界神ネクサスカードが破棄されたとき
+      }
     | EffectDefMilled
     | {
           id: string
@@ -791,6 +812,13 @@ export type EffectDefTrigger =
           bySources: OwnHandEffectSource[]
           optional: true
           then?: { optional: true; action: EffectAction } // F54C-11（BS54-X07・Q8557〜Q8558）：手元に置いたとき、続けて解決する効果
+      }
+    | {
+          id: string
+          kind: "handDiscardSelfToBurst" // F55B-9（BS55-066・Q8697）：手札にあるこのカードが自分の指定発生源の効果で破棄されるとき、トラッシュに置くかわりにセットできる（セットしても「手札から破棄された」扱いは維持）
+          levels: null
+          bySources: OwnHandEffectSource[]
+          optional: true
       }
     | {
           id: string

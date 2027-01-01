@@ -59,7 +59,7 @@ export function countCards(state: GameState): number {
     // 「コアを乗せずに分けて置いてある」状態で場のどのゾーンにも属さないので、ここで数える
     total += state.pendingBraveKeeps?.length ?? 0
     // 使用中のマジック（解決し終えるまで手札にもトラッシュにも無い。magic/inUse.ts）
-    total += state.magicsInUse?.length ?? 0
+    total += (state.magicsInUse ?? []).filter((e) => e.dest !== "field" && e.dest !== "tegamoto" && e.dest !== "summoned" && e.dest !== "burstSet" && e.dest !== "excluded").length
     // 宣言済みで適用待ちの【Uハンド】バースト（宣言の時点で手札から抜かれている。
     // セット済みのバーストはスロットに残るので declaredBursts には数えない＝重複させない）
     total += (state.declaredBursts ?? []).filter((d) => d.origin === "uHand" || d.origin === "hand" || d.origin === "tegamotoFaceDown" || (d.origin === "trash" && !d.stayInTrash)).length

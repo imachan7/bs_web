@@ -67,7 +67,10 @@ export function destroyNexus(
             : undefined
     const suppressOwn =
         context?.suppressOwnEffects === true ||
-        (typeof context?.suppressOwnEffects === "object" && instColors(inst).includes(context.suppressOwnEffects.color)) ||
+        (typeof context?.suppressOwnEffects === "object" &&
+            ("color" in context.suppressOwnEffects
+                ? instColors(inst).includes(context.suppressOwnEffects.color)
+                : getCard(inst.cardId).cost <= context.suppressOwnEffects.maxCost)) ||
         isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, "destroy", context)
     const effectId = context?.effectId ?? state.currentEffectSource?.effectId
     if (effectId !== undefined && inst.waiting.kind === "destroy") {

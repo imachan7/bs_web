@@ -23,6 +23,7 @@ const TEXT_KEYWORDS = {
     godDomain: { label: "神域", text: /^【神域】$/m },
     unseal: { label: "解封", text: /《解封》〔/ },
     mystery: { label: "神秘", text: /^(?:Lv[\d･Lv]+)?【神秘】/m },
+    hadou: { label: "覇導", text: /【覇導】/ },
 } as const
 type TextKeyword = keyof typeof TEXT_KEYWORDS
 export const UTRIGGER_KEYWORD = "uTrigger" as const

@@ -3,6 +3,7 @@ import { burstCardIgnoresEffects } from "../keywords/burst"
 import type { CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
 import { getCard, opponentOf } from "../GameState"
 import { cardIsType, canDiscardHand, ownBurstDiscardBlocked } from "../../../../shared/rules"
+import { setBurstLeaveBlocked } from "../../../../shared/rules/burstStop"
 import { matchesPick } from "./revealAction"
 import { ownHandDiscardModFor } from "./drawDiscard"
 import { weightedHandDiscardPayable } from "./weightedHandDiscard"
@@ -33,7 +34,7 @@ export function discardPayable(state: GameState, owner: PlayerId, action: Extrac
             const cardId = p.burst
             if (cardId === null) return false
             if (!pierces(action.pierce, null) && burstCardIgnoresEffects(state, pid, cardId, owner)) return false
-            if (action.dest === "hand") return handGainDenial(state, { pid, from: "other", cause: "effect" }) === null
+            if (action.dest === "hand") return !setBurstLeaveBlocked(state, pid, "hand") && handGainDenial(state, { pid, from: "other", cause: "effect" }) === null
             if (pid !== owner && isBurstSetDiscardImmune(state, pid, cardId)) return false
             if (ownBurstDiscardBlocked(state, pid)) return false
             return true

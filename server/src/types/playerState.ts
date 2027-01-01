@@ -75,6 +75,7 @@ export interface PlayerState {
     // 効果エントリ側（lentOnly / levels:null）の書き方は同じ。違いは寿命だけで、こちらは clearBattle でリセットされる（同じターンの2回目のバトルには効かない）
     onceByNameUsed?: Record<string, number> // 「同名で1回」。キー=名前+効果ID末尾
     uHandUsedThisTurn?: number // 【Uハンド】を発動したターン（state.turn）。全個体・全色で1枠を共有する（Q896〜Q898）
+    hadouUsedThisTurn?: number // 【覇導】を使用したターン（state.turn）。プレイヤーごとにあわせてターンに1回（TENSEI_LATTER.md §3・Q25750）
     onceByNameUsedCount?: Record<string, { turn: number; count: number }> // 「同名でターンにN回まで」（activated の maxPerTurn＋onceScope:"name"）。キーは onceByNameUsed と同じ
     extraTurnOnceUsedTurn?: number // extraTurnAfterThis（sameTurn:"once"）で追加ターンを積んだターン番号（state.turn）。同じターンに2回目以降は増やさない（Q6626・Q6627）
     usedOncePerGameNames?: string[] // 〔ゲームに1回：同名〕で発揮済みのカード名（プレイヤーごと）

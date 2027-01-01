@@ -26,7 +26,7 @@ import { collectOpponentDeckDiscardedRebirths, resolveWithRebirths } from "../re
 import { randomId } from "../../../../shared/randomId"
 import { handGainDenial } from "../handGate"
 import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
-import { effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
+import { checkAuraCondition, effectSourceTypeMatches, effectSources, deckMillBlockedByRule, isEndStepLocked, isMagicCard, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "../../../../shared/rules"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import type { GrandwalkerPick } from "../../type"
 import { exhaustSpirit } from "../state/exhaust"
@@ -242,6 +242,27 @@ function fireOwnDeckMillPrevented(state: GameState, actorPid: PlayerId): void {
 // millCapFor(pid) の上限で count をクランプする（BS05エターナルシールド。自分自身のミル＝粉砕を
 // 自分のデッキに向ける等では上限を適用しない。省略時は従来どおり上限なし）。
 // 戻り値は実際に破棄した枚数（ownFunsaiMilledの発火判定・repeatPerCountに使う）
+
+// F55C-6（BS55-TX01(B) Lv2）：このスピリットの「相手へのデッキ破棄効果」で破棄するカードすべての効果発揮を抑止するか
+function sourceSuppressesMilledCardEffects(
+    state: GameState,
+    actorPid: PlayerId,
+    cause?: { sourceInstanceId?: string },
+): boolean {
+    if (cause?.sourceInstanceId === undefined) return false
+    const srcInst = findInstanceAnywhere(state, cause.sourceInstanceId)
+    if (!srcInst) return false
+    const level = currentLevel(srcInst).level
+    for (const e of getCard(srcInst.cardId).effects) {
+        if (e.kind !== "suppressMilledCardEffects" || e.scope !== "self") continue
+        if (!entryActive(state, actorPid, srcInst, e, level)) continue
+        if (!checkAuraCondition(state, actorPid, e.condition, srcInst)) continue
+        noteCoverage(e, "suppressMilledCardEffects")
+        return true
+    }
+    return false
+}
+
 export function millDeck(
     state: GameState,
     pid: PlayerId,
@@ -303,6 +324,7 @@ export function millDeck(
     }
     const effectiveCount = millAllowed(state, { pid, count, actorPid, sourceType: cause?.sourceType, extraSourceTypes: cause?.extraSourceTypes, sourceCardId: cause?.sourceCardId, sourceInstanceId: cause?.sourceInstanceId })
     const player = state.players[pid]
+    const suppressMilled = byOpponent && actorPid !== undefined && sourceSuppressesMilledCardEffects(state, actorPid, cause)
     const plannedCount = Math.min(effectiveCount, player.deck.length)
     const milled: string[] = []
     for (let i = 0; i < plannedCount; i++) {
@@ -311,7 +333,7 @@ export function millDeck(
         onDeckRemoveTop(player, 1)
         // FC2-9（CB02-069-1 グレイソード）：相手の効果で破棄される前にトラッシュへ置かず手札へ加え、
         // このターンの残りの相手によるデッキ破棄を止める（Q26256・Q26257。トラッシュ凍結の影響を受けず、破棄枚数にも数えない）
-        if (byOpponent) {
+        if (byOpponent && !suppressMilled) {
             const intercept = getCard(cardId).effects.find(
                 (e) => e.kind === "onMilledFromDeck" && "interceptBeforeTrash" in e && e.interceptBeforeTrash === true,
             )
@@ -343,7 +365,7 @@ export function millDeck(
         if (options?.until?.(cardId)) break
         // 器BS16：then:"destroyMillSource"（BS16-002パイルドラコ）は**破棄された瞬間**に発揮し、
         // その回の破棄の残りを打ち切る。byOpponentのときだけ判定する（自分自身のミルでは発火しない）
-        if (byOpponent) {
+        if (byOpponent && !suppressMilled) {
             // 「破棄されたとき」はトラッシュで発揮するので、トラッシュの効果を使えない間は残りの破棄も止まらない（Q12320）。
             // トラッシュに置かれる前に発揮するもの（beforeTrash）は止まらずに働く（Q6491・Q25546）
             const trashOff = trashCardEffectsDisabled(state, cardId, pid)
@@ -424,11 +446,11 @@ export function millDeck(
     }
     // 破棄されたカード自身の『デッキから破棄されたとき』（kind:"onMilledFromDeck"）。
     // 上のフィールド誘発の**後**に処理する（破棄そのものは先に確定させる）
-    if (milled.length > 0 && !state.winner && options?.deferMilledTriggers === true) {
+    if (milled.length > 0 && !state.winner && !suppressMilled && options?.deferMilledTriggers === true) {
         // 破棄されたカード自身の効果は後続の resolveDeferredMilled まで後回し（SD39-X01 Q16872）
         recordDeferredMilled(state, { pid, cardIds: [...milled], byOpponent, ...(cause?.sourceType !== undefined ? { sourceType: cause.sourceType } : {}), ...(cause?.extraSourceTypes !== undefined ? { extraSourceTypes: cause.extraSourceTypes } : {}) })
     } else if (milled.length > 0 && !state.winner) {
-        resolveMilledFromDeck(state, pid, milled, cause, undefined, byOpponent)
+        if (!suppressMilled) resolveMilledFromDeck(state, pid, milled, cause, undefined, byOpponent)
         // 破棄されたマジックを手元へ（BS06混迷する魔法実験場Lv2）。
         // カード自身の効果（onMilledFromDeck）の方が優先なので、その解決の**後**に残りを拾う
         if (byOpponent) collectMilledMagicToTegamoto(state, pid, milled)

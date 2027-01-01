@@ -1,5 +1,5 @@
 // 効果1つ（エントリ）単位で「いま発揮されるか」を決める入口（docs/design/ENTRY_ACTIVE.md）。
-import { nexusInstances, nexusKindRules } from "./grandwalker"
+import { grandwalkerDomainBlockedFor, nexusInstances, nexusKindRules } from "./grandwalker"
 import type { BraveHostKind, CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
@@ -104,8 +104,8 @@ export function effectStoppedFor(
                                           ? "nexus"
                                           : null
                                     : null
-                        if (targetKind === null || !stop.kinds.includes(targetKind)) continue
-                        if (targetCard.cost > stop.maxPrintedCost) continue
+                        if (targetKind === null || !(stop.kinds as readonly string[]).includes(targetKind)) continue
+                        if (stop.maxPrintedCost !== undefined && targetCard.cost > stop.maxPrintedCost) continue
                         if (new Set(instColors(targetInst)).size < stop.minColors) continue
                         if (ownerPid !== stopperPid && !continuousEffectReaches(board, ownerPid, targetInst, { pid: stopperPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                     } else if (stop.side === "both") {
@@ -196,6 +196,7 @@ export function entryActive(
         condition?: unknown
         keyword?: string
         immuneToOpponentEffect?: true
+        ability?: string
     },
     level: number,
     host?: CardInstance,
@@ -223,6 +224,7 @@ export function entryActive(
         }
         const resolvedHost = host ?? (source.braveCombined === true ? hostsOf(board.players[pid], source)[0] : undefined)
         if (resolvedHost !== undefined && resolvedHost.instanceId !== source.instanceId && board.players[pid].field.grandwalkers.some((g) => g.instanceId === resolvedHost.instanceId) && instEffectsSuppressed(resolvedHost)) return false
+        if (effect.ability === "domain" && grandwalkerDomainBlockedFor(board, pid, resolvedHost ?? selfInst)) return false
         if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
         if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
         // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
@@ -234,7 +236,7 @@ export function entryActive(
     if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, selfInst)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst, undefined, { keyword: effect.keyword })) return false
     if (effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst)) return false
     if (!entryConditionMet(board, pid, selfInst, effect.condition)) return false
-    if (!board.players[pid].field.nexuses.includes(source)) return true
+    if (!board.players[pid].field.nexuses.includes(source) && !board.players[pid].field.grandwalkers.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
 }
 

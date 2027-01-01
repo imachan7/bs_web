@@ -3,9 +3,10 @@
 import type { CardData, EffectAction, GameState, PlayerId } from "../../type"
 import type { MagicUsedDecision, PresentedHandCard } from "../../types/choice"
 import type { CollectedTrigger } from "../blockDeclared"
-import { findInstanceAnywhere, opponentOf, resolveInOrder, setWaitingEvent } from "../GameState"
+import { findInstanceAnywhere, opponentOf, pushResumeFrames, resolveInOrder, setWaitingEvent } from "../GameState"
 import { runActionFrame } from "../choice"
-import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, resolveCollected } from "../fieldEventTriggers"
+import { collectOpponentUsedMagicOrAccelRebirths } from "../rebirth"
 import { oracleMagicUseItems } from "../grandwalker/oracle"
 import { magicUsedHandItems } from "../handFreeSummon"
 import { soulCoreTrashedHandItems } from "../summonOnOpponentAction"
@@ -127,5 +128,11 @@ export function runMagicUsedTriggers(
             frame: (i) => i.frame,
             askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
         })
+    }
+    if (state.winner) return
+    const oppRebirths = collectOpponentUsedMagicOrAccelRebirths(state, owner)
+    if (oppRebirths.length > 0) {
+        if (state.pendingChoice) pushResumeFrames(state, oppRebirths.map((r) => r.frame))
+        else resolveCollected(state, oppRebirths)
     }
 }

@@ -2,13 +2,13 @@
 // F5253-35（BS53-061・062）：手札のこのカードが自分の指定発生源の効果で破棄されるとき、トラッシュのかわりに手元に置ける
 import { noteCoverage } from "../../../shared/coverage"
 import { randomId } from "../../../shared/randomId"
-import { cardNameContains, cardNameIs, effectSourceTypeMatches, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { cardNameContains, cardNameIs, effectSourceTypeMatches, handCardBanned, ownBurstDiscardBlocked, timedPlayerRules, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import type { CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import type { OwnHandEffectSource } from "../types/effectDefTrigger"
 import type { ActionHandler } from "./actions/types"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, heldEffectId, holdDerived } from "./derivedSettle"
-import { requestChoice, resolveAction, tryFreeSummonOnHandDiscard } from "./EffectModules"
+import { placeBurst, requestChoice, resolveAction, tryFreeSummonOnHandDiscard } from "./EffectModules"
 import { notifyHandDiscardedByEffect, notifyHandPlacedToTegamotoOrTrash, type FieldEventExtraItem } from "./fieldEventTriggers"
 import { findInstanceAnywhere, getCard, log, pushResumeFrames, pushSameEffectContinuation } from "./GameState"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
@@ -18,6 +18,7 @@ import { takeFromTrash } from "./zones/trash"
 
 type OnHandDiscardedOrToTegamotoEffect = Extract<EffectDef, { kind: "onHandDiscardedOrToTegamoto" }>
 type HandDiscardSelfToTegamotoEffect = Extract<EffectDef, { kind: "handDiscardSelfToTegamoto" }>
+type HandDiscardSelfToBurstEffect = Extract<EffectDef, { kind: "handDiscardSelfToBurst" }>
 type OfferHandDiscardSelfToTegamotoAction = Extract<EffectAction, { type: "offerHandDiscardSelfToTegamoto" }>
 
 export interface HandDiscardSourceMeta {
@@ -159,6 +160,39 @@ export function notifyHandPlacedToTegamotoByEffect(
     holdDerived(state, heldEffectId(state) ?? COST_PAYMENT, items)
 }
 
+function canSetBurstByEffect(state: GameState, pid: PlayerId): boolean {
+    if (timedPlayerRules(state, pid).some((r) => r.type === "noBurstSetForPid")) return false
+    if (state.players[pid].burstSet && ownBurstDiscardBlocked(state, pid)) return false
+    return true
+}
+
+function findHandDiscardSelfToBurst(
+    state: GameState,
+    targetPid: PlayerId,
+    cardId: string,
+    effectOwnerPid: PlayerId | null,
+    sourceInstanceId?: string,
+    meta?: HandDiscardSourceMeta,
+): HandDiscardSelfToBurstEffect | undefined {
+    if (!canSetBurstByEffect(state, targetPid)) return undefined
+    if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, targetPid, cardId) !== null) return undefined
+    return getCard(cardId).effects.find(
+        (e): e is HandDiscardSelfToBurstEffect =>
+            e.kind === "handDiscardSelfToBurst" && matchesOwnHandEffectSources(state, targetPid, effectOwnerPid, e.bySources, sourceInstanceId, meta),
+    )
+}
+
+function moveFromTrashToBurst(state: GameState, pid: PlayerId, cardId: string): boolean {
+    if (!canSetBurstByEffect(state, pid)) return false
+    const player = state.players[pid]
+    const idx = player.trashCards.lastIndexOf(cardId)
+    if (idx === -1) return false
+    const taken = takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: cardId, beforeTrash: true })
+    if (taken === null) return false
+    placeBurst(state, pid, taken)
+    return true
+}
+
 function findHandDiscardSelfToTegamoto(
     state: GameState,
     targetPid: PlayerId,
@@ -234,7 +268,11 @@ export function commitDiscardedHandCards(
     const plainIds: string[] = []
     const offerIds: string[] = []
     for (const cardId of cardIds) {
-        if (findHandDiscardSelfToTegamoto(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta) !== undefined || findDeployInsteadOnTrashed(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta.sourceCardId, true) !== undefined) {
+        if (
+            findHandDiscardSelfToTegamoto(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta) !== undefined ||
+            findHandDiscardSelfToBurst(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta) !== undefined ||
+            findDeployInsteadOnTrashed(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta.sourceCardId, true) !== undefined
+        ) {
             offerIds.push(cardId)
         } else {
             plainIds.push(cardId)
@@ -253,6 +291,16 @@ export function commitDiscardedHandCards(
             if (deployEff !== undefined) {
                 if (opts.alreadyInTrash !== true) pushDiscardedHandCards(player, [cardId], false)
                 if (!deployReplacedNexusFromTrash(state, targetPid, cardId, deployEff)) plainIds.push(cardId)
+                continue
+            }
+            const burstEff = findHandDiscardSelfToBurst(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta)
+            if (burstEff !== undefined) {
+                noteCoverage(burstEff, "handDiscardSelfToBurst")
+                if (opts.alreadyInTrash === true) {
+                    if (!moveFromTrashToBurst(state, targetPid, cardId)) plainIds.push(cardId)
+                } else {
+                    placeBurst(state, targetPid, cardId)
+                }
                 continue
             }
             const effect = findHandDiscardSelfToTegamoto(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta)
@@ -312,6 +360,13 @@ function stepOfferHandDiscardSelfToTegamoto(
                     pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: null, actorPid: action.pid, action: { ...action, putToTrashIds } }])
                     return
                 }
+            } else if (chosenOption === "セットする") {
+                if (moveFromTrashToBurst(state, action.pid, prevCardId)) {
+                    const effect = card.effects.find((e): e is HandDiscardSelfToBurstEffect => e.kind === "handDiscardSelfToBurst")
+                    if (effect !== undefined) noteCoverage(effect, "handDiscardSelfToBurst")
+                } else {
+                    putToTrashIds.push(prevCardId)
+                }
             } else if (chosenOption === "手元に置く") {
                 if (moveFromTrashToTegamoto(state, action.pid, prevCardId)) {
                     const effect = card.effects.find((e): e is HandDiscardSelfToTegamotoEffect => e.kind === "handDiscardSelfToTegamoto")
@@ -355,14 +410,23 @@ function stepOfferHandDiscardSelfToTegamoto(
     const nextCardId = action.offerCardIds[action.cursor]!
     const nextCard = getCard(nextCardId)
     const deployEff = nextCard.effects.find((e) => e.kind === "deployInsteadOnTrashedBy")
+    const burstEff = canSetBurstByEffect(state, action.pid) ? nextCard.effects.find((e) => e.kind === "handDiscardSelfToBurst") : undefined
     const tegamotoEff = nextCard.effects.find((e) => e.kind === "handDiscardSelfToTegamoto")
-    const isDeploy = deployEff !== undefined && tegamotoEff === undefined
+    if (deployEff === undefined && burstEff === undefined && tegamotoEff === undefined) {
+        stepOfferHandDiscardSelfToTegamoto(state, { ...action, cursor: action.cursor + 1, putToTrashIds: [...putToTrashIds, nextCardId] })
+        return
+    }
+    const isDeploy = deployEff !== undefined && tegamotoEff === undefined && burstEff === undefined
+    const isBurst = !isDeploy && burstEff !== undefined && tegamotoEff === undefined
+    const chosenEff = isDeploy ? deployEff : isBurst ? burstEff : tegamotoEff
     requestChoice(
         state,
         action.pid,
         isDeploy
             ? `${nextCard.name}：トラッシュに置くかわりにコストを支払って配置しますか？`
-            : `${nextCard.name}：トラッシュに置くかわりに手元に置きますか？`,
+            : isBurst
+              ? `${nextCard.name}：トラッシュに置くかわりにセットしますか？`
+              : `${nextCard.name}：トラッシュに置くかわりに手元に置きますか？`,
         [],
         false,
         {
@@ -372,10 +436,10 @@ function stepOfferHandDiscardSelfToTegamoto(
         },
         null,
         "option",
-        isDeploy ? ["配置する", "トラッシュに置く"] : ["手元に置く", "トラッシュに置く"],
+        isDeploy ? ["配置する", "トラッシュに置く"] : isBurst ? ["セットする", "トラッシュに置く"] : ["手元に置く", "トラッシュに置く"],
         action.pid,
         undefined,
-        { sourceCardId: nextCardId, ...((isDeploy ? deployEff : tegamotoEff) !== undefined ? { effectDefId: (isDeploy ? deployEff : tegamotoEff)!.id } : {}) },
+        { sourceCardId: nextCardId, ...(chosenEff !== undefined ? { effectDefId: chosenEff.id } : {}) },
     )
 }
 

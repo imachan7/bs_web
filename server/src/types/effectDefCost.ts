@@ -563,6 +563,13 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "optionalEffectSummonCost" // 自分が「手札/トラッシュにあるカードを召喚する」効果を発揮するとき、任意でこのカードをコスト setTo として扱える（候補のコスト条件判定・有償召喚コスト支払いの双方。通常のメインステップ召喚やオープン召喚では使えない。F55A-22・BS55-039）
+          levels: null
+          zones: ("hand" | "trash")[]
+          setTo: number
+      }
+    | {
+          id: string
           kind: "grantedOptionalSummonCost" // マジックが貸した仮想発生源（lendSelfThisTurn）が有効な間、持ち主の手札にある効果名に「神速」を含む効果を持つスピリットカードを、コスト setTo としても召喚できる（任意。BSC29-021。Q26205）
           // optionalSummonCost の「発生源の手札のカードが持つ」版。総コストの置換で、軽減はそのあとに効く（CONFIRMED_RULES 142行）。読みは shared/cost.ts の optionalSummonCosts の1か所
           levels: null

@@ -10,7 +10,7 @@ import { spiritHasFamily } from "../../../shared/rules/keywordState"
 import { canPayHandSummon, effectPayLabel, handSummonBeforeMet, handSummonMinMaintain } from "./handFreeSummon"
 import { instColors, instKind } from "../../../shared/rules/level"
 
-type TenseiHandEffect = Extract<EffectDef, { kind: "freeSummonFromHand"; event: "opponentKourined" | "ownFamilySpiritFlippedOrLeftByOpponent" | "ownCountIncreased" | "ownFlipped" }>
+type TenseiHandEffect = Extract<EffectDef, { kind: "freeSummonFromHand"; event: "opponentKourined" | "ownFamilySpiritFlippedOrLeftByOpponent" | "ownCountIncreased" | "ownFlipped" | "anyFlipped" }>
 
 function handEffects(state: GameState, pid: PlayerId, event: TenseiHandEffect["event"]): { cardId: string; effect: TenseiHandEffect; nth: number }[] {
     const out: { cardId: string; effect: TenseiHandEffect; nth: number }[] = []
@@ -90,6 +90,17 @@ export function flippedHandItems(state: GameState, pid: PlayerId, flippedFrom: C
         if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
         const i = item(state, pid, cardId, effect, nth, { kind: "none" }, { groupOnce: `tenseiHandSummon:flipped:${pid}:${cardId}:${flippedFrom.instanceId}` })
         if (i) out.push(i)
+    }
+    const fromKind = instKind(flippedFrom)
+    if (fromKind === "spirit" || fromKind === "nexus") {
+        for (const handPid of [pid, opponentOf(pid)] as const) {
+            for (const { cardId, effect, nth } of handEffects(state, handPid, "anyFlipped")) {
+                if (effect.event !== "anyFlipped") continue
+                if (!effect.kinds.includes(fromKind)) continue
+                const i = item(state, handPid, cardId, effect, nth, { kind: "none" }, { groupOnce: `tenseiHandSummon:flipped:${handPid}:${cardId}:${flippedFrom.instanceId}` })
+                if (i) out.push(i)
+            }
+        }
     }
     return out
 }

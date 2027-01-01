@@ -52,6 +52,7 @@ export type EffectCounter =
     | "selfLevel" // このスピリット（self）自身の現在のLv（selfがnullなら0。BS09-018暗空の勇者皇ザンバ：「このスピリットのLvと同じ個数」）
     | "selfCost" // このスピリット（self）自身のコスト（instBaseCost＝合体中はホストとブレイヴの合計。selfがnullなら0。BS21-054）
     | "ownCoresTotal" // 自分のフィールド（合体中ブレイヴを含む）・リザーブ・トラッシュのコアの合計
+    | "ownFieldCores" // 自分のフィールド（スピリット/アルティメット/通常ネクサス/合体中ブレイヴ。創界神・創界石は除外）のコア合計（BS55-TX02(B)）
     | "ownReserveBattlerCores" // 自分のリザーブ＋自分のスピリット＋自分のアルティメットのコア合計（ネクサス・合体中ブレイヴ・トラッシュ・ライフは含まない。BS33-029-2。除外したソウルコアを含める形は { plus: ["ownReserveBattlerCores", 1] } とデータ側で足す）
     | "lastCost" // 直前に動いたカードの印刷コストの合計
     | { lastCost: { kinds: ("spirit" | "ultimate")[] } } // 直前に動いたカードのうち種別が合うものだけのコスト合計（場を離れたときのコスト。スピリット状態のブレイヴはスピリットとして数える＝matchesTarget の kinds と同じ読み。BS31-113）
@@ -117,12 +118,14 @@ export type EffectCounter =
     | { ownFieldCards: TargetFilter } // 絞り込みに合う自分のスピリットとネクサスの数
     | { ownSpirits: TargetFilter } // 絞り込みに合う自分のスピリットの数（declare の then の中なら declared を書ける）
     | { ownNexuses: TargetFilter } // 絞り込みに合う自分のネクサスの数（CB05-027-2「緑1色/紫1色のネクサス」等。付与色込みの instColors を matchesTarget で判定）
+    | { opponentNexuses: TargetFilter } // 絞り込みに合う相手のネクサス（創界神・創界石含む）の数（F55A-9・BS55-012・BS55-027。付与色込みの instColors を matchesTarget で判定）
     | { distinctNameSpirits: TargetFilter } // 両方の場のスピリットのうち、絞り込みに合うもののカード名の種類数（同名は場をまたいでも1種類）。持ち主の書かれていない範囲は両陣営（CONFIRMED_RULES 88行）
     | { ownDistinctNameSpirits: TargetFilter } // 自分の場のスピリットのうち、絞り込みに合うもののカード名の種類数（同名は1種類。BS38-012-2）
     | { ownFamily: string | string[] } // 配列＝いずれかの系統でOR（BS10-X02双魚賊神ピスケガレオン：「光導」/「星魂」）
     | { ownNameIncludes: string }
     | { anyNameIncludes: string } // 両陣営のフィールドでカード名にこの文字列を含むスピリット数（ownNameIncludesの両陣営版。BS06アルカナナイト・ヘクス：修飾なしの「スピリット」）
     | { ownColor: Color } // 自分のフィールドの指定色スピリット数
+    | { ownColorPairs: [Color, Color] } // 自分の指定2色のスピリットを重複なく1体ずつ組にした最大組数（多色1体は片方にのみ使用：Q8647。F55A-20・BS55-037）
     | { ownColorSymbols: SymbolMark } // 自分のフィールドの指定色シンボルの合計数（BS04機動要塞キャッスル・ゴレム＝青シンボル）。**スピリットとネクサスの両方**を数える（2026-08-20 修正。以前はスピリットだけを見ていた）。数え方は shared/rules.countSymbols に一本化してあり、symbolFix による固定・バウンス待機の除外・「◯色としても扱う」で得た色も見る。"ultimate" を書くと究極シンボルを数える（色には数えず、色シンボルは究極に数えない。BS29の【連鎖】）
     | { ownKeyword: Keyword | Keyword[] } // 自分のフィールドで指定キーワードを持つスピリット数（静的・一時付与・継続付与すべて考慮。spiritHasKeywordで判定。BS05双剣虎ジェン・フー：【神速】持ち1体につき）
     | { ownNexusColor: Color } // 自分のフィールドの指定色ネクサス数（BS03武器コレクターのゴドフリー：青のネクサス1つにつき）

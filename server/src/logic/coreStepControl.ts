@@ -25,6 +25,7 @@ export function gainCoreStepCores(state: GameState, pid: PlayerId, lifeGainRepla
     // 置き換えるのは通常の1個ぶん。coreStepBonus の追加コアはリザーブのまま
     if (coreStepToLifeActive(state, pid)) {
         const rep = tryReplaceOwnLifeGain(state, pid, {
+            source: null,
             ...(lifeGainReplaceDeclinedIds !== undefined ? { declinedIds: lifeGainReplaceDeclinedIds } : {}),
             makeDeclineAction: (nextDeclinedIds) => ({
                 type: "completeLifeGainInternal",

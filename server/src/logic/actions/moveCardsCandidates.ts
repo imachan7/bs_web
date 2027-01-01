@@ -1,4 +1,5 @@
 // moveCards の候補と支払いの判定（どのカードを選べるか・払えるか。動かす処理は moveCards.ts）
+import { noteCoverage } from "../../../../shared/coverage"
 import { ownCantReturnFromTrashToHand } from "../../../../shared/rules/constraints"
 import { handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { cardSelfCantReturnOrSwap } from "../../../../shared/rules/cardSelfImmunity"
@@ -155,6 +156,33 @@ export function zoneCardCost(state: GameState, action: MoveCards, zonePid: Playe
     return from === "hand" || from === "trash" || from === "deck" || from === "tegamoto" ? zoneCardCostAs(state, zonePid, card, from) ?? card.cost : card.cost
 }
 
+// F55A-22（BS55-039）：「手札/トラッシュにあるカードを召喚する」効果を発揮するとき、任意でコストを変更できる値（optionalEffectSummonCost）
+export function optionalEffectSummonCosts(id: string, from: string): number[] {
+    if (from !== "hand" && from !== "trash") return []
+    const out: number[] = []
+    for (const e of getCard(id).effects) {
+        if (e.kind === "optionalEffectSummonCost" && e.zones.includes(from)) {
+            if (!out.includes(e.setTo)) out.push(e.setTo)
+        }
+    }
+    return out
+}
+
+// 計測用：「コスト setTo にできる」で実際に支払うときに記録する
+export function noteOptionalEffectSummonCost(id: string): void {
+    noteCoverage(getCard(id).effects.find((e) => e.kind === "optionalEffectSummonCost"), "optionalEffectSummonCost")
+}
+
+// 有償の召喚で、コスト setTo として支払うときの支払い方。pick がそのコストでも当てはまるときだけ（「コスト6以上」のように本来のコストでしか選べない効果では変えない）。
+// 安い方がいつも得なので聞かずに使う。払えるかの判定（affordable）と実際の支払い（sendOne）の両方がここを通る
+export function optionalEffectSummonPay(state: GameState, pid: PlayerId, action: MoveCards, id: string, self: CardInstance | null): { as: number } | undefined {
+    if (action.pay !== "cost" || !isSummonMove(action)) return undefined
+    const from = effectiveFrom(action)
+    if (from !== "hand" && from !== "trash") return undefined
+    const costs = optionalEffectSummonCosts(id, from).filter((c) => c < getCard(id).cost && matchesPick(id, action.pick ?? {}, c, self?.cardId, state, pid, self, from))
+    return costs.length > 0 ? { as: Math.min(...costs) } : undefined
+}
+
 // カード選択の中断でクライアントへ見せるゾーン（effectiveFrom を cardZone の型へ畳む。
 // "revealed" は表示上 "reveal"）
 export function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "tegamoto" | "reveal" | "burst" {
@@ -214,7 +242,13 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, oppPid: Pl
             ({ id, j }) =>
                 (effectiveFrom(action) === "burst"
                     ? id === selfCardId
-                    : (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" || effectiveFrom(action) === "deck" || effectiveFrom(action) === "tegamoto" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "trash" ? "trash" : undefined) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId, selfInstance)) &&
+                    : (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" || effectiveFrom(action) === "deck" || effectiveFrom(action) === "tegamoto" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "trash" ? "trash" : undefined) ||
+                          (isSummonMove(action) &&
+                              destFor(id) === "summon" &&
+                              optionalEffectSummonCosts(id, effectiveFrom(action)).some((optCost) =>
+                                  matchesPick(id, pickRest, optCost, selfCardId, state, zonePid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : "trash"),
+                              )) ||
+                          fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId, selfInstance)) &&
                       nameOk(id)) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, zonePid, id)) &&
                 (!isSummonMove(action) || destFor(id) !== "summon" || ((getCard(id).type === "spirit" || getCard(id).type === "brave" || getCard(id).type === "ultimate") && !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : effectiveFrom(action) === "burst" ? "burst" : "trash", cause: "effect", mayCombine: true, ...(effectiveFrom(action) === "burst" ? { viaBurstAction: true as const } : {}), ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(state.currentEffectSource === undefined && selfInstance ? { effectSource: { pid: owner, type: getCard(selfInstance.cardId).type, cardId: selfInstance.cardId, instanceId: selfInstance.instanceId } } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }))) &&
@@ -338,7 +372,7 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
         const millSpec = reducible ? selfMillDeckSpec(state, pid, card, soryo, origin ?? (srcFrom === "hand" ? "hand" : "other")) : null
         const maxMill = millSpec ? Math.min(millSpec.maxCount, player.deck.length) : 0
         const preludeCost = srcFrom === "hand" && action.pay === "cost" ? freeSummonPreludeSetCost(state, pid, card.cardId) : undefined
-        const { cost } = resolveEffectPay(state, pid, card, action.pay, {
+        const { cost } = resolveEffectPay(state, pid, card, optionalEffectSummonPay(state, pid, action, cardId, self) ?? action.pay, {
             viaSoryo: soryo,
             fromHand: srcFrom === "hand",
             fullReduction: action.fullReduction === true,

@@ -65,7 +65,7 @@
 | `server/src/index.ts` | 1 |
 | `server/src/logic/flashUseTax.ts` | 1 |
 | `server/src/logic/EffectModules.ts` | 4 |
-| `server/src/logic/effectCounters.ts` | 1 |
+| `server/src/logic/effectCounters.ts` | 2 |
 | `server/src/logic/GameEngine.ts` | 1 |
 | `server/src/logic/GameState.ts` | 2 |
 | `server/src/logic/PhaseManager.ts` | 7 |
@@ -74,6 +74,7 @@
 | `server/src/logic/actions/control.ts` | 2 |
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
+| `server/src/logic/actions/designate.ts` | 1 |
 | `server/src/logic/actions/destroy.ts` | 11 |
 | `server/src/logic/actions/destroyAlsoNexus.ts` | 1 |
 | `server/src/logic/actions/exhaustRefresh.ts` | 4 |
@@ -89,12 +90,15 @@
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
 | `server/src/logic/actions/soulCoreEffects.ts` | 2 |
+| `server/src/logic/actions/tenseiActions.ts` | 1 |
+| `server/src/logic/actions/timedEffect.ts` | 1 |
 | `server/src/logic/actions/voidGainedCores.ts` | 1 |
 | `server/src/logic/brave.ts` | 2 |
 | `server/src/logic/braveConditionGate.ts` | 1 |
 | `server/src/logic/debugBoard.ts` | 3 |
 | `server/src/logic/exhaustGate.ts` | 1 |
-| `server/src/logic/flip.ts` | 5 |
+| `server/src/logic/flip.ts` | 4 |
+| `server/src/logic/flipMagicToSpirit.ts` | 4 |
 | `server/src/logic/handFreeSummon.ts` | 1 |
 | `server/src/logic/handSwap.ts` | 2 |
 | `server/src/logic/keywords/change.ts` | 1 |

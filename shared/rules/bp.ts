@@ -106,6 +106,20 @@ export function countSelfBraves(
     return braves.filter((b) => cardNameContains(b, nameContains)).length
 }
 
+// F55A-20（BS55-037・Q8647）：指定2色の自スピリットの重複なし最大ペア数（多色1体は片方にのみ使用）
+export function countOwnColorPairs(board: Board, ownerPid: PlayerId, colorA: Color, colorB: Color, countingSourceType?: CardType): number {
+    // 「2体分として数える」スピリットも数に入るよう、ほかの体数と同じ入口で数える
+    const count = (pred: (s: CardInstance) => boolean) => countSpiritsWeighted(board, ownerPid, ownerPid, pred, countingSourceType)
+    const both = count((s) => instHasColor(s, colorA) && instHasColor(s, colorB))
+    const aOnly = count((s) => instHasColor(s, colorA)) - both
+    const bOnly = count((s) => instHasColor(s, colorB)) - both
+    const base = Math.min(aOnly, bOnly)
+    const rem = Math.abs(aOnly - bOnly)
+    const fill = Math.min(both, rem)
+    const extra = Math.floor((both - fill) / 2)
+    return base + fill + extra
+}
+
 export function countAuraCounter(
     board: Board,
     sourcePid: PlayerId,
@@ -271,6 +285,10 @@ export function countAuraCounter(
             (s) => instHasColor(s, counter.ownColor),
             countingSourceType,
         )
+    }
+    // { ownColorPairs: [Color, Color] }：指定2色の自スピリットの重複なし最大ペア数（多色1体は片方にのみ使用：Q8647。F55A-20・BS55-037）
+    if ("ownColorPairs" in counter) {
+        return countOwnColorPairs(board, sourcePid, counter.ownColorPairs[0], counter.ownColorPairs[1], countingSourceType)
     }
     // { anyNameIncludes: string }：両陣営のフィールドで、カード名に指定文字列を含むスピリット数
     if ("anyNameIncludes" in counter) {

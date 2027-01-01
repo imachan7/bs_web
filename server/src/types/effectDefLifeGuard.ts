@@ -97,6 +97,20 @@ export type EffectDefLifeGuard =
           onceScope: "name"
           millCount?: never
           byAttackOnly?: true
+          byEffectOnly?: never
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "lifeDamageDeckMillGuard" // F55C-5（BS55-TCP10裏）：相手の効果で自分のライフが減るとき、発生源の創界神ネクサスのコア count 個をボイドに置くことで減らさない（回数制限なし）
+          levels: number[] | null
+          cost: "grandwalkerCores"
+          count: number
+          byEffectOnly: true
+          millCount?: never
+          byAttackOnly?: never
+          oncePerTurn?: never
+          onceScope?: never
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {

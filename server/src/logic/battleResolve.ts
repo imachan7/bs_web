@@ -657,7 +657,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
     const attacker = findCombatant(state.players[attackerPid], f.attackerSnapshot.instanceId) ?? f.attackerSnapshot
     const lossCause = redirected
         ? { pid: defenderPid, kind: "effect" as const, sourceType: "magic" as const, sourceInst: null }
-        : { pid: attackerPid, kind: "attack" as const, sourceType: getCard(attacker.cardId).type }
+        : { pid: attackerPid, kind: "attack" as const, sourceType: getCard(attacker.cardId).type, sourceInst: attacker }
     if (step === 0) {
         // フィールドイベント誘発「相手によって自分のライフが減らされたとき」（命の果実）とライフ減少後バースト。
         // targetInstanceIdにアタッカーを渡す（BS08竜騎集う円卓：BP5000以下のアタックによって減らされたとき、そのスピリットを破壊する）

@@ -416,7 +416,12 @@ export function ownCardsWithColorCount(board: Board, pid: PlayerId, spec: { zone
 export function instanceSymbolUnits(inst: CardInstance): Color[][] {
     if (inst.colorless) return []
     const granted = grantedSymbolColorsOf(inst)
-    const { units, fixed } = symbolUnitsOf(inst)
+    const { entries, fixed } = symbolUnitsWithOrigin(inst)
+    const pair = !fixed && inst.symbolColorLockedContinuous === undefined && effectiveColorOverride(inst) === undefined ? inst.symbolPairAsContinuous : undefined
+    const units = entries.map((e) => {
+        const pairColor = pair !== undefined && e.origin.kind === "base" && (e.origin.index === 0 || e.origin.index === 1) ? pair[e.origin.index] : undefined
+        return pairColor !== undefined && !e.marks.includes(pairColor) ? [...e.marks, pairColor] : e.marks
+    })
     const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
     const all = extra > 0 && units[0] !== undefined ? [...units, ...Array.from({ length: extra }, () => units[0]!)] : units
     // 究極シンボルは「◯色としても扱う」カードの上でも色を持たない。神シンボルは付与色を持つ（どちらも expandSymbolUnit と同じ）
@@ -536,9 +541,14 @@ export function symbolUnitsForInstance(inst: CardInstance, forSummon: boolean | 
     const ultimateAs = locked || effectiveColorOverride(inst) !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
     const alsoUltimate = !locked && effectiveColorOverride(inst) === undefined && inst.alsoUltimateSymbolContinuous === true
     const alsoGod = !locked && effectiveColorOverride(inst) === undefined && inst.alsoGodSymbolContinuous === true
-    const { units: rawUnits, fixed } = symbolUnitsOf(inst, forSummon, summonedCard)
+    const { entries, fixed } = symbolUnitsWithOrigin(inst, forSummon, summonedCard)
+    const pair = !fixed && !locked && effectiveColorOverride(inst) === undefined ? inst.symbolPairAsContinuous : undefined
     const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
-    const units: SymbolMark[][] = rawUnits.map((u) => expandSymbolUnit(u, granted, ultimateAs, alsoUltimate, alsoGod))
+    const units: SymbolMark[][] = entries.map((e) => {
+        const pairColor = pair !== undefined && e.origin.kind === "base" && (e.origin.index === 0 || e.origin.index === 1) ? pair[e.origin.index] : undefined
+        const marks = pairColor !== undefined && !e.marks.includes(pairColor) ? [...e.marks, pairColor] : e.marks
+        return expandSymbolUnit(marks, granted, ultimateAs, alsoUltimate, alsoGod)
+    })
     // 増えたぶん（ダブルハート）は、持っているシンボルのどれか1つと同じ色として数える
     if (units.length > 0 && extra > 0) {
         const any = [...new Set(units.flat())]
@@ -584,20 +594,9 @@ function symbolColorUnitsOf(insts: readonly CardInstance[]): Color[][] {
     const units: Color[][] = []
     for (const inst of insts) {
         if (!instanceContributesOwnSymbols(inst)) continue
-        const { units: rawUnits, fixed } = symbolUnitsOf(inst)
-        if (rawUnits.length === 0) continue
-        const granted = grantedSymbolColorsOf(inst)
-        const ultimateAs = inst.symbolColorLockedContinuous !== undefined ? [] : (inst.ultimateSymbolAsContinuous ?? [])
-        const colorsOf = (u: SymbolMark[]): Color[] =>
-            u.length === 1 && u[0] === "ultimate" ? [...new Set(ultimateAs)] : [...new Set([...onlyColors(u), ...granted])]
-        for (const u of rawUnits) {
-            const c = colorsOf(u)
+        for (const u of symbolUnitsForInstance(inst)) {
+            const c = onlyColors(u)
             if (c.length > 0) units.push(c)
-        }
-        const extra = fixed ? 0 : inst.timedExtraSymbols ?? 0
-        if (extra > 0) {
-            const first = colorsOf(rawUnits[0]!)
-            if (first.length > 0) for (let i = 0; i < extra; i++) units.push(first)
         }
     }
     return units

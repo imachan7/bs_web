@@ -13,6 +13,7 @@ import { bothSidesPids } from "../magic/redirect"
 import { redirectedTargetId, redirectReentryId, settleList, settleOne, settleTargets } from "../designation"
 import { pickTargets } from "../pickTargets"
 import { COLOR_LABELS } from "../../../../data/constants"
+import { burstStopEffectsBlocked, isBurstStopTimedContent } from "../../../../shared/rules/burstStop"
 import { lastLeftCostOf, lastMovedOf, lastTargetsOf, recordTargets } from "../record"
 import { bpMinusBonusTotal } from "../../../../shared/rules/kyoka"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
@@ -227,7 +228,7 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         if (chosen.length + 1 < action.count) ctx.resolve({ ...action, chosenIds: [...chosen, t.instanceId] })
         return
     }
-    // 「相手のスピリットN体（まで）を指定する。そ���らをBP±」：own 側と同じく1体ずつ選ぶ（選んだ個体は chosenIds で除く）。
+    // 「相手のスピリットN体（まで）を指定する。それらをBP±」：own 側と同じく1体ずつ選ぶ（選んだ個体は chosenIds で除く）。
     // 【分散】で count が書き換わった BP の timedEffect（BS29-081）がここに来る。全データ走査で
     // count>=2 の BP の timedEffect は0件のため、書き換わり経由以外では発火しない
     if ((action.side === undefined || action.side === "opponent") && typeof action.count === "number" && action.count > 1 && content.amountCounter === undefined) {
@@ -431,9 +432,16 @@ function placeLastTargets(ctx: Parameters<ActionHandler<"timedEffect">>[0], acti
     }
     const { lastTarget: _lt, ...rest } = action.filter ?? {}
     const filter = { kinds: ["spirit", "ultimate"] as const, ...rest } as unknown as ResolvedTargetFilter
+    const findNormalNexus = (id: string): { pid: PlayerId; inst: CardInstance } | undefined => {
+        for (const p of ["p1", "p2"] as const) {
+            const n = state.players[p].field.nexuses.find((x) => x.instanceId === id && canBeTargeted(state, x))
+            if (n) return { pid: p, inst: n }
+        }
+        return undefined
+    }
     let n = 0
     for (const id of lastTargetsOf(state)) {
-        const found = findSpiritAny(state, id)
+        const found = findSpiritAny(state, id) ?? findNormalNexus(id)
         if (!found || !matchesTarget(state, found.pid, found.inst, filter, self?.instanceId)) continue
         for (const c of action.content) {
             if (c.type === "bp") recordBp(state, owner, found.inst, c.amount, bpUntil(action))
@@ -804,8 +812,10 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         return
     }
     const pids: PlayerId[] = action.side === "both" ? bothSidesPids(state, ctx.srcType) : [action.side === "own" ? owner : opp]
+    const burstStopBlocked = burstStopEffectsBlocked(state)
     const rules = action.content
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c.type === "playerRule")
+        .filter((c) => !burstStopBlocked || !isBurstStopTimedContent(c))
         .map((c) => resolvePlayerRuleContent(state, c))
         .filter((c): c is Extract<Content, { type: "playerRule" }> => c !== null)
         .map((c) => (c.rule.type === "effectTaxForPid" && c.rule.source === undefined ? { ...c, rule: { ...c.rule, source: sourceName, ...(c.rule.on === "handOrTegamotoCard" && ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}) } } : c))
@@ -986,7 +996,11 @@ function placeCountAs(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: 
 // 「このターンの間」は lock:"magic" だけ（BS14-112 封渦斬。手札に限らない使用禁止なので手元・効果による使用も止める。#528）
 function placeBattleLock(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
     const { state, owner, opp, sourceName } = ctx
-    const locks = action.content.filter((c) => c.type === "battleLock")
+    const burstStopBlocked = burstStopEffectsBlocked(state)
+    const locks = action.content
+        .filter((c): c is Extract<Content, { type: "battleLock" }> => c.type === "battleLock")
+        .filter((c) => !burstStopBlocked || !isBurstStopTimedContent(c))
+    if (locks.length === 0) return
     const turnLong = action.duration === "turn" && locks.every((c) => c.lock === "magic")
     const firstAttackBattle = action.duration === "firstAttackBattle"
     if (!turnLong && !firstAttackBattle && !state.battle) {
@@ -1503,15 +1517,16 @@ function placeDestroyedCoresTo(ctx: Parameters<ActionHandler<"timedEffect">>[0],
 
 // G51-21（BS51-10thX01-4）：期間中、お互いのスピリット/アルティメット/通常ネクサスすべてのコアを移動できない（創界神ネクサスは含めない）
 function placeFieldCoresProtected(ctx: Parameters<ActionHandler<"timedEffect">>[0], action: TimedEffect): void {
-    const { state, owner, opp, sourceName } = ctx
-    const content = action.content.filter((c) => c.type === "coresProtected" && "scope" in c && c.scope === "allField")
+    const { state, owner, opp, self, sourceName } = ctx
+    const content = action.content.filter((c) => c.type === "coresProtected" && "scope" in c && (c.scope === "allField" || c.scope === "opponentFieldAndGrandwalkers"))
     if (content.length === 0) return
+    const isOppGw = content.some((c) => c.type === "coresProtected" && "scope" in c && c.scope === "opponentFieldAndGrandwalkers")
     const pids: PlayerId[] = action.side === "both" ? ["p1", "p2"] : [action.side === "own" ? owner : opp]
     for (const pid of pids) {
-        recordFrom(ctx, { content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner })
+        recordFrom(ctx, { content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner, ...(self ? { sourceInstanceId: self.instanceId } : {}) })
     }
-    const period = action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "battle" ? "このバトルの間" : "このターンの間"
-    log(state, `${sourceName}：${period}、スピリット/アルティメット/ネクサスすべてのコアは移動できない。`)
+    const period = action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentEndStep" ? "次の相手のエンドステップまで" : action.duration === "battle" ? "このバトルの間" : "このターンの間"
+    log(state, isOppGw ? `${sourceName}：${period}、相手は、相手のフィールド/創界神ネクサスの[ソウルコア]以外のコアを移動できない。` : `${sourceName}：${period}、スピリット/アルティメット/ネクサスすべてのコアは移動できない。`)
 }
 
 // G51-22（BS51-10thX02-4）：このターンの間、自分のマジックの効果発揮後、その効果をもう1度だけ発揮できる
@@ -1684,7 +1699,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeDestroyedCoresTo(ctx, action)
         return
     }
-    if (action.content.some((c) => c.type === "coresProtected" && "scope" in c && c.scope === "allField")) {
+    if (action.content.some((c) => c.type === "coresProtected" && "scope" in c && (c.scope === "allField" || c.scope === "opponentFieldAndGrandwalkers"))) {
         placeFieldCoresProtected(ctx, action)
         return
     }

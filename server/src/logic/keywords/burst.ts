@@ -1,5 +1,6 @@
 // 【バースト】のセットと発動
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
+import { burstStopEffectsBlocked } from "../../../../shared/rules/burstStop"
 import { stampKaihouAsPlacedKeyword } from "../../../../shared/rules/kaihou"
 import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { attackingIds, isAttacking } from "../../../../shared/rules/battleSides"
@@ -475,7 +476,7 @@ export function burstEffectBlocked(state: GameState, pid: PlayerId, cardId: stri
                     !card.colors.some((col) => ownFieldSymbolColors(state, pid).has(col))),
         ) ||
         (isMagicCard(card, "revealed", state, pid) && oncePerTurnMagicLimitReached(state, pid, "magicBurst"))
-    if (!hit) {
+    if (!hit && !burstStopEffectsBlocked(state)) {
         const opp = opponentOf(pid)
         for (const { effect, inst: source } of globalConstraintsOf(state, opp, "noBurstEffect", true)) {
             const gc = effect.constraint
@@ -672,10 +673,11 @@ export function burstActivationBlocked(
     eventInfo?: { lifeLossByNoOwnBurst?: boolean; destroyedBp?: number; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; trashCountAtDeclare?: number },
     ignoreProhibition = false,
 ): boolean {
+    const burstStopBlocked = burstStopEffectsBlocked(state)
     // noOwnBurst 付きの placeCores で減ったライフ（N14）：その減少では、ライフが減った本人のバーストは発動できない（相手のバーストは別）
-    if (eventInfo?.lifeLossByNoOwnBurst === true) return true
+    if (!burstStopBlocked && eventInfo?.lifeLossByNoOwnBurst === true) return true
     // この破壊では発動できるのは効果の持ち主だけ（BS24-099。破壊後バーストの列だけが渡す）
-    if (eventInfo?.destroyBurstForbiddenBy !== undefined && holderPid !== eventInfo.destroyBurstForbiddenBy) return true
+    if (!burstStopBlocked && eventInfo?.destroyBurstForbiddenBy !== undefined && holderPid !== eventInfo.destroyBurstForbiddenBy) return true
     if (burstFeeUnpayable(state, holderPid, burstCardId, origin)) return true
     // Q7172・Q7181：宣言時点で同時破壊・破壊待機のカードはまだトラッシュにないため、トラッシュ条件から除く
     const queuedBefore = (state.pendingBurstDestroyQueue ?? [])
@@ -702,7 +704,7 @@ export function burstActivationBlocked(
         (origin === "tegamotoFaceDown" && tegamotoImmuneFor(state, holderPid, opponentOf(holderPid), { kind: "card", faceDown: true })) ||
         (origin === "trash" && isTrashCardProtected(burstCardId, state, holderPid, opponentOf(holderPid), null))
     // この効果の解決をきっかけに条件を満たす相手のバーストだけを抑止（F10。2026-12-14 ユーザー確認）
-    if (!ignoreOppBan && eventInfo?.burstForbiddenFor === holderPid) return true
+    if (!burstStopBlocked && !ignoreOppBan && eventInfo?.burstForbiddenFor === holderPid) return true
     // 相手の noBurstActivationByEvent／ByColor／burstOnlyOwnFieldSymbolColors
     if (burstActivationForbidden(state, holderPid, event, burstCardId, eventInfo?.destroyedBp, ignoreOppBan)) return true
     // 「このスピリットのバトル時、相手はバーストを発動できない」（BS15-X03。colors 指定時はその色のバーストカードだけ。BS19-060）と
@@ -925,6 +927,15 @@ function matchesBurstAlsoOn(
             const fams = Array.isArray(trigger.family) ? trigger.family : [trigger.family]
             return fams.some((f) => d.families.includes(f))
         }
+        case "ownSpiritAttacked": {
+            // Q8661・Q8662（BS55-047）：アタック宣言時点の自分のスピリット（系統・コスト）で判定し、場の全効果解決後に発揮する
+            if (event !== "anySpiritAttacked" || selfOverride?.pid !== holderPid) return false
+            const a = eventInfo?.attacker
+            if (a === undefined || a.kind !== "spirit") return false
+            const fams = Array.isArray(trigger.family) ? trigger.family : [trigger.family]
+            if (!fams.some((f) => a.families.includes(f))) return false
+            return (eventInfo?.costs ?? []).some((c) => c >= trigger.minCost)
+        }
         case "ownSpiritSummonedByEffect":
             // Q8626：自分のスピリットが効果で召喚されたとき（アルティメットは対象外）
             return (
@@ -943,6 +954,9 @@ function matchesBurstAlsoOn(
             if (inst === undefined) return false
             return matchesTarget(state, holderPid, inst, trigger.filter)
         }
+        case "ownLifeIncreased":
+            // Q8680：自分のライフが増えたとき（通常のバースト同様、場の全効果解決後に発揮）
+            return event === "lifeCorePlaced" && eventInfo?.gainerPid === holderPid
         default: {
             const _exhaustive: never = trigger
             unknownCondition("burst.alsoOn", _exhaustive)
@@ -1058,7 +1072,7 @@ function burstRecord(
         ...(eventInfo?.summonSourceType !== undefined ? { summonSourceType: eventInfo.summonSourceType } : {}),
         ...(eventInfo?.summonedInstanceId !== undefined ? { summonedInstanceIds: [eventInfo.summonedInstanceId] } : {}),
         ...(eventInfo?.summonedByEffectId !== undefined ? { summonedByEffectId: eventInfo.summonedByEffectId } : {}),
-        ...(eventInfo?.burstEffectDeniedFor === "both" || eventInfo?.burstEffectDeniedFor === holderPid ? { effectDenied: true as const } : {}),
+        ...(!burstStopEffectsBlocked(state) && (eventInfo?.burstEffectDeniedFor === "both" || eventInfo?.burstEffectDeniedFor === holderPid) ? { effectDenied: true as const } : {}),
     }
 }
 

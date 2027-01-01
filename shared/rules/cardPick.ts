@@ -75,6 +75,10 @@ export function matchesPick(
     const colorZone = zone === "trash" ? "other" : zone
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && c.name === card(selfCardId).name) return false
     if (pick.nameExcludes !== undefined && c.name === pick.nameExcludes) return false
+    if (pick.usedInCurrentBattle === true) {
+        if (!board?.battle?.usedMagics || pid === undefined) return false
+        if (!board.battle.usedMagics.some((m) => m.pid === pid && m.cardId === id)) return false
+    }
     if (pick.name !== undefined) {
         const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
         if (c.name !== pick.name && !granted.includes(pick.name)) return false
