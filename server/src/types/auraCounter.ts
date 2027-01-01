@@ -9,6 +9,7 @@ import { Color, FamilyFilter } from "../type";
 export type AuraCounter =
     | "ownLife" // 自分のライフのコア数
     | "ownCount" // 自分のカウントエリアのコア数（F52A-1・BS52-026/037/048/RV004）
+    | { ownCountPer: number } // 自分のカウントを N で割った切り捨て（BS53-008「自分のカウント2につき」）
     | "ownReserve" // 自分のリザーブのコア数
     | "bothReserve" // お互いのリザーブのコア数の合計（CB07-019）
     | "ownNexuses" // 自分のネクサス数

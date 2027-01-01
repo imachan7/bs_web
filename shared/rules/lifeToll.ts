@@ -1,10 +1,12 @@
-// 場全体に掛かるライフ支払い条件（globalConstraint.type === "lifeToll"）の共有判定（BS42-003・BS42-009・SD40-001）
+// 場全体に掛かるライフ支払い条件（globalConstraint.type === "lifeToll"）の共有判定（BS42-003・BS42-009・SD40-001・BS48-085・BS53-002）
 import { nexusInstances } from "./grandwalker"
-import type { CardInstance, GlobalConstraintDef, PlayerId } from "../../server/src/type"
+import type { CardInstance, EffectDef, GlobalConstraintDef, PlayerId } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
 import { card as cardDataOf } from "../cardDb"
 import { noteCoverage } from "../coverage"
+import { unknownCondition } from "../unknownCondition"
 import { matchesPick } from "./cardPick"
+import { lifeLossAllowed } from "./constraints"
 import { entryActive } from "./effectStop"
 import { handIgnoresBan } from "./handImmunity"
 import { battlers, currentLevel, effectSources, instColors } from "./level"
@@ -15,9 +17,12 @@ type LifeTollConstraint = Extract<GlobalConstraintDef, { type: "lifeToll" }>
 export interface LifeTollRequirement {
     srcPid: PlayerId
     sourceInstanceId: string
+    sourceCardId: string
+    effectDefId: string
     sourceName: string
     count: number
-    noBurst: boolean
+    dest: "void" | "trash"
+    burstBlock: "none" | "noActivation" | "noEffect"
     perCard?: boolean
 }
 
@@ -31,8 +36,29 @@ export function lifeTollTotalCount(reqs: readonly LifeTollRequirement[]): number
     return reqs.reduce((sum, r) => sum + r.count, 0)
 }
 
+export function lifeTollCountsByDest(reqs: readonly LifeTollRequirement[]): { voidTotal: number; trashTotal: number; total: number } {
+    let voidTotal = 0
+    let trashTotal = 0
+    for (const r of reqs) {
+        if (r.dest === "void") voidTotal += r.count
+        else if (r.dest === "trash") trashTotal += r.count
+        else unknownCondition("lifeToll.dest", r.dest)
+    }
+    return { voidTotal, trashTotal, total: voidTotal + trashTotal }
+}
+
+// 指定された lifeToll 群を pid がライフから支払えるか（ボイド行きは通常コアのみ、トラッシュ行きは[ソウルコア]可、ライフ減少不可も見る）
+export function lifeTollCanPay(board: Board, pid: PlayerId, reqs: readonly LifeTollRequirement[]): boolean {
+    const { voidTotal, total } = lifeTollCountsByDest(reqs)
+    if (total === 0) return true
+    if (normalLifeOfBoard(board, pid) < voidTotal) return false
+    if (board.players[pid].life < total) return false
+    if (lifeLossAllowed(board, { pid, amount: total, cause: "cost", actorPid: pid }) < total) return false
+    return true
+}
+
 function activeLifeTolls<G extends LifeTollConstraint["gate"]>(board: Board, gate: G) {
-    const out: { srcPid: PlayerId; source: CardInstance; effect: Parameters<typeof noteCoverage>[0]; constraint: Extract<LifeTollConstraint, { gate: G }> }[] = []
+    const out: { srcPid: PlayerId; source: CardInstance; effect: Extract<EffectDef, { kind: "globalConstraint" }>; constraint: Extract<LifeTollConstraint, { gate: G }> }[] = []
     for (const srcPid of ["p1", "p2"] as const) {
         for (const source of effectSources(board, srcPid)) {
             const level = currentLevel(source).level
@@ -77,9 +103,12 @@ export function lifeTollRequirementsForSummonEffect(
         out.push({
             srcPid,
             sourceInstanceId: source.instanceId,
+            sourceCardId: source.cardId,
+            effectDefId: effect.id,
             sourceName: cardDataOf(source.cardId).name,
             count: constraint.count,
-            noBurst: constraint.noBurst,
+            dest: "void",
+            burstBlock: constraint.noBurst ? "noActivation" : "none",
         })
     }
     return out
@@ -94,9 +123,9 @@ function findFieldInstanceOnBoard(board: Board, pid: PlayerId, instanceId: strin
     )
 }
 
-// 召喚するときに必要なライフ支払い一覧（SD40-001・BS48-085）。
-// Q16882：通常召喚は手札カードが相手の効果を受けないなら免除。
-// 効果召喚は、召喚するカードと効果の発生源の**両方**が相手の効果を受けないときだけ免除（Q22966・Q22967）。
+// 召喚するときに必要なライフ支払い一覧（SD40-001・BS48-085・BS53-002）。
+// targetScope:"card"（Q16882・Q22966〜Q22967）：通常召喚は手札耐性で免除、効果召喚はカードと発生源の両方が耐性なら免除。
+// targetScope:"player"（BS53-002 Q8290）：プレイヤー対象のため手札耐性があっても免除しない
 export function lifeTollRequirementsForSummon(
     board: Board,
     pid: PlayerId,
@@ -109,42 +138,53 @@ export function lifeTollRequirementsForSummon(
         if (constraint.excludeBurst === true && (opts.from === "burst" || opts.effectSource?.burst === true)) continue
         if (!constraint.perCard && opts.paidSourceIds?.includes(source.instanceId)) continue
         if (constraint.pick !== undefined && !matchesPick(cardId, constraint.pick, undefined, undefined, board, pid)) continue
-        if (srcPid !== pid) {
-            const srcType = cardDataOf(source.cardId).type
-            const src = {
-                pid: srcPid,
-                type: srcType,
-                colors: instColors(source),
-                instanceId: source.instanceId,
-                cardId: source.cardId,
+        if (constraint.dest !== "void" && constraint.dest !== "trash") unknownCondition("lifeToll.dest", constraint.dest)
+        if (constraint.burstBlock !== "none" && constraint.burstBlock !== "noActivation" && constraint.burstBlock !== "noEffect") {
+            unknownCondition("lifeToll.burstBlock", constraint.burstBlock)
+        }
+        if (constraint.targetScope === "card") {
+            if (srcPid !== pid) {
+                const srcType = cardDataOf(source.cardId).type
+                const src = {
+                    pid: srcPid,
+                    type: srcType,
+                    colors: instColors(source),
+                    instanceId: source.instanceId,
+                    cardId: source.cardId,
+                }
+                const cardImmune = handIgnoresBan(board, pid, opts.from === "hand", srcPid, srcType, cardId)
+                if (opts.cause === "normal") {
+                    if (cardImmune) continue
+                } else {
+                    const effInst =
+                        opts.effectSource?.instanceId !== undefined
+                            ? findFieldInstanceOnBoard(board, opts.effectSource.pid, opts.effectSource.instanceId)
+                            : undefined
+                    const effectSourceImmune =
+                        effInst !== undefined && !continuousEffectReaches(board, opts.effectSource!.pid, effInst, src)
+                    if (cardImmune && effectSourceImmune) continue
+                }
             }
-            const cardImmune = handIgnoresBan(board, pid, opts.from === "hand", srcPid, srcType, cardId)
-            if (opts.cause === "normal") {
-                if (cardImmune) continue
-            } else {
-                const effInst =
-                    opts.effectSource?.instanceId !== undefined
-                        ? findFieldInstanceOnBoard(board, opts.effectSource.pid, opts.effectSource.instanceId)
-                        : undefined
-                const effectSourceImmune =
-                    effInst !== undefined && !continuousEffectReaches(board, opts.effectSource!.pid, effInst, src)
-                if (cardImmune && effectSourceImmune) continue
-            }
+        } else if (constraint.targetScope !== "player") {
+            unknownCondition("lifeToll.targetScope", constraint.targetScope)
         }
         noteCoverage(effect, "globalConstraint")
         out.push({
             srcPid,
             sourceInstanceId: source.instanceId,
+            sourceCardId: source.cardId,
+            effectDefId: effect.id,
             sourceName: cardDataOf(source.cardId).name,
             count: constraint.count,
-            noBurst: constraint.noBurst,
+            dest: constraint.dest,
+            burstBlock: constraint.burstBlock,
             perCard: constraint.perCard,
         })
     }
     return out
 }
 
-// 召喚前の可否判定（summonDenial が呼ぶ）：通常のライフコアが足りなければ召喚不可（Q16881）
+// 召喚前の可否判定（summonDenial が呼ぶ）：必要なライフコアを置けなければ召喚不可（Q16881・Q8291）
 export function lifeTollSummonDenial(
     board: Board,
     pid: PlayerId,
@@ -152,10 +192,11 @@ export function lifeTollSummonDenial(
     opts: { from: string; cause: "normal" | "effect"; effectSource?: EffectSourceContext | undefined; paidSourceIds?: readonly string[] | undefined },
 ): string | null {
     const reqs = lifeTollRequirementsForSummon(board, pid, cardId, opts)
-    const total = lifeTollTotalCount(reqs)
+    const { voidTotal, trashTotal, total } = lifeTollCountsByDest(reqs)
     if (total === 0) return null
-    if (normalLifeOfBoard(board, pid) < total) {
-        return `効果により、ライフのコア${total}個をボイドに置けなければ召喚できません`
+    if (!lifeTollCanPay(board, pid, reqs)) {
+        const where = voidTotal > 0 && trashTotal > 0 ? "ボイド/トラッシュ" : trashTotal > 0 ? "トラッシュ" : "ボイド"
+        return `効果により、ライフのコア${total}個を${where}に置けなければ召喚できません`
     }
     return null
 }

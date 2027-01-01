@@ -1017,7 +1017,7 @@ export type EffectDefContinuous =
           sourceOnlyColor?: Color // 発生源の今の色がこの1色だけのときだけ（BS50-074「赤1色のスピリット」。赤を含む多色は対象外）
           whileInTegamoto?: true // 手元にある間だけ効き、場では効かない（entryActive が inTegamoto と排他に判定。BS42-001・008）
           whileInTrash?: true // トラッシュにある間だけ効き、場・手元では効かない（entryActive が inTrash と排他に判定。G50-1・BS50-001等。Q7889）
-          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } | { grandwalkers: GrandwalkerPick } // entryActive が読むのは前の2つ。grandwalkers は発生源（合体中はホスト）の創界神ネクサス側で判定（BS51-RV005：このネクサスにコア3個以上）
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } | { grandwalkers: GrandwalkerPick } | { selfAttacking: true } // entryActive が読むのは前の2つ。grandwalkers は発生源（合体中はホスト）の創界神ネクサス側で判定（BS51-RV005：このネクサスにコア3個以上）。selfAttacking は発生源（合体中はホスト）がアタックしている間（F53A-4・BS53-008）
       }
     | {
           id: string

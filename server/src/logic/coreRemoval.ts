@@ -99,7 +99,7 @@ export function canTakeCoresFrom(
 // ほかの下限・保護だけで下回らないと判明しているときは払わせない（無駄な支払い）
 function effectCoreCap(state: GameState, ownerPid: PlayerId, inst: CardInstance, actorPid: PlayerId | undefined, srcType: CardType | undefined, toReserve = false, desired = inst.cores, floorPayAnswer: boolean | undefined = undefined, pierce?: Pierce): number {
     const cap = coreRemovalAllowed(state, { ownerPid, target: inst, amount: inst.cores, cause: "effect", actorPid: actorPid ?? ownerPid, sourceType: srcType, ...(toReserve ? { toReserve: true as const } : {}), ...(pierce !== undefined ? { pierce } : {}) })
-    if (pierces(pierce, null)) return cap
+    if (pierces(pierce, null, getCard(inst.cardId).type)) return cap
     if (cap <= inst.cores - instMinLevelCores(inst)) return cap
     const payFloor = coreFloorPayFor(state, ownerPid, inst, desired, actorPid, srcType, floorPayAnswer)
     return payFloor > 0 ? Math.min(cap, Math.max(0, inst.cores - payFloor)) : cap
@@ -416,20 +416,21 @@ export function removeCoresToVoid(
 // 書き方なので、取り除く効果だけでなく**移動・入れ替え**でも下回れない。
 // 取り除く系は removeCores/removeCoresToTrash/removeCoresToVoid が、
 // 移動・入れ替え系（moveCoresLeavingOne／swapOpponentCores）は各ハンドラがこの関数を直接見る。
-export function coreFloorFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
+export function coreFloorFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId, pierce?: Pierce): number {
     // トークンのスピリットも守る対象（「ソーディッシュ」）。ほかの下限は従来どおりカード種別が spirit のものだけ
-    if (leavesNothingBehind(inst)) return coreFloorOwnNamedFor(state, inst, ownerPid, actorPid)
+    if (leavesNothingBehind(inst)) return coreFloorOwnNamedFor(state, inst, ownerPid, actorPid, pierce)
     const cardType = getCard(inst.cardId).type
-    if (cardType === "ultimate") return coreFloorByCostFor(state, inst, ownerPid, actorPid)
+    if (cardType === "ultimate") return coreFloorByCostFor(state, inst, ownerPid, actorPid, pierce)
     if (cardType !== "spirit") return 0
-    return Math.max(coreFloorByCostFor(state, inst, ownerPid, actorPid), coreFloorBlockingKeywordFor(state, inst), coreFloorOwnNamedFor(state, inst, ownerPid, actorPid))
+    return Math.max(coreFloorByCostFor(state, inst, ownerPid, actorPid, pierce), coreFloorBlockingKeywordFor(state, inst, pierce), coreFloorOwnNamedFor(state, inst, ownerPid, actorPid, pierce))
 }
 
 // 「このスピリットと、自分の「X」すべてのコアは相手の効果では N 個より少なくならない」。actorPid が相手のときだけ
-function coreFloorOwnNamedFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
+function coreFloorOwnNamedFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId, pierce?: Pierce): number {
     if (ownerPid === undefined || actorPid === undefined || actorPid === ownerPid) return 0
     let floor = 0
     for (const source of battlers(state.players[ownerPid])) {
+        if (pierces(pierce, null, getCard(source.cardId).type)) continue
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreFloorOwnNamedByOpponent") continue
@@ -442,13 +443,14 @@ function coreFloorOwnNamedFor(state: GameState, inst: CardInstance, ownerPid?: P
 }
 
 // 「〜をブロックしている相手のスピリットのコアは、N個より少なくならない」。ブロックしているのは今のバトルのブロッカーだけ
-function coreFloorBlockingKeywordFor(state: GameState, inst: CardInstance): number {
+function coreFloorBlockingKeywordFor(state: GameState, inst: CardInstance, pierce?: Pierce): number {
     if (state.battle?.blockerInstanceId !== inst.instanceId) return 0
     let floor = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const attacker = findBattler(state.players[pid], state.battle?.attackerInstanceId)
         if (!attacker || battlers(state.players[pid]).some((s) => s.instanceId === inst.instanceId)) continue
         for (const source of effectSources(state, pid)) {
+            if (pierces(pierce, null, getCard(source.cardId).type)) continue
             const level = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreFloorWhileBlockingKeyword") continue
@@ -461,12 +463,13 @@ function coreFloorBlockingKeywordFor(state: GameState, inst: CardInstance): numb
     return floor
 }
 
-function coreFloorByCostFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
+function coreFloorByCostFor(state: GameState, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId, pierce?: Pierce): number {
     // ownOnly は発生源の持ち主のスピリットだけを守るので、どちらの発生源から来た制約かを見る必要がある
     const isUltimate = instKind(inst) === "ultimate"
     let floor = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, pid)) {
+            if (pierces(pierce, null, getCard(source.cardId).type)) continue
             const level = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue

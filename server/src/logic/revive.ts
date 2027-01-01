@@ -1,4 +1,5 @@
 // 破壊されたときの復活（「フィールドに残る」の確認）・【不死】・デッキ破棄からの無償召喚
+import { countOf } from "./count"
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
@@ -1437,6 +1438,7 @@ export function tryReviveOnDestroy(
                 const oppColors = ownFieldSymbolColors(state, opponentOf(ownerPid))
                 return oppColors.size <= condition.opponentFieldSymbolColorsAtMost
             }
+            if ("count" in condition && "in" in condition) return condition.in.includes(countOf(state, ownerPid))
         }
         return checkAuraCondition(state, ownerPid, condition, source)
     }

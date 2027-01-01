@@ -2507,13 +2507,15 @@ function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) =>
         if (o["type"] === "heavyExhaust" && o["pierce"] !== null) {
             const p = o["pierce"]
             const armorNames = new Set<string>(ALL_ARMOR_NAMES)
+            const cardTypes = new Set<string>(["spirit", "brave", "nexus", "magic", "ultimate"])
             const validPierce =
                 typeof p === "object" &&
                 p !== null &&
                 !Array.isArray(p) &&
                 Object.keys(p as Record<string, unknown>).length === 1 &&
                 (("stoppedOnlyBy" in p && Array.isArray((p as Record<string, unknown>)["stoppedOnlyBy"]) && ((p as Record<string, unknown>)["stoppedOnlyBy"] as unknown[]).every((x) => typeof x === "string" && armorNames.has(x))) ||
-                    ("notStoppedBy" in p && Array.isArray((p as Record<string, unknown>)["notStoppedBy"]) && ((p as Record<string, unknown>)["notStoppedBy"] as unknown[]).every((x) => typeof x === "string" && armorNames.has(x))))
+                    ("notStoppedBy" in p && Array.isArray((p as Record<string, unknown>)["notStoppedBy"]) && ((p as Record<string, unknown>)["notStoppedBy"] as unknown[]).every((x) => typeof x === "string" && armorNames.has(x))) ||
+                    ("ignoreSourceTypes" in p && Array.isArray((p as Record<string, unknown>)["ignoreSourceTypes"]) && ((p as Record<string, unknown>)["ignoreSourceTypes"] as unknown[]).every((x) => typeof x === "string" && cardTypes.has(x))))
             if (!validPierce) {
                 add(c.cardId, `${effectId} の heavyExhaust.pierce は Pierce か null のみ（省略不可。FP18-5）`)
             }

@@ -22,7 +22,7 @@ import {
 } from "../EffectModules"
 import { instKind, coreIntakeRefused, effectiveBp, hasGlobalConstraint, isEndStepLocked, noteHeldKeyword, spiritHasKeyword, battlers, currentLevel } from "../../../../shared/rules"
 import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
-import { grandwalkerCorePlacementBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { grandwalkerCorePlacementBlocked, soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
@@ -77,15 +77,29 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
     )
 }
 
-// トラッシュのコア「すべて」をリザーブ／場へ置くときはソウルコアも含める（excludeSoulCore 指定時は除く）
-const includeTrashSoulCore = (action: PlaceCoresAction): boolean =>
+function placeCoresTrashSoulDest(to: PlaceCoresAction["to"]): "field" | "reserve" | null {
+    if (to === "reserve") return "reserve"
+    if (to === "life" || to === "trash" || to === "deckSide" || to === "deckSideToReserve") return null
+    return "field"
+}
+
+function trashSoulBlockedForPlaceCores(action: PlaceCoresAction, state?: GameState, owner?: PlayerId): boolean {
+    if (action.from !== "trash" || state === undefined || owner === undefined) return false
+    const dest = placeCoresTrashSoulDest(action.to)
+    return dest !== null && soulCoreFromTrashBlocked(state, owner, dest)
+}
+
+// トラッシュのコア「すべて」をリザーブ／場へ置くときはソウルコアも含める（excludeSoulCore 指定時・トラッシュ[ソウルコア]移動禁止時は除く）
+const includeTrashSoulCore = (action: PlaceCoresAction, state?: GameState, owner?: PlayerId): boolean =>
+    !trashSoulBlockedForPlaceCores(action, state, owner) &&
     action.excludeSoulCore !== true &&
     action.from === "trash" && action.count === "all" && action.upTo !== true && action.to !== "life" && action.to !== "trash" && action.to !== "deckSide" && action.to !== "deckSideToReserve"
 
 // リザーブ／トラッシュからリザーブ／トラッシュ／スピリット／ネクサスへ置くときは[ソウルコア]も含められる
-// （excludeSoulCore 指定時・ボイド・ライフ・deckSide 行き、同じゾーンへの移動は不可）
+// （excludeSoulCore 指定時・ボイド・ライフ・deckSide 行き、同じゾーンへの移動、トラッシュ[ソウルコア]移動禁止時は不可）
 export const canMoveSoulFromZone = (action: PlaceCoresAction, state?: GameState, owner?: PlayerId): boolean =>
     !(action.to === "trash" && state !== undefined && owner !== undefined && soulCoreToTrashBlocked(state, owner)) &&
+    !trashSoulBlockedForPlaceCores(action, state, owner) &&
     action.excludeSoulCore !== true &&
     (action.from === "reserve" || action.from === "trash") &&
     action.to !== "life" &&
@@ -268,7 +282,7 @@ function finishPlaceCoresLifeLoss(ctx: ActionCtx, action: PlaceCoresAction, life
 }
 
 // coreGainCap（黒き聖杯・トトの聖刻神殿）の上限を掛けて取り元から取る。上限で置けなければ0（ログは出す）
-function takeCapped(ctx: ActionCtx, action: PlaceCoresAction, to: string, want: number, includeSoul = includeTrashSoulCore(action), lifeDest?: LifeDest): number {
+function takeCapped(ctx: ActionCtx, action: PlaceCoresAction, to: string, want: number, includeSoul = includeTrashSoulCore(action, ctx.state, ctx.owner), lifeDest?: LifeDest): number {
     const { state, owner, self, srcType, sourceName } = ctx
     const blocked = coreGainBlocked(state, action.from, to === "field" ? blockTo(action) : to, ctx.srcColors, owner)
     if (blocked) {
@@ -961,7 +975,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             perTarget = n
         }
     } else if (action.count === "all") {
-        perTarget = availableFromSource(state, owner, action.from, self, srcType, action.downTo, includeTrashSoulCore(action), action.replacedFromVoid === true)
+        perTarget = availableFromSource(state, owner, action.from, self, srcType, action.downTo, includeTrashSoulCore(action, state, owner), action.replacedFromVoid === true)
     } else {
         perTarget =
             action.countCounter !== undefined
@@ -1043,7 +1057,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
                 : action.from === "trash"
                   ? normalTrashOf(player)
                   : normalLifeOf(state, owner)
-        if (includeTrashSoulCore(action) || perTarget * ownTargetCount > normalAvail) {
+        if (includeTrashSoulCore(action, state, owner) || perTarget * ownTargetCount > normalAvail) {
             // 全部置く・通常コアだけでは足りないときは聞かずに[ソウルコア]を含める
             includeSoul = true
         } else if (action.soulChoiceTarget === action.from && chosenOption !== undefined) {

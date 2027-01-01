@@ -35,6 +35,12 @@ export function soulCoreToTrashBlocked(board: Board, pid: PlayerId): boolean {
     return false
 }
 
+// playerRule "noSoulCoreFromTrash"（F53A-5・BS53-021）：pid がトラッシュの[ソウルコア]を
+// フィールドまたはリザーブに置けない状態か（Q8328：持続効果として後でトラッシュに置かれた[ソウルコア]にも効く）
+export function soulCoreFromTrashBlocked(board: Board, pid: PlayerId, to: "field" | "reserve"): boolean {
+    return timedPlayerRules(board, pid).some((r) => r.type === "noSoulCoreFromTrash" && r.to.includes(to))
+}
+
 // トラッシュへの支払いに使えるリザーブのコアの数（[ソウルコア]をトラッシュに置けない間は、通常コアだけ）
 export function reservePayableToTrash(board: Board, pid: PlayerId): number {
     return soulCoreToTrashBlocked(board, pid) ? normalReserveOf(board.players[pid]) : board.players[pid].reserve

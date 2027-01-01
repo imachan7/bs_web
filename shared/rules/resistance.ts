@@ -1,7 +1,7 @@
 // 効果耐性（装甲・効果を受けない・対象にならない）の一本化（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { nexusInstances } from "./grandwalker"
 import { entryActive } from "./effectStop"
-import { battlers } from "./level"
+import { battlers, hostsOf } from "./level"
 import { isAttacking } from "./battleSides"
 import { noteCoverage } from "../coverage"
 
@@ -16,12 +16,12 @@ import type {
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasCostArmorAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, timedPlayerRules } from "./constraints"
+import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasCostArmorAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, sourceCardTypeOf, timedPlayerRules, timedRecordsOn } from "./constraints"
 import { resolveSourceCosts } from "./immunity"
 import { spiritHasFamily } from "./keywordState"
 import { KEYWORDS, cardHasColor, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
 import type { ArmorName, Pierce } from "./pierce"
-import { pierces } from "./pierce"
+import { hasSourceTypePierce, pierces } from "./pierce"
 import { cardNameContains, matchesTarget } from "./targetFilter"
 import { combatants, tenshinExtraSourceTypes } from "./tenshin"
 
@@ -92,15 +92,48 @@ export interface EffectAttempt {
 export function combinePierce(a: Pierce | undefined, b: Pierce | undefined): Pierce | undefined {
     if (a === undefined) return b
     if (b === undefined) return a
-    if ("stoppedOnlyBy" in a && "stoppedOnlyBy" in b) {
-        return { stoppedOnlyBy: a.stoppedOnlyBy.filter((x) => b.stoppedOnlyBy.includes(x)) }
+    if ("ignoreSourceTypes" in a && "ignoreSourceTypes" in b) {
+        return { ignoreSourceTypes: [...new Set<CardType>([...a.ignoreSourceTypes, ...b.ignoreSourceTypes])] }
     }
-    if ("notStoppedBy" in a && "notStoppedBy" in b) {
+    if ("ignoreSourceTypes" in a || "ignoreSourceTypes" in b || "all" in a || "all" in b) {
+        const list = [...("all" in a ? a.all : [a]), ...("all" in b ? b.all : [b])]
+        return { all: list }
+    }
+    if ("stoppedOnlyBy" in a && a.stoppedOnlyBy !== undefined && "stoppedOnlyBy" in b && b.stoppedOnlyBy !== undefined) {
+        const bList = b.stoppedOnlyBy
+        return { stoppedOnlyBy: a.stoppedOnlyBy.filter((x) => bList.includes(x)) }
+    }
+    if ("notStoppedBy" in a && a.notStoppedBy !== undefined && "notStoppedBy" in b && b.notStoppedBy !== undefined) {
         return { notStoppedBy: [...new Set<ArmorName>([...a.notStoppedBy, ...b.notStoppedBy])] }
     }
-    const stopped = "stoppedOnlyBy" in a ? a.stoppedOnlyBy : (b as { stoppedOnlyBy: ArmorName[] }).stoppedOnlyBy
-    const pierced = "notStoppedBy" in a ? a.notStoppedBy : (b as { notStoppedBy: ArmorName[] }).notStoppedBy
+    const stopped = "stoppedOnlyBy" in a && a.stoppedOnlyBy !== undefined ? a.stoppedOnlyBy : (b as { stoppedOnlyBy: ArmorName[] }).stoppedOnlyBy
+    const pierced = "notStoppedBy" in a && a.notStoppedBy !== undefined ? a.notStoppedBy : (b as { notStoppedBy: ArmorName[] }).notStoppedBy
     return { stoppedOnlyBy: stopped.filter((x) => !pierced.includes(x)) }
+}
+
+// 期間つき免疫（timedEffect content:"immune"）がこの貫通（ignoreSourceTypes）に防がれずに残っているか（F53A-8）
+function timedImmuneActiveWithPierce(
+    board: Board,
+    targetOwnerPid: PlayerId,
+    target: CardInstance,
+    attempt: EffectAttempt,
+    kind: "all" | "opponent" | "against",
+): boolean {
+    if (!hasSourceTypePierce(attempt.pierce)) {
+        if (kind === "all") return target.immuneToAllThisTurn === true
+        if (kind === "opponent") return target.immuneToOpponentThisTurn === true
+        return attempt.sourceType !== undefined && (target.immuneAgainstThisTurn?.includes(attempt.sourceType) ?? false)
+    }
+    return timedRecordsOn(board, target, false, (r) => r.content.some((c) => c.type === "immune")).some((r) => {
+        if (pierces(attempt.pierce, null, r.sourceType)) return false
+        return r.content.some((c) => {
+            if (c.type !== "immune") return false
+            if (c.whileAttacking === true && !isAttacking(board, target.instanceId)) return false
+            if (kind === "all") return c.against === undefined && c.from === "any"
+            if (kind === "opponent") return c.against === undefined && attempt.actorPid !== targetOwnerPid
+            return c.against !== undefined && attempt.sourceType !== undefined && c.against.includes(attempt.sourceType)
+        })
+    })
 }
 
 // 「スピリットの効果で」「マジックの効果で」等の発生源種別の条件判定の集約（BS32-X05 C）。
@@ -157,11 +190,11 @@ function boardResistanceAgainstOne(
         return { category: "fullImmune", label: "効果を受けない状態" }
     }
     // このターンの間、自分・相手すべての効果を受けない（FW1-17・BS48-X10）。範囲効果も持ち主の効果も防ぐ
-    if (!pierceUnnamed && target.immuneToAllThisTurn) {
+    if (!pierceUnnamed && timedImmuneActiveWithPierce(board, targetOwnerPid, target, attempt, "all")) {
         return { category: "fullImmune", label: "効果を受けない状態" }
     }
     // このターンの間、相手のカード効果を受けない（フェザーバリア）。**範囲効果も防ぐ**ので scope を問わない
-    if (!pierceUnnamed && target.immuneToOpponentThisTurn && attempt.actorPid !== targetOwnerPid) {
+    if (!pierceUnnamed && attempt.actorPid !== targetOwnerPid && timedImmuneActiveWithPierce(board, targetOwnerPid, target, attempt, "opponent")) {
         return { category: "fullImmune", label: "相手の効果を受けない状態" }
     }
     // against指定の一時免疫（BS17-058：スピリットの効果だけ受けない。BS49-020：LM18-08・BSC32-018：スピリット/ネクサスの効果を受けない）
@@ -169,7 +202,7 @@ function boardResistanceAgainstOne(
         !pierceUnnamed &&
         attempt.actorPid !== targetOwnerPid &&
         attempt.sourceType !== undefined &&
-        target.immuneAgainstThisTurn?.includes(attempt.sourceType)
+        timedImmuneActiveWithPierce(board, targetOwnerPid, target, attempt, "against")
     ) {
         return { category: "fullImmune", label: "相手の効果を受けない状態" }
     }
@@ -184,11 +217,22 @@ function boardResistanceAgainstOne(
     }
     // 自分側の効果も止める耐性（immuneToEffects from:"own"/"any"）。これ以外の耐性は相手の効果限定
     if (attempt.actorPid === targetOwnerPid) {
-        return !pierceUnnamed && hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "own", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors)
+        return !pierceUnnamed && hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "own", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors, attempt.pierce)
             ? { category: "fullImmune", label: "自分の効果も受けない状態" }
             : null
     }
     // ここから下はすべて「相手の効果」限定
+
+    // F53B-12（BS53-RV004）：【合体中】このスピリットのブレイヴは相手の効果を受けない（ホスト自身には付けない）
+    if (!pierceUnnamed && board.players[targetOwnerPid].field.combinedBraves.includes(target)) {
+        for (const host of hostsOf(board.players[targetOwnerPid], target)) {
+            for (const entry of activeConstraintsWithSource(board, targetOwnerPid, host)) {
+                if (entry.constraint.type !== "combinedBraveImmune") continue
+                if (pierces(attempt.pierce, null, sourceCardTypeOf(board, targetOwnerPid, entry.sourceInstanceId))) continue
+                return { category: "fullImmune", label: "相手の効果を受けない状態" }
+            }
+        }
+    }
 
     // Q6457（BS40-X05）：「このスピリットと《煌臨》を持つ相手のスピリット以外の効果を受けない」が働いている間は、
     // 自身を対象とした自身の耐性（「相手の効果を受けない」等）も受けないため、相手の《煌臨》を持つスピリットの効果は受ける
@@ -218,42 +262,43 @@ function boardResistanceAgainstOne(
     // 重装甲は装甲と別枠と確定したため（BS12_PLAN.md §1 の1）、「装甲」を名指しする効果は届かない
     // 第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"。BS12初出）。
     // 実際に防ぐのは attempt.sourceType==="brave" のときだけ
-    if (!pierceUnnamed && attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors, board)) {
+    if (!pierceUnnamed && !pierces(attempt.pierce, null, card(target.cardId).type) && attempt.sourceType === "brave" && hasBraveImmuneAgainst(target, attempt.sourceColors, board)) {
         return { category: "braveImmune", label: "相手のブレイヴの効果を受けない状態" }
     }
     // 【超重装甲】（BS36。Q5950）。相手の指定色の全カード種別（スピリット/アルティメット/ブレイヴ/ネクサス/マジック）の
     // 効果を受けない。【装甲】【重装甲】【超装甲】とは別枠のため armorDisabled の影響を受けない
-    if (!pierces(attempt.pierce, "superHeavyArmor") && hasSuperHeavyArmorAgainst(board, target, attempt.sourceColors)) {
+    if (!pierces(attempt.pierce, "superHeavyArmor") && hasSuperHeavyArmorAgainst(board, target, attempt.sourceColors, attempt.pierce)) {
         return { category: "armor", label: `【${KEYWORDS.superHeavyArmor.label}】` }
     }
     // 【PS装甲】【弾幕】（SD52・SD54。Q1213〜Q1218・Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない。
     // 【装甲】を無いものとして扱う効果（armorDisabled）では消えない
     const sourceCosts = resolveSourceCosts(board, attempt.sourceCost, attempt.sourceInstanceId, attempt.sourceCardId)
-    if (!pierces(attempt.pierce, "psArmor") && hasCostArmorAgainst(board, targetOwnerPid, target, "psArmor", sourceCosts)) {
+    if (!pierces(attempt.pierce, "psArmor") && hasCostArmorAgainst(board, targetOwnerPid, target, "psArmor", sourceCosts, attempt.pierce)) {
         return { category: "armor", label: `【${KEYWORDS.psArmor.label}】` }
     }
-    if (!pierces(attempt.pierce, "danmaku") && hasCostArmorAgainst(board, targetOwnerPid, target, "danmaku", sourceCosts)) {
+    if (!pierces(attempt.pierce, "danmaku") && hasCostArmorAgainst(board, targetOwnerPid, target, "danmaku", sourceCosts, attempt.pierce)) {
         return { category: "armor", label: `【${KEYWORDS.danmaku.label}】` }
     }
-    if (!pierces(attempt.pierce, "heavyArmor") && attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board)) {
+    if (!pierces(attempt.pierce, "heavyArmor") && attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board, attempt.pierce)) {
         return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
     }
     // 【超装甲】（BS25）。装甲との差は**アルティメットの効果も防ぐ**ことだけ。ブレイヴの効果は
     // 装甲と同じく防がない（確定規則：ブレイヴの効果は【装甲】で防げない。合体中のブレイヴがホストへ
     // 付与している効果は合体スピリット扱いで防げる）。「装甲」を名指しする効果（アーマーパージ）は届かない
     // （重装甲と同じ扱い）
-    if (!pierces(attempt.pierce, "superArmor") && attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors)) {
+    if (!pierces(attempt.pierce, "superArmor") && attempt.sourceType !== "brave" && hasSuperArmorAgainst(board, target, attempt.sourceColors, attempt.pierce)) {
         return { category: "armor", label: `【${KEYWORDS.superArmor.label}】` }
     }
     // アルティメットの効果も【装甲】では防げない（ULTIMATE_PLAN B10・Q490・Q492。【重装甲】も防げない＝上）
-    if (!pierces(attempt.pierce, "armor") && !armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors)) {
+    if (!pierces(attempt.pierce, "armor") && !armorDisabled && attempt.sourceType !== "brave" && attempt.sourceType !== "ultimate" && hasArmorAgainst(board, target, attempt.sourceColors, attempt.pierce)) {
         return { category: "armor", label: `【${KEYWORDS.armor.label}】` }
     }
     if (
         !pierceUnnamed &&
         attempt.burst === true &&
-        activeConstraints(board, targetOwnerPid, target, false).some(
-            (c) =>
+        activeConstraintsWithSource(board, targetOwnerPid, target, false).some(
+            ({ constraint: c, sourceInstanceId: grantSourceId }) =>
+                !pierces(attempt.pierce, null, sourceCardTypeOf(board, targetOwnerPid, grantSourceId)) &&
                 c.type === "immuneToEffects" &&
                 (againstIncludes(c.against, "burst") ||
                     c.againstColored?.some((ac) => ac.source === "burst" && sourceHasColor(board, ac.color, attempt.sourceInstanceId, attempt.sourceCardId, attempt.sourceColors)) === true) &&
@@ -263,10 +308,10 @@ function boardResistanceAgainstOne(
     ) {
         return { category: "fullImmune", label: "相手のバースト効果を受けない" }
     }
-    if (!pierceUnnamed && hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors)) {
+    if (!pierceUnnamed && hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors, attempt.pierce)) {
         return { category: "fullImmune", label: "相手の効果を受けない" }
     }
-    if (!pierceUnnamed && attempt.sourceType === "magic" && hasMagicImmunity(board, targetOwnerPid, target)) {
+    if (!pierceUnnamed && attempt.sourceType === "magic" && hasMagicImmunity(board, targetOwnerPid, target, attempt.pierce)) {
         return { category: "magicImmune", label: "相手のマジックの効果を受けない" }
     }
     return untargetableAgainst(board, targetOwnerPid, target, attempt)
@@ -324,9 +369,10 @@ export function isInBattle(board: Board, inst: CardInstance): boolean {
 
 // 【疲労しない】（kind:"exhaustImmunityGrant"。トランプの王国）。
 // サーバーの isExhaustImmune と同じ判定を Board で行う（あちらはこの関数へ委譲している）
-export function isExhaustImmuneOnBoard(board: Board, targetOwnerPid: PlayerId, inst: CardInstance, sourceType?: CardType): boolean {
+export function isExhaustImmuneOnBoard(board: Board, targetOwnerPid: PlayerId, inst: CardInstance, sourceType?: CardType, pierce?: Pierce | null): boolean {
     const player = board.players[targetOwnerPid]
     for (const source of [...battlers(player), ...nexusInstances(player)]) {
+        if (pierces(pierce, null, card(source.cardId).type)) continue
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "exhaustImmunityGrant") continue
@@ -394,9 +440,11 @@ export function hasFullEffectImmunity(
     sourceCardId?: string,
     isBurst?: boolean,
     sourceColors?: Color[],
+    pierce?: Pierce,
 ): boolean {
     return activeConstraintsWithSource(board, pid, inst, false).some(({ constraint: c, sourceInstanceId: grantSourceId }) => {
         if (c.type !== "immuneToEffects") return false
+        if (pierces(pierce, null, sourceCardTypeOf(board, pid, grantSourceId))) return false
         if (c.from !== "any" && c.from !== actor) return false
         if (c.exceptSelf === true && sourceInstanceId === inst.instanceId) return false
         if (c.exceptGrantSource === true && sourceInstanceId === grantSourceId) return false

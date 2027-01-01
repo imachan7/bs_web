@@ -18,6 +18,7 @@ export type ReviveOnlyCondition =
     | { selfHasSoulCore: boolean }
     | { selfLinedUp: true }
     | { dateRange: DateRange }
+    | { count: "ownCount"; in: number[] } // 「自分のカウント1/3/5/7で」（BS53-050）
 
 export type EffectDefRevive =
     | ({
