@@ -26,7 +26,7 @@ import { openedDirectCombineSummonStepHandler } from "../keywords/openedDirectCo
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { resolveHandSwapOnEventHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler, chooseCoAttackLifeOrderInternalHandler } from "../battleResolve"
-import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
+import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler, finishLifeLossRevealExcludeHandler } from "../tegamotoLifeGuard"
 import { burstThenPayFlashHandler } from "../keywords/burst"
 import { applyProvocationUseInternalHandler } from "../magic/cast"
 import { attackDeclareRedirectInternalHandler } from "../attackDeclaration"
@@ -278,6 +278,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     castMoveCardFlashInternal: castMoveCardFlashInternalHandler,
     kourinStackFlashInternal: kourinStackFlashInternalHandler,
     lifeGuardPlaceSelfOnField: lifeGuardPlaceSelfOnFieldHandler,
+    finishLifeLossRevealExcludeInternal: finishLifeLossRevealExcludeHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,

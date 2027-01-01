@@ -130,11 +130,10 @@ type EffectDefBase =
           guardIfHitCard?: CardPick // magic の同名欄と同じ。■の解決でヒットした札が合えばそのUトリガー全体をガードする
           action: EffectAction
       }
-    | {
+    | ({
           id: string
           kind: "magic"
           keyword?: Keyword // 【連鎖】のように効果の見出しに付くキーワードのラベル（triggered と同型。マジックは場の個体でないため参照側は無いが、効果の分類のために付ける）
-          timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter" // triggerCounter は手札から通常の使用はできず、相手のUトリガーのヒットの窓（logic/uTriggerCounter.ts）でだけ使う。zeroCounter／paidZeroCounter は相手の召喚窓（logic/zeroCounter.ts）でだけ使う
           guardIfHitCard?: CardPick // timing:"triggerCounter" 限定。ヒットした札（ダブルヒットなら使う側が選んだ1枚）が合えば、そのUトリガー全体をガードする。{} は無条件
           action: EffectAction
           afterBlockForbidden?: true // trueならブロック宣言後のフラッシュタイミングでは使用不可
@@ -150,7 +149,16 @@ type EffectDefBase =
           requiresSoulCorePayment?: true // 「コストの支払いに[ソウルコア]を使用していたら〜」：ソウルコアを使わない支払いでは何も起きないので、その支払い方では使用できない（BS31-101-2。判定は shared/cost.ts の soulCorePaymentError 1か所。#1138）
           colorless?: true | { condition: AuraCondition } // このマジックカードの色を無いものとして扱う（BS41-086・Q25536／条件付きは CB07-059・FCB07-14。shared/cost.ts の magicEffectiveColors の1か所だけで読む。軽減やコストの計算には効かない）
           allowFromTrash?: { ownFieldHas: ResolvedTargetFilter } // トラッシュにあるこのマジックは、自分のフィールドに条件に合うスピリット等がいる間、フラッシュタイミングで使用できる（Q26305）
-      }
+      } & (
+          | {
+                timing: "zeroCounter" // 相手の無償召喚窓（logic/zeroCounter.ts）でだけ使う。対象種別は F54C-13（BS54-X09・Q25726）で必須化
+                zeroCounterCardTypes: ("spirit" | "brave")[] | ("spirit" | "ultimate" | "brave")[]
+            }
+          | {
+                timing: "main" | "flash" | "triggerCounter" | "paidZeroCounter" // triggerCounter は手札から通常の使用はできず、相手のUトリガーのヒットの窓（logic/uTriggerCounter.ts）でだけ使う。paidZeroCounter は相手の召喚窓（logic/zeroCounter.ts）でだけ使う
+                zeroCounterCardTypes?: never
+            }
+      ))
     | {
           id: string
           kind: "handActivated" // 手札にあるこのカードを使う効果

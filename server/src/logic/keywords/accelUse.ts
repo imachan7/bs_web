@@ -175,7 +175,7 @@ export function resolveAccelBody(
         // 本文に「〜することで」がある場合は確認を出して断れるようにするため、markPayConfirmed は掛けない（Q1006）
         let boundAction = bindMagicUseId(effect.action, opts.magicUseId, opts.as === "use" ? opts.summonInsteadOfTegamoto : undefined)
         if (opts.as === "use") {
-            boundAction = withEffectTax(state, pid, "accel", card.cardId, boundAction, { from: opts.from })
+            boundAction = withEffectTax(state, pid, "accel", card.cardId, boundAction, { from: opts.from, flashTimingUse: Boolean(state.battle && state.isFlashTiming) })
         }
         resolveAction(state, pid, null, boundAction, undefined, srcColors, srcType, undefined, undefined, card.cardId, undefined, undefined, undefined, "accel")
         finishMagicUseOrDefer(state, opts.magicUseId)
@@ -184,7 +184,7 @@ export function resolveAccelBody(
     if (opts.after === "stay" || opts.after === "trash") {
         let body = stripTegamotoForAccel(effect.action, card.cardId, opts.as === "use")
         if (opts.as === "use") {
-            body = withEffectTax(state, pid, "accel", card.cardId, body, { from: opts.from })
+            body = withEffectTax(state, pid, "accel", card.cardId, body, { from: opts.from, flashTimingUse: Boolean(state.battle && state.isFlashTiming) })
         }
         const actionToRun: EffectAction =
             opts.followUp && opts.followUp.length > 0

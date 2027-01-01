@@ -1,7 +1,7 @@
 // smoke パート1196（PROMO14 u07: SJ14-09-3「相手はターンに1回しかマジックカードを使用できない」の使用回数制限。docs/design/PROMO14_PLAN_SJ.md）
 import { assert, createGame, createInstance, getCard, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { magicUseRestriction } from "../../server/src/logic/RuleValidator"
+import { magicUseRestriction } from "../../server/src/logic/magicUseRestriction"
 
 const MERAK = "SJ14-09" // 究極北斗アポロドラゴン・メラク（青・アルティメット・コスト6）
 const TOUSHIN = "BS03-072" // 槍兵のジェフリー（闘神・コスト1・バニラ）

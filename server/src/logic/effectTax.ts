@@ -34,7 +34,8 @@ type Tax = {
 }
 type TaxOn = "magic" | "burst" | "deckMill" | "accel"
 // from：マジック・【アクセル】を使うカードの場所。手札・手元（表向き・裏向き）以外（トラッシュ等）は undefined（今までどおり手札税は掛からない）
-export type EffectTaxOpts = { from?: UseFrom | undefined; cardType?: CardType | undefined }
+// flashTimingUse：フラッシュタイミングの通常使用である印（F54C-12：BS54-X07・Q8561。効果による使用やカウンターには付けない）
+export type EffectTaxOpts = { from?: UseFrom | undefined; cardType?: CardType | undefined; flashTimingUse?: boolean | undefined }
 
 function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTaxOpts): Tax[] {
     const costs: Tax[] = []
@@ -71,6 +72,7 @@ function taxCosts(state: GameState, payer: PlayerId, on: TaxOn, opts?: EffectTax
         const level = currentLevel(source).level
         for (const e of card.effects) {
             if (e.kind !== "effectTax") continue
+            if (e.flashTimingOnly === true && opts?.flashTimingUse !== true) continue
             const fromUse = opts?.from
             const matchesOn =
                 e.on === on ||
@@ -165,8 +167,8 @@ function describeTaxCost(cost: EffectAction, printed: number, isCostPay?: true):
 }
 
 // blocksUse なマジック使用税（BS35-X02-1・BS42-077-2）：払えなければマジックカード自体を使用できない
-export function magicUseTaxDenial(state: GameState, pid: PlayerId, from: UseFrom | undefined): string | null {
-    for (const t of taxCosts(state, pid, "magic", { from })) {
+export function magicUseTaxDenial(state: GameState, pid: PlayerId, from: UseFrom | undefined, flashTimingUse = false): string | null {
+    for (const t of taxCosts(state, pid, "magic", { from, flashTimingUse })) {
         if (!t.blocksUse) continue
         const taxSource = t.sourceColors !== undefined && t.sourceType !== undefined ? { colors: t.sourceColors, type: t.sourceType } : undefined
         const bound = bindTaxedCost(t.cost, 0, taxSource)
@@ -178,8 +180,8 @@ export function magicUseTaxDenial(state: GameState, pid: PlayerId, from: UseFrom
 }
 
 // blocksUse な【アクセル】使用税（BS42-077-2・Q20628）：払えなければ【アクセル】自体を使用できない
-export function accelUseTaxDenial(state: GameState, pid: PlayerId, from: UseFrom | undefined): string | null {
-    for (const t of taxCosts(state, pid, "accel", { from })) {
+export function accelUseTaxDenial(state: GameState, pid: PlayerId, from: UseFrom | undefined, flashTimingUse = false): string | null {
+    for (const t of taxCosts(state, pid, "accel", { from, flashTimingUse })) {
         if (!t.blocksUse) continue
         const taxSource = t.sourceColors !== undefined && t.sourceType !== undefined ? { colors: t.sourceColors, type: t.sourceType } : undefined
         const bound = bindTaxedCost(t.cost, 0, taxSource)
@@ -191,9 +193,9 @@ export function accelUseTaxDenial(state: GameState, pid: PlayerId, from: UseFrom
 }
 
 // blocksUse なリザーブ→トラッシュ課税（BS42-077-2）の合計コア数。カード自身の使用コストと合算して払えるか検証する
-export function blocksUseReserveTaxCount(state: GameState, pid: PlayerId, on: "magic" | "accel", from: UseFrom | undefined): number {
+export function blocksUseReserveTaxCount(state: GameState, pid: PlayerId, on: "magic" | "accel", from: UseFrom | undefined, flashTimingUse = false): number {
     let total = 0
-    for (const t of taxCosts(state, pid, on, { from })) {
+    for (const t of taxCosts(state, pid, on, { from, flashTimingUse })) {
         if (!t.blocksUse || t.isCostPay === true) continue
         if (
             t.cost.type === "removeCores" &&
@@ -209,8 +211,8 @@ export function blocksUseReserveTaxCount(state: GameState, pid: PlayerId, on: "m
 }
 
 // blocksUse な[ソウルコア]→トラッシュ課税（F0911-19。CB09-064）があるか
-function hasBlocksUseSoulCoreTax(state: GameState, pid: PlayerId, on: "magic" | "accel", from: UseFrom | undefined): boolean {
-    return taxCosts(state, pid, on, { from }).some(
+function hasBlocksUseSoulCoreTax(state: GameState, pid: PlayerId, on: "magic" | "accel", from: UseFrom | undefined, flashTimingUse = false): boolean {
+    return taxCosts(state, pid, on, { from, flashTimingUse }).some(
         (t) => t.blocksUse === true && t.cost.type === "moveSoulCore" && t.cost.side === undefined && t.cost.to === "trash",
     )
 }
@@ -225,9 +227,10 @@ export function reserveTaxPayDenial(
     paySources?: PaySource[],
     useSoulCoreOnly?: boolean,
     paySoulCoreFromReserve?: boolean,
+    flashTimingUse = false,
 ): string | null {
-    const reserveTax = blocksUseReserveTaxCount(state, pid, on, from)
-    const soulCoreTax = hasBlocksUseSoulCoreTax(state, pid, on, from)
+    const reserveTax = blocksUseReserveTaxCount(state, pid, on, from, flashTimingUse)
+    const soulCoreTax = hasBlocksUseSoulCoreTax(state, pid, on, from, flashTimingUse)
     if (reserveTax <= 0 && !soulCoreTax) return null
     const player = state.players[pid]
     const label = on === "accel" ? "【アクセル】" : "マジックカード"

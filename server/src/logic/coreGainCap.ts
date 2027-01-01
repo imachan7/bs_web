@@ -5,7 +5,7 @@ import { isOnlyColor } from "../../../shared/rules/level"
 import { entryActive } from "../../../shared/rules/effectStop"
 import type { CardType, Color, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
-import { effectSourceTypeMatches, effectSources, hasGlobalConstraint, isEndStepLocked } from "../../../shared/rules"
+import { effectSourceTypeMatches, effectSources, hasGlobalConstraint, isEndStepLocked, timedPlayerRulesWithOwner } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 
 export type CoreGainFrom = "void" | "trash"
@@ -143,6 +143,14 @@ export function coreGainBlocked(state: GameState, from: string, to: string, srcC
         return "コアステップ以外はボイドからコアを置けない"
     }
     if (from === "void") {
+        // F54C-5（BS54-075・Q25722）：プレイヤーに掛かるボイドコア増加禁止
+        if (
+            timedPlayerRulesWithOwner(state, actorPid).some(
+                ({ rule, ownerPid }) => rule.type === "noVoidCoreGainByEffectForPid" && (!unpreventable || ownerPid === actorPid),
+            )
+        ) {
+            return "効果によってボイドからコアを増やせない"
+        }
         const colors = srcColors ?? state.currentEffectSource?.colors
         if (hasGlobalConstraint(state, "noVoidCoreGainByEffect", (effect, srcPid) => {
             const c = effect.constraint
