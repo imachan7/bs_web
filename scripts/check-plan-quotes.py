@@ -34,7 +34,7 @@ bad = none = rows = ghost = noq = lost = 0
 for f in sys.argv[1:]:
     card = None; seen = {}; left = {}
     for line in open(f):
-        m = re.match(r"## ([A-Z]+\d*-(?:10th)?[A-Z]*\d+[A-Z]?)", line)
+        m = re.match(r"## ([A-Z]+\d*-(?:10th)?[A-Z]*\d+[A-Z]?(?:\([AB]\))?)", line)
         if m: card = m[1]; seen.setdefault(card, 0); left.setdefault(card, norm(effect.get(card, ""))); continue
         m = re.match(r"\| ((?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?-)?\d+[a-z]?) \| (.*)", line.replace("\\n", ""))
         if not m or card is None: continue
