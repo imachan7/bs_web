@@ -835,11 +835,13 @@ export function hostOnlyColorIgnoringBraves(inst: CardInstance, color: Color): b
 }
 
 // inst（pid のスピリット）が、継続の kind:"colorlessGrant"（期間の指定なしの「色を無いものとして扱う」）で
-// 無色になるか。「アタックしている」かどうかは見ない＝呼び出し側が attackerInstanceId で見る。
+// 無色になるか。色とシンボルの両方を無色にする効果があれば "full"、色だけ無色（keepSymbolColor:true）なら "colorOnly"、該当なしは null。
+// 「アタックしている」かどうかは見ない＝呼び出し側が attackerInstanceId で見る。
 // 指定アタックは宣言の時点（まだ state.battle が無い）で判定するため、ここには混ぜない
 // （2026-11-16 ユーザー確認。#579 解決順の誘発から継続へ移した理由・#582 指定アタックの装甲判定）
-export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker" | "always" = "attacker"): boolean {
+export function colorlessGrantKind(board: Board, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker" | "always" = "attacker"): "full" | "colorOnly" | null {
     const player = board.players[pid]
+    let found: "full" | "colorOnly" | null = null
     for (const src of effectSources(board, pid)) {
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "colorlessGrant") continue
@@ -847,7 +849,7 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
             if (role === "always" && (effect.whileAttacking === true || effect.whileBattling === true)) continue
             // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
             if (role === "blocker" && effect.whileBattling !== true) continue
-            if (effect.phaseTurn && (board.phase !== effect.phaseTurn.phase || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue
+            if (effect.phaseTurn && ((effect.phaseTurn.phase !== undefined && board.phase !== effect.phaseTurn.phase) || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue
             if (effect.whileKourin === true && !instIsKourin(src)) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(src).level) || !combinedBraveEntryOk(src, effect) || !combinedGateOk(board, pid, src, effect)) continue
             // 合体中のブレイヴの「このスピリット」は合体スピリット（ホスト）
@@ -858,10 +860,15 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
                     : candidates.some((s) => s.instanceId === inst.instanceId) && matchesTarget(board, pid, inst, effect.subjectFilter, src.instanceId)
             if (!hit) continue
             noteCoverage(effect, "colorlessGrant")
-            return true
+            if (effect.keepSymbolColor !== true) return "full"
+            found = "colorOnly"
         }
     }
-    return false
+    return found
+}
+
+export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker" | "always" = "attacker"): boolean {
+    return colorlessGrantKind(board, pid, inst, role) !== null
 }
 
 // 持ち主から見た相手フィールド（スピリット+ネクサス）の色の種類数（重複除く）。

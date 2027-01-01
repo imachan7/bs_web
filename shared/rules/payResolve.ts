@@ -1213,11 +1213,11 @@ export function canPayResolveShared(
                 const opp = opponentOf(owner)
                 return pickEnemyCandidates(board, opp, Infinity, (s) => matchesTarget(board, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce, ctx).length >= need
             }
-            if (action.to === "trash") {
+            if (action.to === "trash" || action.to === "excluded") {
                 return (
                     self !== null &&
                     battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
-                    bounceDenial(board, owner, self, "trash", true, ctx?.effectSource) === null
+                    bounceDenial(board, owner, self, action.to, true, ctx?.effectSource) === null
                 )
             }
             if (action.to !== "hand") {
