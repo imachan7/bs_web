@@ -9,11 +9,11 @@ import { unknownCondition } from "../unknownCondition"
 import { checkAuraCondition } from "./bp"
 import { isSagaBrave } from "./sagaBrave"
 import { countTegamotoCards } from "./cardPick"
-import { grandwalkerCoresProtected, normalCoresOn, normalReserveOf } from "./coreGate"
+import { coreRemovalAllowed, grandwalkerCoresProtected, normalCoresOn, normalReserveOf } from "./coreGate"
 import { globalConstraintWindowOpen, hasGlobalConstraint, soulCoreToTrashBlocked, timedPlayerRules } from "./constraints"
 import { entryActive } from "./effectStop"
 import { matchesFamilyFilter } from "./keywordState"
-import { bravesOf, currentLevel, effectSources, hasAtLeastColors, hostsOf, instColors, isOnlyColor, selfHostOf } from "./level"
+import { battlers, bravesOf, currentLevel, effectSources, hasAtLeastColors, hostsOf, instColors, isOnlyColor, selfHostOf } from "./level"
 import { cardNameContains, cardNameIs } from "./targetFilter"
 import { canBeTargeted, isWaiting } from "./waiting"
 
@@ -234,6 +234,37 @@ export function grandwalkerSkillPayableCores(board: Board, pid: PlayerId, self: 
     return normals
 }
 
+// F55A-12（BS55-014）：条件に合う創界神ネクサスの【神技】を発揮するとき、持ち主のフィールド/リザーブからトラッシュへ追加で置くコア数（重複加算）。
+// 【転神】には掛からない
+export function grandwalkerSkillExtraCoreCount(board: Board, gwOwner: PlayerId, gw: CardInstance): number {
+    let total = 0
+    for (const srcPid of ["p1", "p2"] as PlayerId[]) {
+        for (const src of effectSources(board, srcPid)) {
+            const srcLv = currentLevel(src).level
+            for (const e of card(src.cardId).effects) {
+                if (e.kind !== "globalConstraint" || e.constraint.type !== "grandwalkerSkillExtraCost") continue
+                if (!entryActive(board, srcPid, src, e, srcLv)) continue
+                if (!globalConstraintWindowOpen(board, e, srcPid)) continue
+                if (!matchesGrandwalker(board, gwOwner, gw, e.constraint.pick, null)) continue
+                noteCoverage(e, "globalConstraint")
+                total += e.constraint.count
+            }
+        }
+    }
+    return total
+}
+
+function fieldAndReservePayableToTrash(board: Board, pid: PlayerId): number {
+    const player = board.players[pid]
+    const soulBlocked = soulCoreToTrashBlocked(board, pid)
+    let total = soulBlocked ? normalReserveOf(player) : player.reserve
+    const soulMode = soulBlocked ? ("normalOnly" as const) : undefined
+    for (const inst of [...battlers(player), ...player.field.nexuses]) {
+        total += coreRemovalAllowed(board, { ownerPid: pid, target: inst, amount: inst.cores, cause: "cost", actorPid: pid, ...(soulMode ? { soulMode } : {}) })
+    }
+    return total
+}
+
 // [ソウルコア]はボイドに置けないので通常は数えない（Q22727）。exactPrintedCount=true のときは実効コストが印刷数と一致しなければ払えない（BS46-X09【神技：3/5】・Q19519・Q22989）
 export function canPayGrandwalkerSkill(
     board: Board,
@@ -248,7 +279,13 @@ export function canPayGrandwalkerSkill(
     if (forTenshin && grandwalkerTenshinBlockedFor(board, pid)) return false
     const cost = grandwalkerSkillCost(board, pid, self, printed, undefined, discount, forTenshin)
     if (exactPrintedCount === true && cost !== printed) return false
-    return player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId) && grandwalkerSkillPayableCores(board, pid, self) >= cost
+    if (!player.field.grandwalkers.some((gw) => gw.instanceId === self.instanceId)) return false
+    if (grandwalkerSkillPayableCores(board, pid, self) < cost) return false
+    if (!forTenshin) {
+        const extra = grandwalkerSkillExtraCoreCount(board, pid, self)
+        if (extra > 0 && fieldAndReservePayableToTrash(board, pid) < extra) return false
+    }
+    return true
 }
 
 // 期間つき（BS50-094-2 の playerRule "grandwalkerTenshinCantActivateForPid"）：pid の創界神ネクサスすべてが【転神】を発揮できないか。
@@ -510,8 +547,9 @@ export function matchesGrandwalkerDestroyFilter(
     board: Board,
     pid: PlayerId,
     gw: CardInstance,
-    filter: { tenshinOnly: true } | { familyExclude: FamilyFilter } | { familyExclude: FamilyFilter; piercesTenshinOnly: true },
+    filter: null | { tenshinOnly: true } | { familyExclude: FamilyFilter } | { familyExclude: FamilyFilter; piercesTenshinOnly: true },
 ): boolean {
+    if (filter === null) return true
     if ("tenshinOnly" in filter) return isTenshin(gw)
     if ("familyExclude" in filter) return !matchesFamilyFilter(board, pid, gw, filter.familyExclude)
     const _exhaustive: never = filter

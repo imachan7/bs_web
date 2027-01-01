@@ -27,6 +27,9 @@ export type OwnHandEffectSource = { ownSpiritNameContains: string } | { ownCardN
 // セット中バーストの「〜したとき、バースト条件を無視して発動できる」のきっかけ一覧（F54C-3・BS54-059／F55A-6）
 export type BurstAlsoOnTrigger =
     | { kind: "opponentUltimateSummoned" } // 相手のアルティメットが召喚されたとき（Q8539：通常のバースト同様、場の全効果解決後に発揮）
+    | { kind: "ownSpiritEffectDestroyedOpponentNexus"; family: FamilyFilter } // 指定系統を持つ自分のスピリットの効果（スピリットカードのバースト効果含む）で相手のネクサスを破壊したとき（F55A-6・BS55-009・Q8601・Q8602）
+    | { kind: "ownSpiritSummonedByEffect" } // 自分のスピリットが効果で召喚されたとき（F55A-6・BS55-023・Q8626）
+    | { kind: "ownSpiritSummoned"; filter: ResolvedTargetFilter } // 条件に合う自分のスピリットが召喚されたとき（F55A-6・BS55-024・Q8632）
 
 export type EffectDefTrigger =
     | {

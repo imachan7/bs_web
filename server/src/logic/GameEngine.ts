@@ -23,13 +23,14 @@ import { summonFreeFromHandIndex } from "./summon"
 import { clearEffectRecords } from "./record"
 import { tryOfferHandUseNegate, type HandUseResume } from "./magic/negate"
 import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
-import { applyBlockDiscardTolls, askBlockDiscardIfNeeded } from "./blockDiscardToll"
+import { activeBlockCosts, applyBlockDiscardTolls, askBlockDiscardIfNeeded } from "./blockDiscardToll"
 import { takeFromTrash } from "./zones/trash"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
+import { spiritHasKeyword } from "../../../shared/rules/keywordState"
 import { payVoidToll } from "./summonSurcharge"
 import { applySummonExtraExclude, consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
 import { doUseHandAbility } from "./handAbility"
@@ -1356,7 +1357,7 @@ export function doAttack(
     if (usedTsuigeki) {
         // 「重疲労させることでアタックできる」は支払いと同じ。「アタックしても疲労しない」効果があっても重疲労する
         inst.heavyRested = true
-        noteHeldKeyword(state, pid, inst, "tsuigeki")
+        noteHeldKeyword(state, pid, inst, spiritHasKeyword(state, pid, inst, "daitsuigeki") ? "daitsuigeki" : "tsuigeki")
         exhaustedByAttack = true
     } else if (!directNoExhaust) {
         const noEx = noExhaustOnAttackSource(state, pid, inst)
@@ -1715,8 +1716,8 @@ export function finishBlockDeclaration(
         let soulUsed = false
         for (const declared of declaredBlockers) {
             const costAttacker = findCombatant(state.players[attackerPid], state.battle.attackerInstanceId)
-            for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
-                if (c.type !== "blockCost" || c.cost !== "lifeCoreToReserve") continue
+            for (const c of activeBlockCosts(state, costAttacker)) {
+                if (c.cost !== "lifeCoreToReserve" && c.cost !== "lifeCoreToTrash") continue
                 if (c.ultimateOnly && instKind(declared) !== "ultimate") continue
                 if (ansIdx < answers.length) {
                     if (answers[ansIdx] === true) soulUsed = true
@@ -1724,7 +1725,8 @@ export function finishBlockDeclaration(
                     planned += c.count
                     continue
                 }
-                if (!soulUsed && needsLifeSoulChoice(state, pid, planned + c.count, "reserve")) {
+                const lifeDest = c.cost === "lifeCoreToTrash" ? "trash" : "reserve"
+                if (!soulUsed && needsLifeSoulChoice(state, pid, planned + c.count, lifeDest)) {
                     const sourceName = costAttacker ? getCard(costAttacker.cardId).name : "ブロックの追加コスト"
                     suspend(state, {
                         pid,
@@ -1786,8 +1788,7 @@ export function finishBlockDeclaration(
             payCoresToTrash(state.players[pid], reserveTolls.trash)
             log(state, `${state.players[pid].name}はブロックのためリザーブのコア${reserveTolls.trash}個をトラッシュに置いた。`)
         }
-        for (const c of costAttacker && !forced ? timedContentsOn(state, costAttacker) : []) {
-            if (c.type !== "blockCost") continue
+        for (const c of costAttacker && !forced ? activeBlockCosts(state, costAttacker) : []) {
             const blockerPlayer = state.players[pid]
             if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid" || c.cost === "spiritCoreToTrash") continue // 宣言の続きで先に払い済み
             if (c.cost === "reserveCoreToTrash") {
@@ -1795,14 +1796,16 @@ export function finishBlockDeclaration(
                 log(state, `${blockerPlayer.name}はブロックのためリザーブのコア${c.count}個をトラッシュに置いた。`)
                 continue
             }
-            if (c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") {
+            if (c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid" || c.cost === "lifeCoreToTrash") {
                 if (c.ultimateOnly && instKind(declared) !== "ultimate") continue
-                const toVoid = c.cost === "lifeCoreToVoid"
-                const soulFromLife = toVoid ? false : lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
-                const { taken, soulToReserve } = takeLifeCores(state, pid, c.count, toVoid ? "void" : "reserve", { ...(soulFromLife ? { soulFromLife: true } : {}) })
+                const dest = c.cost === "lifeCoreToVoid" ? "void" : c.cost === "lifeCoreToTrash" ? "trash" : "reserve"
+                const soulFromLife = dest === "void" ? false : lifeSoulAnswers?.[lifeSoulAnswerIdx++] === true
+                const { taken, soulToReserve } = takeLifeCores(state, pid, c.count, dest, { ...(soulFromLife ? { soulFromLife: true } : {}) })
                 recordLifeLoss(state, pid, taken, null, "cost")
-                if (!toVoid) blockerPlayer.reserve += taken
-                log(state, `${blockerPlayer.name}はブロックのためライフのコア${taken}個を${toVoid ? "ボイド" : "リザーブ"}に置いた。（残りライフ${blockerPlayer.life}）`)
+                if (dest === "reserve") blockerPlayer.reserve += taken
+                else if (dest === "trash") blockerPlayer.trashCores += taken
+                const destLabel = dest === "void" ? "ボイド" : dest === "trash" ? "トラッシュ" : "リザーブ"
+                log(state, `${blockerPlayer.name}はブロックのためライフのコア${taken}個を${destLabel}に置いた。（残りライフ${blockerPlayer.life}）`)
                 if (settleLifeZero(state, pid) === "lost") {
                     state.battle = null
                     return null

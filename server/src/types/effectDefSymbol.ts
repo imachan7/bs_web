@@ -147,3 +147,10 @@ export type EffectDefSymbol =
           levels: null
           family: string | string[]
       }
+    | {
+          id: string
+          kind: "stealOpponentSymbols" // F54A-9（BS54-051 Q8530・Q8531）：相手の条件一致スピリットすべてのシンボルを自分のシンボルとして扱う（相手は使えず自分が軽減・参照に使える）
+          levels: number[] | null
+          phaseTurn: { phase?: Phase; turn: "own" | "opponent" | "both" }
+          filter: ResolvedTargetFilter
+      }

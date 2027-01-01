@@ -557,7 +557,7 @@ console.log("=== 14. CB01-X05 ウルトラマンティガ ===")
     assert(s3.players.p2.field.spirits.some((x) => x.instanceId === o7.instanceId), "X05-e3: コスト7は残る")
 }
 
-console.log("=== 15. CB01-014 無幻魔人ジャグラス ジャグ���ー（魔人態） ===")
+console.log("=== 15. CB01-014 無幻魔人ジャグラス ジャグラー（魔人態） ===")
 {
     // e1: 召喚時デッキ上5枚オープン→魔王獣1枚手札・残り破棄
     const s = game("cb01-014")

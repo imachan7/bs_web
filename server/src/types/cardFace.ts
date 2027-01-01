@@ -28,7 +28,8 @@ export type RebirthWhen =
     | { on: "opponentSpiritGone" } // 消滅/破壊した主体は問わない（Q8187・Q8317）
     | { on: "ownDestroysOpponent"; filter: ResolvedTargetFilter }
     | { on: "exhausted"; side: "own" | "opponent"; filter: ResolvedTargetFilter }
-    | { on: "ownRefreshed"; filter: ResolvedTargetFilter } // ブロックか効果での回復（Q23098）
+    | { on: "ownBlocksOrRefreshed"; filter: ResolvedTargetFilter } // 「ブロック/効果で回復したとき」＝ブロックするか、効果で回復したとき（リフレッシュステップは除く。Q23098）
+    | { on: "ownVoidCoreGained"; excludeSelf: boolean; filter: ResolvedTargetFilter; includeBrave: boolean } // 条件一致する自分のスピリット/ブレイヴの効果でボイドからコアが増えたとき（F54A-7・BS54-024）
     | { on: "ownBurstActivated" }
     | { on: "trashGained"; pick: CardPick }
     | { on: "opponentDeckDiscarded" } // 自分のアタックステップで相手のデッキから破棄/除外

@@ -19,7 +19,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasCostArmorAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, sourceCardTypeOf, timedPlayerRules, timedRecordsOn } from "./constraints"
 import { resolveSourceCosts } from "./immunity"
-import { spiritHasFamily } from "./keywordState"
+import { noteHeldKeyword, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { KEYWORDS, cardHasColor, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
 import type { ArmorName, Pierce } from "./pierce"
 import { hasSourceTypePierce, pierces } from "./pierce"
@@ -317,6 +317,16 @@ function boardResistanceAgainstOne(
         )
     ) {
         return { category: "fullImmune", label: "相手のバースト効果を受けない" }
+    }
+    // 【大追撃】（BS54-X01・Q8546）：疲労状態（重疲労含む）の間、相手の効果を受けない
+    if (
+        !pierceUnnamed &&
+        !pierces(attempt.pierce, null, card(target.cardId).type) &&
+        (target.isRested || target.heavyRested) &&
+        spiritHasKeyword(board, targetOwnerPid, target, "daitsuigeki")
+    ) {
+        noteHeldKeyword(board, targetOwnerPid, target, "daitsuigeki")
+        return { category: "fullImmune", label: `【${KEYWORDS.daitsuigeki.label}】` }
     }
     if (!pierceUnnamed && hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors, attempt.pierce)) {
         return { category: "fullImmune", label: "相手の効果を受けない" }

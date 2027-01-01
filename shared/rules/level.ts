@@ -774,6 +774,7 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.vanilla && !isVanillaCard(c)) return false
     if (pick.costIn !== undefined && !pick.costIn.includes(c.cost)) return false
+    if (pick.costNotIn !== undefined && pick.costNotIn.includes(c.cost)) return false
     if (pick.keywordNameContains !== undefined && !cardHasKeywordNameContaining(board, pid, c, pick.keywordNameContains)) return false
     return true
 }

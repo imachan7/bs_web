@@ -22,6 +22,7 @@ import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTIO
 import { effectStoppedFor } from "../../../shared/rules/effectStop"
 import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+import { isNexusFlipBlocked } from "../../../shared/rules/rebirthBan"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { countOf } from "./count"
@@ -100,6 +101,7 @@ function isRebirthBasicEligible(
 ): boolean {
     const card = getCard(inst.cardId)
     if (card.face !== "front") return false
+    if (isNexusFlipBlocked(state, pid, inst)) return false
     if (countOf(state, pid) > rebirth.countMax) return false
     // 消滅待機中はすでにコアが0なので、消滅直前のLv（levelAtVanish）で判定する（removal.ts と同じ）
     const level =
@@ -487,13 +489,19 @@ export function collectBlockRebirths(
         return false
     })
     appendRebirthBundle(state, attackerPid, "ブロックされたとき", attackerMatched, items, eventKey)
-    if (exhaustedBlockers.length > 0) {
-        const defenderMatched = matchFieldRebirths(state, blockerPid, (self, when) => {
-            if (when.on !== "exhausted" || when.side !== "own") return false
+    let byBlock = false // 見出しの言葉だけに使う（ブロックそのものがきっかけの転醒が1つでもあるか）
+    const defenderMatched = matchFieldRebirths(state, blockerPid, (self, when) => {
+        if (when.on === "ownBlocksOrRefreshed") {
+            const hit = blockers.some((b) => matchesTarget(state, blockerPid, b, when.filter, self.instanceId))
+            byBlock ||= hit
+            return hit
+        }
+        if (when.on === "exhausted" && when.side === "own" && exhaustedBlockers.length > 0) {
             return exhaustedBlockers.some((ex) => matchesTarget(state, blockerPid, ex, when.filter, self.instanceId))
-        })
-        appendRebirthBundle(state, blockerPid, "疲労したとき", defenderMatched, items, eventKey)
-    }
+        }
+        return false
+    })
+    appendRebirthBundle(state, blockerPid, byBlock ? "ブロックしたとき" : "疲労したとき", defenderMatched, items, eventKey)
 }
 
 // 4（ライフ減少）：lifeReduced（own / opponent / both）
@@ -701,7 +709,7 @@ export function collectExhaustedRebirths(
     appendRebirthBundle(state, oppPid, "相手のスピリットが疲労したとき", oppMatched, items, eventKey)
 }
 
-// 10（回復。リフレッシュステップは除く Q23098）：ownRefreshed
+// 10（回復。リフレッシュステップは除く Q23098）：ownBlocksOrRefreshed
 export function collectOwnRefreshedRebirths(
     state: GameState,
     ownerPid: PlayerId,
@@ -710,10 +718,40 @@ export function collectOwnRefreshedRebirths(
     eventKey: string,
 ): void {
     const matched = matchFieldRebirths(state, ownerPid, (self, when) => {
-        if (when.on !== "ownRefreshed") return false
+        if (when.on !== "ownBlocksOrRefreshed") return false
         return matchesTarget(state, ownerPid, inst, when.filter, self.instanceId)
     })
     appendRebirthBundle(state, ownerPid, "自分のスピリットが回復したとき", matched, items, eventKey)
+}
+
+// 10c（ボイドからコア増加。F54A-7・BS54-024・Q8502・Q1385・Q1397）：ownVoidCoreGained
+export function notifyOwnVoidCoreGainedRebirths(state: GameState): void {
+    if (state.winner) return
+    const src = state.currentEffectSource
+    if (src === undefined || src.burst === true || src.usedVia === "accel" || src.usedVia === "change" || src.instanceId === undefined) return
+    const player = state.players[src.pid]
+    const directSpirit = player.field.spirits.find((s) => s.instanceId === src.instanceId)
+    const combinedBrave = directSpirit === undefined ? player.field.combinedBraves.find((b) => b.instanceId === src.instanceId) : undefined
+    const srcInst = directSpirit ?? combinedBrave
+    if (srcInst === undefined) return
+    const isBrave = getCard(srcInst.cardId).type === "brave"
+    const matched = matchFieldRebirths(state, src.pid, (self, when) => {
+        if (when.on !== "ownVoidCoreGained") return false
+        if (isBrave && !when.includeBrave) return false
+        if (when.excludeSelf && srcInst.instanceId === self.instanceId) return false
+        return matchesTarget(state, src.pid, srcInst, when.filter, self.instanceId)
+    })
+    if (matched.length === 0) return
+    const items: CollectedTrigger[] = []
+    appendRebirthBundle(state, src.pid, "ボイドからコアが増えたとき", matched, items, `voidCore:${srcInst.instanceId}:${randomId()}`)
+    const held = heldEffectId(state)
+    if (held !== undefined) {
+        holdDerived(state, held, items)
+    } else if (state.pendingChoice) {
+        pushResumeFrames(state, items.map((i) => i.frame))
+    } else {
+        resolveCollected(state, items)
+    }
 }
 
 // 11（バースト発動後）：ownBurstActivated

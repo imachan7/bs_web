@@ -256,6 +256,7 @@
           },
           "then": {
             "type": "addCount",
+            "side": "own",
             "count": 1
           }
         }

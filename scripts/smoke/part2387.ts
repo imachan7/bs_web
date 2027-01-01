@@ -698,7 +698,7 @@ try {
         resolveAction(state, "p1", null, {
             type: "if",
             cond: { count: "ownCount", atMost: 2 },
-            then: { type: "addCount", count: 1 },
+            then: { type: "addCount", side: "own", count: 1 },
         })
         assert(countOf(state, "p1") === 3, "SD55-006形：カウント3のときは atMost:2 で増えない")
 
@@ -706,7 +706,7 @@ try {
         resolveAction(state, "p2", null, {
             type: "if",
             cond: { count: "ownCount", atMost: 2 },
-            then: { type: "addCount", count: 1 },
+            then: { type: "addCount", side: "own", count: 1 },
         })
         assert(countOf(state, "p2") === 1, "SD55-006形：カウント0のときは atMost:2 で+1される")
     }

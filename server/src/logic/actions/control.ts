@@ -11,7 +11,7 @@ import { payMagicCostThenResolve } from "../magic/payThenResolve"
 import { chargeEffectFlashUse } from "../flashUseTax"
 import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
-import type { ActionHandler, ActionRegistry } from "./types"
+import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { simultaneousMoveSummonHandler } from "./simultaneousMoveSummon"
 import { ifCondMet } from "../ifCond"
 import type { CardInstance, EffectAction, EffectDef, EventBurstCheck, PlayerId, TargetFilter } from "../../type"
@@ -722,12 +722,20 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
     }
 }
 
+// 同時に破壊するメンバー全部に「破壊した〜の効果を発揮させない」が付いているときは、全体の破壊の文脈に立てる（BS55-009）。
+// 一部のメンバーだけに付く形は validate-cards が止める
+function withSimultaneousSuppress(ctx: ActionCtx, action: Extract<EffectAction, { type: "simultaneous" }>): ActionCtx {
+    const all = action.actions.every((a) => a.type === "destroy" && a.suppressOwnEffects === true)
+    return all ? { ...ctx, destroyContext: { ...ctx.destroyContext, suppressOnDestroy: true, suppressOwnEffects: true } } : ctx
+}
+
 // 「Aして、B」＝同時に解決する（CONJUNCTION.md。BS04-108。2026-09-27 ユーザー確認）。
 // 対象はすべて解決の開始時に決め、1回の破壊にまとめる（片方の破壊時の誘発がもう片方の対象を変えないように）。
 // 「このスピリットと自分の〜1体を破壊することで」（BS13-004）の2体も同時（2026-10-02 ユーザー確認）。
 // 選ぶ分（destroy{side:"own"}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}）は持ち主が先に全部決め、
 // 途中経過は choosing／chosenIds で持ち回る。破壊待機には全部選び終えてからまとめて入れる（BS30-X07-4・BS30-006-1）
-const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
+const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx0, action) => {
+    const ctx = withSimultaneousSuppress(ctx0, action)
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     // 「先に対象を全部決めて、まとめて解決する」組（draw＋創界神破壊／デッキ下戻し＋創界神破壊）
     if (pickFirstMembers(action) !== null) {

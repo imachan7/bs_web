@@ -712,10 +712,12 @@ export function returnToDeckTopCandidateCountForPay(
     const tegamotoCount = action.to === "deckBottom" && action.alsoFrom === "tegamoto" ? tegamotoReturnToDeckBottomCandidates(board, owner, action).length : 0
     if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length + tegamotoCount
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
+    const granted = grantedPierceFor(board, owner, "bounceToDeck", { instanceId: selfInstanceId ?? ctx?.effectSource?.instanceId, burst: ctx?.effectSource?.burst, usedVia: ctx?.effectSource?.usedVia })
+    const pierce = combinePierce(action.pierce, granted)
     return (
         ("anySide" in action && action.anySide
-            ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, action.pierce, ctx).length
-            : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce, ctx).length) + tegamotoCount
+            ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, pierce, ctx).length
+            : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, pierce, ctx).length) + tegamotoCount
     )
 }
 
