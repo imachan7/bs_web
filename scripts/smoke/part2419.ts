@@ -437,6 +437,18 @@ console.log("=== 2. BS53-004(A/B) 火山恐竜ヴルガノン / 火山蒼竜ヴ�
     assertNoBackOffField(sFlip, "BS53-004_B バウンス後")
 }
 
+// 裏のまま迎えた別のターンのアタックでは、アタック時に1回発揮する
+{
+    const s = makeState(false)
+    s.phase = "attack"
+    const vulg = putOnField(s, "p1", "BS53-004_B", 1)
+    const nex = putOnField(s, "p1", BLUE_NEXUS, 0)
+    const target = putOnField(s, "p2", VANILLA, 1)
+    act(s, "p1", { type: "attack", instanceId: vulg.instanceId })
+    assert(!s.players.p2.field.spirits.some((x) => x.instanceId === target.instanceId), "BS53-004_B-1: アタック時にコスト6以下を破壊")
+    assert(vulg.cores === 2 && nex.cores === 1, `BS53-004_B-1: アタック時も自身と自ネクサスに1個ずつ（${vulg.cores}・${nex.cores}）`)
+}
+
 // ============================================================
 console.log("=== 3. BS53-011 ナイト・ブレイドラ ===")
 // ============================================================
