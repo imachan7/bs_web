@@ -56,7 +56,8 @@ import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, instEffectsSuppressed, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceNameUsed, markOnceUsed } from "../oncePerTurn"
-import { currentRecordScope, lastMovedOf, newRecordScope, recordMoved } from "../record"
+import { currentRecordScope, lastBurstSummonedOf, lastMovedOf, newRecordScope, recordMoved } from "../record"
+import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { modeHasDestroyTarget, modeNeedsEventTarget } from "./chooseActionMode"
 import { vacateBurst } from "../burstSlot"
 
@@ -230,13 +231,20 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
         // 自分の枠を作る。前半を選ばなかった（「〜できる」）とき後ろの if が前の効果の記録を見ない・途中に挟まった別の効果の記録と混ざらない（IF_UNIFY.md §6）
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
         const sourceSelf = self !== null && (ctx.sourceCardId === undefined || ctx.sourceCardId === self.cardId) && !instEffectsSuppressed(self) ? self : null
+        const burstSource = state.currentEffectSource?.burst === true
         let stepIndex = 0
         resolveInOrder(state, forwardSpiritTriggerNegateSeq(action, actions), {
             resolve: (a) => {
                 const idx = stepIndex++
                 if (idx > 0 && sourceSelf !== null) {
                     const live = findInstanceAnywhere(state, sourceSelf.instanceId)
-                    if (live && instEffectsSuppressed(live)) return
+                    if (live && (instEffectsSuppressed(live) || effectStoppedFor(state, owner, getCard(live.cardId), live))) return
+                }
+                // Q23200（BS54-TX02＋BS43-071等）：バースト効果で召喚したスピリットが着地直後に効果停止されたら、「その後」の処理は発揮しない
+                if (idx > 0 && burstSource) {
+                    const burstId = lastBurstSummonedOf(state)
+                    const live = burstId !== undefined ? findInstanceAnywhere(state, burstId) : undefined
+                    if (live && (instEffectsSuppressed(live) || effectStoppedFor(state, owner, getCard(live.cardId), live))) return
                 }
                 state.recordScope = scope
                 ctx.resolve(a, { ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}) })
@@ -248,6 +256,7 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
                 actorPid: owner,
                 recordScope: scope,
                 ...(sourceSelf !== null ? { requiresUnsuppressedSelf: sourceSelf.instanceId } : {}),
+                ...(burstSource ? { requiresUnsuppressedBurstSummoned: true as const } : {}),
                 ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}),
                 ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
                 ...(srcType !== undefined ? { sourceType: srcType } : {}),

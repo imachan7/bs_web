@@ -5,6 +5,7 @@
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { matchesGrandwalkerDestroyFilter, nexusInstances } from "./grandwalker"
+import { boardCountOf } from "./count"
 import { ownSymbolColorCount } from "./symbols"
 import { kaihouCoreTreatedAsPaid } from "./kaihou"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
@@ -1939,7 +1940,7 @@ export function viableModeIndexesShared(
     if (!action.viableOnly) return null
     return action.modes.flatMap((m, i) => {
         if (m.cond !== undefined && "count" in m.cond && m.cond.count === "ownCount") {
-            const n = board.players[owner].count ?? 0
+            const n = boardCountOf(board, owner)
             if (m.cond.atLeast !== undefined && n < m.cond.atLeast) return []
             if (m.cond.atMost !== undefined && n > m.cond.atMost) return []
         }

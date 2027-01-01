@@ -94,6 +94,11 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "handStartStepDiscard" // F54A-15（BS54-X03）：持ち主のスタートステップに手札からこのカードを破棄することで action を解決する（任意。枚数ぶんそれぞれ）
+          action: EffectAction
+      }
+    | {
+          id: string
           kind: "triggered"
           keyword?: Keyword // ラベルのみ（spiritHasLabeledKeyword が判定）
           trigger: TriggerEvent
@@ -111,6 +116,7 @@ export type EffectDefTrigger =
           oncePerAttackStep?: true // F47-14（BS47-081）：発生源1体につきアタックステップに1回（追加アタックステップでは再び使える）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
           oncePerGameByName?: true // 〔ゲームに1回：同名〕。プレイヤーごとに、同じカード名で2回目以降は発揮できない
+          oncePerGameByKeyword?: Keyword // ゲーム中に1回しか使えないキーワード能力のプレイヤーごとの回数制限（【Cブレイク】TENSEI_LATTER.md §4）
           heading?: "attack" | "block" | "attackOrBlock" // 印刷された見出し（『このスピリットのアタック時』等）。結果連動型（onBattleWin 等）にだけ書く。onAttack／onBlock は trigger から導く（shared/rules/effectHeading.ts。#505）
           fromHandOnly?: true // trigger:"onDeploy" 限定。手札から配置されたときのみ
           burstSummonOnly?: true // バースト効果の解決中の召喚のみ（バーストで自身を召喚した場合を含む）

@@ -40,6 +40,7 @@ import { finishAttackStepStart } from "../PhaseManager"
 import { braveSwapNegateDecideHandler } from "./braveSwapNegate"
 import { kourinNegateDecideHandler } from "./kourinNegate"
 import countActions from "../count"
+import turnDrawBonusActions from "../turnDrawBonus"
 import flipActions from "../flip"
 import flipBraveActions from "../flipBrave"
 import rebirthActions from "../rebirth"
@@ -303,6 +304,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...mirrorSteps,
     ...keywordPresent,
     ...countActions,
+    ...turnDrawBonusActions,
     ...flipActions,
     ...flipBraveActions,
     ...rebirthActions,

@@ -1,5 +1,6 @@
 // サーバー／クライアント共有のコスト計算層。
 import { countAllFieldCards } from "./rules/allFieldCards"
+import { boardCountOf } from "./rules/count"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
@@ -1314,7 +1315,7 @@ function reductionFillTotal(board: Board, pid: PlayerId, cardData: CardData, mod
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "reductionFill" || effect.scope === "self") continue
+            if (effect.kind !== "reductionFill" || effect.scope !== undefined) continue
             if (!effect.on.includes(mode)) continue
             if (!entryActive(board, pid, source, effect, level)) continue
             if (!cardMatchesSummonPick(cardData, effect.pick, board, pid)) continue
@@ -1339,6 +1340,28 @@ function reductionFillTotal(board: Board, pid: PlayerId, cardData: CardData, mod
         }
     }
     return total
+}
+
+// F54A-12（BS54-TX01）：指定条件（OR配列）のカードの召喚/配置/使用時に、指定色の軽減シンボルだけを count 個満たす柔軟単位を返す
+function reductionFillColorUnits(board: Board, pid: PlayerId, cardData: CardData, mode: "summon" | "deploy" | "magic"): SymbolMark[][] {
+    const units: SymbolMark[][] = []
+    const seen = new Set<string>()
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "reductionFill" || effect.scope !== "colored") continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (!effect.targets.some((t) => t.on.includes(mode) && cardMatchesSummonPick(cardData, t.pick, board, pid))) continue
+            if (effect.uniqueByName) {
+                const key = `${card(source.cardId).name}:${effect.id}`
+                if (seen.has(key)) continue
+                seen.add(key)
+            }
+            noteCoverage(effect, "reductionFill")
+            for (let i = 0; i < effect.count; i++) units.push([...effect.colors])
+        }
+    }
+    return units
 }
 
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
@@ -1464,7 +1487,7 @@ function ownFamilySpiritCostAdjust(board: Board, pid: PlayerId, cardData: CardDa
         total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
     }
     for (const e of selfSummonCostNotes(board, pid, cardData, "perOwnCount", viaSoryo, fromOrigin)) {
-        const raw = (e.per ?? 0) * (board.players[pid].count ?? 0)
+        const raw = (e.per ?? 0) * boardCountOf(board, pid)
         total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
     }
     for (const e of selfSummonCostNotes(board, pid, cardData, "perAllFieldCards", viaSoryo, fromOrigin)) {
@@ -1647,7 +1670,12 @@ export function effectiveCost(
             if (fullReduction) {
                 reduction += reductionColors.length
             } else {
-                const units: SymbolMark[][] = [...flexibleSymbolUnits(board.players[pid], true, cardData, excludeIds, useKeyword), ...symFx.extraUnits, ...summonedColorUnitsFrom(symFx.bonuses, cardData)]
+                const units: SymbolMark[][] = [
+                    ...flexibleSymbolUnits(board.players[pid], true, cardData, excludeIds, useKeyword),
+                    ...symFx.extraUnits,
+                    ...summonedColorUnitsFrom(symFx.bonuses, cardData),
+                    ...(flashOwnCost === undefined ? reductionFillColorUnits(board, pid, cardData, symMode) : []),
+                ]
                 for (const color of new Set([...reductionColors, ...alsoColors])) {
                     // cap（BS25-064）：この色のシンボルで満たせるのは cap つまで（発生源の数が上限）
                     const cap = alsoEntries.find((e) => e.color === color && e.cap !== undefined)?.cap

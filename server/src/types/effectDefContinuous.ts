@@ -1153,6 +1153,7 @@ export type EffectDefContinuous =
           stop:
               | { side: "both"; cardTypes: ["nexus", "magic"]; cost: number; phase: Phase }
               | { side: "opponent"; cardTypes: ["spirit"]; filter: TargetFilter }
+              | { side: "both"; kinds: ("spirit" | "ultimate" | "nexus" | "grandwalker")[]; maxPrintedCost: number; minColors: number } // F54A-13（BS54-TX02(A)）：本来のコスト maxPrintedCost 以下かつ minColors 色以上の場の指定種別すべての効果を止める（離脱待機・創界神《神託》含む、ブレイヴ効果・場外カード状態・耐性持ちは除外：Q23196〜Q23203）
       }
     | {
           id: string

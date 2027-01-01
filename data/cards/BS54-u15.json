@@ -1,0 +1,511 @@
+[
+  {
+    "cardId": "BS54-TX01",
+    "name": "聖龍帝の大創界石",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "blue"
+    ],
+    "family": [
+      "創界石",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "このネクサスは創界石ネクサス対象の効果しか受けない。\nこのネクサスには解封と創界石ネクサス対象の効果でしかコアを置けず、そのコアは創界石ネクサス対象の効果しか受けず移動できない。\n《解封》〔系統：「起幻」を持つコスト3以上の自分のスピリットのアタック〕\n◆解封条件を満たしたとき、ボイドからコア1個をこのネクサスに置ける。\nLv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\nこのネクサスのコアが4個以上になったとき、このネクサスを裏返せる(置かれているコアは1個を残してボイドに置かれる)。\n【神秘】\nLv1\n自分が、系統：「起幻」を持つ赤1色/青1色のカードを召喚/配置するか、カード名：「聖龍帝の大創界石」を配置するとき、その軽減シンボル[赤]/[青]2つを満たす。\nこの効果は重複しない。",
+    "nexusKind": "creationStone",
+    "unseal": {
+      "on": "attack",
+      "filter": {
+        "family": "起幻"
+      },
+      "minCost": 3
+    },
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "ownCoresReached",
+            "count": 4
+          }
+        ],
+        "cores": {
+          "type": "allButOneToVoid"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS54-TX01-e1",
+        "kind": "reductionFill",
+        "scope": "colored",
+        "levels": [
+          1
+        ],
+        "targets": [
+          {
+            "on": [
+              "summon",
+              "deploy"
+            ],
+            "pick": {
+              "family": "起幻",
+              "onlyColor": [
+                "red",
+                "blue"
+              ]
+            }
+          },
+          {
+            "on": [
+              "deploy"
+            ],
+            "pick": {
+              "name": "聖龍帝の大創界石"
+            }
+          }
+        ],
+        "colors": [
+          "red",
+          "blue"
+        ],
+        "count": 2,
+        "uniqueByName": true
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-TX01_B"
+  },
+  {
+    "cardId": "BS54-TX01_B",
+    "name": "聖龍帝ディクト・ゼレン",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "龍帝"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "red",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒時』\nこのスピリット以外のスピリット/アルティメットすべてを破壊する。\nこの効果で破壊したスピリット/アルティメットの効果は発揮されず、ブレイヴはフィールドに残せない。\nこれらの効果はお互いの効果では防げない。\nLv1･Lv2･Lv3『自分のアタックステップ』\n自分のカウントを6として扱う。\nさらに、このスピリットを最高Lvとして扱う。",
+    "effects": [
+      {
+        "id": "BS54-TX01_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "all": true,
+          "anySide": true,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "excludeSelf": true
+          },
+          "suppressOwnEffects": true,
+          "braveCantRemain": true,
+          "pierce": {
+            "stoppedOnlyBy": []
+          }
+        }
+      },
+      {
+        "id": "BS54-TX01_B-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "treatCountAs",
+          "side": "own",
+          "value": 6
+        }
+      },
+      {
+        "id": "BS54-TX01_B-e3",
+        "kind": "levelAs",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "target": "self",
+        "treatAs": "max"
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-TX01",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-TX02",
+    "name": "魔術皇の大創界石",
+    "type": "nexus",
+    "colors": [
+      "purple",
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple",
+      "yellow"
+    ],
+    "family": [
+      "創界石",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "このネクサスは創界石ネクサス対象の効果しか受けない。\nこのネクサスには解封と創界石ネクサス対象の効果でしかコアを置けず、そのコアは創界石ネクサス対象の効果しか受けず移動できない。\n《解封》〔系統：「起幻」を持つ自分のスピリットによるドロー〕\n◆解封条件を満たしたとき、ボイドからコア1個をこのネクサスに置ける。\nLv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\nこのネクサスのコアが3個以上になったとき、このネクサスを裏返せる(置かれているコアは1個を残してボイドに置かれる)。\n【神秘】\nLv1\n本来のコストが6以下の6色のスピリット/アルティメット/ネクサス/創界神ネクサスすべての効果は発揮されない。",
+    "nexusKind": "creationStone",
+    "unseal": {
+      "on": "drawBySpirit",
+      "family": "起幻"
+    },
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "ownCoresReached",
+            "count": 3
+          }
+        ],
+        "cores": {
+          "type": "allButOneToVoid"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS54-TX02-e1",
+        "kind": "effectStop",
+        "levels": [
+          1
+        ],
+        "stop": {
+          "side": "both",
+          "kinds": [
+            "spirit",
+            "ultimate",
+            "nexus",
+            "grandwalker"
+          ],
+          "maxPrintedCost": 6,
+          "minColors": 6
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-TX02_B"
+  },
+  {
+    "cardId": "BS54-TX02_B",
+    "name": "魔術皇ア＝ズーラ",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "魔神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒時』\n自分のトラッシュの[ソウルコア]以外のコア3個を、このスピリット/自分のネクサスに置く。\nその後、相手のスピリット/アルティメット2体を破壊する。\nLv3\n相手は効果でアタックステップを終了できない。\nさらに、相手がマジックカードを使用したとき、その効果発揮後、ボイドからコア1個を自分のライフに置く。",
+    "effects": [
+      {
+        "id": "BS54-TX02_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "selfOrOwnNexus",
+              "count": 3,
+              "excludeSoulCore": true
+            },
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-TX02_B-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          3
+        ],
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "BS54-TX02_B-e3",
+        "kind": "fieldEvent",
+        "event": "opponentMagicUsed",
+        "levels": [
+          3
+        ],
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-TX02",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-X03",
+    "name": "蛇皇龍ガルメジャード",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 17000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのカードを自分のスタートステップに破棄することで、このターンの間、自分が、系統：「起幻」を持つ紫1色のスピリットの効果でドローするとき、1度だけ、その枚数を+2枚できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットは、ブロックされず、相手の効果で疲労しない。\nLv2･Lv3【Cブレイク：4】『このスピリットのアタック時』\nカウント-4する(自分のカウントエリアのコア4個をボイドに置く)ことで、相手のフィールド/リザーブ/トラッシュのコア8個までをボイドに置く。\n【Cブレイク】は ゲーム中に1回しか使えない。",
+    "effects": [
+      {
+        "id": "BS54-X03-e1",
+        "kind": "handStartStepDiscard",
+        "action": {
+          "type": "registerTurnDrawBonus",
+          "amount": 2,
+          "sourceFilter": {
+            "family": "起幻",
+            "onlyColor": "purple"
+          },
+          "sourceType": "spirit",
+          "oncePerEffect": true,
+          "optional": true
+        }
+      },
+      {
+        "id": "BS54-X03-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfAttacking": true
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      },
+      {
+        "id": "BS54-X03-e3",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "selfAttacking": true
+        },
+        "constraint": {
+          "type": "cantExhaustByOpponentEffect"
+        }
+      },
+      {
+        "id": "BS54-X03-e4",
+        "kind": "triggered",
+        "keyword": "cBreak",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerGameByKeyword": "cBreak",
+        "optional": true,
+        "action": {
+          "type": "spendCount",
+          "side": "own",
+          "count": 4,
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field",
+              "reserve",
+              "trash"
+            ],
+            "to": "void",
+            "target": "spread",
+            "count": "any",
+            "anyMax": 8
+          }
+        }
+      }
+    ]
+  }
+]

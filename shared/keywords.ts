@@ -66,6 +66,8 @@ export const KEYWORD_REGISTRY = {
     cardSlash: { label: "カードスラッシュ", grant: "labelOnly", labeled: true, vfx: { caption: "手札を破棄しLv1BP以下を破壊", color: "#E05232", style: "crush" } },
     // CB09〜。挙動は triggered（onAttack）の pay（自身手札戻し）→ sequence（手札から指定名を無償召喚＋BP5000以下の相手すべて破壊。Q1194〜Q1198）
     castOff: { label: "キャストオフ", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻しライダーフォームを無償召喚", color: "#E05232", style: "speed" } },
+    // BS54-X03・BS55-X05（TENSEI_LATTER.md §4・Q8552）。挙動は triggered（oncePerGameByKeyword:"cBreak"＋spendCount）
+    cBreak: { label: "Cブレイク", grant: "labelOnly", labeled: true, vfx: { caption: "カウントを減らしてゲーム中1回の効果を発揮", color: "#8C4CC2", style: "soul" } },
     // 挙動は handActivated（action.type:"change"）＋keywords/change.ts。SD42（Q1137〜Q1144）。【アクセル】とは別枠
     change: { label: "チェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "効果発揮後に入れ替え", color: "#E05232", style: "speed" } },
     // 26系。triggered（onBattleEnd）の keyword ラベル
