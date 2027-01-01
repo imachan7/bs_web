@@ -106,6 +106,7 @@
             },
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": false,
               "withLast": true,
               "action": {
                 "type": "destroy",

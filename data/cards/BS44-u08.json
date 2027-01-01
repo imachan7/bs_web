@@ -1017,6 +1017,7 @@
           "then": [
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": true,
               "action": {
                 "type": "refresh",
                 "count": 1,

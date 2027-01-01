@@ -100,6 +100,7 @@
           "then": [
             {
               "type": "atBattleEnd",
+              "requireSelfEntryActive": true,
               "withSelf": true,
               "onlyIfBlocked": true,
               "action": {
@@ -218,6 +219,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "onlyIfBlocked": true,
           "action": {
             "type": "if",
