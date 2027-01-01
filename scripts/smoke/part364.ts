@@ -144,9 +144,9 @@ function collectSelfBuffActions(node: unknown, out: OldSelfBuff[]): void {
         // カードデータは timedEffect（target:"self"）へ移してあるので、そこから旧 selfBuff を組み立て直す。
         // amountCounter:"uTriggerHits"（BS30-046-2）は Uトリガーの解決時に withUTriggerHits が
         // amount へ畳むので、外では数え直せず旧 selfBuff の形にもならない。集計から除く
-        // whileEntry（BS52-054。期間が書かれていない BP+。効果を発揮している間だけ。Q29238）は旧 selfBuff に無い形なので除く。動きは part2396 が見る
+        // endsOnCardSwap つき（BS52-054。期間が書かれていない BP+。効果を発揮している間だけ。Q29238）は旧 selfBuff に無い形なので除く。動きは part2396 が見る
         const content = obj.content as { type: string; amount: number; amountCounter?: EffectCounter }[] | undefined
-        if (obj.type === "timedEffect" && obj.target === "self" && content?.length === 1 && content[0]!.type === "bp" && content[0]!.amountCounter !== "uTriggerHits" && obj.whileEntry !== true) {
+        if (obj.type === "timedEffect" && obj.target === "self" && content?.length === 1 && content[0]!.type === "bp" && content[0]!.amountCounter !== "uTriggerHits" && obj.endsOnCardSwap !== true) {
             const bp = content[0]!
             const old: OldSelfBuff = { type: "selfBuff", amount: bp.amount, ...(bp.amountCounter !== undefined ? { amountCounter: bp.amountCounter } : {}) }
             // 期間は『アタック時』『ブロック時』なら battle、それ以外は turn（ACTION_VOCABULARY §4）。ここでは形だけを比べる
