@@ -78,7 +78,7 @@ import { bofuCountFor } from "./keywordState"
 import { countSpiritsWeighted } from "./bp"
 import { kyokaBonus } from "./kyoka"
 import { canPayRewrittenSoulCoreCost, isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "./soulCorePayRewrite"
-import { instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
+import { instColors, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
 import { magicFreeUseCandidates } from "./magicUse"
 import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, isExhaustImmuneOnBoard } from "./resistance"
 import {
@@ -166,6 +166,7 @@ export const ACTIVATED_PAY_TYPES = [
     "peekOpponentBurst",
     "negateActiveMagicOrAccel",
     "designate",
+    "flip",
     "placeSelfOnField",
 ] as const
 
@@ -232,9 +233,18 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         }
         case "revealOpen":
             return true
+        case "flip":
+            return true
         case "chooseActionMode":
             // 払う前に「どれかを発揮できるか」を見られるのは、発揮できるものだけを選ばせる形だけ
-            return action.viableOnly === true && action.modes.every((m) => m.cond === undefined && m.actions.every((a) => payActionSupportedForShared(a, hasCounted)))
+            return (
+                action.viableOnly === true &&
+                action.modes.every(
+                    (m) =>
+                        (m.cond === undefined || ("count" in m.cond && m.cond.count === "ownCount")) &&
+                        m.actions.every((a) => payActionSupportedForShared(a, hasCounted)),
+                )
+            )
         case "chooseOneCost":
             return action.options.length > 0 && action.options.every((o) => payActionSupportedForShared(o.cost, hasCounted))
         case "draw":
@@ -955,6 +965,15 @@ export function canPayResolveShared(
         }
         case "revealOpen":
             return deckCountOf(board.players[owner]) >= 1
+        case "flip": {
+            const p = board.players[owner]
+            const pool = action.targetType === "nexus" ? p.field.nexuses : p.field.spirits
+            const colors = action.color === undefined ? undefined : Array.isArray(action.color) ? action.color : [action.color]
+            return pool.some((inst) => {
+                if (card(inst.cardId).face !== action.face) return false
+                return colors === undefined || colors.some((c) => instColors(inst).includes(c))
+            })
+        }
         case "discard":
             if (action.from === "deck") {
                 const targetPid = action.side === "own" ? owner : opponentOf(owner)
@@ -1514,6 +1533,7 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     placeGrandwalkerCores: "コアを置ける創界神ネクサスがない",
     chooseActionMode: "発揮できる効果がない",
     revealOpen: "デッキにオープンできるカードがない",
+    flip: "裏返せるカードがない",
 }
 
 function destroyUnpayableReasonShared(a: Extract<EffectAction, { type: "destroy" }>): string {
@@ -1883,6 +1903,11 @@ export function viableModeIndexesShared(
 ): number[] | null {
     if (!action.viableOnly) return null
     return action.modes.flatMap((m, i) => {
+        if (m.cond !== undefined && "count" in m.cond && m.cond.count === "ownCount") {
+            const n = board.players[owner].count ?? 0
+            if (m.cond.atLeast !== undefined && n < m.cond.atLeast) return []
+            if (m.cond.atMost !== undefined && n > m.cond.atMost) return []
+        }
         if (m.oncePerTurnInstance !== undefined && self?.usedOncePerTurnModes?.[m.oncePerTurnInstance] === board.turn) return []
         if (m.oncePerGameInstance !== undefined && self?.usedOncePerGameModes?.includes(m.oncePerGameInstance)) return []
         const modeColors = m.colorless ? [] : srcColors

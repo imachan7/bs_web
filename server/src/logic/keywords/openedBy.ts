@@ -135,6 +135,28 @@ export function openedBySourceDeckOpenActionEntries(
     )
 }
 
+export type OpenerOpenedImmediateEntry = Extract<EffectDef, { kind: "openerOpenedImmediate" }>
+
+// F5558-17（SD58-011-3。Q17309・Q17310）：オープンした側のスピリット自身が、自分の keyword の
+// オープンで pick に合うカードを開いたときの節。合うカードが複数枚でも節ごとに1回だけ返す
+export function openerOpenedImmediateEntries(
+    state: GameState,
+    ownerPid: PlayerId,
+    self: CardInstance | null,
+    keyword: Keyword,
+    revealed: string[],
+): OpenerOpenedImmediateEntry[] {
+    if (self === null) return []
+    const level = currentLevel(self).level
+    return getCard(self.cardId).effects.filter(
+        (e): e is OpenerOpenedImmediateEntry =>
+            e.kind === "openerOpenedImmediate" &&
+            e.keyword === keyword &&
+            entryActive(state, ownerPid, self, e, level) &&
+            revealed.some((cardId) => matchesPick(cardId, e.pick, undefined, self.cardId, state, ownerPid, "other")),
+    )
+}
+
 // F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 // 「オープンされたとき」の効果を、ライフ減少と同時（lifeCrush 解決時。ライフが減らない場合も
 // moveCards で公開ゾーンが片付く前）に解決する。選択待ちを立てたとき true を返す
@@ -421,10 +443,10 @@ function anyDeckOpenPlaceAvailable(state: GameState, pid: PlayerId, cardId: stri
     return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) !== null
 }
 
-function anyDeckOpenSummonAvailable(state: GameState, pid: PlayerId, cardId: string, summonPay: "cost" | { fixed: number }): boolean {
+function anyDeckOpenSummonAvailable(state: GameState, pid: PlayerId, cardId: string, summonPay: "free" | "cost" | { fixed: number }): boolean {
     const card = getCard(cardId)
     if (card.type !== "spirit" && card.type !== "brave" && card.type !== "ultimate") return false
-    if (summonDenial(state, { pid, cardId, from: "revealed", cause: "effect", paid: true }) !== null) return false
+    if (summonDenial(state, { pid, cardId, from: "revealed", cause: "effect", ...(summonPay !== "free" ? { paid: true as const } : {}) }) !== null) return false
     const suppCtx = suppressionContextFromEffect(pid, true, card, undefined, state.currentEffectSource)
     const { cost } = resolveEffectPay(state, pid, card, summonPay, {
         fromHand: false,
@@ -438,8 +460,8 @@ function anyDeckOpenSummonAvailable(state: GameState, pid: PlayerId, cardId: str
     return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, cost + maintain + toll) !== null
 }
 
-function summonOptionLabel(pay: "cost" | { fixed: number }): string {
-    return pay === "cost" ? "コストを支払って召喚する" : `${pay.fixed}コスト支払って召喚する`
+function summonOptionLabel(pay: "free" | "cost" | { fixed: number }): string {
+    return pay === "free" ? "コストを支払わずに召喚する" : pay === "cost" ? "コストを支払って召喚する" : `${pay.fixed}コスト支払って召喚する`
 }
 
 // いまその行き先へ移せるか（手札＝手札を増やせるか、配置＝無償/固定コスト配置の禁止と維持コア、召喚＝召喚禁止とコスト・維持コア）
@@ -465,6 +487,8 @@ export function anyDeckOpenItems(
     source?: DeckEffectSourceInfo,
 ): AnyDeckOpenItem[] {
     const items: AnyDeckOpenItem[] = []
+    // F5558-18「この効果は重複しない」：同じオープンで同名の節が複数枚に当たっても、聞くのは1枚だけ
+    const uniqueSeen = new Set<string>()
     for (const item of opened) {
         const entry = getCard(item.cardId).effects.find(
             (e): e is Extract<OpenedByEntry, { by: "anyDeckOpen" }> | Exclude<Extract<OpenedByEntry, { by: "sourceDeckOpen" }>, { action: EffectAction }> =>
@@ -479,11 +503,17 @@ export function anyDeckOpenItems(
             if (entry.handAtMost !== undefined && state.players[item.pid].hand.length > entry.handAtMost) continue
             if (entry.oncePerTurnByName === true && isOnceNameUsed(state, item.pid, item.cardId, entry.id)) continue
         }
+        if (entry.by === "sourceDeckOpen" && "uniquePerOpen" in entry && entry.uniquePerOpen === true) {
+            const key = `${item.pid}:${entry.id}`
+            if (uniqueSeen.has(key)) continue
+            uniqueSeen.add(key)
+        }
         const withDest: AnyDeckOpenItem = {
             ...item,
             dest: entry.dest,
             ...("placePay" in entry && entry.placePay !== undefined ? { placePayFixed: entry.placePay.fixed } : {}),
             ...(entry.dest === "summon" ? { summonPay: entry.pay } : {}),
+            ...(entry.dest === "summon" && "exhausted" in entry && entry.exhausted === true ? { summonExhausted: true as const } : {}),
             ...(entry.by === "sourceDeckOpen" && entry.oncePerTurnByName === true ? { oncePerTurnByName: true as const } : {}),
             effectId: entry.id,
         }
@@ -544,7 +574,8 @@ export function stepAnyDeckOpenToHand(
                     cardId: item.cardId,
                     srcPid: item.pid,
                     dest: "summon",
-                    pay: item.summonPay!,
+                    ...(item.summonPay !== "free" ? { pay: item.summonPay! } : {}),
+                    ...(item.summonExhausted === true ? { exhausted: true as const } : {}),
                     ...(isFromRevealed ? { fromRevealed: true as const } : {}),
                 },
                 undefined,
@@ -759,9 +790,11 @@ export function stepAnyDeckOpenToHand(
                       : item.dest === "tegamoto"
                         ? `${getCard(item.cardId).name}：オープンされたこのカードを手元に置きますか？`
                         : item.dest === "summon"
-                          ? item.summonPay === "cost"
-                              ? `${getCard(item.cardId).name}：オープンされたこのカードをコストを支払って召喚しますか？`
-                              : `${getCard(item.cardId).name}：オープンされたこのカードを${item.summonPay!.fixed}コスト支払って召喚しますか？`
+                          ? item.summonPay === "free"
+                              ? `${getCard(item.cardId).name}：オープンされたこのカードをコストを支払わずに${item.summonExhausted === true ? "疲労状態で" : ""}召喚しますか？`
+                              : item.summonPay === "cost"
+                                ? `${getCard(item.cardId).name}：オープンされたこのカードをコストを支払って召喚しますか？`
+                                : `${getCard(item.cardId).name}：オープンされたこのカードを${item.summonPay!.fixed}コスト支払って召喚しますか？`
                           : (() => {
                                 throw new Error(`stepAnyDeckOpenToHand: 想定外の dest (${String(item.dest)})`)
                             })()

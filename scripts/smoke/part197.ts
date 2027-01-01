@@ -751,6 +751,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
                 }
+                if (event === "ownCountIncreased") s.players.p1.count = Math.max(s.players.p1.count, 1)
                 fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
                     event === "ownKourinStacking" || event === "ownKourinStacked" ? undefined : partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" || event === "anyHandAdded" ? 1 : undefined, causeInfo8)
             }

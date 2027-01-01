@@ -54,6 +54,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EffectSourceContext`（型）：解決中の効果の発生源（サーバーの GameState.currentEffectSource のうち判定が読む分）。
 - `deckCountOf`（fn）：デッキの枚数。クライアント（PlayerView）は deckCount、サーバー（PlayerState）は deck 配列から求める
 - `tegamotoFaceDownCountOf`（fn）：裏向きの手元の枚数。クライアント（PlayerView）は tegamotoFaceDownCount、サーバー（PlayerState）は配列長から求める
+- `countOfBoard`（fn）：カウントエリアのコア数（公開情報。PlayerState / PlayerView ともに count を持つ）
 - `_GameStateIsBoard`（型）
 - `_GameViewIsBoard`（型）
 
@@ -412,7 +413,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cantSpiritStateBrave`（fn）：pid は「ブレイヴをスピリット状態にできない」側か（BS11-X02 滅神星龍ダークヴルム・ノヴァLv3）。
 - `braveExtraMinCostFor`（fn）：globalConstraint "opponentBraveConditionMinCost"（BS21-X06 Lv2）：hostOwnerPid の側のブレイヴの合体条件に足…
 - `refreshRestrictionsFor`（fn）：リフレッシュステップで合体していないスピリットを1体しか回復できないか（両陣営の発生源を見る。回復の禁止は cantRefresh.ts）
-- `refreshTrashCoreReturnBlocked`（fn）：F61（BSC24-X05-1）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
+- `refreshTrashCoreReturnBlocked`（fn）：F61（BSC24-X05-1）・F52A-2（BS52-015_B）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻す処理を止める継続制約。
 - `refreshTrashCoreReturnMinusFor`（fn）：F3435-18（BSC35-027）：リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない個数の合計。
 - `costCantAct`（fn）：フィールド全体制約 costCantAct（両陣営）：コストがmaxCost以下（またはcostsに完全一致）のスピリットは
 - `instCostCantAct`（fn）：フィールド上のインスタンスに対する「全体制約による行動不可」判定。実コストに加えて、道化師クランの
@@ -1031,9 +1032,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `LifeTollRequirement`（型）
 - `normalLifeOfBoard`（fn）：ライフにある通常のコアの数（[ソウルコア]はボイドに置けないため除く。Q16881）
 - `lifeTollTotalCount`（fn）
+- `lifeTollCountsByDest`（fn）
+- `lifeTollCanPay`（fn）：指定された lifeToll 群を pid がライフから支払えるか（ボイド行きは通常コアのみ、トラッシュ行きは[ソウルコア]可、ライフ減少不可も見る）
 - `lifeTollRequirementsForSummonEffect`（fn）：召喚時/配置時効果（『このスピリット/ブレイヴの召喚時』『このネクサスの配置時』）を発揮するときに必要なライフ支払い一覧。
-- `lifeTollRequirementsForSummon`（fn）：召喚するときに必要なライフ支払い一覧（SD40-001・BS48-085）。
-- `lifeTollSummonDenial`（fn）：召喚前の可否判定（summonDenial が呼ぶ）：通常のライフコアが足りなければ召喚不可（Q16881）
+- `lifeTollRequirementsForSummon`（fn）：召喚するときに必要なライフ支払い一覧（SD40-001・BS48-085・BS53-002）。
+- `lifeTollSummonDenial`（fn）：召喚前の可否判定（summonDenial が呼ぶ）：必要なライフコアを置けなければ召喚不可（Q16881・Q8291）
 
 ## shared/rules/magicAs.ts
 
@@ -1246,6 +1249,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/soulCoreTrashBlock.ts
 
 - `soulCoreToTrashBlocked`（fn）：globalConstraint "opponentNoSoulCoreToTrash"（BS49-073・BS51-075）および
+- `soulCoreFromTrashBlocked`（fn）：playerRule "noSoulCoreFromTrash"（F53A-5・BS53-021）：pid がトラッシュの[ソウルコア]を
 - `reservePayableToTrash`（fn）：トラッシュへの支払いに使えるリザーブのコアの数（[ソウルコア]をトラッシュに置けない間は、通常コアだけ）
 
 ## shared/rules/stepCondition.ts
@@ -3326,6 +3330,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `openedByAnyDeckOpenEntries`（fn）：オープンしたカードが持つ openedBy のうち、お互いのどの効果でデッキからオープンされたときでも反応するもの（F-SD2。SD40-004・SD40-X03。Q16887・Q…
 - `openedByGrandwalkerSkillEntries`（fn）：自分の指定名創界神ネクサスの【神技】でデッキからオープンされたカード自身の節（G47-4。BS47-030/032）
 - `openedBySourceDeckOpenActionEntries`（fn）：FW1-6（BS48-065・BS47-034）：発生源絞り込みでデッキからオープンされたとき、カードを動かさずアクションだけを実行する節
+- `OpenerOpenedImmediateEntry`（型）
+- `openerOpenedImmediateEntries`（fn）：F5558-17（SD58-011-3。Q17309・Q17310）：オープンした側のスピリット自身が、自分の keyword の
 - `resolveOpenedWithLifeCrush`（fn）：F23（BS40-005。Q6362・Q6363）：効果名に指定語を含むキーワード効果でオープンされたカードの
 - `keywordRevealCost`（fn）：キーワードの条件（cost・costIn）の判定でだけ使う「扱うコスト」。無ければ undefined（印刷コストで判定する）。
 - `friendCostOverridePick`（fn）：F31-4：発生源自身の【フレンド】のコスト条件の差し替え（BSC31-019-2）。
@@ -3491,8 +3497,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/lifeToll.ts
 
 - `LIFE_TOLL_OPT_PAY`（const）
+- `LIFE_TOLL_OPT_PAY_TRASH`（const）
+- `LIFE_TOLL_OPT_PAY_MIXED`（const）
 - `LIFE_TOLL_OPT_SKIP`（const）
-- `payLifeTolls`（fn）：ライフの通常コア合計 count 個をボイドに置き、ライフ0敗北判定・ライフ減少時誘発/バーストを処理する。
+- `isLifeTollPayOption`（fn）
+- `payLifeTolls`（fn）：ライフのコアをそれぞれの dest（ボイド／トラッシュ）に置き、ライフ0敗北判定・ライフ減少時誘発/バーストを処理する。
 - `checkSummonEffectLifeToll`（fn）：『召喚時』/『配置時』効果の発揮前ゲート。
 - `askPlayerSummonLifeToll`（fn）：プレイヤーの通常召喚（doSummon / doSummonFromTrash）の確認待ち。
 - `askEffectSummonLifeTollChoice`（fn）：効果による召喚の確認待ち（1枚につき）。
@@ -4801,6 +4810,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/effectDefOpenedBy.ts
 
+- `OpenedExtraToHandCount`（型）：openedExtraToHand の手札に加える枚数（F52A-4：基本枚数＋条件つき加算を判別できる共用体）
 - `RevealedExtraToHandSlot`（型）：オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
 - `OpenedDirectCombineSlot`（型）：オープンした時点で有効だった openedDirectCombineSummon の控え（WSB-6）
 - `EffectDefOpenedBy`（型）

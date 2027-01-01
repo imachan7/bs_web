@@ -17,6 +17,7 @@ const TEXT_KEYWORDS = {
     godKourin: { label: "神煌臨", text: /《神煌臨：/ },
     superKourin: { label: "超煌臨", text: /《超煌臨：/ },
     oracle: { label: "神託", text: /《神託》〔/ },
+    rebirth: { label: "転醒", text: /《(?:六天)?転醒：/ },
     godSkill: { label: "神技", text: /【神技：/ },
     godDomain: { label: "神域", text: /^【神域】$/m },
 } as const

@@ -55,7 +55,7 @@ export type GlobalConstraintDef =
     | { type: "ownSetBurstImmune"; from: "opponent"; families: string[] } // F5558-7（SD56-RV007 Lv2）：持ち主のセット中バーストのうち、指定系統のいずれかを持つものは相手の効果を受けない。プレイヤー対象の「バースト効果を発揮できない」は防がない（Q24286）。判定は shared/rules/level.ts の isBurstSetImmune
     | CantRefreshDef
     | { type: "refreshOnlyOneUncombined" } // 両陣営とも、リフレッシュステップで合体していないスピリットは1体しか回復できない（どれかはそのステップのプレイヤーが選ぶ）
-    | { type: "noRefreshTrashCoreReturn"; side?: "opponent" | "both" } // リフレッシュステップの手順でトラッシュのコアをリザーブに戻せない（F61・BSC24-X05-1。既定 side:"opponent"＝発生源の持ち主の相手だけ。同ステップ中の効果による戻しは止めない）
+    | { type: "noRefreshTrashCoreReturn"; scope: "all" | "soulCore"; side?: "opponent" | "both" } // リフレッシュステップの手順でトラッシュのコア（scope:"all"＝すべて／"soulCore"＝[ソウルコア]のみ。F61・BSC24-X05-1／F52A-2・BS52-015_B）をリザーブに戻せない（既定 side:"opponent"＝発生源の持ち主の相手だけ。同ステップ中の効果による戻しは止めない）
     | { type: "refreshTrashCoreReturnMinus"; side: "opponent" | "both"; counter: AuraCounter; maxPerSource: number } // リフレッシュステップの手順でトラッシュのコアをリザーブに戻せる個数を、counter の値（1つの発生源につき最大 maxPerSource 個）だけ減らす。発生源が複数なら合計（F3435-18・BSC35-027。Q12385・Q12386）。効果による戻しは止めない
     | { type: "opponentBraveConditionMinCost"; minCost: number } // 発生源の持ち主から見た相手のブレイヴ/ブレイヴカードの合体条件に「コストminCost以上」を足す（元の条件と両方。判定は shared/rules/constraints.ts の braveExtraMinCostFor。満たさなくなった合体は logic/braveConditionGate.ts が分離。BS21-X06）
     | { type: "opponentCantSpiritStateBrave" } // 発生源の持ち主から見た相手は、ブレイヴをスピリット状態にできない（片側のみ）。止めるのは3経路：メインステップの任意分離／場を離れるときの「残す」／ブレイヴ単体（合体先なし）の召喚
@@ -243,7 +243,9 @@ export type GlobalConstraintDef =
           ignoreBraveCost: boolean // 合体スピリットのブレイヴのコストを無視する（BS45-058: true、BS45-090: false。スピリット状態のブレイヴ自身のコストは無視しない：Q7386）
           forbidMainStep: boolean // メインステップで《煌臨》できない（BS45-090: true、BS45-058: false）
       } // G45-14（BS45-058 Lv2・BS45-090 Lv1-2）：お互い、色が完全一致する allowedOnto にしか《煌臨》できない（手札/手元と煌臨元の双方が耐性を持つ場合のみ通過：Q7387・Q22875）
-    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: Color[] } // side は発生源から見た対象の陣営（opponent＝相手だけ、both＝お互い両陣営。F5253-8）。grandwalkerOnlyColor：書いてあれば、その色1色だけの創界神ネクサスに絞る（084-3 の赤1色/白1色。2色以上は0にならない）。G46-1（BS46-005 Lv3: ["grandwalker"]、BS46-056 Lv2-3: ["nexus", "grandwalker"]）。発生源が場を離れたら即座に戻る
+    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor: Color[]; filter?: never } // side は発生源から見た対象の陣営（opponent＝相手だけ、both＝お互い両陣営。F5253-8）。grandwalkerOnlyColor：その色1色だけの創界神ネクサスに絞る（084-3 の赤1色/白1色。2色以上は0にならない）。filter とは同時に書けない（下の枝）。G46-1。発生源が場を離れたら即座に戻る
+    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: never; filter: ResolvedTargetFilter } // F5558-20（SD58-013-1）：side の陣営の、filter に合うネクサス／創界神ネクサスすべてのシンボルは0になる（区間はエントリの phase／turn）
+    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: never; filter?: never } // 絞り込みなし。G46-1（BS46-005 Lv3: ["grandwalker"]、BS46-056 Lv2-3: ["nexus", "grandwalker"]）
     | { type: "opponentOracleOncePerTurn" } // BS51-049-e2（G51-9・Q8086）：発生源の持ち主から見た相手の創界神ネクサスそれぞれは、ターンに1回しか《神託》できない（《神託》の記録は制約の有無によらず付ける。grandwalker/oracle.ts）
     | { type: "effectSummonSurcharge"; sourceColors: Color[]; cardTypes: ("spirit" | "brave" | "ultimate")[]; amount: number } // G46-3（BS46-020 Lv1-2）：お互い、sourceColors のいずれかの色を含む効果で cardTypes を召喚するとき、amount コスト余分に支払わなければ召喚できない（phase/turn はエントリ直下）。発生源の色は召喚の引数で渡す
     | { type: "spiritSummonSourceOnly"; allowed: ("burst" | "accel" | "grandwalker")[] } // G46-9（BS46-044 Lv2）：お互い、allowed に含まれる発生源の効果以外でスピリットカードを召喚できない（ブレイヴ・アルティメット・《煌臨》は止めない。phase/turn はエントリ直下）

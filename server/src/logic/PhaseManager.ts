@@ -180,16 +180,17 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
     const nextRefresh = withStepRecords ? consumeNextRefreshRecords(state, pid) : []
     if (player.trashCores > 0) {
         const caps = nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnCap" ? [c.max] : [])))
-        if (refreshTrashCoreReturnBlocked(state, pid)) caps.push(0)
+        const trashReturnBlock = refreshTrashCoreReturnBlocked(state, pid)
+        if (trashReturnBlock === "all") caps.push(0)
         const minus =
             nextRefresh.flatMap((r) => r.content.flatMap((c) => (c.type === "trashCoreReturnMinus" ? [c.amount] : []))).reduce((a, b) => a + b, 0) +
             refreshTrashCoreReturnMinusFor(state, pid)
         if (minus > 0) caps.push(Math.max(0, player.trashCores - minus))
         const cap = caps.length > 0 ? Math.min(...caps) : undefined
         // 案B-inside: トラッシュに[ソウルコア]があるときは、コアと一緒にリザーブへ戻す。
-        // これを忘れると数値だけ戻って[ソウルコア]がただの通常コアに化けて消える（2026-10-06 修正）
-        // F53A-5（BS53-021）：トラッシュの[ソウルコア]をリザーブに置けない間は、通常コアだけを戻す
-        const soulBlocked = soulCoreInTrash(player) && soulCoreFromTrashBlocked(state, pid, "reserve")
+        // これを忘れると数値だけ戻って[ソウルコア]がただの通常コアに化けて消える（2026-10-06 修正）。
+        // [ソウルコア]を戻せない効果（BS52-015_B の「リフレッシュステップで戻せない」／BS53-021 の「置けない」）のときは、通常コアだけを戻す
+        const soulBlocked = soulCoreInTrash(player) && (trashReturnBlock === "soulCore" || soulCoreFromTrashBlocked(state, pid, "reserve"))
         const soulMoved = !soulBlocked && soulCoreInTrash(player) && (cap === undefined || cap >= 1)
         if (soulMoved) {
             moveSoulCore(player, { zone: "reserve" })
