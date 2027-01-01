@@ -1,13 +1,14 @@
 // フラッシュタイミングでの手札召喚（【神速】／【ソウル神速】／flashSummonFromHand）の共通判定。
 // サーバー（RuleValidator・GameEngine）とクライアント（hand・play・paying・payStages・payInput）が同じ式を使う
-import type { CardData, CardInstance, Color, EffectDef, Keyword, PaySource, PlayerId } from "../../server/src/type"
+import type { CardData, CardInstance, CardPick, Color, EffectDef, Keyword, PaySource, PlayerId } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { sokuPayableInstanceIds } from "./activation"
 import { isAttacking } from "./battleSides"
-import { globalConstraintWindowOpen, ownHandKeyword, trashCardEffectsDisabled, zoneSpiritEffectsDisabled } from "./constraints"
+import { matchesPick } from "./cardPick"
+import { globalConstraintWindowOpen, ownHandKeyword, trashCardEffectsDisabled, trashFrozen, zoneSpiritEffectsDisabled } from "./constraints"
 import { normalCoresOn, normalTrashOf } from "./coreGate"
 import { grandwalkerCoreCapacity, matchingGrandwalkers } from "./grandwalker"
 import { activeFlashSummonFromHand, hasHandKeywordGrant } from "./keywordState"
@@ -155,6 +156,75 @@ export function flashSummonOwnCost(
     if (!board.isFlashTiming) return undefined
     const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
     return entry !== undefined && "ownCost" in entry ? entry.ownCost : undefined
+}
+
+// F54C-10（BS54-X06・Q8556）：flashSummonFromHand の召喚時トラッシュ除外コスト軽減の仕様（フラッシュ中のみ有効）
+export function flashSummonTrashExcludeCostMod(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
+): { pick: CardPick; max: number; amountPerCard: number } | undefined {
+    if (!board.isFlashTiming) return undefined
+    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+    return entry !== undefined && "trashExcludeCostMod" in entry ? entry.trashExcludeCostMod : undefined
+}
+
+// F54C-10：トラッシュから除外してコストを変えられる候補のインデックス一覧
+export function flashSummonTrashExcludeCandidates(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
+): number[] {
+    const spec = flashSummonTrashExcludeCostMod(board, pid, cardId, zone)
+    if (!spec) return []
+    const trash = board.players[pid].trashCards
+    const out: number[] = []
+    for (let i = 0; i < trash.length; i++) {
+        const cid = trash[i]!
+        if (trashFrozen(board, pid, cid)) continue
+        if (matchesPick(cid, spec.pick, undefined, cardId, board, pid, "trash")) out.push(i)
+    }
+    return out
+}
+
+// F54C-10：除外枚数ぶんの総コスト増減（軽減シンボル適用前に足す値。負の値でコスト減）
+export function flashSummonTrashExcludeCostDelta(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    excludeCount: number,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
+): number {
+    if (excludeCount <= 0) return 0
+    const spec = flashSummonTrashExcludeCostMod(board, pid, cardId, zone)
+    if (!spec) return 0
+    return Math.min(excludeCount, spec.max) * spec.amountPerCard
+}
+
+// F54C-10（BS54-X06・Q8556）：フラッシュ召喚のトラッシュ除外指定を検証し、適用するコスト増減を返す
+export function validateFlashTrashExcludeIndices(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    isFlashSummonMode: boolean,
+    indices: number[],
+    exReductionTrashIndices: number[] | undefined,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
+): { error: string } | { costDelta: number } {
+    const mod = isFlashSummonMode ? flashSummonTrashExcludeCostMod(board, pid, cardId, zone) : undefined
+    if (mod === undefined) return { error: "この召喚ではトラッシュのカードを除外してコストを下げられません" }
+    if (indices.length > mod.max) return { error: `トラッシュから除外できる枚数は${mod.max}枚までです` }
+    const candidates = flashSummonTrashExcludeCandidates(board, pid, cardId, zone)
+    const seen = new Set<number>()
+    for (const idx of indices) {
+        if (!candidates.includes(idx)) return { error: "指定したトラッシュのカードはこの効果で除外できません" }
+        if (seen.has(idx)) return { error: "同じカードを重複して指定しています" }
+        if (exReductionTrashIndices?.includes(idx)) return { error: "同じトラッシュのカードを二重に除外できません" }
+        seen.add(idx)
+    }
+    return { costDelta: indices.length * mod.amountPerCard }
 }
 
 // W49-5（BS49-025）：flashSummonFromHand の「かわりに創界神ネクサスからNコストをボイドに支払って召喚」に使える創界神ネクサス一覧

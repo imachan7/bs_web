@@ -616,6 +616,7 @@ export function doSummon(
     payAllCost?: number, extraExcludeTrashIndices?: number[], // F47-33 / CB06-041
     grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：創界神ネクサスのコアをボイドに置いて払う召喚コスト分
     trashCoreToFieldPay?: TrashCoreToFieldPayEntry[], // F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて払う召喚コスト分
+    flashTrashExcludeIndices?: number[], // F54C-10（BS54-X06・Q8556）：フラッシュ召喚時にトラッシュからゲームから除外してコストを下げるカード
 ): string | null {
     const faceDown = tegamotoSource?.faceDown === true
     // 召喚するカードの出どころ（どの置き場の何番目か＋手札の写しの位置。#2559）
@@ -625,7 +626,7 @@ export function doSummon(
           ? { zone: "tegamoto", index: tegamotoSource?.index ?? handIndex, handCopyIndex: handIndex }
           : { zone: "hand", index: handIndex }
     if (preludeResolution?.repaid === undefined) {
-        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost, extraExcludeTrashIndices, faceDown, grandwalkerPay, tegamotoSource?.index, trashCoreToFieldPay)
+        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost, extraExcludeTrashIndices, faceDown, grandwalkerPay, tegamotoSource?.index, trashCoreToFieldPay, flashTrashExcludeIndices)
         if (error) return error
     }
 
@@ -672,7 +673,7 @@ export function doSummon(
     const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
     // G47-26（BS47-X09 Lv1-2）／BS50-X03（Q7994）：手札/手元からの【神速】/【ソウル神速】/【烈神速】/フラッシュ召喚（「1コスト支払って召喚できる」等）は召喚コストの支払いより前に無効にできる
     if ((isSoku || isSoulSoku || mode.kind === "flashSummon" || mode.kind === "resshinsoku") && skipHandUseNegate !== true) {
-        const sokuResume = { kind: "shinsoku" as const, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, extraExcludeTrashIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg }
+        const sokuResume = { kind: "shinsoku" as const, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, extraExcludeTrashIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, flashTrashExcludeIndices }
         const res = tryOfferHandUseNegate(state, pid, cardId, Object.fromEntries(Object.entries(sokuResume).filter(([, v]) => v !== undefined)) as HandUseResume, state.isFlashTiming, handIndex, fromTegamoto === true ? "tegamoto" : "hand")
         if (res === "asked" || res === "negated") return null
     }
@@ -711,12 +712,28 @@ export function doSummon(
         if (usedNexusExhaustRule) consumeSummonPayByNexusExhaust(state, pid)
         log(state, `${player.name}は自分のカードを疲労させ、召喚コストのうち${shinsokuDiscount}を支払ったものとして扱った。`)
     }
+    // F54C-10（BS54-X06・Q8556）：フラッシュ召喚でトラッシュのカードをゲームから除外してコストを下げる
+    // 先に除外枚数分のコストを下げ、その後に軽減シンボルを適用する（shared/cost.ts）。《継召》と重なる場合に備えて降順で抜き、残りの添字を詰める
+    const flashTrashExcludeCount = flashTrashExcludeIndices?.length ?? 0
+    let adjustedExIndices = exReductionTrashIndices
+    if (flashTrashExcludeIndices !== undefined && flashTrashExcludeIndices.length > 0) {
+        const excluded: string[] = []
+        for (const idx of [...flashTrashExcludeIndices].sort((a, b) => b - a)) {
+            const id = takeFromTrash(state, pid, idx, "rule")
+            if (id !== null) excluded.unshift(id)
+        }
+        player.excludedCards.push(...excluded)
+        log(state, `${player.name}はトラッシュのカード${excluded.length}枚をゲームから除外し、召喚コストを下げた。`)
+        if (adjustedExIndices !== undefined && adjustedExIndices.length > 0) {
+            adjustedExIndices = adjustedExIndices.map((exIdx) => exIdx - flashTrashExcludeIndices.filter((fIdx) => fIdx < exIdx).length)
+        }
+    }
     // 《継召》：指定されたトラッシュのEXシンボル持ちカードを除外し、そのシンボル列を召喚コストの軽減に使う（軽減に使えるのは同じ色だけで、枚数×シンボル数とは限らない）
     let exReductionSymbols: Color[] = []
-    if (exReductionTrashIndices !== undefined && exReductionTrashIndices.length > 0) {
+    if (adjustedExIndices !== undefined && adjustedExIndices.length > 0) {
         const excluded: string[] = []
-        exReductionSymbols = exReductionTrashIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
-        for (const idx of [...exReductionTrashIndices].sort((a, b) => b - a)) {
+        exReductionSymbols = adjustedExIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
+        for (const idx of [...adjustedExIndices].sort((a, b) => b - a)) {
             const id = takeFromTrash(state, pid, idx, "rule")
             if (id !== null) excluded.unshift(id)
         }
@@ -751,6 +768,7 @@ export function doSummon(
                     summonOrigin,
                     ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
                     ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
+                    ...(flashTrashExcludeCount > 0 ? { flashTrashExcludeCount } : {}),
                     ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
                 }))) - shinsokuDiscount - grandwalkerPayTotal(grandwalkerPay) - trashCoreToFieldPayTotal(trashCoreToFieldPay),
     )

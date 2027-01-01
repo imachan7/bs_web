@@ -112,8 +112,9 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
                       summonOrigin: payingSummonOrigin(paying),
                       ...(paying.useOptionalCost !== undefined ? { costOverride: paying.useOptionalCost } : {}),
                       ...(millDeckCount > 0 ? { millDeckCount } : {}),
+                      ...(paying.flashTrashExcludeIndices && paying.flashTrashExcludeIndices.length > 0 ? { flashTrashExcludeCount: paying.flashTrashExcludeIndices.length } : {}),
                   })
-                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount)
+                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount, undefined, undefined, paying.flashTrashExcludeIndices?.length ?? 0)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
@@ -273,6 +274,7 @@ export interface PayingState {
     // 《継召》(kind:"exTrashReduction")：除外して軽減するトラッシュのインデックス（trashCards内）。
     // summon アクションと一緒に送る（省略/空配列＝使わない）
     exReductionTrashIndices?: number[]
+    flashTrashExcludeIndices?: number[] // F54C-10（BS54-X06・Q8556）：フラッシュ召喚でトラッシュからゲームから除外してコストを下げるカード
     millDeckCount?: number // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数（0〜maxCount）
     useOptionalCost?: number // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
     payAllCost?: number // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額

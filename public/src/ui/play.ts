@@ -1,7 +1,7 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
-import type { GrandwalkerPayEntry, TrashCoreToFieldPayEntry } from "../../../shared/rules/flashSummon"
+import { flashSummonTrashExcludeCandidates, flashSummonTrashExcludeCostMod, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry } from "../../../shared/rules/flashSummon"
 import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, combatants, findCombatant, normalWithSoulCoreEffect, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
@@ -149,6 +149,7 @@ export function sendPlay(
     fromTegamotoFaceDown?: boolean, // handIndex は裏向き手元の添字（S3）
     grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：創界神ネクサスのコアをボイドに置いて払う召喚コスト分
     trashCoreToFieldPay?: TrashCoreToFieldPayEntry[], // F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて払う召喚コスト分
+    flashTrashExcludeIndices?: number[], // F54C-10（BS54-X06・Q8556）：フラッシュ召喚でトラッシュからゲームから除外してコストを下げるカード
 ): void {
     const tg = fromTegamotoFaceDown === true ? { fromTegamotoFaceDown: true as const } : fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -170,6 +171,7 @@ export function sendPlay(
             ...(altSummonNexusInstanceIds ? { altSummonNexusInstanceIds } : {}),
             ...(shinsokuAssistInstanceIds && shinsokuAssistInstanceIds.length > 0 ? { shinsokuAssistInstanceIds } : {}),
             ...(exReductionTrashIndices && exReductionTrashIndices.length > 0 ? { exReductionTrashIndices } : {}),
+            ...(flashTrashExcludeIndices && flashTrashExcludeIndices.length > 0 ? { flashTrashExcludeIndices } : {}),
             ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}),
             ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}),
             ...(payOffInstanceId ? { payOffInstanceId } : {}),
@@ -332,7 +334,7 @@ export function startTrashDeploy(trashIndex: number): void {
 }
 
 // 軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
-export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean, useOptionalCost?: number, mode?: SummonMode, extraDiscard?: number[], discardPay?: number[], payAllCost?: number, extraExclude?: number[], fromTegamotoFaceDown?: boolean): void {
+export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean, useOptionalCost?: number, mode?: SummonMode, extraDiscard?: number[], discardPay?: number[], payAllCost?: number, extraExclude?: number[], fromTegamotoFaceDown?: boolean, flashTrashExclude?: number[]): void {
     if (!view) return
     const reserveOnlySummon = (mode?.kind === "soku" || mode?.kind === "flashSummon") && !view.isFlashTiming ? true : undefined
     const actAsMagic = asMagic === true || card.type === "magic"
@@ -399,9 +401,43 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
             return
         }
     }
+    // F54C-10（BS54-X06・Q8556）：フラッシュ召喚でトラッシュのカードを0〜max枚ゲームから除外してコストを下げる
+    if (
+        !actAsMagic &&
+        mode?.kind === "flashSummon" &&
+        flashTrashExclude === undefined &&
+        substituteInstanceId === undefined &&
+        braveTargetInstanceId === undefined &&
+        altSummonNexusInstanceIds === undefined
+    ) {
+        const mod = flashSummonTrashExcludeCostMod(view, view.you, card.cardId, fieldZone)
+        if (mod !== undefined) {
+            const cands = flashSummonTrashExcludeCandidates(view, view.you, card.cardId, fieldZone)
+            if (cands.length > 0) {
+                ui.targeting = null
+                ui.awakenTarget = null
+                ui.paying = null
+                ui.directedAttack = null
+                ui.battleSwapSummon = null
+                ui.braveSummonSelect = null
+                ui.altSummonSelect = null
+                ui.exReductionSelect = {
+                    kind: "flashTrashExclude",
+                    handIndex,
+                    ...tg,
+                    cardId: card.cardId,
+                    maxCount: mod.max,
+                    groups: groupTrashIndices(view.players[view.you].trashCards, cands),
+                    resume: (picked) => tryPlay(handIndex, card, targetInstanceId, level, substituteInstanceId, braveTargetInstanceId, altSummonNexusInstanceIds, exReductionTrashIndices, soulOnlyDeclined, soulWaiver, fromTegamoto, cores, asMagic, useOptionalCost, mode, extraDiscard, discardPay, payAllCost, extraExclude, fromTegamotoFaceDown, picked),
+                }
+                rerender()
+                return
+            }
+        }
+    }
     // 代替召喚（kind:"altSummonFromHand"）は召喚コストを支払わない。維持コアは通常どおり必要
     const isSoulSoku = !actAsMagic && fromTegamotoFaceDown !== true && isSoulSokuSummon(view, view.you, card.cardId)
-    const cost = payAllCost ?? (altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card, false, [], undefined) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), false, !(actAsMagic && fromAnyTegamoto), false, costOrigin, actAsMagic ? undefined : useOptionalCost, actAsMagic))
+    const cost = payAllCost ?? (altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card, false, [], undefined) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), false, !(actAsMagic && fromAnyTegamoto), false, costOrigin, actAsMagic ? undefined : useOptionalCost, actAsMagic, false, 0, undefined, undefined, flashTrashExclude?.length ?? 0))
     
     const reserve = view.players[view.you].reserve
     // 栄光の表彰台Lv1：ネクサスの配置コストを、コアの代わりにデッキ破棄で払える。
@@ -570,11 +606,11 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     }
     // waiver配置は維持コア1個を[ソウルコア]が担うため、通常コアはコストぶんだけで足りる
     if (soulWaiver === true && !soulPaymentChoosable && extraDiscard === undefined && discardPay === undefined && oppReserveAllowance === 0 && ui.payMode === "auto" && !altAvailable && soulInReserve && reserve - 1 >= cost) {
-        sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic, undefined, useOptionalCost, undefined, mode, undefined, undefined, undefined, payAllCost, extraExclude, fromTegamotoFaceDown)
+        sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic, undefined, useOptionalCost, undefined, mode, undefined, undefined, undefined, payAllCost, extraExclude, fromTegamotoFaceDown, undefined, undefined, flashTrashExclude)
         return
     }
     if (!chooseInSheet && !isTrashCoreToField && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && extraDiscard === undefined && discardPay === undefined && oppReserveAllowance === 0 && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
-        sendPlay(card.type, handIndex, targetInstanceId, reserveOnlySummon === true ? [] : undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, reserveOnlySummon === true ? false : undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost, undefined, mode, undefined, undefined, undefined, payAllCost, extraExclude, fromTegamotoFaceDown)
+        sendPlay(card.type, handIndex, targetInstanceId, reserveOnlySummon === true ? [] : undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, reserveOnlySummon === true ? false : undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost, undefined, mode, undefined, undefined, undefined, payAllCost, extraExclude, fromTegamotoFaceDown, undefined, undefined, flashTrashExclude)
         return
     }
     // コアが足りない、または代替コストを選べる → 支払いモードを開始（他のモードは排他的に解除する）
@@ -602,6 +638,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         millPay: 0,
         shinsokuAssistInstanceIds: [],
         ...(exReductionTrashIndices && exReductionTrashIndices.length > 0 ? { exReductionTrashIndices } : {}),
+        ...(flashTrashExclude && flashTrashExclude.length > 0 ? { flashTrashExcludeIndices: flashTrashExclude } : {}),
         ...(level !== undefined ? { level } : {}),
         ...(cores !== undefined ? { cores } : {}),
         ...(substituteInstanceId ? { substituteInstanceId } : {}),

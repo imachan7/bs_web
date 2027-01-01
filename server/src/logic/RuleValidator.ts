@@ -41,7 +41,7 @@ import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, activeSummonTrashCoreToFieldGrant, flashSummonEntryIsFlashEffect, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, normalWithSoulCoreEffect, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, trashCoreToFieldPayTotal, trashCoreToFieldPrecheck, validateTrashCoreToFieldPay, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
+import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, activeSummonTrashCoreToFieldGrant, flashSummonEntryIsFlashEffect, flashSummonPayableInstanceIds, validateFlashTrashExcludeIndices, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, normalWithSoulCoreEffect, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, trashCoreToFieldPayTotal, trashCoreToFieldPrecheck, validateTrashCoreToFieldPay, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { trashMagicConditionDenial } from "../../../shared/rules/trashMagic"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
@@ -50,7 +50,7 @@ import { battleSwapSummonCheck, canCombineBraveCount, isSummonableCardType } fro
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSelfCoreTollReason, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreMovePayable, blockSpiritCoreMoveRequired, blockMinLevelSum, blockPayCost, blockReserveTollReason, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
-import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, effectiveCost, exTrashReductionCandidateIndices, exSymbolsOfTrashCard, findSokuFreeSummonSource, hasMagicCostLock, hasMagicColorBan, hasMagicBanAll, hasMagicRestriction, oncePerTurnMagicLimitReached, magicSurcharge, optionalSummonCosts, ownFieldSymbolColors, cantSummonByCostDenial, currentSummonCost, selfMillDeckSpec, summonSoulCoreDiscount, soulCorePaymentError, summonSurcharge } from "../../../shared/cost"
+import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, effectiveCost, validateExReductionTrash, findSokuFreeSummonSource, hasMagicCostLock, hasMagicColorBan, hasMagicBanAll, hasMagicRestriction, oncePerTurnMagicLimitReached, magicSurcharge, optionalSummonCosts, ownFieldSymbolColors, cantSummonByCostDenial, currentSummonCost, selfMillDeckSpec, summonSoulCoreDiscount, soulCorePaymentError, summonSurcharge } from "../../../shared/cost"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
@@ -218,6 +218,7 @@ export function validateSummon(
     grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：召喚コストのうち創界神ネクサスのコアをボイドに置いて支払う分
     tegamotoIndex?: number, // 手元／裏向き手元での元の位置（handIndex は手札末尾の写しの位置。#2559）
     trashCoreToFieldPay?: TrashCoreToFieldPayEntry[], // F5253-29（BS53-029）：召喚コストを自分のトラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置いて支払う分
+    flashTrashExcludeIndices?: number[], // F54C-10（BS54-X06・Q8556）：フラッシュ召喚時にトラッシュからゲームから除外してコストを下げるカード
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -450,18 +451,19 @@ export function validateSummon(
         }
         altSummon = result
     }
-    // 《継召》のEXシンボル除外軽減：候補はトラッシュのEXシンボル持ちカードに限る。無効な指定（候補外・重複）はエラー。
-    // 軽減シンボルと同じ色だけが軽減に使われる（赤軽減なら赤のEXシンボルのみ）
+    // 《継召》のEXシンボル除外軽減（候補・重複を検証）
     let exReductionSymbols: Color[] = []
     if (exReductionTrashIndices && exReductionTrashIndices.length > 0) {
-        const candidates = exTrashReductionCandidateIndices(state, pid, card)
-        const seen = new Set<number>()
-        for (const idx of exReductionTrashIndices) {
-            if (!candidates.includes(idx)) return "指定したトラッシュのカードは《継召》の軽減に使えません"
-            if (seen.has(idx)) return "同じカードを重複して指定しています"
-            seen.add(idx)
-        }
-        exReductionSymbols = exReductionTrashIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
+        const res = validateExReductionTrash(state, pid, card, exReductionTrashIndices)
+        if ("error" in res) return res.error
+        exReductionSymbols = res.symbols
+    }
+    // F54C-10（BS54-X06・Q8556）：フラッシュ召喚でトラッシュのカードをゲームから除外してコストを下げる
+    if (flashTrashExcludeIndices !== undefined && flashTrashExcludeIndices.length > 0) {
+        const res = validateFlashTrashExcludeIndices(state, pid, cardId, mode.kind === "flashSummon", flashTrashExcludeIndices, exReductionTrashIndices, flashZone)
+        if ("error" in res) return res.error
+        const flashDenial = cantSummonByCostDenial(state, pid, card, "hand", Math.max(0, currentSummonCost(state, pid, card, "hand") + res.costDelta))
+        if (flashDenial) return flashDenial
     }
     // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚が無償になるときは、支払い検証もコスト0で行う（【ソウル神速】Q16766・flashSummonFromHand Q6291/Q16829 は対象外）
     const sokuFree = isSoku &&
@@ -506,6 +508,7 @@ export function validateSummon(
     }
     const preludeCheck = validateSummonPreludeAndCost(state, pid, cardId, {
         preludeTargets, paySources, exReductionSymbols, fromTegamoto, fromTegamotoFaceDown, useOptionalCost, millDeckCount,
+        flashTrashExcludeCount: flashTrashExcludeIndices?.length,
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash || isFlashGwPay,
         payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay,
         ...(payAllCost !== undefined ? { payAllCost } : {}),
@@ -578,7 +581,7 @@ export function validateSummon(
                   ? 0
                   : Math.max(
                         0,
-                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0) - surcharge,
+                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0, undefined, undefined, flashTrashExcludeIndices?.length ?? 0) - surcharge,
                     )
         if (sokuFree || isFlashFree || printedPaid < needsCost.minCost) {
             noteCoverage(needsCost, "summonNeedsCost")
@@ -589,7 +592,8 @@ export function validateSummon(
     const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
     const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices, flashDiscardCount)
     if ("error" in extraPlan) return extraPlan.error
-    const excludePlan = summonExtraExcludePlan(state, pid, card, extraExcludeTrashIndices, exReductionTrashIndices)
+    const reservedTrashIndices = [...(exReductionTrashIndices ?? []), ...(flashTrashExcludeIndices ?? [])]
+    const excludePlan = summonExtraExcludePlan(state, pid, card, extraExcludeTrashIndices, reservedTrashIndices.length > 0 ? reservedTrashIndices : undefined)
     if ("error" in excludePlan) return excludePlan.error
     // レベル指定時はそのレベルのコア数を置く（省略時はLv1）。
     // ダイレクトブレイヴは合体状態のLv1が0コアなので、置くコアの検証も要らない（§5.3）
@@ -1103,18 +1107,12 @@ export function validateCastMagic(
     const nonPayErr = castMagicNonPaymentDenial(state, pid, card, useTiming, taxFrom, paySources, paidWithSoulCore)
     if (nonPayErr) return nonPayErr
 
-    // 《継召》のEXシンボル除外軽減（validateSummon と同じ検証）：候補はトラッシュのEXシンボル持ちカードに限り、
+    // 《継召》のEXシンボル除外軽減（validateSummon と同じ検証）
     let exReductionSymbols: Color[] = []
     if (exReductionTrashIndices && exReductionTrashIndices.length > 0) {
-        const candidates = exTrashReductionCandidateIndices(state, pid, card)
-        const seen = new Set<number>()
-        for (const idx of exReductionTrashIndices) {
-            if (fromTrash && idx === handIndex) return "使用するカード自身は《継召》の軽減に使えません"
-            if (!candidates.includes(idx)) return "指定したトラッシュのカードは《継召》の軽減に使えません"
-            if (seen.has(idx)) return "同じカードを重複して指定しています"
-            seen.add(idx)
-        }
-        exReductionSymbols = exReductionTrashIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
+        const res = validateExReductionTrash(state, pid, card, exReductionTrashIndices, fromTrash ? handIndex : undefined)
+        if ("error" in res) return res.error
+        exReductionSymbols = res.symbols
     }
     if (useSoulCoreOnly) {
         if (soulCoreToTrashBlocked(state, pid)) return "[ソウルコア]をトラッシュに置けません"

@@ -1300,6 +1300,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             const n = countedAmount(state, owner, opp, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, max)
             const leave = action.to === "deckBottom" && action.leaveCount === true
             if (n <= 0 && !leave) {
+                recordMoved(state, [])
                 log(state, `${sourceName}：カウントが0のためデッキに戻さなかった。`)
                 return
             }
@@ -1427,8 +1428,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             return returnDeckBottomWithArea(ctx, action, action.withArea, ids, pool, anyCount, deferFlush)
         }
         if (ids.length === 0) {
-            // 「N体まで」で0体を選んだときも、直前の記録を0枚で更新する（lastMoved を数える後続が前の効果の枚数を読まないように）
-            if (action.upTo === true || anyCount) recordMoved(state, [])
+            // 0体戻しのときも直前の記録を0枚で更新する（lastMoved を数える後続が前の効果の枚数を読まないように）
+            recordMoved(state, [])
             log(state, `${sourceName}のデッキ戻し：対象がいなかった。`)
             return
         }
