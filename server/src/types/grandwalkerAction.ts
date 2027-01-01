@@ -113,6 +113,7 @@ export type GrandwalkerAction =
                 side: "opponent" | "own" | "any" // 対象にする陣営（BS46-023: "opponent"）
                 keepPerName: number // 同名の創界神ネクサスごとに残す個数（BS46-023: 1）
                 optional: boolean // 「破壊できる」の任意実行（BS46-023: true）
+                keepTotal?: never
                 count?: never
                 filter?: never
                 // 再入用（内部専用）
@@ -130,11 +131,24 @@ export type GrandwalkerAction =
                     | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly?: never } // 指定系統を持たない創界神ネクサスだけ
                     | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly: true } // F5253-24（BS52-X09-3）：指定系統を持たない創界神ネクサスを、【転神】だけ貫通して破壊する（効果を受けない・【転神】以外の破壊されない効果では防げる。Q25706）
                 keepPerName?: never
+                keepTotal?: never
                 optional?: never
                 keptIds?: never
                 // 再入用（内部専用）：複数選ぶときの選択済み個体 id
                 pickedIds?: Runtime<string[]>
                 suppressOwnEffects?: true // F55A-3（BS55-004）：破壊した創界神ネクサス自身の効果を発揮させない
+            }
+          | {
+                // 形③：全体で合計 keepTotal 個だけ残して残りを破壊する（F55C-3・BS55-033・BS55-TCP06_B）。残す個体は効果を使った側が選ぶ
+                type: "destroyGrandwalker"
+                side: "opponent" | "own" | "any"
+                keepTotal: number
+                optional: boolean
+                keepPerName?: never
+                count?: never
+                filter?: never
+                confirmed?: Runtime<true>
+                keptIds?: Runtime<string[]>
             }
       )
     | {

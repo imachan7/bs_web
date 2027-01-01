@@ -374,9 +374,13 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
             return
         }
         // target:"self" の入口は2つ。破壊待機中・場にいない個体は破壊時の誘発（returnDestroyedSelfToHand）、
-        // 場に健在な個体は pay のコスト（returnOwnAsCost）。データ側のどちらも onDestroy でしか使われないので状態で見分ける
+        // 場に健在な個体は自分自身を手札に戻す効果（BS55-TCP06_B-e2 等）または pay のコスト
         if (action.target === "self" && (isTrashWaiting(self) || !self || !battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId))) {
             returnDestroyedSelfToHand(ctx)
+            return
+        }
+        if (action.target === "self" && self) {
+            if (returnSpiritToHand(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
             return
         }
         if (action.countCounter !== undefined) {

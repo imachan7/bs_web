@@ -2996,6 +2996,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `beginMagicFlipToBrave`（fn）：使用中のマジックを裏のブレイヴへ裏返す入口（docs/design/TENSEI_LATTER.md §2・BS54-TX04）
 - `previewMagicFlipToBrave`（fn）
 
+## server/src/logic/flipMagicToSpirit.ts
+
+- `beginMagicFlipToSpirit`（fn）
+- `previewMagicFlipToSpirit`（fn）
+
 ## server/src/logic/forcedBlock.ts
 
 - `resolveForcedBlock`（fn）
@@ -3056,6 +3061,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `tryGrandwalkerSkillOpenSummon`（fn）：moveRevealed から呼ばれる入口。公開ゾーンに【神技】同時召喚（withSkillSummon）の対象が1枚以上あるときだけ引き取る
 - `grandwalkerSkillOpenSummonHandler`（const）
+
+## server/src/logic/hadou.ts
+
+- `opponentBattlerAttackedHadouItems`（fn）
+- `ownLifeLostByOpponentHadouItems`（fn）
+- `ownSpiritDestroyedOrVanishedByOpponentHadouItems`（fn）
+- `opponentSummonEffectResolvedHadouItems`（fn）
+- `resolveHadouMagicAsk`（fn）
+- `useHadouMagic`（fn）
 
 ## server/src/logic/handAbility.ts
 

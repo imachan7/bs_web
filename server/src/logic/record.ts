@@ -234,6 +234,9 @@ function bumpOncePerTurnMagicCount(state: GameState, pid: PlayerId, useKind: Onc
 export function recordMagicUsed(state: GameState, pid: PlayerId, cardId: string): void {
     state.magicUsedThisTurn[pid] = (state.magicUsedThisTurn[pid] ?? 0) + 1
     state.magicIdsUsedThisTurn = { ...(state.magicIdsUsedThisTurn ?? {}), [pid]: [...(state.magicIdsUsedThisTurn?.[pid] ?? []), cardId] }
+    if (state.battle !== null) {
+        state.battle.usedMagics = [...(state.battle.usedMagics ?? []), { pid, cardId }]
+    }
     bumpOncePerTurnMagicCount(state, pid, "magic")
 }
 

@@ -43,6 +43,8 @@ import countActions from "../count"
 import turnDrawBonusActions from "../turnDrawBonus"
 import flipActions from "../flip"
 import flipBraveActions from "../flipBrave"
+import flipMagicToSpiritActions from "../flipMagicToSpirit"
+import hadouActions from "../hadou"
 import rebirthActions from "../rebirth"
 import kongenKaikiActions from "../kongenKaiki"
 import negateOneSymbol from "./negateOneSymbol"
@@ -307,6 +309,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...turnDrawBonusActions,
     ...flipActions,
     ...flipBraveActions,
+    ...flipMagicToSpiritActions,
+    ...hadouActions,
     ...rebirthActions,
     ...unseal,
     ...kongenKaikiActions,

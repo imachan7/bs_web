@@ -30,7 +30,7 @@ import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
 import { normalLifeOf, takeLifeCores } from "../lifeCores"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
-import { lastBurstSummonedOf, recordGrandwalkerCores } from "../record"
+import { lastBurstSummonedOf, recordGrandwalkerCores, recordMoved } from "../record"
 import { requestActivationConfirm, requestChoice, targetableSpirits } from "../targeting"
 import { addGrandwalkerCores } from "./oracle"
 import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTION_CORE, voidCoreDrawOptionLabel, type VoidCoreGainToDrawMatch } from "../voidCoreGainToDraw"
@@ -1109,6 +1109,7 @@ export function destroyGrandwalkerTargets(
         destroyOneGrandwalker(state, owner, pid, m, sourceName, sourceIsGrandwalker, sourceType, sourceColors, piercesTenshinOnly, true, sourceCardId, sourceInstanceId, pierce, braveCantRemain, suppressOwnEffects),
     )
     if (destroyed.length > 0) {
+        recordMoved(state, destroyed.map(({ m }) => m.cardId))
         refreshLevelAsOverrides(state)
         flushBraveKeeps(state)
         for (const { pid, m } of destroyed) notifyOwnGrandwalkerDestroyed(state, pid, m)
@@ -1214,6 +1215,57 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
         }
         const picked = candidates.filter((c) => pickedIds.includes(c.m.instanceId))
         destroyGrandwalkerTargets(state, owner, picked, sourceName, sourceIsGrandwalker, sourceType, sourceColors, sourceCardId, sourceInstanceId, piercesTenshinOnly, undefined, false, suppressOwn)
+        return
+    }
+    // 形③：全体で合計 keepTotal 個だけ残して残りを破壊する（F55C-3・BS55-033・BS55-TCP06_B）。残す個体は効果を使った側が選ぶ
+    if (action.keepTotal !== undefined) {
+        const members: { pid: PlayerId; m: CardInstance }[] = []
+        for (const pid of targetPids) {
+            for (const gw of state.players[pid].field.grandwalkers) {
+                members.push({ pid, m: gw })
+            }
+        }
+        if (members.length <= action.keepTotal) return
+        if (action.optional && action.confirmed !== true && state.interactiveTargets) {
+            requestActivationConfirm(
+                state,
+                owner,
+                `${sourceName}：創界神ネクサスを${action.keepTotal}つだけ残して破壊しますか？`,
+                { ...action, confirmed: true },
+                self,
+                undefined,
+                undefined,
+                "破壊する",
+            )
+            return
+        }
+        const keptIds = [...(action.keptIds ?? [])]
+        if (targetInstanceId !== undefined && !keptIds.includes(targetInstanceId) && members.some((x) => x.m.instanceId === targetInstanceId)) {
+            keptIds.push(targetInstanceId)
+        }
+        if (keptIds.length < action.keepTotal) {
+            const remaining = members.filter((x) => !keptIds.includes(x.m.instanceId))
+            if (state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    action.keepTotal > 1
+                        ? `${sourceName}：場に残す創界神ネクサスを選んでください（${keptIds.length + 1}/${action.keepTotal}）`
+                        : `${sourceName}：場に残す創界神ネクサスを選んでください`,
+                    remaining.map((x) => x.m.instanceId),
+                    false,
+                    { ...action, confirmed: true, keptIds },
+                    self,
+                    "target",
+                )
+                return
+            }
+            for (const x of remaining.slice(0, action.keepTotal - keptIds.length)) {
+                keptIds.push(x.m.instanceId)
+            }
+        }
+        const targets = members.filter((x) => !keptIds.includes(x.m.instanceId))
+        destroyGrandwalkerTargets(state, owner, targets, sourceName, sourceIsGrandwalker, sourceType, sourceColors, sourceCardId, sourceInstanceId, false)
         return
     }
     const groups: { pid: PlayerId; name: string; members: CardInstance[] }[] = []

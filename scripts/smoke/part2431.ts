@@ -716,8 +716,9 @@ function fireRebirthWhen(
             notifyOwnCoresReached(s, "p1", self)
             return
         }
-        case "selfMagicDestroysOpponent": {
-            throw new Error("selfMagicDestroysOpponent はマジック使用経路で別検証する")
+        case "selfMagicDestroysOpponent":
+        case "hadouSucceeded": {
+            throw new Error(`${when.on} はマジック使用経路で別検証する`)
         }
         default: {
             const _exhaustive: never = when
@@ -772,6 +773,7 @@ function verifyCoresAfterFlip(
             assert(inst.cores >= 1, `${cardId}: allButOneToVoid で1個以上残った (after=${inst.cores})`)
             break
         case "ownSpiritOrReserveOnSpiritState":
+        case "ownFieldOrReserveAny":
             break
         default: {
             const _exhaustive: never = cores
@@ -794,6 +796,10 @@ for (const front of FRONT_CARDS) {
 
     // 表面がマジックの転醒カード（例：BS54-TX04）：フィールドに置かずに手札から使用して転醒を検証する
     if (front.type === "magic") {
+        // 【覇導】マジックは通常のフラッシュ使用では転醒できない（Q25751）。覇導経由の転醒は part2463 で検証する
+        if (front.rebirth.every((r) => r.when.every((w) => w.on === "hadouSucceeded"))) {
+            continue
+        }
         const rb = front.rebirth[0]
         scenarioCount += 1
         const s = freshGame()

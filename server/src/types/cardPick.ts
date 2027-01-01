@@ -60,4 +60,5 @@ export type CardPick = {
     exactColorAsPaid?: true // 払ったスピリットの色（合体中はブレイヴ込み）と完全一致する（pay が exactColors へ置き換える。CB07-062 Q26286）
     sameColorAsSelfSymbols?: true
     sameColorAsRevealed?: true // **データ専用の印**：peekOpponentBurst／revealOpponentBurst の then の中だけで書く。見た／オープンしたカードの色（1色でも重なればよい：Q13938）が解決時に color へ置き換わる（色は action で運ぶ。設計の原則3）
+    usedInCurrentBattle?: true // F55C-4（BS55-TCP08_B）：このバトル中に自分が使用したカードのみ（state.battle.usedMagics と照合）
 }
