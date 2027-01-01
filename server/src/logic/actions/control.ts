@@ -57,6 +57,7 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceNameUsed, markOnceUsed } from "../oncePerTurn"
 import { currentRecordScope, lastMovedOf, newRecordScope, recordMoved } from "../record"
 import { modeHasDestroyTarget, modeNeedsEventTarget } from "./chooseActionMode"
+import { vacateBurst } from "../burstSlot"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
 // （SD01-033 ヴィクトリーファイア）。
@@ -1863,9 +1864,7 @@ const handlers = {
             log(state, `${player.name}は${getCard(cardId).name}のコスト${String(cost)}を支払った。`)
         }
         if (player.burst === cardId) {
-            player.burst = null
-            player.burstSet = false
-            delete player.burstRevealedCardId
+            vacateBurst(player)
         }
         placeBurst(state, owner, cardId)
     },
