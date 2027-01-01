@@ -53,6 +53,7 @@ export type InternalAction =
  // 次の3つの self は、《神託》・【神技】を発揮する創界神ネクサス。confirmed＝「〜しますか？」に「はい」と答えた後の再入
  | { type: "oracleArrival"; kind: OracleArrivalKind; fromInstanceIds: string[]; confirmed?: true }
  | { type: "oracleDeploy"; confirmed?: true }
+ | { type: "unsealTrigger"; confirmed?: true } // 創界石ネクサスの《解封》（self は対象の創界石ネクサス。TENSEI_LATTER.md §1）
  | { type: "grandwalkerSkillActivated"; source: CardInstance } // source は支払う前の写し（解決の間に場を離れても主体として渡す）
  | { type: "discardDeclaredBurstInternal"; burstPid: PlayerId; cardId: string; origin: import("./choice").BurstOrigin; result: Runtime<{ discarded: boolean }> } // 内部専用。FW1-24（SD51-X03）：手札から召喚した直後に、発動を宣言されたそのバースト1つを破棄する（破棄できないバーストは破棄せず result に残す。Q17115）。カードデータには書かない
  | { type: "resumeDeclaredBurstInternal"; burstPid: PlayerId; cardId: string; resume: import("./choice").BurstNegateResume; result: Runtime<{ discarded: boolean }> } // 内部専用。FW1-24：破棄できなかった宣言バーストを、続きの効果のあとに発揮する（破棄できたときは何もしない）。カードデータには書かない
@@ -251,7 +252,7 @@ export type InternalAction =
  | { type: "burstThenPayFlash"; pid: PlayerId; cardId: string; cost: number; action: EffectAction; drawn?: number; colorless?: true; flashTaxPaid?: true } // 内部専用。G7-3：バースト発動後のフラッシュ thenPay でフラッシュ効果の代価を払った後に payMagicCostThenResolve を再開する
  | { type: "freeMagicOnLifeLossUse"; pid: PlayerId; cardId: string; flashTaxPaid?: true } // 内部専用。G7-3：ライフ減少時の無償マジック（BS41-091）でフラッシュ効果の代価を払った後に使用する
  | { type: "applyProvocationUseInternal"; pid: PlayerId; cardId: string; atAttackStart?: true; endTurnIfDeclined?: true; flashTaxPaid?: true } // 内部専用。G7-3：プロボケイション／マジックロープでフラッシュ効果の代価を払った後に使用する
- | { type: "castMoveCardFlashInternal"; pid: PlayerId; from: import("./moveCardsAction").MoveCardsAction["from"] | "burst"; cardId: string; origin?: "trash"; flashTaxPaid?: true } // 内部専用。G7-3：moveCards（castWithCost）でフラッシュ効果の代価を払った後に使用する
+ | { type: "castMoveCardFlashInternal"; pid: PlayerId; from: import("./moveCardsAction").MoveCardsAction["from"] | "burst"; cardId: string; origin?: "trash"; fixedCost?: number; castTiming?: "flash"; flashTaxPaid?: true } // 内部専用。G7-3：moveCards（castWithCost）でフラッシュ効果の代価を払った後に使用する
  | { type: "kourinStackFlashInternal"; pid: PlayerId; instanceId: string; cardId: string; mode: KourinMode; flashTaxPaid?: true } // 内部専用。G7-3：revive cost.kourinStack でフラッシュ効果の代価を払った後に《煌臨》で重ねる
  | { type: "flipAfterSeparateInternal"; flippedFrom: CardInstance; cause: FlipCause } // 内部専用。flipCard の手順3（ブレイヴ分離）の選択待ち解決後に手順4〜6（最低Lv消滅・カウント・誘発）を再開する
  | { type: "rebirthBundleInternal"; reason: string; entries: { instanceId: string; rebirthIndex: number; leaveKind?: "destroy" | "vanish" | "return" }[]; chosen?: { instanceId: string; rebirthIndex: number; leaveKind?: "destroy" | "vanish" | "return" }; stage?: "pick" | "pay" | "cores" | "flip"; fromFlash?: true } // 内部専用。fromFlash＝フラッシュのボタンから使った。同じ出来事で条件を満たした同一持ち主の《転醒》を1項目に束ねた選択・支払い・コア移動・裏返し（logic/rebirth.ts。Q1279）

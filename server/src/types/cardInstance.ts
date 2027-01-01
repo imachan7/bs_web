@@ -79,6 +79,8 @@ export interface CardInstance {
     summonedByEffectActor?: PlayerId
     // 効果で召喚されたとき、その効果の発生源の個体ID（fieldEvent ownSpiritSummoned の bySelfEffectOnly が読む。BS45-008-3）
     summonedByEffectSourceId?: string
+    // 効果で召喚されたとき、その効果の発生源の色（onSelfSummonedByEffect が読む。F54B-8・BS54-018）
+    summonedByEffectColors?: Color[]
     // 召喚時効果を発揮しない召喚で出た。『〜で【転召】したとき』（ownTensho）は効果文で召喚時の一部なので、これも起こさない（2026-10-15）
     noOnSummon?: true
     // この召喚では《神託》でコアを置けない（G46-4・BS46-021/024/025/076）

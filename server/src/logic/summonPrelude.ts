@@ -63,6 +63,7 @@ export function validateSummonPreludeAndCost(
         useOptionalCost?: number | undefined
         millDeckCount?: number | undefined
         flashTrashExcludeCount?: number | undefined
+        viaShinsoku?: boolean | undefined
         sokuFree: boolean
         useSurchargeOnly: boolean
         payOffInstanceId: string | undefined
@@ -80,6 +81,7 @@ export function validateSummonPreludeAndCost(
         ...(opts.useOptionalCost !== undefined ? { costOverride: opts.useOptionalCost } : {}),
         ...(opts.millDeckCount !== undefined && opts.millDeckCount > 0 ? { millDeckCount: opts.millDeckCount } : {}),
         ...(opts.flashTrashExcludeCount !== undefined && opts.flashTrashExcludeCount > 0 ? { flashTrashExcludeCount: opts.flashTrashExcludeCount } : {}),
+        ...(opts.viaShinsoku === true ? { viaShinsoku: true } : {}),
     }, opts.summonOrigin)
     if ("error" in check) return check
     const card = getCard(cardId)

@@ -111,6 +111,7 @@ import grandwalkerSkill from "../grandwalker/skill"
 import tenshin from "../grandwalker/tenshin"
 import grandwalkerTenshinUse from "../grandwalker/useTenshin"
 import oracle from "../grandwalker/oracle"
+import unseal from "../creationStone/unseal"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
 import accelUse from "../keywords/accelUse"
@@ -300,6 +301,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...countActions,
     ...flipActions,
     ...rebirthActions,
+    ...unseal,
     ...kongenKaikiActions,
     ...negateOneSymbol,
     rebirthNexusVanishCommitInternal: rebirthNexusVanishCommitInternalHandler,

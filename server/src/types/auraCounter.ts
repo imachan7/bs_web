@@ -33,6 +33,7 @@ export type AuraCounter =
     | "opponentHandPlusTegamoto" // 相手の手札と手元のカードの合計枚数（同上）
     | "opponentTegamoto" // 相手の手元にあるカードの枚数（EffectCounter と共用。F49-17・BS49-075）
     | { minus: [AuraCounter, AuraCounter] } // 2つのカウンタの差（a - b。負になりうる。EffectCounter と同形。F49-17）
+    | { div: [AuraCounter, number] } // カウンタの値を整数で割った切り捨て（EffectCounter と同形。F54B-12・BS54-041）
     | "ownTegamotoFaceDown" // 自分の手元にある裏向きのカードの枚数（BS48-026）
     | "opponentSpirits" // 相手フィールドのスピリット数（BS14-080神代の森Lv1：「相手のスピリット1体につき」）
     | { ownColor: Color } // 自分フィールドの指定色スピリット数（発生源自身も含む。AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定。BS14-041バスター・フェンリルキャノン：「自分の白のスピリット1体につき」）

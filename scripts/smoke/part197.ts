@@ -233,6 +233,10 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             putNexus(s, "p1", anyNexus, coresFor(anyNexus, 1))
             // 相手のネクサスを破壊する効果（BS31-085-1 等）は相手側にもネクサスを置く
             if (JSON.stringify(entry["action"] ?? {}).includes('"nexus":"only"')) putNexus(s, "p2", anyNexus, coresFor(anyNexus, 1))
+            if (entryActJson.includes('"takeGrandwalkerCores"')) {
+                const oppGw = CARDS.find((c) => c.nexusKind === "grandwalker" && !(c.effects ?? []).some((e) => e["kind"] === "fieldEvent"))
+                if (oppGw) putNexus(s, "p2", oppGw, 5)
+            }
             // 【連鎖】の条件（ownColorSymbols）が action にあれば、その色のシンボルを持つ駒を置く
             // （BS30-017-2。条件を満たさないと if が不成立で盤面が動かない）
             const rensaColors = new Set<string>()
