@@ -70,12 +70,11 @@ const WHITE_NEXUS_ON_DESTROY = registerTempCard({
         },
         {
             id: "T2446-WNEX-e2",
-            kind: "remain",
+            kind: "reviveOnDestroy",
             levels: [1],
-            on: "destroy",
-            by: "opponent",
-            cost: { kind: "none" },
-            rested: false,
+            scope: "self",
+            when: { byOpponentEffect: true },
+            revived: { rested: true },
         },
     ],
 })
@@ -160,8 +159,9 @@ const BRAVE_REMOVE_RESERVE = registerTempCard({
     flash: false,
     rarity: "C",
     limited: false,
-    combineCondition: { minCost: 4 },
-    combineBp: 3000,
+    braveKind: "normal",
+    braveLevels: [{ level: 1, cores: 0, bp: 3000 }],
+    braveCondition: { minCost: 4 },
     effect: "",
     effects: [
         {
@@ -196,8 +196,9 @@ const BRAVE_REMOVE_TRASH = registerTempCard({
     flash: false,
     rarity: "C",
     limited: false,
-    combineCondition: { minCost: 4 },
-    combineBp: 3000,
+    braveKind: "normal",
+    braveLevels: [{ level: 1, cores: 0, bp: 3000 }],
+    braveCondition: { minCost: 4 },
     effect: "",
     effects: [
         {
@@ -386,6 +387,22 @@ console.log("=== 2c. BS54-008 #2 (F54B-2): 赤ネクサス破壊時は効果発�
 
     assert(s.players.p2.field.nexuses.length === 0, "2c: 赤ネクサスは破壊される")
     assert(s.players.p2.hand.length === p2HandBefore + 2, "2c: 赤ネクサスの破壊時2枚ドローは発揮する")
+}
+
+console.log("=== 2c-2. BS54-008 #2 (F54B-2): 破壊されても残る効果は、赤ネクサスなら発揮し、白ネクサスなら発揮しない ===")
+{
+    const RED_NEXUS_REMAINS = registerTempCard({
+        ...getCard(RED_NEXUS_ON_DESTROY),
+        cardId: "T2446-RNEX-REMAIN",
+        name: "赤ネクサス残存検証用",
+        effects: [{ id: "T2446-RNEX-REMAIN-e1", kind: "reviveOnDestroy", levels: [1], scope: "self", when: { byOpponentEffect: true }, revived: { rested: true } }],
+    })
+    for (const [nexus, remains] of [[RED_NEXUS_REMAINS, 1], [WHITE_NEXUS_ON_DESTROY, 0]] as const) {
+        const s = game(`bs54-008-2c2-${nexus}`, false)
+        putOnField(s, "p2", nexus, 0)
+        fireSummonTrigger(s, "p1", putOnField(s, "p1", C_008, 1))
+        assert(s.players.p2.field.nexuses.length === remains, `2c-2: ${getCard(nexus).name}は${remains === 1 ? "フィールドに残る" : "残らない"}`)
+    }
 }
 
 console.log("=== 2d. BS54-008 #3 (Q8484): Lv2 BP+5000 ＆ 赤起幻アタック中は絶甲氷盾で終了不可 ===")
