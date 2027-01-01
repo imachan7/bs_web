@@ -94,7 +94,10 @@ import { answerFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { finishActivateSetBurst } from "./flashBurstAction"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
+import { claimGameKeyword, releaseGameKeyword } from "./oncePerGameKeyword"
+import { burstSummonedEffectsStopped } from "./burstSummonedStop"
 import { newRecordScope, recordTargets } from "./record"
+import { effectStoppedFor } from "../../../shared/rules/effectStop"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { noteCoverage } from "../../../shared/coverage"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
@@ -128,6 +131,9 @@ function revertActivatedIfSkipped(state: GameState, pending: PendingChoice): voi
                 p.usedOncePerGameNames = p.usedOncePerGameNames.filter((n) => n !== t.oncePerGameName!.name)
             }
         }
+        if (t.oncePerGameKeyword) {
+            releaseGameKeyword(state, t.oncePerGameKeyword.pid, t.oncePerGameKeyword.keyword)
+        }
     }
 }
 
@@ -145,6 +151,9 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
         if (decline.revertOnce.oncePerGameName) {
             const gp = state.players[decline.revertOnce.oncePerGameName.pid]
             if (gp.usedOncePerGameNames) gp.usedOncePerGameNames = gp.usedOncePerGameNames.filter((n) => n !== decline.revertOnce!.oncePerGameName!.name)
+        }
+        if (decline.revertOnce.oncePerGameKeyword) {
+            releaseGameKeyword(state, decline.revertOnce.oncePerGameKeyword.pid, decline.revertOnce.oncePerGameKeyword.keyword)
         }
     }
     if (decline.kyoshu) {
@@ -1665,8 +1674,9 @@ export function runActionFrame(
     }
     if (frame.requiresUnsuppressedSelf !== undefined) {
         const selfInst = findInstanceAnywhere(state, frame.requiresUnsuppressedSelf)
-        if (selfInst !== undefined && instEffectsSuppressed(selfInst)) return
+        if (selfInst !== undefined && (instEffectsSuppressed(selfInst) || effectStoppedFor(state, frame.actorPid ?? pid, getCard(selfInst.cardId), selfInst))) return
     }
+    if (frame.requiresUnsuppressedBurstSummoned === true && burstSummonedEffectsStopped(state, frame.actorPid ?? pid)) return
     // 消滅待機ガードは、付いていれば無条件に見る。バッチの最中は、消滅待機中の
     // スピリットが先に解決した効果で手札・デッキへ戻れば、その消滅は無かったことになるので発揮しない
     // （CONFIRMED_RULES 2026-11-26）。コスト支払いの消滅で遅らせた誘発（COST_PAYMENT hold。
@@ -1711,6 +1721,9 @@ export function runActionFrame(
         if (names.includes(gameName)) return
         state.players[gamePid].usedOncePerGameNames = [...names, gameName]
     }
+    if (frame.onceRevert?.oncePerGameKeyword !== undefined) {
+        claimGameKeyword(state, frame.onceRevert.oncePerGameKeyword.pid, frame.onceRevert.oncePerGameKeyword.keyword)
+    }
     // logText：ステップ誘発の「〜の効果が発動した」を、再開経路でも同じ位置に残す
     if (frame.logText !== undefined) log(state, frame.logText)
     claimGroupOnce(state, frame.groupOnce)
@@ -1737,7 +1750,12 @@ export function runActionFrame(
             frame.action,
             frameSelf,
             frame.onceClaim !== undefined
-                ? { instanceId: frame.onceClaim.instanceId, effectId: frame.onceClaim.key ?? frame.onceClaim.effectId, ...(frame.onceRevert?.oncePerGameName !== undefined ? { oncePerGameName: frame.onceRevert.oncePerGameName } : {}) }
+                ? {
+                      instanceId: frame.onceClaim.instanceId,
+                      effectId: frame.onceClaim.key ?? frame.onceClaim.effectId,
+                      ...(frame.onceRevert?.oncePerGameName !== undefined ? { oncePerGameName: frame.onceRevert.oncePerGameName } : {}),
+                      ...(frame.onceRevert?.oncePerGameKeyword !== undefined ? { oncePerGameKeyword: frame.onceRevert.oncePerGameKeyword } : {}),
+                  }
                 : frame.onceRevert !== undefined
                   ? frame.onceRevert
                 : frame.grantId !== undefined && frame.selfInstanceId !== null

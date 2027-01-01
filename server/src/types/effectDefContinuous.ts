@@ -862,6 +862,13 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "colorlessOnCoreRemove" // F54A-10（BS54-062 Lv1-2・Q23159）：相手のスピリットのコアを取り除く効果を発揮している間だけ、条件に合う自分のスピリットを無色として扱う（解決後は元の色に戻る）
+          levels: number[] | null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          sourceFilter: ResolvedTargetFilter
+      }
+    | {
+          id: string
           kind: "handSelfColorless" // 手札にある間、このカード自身の色を無色（[]）として扱う（CB02-053・056・057。Q12978・Q12990・Q12994）
           levels: null
       }
@@ -1153,6 +1160,7 @@ export type EffectDefContinuous =
           stop:
               | { side: "both"; cardTypes: ["nexus", "magic"]; cost: number; phase: Phase }
               | { side: "opponent"; cardTypes: ["spirit"]; filter: TargetFilter }
+              | { side: "both"; kinds: ("spirit" | "ultimate" | "nexus" | "grandwalker")[]; maxPrintedCost: number; minColors: number } // F54A-13（BS54-TX02(A)）：本来のコスト maxPrintedCost 以下かつ minColors 色以上の場の指定種別すべての効果を止める（離脱待機・創界神《神託》含む、ブレイヴ効果・場外カード状態・耐性持ちは除外：Q23196〜Q23203）
       }
     | {
           id: string
@@ -1523,19 +1531,32 @@ export type EffectDefContinuous =
           to: "ownTrash" // 振り替え先（必須）
           oncePerTurn: boolean // ターンに1回（個体ごと。使わないと選んだら消費しない）
       }
-    | {
+    | ({
           id: string
-          kind: "pierceGrant" // 継続効果による耐性貫通付与（WSB-9・BS49-082-1・BS49-083-2・F55A-4 BS55-004_B）。shared/rules/pierceGrant.ts の grantedPierceFor が読む
+          kind: "pierceGrant" // 継続効果による耐性貫通付与（WSB-9・BS49-082-1・BS49-083-2・F54A-8・BS54-032_B・F55A-4・BS55-004_B）。shared/rules/pierceGrant.ts の grantedPierceFor が読む
           levels: number[] | null
-          whileCombined?: WhileCombined
-          whileSelfAttacking?: true // 発生源自身（合体中ブレイヴはホスト）がアタックしている間だけ有効（BS49-082-1）
-          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのターン/ステップの間だけ（F55A-4 BS55-004_B『自分のターン』）
-          sourceFilter?: ResolvedTargetFilter // 場にいる自分のスピリット/アルティメットの絞り込み（includeBurst 無し時はバースト対象外：Q20690）
-          includeBurst?: true // スピリットカードのバースト効果として発揮する効果にも適用する（F55A-4 BS55-004_B・Q8592）
-          includeSelfHost?: true // 発生源自身（合体中ブレイヴは合体先ホスト）が発揮する効果も含める
-          categories: ("exhaust" | "heavyExhaust" | "bounceToHand" | "bpDestroy")[]
+          categories: ("exhaust" | "heavyExhaust" | "bounceToHand" | "bounceToDeck" | "bpDestroy")[]
           pierce: Pierce
-      }
+      } & (
+          | {
+                whileCombined?: WhileCombined
+                whileSelfAttacking?: true // 発生源自身（合体中ブレイヴはホスト）がアタックしている間だけ有効（BS49-082-1）
+                sourceFilter?: ResolvedTargetFilter // 場にいる自分のスピリット/アルティメットの絞り込み（手札【アクセル】・バーストは対象外：Q20690）
+                includeSelfHost?: true // 発生源自身（合体中ブレイヴは合体先ホスト）が発揮する効果も含める
+                phaseTurn?: never
+                includeBraveSource?: never
+                includeBurst?: never
+            }
+          | {
+                phaseTurn: { phase?: Phase; turn: "own" | "opponent" | "both" } // 有効区間（phase 省略＝そのターンの間。BS55-004_B『自分のターン』）
+                sourceFilter: ResolvedTargetFilter
+                includeBraveSource: boolean // 合体中のブレイヴの効果にも掛かるか（BS54-032_B は「スピリット/ブレイヴの」）
+                includeBurst: boolean // スピリットカードのバースト効果にも掛かるか（BS55-004_B・Q8592）
+                whileCombined?: never
+                whileSelfAttacking?: never
+                includeSelfHost?: never
+            }
+      ))
     | {
           // 自分の条件に合うスピリットのすべての効果のLvの条件を無視する（F55A-15・BS55-021 裏・Q8621〜Q8624）。
           // 《転醒》のLvも含む。【合体中】/【煌臨中】/《封印中》などの条件は無視しない。発生源同士の循環維持はしない（Q8623）

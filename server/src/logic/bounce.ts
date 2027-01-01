@@ -33,7 +33,7 @@ import { resolveOwnSpiritLeftByOpponentHandMagic } from "./summonOnOpponentActio
 import { randomId } from "../../../shared/randomId"
 import { emitEvent, leavingCoresPartialCount, requestChoice, resolveAction } from "./EffectModules"
 import { soulCoreOnInstance } from "./soulCore"
-import { returnByOpponentHandItems } from "./handFreeSummon"
+import { returnByOpponentHandItems, selfReturnedToHandFreeSummonAction } from "./handFreeSummon"
 import { leftByOpponentHandItems } from "./tenseiHandSummon"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { grantedFamilies } from "./removal"
@@ -892,6 +892,11 @@ export function fireBounceTriggers(
                 resolveAction(state, item.actorPid, null, item.action)
                 if (state.pendingChoice) break
             }
+        }
+        // Q8489（BS54-010）：相手の効果で手札に戻ったスピリット自身の「手札にあるこのカードは〜召喚できる」は移動後に確認する
+        if (!state.winner && !state.pendingChoice && m.byOpponent === true && m.to === "hand" && instKind(m.inst) === "spirit") {
+            const action = selfReturnedToHandFreeSummonAction(state, m.pid, m.inst, zoneCardId(m.inst))
+            if (action) resolveAction(state, m.pid, null, action)
         }
         if (state.pendingChoice) {
             if (i + 1 < moved.length) {

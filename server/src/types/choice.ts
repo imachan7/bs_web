@@ -1,6 +1,6 @@
 // 選択待ち（PendingChoice）と、中断した処理の再開情報（ResumeFrame）。2026-09-28 に type.ts から切り出した（type.ts が re-export）。
 
-import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
+import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, Keyword, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
 import type { EffectPay } from "./effectPay"
 import type { GameAction } from "./gameAction"
@@ -153,7 +153,7 @@ export type DeclaredBurst = {
 // 支払い待ちを立てる前に付けた印や、ゾーンから出したマジックを、断った時点で戻すために明示で運ぶ。
 // 相手視点では effectCostPay ごとマスクする（view.ts）
 export type CostPayDecline = {
-    revertOnce?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } } // 「ターンに1回」の消費（pay の onceRevert）
+    revertOnce?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string }; oncePerGameKeyword?: { pid: PlayerId; keyword: Keyword } } // 「ターンに1回」の消費（pay の onceRevert）
     kyoshu?: { instanceId: string; used: number; keyword?: "kyoshu" | "daikyoshu" } // 【強襲】/【大強襲】の使用回数を支払い待ち前の値へ戻す
     assistNexusInstanceId?: string // 肩代わりで疲労させたネクサスを回復状態へ戻す
     restoreSummonEffectInstanceId?: string // markSummonEffectResolved で付けた resolved を外す発生源
@@ -900,6 +900,7 @@ export interface PendingChoice {
         instanceId: string
         effectId: string
         oncePerGameName?: { pid: PlayerId; name: string }
+        oncePerGameKeyword?: { pid: PlayerId; keyword: Keyword }
     }
     revertActivated?: {
         // 起動能力（kind:"activated"）から出た選択を**やめた**ときに、「ターンに1回」の消費を
@@ -990,12 +991,13 @@ export type ResumeFrame =
           requiresReturnWaitingOf?: string // 「手札に戻るとき／戻ったとき」の続き。解決する時点でこのカードが戻す待機でなければ空振りさせる（破壊されて待機が変わった。PENDING_STATE §3 C4）
           requiresActiveOnFieldOf?: string // 【超進化】を持つスピリットの残りのアタック時・ブロック時効果。解決時点でそのスピリットが場にいないか戻す待機に入っていれば発揮しない（Q1124・CB02_PARTS 決まったこと #2）
           requiresUnsuppressedSelf?: string // 途中の効果で発生源自身の効果が発揮できなくなったとき（Q17285）、残りの手順を解決しない
+          requiresUnsuppressedBurstSummoned?: true // バースト召喚直後にそのスピリットが effectStoppedFor 等で発揮不可になったとき（Q23200）、「その後」以降を解決しない
           uTriggerSimultaneousOf?: string // Uトリガーのヒット効果と同時発揮の追加ヒットを束ねる effectId（【天魔・影武者】②でまとめて「相手」→「自分」にする。Q17281・Q17282）
           requiresVanishWaitingOf?: string // 同時消滅の続き。解決する時点でこの消滅の出来事（vanishEvent）の消滅待機が1体でも残っていなければ空振りさせる（CONFIRMED_RULES 2026-11-26。BS30-013-1）。バッチの後に解決する遅らせた誘発（COST_PAYMENT hold。BS27-071 ジュデッカ）には付けない（遅らせる側が skipVanishGuard で明示する）
           // 名前スコープの「ターンに1回」（onceScope:"name"）や主体ごとの「ターンに1回」（oncePerTurnPerSubject）の効果。消化時に枠を取り、取れなければ何もしない
           onceClaim?: { instanceId: string; effectId: string; key?: string }
           // 積む時点で消費済みにした「ターンに1回」を、発動確認で断ったときに戻す先。得た効果・貸し出された異魔神の効果はカードデータから引けないので onceClaim は使えない
-          onceRevert?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } } // oncePerGameName があるときは消化時に「ゲームに1回：同名」の枠を取り、取れなければ空振り、確認で断ったら戻す（step の oncePerGameByName。CB09-CP03）
+          onceRevert?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string }; oncePerGameKeyword?: { pid: PlayerId; keyword: Keyword } } // oncePerGameName があるときは消化時に「ゲームに1回：同名」の枠を取り、取れなければ空振り、確認で断ったら戻す（step の oncePerGameByName。CB09-CP03）
           // effectGrant の付与エントリ id（付与の「ターンに1回」の記録のキー）。列の再開で発動確認を
           // 断ったとき、この id で記録を戻す。受け手のカードデータには付与エントリが無いので、
           // カードデータを引き直す onceClaim の形は使えない（BS29-X01。フレームに入れて運ぶ）

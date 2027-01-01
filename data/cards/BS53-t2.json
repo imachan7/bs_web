@@ -710,7 +710,7 @@
         "countMax": 3,
         "when": [
           {
-            "on": "ownRefreshed",
+            "on": "ownBlocksOrRefreshed",
             "filter": {
               "kinds": [
                 "spirit"

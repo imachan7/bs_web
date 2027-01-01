@@ -7,16 +7,18 @@ import { log, pushSameEffectContinuation } from "./GameState"
 import { emitEvent } from "./EffectModules"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { requestChoice } from "./targeting"
+import { fixedCountFor } from "../../../shared/rules/count"
 import { unknownCondition } from "../../../shared/unknownCondition"
 
 // プレイヤーの現在のカウントを読む唯一の入口。
-// 将来「カウントをNとして扱う」効果（後半・Q1336）を入れるときもここで読む
+// 「カウントをNとして扱う」効果（TENSEI_LATTER.md §4・BS54-TX01_B・Q1336）が有効ならその値を返す
 export function countOf(state: GameState, pid: PlayerId): number {
-    return state.players[pid].count
+    return fixedCountFor(state, pid) ?? state.players[pid].count
 }
 
 // プレイヤーのカウントを増やす唯一の入口。実際に増えた数を返す。
 // max 指定時、既に max 以上でも減らさない（Q26794）。
+// 「カウントをNとして扱う」効果の適用中は増やせない（Q23189・Q1336）。
 // 増えたら「自分のカウントが増えたとき」（ownCountIncreased）を起こす（Q1338・Q8548）。
 // flipCard から呼ぶときは collect を渡し、『転醒時』・「転醒したとき」と同じ列に並べる（Q8266・Q8272）
 export function addCount(
@@ -27,6 +29,7 @@ export function addCount(
     opts?: { collect?: CollectedTrigger[]; skipBurst?: boolean; sourceInstanceId?: string | null },
 ): number {
     if (state.winner || n <= 0) return 0
+    if (fixedCountFor(state, pid) !== null) return 0
     const before = countOf(state, pid)
     const room = max !== undefined ? Math.max(0, max - before) : n
     const actual = Math.min(n, room)
@@ -60,10 +63,10 @@ export function addCount(
 }
 
 // プレイヤーのカウントを減らす唯一の入口（TENSEI_LATTER.md §4）。
-// 指定個数に満たないときは1個も減らさず 0 を返す（Q8550・Q8552）。
-// 将来「カウントをNとして扱う」効果（Q8550・Q23189）が入るときもここで止める
+// 指定個数に満たないとき、または「カウントをNとして扱う」効果の適用中は1個も減らさず 0 を返す（Q8550・Q8552・Q23189）
 export function spendCount(state: GameState, pid: PlayerId, n: number): number {
     if (state.winner || n <= 0) return 0
+    if (fixedCountFor(state, pid) !== null) return 0
     const before = countOf(state, pid)
     if (before < n) return 0
     state.players[pid].count -= n
@@ -103,7 +106,7 @@ function runCountThen(ctx: ActionCtx, thenAction: EffectAction | undefined): voi
 const addCountHandler: ActionHandler<"addCount"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName } = ctx
     const eligible = candidatePidsForCount(owner, opp, action.side).filter((pid) => {
-        if (action.count <= 0) return false
+        if (action.count <= 0 || fixedCountFor(state, pid) !== null) return false
         const cur = countOf(state, pid)
         return action.max === undefined || cur < action.max
     })
@@ -132,7 +135,7 @@ const addCountHandler: ActionHandler<"addCount"> = (ctx, action) => {
 
 const spendCountHandler: ActionHandler<"spendCount"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName } = ctx
-    const eligible = candidatePidsForCount(owner, opp, action.side).filter((pid) => action.count > 0 && countOf(state, pid) >= action.count)
+    const eligible = candidatePidsForCount(owner, opp, action.side).filter((pid) => action.count > 0 && fixedCountFor(state, pid) === null && countOf(state, pid) >= action.count)
     if (eligible.length === 0) {
         log(state, `${sourceName}：カウントを減らせるプレイヤーがいなかった。`)
         return

@@ -3,7 +3,7 @@
 import { ORACLE_EFFECT_ID } from "../../../../shared/rules/effectSectionMatch"
 import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instNonContinuousEffectsSuppressed, nexusEffectsStopped } from "../../../../shared/rules"
 import { grandwalkerCorePlacementBlocked, hasGlobalConstraint, timedPlayerRules } from "../../../../shared/rules/constraints"
-import { entryActive } from "../../../../shared/rules/effectStop"
+import { entryActive, effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { grandwalkerCoreCapacity, grandwalkerCoreGainAllowance, grandwalkerVoidCoreGainBlocked, matchesGrandwalker } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "../actions/types"
@@ -36,6 +36,7 @@ function oracleActive(state: GameState, pid: PlayerId, gw: CardInstance): boolea
         !instEffectsSuppressed(gw) &&
         !instNonContinuousEffectsSuppressed(gw) &&
         !nexusEffectsStopped(state, pid, gw) &&
+        !effectStoppedFor(state, pid, getCard(gw.cardId), gw) &&
         !timedPlayerRules(state, pid).some((r) => r.type === "noOracleForPid")
     )
 }

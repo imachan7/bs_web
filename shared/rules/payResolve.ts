@@ -5,6 +5,7 @@
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { matchesGrandwalkerDestroyFilter, nexusInstances } from "./grandwalker"
+import { boardCountOf } from "./count"
 import { ownSymbolColorCount } from "./symbols"
 import { kaihouCoreTreatedAsPaid } from "./kaihou"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
@@ -740,6 +741,13 @@ function defaultRemoveTarget(action: RemoveCoresActionShared): NonNullable<Remov
     return takesSpiritsShared(from) || takesNexusesShared(from) ? "one" : "spread"
 }
 
+// 自分のライフから to へ置けるコアの数。ライフの[ソウルコア]はボイドに置けない（トラッシュも、置けない効果を受けている間は同じ）
+export function lifePayableTo(board: Board, pid: PlayerId, to: string | undefined): number {
+    const p = board.players[pid]
+    const soulStuck = p.soulCore?.zone === "life" && (to === "void" || (to === "trash" && soulCoreToTrashBlocked(board, pid)))
+    return soulStuck ? Math.max(0, p.life - 1) : p.life
+}
+
 export function removeCoresAchievableCountForPayShared(
     board: Board,
     owner: PlayerId,
@@ -765,11 +773,12 @@ export function removeCoresAchievableCountForPayShared(
             return lifeLossAllowed(board, { pid: opp, amount: Math.max(0, wanted), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
         }
         if (action.side !== "own") return 0
+        const payableLife = lifePayableTo(board, owner, action.to)
         if (action.count === "any") {
-            return lifeLossAllowed(board, { pid: owner, amount: board.players[owner].life, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
+            return lifeLossAllowed(board, { pid: owner, amount: payableLife, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
         }
         if (typeof countSpec !== "number") return 0
-        return canPayLifeShared(board, owner, countSpec, self) ? board.players[owner].life : 0
+        return canPayLifeShared(board, owner, countSpec, self) ? payableLife : 0
     }
     const toVoidOrLife = action.to === "void" || action.to === "life"
     if (defaultRemoveTarget(action) === "self") {
@@ -1939,7 +1948,7 @@ export function viableModeIndexesShared(
     if (!action.viableOnly) return null
     return action.modes.flatMap((m, i) => {
         if (m.cond !== undefined && "count" in m.cond && m.cond.count === "ownCount") {
-            const n = board.players[owner].count ?? 0
+            const n = boardCountOf(board, owner)
             if (m.cond.atLeast !== undefined && n < m.cond.atLeast) return []
             if (m.cond.atMost !== undefined && n > m.cond.atMost) return []
         }

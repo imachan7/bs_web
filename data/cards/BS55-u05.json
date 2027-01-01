@@ -239,7 +239,8 @@
         ],
         "pierce": {
           "stoppedOnlyBy": []
-        }
+        },
+        "includeBraveSource": false
       }
     ],
     "face": "back",

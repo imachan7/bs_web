@@ -195,7 +195,7 @@ function waitingEventOf(state: GameState, inst: CardInstance): string {
 }
 
 // WS-6（BS48-075-3）：destroyedByOwnEffectSuppressed で破壊/消滅された対象自身の効果を抑止するか判定する
-function isOwnEffectsSuppressedByRemoval(
+export function isOwnEffectsSuppressedByRemoval(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
@@ -238,7 +238,7 @@ function isOwnEffectsSuppressedByRemoval(
         if (effect.constraint.type !== "destroyedByOwnEffectSuppressed") return false
         if (sourcePid !== destroyerPid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
         if (cause === "deplete" && effect.constraint.includeVanish !== true) return false
-        const targetKind: "spirit" | "ultimate" = instKind(inst) === "ultimate" ? "ultimate" : "spirit"
+        const targetKind: "spirit" | "ultimate" | "nexus" = getCard(inst.cardId).type === "nexus" ? "nexus" : instKind(inst) === "ultimate" ? "ultimate" : "spirit"
         if (!effect.constraint.targetKinds.includes(targetKind)) return false
         if (isBattleDestroy && effect.constraint.by === "effect") return false
         if (!isBattleDestroy && effect.constraint.by === "battle") return false
@@ -1029,6 +1029,9 @@ function collectDestroyTriggers(
         suppressOwnEffects: dctx?.suppressOwnEffects === true,
         ...(killerPid !== undefined ? { killerPid } : {}),
         ...(killerInstanceId !== undefined ? { killerInstanceId } : {}),
+        ...(ownEffect?.sourceType === "magic" && ownEffect.sourcePid !== undefined && ownEffect.sourceCardId !== undefined
+            ? { magicSourcePid: ownEffect.sourcePid, magicSourceCardId: ownEffect.sourceCardId }
+            : {}),
     }, items, `leave:${inst.instanceId}`)
     collectSpiritLeaveKongenKaiki(state, ownerPid, inst, {
         byOpponentEffect,

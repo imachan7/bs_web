@@ -35,14 +35,13 @@ export function effectStoppedFor(
     targetInst?: CardInstance,
 ): boolean {
     if (checkingEffectStop) return false
-    // 止められるのはスピリット／ネクサス／マジックだけ
-    if (targetCard.type !== "spirit" && targetCard.type !== "nexus" && targetCard.type !== "magic") return false
-    // 場のカードを止めるのは「ネクサス」を対象にした効果（Q6935）。手札・手元で見るときは個体が無く、普通のネクサスカードとして止まる（Q604）
-    if (targetInst !== undefined && !nexusKindRules(targetCard.cardId).takesNexusEffects) return false
+    // 止められるのはスピリット／アルティメット／ネクサス（創界神含む）／マジック
+    if (targetCard.type !== "spirit" && targetCard.type !== "ultimate" && targetCard.type !== "nexus" && targetCard.type !== "magic") return false
+    const nexusKind = targetCard.type === "nexus" ? targetCard.nexusKind : undefined
     checkingEffectStop = true
     try {
         // F5558-3（SD56-CP01・Q24290・Q24291）：バースト発動後までコスト上限以下の相手スピリット/ネクサスすべての効果発揮を止める
-        if (targetInst !== undefined && board.burstEffectSuppressions !== undefined && board.burstEffectSuppressions.length > 0 && (targetCard.type === "spirit" || targetCard.type === "nexus")) {
+        if (targetInst !== undefined && nexusKindRules(targetCard.cardId).takesNexusEffects && board.burstEffectSuppressions !== undefined && board.burstEffectSuppressions.length > 0 && (targetCard.type === "spirit" || targetCard.type === "nexus")) {
             for (const sup of board.burstEffectSuppressions) {
                 if (ownerPid === sup.stopperPid) continue
                 if (!sup.cardTypes.includes(targetCard.type)) continue
@@ -90,7 +89,28 @@ export function effectStoppedFor(
                     if (effect.kind !== "effectStop") continue
                     if (!effectActiveOnBoard(board, stopperPid, source, effect, level)) continue
                     const stop = effect.stop
-                    if (stop.side === "both") {
+                    if (stop.side === "both" && "kinds" in stop) {
+                        // F54A-13（BS54-TX02・Q23196〜Q23203）：場の本来のコスト上限以下・minColors色以上の指定種別すべての効果を発揮させない
+                        if (targetInst === undefined) continue
+                        const targetKind: "spirit" | "ultimate" | "nexus" | "grandwalker" | null =
+                            targetCard.type === "spirit"
+                                ? "spirit"
+                                : targetCard.type === "ultimate"
+                                  ? "ultimate"
+                                  : targetCard.type === "nexus"
+                                    ? nexusKind === "grandwalker"
+                                        ? "grandwalker"
+                                        : nexusKind === "normal"
+                                          ? "nexus"
+                                          : null
+                                    : null
+                        if (targetKind === null || !stop.kinds.includes(targetKind)) continue
+                        if (targetCard.cost > stop.maxPrintedCost) continue
+                        if (new Set(instColors(targetInst)).size < stop.minColors) continue
+                        if (ownerPid !== stopperPid && !continuousEffectReaches(board, ownerPid, targetInst, { pid: stopperPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
+                    } else if (stop.side === "both") {
+                        // 場のカードを止めるのは「ネクサス」を対象にした効果（Q6935）。手札・手元で見るときは個体が無く、普通のネクサスカードとして止まる（Q604）
+                        if (targetInst !== undefined && !nexusKindRules(targetCard.cardId).takesNexusEffects) continue
                         if (board.phase !== stop.phase) continue
                         if (!(stop.cardTypes as readonly string[]).includes(targetCard.type)) continue
                         if (targetCard.cost !== stop.cost) continue
@@ -385,6 +405,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "trashSummonAtStep",
     "trashSummonOnNameSummoned",
     "handDrawStepBonus",
+    "handStartStepDiscard",
     "freeSummonFromHand",
     "freeSummonFromHandOnDiscarded",
     "freeSummonFromHandOnOwnDeckMill",

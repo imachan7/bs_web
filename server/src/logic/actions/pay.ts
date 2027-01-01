@@ -1,4 +1,5 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
+import { releaseGameKeyword } from "../oncePerGameKeyword"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
@@ -21,7 +22,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { millAllowed } from "../zones/mill"
 import { coreGainAllowed } from "../coreGainCap"
-import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PlaceCoresGatherAction, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, Keyword, PlaceCoresGatherAction, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../../type"
 import { findBattler, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushSameEffectContinuation, resolveInOrder } from "../GameState"
 import type { CollectedTrigger } from "../blockDeclared"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -107,7 +108,7 @@ import type { Board } from "../../../../shared/board"
 
 // 判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
 export const PAYABLE_TYPES = [
-    "draw", "discard", "setBurstFromHand", "timedEffect",
+    "draw", "discard", "setBurstFromHand", "timedEffect", "registerTurnDrawBonus",
     "bpMinus", "destroy", "return", "returnToBurst", "removeCores", "refresh", "refreshGrandwalkers",
     "exhaust",
     "placeCores", "summon",
@@ -446,6 +447,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             matchesPick(cardId, action.pick, undefined, self?.cardId, state, owner),
         )
     },
+    // このターンのドロー追加の登録（BS54-X03）は、対象を要らないので常にできる
+    registerTurnDrawBonus: (_state, _owner, _self, action) => action.type === "registerTurnDrawBonus",
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立
     // target 未指定（相手のスピリットを指定する書き方）は、filter に合う相手のスピリットが count 体（数でなければ1体）以上いること
     timedEffect: (state, owner, self, action, srcColors, srcType, eventTarget) => {
@@ -1230,13 +1233,16 @@ export function viableModeIndexes(
 // 任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
 // （2026-10-02 ユーザー確認）。イベント対象を then に使う書き方は対象がここでは分からないので、cost だけを見る
 // onceRevert の巻き戻し一式：「ターンに1回」と「ゲームに1回：同名」の両方を戻す
-function revertOnceRevert(state: GameState, once: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } }): void {
+function revertOnceRevert(state: GameState, once: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string }; oncePerGameKeyword?: { pid: PlayerId; keyword: Keyword } }): void {
     const src = findInstanceAnywhere(state, once.instanceId)
     if (src) revertOncePerTurn(state, src, once.effectId)
     revertDestroyGroupUsage(state, once.instanceId, once.effectId)
     if (once.oncePerGameName) {
         const p = state.players[once.oncePerGameName.pid]
         if (p.usedOncePerGameNames) p.usedOncePerGameNames = p.usedOncePerGameNames.filter((n) => n !== once.oncePerGameName!.name)
+    }
+    if (once.oncePerGameKeyword) {
+        releaseGameKeyword(state, once.oncePerGameKeyword.pid, once.oncePerGameKeyword.keyword)
     }
 }
 
@@ -1256,7 +1262,7 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
         if (reason === null) return false
         log(state, unpayableLine(sourceName, reason))
         state.effectFizzled = true
-        const once = (action as { onceRevert?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } } }).onceRevert
+        const once = (action as { onceRevert?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string }; oncePerGameKeyword?: { pid: PlayerId; keyword: Keyword } } }).onceRevert
         if (once) revertOnceRevert(state, once)
         return true
     }
