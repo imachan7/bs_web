@@ -714,7 +714,7 @@ function checkCostSetEffects(
 // 「絞り込みが無言で消えて効果が広く当たる」という最悪の壊れ方をする。ここで落とす。
 const LEGACY_FILTER_FIELDS = [
     "maxBp", "maxBpFromSelf", "bpEqualsSelf", "keywordFilter", "colorFilter",
-    "colorExclude", "familyFilter", "costFilter", "levelFilter", "vanillaFilter",
+    "notOnlyColor", "familyFilter", "costFilter", "levelFilter", "vanillaFilter",
     "minSymbols", "symbolCount", "excludeSelf",
 ] as const
 

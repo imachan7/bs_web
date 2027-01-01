@@ -358,7 +358,7 @@
         "asSurcharge": true,
         "cardType": "magic",
         "alsoAccel": true,
-        "colorExclude": "yellow",
+        "notOnlyColor": "yellow",
         "condition": {
           "ownAttackerMatches": {
             "family": "楽族"

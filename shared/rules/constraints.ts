@@ -20,7 +20,7 @@ import { braveKindRules } from "./braveKind"
 import { isSagaBrave } from "./sagaBrave"
 import { braveConditionIgnored } from "./braveIgnore"
 import { hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { instKind, hostsOf, hasKeyword, instColors, bravesOf, lentSpiritsOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { isOnlyColor, instKind, hostsOf, hasKeyword, instColors, bravesOf, lentSpiritsOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
@@ -1428,7 +1428,7 @@ export function handCardBanned(board: Board, pid: PlayerId, cardId: string): str
         if (rule.cardType !== undefined && !cardIsType(board, pid, data, rule.cardType)) continue
         if (rule.minCost !== undefined && data.cost < rule.minCost) continue
         if (rule.costs !== undefined && !rule.costs.includes(data.cost)) continue
-        if (rule.allowedColor !== undefined && data.colors.includes(rule.allowedColor)) continue
+        if (rule.allowedOnlyColor !== undefined && isOnlyColor(data.colors, rule.allowedOnlyColor)) continue
         // bannedColors は置く時点（timedEffect.ts）で"last"を具体色へ解決済みなので、ここでは配列のみ来る
         if (Array.isArray(rule.bannedColors) && !rule.bannedColors.some((col) => data.colors.includes(col))) continue
         if (immuneEntry !== undefined && ownerPid !== pid) {

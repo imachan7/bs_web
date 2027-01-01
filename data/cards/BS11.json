@@ -5160,7 +5160,7 @@
        "type": "playerRule",
        "rule": {
         "type": "cantUseHandCardsForPid",
-        "allowedColor": "yellow"
+        "allowedOnlyColor": "yellow"
        }
       }
      ],
