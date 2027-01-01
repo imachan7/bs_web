@@ -30,7 +30,7 @@ import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf
 import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
 import { hasPendingFramesOfEffect } from "./derivedSettle"
 import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
-import { attackStepSkippedFor, instColors } from "../../../shared/rules"
+import { attackStepSkippedFor, instColors, instEffectsSuppressed } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { claimOnce, ownerPidOfInstance, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
 import { emitEffectNoticeFor } from "./effectNotice"
@@ -1638,6 +1638,10 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     if (frame.requiresActiveOnFieldOf !== undefined) {
         const activeInst = findInstanceAnywhere(state, frame.requiresActiveOnFieldOf)
         if (activeInst === undefined || isReturnWaiting(activeInst)) return
+    }
+    if (frame.requiresUnsuppressedSelf !== undefined) {
+        const selfInst = findInstanceAnywhere(state, frame.requiresUnsuppressedSelf)
+        if (selfInst !== undefined && instEffectsSuppressed(selfInst)) return
     }
     // 消滅待機ガードは、付いていれば無条件に見る。バッチの最中は、消滅待機中の
     // スピリットが先に解決した効果で手札・デッキへ戻れば、その消滅は無かったことになるので発揮しない
