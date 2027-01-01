@@ -4,11 +4,12 @@ import { boardResistanceAgainst, hasNexusEffectImmunity } from "../../../../shar
 import { heavyExhaustableGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { targetableSpirits, targetableNexuses } from "../targeting"
 import { refreshGrandwalkersHandler } from "../grandwalker/refresh"
-import { isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
+import { isReturnWaiting } from "../../../../shared/rules/waiting"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { redirectReentryId, settleList, settleOne } from "../designation"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
-import type { CardInstance, CardType, Color, EffectAction, GameState, Keyword, PlayerId, TargetFilter } from "../../type"
+import type { CardInstance, CardType, Color, EffectAction, GameState, Keyword, PlayerId, TargetFilter, TimedContent } from "../../type"
+import { refreshLevelAsOverrides } from "../state/continuous"
 import { currentLevel, getCard, log } from "../GameState"
 import { resolveInOrder } from "../GameState"
 import { currentRecordScope, lastMovedOf, lastTargetsOf, recordMoved, recordTargets } from "../record"
@@ -272,7 +273,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
         // countCounter（BS10-029木星神龍ノブナガード・ゼウシス「自分の合体スピリット1体につき」）：
         // count×EffectCounterの値を疲労させる体数として使う（coreRemove.countCounterと同型）
         if (action.countCounter !== undefined) {
-            const n = countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+            const n = countedAmount(state, owner, opp, self, action.count ?? 1, action.countCounter, srcType)
             const { countCounter: _cc, ...restCc } = action
             if (n === 0) {
                 log(state, `${sourceName}：対象がいなかった。`)
@@ -313,7 +314,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
         // highestLevel（SD13-005 連鎖「最もLvの高い相手のスピリット1体を疲労させる」）：候補の最大Lvへ
         // 絞る。同Lvが複数残れば候補全員が level に一致するので、対話時は対象選択に回る
         if (action.filter?.highestLevel) {
-            const pool = pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce)
+            const pool = pickEnemyCandidates(state, opp, owner, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce)
             if (pool.length > 0) filter.level = [pool.reduce((m, s) => Math.max(m, currentLevel(s).level), 0)]
         }
         const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
@@ -326,7 +327,7 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
             }
             const exhaustAttempt = attemptOf(ctx, "exhaust", "targeted", pierceOpt)
             // 付け替えの答えで再入すると picked が立つので、この分岐には来ない（汎用の選択経路が picked を読む）
-            const moved = settleOne(ctx, action, found0.inst, pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce).map((s) => s.instanceId), exhaustAttempt)
+            const moved = settleOne(ctx, action, found0.inst, pickEnemyCandidates(state, opp, owner, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce).map((s) => s.instanceId), exhaustAttempt)
             if (moved === null) return
             const found = findSpiritAny(state, moved.instanceId) ?? found0
             // excludeIds 付き＝count 体を1体ずつ選んでいる途中。この1体の処理が済んだら（受けなかった場合も含め）残りを選び直す
@@ -366,8 +367,8 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 if (remaining > 0) {
                     const nextCandidates = (
                         action.anySide
-                            ? pickAnySideCandidates(state, owner, (sp) => matchesLevel(sp) && sp.instanceId !== found.inst.instanceId && !action.excludeIds?.includes(sp.instanceId), srcColors, srcType, "exhaust", filter, action.pierce)
-                            : pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce)
+                            ? pickAnySideCandidates(state, owner, opp, (sp) => matchesLevel(sp) && sp.instanceId !== found.inst.instanceId && !action.excludeIds?.includes(sp.instanceId), srcColors, srcType, "exhaust", filter, action.pierce)
+                            : pickEnemyCandidates(state, opp, owner, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce)
                     ).map((s) => s.instanceId)
                     requestUpToChoice(
                         state,
@@ -393,8 +394,8 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
         // anySide（BS03-104 運命分かつ岐路など）は自分側に疲労免疫・装甲を見ない（既存の anySide 系と同じ非対称ルール）。
         // chooserIsTarget（【暴風】）は疲労させられる側が選び、解決は発生源の持ち主の効果として行う
         const pool = action.anySide
-            ? pickAnySideCandidates(state, owner, (sp) => matchesLevel(sp) && !action.excludeIds?.includes(sp.instanceId), srcColors, srcType, "exhaust", filter, action.pierce)
-            : pickEnemyCandidates(state, opp, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce)
+            ? pickAnySideCandidates(state, owner, opp, (sp) => matchesLevel(sp) && !action.excludeIds?.includes(sp.instanceId), srcColors, srcType, "exhaust", filter, action.pierce)
+            : pickEnemyCandidates(state, opp, owner, Infinity, matchesCandidate, srcColors, srcType, "exhaust", filter, action.pierce)
         let ids: string[] | null
         if (state.interactiveTargets) {
             ids = pickTargets(ctx, actionForChoice, {
@@ -417,8 +418,8 @@ const exhaustCore = (ctx: ActionCtx, action: ExhaustNum): void => {
                 // 非対話の自動選択は回復状態を先に（疲労済みは体数が余ったときだけ充てる）
                 const target = action.anySide
                     ? pool.filter((sp) => !ids!.includes(sp.instanceId)).sort((a, b) => Number(a.isRested) - Number(b.isRested) || effectiveBp(state, owner, b) - effectiveBp(state, owner, a))[0]
-                    : pickEnemyByBp(state, opp, Infinity, (s) => matchesCandidate(s) && !s.isRested && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter, action.pierce) ??
-                      pickEnemyByBp(state, opp, Infinity, (s) => matchesCandidate(s) && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter, action.pierce) ??
+                    : pickEnemyByBp(state, opp, owner, Infinity, (s) => matchesCandidate(s) && !s.isRested && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter, action.pierce) ??
+                      pickEnemyByBp(state, opp, owner, Infinity, (s) => matchesCandidate(s) && !ids!.includes(s.instanceId), srcColors, srcType, "exhaust", filter, action.pierce) ??
                       undefined
                 if (!target) break
                 ids.push(target.instanceId)
@@ -763,12 +764,11 @@ const refreshOwnNexusHandler: ActionHandler<"refreshOwnNexus"> = (ctx, action) =
 const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     const effPierce = effectivePierceFor(ctx, "heavyExhaust", action.pierce)
     if (effPierce !== undefined) action = { ...action, pierce: effPierce }
-    const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
-    const reentry = redirectReentryId(action)
-    if (!action.started && !action.chosenByPlayer && reentry === undefined) recordTargets(state, [])
+    const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
+    if (!action.choosing && !action.picked && !action.started) recordTargets(state, [])
     if (action.countCounter !== undefined) {
         const { countCounter, ...rest } = action
-        const n = countEffectCounter(state, owner, self, countCounter, srcType)
+        const n = countEffectCounter(state, owner, opp, self, countCounter, srcType)
         if (n <= 0) {
             log(state, `${sourceName}の重疲労：指定できる数が0だった。`)
             return
@@ -810,68 +810,118 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     const count = action.count ?? 1
     const extraAttempt = action.pierce !== null ? { pierce: action.pierce } : undefined
     const isGrandwalker = (s: CardInstance): boolean => state.players[opp].field.grandwalkers.includes(s)
-    const candidates = (): CardInstance[] => [
-        ...pickEnemyCandidates(state, opp, Infinity, (s) => !s.heavyRested && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined),
+    const isNormalNexus = (s: CardInstance): boolean => state.players[opp].field.nexuses.includes(s)
+    const allowAlreadyHeavy = action.lockUntil !== undefined && action.allowAlreadyHeavyExhausted
+    const includeNexuses = action.lockUntil !== undefined && action.alsoNexuses
+    const list: CardInstance[] = [
+        ...pickEnemyCandidates(state, opp, owner, Infinity, (s) => (allowAlreadyHeavy || !s.heavyRested) && matchesTarget(state, opp, s, filter, self?.instanceId), srcColors, srcType, "exhaust", filter, action.pierce ?? undefined),
+        ...(includeNexuses
+            ? targetableNexuses(state, opp).filter(
+                  (n) =>
+                      (allowAlreadyHeavy || !n.heavyRested) &&
+                      !isResisted(state, opp, n, { ...attemptOf(ctx, "exhaust", "targeted", extraAttempt), probing: true }),
+              )
+            : []),
         ...(action.alsoGrandwalkers
             ? heavyExhaustableGrandwalkers(state, opp, (g) => isResisted(state, opp, g, { ...attemptOf(ctx, "exhaust", "targeted", extraAttempt), probing: true }))
             : []),
     ]
-    // false＝付け替えの確認を出した（呼び出し側は中断する）
-    const apply = (from: CardInstance): boolean => {
-        const target = settleOne(ctx, action, from, candidates().map((s) => s.instanceId), attemptOf(ctx, "exhaust", "targeted", extraAttempt))
-        if (target === null) return false
-        // 付け替え先が絞り込みの外なら重疲労しない（LM18-G07・Q26776。destroy と同じ再判定）
-        if (target.heavyRested || (!isGrandwalker(target) && !matchesTarget(state, opp, target, filter, self?.instanceId))) {
-            log(state, `${getCard(target.cardId).name}は${sourceName}の重疲労の条件に合わなかった。`)
-            return true
+    if (list.length === 0 && !action.picked) {
+        log(state, `${sourceName}の重疲労：対象がいなかった。`)
+        return
+    }
+    // 複数の対象は全部選んでから同時に適用する（CONFIRMED_RULES §2・pickTargets.ts）
+    let ids: string[] | null
+    if (state.interactiveTargets) {
+        ids = pickTargets(ctx, action, {
+            candidates: list.map((s) => s.instanceId),
+            count,
+            upTo: action.upTo === true,
+            prompt: `${sourceName}：重疲労させる${action.chooserIsTarget ? "自分" : "相手"}の${includeNexuses ? "スピリット/アルティメット/ネクサス" : action.alsoGrandwalkers ? "スピリット/アルティメット/創界神ネクサス" : "スピリット"}を選んでください`,
+            verb: "重疲労させる",
+            ...(action.chooserIsTarget ? { chooserPid: opp } : {}),
+        })
+        if (ids === null) return
+    } else {
+        // 非対話：実効BP最大から count 体（相手が選ぶときは最小から）
+        const sign = action.chooserIsTarget ? -1 : 1
+        const ordered = [...list].sort((a, b) => sign * (effectiveBp(state, opp, b) - effectiveBp(state, opp, a)))
+        ids = ordered.slice(0, count).map((s) => s.instanceId)
+    }
+    const findTarget = (id: string): { pid: PlayerId; inst: CardInstance } | undefined => {
+        const sp = findSpiritAny(state, id)
+        if (sp) return sp
+        if (includeNexuses) {
+            const nexus = state.players[opp].field.nexuses.find((n) => n.instanceId === id)
+            if (nexus) return { pid: opp, inst: nexus }
         }
-        const resisted = resistanceAgainst(state, opp, target, attemptOf(ctx, "exhaust", "targeted", extraAttempt))
-        if (resisted) {
-            log(state, `${getCard(target.cardId).name}は${sourceName}の効果を受けなかった（${resisted.label}）。`)
-            return true
+        if (action.alsoGrandwalkers) {
+            const gw = state.players[opp].field.grandwalkers.find((g) => g.instanceId === id)
+            if (gw) return { pid: opp, inst: gw }
+        }
+        return undefined
+    }
+    const passed = gatePickedTargets(
+        ctx,
+        action,
+        ids,
+        list.map((s) => s.instanceId),
+        findTarget,
+        attemptOf(ctx, "exhaust", "targeted", extraAttempt),
+        (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+    )
+    if (passed === null) return
+    const hitIds: string[] = []
+    for (const id of passed) {
+        const found = findTarget(id)
+        if (!found) continue
+        const target = found.inst
+        // 付け替え先が絞り込みの外なら重疲労しない（LM18-G07・Q26776。destroy と同じ再判定）
+        if ((!allowAlreadyHeavy && target.heavyRested) || (!isGrandwalker(target) && !isNormalNexus(target) && !matchesTarget(state, opp, target, filter, self?.instanceId))) {
+            log(state, `${getCard(target.cardId).name}は${sourceName}の重疲労の条件に合わなかった。`)
+            continue
         }
         if (action.escalate && !target.isRested) {
             exhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted", { pierce: action.pierce }))
             log(state, exhaustLog(sourceName, getCard(target.cardId).name, false))
-            return true
+            continue
         }
-        heavyExhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted", { pierce: action.pierce }))
-        if (target.heavyRested) {
+        const wasHeavy = target.heavyRested === true
+        if (!wasHeavy) {
+            heavyExhaustSpirit(state, opp, target, exhaustCauseOf(ctx, "targeted", { pierce: action.pierce }))
+        }
+        if (target.heavyRested && !wasHeavy) {
             log(state, `${sourceName}の効果で、${getCard(target.cardId).name}は重疲労した。`)
-            recordTargets(state, [...lastTargetsOf(state), target.instanceId])
         }
-        return true
-    }
-    const prompt = (n: number): string =>
-        `${sourceName}：重疲労させる${action.chooserIsTarget ? "自分" : "相手"}の${action.alsoGrandwalkers ? "スピリット/アルティメット/創界神ネクサス" : "スピリット"}を選んでください（あと${n}${action.alsoGrandwalkers ? "つ" : "体"}${action.upTo ? "まで" : ""}）`
-    const chooser = action.chooserIsTarget ? opp : undefined
-    // 選択の解決として再入した（upTo は1体ずつ残数で聞き直す。それ以外の残りは resume スタックが持つ）
-    // 付け替えの答えで再入したときは、選ばれていた元の1体（ctx.targetInstanceId は付け替え先の答え）
-    if ((action.chosenByPlayer && targetInstanceId !== undefined) || reentry !== undefined) {
-        const chosen = reentry !== undefined ? findSpiritAny(state, reentry)?.inst : candidates().find((s) => s.instanceId === targetInstanceId)
-        if (chosen && !apply(chosen)) return
-        if (action.upTo && count > 1) {
-            requestUpToChoice(state, owner, prompt(count - 1), candidates().map((s) => s.instanceId), { ...withoutPicked(action), count: count - 1, started: true }, self, chooser)
+        // F53B-7（BS53-X03・Q8426・Q8427）：すでに重疲労の個体にも回復不可・効果すべて発揮不可を一体で付与する
+        if (action.lockUntil !== undefined) {
+            const lockContent: TimedContent[] = []
+            for (const eff of action.lockEffects) {
+                if (eff === "cantRefresh") {
+                    lockContent.push({ type: "cantRefresh", cardType: isNormalNexus(target) ? "nexus" : "spirit" })
+                } else if (eff === "effectsDisabled") {
+                    lockContent.push({ type: "effectsDisabled" })
+                }
+            }
+            if (lockContent.length > 0) {
+                recordTimed(state, {
+                    content: lockContent,
+                    target: { kind: "instance", instanceId: target.instanceId },
+                    until: action.lockUntil,
+                    ownerPid: owner,
+                    ...(self ? { sourceInstanceId: self.instanceId, sourceCardId: self.cardId } : ctx.sourceCardId ? { sourceCardId: ctx.sourceCardId } : {}),
+                    ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                    ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                })
+                refreshLevelAsOverrides(state)
+                log(state, `${sourceName}の効果で、${getCard(target.cardId).name}は次の相手のエンドステップまで回復できず、効果すべては発揮されない。`)
+            }
         }
-        return
-    }
-    const list = candidates()
-    if (list.length === 0) {
-        log(state, `${sourceName}の重疲労：対象がいなかった。`)
-        return
-    }
-    if (state.interactiveTargets) {
-        if (action.upTo) {
-            requestUpToChoice(state, owner, prompt(count), list.map((s) => s.instanceId), { ...action, chosenByPlayer: true, started: true }, self, chooser)
-            return
+        if (target.heavyRested || action.lockUntil !== undefined) {
+            hitIds.push(target.instanceId)
         }
-        if (tryInteractiveTargetChoice(state, owner, self, prompt(count), list, { ...action, count: 1, chosenByPlayer: true, started: true }, count > 1 ? { ...action, count: count - 1, started: true } : null, chooser)) return
     }
-    // 非対話（と候補1体）：実効BP最大から count 体（相手が選ぶときは最小から）
-    const sign = action.chooserIsTarget ? -1 : 1
-    const ordered = [...list].sort((a, b) => sign * (effectiveBp(state, opp, b) - effectiveBp(state, opp, a)))
-    // 付け替えの確認で中断したら、残りの対象は処理しない（簡略化。count 2 以上で自動選択に落ちた場合だけ）
-    for (const target of ordered.slice(0, count)) if (!apply(target)) return
+    recordTargets(state, hitIds)
 }
 
 const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type: "refresh" }>): void => {
@@ -879,7 +929,7 @@ const refreshOneHandler = (ctx: ActionCtx, action: Extract<EffectAction, { type:
         // countCounter：解決時点の数で count を決める（0体なら何もしない）
         if (action.countCounter !== undefined) {
             const { countCounter, ...rest } = action
-            const n = countEffectCounter(state, owner, self, countCounter, srcType)
+            const n = countEffectCounter(state, owner, ctx.opp, self, countCounter, srcType)
             if (n <= 0) {
                 log(state, `${sourceName}の回復：回復できる数が0だった。`)
                 return

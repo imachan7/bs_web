@@ -6,6 +6,7 @@ import type { CardData } from "../server/src/type"
 // action の type（入れ子も数える）
 const GATE_TYPES = new Set([
     "pay",
+    "placeDeckFaceDownAsSpirit",
     "tenshoCoreSubstitute",
     "reviveLastDestroyedNexus",
     "summonBatchPaidInternal",
@@ -22,6 +23,7 @@ const GATE_KINDS = new Set([
     "deckMillNegate",
     "spiritBeforeOpponentMill", // millInterrupt が破棄/無償召喚/使わないを必ず聞く（BS43-RV003 等）
     "summonEffectTakeover", // summonEffectTakeover.ts が召喚して引き取るかを必ず聞く（P17-17）
+    "spiritTriggerNegate", // spiritTriggerNegate.ts が対象確認後・解決前に疲労させる自分のスピリット（使わない含む）を必ず聞く（F52B-13・BS52-TX03）
     "targetNegateByHandDiscard",
     "targetNegateByExhaust",
     "targetNegateByBraveSwap", // targetNegate.ts が手元と入れ替えるブレイヴ（使わない含む）を対話で必ず聞く（F1012-30・CB12-023）
@@ -44,6 +46,7 @@ const GATE_KINDS = new Set([
     "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
     "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
     "tegamotoLifeDamageGuard", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS37-049・055・CP03）
+    "trashExcludeLifeLossReduce", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（F5253-4・BS52-013）
     "beforeOwnLifeDamagedFromHand", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS38-073）
     "freeMagicOnLifeLoss", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS41-091）
     "freeMagicOnStepStart", // handFreeSummon.ts が対話ありで確認を必ず出し、断れる（BS46-RV009〜RV012）
@@ -54,17 +57,19 @@ const GATE_KINDS = new Set([
     "kourin",
     "kourinSoulByHandDiscard", // stackKourin が払い方（通常／手札破棄）と破棄する手札を対話で必ず聞く（BS43-002）
     "summonPrelude", // 召喚前の選択は支払いシートで対象を選んだ時点が確認（0個も選べる。BSC26-018） // 《煌臨》はプレイヤーが手札のカードと煌臨元を選んで実行する操作そのものが支払い確認になる
+    "summonTrashCoreToFieldGrant", // トラッシュのコアを置いて払うかは手札の使い方（SummonMode）と支払いシート①でプレイヤーが選ぶ（F5253-29・BS53-029）
 ])
 // cost 欄があるときだけ関門になる kind
 const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
-const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）
+const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai", "tsuigeki"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）。tsuigeki はプレイヤーが疲労スピリットでアタック宣言したときだけ重疲労する
 // 支払いを引数で持つ action の欄
 const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay", "afterPay"]
 
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
     "P19-17": "「ことで」は onMilledFromDeck の payGrandwalkerCore（PR19-1）。神託で置かれた直後に「コア1個をボイドに置いて手札に加えるか」を対話では必ず聞き、断ればトラッシュに残る（zones/mill.ts）",
+    "BS52-X03": "「ことで」は【絶対音速】（flashSummonFromHand payment:normalWithSoulCore）の召喚コストに[ソウルコア]を含める条件で、プレイヤーが手札の使い方と支払いシートで選ぶ（F5253-22・Q8263）",
     "BS44-X07": "「ことで」は【神技：2】の中。【神技】はまだ作っていない（card-notes.json に未実装と書いてある）。作ったらこの行を消す",
     "BS42-060": "「ことで」は煌臨時・アタック時の moveKourinOrigin（optional:true。トラッシュの天霊を煌臨元カードとして追加するか対話では必ず聞き、断ればブロック不可は付かない）。pay の moveKourinOrigin は煌臨元から動かす形専用で、追加する形は sequence＋if lastMoved で書く",
     "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",
@@ -153,7 +158,9 @@ function countGates(node: unknown): number {
 export function checkPayGates(card: CardData, add: (cardId: string, message: string) => void): void {
     const clauses = (card.effect?.match(/ことで/g) ?? []).length
     if (clauses === 0 || VERIFIED[card.cardId] !== undefined) return
-    const gates = countGates(card.effects)
+    // 《転醒》の pay（1コスト支払う／トラッシュの導魔を除外する等）も転醒の確認関門を通る
+    const rebirthGates = card.rebirth?.filter((r) => r.pay !== null).length ?? 0
+    const gates = countGates(card.effects) + rebirthGates
     if (gates < clauses) {
         add(card.cardId, `効果文の「ことで」${clauses}か所に対し、確認関門を通る器が${gates}つしかない（pay か関門を持つ器で書く。正しい例外なら scripts/payGateCheck.ts の VERIFIED に理由つきで足す）`)
     }

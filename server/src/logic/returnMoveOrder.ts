@@ -11,6 +11,7 @@ import type { Pierce } from "../../../shared/rules/pierce"
 import { recordLeftCost } from "./record"
 import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { battlers, instBaseCost } from "../../../shared/rules"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { vacateBurst } from "./burstSlot"
 
 const PIDS: PlayerId[] = ["p1", "p2"]
@@ -121,7 +122,7 @@ export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: 
     const name = getCard(inst.cardId).name
     const prefix = sourceName !== undefined ? `${sourceName}：` : ""
     if (to === "hand") {
-        player.hand.push(inst.cardId)
+        player.hand.push(zoneCardId(inst))
         log(state, `${prefix}${player.name}の${name}（ネクサス）は手札に戻った。`)
         emitEvent(state, {
             type: "returnToHand",
@@ -134,8 +135,8 @@ export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: 
         return true
     }
     const top = to === "deckTop"
-    if (top) player.deck.unshift(inst.cardId)
-    else player.deck.push(inst.cardId)
+    if (top) player.deck.unshift(zoneCardId(inst))
+    else player.deck.push(zoneCardId(inst))
     log(state, `${prefix}${player.name}の${name}（ネクサス）はデッキの一番${top ? "上" : "下"}に戻った。`)
     emitEvent(state, {
         type: "returnToDeck",

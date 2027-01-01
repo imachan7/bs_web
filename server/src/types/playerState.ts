@@ -11,6 +11,7 @@ export interface PlayerState {
     id: PlayerId
     name: string
     life: number
+    count: number // カウントエリアのコア数（転醒編。docs/design/TENSEI.md §5）。読み書きは server/src/logic/count.ts の countOf / addCount だけ
     reserve: number
     trashCores: number
     // 「デッキの横に置く」コア（BS12-078 カシオペアシール）。個々のコアを区別しないので個数だけ持つ。

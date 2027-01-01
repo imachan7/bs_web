@@ -1,10 +1,11 @@
 // ネクサスの種類（普通・創界神）が共通して持つ決まり。カードの効果ではなくルールなので、効果を無効にされても変わらない（Q632）。
 // 種類を足すときはここに1行足す。カードの effects や個別の処理には書かない
 import { isTenshin } from "./tenshin"
-import type { CardInstance, EffectAction, EffectDef, GrandwalkerCoreTo, GrandwalkerEffectDef, GrandwalkerPick, GrandwalkerSkillDiscount, NexusKind, PlayerId } from "../../server/src/type"
+import type { CardInstance, EffectAction, EffectDef, FamilyFilter, GrandwalkerCoreTo, GrandwalkerEffectDef, GrandwalkerPick, GrandwalkerSkillDiscount, NexusKind, PlayerId } from "../../server/src/type"
 import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
+import { unknownCondition } from "../unknownCondition"
 import { checkAuraCondition } from "./bp"
 import { isSagaBrave } from "./sagaBrave"
 import { countTegamotoCards } from "./cardPick"
@@ -282,6 +283,17 @@ export function grandwalkerCoreGainAllowance(board: Board, gwOwner: PlayerId, gw
     return remaining
 }
 
+// F5253-26（BS53-012・Q8311・Q29697）：actorPid が効果でボイドからこの創界神ネクサスにコアを増やせない状態か。
+// プレイヤー対象の制約なので耐性では防げず、創界神へのコア+1（《神託》・効果配置）も含む
+export function grandwalkerVoidCoreGainBlocked(board: Board, gwOwner: PlayerId, gw: CardInstance, actorPid: PlayerId): boolean {
+    return hasGlobalConstraint(board, "noVoidCoreGainByEffect", (effect, srcPid) => {
+        const c = effect.constraint
+        if (c.type !== "noVoidCoreGainByEffect" || c.grandwalkerWithoutFamily === undefined) return false
+        if (srcPid === actorPid) return false
+        return !matchesFamilyFilter(board, gwOwner, gw, c.grandwalkerWithoutFamily)
+    })
+}
+
 // この創界神ネクサスに今置けるコア数（カードの coreLimit と grandwalkerCoreGainCap の小さい方）
 export function grandwalkerCoreCapacity(board: Board, gwOwner: PlayerId, gw: CardInstance): number {
     return Math.min(grandwalkerCoreRoom(gw), grandwalkerCoreGainAllowance(board, gwOwner, gw))
@@ -349,8 +361,10 @@ export function grandwalkerPaySourcesAvailable(
 // 創界神ネクサス1つが GrandwalkerPick に合うか。色・系統・カード名・Lv は場の今の値で見る。離れる待機中は外す
 export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInstance, pick: GrandwalkerPick, self?: CardInstance | null): boolean {
     if (isWaiting(inst)) return false
-    if (pick.self === true && (self == null || inst.instanceId !== self.instanceId)) return false
-    if (pick.excludeSelf === true && self != null && inst.instanceId === self.instanceId) return false
+    // 「このネクサス」は、発生源が合体中のブレイヴなら合体先の創界神ネクサス（useGrandwalkerSkill の target:"self" と同じ読み方。BS52-CP07）
+    const selfHost = self == null ? null : selfHostOf(board.players[gwPid], self)
+    if (pick.self === true && (selfHost === null || inst.instanceId !== selfHost.instanceId)) return false
+    if (pick.excludeSelf === true && selfHost !== null && inst.instanceId === selfHost.instanceId) return false
     if (pick.eventTarget === true) return false
     if (pick.tenshin === true && !isTenshin(inst)) return false
     if (pick.excludeName !== undefined && cardNameIs(inst, pick.excludeName)) return false
@@ -364,11 +378,15 @@ export function matchesGrandwalker(board: Board, gwPid: PlayerId, inst: CardInst
     if (pick.minColors !== undefined && !hasAtLeastColors(colors, pick.minColors)) return false
     if (pick.family !== undefined && !matchesFamilyFilter(board, gwPid, inst, pick.family)) return false
     if (pick.name !== undefined && !cardNameIs(inst, pick.name)) return false
-    if (pick.nameIncludes !== undefined && !cardNameContains(inst, pick.nameIncludes)) return false
+    if (pick.nameIncludes !== undefined) {
+        const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]
+        if (!needles.some((n) => cardNameContains(inst, n))) return false
+    }
     if (pick.minCores !== undefined && inst.cores < pick.minCores) return false
     if (pick.maxCores !== undefined && inst.cores > pick.maxCores) return false
     if (pick.level !== undefined && currentLevel(inst).level !== pick.level) return false
     if (pick.combinedWithSagaBrave === true && !bravesOf(board.players[gwPid], inst).some((b) => isSagaBrave(b.cardId))) return false
+    if (pick.uncombined === true && bravesOf(board.players[gwPid], inst).length > 0) return false
     return true
 }
 
@@ -483,4 +501,18 @@ export function grandwalkerSkillBlockedFor(board: Board, pid: PlayerId): boolean
         "opponentGrandwalkerSkillCantActivate",
         (effect, sourcePid) => sourcePid !== pid && globalConstraintWindowOpen(board, effect, sourcePid),
     )
+}
+
+// destroyGrandwalker 形② の候補絞り込み（payResolve と destroyGrandwalkerHandler の両方がここを通る）
+export function matchesGrandwalkerDestroyFilter(
+    board: Board,
+    pid: PlayerId,
+    gw: CardInstance,
+    filter: { tenshinOnly: true } | { familyExclude: FamilyFilter } | { familyExclude: FamilyFilter; piercesTenshinOnly: true },
+): boolean {
+    if ("tenshinOnly" in filter) return isTenshin(gw)
+    if ("familyExclude" in filter) return !matchesFamilyFilter(board, pid, gw, filter.familyExclude)
+    const _exhaustive: never = filter
+    unknownCondition("destroyGrandwalker.filter", _exhaustive)
+    return false
 }

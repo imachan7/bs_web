@@ -3170,6 +3170,7 @@
       {
         "id": "CB04-034-e1",
         "kind": "flashSummonFromTrash",
+        "flashEffect": true,
         "levels": null,
         "phaseTurn": {
           "phase": "attack",

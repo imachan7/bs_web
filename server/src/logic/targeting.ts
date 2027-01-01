@@ -3,7 +3,7 @@ import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { canBeTargeted, isTrashWaiting } from "../../../shared/rules/waiting"
 import { isResisted, resolveAction } from "./EffectModules"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PendingChoice, PlayerId } from "../type"
-import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "./GameState"
+import { getCard, log, pushSameEffectContinuation, suspend } from "./GameState"
 import { applyBothSidesRedirectToCandidates, bothSidesRedirectKeepPid } from "./triggers"
 import { markPays, skipUnpayablePay } from "./actions/pay"
 import type { EffectAttempt, Pierce } from "../../../shared/rules"
@@ -42,12 +42,12 @@ export function targetableNexuses(state: GameState, pid: PlayerId, pred: (n: Car
 // 相手スピリットから BP <= maxBp かつ extraPredicate を満たすものをすべて集める
 // （pickEnemyByBp の自動選択・対象選択式の候補列挙の両方から使う共通フィルタ）。
 // 耐性は resistanceAgainst に一本化してある（**個別の述語をここに書き足さないこと**）。
-// targetPid はアクターの相手フィールドなので、実行者は opponentOf(targetPid) で確定する。
 // scope は常に "targeted"（対象を1体選ぶ経路なので「相手の効果の対象にならない」が効く）。
 // op: バウンス耐性・疲労耐性はこれを渡さないと効かない。**戻す／疲労させる効果の候補列挙では必ず渡すこと**
 export function pickEnemyCandidates(
     state: GameState,
     targetPid: PlayerId,
+    actorPid: PlayerId,
     maxBp: number,
     extraPredicate: (s: CardInstance) => boolean = () => true,
     sourceColors?: Color[],
@@ -61,7 +61,7 @@ export function pickEnemyCandidates(
         // 戻す側の適用点（gateTargetedApply）は op:"bounce" で判定するのでここで外すだけでよい
         op: op === "bounce" ? "other" : op,
         scope: "targeted",
-        actorPid: opponentOf(targetPid),
+        actorPid,
         // **候補を数えているだけ**なので probing。コストを払って防ぐ耐性（竜騎集う円卓Lv2）は
         // ここでは成立させない（対象にはなってよく、払うのは実際に適用する1点だけ）
         probing: true,
@@ -87,6 +87,7 @@ export function pickEnemyCandidates(
 export function pickAnySideCandidates(
     state: GameState,
     owner: PlayerId,
+    oppPid: PlayerId,
     matches: (s: CardInstance) => boolean,
     sourceColors?: Color[],
     sourceType?: CardType,
@@ -94,10 +95,10 @@ export function pickAnySideCandidates(
     filter?: { kinds?: ("spirit" | "ultimate")[] },
     pierce?: Pierce,
 ): CardInstance[] {
-    const opp = opponentOf(owner)
     // 封印された魔導書Lv1：マジックの効果なら、片側だけに変更する選択が済んでいる場合がある
+    const oppList = oppPid === owner ? [] : pickEnemyCandidates(state, oppPid, owner, Infinity, matches, sourceColors, sourceType, op, filter, pierce)
     return applyBothSidesRedirectToCandidates(state, sourceType, [
-        ...pickEnemyCandidates(state, opp, Infinity, matches, sourceColors, sourceType, op, filter, pierce),
+        ...oppList,
         // 自分側も待機状態は同じ判定
         ...targetableSpirits(state, owner, matches, filter),
     ])
@@ -109,6 +110,7 @@ export function pickAnySideCandidates(
 export function pickAnySideByBp(
     state: GameState,
     owner: PlayerId,
+    oppPid: PlayerId,
     maxBp: number,
     matches: (s: CardInstance) => boolean,
     sourceColors?: Color[],
@@ -119,13 +121,12 @@ export function pickAnySideByBp(
     pierce?: Pierce,
     filter?: { kinds?: ("spirit" | "ultimate")[] },
 ): { pid: PlayerId; inst: CardInstance } | null {
-    const opp = opponentOf(owner)
     // 封印された魔導書Lv1：片側だけに変更する選択が済んでいれば、その側からしか選ばない
     const keepPid = bothSidesRedirectKeepPid(state, sourceType)
     const oppCandidate =
-        keepPid !== null && keepPid !== opp
+        oppPid === owner || (keepPid !== null && keepPid !== oppPid)
             ? null
-            : pickEnemyByBp(state, opp, maxBp, matches, sourceColors, sourceType, op, filter, pierce)
+            : pickEnemyByBp(state, oppPid, owner, maxBp, matches, sourceColors, sourceType, op, filter, pierce)
     const ownCandidates =
         keepPid !== null && keepPid !== owner
             ? []
@@ -137,12 +138,12 @@ export function pickAnySideByBp(
               )
             : null
     if (oppCandidate && ownCandidate) {
-        if (preferOpponent) return { pid: opp, inst: oppCandidate }
-        return effectiveBp(state, owner, ownCandidate) > effectiveBp(state, opp, oppCandidate)
+        if (preferOpponent) return { pid: oppPid, inst: oppCandidate }
+        return effectiveBp(state, owner, ownCandidate) > effectiveBp(state, oppPid, oppCandidate)
             ? { pid: owner, inst: ownCandidate }
-            : { pid: opp, inst: oppCandidate }
+            : { pid: oppPid, inst: oppCandidate }
     }
-    if (oppCandidate) return { pid: opp, inst: oppCandidate }
+    if (oppCandidate) return { pid: oppPid, inst: oppCandidate }
     if (ownCandidate) return { pid: owner, inst: ownCandidate }
     return null
 }
@@ -152,6 +153,7 @@ export function pickAnySideByBp(
 export function pickEnemyByBp(
     state: GameState,
     targetPid: PlayerId,
+    actorPid: PlayerId,
     maxBp: number,
     extraPredicate: (s: CardInstance) => boolean = () => true,
     sourceColors?: Color[],
@@ -160,7 +162,7 @@ export function pickEnemyByBp(
     filter?: { kinds?: ("spirit" | "ultimate")[] },
     pierce?: Pierce,
 ): CardInstance | null {
-    const all = pickEnemyCandidates(state, targetPid, maxBp, extraPredicate, sourceColors, sourceType, op, filter, pierce)
+    const all = pickEnemyCandidates(state, targetPid, actorPid, maxBp, extraPredicate, sourceColors, sourceType, op, filter, pierce)
     // 破壊待機状態の体も対象に取れるが、自動選択（AI・非対話）では、ほかに候補がいれば選ばない
     // （破壊した相手を手札に戻して助ける手になる。勝敗の誘発を破壊待機の列で解決するので、敗者がまだ場にいる。#554）
     const live = all.filter((s) => !isTrashWaiting(s))
@@ -176,11 +178,12 @@ export function pickEnemyByBp(
 export function pickEnemyLowestCost(
     state: GameState,
     targetPid: PlayerId,
+    actorPid: PlayerId,
     extraPredicate: (s: CardInstance) => boolean = () => true,
     sourceColors?: Color[],
     sourceType?: CardType,
 ): CardInstance | null {
-    const candidates = pickEnemyCandidates(state, targetPid, Infinity, extraPredicate, sourceColors, sourceType, "other")
+    const candidates = pickEnemyCandidates(state, targetPid, actorPid, Infinity, extraPredicate, sourceColors, sourceType, "other")
     if (candidates.length === 0) return null
     return candidates.reduce((best, s) => {
         const sCost = getCard(s.cardId).cost
@@ -329,7 +332,7 @@ export function requestActivationConfirm(
     // 断ったときに「ターンに1回」や「ゲームに1回：同名」の消費を戻す対象（oncePerTurn / oncePerGameByName を持つ triggered / fieldEvent。2026-09-16）
     revertTriggered?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } },
     // 承認後の解決に渡す対象と発生源（確認を挟むと失われるため。BS13-053 モクバオー）
-    carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined; fromGrandwalkerSkill?: string | undefined; chooserPid?: PlayerId | undefined; declineAction?: EffectAction | undefined },
+    carry?: { targetInstanceId?: string | undefined; sourceColors?: Color[] | undefined; sourceType?: CardType | undefined; sourceCardId?: string | undefined; sourceInstanceId?: string | undefined; paidWithSoulCore?: true | undefined; soulCoreAtLeave?: true | undefined; treatOwnLifeAs?: number | undefined; burstTrackId?: string | undefined; fromGrandwalkerSkill?: string | undefined; chooserPid?: PlayerId | undefined; declineAction?: EffectAction | undefined; effectDefId?: string | undefined },
     // 断るボタンの文字は、画面がこの動詞の打ち消しにする（declineLabel.ts）
     accept = "発動する",
 ): void {
@@ -355,6 +358,7 @@ export function requestActivationConfirm(
             : {}),
         // 発生源のカード：持ち回りが無ければ self。suspend が外側の効果のカードで埋めると、承認後の解決で self を発生源と見なせなくなる
         ...(carry?.sourceCardId !== undefined ? { sourceCardId: carry.sourceCardId } : self ? { sourceCardId: self.cardId } : {}),
+        ...(carry?.effectDefId !== undefined ? { effectDefId: carry.effectDefId } : {}),
     })
 }
 

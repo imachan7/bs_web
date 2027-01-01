@@ -2,7 +2,7 @@
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, pushResumeFrames, pushSameEffectContinuation, suspend } from "../GameState"
 import { requestActivationConfirm, requestCardChoice } from "../targeting"
-import { activateBurstCard, burstCardIgnoresEffects, canDeclareHandIgnoredBurst, declareDiscardedBurst, declareHandIgnoredBurst } from "../keywords/burst"
+import { activateBurstCard, burstCardIgnoresEffects, canDeclareHandIgnoredBurst, declareDiscardedBurst, declareHandIgnoredBurst, removeBurstEffectSuppression } from "../keywords/burst"
 import { withBurstColor } from "../fieldEventTriggers"
 import { sourceAtLevels } from "../levelRecheck"
 import { matchesPick } from "./revealAction"
@@ -108,7 +108,8 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             const oppTrash = state.players[ctx.opp].trashCards
             const pool = action.cardId !== undefined ? [action.cardId] : (self?.burstsDiscardedBySelf ?? [])
             const candidates = [...new Set(pool)].filter((id) => {
-                if (!oppTrash.includes(id)) return false
+                const inOppTrash = oppTrash.includes(id) || (state.declaredBursts ?? []).some((d) => d.pid === ctx.opp && d.origin === "trash" && !d.stayInTrash && d.cardId === id)
+                if (!inOppTrash) return false
                 const entry = getCard(id).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
                 return entry !== undefined && matchesPick(id, action.filter)
             })
@@ -194,7 +195,7 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             return
         }
         const useSet = setOk && (!handOk || ctx.chosenOption === SET_OPTION)
-        ctx.resolve({ ...action, from: useSet ? ("set" as const) : ("hand" as const) })
+        ctx.resolve(useSet ? { ...action, from: "set" } : { ...action, from: "hand" })
         return
     }
     if (action.from === "hand") {
@@ -285,7 +286,36 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         return
     }
     const trackId = needsTrack ? randomId() : undefined
-    if (!activateBurstCard(state, owner, cardId, "set", true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId)) {
+    let suppressionId: string | undefined
+    if (action.from === "set" && action.suppressOpponentUntilAfterBurst !== undefined) {
+        suppressionId = randomId()
+        const srcCard = sourceCardId !== undefined ? getCard(sourceCardId) : undefined
+        const sup = {
+            id: suppressionId,
+            stopperPid: owner,
+            cardTypes: action.suppressOpponentUntilAfterBurst.cardTypes,
+            maxCost: action.suppressOpponentUntilAfterBurst.maxCost,
+            ...(srcCard !== undefined
+                ? {
+                      source: {
+                          type: ctx.srcType ?? srcCard.type,
+                          colors: ctx.srcColors ?? srcCard.colors,
+                          ...(self ? { instanceId: self.instanceId } : {}),
+                          cardId: srcCard.cardId,
+                      },
+                  }
+                : {}),
+        }
+        state.burstEffectSuppressions = state.burstEffectSuppressions ? [...state.burstEffectSuppressions, sup] : [sup]
+    }
+    const unpreventable =
+        action.from === "set" &&
+        action.unpreventableIfMatch !== undefined &&
+        matchesPick(cardId, action.unpreventableIfMatch, undefined, undefined, state, owner)
+            ? (true as const)
+            : undefined
+    if (!activateBurstCard(state, owner, cardId, "set", true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId, suppressionId, unpreventable)) {
+        removeBurstEffectSuppression(state, suppressionId)
         log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
         return
     }

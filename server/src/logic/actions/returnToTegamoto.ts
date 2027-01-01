@@ -1,5 +1,6 @@
 // 「手元に置く」（return の to:"tegamoto"）：発生源自身と、選んだスピリット/アルティメット
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { bounceDenial } from "../bounceGate"
@@ -11,7 +12,7 @@ import { detachBravesOnLeave, findSpiritAny, pickEnemyByBp, pickEnemyCandidates,
 import { matchesTarget, battlers } from "../../../../shared/rules"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { recordMoved } from "../record"
-import { flushBouncesAfterOrder, returnSpiritToTegamoto, returnSpiritToTrash } from "../bounce"
+import { flushBouncesAfterOrder, returnSpiritToExcluded, returnSpiritToTegamoto, returnSpiritToTrash } from "../bounce"
 import { leaveField } from "../leaveField"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { leavesNothingBehind } from "../keywords/bunshin"
@@ -30,7 +31,7 @@ export function returnSelfToTegamoto(ctx: ActionCtx): void {
         const left = leaveField(state, owner, self, () => { soulToReserve = true }, false)
         delete self.waiting
         const kourinOrigins = takeKourinOrigins(self)
-        player.tegamoto.push(self.cardId, ...kourinOrigins)
+        player.tegamoto.push(zoneCardId(self), ...kourinOrigins)
         log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
         recordMoved(state, [self.cardId])
         // 合体ブレイヴの行き先は選択待ちになるので、本体を移し終えてから聞く
@@ -43,9 +44,9 @@ export function returnSelfToTegamoto(ctx: ActionCtx): void {
         if (returnSpiritToTegamoto(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
         return
     }
-    const idx = player.trashCards.lastIndexOf(self.cardId)
+    const idx = player.trashCards.lastIndexOf(zoneCardId(self))
     if (idx >= 0 && takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self.cardId }) !== null) {
-        player.tegamoto.push(self.cardId)
+        player.tegamoto.push(zoneCardId(self))
         log(state, `${getCard(self.cardId).name}はオープンして手元に置かれた。`)
         recordMoved(state, [self.cardId])
     }
@@ -57,6 +58,15 @@ export function returnSelfToTrash(ctx: ActionCtx): void {
     if (!self) return
     if (battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId)) {
         if (returnSpiritToTrash(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
+    }
+}
+
+// 場にいる発生源自身をゲームから除外する（破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残すか除外へ。BS52-002・Q8171）
+export function returnSelfFieldToExcluded(ctx: ActionCtx): void {
+    const { state, owner, self, sourceName } = ctx
+    if (!self) return
+    if (battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId)) {
+        if (returnSpiritToExcluded(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
     }
 }
 
@@ -86,8 +96,10 @@ export function returnSelfToExcluded(ctx: ActionCtx): void {
     const kourinOrigins = takeKourinOrigins(self)
     if (self.bunshinOf !== undefined) {
         player.excludedCards.push(self.bunshinOf)
+    } else if (self.faceDownCardId !== undefined) {
+        player.excludedCards.push(self.faceDownCardId, ...kourinOrigins)
     } else if (!leavesNothingBehind(self)) {
-        player.excludedCards.push(self.cardId, ...kourinOrigins)
+        player.excludedCards.push(zoneCardId(self), ...kourinOrigins)
     }
     log(state, `${getCard(self.cardId).name}はゲームから除外された。`)
     recordMoved(state, [self.cardId])
@@ -153,7 +165,7 @@ export function returnToTegamotoHandler(
         (resolvedFilter === undefined ||
             (resolvedFilter !== SELF_REQUIRED && matchesTarget(state, pid, s, resolvedFilter, self?.instanceId))) &&
         bounceDenial(state, pid, s, "tegamoto", false, action.pierce) === null
-    const pool = pickEnemyCandidates(state, opp, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter, action.pierce)
+    const pool = pickEnemyCandidates(state, opp, owner, Infinity, (s) => filterOk(opp, s), srcColors, srcType, "bounce", poolFilter, action.pierce)
     let ids: string[] | null
     if (state.interactiveTargets) {
         ids = pickTargets(ctx, action, {
@@ -169,7 +181,7 @@ export function returnToTegamotoHandler(
         ids = []
         for (let i = 0; i < count; i++) {
             const fresh = (s: CardInstance) => poolIds.has(s.instanceId) && !ids!.includes(s.instanceId)
-            const t = pickEnemyByBp(state, opp, Infinity, fresh, srcColors, srcType, "bounce", poolFilter, action.pierce)
+            const t = pickEnemyByBp(state, opp, owner, Infinity, fresh, srcColors, srcType, "bounce", poolFilter, action.pierce)
             if (!t) break
             ids.push(t.instanceId)
         }

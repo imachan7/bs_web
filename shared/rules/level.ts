@@ -24,7 +24,7 @@ import { deckCountOf, type Board, type BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
-import { activeConstraints, braveBpBonusZeroFor, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, trashCardEffectsDisabled, trashFrozen } from "./constraints"
+import { activeConstraints, braveBpBonusZeroFor, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, timedPlayerRulesWithOwner, trashCardEffectsDisabled, trashFrozen } from "./constraints"
 import { braveConditionIgnored } from "./braveIgnore"
 import { tegamotoEffectsBanned } from "./tegamotoBan"
 import { resolveSourceCosts } from "./immunity"
@@ -243,11 +243,14 @@ export function isTrashCardProtected(
 ): boolean {
     if (beforeTrash !== true && trashFrozen(board, trashOwnerPid, cardId)) return true
     if (
-        timedPlayerRules(board, trashOwnerPid).some(
-            (r) =>
-                r.type === "trashCardsImmuneForPid" &&
-                !(effectOwnerPid === trashOwnerPid && sourceCardId !== null && card(sourceCardId).name === r.exceptOwnCardName),
-        )
+        timedPlayerRulesWithOwner(board, trashOwnerPid).some(({ rule: r, ownerPid }) => {
+            if (r.type !== "trashCardsImmuneForPid") return false
+            if (r.pick !== undefined) {
+                if (!matchesPick(cardId, r.pick, undefined, undefined, board, trashOwnerPid, "other")) return false
+                return !(effectOwnerPid === ownerPid && sourceCardId !== null && card(sourceCardId).name === r.exceptCardName)
+            }
+            return !(effectOwnerPid === trashOwnerPid && sourceCardId !== null && card(sourceCardId).name === r.exceptOwnCardName)
+        })
     ) {
         return true
     }
@@ -268,24 +271,44 @@ export function isBurstSetImmune(
     trashCountLimit?: number,
 ): boolean {
     const found = card(cardId).effects.find((e) => e.kind === "burstSetImmunity")
-    if (!found || found.kind !== "burstSetImmunity") return false
-    if (found.from === "opponent" && effectOwnerPid === holderPid) return false
-    if (found.condition !== undefined) {
-        const trash = board.players[holderPid].trashCards
-        const viewed = trashCountLimit !== undefined && trashCountLimit < trash.length ? trash.slice(0, trashCountLimit) : trash
-        if (!viewed.some((cid) => matchesPick(cid, found.condition!, undefined, undefined, board, holderPid, "other"))) return false
+    if (found && found.kind === "burstSetImmunity") {
+        let selfOk = true
+        if (found.from === "opponent" && effectOwnerPid === holderPid) selfOk = false
+        if (selfOk && found.condition !== undefined) {
+            const trash = board.players[holderPid].trashCards
+            const viewed = trashCountLimit !== undefined && trashCountLimit < trash.length ? trash.slice(0, trashCountLimit) : trash
+            if (!viewed.some((cid) => matchesPick(cid, found.condition!, undefined, undefined, board, holderPid, "other"))) selfOk = false
+        }
+        if (selfOk && found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) selfOk = false
+        if (selfOk && found.ownDeckAtLeast !== undefined && deckCountOf(board.players[holderPid]) < found.ownDeckAtLeast) selfOk = false
+        if (selfOk && found.auraCondition !== undefined && !checkAuraCondition(board, holderPid, found.auraCondition)) selfOk = false
+        if (
+            selfOk &&
+            found.ownSpiritNameIncludes !== undefined &&
+            !board.players[holderPid].field.spirits.some((s) => found.ownSpiritNameIncludes!.some((sub) => cardNameContains(s, sub)))
+        ) {
+            selfOk = false
+        }
+        if (selfOk) {
+            noteCoverage(found, "burstSetImmunity")
+            return true
+        }
     }
-    if (found.grandwalkers !== undefined && matchingGrandwalkers(board, holderPid, found.grandwalkers).length === 0) return false
-    if (found.ownDeckAtLeast !== undefined && deckCountOf(board.players[holderPid]) < found.ownDeckAtLeast) return false
-    if (found.auraCondition !== undefined && !checkAuraCondition(board, holderPid, found.auraCondition)) return false
-    if (
-        found.ownSpiritNameIncludes !== undefined &&
-        !board.players[holderPid].field.spirits.some((s) => found.ownSpiritNameIncludes!.some((sub) => cardNameContains(s, sub)))
-    ) {
-        return false
+    // F5558-7（SD56-RV007 Lv2）：場の発生源から系統指定の自分のセット中バーストへ相手効果への耐性を付与する
+    const player = board.players[holderPid]
+    const fams = cardFamilies(board, holderPid, card(cardId))
+    for (const inst of [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]) {
+        const level = currentLevel(inst).level
+        for (const effect of card(inst.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownSetBurstImmune") continue
+            if (effect.constraint.from === "opponent" && effectOwnerPid === holderPid) continue
+            if (!entryActive(board, holderPid, inst, effect, level)) continue
+            if (!effect.constraint.families.some((f) => fams.includes(f))) continue
+            noteCoverage(effect, "globalConstraint")
+            return true
+        }
     }
-    noteCoverage(found, "burstSetImmunity")
-    return true
+    return false
 }
 
 // セットしているこのカードが相手によって破棄されないか（kind:"burstSetDiscardImmunity" または kind:"burstSetImmunity"）。
@@ -422,7 +445,7 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         // （targetLevels指定時はそのLvのネクサスだけ。BS16-041）。
         // さらに「**疲労状態の**ネクサスすべての効果は発揮されない」（BS10-074 きぐるみクマッター）は両陣営に効く
         ...player.field.nexuses.filter(
-            (n) => !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested) && !effectStoppedFor(board, pid, card(n.cardId), n),
+            (n) => !instEffectsSuppressed(n) && !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested) && !effectStoppedFor(board, pid, card(n.cardId), n),
         ),
         // 「ネクサスすべての効果は発揮されない」は受けない（Q599）
         ...player.field.grandwalkers,
@@ -758,7 +781,7 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board
 // ⚠️ colorless（色を無いものとして扱う写し）が立っている間は、
 //    付与色も含めて常に無色（false）を返す
 export function instHasColor(inst: CardInstance, color: Color): boolean {
-    if (inst.colorless) return false
+    if (inst.colorless || inst.colorlessColorOnly) return false
     const ov = effectiveColorOverride(inst)
     if (ov !== undefined) return ov.includes(color)
     if (cardHasColor(card(inst.cardId), color)) return true
@@ -773,7 +796,7 @@ export function instHasColor(inst: CardInstance, color: Color): boolean {
 // （多色カードは複数返る。付与色＝timedColors／colorsAsContinuous も含む）
 // colorless が立っている間は常に空配列（instHasColorと同じ扱い）
 export function instColors(inst: CardInstance): Color[] {
-    if (inst.colorless) return []
+    if (inst.colorless || inst.colorlessColorOnly) return []
     const ov = effectiveColorOverride(inst)
     if (ov !== undefined) return [...ov]
     const colors = new Set<Color>(card(inst.cardId).colors)
@@ -796,7 +819,7 @@ export function instColors(inst: CardInstance): Color[] {
 // 合体中ブレイヴの colorAs whileCombined がホストへ直接書く形は現プールに無い
 // （SD48-X02-e2 は symbolOnly・創界神ホストのみ）ため、その形が来たら出どころの記録が要る
 export function instColorsIgnoringBraves(inst: CardInstance): Color[] {
-    if (inst.colorless) return []
+    if (inst.colorless || inst.colorlessColorOnly) return []
     const ov = effectiveColorOverride(inst)
     if (ov !== undefined) return [...ov]
     const colors = new Set<Color>(card(inst.cardId).colors)
@@ -812,11 +835,13 @@ export function hostOnlyColorIgnoringBraves(inst: CardInstance, color: Color): b
 }
 
 // inst（pid のスピリット）が、継続の kind:"colorlessGrant"（期間の指定なしの「色を無いものとして扱う」）で
-// 無色になるか。「アタックしている」かどうかは見ない＝呼び出し側が attackerInstanceId で見る。
+// 無色になるか。色とシンボルの両方を無色にする効果があれば "full"、色だけ無色（keepSymbolColor:true）なら "colorOnly"、該当なしは null。
+// 「アタックしている」かどうかは見ない＝呼び出し側が attackerInstanceId で見る。
 // 指定アタックは宣言の時点（まだ state.battle が無い）で判定するため、ここには混ぜない
 // （2026-11-16 ユーザー確認。#579 解決順の誘発から継続へ移した理由・#582 指定アタックの装甲判定）
-export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker" | "always" = "attacker"): boolean {
+export function colorlessGrantKind(board: Board, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker" | "always" = "attacker"): "full" | "colorOnly" | null {
     const player = board.players[pid]
+    let found: "full" | "colorOnly" | null = null
     for (const src of effectSources(board, pid)) {
         for (const effect of card(src.cardId).effects) {
             if (effect.kind !== "colorlessGrant") continue
@@ -824,7 +849,7 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
             if (role === "always" && (effect.whileAttacking === true || effect.whileBattling === true)) continue
             // ブロック側が無色になるのは「バトルしている間」の書き方だけ（whileAttacking は宣言した側のみ）
             if (role === "blocker" && effect.whileBattling !== true) continue
-            if (effect.phaseTurn && (board.phase !== effect.phaseTurn.phase || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue
+            if (effect.phaseTurn && ((effect.phaseTurn.phase !== undefined && board.phase !== effect.phaseTurn.phase) || (effect.phaseTurn.turn !== "both" && (effect.phaseTurn.turn === "own") !== (pid === board.turnPlayer)))) continue
             if (effect.whileKourin === true && !instIsKourin(src)) continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(src).level) || !combinedBraveEntryOk(src, effect) || !combinedGateOk(board, pid, src, effect)) continue
             // 合体中のブレイヴの「このスピリット」は合体スピリット（ホスト）
@@ -835,10 +860,15 @@ export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardIn
                     : candidates.some((s) => s.instanceId === inst.instanceId) && matchesTarget(board, pid, inst, effect.subjectFilter, src.instanceId)
             if (!hit) continue
             noteCoverage(effect, "colorlessGrant")
-            return true
+            if (effect.keepSymbolColor !== true) return "full"
+            found = "colorOnly"
         }
     }
-    return false
+    return found
+}
+
+export function colorlessWhenAttacking(board: Board, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker" | "always" = "attacker"): boolean {
+    return colorlessGrantKind(board, pid, inst, role) !== null
 }
 
 // 持ち主から見た相手フィールド（スピリット+ネクサス）の色の種類数（重複除く）。

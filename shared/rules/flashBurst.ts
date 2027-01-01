@@ -24,8 +24,17 @@ export function flashSetBurstDenial(
     const entry = burstCard.effects.find((e) => e.kind === "burst" && e.flashActivate !== undefined)
     if (!entry || entry.kind !== "burst" || !entry.flashActivate) return "セット中のバーストはフラッシュで発動できない。"
     const spec = entry.flashActivate
-    // 『相手のアタックステップ』のフラッシュ。自分のターン・メインステップ・優先権が相手にある間は発動できない
-    if (spec.turn === "opponent" && board.turnPlayer === pid) return "相手のアタックステップにしか発動できない。"
+    // 指定された側のアタックステップのフラッシュだけ発動できる（G51-4・F5253-25）
+    switch (spec.turn) {
+        case "opponent":
+            if (board.turnPlayer === pid) return "相手のアタックステップにしか発動できない。"
+            break
+        case "own":
+            if (board.turnPlayer !== pid) return "自分のアタックステップにしか発動できない。"
+            break
+        default:
+            throw new Error(`flashSetBurstDenial: 想定外の turn: ${String(spec.turn)}`)
+    }
     if (board.phase !== "attack" || !board.battle || !board.isFlashTiming) return "アタックステップのフラッシュタイミングではない。"
     if (board.priorityPlayer !== pid) return "優先権がない。"
     const flashDenial = flashUseDenial(board, pid)

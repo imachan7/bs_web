@@ -2087,6 +2087,7 @@
     "effects": [
       {
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "from": "hand",
         "levels": null,
         "phaseTurn": {

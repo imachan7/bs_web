@@ -2443,6 +2443,8 @@
         "constraint": {
           "type": "noReductionBySummonCost",
           "maxCost": 3,
+          "side": "both",
+          "familyExclude": null,
           "cardTypes": [
             "spirit",
             "ultimate"
@@ -11698,6 +11700,7 @@
       {
         "id": "BS39-X03-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "keyword": "raishinsoku",
         "levels": null,
         "phaseTurn": {

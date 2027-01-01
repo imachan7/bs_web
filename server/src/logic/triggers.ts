@@ -3,6 +3,7 @@ import { bindEntry } from "./entryBinding"
 import { gainedTrashTriggers } from "./gainedTriggers"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { stampSummonEffect } from "./summonEffectTakeover"
+import { stampSpiritTriggerNegate } from "./spiritTriggerNegate"
 import { levelStillMet } from "./levelRecheck"
 //
 // EffectModules.ts が4640行まで肥大化し、読み書き（とくにサブエージェントへの委譲）の
@@ -18,6 +19,7 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import { markPays } from "./actions/pay"
 import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
 import { isResolvedKeyword, wrapKeywordResolved } from "./keywords/keywordResolved"
+import { stampKaihouAsPlacedKeyword } from "../../../shared/rules/kaihou"
 import { isRepeatableKeyword, wrapKeywordAction } from "./keywords/keywordRepeat"
 import { stampMoveKourinOriginKeyword } from "./keywords/kourinAdd"
 import { wrapAikatsuOnstagePick } from "./keywords/aikatsuOnstage"
@@ -173,7 +175,7 @@ function wrapTenkaihouActivated(action: EffectAction, inst: CardInstance): Effec
 }
 
 function wrapKeywordResolution(state: GameState, owner: PlayerId, action: EffectAction, keyword: Keyword | undefined, inst: CardInstance): EffectAction {
-    const withKw = wrapAikatsuOnstagePick(state, owner, stampMoveKourinOriginKeyword(action, keyword), keyword, inst)
+    const withKw = wrapAikatsuOnstagePick(state, owner, stampKaihouAsPlacedKeyword(stampMoveKourinOriginKeyword(action, keyword), keyword), keyword, inst)
     const withTenkaihou = keyword === "tenkaihou" ? wrapTenkaihouActivated(withKw, inst) : withKw
     const inner = isResolvedKeyword(keyword) ? wrapKeywordResolved(withTenkaihou, keyword, inst.instanceId) : withTenkaihou
     return isRepeatableKeyword(keyword) ? wrapKeywordAction(inner, keyword, inst) : inner
@@ -541,6 +543,16 @@ export function fireTrigger(
         event !== "onSummon" || asAttackEffect === true
             ? a
             : stampSummonEffect(a, { cardId: entry.cardId ?? asCard?.cardId ?? entry.src.cardId, effectId: entry.effect.id, level: entry.src === selfInstance ? level : currentLevel(entry.src).level })
+    // F52B-13（BS52-TX03(A)-3・Q23105〜Q23107）：スピリットの『召喚/煌臨/転醒時』効果には無効化割り込み用の印を載せる
+    const withSpiritTriggerNegate = (a: EffectAction, entry: { effect: EffectDef; src: CardInstance; cardId?: string }): EffectAction =>
+        (event !== "onSummon" && event !== "onKourin" && event !== "onFlip") || asAttackEffect === true || instKind(selfInstance) !== "spirit"
+            ? a
+            : stampSpiritTriggerNegate(a, {
+                  trigger: event,
+                  sourceInstanceId: selfInstance.instanceId,
+                  sourceCardId: entry.cardId ?? asCard?.cardId ?? entry.src.cardId,
+                  effectDefId: entry.effect.id,
+              })
     const resolveEntry = (entry: { effect: EffectDef; src: CardInstance; cardId?: string }): void => withWaitingEvent(state, waitingEventFor(related, selfInstance, state.waitingEvent), () => {
         const effect = entry.effect as Extract<EffectDef, { kind: "triggered" }>
         // 相手による消滅/破壊時効果を発揮し始める入口で1回だけ印を付ける（SD34-011 Lv2・Q24203）
@@ -568,7 +580,7 @@ export function fireTrigger(
         }
             const actOf = (a: EffectAction): EffectAction => {
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
-                const wrapped = withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+                const wrapped = withSpiritTriggerNegate(withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry), entry)
                 return suppressOpponentBurst === true ? { type: "suppressOpponentBurst", action: wrapped } : wrapped
             }
             state.resumeEffectDefId = effect.id
@@ -642,7 +654,7 @@ export function fireTrigger(
         }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
-        const innerRaw = withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry)
+        const innerRaw = withSpiritTriggerNegate(withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry), entry)
         const raw = suppressOpponentBurst === true ? { type: "suppressOpponentBurst" as const, action: innerRaw } : innerRaw
         return {
             kind: "action",
@@ -653,6 +665,7 @@ export function fireTrigger(
             ...(startedDestroyWaiting ? { requiresPendingDestructionOf: selfInstance.instanceId } : {}),
             ...(stopsAfterChoshinka(entry) ? { requiresActiveOnFieldOf: selfInstance.instanceId } : {}),
             levelRecheck: { instanceId: entry.src.instanceId, effectId: entry.gainId ?? effect.id },
+            effectDefId: effect.id, // 列の後ろで解決しても、画面がどの効果かを出せるようにする
             // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
             sourceCardId: entry.src.cardId,
             sourceInstanceId: entry.src.instanceId,
@@ -913,13 +926,13 @@ function collectGrantedTriggerActions(
     battleRole?: "attacker" | "blocker",
     wasAttacker?: boolean, // onDestroy・onBattleEnd：この個体がアタッカーだったか（resolveOwnDestroyTriggers／fireBattleEndFor から渡す。BS14-032・BS31-044）
     byOpponent?: boolean, // 相手によって破壊されたか（onDestroy限定。granted.condition の selfDestroyedByOpponent が読む。BS30-028-1）
-): { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef }[] {
+): { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef; mandatoryOnce?: true }[] {
     // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。BS03ブリッツ）も含める。
     // 破壊後に誘発する『バトル時』破壊されたとき等は、場を離れた直前の状態を見るので、誘発している個体自身も発生源に含める
     // ponytail: 同時に場を離れた別の発生源は拾わない。要るカードが出たら破壊直前の発生源を控える
     const fieldSources = effectSources(state, owner)
     const sources = fieldSources.includes(selfInstance) ? fieldSources : [...fieldSources, selfInstance]
-    const actions: { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef }[] = []
+    const actions: { action: EffectAction; grantId?: string; grantSource?: GrantSourceRef; mandatoryOnce?: true }[] = []
     const grantedBodies = new Set<Keyword>()
     const grantedKidoColors = new Set<string>()
     const seenUniqueByName = new Set<string>()
@@ -989,7 +1002,7 @@ function collectGrantedTriggerActions(
                 // 使用済みなら候補に出さない（記録と巻き戻しは解決側＝fireTrigger の resolveGranted／grantedFrame）
                 if (isOnceUsed(state, owner, selfInstance, { id: effect.id }, "triggeredUsedTurn")) continue
                 noteCoverage(effect, "effectGrant")
-                actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantId: effect.id, grantSource })
+                actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantId: effect.id, grantSource, ...(effect.granted.mandatoryOnce === true ? { mandatoryOnce: true as const } : {}) })
             } else {
                 noteCoverage(effect, "effectGrant")
                 actions.push({ action: wrapKeywordResolution(state, owner, boundAction, body, selfInstance), grantSource })

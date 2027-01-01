@@ -105,6 +105,7 @@ export function suspendReviveCostPick(
         },
         action: { type: "noop" },
         selfInstanceId: inst.instanceId,
+        sourceCardId: (source ?? inst).cardId, // 残す効果を持つカード（破壊されるスピリット自身とは限らない）
     })
     return "pending"
 }
@@ -153,6 +154,49 @@ export function suspendReviveLifeSoulChoice(
         },
         action: { type: "noop" },
         selfInstanceId: inst.instanceId,
+        sourceCardId: (source ?? inst).cardId, // 残す効果を持つカード（破壊されるスピリット自身とは限らない）
+    })
+    return "pending"
+}
+
+// F52A-6（Q23130）：破壊時の cost.voidOneToSelf / cost.voidOneToLife / alsoVoidCoreToReserve / alsoVoidCoreToRevived に対して任意の voidCoreGainToDraw でかわりにドローするかを選ぶ
+export function suspendReviveVoidCoreDrawChoice(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    effect: Extract<EffectDef, { kind: "reviveOnDestroy" }>,
+    source: CardInstance | undefined,
+    context: DestroyContext | undefined,
+    replacerCardId: string,
+    replacerEffectId: string,
+    drawCount: number,
+    afterCostPaid?: true,
+    willDeplete = false,
+): "pending" {
+    const drawBase = `かわりに${drawCount}枚ドローする`
+    const costOptions = [
+        { label: willDeplete ? `${drawBase}（消滅します）` : drawBase, replaceVoidCoreWithDraw: true, ...(afterCostPaid ? { afterCostPaid: true as const } : {}) },
+        { label: "コアを増やす", replaceVoidCoreWithDraw: false, ...(afterCostPaid ? { afterCostPaid: true as const } : {}) },
+    ]
+    suspend(state, {
+        pid: ownerPid,
+        kind: "option",
+        prompt: `${getCard(replacerCardId).name}：ボイドからコアを置くかわりに、デッキから${drawCount}枚ドローしますか？`,
+        candidates: [],
+        options: costOptions.map((o) => o.label),
+        optional: false,
+        sourceCardId: replacerCardId,
+        effectDefId: replacerEffectId,
+        reviveCostPick: {
+            pid: ownerPid,
+            instanceId: inst.instanceId,
+            effectId: effect.id,
+            sourceInstanceId: source?.instanceId ?? inst.instanceId,
+            ...(context ? { context } : {}),
+            costOptions,
+        },
+        action: { type: "noop" },
+        selfInstanceId: inst.instanceId,
     })
     return "pending"
 }
@@ -190,6 +234,7 @@ export function suspendReviveCostOption(
         },
         action: { type: "noop" },
         selfInstanceId: inst.instanceId,
+        sourceCardId: (source ?? inst).cardId, // 残す効果を持つカード（破壊されるスピリット自身とは限らない）
     })
     return "pending"
 }

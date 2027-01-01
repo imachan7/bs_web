@@ -9,6 +9,7 @@ import { accelOf } from "../../../shared/rules"
 import type { EffectAction, EffectDef, GameState, PaySource, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
+import { commitTegamotoDiscardOrExclude } from "./zones/tegamotoLeave"
 import { validateUseHandAbility } from "./handAbilityGate"
 import { payHandCardUseTax } from "./effectTax"
 import { markPayConfirmed } from "./actions/pay"
@@ -24,6 +25,12 @@ function bindSelfCard(action: EffectAction, cardId: string): EffectAction {
     if (action.type === "moveCards" && action.onlySelfCard) return { ...action, onlyCardIds: [cardId] }
     if (action.type === "pay") return { ...action, then: bindSelfCard(action.then, cardId) }
     return action
+}
+
+// 解決の入口で、どの効果かを渡す（選択の画面が、その効果の文だけを出す）
+function withEffectId<T extends EffectAction>(state: GameState, effect: { id: string; action: T }): T {
+    state.resumeEffectDefId = effect.id
+    return effect.action
 }
 
 export function doUseHandAbility(
@@ -49,13 +56,13 @@ export function doUseHandAbility(
     const effect = fromTegamoto
         ? card.effects.find(
               (e): e is Extract<EffectDef, { kind: "handActivated" }> =>
-                  e.kind === "handActivated" && isChangeEntry(e) && e.id === effectId,
+                  e.kind === "handActivated" && e.id === effectId && ("discardSelfFromTegamoto" in e.cost || isChangeEntry(e)),
           )
         : accelOf(state, pid, cardId, zone).find((e) => e.id === effectId) ??
           (!fromTrash
               ? card.effects.find(
                     (e): e is Extract<EffectDef, { kind: "handActivated" }> =>
-                        e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId,
+                        e.kind === "handActivated" && !("discardSelfFromTegamoto" in e.cost) && (!("pay" in e.cost) || isChangeEntry(e)) && e.id === effectId,
                 )
               : undefined)
     if (!effect) return "効果が見つかりません"
@@ -71,6 +78,19 @@ export function doUseHandAbility(
         return null
     }
 
+    if ("discardSelfFromTegamoto" in effect.cost) {
+        const idx = player.tegamoto[handIndex] === cardId ? handIndex : player.tegamoto.indexOf(cardId)
+        if (idx < 0) return "手元にカードがありません"
+        payHandCardUseTax(state, pid, tegamotoUseFrom(false, cardId), card.type === "spirit" ? "spiritEffect" : "normal")
+        if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
+        player.tegamoto.splice(idx, 1)
+        commitTegamotoDiscardOrExclude(state, pid, pid, "trash", [{ cardId, faceDown: false }], card.name, { srcColors: card.colors, srcType: "spirit" })
+        log(state, `${player.name}は手元の${card.name}を破棄して効果を発動した。`)
+        resolveAction(state, pid, null, markPayConfirmed(withEffectId(state, effect)), undefined, card.colors, "spirit", undefined, undefined, cardId)
+        if (effect.timing === "flash") passFlash(state, pid)
+        return null
+    }
+
     if ("present" in effect.cost) {
         if (zone === "hand") payHandCardUseTax(state, pid, FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal")
         if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
@@ -78,6 +98,7 @@ export function doUseHandAbility(
         log(state, `${player.name}は手札の${card.name}を提示し、${kw}を発揮した。`)
         const action = markPayConfirmed(bindSelfCard(effect.action, cardId))
         if (!tryArmorShinkaSubstitute(state, pid, cardId, effect, action)) {
+            state.resumeEffectDefId = effect.id
             resolveAction(state, pid, null, action, undefined, card.colors, "spirit", undefined, undefined, cardId)
         }
         if (effect.timing === "flash") passFlash(state, pid)
@@ -132,6 +153,6 @@ export function executeHandDiscardSelf(
     queueHandReduced(state, pid, 1)
     notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "hand" }])
     log(state, `${player.name}は手札の${card.name}を破棄して効果を発動した。`)
-    resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
+    resolveAction(state, pid, null, markPayConfirmed(withEffectId(state, effect)), undefined, card.colors, "spirit", undefined, undefined, cardId)
     if (passFlash !== undefined) passFlash(state, pid)
 }

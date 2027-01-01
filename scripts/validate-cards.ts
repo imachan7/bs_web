@@ -26,7 +26,9 @@ import { ALL_ARMOR_NAMES } from "../shared/rules/pierce"
 import { COLOR_LABELS } from "../data/constants"
 import type { CardData, EffectCounter, GrandwalkerEffectDef } from "../server/src/type"
 import { isAllowedRuleCounter, timedEffectComboError } from "../server/src/logic/actions/timedEffect"
+import { pickFirstMembers } from "../server/src/logic/actions/simultaneousPickFirstMembers"
 import { loadAllCards } from "../data/loadCards"
+import { findFacePairIssues } from "../data/validateFaces"
 import { findUnknownCardNames } from "./check-card-name-refs"
 import { BURST_EVENT_AXES, BURST_EVENTS, FIELD_EVENTS } from "../server/src/types/fieldEvent"
 import {
@@ -91,6 +93,7 @@ const VALID_TRIGGERS = (() => {
 const TRIGGER_QUOTE_WORDS: Record<string, string[]> = {
     onSummon: ["召喚時", "召喚/破壊時", "召喚/アタック時", "召喚/ブロック時", "召喚/煌臨時"],
     onKourin: ["煌臨時", "煌臨/アタック時", "煌臨/破壊時"],
+    onFlip: ["転醒時", "転醒/アタック時", "転醒/破壊時", "転醒/ブロック時"],
     onDeploy: ["配置時", "配置/破壊時"],
     onAttack: ["アタック時", "アタック/ブロック", "アタック/破壊時"],
     onDestroy: ["破壊時", "召喚/破壊時", "煌臨/破壊時"],
@@ -288,9 +291,9 @@ function checkPlaceCoresAxes(
             return
         }
         const a = node as { type?: unknown; from?: unknown; to?: unknown; count?: unknown; target?: unknown; filter?: { kinds?: unknown }; orReserve?: unknown; orTrash?: unknown; kind?: unknown; flashActivate?: { turn?: unknown; cost?: unknown } }
-        // burst の flashActivate（G51-4）：kind:"burst" にだけ、turn:"opponent" と cost つきで書く
-        if (a.flashActivate !== undefined && (a.kind !== "burst" || a.flashActivate.turn !== "opponent" || a.flashActivate.cost === undefined)) {
-            add(c.cardId, `flashActivate は kind:"burst" に turn:"opponent" と cost つきで書く（G51-4）`)
+        // burst の flashActivate（G51-4・F5253-25）：kind:"burst" にだけ、turn:"own"|"opponent" と cost つきで書く
+        if (a.flashActivate !== undefined && (a.kind !== "burst" || (a.flashActivate.turn !== "opponent" && a.flashActivate.turn !== "own") || a.flashActivate.cost === undefined)) {
+            add(c.cardId, `flashActivate は kind:"burst" に turn:"own"|"opponent" と cost つきで書く（G51-4・F5253-25）`)
         }
         if (a.type === "placeCores") {
             // orTrash（G51-5）：orReserve と併用不可（型でも書けない）。from:"void"・to:"spirit"・数値 count の形だけ
@@ -711,7 +714,7 @@ function checkCostSetEffects(
 // 「絞り込みが無言で消えて効果が広く当たる」という最悪の壊れ方をする。ここで落とす。
 const LEGACY_FILTER_FIELDS = [
     "maxBp", "maxBpFromSelf", "bpEqualsSelf", "keywordFilter", "colorFilter",
-    "colorExclude", "familyFilter", "costFilter", "levelFilter", "vanillaFilter",
+    "notOnlyColor", "familyFilter", "costFilter", "levelFilter", "vanillaFilter",
     "minSymbols", "symbolCount", "excludeSelf",
 ] as const
 
@@ -781,6 +784,7 @@ function checkFilterObject(
 ): void {
     for (const key of Object.keys(filter)) {
         if (field === "lastVanished" && key === "hadSoulCore") continue
+        if (field === "filter" && key === "piercesTenshinOnly") continue // destroyGrandwalker 形②専用の軸（TargetFilter ではない。型検査が置き場所を縛る）
         if (!VALID_FILTER_KEYS.has(key)) {
             add(cardId, `${effectId} の ${field} に未知の軸 "${key}" がある（TargetFilter に無いキーは無言で無視される）`)
         }
@@ -1382,7 +1386,7 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         if ("exclude" in sc && "nonSoulTo" in sc) add(cardId, "removeCores の soulCore に exclude と nonSoulTo の両方がある（判別共用体のどちらか一方）")
     }
     if (obj["type"] === "simultaneous") {
-        for (const k of ["choosing", "chosenIds"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
+        for (const k of ["choosing", "chosenIds", "memberChosen", "choosingMember"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
     }
     if (obj["type"] === "directAttack") {
         for (const k of ["designatedId", "confirmed"]) if (k in obj) add(cardId, `directAttack に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
@@ -1889,9 +1893,13 @@ function checkReviveOnDestroyAxes(c: CardData, add: (cardId: string, message: st
                     }
                 }
                 for (const [axis, needs] of Object.entries(REVIVE_ON_DESTROY_COST_MODIFIERS)) {
-                    if (axis in cost && !(needs in cost)) {
-                        add(c.cardId, `${where} の cost.${axis} は cost.${needs} と併用しないと読まれない（死に軸）`)
+                    const requiredList = Array.isArray(needs) ? needs : [needs]
+                    if (axis in cost && !requiredList.some((n) => n in cost)) {
+                        add(c.cardId, `${where} の cost.${axis} は ${requiredList.map((n) => `cost.${n}`).join(" / ")} と併用しないと読まれない（死に軸）`)
                     }
+                }
+                if ("noOwnBurst" in cost && "denyBurstEffect" in cost) {
+                    add(c.cardId, `${where} は cost.noOwnBurst と cost.denyBurstEffect を併用できない`)
                 }
                 if ("pickMany" in obj && "alsoFromTegamoto" in cost) {
                     add(c.cardId, `${where} は pickMany と cost.alsoFromTegamoto を併用できない`)
@@ -2095,7 +2103,7 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             // pay は有償の EffectPay（"free" への書き換えは意味が無い）
             // coresProtected の onlyOpponentOfSource／armorChecked／includeNexuses：
             // 判別共用体の2枝（BSC32-003 と BSC35-020）以外の組み合わせを弾く
-            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined || constraint["includeNexuses"] !== undefined || constraint["includeGrandwalkers"] !== undefined || constraint["exceptKeywordNameContains"] !== undefined)) {
+            if (constraint["type"] === "coresProtected" && (constraint["onlyOpponentOfSource"] !== undefined || constraint["armorChecked"] !== undefined || constraint["includeNexuses"] !== undefined || constraint["includeGrandwalkers"] !== undefined || constraint["excludeUltimates"] !== undefined || constraint["exceptKeywordNameContains"] !== undefined)) {
                 const filter = constraint["filter"] as Record<string, unknown> | undefined
                 const isBsc32Shape =
                     constraint["onlyOpponentOfSource"] === true &&
@@ -2142,8 +2150,45 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
                     constraint["battle"] === undefined &&
                     constraint["by"] === undefined &&
                     constraint["leaveAtLeast"] === undefined
-                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape && !isCb12Shape) {
-                    add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers）の軸の組み合わせが不正`)
+                const isBs52Cp04Shape =
+                    constraint["armorChecked"] === true &&
+                    constraint["side"] === "both" &&
+                    constraint["exceptSoulCore"] === undefined &&
+                    filter === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["includeGrandwalkers"] === undefined &&
+                    constraint["exceptKeywordNameContains"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                const isBs52Rv003Shape =
+                    constraint["armorChecked"] === true &&
+                    constraint["side"] === "opponent" &&
+                    constraint["battle"] === "participants" &&
+                    filter !== undefined &&
+                    constraint["exceptSoulCore"] === undefined &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["includeGrandwalkers"] === undefined &&
+                    constraint["exceptKeywordNameContains"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                const isBs52062BShape =
+                    constraint["side"] === "opponent" &&
+                    constraint["includeGrandwalkers"] === true &&
+                    constraint["excludeUltimates"] === true &&
+                    constraint["armorChecked"] === true &&
+                    constraint["exceptSoulCore"] === true &&
+                    constraint["onlyOpponentOfSource"] === undefined &&
+                    constraint["includeNexuses"] === undefined &&
+                    constraint["exceptKeywordNameContains"] === undefined &&
+                    filter === undefined &&
+                    constraint["battle"] === undefined &&
+                    constraint["by"] === undefined &&
+                    constraint["leaveAtLeast"] === undefined
+                if (!isBsc32Shape && !isBsc35Shape && !isBs49GwShape && !isCb12Shape && !isBs52Cp04Shape && !isBs52Rv003Shape && !isBs52062BShape) {
+                    add(c.cardId, `${effectId} の coresProtected（armorChecked／onlyOpponentOfSource／includeNexuses／includeGrandwalkers／excludeUltimates）の軸の組み合わせが不正`)
                 }
             }
             if (constraint["type"] === "refreshTrashCoreReturnMinus") {
@@ -2462,13 +2507,15 @@ function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) =>
         if (o["type"] === "heavyExhaust" && o["pierce"] !== null) {
             const p = o["pierce"]
             const armorNames = new Set<string>(ALL_ARMOR_NAMES)
+            const cardTypes = new Set<string>(["spirit", "brave", "nexus", "magic", "ultimate"])
             const validPierce =
                 typeof p === "object" &&
                 p !== null &&
                 !Array.isArray(p) &&
                 Object.keys(p as Record<string, unknown>).length === 1 &&
                 (("stoppedOnlyBy" in p && Array.isArray((p as Record<string, unknown>)["stoppedOnlyBy"]) && ((p as Record<string, unknown>)["stoppedOnlyBy"] as unknown[]).every((x) => typeof x === "string" && armorNames.has(x))) ||
-                    ("notStoppedBy" in p && Array.isArray((p as Record<string, unknown>)["notStoppedBy"]) && ((p as Record<string, unknown>)["notStoppedBy"] as unknown[]).every((x) => typeof x === "string" && armorNames.has(x))))
+                    ("notStoppedBy" in p && Array.isArray((p as Record<string, unknown>)["notStoppedBy"]) && ((p as Record<string, unknown>)["notStoppedBy"] as unknown[]).every((x) => typeof x === "string" && armorNames.has(x))) ||
+                    ("ignoreSourceTypes" in p && Array.isArray((p as Record<string, unknown>)["ignoreSourceTypes"]) && ((p as Record<string, unknown>)["ignoreSourceTypes"] as unknown[]).every((x) => typeof x === "string" && cardTypes.has(x))))
             if (!validPierce) {
                 add(c.cardId, `${effectId} の heavyExhaust.pierce は Pierce か null のみ（省略不可。FP18-5）`)
             }
@@ -2502,7 +2549,7 @@ function checkNewPartAxes(c: CardData, add: (cardId: string, message: string) =>
             add(c.cardId, `if の共有キー "${key}" を使うエントリ同士で then が違う（『アタック/破壊時』共有は同じ中身のはず。FP18-3）`)
         }
     }
-    const selfNullKinds = new Set(["handActivated", "magic", "burst", "onHandDiscardedByOpponentEffect", "onSelfPutToTrashByEffect"])
+    const selfNullKinds = new Set(["handActivated", "magic", "burst", "onHandDiscardedByOpponentEffect", "onHandDiscardedOrToTegamoto", "onSelfPutToTrashByEffect"])
     for (const e of c.effects as unknown as Record<string, unknown>[]) {
         const action = e["action"] as Record<string, unknown> | undefined
         if (e["oncePerTurn"] === true && action?.["type"] === "if" && typeof action["oncePerTurn"] === "string") {
@@ -2567,7 +2614,7 @@ function checkGrandwalker(id: string, c: Extract<CardData, { nexusKind: "grandwa
 }
 
 // 神話ブレイヴの必須の欄（nexusBraveCondition・whileCombined の hostKinds）と効果文の見出しを照らす（docs/design/SAGA_BRAVE.md §5.2）
-const GRANDWALKER_PICK_KEYS = new Set(["side", "self", "name", "nameIncludes", "family", "color", "onlyColor", "minCores", "maxCores", "notSelf", "excludeName"])
+const GRANDWALKER_PICK_KEYS = new Set(["side", "self", "name", "nameIncludes", "family", "color", "onlyColor", "minColors", "minCores", "maxCores", "notSelf", "excludeName"])
 const BRAVE_HOST_KINDS = new Set(["spirit", "ultimate", "grandwalker"])
 
 function checkSagaBrave(id: string, c: Extract<CardData, { braveKind: "saga" }>, add: (cardId: string, message: string) => void): void {
@@ -2971,8 +3018,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                     add(id, `freeSummonFromHand event:"ownBurstDiscardedByOpponent" の burstPick（破棄されたバーストの絞り込み）が未指定: ${String(e.id)}`)
                 }
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "opponentBattlerAttacked" && (e as { subject?: unknown }).subject !== undefined) {
-                add(id, `freeSummonFromHand の subject は event:"opponentBattlerAttacked" 限定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event !== "opponentBattlerAttacked" && e.event !== "ownFlipped" && (e as { subject?: unknown }).subject !== undefined) {
+                add(id, `freeSummonFromHand の subject は event:"opponentBattlerAttacked" / "ownFlipped" 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event !== "ownBurstDiscardedByOpponent" && (e as { burstPick?: unknown }).burstPick !== undefined) {
                 add(id, `freeSummonFromHand の burstPick は event:"ownBurstDiscardedByOpponent" 限定: ${String(e.id)}`)
@@ -2996,8 +3043,23 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "freeSummonFromHand" && e.event === "ownFieldMagicPlaced" && (typeof (e as { typeTag?: unknown }).typeTag !== "string" || !Array.isArray((e as { zones?: unknown }).zones) || (e as { uniqueByName?: unknown }).uniqueByName !== true)) {
                 add(id, `freeSummonFromHand event:"ownFieldMagicPlaced" の typeTag / zones / uniqueByName:true が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined" && e.event !== "anyChangeResolved" && e.event !== "ownSoulCoreToReserve"))) {
+            if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined" && e.event !== "anyChangeResolved" && e.event !== "ownSoulCoreToReserve" && e.event !== "ownFlipped"))) {
                 add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
+            }
+            // 転醒編の手札誘発召喚4枝（F52B-4・16・21／F53B-5）：共通欄はすべて必須で、枝ごとに beforeSummon / then / uniqueByName が決まる
+            if (e.kind === "freeSummonFromHand" && (e.event === "opponentKourined" || e.event === "ownFamilySpiritFlippedOrLeftByOpponent" || e.event === "ownCountIncreased" || e.event === "ownFlipped")) {
+                const raw = e as { zones?: unknown; pay?: unknown; beforeSummon?: { kind?: unknown; nameContains?: unknown }; then?: unknown; uniqueByName?: unknown; family?: unknown; countAtLeast?: unknown; subject?: { family?: unknown; onlyColor?: unknown; types?: unknown }; phaseTurn?: unknown }
+                const wantBefore = e.event === "opponentKourined" ? "eventSpiritStillOnField" : e.event === "ownFamilySpiritFlippedOrLeftByOpponent" ? "returnOpponentSpiritToDeckBottom" : e.event === "ownCountIncreased" ? "notSummonedNameContainsThisTurn" : "none"
+                const wantUnique = e.event === "ownFamilySpiritFlippedOrLeftByOpponent" || e.event === "ownFlipped"
+                if (JSON.stringify(raw.zones) !== '["hand"]' || raw.pay === undefined || raw.beforeSummon?.kind !== wantBefore || raw.uniqueByName !== wantUnique || (e.event === "ownFamilySpiritFlippedOrLeftByOpponent" ? raw.then !== null : typeof raw.then !== "object" || raw.then === null)) {
+                    add(id, `freeSummonFromHand event:"${e.event}" の zones:["hand"] / pay / beforeSummon.kind:"${wantBefore}" / then / uniqueByName:${wantUnique} が不正または未指定: ${String(e.id)}`)
+                }
+                if (e.event === "ownFamilySpiritFlippedOrLeftByOpponent" && typeof raw.family !== "string") add(id, `freeSummonFromHand event:"ownFamilySpiritFlippedOrLeftByOpponent" の family が未指定: ${String(e.id)}`)
+                if (e.event === "ownCountIncreased" && (typeof raw.countAtLeast !== "number" || typeof raw.beforeSummon?.nameContains !== "string")) add(id, `freeSummonFromHand event:"ownCountIncreased" の countAtLeast / beforeSummon.nameContains が未指定: ${String(e.id)}`)
+                if (e.event === "ownFlipped" && (typeof raw.subject?.family !== "string" || typeof raw.subject?.onlyColor !== "string" || !Array.isArray(raw.subject?.types) || raw.subject.types.length === 0 || typeof raw.phaseTurn !== "object" || raw.phaseTurn === null)) add(id, `freeSummonFromHand event:"ownFlipped" の subject{family,onlyColor,types} / phaseTurn が未指定: ${String(e.id)}`)
+            }
+            if (e.kind === "freeSummonFromHand" && e.event !== "opponentKourined" && e.event !== "ownFamilySpiritFlippedOrLeftByOpponent" && e.event !== "ownCountIncreased" && e.event !== "ownFlipped" && (e as { beforeSummon?: unknown }).beforeSummon !== undefined) {
+                add(id, `freeSummonFromHand の beforeSummon は転醒編の4 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {
                 add(id, `freeSummonFromHand の phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)
@@ -3191,8 +3253,13 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013"])
-const AWAITING_MIGRATION = new Set<string>(["tenshin"])
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS52-X08", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12"]) // BS53-CP09〜12＝コードマンの創界神ネクサス。staging の symbol は []（神シンボルを持たない印刷）
+const AWAITING_MIGRATION = new Set<string>([
+    "tenshin",
+    // 転醒編のカード（SD55-006・SD55-X01・BS52-RV006 ほか）で使う
+    "addCount",
+    "flip",
+])
 // standard 版（26系カード）から持ち込んだエンジンの語彙で、旧カードからは呼ばれないもの。
 // 一覧はここに手写しせず、型宣言（server/src/types/standardAction.ts の StandardOnlyAction）から読む（#1463）
 const STANDARD_ACTIONS = (() => {
@@ -3238,7 +3305,7 @@ export function findUnmarkedBpZeroDestroy(cards: CardData[]): { cardId: string; 
     return out
 }
 
-// simultaneous の中は destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバー・if の then の timedEffect{side:own,count:1}だけ（それ以外はハンドラが発揮しない）
+// simultaneous の中は draw{count:数}＋destroyGrandwalker{count:数} の組、destroy{all}・destroy{target:"self"}・destroy{side:"own", count:数}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}・if の then の destroyBrave（単体選択）・if の then の destroy{nexus:"only", count:数}・if の then の相手側を選ぶ destroy{count:数}・exhaust{count:数}・return メンバー・if の then の timedEffect{side:own,count:1}だけ（それ以外はハンドラが発揮しない）
 export function findBadSimultaneous(cards: CardData[]): { cardId: string; message: string }[] {
     const out: { cardId: string; message: string }[] = []
     const walk = (o: unknown, cardId: string): void => {
@@ -3249,7 +3316,12 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
         if (o === null || typeof o !== "object") return
         const r = o as Record<string, unknown>
         if (r["type"] === "simultaneous") {
-            for (const a of (r["actions"] as Record<string, unknown>[] | undefined) ?? []) {
+            const acts = (r["actions"] as Record<string, unknown>[] | undefined) ?? []
+            // 「先に対象を全部決めて、まとめて解決する」組はメンバー単体でなく組で見る
+            // （draw＋創界神破壊 F5253-24／デッキ下戻し＋創界神破壊＋timedEffect SD56-RV010。
+            // 形の列挙は simultaneousPickFirstMembers.ts が正）
+            const isPickFirst = pickFirstMembers(r as never) !== null
+            for (const a of isPickFirst ? [] : acts) {
                 const thenObj = a["then"] as Record<string, unknown> | undefined
                 const ok = (a["type"] === "destroy" && (((a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")) && !a["nexus"]) ||
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
@@ -3388,6 +3460,7 @@ function main(): void {
     issues.push(...findUnmarkedBpZeroDestroy(cards))
     issues.push(...findStagingReductionMismatches(cards))
     issues.push(...findUnknownCardNames(cards))
+    issues.push(...findFacePairIssues(cards))
     if (KEYWORD_ORDER_PROBLEM !== null) issues.push({ cardId: "(全体)", message: KEYWORD_ORDER_PROBLEM })
 
     for (const a of findUnusedActions(cards)) {

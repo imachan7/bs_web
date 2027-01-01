@@ -1,11 +1,11 @@
 // フィールドのスピリット・ネクサス1枚の表示（コア・レベル・ボタン）
 import { coreIcon } from "./coreIcon"
-import { isCardPicked } from "./cardPickPanel"
+import { activeRebirthInstanceId, isCardPicked } from "./cardPickPanel"
 import type { CardData, CardInstance, Color, GameView, PlayerId } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
 import { braveCombineCandidates, braveExchangeTargets, canDetachBrave } from "../../../shared/summon"
 import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
-import {activeConstraints, attackingIds, battleSides, isAttacking, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolFaces, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
+import {activeConstraints, attackingIds, battleSides, isAttacking, canAttackInCurrentPosture, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolFaces, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, payingPreludeSpecs, paySourceSplitOf, spendableNormals } from "./paying"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
 import { soulCoreRemovableOn, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
@@ -16,6 +16,7 @@ import { activeDesignatedBlockerIds } from "./infoPanels"
 import { coreLockedNote, domainButtons, nexusRow, showsInSpiritZone, skillButtons, spiritRow } from "./grandwalkerCard"
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { cardName, tr, trMessage, trText } from "../../../shared/i18n"
+import { isFlipHidden } from "./vfx/rebirth"
 
 // スマホはカードの操作ボタンをカードに付けず、下の欄（ui/cardDock.ts）がここから読んで出す。カードに付けて CSS で隠すと、
 // 隠しが #game の中でしか効かず、消滅・破壊の演出でカードを写したときにボタンまで写っていた（2026-11-25 ユーザー指摘）。
@@ -144,6 +145,14 @@ function attachActivateBadge(el: HTMLElement, view: GameView, inst: CardInstance
         badge.dataset.activateChoice = inst.instanceId
         badge.textContent = tr`起動`
         badge.title = tr`発動できる効果が複数あります。クリックして選ぶ`
+        offer(el, badge, (b) => cardActions(el).appendChild(b))
+    }
+    if (view.rebirthFlash?.some((r) => r.rebirth.instanceId === inst.instanceId)) {
+        const badge = document.createElement("button")
+        badge.className = "activate-badge"
+        badge.dataset.rebirthFlash = inst.instanceId
+        badge.textContent = tr`転醒`
+        badge.title = tr`フラッシュタイミングの《転醒》を使う`
         offer(el, badge, (b) => cardActions(el).appendChild(b))
     }
 }
@@ -672,6 +681,13 @@ export function fieldCardEl(
     el.dataset.instanceId = inst.instanceId
     el.dataset.cardId = inst.cardId
     el.dataset.side = ownerPid === view.you ? "mine" : "opp"
+    if (isFlipHidden(inst.instanceId)) {
+        el.classList.add("vfx-rebirth-hidden")
+    }
+    if (view.cardPick && view.cardPick.cards.some((c) => c.rebirth?.instanceId === inst.instanceId)) {
+        el.classList.add("rebirth-candidate")
+        if (activeRebirthInstanceId(view.cardPick) === inst.instanceId) el.classList.add("rebirth-focus")
+    }
 
     // 現在のフェーズで発動しているステップ効果があるか。step:"each"（【呪縛】）は全ステップ、
     // condition（soulCoreIn 等）はサーバーの発火判定と同じ stepConditionMet で見る（#1717）。
@@ -1429,13 +1445,13 @@ export function fieldCardEl(
         // フィールド全体制約（BS05白夜の虚空／青嵐の虚空／BS02グレートウォール）：コスト条件に合うスピリットはアタック/ブロック不可
         // （道化師クランの付与コストも考慮する instCostCantAct を使う）
         const costLocked = cantActByTimed(view, inst) || instCostCantAct(view, inst)
-        // アタック可能（先攻1ターン目はアタック禁止）
+        // アタック可能（先攻1ターン目はアタック禁止。疲労状態でも【追撃】なら重疲労アタック可）
         if (
             myTurn &&
             view.phase === "attack" &&
             view.turn !== 1 &&
             !view.battle &&
-            !inst.isRested &&
+            canAttackInCurrentPosture(view, ownerPid, inst) &&
             !singleCoreLocked &&
             !cantAttack &&
             !costLocked &&

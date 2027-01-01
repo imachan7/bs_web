@@ -627,7 +627,7 @@ export function summonFromHandFreeCandidateMatches(
     if (action.payCost || rewrittenPay !== null) {
         if (denialFor(true)) return false
     } else if (rewrite !== null) {
-        if (denialFor(false) && (denialFor(true) || !keywordRewritePayable(board, owner, candidate, rewrite.pay, self, zone))) return false
+        if (denialFor(false) && (denialFor(true) || !effectSummonPayable(board, owner, candidate, rewrite.pay, self, zone))) return false
     } else if (denialFor(false)) return false
     if (action.bravesOnly ? candidate.type !== "brave" : zone !== "hand" ? candidate.type !== "spirit" : !isSpiritCard(candidateId, false)) return false
     if (action.combinableWithSelf && (!self || !braveCombinableWithHost(board, owner, self, candidateId))) return false
@@ -662,17 +662,18 @@ export function summonFromHandFreeCandidateMatches(
     if (action.pick !== undefined && !matchesPick(candidateId, action.pick, zone === "hand" ? candidateCost : undefined, self?.cardId, board, owner)) return false
     if (action.payCost && !(action.summonedBy === "triggerCounter" && triggerCounterFree(board, owner, "brave")) && !handSummonCostPayableForPay(board, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : (ctx?.counted ? ctx.counted(action.costPaidAsIfCounter, self) : 0), action.fullReduction === true, action.spiritStateOnly === true)) return false
     // 変更して有償で召喚する側は、支払い＋維持コアをリザーブとフィールドのコアで払える候補だけ
-    if (rewrittenPay !== null && !keywordRewritePayable(board, owner, candidate, rewrittenPay, self, zone)) return false
+    if (rewrittenPay !== null && !effectSummonPayable(board, owner, candidate, rewrittenPay, self, zone)) return false
     return true
 }
 
-// 書き換えた支払い（固定額1等）＋維持コア＋通行料を、リザーブとフィールドのコアで払えるか。
-// 実際の支払い（summonFreeFromHandIndex の effectPay）と同じ財布で見る
-function keywordRewritePayable(
+// 効果召喚の支払い（固定額1等）＋維持コア＋通行料を、リザーブとフィールドのコアで払えるか。
+// 実際の支払い（summonFreeFromHandIndex の effectPay）と同じ財布で見る。
+// moveCards の召喚をコストにする pay（BS53-CP05「召喚することで回復する」）の成立判定もここを読む
+export function effectSummonPayable(
     board: Board,
     owner: PlayerId,
     candidate: CardData,
-    pay: Exclude<EffectPay, "free">,
+    pay: EffectPay,
     self: CardInstance | null,
     zone: SummonZone,
 ): boolean {

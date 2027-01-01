@@ -8,9 +8,12 @@ import { zeroCounterWindowHandler } from "../zeroCounter"
 import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { useMagicCardHandler } from "../magic/effectUse"
+import { useMagicFromHandHandler } from "./useMagicFromHand"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
 import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
+import { voidKaihouPlacedCoresInternalHandler } from "../kaihouCoreSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
+import { offerHandDiscardSelfToTegamotoHandler, onHandDiscardedOrToTegamotoInternalHandler } from "../handDiscardSelf"
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
@@ -25,14 +28,22 @@ import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInterna
 import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
 import { burstThenPayFlashHandler } from "../keywords/burst"
 import { applyProvocationUseInternalHandler } from "../magic/cast"
+import { attackDeclareRedirectInternalHandler } from "../attackDeclaration"
 import { kourinStackFlashInternalHandler } from "../reviveCostHelpers"
 import { resolveCoreStepReplaceHandler } from "../coreStepControl"
+import { finishHandPaySelfMagicNegateHandler } from "../magic/negate"
 import { kourinOriginRedirectSummonInternalHandler } from "../kagemusha"
 import { millInterruptHandlers } from "../millInterrupt"
 import { attackOwnSideTriggerHandler } from "../attackOwnSide"
 import { finishAttackStepStart } from "../PhaseManager"
 import { braveSwapNegateDecideHandler } from "./braveSwapNegate"
 import { kourinNegateDecideHandler } from "./kourinNegate"
+import countActions from "../count"
+import flipActions from "../flip"
+import rebirthActions from "../rebirth"
+import kongenKaikiActions from "../kongenKaiki"
+import negateOneSymbol from "./negateOneSymbol"
+import { rebirthNexusVanishCommitInternalHandler } from "../nexusVanish"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
 import consecutiveAttack from "./consecutiveAttack"
@@ -71,6 +82,7 @@ import causeMagic from "./causeMagic"
 import movedCardTrigger from "./movedCardTrigger"
 import voidGainedCores from "./voidGainedCores"
 import soulCoreEffects from "./soulCoreEffects"
+import swapOpponentTrashLife from "./swapOpponentTrashLife"
 import removeCores from "./removeCores"
 import revealAction from "./revealAction"
 import openBothSummon from "./openBothSummon"
@@ -85,6 +97,7 @@ import deckActions from "./deckActions"
 import moveCards, { castMoveCardFlashInternalHandler } from "./moveCards"
 import designate from "./designate"
 import token from "./token"
+import faceDownSpirit from "./faceDownSpirit"
 import uTrigger from "./uTrigger"
 import { settleDerivedHandler } from "../derivedSettle"
 import bunshin from "../keywords/bunshin"
@@ -165,10 +178,12 @@ const ACTION_HANDLERS: ActionRegistry = {
     resumeMagicEntry: resumeMagicEntryHandler,
     resumeMagicAfterEffects: resumeMagicAfterEffectsHandler,
     finishMagicUse: finishMagicUseHandler,
+    finishHandPaySelfMagicNegate: finishHandPaySelfMagicNegateHandler,
     zeroCounterWindow: zeroCounterWindowHandler,
     endCurrentStep: endCurrentStepHandler,
     endCurrentStepTransition: endCurrentStepTransitionHandler,
     useMagicCard: useMagicCardHandler,
+    useMagicFromHand: useMagicFromHandHandler,
     applyAttackLifeDamageInternal: applyAttackLifeDamageInternalHandler,
     applyAttackLifeDamageGuardInternal: applyAttackLifeDamageGuardInternalHandler,
     chooseCoAttackLifeOrderInternal: chooseCoAttackLifeOrderInternalHandler,
@@ -186,6 +201,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...movedCardTrigger,
     ...voidGainedCores,
     ...soulCoreEffects,
+    ...swapOpponentTrashLife,
     ...removeCores,
     ...revealAction,
     ...openBothSummon,
@@ -200,6 +216,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...moveCards,
     ...designate,
     ...token,
+    ...faceDownSpirit,
     ...uTrigger,
     ...bunshin,
     ...shorai,
@@ -245,6 +262,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...gainPlacedSpiritEffects,
     resolveSoulCoreTrashedAfterEffect: resolveSoulCoreTrashedAfterEffectHandler,
     resolveOwnSoulCoreToReserve: resolveOwnSoulCoreToReserveHandler,
+    voidKaihouPlacedCoresInternal: voidKaihouPlacedCoresInternalHandler,
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     swapWithHandInternal: swapWithHandInternalHandler,
     resolveHandSwapOnEvent: resolveHandSwapOnEventHandler,
@@ -261,6 +279,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,
+    onHandDiscardedOrToTegamotoInternal: onHandDiscardedOrToTegamotoInternalHandler,
+    offerHandDiscardSelfToTegamoto: offerHandDiscardSelfToTegamotoHandler,
     onSelfPutToTrashByEffectInternal: onSelfPutToTrashByEffectInternalHandler,
     onExcludedByDestroyedVanishedInternal: onExcludedByDestroyedVanishedInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
@@ -277,6 +297,14 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...millInterruptHandlers,
     ...mirrorSteps,
     ...keywordPresent,
+    ...countActions,
+    ...flipActions,
+    ...rebirthActions,
+    ...kongenKaikiActions,
+    ...negateOneSymbol,
+    rebirthNexusVanishCommitInternal: rebirthNexusVanishCommitInternalHandler,
+    // attackDeclaration → EffectModules → この表、と輪になるので、呼ばれた時に読む
+    attackDeclareRedirectInternal: (ctx, action) => attackDeclareRedirectInternalHandler(ctx, action),
 }
 
 export default ACTION_HANDLERS

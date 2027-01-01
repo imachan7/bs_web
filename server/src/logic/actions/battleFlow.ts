@@ -30,6 +30,7 @@ import { resolveFunsai } from "../keywords/funsai"
 import { extraTurnOrStepBlocked } from "../extraTurn"
 import { resolveOpenedWithLifeCrush } from "../keywords/openedBy"
 import { handleLifeCrushUpTo } from "./lifeCrushUpTo"
+import { collectRemoveOneCandidates, removeOneResistance } from "./removeOneCandidates"
 import type { CardInstance, EffectAction } from "../../type"
 import { clearBattle, createInstance, currentLevel, draw, findNexus, getCard, log, noteBraveHostChoice, summonMinCores, opponentOf, pushResumeFrames, pushSameEffectContinuation, resolveInOrder, suspend, findBattler } from "../GameState"
 import { discardWaitingEffectsForStepEnd, transitionAfterStepEnd } from "../stepEnd"
@@ -171,10 +172,9 @@ const extraTurnStepsHandler: ActionHandler<"extraTurnSteps"> = (ctx) => {
 
 // 【煌革命】（BS42-X05）：次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う（Q6817・Q6818）
 const swapOpponentStepsHandler: ActionHandler<"swapOpponentSteps"> = (ctx) => {
-    const { state, owner, sourceName } = ctx
-    const target = opponentOf(owner)
-    state.swappedStepsPid = target
-    log(state, `${sourceName}：次の【煌革命】までの間、${state.players[target].name}はリフレッシュステップとアタックステップを入れ替えて行う。`)
+    const { state, opp, sourceName } = ctx
+    state.swappedStepsPid = opp
+    log(state, `${sourceName}：次の【煌革命】までの間、${state.players[opp].name}はリフレッシュステップとアタックステップを入れ替えて行う。`)
 }
 
 const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
@@ -335,7 +335,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, rawAction) => {
         const player = state.players[opp]
         // countCounter指定時はcount×EffectCounterの値を個数として使う（BS08メテオストーム）
         if (action.count === undefined) throw new Error("lifeCrush: declared が未置換のまま解決された")
-        const baseCount = action.upToChosen ?? (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count || 1, action.countCounter, srcType, action.countMax) : action.count)
+        const baseCount = action.upToChosen ?? (action.countCounter !== undefined ? countedAmount(state, owner, opp, self, action.count || 1, action.countCounter, srcType, action.countMax) : action.count)
         const count = action.upToChosen ?? (baseCount > 0 ? baseCount + spiritEffectLifeLossBonus(state, owner, srcType) : 0)
         const finishNoCrush = (): void => {
             if (resolveOpenedWithLifeCrush(ctx)) {
@@ -529,7 +529,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
         }
         if (action.count !== undefined || action.countCounter !== undefined) {
             const limit = action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+                ? countedAmount(state, owner, ctx.opp, self, action.count ?? 1, action.countCounter, srcType)
                 : action.count ?? 0
             if (limit <= 0) return
             type Picked = { zone: "hand" | "trash"; index: number; placeCores?: number; coresDrawn?: true; placeSoulCore?: true }
@@ -835,7 +835,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
     const action: typeof rawAction = (() => {
         if (rawAction.countCounter === undefined) return rawAction
         const { countCounter, ...rest } = rawAction
-        return { ...rest, count: countedAmount(state, owner, self, rawAction.count ?? 1, countCounter, srcType), chooseEach: true }
+        return { ...rest, count: countedAmount(state, owner, opp, self, rawAction.count ?? 1, countCounter, srcType), chooseEach: true }
     })()
     if (rawAction.countCounter !== undefined && action.count === 0) return
     // F9：count の無い手札/手元・手元だけの召喚も、count:1 の置き場選択へ寄せる
@@ -882,7 +882,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             // BSC33-052-1：変更したときは書き換えた支払い（固定額1。リザーブとフィールドのコア）で召喚する
             ...(typeof action.keywordPayRewrite === "object" ? { effectPay: action.keywordPayRewrite.pay } : {}),
             ...(action.payCost && action.fullReduction ? { fullReduction: true as const } : {}),
-            ...(action.payCost && action.costPaidAsIfCounter !== undefined ? { paidAsIf: countEffectCounter(state, owner, self, action.costPaidAsIfCounter) } : {}),
+            ...(action.payCost && action.costPaidAsIfCounter !== undefined ? { paidAsIf: countEffectCounter(state, owner, opp, self, action.costPaidAsIfCounter) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: action.skipOnSummon } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.forbidOpponentBurst ? { forbidOpponentBurst: true as const } : {}),
@@ -1449,6 +1449,8 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
 // 対話では任意（選ばない＝指定しない）。「〜できる」は確認式なので、候補が1体でも自動では決めない
 const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, sourceCardId, srcColors, srcType, targetInstanceId } = ctx
+    // Q17280：【天魔・影武者】の②で「相手」が「自分」になったとき、自分のスピリットは指定してアタックできないため通常のアタックになる
+    if (owner === opp) { log(state, `${sourceName}：自分のスピリットは指定してアタックできないため、通常のアタックになった。`); return }
     const battle = state.battle
     if (action.designatedId !== undefined && action.confirmed) {
         if (!self || !battle || battle.blockerInstanceId !== null || (!action.allowRedesignate && battle.directedTargetInstanceId !== undefined) || !isAttacking(state, self.instanceId)) return
@@ -1635,59 +1637,10 @@ const directAttackHandler: ActionHandler<"directAttack"> = (ctx, action) => {
 const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcType, targetInstanceId, destroyContext } = ctx
     const oppPlayer = state.players[opp]
-    const types = action.types ?? ["spirit", "brave", "nexus"]
     const op = action.mode === "destroy" ? "destroy" : "bounce"
-    const resistanceTargetsOf = (c: CardInstance, braves: CardInstance[]): CardInstance[] => {
-        if (!braves.some((b) => b.instanceId === c.instanceId)) return [c]
-        const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === c.instanceId))
-        return hosts.length > 0 ? hosts : [c]
-    }
-    const resistanceFor = (c: CardInstance, braves: CardInstance[], scope: "targeted" | "area", probing: boolean) => {
-        for (const h of resistanceTargetsOf(c, braves)) {
-            const r = resistanceAgainst(state, opp, h, probing ? { ...attemptOf(ctx, op, scope), probing: true } : attemptOf(ctx, op, scope))
-            if (r !== null) return r
-        }
-        return null
-    }
-    const collect = (scope: "targeted" | "area"): { candidates: CardInstance[]; spirits: CardInstance[]; braves: CardInstance[]; nexuses: CardInstance[] } => {
-        // types:["brave"]のみ（"spirit"を含まない）指定時は、field.spiritsのうち**ブレイヴカードだけ**
-        // （スピリット状態のブレイヴ）を候補に含める。"spirit"も指定されていれば従来どおり全スピリットが
-        // 候補になる（ブレイヴ型も自然に含まれるので二重管理にはならない。BS13-X06巨人勇者ペルセウス：
-        // 「相手のスピリット状態のブレイヴ1体か、相手の合体スピリットのブレイヴ1つを破壊する」＝types:["brave"]のみ）。
-        // "combinedBrave"は合体中のブレイヴだけを候補にする（BS41-015）
-        const imajinMatch = (c: CardInstance): boolean => action.imajinOnly !== true || isImajinBrave(c.cardId)
-        const spirits = (
-            types.includes("spirit")
-                ? targetableSpirits(state, opp)
-                : types.includes("brave")
-                  ? targetableSpirits(state, opp, (sp) => getCard(sp.cardId).type === "brave")
-                  : []
-        ).filter(imajinMatch)
-        const ultimates = types.includes("ultimate") && action.imajinOnly !== true ? targetableSpirits(state, opp, undefined, { kinds: ["ultimate"] }) : []
-        const braves = (types.includes("brave") || types.includes("combinedBrave") ? nonGrandwalkerCombinedBraves(oppPlayer) : []).filter(imajinMatch)
-        const nexuses = types.includes("nexus") && action.imajinOnly !== true ? targetableNexuses(state, opp) : []
-        const battlerCandidates = [...spirits, ...ultimates]
-        let candidates: CardInstance[] = [...battlerCandidates, ...braves, ...nexuses]
-        // sameColorAsEventSubject（BS43-078-1）：誘発時に colors へ解決された色集合と共通する色を持つ対象だけ
-        if (action.colors !== undefined) {
-            const wantColors = action.colors
-            candidates = candidates.filter((c) => wantColors.some((col) => instColors(c).includes(col)))
-        }
-        // maxBpFromSelf（BS12-003鎧竜人ガストン）：selfの実効BP以下のみ（ネクサスはBPが無いので対象外になる）
-        if (action.maxBpFromSelf && self) {
-            const selfBp = effectiveBp(state, owner, self)
-            const nexusIds = new Set(nexuses.map((n) => n.instanceId))
-            candidates = candidates.filter(
-                (c) => !nexusIds.has(c.instanceId) && effectiveBp(state, opp, c) <= selfBp,
-            )
-        }
-        // 【装甲】・「相手の効果を受けない」などで届かないものは候補にしない（2026-11-11 監査で発見。候補列挙では支払いを伴う耐性を聞かない）。
-        // 合体中のブレイヴへの効果はホストの耐性を見る（CONFIRMED_RULES 233行目。左右合体中の異魔神は片方のホストでも耐性を持てば防ぐ）
-        candidates = candidates.filter((c) => resistanceFor(c, braves, scope, true) === null)
-        // 破壊待機状態のカードは、そこからさらに破壊されない（TIMING_CHART §1.5）
-        if (op === "destroy") candidates = candidates.filter((c) => !isTrashWaiting(c))
-        return { candidates, spirits: battlerCandidates, braves, nexuses }
-    }
+    const resistanceFor = (c: CardInstance, braves: CardInstance[], scope: "targeted" | "area", probing: boolean) =>
+        removeOneResistance(ctx, action, c, braves, scope, probing)
+    const collect = (scope: "targeted" | "area") => collectRemoveOneCandidates(ctx, action, scope)
     const removeOne = (chosen: CardInstance, spirits: CardInstance[], braves: CardInstance[], scope: "targeted" | "area" = "targeted"): void => {
         const resisted = resistanceFor(chosen, braves, scope, false)
         if (resisted) {
@@ -1772,7 +1725,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
     // countCounter指定時はcount(??1)×EffectCounterの値、無指定なら1回。0なら不発（候補が尽きたぶんは不発＝COST_MODEL.mdの「あるだけ処理」）
     const resolvedCount =
         action.countCounter !== undefined
-            ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+            ? countedAmount(state, owner, ctx.opp, self, action.count ?? 1, action.countCounter, srcType)
             : (action.count ?? 1)
     if (resolvedCount === 0) {
         log(state, `${sourceName}：カウントが0のため発動しなかった。`)
@@ -1838,7 +1791,7 @@ const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ct
         log(state, `${sourceName}：対象がいなかった。`)
         return
     }
-    const bonus = action.selfBonusCounter !== undefined ? countEffectCounter(state, ctx.owner, self, action.selfBonusCounter, ctx.srcType) : 0
+    const bonus = action.selfBonusCounter !== undefined ? countEffectCounter(state, ctx.owner, ctx.opp, self, action.selfBonusCounter, ctx.srcType) : 0
     const diff = instanceSymbolCount(self) + bonus - instanceSymbolCount(blocker.inst)
     if (diff <= 0) {
         log(state, `${sourceName}：シンボルの数で上回っていないため発動しなかった。`)

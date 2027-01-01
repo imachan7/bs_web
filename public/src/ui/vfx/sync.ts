@@ -15,6 +15,7 @@ import { COLOR_HEX, KEYWORD_VFX_MAP, activeAttackRibbonTimer, snap } from "./com
 import { playCoreFlow, playCoreFlowVfx } from "./coreFlow"
 import { playKeywordVfx } from "./keywords"
 import { KOURIN_TOTAL_MS, playKourin, playKourinVfx } from "./kourin"
+import { COUNT_UP_AFTER_FLIP_MS, KONGEN_TOTAL_MS, REBIRTH_EFFECT_MS, REBIRTH_TOTAL_MS, REBIRTH_TRAVEL_MS, REBIRTH_VANISH_MS, flipTravels, hideRealCardForFlip, holdGap, showFlipStill, playCountUpVfx, playFlipVfx, playKongenKaikiVfx, playRebirth } from "./rebirth"
 import { playMagicCastVfx } from "./magic"
 import { centerInBoard, ensureLayers, playVfxQueue, resolveAceSpec, stopVfxQueue } from "./queue"
 import { playBounceToHandVfx, playDeckMillVfx, playDestroyVfx, playReturnToDeckVfx, playSoulCoreShatterVfx, resolveLeaveOrigin, resolveSoulCoreOrigin } from "./removal"
@@ -329,6 +330,94 @@ export function previewBattleVfx(kind: string): void {
             isMine: true,
             mode: currentVfxMode() === "off" ? "on" : currentVfxMode(),
         })
+        return
+    }
+    if (kind === "vfx-rebirth" || kind === "vfx-rokuten" || kind === "vfx-kongen" || kind === "vfx-rebirth-vanish") {
+        const spEl = document.querySelector<HTMLElement>("#my-spirits .card") ?? document.querySelector<HTMLElement>("#opp-spirits .card")
+        const nxEl = document.querySelector<HTMLElement>("#my-nexuses .card") ?? document.querySelector<HTMLElement>("#opp-nexuses .card")
+        const targetEl = kind === "vfx-kongen" ? (nxEl ?? spEl) : (spEl ?? nxEl)
+        const instId = targetEl?.dataset.instanceId
+        if (!instId) return
+        const demoMode = currentVfxMode() === "off" ? "on" : currentVfxMode()
+        if (kind === "vfx-rebirth") {
+            const fromCard = findSampleCard(["SD55-TX01", "BS52-007", "SD56-TX01"])
+            const toCard = findSampleCard(["SD55-TX01_B", "BS52-007_B", "SD56-TX01_B"])
+            playRebirth({
+                kind: "rebirth",
+                fromCardId: fromCard?.cardId ?? "SD55-TX01",
+                toCardId: toCard?.cardId ?? "SD55-TX01_B",
+                cardName: toCard?.name ?? "時空龍皇クロノバース・ドラグーン",
+                instanceId: instId,
+                vanished: false,
+                isMine: true,
+                mode: demoMode,
+            })
+            return
+        }
+        if (kind === "vfx-rokuten") {
+            const fromCard = findSampleCard(["SD57-TX01"])
+            const toCard = findSampleCard(["SD57-TX01_B"])
+            playRebirth({
+                kind: "rokuten",
+                fromCardId: fromCard?.cardId ?? "SD57-TX01",
+                toCardId: toCard?.cardId ?? "SD57-TX01_B",
+                cardName: toCard?.name ?? "天魔王ゴッド・ゼクス -天ノ型-",
+                instanceId: instId,
+                vanished: false,
+                isMine: true,
+                mode: demoMode,
+            })
+            return
+        }
+        if (kind === "vfx-kongen") {
+            const fromCard = findSampleCard(["SD57-006_B"])
+            const toCard = findSampleCard(["SD57-006"])
+            playRebirth({
+                kind: "kongenKaiki",
+                fromCardId: fromCard?.cardId ?? "SD57-006_B",
+                toCardId: toCard?.cardId ?? "SD57-006",
+                cardName: toCard?.name ?? "オワリノ世界",
+                instanceId: instId,
+                vanished: false,
+                isMine: true,
+                mode: demoMode,
+            })
+            return
+        }
+        // vfx-rebirth-vanish: 転醒の半回転→色褪せのあと通常の消滅へつなぐ
+        const fromCard = findSampleCard(["SD55-TX01", "BS52-007"])
+        const toCard = findSampleCard(["SD55-TX01_B", "BS52-007_B"])
+        const pos = targetEl ? centerInBoard(targetEl) : null
+        const origin = pos ? { x: pos.x, y: pos.y } : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.6 }
+        const toName = toCard?.name ?? "時空龍皇クロノバース・ドラグーン"
+        playVfxQueue([
+            {
+                badge: tr`転醒`,
+                label: toName,
+                tone: "crimson",
+                holdMs: REBIRTH_VANISH_MS,
+                noStretch: true,
+                run: () => playRebirth({
+                    kind: "rebirth",
+                    fromCardId: fromCard?.cardId ?? "SD55-TX01",
+                    toCardId: toCard?.cardId ?? "SD55-TX01_B",
+                    cardName: toName,
+                    instanceId: instId,
+                    vanished: true,
+                    isMine: true,
+                    mode: demoMode,
+                    originPos: origin,
+                }),
+            },
+            {
+                badge: tr`消滅`,
+                label: toName,
+                tone: "blue",
+                holdMs: 860,
+                derived: true,
+                run: () => playDestroyVfx(origin, toName, true),
+            },
+        ])
         return
     }
 
@@ -783,13 +872,14 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
         // 1. 新規召喚・配置の検出（エースはカットイン、通常召喚・配置も着地演出としてキューに載せる）
         //    合体していたブレイヴをスピリット状態で場に残しただけ（braveRemained）のときは召喚ではないので除外する（#1500）
         const braveRemainedIds = new Set(newEvents.filter((e) => e.type === "braveRemained").map((e) => e.instanceId))
+        const kongenKaikiIds = new Set(newEvents.filter((e) => e.type === "kongenKaiki").map((e) => e.toInstanceId))
         const newlyEntered = allInsts.filter((item) => !snap.current.fieldIds.has(item.inst.instanceId))
         if (newlyEntered.length > 0) {
             const manualCovers = getAllDeckCoverIds()
             let aceCandidate: { item: (typeof newlyEntered)[number]; card: CardData; spec: SignatureSpec } | null = null
             const normalEntered: Array<{ item: (typeof newlyEntered)[number]; card: CardData; color: Color }> = []
             for (const item of newlyEntered) {
-                if (braveRemainedIds.has(item.inst.instanceId)) continue
+                if (braveRemainedIds.has(item.inst.instanceId) || kongenKaikiIds.has(item.inst.instanceId)) continue
                 const card = master(item.inst.cardId)
                 const spec = resolveAceSpec(card, manualCovers)
                 const color = primaryColorOf(item.inst, card)
@@ -893,6 +983,17 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
             for (const e of newEvents) {
                 if (e.type === "coreFlow" && e.reason === "oracle" && Array.isArray(e.fromInstanceIds)) {
                     suppressOracleEffectNoticeIds.add(e.toInstanceId)
+                }
+                // 転醒・裏返し・根幻回帰で裏の面が回る前に一瞬見えないよう、描画直後に本物のカードを隠す
+                if (e.type === "flip") {
+                    hideRealCardForFlip(e.instanceId)
+                    if (flipTravels(e.fromCardId, e.toCardId)) holdGap(e.instanceId, e.instanceId, e.pid === view.you, master(e.fromCardId).type === "nexus", snap.current.cardRects)
+                    showFlipStill(e.instanceId, e.fromCardId, snap.current.cardRects.get(e.instanceId) ?? null)
+                }
+                else if (e.type === "kongenKaiki") {
+                    hideRealCardForFlip(e.toInstanceId)
+                    if (flipTravels(e.fromCardId, e.toCardId)) holdGap(e.toInstanceId, e.fromInstanceId, e.pid === view.you, master(e.fromCardId).type === "nexus", snap.current.cardRects)
+                    showFlipStill(e.toInstanceId, e.fromCardId, snap.current.cardRects.get(e.fromInstanceId) ?? null)
                 }
             }
         }
@@ -1211,6 +1312,66 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         noStretch: true,
                         derived: markDerived(),
                         run: () => playKourinVfx(view, ev, mode),
+                    })
+                    majorCutinShown = true
+                    break
+                }
+                case "flip": {
+                    const toCard = master(ev.toCardId)
+                    const name = displayCardName(toCard)
+                    const originPos = snap.current.cardRects.get(ev.instanceId) ?? null
+                    const isVanished = ev.result === "vanished"
+                    const isEffect = ev.cause.kind === "effect"
+                    const isRokuten = ev.cause.kind === "rebirth" && ev.cause.name === "六天転醒"
+                    if (mode === "minimal" && (isVanished || isEffect)) {
+                        for (const up of newEvents) if (up.type === "countUp" && up.sourceInstanceId === ev.instanceId) playCountUpVfx(view, up, mode, originPos)
+                        break
+                    }
+                    const holdMs = isVanished
+                        ? REBIRTH_VANISH_MS
+                        : isEffect
+                          ? REBIRTH_EFFECT_MS
+                          : mode === "minimal"
+                            ? 900
+                            : REBIRTH_TOTAL_MS + (flipTravels(ev.fromCardId, ev.toCardId) ? REBIRTH_TRAVEL_MS : 0)
+                    queue.push({
+                        badge: isEffect ? tr`裏返し` : isRokuten ? tr`六天転醒` : tr`転醒`,
+                        label: name,
+                        tone: isRokuten ? "blue" : "crimson",
+                        holdMs,
+                        noStretch: true,
+                        derived: markDerived(),
+                        run: () => {
+                            playFlipVfx(view, ev, mode, originPos)
+                            // この裏返りで増えたカウントは、裏が開いてから飛ばす
+                            for (const up of newEvents) {
+                                if (up.type === "countUp" && up.sourceInstanceId === ev.instanceId) playCountUpVfx(view, up, mode, originPos, mode === "on" ? COUNT_UP_AFTER_FLIP_MS + (flipTravels(ev.fromCardId, ev.toCardId) ? REBIRTH_TRAVEL_MS + 250 : 0) : 0)
+                            }
+                        },
+                    })
+                    if (!isEffect && !isVanished) majorCutinShown = true
+                    break
+                }
+                case "countUp": {
+                    // 裏返りで増えた分は、その演出の中で飛ばす
+                    if (newEvents.some((f) => f.type === "flip" && f.instanceId === ev.sourceInstanceId)) break
+                    // カウント増加の光の粒は操作やほかの演出を待たせず、その場で重ねて飛ばす（VFX_REBIRTH.md §1）
+                    const originPos = ev.sourceInstanceId ? (snap.current.cardRects.get(ev.sourceInstanceId) ?? null) : null
+                    playCountUpVfx(view, ev, mode, originPos)
+                    break
+                }
+                case "kongenKaiki": {
+                    const toCard = master(ev.toCardId)
+                    const name = displayCardName(toCard)
+                    const originPos = snap.current.cardRects.get(ev.fromInstanceId) ?? null
+                    queue.push({
+                        badge: tr`根幻回帰`,
+                        label: name,
+                        tone: "purple",
+                        holdMs: mode === "minimal" ? 600 : KONGEN_TOTAL_MS + (flipTravels(ev.fromCardId, ev.toCardId) ? REBIRTH_TRAVEL_MS : 0),
+                        noStretch: true,
+                        derived: markDerived(),
+                        run: () => playKongenKaikiVfx(view, ev, mode, originPos),
                     })
                     majorCutinShown = true
                     break

@@ -68,6 +68,22 @@ export type EffectDefContinuous =
           includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
           to: "summoned"
           summonFrom: "hand"
+          orOpponentIsSelf?: never
+          requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
+          optional?: true
+      }
+    | {
+          id: string
+          kind: "targetRedirect" // 設計は docs/design/TENMA_KAGEMUSHA.md（SD57-X02・Q17274〜Q17293。【影武者】としては扱わない）
+          keyword: "tenmaKagemusha"
+          levels: number[] | null
+          turn?: "own" | "opponent"
+          phase?: Phase
+          sourceTypes?: CardType[] // 付け替えられる相手の効果の発生源の種類（省略＝問わない）
+          includes: "self" | "own" | "bothSides" | { filter: TargetFilter }
+          to: "summoned"
+          summonFrom: "hand"
+          orOpponentIsSelf: true
           requireReceivable?: true // 付け替え先は、その指定の候補に入り、効果を受けられるものに限る
           optional?: true
       }
@@ -121,6 +137,29 @@ export type EffectDefContinuous =
           kind: "voidCoreFromLife"
           levels: number[] | null
           phase?: Phase
+          burstRestriction: "cantActivate"
+          oracleExcludeFamily?: never
+      }
+    | {
+          id: string
+          // F5253-19（BS52-RV002）：お互い、ボイドからコアを増やすか、指定系統を持たない創界神ネクサスに《神託》でコアを置くとき、ボイドではなく効果の持ち主のライフから置く。バーストは発動できるが効果を発揮できない（Q8248〜Q8250・Q28732・Q28733）
+          kind: "voidCoreFromLife"
+          levels: number[] | null
+          phase?: Phase
+          burstRestriction: "cantResolveEffect"
+          oracleExcludeFamily: string
+      }
+    | {
+          id: string
+          // F52A-6（BS52-031-2 Q8209〜Q8213・BS53-TX03 Q23127〜Q23132）：自分の効果でボイドからコアが増えるとき、
+          // コアを増やすかわりにデッキから drawCount 枚ドローする（optional:false＝強制）／できる（optional:true＝任意）。
+          // 創界神ネクサスへの配置・カウント増加は対象外。重複せず1回のみ
+          kind: "voidCoreGainToDraw"
+          levels: number[] | null
+          optional: boolean // 必須：false＝必ずドロー（BS52-031）、true＝ドローできる（BS53-TX03）
+          drawCount: number
+          sourceFilter?: { color?: Color; family?: FamilyFilter }
+          excludeSelf?: true
       }
     | {
           id: string
@@ -157,6 +196,15 @@ export type EffectDefContinuous =
           then: EffectAction
           destroyFamily?: never
           excludeOwnTegamotoFaceDown?: never
+      }
+    | {
+          // F52B-13（BS52-TX03(A)-3・Q23105〜Q23107）：相手のスピリットが『召喚/煌臨/転醒時』の効果を発揮するとき、
+          // 対象確認後・解決前に自分のスピリット1体を疲労させることで、ただちにその効果を無効にする
+          id: string
+          kind: "spiritTriggerNegate"
+          levels: number[] | null
+          triggers: ("onSummon" | "onKourin" | "onFlip")[]
+          exhaustCost: { filter: ResolvedTargetFilter; count: 1 }
       }
     | {
           id: string
@@ -817,6 +865,15 @@ export type EffectDefContinuous =
             }
       ))
     | {
+          // F5253-2（BS52-008-3・Q8178・Q8179）：自分のスピリットの「ネクサス破壊効果」の対象に、
+          // 条件に合う創界神ネクサスも加える。すべての軸は省略時の既定値を作らず必須にする
+          id: string
+          kind: "nexusDestroyGrandwalkerGrant"
+          levels: number[] | null
+          sourceFilter: ResolvedTargetFilter
+          grandwalkerFilter: { familyExclude: FamilyFilter }
+      }
+    | {
           // 自分の colorFilter のアルティメットカードの召喚条件を無視する（SD28-007）。バースト効果による召喚には効かない（Q19740）
           id: string
           kind: "summonConditionIgnore"
@@ -857,7 +914,8 @@ export type EffectDefContinuous =
           whileBattling?: true // バトルしている間だけ（アタック側もブロック側も）。whileAttacking とどちらか一方を書く（BS27-071。Q22614・Q22615）
           whileCombined?: WhileCombined
           whileKourin?: true // 【煌臨中】の間だけ（F30-5。BSC30-007-3）
-          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS38-015）
+          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 指定時はその時間帯だけ（phase 省略はターン全体。BS38-015・BS53-016）
+          keepSymbolColor?: true // Q8313・Q17272：スピリットの色だけ無色にし、シンボルの色は残す（BS53-016）
           target: "self" | "ownSpirits" // ownSpirits＝持ち主のスピリット（subjectFilter.kinds 指定時はアルティメットも含める）のうち subjectFilter に合うもの
           subjectFilter?: ResolvedTargetFilter // 「アタックしている◯◯のスピリット/アルティメット」の◯◯（fieldEvent の subjectFilter と同じ判定）
       }
@@ -875,7 +933,7 @@ export type EffectDefContinuous =
           combinedOnly?: true // 対象を合体している個体だけに絞る（BS29-036 竜人職人ガガ Lv1･Lv2。whileCombined は発生源側の条件で別物）
           whileAttacking?: true
           target: "self" | "ownNexusesAll" | "opponentNexusesAll" | "ownSpiritsAll" | "ownSpiritsByKeyword" | "ownSpiritsByFamily" | "ownSpiritsVanilla" | "opponentSpiritsAll" | "opponentBlockersOfOwnKeyword" // ByKeyword＝keywordFilter 一致（Lv不問）／ByFamily＝familyFilter のどれか／Vanilla＝効果の記述を持たないスピリット
-          treatAs: number | "max" | "coresScaled" | { plus: number } | "source" // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）。"source"=発生源の現在Lv。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
+          treatAs: number | "max" | "coresScaled" | { plus: number } | { plusCounter: AuraCounter } | "source" // 数値=固定／"max"=対象カードの最高Lv（対象ごとに算出）／"coresScaled"=コア数で換算／{plus:N}=相対（2026-08-25確認で「文字どおり」）／{plusCounter}=カウンタ分の相対加算（F52B-17：BS52-X06）。"source"=発生源の現在Lv。⚠️相対シフトは最高Lvで頭打ち（レベル定義が無いとlevelOfが黙って無視し効果が無言で消える）
           costMinFilter?: number
           subjectEmptiedByDomain?: string // このカード名の【神域】の Lv1コスト固定で、コア0個になっているスピリットだけ（BS51-078）
           subjectFilter?: ResolvedTargetFilter // 対象個体ごとの絞り込み（matchesTarget で判定。BS32-053-1 は hasSoulCore）。⚠️ Lv で変わる軸（BP 等）を入れると Lv 扱いの計算が循環するため書かない
@@ -968,7 +1026,7 @@ export type EffectDefContinuous =
           sourceOnlyColor?: Color // 発生源の今の色がこの1色だけのときだけ（BS50-074「赤1色のスピリット」。赤を含む多色は対象外）
           whileInTegamoto?: true // 手元にある間だけ効き、場では効かない（entryActive が inTegamoto と排他に判定。BS42-001・008）
           whileInTrash?: true // トラッシュにある間だけ効き、場・手元では効かない（entryActive が inTrash と排他に判定。G50-1・BS50-001等。Q7889）
-          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } | { grandwalkers: GrandwalkerPick } // entryActive が読むのは前の2つ。grandwalkers は発生源（合体中はホスト）の創界神ネクサス側で判定（BS51-RV005：このネクサスにコア3個以上）
+          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { dateRange: DateRange } | { grandwalkers: GrandwalkerPick } | { selfAttacking: true } // entryActive が読むのは前の2つ。grandwalkers は発生源（合体中はホスト）の創界神ネクサス側で判定（BS51-RV005：このネクサスにコア3個以上）。selfAttacking は発生源（合体中はホスト）がアタックしている間（F53A-4・BS53-008）
       }
     | {
           id: string
@@ -1062,11 +1120,12 @@ export type EffectDefContinuous =
           keywordFilter?: Keyword // 効果で得たキーワードも含む（2026-09-25 ユーザー確認）
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           whileCombined?: WhileCombined
-          condition?: { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } // 発生源自身に[ソウルコア]が置かれている間／指定ゾーンに[ソウルコア]がある間だけ有効（F1・SD33-X01。読みは entryActive の1か所）
+          condition?: AuraCondition // 発生源の継続条件（selfHasSoulCore・soulCoreIn・count 等。F52B-15：BS52-X04。読みは entryActive と grantReaches）
           granted: {
               trigger: TriggerEvent
               action: EffectAction
               oncePerTurn?: true // 付与された個体ごとにターンに1回だけ（BS29-X01。Q5189）。記録は受け手個体の triggeredUsedTurn に付与エントリの id で乗せる（logic/triggers.ts の collectGrantedTriggerActions）。確認式で、断ったら消費しない
+              mandatoryOnce?: true // oncePerTurn:true を強制発揮にする（確認を出さない。F52B-15：BS52-X04「ターンに1回ずつ、回復する」）
               condition?: { targetMaxCost: number } | { targetMaxBp: number } | "selfWasAttacker" | "selfDestroyedByOpponent" // targetMaxBp は onBattleEnd 用。selfWasAttacker は付与された個体自身がこのバトルのアタッカーだったときだけ発火（BS14-032）。selfDestroyedByOpponent は onDestroy 限定で、相手によって破壊されたときだけ発火（バトルのBP比較も含む。triggered.condition の同名軸と同じ判定。BS30-028-1）
               keywordBody?: Keyword // この誘発がキーワードの本体（【聖命】等）。同じキーワードは重ねて持っても1回なので、元から持つ個体には付けず、付与が重なっても1回
           } // 付与される誘発効果（levelsは常に有効扱い）
@@ -1259,7 +1318,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（triggered と同型。【連鎖】を含む継続効果＝Q774）
           whileCombined?: WhileCombined
           whileKourin?: true
-          target: "ownAll" | "opponentAll" | "ownAllNexuses" // opponentAll＝発生源の持ち主から見て相手のスピリットすべて（BS21_PLAN §3 の N9）。ownAllNexuses＝自分のネクサスすべて（BS36-XX02）
+          target: "ownAll" | "opponentAll" | "ownAllNexuses" | "ownAllGrandwalkers" // opponentAll＝発生源の持ち主から見て相手のスピリットすべて（BS21_PLAN §3 の N9）。ownAllNexuses＝自分の通常ネクサスすべて（BS36-XX02）。ownAllGrandwalkers＝自分の創界神ネクサスすべて（F5558-6・SD56-RV005）
           condition?: AuraCondition
           filter?: ResolvedTargetFilter // 付与先の絞り込み。発生源は selfInstanceId として渡す
           // filter に移していない唯一の残り。ラベル系キーワード（【激突】）は matchesTarget だと見方が変わる（要判断。BS07-X25）
@@ -1498,6 +1557,14 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "replaceOwnLifeGain" // F53B-9（BS53-X05・Q8433）：自分のライフが増えるとき、ライフを増やすかわりに action を発揮できる（何体いても1回のみ置換）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          optional: boolean
+          action: EffectAction
+      }
+    | {
+          id: string
           kind: "seimeiCoreCount" // 持ち主のスピリットの【聖命】でライフに置くコア数を count 個にする（複数あれば最大値。BSC20-016-2）
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
@@ -1648,4 +1715,10 @@ export type EffectDefContinuous =
           includeSelfHost?: true // 発生源自身（合体中ブレイヴは合体先ホスト）が発揮する効果も含める
           categories: ("exhaust" | "heavyExhaust" | "bounceToHand")[]
           pierce: Pierce
+      }
+    | {
+          id: string
+          kind: "rokutenColorBonus" // FTS-5（SD57-CP01 Lv2【神域】Q24300）：自分の【六天連鎖】/《六天転醒》の条件にあるシンボルの色数を+amount色満たす。通常の「自分のシンボルの色1色につき」等には足さない
+          levels: number[]
+          amount: number
       }

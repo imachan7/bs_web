@@ -10,7 +10,8 @@ import type { BurstOrigin, CardInstance, EffectDef, PendingChoice, GameState, Pl
 import { currentLevel, getCard, log, opponentOf, suspend } from "./GameState"
 import { destroySpirit } from "./removal"
 import { queueHandReduced } from "./fieldEventTriggers"
-import { activateBurstCard, burstCardIgnoresEffects, declareBurst, fireDiscardedBurstCheck } from "./keywords/burst"
+import { notifyTrashGained } from "./rebirth"
+import { activateBurstCard, burstCardIgnoresEffects, declareBurst, fireDiscardedBurstCheck, removeBurstEffectSuppression } from "./keywords/burst"
 import { chosenExhaustPayer, findMagicNegateSource, magicNegateOptions, payMagicNegate } from "./magic/negate"
 import { costPayPlan } from "../../../shared/rules/coreGate"
 import { handCardBanned } from "../../../shared/rules/constraints"
@@ -151,11 +152,14 @@ export const discardDeclaredBurstInternalHandler: ActionHandler<"discardDeclared
 // 破棄できなかった宣言バーストを発揮する（確認済みとして再開する。choice.ts の断ったときと同じ続き）
 export const resumeDeclaredBurstInternalHandler: ActionHandler<"resumeDeclaredBurstInternal"> = (ctx, action) => {
     const { state } = ctx
-    if (action.result.discarded) return
+    if (action.result.discarded) {
+        if (action.resume.kind === "card") removeBurstEffectSuppression(state, action.resume.suppressionId)
+        return
+    }
     const resume = action.resume
     switch (resume.kind) {
         case "card":
-            activateBurstCard(state, action.burstPid, action.cardId, resume.origin, resume.ignoreCondition, true, resume.via, resume.targetAll, resume.viaSourceType, resume.treatOwnLifeAs, resume.burstTrackId)
+            activateBurstCard(state, action.burstPid, action.cardId, resume.origin, resume.ignoreCondition, true, resume.via, resume.targetAll, resume.viaSourceType, resume.treatOwnLifeAs, resume.burstTrackId, resume.suppressionId, resume.unpreventableByOpponent)
             return
         case "declare":
             declareBurst(state, resume.record)
@@ -266,6 +270,7 @@ function trashNegatedBurstCard(state: GameState, burstPid: PlayerId, cardId: str
     if (origin !== "hand" && origin !== "uHand" && holder.burst === cardId) {
         vacateBurst(holder)
         holder.trashCards.push(cardId)
+        notifyTrashGained(state, burstPid, [cardId])
     } else if (origin !== "set") {
         // 【Uハンド】・手札から発動したバースト：宣言の前はまだ手札にあるので、手札から抜いてトラッシュへ置く（Q5970・Q5971・Q7781）
         // （スロットに同じカードが別コピーでセットされている場合は、スロット側には触れない）
@@ -273,6 +278,7 @@ function trashNegatedBurstCard(state: GameState, burstPid: PlayerId, cardId: str
         if (index !== -1) {
             holder.hand.splice(index, 1)
             holder.trashCards.push(cardId)
+            notifyTrashGained(state, burstPid, [cardId])
             queueHandReduced(state, burstPid, 1)
         }
     }
@@ -349,6 +355,7 @@ export function negateBurstActivation(state: GameState, burstPid: PlayerId, card
     if (!state.interactiveTargets) {
         payMagicNegate(state, magicNegate, getCard(cardId))
         trashNegatedBurstCard(state, burstPid, cardId)
+        if (resume.kind === "card") removeBurstEffectSuppression(state, resume.suppressionId)
         return true
     }
     suspend(state, {
@@ -374,6 +381,7 @@ export function applyMagicBurstNegateByChoice(state: GameState, info: NegateInfo
     if (!found || found.from !== "field" || found.inst.instanceId !== info.magicNegateSourceId || exhaustPayer === null) return false
     payMagicNegate(state, found, card, exhaustPayer)
     trashNegatedBurstCard(state, info.burstPid, info.cardId)
+    if (info.resume.kind === "card") removeBurstEffectSuppression(state, info.resume.suppressionId)
     return true
 }
 
@@ -383,5 +391,6 @@ export function applyBurstNegate(state: GameState, pid: PlayerId, instanceId: st
     if (found) noteCoverage(found.effect, "burstActivationNegate")
     destroySpirit(state, pid, instanceId)
     trashNegatedBurstCard(state, info.burstPid, info.cardId)
+    if (info.resume.kind === "card") removeBurstEffectSuppression(state, info.resume.suppressionId)
     log(state, `${getCard(info.cardId).name}のバーストの発動は無効になり、破棄された。`)
 }

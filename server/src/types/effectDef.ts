@@ -52,6 +52,8 @@ export type FlashSummonCondition = {
     grandwalkers?: GrandwalkerPick // 条件に合う創界神ネクサスがあるとき（G45-6・BS45-031）
     opponentAttacker?: ResolvedTargetFilter // アタックしている相手のスピリット/アルティメットが絞り込みに合うとき（FC5-2・CB05-X01-e1）
     ownNexusHasFamily?: string // 自分のフィールドにこの系統を持つネクサスがあるとき（F5054-7・SD52-001-1）
+    ownSixColorSpiritOrNexus?: true // 自分のフィールドに6色（1枚で6色）のスピリット/ネクサス（創界神ネクサスを含む）があるとき（F5558-13・SD57-X01-1）
+    ownCount?: { atLeast: number; atMost?: number } | { atLeast?: undefined; atMost: number } // 自分のカウント数の範囲（F53A-7・BS53-033。空オブジェクトは不可）
 } & ({ count?: undefined; atLeast?: undefined } | { count: FlashSummonCounter; atLeast: number })
 
 // whileCombined を持つ効果エントリには合体先の種類（hostKinds）を書ける（神話ブレイヴでは CardDataSource で必須）
@@ -156,7 +158,7 @@ type EffectDefBase =
           timing: "flash" | "main" | "onOpponentMagicUse" // main＝自分のメインステップ・バトル外／onOpponentMagicUse＝相手がマジックを使用した効果発揮前の割り込み（BS37-X03）
           phase?: Phase // 指定時、このステップ中のみ使用できる
           turn?: "own" | "opponent" | "both" // 指定時、そのターン中のみ使用できる（省略時は制限なし）
-          cost: { discardSelf: true } | { pay: number; reduction: SymbolMark[] } | { present: true } // pay＝【アクセル：コストN(軽減)】のNと軽減（神シンボル "god" も含む）／present＝手札のこのカードを提示して手札に残したまま解決（【アーマー進化】・【ジョグレス進化】）
+          cost: { discardSelf: true } | { discardSelfFromTegamoto: true } | { pay: number; reduction: SymbolMark[] } | { present: true } // discardSelfFromTegamoto＝手元にあるこのカードを破棄して使う（F5253-30・BS53-041）／pay＝【アクセル：コストN(軽減)】のNと軽減（神シンボル "god" も含む）／present＝手札のこのカードを提示して手札に残したまま解決（【アーマー進化】・【ジョグレス進化】）
           alsoFromTrash?: true // トラッシュからでも使用できる（BS42-XX01-1）
           asSpiritEffect?: true // resolveActionにsrcColors=このカードの色／srcType="spirit"を渡す印
           colorless?: true // この効果（【チェンジ】等）を解決している間だけこのカードの色を無色として扱う（FCB06-4・CB06-011 Q13292・Q13294）
@@ -166,6 +168,7 @@ type EffectDefBase =
     | {
           id: string
           kind: "flashSummonFromHand" // 手札/手元のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
+          flashEffect: boolean // 効果文の見出しに「フラッシュ」がある＝フラッシュ効果（true。「フラッシュ効果を使えない」で止まる）。見出しが無く「フラッシュタイミングで」とだけあるものは false で止まらない（BS53-X04 Q8430）。validate:text の flash-summon-effect-heading が見出しと突き合わせる
           from?: "hand" | "tegamoto" | "handOrTegamotoFaceDown" | "handOrTrash" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"。"handOrTegamotoFaceDown" は手札と裏向きの手元から召喚できる（BS49-X02・Q7853）。"handOrTrash" は手札とトラッシュから通常コストで召喚できる（F1012-28・CB12-009）
           keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
@@ -184,6 +187,7 @@ type EffectDefBase =
     | {
           id: string
           kind: "flashSummonFromHand"
+          flashEffect: boolean
           from?: "hand" | "tegamoto"
           keyword?: Keyword
           levels: null
@@ -199,6 +203,7 @@ type EffectDefBase =
     | {
           id: string
           kind: "flashSummonFromHand"
+          flashEffect: boolean
           from?: "hand" | "tegamoto"
           keyword?: Keyword
           levels: null
@@ -214,6 +219,7 @@ type EffectDefBase =
     | {
           id: string
           kind: "flashSummonFromHand"
+          flashEffect: boolean
           from?: "hand" | "tegamoto"
           keyword?: Keyword
           levels: null
@@ -229,6 +235,7 @@ type EffectDefBase =
     | {
           id: string
           kind: "flashSummonFromHand"
+          flashEffect: boolean
           from?: "hand" | "tegamoto" | "handOrTrash" // "handOrTrash" は手札とトラッシュの両方からフラッシュ召喚できる（F-SD4。SD41-002）
           keyword?: Keyword
           levels: null
@@ -243,6 +250,7 @@ type EffectDefBase =
     | {
           id: string
           kind: "flashSummonFromHand"
+          flashEffect: boolean
           keyword: "onsoku" // 【音速】（BS51-031・037・038。#2525）。【神速】としては扱わない
           levels: null
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
@@ -257,6 +265,30 @@ type EffectDefBase =
           skipOracle?: never
           requireOtherHandAtLeast?: never
           orGrandwalkerCost?: never
+          alsoInMainReserveOnly?: never
+          discardHandCost?: never
+          then?: never
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          flashEffect: boolean
+          keyword: "zettaiOnsoku" // 【絶対音速】（BS52-X03・Q8263）。【音速】としては扱わない
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          payment: "normalWithSoulCore" // 通常の召喚コストの支払いに[ソウルコア]を含めることが必須（リザーブか自分のフィールドから。トラッシュからは出せない）
+          // 他の枝の欄はこの枝に書けない（F5253-22・F5253-28）
+          from?: never
+          condition?: never
+          costAs?: never
+          fixedCost?: never
+          ownCost?: never
+          skipOracle?: never
+          requireOtherHandAtLeast?: never
+          orGrandwalkerCost?: never
+          grandwalkerPay?: never
           alsoInMainReserveOnly?: never
           discardHandCost?: never
           then?: never
@@ -539,6 +571,11 @@ type EffectDefBase =
           levels: number[]
           keyword: Keyword
           uncombinedOnly: boolean
+      }
+    | {
+          id: string
+          kind: "kongenKaiki" // 【根幻回帰】相手の効果でフィールドを離れるとき、裏返して配置できる（転醒編。TENSEI.md §6。裏のカードのデータにしか書けない）
+          levels: [number, ...number[]]
       }
 
 export type EffectDef = WithBraveHostKinds<EffectDefBase>

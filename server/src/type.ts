@@ -9,7 +9,7 @@ import type { EffectDef } from "./types/effectDef"
 import type { MonthDay } from "../../shared/rules/dateRange"
 import type { Pierce } from "../../shared/rules/pierce"
 import type { CardPick, EffectAction, IfCond } from "./types/effectAction"
-import type { EventBurstCheck, PendingChoice } from "./types/choice"
+import type { EventBurstCheck, PendingChoice, RebirthOptionInfo } from "./types/choice"
 import type { CardPickView } from "./types/cardPickView"
 import { TargetFilter } from "./types/targetFilter"
 import { CardInstance, KourinThisTurnRecord, SummonThisTurnRecord } from "./types/cardInstance"
@@ -21,7 +21,7 @@ import type { AuraCondition } from "./types/auraCondition"
 export type { AuraCounter } from "./types/auraCounter"
 export type { AuraCondition } from "./types/auraCondition"
 export type { PlayerState } from "./types/playerState"
-export type { TimedContent } from "./types/timedContent"
+export type { SymbolNegateOrigin, TimedContent } from "./types/timedContent"
 export type { CantRefreshDef } from "./types/cantRefresh"
 export type { AuraDef } from "./types/auraDef"
 export type { GrantableKeyword, Keyword } from "./types/keyword"
@@ -42,6 +42,8 @@ export { KOURIN_MODE_AS_PRINTED } from "./types/kourin"
 import type { GrandwalkerPick } from "./types/grandwalkerAction"
 export type { GrandwalkerCoreFrom, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick, GrandwalkerSkillDiscount } from "./types/grandwalkerAction"
 export type { EffectPay } from "./types/effectPay"
+import type { Face } from "./types/cardFace"
+export type { Face, RebirthCores, RebirthDef, RebirthPay, RebirthWhen } from "./types/cardFace"
 
 // プレイヤーIDやステップ名を厳格に定義（タイポを防ぎます）
 // サーバー・クライアント両方から参照する共有型定義
@@ -166,6 +168,7 @@ export type TriggerEvent =
     | "onRefreshed" // このスピリットが回復したとき（疲労状態から回復状態になった瞬間。リフレッシュステップ・効果による回復のいずれからも発火。BS07神凰兵フェニックス・ゴレム）
     | "onTenshoTarget" // このスピリットが【転召】の対象（生贄）になったとき（dumpAllCoresTenshoの唯一の解決点から発火。tenshoCoreSubstituteで疲労を選んだ場合も含め必ず発火する。BS08天使オリフィア）
     | "onKourin" // 『このスピリットの煌臨時』（BS39-XX01。KOURIN.md §2：召喚時の経路には乗せない）
+    | "onFlip" // 『このスピリット/ネクサスの転醒時』（転醒編。TENSEI.md §3・§4。裏のカードのデータにしか書けない）
     | "onLeaveField" // 「このスピリットがフィールドを離れるとき」（破壊・消滅・バウンス・陣営不問。G46-10・BS46-072）
     | "onBlockerGone" // このスピリットのアタックをブロックしたスピリット/アルティメットが消滅/破壊されたとき、アタックしたスピリットが発揮する（G50-3・BS50-010。Q7901〜Q7903）
 
@@ -223,6 +226,11 @@ export type GameEvent =
     | { seq: number; type: "exhaust"; pid: PlayerId; cardName: string; instanceId: string }
     | { seq: number; type: "coreFlow"; pid: PlayerId; reason: "oracle" | "kaihou"; fromInstanceIds: string[] | "trash"; toInstanceId: string; count: number } // 《神託》・【界放】のコアの光の粒
     | { seq: number; type: "kourin"; pid: PlayerId; cardId: string; cardName: string; ontoCardId: string; instanceId: string; from: "hand" | "tegamoto" | "trash" | "other" } // 《煌臨》
+    | { seq: number; type: "flip"; pid: PlayerId; cause: FlipCause; fromCardId: string; toCardId: string; cardName: string; instanceId: string; result: "stayed" | "vanished" } // 《転醒》・裏返す効果
+    | { seq: number; type: "countUp"; pid: PlayerId; amount: number; total: number; sourceInstanceId: string | null } // カウントが増えた
+    | { seq: number; type: "kongenKaiki"; pid: PlayerId; fromCardId: string; toCardId: string; cardName: string; fromInstanceId: string; toInstanceId: string } // 【根幻回帰】
+
+export type FlipCause = { kind: "rebirth"; name: "転醒" | "六天転醒" | "零転醒" } | { kind: "effect" } // effect＝《転醒》ではない「裏返す」効果
 
 // ブロック可否などの制約定義（RuleValidator が参照する宣言的ルール）
 // **エンドステップを数える封印**（BS10-108 ルナティックシール）。
@@ -394,7 +402,7 @@ export interface Oracle {
     // (召喚/煌臨での神託はターンに1回)。このネクサス自身を配置したときの分は数えない（Q622）。無ければ null
     limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy" | "magicUse")[] } | null
 }
-export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus)
+export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus) & Face
 // 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 export type GrandwalkerEffectDef = EffectDef & { ability: "skill" | "domain" | null }
 // 神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、
@@ -403,13 +411,30 @@ export type SagaBraveEffectDef =
     | (EffectDef & { whileCombined: WhileCombined; hostKinds: ("spirit" | "ultimate")[] })
     | (EffectDef & { whileCombined: WhileCombined; hostKinds: BraveHostKind[]; ability: "skill" | "domain" | null })
     | (EffectDef & { whileCombined?: undefined })
+// 裏のカードだけに書ける効果（『このスピリット/ネクサスの転醒時』・【根幻回帰】。TENSEI.md §4・§6）
+export type BackFaceEffectDef = EffectDef
+type NonBackTriggerEvent = Exclude<TriggerEvent, "onFlip">
+type NonBackEffectDef<E> = E extends { kind: "kongenKaiki" }
+    ? never
+    : E extends { kind: "triggered" }
+      ? Omit<E, "trigger"> & { trigger: NonBackTriggerEvent }
+      : E
+// Omit を共用体の枝ごとに分配する（Face 等の判別共用体を潰さないため）
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+// 両面カードの裏面は reduction: [] のみ許可し、裏以外のカード（通常・表）には裏専用の効果（trigger:"onFlip"）を書けなくする
+type EnforceBackFace<T> = T extends { face: "back" }
+    ? Omit<T, "reduction"> & { reduction: [] }
+    : T extends { effects: (infer E)[] }
+      ? Omit<T, "effects"> & { effects: NonBackEffectDef<E>[] }
+      : T
 // カードの JSON に書く形。創界神ネクサスの効果だけ ability が必須（書き忘れると「【神技】発揮後」などに黙って当たらなくなる）。
-// 神話ブレイヴの whileCombined 効果だけ hostKinds が必須。
+// 神話ブレイヴの whileCombined 効果だけ hostKinds が必須。両面カードの裏面は reduction: [] のみ許可、裏以外は trigger:"onFlip" を禁止。
 // CardData の側に書くと effects が複数種類の配列の union になり、effects.find(...) の絞り込みが全カードで効かなくなるので、データの検査だけがこの形で見る
-export type CardDataSource =
+export type CardDataSource = EnforceBackFace<
     | Exclude<CardData, { nexusKind: "grandwalker" } | { braveKind: "saga" }>
-    | (Omit<Extract<CardData, { nexusKind: "grandwalker" }>, "effects"> & { effects: GrandwalkerEffectDef[] })
-    | (Omit<Extract<CardData, { braveKind: "saga" }>, "effects"> & { effects: SagaBraveEffectDef[] })
+    | (DistributiveOmit<Extract<CardData, { nexusKind: "grandwalker" }>, "effects"> & { effects: GrandwalkerEffectDef[] })
+    | (DistributiveOmit<Extract<CardData, { braveKind: "saga" }>, "effects"> & { effects: SagaBraveEffectDef[] })
+>
 
 // ソウルコアの居場所（docs/design/SOULCORE.md）。**コアの数値（reserve/trashCores/inst.cores）には含めない**
 // （案A-outside・2026-10-05 ユーザー確定）。通常のコア操作では絶対に動かず、
@@ -537,6 +562,7 @@ export type TimedRecord = {
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
     sourceType?: CardType // amountCounter を数え直すとき、数える効果の発生源の種別（スリーカードの sourceTypes 判定に要る）
     levelCostSeq?: number // levelCostUp を持つ記録だけ。働き始めた順（levelCostOrder）の鍵
+    symbolAddSeq?: number // symbolAdd を持つ記録だけ。symbolNegateOne（F52B-9）がどの追加記録のシンボルか識別する鍵
     fromAccel?: true // 【アクセル】の効果で置かれた期間つき記録の印（BS46-030 の効果発揮中の【アクセル】/マジック無効化が読む）
     whileEntry?: { sourceInstanceId: string; effectId: string; slot?: number; copyKey?: string } // copyKey＝別のカードから得た効果のとき、どのカードの写しか（写しごとに重なる。gainedTriggers.ts）。 置いた誘発エントリが有効（発生源が場にいて Lv・合体・効果停止を満たす）な間だけ効く記録（whileEntryHolds）。slot はエントリの中のどの手か（#888。重複除去のキーに使う）
     whileTargetMatches?: ResolvedTargetFilter // 対象の個体（target.kind:"instance"）が今この絞りに合う間だけ効く記録（whileEntryHolds。timedEffect の同名の欄から写す）
@@ -550,7 +576,7 @@ export type TimedRecord = {
 // プレイヤーに掛かる「このターンの間」の制約（期間つき効果の一覧に target.kind:"player" で記録する。効くプレイヤーは timedEffect の side）
 export type PlayerRuleDef =
     | CantRefreshDef
-    | ({ type: "cantUseHandCardsForPid"; allowedColor?: Color; bannedColors?: Color[] | "last"; cardType?: CardType } & ({ minCost?: number; costs?: never } | { minCost?: never; costs: number[] })) // minCost＝印刷コストがこれ以上のカードだけ使えない。costs＝指定コストのいずれかのカードだけ使えない（minCost と併用不可。CB05-X05）。手札のカードを使えない（召喚・配置・マジック）。allowedColor＝その色だけ使える、bannedColors＝その色だけ使えない（配列）、cardType＝その種別だけ使えない。"last"は置く時点で直前に動いたカードの色の和集合に解決する（timedEffect.ts）
+    | ({ type: "cantUseHandCardsForPid"; allowedOnlyColor?: Color; bannedColors?: Color[] | "last"; cardType?: CardType } & ({ minCost?: number; costs?: never } | { minCost?: never; costs: number[] })) // minCost＝印刷コストがこれ以上のカードだけ使えない。costs＝指定コストのいずれかのカードだけ使えない（minCost と併用不可。CB05-X05）。手札のカードを使えない（召喚・配置・マジック）。allowedColor＝その色だけ使える、bannedColors＝その色だけ使えない（配列）、cardType＝その種別だけ使えない。"last"は置く時点で直前に動いたカードの色の和集合に解決する（timedEffect.ts）
     | { type: "cantUseTegamotoCardsForPid" } // 手元のカードを使用できず、手元のカードの効果も発揮されない（G45-32。BS45-X03。Q7426）
     | { type: "skipSteps"; steps: ("core" | "draw" | "refresh" | "main")[] } // 寿命 nextRefresh 専用：行わないステップは開始・終了の誘発も発揮されない。リフレッシュを飛ばす場合も含め、メインステップの冒頭で使い切る
     | { type: "skipMainStep" } // 寿命 nextRefresh 専用：次の自分のターンのメインステップを行わずアタックステップへ進む（リフレッシュステップで使い切り、そのターンのメインステップ区間で消費）
@@ -571,8 +597,10 @@ export type PlayerRuleDef =
     | { type: "noSummonByEffectForPid"; cardTypes: CardType[] } // 効果で指定種別のカードを召喚できない（通常の召喚は止めない。コストを払う効果の召喚も止める。P17-07-3）
     | { type: "cantSummonByCostForPid"; from: "hand" | "trash" | "any"; maxCost?: number; costs?: number[]; cardTypes: CardType[]; exceptBurstSelf?: true } // from＝止める召喚の元（「手札の〜を召喚できない」は hand。BS40-CP01。「トラッシュから〜を召喚できない」は trash。F51-2・BS51-006）。現在のコストが maxCost 以下または costs のいずれかの cardTypes を召喚できない（BS33-004-1・BS44-095。maxCost・costs とも省略時はコストを問わず cardTypes の召喚を禁じる。BS39-RVX02）。exceptBurstSelf＝バースト効果でそのカード自身を召喚する場合を除く（F47-2・BS47-X01・Q7636）。コストは印刷値でなく召喚する時点の値（Q5500・Q5501）。判定は shared/cost.ts の cantSummonByCostDenial、入口は summonGate.summonDenial
     | { type: "noBurstEffectForPid"; cost?: { min: number; max: number }; cardType?: CardType; declared?: "match" } // バースト効果の解決だけが飛ぶ（発動は成立し、カードはトラッシュへ行く。誘発も起きる）。cost は印刷コスト、cardType は種別で比べ、いずれも省略時はすべてのバースト。declared は declare の then の中だけ（cost または cardType に置き換わる。PB18-U02 Q18386〜Q18389）
+    | { type: "noBurstEffectUnlessOwnFieldSymbolColor" } // F5253-40（BS53-077・Q25717）：このプレイヤー自身のフィールドにあるシンボルと同じ色を含まないバースト効果を発揮できない（発動宣言自体は成立し、効果を発揮せずトラッシュへ置かれる）
     | { type: "cantUseMagicForPid"; colors?: Color[] | "event" | "paid"; allowColors?: "opponentFieldSymbols"; costs?: number[] | "ownerRestedNexuses"; maxCost?: number; maxCostFromLastDestroyedTarget?: true; declared?: "match" } // allowColors は、掛かった側のフィールドにシンボルを持つ色のマジックだけ使える（使うたびに見る）。costs は印刷コストが一致するマジックを禁じ、"ownerRestedNexuses" は掛けた側の疲労状態のネクサスのコストを使うたびに集める。maxCost は印刷コストがこの値以下のマジックを禁じる（maxCostFromLastDestroyedTarget:true は直前 destroy で破壊対象にした個体の破壊時点コストへ解決し、0体ならルールを積まない。CB01 FC1-5b・Q12856）。declared は declare の then の中だけ（costs に置き換わる）。手札・手元・トラッシュなどどこからでも、その色をいずれか持つマジックを使用できない。"event"は置く時点で、直前に召喚時効果を発揮したカードの色すべてに解く（timedEffect.ts）。"paid"は pay の then の中だけ（bindPaidValues が払った個体の場での色へ置き換える。Q20954）
     | { type: "effectTaxForPid"; on: "magic" | "burst" | "magicOrAccel"; cost: EffectAction; source?: string; blocksUse?: true } // blocksUse＝払えなければ使用自体できない（BS48-088。magicOrAccel と併用） // 課された側が使うマジック／発動するバーストの効果は、cost を支払わなければ発揮できない（使用・発動は成立する。effectTax.ts）。source は確認文に出す税の発生源名で、timedEffect が置くときに埋める（カードデータには書かない）
+    | { type: "effectTaxForPid"; on: "handOrTegamotoCard"; cost: EffectAction; blocksUse: true; source?: string; sourceType?: CardType } // F5558-2（SD55-008 Q17226）：期間中、手札/手元のすべてのカードを使用するときに cost を支払わなければ使用できない（source・sourceType は timedEffect が置くときに埋める）
     | { type: "burstPreEffectForPid"; action: EffectAction; source?: string; sourceCardId?: string; sourceInstanceId?: string; sourceColors?: Color[]; sourceType?: CardType } // このプレイヤーがバーストを発動するとき、その効果の解決前に、掛けた側の効果として action を強制で解決する（B35-12・BSC35-X03 Q12434・Q12435。払えなくても可能な限り解決し、バーストは発動する。effectTax と違い発揮を止めない。source 系は timedEffect が置くときに埋める。カードデータには書かない。包みは logic/burstPreEffect.ts）
     | { type: "destroyBpThresholdBonusForPid"; amount: number } // このプレイヤーの「BP破壊効果」（数値指定）の上限を amount 足す。発生源の持ち主が効果で破壊するときだけ（相手の効果には乗らない）。metric が bp の数値指定のみ（Q23817・CB11-019）
     | { type: "ignoreUnblockableForPid" } // このプレイヤーのスピリットは「ブロックされない」効果を持つスピリットもブロックできる
@@ -597,11 +625,14 @@ export type PlayerRuleDef =
     | { type: "nexusDeployByReserveOneCoreForPid" } // このターンの間、自分の手札のネクサスカードをメインステップの配置で、自分のリザーブのコア1個をトラッシュに置くことでコストを支払わずに配置できる（F-B5。BS42-095。Q25551〜Q25553）
     | { type: "spiritEffectLifeLossBonusForPid"; amount: number } // このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを +amount 個する（F-R8。BS42-CP01-3）
     | { type: "noFreeSummonForPid"; kinds: ("spirit" | "brave")[]; burst: "banned" | "allowed" } // このターンの間、コストを支払わずに kinds のカードを召喚できない（F30-2。BSC30-002-1。軽減で0になった通常の召喚は止めない：Q12112・Q12113）
+    | { type: "noSoulCoreFromTrash"; to: ("field" | "reserve")[] } // F53A-5（BS53-021）：期間中、このプレイヤーは自身のトラッシュの[ソウルコア]を to（フィールド／リザーブ）に置けない（リフレッシュステップの回収・効果移動すべて。判定は shared/rules/soulCoreTrashBlock.ts の soulCoreFromTrashBlocked 1か所。Q8328）
     | { type: "deckMillBonus"; amount: number; sourceFilter: { fieldSpiritOnly: true; family?: string }; alsoExclude?: true; uniqueByCardId?: string } // このターンの間、フィールドの自分のスピリット（family 指定時はその系統）の「相手へのデッキ破棄効果」の枚数を +amount する（バースト・【アクセル】は対象外：Q25601）。alsoExclude は常時効果の同名の欄と同じ。uniqueByCardId が同じ記録は重複しない（省略＝重複する）
     | { type: "deckMillToExclude"; sourceFilter: { cardType: "spirit"; family: string[] } } // G47-23（BS47-X06）：このターンの間、指定系統を持つ自分のスピリットの「相手へのデッキ破棄効果」を「相手へのデッキ除外効果」とし、対象のカードをゲームから除外する（Q7651〜Q7656）
     | { type: "forbidSoulCoreKourin" } // G46-31（BS46-XX01）：このターンの間、このプレイヤーは[ソウルコア]を使って《煌臨》できない（Q19523：創界神ネクサスのコアを使った《神煌臨》は可／Q19524：「置かずに」は不可、「置いたものとして」は可）
     | { type: "noSoulCoreToTrash" } // WSB-5（BS49-034-2）：このターンの間、このプレイヤーは[ソウルコア]を自身のトラッシュに置けない（コスト支払い・効果移動・《煌臨》すべて。判定は shared/rules/constraints.ts の soulCoreToTrashBlocked 1か所）
-    | { type: "trashCardsImmuneForPid"; exceptOwnCardName: string } // このゲームの間、このプレイヤーのトラッシュにあるカードすべては、自分の exceptOwnCardName 以外の一切の効果を受けない（自分の効果も受けない。判定は shared/rules/level.ts の isTrashCardProtected 1か所）
+    | { type: "trashCardsImmuneForPid"; exceptOwnCardName: string; pick?: never; disableEffects?: never; exceptCardName?: never } // このゲームの間、このプレイヤーのトラッシュにあるカードすべては、自分の exceptOwnCardName 以外の一切の効果を受けない（自分の効果も受けない。判定は shared/rules/level.ts の isTrashCardProtected 1か所）
+    | { type: "trashCardsImmuneForPid"; pick: CardPick; disableEffects: true; exceptCardName: string; exceptOwnCardName?: never } // F5558-10（SD56-RV010）：このゲームの間、このプレイヤーのトラッシュにある pick に合うカードすべては、掛けた側の exceptCardName 以外の一切の効果を受けず（isTrashCardProtected）、その効果も使えない（trashCardEffectsDisabled）
+    | { type: "symbolsZeroForPid"; targets: ("spirit" | "nexus" | "grandwalker")[]; onlyInstanceId?: string } // F5253-10（BS52-045）：期間中、このプレイヤーの targets のシンボルをすべて0にする。発生源の効果を受けなくなった個体は refreshLevelAsOverrides で即座に戻る（Q8226）。onlyInstanceId＝【天魔・影武者】①で対象を1体のみにした場合
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----
@@ -610,6 +641,7 @@ export interface PlayerView {
     id: PlayerId
     name: string
     life: number
+    count: number // カウントエリアのコア数（転醒編。公開情報なので両者分をそのまま配信する）
     reserve: number
     trashCores: number
     deckSideCores: number // デッキの横に置かれたコア（BS12-078）。公開情報なので両者分を配信する
@@ -709,6 +741,7 @@ export interface GameView {
     events: GameEvent[] // クライアント演出用の一時イベント列（隠匿情報なし。viewForがそのまま渡す）
     trashSummonable?: number[] // 自分のトラッシュのうち、いま召喚できるカードのインデックス（kind:"trashSummonGrant"。F8。本人にだけ返す）
     trashDeployable?: number[] // 自分のトラッシュのうち、いま配置できるネクサスカードのインデックス（kind:"deployFromTrash"。F1012-22。本人にだけ返す）
+    rebirthFlash?: { cardId: string; rebirth: RebirthOptionInfo }[] // フラッシュタイミングの《転醒》が使える自分の場のカードと、裏返した後の予告（本人にだけ返す）
     handUseDenials?: Record<string, string> // 自分の手札・手元の使い方ごとの、コア支払い以外の使用不可理由（本人にだけ返す）
     summonConditionRequiresSoulCore?: string[] // 自分の手札のうち、召喚コストに[ソウルコア]を含めることで召喚条件を無視できるカード（BS34-002-1）
     costSpendable?: Record<string, number> // 自分の場の各カードから支払いに使える通常コアの数（コアの下限・[ソウルコア]を除く。coreGate.ts costSpendableOn。#743）

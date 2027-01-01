@@ -524,7 +524,7 @@
           1,
           2
         ],
-        "target": "ownAll",
+        "target": "ownAllGrandwalkers",
         "condition": {
           "selfHasSoulCore": true
         },

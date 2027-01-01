@@ -1,28 +1,32 @@
 // ブロック成立後のバトル解決（BP比較・破壊・ライフ減少）と、中断されたバトル解決の再開
 import { battleRoleOf, setBattler } from "./battler"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
 import { addLifeDealt, recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireOwnSpiritReducedLife } from "./handFreeSummon"
-import { fireOpponentLifeLost } from "./lifeReducedTriggers"
+import { fireOpponentLifeLost, fireOwnLifeLost } from "./lifeReducedTriggers"
 import { lifeCoresRedirectDest, needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { attackLifeDamageGuardDecision, resolveAttackLifeDamageGuardChoice } from "./tegamotoLifeGuard"
 import { requestChoice } from "./targeting"
 import type { ActionHandler } from "./actions/types"
 import { battleBlockerIds, type CardInstance, type DestroyContext, type GameState, type PlayerId, type ResumeFrame } from "../type"
-import { clearBattle, currentLevel, findSpirit, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveBattleEndActions, resolveBattleResolveActions, resolveInOrder } from "./GameState"
+import { clearBattle, currentLevel, findBattler, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, resolveBattleEndActions, resolveBattleResolveActions, resolveInOrder } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
-import { destroyTargetsBatch, fireQueuedDestroyBursts } from "./removal"
+import { destroyTargetsBatch } from "./removal"
+import { fireQueuedDestroyBursts } from "./destroyedBursts"
 import { leaveGrandwalkerToTrash } from "./grandwalker/cores"
+import { notifyOwnGrandwalkerDestroyed } from "./grandwalkerDestroyedSummon"
 import { findCombatant, isTenshin } from "../../../shared/rules/tenshin"
 import { reserveBlockerDestroyByEntries } from "./battleEndDestroy"
 import { destroyCombinedBrave } from "./brave"
 import { destroyDenial } from "./destroyGate"
 import { tryShoraiOnBattleEnd } from "./keywords/shorai"
+import { collectSelfBattleEndRebirths, resolveWithRebirths } from "./rebirth"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { matchesPick } from "./actions/revealAction"
 import type { EffectAttempt } from "../../../shared/rules"
-import { attackingIds, instKind, battleSides, battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, spiritHasKeywordOrLabel, hasGlobalConstraint, timedBattleContents, timedContentsFor, timedContentsOn, timedPlayerRules, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
+import { attackingIds, instKind, battleSides, battlers, blockPaymentRequired, cantBlockReason, directAttackFilter, effectSources, isSpiritOnField, matchesFamilyFilter, spiritHasKeywordOrLabel, timedBattleContents, timedContentsFor, timedPlayerRules, boardResistanceAgainst, instEffectsSuppressed, instIsCombined, lifeDamageLimit, bravesOf, effectiveBp, instAllCosts } from "../../../shared/rules"
 import { recordTimed } from "./state/continuous"
 import { unblockableReason } from "../../../shared/block"
 import {
@@ -195,7 +199,7 @@ function resolveLifeDamageFor(
     // ここに集約してある。0 なら従来どおり「受けなかった」扱い（2026-08-16 ユーザー提案）
     const limit = lifeDamageLimit(state, defenderPid, attacker)
     // hasLifeDamageNegate だけは GameState 依存でまだ shared に移せていないので個別に見る
-    if (limit.max === 0 || hasLifeDamageNegate(state, defenderPid, attackerPid, attacker)) {
+    if (limit.max === 0 || (limit.reduce > 0 && attackPlannedDamage(state, attackerPid, attacker, limit) === 0) || hasLifeDamageNegate(state, defenderPid, attackerPid, attacker)) {
         log(
             state,
             `${defender.name}は${getCard(attacker.cardId).name}のアタックによるライフダメージを受けなかった（効果）。`,
@@ -230,13 +234,13 @@ function settleAttackLifeDamage(
     const { defenderPid } = battleSides(state)
     const defender = state.players[defenderPid]
     const limit = lifeDamageLimit(state, defenderPid, attacker)
-    if (limit.max === 0) {
+    if (limit.max === 0 || (limit.reduce > 0 && attackPlannedDamage(state, attackerPid, attacker, limit) === 0)) {
         log(state, `${defender.name}は${getCard(attacker.cardId).name}のアタックによるライフダメージを受けなかった（効果）。`)
         finishUnblockedBattle(state, attackerPid, attacker, coAttackerLifeOnly)
         return
     }
     if (!guardsAsked && defender.life > 0) {
-        const guard = attackLifeDamageGuardDecision(state, attackerPid, defenderPid, attacker, attackPlannedDamage(state, attackerPid, attacker, limit.max), usedExcludeRecordIds)
+        const guard = attackLifeDamageGuardDecision(state, attackerPid, defenderPid, attacker, attackPlannedDamage(state, attackerPid, attacker, limit), usedExcludeRecordIds)
         if (guard.kind === "asked") return
         if (guard.kind === "guarded") {
             finishUnblockedBattle(state, attackerPid, attacker, coAttackerLifeOnly)
@@ -254,7 +258,7 @@ function settleAttackLifeDamage(
         if (replace.immediate) resumeLifeDamageResolution(state, frame)
         return
     }
-    applyNormalLifeDamage(state, attackerPid, attacker, limit.max, coAttackerLifeOnly)
+    applyNormalLifeDamage(state, attackerPid, attacker, limit, coAttackerLifeOnly)
 }
 
 // マジックの解決が選択待ちで止まったら、その後に聞き直す
@@ -287,9 +291,9 @@ function afterAttackGuardMagic(
     ])
 }
 
-function attackPlannedDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, max: number): number {
+function attackPlannedDamage(state: GameState, attackerPid: PlayerId, attacker: CardInstance, limit: { max: number; reduce: number }): number {
     const bonus = activeConstraints(state, attackerPid, attacker).reduce((n, c) => n + (c.type === "lifeDamageBonus" && (!c.ifOwnEffectVanishedOpponentSpirit || state.oppSpiritRemovedByEffectThisTurn?.[attackerPid]?.includes("vanish")) && (!c.ifOwnTrashAtLeast || state.players[attackerPid].trashCards.filter((id) => matchesPick(id, c.ifOwnTrashAtLeast!.pick)).length >= c.ifOwnTrashAtLeast.count) ? c.amount : 0), 0)
-    return Math.min(instanceSymbolCount(attacker) + bonus, max)
+    return Math.min(Math.max(0, instanceSymbolCount(attacker) + bonus - limit.reduce), limit.max)
 }
 
 // BS42-092 コープバリア：シンボル数一致のブレイヴと合体したスピリットのアタックによるライフ減少を相手（アタッカー側）へ肩代わりさせる
@@ -307,7 +311,7 @@ function applyNormalLifeDamage(
     state: GameState,
     attackerPid: PlayerId,
     attacker: CardInstance,
-    max: number,
+    limit: { max: number; reduce: number },
     coAttackerLifeOnly = false,
 ): void {
     const { defenderPid } = battleSides(state)
@@ -318,7 +322,7 @@ function applyNormalLifeDamage(
     // ライフのコアは通常リザーブへ、ただしアタッカーが lifeDamageToVoid をレベル有効で持つ場合はボイドへ（スライミーLv3）
     // ダメージはアタッカーのシンボル数。**上限があればそこで切り下げる**
     //（ブリザードウォール＝1しか減らない）。ライフの残りも超えられない
-    const damage = attackPlannedDamage(state, attackerPid, attacker, max)
+    const damage = attackPlannedDamage(state, attackerPid, attacker, limit)
     const want = Math.min(damage, victim.life)
     const timedTo = redirected ? undefined : timedContentsFor(state, defenderPid).flatMap((c) => (c.type === "lifeDamageCoresTo" ? [c.to] : [])).at(-1)
     const redirectedDest = redirected ? null : lifeCoresRedirectDest(state, defenderPid, { pid: attackerPid, inst: attacker })
@@ -435,7 +439,7 @@ export const applyAttackLifeDamageGuardInternalHandler: ActionHandler<"applyAtta
         settleAttackLifeDamage(ctx.state, action.attackerPid, attacker, false, action.usedExcludeRecordIds ?? [], coOnly)
         return
     }
-    const plannedLoss = attackPlannedDamage(ctx.state, action.attackerPid, attacker, lifeDamageLimit(ctx.state, defenderPid, attacker).max)
+    const plannedLoss = attackPlannedDamage(ctx.state, action.attackerPid, attacker, lifeDamageLimit(ctx.state, defenderPid, attacker))
     const res = resolveAttackLifeDamageGuardChoice(ctx.state, action.attackerPid, defenderPid, attacker, ctx.chosenOption, plannedLoss, action.usedExcludeRecordIds ?? [])
     if (res.kind === "asked") return
     if (res.kind === "guarded") finishUnblockedBattle(ctx.state, action.attackerPid, attacker, coOnly)
@@ -480,15 +484,24 @@ function afterLifeDamage(
     })
 }
 
-// 発生源の持ち主（アタッカー側）の globalConstraint "ownLifeDamageToTrashByKeyword" が、このアタッカーに効くか
+// 発生源の持ち主（アタッカー側）の globalConstraint "ownLifeDamageToTrashByKeyword"／"ownLifeDamageToTrashByFamily" が、このアタッカーに効くか
 function lifeDamageToTrashByOwnerSource(state: GameState, attackerPid: PlayerId, attacker: CardInstance): boolean {
     for (const source of effectSources(state, attackerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownLifeDamageToTrashByKeyword") continue
+            if (effect.kind !== "globalConstraint") continue
+            if (effect.constraint.type !== "ownLifeDamageToTrashByKeyword" && effect.constraint.type !== "ownLifeDamageToTrashByFamily") continue
             if (!entryActive(state, attackerPid, source, effect, level)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
-            if (spiritHasKeywordOrLabel(state, attackerPid, attacker, effect.constraint.keyword)) return true
+            if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (state.turnPlayer === attackerPid)) continue
+            const matched =
+                effect.constraint.type === "ownLifeDamageToTrashByKeyword"
+                    ? spiritHasKeywordOrLabel(state, attackerPid, attacker, effect.constraint.keyword)
+                    : isSpiritOnField(state, attackerPid, attacker.instanceId) && matchesFamilyFilter(state, attackerPid, attacker, effect.constraint.family)
+            if (matched) {
+                noteCoverage(effect, "globalConstraint")
+                return true
+            }
         }
     }
     return false
@@ -622,13 +635,13 @@ function settleLifeDamageReplace(state: GameState, frame: LifeDamageResolveFrame
         if (frame.settle.executed) {
             afterLifeDamage(state, attackerPid, attacker, 0, undefined, coOnly)
         } else {
-            applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, defenderPid, attacker).max, coOnly)
+            applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, defenderPid, attacker), coOnly)
         }
         return
     }
     const reduced = frame.settle!.lifeBefore - defender.life
     if (reduced <= 0) {
-        applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, defenderPid, attacker).max, coOnly)
+        applyNormalLifeDamage(state, attackerPid, attacker, lifeDamageLimit(state, defenderPid, attacker), coOnly)
         return
     }
     addLifeDealt(attacker, defenderPid, reduced)
@@ -651,7 +664,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
         if (f.lifeTriggers && lossCause.pid !== loserPid) fireFieldEventTriggers(state, loserPid, "ownLifeDamaged", undefined, undefined, redirected ? undefined : attacker.instanceId, undefined, { causeType: lossCause.sourceType, lifeReduced: f.dealt, lifeLossCause: lossCause }, undefined, undefined, undefined, true)
         if (f.lifeTriggers) {
             const deferCoAttackBurst = state.battle?.coAttackDeferredLifeBursts !== undefined
-            fireFieldEventTriggers(state, loserPid, "ownLifeLost", undefined, undefined, undefined, undefined, { lifeReduced: f.dealt, ...(f.soulCoreToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: lossCause }, undefined, undefined, undefined, deferCoAttackBurst ? true : undefined)
+            fireOwnLifeLost(state, loserPid, { lifeReduced: f.dealt, ...(f.soulCoreToReserve ? { soulCoreToReserve: true as const } : {}), lifeLossCause: lossCause }, { skipBurst: deferCoAttackBurst })
             if (deferCoAttackBurst) {
                 state.battle!.coAttackDeferredLifeBursts!.push({
                     pid: loserPid,
@@ -707,7 +720,10 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
 // バトル参加者のバトル終了時。ブロックの有無・ブロッカーが離れたかを問わず通す（アタックした時点でバトル。2026-11-27 ユーザー確認。TIMING_CHART §1.9）
 function fireBattleEndFor(state: GameState, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker", opponentId?: string): void {
     const blockedByDirected = role === "attacker" && state.battle?.blockedByDirectedTarget === true
-    fireTrigger(state, pid, inst, "onBattleEnd", role, opponentId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, role === "attacker", blockedByDirected)
+    const rebirths: CollectedTrigger[] = []
+    collectSelfBattleEndRebirths(state, pid, inst, rebirths, `battleEnd:${inst.instanceId}`)
+    resolveWithRebirths(state, "onBattleEnd", rebirths, (collect) =>
+        fireTrigger(state, pid, inst, "onBattleEnd", role, opponentId, undefined, undefined, undefined, undefined, collect, undefined, undefined, undefined, undefined, undefined, role === "attacker", blockedByDirected))
     fireFieldEventTriggers(state, pid, "ownSpiritBattleEnded", { pid, inst }, instColors(inst), inst.instanceId)
     if (instIsCombined(inst)) {
         fireFieldEventTriggers(state, pid, "ownCombinedSpiritBattleEnded", { pid, inst }, instColors(inst), inst.instanceId)
@@ -836,7 +852,7 @@ function recordBlockerTrashCost(state: GameState, defenderPid: PlayerId): void {
     if (cardId === undefined) return
     const card = getCard(cardId)
     if (card.type !== "spirit") return
-    if (state.players[defenderPid].trashCards.includes(cardId)) state.lastBattleBlockerTrashCost = card.cost
+    if (state.players[defenderPid].trashCards.includes(zoneCardId({ cardId }))) state.lastBattleBlockerTrashCost = card.cost
 }
 
 // ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
@@ -1414,10 +1430,14 @@ function runBattleStep(state: GameState, f: BattleResolveFrame, step: number): v
                 })
             }
             for (const pair of destroyedTenshinBlockers) {
-                leaveGrandwalkerToTrash(state, blockerPid, pair.inst, `${getCard(attacker.cardId).name}とのバトル`, false, !sameSide)
+                if (leaveGrandwalkerToTrash(state, blockerPid, pair.inst, `${getCard(attacker.cardId).name}とのバトル`, false, !sameSide)) {
+                    notifyOwnGrandwalkerDestroyed(state, blockerPid, pair.inst)
+                }
             }
             if (attackerIsTenshinDestroyed && beatingBlocker !== undefined) {
-                leaveGrandwalkerToTrash(state, attackerPid, attacker, `${getCard(beatingBlocker.inst.cardId).name}とのバトル`, false, !sameSide)
+                if (leaveGrandwalkerToTrash(state, attackerPid, attacker, `${getCard(beatingBlocker.inst.cardId).name}とのバトル`, false, !sameSide)) {
+                    notifyOwnGrandwalkerDestroyed(state, attackerPid, attacker)
+                }
             }
             if (batch.length > 0) destroyTargetsBatch(state, destroyedBattlerBlockers.length > 0 ? attackerPid : blockerPid, batch, undefined, undefined, true)
             return

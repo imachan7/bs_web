@@ -4,9 +4,12 @@
 // Board で読めない形（記録を読む軸・相手の手札内容・デッキ内容・バースト中身など）は
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
-import { nexusInstances } from "./grandwalker"
+import { matchesGrandwalkerDestroyFilter, nexusInstances } from "./grandwalker"
+import { ownSymbolColorCount } from "./symbols"
+import { kaihouCoreTreatedAsPaid } from "./kaihou"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import { containsTenshinAction, isTenshin } from "./tenshin"
+import { symbolUnitsWithOrigin } from "./symbols"
 import type {
     CardData,
     CardInstance,
@@ -23,7 +26,7 @@ import type {
     TargetFilter,
 } from "../../server/src/type"
 import type { Board, BoardPlayer } from "../board"
-import { deckCountOf, tegamotoFaceDownCountOf } from "../board"
+import { deckCountOf } from "../board"
 import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { zoneCardCostAs } from "../cost"
@@ -52,6 +55,7 @@ import {
     hasGlobalConstraint,
     lifeLossAllowed,
     ownBurstDiscardBlocked,
+    soulCoreFromTrashBlocked,
     soulCoreToTrashBlocked,
     timedPlayerRules,
     zoneSpiritEffectsDisabled,
@@ -69,28 +73,15 @@ import {
 } from "./coreGate"
 import { entryActive } from "./effectStop"
 import { filterHasRecordAxis, normalizeFilterForPay, SELF_REQUIRED } from "./filterNormalize"
-import { handGainCapFor, handGainDenial, ownHandDiscardModFor } from "./handGate"
-import { handCardSelfImmune, handImmuneFor } from "./handImmunity"
+import { discardPayableShared } from "./payDiscard"
+import { handGainCapFor, handGainDenial } from "./handGate"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
-import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { bofuCountFor } from "./keywordState"
 import { countSpiritsWeighted } from "./bp"
 import { kyokaBonus } from "./kyoka"
 import { canPayRewrittenSoulCoreCost, isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "./soulCorePayRewrite"
-import {
-    instKind,
-    battlers,
-    bravesOf,
-    currentLevel,
-    effectSources,
-    instBaseCost,
-    instMinLevelCores,
-    isBurstSetDiscardImmune,
-    isBurstSetImmune,
-    isTrashCardProtected,
-} from "./level"
+import { isOnlyColor, instColors, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
 import { magicFreeUseCandidates } from "./magicUse"
-import { cardIsType } from "./magicAs"
 import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, isExhaustImmuneOnBoard } from "./resistance"
 import {
     fchangeCostAs,
@@ -121,7 +112,7 @@ import {
 } from "./targetCandidates"
 import { battlerFilterForCores, cardNameIs, fieldCandidates, isChangeEntry, matchesTarget, trashCardNameMatches } from "./targetFilter"
 import { grantedTargetKinds } from "./targetKindsGrant"
-import { canPayGrandwalkerSkill, heavyExhaustableGrandwalkers, grandwalkerCoreCapacity, grandwalkerPaySourcesAvailable, grandwalkerTakeableCores, matchingGrandwalkers } from "./grandwalker"
+import { canPayGrandwalkerSkill, heavyExhaustableGrandwalkers, grandwalkerCoreCapacity, grandwalkerPaySourcesAvailable, grandwalkerTakeableCores, grandwalkerVoidCoreGainBlocked, matchingGrandwalkers } from "./grandwalker"
 import { isImajinBrave } from "./imajin"
 import { isWaiting } from "./waiting"
 
@@ -176,7 +167,10 @@ export const ACTIVATED_PAY_TYPES = [
     "trashReturnToHandInternal",
     "peekOpponentBurst",
     "negateActiveMagicOrAccel",
+    "negateOneSymbol",
     "designate",
+    "flip",
+    "placeSelfOnField",
 ] as const
 
 const ACTIVATED_PAY_TYPE_SET = new Set<string>(ACTIVATED_PAY_TYPES)
@@ -223,7 +217,7 @@ function boardCountableOwnSpirits(counter: unknown): ResolvedTargetFilter | null
 export function payActionSupportedForShared(action: EffectAction, hasCounted = false): boolean {
     if (!ACTIVATED_PAY_TYPE_SET.has(action.type)) return false
     if (needsPaidSpirit(action)) return false // 払ったスピリットの値を見る形は、サーバーだけが判定する（X13-17）
-    if (!hasCounted && hasCounter(action) && boardCountableOwnSpirits((action as { countCounter?: unknown }).countCounter) === null) return false
+    if (!hasCounted && hasCounter(action) && (action as { countCounter?: unknown }).countCounter !== "ownSymbolColors" && boardCountableOwnSpirits((action as { countCounter?: unknown }).countCounter) === null) return false
     const filter = (action as { filter?: TargetFilter }).filter
     if (filterHasRecordAxis(filter)) return false
     switch (action.type) {
@@ -242,12 +236,22 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
         }
         case "revealOpen":
             return true
+        case "flip":
+            return true
         case "chooseActionMode":
             // 払う前に「どれかを発揮できるか」を見られるのは、発揮できるものだけを選ばせる形だけ
-            return action.viableOnly === true && action.modes.every((m) => m.cond === undefined && m.actions.every((a) => payActionSupportedForShared(a, hasCounted)))
+            return (
+                action.viableOnly === true &&
+                action.modes.every(
+                    (m) =>
+                        (m.cond === undefined || ("count" in m.cond && m.cond.count === "ownCount")) &&
+                        m.actions.every((a) => payActionSupportedForShared(a, hasCounted)),
+                )
+            )
         case "chooseOneCost":
             return action.options.length > 0 && action.options.every((o) => payActionSupportedForShared(o.cost, hasCounted))
         case "draw":
+        case "placeSelfOnField":
             return true
         case "fireEffect":
             // 自身の『煌臨時』等を発揮させる形だけ共有で判定する（BS43-008）
@@ -256,6 +260,7 @@ export function payActionSupportedForShared(action: EffectAction, hasCounted = f
             if (action.from === "deck") return action.countCounter === undefined && action.downTo === undefined && action.until === undefined
             if ("pick" in action && action.pick !== undefined && (action.side !== "own" || pickUnsupported(action.pick))) return false
             if (action.side === "either") return true
+            if (action.weighted !== undefined) return action.forcedTargetPid === undefined && !pickUnsupported(action.weighted.pick)
             if (action.downToOrLess !== undefined) return action.forcedTargetPid === undefined
             // 相手の手札内容を読む形は Board に無い
             if (action.cardTypeFilter !== undefined && action.side !== "own") return false
@@ -432,103 +437,16 @@ function countedAmountShared(
     countMax?: number,
 ): number {
     if (ctx?.counted) return ctx.counted(counter, self, base, countMax)
+    if (counter === "ownSymbolColors") {
+        const raw = base * ownSymbolColorCount(board.players[owner])
+        return countMax !== undefined ? Math.min(raw, countMax) : raw
+    }
     const filter = boardCountableOwnSpirits(counter)
     if (filter !== null) {
         const raw = base * countSpiritsWeighted(board, owner, owner, (s) => matchesTarget(board, owner, s, filter, self?.instanceId), undefined, filter)
         return countMax !== undefined ? Math.min(raw, countMax) : raw
     }
     return base
-}
-
-function handSizeOf(player: BoardPlayer): number {
-    return player.hand?.length ?? player.handCount ?? 0
-}
-
-function discardPayableShared(
-    board: Board,
-    owner: PlayerId,
-    action: Extract<EffectAction, { type: "discard"; from: "hand" | "burst" | "tegamoto" | "handAndTegamoto" }>,
-    srcColors: Color[] | undefined,
-    srcType: CardType | undefined,
-    ctx?: PayJudgeContext,
-): boolean {
-    if (action.side === "either") {
-        const opp = opponentOf(owner)
-        const ownN =
-            board.players[owner].tegamoto.filter((id) => !tegamotoImmuneFor(board, owner, owner, { kind: "card", cardId: id, faceDown: false })).length +
-            tegamotoFaceDownCountOf(board.players[owner])
-        const oppN =
-            board.players[opp].tegamoto.filter((id) => !tegamotoImmuneFor(board, opp, owner, { kind: "card", cardId: id, faceDown: false })).length +
-            (tegamotoImmuneFor(board, opp, owner, { kind: "card", faceDown: true }) ? 0 : tegamotoFaceDownCountOf(board.players[opp]))
-        return ownN + oppN >= action.count
-    }
-    const pids: PlayerId[] =
-        action.side === "both" ? [owner, opponentOf(owner)] : [action.forcedTargetPid ?? (action.side === "own" ? owner : opponentOf(owner))]
-    return pids.every((pid) => {
-        const p = board.players[pid]
-        if (action.from === "burst") {
-            // サーバー（GameState）は burst 本体、クライアント（GameView）は公開情報の burstSet を読む（相手伏せ札の中身は画面に渡さない）
-            const raw = p as { burst?: string | null }
-            const cardId = typeof raw.burst === "string" ? raw.burst : null
-            const hasBurst = "you" in board ? p.burstSet : raw.burst !== undefined ? raw.burst !== null : p.burstSet
-            if (!hasBurst) return false
-            if (cardId !== null && !pierces(action.pierce, null) && isBurstSetImmune(board, pid, cardId, owner)) return false
-            if (action.dest === "hand") return handGainDenial(board, { pid, from: "other", cause: "effect" }) === null
-            if (cardId !== null && pid !== owner && isBurstSetDiscardImmune(board, pid, cardId)) return false
-            if (ownBurstDiscardBlocked(board, pid)) return false
-            return true
-        }
-        if (action.from === "tegamoto") {
-            const faceDownCount = tegamotoFaceDownCountOf(p)
-            const faceDownAllowed = action.pick === undefined && !action.faceUpOnly && !tegamotoImmuneFor(board, pid, owner, { kind: "card", faceDown: true })
-            if (action.count === "all") {
-                if (p.tegamoto.some((id) => (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, board, pid)) && tegamotoImmuneFor(board, pid, owner, { kind: "card", cardId: id, faceDown: false }))) return false
-                if (action.pick === undefined && !action.faceUpOnly && faceDownCount > 0 && !faceDownAllowed) return false
-            }
-            const tegN =
-                (action.faceDownOnly === true ? 0 : p.tegamoto.filter((id) => !tegamotoImmuneFor(board, pid, owner, { kind: "card", cardId: id, faceDown: false }) && (action.pick === undefined || matchesPick(id, action.pick, undefined, undefined, board, pid))).length) +
-                (faceDownAllowed ? faceDownCount : 0)
-            return tegN >= (typeof action.count === "number" ? action.count : 1)
-        }
-        const handImmune = pid !== owner && handImmuneFor(board, pid, srcType)
-        const visibleHand = p.hand ?? null
-        if (action.from === "handAndTegamoto") {
-            const handCount = handImmune
-                ? 0
-                : visibleHand !== null
-                    ? visibleHand.filter((id) => !(pid !== owner && handCardSelfImmune(board, pid, id))).length
-                    : handSizeOf(p)
-            const tegCount =
-                p.tegamoto.filter((id) => !tegamotoImmuneFor(board, pid, owner, { kind: "card", cardId: id, faceDown: false })).length +
-                (tegamotoImmuneFor(board, pid, owner, { kind: "card", faceDown: true }) ? 0 : tegamotoFaceDownCountOf(p))
-            return handCount + tegCount >= 1
-        }
-        if (handImmune) return false
-        if (action.downToOrLess !== undefined) {
-            if (pid !== owner && visibleHand !== null && !visibleHand.some((id) => !handCardSelfImmune(board, pid, id))) return false
-            return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
-        }
-        if (action.count === "all") {
-            if (pid !== owner && visibleHand !== null && visibleHand.some((id) => handCardSelfImmune(board, pid, id))) return false
-            return handSizeOf(p) >= 1 && canDiscardHand(board, pid)
-        }
-        const pick = "pick" in action ? action.pick : undefined
-        const n = visibleHand !== null
-            ? visibleHand.filter((id) =>
-                (action.cardTypeFilter === undefined || cardIsType(board, pid, card(id), action.cardTypeFilter)) &&
-                (pick === undefined || matchesPick(id, pick, undefined, undefined, board, owner)) &&
-                !(pid !== owner && !action.random && handCardSelfImmune(board, pid, id)),
-            ).length
-            : action.cardTypeFilter
-                ? 0
-                : handSizeOf(p)
-        const need = action.count ?? 1
-        if (typeof action.count === "number" && action.downTo === undefined && pid === owner) {
-            const effective = need - ownHandDiscardModFor(board, owner, srcColors, srcType, ctx?.effectSource)
-            return effective > 0 && n >= effective
-        }
-        return n >= need
-    })
 }
 
 function summonFromHandPayableShared(
@@ -582,8 +500,18 @@ function gainToShared(to: PlaceCoresActionShared["to"]): string {
     return to === "spirit" || to === "nexus" ? "field" : to
 }
 
+function trashSoulDestShared(to: PlaceCoresActionShared["to"]): "field" | "reserve" | null {
+    if (to === "reserve") return "reserve"
+    if (to === "self" || to === "spirit" || to === "nexus") return "field"
+    return null
+}
+
 function canMoveSoulFromZoneShared(action: PlaceCoresActionShared, board?: Board, owner?: PlayerId): boolean {
     if (action.to === "trash" && board !== undefined && owner !== undefined && soulCoreToTrashBlocked(board, owner)) return false
+    if (action.from === "trash" && board !== undefined && owner !== undefined) {
+        const dest = trashSoulDestShared(action.to)
+        if (dest !== null && soulCoreFromTrashBlocked(board, owner, dest)) return false
+    }
     if ("excludeSoulCore" in action && action.excludeSoulCore === true) return false
     return (action.from === "reserve" || action.from === "trash") && action.to !== "life" && action.to !== "deckSide" && action.to !== action.from
 }
@@ -652,21 +580,26 @@ function coreGainAllowedShared(
     a: { pid: PlayerId; from: string; to: string; count: number; srcType?: CardType | undefined; srcColors?: Color[] | undefined },
     ctx?: PayJudgeContext,
 ): number {
-    // coreGainBlocked
+    // coreGainBlocked（FTS-4 Q17258：相手の効果では防げないバースト解決中は相手のコア/ライフ増加阻害を受けない）
+    const unpreventable = ctx?.effectSource?.unpreventableByOpponent === true && ctx.effectSource.pid === a.pid
     if (a.to === "life") {
-        if ((a.from === "void" || a.from === "reserve") && isEndStepLocked(board, "lifeChargeFromVoidOrReserve")) return 0
-        if (a.from === "void" && hasGlobalConstraint(board, "noVoidToLife")) return 0
+        if (!unpreventable && (a.from === "void" || a.from === "reserve") && isEndStepLocked(board, "lifeChargeFromVoidOrReserve")) return 0
+        if (a.from === "void" && hasGlobalConstraint(board, "noVoidToLife", (_effect, srcPid) => !unpreventable || srcPid === a.pid)) return 0
     }
-    if (a.from === "void" && (a.to === "field" || a.to === "reserve") && board.phase !== "core" && hasGlobalConstraint(board, "voidCoreBlockedOutsideCoreStep")) return 0
+    if (a.from === "void" && (a.to === "field" || a.to === "reserve") && board.phase !== "core" && hasGlobalConstraint(board, "voidCoreBlockedOutsideCoreStep", (_effect, srcPid) => !unpreventable || srcPid === a.pid)) return 0
     if (a.from === "void") {
         const colors = a.srcColors ?? ctx?.effectSource?.colors
         if (
             hasGlobalConstraint(board, "noVoidCoreGainByEffect", (effect, srcPid) => {
                 const c = effect.constraint
                 if (c.type !== "noVoidCoreGainByEffect") return false
+                if (unpreventable && srcPid !== a.pid) return false
                 if (c.side === "opponent" && srcPid === a.pid) return false
-                const except = c.exceptSourceColors
-                if (except !== undefined && colors?.some((col) => except.includes(col))) return false
+                if (c.to !== undefined) {
+                    return (a.to === "reserve" && c.to.includes("reserve")) || ((a.to === "spirit" || a.to === "field") && c.to.includes("spirit"))
+                }
+                const except = c.exceptSourceOnlyColor
+                if (except !== undefined && colors !== undefined && isOnlyColor(colors, except)) return false
                 return true
             })
         ) {
@@ -678,6 +611,7 @@ function coreGainAllowedShared(
     if (a.to !== "life" && a.to !== "field" && a.to !== "reserve") return a.count
     let remaining = Number.POSITIVE_INFINITY
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        if (unpreventable && sourcePid !== a.pid) continue
         for (const source of effectSources(board, sourcePid)) {
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
@@ -783,7 +717,7 @@ export function removeCoresKyokaBonusShared(
     return kyokaBonus(board, owner, "coreRemove", srcType)
 }
 
-function amountForShared(inst: CardInstance, count: number | "all" | "toLowerLevel", leaveAtLeast: number | undefined): number {
+function amountForShared(inst: CardInstance, count: number | "all" | "toLowerLevel" | "toSelfCores", leaveAtLeast: number | undefined, self?: CardInstance | null): number {
     if (count === "all") return leaveAtLeast !== undefined ? Math.max(0, inst.cores - leaveAtLeast) : inst.cores
     if (count === "toLowerLevel") {
         const level = currentLevel(inst).level
@@ -791,6 +725,11 @@ function amountForShared(inst: CardInstance, count: number | "all" | "toLowerLev
         const lower = card(inst.cardId).levels.find((l) => l.level === level - 1)?.cores ?? null
         if (lower === null || inst.cores <= lower) return 0
         return inst.cores - lower
+    }
+    if (count === "toSelfCores") {
+        if (!self) return 0
+        const raw = Math.max(0, inst.cores - self.cores)
+        return leaveAtLeast !== undefined ? Math.min(raw, Math.max(0, inst.cores - leaveAtLeast)) : raw
     }
     return leaveAtLeast !== undefined ? Math.min(count, Math.max(0, inst.cores - leaveAtLeast)) : count
 }
@@ -811,7 +750,7 @@ export function removeCoresAchievableCountForPayShared(
     ctx?: PayJudgeContext,
 ): number {
     const opp = opponentOf(owner)
-    const countSpec: number | "all" | "toLowerLevel" =
+    const countSpec: number | "all" | "toLowerLevel" | "toSelfCores" =
         action.count === "any"
             ? "all"
             : typeof action.count === "number" && action.countCounter !== undefined
@@ -837,7 +776,7 @@ export function removeCoresAchievableCountForPayShared(
         if (!self) return 0
         const own = board.players[owner]
         if (![...battlers(own), ...own.field.nexuses].some((s) => s.instanceId === self.instanceId)) return 0
-        const amount = amountForShared(self, countSpec, action.leaveAtLeast)
+        const amount = amountForShared(self, countSpec, action.leaveAtLeast, self)
         return toVoidOrLife || (action.to === "trash" && soulCoreToTrashBlocked(board, owner)) ? Math.min(amount, normalCoresOn(own, self)) : amount
     }
     const from = action.from
@@ -939,11 +878,26 @@ export function canPayResolveShared(
             return self !== null && board.players[owner].field.grandwalkers.some((g) => g.instanceId === self.instanceId)
         case "negateActiveMagicOrAccel":
             return true
+        case "negateOneSymbol": {
+            const opp = opponentOf(owner)
+            const pool: CardInstance[] = []
+            if (action.kinds.includes("spirit")) pool.push(...board.players[opp].field.spirits)
+            if (action.kinds.includes("grandwalker")) pool.push(...board.players[opp].field.grandwalkers)
+            const attempt = {
+                op: "other" as const,
+                scope: "targeted" as const,
+                actorPid: owner,
+                ...(srcType !== undefined ? { sourceType: srcType } : self ? { sourceType: card(self.cardId).type } : {}),
+                ...(srcColors !== undefined ? { sourceColors: srcColors } : self ? { sourceColors: card(self.cardId).colors } : {}),
+                ...(self ? { sourceInstanceId: self.instanceId, sourceCardId: self.cardId } : {}),
+            }
+            return pool.some((inst) => !isWaiting(inst) && boardResistanceAgainst(board, opp, inst, attempt) === null && symbolUnitsWithOrigin(inst).entries.length > 0)
+        }
         case "destroyGrandwalker": {
-            // 候補（side の創界神ネクサス。tenshinOnly なら【転神】中のもの）が1つも無ければ発揮できない（takeGrandwalkerCores と同じ。BS50-XX02）
+            // 候補（side の創界神ネクサス。filter に合うもの）が1つも無ければ発揮できない（takeGrandwalkerCores と同じ。BS50-XX02）
             if (action.count === undefined) return true
             const pids: PlayerId[] = action.side === "opponent" ? [opponentOf(owner)] : action.side === "own" ? [owner] : ["p1", "p2"]
-            return pids.some((pid) => board.players[pid].field.grandwalkers.some((g) => action.filter.tenshinOnly !== true || isTenshin(g)))
+            return pids.some((pid) => board.players[pid].field.grandwalkers.some((g) => matchesGrandwalkerDestroyFilter(board, pid, g, action.filter)))
         }
         case "takeGrandwalkerCores": {
             if (action.to === "self" && (self === null || coreIntakeRefused(self, self.instanceId))) return false
@@ -966,7 +920,7 @@ export function canPayResolveShared(
             const selfOk = action.orSelf === true && self !== null && !coreIntakeRefused(self)
             const matches = grandwalkerCorePlacementBlocked(board)
                 ? []
-                : matchingGrandwalkers(board, owner, action.pick, self).filter((m) => grandwalkerCoreCapacity(board, m.pid, m.inst) > 0)
+                : matchingGrandwalkers(board, owner, action.pick, self).filter((m) => grandwalkerCoreCapacity(board, m.pid, m.inst) > 0 && !(action.from === "void" && grandwalkerVoidCoreGainBlocked(board, m.pid, m.inst, owner)))
             if (matches.length === 0 && !selfOk) return false
             if (action.from === "void") {
                 if (action.upTo === true || action.count === "all" || selfOk) return true
@@ -1036,10 +990,19 @@ export function canPayResolveShared(
         }
         case "revealOpen":
             return deckCountOf(board.players[owner]) >= 1
+        case "flip": {
+            const p = board.players[owner]
+            const pool = action.targetType === "nexus" ? p.field.nexuses : p.field.spirits
+            const colors = action.color === undefined ? undefined : Array.isArray(action.color) ? action.color : [action.color]
+            return pool.some((inst) => {
+                if (card(inst.cardId).face !== action.face) return false
+                return colors === undefined || colors.some((c) => instColors(inst).includes(c))
+            })
+        }
         case "discard":
             if (action.from === "deck") {
                 const targetPid = action.side === "own" ? owner : opponentOf(owner)
-                if (isEndStepLocked(board, "deckMill") || deckMillBlockedByRule(board, targetPid, targetPid !== owner)) return false
+                if (isEndStepLocked(board, "deckMill") || deckMillBlockedByRule(board, targetPid, targetPid !== owner, { ...(srcType !== undefined ? { type: srcType } : {}), ...(self !== null ? { cardId: self.cardId, instanceId: self.instanceId } : {}), ownerPid: owner })) return false
                 const need = action.asMany === true || action.upTo === true ? 1 : action.count
                 return need >= 1 && deckCountOf(board.players[targetPid]) >= need
             }
@@ -1189,6 +1152,7 @@ export function canPayResolveShared(
             if (action.side === "opponent") return moveSoulCoreAllowedShared(board.players[owner === "p1" ? "p2" : "p1"].soulCore, action.from, action.to, undefined)
             if (!moveSoulCoreAllowedShared(player.soulCore, action.from, action.to, self?.instanceId)) return false
             if (action.to === "trash" && soulCoreToTrashBlocked(board, owner)) return false
+            if (player.soulCore?.zone === "trash" && ((action.to === "reserve" && soulCoreFromTrashBlocked(board, owner, "reserve")) || (action.to === "instance" && soulCoreFromTrashBlocked(board, owner, "field")))) return false
             if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLifeShared(board, owner, 1, self))) return false
             const soul = player.soulCore
             if (soul?.zone === "instance") {
@@ -1305,11 +1269,11 @@ export function canPayResolveShared(
                 const opp = opponentOf(owner)
                 return pickEnemyCandidates(board, opp, Infinity, (s) => matchesTarget(board, opp, s, filter, self?.instanceId), srcColors, srcType, "bounce", filter, action.pierce, ctx).length >= need
             }
-            if (action.to === "trash") {
+            if (action.to === "trash" || action.to === "excluded") {
                 return (
                     self !== null &&
                     battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
-                    bounceDenial(board, owner, self, "trash", true, ctx?.effectSource) === null
+                    bounceDenial(board, owner, self, action.to, true, ctx?.effectSource) === null
                 )
             }
             if (action.to !== "hand") {
@@ -1487,7 +1451,7 @@ export function canPayResolveShared(
         case "mirrorNextOpponentSteps":
             return true
         case "activateBurstIgnoringCondition":
-            return canActivateBurstIgnoringConditionShared(board, owner, action, ctx?.burstBlocked)
+            return canActivateBurstIgnoringConditionShared(board, owner, action, ctx?.burstBlocked, self)
         case "negateOpponentEffectsOnOwnOne":
             return board.players[owner].field.spirits.length + board.players[owner].field.ultimates.length > 0
         case "magicFreeUseFromHandOrTegamoto":
@@ -1504,6 +1468,7 @@ export function canPayResolveShared(
         case "excludeDeckAndTrash":
             return deckCountOf(board.players[owner]) >= action.deckRemaining
         case "returnLastUsedMagicToHand":
+        case "placeSelfOnField":
             return true
         case "trashReturnToHandInternal": {
             if (handGainDenial(board, { pid: owner, from: "trash", cause: "effect", srcColors, cardId: action.cardId }, ctx?.effectSource) !== null) return false
@@ -1593,6 +1558,7 @@ const UNPAYABLE_REASONS_SHARED: Partial<Record<EffectAction["type"], string>> = 
     placeGrandwalkerCores: "コアを置ける創界神ネクサスがない",
     chooseActionMode: "発揮できる効果がない",
     revealOpen: "デッキにオープンできるカードがない",
+    flip: "裏返せるカードがない",
 }
 
 function destroyUnpayableReasonShared(a: Extract<EffectAction, { type: "destroy" }>): string {
@@ -1881,10 +1847,11 @@ export function judgePayShared(
     if (action.costOnly) skipThen = true
     if (action.cost.type === "revealOpen") skipThen = true
     const soulPaidAsIf = soulCoreToTrashTreatedAsPaidShared(board, owner, self, c)
+    const kaihouPaidAsIf = kaihouCoreTreatedAsPaid(board, owner, c)
     const soulRewrite = !soulPaidAsIf && isSelfSoulCoreToTrashCost(c) ? selfSoulCoreToTrashRewriteOption(board, owner, self) : null
     const canPaySoulRewrite = soulRewrite !== null && canPayRewrittenSoulCoreCost(board, owner, soulRewrite.payCost)
-    if (soulPaidAsIf) {
-        // ソウルコアをトラッシュに置いたものとして扱うのでコストの成立判定は不要
+    if (soulPaidAsIf || kaihouPaidAsIf) {
+        // コアを置いたものとして扱うのでコストの成立判定は不要
     } else if (isReserveTollShared(c)) {
         const assist = effectCostDiscountNexusShared(board, owner, self?.cardId)
         if (costPayPlan(board, owner, Math.max(0, c.count - (assist?.amount ?? 0)), undefined, false) === null) {
@@ -1894,10 +1861,10 @@ export function judgePayShared(
         const costReason = unpayableReasonShared(board, owner, self, c, srcColors, srcType, ctx)
         if (costReason !== null && !canPaySoulRewrite) return { cost: c, reason: costReason }
     }
-    if (!skipThen && !soulPaidAsIf && !canPaySoulRewrite && self && coreCostVanishesSelfShared(board, owner, self, c, ctx) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
+    if (!skipThen && !soulPaidAsIf && !kaihouPaidAsIf && !canPaySoulRewrite && self && coreCostVanishesSelfShared(board, owner, self, c, ctx) && (action.then.type === "renjin" || ("target" in action.then && action.then.target === "self"))) {
         return { cost: c, reason: "効果を受けるこのスピリットが消滅する" }
     }
-    if (!skipThen && !soulPaidAsIf && !canPaySoulRewrite && self && action.thenLevels !== undefined) {
+    if (!skipThen && !soulPaidAsIf && !kaihouPaidAsIf && !canPaySoulRewrite && self && action.thenLevels !== undefined) {
         const delta = c.type === "moveSoulCore" && soulCoreOnInstance(board.players[owner], self.instanceId) ? 1 : 0
         const lvAfter = currentLevel({ ...self, cores: Math.max(0, self.cores - delta) }).level
         if (!action.thenLevels.includes(lvAfter)) {
@@ -1923,6 +1890,10 @@ export function judgePayShared(
     // cost の moveSoulCore(to:"instance") でソウルコアを置いたスピリットに then の timedEffect(target:"lastTargets") を掛ける形（BS46-CP02-e2）
     if (!skipThen && action.then.type === "timedEffect" && action.then.target === "lastTargets" && costHasMoveSoulCoreToInstance(c)) {
         return { cost: c, reason: null }
+    }
+    // 自分のデッキ破棄＋自分のドローの「ことで」同時処理：破棄とドローを合わせてデッキ枚数が足りなければ解決不可（Q23110・BS52-X07）
+    if (!skipThen && c.type === "discard" && c.from === "deck" && c.side === "own" && !c.asMany && !c.upTo && c.countCounter === undefined && action.then.type === "draw" && action.then.side !== "opponent" && action.then.countCounter === undefined) {
+        if (deckCountOf(board.players[owner]) < c.count + action.then.count) return { cost: c, reason: "デッキの枚数が足りない" }
     }
     const thenReason = (): string | null => (skipThen ? null : unpayableReasonShared(board, owner, self, action.then, srcColors, srcType, ctx))
     const capacity = anyCapacityShared(board, owner, self, c, ctx)
@@ -1961,6 +1932,11 @@ export function viableModeIndexesShared(
 ): number[] | null {
     if (!action.viableOnly) return null
     return action.modes.flatMap((m, i) => {
+        if (m.cond !== undefined && "count" in m.cond && m.cond.count === "ownCount") {
+            const n = board.players[owner].count ?? 0
+            if (m.cond.atLeast !== undefined && n < m.cond.atLeast) return []
+            if (m.cond.atMost !== undefined && n > m.cond.atMost) return []
+        }
         if (m.oncePerTurnInstance !== undefined && self?.usedOncePerTurnModes?.[m.oncePerTurnInstance] === board.turn) return []
         if (m.oncePerGameInstance !== undefined && self?.usedOncePerGameModes?.includes(m.oncePerGameInstance)) return []
         const modeColors = m.colorless ? [] : srcColors

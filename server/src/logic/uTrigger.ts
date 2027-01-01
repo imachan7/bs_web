@@ -1,8 +1,10 @@
 // 【Uトリガー】の手順（docs/design/ULTIMATE_STAGE6.md §2。規則は ULTIMATE_PLAN C1〜C13）。
 // 段1 置く → 段2 判定 → 段3 窓 → 段4 ヒット効果 → 段5 派生。段1〜3 は同期。段4 以降の中断は sequence の再開スタックに乗る
 import type { ActionCtx } from "./actions/types"
+import { uniquePids } from "./actions/types"
 import type { CardInstance, EffectAction, EffectDef, FieldEvent, PlayerId, UTriggerProgress } from "../type"
-import { getCard, log, opponentOf, pushSameEffectContinuation } from "./GameState"
+import { getCard, log, opponentOf, pushSameEffectContinuation, resolveInOrder } from "./GameState"
+import { currentRecordScope } from "./record"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { uTriggerGuardedHandItems } from "./removal"
 import { placeDeckTopToTrash, resolveMilledFromDeck } from "./zones/mill"
@@ -493,6 +495,37 @@ function resolveUTriggerHitSequence(ctx: ActionCtx, action: UTriggerAction, prog
     ) {
         return
     }
+    if (hitActions.length >= 2) {
+        // Q17281・Q17282：Uトリガーのヒット効果と追加ヒットは同時発揮。
+        // 最初のヒット効果で【天魔・影武者】の②が選ばれたら残りの追加ヒットもまとめて opponentIsSelf にするため
+        // uTriggerSimultaneousOf を付け、発生源が消滅しても追加ヒットは止まらないようにする
+        const { state, owner, self, srcColors, srcType } = ctx
+        const effectId = state.currentEffectSource?.effectId
+        const scope = currentRecordScope(state)
+        const afterAction: EffectAction = { ...action, progress }
+        const items: { act: EffectAction; sim: boolean }[] = [
+            ...hitActions.map((act) => ({ act, sim: true })),
+            { act: afterAction, sim: false },
+        ]
+        resolveInOrder(state, items, {
+            resolve: (item) => {
+                state.recordScope = scope
+                ctx.resolve(item.act)
+            },
+            frame: (item) => ({
+                kind: "action" as const,
+                selfInstanceId: self ? self.instanceId : null,
+                action: item.act,
+                actorPid: owner,
+                recordScope: scope,
+                ...(item.sim && effectId !== undefined ? { uTriggerSimultaneousOf: effectId } : {}),
+                ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
+                ...(srcType !== undefined ? { sourceType: srcType } : {}),
+                ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+            }),
+        })
+        return
+    }
     ctx.resolve(seq)
 }
 
@@ -645,7 +678,7 @@ export function resolveBorrowUTrigger(ctx: ActionCtx, action: BorrowUTriggerActi
     const { state, owner, opp, self, sourceName, targetInstanceId, chosenOption } = ctx
     if (self === null) return
     const candidates: BorrowCandidate[] = []
-    for (const pid of [owner, opp] as const) {
+    for (const pid of uniquePids(owner, opp)) {
         for (const inst of state.players[pid].field.ultimates) {
             if (inst.instanceId === self.instanceId) continue
             const level = currentLevel(inst).level

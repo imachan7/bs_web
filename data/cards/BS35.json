@@ -2055,7 +2055,7 @@
           "cardTypes": [
             "spirit"
           ],
-          "colorExclude": "green"
+          "notOnlyColor": "green"
         }
       },
       {
@@ -2654,6 +2654,7 @@
       {
         "id": "BS35-033-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "levels": null,
         "phaseTurn": {
           "phase": "attack",
@@ -5486,7 +5487,7 @@
           2
         ],
         "restriction": "colorBanAll",
-        "colorExclude": "blue",
+        "notOnlyColor": "blue",
         "opponentOnly": true,
         "fromHandOnly": true,
         "phase": "attack",

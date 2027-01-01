@@ -1,0 +1,199 @@
+[
+  {
+    "cardId": "BS53-064",
+    "name": "神珠プルーナ・カラシャ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "神話",
+      "神装",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "合体条件：起幻＆闘神\n【スピリット合体中】『このスピリットのアタック時』\n自分はデッキから2枚ドローした後、手札1枚を破棄する。\n合体条件：インディーダ＆創界神ネクサス\n【ネクサス合体中】【神域】\n自分が系統：「起幻」と「闘神」を持つスピリットカードを召喚するとき、その軽減シンボル[青]3つを満たす。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "起幻＆闘神",
+    "nexusBraveConditionText": "インディーダ＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "familyAll": [
+        "起幻",
+        "闘神"
+      ]
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "family": "インディーダ"
+    },
+    "effects": [
+      {
+        "id": "BS53-064-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-064-e2",
+        "kind": "symbolWhenSummoning",
+        "on": [
+          "summon"
+        ],
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "pick": {
+          "cardType": "spirit",
+          "familyAll": [
+            "起幻",
+            "闘神"
+          ]
+        },
+        "color": "blue",
+        "count": 3
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-072",
+    "name": "リーフジャマー",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分のアタックステップに相手がマジックカードを使用したとき、その効果発揮前に、このカードのコストを支払って破棄することで、ただちにその効果を無効にする。\nフラッシュ：\n相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS53-072-e1",
+        "kind": "magicNegate",
+        "levels": null,
+        "phase": "attack",
+        "turn": "own",
+        "fromHand": {
+          "discardSelf": true
+        },
+        "cost": {
+          "paySelfCost": true
+        },
+        "alsoHandDiscardMagic": true
+      },
+      {
+        "id": "BS53-072-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-073",
+    "name": "ミストシールド",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\n手札にあるこのカードは、相手の効果を受けない。\nフラッシュ：\n相手のスピリット2体を指定する。\nこのターンの間、自分のライフは、そのスピリットから減らされない。",
+    "effects": [
+      {
+        "id": "BS53-073-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS53-073-e2",
+        "kind": "cardSelfImmunity",
+        "zones": [
+          "hand"
+        ],
+        "from": "opponent"
+      },
+      {
+        "id": "BS53-073-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "negateLifeDamageFromTarget",
+          "count": 2,
+          "includeEffects": true
+        }
+      }
+    ]
+  }
+]

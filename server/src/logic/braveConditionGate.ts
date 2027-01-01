@@ -1,14 +1,18 @@
 // 合体条件が後から厳しくなったときの強制分離（BS21-X06「合体条件をコスト7以上にする」。2026-11-06 ユーザー確認）
 import { isWaiting } from "../../../shared/rules/waiting"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { activeConstraints, boardResistanceAgainst, braveExtraMinCostFor, bravesOf, instEffectsSuppressed, isVanillaCard, matchesBraveCondition, battlers } from "../../../shared/rules"
-import { braveCompositeOf, refreshLevelAsOverrides } from "./state/continuous"
+import { matchesNexusBraveCondition } from "../../../shared/rules/sagaBrave"
+import { braveCompositeOf } from "./state/braveComposite"
+import { refreshLevelAsOverrides } from "./state/continuous"
 import { isHostBravesOverLimit } from "../../../shared/summon"
-import { detachBraveByOwnerChoice } from "./brave"
+import { separateBraveFromHost } from "./brave"
 import { isExistingCombineBanned } from "../../../shared/rules/combineBan"
 import { cantSpiritStateBrave } from "../../../shared/rules/constraints"
 import { leaveField } from "./leaveField"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
+import { notifyTrashGained } from "./rebirth"
 import { getCard, log, suspend } from "./GameState"
 
 // 一番外側の効果の出口（EffectModules・magic/resolve）と handleAction の後始末（安全網）で呼ぶ（#885）。
@@ -31,6 +35,21 @@ export function separateBravesLostCondition(state: GameState): void {
     }
 }
 
+// 転醒でネクサス／創界神ネクサスになったホスト1枚だけを見て、合体できなくなったブレイヴを分離する（Q1291）。
+// 創界神ネクサスには、神話ブレイヴで合体条件を満たすものだけが残る。ほかの創界神ネクサスの合体は見ない
+// （「合体条件を無視して合体」などで付いているブレイヴまで外してしまうため。2027-01-01、全体で見る形にして part を4本落とした）
+export function separateBravesOfFlippedNexus(state: GameState, pid: PlayerId, host: CardInstance): void {
+    const player = state.players[pid]
+    const isGrandwalker = player.field.grandwalkers.includes(host)
+    if (!isGrandwalker && !player.field.nexuses.includes(host)) return
+    for (const brave of [...bravesOf(player, host)]) {
+        const keeps = isGrandwalker && !isExistingCombineBanned(state, pid, host, brave) && matchesNexusBraveCondition(state, pid, host, brave.cardId, true)
+        if (keeps) continue
+        separateBraveFromHost(state, pid, host, brave)
+        if (state.pendingChoice) return
+    }
+}
+
 function separateOnce(state: GameState): void {
     if (state.pendingChoice || state.winner) return
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -46,7 +65,7 @@ function separateOnce(state: GameState): void {
                 (brave) => isExistingCombineBanned(state, pid, host, brave) || !matchesWithout(state, pid, host, braves, brave, resisted),
             )
             for (const brave of lost) {
-                detachBraveByOwnerChoice(state, pid, host, brave)
+                separateBraveFromHost(state, pid, host, brave)
                 if (state.pendingChoice) return
             }
         }
@@ -119,7 +138,7 @@ export function separateBravesOverLimit(state: GameState): void {
                 }
                 const target = braves.at(-1)!.brave
                 const before = refs.length
-                detachBraveByOwnerChoice(state, pid, host, target)
+                separateBraveFromHost(state, pid, host, target)
                 if (state.pendingChoice || (host.braveRefs ?? []).length === before) return
             }
         }
@@ -141,7 +160,9 @@ export function trashSpiritStateBravesWhenForbidden(state: GameState): boolean {
         for (const brave of [...player.field.spirits]) {
             if (getCard(brave.cardId).type !== "brave" || isWaiting(brave)) continue
             leaveField(state, pid, brave, () => { soulToReservePids.push(pid) }, false)
-            player.trashCards.push(brave.cardId)
+            const braveZoneId = zoneCardId(brave)
+            player.trashCards.push(braveZoneId)
+            notifyTrashGained(state, pid, [braveZoneId])
             log(state, `${player.name}の${getCard(brave.cardId).name}は、ブレイヴをスピリット状態にできないためトラッシュに置かれた。`)
             trashed = true
         }

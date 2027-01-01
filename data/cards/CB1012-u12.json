@@ -155,6 +155,7 @@
       {
         "id": "CB10-067-e1",
         "kind": "flashSummonFromTrash",
+        "flashEffect": false,
         "levels": null,
         "phaseTurn": {
           "phase": "attack",

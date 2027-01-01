@@ -15,12 +15,21 @@ export interface CardRow {
     effects?: Record<string, unknown>[]
     levels?: { level?: number; cores: number; bp: number }[]
     braveCondition?: { minCost?: number }
+    face?: "front" | "back"
 }
 export const CARDS = loadAllCards() as unknown as CardRow[]
 
 // 誘発の**主体**（「自分のスピリットが召喚されたとき」のその1体）を、条件を満たすカードから選ぶ
 export function pickSubjectCard(entry: Record<string, unknown>, exclude: string): CardRow | undefined {
     const sf = (entry["subjectFilter"] ?? {}) as Record<string, unknown>
+    // anyOf があるときは各枝を順に試して最初に合う主体カードを返す（BS53-049-e4・BS53-RV002-e2 等）
+    if (Array.isArray(sf["anyOf"]) && sf["anyOf"].length > 0) {
+        const { anyOf: branches, ...baseSf } = sf
+        for (const branch of branches as Record<string, unknown>[]) {
+            const hit = pickSubjectCard({ ...entry, subjectFilter: { ...baseSf, ...branch } }, exclude)
+            if (hit !== undefined) return hit
+        }
+    }
     const fam = sf["family"] ?? entry["familyFilter"]
     const wantFams = typeof fam === "string" ? [fam] : Array.isArray(fam) ? (fam as string[]) : []
     const nm = sf["nameContains"] ?? entry["nameIncludes"]
@@ -48,12 +57,14 @@ export function pickSubjectCard(entry: Record<string, unknown>, exclude: string)
     // subjectFilter.maxBp があるときは Lv1 の BP がそれ以下の札を主体にする（置くコア数も Lv1 に合わせる）
     const maxBp = sf["maxBp"] as number | undefined
     const minColors = sf["minColors"] as number | undefined
+    const wantFace = sf["face"] as "front" | "back" | "any" | undefined
     return CARDS.find(
         (c) =>
             wantTypes.includes(c.type ?? "") &&
             (!imajinOnly || (c as { braveSlots?: unknown }).braveSlots !== undefined) &&
             (maxBp === undefined || (c.levels?.[0]?.bp ?? 999999) <= maxBp) &&
             (minColors === undefined || (c.colors ?? []).length >= minColors) &&
+            (wantFace === undefined || (wantFace === "any" ? c.face === "front" || c.face === "back" : c.face === wantFace)) &&
             c.cardId !== exclude &&
             (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
             (wantNames.length === 0 || wantNames.some((n) => c.name.includes(n))) &&

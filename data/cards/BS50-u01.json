@@ -1112,6 +1112,7 @@
       {
         "id": "BS50-032-e2",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "from": "tegamoto",
         "levels": null,
         "phaseTurn": {

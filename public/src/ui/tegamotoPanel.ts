@@ -1,4 +1,4 @@
-// 手元の欄（#tegamoto-panel）の描画。表向きの手元の後に裏向きの手元を裏面で並べる（S3）
+// 手元の欄（#tegamoto-panel）の描画。表向きの手元の後に裏向きの手元を並べる（自分のものは表の絵に「裏向き」の帯、相手のものは裏面。S3）
 import type { GameView, PlayerId } from "../../../server/src/type"
 import { effectiveCost } from "../../../shared/cost"
 import { cardName, tr } from "../../../shared/i18n"
@@ -12,20 +12,26 @@ import { sideWord } from "./spectate"
 function faceDownCardEl(cardId?: string, index?: number, usable?: "reserve" | "field"): HTMLDivElement {
     const el = document.createElement("div")
     el.className = "card has-art tegamoto-face-down"
+    if (cardId !== undefined && index !== undefined) {
+        // 持ち主のみ：どのカードか分かるように表の絵を出し、「裏向き」の帯を重ねる（裏面だけだと、スマホでは長押しするまで分からなかった。2027-01-01 ユーザー指摘）。押すと操作の欄を開く
+        attachCardArt(el, cardId, cardName(master(cardId)))
+        const mark = document.createElement("div")
+        mark.className = "face-down-mark"
+        mark.textContent = tr`裏向き`
+        el.appendChild(mark)
+        el.dataset.cardId = cardId
+        el.dataset.tegamotoFaceDownIndex = String(index)
+        el.classList.add("clickable")
+        if (usable === "reserve") el.classList.add("usable")
+        else if (usable === "field") el.classList.add("usable-field")
+        return el
+    }
     const img = document.createElement("img")
     img.className = "card-art"
     img.src = "/imgs/card-back.jpg"
     img.alt = ""
     img.draggable = false
     el.appendChild(img)
-    if (cardId !== undefined && index !== undefined) {
-        // 持ち主のみ：ホバーで中身を見られ、押すと中身と操作の欄を開く
-        el.dataset.cardId = cardId
-        el.dataset.tegamotoFaceDownIndex = String(index)
-        el.classList.add("clickable")
-        if (usable === "reserve") el.classList.add("usable")
-        else if (usable === "field") el.classList.add("usable-field")
-    }
     return el
 }
 
@@ -71,7 +77,7 @@ export function renderTegamotoPanel(view: GameView, ui: UiState, tab: "mine" | "
         nextTegamoto.appendChild(el)
     })
 
-    // 2. 裏向きの手元（裏面で並べる。自分のものだけ中身と操作が出せる。相手は裏面と枚数だけ）
+    // 2. 裏向きの手元（自分のものだけ中身と操作が出せる。相手は裏面と枚数だけ）
     if (tab === "mine" && !view.spectating && player.tegamotoFaceDown !== null) {
         const pendingChoice = !!view.pendingChoice
         player.tegamotoFaceDown.forEach((cardId, index) => {

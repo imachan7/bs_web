@@ -37,7 +37,7 @@ const ikkidachiHandler: ActionHandler<"ikkidachi"> = (ctx, action) => {
     // 指定できるのは相手のスピリットだけ（アルティメットは指定できない）。
     // 相手のスピリットの効果を受けないスピリットは指定できない（Q975）ので、耐性判定は
     // 通常の対象候補と同じ pickEnemyCandidates を通す。疲労状態でも指定できる（Q978 の持ち主側と対）
-    const candidates = pickEnemyCandidates(state, opp, Infinity, () => true, instColors(self), "spirit", "other")
+    const candidates = pickEnemyCandidates(state, opp, owner, Infinity, () => true, instColors(self), "spirit", "other")
     if (candidates.length === 0) {
         log(state, `${sourceName}：一騎打で指定できる相手のスピリットがいなかった。`)
         return

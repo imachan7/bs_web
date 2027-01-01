@@ -64,6 +64,10 @@ const KNOWN_BRANCHES: Record<string, string> = {
     "BS42-003|summon|ソウルコア|BS42-003-e1b": SOUL_REASON,
     "BSC22-X01|summon|ソウルコア|BSC22-X01-e2": SOUL_REASON,
     "PX15-02|summon|ソウルコア|PX15-02-e2": SOUL_REASON,
+    "BS52-004|summon|ソウルコア|BS52-004-e1b": SOUL_REASON,
+    "BS52-004|summon|ソウルコア|BS52-004-e1c": SOUL_REASON,
+    "BS52-RV002|summon|ソウルコア|BS52-RV002-e1": SOUL_REASON,
+    "BS52-RV002|summon|ソウルコア|BS52-RV002-e2": SOUL_REASON,
 }
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）。盤面の脇役

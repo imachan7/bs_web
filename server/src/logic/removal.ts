@@ -1,64 +1,57 @@
 // スピリット／ネクサスの除去。EffectModules.ts / triggers.ts と相互 import の関係にある（破壊は誘発を発火し、誘発は破壊を呼ぶ）。
 // CommonJS の循環 require で安全に動く（関数宣言はホイストされ、呼び出しは対戦処理中）。EffectModules.ts がここの export を再エクスポートしている
 import { battleBlockerIds } from "../type"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { forgetBounceSource } from "./bounce"
 import { isReturnWaiting, isTrashWaiting, isVanishWaiting, destroyContextOf, destroyBurstInfoOf } from "../../../shared/rules/waiting"
-import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay } from "./bounceGate"
-import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
-import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
-import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { instKind, battlerKind, battlers, cardNameIs, effectSourceTypeMatches, instIsCombined, isAttacking, pierces, selfHostsOf, trashCardEffectsDisabled } from "../../../shared/rules"
 import { allBraveHosts } from "../../../shared/rules/sagaBrave"
-import { finishReplacedLifeLoss, takeVoidOrLifeCores } from "./voidCoreReplace"
 import { millDeck } from "./zones/mill"
 import { opponentDeckMillBonus } from "./deckMillBonus"
 import { noteCoverage } from "../../../shared/coverage"
-import { surchargeOwed } from "./summonSurcharge"
-import { summonPayPlan } from "./summonCores"
-import { effectiveCost } from "../../../shared/cost"
-import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { askNextPickMany } from "./revivePickMany"
-import type { BurstDestroyedMember, CardInstance, CardType, Color, EventBurstCheck, FamilyFilter, PendingChoice, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
+import { collectSpiritLeaveRebirths, notifyTrashGained } from "./rebirth"
+import { collectSpiritLeaveKongenKaiki } from "./kongenKaiki"
+import type { CardInstance, Color, EventBurstCheck, FamilyFilter, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
 import type { WaitingState } from "../types/cardInstance"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend, findBattler } from "./GameState"
-import { soulCoreOnInstance, moveSoulCore, wouldDeplete } from "./soulCore"
+import { soulCoreOnInstance, moveSoulCore } from "./soulCore"
 import { instanceHasSoulCore } from "../../../shared/rules/soulCore"
 import { getAllFamilies, resolveAction } from "./EffectModules"
 import { destroyDenial, hasIndestructibleConstraint, matchesDestroyedCoresRedirect } from "./destroyGate"
-import { eventBurstsFrame, fireBurstsForCheck, fireEventBursts } from "./keywords/burst"
+import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
+import { resolveOwnSpiritLeftByOpponentHandMagic } from "./summonOnOpponentAction"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived, mergeCollectedByKey } from "./derivedSettle"
-import { braveCombineCandidates } from "../../../shared/summon"
 import { fireLeaveField, fireTrigger, hasGrantedTrigger } from "./triggers"
-import { fireFieldEventTriggers, fireQueuedHandGained, fireQueuedHandReduced, queueHandGained, resolveCollected } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, queueHandGained, resolveCollected } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
 import { destroyedVanishedDestination, placeCardsExcludedByDestroyedVanished } from "./destroyedExcluded"
 import { destroyedBySelfGoesToDeckBottom } from "./destroyedToDeckBottom"
-import { matchesPick } from "./actions/revealAction"
 import { separateBravesOverLimit } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
 import { currentRecordScope, lastDestroyedFamiliesOf, recordDestroyedCount, recordDestroyedFamilies, recordDestroyedLevel, recordDestroyedSymbols, recordLeftCombined, recordLeftCost } from "./record"
 import { returnTrashOnOwnKeywordSpiritDestroyed } from "./trashReturnOnDestroyed"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { destroyedBunshinGoesToHand, leavesNothingBehind } from "./keywords/bunshin"
+import { commitFaceDownSpiritDestroy } from "./actions/faceDownSpirit"
 import { handGainDenial } from "./handGate"
-import { isTokenCard } from "../../../shared/cardDb"
 import { trashUnderCards } from "./zones/underCards"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { runKourinLeaveSummon, type KourinLeaveItem } from "./keywords/kourinLeaveSummon"
 import { byOpponentSpiritOf, leaveCauseOf, leftByOpponent } from "./leaveCause"
-import { leaveField, removeFromField } from "./leaveField"
+import { removeFromField } from "./leaveField"
 import { captureBlockerGoneTriggers, collectBattleOutcomeTriggers, collectBattleOpponentLeftTriggers, collectNormalBattleOpponentLeftTriggers, collectRenjinDestroyedTriggers } from "./battleOutcomeTriggers"
 import type { CapturedBlockerGone } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
 import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
 import { awakenVanishHandItems, matchesLeftFieldHandCard } from "./handFreeSummon"
+import { leftByOpponentHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveCollectedTriggers, resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
-export { tryFreeSummonOnHandDiscard, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 import type { BattleWinner } from "./battleOutcomeTriggers"
 import { collectReviveEntries, destroyedCostsOf, destroyedFamiliesOf, fushiCandidates, stayOnFieldRevived } from "./revive"
 import {
@@ -102,14 +95,12 @@ import {
     matchesFamilyFilter,
     spiritHasFamily,
     spiritHasKeyword,
-    timedContentsOn,
-    timedPlayerRules,
-    timedBattleContents,
-    timedRecordsFor,
-    cardHasFamily,
+    timedContentsOn, timedRecordsFor, timedRecordsOn,
+    cardHasFamily
 } from "../../../shared/rules"
 import { grantedZoneNames } from "../../../shared/rules/cardPick"
 import { randomId } from "../../../shared/randomId"
+export { tryFreeSummonOnHandDiscard, applyHandFreeSummon, declineHandFreeSummon, tryAttackEndedZoneFreeSummon, ownSummonedHandItems, uTriggerGuardedHandItems, deckMillHandItems, resolveHandFreeSummon, resolveAttackEndedZoneFreeSummonInternal } from "./handFreeSummon"
 
 export type { KeywordInfo }
 export {
@@ -150,13 +141,12 @@ export {
 }
 
 import {
-    summonFreeFromTrashIndex,
     destroyedCoresGoToTrash,
     leavingCoresPartialCount,
     emitEvent,
-    placeCoresOnSpirit,
-    summonFreeFromHandIndex,
+    placeCoresOnSpirit
 } from "./EffectModules"
+import { fireQueuedDestroyBursts } from "./destroyedBursts"
 
 export function isInCurrentBattle(state: GameState, inst: CardInstance): boolean {
     if (!state.battle) return false
@@ -372,7 +362,12 @@ function enterDestroyWaiting(
     const master = getCard(inst.cardId)
     // indestructible（BS24-071のUトリガー。期間 battle）：自分の効果による破壊も防ぐ（Q19092）
     // 名前の無い耐性を貫通する効果（BS45-X01【龍射撃】・Q7409〜Q7410）は「破壊されない」・破壊耐性を貫通する
-    if (cause === "destroy" && !pierces(context?.pierce, null) && (timedContentsOn(state, inst).some((c) => c.type === "indestructible") || hasIndestructibleConstraint(state, ownerPid, inst))) {
+    if (
+        cause === "destroy" &&
+        !pierces(context?.pierce, null) &&
+        (timedRecordsOn(state, inst).some((r) => !pierces(context?.pierce, null, r.sourceType) && r.content.some((c) => c.type === "indestructible")) ||
+            hasIndestructibleConstraint(state, ownerPid, inst, context?.pierce))
+    ) {
         log(state, `${player.name}の${master.name}は破壊されなかった（破壊されない）。`)
         return null
     }
@@ -388,6 +383,7 @@ function enterDestroyWaiting(
             sourceType: context.sourceType,
             ...(context.extraSourceTypes !== undefined ? { extraSourceTypes: context.extraSourceTypes } : {}),
             ...(context.sourceColors !== undefined ? { sourceColors: context.sourceColors } : {}),
+            ...(context.pierce !== undefined ? { pierce: context.pierce } : {}),
         })
         if (denial !== null) {
             log(state, `${player.name}の${master.name}は破壊されなかった（${denial}）。`)
@@ -697,6 +693,14 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         scanLeaveFreeSummon("trash", player.trashCards)
         scanLeaveFreeSummon("tegamoto", player.tegamoto)
         scanLeaveFreeSummon("tegamotoFaceDown", player.tegamotoFaceDown)
+    }
+    // BS52-X05-1：系統「導魔」の自分のスピリットが相手によって場を離れたとき（破壊・消滅）。
+    // 先に「フィールドに残る」が解決したら requiresPendingLeaveOf で空振りする。同時の場離れでは groupOnce で1回だけ
+    if (
+        (cause === "destroy" && byOpponentEffect) ||
+        (cause === "deplete" && inst.waiting?.kind === "vanish" && (byOpponentEffectOf(context, ownerPid) || inst.waiting.byOpponent === true || (inst.waiting.coreRemoval !== undefined && inst.waiting.coreRemoval.actorPid !== ownerPid)))
+    ) {
+        extraItems.push(...leftByOpponentHandItems(state, ownerPid, grantedFamilies(state, ownerPid, inst), inst.waiting?.event ?? inst.instanceId, inst.instanceId))
     }
     if (cause === "deplete" && inst.waiting?.kind === "vanish" && inst.waiting.byAwaken === true) {
         extraItems.push(...awakenVanishHandItems(state, ownerPid, inst))
@@ -1012,6 +1016,21 @@ function collectDestroyTriggers(
             holdDerived(state, COST_PAYMENT, late)
         }
     }
+    collectSpiritLeaveRebirths(state, ownerPid, inst, {
+        byOpponentEffect,
+        byBattle,
+        bySpiritEffect,
+        bpCompare: dctx?.bpCompare === true,
+        suppressOwnEffects: dctx?.suppressOwnEffects === true,
+        ...(killerPid !== undefined ? { killerPid } : {}),
+        ...(killerInstanceId !== undefined ? { killerInstanceId } : {}),
+    }, items, `leave:${inst.instanceId}`)
+    collectSpiritLeaveKongenKaiki(state, ownerPid, inst, {
+        byOpponentEffect,
+        byBattle,
+        bpCompare: dctx?.bpCompare === true,
+        suppressOwnEffects: dctx?.suppressOwnEffects === true,
+    }, items, `leave:${inst.instanceId}`)
     if (battleWinner) collectBattleOutcomeTriggers(state, ownerPid, inst, battleWinner, items, battleOutcomeSeen)
     // 【連刃】で破壊した相手スピリット1体につき（BS31-X01-3）。敗者ごとに同じ項目が集まるので seen で1回にする
     const renjinDestroyed = destroyContextOf(inst)?.renjinDestroyed
@@ -1238,6 +1257,7 @@ export function commitPendingDestruction(
     // 控えは waiting の中にあり、下で待機を消すと一緒に消えるので、ここで読んでおく
     const commitContext = destroyContextOf(inst)
     const destroyedFamilies = inst.waiting?.kind === "destroy" ? grantedFamilies(state, ownerPid, inst) : undefined
+    const spiritFamiliesBeforeLeave = instKind(inst) === "spirit" ? grantedFamilies(state, ownerPid, inst) : undefined
     // destroy.remainRestedIfFilter（BS39-068-1）：破壊解決時（誘発解決後の確定前）に条件一致の破壊待機個体を疲労状態でフィールドに残す
     if (inst.waiting?.kind === "destroy" && commitContext?.remainRestedIfFilter && matchesTarget(state, ownerPid, inst, commitContext.remainRestedIfFilter)) {
         stayOnFieldRevived(state, ownerPid, inst, true)
@@ -1291,7 +1311,7 @@ export function commitPendingDestruction(
     // トークンはトラッシュに置かれずトークン置き場へ戻る＝破壊後バーストも起きない（「破壊時」は発揮済み）
     const token = leavesNothingBehind(inst)
     // トラッシュに置かれない破壊（デッキの下へ行く／手札へ戻る）では破壊後バーストを発動できない（2026-11-14 ユーザー確認。#552／SD34-011 Q24202）
-    const canRedirect = !token && inst.bunshinOf === undefined
+    const canRedirect = !token && inst.bunshinOf === undefined && inst.faceDownCardId === undefined
     const destroyOrVanishW = inst.waiting?.kind === "destroy" || inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const handRedirectByWaiting = canRedirect ? destroyOrVanishW?.redirectToHand : undefined
     const toDeckBottom =
@@ -1361,21 +1381,28 @@ export function commitPendingDestruction(
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
             trashed = true
         }
+    } else if (inst.faceDownCardId !== undefined) {
+        if (commitFaceDownSpiritDestroy(state, ownerPid, inst, toExcluded, excludedSources)) {
+            if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
+            trashed = true
+        }
     } else if (!token) {
         const kourinOrigins = takeKourinOrigins(inst)
+        const cardIdForZone = zoneCardId(inst)
         if (toDeckBottom) {
-            returnCardsToDeckWithOrder(state, ownerPid, state.currentEffectSource?.pid ?? ownerPid, [inst.cardId, ...kourinOrigins], false)
+            returnCardsToDeckWithOrder(state, ownerPid, state.currentEffectSource?.pid ?? ownerPid, [cardIdForZone, ...kourinOrigins], false)
         } else if (toHand) {
-            player.hand.push(inst.cardId, ...kourinOrigins)
+            player.hand.push(cardIdForZone, ...kourinOrigins)
             const causeCardId = handRedirectByWaiting?.sourceCardId ?? handRedirectSource!.cardId
             const causeColors = handRedirectSource !== undefined ? instColors(handRedirectSource) : getCard(causeCardId).colors
             queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(causeCardId).type, causeColors })
             log(state, `${player.name}の${getCard(inst.cardId).name}はトラッシュではなく手札に戻った。`)
         } else if (toExcluded) {
             // 煌臨元カードもホストの行き先に追随して除外され、本来のコストは1枚ずつ見る（Q26196）
-            placeCardsExcludedByDestroyedVanished(state, ownerPid, [...kourinOrigins, inst.cardId], excludedSources)
+            placeCardsExcludedByDestroyedVanished(state, ownerPid, [...kourinOrigins, cardIdForZone], excludedSources)
         } else {
-            player.trashCards.push(...kourinOrigins, inst.cardId)
+            player.trashCards.push(...kourinOrigins, cardIdForZone)
+            notifyTrashGained(state, ownerPid, [...kourinOrigins, cardIdForZone])
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
             trashed = true
         }
@@ -1503,6 +1530,9 @@ export function commitPendingDestruction(
             fireLeaveField(state, ownerPid, inst, { byOpponentEffect: leftByOpponentEffect, byOpponent: leftByOpponent(ownerPid, commitContext), asCard })
         }
     }
+    if (!state.winner && spiritFamiliesBeforeLeave !== undefined && (vanishedByOpponent || leftByOpponent(ownerPid, commitContext))) {
+        resolveOwnSpiritLeftByOpponentHandMagic(state, ownerPid, spiritFamiliesBeforeLeave)
+    }
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。
     // ここで分離すると detachBraveByOwnerChoice が確認の中断を立て、同じ違反になるため
     // 効果の解決中は分離しない（#885）：一番外側の効果の出口（resolveAction）と handleAction の安全網に任せる。
@@ -1546,83 +1576,6 @@ function bp0DestroyedGoesToDeckBottom(state: GameState, ownerPid: PlayerId, inst
         }
     }
     return false
-}
-
-// 破壊後バーストを、pendingBurstDestroyQueue にたまった分だけまとめて発火する。handleAction の末尾
-// （ブレイヴの「残す/残さない」確認まで決着した安全な地点）から呼ぶ。groupKey＋持ち主単位でまとめ、同時破壊グループは1回にする（TIMING_CHART.md ＞６）
-export function fireQueuedDestroyBursts(state: GameState): void {
-    if (state.pendingChoice || state.winner) return
-    // ブレイヴの「残す/残さない」がまだ決着していない間は、コストが確定しないので待つ
-    if ((state.pendingBraveKeeps?.length ?? 0) > 0) return
-    // コアの行き先選び（destroyedCoresToSelf）も同じく、決着するまで待つ
-    if ((state.pendingCoreDestinations?.length ?? 0) > 0) return
-    // 確定で手札に加わった分（BS33-028-2）の「手札が増えた」と、手札から離れた分の「手札が減った」はこの地点でバーストより先に出す
-    fireQueuedHandGained(state)
-    if (state.pendingChoice || state.winner) return
-    fireQueuedHandReduced(state)
-    if (state.pendingChoice || state.winner) return
-    const queue = state.pendingBurstDestroyQueue
-    if (!queue || queue.length === 0) return
-    delete state.pendingBurstDestroyQueue
-    const groups = new Map<string, typeof queue>()
-    for (const e of queue) {
-        const key = `${e.pid}:${e.groupKey}`
-        const arr = groups.get(key)
-        if (arr) arr.push(e)
-        else groups.set(key, [e])
-    }
-    for (const members of groups.values()) {
-        if (state.pendingChoice || state.winner) return
-        const pid = members[0]!.pid
-        const player = state.players[pid]
-        const colors = new Set<Color>()
-        const costs: number[] = []
-        const memberInfos: BurstDestroyedMember[] = []
-        let destroyedBp = 0
-        let byOpponentEffect = false
-        let vanishedByOpponentEffect = false
-        let forbiddenBy: PlayerId | undefined
-        for (const m of members) {
-            for (const c of m.colors) colors.add(c)
-            const braveCost = m.braves
-                .filter((b) => !player.field.spirits.some((s) => s.instanceId === b.instanceId))
-                .reduce((sum, b) => sum + b.cost, 0)
-            costs.push(m.hostCost + braveCost)
-            memberInfos.push({ type: getCard(m.cardId).type, colors: m.colors, cost: m.hostCost + braveCost, families: m.families, name: m.name, ...(m.namesAs !== undefined ? { namesAs: m.namesAs } : {}) })
-            destroyedBp = Math.max(destroyedBp, m.destroyedBp)
-            byOpponentEffect ||= m.byOpponentEffect
-            vanishedByOpponentEffect ||= m.vanishedByOpponent === true
-            forbiddenBy ??= m.forbiddenBy
-        }
-        // destroyedAsTarget：1体なら cardId を対象として、2体以上なら全員の cardId を候補として渡す（戻す1枚は持ち主が選ぶ。SD23_PLAN 013-1）
-        const selfOverride = { pid, ...(members.length === 1 ? { cardId: members[0]!.cardId } : {}) }
-        const trashCounts = members.map((m) => m.trashCountBefore).filter((n): n is number => n !== undefined)
-        const trashCountAtDeclare = trashCounts.length > 0 ? Math.min(...trashCounts) : undefined
-        // まとめた中に印のあるものと無いものが混ざるときは、全員に付いているプレイヤーだけ止める（印の無い別のきっかけでも条件を満たすため）
-        const deniedP1 = members.every((m) => m.burstEffectDeniedFor === "both" || m.burstEffectDeniedFor === "p1")
-        const deniedP2 = members.every((m) => m.burstEffectDeniedFor === "both" || m.burstEffectDeniedFor === "p2")
-        const burstEffectDeniedFor: PlayerId | "both" | undefined =
-            deniedP1 && deniedP2 ? "both" : deniedP1 ? "p1" : deniedP2 ? "p2" : undefined
-        // セット済みと手札（Uハンド）の両方を見る。両方とも条件を満たすときは、ターンプレイヤーが順番を選ぶ
-        fireBurstsForCheck(state, {
-            pid,
-            event: "ownSpiritDestroyed",
-            subject: selfOverride,
-            colors: [...colors],
-            info: {
-                byOpponentEffect,
-                ...(vanishedByOpponentEffect ? { vanishedByOpponentEffect: true } : {}),
-                destroyedBp,
-                costs,
-                members: memberInfos,
-                ...(trashCountAtDeclare !== undefined ? { trashCountAtDeclare } : {}),
-                ...(forbiddenBy !== undefined ? { destroyBurstForbiddenBy: forbiddenBy } : {}),
-                ...(burstEffectDeniedFor !== undefined ? { burstEffectDeniedFor } : {}),
-                ...(members.length > 1 ? { destroyedCardIds: members.map((m) => m.cardId) } : {}),
-            },
-            setCardId: members[0]!.setCardId,
-        })
-    }
 }
 
 // 破壊で誘発した効果の列。持ち主側と相手側、同時に破壊された全員ぶんを1つの列で、ターンプレイヤーが順番を決めて解決する
@@ -1888,15 +1841,10 @@ export function applyDestroyBatchAfter(
             log(state, `${getCard(self.cardId).name}は、破壊したスピリット/アルティメットの${bp !== undefined ? `BP${bp}と` : ""}シンボル${symbols.length}つをこのバトルの間追加した。`)
         }
     }
-    if (after.voidCoreToSelfPerDestroyed && after.selfInstanceId) {
+    if (after.voidCoreToSelfPerDestroyed && after.selfInstanceId && destroyed > 0) {
         const self = findInstanceAnywhere(state, after.selfInstanceId)
         if (self) {
-            const name = getCard(self.cardId).name
-            const { placed, fromLife } = takeVoidOrLifeCores(state, ownerPid, self, getCard(self.cardId).type, "field", destroyed, name, instColors(self), self.instanceId)
-            if (placed <= 0) return
-            placeCoresOnSpirit(state, self, placed, ownerPid, { from: "void", srcType: getCard(self.cardId).type })
-            log(state, `${name}は、破壊した${destroyed}体につき${fromLife ? "ライフ" : "ボイド"}からコア${placed}個を自身の上に置いた。`)
-            if (fromLife) finishReplacedLifeLoss(state, ownerPid, placed, self, getCard(self.cardId).type)
+            resolveAction(state, ownerPid, self, { type: "placeCores", from: "void", to: "spirit", target: "self", count: destroyed })
         }
     }
 }

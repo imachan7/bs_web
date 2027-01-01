@@ -67,6 +67,9 @@
           "side": "both",
           "perCard": true,
           "count": 1,
+          "dest": "void",
+          "burstBlock": "noActivation",
+          "targetScope": "card",
           "pick": {
             "cardType": [
               "spirit",
@@ -77,8 +80,7 @@
               "十冠",
               "異魔神"
             ]
-          },
-          "noBurst": true
+          }
         }
       },
       {
@@ -387,6 +389,7 @@
       {
         "id": "SD40-004-e2",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "from": "tegamoto",
         "levels": null,
         "phaseTurn": {

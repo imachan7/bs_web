@@ -2,7 +2,7 @@
 import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerTenshinBlockedFor, grandwalkerSkillCost, grandwalkerSkillPayableCores, grandwalkerTakeableCores, matchingGrandwalkers, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
-import { battlers } from "./level"
+import { isOnlyColor, battlers } from "./level"
 import { sagaOnceHost } from "./sagaBrave"
 import { combatants, containsTenshinAction } from "./tenshin"
 import { activatedConditionsDenial } from "./activatedCondition"
@@ -352,7 +352,7 @@ export function summonExhausted(
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && sourcePid === board.turnPlayer) continue
-                const { cardTypes, familyExclude, colorExclude, costFilter, opponentOnly, byEffectOnly } = effect.constraint
+                const { cardTypes, familyExclude, notOnlyColor, costFilter, opponentOnly, byEffectOnly } = effect.constraint
                 if (effect.constraint.self || cardTypes === undefined) continue
                 if (opponentOnly && (summoningPid === undefined || summoningPid === sourcePid)) continue
                 if (byEffectOnly) {
@@ -361,9 +361,9 @@ export function summonExhausted(
                     if (opponentOnly && summonByEffect.actorPid === sourcePid) continue
                 }
                 if (!cardTypes.includes(summonedCard.type)) continue
-                if (colorExclude !== undefined) {
+                if (notOnlyColor !== undefined) {
                     const cols = summonedCard.colors ?? ("cardId" in summonedCard ? card((summonedCard as CardData).cardId).colors : [])
-                    if (cols.some((c) => (Array.isArray(colorExclude) ? colorExclude.includes(c) : c === colorExclude))) continue
+                    if (isOnlyColor(cols, notOnlyColor)) continue
                 }
                 const fams = summoningPid !== undefined && "cardId" in summonedCard ? cardFamilies(board, summoningPid, summonedCard as CardData) : summonedCard.family
                 if (familyExclude && fams.some((f) => (Array.isArray(familyExclude) ? familyExclude.includes(f) : f === familyExclude))) continue
@@ -951,6 +951,7 @@ export function noExhaustOnAttackSource(board: Board, pid: PlayerId, inst: CardI
         const c = entry.constraint
         if (c.type !== "noExhaustOnAttack") continue
         if (c.firstAttackOfTurnOnly && board.attacksThisTurn > 0) continue
+        if (c.summonedThisTurnOnly && inst.summonedTurn !== board.turn) continue
         if (c.oncePerTurn) {
             const eid = entry.effectId ?? "noExhaustOnAttack"
             const src = [...battlers(p), ...nexusInstances(p), ...p.field.combinedBraves].find((x) => x.instanceId === entry.sourceInstanceId)
@@ -1043,8 +1044,8 @@ export function placedCoresForSummon(
 // ② 相手の継続効果 kind:"flashLockWhileAttackingFamily"（BS07ウィリアンスラッシュ）：
 //    相手の指定系統スピリットがアタックしている間だけ効く
 // cardType＝使おうとしている手札のカードの種別（cardType 指定のロックは、渡された種別と一致するときだけ掛かる）
-export function isFlashLockedFor(board: Board, pid: PlayerId, cardType?: CardType, fromHand = true, cardId?: string): boolean {
-    if (timedFlashLocked(board, pid, fromHand, cardId)) return true
+export function isFlashLockedFor(board: Board, pid: PlayerId, cardType?: CardType, fromHand = true, cardId?: string, ignoreAllFlash = false): boolean {
+    if (timedFlashLocked(board, pid, fromHand, cardId, ignoreAllFlash)) return true
     const attackerIdList = attackingIds(board)
     if (attackerIdList.length === 0) return false
     const opp: PlayerId = pid === "p1" ? "p2" : "p1"
@@ -1135,6 +1136,7 @@ export function hasSelectableActionMode(
         (m) =>
             (m.oncePerTurnInstance === undefined || host.usedOncePerTurnModes?.[m.oncePerTurnInstance] !== board.turn) &&
             (m.oncePerGameInstance === undefined || !host.usedOncePerGameModes?.includes(m.oncePerGameInstance)) &&
+            (m.oncePerGameByName !== true || !(board.players[pid].usedOncePerGameNames ?? []).includes(card(host.cardId).name)) &&
             (m.cond === undefined || actionModeCondMetShared(board, pid, host, m.cond)),
     )
 }

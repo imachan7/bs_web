@@ -292,6 +292,60 @@ export function flashBurstReveal(pid: PlayerId, cardId: string): void {
     }, 2600)
 }
 
+// カウント表示（TENSEI.md §7）。バースト欄のすぐ上に出し、増えたときは一度光らせる。
+// カウントが0で両面カードもまだ場に出ていない間は出さない
+const countState = {
+    gameId: "",
+    counts: { p1: 0, p2: 0 } as Record<PlayerId, number>,
+    flashUntil: { p1: 0, p2: 0 } as Record<PlayerId, number>,
+}
+
+function hasDoubleFacedOnField(p: GameView["players"][PlayerId]): boolean {
+    const all = [...p.field.spirits, ...p.field.ultimates, ...nexusInstances(p), ...p.field.combinedBraves]
+    return all.some((inst) => {
+        const c = master(inst.cardId)
+        return c.face === "front" || c.face === "back"
+    })
+}
+
+function buildCountBadge(view: GameView, pid: PlayerId): HTMLElement | null {
+    if (countState.gameId !== view.gameId) {
+        countState.gameId = view.gameId
+        countState.counts.p1 = view.players.p1.count
+        countState.counts.p2 = view.players.p2.count
+        countState.flashUntil.p1 = 0
+        countState.flashUntil.p2 = 0
+    }
+    const player = view.players[pid]
+    const rawCount = player.count
+    const count = Math.max(0, rawCount - deferredStatOffset(pid, "count"))
+    if (count > countState.counts[pid]) {
+        countState.flashUntil[pid] = Date.now() + 900
+    }
+    countState.counts[pid] = count
+    if (rawCount <= 0 && !hasDoubleFacedOnField(player)) return null
+
+    const badge = document.createElement("div")
+    badge.className = "tensei-count-badge"
+    badge.dataset.count = String(count)
+    if (Date.now() < countState.flashUntil[pid]) badge.classList.add("is-count-up")
+    const label = tr`カウント`
+    badge.title = `${label} ${count}`
+    badge.setAttribute("aria-label", `${label} ${count}`)
+
+    const longLabel = document.createElement("span")
+    longLabel.className = "count-label"
+    longLabel.textContent = label
+    const shortLabel = document.createElement("span")
+    shortLabel.className = "count-short"
+    shortLabel.textContent = "C"
+    const num = document.createElement("span")
+    num.className = "count-num"
+    num.textContent = String(count)
+    badge.append(longLabel, shortLabel, num)
+    return badge
+}
+
 // バーストエリア（docs/design/BURST.md）。セットされているか否かは公開情報（burstSet）だが、
 // 中身のcardIdは自分にしか来ない（相手側は view.players[相手].burst が常にnull。発動を宣言したものと、
 // 相手の効果で表向きにし続けられているもの（BSC30-012）だけ burstRevealed で公開される）。
@@ -300,6 +354,11 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
     const player = view.players[pid]
     const zone = $(id)
     lastBurstArgs.set(id, [view, pid, isMine])
+    const countBadge = buildCountBadge(view, pid)
+    const setChildren = (slotEl: HTMLElement): void => {
+        if (countBadge) zone.replaceChildren(countBadge, slotEl)
+        else zone.replaceChildren(slotEl)
+    }
 
     const flash = burstFlash.get(pid)
     const flashing = !!flash && Date.now() < flash.until
@@ -325,7 +384,7 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         el.appendChild(name)
         attachCardArt(el, faceUp, cardName(m))
         preserveImages(zone, el)
-        zone.replaceChildren(el)
+        setChildren(el)
         return
     }
 
@@ -334,7 +393,7 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
         const empty = document.createElement("div")
         empty.className = "burst-slot burst-empty"
         empty.textContent = tr`バースト`
-        zone.replaceChildren(empty)
+        setChildren(empty)
         return
     }
 
@@ -385,7 +444,7 @@ export function renderBurst(id: string, view: GameView, pid: PlayerId, isMine: b
     }
 
     preserveImages(zone, el)
-    zone.replaceChildren(el)
+    setChildren(el)
 }
 
 export function renderBattle(view: GameView): void {

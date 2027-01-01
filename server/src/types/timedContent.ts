@@ -15,6 +15,14 @@ type BattleResultTrigger = "onBattleWin" | "onBattleDestroy" | "onBattleLose"
 // フラッシュ効果を使うときの代価（shared/rules/flashUseTax.ts）
 export type FlashTax = { type: "cores"; count: number } | { type: "exhaustOwnSpirit" }
 
+// 選んだシンボル1つの由来（F52B-9・BS52-064_B Q23081〜Q23084）
+export type SymbolNegateOrigin =
+    | { kind: "base"; index: number }
+    | { kind: "brave"; braveInstanceId: string; index: number }
+    | { kind: "continuousAdded"; index: number }
+    | { kind: "summonAdded"; index: number }
+    | { kind: "timedAdded"; recordSeq: number; index: number }
+
 export type TimedContent =
     | { type: "flashUseTax"; tax: Extract<FlashTax, { type: "exhaustOwnSpirit" }> } // この個体を持つ側の相手が払う
     | CantRefreshDef // 寿命 nextRefresh では by:"step"＝次のリフレッシュステップで回復しない
@@ -67,6 +75,7 @@ export type TimedContent =
     | { type: "symbolSet"; scope: "all"; color?: Color; count: number } // シンボル全体を◯色◯つとして扱う。color 省略時は対象が元々持つシンボルの1色目（kind:"symbolFix" と同じ読み）
     | { type: "symbolSet"; scope: "ultimate"; count: number } // 究極シンボルだけを count 個に固定し、他の色のシンボルは残す（SJ16-13。Q19942：後から究極シンボルを追加しても増えない）
     | { type: "symbolLoss"; color?: Color; symbol?: SymbolMark; anySymbol?: true } // 指定したシンボルを1つ失う。color を省くと使う人が色を選ぶ。anySymbol＝色だけでなく究極・神のシンボルも指定できる（BS33-009-2。Q5511）。選んだシンボルは symbol に焼き込む（god は現プールに持つカードが無く、指定できても失うものが無いだけ）
+    | { type: "symbolNegateOne"; origin: SymbolNegateOrigin } // F52B-9（BS52-064_B。Q23081〜Q23084）：選んだ特定のシンボル1つをこのターンの間ないものとして扱う
     | { type: "alsoCost"; cost: number } // 元のコストに加えて、このコストとしても扱う（PX19。tempAlsoCosts へ写す。元のコストは残る）
     | { type: "cost"; amount: number; setTo?: number } // コストを増減する（元のコストは残らない）。setTo 指定時は増減でなく「コストNとして扱う」（amount は 0。Q25339）
     | { type: "triggerSwap"; from: "onAttack" | "onBlock" } // from の効果を、もう片方（アタック時⇔ブロック時）にも発揮する（追加。shared/rules/effectHeading.ts）
@@ -80,7 +89,7 @@ export type TimedContent =
     | { type: "untargetableByOpponentMagic" } // 相手のマジックの効果では指定されない（constraint 同名の期間つき版。範囲効果は届く。26RBS01-119）
     | { type: "lifeCap"; max: number } // このスピリットがこのターンに記録を出した側のライフを減らせるのは合計maxまで（アタック・効果の両方。lifeDealtThisTurn で判定。2026-10-11 ユーザー確認：26RBS03-079）
     | { type: "noLifeDamage"; includeEffects?: true; forOpponent?: true } // このスピリットのアタックでは、記録を出した側（forOpponent 時は相手側）のライフが減らない。includeEffects＝そのスピリットの**効果**によるライフ減少（lifeCrush 等）も減らない（BS19-106「アタック/効果によって」）
-    | { type: "colorless" } // 色とシンボルを無いものとして扱う
+    | { type: "colorless"; keepSymbolColor?: true } // 色とシンボルを無いものとして扱う（keepSymbolColor:true は色だけ無色にしシンボルの色は残す。Q17272）
     | { type: "destroyedCoresTo"; to: "void" | "trash"; soleOnly?: true; byBattle?: true; renjinOnly?: true; designatedBlockerOnly?: true } // このプレイヤーのスピリット/アルティメットが破壊されたとき、コアをリザーブではなく to に置く（void＝ゲームから取り除く。【装甲】では防げない＝RULES_BATSPI_WIKI §6。renjinOnly＝【連刃】が立っていたバトルで発生源個体とBPを比べ破壊された個体だけ＝P15-08。designatedBlockerOnly＝指定アタックの指定先かつブロッカーとしてブロックした個体が破壊されたときだけ。消滅は対象外＝CB06-033 Q13332）
     | { type: "lifeDamageCoresTo"; to: "void" | "trash"; alsoByEffect?: true } // このプレイヤーがアタックで受けるライフ減少のコアを、リザーブではなく to に置く（プレイヤーに掛ける。読むのは battleResolve の applyNormalLifeDamage。alsoByEffect:true のときは効果によるライフ減少にも効く＝G50-30・BS50-10thX02-4）
     | { type: "sourceEffectCoresToTrash"; sourceInstanceId?: Runtime<string>; sourceEffectId?: Runtime<string> } // G50-30（BS50-10thX02-4）：この効果で相手のリザーブに置かれるコアを相手のトラッシュに置く（プレイヤーに掛ける。読むのは coresToOpponentReserveGoToTrash）

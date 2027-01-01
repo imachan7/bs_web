@@ -4,6 +4,7 @@
 // 1つに決まらないときは推測で1節を選ばず、候補の節をすべて返す。
 import type { CardData, EffectDef } from "../../server/src/type"
 import { KEYWORD_REGISTRY } from "../keywords"
+import { EFFECT_SECTION_TABLE } from "./effectSectionTable"
 import { effectSections, isEffectBadgeOnlyLine, isEffectHeadingLine } from "./effectSections"
 
 export interface EffectSection {
@@ -22,6 +23,7 @@ const TRIGGER_HEADINGS: Record<string, string[]> = {
     onAttack: ["アタック時", "アタック/ブロック時"],
     onBlock: ["ブロック時", "アタック/ブロック時"],
     onSummon: ["召喚時"],
+    onFlip: ["転醒時", "転醒/"],
     onDeploy: ["配置時"],
     onKourin: ["煌臨時", "煌臨/アタック時", "煌臨/破壊時"],
     onDestroy: ["破壊時", "破壊/消滅時"],
@@ -35,6 +37,12 @@ const TRIGGER_HEADINGS: Record<string, string[]> = {
     onBlocked: ["バトル時"],
     onUnblocked: ["バトル時"],
     onLifeDealt: ["バトル時"],
+}
+
+// 「『このスピリットの召喚/破壊時』」のように2つ並ぶ見出し。単独の見出しの節が無いときだけ見る
+const JOINT_TRIGGER_HEADINGS: Record<string, RegExp> = {
+    onSummon: /召喚\/[^』]*時』/,
+    onVanish: /消滅\/[^』]*時』/,
 }
 
 const HEADING_TAG_WORDS: Record<string, string[]> = {
@@ -57,6 +65,42 @@ const REMINDER_LINE_RE = /^[（(].*[)）]$/
 const COMBINED_HEAD_RE = /【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中)】/
 const BURST_HEAD_RE = /【S?バースト/
 const KOURIN_HEAD_RE = /^(?:フラッシュ|メイン)?《(?:檀黎斗神|神|超)?煌臨：/m
+const FROM_ZONE_RE = /^(?:自分の)?(?:手札|手元|トラッシュ)[^。]*にあるこの/
+
+// その種類の効果なら必ず書いてある言い回し（先のものから順に見る）。見出しだけでは決まらないときに節を絞る
+function kindPhrase(entry: EffectDef): RegExp[] | undefined {
+    switch (entry.kind) {
+        case "freeSummonFromHand":
+        case "trashReturnAtStep":
+        case "freeMagicFromHandOnEvent":
+        case "beforeOwnLifeDamagedFromHand":
+        case "handDiscardSelfToTegamoto":
+        case "onHandDiscardedOrToTegamoto":
+        case "trashReturnOnNameSummoned":
+        case "flashSummonFromHand":
+            return [FROM_ZONE_RE]
+        case "openedBy":
+            return [/オープンされたこの/]
+        case "tegamotoLifeDamageGuard":
+            return [/ライフが減るとき/]
+        case "magicBeforeOpponentMill":
+            return [/発揮前に使用できる/]
+        case "handActivated":
+            return ["keyword" in entry && entry.keyword === "change" ? /【チェンジ：/ : "pay" in entry.cost ? /【アクセル：/ : FROM_ZONE_RE]
+        case "accelUseWhenRevealed":
+            return [/オープンされた/]
+        case "onMilledFromDeck":
+        case "freeSummonFromHandOnDiscarded":
+            return [/破棄されるこの|(?:破棄|除外)された(?:とき|この)|(?:破棄|除外)されるとき|トラッシュに置かれ(?:た|る)/]
+        case "reviveOnDestroy":
+            return [/フィールドに(?:残|戻)/, /(?:手札|手元|デッキ)[^。]*戻/] // 残す効果が先。無ければ、行き先を変える効果
+        case "spiritTriggerNegate":
+            return [/無効にする/]
+        default:
+            return undefined
+    }
+}
+const REBIRTH_HEAD_RE = /《(?:六天|零)?転醒：/
 const NON_KW_BADGE_RE = /^【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中|封印時|S?バースト[^】]*|召喚条件[^】]*|ミラージュ[^】]*)】$/
 
 function escapeRegex(s: string): string {
@@ -107,6 +151,27 @@ export function parseEffectSections(effect: string, opts?: { stripReminders?: bo
     })
 }
 
+// 【連鎖】【六天連鎖】は「上に書かれている効果に続けて発揮する効果」（Q24294）なので、上の節とつなげて1つの効果として扱う
+const RENSA_HEAD_RE = /^【(?:六天)?連鎖[：】]/
+function joinRensa(sections: EffectSection[]): EffectSection[] {
+    const out: EffectSection[] = []
+    for (const s of sections) {
+        const prev = out[out.length - 1]
+        if (prev === undefined || !RENSA_HEAD_RE.test(s.heading)) {
+            out.push(s)
+            continue
+        }
+        out[out.length - 1] = {
+            ...prev,
+            heading: `${prev.heading}\n${s.heading}`,
+            headingLines: [...prev.headingLines, ...s.headingLines],
+            lines: [...prev.lines, ...s.lines],
+            body: [prev.body, ...s.lines].filter((l) => l !== "").join("\n"),
+        }
+    }
+    return out
+}
+
 function phaseHeadingWords(phase: string, turn?: string): string[] {
     const label = PHASE_LABELS[phase]
     if (label === undefined) return []
@@ -151,12 +216,13 @@ function headingTimingWords(entry: EffectDef): string[] {
     if (entry.kind === "flashSummonFromHand" || entry.kind === "battleSwapSummon" || entry.kind === "flashSummonFromTrash") {
         return ["フラッシュ"]
     }
+    if (entry.kind === "kongenKaiki") return ["【根幻回帰】"]
     if (entry.kind === "triggerCounterSummon") {
         return ["【トリガーカウンター】"]
     }
     if (entry.kind === "battleWon") {
         const turn = "turn" in entry ? (entry.turn as string | undefined) : undefined
-        return [...phaseHeadingWords("attack", turn), "バトル時", "アタック時"]
+        return [...phaseHeadingWords("attack", turn), "バトル時", "アタック時", "ブロック時"]
     }
     if ("phase" in entry && typeof entry.phase === "string") {
         const turn = "turn" in entry ? (entry.turn as string | undefined) : undefined
@@ -167,6 +233,8 @@ function headingTimingWords(entry: EffectDef): string[] {
         if (entry.turn === "opponent") return ["相手のターン"]
         if (entry.turn === "both") return ["お互いのターン"]
     }
+    if ("phaseTurn" in entry && entry.phaseTurn !== undefined && "phase" in entry.phaseTurn && entry.phaseTurn.phase !== undefined) return phaseHeadingWords(entry.phaseTurn.phase, entry.phaseTurn.turn)
+    if (entry.kind === "drawStepBonus") return ["ドローステップ"]
     return []
 }
 
@@ -177,7 +245,7 @@ export function matchEffectSections(
     entry: EffectDef,
     opts?: { stripReminders?: boolean },
 ): EffectSection[] {
-    const sections = parseEffectSections(card.effect, opts)
+    const sections = joinRensa(parseEffectSections(card.effect, opts))
     if (sections.length <= 1) return sections
 
     let candidates = sections
@@ -195,6 +263,20 @@ export function matchEffectSections(
     // 《煌臨》《神煌臨》の行は、その効果だけの節（「フラッシュ」だけを見ると、手札から使う効果がこの節を引いてしまう）
     const kourinSections = candidates.filter((s) => KOURIN_HEAD_RE.test(s.heading) === (entry.kind === "kourin"))
     if (kourinSections.length > 0) candidates = kourinSections
+    // 《転醒》は effects の外にあるので、効果の候補にはならない（番号は rebirthEffectId）
+    const notRebirth = candidates.filter((s) => !REBIRTH_HEAD_RE.test(s.heading))
+    if (notRebirth.length > 0) candidates = notRebirth
+
+    // 効果の種類ごとに決まった言い回しがあるもの（見出しの無い「手札にあるこのカードは、〜召喚できる」など）
+    const phrase = kindPhrase(entry)
+    if (phrase !== undefined) {
+        for (const re of phrase) {
+            const byPhrase = candidates.filter((s) => s.lines.some((l) => re.test(l)))
+            if (byPhrase.length === 0) continue
+            candidates = byPhrase
+            break
+        }
+    }
 
     // 2. 合体時・合体中の見出し
     const whileCombined = "whileCombined" in entry ? entry.whileCombined : undefined
@@ -223,7 +305,10 @@ export function matchEffectSections(
     const words = headingTimingWords(entry)
     if (words.length > 0) {
         const byTiming = candidates.filter((s) => words.some((w) => s.heading.includes(w)))
+        const joint = entry.kind === "triggered" ? JOINT_TRIGGER_HEADINGS[entry.trigger] : undefined
+        const byJoint = byTiming.length === 0 && joint !== undefined ? candidates.filter((s) => joint.test(s.heading)) : []
         if (byTiming.length > 0) candidates = byTiming
+        else if (byJoint.length > 0) candidates = byJoint
     }
 
     // 4b. 起動効果のステップ・手番の明示（phaseTurn）。同じ Lv・同じ「フラッシュ」見出しが
@@ -264,6 +349,40 @@ export function matchEffectSections(
     return candidates
 }
 
+// 《転醒》は effects の外（CardData.rebirth）にあるので、効果の番号の代わりにこの形で指す。番号はカードの中だけで通じる
+export const rebirthEffectId = (rebirthIndex: number): string => `rebirth:${rebirthIndex}`
+const REBIRTH_ID_RE = /^rebirth:(\d+)$/
+// 創界神ネクサスの《神託》（カードデータの oracle）も effects の外にある。1枚に1つなので番号は固定
+export const ORACLE_EFFECT_ID = "oracle"
+
+// 効果の番号（EffectDef.id・rebirthEffectId・ORACLE_EFFECT_ID）が、このカードのものか
+export function hasEffectId(card: CardData, effectId: string | undefined): boolean {
+    if (effectId === undefined) return false
+    if (effectId === ORACLE_EFFECT_ID) return card.nexusKind === "grandwalker"
+    const rebirth = effectId.match(REBIRTH_ID_RE)
+    return rebirth ? card.face === "front" && card.rebirth[Number(rebirth[1])] !== undefined : card.effects.some((e) => e.id === effectId)
+}
+
+// 効果の番号から、対応する候補の節を引く。番号から節を引く表示は、すべてここを通す
+export function sectionsOfEffectId(card: CardData, effectId: string | undefined, opts?: { stripReminders?: boolean }): EffectSection[] {
+    if (effectId === undefined || !hasEffectId(card, effectId)) return []
+    if (effectId === ORACLE_EFFECT_ID) {
+        // 見出しではなく、先頭の節の中に《神託》の行がある。ルールの説明（「創界神ネクサス対象の効果しか受けない」など）を除き、そこから節の終わりまで
+        for (const s of parseEffectSections(card.effect, opts)) {
+            const from = s.lines.findIndex((l) => l.startsWith("《神託》"))
+            if (from >= 0) return [{ ...s, lines: s.lines.slice(from), body: s.lines.slice(from).join("\n") }]
+        }
+        return []
+    }
+    const rebirth = effectId.match(REBIRTH_ID_RE)
+    const fixed = EFFECT_SECTION_TABLE[effectId]
+    if (fixed !== undefined) return parseEffectSections(card.effect, { stripReminders: true }).slice(fixed, fixed + 1)
+    if (!rebirth) return matchEffectSections(card, card.effects.find((e) => e.id === effectId)!, opts)
+    // 《転醒》の節は、効果文に出てくる順が rebirth の並びと同じ（validate:text が数を照らす）
+    const hit = parseEffectSections(card.effect, opts).filter((s) => REBIRTH_HEAD_RE.test(s.heading))[Number(rebirth[1])]
+    return hit ? [hit] : []
+}
+
 // 起動効果の選択肢に出す見出しと本文。節が1つに決まるときだけ返し、決まらないときは null
 // （推測で1節を選ぶと、違う効果の文言で選ばせることになる）
 export function effectSectionChoiceText(
@@ -276,14 +395,4 @@ export function effectSectionChoiceText(
     if (matched.length !== 1) return null
     const section = matched[0]!
     return { heading: section.headingLines.join(" "), body: section.body }
-}
-
-// 効果エントリに対応する表示用の節テキスト。1つに決まらないときは候補の節をすべてつないで返す
-export function effectSectionText(card: CardData, effectId?: string): string {
-    if (effectId === undefined) return card.effect
-    const entry = card.effects.find((e) => e.id === effectId)
-    if (entry === undefined) return card.effect
-    const matched = matchEffectSections(card, entry, { stripReminders: true })
-    if (matched.length === 0) return card.effect
-    return matched.map((s) => s.lines.join("\n")).join("\n")
 }

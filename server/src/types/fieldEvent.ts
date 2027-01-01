@@ -35,6 +35,7 @@ export const FIELD_EVENTS = [
     "anyHandAdded", // 両陣営どちらかの手札にカードが加えられたとき（ドローステップ含む・notifyHandGainedから両フィールドへ発火。eventInfo.gainerPid＝増えた側、eventInfo.handCountAfter＝増えた後の手札枚数。N3・BS35-X06）
     "opponentHandReduced", // 持ち主から見て相手の手札からカードが離れたとき（queueHandReduced→fireQueuedHandReduced から発火。結果として枚数が減っていなくても・手札の使用でも発火：Q6301・Q6302。BS39-X06）
     "ownHandDiscardedByEffect", // お互いの効果によって自分の手札が破棄されたとき（notifyHandDiscardedByEffect から発火。カードの使用・召喚・配置等は含まない。BS38-065）
+    "ownHandDiscardedOrPlacedToTegamotoOrTrash", // 自分のカードが手札から破棄されたか手元/トラッシュに置かれたとき（F5253-32・BS53-056 Q8397/Q8398/Q8400。破棄されて召喚・手元へ置き換わっても発火。手元↔トラッシュの移動は含まない）。handPlacedPick は必須
     "ownHandOrTegamotoLostByOpponentEffect", // 相手の効果によって自分の手札か手元（裏向きを含む）のカードが破棄または除外されたとき（notifyHandDiscardedByEffect・commitTegamotoDiscardOrExclude・excludeCardsFromHand から発火。G50-11・BS50-044）
     "ownSpiritCoresRemovedByOpponent", // 自分のスピリット上のコアが相手の効果でリザーブ/トラッシュへ置かれたとき（eventCount=影響を受けた自分のスピリット数。極光の大地）
     "ownSpiritSummoned", // 自分のフィールドにスピリットが召喚されたとき（doSummonの召喚時効果・転召の解決後に発火）。**self には召喚されたスピリットが渡る**（selfOverride）ため、maxBpFromSelf で「召喚されたスピリットのBP以下」を表現できる（BS04七龍帝の玉座Lv2／鋼葉の樹林Lv2）
@@ -60,7 +61,7 @@ export const FIELD_EVENTS = [
     "ownSpiritBattleLost", // 自分のスピリットがBP比べで相手のスピリットだけに破壊されたとき（相打ちは含まない）、持ち主のフィールド発生源から発火（**self には破壊されたスピリットが渡る**。ownSpiritBattleWon の敗北側の鏡像で、onBattleLose と同じ地点。BS19-091）
     "ownSpiritBattleResolve", // 自分のスピリット/アルティメットがBPを比べる直前（バトル解決時）、持ち主のフィールド発生源から発火（**self にはバトルしている自分のスピリット/アルティメットが渡り、targetInstanceId にはバトルの相手役が渡る**。onBattleResolve と同じ地点・同じ items の列。BS28-070）
     "ownUltimateBattled", // 自分のアルティメットがバトルを開始したとき（onBattleStart と同じ地点・同じ条件。BS24-053「自分の白/青のアルティメットがバトルしたとき」＝バトル開始時と読む。2026-11-23 ユーザー確認済みの表の読み）。**self にはバトルしたアルティメットが渡る**
-    "ownSpiritBattleEnded", // 自分のスピリットがバトルし、バトル終了時にまだ生存しているとき、持ち主のフィールド発生源から発火（**self には生存しているバトル参加者が渡る**。onBattleEnd と同じ地点。破壊されて場にいない参加者には発火しない簡略化。26RBS03-005）
+    "ownSpiritBattleEnded", // 自分のスピリットがバトルし、バトル終了時にまだ生存しているとき、持ち主のフィールド発生源から発火（**self には生存しているバトル参加者が渡る**。onBattleEnd と同じ地点。破壊されて場にいない参加者には発火しない（Q24223・Q17094）。26RBS03-005）
     "battleEnded", // 任意のバトルが終了したとき（ブロックの有無・参加者の生存を問わない）、両者のフィールド発生源から発火（resolveBattleEndActions の1か所。onBattleEnd の後・atBattleEnd 予約の前。selfMode:"source" と組み合わせて使う。BSC24-045-2）
     "ownSpiritBpReached", // 自分のスピリットの実効BPが増減の結果ある値に届いたとき（前回の観測値 < bpReachedAt <= 今回の値）。handleAction の事後処理（GameState.bpSeen との差分）から発火し、**self には届いたスピリットが渡る**。26RBS01-055/X10/X11
     "ownSpiritBpUpByFlash", // 自分のスピリットのBPが、自分のフラッシュ効果の「BPを+する」で増加したとき（recordBp から発火。GameState.flashEffect で判定。**self には増えたスピリットが渡る**）。26RCB01-057
@@ -119,6 +120,8 @@ export const FIELD_EVENTS = [
     "opponentSpiritLeftField", // 相手のスピリット/アルティメットがフィールドを離れるとき（F3435-32・PB02-G08。原因を問わず、破壊・消滅してトラッシュに置かれるときと手札・手元・デッキに戻るとき。除外は含まない Q18280）。破壊・消滅・戻しの待機の列の中で集め、「フィールドに残る」効果と発揮順を競う（Q18281）。同時離脱はグループにつき1回。主体の種別は subjectFilter で絞る
     "anyChangeResolved", // お互いの【チェンジ】の効果発揮後（入れ替え・破棄・手元置きを含め finishMagicUse 完了時。FCB08-2・CB08-014）。「自分の」は subjectSide:"own"（CB06-XX01・Q23778）
     "ownTenshin", // 自分が【転神】を発揮し、成立したとき（WS-11・BS48-085 Lv2。grandwalker/tenshin.ts から発火。self には【転神】した創界神ネクサスが渡る）
+    "ownCountIncreased", // 自分のカウントが増えたとき（裏返したとき・カウントを+する効果のどちらでも。Q1338。eventInfo.countAfter で増えた後の数を運ぶ）
+    "ownFlipped", // 自分のスピリット/ネクサス等が転醒したとき（flipCard から発火。絞り込みは裏返る前の面で見る：Q8267・Q8417・Q8436）
 ] as const
 export type FieldEvent = (typeof FIELD_EVENTS)[number]
 

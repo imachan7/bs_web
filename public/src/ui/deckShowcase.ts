@@ -2,6 +2,7 @@
 // 裏側の <select id="deck-select"> / <select id="ai-opp-deck-select"> と完全同期するため、既存の対戦開始処理は一切壊さない
 import type { CardData, Color } from "../../../server/src/type"
 import { COLOR_LABELS } from "../../../data/constants"
+import { isBackFace } from "../../../shared/rules/cardFace"
 import { cardName, tr, trMessage, trText } from "../../../shared/i18n"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
 import { CUSTOM_DECK_PREFIX, deckRecipes, loadSavedDecks, showStarterDecks } from "./lobby"
@@ -46,7 +47,7 @@ let coverEditingDeck: DeckEntry | null = null
 const COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
 
 export function setShowcaseCards(cards: CardData[]): void {
-    cardMap = new Map(cards.map((c) => [c.cardId, c]))
+    cardMap = new Map(cards.filter((c) => !isBackFace(c)).map((c) => [c.cardId, c]))
 }
 
 function lookupCard(cardId: string): CardData | undefined {

@@ -39,6 +39,7 @@ export function pickDestroySpiritOrNexusForSimultaneous(
     const spiritCandidates = pickEnemyCandidates(
         state,
         opp,
+        owner,
         Infinity,
         (s) => !isTrashWaiting(s) && !targets.some((x) => x.instanceId === s.instanceId),
         srcColors,

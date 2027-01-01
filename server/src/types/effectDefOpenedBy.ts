@@ -3,7 +3,14 @@ import type { AuraCondition } from "./auraCondition"
 import type { DeckEffectSourceFilter } from "./deckSourceFilter"
 import type { EffectPay } from "./effectPay"
 import type { GrandwalkerPick } from "./grandwalkerAction"
-import type { CardPick, Color, EffectAction, Keyword, Phase, PlayerId } from "../type"
+import type { CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, PlayerId } from "../type"
+
+// openedExtraToHand の手札に加える枚数（F52A-4：基本枚数＋条件つき加算を判別できる共用体）
+export type OpenedExtraToHandCount =
+    | 1
+    | "all"
+    | "any"
+    | { base: number; plusWhen: { cond: AuraCondition; amount: number } }
 
 // オープンした時点で有効だった openedExtraToHand の控え（revealedCards に載せて運ぶ）
 export interface RevealedExtraToHandSlot {
@@ -12,7 +19,7 @@ export interface RevealedExtraToHandSlot {
     sourceName: string
     effectId: string
     pick: CardPick
-    count: 1 | "all" | "any" // any＝好きなだけ（0枚も可）。対話では1枚ずつ聞き、やめたら次の控えへ（BS50-064-e2）
+    count: number | "all" | "any" // 残り枚数（数値）・すべて・好きなだけ（0枚も可。対話では1枚ずつ聞き、やめたら次の控えへ：BS50-064-e2）
 }
 
 // オープンした時点で有効だった openedDirectCombineSummon の控え（WSB-6）
@@ -86,6 +93,8 @@ export type EffectDefOpenedBy =
                 dest: "hand" | "placeNexus" | "tegamoto"
                 optional: true
                 pay?: never
+                exhausted?: never
+                uniquePerOpen?: never
                 handAtMost?: number // オープンされた時点の持ち主の手札枚数の上限（Q8071）
                 oncePerTurnByName?: true // カード名ごとにターンに1回（召喚の枝と同じ onceByNameUsed。PR19-2 P19-22）
                 thenIfAdded?: EffectAction // 手札に加えた／配置した直後に解決する追加アクション（G46-15。BS46-091/092/094/095）
@@ -97,9 +106,25 @@ export type EffectDefOpenedBy =
                 dest: "summon"
                 optional: true
                 pay: "cost" | { fixed: number } // moveCards の pay と同じ書き方・同じ支払いの処理を使う
+                exhausted?: never
+                uniquePerOpen?: never
                 placePay?: never
                 handAtMost?: never
                 oncePerTurnByName?: true // カード名ごとにターンに1回（onceByNameUsed を使う）
+                thenIfAdded?: never
+            }
+          | {
+                by: "sourceDeckOpen" // F5558-18（SD58-001）：発生源絞り込みオープン・コストを支払わずに召喚。疲労状態かと「この効果は重複しない」（同じオープンで同名が複数開いても1枚だけ。CONFIRMED_RULES 71行）かは省略時の既定を作らず両方必須で書く
+                source: DeckEffectSourceFilter
+                timing: "immediate"
+                dest: "summon"
+                optional: true
+                pay: "free"
+                exhausted: boolean
+                uniquePerOpen: boolean
+                placePay?: never
+                handAtMost?: never
+                oncePerTurnByName?: never
                 thenIfAdded?: never
             }
           | {
@@ -110,6 +135,8 @@ export type EffectDefOpenedBy =
                 placePay: { fixed: number }
                 optional: false
                 pay?: never
+                exhausted?: never
+                uniquePerOpen?: never
                 handAtMost?: never
                 oncePerTurnByName?: never
                 thenIfAdded?: never
@@ -122,6 +149,8 @@ export type EffectDefOpenedBy =
                 action: EffectAction
                 optional?: never
                 pay?: never
+                exhausted?: never
+                uniquePerOpen?: never
                 placePay?: never
                 handAtMost?: never
                 oncePerTurnByName?: never
@@ -137,12 +166,20 @@ export type EffectDefOpenedBy =
           id: string
           kind: "openedExtraToHand" // 発生源の継続効果：自分のスピリットの効果で自分のデッキからオープンされたカードから、元の効果の回収後に追加で手札に加える（F5054-8。SD52-004・SD54-002・SD54-013・BS49-042）
           levels: number[] | null
-          opener: "self" | "ownSpirit" | "ownEffect" // オープンした効果の主体（self＝このスピリット自身／ownSpirit＝自分のスピリット／ownEffect＝自分の効果すべて。マジック・ネクサスも含み、発生源がスピリットであることを問わない。BS50-064）
+          opener: "self" | "ownSpirit" | "ownEffect" | { kind: "ownSpirit"; family: FamilyFilter } // オープンした効果の主体（self＝このスピリット自身／ownSpirit＝自分のスピリット／{ kind: "ownSpirit", family }＝指定系統を持つ自分のスピリット（F5558-4。SD56-RV002）／ownEffect＝自分の効果すべて。マジック・ネクサスも含み、発生源がスピリットであることを問わない。BS50-064）
           openerColor?: Color // オープンした効果の色（BS51-033「自分の緑の効果で」）
           pick: CardPick // 手札に加えるカードの絞り込み
-          count: 1 | "all" | "any" // 手札に加える枚数（1枚・すべて・好きなだけ）
+          count: OpenedExtraToHandCount // 手札に加える枚数（1枚・すべて・好きなだけ・条件つき加算）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase 省略＝ステップを問わないターン指定
           condition?: AuraCondition
+      }
+    | {
+          id: string
+          kind: "openerOpenedImmediate" // F5558-17（SD58-011-3。Q17309・Q17310）：このスピリット自身の keyword のオープンで、pick に合うカードがオープンされたとき、召喚/配置の選択より前にただちに1回だけ解決する（合うカードが複数枚でも1回）。判定は revealOpen が keyword つきで呼ばれ、発生源がこの個体自身のときだけ
+          levels: number[]
+          keyword: Keyword
+          pick: CardPick
+          action: EffectAction
       }
     | {
           id: string

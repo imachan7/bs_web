@@ -22,6 +22,8 @@ export type PartnerFilter = ResolvedTargetFilter | (Omit<ResolvedTargetFilter, "
 // battleWon の勝者のカード名の絞り込み。部分一致（winnerNameContains）と完全一致（winnerName。「[カード名]」。BSC29-005-2）は同時に書けない
 type BattleWinnerName = { winnerNameContains?: undefined } | { winnerName?: undefined }
 
+export type OwnHandEffectSource = { ownSpiritNameContains: string } | { ownCardName: string }
+
 export type EffectDefTrigger =
     | {
           id: string
@@ -133,6 +135,7 @@ export type EffectDefTrigger =
               | { opponentHandAtLeast: number } // 相手の手札枚数
               | { ownHandAtLeast: number } // 発火しないので確認も出ない
               | { ownHandAtMost: number } // 自分の手札枚数がこれ以下（BS36-053・054）
+              | { ownCountAtLeast: number } // 自分のカウントがこれ以上（BS52-X05-2・BS52-XX02-3）
               | { bothFieldsHaveMinBpSpirit: number } // 両陣営のフィールドにそれぞれ実効BPがこの値以上のスピリットがいる
               | { battleOpponentMatches: SelfRelativeBpFilter } // いま成立しているバトルの、発生源がアタッカーならブロッカー・ブロッカーならアタッカーが絞り込みに合う（AuraCondition 側は発生源でなく持ち主から見た相手側で引く）
               | { battleOpponentMatches: SelfRelativeBpFilter; selfHasSoulCore: true } // 同上＋発生源自身に[ソウルコア]が置かれている（BS34-038-2）
@@ -227,10 +230,11 @@ export type EffectDefTrigger =
           activateInsteadOfOpponentEffectLifeLoss?: true // セットしているこのカードは相手の効果で自分のライフが減るとき、自分のライフを減らすかわりに、バースト条件を無視して発動できる（F48-3・BS48-030。tegamotoLifeGuard.ts の guardCandidates が拾う）
           canSetFromTegamoto?: true // 手元にあるこのカードはバーストとしてセットできる（F48-8・BS48-046。shared/rules/setBurst.ts の setBurstDenial が判定）
           activateFromHandAfterOwnBurst?: { onlyColor: Color } // 手札にあるこのカードは、自分の指定色1色のバースト発動後、バースト条件を無視してこのカードのバーストを発動できる（F48-13・BS48-064・Q7734・Q7735）
-          flashActivate?: { turn: "opponent"; cost: EffectAction } // セットしているこのカードは、相手のアタックステップのフラッシュに cost を支払うことでバースト条件を無視して発動できる（G51-4。BS51-027。Q8063）。入口は GameAction "activateSetBurst"、判定は shared/rules/flashBurst.ts の flashSetBurstDenial。「バーストを発動できない」は無視できず、その間は cost も支払わせない
+          flashActivate?: { turn: "own" | "opponent"; cost: EffectAction } // セットしているこのカードは、turn 側のアタックステップのフラッシュに cost を支払うことでバースト条件を無視して発動できる（G51-4・BS51-027・Q8063／F5253-25・BS53-010・Q8306〜Q8307）。入口は GameAction "activateSetBurst"、判定は shared/rules/flashBurst.ts の flashSetBurstDenial。「バーストを発動できない」は無視できず、その間は cost も支払わせない
           ignoreOpponentActivationBan?: true // セットしているこのバーストは相手の「バーストを発動できない」効果を受けない（F20。BS40-022。Q6378）
           alsoOnWhileSetImmune?: ("opponentAttacked")[] // 自身の burstSetImmunity が相手の効果に対して有効な間、追加のバースト条件でも発動できる（F1012-12・CB10-030・Q13880）。条件は burstSetImmunity 側にだけ書く
           alsoOnOwnAttack?: { subjectFilter: ResolvedTargetFilter } // セットしているこのカードは、subjectFilter に合う自分のスピリットがアタックしたときバースト条件を無視して発動できる（CB10-009-1・Q13829）
+          alsoOnOwnCountAtLeast?: number // セットしているこのカードは、自分のカウントが増えたときN以上なら、バースト条件を無視して発動できる（転醒編。Q8181：場の効果をすべて解決した後）
           alsoOnOpponentAttackStepStart?: { opponentSpiritsAtLeast: number } // セットしているこのカードは、相手のアタックステップ開始時に相手のスピリットが指定体数以上いれば、バースト条件を無視して発動できる（F1012-34・CB12-X01・Q14088）
       }
     | {
@@ -406,6 +410,7 @@ export type EffectDefTrigger =
           eventSourceAsTarget?: true // coresGainedFromVoid・opponentDeckMilled 限定。アクションの対象を「その効果を発揮した発生源の個体」（eventInfo.sourceInstanceId）にする。場にいなければ対象なしで不発（BS18-001・BS31-X06-2）
           alsoOracle?: true // coresGainedFromVoid：《神託》でも発火
           nexusKind?: "grandwalker" // ownNexusDeployed：創界神のみ
+          flippedTypes?: ("spirit" | "nexus" | "ultimate" | "brave")[] // ownFlipped 限定：裏返る前の面のカード種別（Q8267・Q8417・Q8436）
           byOpponentSpiritEffectOnly?: true // ownSpiritDestroyed 限定。DestroyContext.sourceType=="spirit" かつ sourcePid が持ち主と異なるとき
           refreshSourceTypeFilter?: CardType[] // anySpiritRefreshed 限定。回復させた効果の発生源種別（配列＝OR）
           keywordActivatedFilter?: Keyword | Keyword[] // ownKeywordActivated／ownKeywordResolved／beforeKeywordPay／ownKeywordPresented 限定。「【増幅】を発揮した時」＝zofuku 限定。ownKeywordResolved では解決したキーワード（friend／zoushoku／hogeki／shinka／choshinka）と突合する（#1567。配列はOR。keyword 欄はラベル＝「そのキーワードを持つ」判定に使うため、絞り込みには使わない）
@@ -423,6 +428,7 @@ export type EffectDefTrigger =
               | { ownColorTotalAtLeast: { color: Color; count: number } } // スピリット+ネクサス合計
               | { ownHandAtLeast: number } // 自分の手札枚数
               | { ownFieldHasColorNexus: Color } // 自分のフィールド
+              | { allOwnNexusesHaveColor: Color } // 自分のネクサスすべてがこの色（創界神ネクサスも含む。6色ネクサスも可。BS53-TX02 Q23121）
               | { ownFieldNameIncludes: { nameContains: string; kinds: ("spirit" | "ultimate" | "brave" | "nexus")[] } } // F46-5：自分のフィールドにカード名に nameContains を含む指定種別の個体がある間（BS46-069）
               | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある（matchingGrandwalkers）
               | { ownFamilyCountAtLeast: { family: FamilyFilter; count: number } } // family 配列＝OR
@@ -510,12 +516,21 @@ export type EffectDefTrigger =
                 source: { kind: "self" } | { kind: "ownSpirit" } | { kind: "any" } // 発生源（必須）。any＝不問（F49-18・Q7813）
                 to?: "hand" // hand＝手札戻し限定（F49-18）
                 whileBlocking?: true // ブロック中限定（F49-18）
+                handPlacedPick?: never
             }
           | {
-                event: Exclude<FieldEvent, "opponentSpiritReturned">
+                event: "ownHandDiscardedOrPlacedToTegamotoOrTrash"
+                handPlacedPick: CardPick // 手札から破棄されたか手元/トラッシュに置かれたカードの絞り込み（必須。F5253-32・BS53-056）
                 source?: never
                 to?: never
                 whileBlocking?: never
+            }
+          | {
+                event: Exclude<FieldEvent, "opponentSpiritReturned" | "ownHandDiscardedOrPlacedToTegamotoOrTrash">
+                source?: never
+                to?: never
+                whileBlocking?: never
+                handPlacedPick?: never
             }
       ))
     | {
@@ -563,12 +578,42 @@ export type EffectDefTrigger =
           event: "opponentEndStep"
           mode: KourinMode
       }
-    | {
+    | ({
           id: string
-          kind: "freeMagicFromHandOnEvent" // 手札にあるこのマジックカード自身の効果：相手の効果でスピリットが召喚されたとき、コストを支払わずに使用できる（BS43-090-1。召喚された側の『召喚時』と同じ列。Q25554）
+          kind: "freeMagicFromHandOnEvent" // 手札にあるこのマジックカード自身の効果：特定の出来事でコストを支払わずに使用できる（BS43-090-1・SD58-014・SD56-RV008・SD56-RV009）
           levels: null
-          event: "opponentEffectSpiritSummoned"
-      }
+      } & (
+          | {
+                event: "opponentEffectSpiritSummoned" // 相手の効果でスピリットが召喚されたとき（BS43-090-1。召喚された側の『召喚時』と同じ列。Q25554）
+                subjectFamily?: never
+                oncePerTurnByName?: never
+                requireOwnTrashOnlyColor?: never
+                requireOwnTrashCardType?: never
+            }
+          | {
+                event: "ownSpiritLeftByOpponent" // 指定系統を持つ自分のスピリットが相手によってフィールドを離れたとき（F5558-21・SD58-014。離れた後に使う。Q26678・Q26679）
+                subjectFamily: FamilyFilter
+                oncePerTurnByName: true
+                requireOwnTrashOnlyColor?: never
+                requireOwnTrashCardType?: never
+            }
+          | ({
+                event: "ownLifeLostByOpponent" // 相手によって自分のライフが減ったとき（F5558-9・SD56-RV008・SD56-RV009・F52B-10 BS52-067・BS52-069・BS53-074・BS53-076。減った後に ownLifeLost の列で使う。Q26665・Q26666・Q26669・Q26670・Q8239・Q8247）
+                subjectFamily?: never
+                oncePerTurnByName: false
+            } & (
+                | { requireOwnTrashOnlyColor: null; requireOwnTrashCardType?: never }
+                | { requireOwnTrashOnlyColor: Color; requireOwnTrashCardType: CardType | null }
+            ))
+          | ({
+                event: "opponentKaihouActivated" // 相手が効果名に「界放」を含む効果を発揮したとき（F52B-11・BS52-076。解決後・派生効果と同じ列でターンプレイヤーが順決め。コア移動0個でも可。Q25701〜Q25702）
+                subjectFamily?: never
+                oncePerTurnByName: false
+            } & (
+                | { requireOwnTrashOnlyColor: null; requireOwnTrashCardType?: never }
+                | { requireOwnTrashOnlyColor: Color; requireOwnTrashCardType: CardType | null }
+            ))
+      ))
     | {
           id: string
           kind: "freeMagicOnStepStart" // 手札にあるこのカードは、『自分のメインステップ開始時』に、自分のトラッシュのコアすべて(最低1個以上)を自分のリザーブに置くことで、コストを支払わずに使用する（BS46-RV009〜RV012。F46-7）
@@ -703,6 +748,30 @@ export type EffectDefTrigger =
           levels: null
           optional: boolean
           action: EffectAction
+      }
+    | {
+          id: string
+          kind: "onHandDiscardedOrToTegamoto" // F5253-34（BS53-059）：手札にあるこのカードが自分の指定発生源の効果で破棄されたか手元に置かれたとき、action を実行する
+          levels: null
+          bySources: OwnHandEffectSource[]
+          oncePerTurnByName: boolean
+          optional: boolean
+          action: EffectAction
+      }
+    | {
+          id: string
+          kind: "handDiscardSelfToTegamoto" // F5253-35（BS53-061・062）：手札にあるこのカードが自分の指定発生源の効果で破棄されるとき、トラッシュに置くかわりに手元に置ける
+          levels: null
+          bySources: OwnHandEffectSource[]
+          optional: true
+      }
+    | {
+          id: string
+          kind: "deployInsteadOnTrashedBy" // F53B-2（BS53-066）：自分の指定カード名の効果（配置時《神託》・【転神】アタック時手札破棄等）でトラッシュに置かれるとき、トラッシュに置くかわりに通常コストを支払って配置できる（Q23114・Q23115）
+          levels: null
+          by: { ownCardName: string }
+          pay: "normal"
+          optional: true
       }
     | {
           // F47-28（BSC32-002-2）：このカードが効果によって from の領域からトラッシュに置かれたとき、

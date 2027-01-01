@@ -18,7 +18,9 @@ import type { GameState, PlayerId } from "../../type"
 import type { ActionHandler } from "../actions/types"
 import type { CollectedTrigger } from "../blockDeclared"
 import { COST_PAYMENT, heldEffectId, holdDerived } from "../derivedSettle"
+import { notifyHandPlacedToTegamotoOrTrash } from "../fieldEventTriggers"
 import { getCard } from "../GameState"
+import { notifyTrashGained } from "../rebirth"
 
 export type PutToTrashFrom = "deck" | "revealed" | "hand" | "tegamoto"
 
@@ -55,6 +57,9 @@ export function notifyCardsPutToTrashByEffect(
         }
     }
     if (items.length > 0) holdDerived(state, heldEffectId(state) ?? COST_PAYMENT, items)
+    notifyTrashGained(state, pid, entries.map((e) => e.cardId))
+    const fromHand = entries.filter((e) => e.from === "hand").map((e) => e.cardId)
+    if (fromHand.length > 0) notifyHandPlacedToTegamotoOrTrash(state, pid, fromHand)
 }
 
 export const onSelfPutToTrashByEffectInternalHandler: ActionHandler<"onSelfPutToTrashByEffectInternal"> = (ctx, action) => {

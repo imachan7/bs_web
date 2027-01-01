@@ -276,6 +276,7 @@
       {
         "id": "CB05-X01-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "levels": null,
         "phaseTurn": {
           "phase": "attack",

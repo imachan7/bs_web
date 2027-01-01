@@ -1,0 +1,205 @@
+[
+  {
+    "cardId": "BS53-TX03",
+    "name": "緑の世界",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "Lv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\n相手のスピリット/コスト6以上の自分の緑のスピリットが疲労したか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスに自分の[ソウルコア]を置いて裏返せる。\nLv1『このネクサスの配置時』\nボイドからコア1個を自分のリザーブに置ける。\nLv1\nこのネクサス以外の系統：「起幻」を持つ自分の緑の効果でコアが増えるとき、コアを増やすかわりに、自分はデッキから1枚ドローできる。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "BS53-TX03-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "reserve",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS53-TX03-e2",
+        "kind": "voidCoreGainToDraw",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "drawCount": 1,
+        "sourceFilter": {
+          "color": "green",
+          "family": "起幻"
+        },
+        "excludeSelf": true
+      }
+    ],
+    "face": "front",
+    "backFace": "BS53-TX03_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "exhausted",
+            "side": "opponent",
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          },
+          {
+            "on": "exhausted",
+            "side": "own",
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "color": "green",
+              "cost": {
+                "min": 6
+              }
+            }
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponentEffect"
+          }
+        ],
+        "cores": {
+          "type": "soulCore"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-TX03_B",
+    "name": "緑の自然神",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1『このスピリットの転醒/アタック時』\n疲労状態のコスト6以下の相手のスピリット1体をデッキの下に戻す。\nLv1【根幻回帰】\n相手の効果でフィールドを離れるとき、裏返して配置できる。\nLv1\n系統：「起幻」を持つ自分の緑の効果でコアが増えるとき、コアを増やすかわりに、自分はデッキから1枚ドローできる。",
+    "effects": [
+      {
+        "id": "BS53-TX03_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "rested": true,
+            "cost": {
+              "max": 6
+            }
+          }
+        }
+      },
+      {
+        "id": "BS53-TX03_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "rested": true,
+            "cost": {
+              "max": 6
+            }
+          }
+        }
+      },
+      {
+        "id": "BS53-TX03_B-e2",
+        "kind": "kongenKaiki",
+        "levels": [
+          1
+        ]
+      },
+      {
+        "id": "BS53-TX03_B-e3",
+        "kind": "voidCoreGainToDraw",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "drawCount": 1,
+        "sourceFilter": {
+          "color": "green",
+          "family": "起幻"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS53-TX03",
+    "countOnFlip": 1
+  }
+]

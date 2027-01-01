@@ -4,6 +4,7 @@ import type { RevealedExtraToHandSlot } from "./effectDefOpenedBy"
 import type { DeclaredBurst, PendingChoice, ResumeFrame } from "./choice"
 import type { MagicSlot } from "./leaveCause"
 import type { MonthDay } from "../../../shared/rules/dateRange"
+import type { BurstEffectSuppression } from "../../../shared/board"
 import { PlayerId, Phase, Color, CardType, Keyword, GameEvent, EndStepLock, DestroyContext, CardInstance, PlayerState, BattleState, TimedRecord, KourinThisTurnRecord, SummonThisTurnRecord } from "../type"
 
 // 合体スピリットが場を離れたとき、残さないブレイヴの行き先（合体していたスピリットと同じ領域）
@@ -56,6 +57,7 @@ export interface GameState {
     timedEffects: TimedRecord[] // 期間つき効果の記録（docs/design/TIMED_EFFECTS.md）。ターン終了・バトル終了で until に応じて消える
     endStepLocks: EndStepLock[] // エンドステップを数える封印（BS10-108 ルナティックシール）。**ターン終了でリセットしない**
     effectHandBans?: { ownerPid: PlayerId; targetPid: PlayerId; rootEffectId: string; sourceType: CardType }[] // 解決中の効果が終わるまで相手の手札使用を禁じる記録（CB05-056-e2 Q23760）
+    burstEffectSuppressions?: BurstEffectSuppression[] // バースト発動後まで相手の指定種別・コスト以下の効果発揮を止める記録（F5558-3。SD56-CP01 Q24290・Q24291）
     turnEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; atEndStep?: true; selfInstanceId?: string }[] // atTurnEnd（atEndStep の印つきはエンドステップで解決し、atTurnEnd の処理では飛ばす。selfInstanceId があれば生存中のその個体を self として解決し、離れていたら空振り）
     battleEndActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; sourceType?: CardType; sourceColors?: Color[]; fromAccel?: true; selfInstanceId?: string; onlyIfBlocked?: true; grantSource?: { instanceId: string; effectId: string }; selfEntrySource?: { instanceId: string; cardId: string; effectId: string }; lastInstanceIds?: string[]; deferredKey?: string }[] // atBattleEnd の予約。バトル終了時の段（resolveBattleEndActions）が解決して空にする（BS24-103）。lastInstanceIds＝withLast の予約で運ぶ対象の instanceId の並び（解決時に直前の対象として読み直す。CB10-064）。deferredKey＝発生源個体と効果エントリの組。バトル途中で参加者のカードが変わったときの集め直し（#2245）で、宣言時に予約済みのものを二重に出さないために使う
     battleResolveActions?: { ownerPid: PlayerId; action: EffectAction; sourceCardId?: string; deferredKey?: string }[] // atBattleResolve の予約。バトル解決の先頭（resolveBattleResolveActions）が解決して空にする。バトル解決を待たずにバトルが終わったときは clearBattle が捨てる（BS25-X05）
@@ -106,7 +108,7 @@ export interface GameState {
     // （fieldEvent.sourceColorFilter）。ドローステップのドローやコアステップのコア置きのような
     // **効果によらない**動きでは undefined のままなので、それだけで「効果によるものか」を区別できる。
     // 詳細は docs/design/EFFECT_SOURCE_CONTEXT.md
-    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; alreadyActivated?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string; deferOpponentBursts?: true; denyBurstEffect?: PlayerId | "both" } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
+    currentEffectSource?: { effectId?: string; effectDefId?: string; pid: PlayerId; type?: CardType; extraSourceTypes?: CardType[]; colors?: Color[]; families?: string[]; instanceId?: string; cardId?: string; burst?: true; alreadyActivated?: true; usedVia?: string; paidWithSoulCore?: true; soulCoreAtLeave?: true; treatOwnLifeAs?: number; burstTrackId?: string; magicSlot?: MagicSlot; fromGrandwalkerSkill?: string; deferOpponentBursts?: true; denyBurstEffect?: PlayerId | "both"; unpreventableByOpponent?: true } // burst：バースト効果そのものを解決している間だけ立つ（バースト効果で召喚されたスピリット自身の効果には引き継がない。EFFECT_GATE.md §4 2b）。instanceIdはresolveActionのself（発生源インスタンス）が確定しているときだけ載る（BS15共通器：BS15-042オリンピアの天使アラトロンLv2「そのスピリットを相手のデッキの下に戻す」＝デッキ破棄を起こしたスピリット自身を特定するために使う）
     // 直近の coresGainedFromVoid で増えたコアの置き場所（voidGainedCores が読む）。同じ効果で両陣営に増えたときは後のもの
     lastCoresGained?: { gainerPid: PlayerId; places: { where: "reserve" | "life" | "instance"; instanceId?: string; n: number }[] }
     // 選択待ち・再開フレームから再開した直後の解決だけが読む。バースト効果の文脈を resolveAction に戻すための橋
@@ -310,6 +312,7 @@ export interface GameState {
     effectDrawnByUse?: { drawnByEffect: Record<string, Partial<Record<PlayerId, number>>> } // 効果の発揮ごとに各プレイヤーが引いた枚数（effectId ごと。opponentEffectDrawCap・BS29-068 の上限判定用。派生効果は別の effectId で数えるので、別の発揮のドローは混ざらない。一番外側の効果を解決し終えた時点でその効果の分を消す。バースト効果の分は burstFinish が読んでから消す。バースト→thenPay の合算は payMagicCostThenResolve が drawnSeed で引き継ぐ）
     effectHandGainedByUse?: { gainedByEffect: Record<string, Partial<Record<PlayerId, number>>> } // 1つの効果（同じタイミングで解決する別の効果を含む）で各プレイヤーが手札を増やした枚数（effectId ごと。F50-5 handGainCap・BS50-028・Q7926・Q7927 の上限判定用。effectDrawnByUse と同じ時点で消す）
     effectDrawStreak?: Record<string, { effectOwner: PlayerId; streak: Partial<Record<PlayerId, number>>; reachedTwoBy: PlayerId[] }> // 効果ごとに他の効果の割り込みなく連続で引いた枚数（Q5413。別効果の解決開始で streak を切る。効果の出口の settleDerived で必ず消す）
+    voidCoreDrawByEffect?: Record<string, "replaced" | "declined"> // 効果1回の解決（effectId×プレイヤー）ごとの voidCoreGainToDraw 置換結果（F52A-6・Q8211・Q8212。一番外側の解決終了時と voidCoreEffectRepeat 再発揮時に消す）
     recordScope?: string
     // いま解決している効果を誘発した待機の出来事（CardInstance.waiting.event）。誘発の入口が立てる。無ければ、待機中のカードを対象に取れない
     waitingEvent?: string
@@ -328,4 +331,5 @@ export interface GameState {
     afterAttackResumeCore?: true // G47-25（BS47-X08）：スタートステップ直後の追加アタックステップを終えたらコアステップへ戻る印
     startStepEndPending?: true // スタートステップ開始時誘発で選択待ちになったとき、再開後にスタートステップ終了時誘発を走らせる印
     handUseNegateDeclined?: { pid: PlayerId; cardId: string; label: string } // G47-26（BS47-X09）：ライフ減少ガードの手札効果への無効化確認を断った直後の再入用
+    spiritTriggerNegateByToken?: Record<string, "negated" | "declined"> // F52B-13（BS52-TX03）：1つの『召喚/煌臨/転醒時』効果に対する無効化応答の記録（token -> 状態。その効果の続きが無くなったら消す）
 }

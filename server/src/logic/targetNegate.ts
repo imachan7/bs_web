@@ -1,6 +1,7 @@
 // 対象になるときコストを払って効果を受けない耐性（kind:"targetNegateByHandDiscard"・kind:"targetNegateByExhaust"）の判定と確認。
 // probing（候補列挙）では払わない＝対象にはなる。実際に適用する1点だけ守る側へ確認して防ぐ。
 import { instKind } from "../../../shared/rules/level"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import type { CardInstance, CardType, EffectAction, EffectDef, GameState, KourinMode, PlayerId } from "../type"
 import type { EffectAttempt, Resistance } from "../../../shared/rules"
 import { battlers, bravesOf, canDiscardHand, cantCombineWithBrave, costExhaustLocked, effectSources, handCardBanned, hostsOf, instColors, isImajinBrave, matchesBraveCondition, matchesFamilyFilter, matchesTarget, matchingImajinSlots, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -154,7 +155,7 @@ export function executeBraveSwapNegate(
     }
     const cbAt = player.field.combinedBraves.findIndex((b) => b.instanceId === oldBrave.instanceId)
     if (cbAt !== -1) player.field.combinedBraves.splice(cbAt, 1)
-    player.tegamoto.push(oldBrave.cardId)
+    player.tegamoto.push(zoneCardId(oldBrave))
     const newBrave = createInstance(newCardId, state.turn, 0)
     if (isImajinBrave(newCardId)) {
         const slot = matchingImajinSlots(state, targetOwnerPid, source, newCardId)[0] ?? "left"

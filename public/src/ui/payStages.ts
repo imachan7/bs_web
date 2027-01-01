@@ -3,7 +3,7 @@
 // サーバーへ送る形（assigned の合計＝paySources）は変えない。リザーブの取り分はサーバーが残りから取るので送らない
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardInstance, GameView } from "../../../server/src/type"
-import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevels, summonMinCores } from "../../../shared/rules"
+import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevels, summonMinCores, trashCoreToFieldCandidates } from "../../../shared/rules"
 import { payAssistCandidates } from "../../../shared/rules/activation"
 import { instBaseCost } from "../../../shared/rules/level"
 import { isWaiting } from "../../../shared/rules/waiting"
@@ -14,7 +14,7 @@ import { soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
 import { master } from "../renderer"
 import type { UiState } from "../renderer"
 import { cardName, tr, trMessage } from "../../../shared/i18n"
-import { payableFieldCores, payingBlockFieldSatisfied, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingOnsokuEntry, payingOppReserveMax, payingPreludeDestroyIds, payingPreludeError, payingPreludeReturnedCores, payingPreludeSpecs, payingShinsokuAssistCandidates, payingSoulCoreError, payingStageFilled, payingStageNeeds, paySourceSplitOf, type PayingState, extraCostExcludes } from "./paying"
+import { payableFieldCores, payingBlockFieldSatisfied, payingCardId, payingMillDeckCountAffordable, payingMillDeckMax, payingOnsokuEntry, payingOppReserveMax, payingPreludeDestroyIds, payingPreludeError, payingPreludeReturnedCores, payingPreludeSpecs, payingShinsokuAssistCandidates, payingSoulCoreError, payingStageFilled, payingStageNeeds, payingTrashCoreToFieldGrant, paySourceSplitOf, type PayingState, extraCostExcludes } from "./paying"
 
 // 本体（main.ts）の状態と操作は起動時に受け取る。ここから main.ts や payInput.ts を読み込むと、
 // renderer 経由でブラウザの無い smoke に通信の初期化まで入って落ちる
@@ -53,8 +53,26 @@ function onsokuCaps(v: GameView, pay: PayingState): { candidateIds: Set<string>;
     }
 }
 
-// 支払い元として押せる個体（【音速】では候補の創界神ネクサスも含む）
+// F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて召喚コストすべてを払う上限
+function trashCoreToFieldCaps(v: GameView, pay: PayingState): { candidateCap: Map<string, number>; surcharge: number; trashCoreCap: number } | null {
+    const grant = payingTrashCoreToFieldGrant(v, pay)
+    if (grant === undefined) return null
+    const cardId = payingCardId(v, pay)
+    if (cardId === undefined) return null
+    const surcharge = summonSurcharge(v, v.you, master(cardId), false, [], undefined)
+    return {
+        candidateCap: new Map(trashCoreToFieldCandidates(v, v.you, grant.to).map((c) => [c.inst.instanceId, c.capacity])),
+        surcharge,
+        trashCoreCap: Math.max(0, payingStageNeeds(v, pay).cost - surcharge),
+    }
+}
+
+// 支払い元として押せる個体（【音速】・BS53-029 では候補の創界神ネクサスも含む）
 function payInsts(v: GameView, pay: PayingState): Inst[] {
+    const tc = trashCoreToFieldCaps(v, pay)
+    if (tc !== null) {
+        return [...fieldInsts(v), ...v.players[v.you].field.grandwalkers.filter((g) => tc.candidateCap.has(g.instanceId))]
+    }
     const caps = onsokuCaps(v, pay)
     if (caps === null) return fieldInsts(v)
     return [...fieldInsts(v), ...v.players[v.you].field.grandwalkers.filter((g) => caps.candidateIds.has(g.instanceId))]
@@ -68,9 +86,11 @@ function reservePool(v: GameView, pay?: PayingState): number {
     return Math.max(0, pay ? base + payingPreludeReturnedCores(v, pay).normal : base)
 }
 
-// ブロックの fieldCoreToTrash 分はリザーブで払えないので、①でリザーブ（＋リザーブの[ソウルコア]）から取れるのは
-// 合計からその分を引いた数まで（BS25-015）
-function blockReserveCap(pay: PayingState): number {
+// ①コスト段でリザーブ（＋リザーブの[ソウルコア]）から払える上限。
+// ブロックの fieldCoreToTrash 分（BS25-015）と、BS53-029 のトラッシュコア置き払い分はリザーブで払えない（Q8347）
+function blockReserveCap(v: GameView, pay: PayingState): number {
+    const tc = trashCoreToFieldCaps(v, pay)
+    if (tc !== null) return tc.surcharge
     if (pay.forBlock === undefined) return Infinity
     return Math.max(0, pay.forBlock.need - (pay.forBlock.fieldNeed ?? 0))
 }
@@ -102,6 +122,27 @@ export function usableOn(v: GameView, pay: PayingState, inst: Inst): number {
     const keep = v.pendingChoice?.effectCostPay?.sourceKeep
     if (keep !== undefined && keep.instanceId === inst.instanceId) {
         normals = Math.min(normals, Math.max(0, inst.cores - keep.keepCores))
+    }
+    // F5253-29（BS53-029）：①コスト段では候補スピリット/創界神ネクサスにトラッシュのコアを割り当て（合計 trashCoreCap まで）、
+    // ②置くコア段では創界神からは取れず、スピリットからは通常のコアを取る（①の割り当て分はトラッシュ由来なので減らない）
+    const tc = trashCoreToFieldCaps(v, pay)
+    if (tc !== null) {
+        const assignedHere = pay.assigned[inst.instanceId] ?? 0
+        const costHere = pay.costAssigned?.[inst.instanceId] ?? 0
+        const placeHere = assignedHere - costHere
+        const cap = tc.candidateCap.get(inst.instanceId)
+        const isGw = v.players[v.you].field.grandwalkers.some((g) => g.instanceId === inst.instanceId)
+        if (pay.step === "cost") {
+            if (cap !== undefined) {
+                const tcTotal = Object.entries(pay.costAssigned ?? {}).filter(([id]) => tc.candidateCap.has(id)).reduce((a, [, n]) => a + n, 0)
+                return placeHere + Math.min(cap, costHere + Math.max(0, tc.trashCoreCap - tcTotal))
+            }
+            if (isGw) return assignedHere
+            const fieldCostTotal = Object.entries(pay.costAssigned ?? {}).filter(([id]) => !tc.candidateCap.has(id)).reduce((a, [, n]) => a + n, 0)
+            return placeHere + Math.min(Math.max(0, normals - placeHere), costHere + Math.max(0, tc.surcharge - fieldCostTotal))
+        }
+        if (isGw) return costHere
+        return costHere + normals
     }
     // 【音速】（#2525）：創界神ネクサスは①で召喚コスト分まで、フィールドは①で余分コスト分まで。
     // 割り当て済みぶんを含めた上限を返す（押せる表示と実際の割り当て上限をそろえる）
@@ -168,7 +209,7 @@ export function initStagedPay(v: GameView, pay: PayingState, opts: { forceCostSt
 // 初期描画（mat.ts / infoPanels.ts）と部分更新（updatePayUi）で共有するリザーブの支払い可否判定
 export function reservePayableNow(v: GameView, pay: PayingState): boolean {
     if (pay.step === undefined) return false
-    return canTakeMore(v, pay, pay.step) && paySourceSplitOf(pay, "reserve").normal < reservePool(v, pay) && (pay.step !== "cost" || (pay.costReserve ?? 0) + (pay.useSoulCore === true ? 1 : 0) < blockReserveCap(pay))
+    return canTakeMore(v, pay, pay.step) && paySourceSplitOf(pay, "reserve").normal < reservePool(v, pay) && (pay.step !== "cost" || (pay.costReserve ?? 0) + (pay.useSoulCore === true ? 1 : 0) < blockReserveCap(v, pay))
 }
 
 // その個体の[ソウルコア]を支払いで取り除けるか。割り当て済みの通常コアとの合計が、
@@ -197,7 +238,7 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         const usedOther = stage === "cost" ? pay.placeSoulCore === true : pay.useSoulCore === true
         if (usedOther) return false
         // ブロックでリザーブから払える分が無い（fieldCoreToTrash だけ）ときはリザーブの[ソウルコア]も使えない
-        if (stage === "cost" && blockReserveCap(pay) <= 0) return false
+        if (stage === "cost" && blockReserveCap(v, pay) <= 0) return false
         return canTakeMore(v, pay, stage) || payingStageNeeds(v, pay)[stage] >= 1
     }
     if (pay.reserveOnlySummon === true) return false
@@ -224,7 +265,9 @@ export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "res
         if (inst.cores <= minLevelCores(master(inst.cardId))) return false
     }
     if (!soulCoreRemovableOn(v, pay, source)) return false
-    // 【音速】（#2525）：フィールドの[ソウルコア]も①では余分コストにしか使えない
+    // 【音速】（#2525）・BS53-029（F5253-29）：フィールドの[ソウルコア]も①では余分コストにしか使えない
+    const tc = trashCoreToFieldCaps(v, pay)
+    if (tc !== null && stage === "cost" && tc.surcharge === 0) return false
     const caps = onsokuCaps(v, pay)
     if (caps !== null && stage === "cost" && caps.surcharge === 0) return false
     // 【音速】の再支払い（#2538）でも同じ：①で使えるのは余分コスト分まで
@@ -348,7 +391,7 @@ export function fillReserve(v: GameView, pay: PayingState): void {
     const costT = Math.max(0, needs.cost - soulCost - (pay.oppReserveCores ?? 0))
     const placeT = Math.max(0, needs.place - soulPlace)
     const pool = reservePool(v, pay)
-    const r1 = Math.min(costT, pool, Math.max(0, blockReserveCap(pay) - (pay.useSoulCore === true ? 1 : 0)))
+    const r1 = Math.min(costT, pool, Math.max(0, blockReserveCap(v, pay) - (pay.useSoulCore === true ? 1 : 0)))
     pay.costAssigned = {}
     pay.assigned = {}
     pay.costReserve = r1
@@ -423,7 +466,7 @@ export function onPaySoulCoreToggle(v: GameView, pay: PayingState): void {
     }
     const freeReserve = () => Math.max(0, reservePool(v, pay) - (pay.costReserve ?? 0) - (pay.placeReserve ?? 0))
     const costShort = needs.cost - payingStageFilled(pay, "cost")
-    if (costShort > 0) pay.costReserve = (pay.costReserve ?? 0) + Math.min(costShort, freeReserve(), Math.max(0, blockReserveCap(pay) - (pay.costReserve ?? 0) - (pay.useSoulCore === true ? 1 : 0)))
+    if (costShort > 0) pay.costReserve = (pay.costReserve ?? 0) + Math.min(costShort, freeReserve(), Math.max(0, blockReserveCap(v, pay) - (pay.costReserve ?? 0) - (pay.useSoulCore === true ? 1 : 0)))
     const placeShort = needs.place - payingStageFilled(pay, "place")
     if (placeShort > 0) pay.placeReserve = (pay.placeReserve ?? 0) + Math.min(placeShort, freeReserve())
     syncPlaceToSources(v, pay)
@@ -639,7 +682,7 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
     }
     // 4. 自分のリザーブ（盤面マット・情報欄）のバッジとハイライトだけ更新
     const resSplit = paySourceSplitOf(pay, "reserve")
-    const canRes = canMore && resSplit.normal < reservePool(v, pay) && (stage !== "cost" || (pay.costReserve ?? 0) + (pay.useSoulCore === true ? 1 : 0) < blockReserveCap(pay))
+    const canRes = canMore && resSplit.normal < reservePool(v, pay) && (stage !== "cost" || (pay.costReserve ?? 0) + (pay.useSoulCore === true ? 1 : 0) < blockReserveCap(v, pay))
     const reserveTargets: HTMLElement[] = []
     const matRes = document.getElementById("mat-reserve-self")
     if (matRes) reserveTargets.push(matRes)
@@ -746,7 +789,7 @@ export function assignPayReserve(): void {
     const stage = pay.step
     if (!canTakeMore(v, pay, stage)) return
     if (paySourceSplitOf(pay, "reserve").normal >= reservePool(v, pay)) return
-    if (stage === "cost" && (pay.costReserve ?? 0) + (pay.useSoulCore === true ? 1 : 0) >= blockReserveCap(pay)) return
+    if (stage === "cost" && (pay.costReserve ?? 0) + (pay.useSoulCore === true ? 1 : 0) >= blockReserveCap(v, pay)) return
     const key = stage === "cost" ? "costReserve" : "placeReserve"
     pay[key] = (pay[key] ?? 0) + 1
     syncPlaceToSources(v, pay)
@@ -891,7 +934,7 @@ export function onPayStageClick(e: Event): void {
     const key = stage === "cost" ? "costReserve" : "placeReserve"
     switch (t.dataset.ps) {
         case "res+":
-            if (canTakeMore(v, pay, stage) && paySourceSplitOf(pay, "reserve").normal < reservePool(v, pay) && (stage !== "cost" || (pay.costReserve ?? 0) + (pay.useSoulCore === true ? 1 : 0) < blockReserveCap(pay))) pay[key] = (pay[key] ?? 0) + 1
+            if (canTakeMore(v, pay, stage) && paySourceSplitOf(pay, "reserve").normal < reservePool(v, pay) && (stage !== "cost" || (pay.costReserve ?? 0) + (pay.useSoulCore === true ? 1 : 0) < blockReserveCap(v, pay))) pay[key] = (pay[key] ?? 0) + 1
             break
         case "opp+":
             if (stage === "cost" && canTakeMore(v, pay, stage) && (pay.oppReserveCores ?? 0) < payingOppReserveMax(v, pay)) pay.oppReserveCores = (pay.oppReserveCores ?? 0) + 1
@@ -1212,7 +1255,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         const reserveTaken = (stage === "cost" ? pay.costReserve : pay.placeReserve) ?? 0
         const fieldTaken = sum(fields)
         const resSplit = paySourceSplitOf(pay, "reserve")
-        const canTakeReserve = canTakeMore(v, pay, stage) && resSplit.normal < reservePool(v, pay) && (stage !== "cost" || (pay.costReserve ?? 0) + (pay.useSoulCore === true ? 1 : 0) < blockReserveCap(pay))
+        const canTakeReserve = canTakeMore(v, pay, stage) && resSplit.normal < reservePool(v, pay) && (stage !== "cost" || (pay.costReserve ?? 0) + (pay.useSoulCore === true ? 1 : 0) < blockReserveCap(v, pay))
         // 「リザーブ 使う数／使える数」。使える数はもう一方の段で使った分を除く
         const reserveUsable = reservePool(v, pay) - ((stage === "cost" ? pay.placeReserve : pay.costReserve) ?? 0)
         // 使えるリザーブが無いときは −／＋ を出さない

@@ -1,0 +1,4828 @@
+[
+ {
+  "cardId": "BS52-001",
+  "name": "リューマン・ダッシュ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 2,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS52-002",
+  "name": "シールダー・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻",
+   "戦竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、アタックできず、相手の効果で疲労しない。\nLv1･Lv2･Lv3『このスピリットのブロック時』\nBP4000以下の相手のスピリット3体を破壊する。\nまたは、このスピリットを ゲームから除外することで、このターンの間、自分のライフは1しか減らない。\nLv2･Lv3\nこのスピリットは、相手の効果でフィールドを離れるとき、同じ状態でフィールドに残ることができる。"
+ },
+ {
+  "cardId": "BS52-003",
+  "name": "パイオニア バード・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻",
+   "戦竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「導きの少女ヴィーナ」1枚と、カード名に「パイオニア」を含まない、系統：「起幻」を持つ赤のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\n相手の創界神ネクサスすべてのシンボルを0にする。"
+ },
+ {
+  "cardId": "BS52-004",
+  "name": "修験竜テンゲン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red",
+   "white"
+  ],
+  "family": [
+   "天渡",
+   "武竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n系統：「アマハラ」を持つ自分の創界神ネクサスすべてに、系統：「起幻」を与える。\nさらに、このスピリットに[ソウルコア]が置かれている間、このスピリットは、アタックできず、相手の効果を受けない。\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\nこのスピリットを疲労させることで、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS52-005",
+  "name": "道化竜アーケオルニドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻",
+   "道化",
+   "翼竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "手札にあるこのカードは、相手の効果名に「界放」を含む効果で指定されたコアが置かれたとき、1コスト支払って召喚できる。\nそうしたとき、そのコアすべてをボイドに置く。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n軽減シンボル[神]を持つ相手のスピリット1体を破壊する。\nLv2･Lv3『自分のアタックステップ』\n系統：「起幻」を持つ自分の赤のスピリットがアタックしたとき、相手の創界神ネクサスのコア1個をボイドに置き、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS52-006",
+  "name": "ウィザード・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻",
+   "戦竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nBP5000以下の相手のスピリット1体を破壊し、自分はデッキから1枚ドローする。\n自分のカウント1につき、この「BP破壊効果」の上限を+2000する。\nLv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\n1コスト支払うことで、BP4000以下の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BS52-007(A)",
+  "name": "ファイター・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻",
+   "戦竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1･Lv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、このスピリットを裏返せる。\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\nターンに1回、自分のトラッシュの[ソウルコア]以外のコア1個を、このスピリットに置くことで、BP7000以下の相手のスピリット1体を破壊する。\nLv2『このスピリットのアタック時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS52-007(B)",
+  "name": "ブレイバー・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 7,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "戦竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒時』\nBP10000以下の相手のスピリット1体を破壊する。\nさらに、このターンの間、相手は効果でアタックステップを終了できない。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS52-008",
+  "name": "ワイズ・ドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻",
+   "戦竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のネクサス1つを破壊できる。\nLv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分のトラッシュの[ソウルコア]以外のコア5個までを、系統：「起幻」を持つ自分の赤のスピリット/ネクサスに置ける。\nLv2･Lv3\n本来のコストが5以上の自分のスピリットの「ネクサス破壊効果」で、系統：「起幻」を持たない創界神ネクサスも対象にできる。"
+ },
+ {
+  "cardId": "BS52-009",
+  "name": "道化竜MCパンサードラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "道化",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nBP7000以下の相手のスピリット1体を破壊する。\nさらに、自分の転醒後スピリットがいるとき、相手のライフのコア1個をリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、系統：「道化」を持つ自分のスピリット1体を回復できる。"
+ },
+ {
+  "cardId": "BS52-010",
+  "name": "エンシェントドラゴン・フェブラーニ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "セットしているこのカードは、自分のカウントが増えたとき2以上なら、バースト条件を無視して発動できる。\n【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n自分の赤シンボルがあるとき、自分はデッキから2枚ドローする。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック時』\n相手のネクサス1つを破壊する。",
+  "limitCount": 1
+ },
+ {
+  "cardId": "BS52-011",
+  "name": "アーマーバット",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ『相手のアタックステップ』\nトラッシュにあるこのカードは、「ブロックされない」相手のスピリットがいるとき、1コスト支払って召喚できる。\nLv1･Lv2\nこのスピリットは、「ブロックされない」相手のスピリットすべてをブロックできる。"
+ },
+ {
+  "cardId": "BS52-012",
+  "name": "冥府の守護騎士",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 1,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "天渡",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分のカード名：「創界神ディオニュソス」がある間、このスピリットは、相手の効果を受けず、シンボル0になる。\nLv1･Lv2\nカード名に「ディオニュソス」を含む自分の創界神ネクサスすべては、相手の効果で、破壊されず、疲労しない。"
+ },
+ {
+  "cardId": "BS52-013",
+  "name": "ボーン・ドーベル",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple"
+  ],
+  "family": [
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "トラッシュにあるこのカードは、相手の効果で自分のライフが減るとき、 ゲームから除外することで、減るコアの数を-1個する。"
+ },
+ {
+  "cardId": "BS52-014",
+  "name": "吸血男爵レザールード",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "起幻",
+   "夜族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n自分のカウントが増えたとき1以上なら、相手のスピリットのコア1個をリザーブに置く。\nLv2･Lv3『相手のアタックステップ』\nコア1個の相手のスピリットすべてはアタックできない。"
+ },
+ {
+  "cardId": "BS52-015(A)",
+  "name": "影騎士デュラザール",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "起幻",
+   "天渡",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\n相手のスピリットのコア1個をリザーブに置く。\nLv1･Lv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\n相手のスピリットが消滅/破壊したとき、このスピリットを裏返せる。"
+ },
+ {
+  "cardId": "BS52-015(B)",
+  "name": "暗黒騎士デュラザール",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "天渡",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒時』\n相手のフィールド/リザーブの[ソウルコア]をトラッシュに置く。\nLv1･Lv2･Lv3『相手のリフレッシュステップ』\n相手は、トラッシュの[ソウルコア]をリザーブに戻せない。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n自分の手札1枚を破棄することで、このスピリットは疲労状態でフィールドに残る。"
+ },
+ {
+  "cardId": "BS52-016",
+  "name": "竜騎士ヴァレンバラン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "起幻",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nコア3個以上の相手のスピリット1体を破壊する。\nさらに、自分のカウント1以上のとき、このターンの間、このスピリットの色を無色として扱う。\nLv2･Lv3『このスピリットのアタック時』\n相手のフィールド/リザーブの[ソウルコア]をトラッシュに置く。\nその後、自分のカウント2以上のとき、最もコアの多い相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BS52-017",
+  "name": "冥府大魔導エシュゾ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 6,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚破棄できる。\nその後、自分のトラッシュに系統：「無魔」を持つカードがあるとき、自分のトラッシュにある、カード名：「冥府大魔導エシュゾ」以外の、紫のカード1枚を、カード名に「冥府」を含んでいるものとして手札に戻す。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「無魔」を持つ自分のスピリット2体につき、相手の手札/手元にあるカードすべてをコスト+1する。"
+ },
+ {
+  "cardId": "BS52-018",
+  "name": "破壊魔龍ラーガ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "天渡",
+   "死竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "裏向きで手元にあるこのカードは、自分の紫の創界神ネクサスが破壊されたとき、コストを支払わずに召喚できる。\nそうしたとき、相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、疲労状態の相手のスピリット1体を破壊することで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS52-019",
+  "name": "吸血伯爵エル・サルバトール",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 8,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "起幻",
+   "夜族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "セットしているこのカードは、自分のカウントが増えたとき1以上なら、バースト条件を無視して発動できる。\n【バースト：相手の『このスピリットの召喚/煌臨時』発揮後】\n相手のスピリットのコア2個をトラッシュに置く。\nさらに、自分のカウント2以上のとき、相手のスピリットのコア2個をトラッシュに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。"
+ },
+ {
+  "cardId": "BS52-020",
+  "name": "ヘ音獣リスクレフ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "天渡",
+   "遊精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "自分の緑のスピリットの効果でデッキからオープンされたこのカードは、自分の手札が5枚以下のとき、手札に加えられる。\nフラッシュ【音速】『お互いのアタックステップ』\n手札にあるこのカードは、召喚コストを、自分のリザーブから支払うか、自分の赤/緑の創界神ネクサスからボイドに支払って召喚できる。\nLv1･Lv2\nこのスピリットの色とシンボルは赤としても扱う。"
+ },
+ {
+  "cardId": "BS52-021",
+  "name": "音獣ノーツヤマアラシ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 1,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "遊精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\n自分のカード名：「創界神サラスヴァティー」がある間、このスピリットは、相手の効果を受けず、シンボル0になる。\nLv1･Lv2\nカード名に「サラスヴァティー」を含む自分の創界神ネクサスすべては、相手のマジックの効果を受けない。"
+ },
+ {
+  "cardId": "BS52-022",
+  "name": "アイビーテイル",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green"
+  ],
+  "family": [
+   "起幻",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nさらに、自分のカウント1以上のとき、ボイドからコア1個をこのスピリットに置く。\nLv2\nこのスピリットは、相手の効果でフィールドから手札/デッキに戻るとき、同じ状態でフィールドに残ることができる。"
+ },
+ {
+  "cardId": "BS52-023",
+  "name": "音獣の指揮者コングダクター",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "天渡",
+   "遊精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\n【音速】/【絶対音速】を持つ自分のスピリット3体までを手札に戻し、【絶対音速】を持つスピリットを戻したとき、自分のトラッシュにある[ソウルコア]をリザーブに置く。\nこの効果はターンに1回しか使えない。\nLv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドを離れるとき、疲労状態でフィールドに残ることができる。"
+ },
+ {
+  "cardId": "BS52-024",
+  "name": "ブーストリッチ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "起幻",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手は、バースト効果を発揮できない。\nさらに、自分のカウント1以上のとき、疲労状態の相手のスピリット1体を手札に戻す。\nLv2『このスピリットのアタック時』\n自分のターンの最初のアタックのとき、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS52-025(A)",
+  "name": "狼王ガウルシード",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "起幻",
+   "界渡",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\nターンに1回、ボイドからコア1個をこのスピリットに置く。\nLv1･Lv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\n相手のスピリットが疲労したとき、このスピリットを裏返せる。\nLv2『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。"
+ },
+ {
+  "cardId": "BS52-025(B)",
+  "name": "剣狼王獣ガウルシード",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "界渡",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このスピリットの転醒時』\nボイドからコア1個をこのスピリットに置き、このスピリットは回復する。\nLv2\n系統：「起幻」を持つ自分の緑のスピリットがアタックしている間、相手は、バースト効果を発揮できない。"
+ },
+ {
+  "cardId": "BS52-026",
+  "name": "殻闘士ノコギリアームド",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "起幻",
+   "殻人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。\nさらに、ターンに1回、このスピリットは回復する。\nLv1･Lv2『このスピリットのアタック時』\n自分のカウント1以上の間、相手は、バースト効果を発揮できない。\nLv2『このスピリットのアタック時』\n自分のカウント3以上の間、このスピリットは相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS52-027",
+  "name": "五線獣ライノスコア",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "天渡",
+   "遊精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札にある緑のブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2『このスピリットのアタック時』\nボイドからコア1個を自分のリザーブに置く。\nさらに、ブレイヴとの合体中、ボイドからコア1個を自分のリザーブに置く。"
+ },
+ {
+  "cardId": "BS52-028",
+  "name": "翼王クラウンイーグル",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 8,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "起幻",
+   "爪鳥"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "セットしているこのカードは、自分のカウントが増えたとき1以上なら、バースト条件を無視して発動できる。\n【バースト：相手の効果によって相手の手札が増えた後】\n相手のスピリット2体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック/ブロック時』\n相手は、バースト効果を発揮できない。"
+ },
+ {
+  "cardId": "BS52-029",
+  "name": "パイオニア シルバーオール",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "甲獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「導きの少女ヴィーナ」1枚と、系統：「起幻」を持つ白のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『自分のメインステップ』\nこのスピリットの効果でデッキからオープンされた白の転醒カード1枚を手札に加える。\n自分のカウント2以上のとき、この効果で手札に加えるカードの枚数を+1枚する。"
+ },
+ {
+  "cardId": "BS52-030",
+  "name": "メタルラージ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv2\nお互いの創界神ネクサスすべてのシンボルを0にする。"
+ },
+ {
+  "cardId": "BS52-031",
+  "name": "盾甲機レイド・キャバリアー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットに[ソウルコア]が置かれている間か、自分のカウント2以上の間、系統：「起幻」を持つ自分の白のスピリットすべては、相手の効果で破壊されたとき、同じ状態でフィールドに残ることができる。\nLv2･Lv3\n自分の効果でボイドからコアが増えるとき、コアを増やすかわりに、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS52-032",
+  "name": "小氷姫クラーラ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "氷姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札の枚数が相手より少ないとき、自分はデッキから、相手の手札と同じ枚数になるまでドローする。\nLv2\n系統：「氷姫」/「醒皇」を持つ自分の白のスピリットすべてに“【重装甲：赤/緑】このスピリットは、相手の赤/緑のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。"
+ },
+ {
+  "cardId": "BS52-033",
+  "name": "天照機巧・第九位アメノマヒトツ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "天渡",
+   "家臣",
+   "機巧"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のネクサス1つをデッキの下に戻せる。\nLv1･Lv2\nこのスピリットと系統：「主君」を持つ自分のスピリットすべては、相手の効果で破壊されたとき、疲労状態でフィールドに残ることができる。\nLv2\nフラッシュ『お互いのアタックステップ』\nターンに1回、2コスト支払うことで、BP7000以下の相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "BS52-034(A)",
+  "name": "醒皇機ラグナ・セイヴァー -飛行形態-",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "手札にあるこのカードは、相手のスピリットがアタックしたとき、召喚できる。\nLv1･Lv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\nお互いのアタックステップのフラッシュタイミングで、1コスト支払うことで、このスピリットを裏返す。\nLv2『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS52-034(B)",
+  "name": "醒皇機ラグナ・セイヴァー -戦闘形態-",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒時』\n系統：「起幻」を持たない相手の創界神ネクサス1つを破壊し、このバトルが終了したとき、アタックステップを終了する。\nLv1･Lv2･Lv3\nこのスピリットは相手のスピリット/ネクサスの効果を受けない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS52-035",
+  "name": "氷女王ヴェルン・フロスト",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "氷姫"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア2個をこのスピリットに置く。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n系統：「起幻」を持つ自分のスピリットがアタック/ブロックしたとき、ターンに1回、1コスト支払うことで、そのスピリットを回復させる。\nLv2･Lv3『相手のターン』\nこのスピリットは相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS52-036",
+  "name": "天照機巧・第三位オモイカネ",
+  "type": "spirit",
+  "colors": [
+   "white",
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [
+   "red",
+   "red",
+   "white",
+   "white"
+  ],
+  "family": [
+   "天渡",
+   "機巧",
+   "武竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札にある系統：「主君」を持つスピリットカード1枚を、コストを支払わずに召喚できる。\nLv1･Lv2\n系統：「武竜」/「機巧」を持つ自分のスピリットすべては、相手のスピリット/ネクサスの効果を受けない。\nLv2『お互いのアタックステップ』\n自分の【天照界放】か【天界放】が発揮するとき、指定されたコアを自分のスピリットに置いたものとして発揮できる。"
+ },
+ {
+  "cardId": "BS52-037",
+  "name": "銀竜アルジェニカ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "甲竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2【重装甲：赤/紫/緑】\nこのスピリットは、相手の赤/紫/緑のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv1･Lv2『このスピリットのアタック時』\nターンに1回、このスピリットは回復できる。\nLv2\n自分のカウント3以上の間、このスピリットのシンボルを白シンボル2つにする。"
+ },
+ {
+  "cardId": "BS52-038",
+  "name": "浮遊要塞サルファ・ボトム",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "機獣",
+   "巨獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "セットしているこのカードは、自分のカウントが増えたとき1以上なら、バースト条件を無視して発動できる。\n【バースト：相手の効果によって相手の手札が増えた後】\n相手のスピリット1体を手札に戻す。\nさらに、自分のカウント2以上のとき、相手のスピリット2体をデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS52-039",
+  "name": "ピュア・ペンタン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "歌鳥",
+   "漂精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "手札にあるこのカードは、相手の効果で自分のライフが減るとき、1コスト支払って召喚することで、自分のライフは減らない。\nLv3『このスピリットのアタック/ブロック時』\n自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS52-040",
+  "name": "ゴッドシーカー ドルイドの占い師セイラム",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「創界神デメテール」1枚と、カード名に「ゴッドシーカー」を含まない、系統：「起幻」/「化神」を持つ黄のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\n系統：「導魔」を持つコスト4以上の自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らない。"
+ },
+ {
+  "cardId": "BS52-041",
+  "name": "ドルイドの少女ブリジット",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から1枚破棄できる。\nそれが系統：「導魔」を持つカードのとき、自分はデッキの下から1枚ドローする。\nLv2\n自分のトラッシュにある系統：「導魔」を持つカードすべては、相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS52-042",
+  "name": "ドルイドの少女マリン",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\n系統：「導魔」を持つ自分のスピリットすべては、相手の効果でフィールドを離れるとき、自分の手札1枚を破棄することで、疲労状態でフィールドに残る。\nLv2･Lv3\nカード名に「デメテール」を含む自分の創界神ネクサスすべては、相手の青の効果を受けない。"
+ },
+ {
+  "cardId": "BS52-043",
+  "name": "森の司祭メルガ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚破棄できる。\nその後、自分のトラッシュにある、カード名：「創界神デメテール」1枚か、系統：「導魔」を持つコスト5以上のスピリットカード1枚を手札に戻す。\nLv2\n自分の手札が5枚以下の間、自分の手札は相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS52-044",
+  "name": "君想うトリックスター",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "道化",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "このカードの軽減シンボルは赤としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「道化」/「導魔」を持つスピリットカード1枚を、コストを支払わずに召喚する。\nただし『このスピリットの召喚時』効果は発揮されない。\n残ったカードは破棄する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n自分はデッキの下から1枚ドローする。"
+ },
+ {
+  "cardId": "BS52-045",
+  "name": "ドルイドの姫フェデルマ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキの下から2枚ドローする。\nまたは、自分のトラッシュにある系統：「導魔」を持つカード3枚を ゲームから除外することで、次の自分のスタートステップまで、相手のスピリット/ネクサス/創界神ネクサスすべてのシンボルを0にする。\nこの「シンボルを0にする」効果はゲーム中に1回しか使えない。"
+ },
+ {
+  "cardId": "BS52-046(A)",
+  "name": "ドルイドの見習い魔女エルネーゼ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1･Lv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、自分のトラッシュにある系統：「導魔」を持つカード1枚をゲームから除外することで、このスピリットを裏返す。\nLv2『このスピリットのアタック時』\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置く。"
+ },
+ {
+  "cardId": "BS52-046(B)",
+  "name": "大地の魔女エルネーゼ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\nボイドからコア1個を自分の黄の創界神ネクサスに置ける。\nその後、このターンの間、相手のスピリット2体をBP-10000し、BP0になったとき破壊する。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、ターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS52-047",
+  "name": "ドルイドの魔術師キテラ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "セットしているこのカードは、自分のカウントが増えたとき1以上なら、バースト条件を無視して発動できる。\n【バースト：相手の『このスピリットの召喚/煌臨時』発揮後】\n相手のスピリット1体をデッキの上に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのターンの間、相手のスピリット1体をBP-5000し、BP0になったとき破壊する。"
+ },
+ {
+  "cardId": "BS52-048",
+  "name": "森の魔女エルヴィラ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nフラッシュ『このスピリットのアタック時』\n自分のトラッシュにある系統：「導魔」を持つカード4枚を ゲームから除外することで、相手のライフのコア1個をリザーブに置き、このスピリットは回復する。\nLv2･Lv3『このスピリットのアタック時』\n自分のカウント3以上のとき、自分はフラッシュタイミングを先に行う。"
+ },
+ {
+  "cardId": "BS52-049",
+  "name": "異海人シュモッケン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 2,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『相手によるこのスピリットの破壊時』\nコスト3以下の相手のスピリット1体を破壊できる。\nLv2\n自分のスピリットすべては、「ブロックされない」相手のスピリットすべてをブロックできる。\nさらに、相手の創界神ネクサスがある間、このスピリットは相手の効果を受けない。"
+ },
+ {
+  "cardId": "BS52-050",
+  "name": "異海人シャークマン",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分の手札にあるコスト4以下の青のネクサスカード1枚を、コストを支払わずに配置できる。\nそうしたとき、ボイドからコア1個を自分の青のネクサスに置く。\nLv2\n系統：「起幻」を持つ自分の青のスピリットすべては、相手の効果でフィールドから手札/デッキに戻るとき、疲労状態でフィールドに残ることができる。"
+ },
+ {
+  "cardId": "BS52-051",
+  "name": "パイオニア 異海人ドルフィーナ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「導きの少女ヴィーナ」1枚と、系統：「起幻」を持つ青のカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『自分のメインステップ』\nこのスピリットの効果でデッキからオープンされた青の転醒カード1枚を手札に加える。\n自分のカウント2以上のとき、この効果で手札に加えるカードの枚数を+1枚する。"
+ },
+ {
+  "cardId": "BS52-052",
+  "name": "異海巨人カーティス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nコスト4以下の相手のスピリット1体を破壊する。\nLv1･Lv2『このスピリットの召喚/アタック時』\nターンに1回、自分はデッキから2枚ドローした後、手札1枚を破棄する。\nLv2\n自分の青1色のスピリットの効果でドローしたとき、相手は「ドローしたとき/手札が増えたとき」効果を発揮できない。"
+ },
+ {
+  "cardId": "BS52-053",
+  "name": "角仮面の巨人ドゥーガルド",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから3枚ドローした後、手札2枚を破棄する。\nまたは、〔 ゲームに1回：同名〕自分のライフが3以下のとき、自分のトラッシュに系統：「起幻」を持つ青のスピリットカードが3枚以上あれば、相手は次のターンのアタックステップを行えない。"
+ },
+ {
+  "cardId": "BS52-054",
+  "name": "異海人ティブロ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 9000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、自分のトラッシュにある青1色のネクサスカード1枚をコストを支払わずに配置できる。\nそうしたとき、このスピリットは回復する。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから2枚ドローした後、手札1枚を破棄する。\n破棄したカードが青のネクサスカードのとき、このスピリットをBP+5000する。"
+ },
+ {
+  "cardId": "BS52-055",
+  "name": "ソーダライト・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "天渡",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、自分のライフのコア1個をトラッシュに置くことで、同じ状態でフィールドに残る。\nこの効果で自分のバーストは発動できない。\nLv2『相手のアタックステップ』\n自分のライフは、「ブロックされない」相手のスピリットのアタックでは減らない。"
+ },
+ {
+  "cardId": "BS52-056",
+  "name": "エンシェントハイドラ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "海首"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nブレイヴのコストを無視して、コスト4以下の相手のスピリット3体を破壊し、破壊したスピリット1体につき、ボイドからコア1個をこのスピリットに置く。\nLv2『このスピリットのアタック時』\n自分のカウント2以上のとき、このスピリットに青シンボル1つを追加する。"
+ },
+ {
+  "cardId": "BS52-057(A)",
+  "name": "巨人少年アルヴァ",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1･Lv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、このスピリットを裏返せる。\nLv1･Lv2『このスピリットのアタック時』\nボイドからコア1個ずつをこのスピリットと自分の青のネクサス1つに置く。\nLv2【強襲：1】『このスピリットのアタック時』\nこのスピリットは、ターンに1回まで、自分のネクサス1つを疲労させることで回復する。"
+ },
+ {
+  "cardId": "BS52-057(B)",
+  "name": "英雄巨人ガイア・タイタス",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 8,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "blue",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このスピリットの転醒時』\n相手のライフが2以下のとき、相手のデッキを残り5枚になるように破棄する。"
+ },
+ {
+  "cardId": "BS52-058",
+  "name": "グラナート・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "god"
+  ],
+  "family": [
+   "起幻",
+   "天渡",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": true,
+  "effect": "手札にあるこのカードは、相手が《煌臨》したとき、1コスト支払って召喚できる。\nそうしたとき、このターンを終了する。\nさらに、自分のカウント2以上のとき、その《煌臨》したスピリットを破壊する。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、最もコストの高い相手のスピリット1体を破壊することで、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS52-059",
+  "name": "フォッシル・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 7,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "セットしているこのカードは、自分のカウントが増えたとき2以上なら、バースト条件を無視して発動できる。\n【バースト：相手の効果によって相手の手札が増えた後】\n自分のトラッシュにある青のネクサスカード1枚をコストを支払わずに配置する。\nそうしたとき、相手のスピリット2体を疲労させる。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3『このスピリットのブロック時』\nターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS52-060(A)",
+  "name": "決闘者たちの戦場",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n自分の赤のスピリットが相手のスピリットを破壊したとき、このネクサスを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。\nLv1『自分のアタックステップ』\n系統：「起幻」を持つ自分の赤のスピリットすべてをBP+3000する。\nLv1『自分のアタックステップ』\n系統：「起幻」を持つコスト3以上の自分の赤のスピリットすべては、相手のスピリット1体を指定してアタックできる。"
+ },
+ {
+  "cardId": "BS52-060(B)",
+  "name": "燃え盛るドラグノ決闘者",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「起幻」を持つ自分の赤のスピリットすべてをBP+5000する。\nLv1･Lv2･Lv3\nフラッシュ『自分のアタックステップ』\nターンに1回、フィールド以外で効果発揮中の相手の白のマジック/【アクセル】の効果1つを無効にできる。"
+ },
+ {
+  "cardId": "BS52-061(A)",
+  "name": "魔界の決戦場",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "起幻",
+   "界渡",
+   "天渡"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n相手のスピリットが消滅/破壊したとき、このネクサスを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。\nLv1『お互いのアタックステップ』\n相手のスピリットが疲労したとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS52-061(B)",
+  "name": "千槍将軍デスバゼラード",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 7,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "呪鬼"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 13000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒時』\n相手のスピリットのコア3個をリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。\nその後、自分のカウント1につき、疲労状態の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BS52-062(A)",
+  "name": "命の果実 -原種-",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "起幻",
+   "界渡",
+   "天渡"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n相手のスピリットが疲労したか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスを裏返せる。\nこのとき、ボイドからコア1個を、この転醒後スピリットに置く。\nLv1『相手のアタックステップ』\n自分のライフは相手の効果では減らず、相手によって自分のライフが減ったとき、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "BS52-062(B)",
+  "name": "命の果実の精ドライアッド",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 6,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "樹魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1･Lv2\n自分の緑のスピリットがアタックしている間、相手のスピリット/創界神ネクサスすべての[ソウルコア]以外のコアは移動できない。\nLv2『自分のアタックステップ』\n自分の緑のスピリットがBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア1個をリザーブに置く。"
+ },
+ {
+  "cardId": "BS52-063(A)",
+  "name": "千年雪の裂け目",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n系統：「起幻」を持つ自分の白のスピリットがブロック/効果で回復したとき、このネクサスを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。\nLv1『自分のアタックステップ開始時』\n〔重複不可〕相手のスピリット1体を手札に戻す。\nまたは、ボイドからコア1個を系統：「起幻」を持つ自分の白のスピリット/ネクサスに置く。"
+ },
+ {
+  "cardId": "BS52-063(B)",
+  "name": "尖塔大亀サウザンタイマイ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "巨獣",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1･Lv2『このスピリットの転醒時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「起幻」を持つ白のスピリットカード1枚を、コストを支払わずに召喚できる。\n残ったカードはデッキの上か下だけに戻す。\nLv2『このスピリットのアタック時』\n相手のスピリット/ネクサス1つをデッキの下に戻す。"
+ },
+ {
+  "cardId": "BS52-064(A)",
+  "name": "デメテールの魔導神殿",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n自分のトラッシュに系統：「起幻」を持つ黄のカードが増えたか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。\nLv1『お互いのメインステップ』\nお互い、系統：「起幻」を持たないコスト3以下のカードを召喚/配置するとき、軽減シンボルによるコストの軽減はできなくなる。"
+ },
+ {
+  "cardId": "BS52-064(B)",
+  "name": "ドルイドの巫女ジェニファ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 6,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2\nフラッシュ『相手のアタックステップ』\nターンに1回、自分の手札にある系統：「導魔」を持つカード1枚を破棄することで、このターンの間、相手のスピリット1体/創界神ネクサス1つのシンボルを-1する。\nLv2\nこのスピリットは、相手の効果でフィールドを離れるとき、自分の手札1枚を破棄することで、疲労状態でフィールドに残る。"
+ },
+ {
+  "cardId": "BS52-065(A)",
+  "name": "大海門",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n自分か相手のライフが減ったとき、このネクサスを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。\nLv1『お互いのアタックステップ』\n〔重複不可〕お互いの青以外のスピリットがアタックするとき、その持ち主のリザーブのコア1個をトラッシュに置かなければアタックできない。"
+ },
+ {
+  "cardId": "BS52-065(B)",
+  "name": "海門機兵オーシャンゲート・ゴレム",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "造兵"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 15000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1･Lv2･Lv3『このスピリットの転醒時』\nブレイヴのコストを無視して、コスト合計6まで相手のスピリットを好きなだけ破壊する。\nLv1･Lv2･Lv3『お互いのアタックステップ』\n〔重複不可〕お互いの青以外のスピリットがアタックするとき、その持ち主のリザーブのコア1個をトラッシュに置かなければアタックできない。"
+ },
+ {
+  "cardId": "BS52-066",
+  "name": "レッドフィールド",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「起幻」を持つ。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0に固定する。\nメイン：\n自分はデッキから2枚ドローする。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS52-067",
+  "name": "ペネトレイトフレイム",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "手札にあるこのカードは、相手によって自分のライフが減ったとき、自分のトラッシュに赤1色のカードがあれば、コストを支払わずに使用できる。\nフラッシュ：\nBP合計12000まで相手のスピリットを好きなだけ破壊する。\n自分のカウント1以上のとき、この効果は相手の効果では防げない。"
+ },
+ {
+  "cardId": "BS52-068",
+  "name": "ヴァイオレットフィールド",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「起幻」を持つ。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0にする。\nメイン：\n自分の手札にある紫のスピリットカード1枚を破棄することで、自分はデッキから3枚ドローする。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS52-069",
+  "name": "デスタメント",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "手札にあるこのカードは、相手によって自分のライフが減ったとき、自分のトラッシュに紫1色のカードがあれば、コストを支払わずに使用できる。\nフラッシュ：\nコア3個以上の相手のスピリット1体を破壊する。\n自分のカウント1以上のとき、この効果は相手の効果では防げない。"
+ },
+ {
+  "cardId": "BS52-070",
+  "name": "ビリジアンフィールド",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 3,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「起幻」を持つ。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0にする。\nメイン：\nボイドからコア1個を自分のトラッシュに置く。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS52-071",
+  "name": "バインディングメロディ",
+  "type": "magic",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「起幻」を持つ。\n系統：「起幻」を持つ自分の緑のスピリットの効果でデッキからオープンされたこのカードは、手札に加えられる。\nフラッシュ：\n疲労状態の相手のスピリット1体をデッキの下に戻す。\n自分のカウント1以上のとき、この効果は相手の効果では防げない。"
+ },
+ {
+  "cardId": "BS52-072",
+  "name": "ホワイトフィールド",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「起幻」を持つ。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0にする。\nメイン：\n自分のデッキを上から3枚オープンする。\nその中の系統：「起幻」を持つコスト5以下の白のスピリットカード1枚か、白のネクサスカード1枚を、コストを支払わずに召喚/配置する。\n残ったカードはデッキの上か下だけに戻す。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS52-073",
+  "name": "イエローフィールド",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「起幻」を持つ。\n【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0にする。\nメイン：\n自分のデッキを上から2枚オープンする。\nその中のカード1枚を手札に加える。\n残ったカードは破棄する。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS52-074",
+  "name": "ネイチャーメナス",
+  "type": "magic",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「起幻」を持つ。\nこのカードが自分のカード名：「創界神デメテール」の《神託》でトラッシュに置かれたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\nこのターンの間、相手のスピリット1体はアタック/ブロックできない。\nまたは、自分のトラッシュにある黄のカード1枚を ゲームから除外することで、相手のスピリット1体を手札に戻す。"
+ },
+ {
+  "cardId": "BS52-075",
+  "name": "ブルーフィールド",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [],
+  "symbol": [],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【タイプ：フィールド】\n(フィールドにある間、次の効果を発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0に固定する。\nメイン：\n自分はデッキから2枚ドローした後、手札1枚を破棄する。\nその後、このカードを自分のフィールドに置く。"
+ },
+ {
+  "cardId": "BS52-076",
+  "name": "ネガティブアタック",
+  "type": "magic",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは系統：「起幻」を持つ。\n手札にあるこのカードは、相手が効果名に「界放」を含む効果を発揮したとき、自分のトラッシュに青1色のカードがあれば、コストを支払わずに使用できる。\nフラッシュ：\nブレイヴのコストを無視して、コスト7以下の相手のスピリット1体を破壊する。\nさらに、自分のカウント1以上のとき、この効果は相手の効果では防げない。"
+ },
+ {
+  "cardId": "BS52-CP01",
+  "name": "金牛大斧ゴールデン・タウラス・アックス",
+  "type": "brave",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "god",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装",
+   "光導"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "合体条件：コスト6以上\n【スピリット合体中】『このスピリットのアタック時』\nBPを比べ相手のスピリットだけを破壊したとき、このスピリットのシンボル1つにつき、相手のライフのコア1個をリザーブに置く。\n合体条件：6色＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア4個以上〕系統：「光導」/「古竜」を持つコスト4以上の自分のスピリットすべては、相手のスピリット1体を指定してアタックできる。\nこの効果は効果名に「装甲」を含む効果では防げない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト6以上",
+  "nexusBraveConditionText": "6色＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS52-CP02",
+  "name": "双魚魔砲ピスケカルバリン",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\n相手の創界神ネクサスすべてのコア1個ずつをボイドに置く。\n合体条件：紫＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア4個以上〕自分のスピリットが相手によって破壊されたとき、自分は、相手の手札1枚を内容を見ないで破棄する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "nexusBraveConditionText": "紫＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS52-CP03",
+  "name": "魔羯大鎌シュタインスライサー",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "god",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装",
+   "光導"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\nこのスピリットの色とシンボルを無色として扱う。\nさらに、相手のスピリット1体のコア2個をリザーブに置き、消滅したとき、自分のトラッシュにある系統：「光導」を持つカード1枚を手札に戻す。\n合体条件：紫＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア5個以上〕系統：「光導」を持つ自分のスピリットのアタックによって相手のリザーブに置かれるライフのコアすべてはトラッシュに置かれる。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "nexusBraveConditionText": "紫＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS52-CP04",
+  "name": "生命魔盾セフィラ・シンガータ",
+  "type": "brave",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "god",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装",
+   "光導"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を重疲労させることで、ボイドからコア1個を自分の創界神ネクサスに置く。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\n合体条件：緑＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア5個以上〕系統：「光導」/「遊精」/「創界神」を持つ自分のスピリットがアタックしている間、スピリット/アルティメットすべてのコアは、取り除けない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "nexusBraveConditionText": "緑＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS52-CP05",
+  "name": "宝瓶魔銃エリシオンマグナム",
+  "type": "brave",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "god",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装",
+   "光導"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\n相手の合体していないスピリット/アルティメット1体をデッキの下に戻す。\nまたは、相手の合体していない創界神ネクサス1つのコア3個をボイドに置く。\n合体条件：光導＆創界神ネクサス\n【ネクサス合体中】【神域】『相手のリフレッシュステップ』\n〔このネクサスにコア5個以上〕相手のスピリット/創界神ネクサスすべては回復できない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "nexusBraveConditionText": "光導＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS52-CP06",
+  "name": "魔導双剣ジェミナイヴズ",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 4,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "合体条件：コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\n自分の手札にある系統：「導魔」を持つカード1枚を破棄できる。\nそうしたとき、Lv1/Lv2の相手のスピリット1体をデッキの下に戻す。\n合体条件：黄＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のメインステップ』\nターンに1回、自分のスピリットが召喚されたとき、自分のデッキを上から1枚オープンできる。\nそれが系統：「導魔」を持つカードのとき、手札に加えられる。\n残ったカードは破棄する。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 4000
+   }
+  ],
+  "braveConditionText": "コスト5以上",
+  "nexusBraveConditionText": "黄＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS52-CP07",
+  "name": "堕天聖杖エルア",
+  "type": "brave",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 5,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "god",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装",
+   "光導"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\nこのターンの間、コスト1/4/6/8/9/10/12の相手のスピリット/アルティメット1体をBP-10000し、BP0になったときデッキの下に戻す。\n合体条件：黄＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n系統：「光導」を持つ自分のスピリットが相手によってフィールドを離れるとき、このネクサスのコア2個をボイドに置くことで、そのスピリット1体を手札に戻す。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "コスト4以上",
+  "nexusBraveConditionText": "黄＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS52-CP08",
+  "name": "天秤魔槍ライブラジャベリン",
+  "type": "brave",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "god",
+   "god"
+  ],
+  "family": [
+   "神話",
+   "霊装",
+   "光導"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "R,CP",
+  "limited": true,
+  "effect": "合体条件：光導/造兵＆コスト5以上\n【スピリット合体中】『このスピリットのアタック時』\n相手のデッキを上から1枚破棄し、それがスピリットカード/アルティメットカードのとき、このバトルの間、相手は手札のカードを使用できない。\n合体条件：青＆創界神ネクサス\n【ネクサス合体中】【神域】\n相手のトラッシュにあるカードすべては、この効果以外の一切の効果を受けず、その効果を使えない。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 5000
+   }
+  ],
+  "braveConditionText": "光導/造兵＆コスト5以上",
+  "nexusBraveConditionText": "青＆創界神ネクサス"
+ },
+ {
+  "cardId": "BS52-CP09",
+  "name": "アイツの帰還",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "メイン：\n自分のトラッシュにあるカード名に「弾」/「ダン」を含む創界神ネクサスカード1枚を手札に戻す。\nフラッシュ：\nカード名に「弾」/「ダン」を含む自分の創界神ネクサスがあるとき、BP合計7000まで相手のスピリットを好きなだけ破壊する。"
+ },
+ {
+  "cardId": "BS52-CP10",
+  "name": "プロミスドロー",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "R,CP",
+  "limited": false,
+  "effect": "メイン：\n自分はデッキから1枚ドローする。\nその後、自分の創界神ネクサスの「弾」/「ダン」があるとき、自分はデッキから2枚ドローする。\nフラッシュ：\nこのターンの間、自分のスピリットの「ジーク」/「ヴルム」1体をBP+10000する。"
+ },
+ {
+  "cardId": "BS52-CP11",
+  "name": "終わらぬ戦い",
+  "type": "magic",
+  "colors": [
+   "red"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "メイン：\n自分はデッキから2枚ドローする。\nその後、自分のデッキを上から3枚オープンできる。\nその中のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの上に戻す。\nフラッシュ：\nBP7000以下の相手のスピリット2体を破壊し、破壊したスピリット1体につき、ボイドからコア1個を自分の創界神ネクサスに置く。"
+ },
+ {
+  "cardId": "BS52-CP12",
+  "name": "アメジストスター",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "purple"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "トラッシュにあるこのカードは、系統：「超星」/「呪鬼」を持つ自分のスピリットを召喚/《煌臨》したとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\nフラッシュ：\n相手のスピリット/アルティメットのコア1個をリザーブに置く。\nその後、カード名に「魔ゐ」/「まゐ」を含む自分の創界神ネクサスのコア1個をボイドに置くことで、相手の創界神ネクサスのコア2個をボイドに置く。"
+ },
+ {
+  "cardId": "BS52-CP13",
+  "name": "ホワイトストライク",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "カード名に「ストライク・ジークヴルム」/「ストライクヴルム」を含む自分のスピリットがいる間、手札にあるこのカードをコスト4にする。\nフラッシュ：\n相手のスピリット/アルティメット2体をデッキの下に戻す。\nさらに、自分の合体創界神ネクサスがあるとき、自分のスピリットすべてを回復させる。"
+ },
+ {
+  "cardId": "BS52-CP14",
+  "name": "最後のカード",
+  "type": "magic",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "god",
+   "god"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "このカードは系統：「超星」/「光導」を持つ。\nメイン：\n自分のデッキを上から4枚オープンする。\nその中のカード名に「サジット」を含むカードすべてを手札に加える。\n残ったカードはデッキの下に戻す。\nフラッシュ：\nこのターンの間、自分のカード名：「超龍騎神グラン・サジット・ノヴァ」がBPを比べ相手のスピリットだけを破壊したとき、相手のライフのコア2個をリザーブに置く。"
+ },
+ {
+  "cardId": "BS52-RV001",
+  "name": "リザドエッジ",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 0,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "爬獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 3000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv2･Lv3『自分のアタックステップ』\n系統：「起幻」を持つ自分の赤のスピリットすべては、相手の効果でフィールドから手札/デッキに戻るとき、疲労状態でフィールドに残ることができる。"
+ },
+ {
+  "cardId": "BS52-RV002",
+  "name": "陰陽童",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "起幻",
+   "家臣",
+   "夜族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 1000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 2000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2\nこのスピリットに[ソウルコア]が置かれている間、このスピリットはアタックできず、相手の効果を受けない。\nLv1･Lv2『お互いのメインステップ』\nお互い、ボイドからコアを増やすか、系統：「起幻」を持たない創界神ネクサスに《神託》でコアを置くとき、ボイドではなく、その効果を発揮した持ち主のライフから置く。\nこの効果によってお互い、バースト効果を発揮できない。"
+ },
+ {
+  "cardId": "BS52-RV003",
+  "name": "霊樹の守り神ブランボアー",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 7,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "起幻",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "手札にあるこのカードは、相手によって自分のライフが減ったとき、2コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nバトルしている相手のスピリットが消滅/破壊したとき、このスピリットは回復する。\nさらに、ターンに1回、相手のライフのコア1個をリザーブに置く。\nLv2･Lv3『お互いのアタックステップ』\nバトルしている相手のスピリットすべてのコアは、取り除けない。"
+ },
+ {
+  "cardId": "BS52-RV004",
+  "name": "鎧装獣スコール",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "甲獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nボイドからコア1個をこのスピリットに置く。\nLv1･Lv2･Lv3\n自分のカウント2以上の間、このスピリットは相手のスピリットの効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットは回復する。"
+ },
+ {
+  "cardId": "BS52-RV005",
+  "name": "魔導女皇アンブロシウス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 7,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 14000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "トラッシュにあるこのカードは、相手によって自分のライフが減ったとき、召喚できる。\nそうしたとき、自分のトラッシュにある黄のマジックカード1枚を手札に戻す。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にあるマジックカード1枚のフラッシュ効果を、ただちに使用できる。\nその効果発揮後、このスピリットは回復する。\nLv3『お互いのアタックステップ』\n〔重複不可〕自分の黄のマジックカードの効果発揮後、相手のライフのコア1個をリザーブに置く。"
+ },
+ {
+  "cardId": "BS52-RV006",
+  "name": "海帝竜騎ヴァン・ソロミュー",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 5,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "竜騎",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 4,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある青のネクサスカード1枚を手札に戻せる。\nそうしたとき、自分の青の転醒前ネクサス1つを裏返す。\nLv2『自分のアタックステップ』\n自分の青の転醒スピリットがアタックしたとき、コスト合計6まで相手のスピリットを好きなだけ破壊する。"
+ },
+ {
+  "cardId": "BS52-RV007",
+  "name": "選ばれし探索者アレックス",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "遊撃隊"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "M",
+  "limited": false,
+  "effect": "セットしている/トラッシュにあるこのカードは、一切の効果を受けない。\n【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nその後、このバトルが終了したとき、アタックステップを終了する。\nLv1･Lv2\nこのスピリットのシンボルは赤/紫/緑/黄/青としても扱う。\nLv1･Lv2『自分のメインステップ』\n〔ターンに1回：同名〕このスピリットを疲労させることで、自分はデッキから1枚ドローするか、ボイドからコア1個をこのスピリットに置く。"
+ },
+ {
+  "cardId": "BS52-RV008",
+  "name": "白晶防壁",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 4,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "手札にあるこのカードは、相手の効果で自分のライフが減るとき、破棄することで、減るコアの数を-1個する。\nフラッシュ：\n自分のスピリット1体を回復させる。\nまたは、自分のカウント1以上のとき、このターンの間、自分のライフは1しか減らない。"
+ },
+ {
+  "cardId": "BS52-TCP01(A)",
+  "name": "ディオニュソス・パスト",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "起幻",
+   "天渡",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "このカードはカード名：「創界神ディオニュソス」としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nLv1･Lv2･Lv3《転醒：自分のカウント5以下》(転醒は同時に使えない)\n相手のライフが減ったか、このスピリットが相手によってフィールドを離れるとき、このスピリットを裏返せる(置かれているコアすべてはリザーブに置かれる)。"
+ },
+ {
+  "cardId": "BS52-TCP01(B)",
+  "name": "ディオニュソス・フューチャー",
+  "type": "nexus",
+  "colors": [
+   "purple"
+  ],
+  "cost": 2,
+  "reduction": [],
+  "family": [
+   "創界神",
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔紫〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆この面に裏返ったとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2『このネクサスの転醒時』\n相手の創界神ネクサスのコア2個をボイドに置き、ボイドに置いたコア1個につき、ボイドからコア1個をこのネクサスに置く。\n【神技：3】\nLv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕疲労状態の相手のスピリット1体を破壊する。"
+ },
+ {
+  "cardId": "BS52-TCP02(A)",
+  "name": "ヘルメス・パスト",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "green",
+   "green"
+  ],
+  "family": [
+   "起幻",
+   "界渡",
+   "剣獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "このカードはカード名：「創界神ヘルメス」としても扱う。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつをこのスピリットと、このスピリット以外の自分の転醒スピリット1体に置く。\nLv2《転醒：自分のカウント5以下》(転醒は同時に使えない)\n相手のライフが減ったか、このスピリットが相手によってフィールドを離れるとき、このスピリットを裏返せる(置かれているコアすべてはリザーブに置かれる)。"
+ },
+ {
+  "cardId": "BS52-TCP02(B)",
+  "name": "ヘルメス・フューチャー",
+  "type": "nexus",
+  "colors": [
+   "green"
+  ],
+  "cost": 2,
+  "reduction": [],
+  "family": [
+   "創界神",
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 1,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔緑〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆この面に裏返ったとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2『このネクサスの転醒時』\n疲労状態の相手のスピリット1体をデッキの下に戻すか、ボイドからコア2個をこのネクサスに置く。\n【神技：1】\nLv2\nフラッシュ『自分のアタックステップ』\n〔ターンに1回、このネクサスのコア1個をボイドに置く〕系統：「起幻」/「剣獣」を持つ自分の緑のスピリット1体を回復させる。"
+ },
+ {
+  "cardId": "BS52-TCP03(A)",
+  "name": "アプロディーテ・パスト",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "天渡",
+   "楽族"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 4000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "このカードはカード名：「創界神アプロディーテ」としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のライフが5以下のとき、ボイドからコア1個を自分のライフに置く。\nLv3《転醒：自分のカウント5以下》(転醒は同時に使えない)\n相手のライフが減ったか、このスピリットが相手によってフィールドを離れるとき、このスピリットを裏返せる(置かれているコアすべてはリザーブに置かれる)。"
+ },
+ {
+  "cardId": "BS52-TCP03(B)",
+  "name": "アプロディーテ・フューチャー",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [],
+  "family": [
+   "創界神",
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔黄〕(召喚/煌臨での神託はターンに1回)\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆この面に裏返ったとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2『このネクサスの転醒時』\nボイドからコア2個をカード名に「アプロディーテ」を含む自分の創界神ネクサスに置く。\n【神技：2】\nLv2\nフラッシュ『相手のアタックステップ』\n〔 ゲーム中に1回、このネクサスのコア2個をボイドに置く〕自分の手札にあるマジックカード1枚を、コストを支払わずに使用する。"
+ },
+ {
+  "cardId": "BS52-TX01(A)",
+  "name": "赤の世界",
+  "type": "nexus",
+  "colors": [
+   "red"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "転醒X",
+  "limited": false,
+  "effect": "Lv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\nコスト5以上の自分の赤のスピリットがアタックしたか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスに自分の[ソウルコア]を置いて裏返せる。\nLv1『このネクサスの配置時』\n最もBPの低い相手のスピリット1体を破壊する。\nLv1『自分のアタックステップ』\n本来のコストが5以上の自分の赤1色のスピリットのバトル終了時、相手のライフのコア1個をリザーブに置く。\nこの効果は重複しない。"
+ },
+ {
+  "cardId": "BS52-TX01(B)",
+  "name": "赤き神龍皇",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 6,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "古竜"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "転醒X",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1『このスピリットの転醒時』\nBP10000以下の相手のスピリット1体を破壊する。\n自分のカウント2以上のとき、この「BP破壊効果」の上限を+10000する。\nLv1【根幻回帰】\n相手の効果でフィールドを離れるとき、裏返して配置できる。\nLv1\n本来のコストが5以上の自分の赤のスピリットすべてに赤シンボル1つを追加する。\nこの効果は重複しない。"
+ },
+ {
+  "cardId": "BS52-TX02(A)",
+  "name": "白の世界",
+  "type": "nexus",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "転醒X",
+  "limited": false,
+  "effect": "Lv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\n自分の白のスピリットがブロック/効果で回復したか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスに自分の[ソウルコア]を置いて裏返せる。\nLv1『このネクサスの配置時』\nシンボル2つ以上の相手のスピリット1体をデッキの下に戻す。\nLv1\n自分のライフが減ったとき、相手のスピリット1体を手札に戻せる。"
+ },
+ {
+  "cardId": "BS52-TX02(B)",
+  "name": "白き機神",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 6,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "武装"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "転醒X",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1『このスピリットの転醒時』\n自分のトラッシュに白1色のスピリットカードが3枚以上あるとき、自分は、相手の手札2枚を内容を見ないで破棄する。\nこの効果はターンに1回しか使えない。\nLv1【根幻回帰】\n相手の効果でフィールドを離れるとき、裏返して配置できる。\nLv1『このスピリットのアタック/ブロック時』\n相手のスピリット1体を手札に戻す。\nこの効果は相手の効果では防げない。"
+ },
+ {
+  "cardId": "BS52-TX03(A)",
+  "name": "青の世界",
+  "type": "nexus",
+  "colors": [
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "転醒X",
+  "limited": false,
+  "effect": "Lv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\n自分か相手のライフが減ったか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスに自分の[ソウルコア]を置いて裏返せる。\nLv1『このネクサスの配置時』\n相手の創界神ネクサスすべてのコアすべてをボイドに置く。\nLv1\n相手のスピリットが『このスピリットの召喚/煌臨/転醒時』効果を発揮するとき、その効果発揮前に、系統：「起幻」を持つ自分の青1色のスピリット1体を疲労させることで、ただちにその効果を無効にする。"
+ },
+ {
+  "cardId": "BS52-TX03(B)",
+  "name": "青き異神",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "異合"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "転醒X",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1『このスピリットの転醒時』\n相手のスピリット1体か、系統：「起幻」を持たない相手の創界神ネクサス1つを破壊できる。\nLv1【根幻回帰】\n相手の効果でフィールドを離れるとき、裏返して配置できる。\nLv1『自分のアタックステップ』\n系統：「起幻」を持つ自分の青のスピリットすべては、BP比べで破壊されない。"
+ },
+ {
+  "cardId": "BS52-X01",
+  "name": "醒龍皇リバーサルドラゴン",
+  "type": "spirit",
+  "colors": [
+   "red"
+  ],
+  "cost": 8,
+  "reduction": [
+   "red",
+   "red",
+   "red",
+   "red"
+  ],
+  "family": [
+   "起幻",
+   "醒皇",
+   "竜人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 7000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 22000
+   }
+  ],
+  "symbol": [
+   "red"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊できる。\nさらに、自分のトラッシュに赤1色のカードが3枚以上あるとき、自分のカウント2につき、相手のライフのコア1個をボイドに置ける(最大4個)。\nこの「ライフ減少効果」は ゲーム中に1回しか使えない。\nLv2･Lv3『このスピリットのアタック時』\n自分のカウント1につき、このスピリットに赤シンボル1つを追加する(最大3個)。"
+ },
+ {
+  "cardId": "BS52-X02",
+  "name": "冥府骸騎士アジャクシオン",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "天渡",
+   "無魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 5000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 7000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 12000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3\nこのスピリットは、コアが0個の間、相手の効果を受けない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットのコアが0個のとき、このスピリットは回復できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nブロックされたとき、このスピリットの色を無色として扱い、ブロックした相手のスピリットを破壊する。"
+ },
+ {
+  "cardId": "BS52-X03",
+  "name": "絶対音獣ヌビアラ・ヴァティス",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 5,
+  "reduction": [
+   "green",
+   "green",
+   "green"
+  ],
+  "family": [
+   "天渡",
+   "遊精"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 9000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 11000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ【絶対音速】『お互いのアタックステップ』\n手札にあるこのカードは、召喚コストの支払いに[ソウルコア]を含むことで召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリット2体を重疲労させる。\nバトル終了時、相手のライフのコア1個をリザーブに置く。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)"
+ },
+ {
+  "cardId": "BS52-X04",
+  "name": "角醒皇ユニコーン・テイカー",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 8,
+  "reduction": [
+   "white",
+   "white",
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "醒皇",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 8000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3【超重装甲：紫/緑/白】\nこのスピリットは、相手の紫/緑/白の効果を受けない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体をデッキの下に戻す。\nさらに、ターンに1回、このスピリットは回復できる。\nLv2･Lv3『自分のアタックステップ』\n自分のカウント3以上の間、系統：「起幻」を持つ自分の白のスピリットすべては、ブロックされず、バトル終了時、ターンに1回ずつ、回復する。"
+ },
+ {
+  "cardId": "BS52-X05",
+  "name": "豊穣の女王神テスモポロス",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 8,
+  "reduction": [
+   "yellow",
+   "yellow",
+   "yellow",
+   "yellow"
+  ],
+  "family": [
+   "起幻",
+   "化神",
+   "導魔"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 16000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "手札にあるこのカードは、系統：「導魔」を持つ自分のスピリットが、転醒したか、相手によってフィールドを離れたとき、相手のスピリット1体をデッキの下に戻し、1コスト支払って召喚できる。\nこの効果は重複しない。\nLv2･Lv3『このスピリットのアタック時』\n自分のカウント1以上のとき、自分の手札/トラッシュにある系統：「導魔」を持つコスト6/7/8のスピリットカード2枚までを、コストを支払わずに召喚できる。\nこの効果はターンに1回しか使えない。"
+ },
+ {
+  "cardId": "BS52-X06",
+  "name": "醒海皇ヴァルシャルク",
+  "type": "spirit",
+  "colors": [
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [
+   "blue",
+   "blue",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "醒皇",
+   "闘神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 10000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 13000
+   },
+   {
+    "level": 4,
+    "cores": 6,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3･Lv4『自分のターン』\n自分のカウント1につき、系統：「起幻」を持つ自分の青のスピリットすべてのLvを1つ上のものとして扱う。\nLv2･Lv3･Lv4『このスピリットのアタック時』\nお互い、手札/手元の青以外のカードを使用できない。\nLv4『このスピリットのアタック時』\n相手のライフのコア1個をリザーブに置く。\nバトル終了時、自分のカウント4以上で、相手のスピリットがいれば、このスピリットは回復できる。"
+ },
+ {
+  "cardId": "BS52-X07",
+  "name": "創界神デメテール",
+  "type": "nexus",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 2,
+  "reduction": [
+   "yellow"
+  ],
+  "family": [
+   "創界神",
+   "起幻",
+   "オリン"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "god"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔導魔/起幻＆コスト3以上〕〔転醒ネクサス〕\n◆対象の自分のスピリット/ネクサスを召喚/煌臨/配置したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは黄としても扱う。\n【神技：3】\nLv1･Lv2『自分のメインステップ』\n〔ターンに1回、このネクサスのコア3個をボイドに置く〕自分のデッキを上から2枚破棄することで、自分はデッキの下から1枚ドローする。\n【神域】\nLv2『自分のアタックステップ』\n系統：「導魔」を持つ本来のコストが6/7/8の自分のスピリットすべては、黄シンボル2つになり、ブロックされない。"
+ },
+ {
+  "cardId": "BS52-X08",
+  "name": "導きの少女ヴィーナ",
+  "type": "nexus",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 1,
+  "reduction": [],
+  "family": [
+   "創界神",
+   "起幻",
+   "案内人"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 0
+   }
+  ],
+  "symbol": [],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "《神託》〔起幻＆コスト3以上〕〔転醒ネクサス〕\n◆対象の自分のスピリット/ネクサスを召喚/煌臨/配置したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスの《神託》でトラッシュに置かれた転醒カード1枚を手札に加える。\n【神技：4】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア4個をボイドに置く〕系統：「起幻」を持つ自分のスピリット1体を回復させる。\n【神域】\nLv2\n〔重複不可〕自分が系統：「起幻」を持つカードを召喚/配置/使用するとき、その軽減シンボル1つを満たす。"
+ },
+ {
+  "cardId": "BS52-X09",
+  "name": "ゴッドブレイク",
+  "type": "magic",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【タイプ：フィールド】\n(フィールドにある間、次の効果すべてを発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0に固定する。\n■お互いのデッキは、系統：「起幻」を持たないスピリット/アルティメットの効果で破棄されない。\nフラッシュ：\n自分はデッキから1枚ドローする。\nさらに、系統：「起幻」を持たない相手の創界神ネクサス1つを破壊する。\nこの効果は【転神】では防げない。\nその後、このカードを自分のフィールドに置く。",
+  "limitCount": 1
+ },
+ {
+  "cardId": "BS52-XX01",
+  "name": "三賢神ホルミス",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "三賢神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "god"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "手札にあるこのカードは、自分のカウントが増えたとき、このターン、自分がスピリットの「三賢神」を召喚していなければ、1コスト支払って召喚できる。\nそうしたとき、自分はデッキから1枚ドローする。\nLv2･Lv3\nこのスピリットのシンボルは赤/紫/緑/白/黄/青としても扱う。\nさらに、自分のカウント1以上の間、系統：「起幻」を持つ自分のスピリットすべてのコアは、相手の効果で1個より少なくならない。"
+ },
+ {
+  "cardId": "BS52-XX02",
+  "name": "三賢神ラルヴァンダード",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "三賢神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "god"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "手札にあるこのカードは、自分のカウントが増えたとき2以上で、このターン、自分がスピリットの「三賢神」を召喚していなければ、1コスト支払って召喚できる。\nそうしたとき、自分はデッキから1枚ドローし、ボイドからコア1個を自分のスピリットに置く。\nLv1･Lv2･Lv3\nこのスピリットのシンボルは赤/紫/緑/白/黄/青としても扱う。\nさらに、自分の手札が6枚以下の間、自分の手札は相手の効果を受けない。\nLv3『このスピリットのアタック時』\n自分のカウント5以上のとき、相手のライフのコア1個をボイドに置く。"
+ },
+ {
+  "cardId": "BS52-XX03",
+  "name": "三賢神グシュナサフ",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "起幻",
+   "三賢神"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "god"
+  ],
+  "flash": false,
+  "rarity": "XX",
+  "limited": false,
+  "effect": "手札にあるこのカードは、自分のカウントが増えたとき、このターン、自分がスピリットの「三賢神」を召喚していなければ、1コスト支払って召喚できる。\nそうしたとき、ボイドからコア1個を自分のスピリットに置く。\nLv2･Lv3\nこのスピリットのシンボルは赤/紫/緑/白/黄/青としても扱う。\nさらに、自分のカウント1以上の間、系統：「起幻」を持つ自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻るとき、同じ状態でフィールドに残せる。"
+ }
+]

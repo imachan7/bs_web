@@ -35,13 +35,13 @@ export function checkMainTimingError(board: Board, pid: PlayerId): string | null
 }
 
 // バトル中に手札のカードを使うときの共通判定（フラッシュマジック・神速召喚・kind:"handActivated" の3者で共有）。使えれば null
-export function checkHandFlashTimingError(board: Board, pid: PlayerId, cardType?: CardType, fromHand = true, cardId?: string): string | null {
+export function checkHandFlashTimingError(board: Board, pid: PlayerId, cardType?: CardType, fromHand = true, cardId?: string, notFlashEffect = false): string | null {
     if (!board.isFlashTiming) return "フラッシュタイミングではありません"
     if (pid !== board.priorityPlayer) return "現在フラッシュの優先権がありません"
-    if (isFlashLockedFor(board, pid, cardType, fromHand, cardId)) {
+    if (isFlashLockedFor(board, pid, cardType, fromHand, cardId, notFlashEffect)) {
         return "効果により、フラッシュで手札のカードを使用できません"
     }
-    return flashUseDenial(board, pid)
+    return flashUseDenial(board, pid, undefined, notFlashEffect)
 }
 
 // 手札から使う効果（kind:"handActivated"）を今のタイミングで使えるか（サーバー・画面で共有）。使えれば null、不可なら理由。

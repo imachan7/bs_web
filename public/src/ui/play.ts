@@ -1,8 +1,8 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
-import type { GrandwalkerPayEntry } from "../../../shared/rules/flashSummon"
-import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, combatants, findCombatant, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
+import type { GrandwalkerPayEntry, TrashCoreToFieldPayEntry } from "../../../shared/rules/flashSummon"
+import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, combatants, findCombatant, normalWithSoulCoreEffect, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
@@ -10,7 +10,7 @@ import { magicUseTiming } from "../../../shared/magicTiming"
 import { canBlockAttacker, canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
 import { summonPreludeSpecs, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
-import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingOnsokuEntry, payingStageNeeds, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
+import { exReductionSymbolsFor, type ExReductionGroup, payableFieldCores, payingMillDeckCountAffordable, payingOnsokuEntry, payingStageNeeds, payingTrashCoreToFieldGrant, summonExtraDiscardPlan, summonExtraExcludePlan } from "./paying"
 import { extraExcludeHasChoice, pickAutoSummonExtraExclude } from "../../../shared/rules/summonExtraExclude"
 import { activeFlashSummonFromTrash, canAltSummonFromHand, flashHandSummonKind, isSokuHandSummon, isSoulSokuSummon, attackTollTotal, attackHandDiscardRequirement, attackSelfCoreToll, blockSelfCoreToll, attackPayTollCount, instMinLevelCores, payAssistCandidates, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, summonLevels, summonMinCores, timedContentsOn } from "../../../shared/rules"
 import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, exTrashReductionCandidateIndices, handAbilityEffectiveCost, hasSummonSoulCoreAsTwo, onSummonMovesReserveSoulCore, selfMillDeckSpec, soulCorePaymentChoosable, summonSurcharge } from "../../../shared/cost"
@@ -148,6 +148,7 @@ export function sendPlay(
     extraExcludeTrashIndices?: number[], // kind:"summonExtraExclude"（CB06-041）：召喚の追加コストでゲームから除外するトラッシュのカード
     fromTegamotoFaceDown?: boolean, // handIndex は裏向き手元の添字（S3）
     grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：創界神ネクサスのコアをボイドに置いて払う召喚コスト分
+    trashCoreToFieldPay?: TrashCoreToFieldPayEntry[], // F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて払う召喚コスト分
 ): void {
     const tg = fromTegamotoFaceDown === true ? { fromTegamotoFaceDown: true as const } : fromTegamoto === true ? { fromTegamoto: true as const } : {}
     const effectiveType: CardData["type"] = asMagic === true ? "magic" : cardType
@@ -178,6 +179,7 @@ export function sendPlay(
             ...(payAllCost !== undefined ? { payAllCost } : {}),
             ...(oppReserveCores !== undefined ? { oppReserveCores } : {}),
             ...(grandwalkerPay !== undefined && grandwalkerPay.length > 0 ? { grandwalkerPay } : {}),
+            ...(trashCoreToFieldPay !== undefined && trashCoreToFieldPay.length > 0 ? { trashCoreToFieldPay } : {}),
         })
     } else if (effectiveType === "nexus") {
         send({ type: "setNexus", handIndex, ...tg, ...(paySources ? { paySources } : {}), ...(level !== undefined ? { level } : {}), ...(cores !== undefined ? { cores } : {}), ...(millPay !== undefined ? { millPay } : {}), ...(reserveOneCorePay === true ? { reserveOneCorePay: true } : {}), ...(paySoulCoreFromReserve !== undefined ? { paySoulCoreFromReserve } : {}), ...(placeSoulCoreFromReserve !== undefined ? { placeSoulCoreFromReserve } : {}) })
@@ -251,6 +253,7 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
     const reserveOnlyTrash = flashTrash?.payRequirement === "reserveOnly"
     const normalPayTrash =
         flashTrash?.payRequirement === "normal" ||
+        flashTrash?.payRequirement === "fixed" ||
         (view.isFlashTiming && card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "normal"))
     // 手札の破棄で払う召喚（SD41-002）：支払いの欄を開く前に、破棄する手札を選ぶ（手札から出すときと同じ選び方）
     const discardPlan = summonExtraDiscardPlan(view, card, null, isFreeFlashTrash)
@@ -483,7 +486,9 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
               ? 0
               : placedCoresForSummon(card, level, { cores, levelCostBonus: summonLevelCostBonus(view, view.you, card), lv1Lock: summonLv1Lock(view, view.you, card) })
 
-    const requiresSoulCore = magicRequiresSoulCore(view, card, ui.magicTiming, actAsMagic) || (!actAsMagic && !fromAnyTegamoto && (view.summonConditionRequiresSoulCore?.includes(card.cardId) ?? false))
+    const isTrashCoreToField = !actAsMagic && mode?.kind === "flashSummon" && mode.trashCoreToFieldPay === true
+    const isNormalWithSoulCore = !actAsMagic && !isTrashCoreToField && mode?.kind === "flashSummon" && normalWithSoulCoreEffect(view, view.you, card.cardId, fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : "hand")?.id === mode.effectId
+    const requiresSoulCore = magicRequiresSoulCore(view, card, ui.magicTiming, actAsMagic) || isNormalWithSoulCore || (!actAsMagic && !fromAnyTegamoto && (view.summonConditionRequiresSoulCore?.includes(card.cardId) ?? false))
     // 任意の「[ソウルコア]で払っていたら」追加効果（BS33-079等）は、通常コアで足りても
     // 自動即送信せず支払いシートを開いて選ばせる（#1425。メイン／フラッシュ共通）
     const soulLoc = view.players[view.you].soulCore
@@ -568,7 +573,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
         sendPlay(card.type, handIndex, targetInstanceId, undefined, undefined, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, exReductionTrashIndices, undefined, true, undefined, fromTegamoto, undefined, asMagic, undefined, useOptionalCost, undefined, mode, undefined, undefined, undefined, payAllCost, extraExclude, fromTegamotoFaceDown)
         return
     }
-    if (!chooseInSheet && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && extraDiscard === undefined && discardPay === undefined && oppReserveAllowance === 0 && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
+    if (!chooseInSheet && !isTrashCoreToField && ui.payMode === "auto" && !altAvailable && !requiresSoulCore && !soulPaymentChoosable && extraDiscard === undefined && discardPay === undefined && oppReserveAllowance === 0 && soulWaiver !== true && (!isSoulSoku || soulInReserve) && reserve - (soulInReserve ? 1 : 0) >= (isSoulSoku ? cost - 1 : cost) + maintain) {
         sendPlay(card.type, handIndex, targetInstanceId, reserveOnlySummon === true ? [] : undefined, level, substituteInstanceId, undefined, undefined, braveTargetInstanceId, altSummonNexusInstanceIds, undefined, undefined, isSoulSoku ? true : undefined, reserveOnlySummon === true ? false : undefined, undefined, fromTegamoto, cores, asMagic, undefined, useOptionalCost, undefined, mode, undefined, undefined, undefined, payAllCost, extraExclude, fromTegamotoFaceDown)
         return
     }
@@ -625,7 +630,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     const levelChoosable = !actAsMagic && (card.type === "spirit" || card.type === "ultimate" || card.type === "nexus" || card.type === "brave") && substituteInstanceId === undefined && braveTargetInstanceId === undefined && soulWaiver !== true
     // ①（コスト段）から開く理由。リザーブだけで埋めて②から始める近道より優先する（#1489：近道が①を上書きし、
     // ソウルコアでコストを払うか選べず起導などの追加効果が出なかった）
-    const startAtCostStage = altAvailable || requiresSoulCore || soulPaymentChoosable || oppReserveAllowance > 0
+    const startAtCostStage = altAvailable || requiresSoulCore || soulPaymentChoosable || oppReserveAllowance > 0 || isTrashCoreToField
     initStagedPay(view, ui.paying, { forceCostStage: startAtCostStage, levelChoosable, empty: true })
     // ソウルコア必須のマジック（BS31-101-2）はリザーブにあれば最初から選択状態にしておき、外すと確定できなくなる
     if (requiresSoulCore && soulInReserve && cost >= 1) {
@@ -685,13 +690,14 @@ export function onActivateSetBurstClick(t: HTMLElement): boolean {
     return true
 }
 
-export function onHandAbilityClick(handIndex: number, effectId: string): void {
+export function onHandAbilityClick(handIndex: number, effectId: string, fromTegamoto?: true): void {
     if (!view) return
-    const cardId = view.players[view.you].hand?.[handIndex]
+    // 手元の起動効果は表向き手元のみ（裏向き手元は使用不可：Q653）
+    const cardId = fromTegamoto === true ? view.players[view.you].tegamoto[handIndex] : view.players[view.you].hand?.[handIndex]
     if (cardId === undefined) return
     const card = master(cardId)
     const effect =
-        accelOf(view, view.you, cardId, "hand").find((e) => e.id === effectId) ??
+        (fromTegamoto ? undefined : accelOf(view, view.you, cardId, "hand").find((e) => e.id === effectId)) ??
         card.effects.find((e) => e.kind === "handActivated" && e.id === effectId)
     if (effect && effect.kind === "handActivated" && "pay" in effect.cost) {
         const cost = handAbilityEffectiveCost(view, view.you, effect.cost.pay, effect.cost.reduction, card, "hand", isChangeEntry(effect) ? "change" : "accel")
@@ -716,7 +722,7 @@ export function onHandAbilityClick(handIndex: number, effectId: string): void {
         rerender()
         return
     }
-    send({ type: "useHandAbility", handIndex, effectId })
+    send({ type: "useHandAbility", handIndex, effectId, ...(fromTegamoto ? { fromTegamoto: true as const } : {}) })
 }
 
 // トラッシュから直接使う【アクセル】（BS42-XX01-1）。手札の onHandAbilityClick と同じ支払いUIへ入る
@@ -885,7 +891,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
     } else if (opt.kind === "magic") {
         startMagic(handIndex, card, opt.timing, chosen, fromTegamoto, fromTegamotoFaceDown)
     } else if (opt.kind === "handAbility") {
-        onHandAbilityClick(handIndex, opt.effectId)
+        onHandAbilityClick(handIndex, opt.effectId, fromTegamoto)
     } else if (opt.kind === "handBurstEffect") {
         onHandBurstEffectClick(handIndex)
     } else if (opt.kind === "handSwap") {
@@ -1177,10 +1183,11 @@ export function onMySpiritClick(instanceId: string): void {
     if (ui.paying !== null) {
         if (togglePayPreludeByInstance(instanceId, "own")) return
         const clicked = findCombatant(view.players[view.you], instanceId)
-        // 【音速】（#2525）の支払い中は候補の創界神ネクサス（転神中含む）を押して割り当てられる
+        // 【音速】（#2525）・BS53-029（F5253-29）の支払い中は候補の創界神ネクサス（転神中含む）を押して割り当てられる
         const onsokuEntry = payingOnsokuEntry(view, ui.paying)
-        const onsokuCandidate = onsokuEntry !== undefined && view.players[view.you].field.grandwalkers.some((g) => g.instanceId === instanceId)
-        if (clicked && !nexusKindRules(clicked.cardId).coresMovable && !onsokuCandidate) {
+        const trashCoreGrant = payingTrashCoreToFieldGrant(view, ui.paying)
+        const gwPayCandidate = (onsokuEntry !== undefined || trashCoreGrant !== undefined) && view.players[view.you].field.grandwalkers.some((g) => g.instanceId === instanceId)
+        if (clicked && !nexusKindRules(clicked.cardId).coresMovable && !gwPayCandidate) {
             showToast(tr`創界神ネクサスのコアは移動できず、支払いにも使えません`)
             return
         }

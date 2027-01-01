@@ -7,6 +7,7 @@ import { getCard, log, opponentOf } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
 import { cardHasFamily, handCardBanned, handCardSelfImmune, handImmuneFor, instColors, isMagicCard, magicEffectsOf, tegamotoCardsBanned } from "../../../../shared/rules"
 import { queueHandReduced } from "../fieldEventTriggers"
+import { notifyHandPlacedToTegamotoByEffect } from "../handDiscardSelf"
 import { effectMagicUseDenial, runAfterMagicUse, useMagicByEffect } from "../magic/effectUse"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
 import { magicEffectConditionFailure } from "../magic/resolve"
@@ -53,7 +54,7 @@ export function magicFreeUseCandidates(
         return wanted.filter(
             (t) =>
                 effects.some((e) => e.timing === t) &&
-                effectMagicUseDenial(state, owner, card, t, undefined, fromHand) === null,
+                effectMagicUseDenial(state, owner, card, t, undefined, fromHand, false, zone === "kourinOrigin" ? "trash" : zone) === null,
         )
     }
     const hand = player.hand
@@ -324,9 +325,8 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
 // 置き終えてから lastMoved に書く（マジックブックの「置いた枚数ドロー」は pay の then が置き終えた後に読む。
 // 1枚ごとに引くと引いたマジックをそのまま置けてしまう。2026-08-10 の不具合）
 const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
-    const { state, owner, self, sourceName, chosenCardIndex } = ctx
+    const { state, owner, opp, self, sourceName, chosenCardIndex } = ctx
     if ("side" in action) {
-        const opp = opponentOf(owner)
         const oppPlayer = state.players[opp]
         if (handImmuneFor(state, opp, ctx.srcType)) {
             log(state, `${sourceName}：${oppPlayer.name}の手札は効果を受けない。`)
@@ -363,6 +363,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
         }
         log(state, `${sourceName}：${oppPlayer.name}の手札「${movedIds.map((id) => getCard(id).name).join("、")}」を${oppPlayer.name}の手元に置いた。`)
         queueHandReduced(state, opp, movedIds.length)
+        notifyHandPlacedToTegamotoByEffect(state, opp, movedIds, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
         return
     }
     const player = state.players[owner]
@@ -375,7 +376,11 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
     )
     const finish = (ids: string[]): void => {
         recordMoved(state, ids)
-        if (ids.length === 0) log(state, `${sourceName}：手元に置かなかった。`)
+        if (ids.length === 0) {
+            log(state, `${sourceName}：手元に置かなかった。`)
+            return
+        }
+        notifyHandPlacedToTegamotoByEffect(state, owner, ids, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
     }
     if (chosenCardIndex !== undefined) {
         const cardId = player.hand[chosenCardIndex]

@@ -220,7 +220,7 @@
           3
         ],
         "amount": 5,
-        "colorExclude": "purple",
+        "notOnlyColor": "purple",
         "cardTypes": [
           "spirit",
           "brave"

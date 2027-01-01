@@ -1,0 +1,755 @@
+[
+  {
+    "cardId": "SD56-TX01",
+    "name": "英雄龍ロード・ドラゴンX",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "覇皇",
+      "戦竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nBP12000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3《転醒：自分のカウント5以下》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、自分のバーストをセットしていれば、このスピリットを裏返せる。\nLv2･Lv3『このスピリットのアタック時』\n自分の手札にあるバースト効果を持つカード1枚をセットできる。\nそうしたとき、自分はデッキから2枚ドローする。",
+    "face": "front",
+    "backFace": "SD56-TX01_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "selfAttacks",
+            "requireOwnBurstSet": true
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "SD56-TX01-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "maxBp": 12000
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD56-TX01-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "setBurstFromHand",
+          "ask": true,
+          "then": {
+            "type": "draw",
+            "count": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD56-TX01_B",
+    "name": "爆炎の覇王ロード・ドラゴン・バゼルX",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "覇皇",
+      "戦竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\n自分のバースト1つをただちに発動できる。\nこの効果で発揮した系統：「覇皇」を持つ赤/白のカードのバースト効果は相手の効果では防げない。\nそのバースト発動後、自分の手札にあるバースト効果を持つカード1枚をセットできる。\nLv2･Lv3『自分のバースト発動後』\n自分のアタックステップなら、このスピリットは回復できる。\nそうしたとき、相手のライフのコア1個をリザーブに置く。",
+    "face": "back",
+    "frontFace": "SD56-TX01",
+    "countOnFlip": 1,
+    "effects": [
+      {
+        "id": "SD56-TX01_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "activateBurstIgnoringCondition",
+          "from": "set",
+          "optional": true,
+          "unpreventableIfMatch": {
+            "family": "覇皇",
+            "color": [
+              "red",
+              "white"
+            ]
+          },
+          "then": {
+            "type": "setBurstFromHand",
+            "ask": true
+          }
+        }
+      },
+      {
+        "id": "SD56-TX01_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "activateBurstIgnoringCondition",
+          "from": "set",
+          "optional": true,
+          "unpreventableIfMatch": {
+            "family": "覇皇",
+            "color": [
+              "red",
+              "white"
+            ]
+          },
+          "then": {
+            "type": "setBurstFromHand",
+            "ask": true
+          }
+        }
+      },
+      {
+        "id": "SD56-TX01_B-e2",
+        "kind": "fieldEvent",
+        "event": "ownBurstActivated",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self",
+              "recordOnlyRefreshed": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastTargetCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 1,
+                "dest": "reserve"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-006",
+    "name": "オワリノ世界",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green",
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n自分の2色以上のスピリットがアタックしたか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスに自分の[ソウルコア]を置いて裏返せる。\nLv1\n自分がカード名に「ゴッド・ゼクス」/「ロクテン」を含むカードを召喚するとき、このネクサスのシンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1『自分のアタックステップ』\nカード名に「ゴッド・ゼクス」を含む自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。",
+    "nexusKind": "normal",
+    "face": "front",
+    "backFace": "SD57-006_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownAttacks",
+            "kind": "spirit",
+            "filter": {
+              "minColors": 2
+            }
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponentEffect"
+          }
+        ],
+        "cores": {
+          "type": "soulCore"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "SD57-006-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1
+        ],
+        "on": [
+          "summon"
+        ],
+        "pick": {
+          "nameIncludes": [
+            "ゴッド・ゼクス",
+            "ロクテン"
+          ]
+        },
+        "color": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "yellow",
+          "blue"
+        ],
+        "mode": "alsoColors"
+      },
+      {
+        "id": "SD57-006-e2",
+        "kind": "levelAs",
+        "levels": [
+          1
+        ],
+        "target": "ownSpiritsByFamily",
+        "nameContains": "ゴッド・ゼクス",
+        "treatAs": "max",
+        "phase": "attack",
+        "turn": "own"
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-006_B",
+    "name": "天魔王ゴッド・ゼクス -焉ノ型-",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "天魔王"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1『このスピリットの転醒時』\n相手のスピリット1体をデッキの下に戻す。\n【六天連鎖：条件《シンボル5色》】\n自分のシンボルが5色以上あるとき、系統：「起幻」を持たない相手の創界神ネクサス5つを破壊する。\nLv1【根幻回帰】\n相手の効果でフィールドを離れるとき、裏返して配置できる。",
+    "face": "back",
+    "frontFace": "SD57-006",
+    "countOnFlip": 1,
+    "effects": [
+      {
+        "id": "SD57-006_B-e1",
+        "kind": "triggered",
+        "keyword": "rokutenRensha",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownSymbolColors",
+                "atLeast": 5
+              },
+              "then": {
+                "type": "destroyGrandwalker",
+                "side": "opponent",
+                "count": 5,
+                "filter": {
+                  "familyExclude": "起幻"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD57-006_B-e2",
+        "kind": "kongenKaiki",
+        "levels": [
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-TX01",
+    "name": "天魔王ゴッド・ゼクス -地ノ型-",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 9,
+    "reduction": [
+      "red",
+      "red",
+      "purple",
+      "purple",
+      "white",
+      "white"
+    ],
+    "family": [
+      "天魔王"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "このカード/スピリットはカード名：「天魔王ゴッド・ゼクス」としても扱う。\nLv1･Lv2･Lv3\nこのスピリットは、相手のスピリット/マジックの効果を受けない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のバースト1つを破棄し、ターンに1回、このスピリットは回復する。\nLv2･Lv3《六天転醒：自分のカウント5以下》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、このスピリットを裏返せる。\n自分のシンボルが5色以上あるとき、かわりに、相手のライフのコア1個をトラッシュに置いて裏返せる。",
+    "face": "front",
+    "backFace": "SD57-TX01_B",
+    "rebirth": [
+      {
+        "name": "六天転醒",
+        "levels": [
+          2,
+          3
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "selfAttacks",
+            "requireOwnBurstSet": false
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": {
+          "type": "opponentLifeIfSymbolColors",
+          "minColors": 5
+        }
+      }
+    ],
+    "effects": [
+      {
+        "id": "SD57-TX01-e1",
+        "kind": "nameAsGrant",
+        "levels": null,
+        "target": "self",
+        "nameIncludes": "天魔王ゴッド・ゼクス",
+        "selfInZones": true
+      },
+      {
+        "id": "SD57-TX01-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "magic"
+          ]
+        }
+      },
+      {
+        "id": "SD57-TX01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "burst",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "SD57-TX01-e3",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD57-TX01_B",
+    "name": "天魔王ゴッド・ゼクス -天ノ型-",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 10,
+    "reduction": [],
+    "family": [
+      "天魔王"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\n相手のスピリット/アルティメットのコア3個をトラッシュに置く。\n【六天連鎖：条件《シンボル5色》】\n自分のシンボルが5色以上あるとき、この効果は相手の効果では防げない。\nLv2･Lv3\nこのスピリットは、相手のスピリット/マジックの効果を受けない。\n【六天連鎖：条件《シンボル6色》】\n自分のシンボルが6色ある間、自分のスピリットすべてはブロックされない。",
+    "face": "back",
+    "frontFace": "SD57-TX01",
+    "countOnFlip": 1,
+    "effects": [
+      {
+        "id": "SD57-TX01_B-e1a",
+        "kind": "triggered",
+        "keyword": "rokutenRensha",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownSymbolColors",
+            "atLeast": 5
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 3,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "pierce": {
+              "stoppedOnlyBy": []
+            }
+          },
+          "else": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 3,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "SD57-TX01_B-e1b",
+        "kind": "triggered",
+        "keyword": "rokutenRensha",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownSymbolColors",
+            "atLeast": 5
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 3,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "pierce": {
+              "stoppedOnlyBy": []
+            }
+          },
+          "else": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 3,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "SD57-TX01_B-e2a",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "magic"
+          ]
+        }
+      },
+      {
+        "id": "SD57-TX01_B-e2b",
+        "kind": "constraintGrant",
+        "keyword": "rokutenRensha",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "condition": {
+          "ownSymbolColorsAtLeast": 6
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ]
+  }
+]

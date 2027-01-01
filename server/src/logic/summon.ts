@@ -8,6 +8,7 @@ import { braveCombinableWithHost, braveCombineCandidates } from "../../../shared
 import { noteCoverage } from "../../../shared/coverage"
 import { countEffectCounter, getAllFamilies, summonedExhaustGrantSource, payAutoPlan, payCostWithSoul, resolveAction, spiritHasFamily } from "./EffectModules"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
+import { resolveOpponentCorePay } from "./opponentCorePay"
 import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { suppressionContextFromEffect } from "../../../shared/rules/summonSuppression"
 import { recordTimed, refreshLevelAsOverrides } from "./state/continuous"
@@ -344,7 +345,10 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         refreshLevelAsOverrides(state)
         if (isOnFieldAnyZone(state.players[pid], inst.instanceId)) {
             const flashEntry = getCard(inst.cardId).effects.find((e) => e.kind === "flashSummonFromHand" && e.id === flashSummonEffectId && e.then !== undefined)
-            if (flashEntry && flashEntry.kind === "flashSummonFromHand" && flashEntry.then !== undefined) {
+            // 「相手のスピリットすべては効果を発揮できない」の下では、召喚できても
+            // 「そうしたとき」の後半は発揮しない（BS53-X04 Q8431）
+            const effectsDisabled = inst.effectsDisabledContinuous === true || inst.timedEffectsDisabled === true
+            if (!effectsDisabled && flashEntry && flashEntry.kind === "flashSummonFromHand" && flashEntry.then !== undefined) {
                 noteCoverage(flashEntry, "flashSummonFromHand")
                 resolveAction(state, pid, inst, flashEntry.then, undefined, undefined, undefined, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, undefined, paidWithSoulCore)
                 if (state.pendingChoice) {
@@ -1181,7 +1185,7 @@ export function summonFreeFromTrashIndex(
     owner: PlayerId,
     sourceName: string,
     trashIndex: number,
-    opts?: { payCost?: true; effectPay?: Exclude<EffectPay, "free">; grandwalkerPaySourceId?: string; costOverride?: number; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; skipOracle?: true; effectSourceColors?: readonly Color[]; destroyAtBattleEnd?: true; atEndStep?: EffectAction; lv1CostZeroThisTurn?: true; sourceCardId?: string; summonedBy?: string; exhausted?: true; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; lifeTollChoice?: "asked" | "paid"; extraExcludeTrashIndices?: number[]; handCostIndices?: number[]; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number; byEffectActorPid?: PlayerId; then?: EffectAction; thenTargetInstanceId?: string },
+    opts?: { payCost?: true; effectPay?: Exclude<EffectPay, "free">; grandwalkerPaySourceId?: string; opponentCorePayChoice?: "asked" | "own"; opponentCorePayOption?: string; effectDefId?: string; costOverride?: number; asPaidOriginalCost?: true; payRequirement?: "soulCore"; fullReduction?: true; paySources?: PaySource[]; skipOnSummon?: true; skipOracle?: true; effectSourceColors?: readonly Color[]; destroyAtBattleEnd?: true; atEndStep?: EffectAction; lv1CostZeroThisTurn?: true; sourceCardId?: string; summonedBy?: string; exhausted?: true; surchargeBatch?: true; placeCores?: number; placeSoulCore?: true; paidWithSoulCore?: true; costPaid?: true; reserveOnly?: true; sourceKeep?: SourceCoreKeep; braveTargetInstanceId?: string; braveChoice?: BraveCombineChoice; conditionExhaustChoice?: SummonConditionExhaustChoice; ultimateTollChoice?: EffectUltimateSummonTollChoice; lifeTollChoice?: "asked" | "paid"; extraExcludeTrashIndices?: number[]; handCostIndices?: number[]; declinable?: true; ignoreSummonCondition?: true; millDeckCount?: number; byEffectActorPid?: PlayerId; then?: EffectAction; thenTargetInstanceId?: string },
 ): void {
     const player = state.players[owner]
     const cardId = player.trashCards[trashIndex]
@@ -1331,7 +1335,23 @@ export function summonFreeFromTrashIndex(
         if (millRes.status === "done") millDeckCount = millRes.millDeckCount
     }
     const fullCost = costAt(millDeckCount)
-    const cost = opts?.costPaid ? 0 : fullCost
+    let cost = opts?.costPaid ? 0 : fullCost
+    if (typeof effectPay === "object" && "fixedWithOpponentCores" in effectPay && !opts?.costPaid && opts?.placeCores === undefined && opts?.paySources === undefined) {
+        const spec = effectPay.fixedWithOpponentCores
+        const canPayOwn = summonPayable(state, owner, card, fullCost, maintain, summonVoidToll(state, card, owner, suppCtxTrashEarly), 0, { ...opts, payCost: true as const })
+        const outcome = resolveOpponentCorePay(state, owner, sourceName, card, spec, {
+            choice: opts?.opponentCorePayChoice,
+            chosenOption: opts?.opponentCorePayOption,
+            canPayOwn,
+            makeResume: () => ({ ...resumeBase, opponentCorePayChoice: "asked" as const }),
+            sourceCardId: opts?.sourceCardId,
+            effectDefId: opts?.effectDefId,
+        })
+        if (outcome.mode === "asked") return
+        if (outcome.mode === "paid") {
+            cost = Math.max(0, cost - spec.cost)
+        }
+    }
     const soulForCond = isPaid && !opts?.costPaid && !opts?.ignoreSummonCondition && card.type === "ultimate" && summonConditionIgnoreNeedsSoulCore(state, owner, card, "trash", true)
     const requireSoul = soulForCond || (isPaid && !opts?.costPaid && opts?.payRequirement === "soulCore")
     if (requireSoul && cost < 1) {
@@ -1596,7 +1616,7 @@ export function summonFromHandFreeCandidateMatches(
     // **リザーブだけでなくフィールドのコアも支払いに使える**（通常の召喚と同じ。paySources）。
     // 2026-08-23 まではリザーブだけで判定しており、盤面のコアでなら払えるカードが
     // 候補にすら出なかった（利用者報告。BS08空帝竜騎プラチナム等の帝竜騎サイクル6枚）
-    if (action.payCost && !isTriggerCounterFree(state, owner, action.summonedBy) && !handSummonCostPayable(state, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : countEffectCounter(state, owner, self, action.costPaidAsIfCounter), costSpendableField(state, owner), action.fullReduction === true, action.spiritStateOnly === true)) return false
+    if (action.payCost && !isTriggerCounterFree(state, owner, action.summonedBy) && !handSummonCostPayable(state, owner, candidate, action.costPaidAsIfCounter === undefined ? 0 : countEffectCounter(state, owner, opponentOf(owner), self, action.costPaidAsIfCounter), costSpendableField(state, owner), action.fullReduction === true, action.spiritStateOnly === true)) return false
     // 変更して有償で召喚する側は、支払い＋維持コアをリザーブとフィールドのコアで払える候補だけ
     if (rewrittenPay !== null && !keywordRewritePayable(state, owner, candidate, rewrittenPay, self, zone)) return false
     return true

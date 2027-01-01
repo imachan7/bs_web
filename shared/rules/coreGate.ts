@@ -10,13 +10,13 @@ import type { Board, BoardPlayer, EffectSourceContext } from "../board"
 import { card, isTokenCard } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { checkAuraCondition } from "./bp"
-import { activeConstraints, hasGlobalConstraint, soulCoreToTrashBlocked, timedBattleContents, timedContentsFor, timedContentsOn } from "./constraints"
+import { activeConstraintsWithSource, hasGlobalConstraint, soulCoreToTrashBlocked, sourceCardTypeOf, timedRecordsFor, timedRecordsOn } from "./constraints"
 import { entryActive } from "./effectStop"
 import { instKind, battlers, currentLevel, effectSources, instColors, instLevels, instMinLevelCores, KEYWORDS } from "./level"
 import { spiritHasKeywordOrLabel } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { pierces } from "./pierce"
-import { continuousEffectReaches, effectSourceTypeMatches } from "./resistance"
+import { boardResistanceAgainst, continuousEffectReaches, effectSourceTypeMatches } from "./resistance"
 import { matchesTarget } from "./targetFilter"
 import { isTrashWaiting } from "./waiting"
 
@@ -59,13 +59,14 @@ export function soulCoreInReserve(player: BoardPlayer): boolean {
 }
 
 function leavesNothingBehind(inst: CardInstance): boolean {
-    return isTokenCard(inst.cardId) && inst.bunshinOf === undefined
+    return isTokenCard(inst.cardId) && inst.bunshinOf === undefined && inst.faceDownCardId === undefined
 }
 
-function coreFloorOwnNamedFor(board: Board, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
+function coreFloorOwnNamedFor(board: Board, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId, pierce?: Pierce): number {
     if (ownerPid === undefined || actorPid === undefined || actorPid === ownerPid) return 0
     let floor = 0
     for (const source of battlers(board.players[ownerPid])) {
+        if (pierces(pierce, null, card(source.cardId).type)) continue
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreFloorOwnNamedByOpponent") continue
@@ -77,13 +78,14 @@ function coreFloorOwnNamedFor(board: Board, inst: CardInstance, ownerPid?: Playe
     return floor
 }
 
-function coreFloorBlockingKeywordFor(board: Board, inst: CardInstance): number {
+function coreFloorBlockingKeywordFor(board: Board, inst: CardInstance, pierce?: Pierce): number {
     if (board.battle?.blockerInstanceId !== inst.instanceId) return 0
     let floor = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const attacker = battlers(board.players[pid]).find((s) => s.instanceId === board.battle?.attackerInstanceId)
         if (!attacker || battlers(board.players[pid]).some((s) => s.instanceId === inst.instanceId)) continue
         for (const source of effectSources(board, pid)) {
+            if (pierces(pierce, null, card(source.cardId).type)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreFloorWhileBlockingKeyword") continue
@@ -96,11 +98,12 @@ function coreFloorBlockingKeywordFor(board: Board, inst: CardInstance): number {
     return floor
 }
 
-function coreFloorByCostFor(board: Board, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
+function coreFloorByCostFor(board: Board, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId, pierce?: Pierce): number {
     const isUltimate = instKind(inst) === "ultimate"
     let floor = 0
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
+            if (pierces(pierce, null, card(source.cardId).type)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coreFloorByCost") continue
@@ -122,12 +125,12 @@ function coreFloorByCostFor(board: Board, inst: CardInstance, ownerPid?: PlayerI
     return floor
 }
 
-export function coreFloorFor(board: Board, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId): number {
-    if (leavesNothingBehind(inst)) return coreFloorOwnNamedFor(board, inst, ownerPid, actorPid)
+export function coreFloorFor(board: Board, inst: CardInstance, ownerPid?: PlayerId, actorPid?: PlayerId, pierce?: Pierce): number {
+    if (leavesNothingBehind(inst)) return coreFloorOwnNamedFor(board, inst, ownerPid, actorPid, pierce)
     const cardType = card(inst.cardId).type
-    if (cardType === "ultimate") return coreFloorByCostFor(board, inst, ownerPid, actorPid)
+    if (cardType === "ultimate") return coreFloorByCostFor(board, inst, ownerPid, actorPid, pierce)
     if (cardType !== "spirit") return 0
-    return Math.max(coreFloorByCostFor(board, inst, ownerPid, actorPid), coreFloorBlockingKeywordFor(board, inst), coreFloorOwnNamedFor(board, inst, ownerPid, actorPid))
+    return Math.max(coreFloorByCostFor(board, inst, ownerPid, actorPid, pierce), coreFloorBlockingKeywordFor(board, inst, pierce), coreFloorOwnNamedFor(board, inst, ownerPid, actorPid, pierce))
 }
 
 function ruleBlocks(r: CoresProtectedRule, a: CoreRemovalAttempt): boolean {
@@ -144,7 +147,7 @@ function isInCurrentBattle(board: Board, inst: CardInstance): boolean {
     return board.battle !== null && (isAttacking(board, inst.instanceId) || board.battle.blockerInstanceId === inst.instanceId)
 }
 
-function effectSourceKeywordMatches(effectSource: EffectSourceContext | undefined, contains: string): boolean {
+export function effectSourceKeywordMatches(effectSource: EffectSourceContext | undefined, contains: string): boolean {
     if (effectSource?.cardId === undefined || effectSource.effectDefId === undefined) return false
     const def = card(effectSource.cardId).effects.find((e) => e.id === effectSource.effectDefId)
     if (def === undefined || !("keyword" in def) || def.keyword === undefined) return false
@@ -167,27 +170,38 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
         const f = r.leaveAtLeast ?? target.cores
         if (allFloor === null || f > allFloor) allFloor = f
     }
-    for (const c of activeConstraints(board, ownerPid, target)) {
-        if (c.type === "coresProtected") see(c)
+    const effPierce = a.cause === "effect" ? a.pierce : undefined
+    for (const { constraint: c, sourceInstanceId } of activeConstraintsWithSource(board, ownerPid, target)) {
+        if (c.type === "coresProtected" && !pierces(effPierce, null, sourceCardTypeOf(board, ownerPid, sourceInstanceId))) see(c)
     }
-    for (const c of timedContentsOn(board, target)) {
-        if (c.type === "coresProtected" && c.battle === undefined) see(c)
+    for (const r of timedRecordsOn(board, target)) {
+        if (pierces(effPierce, null, r.sourceType)) continue
+        for (const c of r.content) {
+            if (c.type === "coresProtected" && c.battle === undefined) see(c)
+        }
     }
     if (board.battle?.blockerInstanceId === target.instanceId) {
-        for (const c of timedBattleContents(board)) {
-            if (c.type === "coresProtected") see(c)
+        for (const r of board.timedEffects) {
+            if (r.target.kind !== "battle" || pierces(effPierce, null, r.sourceType)) continue
+            for (const c of r.content) {
+                if (c.type === "coresProtected") see(c)
+            }
         }
     }
     const targetIsNexus = board.players[ownerPid].field.nexuses.some((n) => n.instanceId === target.instanceId)
     const targetIsGrandwalker = board.players[ownerPid].field.grandwalkers.some((n) => n.instanceId === target.instanceId)
-    for (const c of timedContentsFor(board, ownerPid)) {
-        if (c.type !== "coresProtected" || !("scope" in c) || c.scope !== "allField") continue
-        if (targetIsGrandwalker) continue
-        if (targetIsNexus && !c.includeNexuses) continue
-        see(c)
+    for (const r of timedRecordsFor(board, ownerPid)) {
+        if (pierces(effPierce, null, r.sourceType)) continue
+        for (const c of r.content) {
+            if (c.type !== "coresProtected" || !("scope" in c) || c.scope !== "allField") continue
+            if (targetIsGrandwalker) continue
+            if (targetIsNexus && !c.includeNexuses) continue
+            see(c)
+        }
     }
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const inst of effectSources(board, sourcePid)) {
+            if (pierces(effPierce, null, card(inst.cardId).type)) continue
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coresProtected") continue
@@ -196,6 +210,7 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
                 if (targetIsGrandwalker && !("includeGrandwalkers" in c && c.includeGrandwalkers === true)) continue
                 // globalConstraint の coresProtected は通常スピリット/アルティメット対象（includeNexuses:true のときだけ通常ネクサスも含む。F3435-17・BSC35-020）
                 if (targetIsNexus && !("includeNexuses" in c && c.includeNexuses === true)) continue
+                if ("excludeUltimates" in c && c.excludeUltimates === true && instKind(target) === "ultimate") continue
                 if (!entryActive(board, sourcePid, inst, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && sourcePid !== board.turnPlayer) continue
@@ -233,7 +248,7 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
     return { allFloor, normalFloor }
 }
 
-// 創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）で止められているか（WSB-10・BS49-082-2）
+// 創界神ネクサス上のコア移動が globalConstraint coresProtected（includeGrandwalkers:true）または効果耐性（F5253-13）で止められているか（WSB-10・BS49-082-2）
 export function grandwalkerCoresProtected(
     board: Board,
     gwOwner: PlayerId,
@@ -243,7 +258,26 @@ export function grandwalkerCoresProtected(
     effectSource?: EffectSourceContext,
 ): boolean {
     if (gw.cores <= 0) return false
-    return protectionFloors(board, { ownerPid: gwOwner, target: gw, amount: gw.cores, cause, actorPid }, false, effectSource).allFloor !== null
+    if (cause === "effect" && effectSource?.unpreventableByOpponent === true && effectSource.pid === actorPid && actorPid !== gwOwner) return false
+    if (
+        cause === "effect" &&
+        actorPid !== gwOwner &&
+        boardResistanceAgainst(board, gwOwner, gw, {
+            op: "coreRemove",
+            scope: "targeted",
+            actorPid,
+            ...(effectSource?.type !== undefined ? { sourceType: effectSource.type } : {}),
+            ...(effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: effectSource.extraSourceTypes } : {}),
+            ...(effectSource?.colors !== undefined ? { sourceColors: effectSource.colors } : {}),
+            ...(effectSource?.instanceId !== undefined ? { sourceInstanceId: effectSource.instanceId } : {}),
+            ...(effectSource?.cardId !== undefined ? { sourceCardId: effectSource.cardId } : {}),
+            ...(effectSource?.burst === true ? { burst: true } : {}),
+        }) !== null
+    ) {
+        return true
+    }
+    const floors = protectionFloors(board, { ownerPid: gwOwner, target: gw, amount: gw.cores, cause, actorPid }, false, effectSource)
+    return floors.allFloor !== null || (floors.normalFloor !== null && normalCoresOn(board.players[gwOwner], gw) > 0)
 }
 
 export function coreProtectionFloor(board: Board, a: CoreRemovalAttempt): number | null {
@@ -271,10 +305,10 @@ function coreRemovalBounds(board: Board, a: CoreRemovalAttempt, effectSource?: E
     const normalHave = normalCoresOn(player, target)
     const have = Math.max(0, Math.min(a.amount, target.cores))
     if (have === 0 || !nexusKindRules(target.cardId).coresMovable) return { normal: 0, soul: false, total: 0 }
-    if (pierces(a.pierce, null) && cause === "effect") {
+    if (cause === "effect" && (pierces(a.pierce, null) || (effectSource?.unpreventableByOpponent === true && effectSource.pid === actorPid && actorPid !== ownerPid))) {
         return { normal: Math.min(have, normalHave), soul: hasSoul, total: have }
     }
-    let totalCap = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid)))
+    let totalCap = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid, cause === "effect" ? a.pierce : undefined)))
     const { allFloor, normalFloor } = protectionFloors(board, a, false, effectSource)
     if (allFloor !== null) totalCap = Math.min(totalCap, Math.max(0, target.cores - allFloor))
     if (cause !== "effect" && instKind(target) === "spirit" && hasGlobalConstraint(board, "noCoreZeroOutsideEffect")) {

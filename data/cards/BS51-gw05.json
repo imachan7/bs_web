@@ -58,6 +58,7 @@
       {
         "id": "BS51-031-e2",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "keyword": "onsoku",
         "levels": null,
         "phaseTurn": {
@@ -150,6 +151,7 @@
       {
         "id": "BS51-037-e2",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "keyword": "onsoku",
         "levels": null,
         "phaseTurn": {
@@ -234,6 +236,7 @@
       {
         "id": "BS51-038-e2",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "keyword": "onsoku",
         "levels": null,
         "phaseTurn": {

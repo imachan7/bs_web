@@ -144,8 +144,9 @@ function collectSelfBuffActions(node: unknown, out: OldSelfBuff[]): void {
         // カードデータは timedEffect（target:"self"）へ移してあるので、そこから旧 selfBuff を組み立て直す。
         // amountCounter:"uTriggerHits"（BS30-046-2）は Uトリガーの解決時に withUTriggerHits が
         // amount へ畳むので、外では数え直せず旧 selfBuff の形にもならない。集計から除く
+        // endsOnCardSwap つき（BS52-054。期間が書かれていない BP+。効果を発揮している間だけ。Q29238）は旧 selfBuff に無い形なので除く。動きは part2396 が見る
         const content = obj.content as { type: string; amount: number; amountCounter?: EffectCounter }[] | undefined
-        if (obj.type === "timedEffect" && obj.target === "self" && content?.length === 1 && content[0]!.type === "bp" && content[0]!.amountCounter !== "uTriggerHits") {
+        if (obj.type === "timedEffect" && obj.target === "self" && content?.length === 1 && content[0]!.type === "bp" && content[0]!.amountCounter !== "uTriggerHits" && obj.endsOnCardSwap !== true) {
             const bp = content[0]!
             const old: OldSelfBuff = { type: "selfBuff", amount: bp.amount, ...(bp.amountCounter !== undefined ? { amountCounter: bp.amountCounter } : {}) }
             // 期間は『アタック時』『ブロック時』なら battle、それ以外は turn（ACTION_VOCABULARY §4）。ここでは形だけを比べる
@@ -199,7 +200,7 @@ function oldSelfBuffBp(cardId: string, action: OldSelfBuff, seed: string): numbe
     const s = game(seed)
     const self = putSpirit(s, "p1", cardId)
     setupForCounter(s, self, "p1", "p2", action.amountCounter)
-    const add = action.amountCounter !== undefined ? countedAmount(s, "p1", self, action.amount, action.amountCounter, undefined) : action.amount
+    const add = action.amountCounter !== undefined ? countedAmount(s, "p1", "p2", self, action.amount, action.amountCounter, undefined) : action.amount
     giveBp(s, self, add)
     return effectiveBp(s, "p1", self)
 }
@@ -227,7 +228,7 @@ console.log("=== 1. 新旧一致：selfBuff を持つ全カード（変換後の
             const s = game(`count-${cardId}`)
             const self = putSpirit(s, "p1", cardId)
             setupForCounter(s, self, "p1", "p2", action.amountCounter)
-            const raw = countedAmount(s, "p1", self, action.amount, action.amountCounter, getCard(cardId).type)
+            const raw = countedAmount(s, "p1", "p2", self, action.amount, action.amountCounter, getCard(cardId).type)
             if (raw === 0) zeroCount++
         }
         if (oldBp !== newBp) {

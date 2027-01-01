@@ -24,7 +24,11 @@ if (!out || ids.length === 0) {
 // 直近に動いた80本だけを見る（古いブランチまで見ると遅い）
 function cardsInOtherBranches(targets: string[]): Map<string, string> {
     const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf-8" }).split("\n").filter(Boolean)
-    git("fetch", "-q", "origin")
+    try {
+        git("fetch", "-q", "origin")
+    } catch {
+        // オフライン環境（検証コマンド経由など）では手元の refs だけで調べる
+    }
     const found = new Map<string, string>()
     const patterns = targets.flatMap((id) => ["-e", `"cardId": "${id}"`])
     for (const ref of git("for-each-ref", "--sort=-committerdate", "--count=80", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin")) {
@@ -41,36 +45,22 @@ function cardsInOtherBranches(targets: string[]): Map<string, string> {
 }
 
 const existing = new Set(loadAllCards().map((c) => c.cardId))
-const inOtherBranch = cardsInOtherBranches(ids)
+const checkTargets = ids.flatMap((id) => [id, `${id}_B`])
+const inOtherBranch = cardsInOtherBranches(checkTargets)
 const staging = stagingEntries()
 const errors: string[] = []
 const leftForImplementer: string[] = []
 const made: Record<string, unknown>[] = []
 
-for (const id of ids) {
-    if (existing.has(id)) {
-        errors.push(`${id}: data/cards に既にある`)
-        continue
-    }
-    const branch = inOtherBranch.get(id)
-    if (branch !== undefined) {
-        errors.push(`${id}: ブランチ ${branch} で作業中`)
-        continue
-    }
-    // type を持たない（効果文だけの）エントリは使わない
-    const entry = (staging.get(id) ?? []).find((e) => typeof e.card.type === "string")
-    if (!entry) {
-        errors.push(`${id}: 取り込み用データに値の揃ったエントリが無い（fetch_wiki_cards.py で取り込む）`)
-        continue
-    }
-    const card: Record<string, unknown> = { ...entry.card }
+function buildCard(cardId: string, raw: Record<string, unknown>): Record<string, unknown> {
+    const card: Record<string, unknown> = { ...raw, cardId }
     const effect = String(card.effect ?? "")
 
     const summonText = card.summonConditionText
     if (typeof summonText === "string") {
         const life = summonText.match(/^自分のライフ(\d+)以下$/)
         if (life) card.summonCondition = { count: "ownLife", atMost: Number(life[1]) }
-        else leftForImplementer.push(`${id}: 召喚条件「${summonText}」`)
+        else leftForImplementer.push(`${cardId}: 召喚条件「${summonText}」`)
     }
     if (card.type === "brave") {
         const condOf = (label: string): unknown => {
@@ -82,7 +72,7 @@ for (const id of ids) {
             if (only) {
                 return { onlyColor: COLOR_OF[only[1]!], ...(only[2] !== undefined ? { minCost: Number(only[2]) } : {}) }
             }
-            leftForImplementer.push(`${id}: ${label}合体条件「${text ?? "（文が見つからない）"}」`)
+            leftForImplementer.push(`${cardId}: ${label}合体条件「${text ?? "（文が見つからない）"}」`)
             return undefined
         }
         // 創界神ネクサスとの合体条件があるのは神話ブレイヴ（Q29236：系統「神話」では決めない）
@@ -104,7 +94,7 @@ for (const id of ids) {
         if (grandwalker) {
             const limit = effect.normalize("NFKC").match(/コアは最大(\d+)個/)
             card.coreLimit = limit ? Number(limit[1]) : null
-            leftForImplementer.push(`${id}: oracle「${effect.match(/^《神託》.*$/m)?.[0] ?? "（文が見つからない）"}」`)
+            leftForImplementer.push(`${cardId}: oracle「${effect.match(/^《神託》.*$/m)?.[0] ?? "（文が見つからない）"}」`)
         }
     }
     const listOf = (label: string) => [...effect.matchAll(new RegExp(`【${label}：([^】]+)】`, "g"))].flatMap((m) => m[1]!.split("/"))
@@ -114,7 +104,50 @@ for (const id of ids) {
     if (teams.length > 0) card.team = [...new Set(teams)]
 
     card.effects = []
-    made.push(card)
+    return card
+}
+
+const findComplete = (key: string) => (staging.get(key) ?? []).find((e) => typeof e.card.type === "string")
+
+for (const id of ids) {
+    if (existing.has(id) || existing.has(`${id}_B`)) {
+        errors.push(`${id}: data/cards に既にある`)
+        continue
+    }
+    const branch = inOtherBranch.get(id) ?? inOtherBranch.get(`${id}_B`)
+    if (branch !== undefined) {
+        errors.push(`${id}: ブランチ ${branch} で作業中`)
+        continue
+    }
+    // type を持たない（効果文だけの）エントリは使わない
+    const entry = findComplete(id)
+    if (entry) {
+        made.push(buildCard(id, entry.card))
+        continue
+    }
+    // 両面カード：staging の「(A)」「(B)」の2行から、表（番号そのまま）と裏（番号に _B）の2枚を作る（TENSEI.md §2）
+    const entryA = findComplete(`${id}(A)`)
+    const entryB = findComplete(`${id}(B)`)
+    if (entryA && entryB) {
+        const backId = `${id}_B`
+        const front = buildCard(id, entryA.card)
+        front.face = "front"
+        front.backFace = backId
+        const frontEffect = String(front.effect ?? "")
+        const rebirthLines = frontEffect.match(/^.*《[^》]*転醒[^》]*》.*$/gm)
+        leftForImplementer.push(`${id}: rebirth「${rebirthLines?.join(" / ") ?? "（文が見つからない）"}」`)
+
+        const back = buildCard(backId, entryB.card)
+        back.face = "back"
+        back.frontFace = id
+        const countMatch = String(back.effect ?? "").normalize("NFKC").match(/カウント\+(\d+)/)
+        back.countOnFlip = countMatch ? Number(countMatch[1]) : 1
+        back.reduction = []
+
+        made.push(front, back)
+        continue
+    }
+    errors.push(`${id}: 取り込み用データに値の揃ったエントリが無い（fetch_wiki_cards.py で取り込む）`)
 }
 
 if (errors.length > 0) {

@@ -13,7 +13,7 @@ import {
 } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
-import { fireQueuedDestroyBursts } from "../../server/src/logic/removal"
+import { fireQueuedDestroyBursts } from "../../server/src/logic/destroyedBursts"
 import { instanceSymbolCount } from "../../shared/rules/symbols"
 
 const CP04 = "BS42-CP04" // 六煌士 恐龍のエドウィック（赤・コスト4・【輝跡：赤】）

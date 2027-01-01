@@ -1,7 +1,7 @@
 // smoke パート1990（カードから選ぶ欄 CardPickView：選択待ちからの変換と、相手側へ送ってよい範囲。docs/design/CARD_PICK.md §4）
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart, viewFor } from "./helpers"
 import type { GameState, PlayerId } from "./helpers"
-import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
+import { activeEffectText } from "../../shared/rules/activeEffect"
 
 const VANILLA = "BS01-002" // ロクケラトプス
 const LAMP = "BS12-083" // マジックランプ（3枚オープンし、ネクサス1枚を配置できる）
@@ -110,7 +110,7 @@ console.log("=== 4. 【煌空蝉】：何の効果かは相手のマジックで
 
 console.log("=== 4.5 何の効果か：『煌臨時』の効果なら、その節だけを出す ===")
 {
-    const text = triggerOrderEffectText(getCard("BS41-023"), "BS41-023-e2")
+    const text = activeEffectText(getCard("BS41-023"), { by: "id", effectId: "BS41-023-e2" })!
     assert(text.includes("煌臨元カードとして") && !text.includes("ソウルコア"), `《煌臨》の文でなく『煌臨時』の文（${text}）`)
 }
 
@@ -218,7 +218,7 @@ console.log("=== 10. 何の効果か：海賊レッシャーの『アタック�
     act(s, "p1", { type: "resolveChoice", option: ask!.options![0]! })
     const cp = viewFor(s, { kind: "player", pid: "p1" }).cardPick
     assert(cp?.source?.cardId === LESSHER && cp.source.effectId === "CB04-050-e2", `続きの選択にも同じ番号が届く（${JSON.stringify(cp?.source)}）`)
-    const text = triggerOrderEffectText(getCard(LESSHER), cp!.source!.effectId)
+    const text = activeEffectText(getCard(LESSHER), { by: "id", effectId: cp!.source!.effectId })!
     assert(text.startsWith("Lv2･Lv3『このスピリットのアタック時』"), `『アタック時』の節だけが出る（${text}）`)
 }
 

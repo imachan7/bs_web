@@ -5,14 +5,6 @@ import { COLOR_LABELS, SYMBOL_LABELS } from "../../data/constants"
 import { cardText, lang, trText } from "../../shared/i18n"
 import { SYMBOL_IMG } from "./ui/deckVisuals"
 
-// 節の切り出しはサーバー側の通知（見出しの特定）とも共有するため shared に置き、ここから出す
-export { effectSections, isEffectBadgeOnlyLine } from "../../shared/rules/effectSections"
-
-// 効果文の一部の節だけを切り出す箇所用：英語では節の数が合わず別の節が出るため全文を出す
-export function displayEffectSection(card: { cardId: string; effect: string }, slice: (jaEffect: string) => string): string {
-    return lang() === "en" ? cardText(card) : slice(card.effect)
-}
-
 export type EffectBadgeKind =
     | "keyword"
     | "seal"
@@ -24,8 +16,10 @@ export type EffectBadgeKind =
     | "accel"
     | "kourin" // 赤いギザギザの札
     | "kourin-cond" // 《煌臨：条件》の条件（黒い帯に黄色の文字。札の右に続く）
-    | "oracle" // 《神託》：緑の渦の札
+    | "oracle" // 《神託》《解封》：緑の渦の札（印刷が同じ。BS44-X07・BS54-061 ほか10枚で確認）
     | "oracle-cond" // 《神託》〔条件〕の条件（黒地に緑の線の帯に黄色の文字。札の右に続く）
+    | "rebirth" // 《転醒》《零転醒》《六天転醒》：まん中で青と赤に分かれた札を、橙と水色の輪で囲む
+    | "rebirth-cond" // 《転醒：条件》の条件（赤から青への帯に白い文字。注釈の「(転醒は同時に使えない)」も同じ帯に入る）
     | "change" // 【チェンジ】の札
     | "change-cost" // 【チェンジ：コスト4[赤]…】のコストと軽減シンボル（黒から赤への帯。札の右に続く）
 
@@ -39,8 +33,8 @@ export type EffectSegment =
 const BURST_HEAD = /^【S?バースト/
 const NEXT_BLOCK = /^(Lv[1-5]|フラッシュ|メイン|【)/
 const SUMMON_OR_DEPLOY = /(召喚|配置)する/g
-// 《煌臨》《神託》《封印》系は《》で書かれる。《赤シンボル》などほかの《》は札にしない
-const KEYWORD_BADGE = /【([^】]+)】|《(煌臨)(?:[：:]([^》]+))?》|《([^》]*封印[^》]*)》|《(神託)》((?:〔[^〕]*〕)+)?/g
+// 《煌臨》《神託》《転醒》《封印》系は《》で書かれる。《赤シンボル》などほかの《》は札にしない
+const KEYWORD_BADGE = /【([^】]+)】|《(煌臨)(?:[：:]([^》]+))?》|《([^》]*封印[^》]*)》|《(神託|解封)》((?:〔[^〕]*〕)+)?|《((?:零|六天)?転醒)(?:[：:]([^》]+))?》(\(転醒は同時に使えない\))?/g
 const BRAVE_BADGE = /^(?:左|右)?合体[時中](?:\/(?:左|右)?合体[時中])*$/
 const UTRIGGER_BADGE = /^[WX]?Uトリガー$/
 
@@ -107,6 +101,12 @@ function splitKeywords(text: string, cardColors?: readonly Color[]): EffectSegme
             last = m.index + m[0].length
             continue
         }
+        if (m[7] !== undefined) {
+            out.push({ text: m[7], badge: "rebirth" })
+            if (m[8] !== undefined) out.push({ text: m[8] + (m[9] ?? ""), badge: "rebirth-cond" })
+            last = m.index + m[0].length
+            continue
+        }
         const label = m[1] ?? m[4]!
         // アクセルは実物の印刷と同じく、札は「アクセル」だけにして、コストと軽減シンボルをその後ろに並べる
         const change = CHANGE_COST.exec(label)
@@ -164,16 +164,4 @@ export function effectLineSegments(effect: string, cardColors?: readonly Color[]
 export function burstConditionText(effect: string): string {
     const m = effect.match(/【S?バースト[：:]([^】]+)】/)
     return m ? m[1]!.trim() : ""
-}
-
-// バーストの効果文から、【バースト…】／【Sバースト…】の行と、その直後の本文（次の見出し行の手前まで）だけを取り出す。
-// 見出しが無ければ効果文全体。本文にも「Lv1のスピリット」「【神速】/【暴風】を持つ」のような行があるので、
-// 見出しは「Lv1･Lv2『」「Lv2：フラッシュ」「【合体時】Lv2」の形だけを見る
-export function burstEffectSection(effect: string): string {
-    const lines = effect.split("\n")
-    const start = lines.findIndex((l) => BURST_HEAD.test(l))
-    if (start === -1) return effect
-    let end = start + 1
-    while (end < lines.length && !/^(Lv\d(･Lv\d)*($|『|：|【)|【[^】]*】($|Lv|『)|『|メイン：|フラッシュ：)/.test(lines[end] ?? "")) end++
-    return lines.slice(start, end).join("\n")
 }

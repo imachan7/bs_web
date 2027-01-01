@@ -17,7 +17,7 @@ import type {
     PlayerId,
     WhileCombined,
 } from "../../server/src/type"
-import type { Board } from "../board"
+import { countOfBoard, type Board } from "../board"
 import { handSizeOf } from "./symbols"
 import { card } from "../cardDb"
 import { unknownCondition } from "../unknownCondition"
@@ -600,10 +600,16 @@ export function flashSummonFromHandConditionMet(
     if (c.soulCoreIn && !soulCoreInZone(board, pid, c.soulCoreIn)) return false
     if (c.grandwalkers !== undefined && matchingGrandwalkers(board, pid, c.grandwalkers).length === 0) return false
     if (c.ownNexusHasFamily !== undefined && !referencedNexuses(me).some((n) => !isWaiting(n) && instFamilies(n).includes(c.ownNexusHasFamily!))) return false
+    if (c.ownSixColorSpiritOrNexus && ![...me.field.spirits, ...referencedNexuses(me)].some((inst) => !isWaiting(inst) && new Set(instColors(inst)).size === 6)) return false
     if (c.opponentAttacker !== undefined) {
         const opp: PlayerId = pid === "p1" ? "p2" : "p1"
         const attackers = combatants(board.players[opp]).filter((s) => isAttacking(board, s.instanceId))
         if (!attackers.some((attacker) => matchesTarget(board, opp, attacker, c.opponentAttacker!))) return false
+    }
+    if (c.ownCount !== undefined) {
+        const n = countOfBoard(me)
+        if (c.ownCount.atLeast !== undefined && n < c.ownCount.atLeast) return false
+        if (c.ownCount.atMost !== undefined && n > c.ownCount.atMost) return false
     }
     if (c.count !== undefined) {
         const n = countFlashSummonCounter(board, pid, c.count)

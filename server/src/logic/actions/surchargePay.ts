@@ -12,7 +12,7 @@ import { doPlayerSummonAction } from "../playerSummon"
 import { resolveAskedBraveCombineChoice } from "../braveCombineChoice"
 import { resolveAskedSummonConditionExhaustChoice } from "../summonGate"
 import { resolveAskedEffectUltimateSummonTollChoice } from "../effectUltimateSummonToll"
-import { LIFE_TOLL_OPT_PAY } from "../lifeToll"
+import { isLifeTollPayOption } from "../lifeToll"
 import type { EffectAction } from "../../type"
 
 const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> = (ctx, action) => {
@@ -36,7 +36,7 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
         action.ultimateTollChoice?.askingIndex !== undefined && zoneCard !== undefined
             ? resolveAskedEffectUltimateSummonTollChoice(state, owner, getCard(zoneCard), action.ultimateTollChoice, ctx.targetInstanceId)
             : action.ultimateTollChoice
-    if (action.lifeTollChoice === "asked" && ctx.chosenOption !== LIFE_TOLL_OPT_PAY) return
+    if (action.lifeTollChoice === "asked" && !isLifeTollPayOption(ctx.chosenOption)) return
     const lifeTollChoice = action.lifeTollChoice === "asked" ? ("paid" as const) : action.lifeTollChoice
     const costAnswer = settleSummonExtraCostAnswer(action, ctx.chosenCardIndex)
     const grandwalkerPaySourceId = action.grandwalkerPaySourceId === "asked" ? ctx.targetInstanceId : action.grandwalkerPaySourceId
@@ -95,8 +95,11 @@ const summonFreeIndexInternalHandler: ActionHandler<"summonFreeIndexInternal"> =
             ...(action.atEndStep !== undefined ? { atEndStep: action.atEndStep } : {}),
             ...(action.lv1CostZeroThisTurn ? { lv1CostZeroThisTurn: true as const } : {}),
             ...(action.sourceCardId !== undefined ? { sourceCardId: action.sourceCardId } : {}),
+            ...(state.currentEffectSource?.effectDefId !== undefined ? { effectDefId: state.currentEffectSource.effectDefId } : {}),
             ...(action.ignoreSummonCondition ? { ignoreSummonCondition: true as const } : {}),
             ...(action.braveTargetInstanceId !== undefined ? { braveTargetInstanceId: action.braveTargetInstanceId } : {}),
+            ...(action.opponentCorePayChoice !== undefined ? { opponentCorePayChoice: action.opponentCorePayChoice } : {}),
+            ...(action.opponentCorePayChoice === "asked" && ctx.chosenOption !== undefined ? { opponentCorePayOption: ctx.chosenOption } : {}),
         })
     }
 }

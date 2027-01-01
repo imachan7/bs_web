@@ -1,44 +1,86 @@
-// globalConstraint "lifeToll"（BS42-003・BS42-009・SD40-001）のサーバー側支払い・確認待ち
+// globalConstraint "lifeToll"（BS42-003・BS42-009・SD40-001・BS48-085・BS53-002）のサーバー側支払い・確認待ち
 import type { CardData, CardInstance, EffectAction, GameAction, GameState, PlayerId } from "../type"
 import {
+    lifeTollCanPay,
+    lifeTollCountsByDest,
     lifeTollRequirementsForSummon,
     lifeTollRequirementsForSummonEffect,
     lifeTollTotalCount,
     type LifeTollRequirement,
 } from "../../../shared/rules/lifeToll"
-import { normalLifeOf, takeLifeCores } from "./lifeCores"
+import { takeLifeCores } from "./lifeCores"
 import { recordLifeLoss, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { getCard, log, pushResumeFrames, suspend } from "./GameState"
 
 export const LIFE_TOLL_OPT_PAY = "ボイドに置く"
+export const LIFE_TOLL_OPT_PAY_TRASH = "トラッシュに置く"
+export const LIFE_TOLL_OPT_PAY_MIXED = "ライフから置く"
 export const LIFE_TOLL_OPT_SKIP = "置かない"
 
-// ライフの通常コア合計 count 個をボイドに置き、ライフ0敗北判定・ライフ減少時誘発/バーストを処理する。
-// 支払い後に敗北確定（winner が立った）または通常ライフ不足なら false を返す
-export function payLifeTolls(state: GameState, pid: PlayerId, reqs: readonly LifeTollRequirement[]): boolean {
-    const total = lifeTollTotalCount(reqs)
+export function isLifeTollPayOption(option: string | undefined): boolean {
+    return option === LIFE_TOLL_OPT_PAY || option === LIFE_TOLL_OPT_PAY_TRASH || option === LIFE_TOLL_OPT_PAY_MIXED
+}
+
+function lifeTollPromptLabels(reqs: readonly LifeTollRequirement[]): { destLabel: string; payOption: string } {
+    const { voidTotal, trashTotal } = lifeTollCountsByDest(reqs)
+    if (voidTotal > 0 && trashTotal > 0) return { destLabel: "ボイド/トラッシュ", payOption: LIFE_TOLL_OPT_PAY_MIXED }
+    if (trashTotal > 0) return { destLabel: "トラッシュ", payOption: LIFE_TOLL_OPT_PAY_TRASH }
+    return { destLabel: "ボイド", payOption: LIFE_TOLL_OPT_PAY }
+}
+
+// ライフのコアをそれぞれの dest（ボイド／トラッシュ）に置き、ライフ0敗北判定・ライフ減少時誘発/バーストを処理する。
+// 支払い後に敗北確定（winner が立った）またはライフ不足なら false を返す
+// losses："now"＝減った後の誘発・バーストをその場で解決する（効果の発揮前に払うとき。呼び出し側が中断に対応する）
+//        "afterSummon"＝召喚の支払いの途中なので、召喚が終わってから解決する（途中で選択待ちを立てると、コストの支払いや場に出す処理が後から進む）
+export function payLifeTolls(state: GameState, pid: PlayerId, reqs: readonly LifeTollRequirement[], losses: "now" | "afterSummon"): boolean {
+    const { voidTotal, trashTotal, total } = lifeTollCountsByDest(reqs)
     if (total === 0) return true
-    if (normalLifeOf(state, pid) < total) return false
-    const { taken } = takeLifeCores(state, pid, total, "void")
-    if (taken < total) return false
-    log(state, `${state.players[pid].name}はライフのコア${taken}個をボイドに置いた。`)
+    if (!lifeTollCanPay(state, pid, reqs)) return false
+    let taken = 0
+    if (voidTotal > 0) {
+        const res = takeLifeCores(state, pid, voidTotal, "void")
+        if (res.taken < voidTotal) return false
+        taken += res.taken
+        log(state, `${state.players[pid].name}はライフのコア${res.taken}個をボイドに置いた。`)
+    }
+    if (trashTotal > 0) {
+        const res = takeLifeCores(state, pid, trashTotal, "trash")
+        if (res.taken < trashTotal) return false
+        state.players[pid].trashCores += res.taken
+        taken += res.taken
+        log(state, `${state.players[pid].name}はライフのコア${res.taken}個をトラッシュに置いた。`)
+    }
     recordLifeLoss(state, pid, taken, null, "effect")
     const zero = settleLifeZero(state, pid)
     if (zero === "lost" || state.winner) return false
-    // 掛かっている lifeToll すべてが noBurst:true のときだけ自分のライフ減少後バーストを封じる
-    const allNoBurst = reqs.every((r) => r.noBurst)
+    // 掛かっている lifeToll すべてが noActivation なら自分のライフ減少後バースト発動不可。
+    // そうでなく、すべてが何らかのバースト抑止を持ち noEffect を含むなら発動可・効果発揮不可（Q8294）
+    const allNoActivation = reqs.every((r) => r.burstBlock === "noActivation")
+    const allBlocked = reqs.every((r) => r.burstBlock === "noActivation" || r.burstBlock === "noEffect")
+    const anyNoEffect = reqs.some((r) => r.burstBlock === "noEffect")
+    const burst = allNoActivation ? "noActivation" : allBlocked && anyNoEffect ? "noEffect" : null
+    // 対話では必ず支払いの確認を通るので、答えの後に再開の列が流れる。いちばん後ろに置き、召喚時効果などの続きより後に解決する
+    if (losses === "afterSummon" && state.interactiveTargets) {
+        state.resumeStack.push({ kind: "action", selfInstanceId: null, actorPid: pid, action: { type: "lifeTollLostInternal", lifeReduced: taken, burst } })
+    } else {
+        fireLifeTollLost(state, pid, taken, burst)
+    }
+    return !state.winner
+}
+
+// 払ったライフが減った後の誘発・バースト
+export function fireLifeTollLost(state: GameState, pid: PlayerId, lifeReduced: number, burst: "noActivation" | "noEffect" | null): void {
     fireLifeLostTriggers(
         state,
         pid,
         {
-            lifeReduced: taken,
+            lifeReduced,
             lifeLossCause: { pid, kind: "cost", sourceInst: null },
-            ...(allNoBurst ? { lifeLossByNoOwnBurst: true as const } : {}),
+            ...(burst === "noActivation" ? { lifeLossByNoOwnBurst: true as const } : burst === "noEffect" ? { burstEffectDeniedFor: "both" as const } : {}),
         },
         "ownFirst",
     )
-    return !state.winner
 }
 
 // 『召喚時』/『配置時』効果の発揮前ゲート。
@@ -55,24 +97,27 @@ export function checkSummonEffectLifeToll(
     const reqs = lifeTollRequirementsForSummonEffect(state, ownerPid, inst, isNexus)
     const total = lifeTollTotalCount(reqs)
     if (total === 0) return "proceed"
-    if (normalLifeOf(state, ownerPid) < total) {
+    if (!lifeTollCanPay(state, ownerPid, reqs)) {
         log(state, `${getCard(inst.cardId).name}：ライフのコアが足りないため${isNexus ? "配置時" : "召喚時"}効果は発揮されなかった。`)
         return "blocked"
     }
     if (state.interactiveTargets) {
+        const { destLabel, payOption } = lifeTollPromptLabels(reqs)
         suspend(state, {
             pid: ownerPid,
             kind: "option",
-            prompt: `${getCard(inst.cardId).name}の${isNexus ? "配置時" : "召喚時"}効果を発揮するため、ライフのコア${total}個をボイドに置きますか？`,
+            prompt: `${getCard(inst.cardId).name}の${isNexus ? "配置時" : "召喚時"}効果を発揮するため、ライフのコア${total}個を${destLabel}に置きますか？`,
             candidates: [],
-            options: [LIFE_TOLL_OPT_PAY, LIFE_TOLL_OPT_SKIP],
+            options: [payOption, LIFE_TOLL_OPT_SKIP],
             optional: false,
             action: resumeAction,
             selfInstanceId: inst.instanceId,
+            sourceCardId: reqs[0]!.sourceCardId,
+            effectDefId: reqs[0]!.effectDefId,
         })
         return "suspended"
     }
-    const ok = payLifeTolls(state, ownerPid, reqs)
+    const ok = payLifeTolls(state, ownerPid, reqs, "now")
     if (!ok) return "blocked"
     if (state.pendingChoice) {
         // 支払いに伴うバースト確認等で中断したら、解決後に召喚時/配置時効果を再開する
@@ -97,15 +142,18 @@ export function askPlayerSummonLifeToll(
     const total = lifeTollTotalCount(reqs)
     if (total === 0) return false
     if (!state.interactiveTargets) return false
+    const { destLabel, payOption } = lifeTollPromptLabels(reqs)
     suspend(state, {
         pid,
         kind: "option",
-        prompt: `${card.name}を召喚するため、ライフのコア${total}個をボイドに置きますか？`,
+        prompt: `${card.name}を召喚するため、ライフのコア${total}個を${destLabel}に置きますか？`,
         candidates: [],
-        options: [LIFE_TOLL_OPT_PAY, LIFE_TOLL_OPT_SKIP],
+        options: [payOption, LIFE_TOLL_OPT_SKIP],
         optional: false,
         action: { type: "noop" },
         selfInstanceId: null,
+        sourceCardId: reqs[0]!.sourceCardId,
+        effectDefId: reqs[0]!.effectDefId,
         summonLifeTollConfirm: { resume },
     })
     return true
@@ -127,8 +175,8 @@ export function askEffectSummonLifeTollChoice(
 ): "proceed" | "decline" | "suspended" {
     if (prevChoice === "paid") return "proceed"
     if (prevChoice === "asked") {
-        if (chosenOption === LIFE_TOLL_OPT_PAY) return "proceed"
-        log(state, `${card.name}：ライフのコアをボイドに置かなかったため召喚しなかった。`)
+        if (isLifeTollPayOption(chosenOption)) return "proceed"
+        log(state, `${card.name}：ライフのコアを置かなかったため召喚しなかった。`)
         return "decline"
     }
     const reqs = lifeTollRequirementsForSummon(state, pid, card.cardId, {
@@ -139,17 +187,20 @@ export function askEffectSummonLifeTollChoice(
     })
     const total = lifeTollTotalCount(reqs)
     if (total === 0) return "proceed"
-    if (normalLifeOf(state, pid) < total) return "decline"
+    if (!lifeTollCanPay(state, pid, reqs)) return "decline"
     if (!state.interactiveTargets) return "proceed"
+    const { destLabel, payOption } = lifeTollPromptLabels(reqs)
     suspend(state, {
         pid,
         kind: "option",
-        prompt: `${card.name}を召喚するため、ライフのコア${total}個をボイドに置きますか？`,
+        prompt: `${card.name}を召喚するため、ライフのコア${total}個を${destLabel}に置きますか？`,
         candidates: [],
-        options: [LIFE_TOLL_OPT_PAY, LIFE_TOLL_OPT_SKIP],
+        options: [payOption, LIFE_TOLL_OPT_SKIP],
         optional: false,
         action: buildResume("asked"),
         selfInstanceId,
+        sourceCardId: reqs[0]!.sourceCardId,
+        effectDefId: reqs[0]!.effectDefId,
     })
     return "suspended"
 }
@@ -168,7 +219,7 @@ export function paySummonLifeToll(
         paidSourceIds: state.summonBatch !== undefined ? state.summonBatchLifeTollPaid : undefined,
     })
     if (reqs.length === 0) return true
-    if (!payLifeTolls(state, pid, reqs)) return false
+    if (!payLifeTolls(state, pid, reqs, "afterSummon")) return false
     if (state.summonBatch !== undefined) {
         const onceIds = reqs.filter((r) => r.perCard === false).map((r) => r.sourceInstanceId)
         if (onceIds.length > 0) {

@@ -136,7 +136,8 @@ const TIME_LIMIT_MS = 8 * 60_000
 
 let out = ""
 try {
-    execFileSync(join(root, "node_modules/.bin/tsc"), [
+    execFileSync(process.execPath, [
+        join(root, "node_modules/typescript7/bin/tsc"), // ネイティブ版。型が大きく、JS 版は3倍以上の時間とメモリが要る
         "--ignoreConfig", "--noEmit", "--pretty", "false", "--strict", "--exactOptionalPropertyTypes", "--skipLibCheck",
         "--target", "esnext", "--module", "nodenext", "--allowImportingTsExtensions", "--types", "node",
         ...[...lines.keys()].map(n => join(tmp, n)),

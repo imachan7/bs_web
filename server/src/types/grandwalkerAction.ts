@@ -1,9 +1,9 @@
 // 創界神ネクサスのアクション：【神技】の支払い、《神託》の誘発の種類、コアを置く／取る部品（GRANDWALKER_PARTS.md §2.1・§2.2）
-import type { Color, EffectCounter, Oracle, TargetFilter } from "../type"
+import type { Color, EffectCounter, FamilyFilter, Oracle, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { Runtime } from "./effectAction"
 
-export interface GrandwalkerPick {
+export type GrandwalkerPick = {
     side: "own" | "opponent" | "any" // 必須
     color?: Color | Color[] // 「赤の」「赤/青の」。指定色のどれかを含めばよい
     onlyColor?: Color[] // 「赤1色の」「赤1色/緑1色の」。どれか1色だけのもの
@@ -12,16 +12,18 @@ export interface GrandwalkerPick {
     name?: string // 「カード名：「創界神ゼウス」」完全一致
     excludeName?: string // 完全一致で除く（天翔ける創界神アレックス以外＝BS50-CP01 の【神技】）
     tenshin?: true // 【転神】している創界神ネクサスだけ（isTenshin）
-    nameIncludes?: string // 「カード名に「プロデューサー」を含む」
+    nameIncludes?: string | string[] // 「カード名に「プロデューサー」を含む」。配列はどれか1つを含めばよい（「弾」/「ダン」。BS52-CP09）
     minCores?: number
     maxCores?: number // 「コアが4個以上置かれている」「コア3個以下の」
     level?: number
-    combinedWithSagaBrave?: true // 神話ブレイヴ（braveKind:"saga"）と合体している創界神ネクサスだけ（SD48-X01。Q29236）
-    self?: true // 発生源のこの創界神ネクサス自身のみ（「このネクサスのコアを〜」「このネクサスにコアを置く」。BS47-X08・BS47-XX02）
-    excludeSelf?: true // 発生源のこの創界神ネクサス自身は除く（「自分の他の創界神ネクサスに置く」。BSC32-011）
+    self?: true // 発生源のこの創界神ネクサス自身のみ（「このネクサスのコアを〜」「このネクサスにコアを置く」。BS47-X08・BS47-XX02）。発生源が合体中のブレイヴなら合体先を指す（BS52-CP07）
+    excludeSelf?: true // 発生源のこの創界神ネクサス自身は除く（「自分の他の創界神ネクサスに置く」。BSC32-011）。合体中のブレイヴ発生源では合体先を除く
     eventTarget?: true // fieldEvent の対象になった創界神ネクサス（bindEventTargets が instanceIn へ結ぶ。未結合のまま読まれたら不一致）
     instanceIn?: Runtime<string[]> // 内部専用（bindEventTargets が eventTarget から結ぶ）
-}
+} & (
+    | { combinedWithSagaBrave?: true; uncombined?: never } // 神話ブレイヴ（braveKind:"saga"）と合体している創界神ネクサスだけ（SD48-X01。Q29236）
+    | { uncombined: true; combinedWithSagaBrave?: never } // ブレイヴと合体していない創界神ネクサスだけ（F5253-18・BS52-CP05）
+)
 
 export type GrandwalkerCoreFrom = "void" | "ownTrash" | "ownLife" | "self"
 export type GrandwalkerCoreTo = "void" | "ownTrash" | "ownerReserve" | "self" | "ownSpirit" | "lastSummonedBurstSelf" // lastSummonedBurstSelf＝同じ効果で召喚した発動中バーストのカード自身（C-16。召喚しなかったら置かない）
@@ -59,6 +61,7 @@ export type GrandwalkerAction =
           spreadRemaining?: Runtime<number>
           movedSoFar?: Runtime<number>
           chosenHosts?: Runtime<string[]> // share:"each" で置き先を1つずつ選んでいる途中の個体 id（内部専用。hosts を決めるまで）
+          selfVoidDrawPending?: Runtime<true> // orSelf:true・from:"void" で任意 voidCoreGainToDraw の選択待ちを出した再入印（内部専用）
       } & (
           // hosts＝置き先の創界神ネクサスの数（share:"each" のみ）。候補がこの数より多いときだけ持ち主が1つずつ選ぶ
           | { share: "each"; hosts?: number }
@@ -81,9 +84,10 @@ export type GrandwalkerAction =
           destSpiritId?: Runtime<string>
           reserveSoulTakeCount?: Runtime<number>
       } & (
-          | { to: "ownSpirit"; destFilter?: TargetFilter; alsoFromReserve?: true; kaihouVoid?: never } // destFilter＝コアを置く自分のスピリットの絞り込み（FCB07-16・CB07-CP01/CP03）。alsoFromReserve＝同じ支払いで自分のリザーブのコアも混ぜて使える（G50-31・BS50-10thX03-4）
-          | { to: "void"; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: "tenkaihou" | "yamikaihou" } // kaihouVoid は【界放】でボイドに置く数（ボイドに置く所だけ書ける）
-          | { to: Exclude<GrandwalkerCoreTo, "ownSpirit" | "void">; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: never }
+          | { to: "ownSpirit"; destFilter?: TargetFilter; alsoFromReserve?: true; kaihouVoid?: never; kaihouKeyword?: Runtime<"tenshokaihou" | "tenkaihou">; asPlacedChoice?: Runtime<"asPlaced" | "normal"> } // destFilter＝コアを置く自分のスピリットの絞り込み（FCB07-16・CB07-CP01/CP03）。alsoFromReserve＝同じ支払いで自分のリザーブのコアも混ぜて使える（G50-31・BS50-10thX03-4）
+          | { to: "self" | "lastSummonedBurstSelf"; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: never; kaihouKeyword?: Runtime<"tenshokaihou" | "tenkaihou">; asPlacedChoice?: Runtime<"asPlaced" | "normal"> }
+          | { to: "void"; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: "tenkaihou" | "yamikaihou"; kaihouKeyword?: never; asPlacedChoice?: never } // kaihouVoid は【界放】でボイドに置く数（ボイドに置く所だけ書ける）
+          | { to: "ownTrash" | "ownerReserve"; destFilter?: never; alsoFromReserve?: never; kaihouVoid?: never; kaihouKeyword?: never; asPlacedChoice?: never }
       ))
     | {
           type: "useGrandwalkerSkill"
@@ -116,14 +120,19 @@ export type GrandwalkerAction =
                 keptIds?: Runtime<string[]>
             }
           | {
-                // 形②：候補から使った側が count 個を選んで破壊する（BS50-XX02【神技：3】の【転神】中の相手の創界神ネクサス1つ）
+                // 形②：候補から使った側が count 個を選んで破壊する（BS50-XX02【神技：3】の【転神】中1つ／F5558-5：SD56-RV004・SD57-RV001 の系統除外つき1〜2つ）
                 type: "destroyGrandwalker"
                 side: "opponent" | "own" | "any"
-                count: 1
-                filter: { tenshinOnly?: true } // 候補の絞り込み（【転神】している創界神ネクサスだけ）
+                count: number
+                filter:
+                    | { tenshinOnly: true; familyExclude?: never; piercesTenshinOnly?: never } // 【転神】している創界神ネクサスだけ
+                    | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly?: never } // 指定系統を持たない創界神ネクサスだけ
+                    | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly: true } // F5253-24（BS52-X09-3）：指定系統を持たない創界神ネクサスを、【転神】だけ貫通して破壊する（効果を受けない・【転神】以外の破壊されない効果では防げる。Q25706）
                 keepPerName?: never
                 optional?: never
                 keptIds?: never
+                // 再入用（内部専用）：複数選ぶときの選択済み個体 id
+                pickedIds?: Runtime<string[]>
             }
       )
     | {

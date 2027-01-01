@@ -37,6 +37,7 @@ import { grantReaches } from "./lend"
 import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isOnlyColor, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { isSagaBrave } from "./sagaBrave"
 import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
+import { rokutenSymbolColorCount } from "./rokuten"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { cardNameContains, cardNameIs, countedCandidates, fieldCandidates, instMatchesCostFilter, isCombinedWithSymbollessBrave, matchesTarget } from "./targetFilter"
@@ -111,9 +112,11 @@ export function countAuraCounter(
     targetInst?: CardInstance,
     countingSourceType?: CardType, // 数えている効果の発生源の種別（spiritCountWeight の限定に使う）
 ): number {
+    if (counter === "ownCount") return board.players[sourcePid].count ?? 0
     if (counter === "ownReserve") return board.players[sourcePid].reserve
     if (counter === "bothReserve") return board.players.p1.reserve + board.players.p2.reserve
     if (counter === "ownLife") return board.players[sourcePid].life
+    if (typeof counter === "object" && "ownCountPer" in counter) return Math.floor((board.players[sourcePid].count ?? 0) / counter.ownCountPer)
     if (counter === "ownHand") return handSizeOf(board.players[sourcePid])
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
     if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid])
@@ -575,7 +578,8 @@ export function checkAuraCondition(
         return countSymbols(player, [condition.ownColorSymbolsAtLeast.color]) >= condition.ownColorSymbolsAtLeast.count
     }
     if ("ownSymbolColorsAtLeast" in condition) {
-        return ownSymbolColorCount(player) >= condition.ownSymbolColorsAtLeast
+        const colors = opts?.keyword === "rokutenRensha" ? rokutenSymbolColorCount(board, sourcePid) : ownSymbolColorCount(player)
+        return colors >= condition.ownSymbolColorsAtLeast
     }
     if ("ownAllSpiritsHaveFamily" in condition) {
         return ownAllSpiritsHaveFamily(board, sourcePid, condition.ownAllSpiritsHaveFamily, condition.costIn)

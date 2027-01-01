@@ -11,7 +11,8 @@ import { instAllCosts, instKind, battlers, currentLevel, effectSources, instHasC
 import { entryActive } from "./effectStop"
 import { immunityGrantConditionMet } from "./immunityCondition"
 import { cardNameContains, matchesTarget } from "./targetFilter"
-import { timedContentsOn, timedPlayerRules } from "./constraints"
+import { timedContentsOn, timedPlayerRules, timedRecordsOn } from "./constraints"
+import { pierces, type Pierce } from "./pierce"
 
 // ⚠️ **これは boardResistanceAgainst の内部実装**。個別に呼ぶと他の耐性軸が抜けるので、
 // 効果が届くかを判定したい箇所は resistanceAgainst（サーバー）か boardResistanceAgainst を通すこと。
@@ -19,8 +20,9 @@ export function hasMagicImmunity(
     board: Board,
     ownerPid: PlayerId,
     inst: CardInstance,
+    pierce?: Pierce,
 ): boolean {
-    return hasImmunityAgainst(board, ownerPid, inst, "magic")
+    return hasImmunityAgainst(board, ownerPid, inst, "magic", undefined, undefined, undefined, undefined, undefined, undefined, pierce)
 }
 
 // B35-7（BSC35-038）：持ち主のスピリットすべての「相手の効果でフィールドから手札/デッキに
@@ -116,7 +118,7 @@ export function hasDestroyImmunity(
     inst: CardInstance,
     sourceType: CardType | undefined,
     actorPid: PlayerId,
-    opts?: { battleOnly?: true; sourceCost?: number; sourceInstanceId?: string; sourceCardId?: string },
+    opts?: { battleOnly?: true; sourceCost?: number; sourceInstanceId?: string; sourceCardId?: string; pierce?: Pierce },
 ): boolean {
     return hasImmunityAgainst(
         board,
@@ -128,14 +130,18 @@ export function hasDestroyImmunity(
         actorPid,
         opts?.battleOnly,
         resolveSourceCosts(board, opts?.sourceCost, opts?.sourceInstanceId, opts?.sourceCardId),
+        undefined,
+        opts?.pierce,
     )
 }
 
 // 期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
 // by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。actor 不明は守らない側に倒す
-export function hasTimedEffectDestroyImmunity(board: Board, ownerPid: PlayerId, inst: CardInstance, actorPid: PlayerId | undefined): boolean {
-    return timedContentsOn(board, inst).some(
-        (c) => c.type === "effectIndestructible" && (c.by === "any" || (actorPid !== undefined && actorPid !== ownerPid)),
+export function hasTimedEffectDestroyImmunity(board: Board, ownerPid: PlayerId, inst: CardInstance, actorPid: PlayerId | undefined, pierce?: Pierce): boolean {
+    return timedRecordsOn(board, inst).some(
+        (r) =>
+            !pierces(pierce, null, r.sourceType) &&
+            r.content.some((c) => c.type === "effectIndestructible" && (c.by === "any" || (actorPid !== undefined && actorPid !== ownerPid))),
     )
 }
 
@@ -172,12 +178,14 @@ function hasImmunityAgainst(
     battleOnly?: true,
     sourceCosts?: number[],
     keywords?: Keyword[],
+    pierce?: Pierce,
 ): boolean {
     const player = board.players[ownerPid]
     // 合体中のブレイヴも発生源に含める（whileCombined でないエントリは entryActive の
     // combinedBraveEntryOk が落とすため、既存の免疫付与が合体後に効き始めることはない）
     const sources = [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player), ...player.field.magics]
     for (const source of sources) {
+        if (pierces(pierce, null, card(source.cardId).type)) continue
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "immunityGrant") continue

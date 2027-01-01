@@ -87,11 +87,16 @@ function applyingEntries(board: Board, q: LifeLossQuery): ReturnType<typeof guar
     return hits
 }
 
-// 当たった lifeGuard 全部を畳んだ「減らせる量」の上限と、下回れない値
-export function lifeGuardBounds(board: Board, q: LifeLossQuery): { max: number; floor: number } {
+// 当たった lifeGuard 全部を畳んだ「減らせる量」の上限・下回れない値・相対減算量の合計
+export function lifeGuardBounds(board: Board, q: LifeLossQuery): { max: number; floor: number; reduce: number } {
     let max = Number.POSITIVE_INFINITY
     let floor = 0
+    let reduce = 0
     for (const { guard: g, effect } of applyingEntries(board, q)) {
+        if (g.reduce !== undefined) {
+            reduce += g.reduce
+            continue
+        }
         if (g.max !== undefined) {
             const dealt = g.total
                 ? (g.used ?? 0)
@@ -108,7 +113,7 @@ export function lifeGuardBounds(board: Board, q: LifeLossQuery): { max: number; 
         }
         if (g.floor !== undefined) floor = Math.max(floor, g.floor)
     }
-    return { max, floor }
+    return { max, floor, reduce }
 }
 
 // 実際に減ったぶんを、記録してからの合計（total）の lifeGuard に足す（アタック・効果・コスト支払いすべて。recordLifeLoss から呼ぶ）。

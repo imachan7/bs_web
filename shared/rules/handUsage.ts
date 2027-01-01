@@ -70,7 +70,8 @@ import {
     zoneSpiritEffectsDisabled,
 } from "../rules"
 import { braveCombineCandidates, canBattleSwapSummon } from "../summon"
-import { flashSummonCostAs, flashSummonFixedCost, flashSummonOwnCost, grandwalkerPayCoresAvailable, isFlashFreeSummon, reserveOrGrandwalkerEffect } from "./flashSummon"
+import { normalTrashOf } from "./coreGate"
+import { activeSummonTrashCoreToFieldGrant, flashSummonCostAs, flashSummonEntryIsFlashEffect, flashSummonFixedCost, flashSummonOwnCost, grandwalkerPayCoresAvailable, isFlashFreeSummon, reserveOrGrandwalkerEffect, trashCoreToFieldCapacity } from "./flashSummon"
 import { setBurstDenial } from "./setBurst"
 import { summonCostAllOptions } from "./summonCostAll"
 
@@ -176,7 +177,7 @@ export function handUseDenialKey(zone: "hand" | "tegamoto" | "tegamotoFaceDown" 
     if (op.kind === "handAbility") return `${zone}:${index}:handAbility:${op.effectId}`
     const modePart =
         op.mode.kind === "flashSummon"
-            ? `flashSummon:${op.mode.effectId}${op.mode.grandwalkerPaySourceId !== undefined ? `:gw:${op.mode.grandwalkerPaySourceId}` : ""}`
+            ? `flashSummon:${op.mode.effectId}${op.mode.grandwalkerPaySourceId !== undefined ? `:gw:${op.mode.grandwalkerPaySourceId}` : ""}${op.mode.trashCoreToFieldPay === true ? ":trashField" : ""}`
             : op.mode.kind
     return `${zone}:${index}:summon:${modePart}${op.optionalCost !== undefined ? `:opt:${op.optionalCost}` : ""}${op.payAllCost !== undefined ? `:all:${op.payAllCost}` : ""}`
 }
@@ -249,16 +250,20 @@ function buildSummonOption(
     const costOrigin = zone === "tegamoto" ? "tegamoto" : isFaceDown ? "tegamotoFaceDown" : undefined
     const myMainFree = checkMainTimingError(board, pid) === null
     const inFlash = !!board.battle && board.isFlashTiming && board.priorityPlayer === pid
-    const flashLocked = timedFlashLocked(board, pid, isHand)
     const reserve = player.reserve
     const soulInReserve = player.soulCore?.zone === "reserve"
     const pendingDenial = ctx?.pendingChoice ? "選択待ち中です" : null
 
     const mode: SummonMode = modeDef?.mode ?? { kind: "normal" }
+    // 「フラッシュ効果を使えない」（allFlash）で止まるかはエントリの flashEffect で決まる（BS53-X04 Q8430。サーバー判定と揃える）
+    const notFlashEffect = mode.kind === "flashSummon" && !flashSummonEntryIsFlashEffect(cardId, mode.effectId)
+    const flashLocked = timedFlashLocked(board, pid, isHand, undefined, notFlashEffect)
     const reserveOnlyLabel = modeDef !== undefined && modeDef.payment === "reserveOnly" && !board.isFlashTiming ? modeDef.label : undefined
     const isSoulSoku = mode.kind === "soulSoku"
     const isSoulCoreToTrash = mode.kind === "soulCoreToTrash"
     const isFlashGwPay = mode.kind === "flashSummon" && mode.grandwalkerPaySourceId !== undefined
+    const isTrashCoreToField = mode.kind === "flashSummon" && mode.trashCoreToFieldPay === true
+    const isNormalWithSoulCore = !isTrashCoreToField && modeDef?.payment === "normalWithSoulCore"
     const soulSokuSurcharge = isSoulSoku || isSoulCoreToTrash ? summonSurcharge(board, pid, m, false, [], undefined) : 0
     const shinsokuAliasIds = isSoulSoku ? sokuPayableInstanceIds(board, pid, "shinsokuName") : null
     const soulOnAlias = isSoulSoku && player.soulCore?.zone === "instance" && shinsokuAliasIds!.has(player.soulCore.instanceId)
@@ -325,6 +330,18 @@ function buildSummonOption(
             ? Math.min(minCostWithMill, payAssistCandidates(board, pid, { cardId, flash: mode.kind === "soku" }).reduce((s, c) => s + c.discount, 0))
             : 0
     const altCostReduction = Math.min(minCostWithMill, oppPayMax + handDiscardMax + Math.max(nexusMillMax, nexusReserveOneCoreMax) + assistMax)
+    // F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置いて召喚コスト全額を支払う方式
+    const trashGrant = isTrashCoreToField ? activeSummonTrashCoreToFieldGrant(board, pid, cardId) : undefined
+    const trashSurcharge = isTrashCoreToField ? summonSurcharge(board, pid, m, false, [], undefined) : 0
+    const trashSummonCostPart = isTrashCoreToField ? Math.max(0, minCostWithMill - trashSurcharge) : 0
+    const trashPayReady =
+        isTrashCoreToField &&
+        trashGrant !== undefined &&
+        (trashSummonCostPart <= 0 ||
+            (normalTrashOf(player) >= trashSummonCostPart && trashCoreToFieldCapacity(board, pid, trashGrant.to) >= trashSummonCostPart))
+    // 【絶対音速】（F5253-22・Q8263）：召喚コストの支払いに[ソウルコア]を含めることが必須（リザーブか自分のフィールドから。コスト0では含められない）
+    const soulOnField = player.soulCore?.zone === "instance"
+    const normalSoulCostOk = minCostWithMill >= 1
     // リザーブ固定（#1756）は通常コアだけで足りるときだけ使える（[ソウルコア]は通常召喚側で選ぶ）
     const usable =
         denial === null &&
@@ -332,9 +349,13 @@ function buildSummonOption(
             ? reserve - (soulInReserve ? 1 : 0) >= need
             : mode.kind === "resshinsoku" ||
               extras.altReady ||
-              (isSoulSoku || isSoulCoreToTrash
-                  ? soulInReserve && reserve - 1 >= soulSokuSurcharge + minLvCores
-                  : reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction))
+              (isTrashCoreToField
+                  ? trashPayReady && reserve >= trashSurcharge + minLvCores
+                  : isSoulSoku || isSoulCoreToTrash
+                    ? soulInReserve && reserve - 1 >= soulSokuSurcharge + minLvCores
+                    : isNormalWithSoulCore
+                      ? soulInReserve && normalSoulCostOk && reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction
+                      : reserve >= minNeedWithMill - soulReserveDiscount - altCostReduction))
     // 【音速】（#2525）：召喚コスト分はリザーブ＋創界神ネクサスのコアで賄えなければならない（フィールドのコアでは払えない Q1026）
     const onsokuEntry = modeDef?.payment === "reserveOrGrandwalker" ? reserveOrGrandwalkerEffect(board, pid, cardId, zone) : undefined
     const onsokuPayable =
@@ -346,13 +367,17 @@ function buildSummonOption(
         denial === null &&
         !usable &&
         onsokuPayable &&
-        (isSoulSoku
-            ? soulSokuReady &&
-              reserve + soulSokuAliasCores - 1 >= minLvCores &&
-              reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
-            : isSoulCoreToTrash
-              ? soulCoreToTrashReady && reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
-              : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction)
+        (isTrashCoreToField
+            ? trashPayReady && reserve + fieldCores >= trashSurcharge + minLvCores
+            : isSoulSoku
+              ? soulSokuReady &&
+                reserve + soulSokuAliasCores - 1 >= minLvCores &&
+                reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
+              : isSoulCoreToTrash
+                ? soulCoreToTrashReady && reserve + fieldCores - 1 >= soulSokuSurcharge + minLvCores
+                : isNormalWithSoulCore
+                  ? (soulInReserve || soulOnField) && normalSoulCostOk && reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction
+                  : reserve + fieldCores >= minNeedWithMill - soulAnyDiscount - altCostReduction)
 
     return {
         kind: "summon",
@@ -377,6 +402,8 @@ function buildSummonOption(
                   handIndex: index,
                   mode,
                   ...(reserveOnlyLabel !== undefined ? { paySources: [], placeSoulCoreFromReserve: false } : {}),
+                  ...(isNormalWithSoulCore && soulInReserve ? { paySoulCoreFromReserve: true } : {}),
+                  ...(isNormalWithSoulCore && player.soulCore?.zone === "instance" ? { paySources: [{ instanceId: player.soulCore.instanceId, count: 1, includeSoulCore: true }] } : {}),
                   ...(zone === "tegamoto" ? { fromTegamoto: true as const } : isFaceDown ? { fromTegamotoFaceDown: true as const } : {}),
                   ...(optionalCost !== undefined ? { useOptionalCost: optionalCost } : {}),
                   ...(payAllCost !== undefined ? { payAllCost } : {}),
@@ -415,7 +442,7 @@ function buildMagicOptions(
         pendingDenial ??
         onlyUsableDenial(board, pid, cardId) ??
         (colorLocked ? "効果により、この色のマジックは使用できません" : null) ??
-        (timedMagicLocked(board, pid, isHand, cardId) ? "効果により、このバトルの間マジックを使用できません" : null) ??
+        (timedMagicLocked(board, pid, isHand, cardId, zone) ? "効果により、このバトルの間マジックを使用できません" : null) ??
         (hasMagicBanAll(board, pid, "magic", isHand) ? "効果により、手札のマジックカードを使用できません" : null) ??
         (magicColorBanned(board, pid, m.colors, m.cost, isHand) ? "効果により、このマジックは使用できません" : null) ??
         handOnlyDenial
@@ -545,7 +572,7 @@ export function handUsageOptions(
     // 3. 手札から使う効果（kind:"handActivated"。印刷アクセル＋handAccelGrant 付与分＋ミーアバット等）
     const nonAccelAbilities = zoneSpiritEffectsDisabled(board, cardId)
         ? []
-        : m.effects.filter((e) => e.kind === "handActivated" && (!("pay" in e.cost) || isChangeEntry(e)))
+        : m.effects.filter((e) => e.kind === "handActivated" && !("discardSelfFromTegamoto" in e.cost) && (!("pay" in e.cost) || isChangeEntry(e)))
     const handAbilities = [...accelOf(board, pid, cardId, "hand"), ...nonAccelAbilities]
     for (const handAbility of handAbilities) {
         if (handAbility.kind !== "handActivated") continue
@@ -743,8 +770,8 @@ function applyHandCardUseTax(board: Board, pid: PlayerId, cardId: string, option
             !isSpiritCard || opt.kind === "magic" || (opt.kind === "summon" && opt.mode.kind === "normal")
                 ? "normal"
                 : "spiritEffect"
-        const { total: handTax, costTotal, soulCore, sources } = handCardUseTax(board, pid, from, usage)
-        if (handTax <= 0 && costTotal <= 0 && !soulCore) continue
+        const { total: handTax, costTotal, soulCore, lifeToTrash, sources } = handCardUseTax(board, pid, from, usage)
+        if (handTax <= 0 && costTotal <= 0 && !soulCore && lifeToTrash <= 0) continue
         // 【チェンジ】のコストを相手のリザーブから払えるぶん（CB08）は、自分の負担に数えない
         const oppPay = opt.label === "チェンジ" ? Math.min(opt.need, changeOppReservePayAllowance(board, pid, card(cardId))) : 0
         const kourinNeedsSoul = opt.kind === "kourin" && opt.action.payLifeToVoid !== true && opt.action.payTargetCore !== true
@@ -900,6 +927,36 @@ export function tegamotoUsageOptions(
                 cost: abilityCost,
                 need: abilityCost,
                 minNeed: abilityCost,
+                action: { type: "useHandAbility", handIndex: tegamotoIndex, effectId: handAbility.id, fromTegamoto: true },
+            })
+        }
+    }
+
+    // 4b. 手元から自身を破棄して使う起動効果（F5253-30・BS53-041）
+    if (!zoneSpiritEffectsDisabled(board, cardId)) {
+        for (const handAbility of m.effects) {
+            if (handAbility.kind !== "handActivated" || !("discardSelfFromTegamoto" in handAbility.cost)) continue
+            const banDenial = tegamotoCardsBanned(board, pid, cardId)
+            const phaseDenial = handAbility.phase !== undefined && board.phase !== handAbility.phase ? "このステップでは使用できません" : null
+            const turnDenial =
+                (handAbility.turn === "own" && board.turnPlayer !== pid) ||
+                (handAbility.turn === "opponent" && board.turnPlayer === pid)
+                    ? "このターンでは使用できません"
+                    : null
+            const onceDenial = handAbility.oncePerTurnByName ? oncePerTurnByNameDenial(board, pid, m.name, handAbility.timing) : null
+            const timingDenial = handAbilityTimingError(board, pid, handAbility.timing, m.type, cardId)
+            const serverDenial =
+                board.handUseDenials?.[handUseDenialKey("tegamoto", tegamotoIndex, { kind: "handAbility", effectId: handAbility.id })] ?? null
+            const denial = pendingDenial ?? banDenial ?? phaseDenial ?? turnDenial ?? onceDenial ?? timingDenial ?? serverDenial
+            options.push({
+                kind: "handAbility",
+                effectId: handAbility.id,
+                label: "効果を使う",
+                denial,
+                usable: denial === null,
+                usableField: false,
+                need: 0,
+                minNeed: 0,
                 action: { type: "useHandAbility", handIndex: tegamotoIndex, effectId: handAbility.id, fromTegamoto: true },
             })
         }

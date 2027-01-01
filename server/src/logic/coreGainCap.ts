@@ -1,6 +1,7 @@
 // globalConstraint "coreGainCap"（BS17-063 黒き聖杯）。
 // 2026-10-17 ユーザー確認：マジックの効果は数えない／累計は相手の効果すべての合計／
 // コアステップ・コストの支払い（効果ではない）は対象外。
+import { isOnlyColor } from "../../../shared/rules/level"
 import { entryActive } from "../../../shared/rules/effectStop"
 import type { CardType, Color, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
@@ -43,7 +44,10 @@ export function coreGainAllowanceDetail(
     let hasPerEffectCap = false
     const colors = srcColors ?? state.currentEffectSource?.colors
     const effectKey = effectCoreGainKey(state, pid)
+    // FTS-4（Q17258）：相手の効果では防げないバースト解決中のコア増加は、相手の上限を受けない
+    const unpreventable = state.currentEffectSource?.unpreventableByOpponent === true && state.currentEffectSource.pid === pid
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        if (unpreventable && sourcePid !== pid) continue
         for (const source of effectSources(state, sourcePid)) {
             const level = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
@@ -108,9 +112,11 @@ export function takeCoreGainAllowance(
 
 // F46-15（BS46-043）：actorPid が効果でライフに[ソウルコア]以外のコアを置けない状態か
 export function lifeNonSoulCoreBlockedByEffect(state: GameState, actorPid: PlayerId): string | null {
+    const unpreventable = state.currentEffectSource?.unpreventableByOpponent === true && state.currentEffectSource.pid === actorPid
     if (
         hasGlobalConstraint(state, "noNonSoulCoreToLifeByEffect", (effect, srcPid) => {
             if (effect.constraint.type !== "noNonSoulCoreToLifeByEffect") return false
+            if (unpreventable && srcPid !== actorPid) return false
             return effect.constraint.side === "both" || srcPid !== actorPid
         })
     ) {
@@ -119,16 +125,21 @@ export function lifeNonSoulCoreBlockedByEffect(state: GameState, actorPid: Playe
     return null
 }
 
+// 行き先がフィールドの呼び方。種類が分かっていれば spirit・nexus・ultimate（混ざるなら mixedField）、呼び出し側が分けていなければ field（スピリットとして扱う）
+const CORE_GAIN_FIELD_KINDS: ReadonlySet<string> = new Set(["field", "spirit", "nexus", "ultimate", "mixedField"])
+
 // コアを置くの問い合わせ（EFFECT_GATE.md §4 の 5j）：止める禁止の理由（無ければ null）。原因を問わない
 // actorPid＝その効果の持ち主（コアが置かれる側とは限らない）。省略できる形にすると、渡し忘れで制限が働かない
 export function coreGainBlocked(state: GameState, from: string, to: string, srcColors: Color[] | undefined, actorPid: PlayerId): string | null {
+    // FTS-4（Q17258）：相手の効果では防げないバースト解決中は、相手のライフ/コア増加阻害を受けない
+    const unpreventable = state.currentEffectSource?.unpreventableByOpponent === true && state.currentEffectSource.pid === actorPid
     if (to === "life") {
-        if ((from === "void" || from === "reserve") && isEndStepLocked(state, "lifeChargeFromVoidOrReserve")) return "ボイド/リザーブからライフにコアを置けない"
-        if (from === "void" && hasGlobalConstraint(state, "noVoidToLife")) return "ボイドからライフにコアを置けない"
+        if (!unpreventable && (from === "void" || from === "reserve") && isEndStepLocked(state, "lifeChargeFromVoidOrReserve")) return "ボイド/リザーブからライフにコアを置けない"
+        if (from === "void" && hasGlobalConstraint(state, "noVoidToLife", (_effect, srcPid) => !unpreventable || srcPid === actorPid)) return "ボイドからライフにコアを置けない"
         const lifeBlocked = lifeNonSoulCoreBlockedByEffect(state, actorPid)
         if (lifeBlocked !== null) return lifeBlocked
     }
-    if (from === "void" && (to === "field" || to === "reserve") && state.phase !== "core" && hasGlobalConstraint(state, "voidCoreBlockedOutsideCoreStep")) {
+    if (from === "void" && (to === "reserve" || CORE_GAIN_FIELD_KINDS.has(to)) && state.phase !== "core" && hasGlobalConstraint(state, "voidCoreBlockedOutsideCoreStep", (_effect, srcPid) => !unpreventable || srcPid === actorPid)) {
         return "コアステップ以外はボイドからコアを置けない"
     }
     if (from === "void") {
@@ -136,9 +147,13 @@ export function coreGainBlocked(state: GameState, from: string, to: string, srcC
         if (hasGlobalConstraint(state, "noVoidCoreGainByEffect", (effect, srcPid) => {
             const c = effect.constraint
             if (c.type !== "noVoidCoreGainByEffect") return false
+            if (unpreventable && srcPid !== actorPid) return false
             if (c.side === "opponent" && srcPid === actorPid) return false
-            const except = c.exceptSourceColors
-            if (except !== undefined && colors?.some((col) => except.includes(col))) return false
+            if (c.to !== undefined) {
+                return (to === "reserve" && c.to.includes("reserve")) || ((to === "spirit" || to === "field") && c.to.includes("spirit"))
+            }
+            const except = c.exceptSourceOnlyColor
+            if (except !== undefined && colors !== undefined && isOnlyColor(colors, except)) return false
             return true
         })) return "効果によってボイドからコアを増やせない"
     }

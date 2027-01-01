@@ -1,5 +1,6 @@
 // セットしているバーストのカードを召喚する（summon の from:"burst"。control.ts から切り出し）
 import { placeNexusOnField } from "../nexusZone"
+import { notifyTrashGained } from "../rebirth"
 import { askSummonExtraCosts, paySummonExtraCosts, settleSummonExtraCostAnswer } from "../summonCostRules"
 import { createSummoned } from "../summonInstance"
 import { requestActivationConfirm } from "../targeting"
@@ -35,7 +36,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
     let action = action0
     const { state, owner, sourceName } = ctx
     const player = state.players[owner]
-    const cardId = ctx.sourceCardId ?? player.burst
+    const cardId = action.burstCardId ?? ctx.sourceCardId ?? player.burst
     // 記録の枠は開始時に控える（召喚時誘発が枠を変えても自分の枠に書く。#1343）
     const scope = currentRecordScope(state)
     // 召喚できたときだけ記録を残す（続きを if{last} で止める。「この効果発揮後」）
@@ -87,6 +88,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             vacateBurst(player)
         }
         player.trashCards.push(cardId)
+        notifyTrashGained(state, owner, [cardId])
         action.keywordResolvedRecord?.trashedCardIds.push(cardId)
         log(state, `${sourceName}：${denial}：${card.name}をトラッシュへ置いた。`)
         return
@@ -167,13 +169,14 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
             owner,
             card,
             "burst",
-            (lifeTollChoice) => ({ ...action, lifeTollChoice }),
+            (lifeTollChoice) => ({ ...action, lifeTollChoice, burstCardId: cardId }),
             ctx.self ? ctx.self.instanceId : null,
             action.lifeTollChoice,
             ctx.chosenOption,
         )
         if (lifeRes === "suspended") {
-            if (state.pendingChoice) state.pendingChoice.sourceCardId = cardId
+            // lifeToll 側が制約の発生源（sourceCardId / effectDefId）を載せているため上書きしない
+            if (state.pendingChoice && state.pendingChoice.sourceCardId === undefined) state.pendingChoice.sourceCardId = cardId
             return
         }
         if (lifeRes === "decline") return

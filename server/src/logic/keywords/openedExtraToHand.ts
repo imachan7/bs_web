@@ -6,6 +6,7 @@ import { checkAuraCondition } from "../../../../shared/rules/bp"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { matchesPick } from "../../../../shared/rules/cardPick"
 import { entryActive } from "../../../../shared/rules/effectStop"
+import { matchesFamilyFilter } from "../../../../shared/rules/keywordState"
 import { effectSources } from "../../../../shared/rules/level"
 import { effectSourceTypeMatches } from "../../../../shared/rules/resistance"
 import type { EffectAction, GameState, PlayerId } from "../../type"
@@ -39,16 +40,47 @@ export function collectOpenedExtraToHand(
             // opener:"ownEffect"（自分の効果すべて）はスピリットの効果に限らない。ほかの opener は従来どおりスピリットの効果だけ
             if (eff.opener !== "ownEffect" && !fromSpirit) continue
             if (!entryActive(state, owner, src, eff, level)) continue
-            if (eff.opener === "self" && (self === null || src.instanceId !== self.instanceId)) continue
+            if (eff.opener === "self") {
+                if (self === null || src.instanceId !== self.instanceId) continue
+            } else if (typeof eff.opener === "object") {
+                if (eff.opener.kind !== "ownSpirit") {
+                    const msg = `openedExtraToHand: 想定外の opener.kind: ${String(eff.opener.kind)}`
+                    if (process.env.NODE_ENV === "production") {
+                        log(state, msg)
+                        continue
+                    }
+                    throw new Error(msg)
+                }
+                const familyFilter = eff.opener.family
+                const matched =
+                    self !== null
+                        ? matchesFamilyFilter(state, owner, self, familyFilter)
+                        : ctx.sourceCardId !== undefined &&
+                          (Array.isArray(familyFilter)
+                              ? familyFilter.some((f) => getCard(ctx.sourceCardId!).family.includes(f))
+                              : getCard(ctx.sourceCardId).family.includes(familyFilter))
+                if (!matched) continue
+            } else if (eff.opener !== "ownSpirit" && eff.opener !== "ownEffect") {
+                const msg = `openedExtraToHand: 想定外の opener: ${String(eff.opener)}`
+                if (process.env.NODE_ENV === "production") {
+                    log(state, msg)
+                    continue
+                }
+                throw new Error(msg)
+            }
             if (eff.openerColor !== undefined && ctx.srcColors?.includes(eff.openerColor) !== true) continue
             if (eff.condition !== undefined && !checkAuraCondition(state, owner, eff.condition, src)) continue
+            const resolvedCount: RevealedExtraToHandSlot["count"] =
+                typeof eff.count === "object"
+                    ? eff.count.base + (checkAuraCondition(state, owner, eff.count.plusWhen.cond, src) ? eff.count.plusWhen.amount : 0)
+                    : eff.count
             slots.push({
                 ownerPid: owner,
                 sourceCardId: src.cardId,
                 sourceName: srcCard.name,
                 effectId: eff.id,
                 pick: eff.pick,
-                count: eff.count,
+                count: resolvedCount,
             })
         }
     }
@@ -114,6 +146,8 @@ function suspendPick(
     if (opts.requeue) queue.unshift(slot)
     suspend(state, {
         pid: slot.ownerPid,
+        sourceCardId: slot.sourceCardId,
+        effectDefId: slot.effectId,
         kind: "card",
         prompt,
         candidates: [],
@@ -173,17 +207,33 @@ export function runOpenedExtraToHand(
             continue
         }
 
-        // count === 1：候補が2枚以上かつ対話なら持ち主が選ぶ
-        if (cands.length >= 2 && state.interactiveTargets) {
-            suspendPick(state, zone.extraToHand, slot, cands, `${slot.sourceName}：手札に加えるカードを選んでください`, { optional: false, requeue: false }, afterAction, afterCtx)
+        // 枚数指定（1枚／条件つき加算の複数枚）：取れる上限まで回収
+        const want = capRem !== undefined ? Math.min(slot.count, capRem) : slot.count
+        if (want <= 0) continue
+        if (cands.length <= want) {
+            for (let i = cands.length - 1; i >= 0; i--) {
+                takeOneToHand(state, zone, slot, cands[i]!)
+            }
+            continue
+        }
+        // 候補が取れる枚数より多く、かつ対話なら持ち主が1枚ずつ選ぶ
+        if (state.interactiveTargets) {
+            const nextSlot = want > 1 ? { ...slot, count: want - 1 } : slot
+            const prompt =
+                want > 1
+                    ? `${slot.sourceName}：手札に加えるカードを選んでください（あと${want}枚）`
+                    : `${slot.sourceName}：手札に加えるカードを選んでください`
+            suspendPick(state, zone.extraToHand, nextSlot, cands, prompt, { optional: false, requeue: want > 1 }, afterAction, afterCtx)
             return true
         }
-        // 候補が1枚、または非対話（コスト最大・同コストは前）
-        const pickedIdx =
-            cands.length === 1
-                ? cands[0]!
-                : [...cands].sort((a, b) => getCard(zone.cardIds[b]!).cost - getCard(zone.cardIds[a]!).cost || a - b)[0]!
-        takeOneToHand(state, zone, slot, pickedIdx)
+        // 非対話（コスト最大・同コストは前から want 枚）
+        const picked = [...cands]
+            .sort((a, b) => getCard(zone.cardIds[b]!).cost - getCard(zone.cardIds[a]!).cost || a - b)
+            .slice(0, want)
+            .sort((a, b) => b - a)
+        for (const pickedIdx of picked) {
+            takeOneToHand(state, zone, slot, pickedIdx)
+        }
     }
 
     delete zone.extraToHand

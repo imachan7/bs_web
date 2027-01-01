@@ -13,6 +13,7 @@ import { recordTimed, requestChoice, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { moveSoulCore, normalReserveOf, soulCoreInReserve, wouldDeplete } from "../soulCore"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
+import { notifyTrashGained } from "../rebirth"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { leaveField, removeFromField } from "../leaveField"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
@@ -25,7 +26,7 @@ export const BUNSHIN_CARD_ID = "BS22-T001"
 
 // 場を離れたとき手札・デッキ・トラッシュのどこにも自分自身を残さない個体（トークン。分身は元のカードを別に残す）
 export function leavesNothingBehind(inst: CardInstance): boolean {
-    return isTokenCard(inst.cardId) && inst.bunshinOf === undefined
+    return isTokenCard(inst.cardId) && inst.bunshinOf === undefined && inst.faceDownCardId === undefined
 }
 
 // 召喚ではないので召喚時効果・召喚制限は関わらない（Q789）。
@@ -261,6 +262,7 @@ const flipBunshinHandler: ActionHandler<"flipBunshin"> = (ctx, action) => {
     log(state, `${sourceName}：${player.name}は分身スピリットを表にした（${card.name}）。`)
     if (card.type !== "spirit") {
         player.trashCards.push(original)
+        notifyTrashGained(state, owner, [original])
         log(state, `${sourceName}：${card.name}はスピリットカードではないため破棄された。`)
         if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
         return

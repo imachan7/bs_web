@@ -158,6 +158,8 @@ export const KEYWORD_REGISTRY = {
     kobo: { label: "光芒", grant: "engine", vfx: { caption: "使用マジック回収", color: "#E8C24E", style: "radiance" } },
     // BS43-X02。挙動は kind:"coreCap"（相手スピリットのコア上限2個・超過分はリザーブへ。Q7025〜Q7026・Q7032・Q30234）
     kokuuiki: { label: "虚空域", grant: "labelOnly", labeled: true, vfx: { caption: "相手スピリットのコアを2個以下に制限", color: "#8A4FBF", style: "curse" } },
+    // BS52〜BS53（裏の7枚）。挙動は kind:"kongenKaiki"（logic/kongenKaiki.ts。TENSEI.md §6・Q1369〜Q1372・Q31613）
+    kongenKaiki: { label: "根幻回帰", grant: "labelOnly", vfx: { caption: "相手の効果で離れるとき裏返して配置", color: "#5A8CC8", style: "awaken" } },
     // BS43-X01。挙動は activated（flashBattle・selfAttacking）の pay（煌臨元「ジークフリード」無償召喚）→ライフ→リザーブ
     koryuha: { label: "煌龍覇", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元を召喚しライフを削る", color: "#D93B3B", style: "clash" } },
     // BS40-CP01〜03。挙動は kind:"kourinSoulToLife"（《煌臨》の[ソウルコア]をライフに置ける。KOURIN.md §6 F5）
@@ -188,6 +190,10 @@ export const KEYWORD_REGISTRY = {
     kouyousai: { label: "煌要塞", grant: "labelOnly", labeled: true, vfx: { caption: "回復中の煌臨スピリットに完全耐性", color: "#6A9EC7", style: "shield" } },
     // 数値の加算は keywords/kyoka.ts
     kyoka: { label: "強化", grant: "engine", vfx: { caption: "BP破壊上限・効果増幅", color: "#D95932", style: "awaken" } },
+    // SD58（Q17302〜Q17306）。挙動は triggered（onAttack）の sequence（revealOpen 1→moveCards dest:"summonOrPlace" summonedBy:"kyomei"。F5558-16）
+    kyomei: { label: "共鳴", grant: "labelOnly", labeled: true, vfx: { caption: "オープンして召喚/配置", color: "#E0679A", style: "speed" } },
+    // SD58（Q17308）。挙動は triggered（onAttack）の sequence（revealOpen 2→moveCards dest:"summonOrPlace" summonedBy:"kyomeihou"。F5558-16）
+    kyomeihou: { label: "共鳴砲", grant: "labelOnly", labeled: true, vfx: { caption: "2枚オープンして召喚/配置", color: "#D9432F", style: "speed" } },
     // keywordGrant はペア必須。期間付与だけは TIMED_KEYWORD_GRANT_FORMS で engine 上書き
     kyoshu: { label: "強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復", color: "#D9662F", style: "assault" } },
     // 26系。triggered（onBattleEnd）の keyword ラベル
@@ -306,6 +312,8 @@ export const KEYWORD_REGISTRY = {
     tenkaihou: { label: "天界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#E68A35", style: "awaken" } },
     // BS47-094。挙動は fieldEvent（ownSpiritSummoned）の moveSoulCore reserve→life
     tenkuFuuin: { label: "天空封印", grant: "labelOnly", labeled: true, vfx: { caption: "リザーブのソウルコアをライフに置く", color: "#5EB870", style: "soul" } },
+    // SD57-X02。【影武者】とは別枠（Q17274）。挙動は targetRedirect（to:"summoned", summonFrom:"hand", keyword:"tenmaKagemusha", orOpponentIsSelf:true）
+    tenmaKagemusha: { label: "天魔・影武者", grant: "labelOnly", labeled: true, vfx: { caption: "手札から召喚し対象を変更", color: "#5A6B8A", style: "speed" } },
     // BS48〜。挙動は pay（cost: grandwalkerCores）→ action:"tenshin"（docs/design/SAGA_BRAVE.md §3。Q1170〜Q1193）
     tenshin: { label: "転神", grant: "labelOnly", labeled: true, vfx: { caption: "スピリットとしても扱う", color: "#E6A635", style: "awaken" } },
     // 転召の判定はカード静的エントリのみ
@@ -321,6 +329,8 @@ export const KEYWORD_REGISTRY = {
     transam: { label: "トランザム", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻しトラッシュから無償召喚", color: "#E05232", style: "speed" } },
     // マジックは kind:"magic" timing:"triggerCounter"、スピリット／ブレイヴは kind:"triggerCounterSummon" に付与
     triggerCounter: { label: "トリガーカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "ヒットに割り込む", color: "#D4A64A", style: "speed" } },
+    // SD56-001_B（FTS-3・Q17234）。疲労状態のこのスピリットは重疲労させることでアタックできる
+    tsuigeki: { label: "追撃", grant: "engine", vfx: { caption: "重疲労で再アタック", color: "#D94A32", style: "assault" } },
     // BS28。挙動は keywords/burst.ts
     uHand: { label: "Uハンド", grant: "labelOnly", vfx: { caption: "手札からバースト発動", color: "#E6A635", style: "awaken" } },
     // BS50〜。挙動は pay（cost: takeGrandwalkerCores to:"self"）→ lifeCrush（kaihouVoid）。【天界放】とは別枠
@@ -332,6 +342,8 @@ export const KEYWORD_REGISTRY = {
     // マジックは kind:"magic" timing:"zeroCounter" に付与（logic/zeroCounter.ts）
     zennoukaihou: { label: "全能界放", grant: "labelOnly", labeled: true, vfx: { caption: "全能の創界神のコアを置いて発揮", color: "#E6C245", style: "awaken" } },
     zeroCounter: { label: "ゼロカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "無償召喚に割り込む", color: "#7A9CC6", style: "speed" } },
+    // BS52-X03（F5253-22・Q8263）。挙動は flashSummonFromHand（payment:"normalWithSoulCore"）。【音速】としては扱わない
+    zettaiOnsoku: { label: "絶対音速", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを含めてフラッシュ召喚", color: "#3FA7A0", style: "speed" } },
     // 26系。起動効果（activated）の keyword ラベル
     zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },
     // 挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards summonedBy:"zoushoku"。#1557）

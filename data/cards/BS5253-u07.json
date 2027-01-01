@@ -1,0 +1,258 @@
+[
+  {
+    "cardId": "BS52-013",
+    "name": "ボーン・ドーベル",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、相手の効果で自分のライフが減るとき、 ゲームから除外することで、減るコアの数を-1個する。",
+    "effects": [
+      {
+        "id": "BS52-013-e1",
+        "kind": "trashExcludeLifeLossReduce",
+        "levels": null,
+        "reduceBy": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-017",
+    "name": "冥府大魔導エシュゾ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "無魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚破棄できる。\nその後、自分のトラッシュに系統：「無魔」を持つカードがあるとき、自分のトラッシュにある、カード名：「冥府大魔導エシュゾ」以外の、紫のカード1枚を、カード名に「冥府」を含んでいるものとして手札に戻す。\nLv1･Lv2･Lv3『自分のアタックステップ』\n系統：「無魔」を持つ自分のスピリット2体につき、相手の手札/手元にあるカードすべてをコスト+1する。",
+    "effects": [
+      {
+        "id": "BS52-017-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "discard",
+                "from": "deck",
+                "side": "own",
+                "count": 3
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownTrashCards": {
+                    "family": "無魔"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "color": "purple",
+                  "nameExcludes": "冥府大魔導エシュゾ"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-017-e2",
+        "kind": "costMod",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "amount": 1,
+        "amountCounter": {
+          "div": [
+            {
+              "ownFamily": "無魔"
+            },
+            2
+          ]
+        },
+        "side": "opponent",
+        "zones": [
+          "hand",
+          "tegamoto"
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "beforeReduction": true,
+        "alsoAccel": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-018",
+    "name": "破壊魔龍ラーガ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "god"
+    ],
+    "family": [
+      "天渡",
+      "死竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "裏向きで手元にあるこのカードは、自分の紫の創界神ネクサスが破壊されたとき、コストを支払わずに召喚できる。\nそうしたとき、相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、疲労状態の相手のスピリット1体を破壊することで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS52-018-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownGrandwalkerDestroyed",
+        "pay": "free",
+        "zones": [
+          "tegamotoFaceDown"
+        ],
+        "grandwalkerColor": "purple",
+        "then": {
+          "type": "destroy",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS52-018-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "rested": true
+            }
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ]
+  }
+]

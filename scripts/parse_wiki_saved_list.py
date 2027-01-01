@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+import urllib.parse
 
 COLOR = {"赤": "red", "紫": "purple", "緑": "green", "白": "white", "黄": "yellow", "青": "blue"}
 SYMBOL = {**COLOR, "極": "ultimate", "神": "god"}  # 神＝創界神ネクサスのシンボル（どの色にも使える軽減ではなく、神だけを数える別の印）
@@ -70,6 +71,12 @@ def effect_text(cell_html):
     kourin = {"": "煌臨", "Shin": "神煌臨", "Dan": "檀黎斗神煌臨", "Cho": "超煌臨"}
     s = re.sub(r'<span class="Ability (Shin|Dan|Cho|)Kourin">(.*?)<span class="Timing">(.*?)</span>(?:\s|&nbsp;)*</span>',
                lambda m: f"\x02《{kourin[m.group(1)]}：{text(m.group(2))}》\x03{text(m.group(3))}", s, flags=re.S)
+    # 《転醒》《零転醒》《六天転醒》も名前は画像（転醒編）。注釈の括弧は、印刷と同じく見出しと同じ行
+    rebirth = {"": "転醒", "Zero": "零転醒", "Roku": "六天転醒"}
+    s = re.sub(r'<span class="Ability (Zero|Roku|)Rebirth">(.*?)</span>',
+               lambda m: f"\x02《{rebirth[m.group(1)]}：" + re.sub(r"\s*(\(転醒は同時に使えない\))\s*$", r"》\1\n", text(m.group(2))), s, flags=re.S)
+    # 創界石ネクサスの《解封》も名前は画像。《神託》と同じく〔条件〕は同じ行に続ける
+    s = re.sub(r'<span class="Ability Release">(.*?)</span>', lambda m: "\n《解封》" + text(m.group(1)) + "\n", s, flags=re.S)
     s = re.sub(r'<span class="Ability Uhand">(?:\s|&nbsp;)*(\S+?)\s*<span class="Level">(.*?)</span>(?:\s|&nbsp;)*</span>',
                lambda m: f"\n【Uハンド：{text(m.group(1))}】{text(m.group(2))}\n", s, flags=re.S)
     s = re.sub(r'<span class="Level">(.*?)</span>', lambda m: f"\n{text(m.group(1))}\x01", s, flags=re.S)
@@ -117,6 +124,10 @@ def parse_card(block):
     limit_m = re.search(r'<span class="LimitCnt">(.*?)</span>', name_html, re.S)
     name_html = re.sub(r'<span class="LimitCnt">.*?</span>', "", name_html, flags=re.S)
     name = text(re.sub(r"<rt>.*?</rt>", "", name_html, flags=re.S))
+    # 名前に「/」があると Wiki は後ろを英語名の欄に分けてしまう（SD58 の「Vo/Gt」）。リンク先のページ名から戻す
+    link = re.search(r'index\.php\?([^"&]+)"', name_html)
+    if link and name.count("「") != name.count("」"):
+        name = urllib.parse.unquote(link.group(1))
     category = text(cell(block, "カテゴリ"))
     card_type = TYPE.get(category)
     if card_type is None:

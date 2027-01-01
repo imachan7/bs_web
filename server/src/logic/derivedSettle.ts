@@ -88,13 +88,13 @@ export function hasDerivedForEffect(state: GameState, effectId: string): boolean
 const HELD_EVENTS = new Set<string>([
     "ownSpiritExhausted", "anySpiritExhausted", "ownNexusExhausted", "ownBofuExhausted", "opponentSpiritExhaustedByOwnSpiritEffect",
     "onRefreshed", "ownSpiritRefreshed", "anySpiritRefreshed", "ownGrandwalkerRefreshed",
-    "opponentDrew", "opponentDrewByEffect", "ownDrew", "opponentHandAdded", "anyHandAdded", "opponentHandReduced",
+    "opponentDrew", "opponentDrewByEffect", "ownDrew", "opponentHandAdded", "anyHandAdded", "opponentHandReduced", "ownHandDiscardedOrPlacedToTegamotoOrTrash",
     "opponentCorePlaced", "coresGainedFromVoid", "lifeCorePlaced", "ownSeimeiLifeCharged", "opponentLifeCoreFromVoid",
     "opponentSpiritCoresEmptied", "ownSpiritCoresRemovedByOpponent", "opponentSpiritCoresToReserve",
     "ownLifeLost", "ownLifeDamaged", "opponentLifeLost", "onLifeReduced", "ownChimeiMilled", "ownSpiritReducedLife",
     "opponentDeckMilled", "ownDeckMilled", "ownDeckMillPrevented", "ownUltimateDeckMilledMagic",
     "ownSpiritSummoned", "anySpiritSummoned", "anyBraveSummoned", "anySpiritCombined", "ownEffectOpenedDeck",
-    "ownBurstSet", "ownBurstDiscardedByOpponent", "ownTensho", "soulCorePlaced", "onTenshoTarget", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "onDeploy", "ownOraclePlaced", "anyGrandwalkerSkill", "anyChangeResolved", "ownTenshin", "ownKeywordActivated", "ownKeywordResolved", "ownHyohekiUsed", "ownBunshinPlaced",
+    "ownBurstSet", "ownBurstDiscardedByOpponent", "ownTensho", "soulCorePlaced", "onTenshoTarget", "ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "opponentUTriggerPlaced", "ownNexusDeployed", "onDeploy", "ownOraclePlaced", "anyGrandwalkerSkill", "anyChangeResolved", "ownTenshin", "ownKeywordActivated", "ownKeywordResolved", "ownHyohekiUsed", "ownBunshinPlaced", "ownCountIncreased", "ownFlipped", "onFlip",
 ])
 
 // 効果の中なら、いま解決している効果の id（効果の外・勝敗決定後は undefined ＝その場で解決する）

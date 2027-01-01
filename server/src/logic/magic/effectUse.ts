@@ -4,7 +4,7 @@
 import type { CardData, EffectAction, GameState, MagicEntryDef, PaySource, PlayerId } from "../../type"
 import { getCard, pushSameEffectContinuation } from "../GameState"
 import { hasMagicRestriction } from "../../../../shared/cost"
-import { magicCastRestrictionDenial, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
+import { fieldInstanceAnyZone, magicCastRestrictionDenial, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
 import { magicUseRestriction } from "../RuleValidator"
 import { flashUseDenial } from "../../../../shared/rules/flashUse"
 import { recordMagicUse } from "../record"
@@ -14,13 +14,13 @@ import { askMagicEntryChoice } from "./entryChoice"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
 import type { ActionCtx, ActionHandler } from "../actions/types"
 
-export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false, paidCost = false): string | null {
+export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false, paidCost = false, zone?: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash"): string | null {
     const castDenial = magicCastRestrictionDenial(state, pid, card.cardId)
     if (castDenial) return castDenial
     if (!paidCost && magicMustPayOriginalCost(card)) {
         return "このマジックは本来のコストを支払わなければ使用できません"
     }
-    const restricted = magicUseRestriction(state, pid, card, timing, paySources, fromHand)
+    const restricted = magicUseRestriction(state, pid, card, timing, paySources, fromHand, zone !== undefined ? { zone, cardId: card.cardId } : undefined)
     if (restricted) return restricted
     const flashDenial = timing === "flash" ? flashUseDenial(state, pid) : null
     if (flashDenial) return flashDenial
@@ -67,13 +67,15 @@ export function useMagicByEffect(state: GameState, pid: PlayerId, cardId: string
 }
 
 // 使ったマジックの効果に選択待ちが残っていれば、それを解決し終えてから続ける
-export function runAfterMagicUse(ctx: ActionCtx, then: EffectAction | undefined): void {
-    const { state, owner, self } = ctx
+export function runAfterMagicUse(ctx: ActionCtx, then: EffectAction | undefined, selfInstanceId?: string): void {
+    const { state, owner } = ctx
     if (then === undefined) return
+    const sid = ctx.self?.instanceId ?? selfInstanceId ?? null
     if (state.pendingChoice) {
-        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: self?.instanceId ?? null, actorPid: owner, action: then }])
+        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: sid, actorPid: owner, action: then }])
     } else if (!state.winner) {
-        ctx.resolve(then)
+        const resolvedSelf = ctx.self ?? (sid !== null ? (fieldInstanceAnyZone(state.players[owner], sid) ?? null) : null)
+        ctx.resolve(then, { self: resolvedSelf })
     }
 }
 
@@ -81,9 +83,9 @@ export const useMagicCardHandler: ActionHandler<"useMagicCard"> = (ctx, action) 
     if (action.asBurst === true) {
         if (action.inUse === true) ctx.state.magicsInUse?.pop()
         resolveMagicBurstEffect(ctx.state, ctx.owner, action.cardId)
-        runAfterMagicUse(ctx, action.then)
+        runAfterMagicUse(ctx, action.then, action.thenSelfInstanceId)
         return
     }
     useMagicByEffect(ctx.state, ctx.owner, action.cardId, action.timing, action.paidCost, action.usedVia, action.inUse === true, action.hitCardId, action.ultimateInstanceId, action.fromHand === true, action.magicEntries, ctx.paidWithSoulCore === true)
-    runAfterMagicUse(ctx, action.then)
+    runAfterMagicUse(ctx, action.then, action.thenSelfInstanceId)
 }

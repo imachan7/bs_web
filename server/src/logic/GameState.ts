@@ -1,4 +1,5 @@
 // GameState / PlayerState の状態生成・更新の土台
+import { isOnlyColor } from "../../../shared/rules/level"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { attackingIds, battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
@@ -14,14 +15,16 @@ import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summon
 import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
 import { trashDeployableIndices } from "./setNexus"
+import { flashRebirthOptions } from "./rebirth"
 import { computeHandUseDenials } from "./handUseDenials"
 import { noteCoverage, noteInstance } from "../../../shared/coverage"
 import { globalConstraintsOf } from "../../../shared/rules/summonGate"
 import { japanMonthDay } from "../../../shared/rules/dateRange"
 import { deckCopyLimit, MAX_COPIES } from "../../../shared/deckLimit"
 import { cardPickViewFor } from "./cardPickView"
-import { choiceEffectDefId } from "./effectNotice"
+import { choiceEffectDefId, resolvingEffectDefId } from "./effectNotice"
 import { finishAttackOwnSideBattle } from "./attackOwnSide"
+import { countOf } from "./count"
 import type {
     CardData,
     CardInstance,
@@ -63,9 +66,11 @@ import { collectAttackTriggers } from "./attackDeclared"
 import { collectBlockTriggers } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { isTokenCard, setCardLookup } from "../../../shared/cardDb"
+import { deckCardNameKey, isBackFace } from "../../../shared/rules/cardFace"
 import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
+import { drawHandTriggersSuppressedFor } from "../../../shared/rules/drawTriggerGate"
 import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "./handGate"
 import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
@@ -162,10 +167,12 @@ export function shuffle<T>(array: T[]): T[] {
 export function validateDeckCards(cards: Record<string, number>, regulation: Regulation = NO_REGULATION): string | null {
     let total = 0
     const byName = new Map<string, number>()
+    const displayByName = new Map<string, string>()
     const nameLimit = new Map<string, number>()
     for (const [cardId, count] of Object.entries(cards)) {
         const card = CARD_DB.get(cardId)
         if (!card) return `存在しないカードIDが含まれています: ${cardId}`
+        if (isBackFace(card)) return `裏面のカードはデッキに入れられません: ${card.name}（${cardId}）`
         if (typeof count !== "number" || !Number.isInteger(count) || count < 1) {
             return `枚数が不正です: ${cardId} → ${String(count)}`
         }
@@ -175,14 +182,16 @@ export function validateDeckCards(cards: Record<string, number>, regulation: Reg
             return `禁止カードは入れられません: ${card.name}（${cardId}）`
         }
         total += count
-        byName.set(card.name, (byName.get(card.name) ?? 0) + count)
+        const key = deckCardNameKey(card)
+        byName.set(key, (byName.get(key) ?? 0) + count)
+        if (!displayByName.has(key)) displayByName.set(key, card.name)
         const limit = deckCopyLimit(card)
-        nameLimit.set(card.name, Math.min(nameLimit.get(card.name) ?? Infinity, limit))
+        nameLimit.set(key, Math.min(nameLimit.get(key) ?? Infinity, limit))
     }
-    for (const [name, count] of byName) {
-        const limit = nameLimit.get(name) ?? MAX_COPIES
+    for (const [key, count] of byName) {
+        const limit = nameLimit.get(key) ?? MAX_COPIES
         if (count > limit) {
-            return `同名カードは${limit}枚までです: ${name}（${count}枚）`
+            return `同名カードは${limit}枚までです: ${displayByName.get(key) ?? key}（${count}枚）`
         }
     }
     const regulationError = checkRegulation(cards, regulation)
@@ -225,6 +234,7 @@ function createPlayer(id: PlayerId, name: string, deckSpec: DeckSpec, soulCore =
         reserve: INITIAL_RESERVE,
         trashCores: 0,
         deckSideCores: 0,
+        count: 0,
         deck,
         hand,
         trashCards: [],
@@ -430,10 +440,10 @@ export function setWaitingEvent(state: GameState, event: string | null | undefin
 export function suspend(state: GameState, choice: PendingChoice): void {
     const src = state.currentEffectSource
     const withSource: PendingChoice =
-        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.usedVia !== undefined || src.paidWithSoulCore === true || src.soulCoreAtLeave === true || src.treatOwnLifeAs !== undefined || src.burstTrackId !== undefined || src.fromGrandwalkerSkill !== undefined || src.denyBurstEffect !== undefined)
-            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.usedVia !== undefined ? { usedVia: src.usedVia } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}), ...(src.fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill: src.fromGrandwalkerSkill } : {}), ...(src.denyBurstEffect !== undefined ? { denyBurstEffect: src.denyBurstEffect } : {}) } }
-            : choice.effectSource !== undefined && ((src?.usedVia !== undefined && choice.effectSource.usedVia === undefined) || (src?.paidWithSoulCore === true && choice.effectSource.paidWithSoulCore === undefined) || (src?.soulCoreAtLeave === true && choice.effectSource.soulCoreAtLeave === undefined) || (src?.treatOwnLifeAs !== undefined && choice.effectSource.treatOwnLifeAs === undefined) || (src?.burstTrackId !== undefined && choice.effectSource.burstTrackId === undefined) || (src?.fromGrandwalkerSkill !== undefined && choice.effectSource.fromGrandwalkerSkill === undefined) || (src?.denyBurstEffect !== undefined && choice.effectSource.denyBurstEffect === undefined))
-              ? { ...choice, effectSource: { ...choice.effectSource, ...(src?.usedVia !== undefined && choice.effectSource.usedVia === undefined ? { usedVia: src.usedVia } : {}), ...(src?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src?.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src?.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src?.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}), ...(src?.fromGrandwalkerSkill !== undefined && choice.effectSource.fromGrandwalkerSkill === undefined ? { fromGrandwalkerSkill: src.fromGrandwalkerSkill } : {}), ...(src?.denyBurstEffect !== undefined && choice.effectSource.denyBurstEffect === undefined ? { denyBurstEffect: src.denyBurstEffect } : {}) } }
+        src !== undefined && choice.effectSource === undefined && (src.type !== undefined || src.colors !== undefined || src.instanceId !== undefined || src.usedVia !== undefined || src.paidWithSoulCore === true || src.soulCoreAtLeave === true || src.treatOwnLifeAs !== undefined || src.burstTrackId !== undefined || src.fromGrandwalkerSkill !== undefined || src.denyBurstEffect !== undefined || src.unpreventableByOpponent === true)
+            ? { ...choice, effectSource: { ...(src.type !== undefined ? { type: src.type } : {}), ...(src.colors !== undefined ? { colors: src.colors } : {}), ...(src.instanceId !== undefined ? { instanceId: src.instanceId } : {}), ...(src.usedVia !== undefined ? { usedVia: src.usedVia } : {}), ...(src.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}), ...(src.fromGrandwalkerSkill !== undefined ? { fromGrandwalkerSkill: src.fromGrandwalkerSkill } : {}), ...(src.denyBurstEffect !== undefined ? { denyBurstEffect: src.denyBurstEffect } : {}), ...(src.unpreventableByOpponent === true ? { unpreventableByOpponent: true as const } : {}) } }
+            : choice.effectSource !== undefined && ((src?.usedVia !== undefined && choice.effectSource.usedVia === undefined) || (src?.paidWithSoulCore === true && choice.effectSource.paidWithSoulCore === undefined) || (src?.soulCoreAtLeave === true && choice.effectSource.soulCoreAtLeave === undefined) || (src?.treatOwnLifeAs !== undefined && choice.effectSource.treatOwnLifeAs === undefined) || (src?.burstTrackId !== undefined && choice.effectSource.burstTrackId === undefined) || (src?.fromGrandwalkerSkill !== undefined && choice.effectSource.fromGrandwalkerSkill === undefined) || (src?.denyBurstEffect !== undefined && choice.effectSource.denyBurstEffect === undefined) || (src?.unpreventableByOpponent === true && choice.effectSource.unpreventableByOpponent === undefined))
+              ? { ...choice, effectSource: { ...choice.effectSource, ...(src?.usedVia !== undefined && choice.effectSource.usedVia === undefined ? { usedVia: src.usedVia } : {}), ...(src?.paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(src?.soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}), ...(src?.treatOwnLifeAs !== undefined ? { treatOwnLifeAs: src.treatOwnLifeAs } : {}), ...(src?.burstTrackId !== undefined ? { burstTrackId: src.burstTrackId } : {}), ...(src?.fromGrandwalkerSkill !== undefined && choice.effectSource.fromGrandwalkerSkill === undefined ? { fromGrandwalkerSkill: src.fromGrandwalkerSkill } : {}), ...(src?.denyBurstEffect !== undefined && choice.effectSource.denyBurstEffect === undefined ? { denyBurstEffect: src.denyBurstEffect } : {}), ...(src?.unpreventableByOpponent === true ? { unpreventableByOpponent: true as const } : {}) } }
               : choice
     const withCard: PendingChoice = src?.cardId !== undefined && withSource.sourceCardId === undefined ? { ...withSource, sourceCardId: src.cardId } : withSource
     const withBurst: PendingChoice = src?.burst && src.cardId !== undefined && withCard.burst === undefined ? { ...withCard, burst: { pid: src.pid, cardId: src.cardId } } : withCard
@@ -526,7 +536,8 @@ export function stampResumeFrame(state: GameState, frame: ResumeFrame): ResumeFr
     const g5 = g4.kind === "action" && g4.selfInstanceId === null && g4.burstTrackId === undefined && burst?.burstTrackId !== undefined ? { ...g4, burstTrackId: burst.burstTrackId } : g4
     const g6 = g5.kind === "action" && g5.fromGrandwalkerSkill === undefined && burst?.fromGrandwalkerSkill !== undefined ? { ...g5, fromGrandwalkerSkill: burst.fromGrandwalkerSkill } : g5
     const g7 = g6.kind === "action" && g6.denyBurstEffect === undefined && burst?.denyBurstEffect !== undefined ? { ...g6, denyBurstEffect: burst.denyBurstEffect } : g6
-    const g = g7.kind === "action" && burst?.alreadyActivated === true ? { ...g7, alreadyActivated: true as const } : g7
+    const g8 = g7.kind === "action" && g7.selfInstanceId === null && g7.unpreventableByOpponent === undefined && burst?.unpreventableByOpponent === true ? { ...g7, unpreventableByOpponent: true as const } : g7
+    const g = g8.kind === "action" && burst?.alreadyActivated === true ? { ...g8, alreadyActivated: true as const } : g8
     return keepSlotOnFrame(state, g.kind === "action" && g.effectDefId === undefined && burst?.effectDefId !== undefined ? { ...g, effectDefId: burst.effectDefId } : g)
 }
 
@@ -765,7 +776,11 @@ function triggerOrderSource(state: GameState, first: Extract<ResumeFrame, { kind
         const entry = getCard(self.cardId).effects.find((e) => "trigger" in e && e.trigger === ownTrigger)
         if (entry) return withOwner({ cardId: self.cardId, effectId: entry.id })
     }
-    if (self) return withOwner({ cardId: self.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) })
+    if (self) {
+        // 《転醒》《神託》【根幻回帰】など、フレームに効果の番号が無いものは action から引く（無いと、札に効果の文が出ない）
+        const defId = resolvingEffectDefId(self.cardId, first.action, undefined) ?? first.effectId
+        return withOwner({ cardId: self.cardId, ...(defId !== undefined ? { effectId: defId } : {}) })
+    }
     if (first.burst) return withOwner({ cardId: first.burst.cardId, ...(first.effectId !== undefined ? { effectId: first.effectId } : {}) })
     return null
 }
@@ -1133,6 +1148,8 @@ export function clearBattle(state: GameState): void {
 
 // ドローそのものを止める制約の理由（止まらなければ null）。draw の入口と「ドローすることで」のコストの判定が同じものを通す
 export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolean, srcColors: Color[] | undefined, srcType?: CardType): string | null {
+    // FTS-4（Q17255）：相手の効果では防げないバースト解決中のドローは、相手のドロー阻害を受けない
+    if (!fromDrawStep && state.currentEffectSource?.unpreventableByOpponent === true && state.currentEffectSource.pid === pid) return null
     // BSC28-032（F4）：playerRule "noDraw"＝通常ドローも効果ドローも禁止（ドローステップ自体は飛ばさない）
     if (timedPlayerRules(state, pid).some((r) => r.type === "noDraw")) return "効果によりドローできない"
     // F31-5（BSC31-024-1）：効果ドローだけ禁止。通常ドロー（fromDrawStep）は通す
@@ -1156,11 +1173,11 @@ export function drawDenial(state: GameState, pid: PlayerId, fromDrawStep: boolea
             }
         }
     }
-    // BS29-071：バースト効果の解決中は、青を含まない色のカードのドローを止める。
+    // BS29-071：バースト効果の解決中は、青1色でないカードのドローを止める（青を含む多色も「青以外」。Q8271）。
     // バースト効果そのもの（currentEffectSource.burst）だけが対象。色は「色として扱う」を含む
     // （#877 の回答⑤）。thenPay のメイン/フラッシュ効果はバースト効果そのものではないので止めない。
     // 派生効果は別の効果なので止めない（#877 の回答③）
-    if (state.currentEffectSource?.burst === true && hasGlobalConstraint(state, "noDrawInNonBlueBurst") && !(state.currentEffectSource.colors ?? []).includes("blue")) {
+    if (state.currentEffectSource?.burst === true && hasGlobalConstraint(state, "noDrawInNonBlueBurst") && !isOnlyColor(state.currentEffectSource.colors ?? [], "blue")) {
         return "青以外のカードのバースト効果ではドローできない"
     }
     return null
@@ -1188,9 +1205,10 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // 「1回の発揮」は currentEffectSource.effectId が単位。ドローステップのドロー（effectId 無し）は対象外。
     // 2倍後の実際に引く枚数で切る（#877 の回答①。drawDouble は draw() を呼ぶ前に掛けてある）
     const effectId = state.currentEffectSource?.effectId
+    const unpreventableOwnDraw = !fromDrawStep && state.currentEffectSource?.unpreventableByOpponent === true && state.currentEffectSource.pid === pid
     // この発揮でこれまでに引いた枚数（effectId ごと。派生効果は別の effectId なので、別の発揮のドローは混ざらない）
     const drawnBefore = effectId !== undefined ? (state.effectDrawnByUse?.drawnByEffect?.[effectId]?.[pid] ?? 0) : 0
-    if (effectId !== undefined) {
+    if (effectId !== undefined && !unpreventableOwnDraw) {
         const cap = effectDrawCapFor(state, pid, state.currentEffectSource?.colors)
         if (cap !== undefined) {
             if (drawnBefore >= cap) {
@@ -1200,7 +1218,7 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
             count = Math.min(count, cap - drawnBefore)
         }
     }
-    if (!fromDrawStep) {
+    if (!fromDrawStep && !unpreventableOwnDraw) {
         const handCapRem = handGainCapRemaining(state, {
             pid,
             from: "deck",
@@ -1268,16 +1286,22 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     // 同期的に初期化済みでもあり、fireFieldEventTriggersはフィールドが空でも安全に何もしない）。
     // eventCount=count：repeatPerCount指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
     // （BS08マンゴース：相手がドローしたカード1枚につき系統「剣獣」を1体回復）
-    fireFieldEventTriggers(state, opponentOf(pid), "opponentDrew", undefined, undefined, undefined, count)
+    const causeType = !fromDrawStep ? (sourceType ?? state.currentEffectSource?.type) : undefined
+    const causeExtraTypes = !fromDrawStep ? (extraSourceTypes ?? (sourceType === undefined || state.currentEffectSource?.type === sourceType ? state.currentEffectSource?.extraSourceTypes : undefined)) : undefined
+    const causePid = !fromDrawStep ? state.currentEffectSource?.pid : undefined
+    // F5253-11（BS52-052 Lv2）：自分の青1色スピリットの効果ドロー時、相手の「ドローしたとき/手札が増えたとき」効果を発揮させない（バーストは止めない Q8233・耐性貫通 Q8234）
+    const suppressedPid = !fromDrawStep ? drawHandTriggersSuppressedFor(state, causePid, causeType, causeExtraTypes, state.currentEffectSource?.colors) : undefined
+    if (suppressedPid !== opponentOf(pid)) {
+        fireFieldEventTriggers(state, opponentOf(pid), "opponentDrew", undefined, undefined, undefined, count)
+    }
     // フィールドイベント誘発「自分がドローしたとき」（BS24-088万本槍の古戦場Lv2・BS41-X02黒龍神ゼオ・デュラム）。
     // eventCount=count：repeatPerCount 指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
     // （repeatPerCount を書かない BS24-088 は1回のドローで複数枚引いても発火は1回。Q22566）。opponentDrew と同じ再帰注意がここにも当てはまる
-    fireFieldEventTriggers(state, pid, "ownDrew", undefined, undefined, undefined, count)
+    if (suppressedPid !== pid) {
+        fireFieldEventTriggers(state, pid, "ownDrew", undefined, undefined, undefined, count)
+    }
     // フィールドイベント誘発「相手が**効果で**ドローしたとき」（ドローステップの枚数増減は含まない。#26。BS13-067光導く巨塔Lv2・BS35-078）
-    if (!fromDrawStep) {
-        const causeType = sourceType ?? state.currentEffectSource?.type
-        const causeExtraTypes = extraSourceTypes ?? (sourceType === undefined || state.currentEffectSource?.type === sourceType ? state.currentEffectSource?.extraSourceTypes : undefined)
-        const causePid = state.currentEffectSource?.pid
+    if (!fromDrawStep && suppressedPid !== opponentOf(pid)) {
         fireFieldEventTriggers(
             state,
             opponentOf(pid),
@@ -1291,7 +1315,7 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
     }
     // フィールドイベント誘発「相手の手札にカードが加えられたとき」（犬人マードック／英雄の喪失）
     const resolvedBurstForbiddenFor = typeof burstForbiddenFor === "function" ? burstForbiddenFor() : burstForbiddenFor
-    notifyHandGained(state, pid, count, undefined, resolvedBurstForbiddenFor)
+    notifyHandGained(state, pid, count, undefined, resolvedBurstForbiddenFor, undefined, suppressedPid)
 }
 
 // コア数のみによる素のレベル判定（levelAsContinuous / levelOverrideThisTurn による上書きは無視する）。
@@ -1467,7 +1491,10 @@ function forView(inst: CardInstance, hideOwn: boolean): CardInstance {
         base.underCount = base.underCards.length
         delete base.underCards
     }
-    if (hideOwn) delete base.bunshinOf
+    if (hideOwn) {
+        delete base.bunshinOf
+        delete base.faceDownCardId
+    }
     // 消滅の原因（発生源のカードなど）はサーバーの誘発だけが読む。手札などの非公開のカードのこともあるので送らない
     if (base.waiting?.kind === "vanish" && base.waiting.coreRemoval !== undefined) {
         const { coreRemoval: _cause, ...waiting } = base.waiting
@@ -1510,7 +1537,7 @@ function fieldView(player: PlayerState, hideOwn: boolean): PlayerView["field"] {
 }
 
 // 誰に送ってもよい欄だけ。本人にだけ返す欄は ownPlayerFields に足す（観戦者・相手への隠し忘れを防ぐ。docs/design/SPECTATE.md）
-function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerView {
+function publicPlayerView(player: PlayerState, burstRevealed: boolean, count: number): PlayerView {
     const faceUp = deckFaceUpEntries(player)
     const deckTopFaceUpCardId = faceUp[0]?.index === 0 ? faceUp[0].cardId : undefined
     return {
@@ -1520,6 +1547,7 @@ function publicPlayerView(player: PlayerState, burstRevealed: boolean): PlayerVi
         reserve: player.reserve,
         trashCores: player.trashCores,
         deckSideCores: player.deckSideCores + (player.deckSideToReserveCores ?? 0),
+        count,
         deckCount: player.deck.length,
         ...(deckTopFaceUpCardId !== undefined ? { deckTopFaceUpCardId } : {}),
         ...(faceUp.length > 0 ? { deckFaceUpCards: faceUp } : {}),
@@ -1575,7 +1603,7 @@ function ownPlayerFields(player: PlayerState, opponent: PlayerState): Partial<Pl
 
 function playerViewFor(state: GameState, pid: PlayerId, viewer: Viewer): PlayerView {
     const player = state.players[pid]
-    const view = publicPlayerView(player, burstRevealedOf(state, pid))
+    const view = publicPlayerView(player, burstRevealedOf(state, pid), countOf(state, pid))
     if (viewer.kind === "player") {
         return viewer.pid === pid ? { ...view, ...ownPlayerFields(player, state.players[pid === "p1" ? "p2" : "p1"]) } : view
     }
@@ -1703,6 +1731,7 @@ function ownGameFields(state: GameState, pid: PlayerId): Partial<GameView> {
     const denials = computeHandUseDenials(state, pid)
     const trashSummonable = trashSummonableIndices(state, pid)
     const trashDeployable = trashDeployableIndices(state, pid)
+    const rebirthFlash = flashRebirthOptions(state, pid)
     const costSources = [...battlers(state.players[pid]), ...state.players[pid].field.nexuses]
     return {
         ...(endTurnBlockedReason !== null ? { endTurnBlockedReason } : {}),
@@ -1710,6 +1739,7 @@ function ownGameFields(state: GameState, pid: PlayerId): Partial<GameView> {
         ...(reqSoul.length > 0 ? { summonConditionRequiresSoulCore: reqSoul } : {}),
         ...(trashSummonable.length > 0 ? { trashSummonable } : {}),
         ...(trashDeployable.length > 0 ? { trashDeployable } : {}),
+        ...(rebirthFlash.length > 0 ? { rebirthFlash } : {}),
         costSpendable: Object.fromEntries(costSources.map((i) => [i.instanceId, costSpendableOn(state, pid, i)])),
         costRemovalAllowed: Object.fromEntries(costSources.map((i) => [i.instanceId, costRemovalAllowedOn(state, pid, i)])),
     }

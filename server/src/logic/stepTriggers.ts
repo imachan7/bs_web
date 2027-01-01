@@ -159,6 +159,7 @@ export function fireBattleWonTriggers(
             levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
             sourceCardId: e.inst.cardId,
             sourceInstanceId: e.inst.instanceId,
+            effectDefId: e.effect.id,
             ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
         }),
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）
@@ -342,7 +343,7 @@ export function fireStepTriggers(
                 markOnceUsed(state, e.pid, e.inst, e.effect, "stepUsedTurn")
             }
             // 動かせるカードが1枚も無いなら、発動の確認も出さない（requireCandidate。BS23-068）
-            if (e.effect.optional && e.effect.action.type === "moveCards" && e.effect.action.requireCandidate === true && moveCardCandidates(state, e.pid, e.effect.action, undefined, e.inst.cardId).length === 0) return
+            if (e.effect.optional && e.effect.action.type === "moveCards" && e.effect.action.requireCandidate === true && moveCardCandidates(state, e.pid, opponentOf(e.pid), e.effect.action, undefined, e.inst.cardId).length === 0) return
             const stepAction = stepActionOf(e)
             // 「〜できる」（optional）は実対戦では発動可否を確認する（triggered と同じ扱い）
             if (e.effect.optional && state.interactiveTargets) {
@@ -391,6 +392,7 @@ export function fireStepTriggers(
             ...(e.effect.onceScope === "name" ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id } } : {}),
             ...(e.effect.oncePerGameByName === true ? { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id, oncePerGameName: { pid: e.pid, name: getCard(e.inst.cardId).name } } } : {}),
             logText: `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}の効果が発動した。（${STEP_LABELS[step]}${timing === "end" ? "終了時" : ""}）`,
+            effectDefId: e.effect.id,
             ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
         }),
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）
@@ -561,10 +563,12 @@ function trashReturnAction(e: TrashReturn): EffectAction {
 
 function resolveTrashReturn(state: GameState, e: TrashReturn): void {
     const card = getCard(e.cardId)
-    noteCoverage(card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === e.step), "trashReturnAtStep")
+    const effect = card.effects.find((x) => x.kind === "trashReturnAtStep" && x.step === e.step)
+    noteCoverage(effect, "trashReturnAtStep")
     const action = trashReturnAction(e)
     if (action.type === "pay" && unpayablePayReason(state, e.pid, action, card, null) !== null) return
     log(state, `${state.players[e.pid].name}の${card.name}の効果が発動した。（${STEP_LABELS[e.step]}）`)
+    if (effect !== undefined) state.resumeEffectDefId = effect.id
     resolveAction(state, e.pid, null, action, undefined, card.colors, card.type, undefined, undefined, e.cardId)
 }
 

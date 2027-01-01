@@ -3,7 +3,8 @@ name: 検証（typecheck / smoke / E2E）
 # main 宛と、弾のまとめ用ブランチ（feat/*-cards）宛の PR で検証を回す。main への push では回さない（main 保護で「最新の main を取り込んだ PR だけマージ可」なので、
 # squash 後の main は PR で検証した中身と同じ。2026-11-07 に重複実行をやめた）。
 # まとめ用ブランチ宛は、単位ごとの検査を手元で1本ずつ回すと1回15〜20分かかり詰まるため（2026-12-20）。デプロイは workflow_dispatch だけなので影響しない
-# デプロイは Actions 画面の「Run workflow」（workflow_dispatch）で main を選んだときだけ行う（そのときも verify を通す）。
+# デプロイは Actions 画面の「Run workflow」（workflow_dispatch）で main を選んだときだけ行う。
+# そのとき、同じ中身（ツリーのハッシュ）が PR の検証で合格済みなら、検証は省いてすぐ出す。記録が無ければ今までどおり全部回す（2027-01-01 ユーザー「長い」）
 on:
   pull_request:
     branches:
@@ -30,7 +31,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # 手動実行のとき、いまの中身が PR の検証で合格済みかを見る（合格すると verify が verified-<ツリーのハッシュ> を残す）。
+  # 記録は、このリポジトリのブランチから出した PR の、成功した実行のものだけを信じる（フォークの PR が置いた同名の記録は見ない）
+  reuse:
+    runs-on: ubuntu-latest
+    outputs:
+      done: ${{ steps.find.outputs.done }}
+    steps:
+      - name: リポジトリを取得
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v5
+
+      - name: 合格済みの記録を探す
+        id: find
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          done=false
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=verified-$tree" \
+            --jq ".artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == $GITHUB_REPOSITORY_ID) | .workflow_run.id" || true)
+          for id in $runs; do
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '.conclusion == "success" and .event == "pull_request" and .path == ".github/workflows/ci.yml"' || echo false)
+            if [ "$ok" = true ]; then
+              done=true
+              echo "同じ中身が検証済み：https://github.com/$GITHUB_REPOSITORY/actions/runs/$id" | tee -a "$GITHUB_STEP_SUMMARY"
+              break
+            fi
+          done
+          [ "$done" = true ] || echo "同じ中身の合格の記録が無いので、全部回す（$tree）"
+          echo "done=$done" >> "$GITHUB_OUTPUT"
+
   checks:
+    needs: reuse
+    if: needs.reuse.outputs.done != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: リポジトリを取得
@@ -90,6 +125,8 @@ jobs:
           kill $SPECTATE_PID
 
   parity:
+    needs: reuse
+    if: needs.reuse.outputs.done != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: リポジトリを取得
@@ -109,6 +146,8 @@ jobs:
         run: npm run audit:parity
 
   images:
+    needs: reuse
+    if: needs.reuse.outputs.done != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: リポジトリを取得
@@ -128,11 +167,13 @@ jobs:
         run: npm run validate:images
 
   smoke:
+    needs: reuse
+    if: needs.reuse.outputs.done != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8] # 数を変えたら、下の「/8」と verify の件数も変える
     steps:
       - name: リポジトリを取得
         uses: actions/checkout@v5
@@ -146,11 +187,11 @@ jobs:
       - name: 依存関係をインストール
         run: npm ci
 
-      # 4組に分けて並列実行し、各組の発火記録を artifact で verify へ渡して合算してから基準と照らす
-      - name: スモークテスト（組 ${{ matrix.shard }}/4）
+      # 8組に分けて並列実行し、各組の発火記録を artifact で verify へ渡して合算してから基準と照らす
+      - name: スモークテスト（組 ${{ matrix.shard }}/8）
         env:
           BS_DEBUG_CHECKS: "1"
-          SMOKE_SHARD: "${{ matrix.shard }}/4"
+          SMOKE_SHARD: "${{ matrix.shard }}/8"
           COV_OUT: "cov-records/shard-${{ matrix.shard }}.txt"
         run: |
           mkdir -p cov-records
@@ -166,7 +207,7 @@ jobs:
 
   # main のブランチ保護の必須チェック名が verify のため、最後のまとめジョブにこの名前を付ける
   verify:
-    needs: [checks, parity, images, smoke]
+    needs: [reuse, checks, parity, images, smoke]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -193,12 +234,12 @@ jobs:
           path: cov-records
           merge-multiple: true
 
-      - name: 発火の基準を照らし合わせる（全4組を合算）
+      - name: 発火の基準を照らし合わせる（全8組を合算）
         if: needs.smoke.result == 'success'
         run: |
           count=$(find cov-records -type f | wc -l)
-          if [ "$count" -ne 4 ]; then
-            echo "::error::発火の記録ファイルが4件揃っていません（${count}件）"
+          if [ "$count" -ne 8 ]; then
+            echo "::error::発火の記録ファイルが8件揃っていません（${count}件）"
             exit 1
           fi
           npm run coverage:check -- --from cov-records
@@ -262,12 +303,33 @@ jobs:
           PARITY_RESULT: ${{ needs.parity.result }}
           IMAGES_RESULT: ${{ needs.images.result }}
           SMOKE_RESULT: ${{ needs.smoke.result }}
+          REUSED: ${{ needs.reuse.outputs.done }}
         run: |
+          if [ "${REUSED}" = "true" ]; then
+            echo "同じ中身が PR の検証で合格済みのため、検証を省いた"
+            exit 0
+          fi
           echo "checks: ${CHECKS_RESULT} / parity: ${PARITY_RESULT} / images: ${IMAGES_RESULT} / smoke: ${SMOKE_RESULT}"
           if [ "${CHECKS_RESULT}" != "success" ] || [ "${PARITY_RESULT}" != "success" ] || [ "${IMAGES_RESULT}" != "success" ] || [ "${SMOKE_RESULT}" != "success" ]; then
             echo "::error::前提ジョブに失敗があります（checks=${CHECKS_RESULT}, parity=${PARITY_RESULT}, images=${IMAGES_RESULT}, smoke=${SMOKE_RESULT}）"
             exit 1
           fi
+
+      # 合格した中身の記録。PR の実行では、宛先と合わせた中身（refs/pull/N/merge）のツリーになり、squash した main と同じになる
+      - name: 合格した中身を記録する
+        if: success() && github.event_name == 'pull_request'
+        run: |
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_ENV"
+          echo "$GITHUB_SHA" > verified.txt
+
+      - name: 合格した中身の記録をアップロード
+        if: success() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-${{ env.tree }}
+          path: verified.txt
+          retention-days: 7
+          overwrite: true
 
   # 手動実行（workflow_dispatch）のときだけ本番へ出す。verify が通ってからしか走らない。
   # マージのたびに出さないのは、部屋がメモリ上にあり、デプロイで対戦中の試合が消えるため（2026-09-23 ユーザー決定）。
@@ -277,7 +339,8 @@ jobs:
   # フラグの意味は docs/ops/DEPLOY_CLOUDRUN.md §2（消すと本番が壊れる。特に --max-instances=1）
   deploy:
     needs: verify
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    # 検証を省いたとき、前のジョブが「飛ばした」扱いなので、!cancelled() を付けないとここも飛ばされる
+    if: ${{ !cancelled() && needs.verify.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     # 同時に2つデプロイしない。実行中のものは中断しない（本番が不整合になるため後続を待たせる）
     concurrency:

@@ -13,6 +13,7 @@ import type { CardData, CardInstance, EffectAction, EffectDef, GameState, Player
 import type { ActionHandler, ActionRegistry } from "../actions/types"
 import { emitEvent, requestCardChoice, requestChoice, resolveAction } from "../EffectModules"
 import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
+import { notifyHandPlacedToTegamotoByEffect } from "../handDiscardSelf"
 import { currentLevel, findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
 import { keywordActivatedHandItems } from "../handFreeSummon"
 import { MAGIC_REPEAT_OPTIONS } from "../magic/resolve"
@@ -193,6 +194,7 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
         queueHandReduced(state, owner, 1)
         emitEvent(state, { type: "reveal", pid: owner, cardIds: [cardId] })
         log(state, `${player.name}は${getCard(cardId).name}をオープンして手元に置いた。`)
+        notifyHandPlacedToTegamotoByEffect(state, owner, [cardId], owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
         const next = [...placed, cardId]
         if (next.length >= action.upTo) {
             finishPlacement(next)
@@ -241,6 +243,7 @@ const openHandToTegamotoAndFireAccelsHandler: ActionHandler<"openHandToTegamotoA
     queueHandReduced(state, owner, ids.length)
     emitEvent(state, { type: "reveal", pid: owner, cardIds: [...ids] })
     log(state, `${player.name}は「${ids.map((id) => getCard(id).name).join("、")}」をオープンして手元に置いた。`)
+    notifyHandPlacedToTegamotoByEffect(state, owner, ids, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
     finishPlacement([...placed, ...ids])
 }
 

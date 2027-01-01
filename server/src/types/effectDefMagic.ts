@@ -4,29 +4,16 @@ import type { CardPick } from "./cardPick"
 import type { MoveKourinOriginAction } from "./kourinOrigin"
 
 export type EffectDefMagic =
-    | {
+    | ({
           id: string
           kind: "magicNegate" // カード自体は通常どおりトラッシュへ。「マジック使用時」誘発は発揮される
           levels: number[] | null
           keyword?: "shoKaihou" // 【小界放】の表示用ラベル（LM18-06）
           whileKourin?: true // 【煌臨中】のときだけ無効にできる（BS43-X01-2。entryActive が判定）
-          cost:
-              | { selfCoresToVoid: number }
-              | { selfCoresToTrash: number }
-              | { exhaustSelf: true }
-              | { none: true }
-              | { moveSoulCore: { from: "self" | "ownSpirit"; to: "trash" } }
-              | { millSelfDeck: number }
-              | { exhaustOwn: ResolvedTargetFilter } // 絞り込みに合う自分のスピリット1体を疲労（発生源自身も候補。対話では持ち主が選ぶ。BSC30-003）
-              | { moveKourinOrigin: MoveKourinOriginAction } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）。millSelfDeck=自分のデッキを上からN枚破棄（N枚未満・破棄制限でN枚破棄できないときは不可：COST_MODEL。BS36-XX01）。moveKourinOrigin=このスピリットの煌臨元カードを破棄（BS41-RV008-3）／手札のカードをこのスピリットの煌臨元カードとして追加（BS43-X01-2。判定は moveKourinOriginAddPayable）
-              | { grandwalkerDomainCoresToTrash: { name: string; count: number } } // 指定名の自分の創界神ネクサスのコアをトラッシュに置き、その【神域】をコアをボイドに置いたものとして発揮する（FP18-1・LM18-06・Q19012）
-              | { excludeOwnFieldMagics: number } // 自分のフィールドにあるマジックカードN枚をゲームから除外（どのN枚かは持ち主が選ぶ。BS49-X05・Q7858〜Q7867）
-              | { excludeOwnTrash: { pick: CardPick; count: number } } // 自分のトラッシュの pick に合うカード count 枚をゲームから除外する（選ぶのは持ち主。FW1-23 SD51-CP01）
-              | { exhaustOwnGrandwalker: { name: string } } // 指定名の回復状態の自分の創界神ネクサス1つを疲労（複数なら持ち主が選ぶ。BS50-X03）
           during?: "selfAttacking" // このスピリットがアタックしている間だけ無効にできる（『このスピリットのアタック時』見出しの下の誘発。BSC30-003。省略＝場にいる間）
           alsoBurst?: true // 相手のバースト効果（【Uハンド】含む）発揮時にも無効にできる（マジック・バースト間で oncePerTurn を共有。BS36-XX01・Q5970・Q5971）
           alsoAccel?: true // 相手の【アクセル】使用時にも無効にできる（無効にした【アクセル】カードは手元に置かれずトラッシュへ：BS41-RV008-3・Q6617）
-          fromHand?: { summonAfter: "free" } // 手札にあるこのカードをオープンして無効にし、無効にしたらコストを支払わずに召喚する（強制。BS50-X03）
+          alsoHandDiscardMagic?: true // 手札から破棄して発揮するマジックカードの効果（BS38-073等）も無効にできる（BS53-072・Q25714）
           handUseNegate?: { zones: "hand" | "handOrTegamoto"; maxCardCost: number | null; flashOnly?: true } // 相手が手札（zones:"handOrTegamoto" なら手元も）のカードを使用したとき（マジック・【アクセル】・《煌臨》・【神速】・手札誘発召喚・手札破棄発揮効果）すべてを無効にできる。maxCardCost は使用したカード自体の印刷コスト上限（null＝上限なし。Q7867）。flashOnly:true ならフラッシュ効果だけ（BS50-X03）。トラッシュ・バースト/【Uハンド】は対象外（BS47-X09 Q22949〜Q22957／BS49-X05 Q7858〜Q7867）
           colors?: Color[]
           phase?: Phase
@@ -34,7 +21,28 @@ export type EffectDefMagic =
           afterNegate?: "selfToDeckBottom" // 「その後」＝結果であり支払いではない。無効にしなければ戻らない（2026-08-16確認）
           oncePerTurn?: true
           onceScope?: "name" // oncePerTurnと併用。プレイヤーごと・カード名ごとに1回
-      }
+      } & (
+          | {
+                fromHand: { discardSelf: true } // 手札にあるこのカードのコストを支払って破棄することで無効にする（F5253-38・BS53-072）
+                cost: { paySelfCost: true }
+            }
+          | {
+                fromHand?: { summonAfter: "free" } // 手札にあるこのカードをオープンして無効にし、無効にしたらコストを支払わずに召喚する（強制。BS50-X03）
+                cost:
+                    | { selfCoresToVoid: number }
+                    | { selfCoresToTrash: number }
+                    | { exhaustSelf: true }
+                    | { none: true }
+                    | { moveSoulCore: { from: "self" | "ownSpirit"; to: "trash" } }
+                    | { millSelfDeck: number }
+                    | { exhaustOwn: ResolvedTargetFilter } // 絞り込みに合う自分のスピリット1体を疲労（発生源自身も候補。対話では持ち主が選ぶ。BSC30-003）
+                    | { moveKourinOrigin: MoveKourinOriginAction } // exhaustSelf=発生源を疲労（回復状態でなければ使えない）。selfCoresToTrash=selfCoresToVoid と同じ判定・支払いで行き先が持ち主のトラッシュ（BS21-X04 Lv3）。moveSoulCore=ソウルコアそのものをトラッシュへ置く（通常コア不可。from:"self"＝発生源上、"ownSpirit"＝自分のスピリット上）。millSelfDeck=自分のデッキを上からN枚破棄（N枚未満・破棄制限でN枚破棄できないときは不可：COST_MODEL。BS36-XX01）。moveKourinOrigin=このスピリットの煌臨元カードを破棄（BS41-RV008-3）／手札のカードをこのスピリットの煌臨元カードとして追加（BS43-X01-2。判定は moveKourinOriginAddPayable）
+                    | { grandwalkerDomainCoresToTrash: { name: string; count: number } } // 指定名の自分の創界神ネクサスのコアをトラッシュに置き、その【神域】をコアをボイドに置いたものとして発揮する（FP18-1・LM18-06・Q19012）
+                    | { excludeOwnFieldMagics: number } // 自分のフィールドにあるマジックカードN枚をゲームから除外（どのN枚かは持ち主が選ぶ。BS49-X05・Q7858〜Q7867）
+                    | { excludeOwnTrash: { pick: CardPick; count: number } } // 自分のトラッシュの pick に合うカード count 枚をゲームから除外する（選ぶのは持ち主。FW1-23 SD51-CP01）
+                    | { exhaustOwnGrandwalker: { name: string } } // 指定名の回復状態の自分の創界神ネクサス1つを疲労（複数なら持ち主が選ぶ。BS50-X03）
+            }
+      ))
     | {
           id: string
           kind: "magicNegatePayByNexusGrant" // 【氷壁】の支払いを自分のネクサス1つの疲労で代替できる
@@ -80,7 +88,7 @@ export type EffectDefMagic =
           whileCombined?: WhileCombined
           maxCost?: number | AuraCounter // restriction:"costLimitAll"専用：カード記載のコスト（軽減前）がこの値以下のマジックを使用できなくする（AuraCounter 指定時は参照のたびに持ち主基準で数える。BS37-X06）
           colors?: Color[] // restriction:"colorBanAll"専用：使用できない色
-          colorExclude?: Color // restriction:"colorBanAll"専用：この色を含まないマジックを使用できなくする（F24・BS35-065-2）
+          notOnlyColor?: Color // restriction:"colorBanAll"専用：「青以外の」＝この色1色だけのマジックのほかを使用できなくする（この色を含む多色も使えない。Q8271）（F24・BS35-065-2）
           opponentOnly?: true // restriction:"costLimitAll"／"colorBanAll"用：発生源の持ち主の相手だけに効かせる（F24・BS35-065-2・072-2）
           fromHandOnly?: true // restriction:"costLimitAll"／"colorBanAll"用：手札からの使用だけに効かせる（F24・BS35-065-2・072-2）
           condition?: AuraCondition // 発生源が有効になる盤面条件（F24・BS35-065-2）

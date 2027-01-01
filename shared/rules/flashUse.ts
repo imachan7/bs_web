@@ -6,8 +6,8 @@ import { timedAllFlashLocked } from "./constraints"
 import { flashUseTaxUnpayable } from "./flashUseTax"
 
 // awakening：覚醒先の instanceId（続けての【覚醒】は払い済み）
-export function flashUseDenial(board: Board, pid: PlayerId, awakening?: string): string | null {
-    if (timedAllFlashLocked(board, pid)) return "効果により、このバトルの間フラッシュ効果を使えません"
+export function flashUseDenial(board: Board, pid: PlayerId, awakening?: string, notFlashEffect = false): string | null {
+    if (!notFlashEffect && timedAllFlashLocked(board, pid)) return "効果により、このバトルの間フラッシュ効果を使えません"
     if (board.flashTaxSettled === pid) return null
     if (awakening !== undefined && board.awakenTaxPaidFor === awakening) return null
     return flashUseTaxUnpayable(board, pid) ? "フラッシュ効果を使うための代価を支払えません" : null

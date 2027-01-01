@@ -17,6 +17,8 @@ const TEXT_KEYWORDS = {
     godKourin: { label: "神煌臨", text: /《神煌臨：/ },
     superKourin: { label: "超煌臨", text: /《超煌臨：/ },
     oracle: { label: "神託", text: /《神託》〔/ },
+    rebirth: { label: "転醒", text: /《(?:六天)?転醒：/ },
+    kongenKaiki: { label: "根幻回帰", text: /【根幻回帰】/ },
     godSkill: { label: "神技", text: /【神技：/ },
     godDomain: { label: "神域", text: /^【神域】$/m },
 } as const
@@ -62,6 +64,10 @@ export function ownedKeywordsOf(card: CardData): Set<FilterKeyword> {
         }
         if (e.kind === "keyword") {
             set.add(e.keyword)
+            continue
+        }
+        if (e.kind === "kongenKaiki") {
+            set.add("kongenKaiki")
             continue
         }
         if (NON_OWNED_KEYWORD_KINDS.has(e.kind)) continue

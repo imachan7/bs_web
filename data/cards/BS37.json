@@ -2115,6 +2115,7 @@
       {
         "id": "BS37-026-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "from": "tegamoto",
         "levels": null,
         "phaseTurn": {
@@ -2275,6 +2276,7 @@
       {
         "id": "BS37-028-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "from": "tegamoto",
         "levels": null,
         "phaseTurn": {

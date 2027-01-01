@@ -3,7 +3,7 @@ import { nexusInstances, nexusKindRules } from "./grandwalker"
 import type { BraveHostKind, CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, hostsOf, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
+import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, hostsOf, instAllCosts, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import { ultimateAttackAsSpiritAllowed } from "./braveIgnore"
@@ -40,6 +40,27 @@ export function effectStoppedFor(
     if (targetInst !== undefined && !nexusKindRules(targetCard.cardId).takesNexusEffects) return false
     checkingEffectStop = true
     try {
+        // F5558-3（SD56-CP01・Q24290・Q24291）：バースト発動後までコスト上限以下の相手スピリット/ネクサスすべての効果発揮を止める
+        if (targetInst !== undefined && board.burstEffectSuppressions !== undefined && board.burstEffectSuppressions.length > 0 && (targetCard.type === "spirit" || targetCard.type === "nexus")) {
+            for (const sup of board.burstEffectSuppressions) {
+                if (ownerPid === sup.stopperPid) continue
+                if (!sup.cardTypes.includes(targetCard.type)) continue
+                if (!instAllCosts(targetInst).some((c) => c <= sup.maxCost)) continue
+                if (
+                    sup.source !== undefined &&
+                    !continuousEffectReaches(board, ownerPid, targetInst, {
+                        pid: sup.stopperPid,
+                        type: sup.source.type,
+                        colors: [...sup.source.colors],
+                        ...(sup.source.instanceId !== undefined ? { instanceId: sup.source.instanceId } : {}),
+                        cardId: sup.source.cardId,
+                    })
+                ) {
+                    continue
+                }
+                return true
+            }
+        }
         for (const stopperPid of ["p1", "p2"] as PlayerId[]) {
             const player = board.players[stopperPid]
             // 配列を作らず直接走査する（entryActive から大量に呼ばれる）
@@ -143,6 +164,7 @@ export function entryActive(
         whileCombined?: WhileCombined
         hostKinds?: readonly BraveHostKind[]
         whileKourin?: true
+        whileOwnBurstSet?: true
         kind?: string
         trigger?: string
         phaseTurn?: { phase?: Phase | "any"; turn?: TurnSide }
@@ -168,6 +190,7 @@ export function entryActive(
     if (!combinedBraveEntryOk(source, effect)) return false
     if (!combinedGateOk(board, pid, source, effect, host ?? lentHost)) return false
     if (effect.whileKourin === true && !instIsKourin(selfInst)) return false
+    if (effect.whileOwnBurstSet === true && !board.players[pid].burstSet) return false
     if (effect.phaseTurn && !inActivePeriod(board, pid, effect.phaseTurn)) return false
     if (effect.immuneToOpponentEffect !== true) {
         if (instEffectsSuppressed(source)) return false
@@ -187,7 +210,7 @@ export function entryActive(
     }
     // globalConstraint の condition はここ1か所で見る（読み側ごとに見ていたため、見ない型では条件が素通りしていた。2026-11-18）。
     // ほかの kind の condition は型が別（誘発の条件など）なので見ない
-    if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, selfInst)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst)) return false
+    if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, selfInst)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst, undefined, { keyword: effect.keyword })) return false
     if (effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst)) return false
     if (!entryConditionMet(board, pid, selfInst, effect.condition)) return false
     if (!board.players[pid].field.nexuses.includes(source)) return true
@@ -367,6 +390,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "freeSummonFromHandOnOwnSummoned",
     "burstSetSummonOnAttack",
     "onHandDiscardedByOpponentEffect",
+    "onHandDiscardedOrToTegamoto",
     "onSelfPutToTrashByEffect",
     "stackFromHandOnOwnKourin",
     "extraStepAfterAttackStep",

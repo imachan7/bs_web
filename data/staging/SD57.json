@@ -1,0 +1,652 @@
+[
+ {
+  "cardId": "SD57-001",
+  "name": "ロクテンヘイ",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "white"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 4000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の創界神ネクサスカードの「天魔」1枚と、カード名：「ロクテンヘイ」以外の系統：「天魔王」/「魔影」/「機巧」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『自分のメインステップ』\nこのスピリットに赤シンボルと白シンボル1つずつを追加する。"
+ },
+ {
+  "cardId": "SD57-002",
+  "name": "ロクテンハヤブサ",
+  "type": "spirit",
+  "colors": [
+   "green"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "green",
+   "green"
+  ],
+  "family": [
+   "起幻",
+   "樹魔",
+   "霊獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "green"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ【神速】\n手札にあるこのカードは、召喚コストの支払いと上に置くコアをリザーブから使用することで召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個ずつを、自分の紫のスピリット2体に置くか、ボイドからコア2個を自分の2色以上の創界神ネクサスに置く。\nこの効果はターンに1回しか使えない。\nLv2\nこのスピリットの色とシンボルは紫としても扱う。"
+ },
+ {
+  "cardId": "SD57-003",
+  "name": "ロクテンヘッド",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 3,
+  "reduction": [
+   "purple",
+   "white"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の「天魔」1枚と、カード名：「オワリノ世界」1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2\nこのスピリットのシンボルは赤/緑/白/黄/青としても扱う。\nLv2\n自分の手札にあるカード名：「天魔王ゴッド・ゼクス」すべてをコスト6にする。"
+ },
+ {
+  "cardId": "SD57-004",
+  "name": "ロクテン・コンジュラー",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "white"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 8000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\n【連鎖：条件《赤/白シンボル》】\n(自分の赤/白シンボルがあるとき、下の同じ色の効果を続けて発揮する)\n[赤]：相手のネクサス1つを破壊できる。\n[白]：相手のスピリット1体を手札に戻す。\nLv2･Lv3\nこのスピリットのシンボルは赤/白としても扱う。"
+ },
+ {
+  "cardId": "SD57-005",
+  "name": "天魔王ウェポンズ",
+  "type": "brave",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "purple",
+   "purple"
+  ],
+  "family": [
+   "剣刃"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "R",
+  "limited": false,
+  "effect": "Lv1『このブレイヴの召喚時』\n自分はデッキから1枚ドローする。\n合体条件：天魔王/魔影＆コスト4以上\n【合体中】\nカード名に「ゴッド・ゼクス」を含むスピリットとの合体中、このスピリットのシンボルは赤/紫/緑/白/黄/青としても扱う。",
+  "braveLevels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 3000
+   }
+  ],
+  "braveConditionText": "天魔王/魔影＆コスト4以上"
+ },
+ {
+  "cardId": "SD57-006(A)",
+  "name": "オワリノ世界",
+  "type": "nexus",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "family": [
+   "起幻"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "green",
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "Lv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\n自分の2色以上のスピリットがアタックしたか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスに自分の[ソウルコア]を置いて裏返せる。\nLv1\n自分がカード名に「ゴッド・ゼクス」/「ロクテン」を含むカードを召喚するとき、このネクサスのシンボルは赤/紫/緑/白/黄/青としても扱う。\nLv1『自分のアタックステップ』\nカード名に「ゴッド・ゼクス」を含む自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。"
+ },
+ {
+  "cardId": "SD57-006(B)",
+  "name": "天魔王ゴッド・ゼクス -焉ノ型-",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 6,
+  "reduction": [],
+  "family": [
+   "起幻",
+   "天魔王"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "blue"
+  ],
+  "flash": false,
+  "rarity": "転醒R",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1『このスピリットの転醒時』\n相手のスピリット1体をデッキの下に戻す。\n【六天連鎖：条件《シンボル5色》】\n自分のシンボルが5色以上あるとき、系統：「起幻」を持たない相手の創界神ネクサス5つを破壊する。\nLv1【根幻回帰】\n相手の効果でフィールドを離れるとき、裏返して配置できる。"
+ },
+ {
+  "cardId": "SD57-CP01",
+  "name": "天魔 信長",
+  "type": "nexus",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "white"
+  ],
+  "family": [
+   "創界神",
+   "天魔王"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 0,
+    "bp": 0
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 0
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "CP",
+  "limited": false,
+  "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔天魔王/魔影/機巧/機獣＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは赤/紫/緑/黄/青としても扱う。\n【神技：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア2個をボイドに置く〕自分のシンボルの色1色につき、相手のスピリット1体のコア1個をリザーブに置く。\n【神域】\nLv2\n自分の【六天連鎖】/《六天転醒》の条件にあるシンボルの色1色を満たす。"
+ },
+ {
+  "cardId": "SD57-RV001",
+  "name": "天魔王ゴッド・ゼクス -零ノ型-",
+  "type": "spirit",
+  "colors": [
+   "purple"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "white"
+  ],
+  "family": [
+   "天魔王"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   },
+   {
+    "level": 3,
+    "cores": 3,
+    "bp": 7000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\n【六天連鎖：条件《シンボル3色》】\n(自分のシンボルが3色あれば発揮する)\n系統：「起幻」を持たない相手の創界神ネクサス1つを破壊する。"
+ },
+ {
+  "cardId": "SD57-RV002",
+  "name": "犀ボーグ",
+  "type": "spirit",
+  "colors": [
+   "white"
+  ],
+  "cost": 3,
+  "reduction": [
+   "red",
+   "white"
+  ],
+  "family": [
+   "機獣",
+   "皇獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 2000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 5000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "C",
+  "limited": false,
+  "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nこの効果はターンに1回しか使えない。\nLv1･Lv2\nこのスピリットの色とシンボルは赤としても扱う。\nLv2\nこのスピリットの色とシンボルは紫としても扱う。"
+ },
+ {
+  "cardId": "SD57-RV003",
+  "name": "ギュウキ",
+  "type": "spirit",
+  "colors": [
+   "yellow"
+  ],
+  "cost": 3,
+  "reduction": [
+   "white",
+   "yellow"
+  ],
+  "family": [
+   "妖戒",
+   "機獣"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 3000
+   },
+   {
+    "level": 2,
+    "cores": 3,
+    "bp": 6000
+   }
+  ],
+  "symbol": [
+   "yellow"
+  ],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "このカードは、マジックカードとしても扱う。\nトラッシュにあるこのカードは、カード名に「ゴッド・ゼクス」を含む自分のスピリットが召喚されたとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのターンの間、相手のスピリット1体をBP-5000する。\nこの効果でBP0になったとき破壊し、自分はデッキから1枚ドローする。"
+ },
+ {
+  "cardId": "SD57-RV004",
+  "name": "天魔王降臨",
+  "type": "magic",
+  "colors": [
+   "purple"
+  ],
+  "cost": 5,
+  "reduction": [
+   "purple",
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "フラッシュ：\n自分のトラッシュにあるカード名に「ゴッド・ゼクス」を含むコスト10以下のスピリットカード1枚を、コストを支払わずに召喚する。\nまたは、自分の赤/紫/緑/白/黄/青のスピリットかネクサスがそれぞれ1つずつあるとき、自分のトラッシュにあるカード名に「ゴッド・ゼクス」を含むスピリットカードを、コストを支払わずに好きなだけ召喚する。"
+ },
+ {
+  "cardId": "SD57-RV005",
+  "name": "魔王刃",
+  "type": "magic",
+  "colors": [
+   "white"
+  ],
+  "cost": 5,
+  "reduction": [
+   "red",
+   "purple",
+   "white"
+  ],
+  "family": [],
+  "levels": [],
+  "symbol": [],
+  "flash": true,
+  "rarity": "C",
+  "limited": false,
+  "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\n自分のシンボルの色1色につき、相手のスピリット/アルティメットのコア1個をリザーブに置く。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n相手のスピリット1体をデッキの下に戻す。\nさらに、お互いのアタックステップなら、自分の赤/紫/黄シンボルがあれば、自分はデッキから1枚ドローし、自分の緑/白/青シンボルがあれば、ボイドからコア1個を自分のスピリットに置く。"
+ },
+ {
+  "cardId": "SD57-TX01(A)",
+  "name": "天魔王ゴッド・ゼクス -地ノ型-",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 9,
+  "reduction": [
+   "red",
+   "red",
+   "purple",
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [
+   "天魔王"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 10000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 12000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 18000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "転醒X",
+  "limited": false,
+  "effect": "このカード/スピリットはカード名：「天魔王ゴッド・ゼクス」としても扱う。\nLv1･Lv2･Lv3\nこのスピリットは、相手のスピリット/マジックの効果を受けない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のバースト1つを破棄し、ターンに1回、このスピリットは回復する。\nLv2･Lv3《六天転醒：自分のカウント5以下》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、このスピリットを裏返せる。\n自分のシンボルが5色以上あるとき、かわりに、相手のライフのコア1個をトラッシュに置いて裏返せる。"
+ },
+ {
+  "cardId": "SD57-TX01(B)",
+  "name": "天魔王ゴッド・ゼクス -天ノ型-",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 10,
+  "reduction": [],
+  "family": [
+   "天魔王"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 12000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 15000
+   },
+   {
+    "level": 3,
+    "cores": 6,
+    "bp": 20000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "転醒X",
+  "limited": false,
+  "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\n相手のスピリット/アルティメットのコア3個をトラッシュに置く。\n【六天連鎖：条件《シンボル5色》】\n自分のシンボルが5色以上あるとき、この効果は相手の効果では防げない。\nLv2･Lv3\nこのスピリットは、相手のスピリット/マジックの効果を受けない。\n【六天連鎖：条件《シンボル6色》】\n自分のシンボルが6色ある間、自分のスピリットすべてはブロックされない。"
+ },
+ {
+  "cardId": "SD57-X01",
+  "name": "クィーン・お市",
+  "type": "spirit",
+  "colors": [
+   "purple",
+   "white"
+  ],
+  "cost": 7,
+  "reduction": [
+   "purple",
+   "purple",
+   "white",
+   "white"
+  ],
+  "family": [
+   "起幻",
+   "機巧",
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 6000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 8000
+   },
+   {
+    "level": 3,
+    "cores": 5,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "purple"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、自分の6色のスピリット/ネクサスがあるとき、2コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nこのターンの間、このスピリットの色を無色として扱い、相手のフィールドのコア2個をリザーブに置く。\nLv2･Lv3\nこのスピリットが相手によってフィールドを離れるとき、自分のトラッシュにある6色のスピリットカード1枚を、コストを支払わずに召喚できる。"
+ },
+ {
+  "cardId": "SD57-X02",
+  "name": "天魔王ゴッド・ゼクス -影ノ型-",
+  "type": "spirit",
+  "colors": [
+   "red",
+   "purple",
+   "green",
+   "white",
+   "yellow",
+   "blue"
+  ],
+  "cost": 4,
+  "reduction": [
+   "red",
+   "purple",
+   "white"
+  ],
+  "family": [
+   "魔影"
+  ],
+  "levels": [
+   {
+    "level": 1,
+    "cores": 1,
+    "bp": 4000
+   },
+   {
+    "level": 2,
+    "cores": 2,
+    "bp": 6000
+   },
+   {
+    "level": 3,
+    "cores": 4,
+    "bp": 10000
+   }
+  ],
+  "symbol": [
+   "white"
+  ],
+  "flash": false,
+  "rarity": "X",
+  "limited": false,
+  "effect": "【天魔・影武者】\n系統：「天魔王」を持つ自分のスピリットが相手の効果の対象になるとき、手札にあるこのカードを召喚できる。\nその後、その効果の対象をこのスピリットのみにするか、その効果に書かれた「相手」を「自分」に変更し、その効果の対象を相手が選びなおす。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリットのコア1個をリザーブに置く。\n【六天連鎖：条件《シンボル3色》】\n(自分のシンボルが3色あれば発揮する)\n自分はデッキから2枚ドローする。"
+ }
+]

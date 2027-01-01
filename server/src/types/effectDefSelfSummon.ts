@@ -1,6 +1,16 @@
 // 手札・トラッシュ・手元にあるカード自身の「〜のとき、召喚できる」（freeSummonFromHand 系）。支払いは EffectPay（SHINKOURIN_PARTS.md §2）
 import type { EffectPay } from "./effectPay"
+import type { HandSummonBefore } from "./handSummonBefore"
 import type { CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter } from "../type"
+
+export type HandDiscardByAtom =
+    | "opponentSpirit"
+    | "opponent"
+    | "ownEffect"
+    | "any"
+    | { ownGrandwalkerSkill: string }
+    | { ownSpiritNameContains: string }
+    | { ownCardName: string } // 自分の指定名のカードの効果（BS53-057「自分のカード名：「創界神ラクシュミー」の効果」。【転神】中も含む Q23115）
 
 export type EffectDefSelfSummon =
     | ({
@@ -13,7 +23,7 @@ export type EffectDefSelfSummon =
           | {
               zone?: never
               alsoToDeck?: never
-              by: "opponentSpirit" | "opponent" | "ownEffect" | "any" | { ownGrandwalkerSkill: string } | { ownSpiritNameContains: string } // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）／{ ownGrandwalkerSkill }＝自分の指定名創界神ネクサスの【神技】（G46-6・BS47-019）
+              by: HandDiscardByAtom | { anyOf: [HandDiscardByAtom, HandDiscardByAtom, ...HandDiscardByAtom[]] } // opponentSpirit＝相手のスピリットの効果（BS09-025）／opponent＝相手の効果（BS14-040）／ownEffect＝自分の効果（BS36-056）／any＝自分・相手どちらの効果でも（BS46-X02）／{ ownGrandwalkerSkill }＝自分の指定名創界神ネクサスの【神技】（G46-6・BS47-019）／{ anyOf }＝複数条件のOR（F5253-33・BS53-057）
             }
           // 手札では働かない。裏向きの手元からトラッシュへ動く直前に聞く（zones/tegamotoLeave.ts）。
           // alsoToDeck の「デッキに戻るとき」は、裏向きの手元をデッキへ戻す keepAndReturnRest が取り出す前に聞く
@@ -138,7 +148,8 @@ export type EffectDefSelfSummon =
           zones: ("hand" | "trash")[]
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定（省略＝いつでも）
           condition?: { ownLifeAtMost: number } // 減った後のライフがこの数以下のときだけ
-          thenOnEffectLoss?: EffectAction // 召喚したとき、効果で自分のライフが減っていたら続けて行う処理（BS46-062）
+          then?: EffectAction // 召喚したときの原因を問わない後続（F5253-20・BS52-RV005）
+          thenOnEffectLoss?: never
           keywordActivatedFilter?: never
           attackerFilter?: never
           returnAttackerAsCost?: never
@@ -150,7 +161,33 @@ export type EffectDefSelfSummon =
           phase?: never
           turn?: never
           magicPick?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
+          // 「自分のライフが減ったとき、召喚できる」のうち、効果でライフが減っていたときだけの後続（BS46-062）。then と併用させないため判別共用体で分離
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownLifeLost"
+          pay: EffectPay
+          cause: "any" | "opponent" | "opponentSpirit"
+          zones: ("hand" | "trash")[]
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeAtMost: number }
+          thenOnEffectLoss: EffectAction
           then?: never
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
           reviveDestroyedIfName?: never
           uniqueByName?: never
       }
@@ -608,6 +645,110 @@ export type EffectDefSelfSummon =
           reviveAllDestroyedOwn?: never
           reviveOneDestroyedOwn?: never
           uniqueByName?: never
+      }
+    | {
+          // F5253-1（BS52-005-1・Q8173・Q8174）：相手の効果名に「界放」を含む効果で創界神ネクサスから指定されたコアが置かれたとき、
+          // 手札にあるこのカードを pay で召喚でき、そうしたとき、そのコアすべてをボイドに置く
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentKaihouCoresPlaced"
+          pay: EffectPay
+          zones: ("hand")[]
+          afterSummon: "voidPlacedCores"; then?: never
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          reviveOneDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
+          // F5253-6（BS52-018-1）：裏向きで手元にあるこのカードは、自分の指定色の創界神ネクサスが破壊されたとき、pay で召喚できる。そうしたとき、then を解決する
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownGrandwalkerDestroyed"
+          pay: EffectPay
+          zones: "tegamotoFaceDown"[]
+          grandwalkerColor: Color
+          then: EffectAction
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          phaseTurn?: never
+          magicPick?: never
+          reviveDestroyedIfName?: never
+          reviveAllDestroyedOwn?: never
+          reviveOneDestroyedOwn?: never
+          uniqueByName?: never
+      }
+    | {
+          // 転醒編の手札誘発召喚4枝（F52B-4・16・21／F53B-5）は、きっかけ・払い方・前に付く処理・
+          // 「そうしたとき」の続き・重複不可の単位だけが違う。使わない組み合わせは枝ごとに書けなくする。
+          // 共通の欄（zones・pay・beforeSummon・then・uniqueByName）はすべて必須で、省略時の既定値はない（beforeSummon は HandSummonBefore の枝を1つに絞った形）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentKourined" // 相手が《煌臨》したとき。『煌臨時』と同じ列に並び、提示後にターンプレイヤーが順を決める（BS52-058-1・Q8240）
+          zones: ("hand")[]
+          pay: EffectPay
+          beforeSummon: Extract<HandSummonBefore, { kind: "eventSpiritStillOnField" }>
+          then: EffectAction // 召喚できたときの続き（thenTargetInstanceId に煌臨したスピリットが渡る）
+          uniqueByName: false
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownFamilySpiritFlippedOrLeftByOpponent" // 系統 family の自分のスピリットが転醒した／相手によって場を離れたとき（BS52-X05-1・Q8266・Q8267・Q8269）
+          zones: ("hand")[]
+          pay: EffectPay
+          family: string // 転醒は転醒前の面、場離れは離れた時点の系統で見る
+          beforeSummon: Extract<HandSummonBefore, { kind: "returnOpponentSpiritToDeckBottom" }>
+          then: null
+          uniqueByName: true // 「この効果は重複しない」
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownCountIncreased" // 自分のカウントが増えたとき。『転醒時』と同じ列に並ぶ（BS52-XX01〜03-1・Q8272〜Q8274）
+          zones: ("hand")[]
+          pay: EffectPay
+          countAtLeast: number // 増えた後のカウントがこの数以上のときだけ（条件が無いカードは1と書く）
+          beforeSummon: Extract<HandSummonBefore, { kind: "notSummonedNameContainsThisTurn" }>
+          then: EffectAction
+          uniqueByName: false
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownFlipped" // 自分の転醒前スピリット/ネクサスが転醒したとき。『転醒時』と同じ列に並ぶ（BS53-X01-1・Q8416・Q8417）
+          zones: ("hand")[]
+          pay: EffectPay
+          subject: { family: string; onlyColor: Color; types: ("spirit" | "nexus")[] } // 転醒前の面の系統・色（onlyColor 1色だけ）・種別で見る
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          beforeSummon: Extract<HandSummonBefore, { kind: "none" }>
+          then: EffectAction
+          uniqueByName: true // 「この効果は重複しない」
       }
     | {
           // 「セットしているこのカードは、自分の◯◯がアタックしたとき、Nコスト支払って召喚できる。そうしたとき、〜」（SD46-005-1。Q17014〜Q17016）。

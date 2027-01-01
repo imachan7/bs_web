@@ -27,6 +27,7 @@ export interface BoardPlayer {
     id: PlayerId
     name: string // 対戦画面のプレイヤー名（CardData.onlyUsableBy が読む）
     life: number
+    count?: number // カウントエリアのコア数（公開情報。PlayerState / PlayerView ともに持つ）
     reserve: number
     trashCores: number
     // デッキの枚数（中身は隠匿情報だが枚数は公開情報。PlayerView は常に持つ。
@@ -110,7 +111,17 @@ export interface Board {
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // symbolWhenSummoning.opponentSpiritVanishedThisTurn をクライアントの軽減計算も読む
     handUseDenials?: Record<string, string> // 手札・手元の使い方ごとの、コア支払い以外の使用不可理由（viewFor が本人にだけ載せる）
     effectHandBans?: { ownerPid: PlayerId; targetPid: PlayerId; rootEffectId: string; sourceType: CardType }[] // 解決中の効果が終わるまで相手の手札使用を禁じる記録（CB05-056-e2 Q23760）
+    burstEffectSuppressions?: BurstEffectSuppression[] // バースト発動後まで相手の指定種別・コスト以下の効果発揮を止める記録（F5558-3。SD56-CP01 Q24290・Q24291）
     players: Record<PlayerId, BoardPlayer>
+}
+
+// バースト発動に紐づく一時的な効果発揮禁止（F5558-3。SD56-CP01 Q24290・Q24291）
+export interface BurstEffectSuppression {
+    id: string
+    stopperPid: PlayerId
+    cardTypes: readonly ("spirit" | "nexus")[]
+    maxCost: number
+    source?: { type: CardType; colors: readonly Color[]; instanceId?: string; cardId: string }
 }
 
 // 解決中の効果の発生源（サーバーの GameState.currentEffectSource のうち判定が読む分）。
@@ -128,6 +139,7 @@ export interface EffectSourceContext {
     cardId?: string
     burst?: true
     usedVia?: string
+    unpreventableByOpponent?: true
 }
 
 // デッキの枚数。クライアント（PlayerView）は deckCount、サーバー（PlayerState）は deck 配列から求める
@@ -138,6 +150,11 @@ export function deckCountOf(player: BoardPlayer): number {
 // 裏向きの手元の枚数。クライアント（PlayerView）は tegamotoFaceDownCount、サーバー（PlayerState）は配列長から求める
 export function tegamotoFaceDownCountOf(player: BoardPlayer): number {
     return player.tegamotoFaceDownCount ?? player.tegamotoFaceDown?.length ?? 0
+}
+
+// カウントエリアのコア数（公開情報。PlayerState / PlayerView ともに count を持つ）
+export function countOfBoard(player: BoardPlayer): number {
+    return player.count ?? 0
 }
 
 // コンパイル時の保証: GameState / GameView がどちらも Board を満たしていること。

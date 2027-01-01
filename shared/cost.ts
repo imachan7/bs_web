@@ -3,7 +3,7 @@ import { countAllFieldCards } from "./rules/allFieldCards"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
-import { hostOnlyColorIgnoringBraves, hostsOf, instKind, instColors, selfHostOf } from "./rules/level"
+import { isOnlyColor, cardColorsInZone, hostOnlyColorIgnoringBraves, hostsOf, instKind, instColors, selfHostOf } from "./rules/level"
 import { isAttacking } from "./rules/battleSides"
 import { noteCoverage } from "./coverage"
 import { unknownCondition } from "./unknownCondition"
@@ -75,6 +75,10 @@ function countCostModCounter(board: Board, pid: PlayerId, counter: EffectCounter
         if ("ownTegamotoCards" in counter) {
             return countTegamotoCards(board, pid, counter.ownTegamotoCards)
         }
+        if ("div" in counter) {
+            const [inner, divisor] = counter.div
+            return divisor > 0 ? Math.floor(countCostModCounter(board, pid, inner) / divisor) : 0
+        }
     }
     return 0
 }
@@ -106,7 +110,7 @@ function costModSum(
             const colors = Array.isArray(effect.colorFilter) ? effect.colorFilter : [effect.colorFilter]
             if (!colors.some((c) => cardHasColor(cardData, c, zone === "hand" ? "hand" : "other"))) return 0
         }
-        if (effect.colorExclude !== undefined && cardHasColor(cardData, effect.colorExclude, zone === "hand" ? "hand" : "other")) return 0
+        if (effect.notOnlyColor !== undefined && isOnlyColor(cardColorsInZone(cardData, zone === "hand" ? "hand" : "other"), effect.notOnlyColor)) return 0
         if (effect.familyFilter !== undefined) {
             if (!cardHasFamily(board, usingPid, cardData, effect.familyFilter)) return 0
         }
@@ -321,7 +325,7 @@ export function canPayNexusCostByReserveOneCore(board: Board, pid: PlayerId): bo
 // **デッキの残り枚数による上限は呼び出し側でかける**（Board にデッキ枚数が無いため。
 // サーバーは player.deck.length、クライアントは view の deckCount を使う）
 export function canPayNexusCostByMill(board: Board, pid: PlayerId): boolean {
-    if (deckMillBlockedByRule(board, pid, false)) return false
+    if (deckMillBlockedByRule(board, pid, false, { type: "nexus", ownerPid: pid })) return false
     for (const source of effectSources(board, pid)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -1280,6 +1284,29 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // costMod（例: ルビーの太陽の白カード+1コスト）を加算した実コスト。
 // reductionGrant（ペンタン／天使バーチュ）で付与された軽減シンボルは cardData.reduction に連結してから計算する。
 // noReductionOpponent（イワトビペンタン）が有効なマジックは軽減シンボルによる軽減自体ができない
+// F52B-20（BS52-X08 Lv2【神域】）：指定条件のカードを召喚/配置/使用するとき、色・種別を問わず軽減シンボルを満たす数
+function reductionFillTotal(board: Board, pid: PlayerId, cardData: CardData, mode: "summon" | "deploy" | "magic"): number {
+    let total = 0
+    const seen = new Set<string>()
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "reductionFill") continue
+            if (!effect.on.includes(mode)) continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (!cardMatchesSummonPick(cardData, effect.pick, board, pid)) continue
+            if (effect.uniqueByName) {
+                const key = `${card(source.cardId).name}:${effect.id}`
+                if (seen.has(key)) continue
+                seen.add(key)
+            }
+            noteCoverage(effect, "reductionFill")
+            total += effect.count
+        }
+    }
+    return total
+}
+
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
@@ -1399,6 +1426,10 @@ function ownFamilySpiritCostAdjust(board: Board, pid: PlayerId, cardData: CardDa
     for (const e of selfSummonCostNotes(board, pid, cardData, "perOwnFamilySpirit", viaSoryo)) {
         const n = countedSpirits(board.players[pid]).filter((s) => matchesFamilyFilter(board, pid, s, e.family!)).length
         const raw = (e.per ?? 0) * n
+        total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
+    }
+    for (const e of selfSummonCostNotes(board, pid, cardData, "perOwnCount", viaSoryo)) {
+        const raw = (e.per ?? 0) * (board.players[pid].count ?? 0)
         total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
     }
     for (const e of selfSummonCostNotes(board, pid, cardData, "perAllFieldCards", viaSoryo)) {
@@ -1531,7 +1562,7 @@ export function effectiveCost(
         // noReductionBySummonCost（BS08超時空重力炉）：コストがmaxCost以下のスピリットカードを
         // 召喚するとき、軽減シンボルによる軽減が一切できなくなる（**カード静的なコスト**で判定）
         const reductionBlockedBySummonCost =
-            !isMagicUse && noReductionBySummonCost(board, cardData.cost, pid, cardData, suppCtx)
+            !isMagicUse && noReductionBySummonCost(board, cardData.cost, pid, cardData, suppCtx, fromHand)
         let reduction = 0
         if (!reductionBlocked && !reductionBlockedBySummonCost) {
             // BS10-092／BS10-X05：フィールドのシンボルに加え、自分のトラッシュにあるカードのシンボルでも
@@ -1573,6 +1604,11 @@ export function effectiveCost(
             // 相手のリザーブのコア1個につき、色を問わず軽減シンボル1つを満たせる（満たしていない分が上限）
             if (flashOwnCost === undefined && !fullReduction && selfSummonCostNotes(board, pid, cardData, "perOppReserveCore", viaSoryo).length > 0) {
                 reduction += Math.min(reductionColors.length - reduction, board.players[pid === "p1" ? "p2" : "p1"].reserve)
+            }
+            // F52B-20（BS52-X08 Lv2【神域】）：色・種別を問わず軽減シンボルを指定個数満たす（満たしていない分が上限）
+            if (flashOwnCost === undefined && !fullReduction) {
+                const fill = reductionFillTotal(board, pid, cardData, symMode)
+                if (fill > 0) reduction += Math.min(reductionColors.length - reduction, fill)
             }
         }
         base = Math.max(totalCost - reduction, 0)

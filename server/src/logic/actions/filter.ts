@@ -396,15 +396,19 @@ export function normalizeFilter(
     }
 
     if (maxBpPer && resolved.maxBp !== undefined) {
-        resolved.maxBp += maxBpPer.amount * countEffectCounter(ctx.state, ctx.owner, ctx.self, maxBpPer.counter, ctx.srcType)
+        resolved.maxBp += maxBpPer.amount * countEffectCounter(ctx.state, ctx.owner, ctx.opp, ctx.self, maxBpPer.counter, ctx.srcType)
     }
 
-    if (maxCostPer && resolved.cost?.max !== undefined) {
-        resolved.cost = { ...resolved.cost, max: resolved.cost.max + maxCostPer.amount * countEffectCounter(ctx.state, ctx.owner, ctx.self, maxCostPer.counter, ctx.srcType) }
+    if (maxCostPer) {
+        const delta = maxCostPer.amount * countEffectCounter(ctx.state, ctx.owner, ctx.opp, ctx.self, maxCostPer.counter, ctx.srcType)
+        if (resolved.cost?.max !== undefined) resolved.cost = { ...resolved.cost, max: resolved.cost.max + delta }
+        if (typeof resolved.costIgnoringBraves === "object" && resolved.costIgnoringBraves.max !== undefined) {
+            resolved.costIgnoringBraves = { ...resolved.costIgnoringBraves, max: resolved.costIgnoringBraves.max + delta }
+        }
     }
 
     if (maxCoresPer && resolved.maxCores !== undefined) {
-        resolved.maxCores += maxCoresPer.amount * countEffectCounter(ctx.state, ctx.owner, ctx.self, maxCoresPer.counter, ctx.srcType)
+        resolved.maxCores += maxCoresPer.amount * countEffectCounter(ctx.state, ctx.owner, ctx.opp, ctx.self, maxCoresPer.counter, ctx.srcType)
     }
 
     if (maxCostPerOwn && resolved.cost?.max !== undefined) {

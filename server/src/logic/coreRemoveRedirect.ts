@@ -446,7 +446,7 @@ function redesignateCandidates(state: GameState, resume: CoreRemoveRedirectResum
         action.count === "any"
             ? 0
             : typeof action.count === "number" && action.countCounter !== undefined
-              ? countedAmount(state, resume.actorPid, origSelf, action.count, action.countCounter, resume.effectSource?.type)
+              ? countedAmount(state, resume.actorPid, opponentOf(resume.actorPid), origSelf, action.count, action.countCounter, resume.effectSource?.type)
               : action.count
     const summoned = resume.summonedInstanceId ? findBattler(state.players[resume.holder], resume.summonedInstanceId) : undefined
     const out: { pid: PlayerId; inst: CardInstance }[] = []
@@ -461,6 +461,7 @@ function redesignateCandidates(state: GameState, resume: CoreRemoveRedirectResum
             const needed = resume.mode === "spread" ? 1 : typeof count === "number" ? count : 1
             if (inst.cores - leave < needed) continue
             if (count === "toLowerLevel" && inst.cores <= leave) continue
+            if (count === "toSelfCores" && inst.cores <= Math.max(leave, origSelf?.cores ?? 0)) continue
             const allowed = coreRemovalAllowed(state, {
                 ownerPid: pid,
                 target: inst,

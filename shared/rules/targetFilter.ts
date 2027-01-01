@@ -153,11 +153,17 @@ export function matchesTarget(
     }
     if (filter.color !== undefined && !(Array.isArray(filter.color) ? filter.color : [filter.color]).some((c) => instColors(inst).includes(c))) return false
     if (filter.colorExclude !== undefined && instColors(inst).includes(filter.colorExclude)) return false
+    if (filter.notOnlyColor !== undefined && isOnlyColor(instColors(inst), filter.notOnlyColor)) return false
     if (filter.onlyColor !== undefined && !isOnlyColor(instColors(inst), filter.onlyColor)) return false
     if (filter.minColors !== undefined && !hasAtLeastColors(instColors(inst), filter.minColors)) return false
     if (filter.reductionColorsAtLeast !== undefined && reductionColorCount(inst.cardId) < filter.reductionColorsAtLeast) return false
+    if (filter.reductionSymbol !== undefined && !card(inst.cardId).reduction.includes(filter.reductionSymbol)) return false
     if (filter.minCores !== undefined && inst.cores < filter.minCores) return false
     if (filter.originallyNexus && card(inst.cardId).type !== "nexus") return false
+    if (filter.face !== undefined) {
+        const f = card(inst.cardId).face
+        if (filter.face === "any" ? f !== "front" && f !== "back" : f !== filter.face) return false
+    }
     if (filter.tenshinOnly === true && !isTenshin(inst)) return false
     if (filter.colorNotIn !== undefined && !instColors(inst).some((c) => !filter.colorNotIn!.includes(c))) return false
     if (filter.colorAny !== undefined && !filter.colorAny.some((c) => instColors(inst).includes(c))) return false

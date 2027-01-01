@@ -2,7 +2,7 @@
 import type { EffectDef } from "./effectDef"
 import type { CardPick } from "./effectAction"
 import type { LeaveCause } from "./leaveCause"
-import { PlayerId, Color, SymbolMark, CardType, LevelDef, DestroyContext, ImmuneSource, EffectAction } from "../type"
+import { PlayerId, Color, SymbolMark, SymbolNegateOrigin, CardType, LevelDef, DestroyContext, ImmuneSource, EffectAction } from "../type"
 
 export type SummonedFrom = "hand" | "deck" | "trash" | "tegamoto" | "burst" | "field" | "kourinOrigin" // field＝フィールドに裏向きで置かれていた分身を表にして召喚（BS33-076。デッキからオープンして召喚した扱いにはしない）
 
@@ -58,6 +58,8 @@ export interface CardInstance {
     usedOncePerTurnModes?: Record<string, number>
     // 【分身】の個体が裏向きで置かれた元のカードの cardId（Q790）。持ち主にだけ見せる。場を離れるとこのカードが表向きでトラッシュへ行く
     bunshinOf?: string
+    // F5253-41（BS53-CP01）：デッキの上から裏向きで別プロフィールとして置かれた元のカードの cardId。持ち主にだけ見せる（Q8464）。分身と違い合体・煌臨可（Q8468）、入れ替え不可、手札/手元/デッキに戻るとき破棄（Q8467）
+    faceDownCardId?: string
     // この分身スピリットの上に重ねられた分身スピリット（BS25-023）。重ねられている間はフィールドから外れており、
     // 体数・シンボル・効果の対象に入らない（Q4772）。バトル終了時かこの個体が場を離れるとき、疲労状態で分離する（Q4775）
     stackedBunshin?: CardInstance
@@ -84,6 +86,7 @@ export interface CardInstance {
     tempBpBuff: number // ターン終了時まで有効なBP増減
     battleBpBuff?: number // このバトルの間だけ有効なBP増減（timedEffect の duration:"battle"）。clearBattle でリセットする。
     colorless?: true // 期間つきの無色化と、アタック中の colorlessGrant から作り直す写し。色とシンボルを無いものとして扱う
+    colorlessColorOnly?: true // Q17272：色だけ無色として扱う写し（シンボルの色は残し、軽減等に使える）
     bpAsContinuous?: { amount: number; levels?: number[] } // 継続的な「BPを◯として扱う」上書き（kind:"bpAs"。levelAsのBP版。EffectModules.refreshLevelAsOverridesが毎回再計算する。器Q。BS13-X011）。levels＝対象の現在レベルがこのどれかのときだけ置き換える（BS30-X03-2 の Lv3〜5。読み側 effectiveBp が判定）
     bpEqualizeContinuous?: number // 継続的な「Lv1/Lv2/Lv3BPを、発生源のBPと同じとして扱う」（kind:"bpEqualizeFamily"）。扱いは bpAsContinuous と同じ
     bpFixedContinuous?: number // 継続的な BP 固定（kind:"bpEqualizeFamily" の fixed:true。受けた側への BP 修正・ブレイヴ BP+ を上乗せしない。Q5686）
@@ -178,7 +181,7 @@ export interface CardInstance {
     symbolsOverrideContinuous?: (SymbolMark | { anyOf: Color[] })[] // 継続的な「シンボルを◯個に固定する」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（kind:"symbolFix"。{ anyOf } は1つのシンボルで複数色のどれとしても扱う形の写し：BS34-039 × P17-06）。instanceSymbolCount / countSymbols が、カード静的なsymbolの代わりにこちらを見る（BS08海底に眠りし古代都市）
     symbolsZeroContinuous?: true // 継続的な「シンボルは0になる」上書き（globalConstraint:"imajinSymbolsZero"。BS41-081-1）。refreshLevelAsOverrides が毎回再計算し、symbolsOf と braveCompositeOf が読む
     symbolsBorrowedAwayContinuous?: true // 相手の nexusSymbolControl（G45-18・BS45-085）により、このネクサスのシンボルが相手のシンボルとして扱われている印。持ち主のシンボル数からは除き、相手の borrowedSymbolsContinuous に載せる
-    symbolColorLockedContinuous?: Color // 相手の nexusSymbolControl（WSB-11・BS49-084 Q20691〜Q20694）により、この創界神ネクサスのシンボル色がこの1色に固定され、他の効果でシンボルの色を変更・追加できない印（カード自身の色は変えない）
+    symbolColorLockedContinuous?: Color | "god" // nexusSymbolControl（WSB-11・BS49-084 Q20691〜Q20694／F5558-1・SD55-003 Q17223・Q17224・Q28715）により、この創界神ネクサスのシンボルがこの色または無色の神シンボルに固定され、他の効果でシンボルの色を変更・追加できない印（カード自身の色は変えない）
     symbolsAddedContinuous?: (SymbolMark | { anyOf: Color[] })[] // 継続的な「シンボルを追加する」（kind:"symbolAddGrant"。BS12初出。{ anyOf } は1つのシンボルで複数色のどれとしても扱う形：P17-06）。symbolsOverrideContinuousと異なり**加算**で、固定値が有る個体でも固定値+追加分になる。instanceSymbolCount / countSymbols の両方がこの配列の長さぶんを加算する
     symbolsAddedForSummonReduction?: { color: SymbolMark | { anyOf: Color[] }; pick?: CardPick }[] // 召喚の軽減計算の間だけの継続的なシンボル追加（G47-7・BS47-039）。pick があるときは召喚中のカードが pick に合うときだけ加算する
     alsoCostsWhenDestroyed?: number[] // 「破壊されたとき、このコストとしても扱う」値（kind:"alsoCostGrant" の whenDestroyedOnly。【不死】の引き金コスト判定だけが読む。BS11-064 闇の聖剣Lv1）
@@ -195,6 +198,8 @@ export interface CardInstance {
     // 前の文を指しているカード用（BS07ニードルショット）。GameState.lastBpBuffTargetId 経由で受け取る
     kyoshuUsed?: { turn: number; count: number; byKeyword?: Partial<Record<"kyoshu" | "daikyoshu", number>> } // 【強襲】/【大強襲】をこのターン何回使ったか（turnがstate.turnと一致する間だけ有効。count は【強襲】、byKeyword は【大強襲】などキーワード別に数える。BS07・BS41）
     timedSymbolsAdded?: (SymbolMark | { anyOf: Color[] })[] // このターンの間の色・究極・複数色({ anyOf })指定の追加シンボル（timedExtraSymbols と同じく写し。symbolAdd.color）
+    timedSymbolsAddedEntries?: { recordSeq: number; index: number; mark: SymbolMark | { anyOf: Color[] } }[] // symbolNegateOne 用の由来つき写し
+    timedSymbolNegations?: SymbolNegateOrigin[] // このターンの間ないものとして扱うシンボルの由来一覧（F52B-9）
     timedExtraSymbols?: number // このターンの間の追加シンボル数（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     lifeDealtGuardedThisTurn?: Record<string, Partial<Record<PlayerId, number>>> // lifeGuard per:"sourceWhileActive" 用。キー＝その lifeGuard を持つ効果の id。ターン終了で消える
     lifeDealtThisTurn?: Partial<Record<PlayerId, number>> // このターンにこのスピリットがライフを減らした量。減らされた側のプレイヤーごとの累計（アタック・効果・コストの合算。SD06-010 / BS15共通器はプレイヤーごとに数える）
@@ -263,7 +268,7 @@ export interface CardInstance {
     // （CardData.braveLevels）を返し、currentLevel がホストのコア数で正しいレベルを出す。
     // ⚠️ ここを素の levels のままにすると、合体中のブレイヴはコア0なので **Lv0 になり、
     // 【合体中】効果が無言で発火しない**（TURN_EFFECT_SOURCES.md §3.3 と同型の事故）
-    braveComposite?: { cost: number; colors: Color[]; symbols: SymbolMark[]; grantedColors: Color[] }
+    braveComposite?: { cost: number; colors: Color[]; symbols: SymbolMark[]; symbolEntries?: { braveInstanceId: string; symbol: SymbolMark }[]; grantedColors: Color[] }
     // **合体しているブレイヴがホストへ足すぶん**（docs/design/BRAVE.md §3）。
     // EffectModules.refreshLevelAsOverrides が毎回全消去→再構築する（他の継続上書きと同じ扱い）。
     // ここに入るのは**レベルに依らない値だけ**：コスト・色・シンボル。
@@ -297,7 +302,7 @@ export type WaitingState =
     | { kind: "vanish"; event: string; byOpponentSpirit?: { families: string[] }; byOpponent?: true; vanishTo?: "excluded"; burstInfo?: DestroyBurstInfo; effectId?: string; derived?: DerivedDestroy; coreRemoval?: { actorPid: PlayerId; srcType?: CardType; extraSourceTypes?: CardType[]; usedVia?: string; sourceInstanceId?: string; sourceCardId?: string; sourceFamilies?: string[] }; ownerAction?: true; byAwaken?: true; levelAtVanish?: number; soulCoreAtLeave?: true; burstTrackId?: string; byOpponentBurst?: true; firedOpponentLeaveTrigger?: true; kourinLeaveDone?: true; leaveCause?: LeaveCause; redirectToHand?: { sourceCardId: string }; burstEffectDeniedFor?: PlayerId | "both" } // levelAtVanish＝取り除き直前のLv。消滅待機の解決は直前のLvで行う（PENDING_STATE §1）。firedOpponentLeaveTrigger＝待機中に相手起因の消滅時効果を発揮した（SD34-011 Lv2）。burstEffectDeniedFor＝denyBurstEffect で消滅待機に入った印（CB12-018）
     // resolving＝誘発の列を始めた（flushBounces が付ける）。列が選択待ちで止まっている間に flushBounces がもう一度呼ばれても、列を始め直さない
     // rank：効果の中で控えた「移す順番」（好きな順にデッキへ戻す）。出口で流すときに order へ戻す
-    | { kind: "return"; event: string; byOpponentSpirit?: { families: string[] }; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; byOpponentBurst?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string; sourceCardId?: string; sourceEffectDefId?: string; braveCantRemain?: true; suppressLeaveEffects?: true; negatedDuringMark?: true; coresToTrash?: true | number; coresToTrashSoul?: boolean; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; redirectThen?: BounceRedirectThen; orderAfterTriggers?: true; orderChooser?: PlayerId; skipDeckOrderPick?: true; kourinLeaveDone?: true; depleted?: true; stayDeferred?: true; stayDeferredTo?: "hand" | "deckTop" | "deckBottom" | "tegamoto" } // bounceRedirect＝手札行きがデッキの上/下/除外へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。redirectThen＝reviveOnReturnRedirect が行き先を変えた後に実行する付随効果（F51-24・BS51-063-1）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。skipDeckOrderPick＝戻す順を既にまとめて決定済みなので煌臨元込みの個別順番選択を挟まない（BS43-X04）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）。depleted＝戻す待機中に維持コア割れで消滅した印（Q1120・Q1123・CB02_PARTS 決まったこと #1）。suppressLeaveEffects＝この戻しで戻るスピリット自身の効果を発揮させない（F49-16・BS49-RV004）。negatedDuringMark＝negateOpponentEffectsDuringResolve 中に待機へ入った印（解除後の flushBounces で非任意の残る効果を再判定する。Q17164）。stayDeferred＝相手の「フィールドを離れるとき」（opponentSpiritLeftField）が集まりうるので、非任意の「残る」を markBounce で即適用せず誘発の列へ遅らせた印（F3435-32・Q18281）。stayDeferredTo は遅らせる前の行き先（alsoOnReturn の範囲は mark 時点の行き先で見る）
+    | { kind: "return"; event: string; byOpponentSpirit?: { families: string[] }; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; byOpponentBurst?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; sourceInstanceId?: string; sourceCardId?: string; sourceEffectDefId?: string; braveCantRemain?: true; suppressLeaveEffects?: true; negatedDuringMark?: true; coresToTrash?: true | number; coresToTrashSoul?: boolean; resolving?: true; rank?: number; bounceRedirect?: true; bounceRedirectAsked?: true; bounceOrderChooser?: PlayerId; redirectThen?: BounceRedirectThen; orderAfterTriggers?: true; orderChooser?: PlayerId; skipDeckOrderPick?: true; kourinLeaveDone?: true; depleted?: true; stayDeferred?: true; stayDeferredTo?: "hand" | "deckTop" | "deckBottom" | "tegamoto"; tenseiLeftQueued?: true } // bounceRedirect＝手札行きがデッキの上/下/除外へ振り替わった（順番選択と、合体ブレイヴの行き先を手札のままにする判定が読む）。bounceRedirectAsked＝任意の振り替え確認を済ませた印（断った後に聞き直さない）。bounceOrderChooser＝振り替え分の順番を選ぶ人（戻す効果の使用者）。redirectThen＝reviveOnReturnRedirect が行き先を変えた後に実行する付随効果（F51-24・BS51-063-1）。orderAfterTriggers＝待機時誘発の解決後に orderChooser が戻す順番を選ぶ（Q29480）。skipDeckOrderPick＝戻す順を既にまとめて決定済みなので煌臨元込みの個別順番選択を挟まない（BS43-X04）。coresToTrash＝手札に戻ったときにコアすべてを持ち主のトラッシュへ送る（SD32-X01-1）。depleted＝戻す待機中に維持コア割れで消滅した印（Q1120・Q1123・CB02_PARTS 決まったこと #1）。suppressLeaveEffects＝この戻しで戻るスピリット自身の効果を発揮させない（F49-16・BS49-RV004）。negatedDuringMark＝negateOpponentEffectsDuringResolve 中に待機へ入った印（解除後の flushBounces で非任意の残る効果を再判定する。Q17164）。stayDeferred＝相手の「フィールドを離れるとき」（opponentSpiritLeftField）が集まりうるので、非任意の「残る」を markBounce で即適用せず誘発の列へ遅らせた印（F3435-32・Q18281）。stayDeferredTo は遅らせる前の行き先（alsoOnReturn の範囲は mark 時点の行き先で見る）。tenseiLeftQueued＝BS52-X05-1 の手札提示を戻りの誘発の列へ集めた印（移動後に二度提示しない）
 
 // 効果の中で待機に入った破壊・消滅が、効果の出口（derivedSettle）で列を集めるために持つ控え。effectId は出口で集めたら消す
 export type DerivedDestroy = {

@@ -1,11 +1,14 @@
 // スピリットを手札・デッキに戻す（バウンス）：戻す待機・「戻るとき／戻ったとき」の誘発・まとめての移動
 import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "../../../shared/rules/cardSelfImmunity"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay, reviveOnReturnRedirect } from "./bounceGate"
 import type { Pierce } from "../../../shared/rules/pierce"
 import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { collectBounceStayItems, suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
+import { collectBounceLeaveRebirths, notifyTrashGained } from "./rebirth"
+import { collectBounceLeaveKongenKaiki } from "./kongenKaiki"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { effectSources, instKind, battlers } from "../../../shared/rules"
@@ -16,7 +19,7 @@ import type { CardInstance, CardType, GameState, PlayerId, ResumeFrame } from ".
 import type { BounceRedirectThen } from "../types/cardInstance"
 import { currentLevel, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, findBattler, findNexus } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
-import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, groupOnceUsed, notifyHandGained } from "./fieldEventTriggers"
 import { mergeCollectedByKey } from "./derivedSettle"
 import { fireLeaveField } from "./triggers"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
@@ -26,10 +29,12 @@ import { leaveField } from "./leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
 import { runKourinLeaveSummon } from "./keywords/kourinLeaveSummon"
 import { instAllCosts, instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
+import { resolveOwnSpiritLeftByOpponentHandMagic } from "./summonOnOpponentAction"
 import { randomId } from "../../../shared/randomId"
 import { emitEvent, leavingCoresPartialCount, requestChoice, resolveAction } from "./EffectModules"
 import { soulCoreOnInstance } from "./soulCore"
 import { returnByOpponentHandItems } from "./handFreeSummon"
+import { leftByOpponentHandItems } from "./tenseiHandSummon"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { grantedFamilies } from "./removal"
 import { byOpponentSpiritOf } from "./leaveCause"
@@ -122,7 +127,7 @@ function stayDeferredFor(state: GameState, ownerPid: PlayerId, inst: CardInstanc
     return leftFieldWatcherHasEntry(state, opponentOf(ownerPid))
 }
 
-export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "trash", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true | number; skipDeckOrderPick?: true; pierce?: Pierce }): boolean {
+export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInstance, to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "trash" | "excluded", sourceName?: string, orderOpts?: { orderAfterTriggers?: true; orderChooser?: PlayerId; coresToTrash?: true | number; skipDeckOrderPick?: true; pierce?: Pierce }): boolean {
     const player = state.players[ownerPid]
     if (!battlers(player).some((s) => s.instanceId === inst.instanceId)) return false
     if (isReturnWaiting(inst)) return false
@@ -405,6 +410,41 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
             fireFieldEventTriggers(state, pid, "anySpiritReturnedToHand", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, w.suppressLeaveEffects === true ? suppressSelfInfo : undefined, undefined, undefined, undefined, true, items)
         }
     }
+    // BS52-X05-1（場離れ側）：導魔等の自分のスピリットが相手によって戻って場を離れるとき、手札の提示を
+    // ほかの「戻ったとき」誘発と同じ列へ並べ、ターンプレイヤーが順番を選べるようにする。同時に複数体が
+    // 離れても持ち主ごとに1回だけ（系統は全員分を束ねる）。集めた主体には印を付け、移動後の提示
+    // （fireBounceTriggers）で二度出さない。手札に無く自身が手札へ戻る分（Q8269）は、集める時点で
+    // 手札に無いのでここでは集まらず、移動後の提示が今までどおり受け持つ
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const subjects = fresh.filter((m) => {
+            const w = m.inst.waiting
+            return m.pid === pid && w?.kind === "return" && w.byOpponent === true && m.inst.bunshinOf === undefined && instKind(m.inst) === "spirit"
+        })
+        if (subjects.length === 0) continue
+        const families = [...new Set(subjects.flatMap((m) => grantedFamilies(state, pid, m.inst)))]
+        const subjectIds = subjects.map((m) => m.inst.instanceId)
+        for (const extra of leftByOpponentHandItems(state, pid, families, `bounce:${event}`)) {
+            for (const m of subjects) {
+                const w = m.inst.waiting
+                if (w?.kind === "return") w.tenseiLeftQueued = true
+            }
+            items.push({
+                key: extra.key,
+                firedKey: `extra:${extra.key}:${extra.action.type}`,
+                label: extra.label,
+                frame: {
+                    kind: "action",
+                    selfInstanceId: null,
+                    actorPid: pid,
+                    action: extra.action,
+                    requiresAnyPendingLeaveOf: subjectIds,
+                    ...(extra.groupOnce !== undefined ? { groupOnce: extra.groupOnce } : {}),
+                },
+                skip: () => groupOnceUsed(state, extra.groupOnce) || !subjects.some((m) => { const w = m.inst.waiting; return w?.kind === "return" && w.event === event && w.byOpponent === true }),
+                run: () => resolveAction(state, pid, null, extra.action),
+            })
+        }
+    }
     // 自分のマジックの効果で相手のスピリットが手札/デッキに戻ったとき（BS24-X07）。1回の戻しの解決につき、戻した側へ1回だけ
     const magicReturnSides = new Set<PlayerId>()
     for (const m of fresh) {
@@ -486,6 +526,8 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
         // 順番を決め（Q18281）、対話なしでは今までどおり「残る」が先に解決する
         items.unshift(...collectBounceStayItems(state, fresh, event), ...leftFieldItems)
     }
+    collectBounceLeaveRebirths(state, fresh, items, `bounce:${event}`)
+    collectBounceLeaveKongenKaiki(state, fresh, items, `bounce:${event}`)
     mergeCollectedByKey(state, items)
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,
@@ -542,7 +584,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             return
         }
     }
-    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; redirectThen?: BounceRedirectThen }[] = []
+    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; tenseiLeftFamilies?: string[]; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; redirectThen?: BounceRedirectThen }[] = []
     const seenRedirectThenKeys = new Set<string>()
     const rank = (inst: CardInstance): number => {
         if (inst.waiting?.kind === "return" && inst.waiting.rank !== undefined) return inst.waiting.rank
@@ -617,11 +659,12 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 }
             }
             let soulCoreToReserve = false
+            const leftSpiritFamilies = instKind(inst) === "spirit" ? grantedFamilies(state, pid, inst) : undefined
             if (!leaveField(state, pid, inst, () => { soulCoreToReserve = true }, true, coreDest)) continue // 下のカードの破棄（BS19-X02）・[ソウルコア]退避を含む
             // 合体していたブレイヴを外す（§6.1.1。コアを移した後。§6.3.1）。残すかの確認は全員を移し終えてから出す
             // （途中で確認の中断を立てると、その後の移動で盤面が変わる。smoke part778 の場面25）
             // 振り替え（bounceRedirect）はスピリット/アルティメットだけが対象なので、合体ブレイヴの行き先は手札のまま
-            detachBravesOnLeave(state, pid, inst, true, pb.to === "burst" ? "trash" : pb.bounceRedirect || pb.to === "excluded" ? "hand" : pb.to, pb.braveCantRemain === true, undefined, pb.byOpponent === true)
+            detachBravesOnLeave(state, pid, inst, true, pb.to === "burst" ? "trash" : pb.bounceRedirect ? "hand" : pb.to, pb.braveCantRemain === true, undefined, pb.byOpponent === true)
             delete inst.waiting
             const sourceName = bounceSourceNames.get(inst.instanceId)
             bounceSourceNames.delete(inst.instanceId)
@@ -630,7 +673,31 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             if (inst.bunshinOf !== undefined) {
                 // Q788：手札・デッキ・バーストには入らず、元のカードが表向きでトラッシュへ。「手札に戻ったとき」の誘発も起きない
                 player.trashCards.push(inst.bunshinOf)
+                notifyTrashGained(state, pid, [inst.bunshinOf])
                 log(state, `${prefix}${player.name}の分身スピリットは場を離れ、元のカードがトラッシュに置かれた。`)
+                continue
+            }
+            if (inst.faceDownCardId !== undefined) {
+                // F5253-41（BS53-CP01・Q8467）：待機状態の解決後、手札・手元・デッキに戻るときは破棄（トラッシュへ）
+                const kourinOrigins = takeKourinOrigins(inst)
+                if (pb.to === "excluded") {
+                    player.excludedCards.push(inst.faceDownCardId, ...kourinOrigins)
+                    log(state, `${prefix}${player.name}の${name}はゲームから除外された。`)
+                } else if (pb.to === "burst") {
+                    player.burst = inst.faceDownCardId
+                    player.burstSet = true
+                    delete player.burstRevealedCardId
+                    if (kourinOrigins.length > 0) {
+                        player.trashCards.push(...kourinOrigins)
+                        notifyTrashGained(state, pid, kourinOrigins)
+                    }
+                    log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
+                } else {
+                    const trashed = [inst.faceDownCardId, ...kourinOrigins]
+                    player.trashCards.push(...trashed)
+                    notifyTrashGained(state, pid, trashed)
+                    log(state, `${prefix}${player.name}の${name}は手札・手元・デッキに戻らず破棄され、トラッシュに置かれた。`)
+                }
                 continue
             }
             const kourinOrigins = takeKourinOrigins(inst)
@@ -640,8 +707,11 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             if (pb.to === "hand") {
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "hand"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "hand"))
-                if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
-                if (!isTokenCard(inst.cardId)) player.hand.push(inst.cardId, ...movingOrigins)
+                if (blockedOrigins.length > 0) {
+                    player.trashCards.push(...blockedOrigins)
+                    notifyTrashGained(state, pid, blockedOrigins)
+                }
+                if (!isTokenCard(inst.cardId)) player.hand.push(zoneCardId(inst), ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}は手札に戻った。`)
                 emitEvent(state, {
                     type: "returnToHand",
@@ -652,30 +722,43 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 })
             } else if (pb.to === "burst") {
                 // 呼び出し側が「バーストが未セット」を確認済み。セット通知（ownBurstSet）は移動を全部済ませたあと fireBounceTriggers で出す
-                player.burst = inst.cardId
+                player.burst = zoneCardId(inst)
                 player.burstSet = true
                 delete player.burstRevealedCardId
-                if (kourinOrigins.length > 0) player.trashCards.push(...kourinOrigins)
+                if (kourinOrigins.length > 0) {
+                    player.trashCards.push(...kourinOrigins)
+                    notifyTrashGained(state, pid, kourinOrigins)
+                }
                 log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
             } else if (pb.to === "tegamoto") {
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "tegamoto"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "tegamoto"))
-                if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
-                if (!isTokenCard(inst.cardId)) player.tegamoto.push(inst.cardId, ...movingOrigins)
+                if (blockedOrigins.length > 0) {
+                    player.trashCards.push(...blockedOrigins)
+                    notifyTrashGained(state, pid, blockedOrigins)
+                }
+                if (!isTokenCard(inst.cardId)) player.tegamoto.push(zoneCardId(inst), ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}はオープンして手元に置かれた。`)
             } else if (pb.to === "excluded") {
-                if (!isTokenCard(inst.cardId)) player.excludedCards.push(inst.cardId, ...kourinOrigins)
+                if (!isTokenCard(inst.cardId)) player.excludedCards.push(zoneCardId(inst), ...kourinOrigins)
                 log(state, `${prefix}${player.name}の${name}はゲームから除外された。`)
             } else if (pb.to === "trash") {
-                if (!isTokenCard(inst.cardId)) player.trashCards.push(inst.cardId, ...kourinOrigins)
+                if (!isTokenCard(inst.cardId)) {
+                    const trashed = [zoneCardId(inst), ...kourinOrigins]
+                    player.trashCards.push(...trashed)
+                    notifyTrashGained(state, pid, trashed)
+                }
                 log(state, `${prefix}${player.name}の${name}はトラッシュに置かれた。`)
             } else {
                 const top = pb.to === "deckTop"
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "deck"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "deck"))
-                if (blockedOrigins.length > 0) player.trashCards.push(...blockedOrigins)
+                if (blockedOrigins.length > 0) {
+                    player.trashCards.push(...blockedOrigins)
+                    notifyTrashGained(state, pid, blockedOrigins)
+                }
                 if (!isTokenCard(inst.cardId)) {
-                    const cards = [inst.cardId, ...movingOrigins]
+                    const cards = [zoneCardId(inst), ...movingOrigins]
                     const srcColors = state.currentEffectSource?.colors
                     if (!top && pb.sourcePid === pid && srcColors !== undefined && cards.some((id) => getCard(id).effects.some((e) => e.kind === "onDeckBottomToTegamoto" && srcColors.includes(e.byColor)))) {
                         pushDeckBottomWithTegamotoOffer(state, pid, cards, pb.sourcePid, srcColors, "field")
@@ -708,6 +791,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 ...(pb.byOpponent ? { byOpponent: true as const } : {}),
                 ...(pb.suppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}),
                 ...(soulCoreToReserve ? { soulCoreToReserve: true as const } : {}),
+                ...(leftSpiritFamilies !== undefined ? { leftSpiritFamilies, ...(pb.tenseiLeftQueued === true ? {} : { tenseiLeftFamilies: leftSpiritFamilies }) } : {}),
                 ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}),
                 ...(pb.sourceType !== undefined ? { sourceType: pb.sourceType } : {}),
                 ...(pb.extraSourceTypes !== undefined ? { extraSourceTypes: pb.extraSourceTypes } : {}),
@@ -747,7 +831,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
 // 移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
 export function fireBounceTriggers(
     state: GameState,
-    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; redirectThen?: BounceRedirectThen }[],
+    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; tenseiLeftFamilies?: string[]; redirectThen?: BounceRedirectThen }[],
     from: number,
 ): void {
     for (let i = from; i < moved.length; i++) {
@@ -783,6 +867,31 @@ export function fireBounceTriggers(
         if (!state.winner && m.soulCoreToReserve === true) {
             delete m.soulCoreToReserve
             resolveOwnSoulCoreToReserveHandItems(state, [m.pid])
+        }
+        if (
+            !state.winner &&
+            m.leftSpiritFamilies !== undefined &&
+            m.byOpponent === true &&
+            (m.to === "hand" || m.to === "tegamoto" || m.to === "deckTop" || m.to === "deckBottom")
+        ) {
+            const fams = m.leftSpiritFamilies
+            delete m.leftSpiritFamilies
+            resolveOwnSpiritLeftByOpponentHandMagic(state, m.pid, fams)
+        }
+        // BS52-X05-1：系統「導魔」の自分のスピリットが相手によって場を離れたとき（移動後）。
+        // 自身が手札に戻った場合も提示できるよう移動後に見る（Q8269）。同時に離れた分はまとめて1回だけ
+        if (!state.winner && !state.pendingChoice && m.byOpponent === true && m.tenseiLeftFamilies !== undefined) {
+            const fams = new Set<string>()
+            for (const x of moved) {
+                if (x.pid === m.pid && x.byOpponent === true && x.tenseiLeftFamilies !== undefined) {
+                    for (const f of x.tenseiLeftFamilies) fams.add(f)
+                    delete x.tenseiLeftFamilies
+                }
+            }
+            for (const item of leftByOpponentHandItems(state, m.pid, [...fams], `bounce:${m.inst.instanceId}`)) {
+                resolveAction(state, item.actorPid, null, item.action)
+                if (state.pendingChoice) break
+            }
         }
         if (state.pendingChoice) {
             if (i + 1 < moved.length) {
@@ -840,6 +949,18 @@ export function returnSpiritToTrash(
     sourceName?: string,
 ): boolean {
     const ok = markBounce(state, ownerPid, inst, "trash", sourceName)
+    flushBounces(state)
+    return ok
+}
+
+// 場にいるスピリットをゲームから除外する（破壊でも消滅でもない離脱。コアはリザーブ、合体ブレイヴは残すか除外へ。BS52-002・Q8171）
+export function returnSpiritToExcluded(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    sourceName?: string,
+): boolean {
+    const ok = markBounce(state, ownerPid, inst, "excluded", sourceName)
     flushBounces(state)
     return ok
 }

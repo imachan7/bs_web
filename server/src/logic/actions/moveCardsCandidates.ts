@@ -34,6 +34,7 @@ import { lastLeftCostOf, lastMovedCount, lastMovedOf } from "../record"
 import { fieldMagicCandidates } from "../zones/fieldMagic"
 import { moveCardsPicksCandidates } from "./moveCardsPicks"
 import { grandwalkerPaySources, isEffectPayPaid, isEffectPayReducible, resolveEffectPay } from "../../../../shared/rules/effectPay"
+import { opponentPayableCores } from "../opponentCorePay"
 import { shinkaPayRewrite } from "../keywords/keywordSummonPayRewrite"
 
 export type MoveCards = MoveCardsAction
@@ -163,13 +164,13 @@ export function cardPickZone(action: MoveCards): "hand" | "deck" | "trash" | "te
 }
 
 // 候補（ゾーンのインデックス）。選び終わるまでゾーンは変わらないので、選択の途中でも同じ値になる
-export function moveCardCandidates(state: GameState, owner: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string, selfInstance?: CardInstance | null): number[] {
+export function moveCardCandidates(state: GameState, owner: PlayerId, oppPid: PlayerId, action: MoveCards, targetInstanceId?: string, selfCardId?: string, selfInstance?: CardInstance | null): number[] {
     if ((isSummonMove(action) || action.dest === "hand") && action.picks !== undefined) {
         const { picks, picksOptional: _po, ...rest } = action
         // picks を外した残りは元の枝のまま（orderBy の枝分けで spread の型が枝を失うため明示する）
-        return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, { ...rest, pick: p } as MoveCards, targetInstanceId, selfCardId, selfInstance))
+        return moveCardsPicksCandidates(picks, (p) => moveCardCandidates(state, owner, oppPid, { ...rest, pick: p } as MoveCards, targetInstanceId, selfCardId, selfInstance))
     }
-    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const zonePid = action.side === "opponent" ? oppPid : owner
     const player = state.players[zonePid]
     const srcZone = effectiveFrom(action)
     if (action.dest === "hand" && (srcZone === "tegamoto" || srcZone === "tegamotoFaceDown")) {
@@ -204,6 +205,9 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
         const granted = grantedZoneNames(state, zonePid, id)
         return nameNeedles.some((n) => (effectiveFrom(action) === "trash" ? trashCardNameMatches(id, n, state) : getCard(id).name.includes(n)) || granted.some((g) => g.includes(n)))
     }
+    // 「召喚/配置」（summonOrPlace）は、ネクサスなら配置・それ以外なら召喚として判定する。
+    // マジックはどちらもできないので候補にならない（SD58-X01 が「Dr」を含むマジックを選べて例外になっていた）
+    const destFor = (id: string): MoveCards["dest"] => (action.dest === "summonOrPlace" ? (getCard(id).type === "nexus" ? "placeNexus" : "summon") : action.dest)
     return zone
         .map((id, j) => ({ id, j }))
         .filter(
@@ -213,8 +217,8 @@ export function moveCardCandidates(state: GameState, owner: PlayerId, action: Mo
                     : (matchesPick(id, pickRest, effectiveFrom(action) === "hand" || effectiveFrom(action) === "trash" || effectiveFrom(action) === "deck" || effectiveFrom(action) === "tegamoto" ? zoneCardCost(state, action, zonePid, id) : undefined, selfCardId, state, zonePid, selfInstance, effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "trash" ? "trash" : undefined) || fchangeAsCostMatches(state, zonePid, action, id, pickRest, selfCardId, selfInstance)) &&
                       nameOk(id)) &&
                 (!action.unlessSameNameOnField || !sameNameOnField(state, zonePid, id)) &&
-                (action.dest !== "summon" || ((getCard(id).type === "spirit" || getCard(id).type === "brave" || getCard(id).type === "ultimate") && !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : effectiveFrom(action) === "burst" ? "burst" : "trash", cause: "effect", mayCombine: true, ...(effectiveFrom(action) === "burst" ? { viaBurstAction: true as const } : {}), ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(state.currentEffectSource === undefined && selfInstance ? { effectSource: { pid: owner, type: getCard(selfInstance.cardId).type, cardId: selfInstance.cardId, instanceId: selfInstance.instanceId } } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }))) &&
-                (action.dest !== "placeNexus" || placeDenial(id, isPaidMove(action)) === null) &&
+                (!isSummonMove(action) || destFor(id) !== "summon" || ((getCard(id).type === "spirit" || getCard(id).type === "brave" || getCard(id).type === "ultimate") && !summonDenial(state, { pid: zonePid, cardId: id, from: effectiveFrom(action) === "hand" ? "hand" : effectiveFrom(action) === "deck" ? "deck" : effectiveFrom(action) === "tegamoto" ? "tegamoto" : effectiveFrom(action) === "burst" ? "burst" : "trash", cause: "effect", mayCombine: true, ...(effectiveFrom(action) === "burst" ? { viaBurstAction: true as const } : {}), ...(isEffectPayPaid(action.pay) ? { paid: true as const } : {}), ...(action.summonedBy !== undefined ? { summonedBy: action.summonedBy } : {}), ...(state.currentEffectSource === undefined && selfInstance ? { effectSource: { pid: owner, type: getCard(selfInstance.cardId).type, cardId: selfInstance.cardId, instanceId: selfInstance.instanceId } } : {}), ...(action.ignoreSummonCondition ? { ignoreCondition: true as const } : {}) }))) &&
+                (destFor(id) !== "placeNexus" || placeDenial(id, isPaidMove(action)) === null) &&
                 (onlyIdx !== undefined ? onlyIdx.has(j) : !action.onlyEventCard || id === targetInstanceId) &&
                 (effectiveFrom(action) !== "trash" || !isTrashCardProtected(id, state, zonePid, owner, selfCardId ?? selfInstance?.cardId ?? null)) &&
                 (effectiveFrom(action) !== "trash" || action.dest !== "hand" || !ownCantReturnFromTrashToHand(state, zonePid, id)) &&
@@ -252,22 +256,23 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     // 「手札N枚までを破棄することで」（BS18-012）：N 以下の任意枚数を払えるので 0 枚でも成り立つ
     if (action.upTo && typeof action.count === "number" && action.from === "hand" && action.dest === "trash") return true
     const hasMinCount = !isSummonMove(action) && action.minCount !== undefined
-    if (action.upTo && !hasMinCount && (action.count === "all" || !(action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
+    if (action.upTo && !hasMinCount && (action.count === "all" || !(action.dest === "summon" || action.dest === "summonOrPlace" || action.dest === "placeNexus" || action.dest === "cast"))) return action.count === "all"
     // 相手の手札が効果を受けない間は払えない（Q13494。画面側は payMoveCards.ts）
     if (action.from === "hand" && action.side === "opponent" && handImmuneFor(state, opponentOf(owner), srcType)) return false
     if (action.from === "hand" && action.dest === "trash" && action.alsoFrom === undefined && !canDiscardHand(state, action.side === "opponent" ? opponentOf(owner) : owner)) return false
     if (moveCardsHandGainBlocked(state, owner, action, srcColors, srcType)) return false
-    const zonePid = action.side === "opponent" ? opponentOf(owner) : owner
+    const opp = opponentOf(owner)
+    const zonePid = action.side === "opponent" ? opp : owner
     const handAllowed = !(action.from === "hand" && action.dest === "trash" && !canDiscardHand(state, zonePid))
     const alsoList = action.alsoFrom === undefined ? [] : Array.isArray(action.alsoFrom) ? action.alsoFrom : [action.alsoFrom]
-    const primaryCands = action.from === "fieldMagic" || !handAllowed ? [] : moveCardCandidates(state, owner, action, undefined, self?.cardId, self)
+    const primaryCands = action.from === "fieldMagic" || !handAllowed ? [] : moveCardCandidates(state, owner, opp, action, undefined, self?.cardId, self)
     const alsoCandsList = alsoList.map((z) => ({
         zone: z,
         indices:
             z === "tegamotoFaceDown"
                 ? (tegamotoImmuneFor(state, zonePid, owner, { kind: "card", faceDown: true }) ? [] : state.players[zonePid].tegamotoFaceDown.map((_, j) => j))
                 : action.from !== "fieldMagic" && z !== "fieldMagic"
-                  ? moveCardCandidates(state, owner, { ...action, pendingZone: z } as MoveCards, undefined, self?.cardId, self)
+                  ? moveCardCandidates(state, owner, opp, { ...action, pendingZone: z } as MoveCards, undefined, self?.cardId, self)
                   : [],
     }))
     const alsoFieldMagicCount = alsoList.includes("fieldMagic") && action.from !== "fieldMagic" ? fieldMagicCandidates(state, owner, action, self?.cardId).length : 0
@@ -275,14 +280,14 @@ export function moveCardsPayable(state: GameState, owner: PlayerId, self: CardIn
     // alsoFrom:"trash" ならトラッシュ側の候補も数える。pay のコストとして書くときの成立判定（BSC18-028-3・032-2）
     const found = action.from === "fieldMagic"
         ? fieldMagicCandidates(state, owner, action, self?.cardId).length +
-          (alsoList.includes("trash") ? moveCardCandidates(state, owner, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
+          (alsoList.includes("trash") ? moveCardCandidates(state, owner, opp, { ...action, from: "trash" }, undefined, self?.cardId, self).length : 0)
         : primaryCands.length + alsoCandsList.reduce((sum, item) => sum + item.indices.length, 0) + alsoFieldMagicCount
-    if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "placeNexus" || action.dest === "cast") {
+    if (action.count === "all" || action.costBudget !== undefined || action.dest === "summon" || action.dest === "summonOrPlace" || action.dest === "placeNexus" || action.dest === "cast") {
         if (found >= 1) return true
         const rw = action.from === "hand" ? shinkaPayRewrite(state, owner, action) : null
-        return rw !== null && moveCardCandidates(state, owner, rw.rewritten, undefined, self?.cardId, self).some((j) => affordable(state, zonePid, rw.rewritten, zoneOf(state.players[zonePid], "hand")[j]!, viaSoryo(rw.rewritten), self, srcColors))
+        return rw !== null && moveCardCandidates(state, owner, opp, rw.rewritten, undefined, self?.cardId, self).some((j) => affordable(state, zonePid, rw.rewritten, zoneOf(state.players[zonePid], "hand")[j]!, viaSoryo(rw.rewritten), self, srcColors))
     }
-    const need = action.upTo && hasMinCount ? (action as { minCount: number }).minCount : action.countCounter !== undefined ? countedAmount(state, owner, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
+    const need = action.upTo && hasMinCount ? (action as { minCount: number }).minCount : action.countCounter !== undefined ? countedAmount(state, owner, opp, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType) : (typeof action.count === "number" ? action.count : 1)
     // ownHandDiscardMod（BS28-071-2）：手札→トラッシュの枚数は count − 減算で、0 以下なら払えない（Q22641）。count:"all"・downTo は減らさない。
     // 破棄される側が効果の持ち主のときだけ適用する（「自分の手札」）
     const effectiveNeed =
@@ -314,7 +319,11 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
     const player = state.players[pid]
     const card = getCard(cardId)
     const fieldCores = costSpendableField(state, pid)
-    if (action.dest === "summon") {
+    const effDest = action.dest === "summonOrPlace" ? (card.type === "nexus" ? "placeNexus" : "summon") : action.dest
+    const oppPayAvail = typeof action.pay === "object" && "fixedWithOpponentCores" in action.pay
+        ? opponentPayableCores(state, pid, action.pay.fixedWithOpponentCores).total
+        : 0
+    if (isSummonMove(action) && effDest === "summon") {
         const sourceKeep = sourceKeepOf(self, action.sourceKeepLevel)
         const minCores = action.lv1CostZeroThisTurn ? 0 : summonMinCores(state, pid, card)
         const srcColors = effectSourceColors ?? (self ? getCard(self.cardId).colors : [])
@@ -343,7 +352,8 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
         })
         const toll = summonVoidToll(state, card, pid, suppCtx)
         if (!voidTollPayable(state, pid, toll)) return false
-        const totalNeed = minCores + cost + toll
+        const ownCost = Math.max(0, cost - oppPayAvail)
+        const totalNeed = minCores + ownCost + toll
         if (action.payRequirement === "soulCore") {
             return cost >= 1 && summonPayPlan(state, pid, totalNeed, action.reserveOnly === true, true, sourceKeep, minCores) !== null
         }
@@ -355,12 +365,13 @@ export function affordable(state: GameState, pid: PlayerId, action: MoveCards, c
         const { cost } = resolveEffectPay(state, pid, card, "fieldCoresOnly", { fromHand: true, ...(effectiveFrom(action) === "trash" ? { origin: "trash" as const } : {}), summonSuppression: undefined })
         return fieldCoresSpendable(state, pid).reduce((sum, x) => sum + x.max, 0) >= cost
     }
-    if (action.dest === "placeNexus" && isEffectPayPaid(action.pay)) {
+    if (effDest === "placeNexus" && isEffectPayPaid(action.pay)) {
         const srcFrom = effectiveFrom(action)
         const origin = srcFrom === "deck" || srcFrom === "revealed" ? "deck" : srcFrom === "trash" ? "trash" : srcFrom === "tegamoto" ? "tegamoto" : undefined
         const { cost } = resolveEffectPay(state, pid, card, action.pay, { fromHand: srcFrom === "hand", ...(origin !== undefined ? { origin } : {}), effectSummon: false, summonSuppression: undefined })
+        const ownCost = Math.max(0, cost - oppPayAvail)
         const toll = summonVoidToll(state, card, pid, undefined)
-        return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, summonMinCores(state, pid, card) + cost + toll, false, false, undefined, summonMinCores(state, pid, card)) !== null
+        return voidTollPayable(state, pid, toll) && summonPayPlan(state, pid, summonMinCores(state, pid, card) + ownCost + toll, false, false, undefined, summonMinCores(state, pid, card)) !== null
     }
     return player.reserve >= summonMinCores(state, pid, card)
 }

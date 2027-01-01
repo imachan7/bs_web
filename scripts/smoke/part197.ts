@@ -204,6 +204,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const handName = entryActJson.match(/"from":"hand"[^}]*"nameIncludes":"([^"]+)"/)?.[1]
             const named = handName === undefined ? undefined : CARDS.find((c) => c.type === "spirit" && c.name.includes(handName))
             if (named) s.players.p1.hand.push(named.cardId)
+            // 手札のカードを効果名で絞る効果（BS53-023-e3「音速」）は、そのキーワードのスピリットを手札に置く（置かないと、配られた手札しだいで動いたり動かなかったりする）
+            if (/"from":"hand"[\s\S]*"keywordNameContains":"音速"/.test(entryActJson)) s.players.p1.hand.push("BS53-023")
             // moveCards from:"hand" pick.team（BSC23-032-2）は、そのチームでコスト条件に合うカードを手札に置く
             const teamPick = JSON.stringify(entry["action"] ?? {}).match(/"from":"hand"[^}]*"team":"([^"]+)"/)
             if (teamPick) {
@@ -618,6 +620,11 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const paidSoulInfo = JSON.stringify(entry["action"] ?? {}).includes('"paidWithSoulCore":true') ? { paidWithSoulCore: true } : undefined
             // firstSummonOfTurn（そのターンの最初の召喚のときだけ。BS31-091-1）は、その引数を立てて発火する
             const firstSummonInfo = entry["firstSummonOfTurn"] === true ? { firstSummonOfTurn: true } : undefined
+            const handPlacedPick = entry["handPlacedPick"] as { nameIncludes?: string } | undefined
+            const handPlacedCardId = handPlacedPick !== undefined
+                ? CARDS.find((c) => handPlacedPick.nameIncludes === undefined || (c.name ?? "").includes(handPlacedPick.nameIncludes))?.cardId
+                : undefined
+            const handPlacedInfo = handPlacedCardId !== undefined ? { discardedCardIds: [handPlacedCardId] } : undefined
             const fromHandInfo = entry["fromHandOnly"] === true ? { fromHand: true } : undefined
             const summonedFromInfo = entry["summonedFrom"] !== undefined ? { summonedFrom: entry["summonedFrom"] as never } : undefined
             let vanishInfo: { vanishEvent: string } | undefined
@@ -706,7 +713,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     ? { sourceInstanceId: s.players.p1.field.spirits.find((x) => x.braveRefs?.some((r) => r.instanceId === sourceInst!.instanceId))?.instanceId ?? sourceInst.instanceId, openedCostTotal: 99 }
                     : {}
                 const causeInfo6 = { ...causeInfo5, ...(millInfo ?? {}), ...openedInfo }
-                const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
+                const causeInfo7 = { ...causeInfo6, ...(firstSummonInfo ?? {}), ...(handPlacedInfo ?? {}) }
                 const byAnyEffectInfo = entry["byAnyEffectOnly"] === true ? { causePid: "p2" as const } : undefined
                 const byEffectInfo = entry["byEffectOnly"] === true ? { byEffect: true as const } : undefined
                 const bySelfSummonInfo = event === "ownSpiritSummoned" && entry["bySelfEffectOnly"] === true && sourceInst !== undefined
@@ -741,11 +748,15 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const changeInfo = event === "anyChangeResolved" ? { changeUserPid: (entry["subjectSide"] === "opponent" ? "p2" : "p1") as PlayerId } : undefined
                 const byAttackInfo = event === "ownSpiritReducedLife" && entry["byAttackOnly"] === true ? { byAttack: true as const } : undefined
                 const lostInfo = event === "ownHandOrTegamotoLostByOpponentEffect" ? { lostCardIds: ["BS50-044"] } : undefined
-                const causeInfo8 = { ...causeInfo7, ...(event === "opponentSpiritLeftByOwnSpirit" ? { causeFamilies: entry["causeFamilies"] as string[] } : {}), ...(byAttackInfo ?? {}), ...(changeInfo ?? {}), ...(lostInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
+                // 《神託》で置いた札（表裏のあるカードと、ふつうのカード1枚ずつ）。効果はトラッシュのこの札を動かす
+                const oracleInfo = event === "ownOraclePlaced" ? { oraclePlacedCardIds: ["BS52-057", "BS01-002"] } : undefined
+                if (oracleInfo) s.players.p1.trashCards.push(...oracleInfo.oraclePlacedCardIds)
+                const causeInfo8 = { ...causeInfo7, ...(event === "opponentSpiritLeftByOwnSpirit" ? { causeFamilies: entry["causeFamilies"] as string[] } : {}), ...(byAttackInfo ?? {}), ...(changeInfo ?? {}), ...(lostInfo ?? {}), ...(oracleInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }
                 }
+                if (event === "ownCountIncreased") s.players.p1.count = Math.max(s.players.p1.count, 1)
                 fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
                     event === "ownKourinStacking" || event === "ownKourinStacked" ? undefined : partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" || event === "anyHandAdded" ? 1 : undefined, causeInfo8)
             }

@@ -7,6 +7,7 @@ import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
 import { requestActivationConfirm, targetableSpirits, targetableNexuses } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
+import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { findMagicInUseById, redirectMagicInUse } from "../magic/inUse"
 import { coreRemovalAllowed } from "../coreGate"
 import { handGainDenial } from "../handGate"
@@ -48,6 +49,7 @@ import { refreshLevelAsOverrides } from "../state/continuous"
 import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { takeLifeCores } from "../lifeCores"
 import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
+import { vacateBurst } from "../burstSlot"
 
 const grantKeywordToHandCardHandler: ActionHandler<"grantKeywordToHandCard"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
@@ -187,7 +189,7 @@ function pickSingleTarget(
         return found?.inst
     }
     const candidates = action.anySide
-        ? pickAnySideCandidates(state, owner, () => true, srcColors, srcType)
+        ? pickAnySideCandidates(state, owner, ctx.opp, () => true, srcColors, srcType)
         : state.players[owner].field.spirits.slice()
     if (state.interactiveTargets && tryInteractiveTargetChoice(state, owner, self, prompt, candidates, action as EffectAction, null)) {
         return "pending"
@@ -335,7 +337,49 @@ const negateLifeDamageFromTargetHandler: ActionHandler<"negateLifeDamageFromTarg
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
         // 「相手のスピリット1体を指定する」＝対話中は常に持ち主が選ぶ（非対話は従来どおり自動。2026-10-02 ユーザー確認）
         const filter = normalizeFilter(ctx, action)
-        const pool = filter === SELF_REQUIRED ? [] : pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), srcColors, srcType)
+        const pool = filter === SELF_REQUIRED ? [] : pickEnemyCandidates(state, opp, owner, Infinity, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), srcColors, srcType)
+        if (action.count !== undefined) {
+            const candidateIds = pool.map((s) => s.instanceId)
+            const pickedIds = state.interactiveTargets
+                ? pickTargets(ctx, action, {
+                      candidates: candidateIds,
+                      count: action.count,
+                      upTo: false,
+                      prompt: `${sourceName}：ライフを守る相手のスピリットを選んでください`,
+                      verb: "指定する",
+                  })
+                : [...pool]
+                      .sort((a, b) => effectiveBp(state, opp, b) - effectiveBp(state, opp, a))
+                      .slice(0, action.count)
+                      .map((s) => s.instanceId)
+            if (pickedIds === null) return
+            if (pickedIds.length === 0) {
+                log(state, `${sourceName}：対象がいなかった。`)
+                return
+            }
+            const passed = gatePickedTargets(
+                ctx,
+                action,
+                pickedIds,
+                candidateIds,
+                (id) => findSpiritAny(state, id) ?? undefined,
+                attemptOf(ctx, "other", "targeted"),
+                (inst, r) => log(state, `${getCard(inst.cardId).name}は${sourceName}の効果を受けなかった（${r.label}）。`),
+            )
+            if (passed === null) return
+            for (const id of passed) {
+                const found = findSpiritAny(state, id)
+                if (!found) continue
+                recordTimed(state, { content: [action.cap !== undefined ? { type: "lifeCap", max: action.cap } : { type: "noLifeDamage", ...(action.includeEffects ? { includeEffects: true } : {}) }], target: { kind: "instance", instanceId: found.inst.instanceId }, until: "turn", ownerPid: owner })
+                log(
+                    state,
+                    action.cap !== undefined
+                        ? `${sourceName}：このターン、${state.players[owner].name}のライフは${getCard(found.inst.cardId).name}から${action.cap}しか減らされない。`
+                        : `${sourceName}：このターン、${getCard(found.inst.cardId).name}のアタック${action.includeEffects ? "/効果" : ""}では${state.players[owner].name}のライフは減らない。`,
+                )
+            }
+            return
+        }
         if (targetInstanceId === undefined && redirectReentryId(action) === undefined && state.interactiveTargets && pool.length > 0) {
             requestChoice(
                 state,
@@ -353,7 +397,7 @@ const negateLifeDamageFromTargetHandler: ActionHandler<"negateLifeDamageFromTarg
         const found0 = (reentry ?? targetInstanceId)
             ? findSpiritAny(state, (reentry ?? targetInstanceId)!)
             : (() => {
-                  const t = action.filter === undefined ? pickEnemyByBp(state, opp, Infinity, undefined, srcColors, srcType) : pool[0]
+                  const t = action.filter === undefined ? pickEnemyByBp(state, opp, owner, Infinity, undefined, srcColors, srcType) : pool[0]
                   return t ? { pid: opp, inst: t } : null
               })()
         if (!found0) {
@@ -432,7 +476,7 @@ const targetChoiceLendThisTurnHandler: ActionHandler<"targetChoiceLendThisTurn">
         const candidates =
             action.side === "own"
                 ? state.players[owner].field.spirits.filter((s) => canBeTargeted(state, s) && pred(s))
-                : pickAnySideCandidates(state, owner, pred)
+                : pickAnySideCandidates(state, owner, ctx.opp, pred)
         if (candidates.length === 0) {
             log(state, "効果：対象がいなかった。")
             return
@@ -451,7 +495,7 @@ const targetChoiceLendThisTurnHandler: ActionHandler<"targetChoiceLendThisTurn">
         }
         const found =
             action.filter === undefined && action.side === undefined
-                ? pickAnySideByBp(state, owner, Infinity, () => true)?.inst.instanceId
+                ? pickAnySideByBp(state, owner, ctx.opp, Infinity, () => true)?.inst.instanceId
                 : candidates[0]!.instanceId
         if (found === undefined) {
             log(state, "効果：対象がいなかった。")
@@ -689,6 +733,69 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         log(state, `${sourceName}：セットするマジックカードが見つからなかった。`)
         return
     }
+    if (action.to === "hand") {
+        const player = state.players[owner]
+        // 通常使用（magicUseId あり）か、バーストの thenPay 経由（magicUseId なし、カードはバーストエリアにある）かを特定する
+        const inUse = action.magicUseId !== undefined ? findMagicInUseById(state, owner, action.magicUseId) : null
+        if (action.magicUseId !== undefined && (!inUse || inUse.fromField)) {
+            if (!inUse) log(state, `${sourceName}：使用したマジックカードはすでに別の領域へ移動していた。`)
+            return
+        }
+        const fromBurst = action.magicUseId === undefined && ctx.sourceCardId !== undefined && player.burst === ctx.sourceCardId && player.burstRevealedCardId === ctx.sourceCardId
+        if (!inUse && !fromBurst) {
+            log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
+            return
+        }
+        const cardId = inUse ? inUse.entry.cardId : ctx.sourceCardId!
+        const card = getCard(cardId)
+        if (action.oncePerTurnByName === true) {
+            const onceKey = `${card.name}#redirectUsedMagicHand`
+            if (player.onceByNameUsed?.[onceKey] === state.turn) {
+                log(state, `${sourceName}：このターンすでに同名カードの手札に戻す効果を発揮しているため、手札に戻らない。`)
+                return
+            }
+        }
+        if (handGainDenial(state, { pid: owner, from: "other", cause: "effect" })) {
+            log(state, `${sourceName}：手札に加えられない効果により、${card.name}は手札に戻らなかった。`)
+            return
+        }
+        if (action.optional === true) {
+            if (chosenOption === undefined && state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：${card.name}を手札に戻しますか？`,
+                    [],
+                    false,
+                    action,
+                    self,
+                    "option",
+                    ["手札に戻す", "トラッシュに置く"],
+                    undefined,
+                    undefined,
+                    { sourceCardId: cardId },
+                )
+                return
+            }
+            if (chosenOption === "トラッシュに置く") return
+            if (chosenOption !== undefined && chosenOption !== "手札に戻す") {
+                unknownCondition("redirectUsedMagic.toHand.option", chosenOption as never)
+                return
+            }
+        }
+        if (action.oncePerTurnByName === true) {
+            ;(player.onceByNameUsed ??= {})[`${card.name}#redirectUsedMagicHand`] = state.turn
+        }
+        if (inUse) {
+            inUse.entry.dest = "hand"
+        } else {
+            vacateBurst(player)
+            player.hand.push(cardId)
+            log(state, `${card.name}は手札に戻った。`)
+            notifyHandGained(state, owner, 1)
+        }
+        return
+    }
     if (action.magicUseId === undefined) {
         log(state, `${sourceName}：対象のマジックカードが見つからなかった。`)
         return
@@ -791,15 +898,6 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                 return
             }
         }
-        return
-    }
-    if (action.to === "hand") {
-        if (fromField) return
-        if (handGainDenial(state, { pid: owner, from: "other", cause: "effect" })) {
-            log(state, `${sourceName}：手札に加えられない効果により、${card.name}は手札に戻らなかった。`)
-            return
-        }
-        entry.dest = "hand"
         return
     }
     if (action.to === "excluded") {

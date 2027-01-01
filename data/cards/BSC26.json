@@ -3258,6 +3258,7 @@
       {
         "id": "BSC26-042-e1",
         "kind": "flashSummonFromHand",
+        "flashEffect": true,
         "from": "hand",
         "levels": null,
         "phaseTurn": {

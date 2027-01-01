@@ -1,0 +1,355 @@
+[
+  {
+    "cardId": "SD56-RV010",
+    "name": "甲竜封絶破",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "セットしているこのカードは相手によって破棄されない。\n【バースト：相手の『このスピリットの召喚/煌臨時』発揮後】\n相手のスピリット/アルティメット/ネクサス1つをデッキの下に戻す。\nさらに、系統：「起幻」を持たない相手の創界神ネクサス1つを破壊し、この ゲームの間、相手のトラッシュにある系統：「起幻」を持たない創界神ネクサスカードすべては、この効果以外の一切の効果を受けず、その効果を使えない。\nその後コストを支払うことで、このカードのフラッシュ効果を発揮する。\nフラッシュ：\n自分のスピリット1体を回復させる。",
+    "effects": [
+      {
+        "id": "SD56-RV010-e1",
+        "kind": "burstSetDiscardImmunity"
+      },
+      {
+        "id": "SD56-RV010-e2",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit"
+        ],
+        "alsoOnKourin": true,
+        "action": {
+          "type": "simultaneous",
+          "actions": [
+            {
+              "type": "removeOneOfAnyType",
+              "mode": "toDeckBottom",
+              "types": [
+                "spirit",
+                "ultimate",
+                "nexus"
+              ]
+            },
+            {
+              "type": "destroyGrandwalker",
+              "side": "opponent",
+              "count": 1,
+              "filter": {
+                "familyExclude": "起幻"
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "game",
+              "side": "opponent",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "trashCardsImmuneForPid",
+                    "pick": {
+                      "cardType": "nexus",
+                      "nexusKind": "grandwalker",
+                      "familyExclude": "起幻"
+                    },
+                    "disableEffects": true,
+                    "exceptCardName": "甲竜封絶破"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "thenPay": "flash"
+      },
+      {
+        "id": "SD56-RV010-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "refresh",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD56-X02",
+    "name": "爆氷の覇王ロード・ドラゴン・グレイザーX",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "覇皇",
+      "戦竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\n相手のスピリット1体と、相手のアルティメット1体をデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3【超重装甲：∞】\nこのスピリットは、相手のフィールドにあるシンボルの色の相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\n相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "SD56-X02-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "eachKinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD56-X02-e2",
+        "kind": "keyword",
+        "keyword": "superHeavyArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colorsFrom": "opponentFieldSymbols"
+      },
+      {
+        "id": "SD56-X02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      },
+      {
+        "id": "SD56-X02-e4",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "eventTarget": "ignore",
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "SD58-X03",
+    "name": "［スクールバンド］ノア・フルール「Vo/Gt」",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "詩姫",
+      "制服",
+      "衣装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【チーム：シャイニーハーツ】\nLv1･Lv2･Lv3『自分のアタックステップ』\nカード名に「フルール」を含む自分のスピリットがアタックしたとき、そのバトルの間、そのスピリットに黄シンボル1つを追加し、相手は効果でアタックステップを終了できない。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、このスピリットは回復する。\nさらに、ブロックされたとき、このスピリットのシンボル1つにつき、相手のライフのコア1個をリザーブに置く。",
+    "team": [
+      "シャイニーハーツ"
+    ],
+    "effects": [
+      {
+        "id": "SD58-X03-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": "フルール"
+        },
+        "selfMode": "source",
+        "attackerAsTarget": true,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "target": "event",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "yellow",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "SD58-X03-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "kinds": [
+              "spirit"
+            ],
+            "nameContains": "フルール"
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "SD58-X03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self"
+            },
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "grantTrigger",
+                  "trigger": "onBlocked",
+                  "action": {
+                    "type": "lifeCrush",
+                    "dest": "reserve",
+                    "count": 1,
+                    "countCounter": "selfSymbols"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

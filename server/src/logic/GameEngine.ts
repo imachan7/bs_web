@@ -1,10 +1,11 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { finishAttackDeclaration } from "./attackDeclaration"
 import { doCombineBrave, doDetachBrave, doExchangeBrave, doSwapImajinSlot } from "./braveOperations"
 import { declareFlashUse, endAwakenUse, runWithFlashTaxPaid } from "./flashUseTax"
 import { FROM_HAND, tegamotoUseFrom } from "../../../shared/rules/handCardTax"
 import { reviveConfirmSource } from "./revivePrompt"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
-import { battleSides, isAttacking } from "../../../shared/rules/battleSides"
+import { battleSides } from "../../../shared/rules/battleSides"
 import { findCombatant } from "../../../shared/rules/tenshin"
 import { allBraveHosts } from "../../../shared/rules/sagaBrave"
 import { flashFirstPlayer } from "../../../shared/rules/flashOrder"
@@ -29,10 +30,11 @@ import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
 import { needsLifeSoulChoice, takeLifeCores } from "./lifeCores"
 import { noteCoverage, noteKeyword } from "../../../shared/coverage"
-import { askSurchargePay, payFreeSummonSurcharge, payVoidToll } from "./summonSurcharge"
+import { payVoidToll } from "./summonSurcharge"
 import { applySummonExtraExclude, consumeHandCostDelta, consumeSummonCostSetOnce, consumeSummonPayByNexusExhaust, summonExtraDiscardPlan, summonExtraExcludePlan } from "./summonCostRules"
 import { doUseHandAbility } from "./handAbility"
 import { doHandSwapWithField } from "./handSwap"
+import { askRedirectOrKagemusha, tenmaKagemushaHandCandidates } from "./kagemusha"
 import { doSetNexus } from "./setNexus"
 import { setNexusSourceOf } from "./nexusSource"
 import { doSetBurst } from "./setBurstAction"
@@ -41,111 +43,71 @@ import { doKourin } from "./keywords/kourin"
 import { askSummonConditionExhaustPick, paySummonConditionIgnoreByExhaust } from "./summonGate"
 import { proceedNormalSummonLifeToll } from "./lifeToll"
 import { doPlayerSummonAction } from "./playerSummon"
-import { exSymbolsOfTrashCard, findSokuFreeSummonSource, handAbilityEffectiveCost, isOriginalSummonCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
-import { beginMagicUse, finishMagicUseOrDefer } from "./magic/inUse"
-import { bindMagicUseId } from "./magic/usedTriggers"
-import type { CardInstance, Color, EffectDef, GameAction, GameState, PaySource, PlayerId } from "../type"
+import { exSymbolsOfTrashCard, findSokuFreeSummonSource, isOriginalSummonCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
+import type { CardInstance, Color, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { payHandCardUseTax } from "./effectTax"
 import {
-    clearBattle,
-    coresForLevel,
-    createInstance,
+    clearBattle, createInstance,
     currentLevel,
     findInstanceAnywhere,
     findNexus,
     findSpirit,
     getCard,
-    log,
-    instMinLevelCores,
-    summonMinCores,
-    summonLevelCostBonus, summonLv1Lock,
-    opponentOf,
+    log, summonMinCores, opponentOf,
     checkNoMutationAfterSuspend,
     clampNegativeCores,
     noteBraveHostChoice,
     noteHandleActionEntry,
     pushResumeFrames,
     suspend,
-    findBattler,
+    findBattler
 } from "./GameState"
 import { endTurn, endTurnSkippingEndStep, toAttackPhase } from "./PhaseManager"
 import { nextStep } from "../../../shared/rules/stepOrder"
-import { checkNexusDeplete, fireQueuedDestroyBursts } from "./removal"
-import { destroyCombinedBrave, separateBravesCantCombine } from "./brave"
+import { checkNexusDeplete } from "./removal"
+import { fireQueuedDestroyBursts } from "./destroyedBursts"
+import { separateBravesCantCombine } from "./brave"
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
-import type { SummonPayOffOption } from "../../../shared/summonPayOff"
 import { executeSummonPreludes, prepareSummonPreludeBeforeMove, resolvePreludeDiscardCardIds, type SummonPreludeResolution } from "./summonPrelude"
 import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } from "./summonPayPlanning"
 import { payOffDestroy } from "./summonPayOff"
 import { summonCostWithPrelude, summonPreludeReduction, summonPreludeSetCost, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
-import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalCoresOn, normalReserveOf, payCoresToTrash } from "./soulCore"
+import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalReserveOf, normalTrashOf, payCoresToTrash } from "./soulCore"
+import { soulCoreFromTrashBlocked } from "../../../shared/rules/constraints"
 import { postBlockFlashSkipped } from "../../../shared/rules/constraints"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
-import { recordOpponentAttackSummonCandidates, resolveAttackDeclared } from "./attackDeclared"
 import { exhaustDeclaredBlocker, resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
-import { markPayConfirmed } from "./actions/pay"
 import { ifCondMet } from "./ifCond"
 import type { ActionCtx } from "./actions/types"
 import { doUseHandBurstEffect } from "./handBurstEffect"
 import { blockDestroyCandidates, blockDestroyCostOf, blockDestroyTolls, type BlockDestroyToll, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockMinLevelSum, blockPayCost, blockReserveTollCounts, blockRequiredCount } from "../../../shared/block"
 import { directedAttackEffectIds } from "../../../shared/rules/attack"
-import {
-    instKind, AWAKEN_FROM_RESERVE,
-    timedContentsOn,
-    instAllCosts,
-    instanceSymbolCount,
-    attackTollTotal,
-    attackSelfCoreTollCheck,
-    blockSelfCoreTollCheck,
-    attackPayTollCount,
-    instIsCombined,
-    spiritHasKeyword,
-    matchesTarget,
-    timedPlayerRules,
-    hasSuperAwaken,
-    attackStepUnavailable,
-    
-    burstSetCoresRequired,
-    payAssistCandidates,
-    activeFlashSummonFromHand,
-    flashSummonFromHandConditionMet,
-    flashSummonGrandwalkerPaySources,
-    grandwalkerPayTotal,
-    type GrandwalkerPayEntry,
-    flashHandSummonKind, isFlashFreeSummon,
-    ownHandKeyword,
-    zoneSpiritEffectsDisabled,
-    noteHeldKeyword,
-    battlers,
-    mandatoryAttackTargets,
-    isMagicCard,
-    directAttackFilter,
-    noExhaustOnAttackSource,
-} from "../../../shared/rules"
-import { placeBurst, attachBrave, checkExhaustOnCoreChange, recordCorePlaced, consumeSummonHandDiscardPay, destroySpirit, effectiveBp, emitEvent, exhaustSpirit, offerOpponentMainEndMagic, fireSummonSequence, flushPendingTenshoEvent, fireFieldEventTriggers, fireBpReachedTriggers, ensureBpSeen, fireTrigger, hasFunsaiOnBlock, instColors, fieldSoulToPlacedWhenFree, payCost, refreshLevelAsOverrides, resolveAction, resolveFunsai, resolveKoboOnBattleEnd, resolveTensho, returnSpiritToHand, returnNexusToDeckBottom, flushBounces, refreshSpirit } from "./EffectModules"
-import { effectiveCost, validateAttack, validateBlock, validateEndTurn, validatePass, validateResshinsokuSummon, validateSetBurst, validateSummon, validateTakeLife, renjinActive, renjinObligation, blockerDesignateOffer, designatedBlockers } from "./RuleValidator"
+import { instKind, AWAKEN_FROM_RESERVE, timedContentsOn, attackTollTotal, attackSelfCoreTollCheck, blockSelfCoreTollCheck, attackPayTollCount, instIsCombined, matchesTarget, timedPlayerRules, hasSuperAwaken, attackStepUnavailable, payAssistCandidates, activeFlashSummonFromHand, activeSummonTrashCoreToFieldGrant, flashSummonGrandwalkerPaySources, grandwalkerPayTotal, trashCoreToFieldPayTotal, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry, isFlashFreeSummon, noteHeldKeyword, battlers, canTsuigekiAttack, mandatoryAttackTargets, directAttackFilter, noExhaustOnAttackSource, instColors } from "../../../shared/rules"
+import { attachBrave, checkExhaustOnCoreChange, recordCorePlaced, consumeSummonHandDiscardPay, destroySpirit, effectiveBp, emitEvent, exhaustSpirit, offerOpponentMainEndMagic, fireSummonSequence, flushPendingTenshoEvent, fireBpReachedTriggers, ensureBpSeen, fieldSoulToPlacedWhenFree, payCost, refreshLevelAsOverrides, resolveKoboOnBattleEnd, resolveTensho, returnSpiritToHand, returnNexusToDeckBottom, refreshSpirit } from "./EffectModules"
+import { effectiveCost, validateAttack, validateBlock, validateEndTurn, validatePass, validateResshinsokuSummon, validateSummon, validateTakeLife, renjinActive, renjinObligation, blockerDesignateOffer, designatedBlockers } from "./RuleValidator"
 import { validateMoveCore, validateSwapSoulCore } from "./manualCoreMove"
 import { doCastMagic } from "./magic/cast"
-import { effectActiveAtLevel } from "./EffectModules"
 import { doResolveChoice } from "./choice"
 import { payBlockSpiritCoreTolls } from "./blockSpiritCoreToll"
 import { payBlockSpiritCoreMoveTolls } from "./blockSpiritCoreMoveToll"
 import { payBlockHeavyExhaustTolls } from "./blockHeavyExhaustToll"
 import { trashSpiritStateBravesWhenForbidden } from "./braveConditionGate"
 import { settleRuleProcessing } from "./ruleProcessing"
-import { applyDirectAttackTargetBonus, resolveBattle, resolveDirectedBlock, resolveLifeDamage } from "./battleResolve"
+import { resolveBattle, resolveDirectedBlock, resolveLifeDamage } from "./battleResolve"
 import { tryTosshinChainBlock } from "./keywords/tosshin"
 import { resolveForcedBlock } from "./forcedBlock"
 import { markOnceNameUsed } from "./oncePerTurn"
 import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGate"
 import { doActivateAbility } from "./activateAbility"
+import { doRebirthFlash } from "./rebirth"
 import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
 import { takeCoresFromGrandwalker } from "./grandwalker/cores"
+import { addGrandwalkerCores } from "./grandwalker/oracle"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
 // アタック時効果と【バースト】の解決がすべて終わった時点で、指定先が有効ならフラッシュ①を行わずブロック宣言へ移る。
@@ -443,6 +405,8 @@ function dispatchAction(
             return doPass(state, pid)
         case "activateAbility":
             return doActivateAbility(state, pid, action.instanceId, action.effectId)
+        case "rebirthFlash":
+            return doRebirthFlash(state, pid, action.instanceId)
         case "resolveChoice":
             return doResolveChoice(state, pid, action.instanceId, action.option, action.cardIndex, action.paySources, action.paySoulCoreFromReserve, action.allocation, action.placeSoulCoreFromReserve, action.order)
         case "nextPhase": {
@@ -651,6 +615,7 @@ export function doSummon(
     skipHandUseNegate?: true,
     payAllCost?: number, extraExcludeTrashIndices?: number[], // F47-33 / CB06-041
     grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：創界神ネクサスのコアをボイドに置いて払う召喚コスト分
+    trashCoreToFieldPay?: TrashCoreToFieldPayEntry[], // F5253-29（BS53-029）：トラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて払う召喚コスト分
 ): string | null {
     const faceDown = tegamotoSource?.faceDown === true
     // 召喚するカードの出どころ（どの置き場の何番目か＋手札の写しの位置。#2559）
@@ -660,7 +625,7 @@ export function doSummon(
           ? { zone: "tegamoto", index: tegamotoSource?.index ?? handIndex, handCopyIndex: handIndex }
           : { zone: "hand", index: handIndex }
     if (preludeResolution?.repaid === undefined) {
-        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost, extraExcludeTrashIndices, faceDown, grandwalkerPay, tegamotoSource?.index)
+        const error = validateSummon(state, pid, handIndex, paySources, level, substituteInstanceId, discardHandIndices, braveTargetInstanceId, altSummonNexusInstanceIds, shinsokuAssistInstanceIds, exReductionTrashIndices, paySoulCoreFromReserve, placeSoulCoreFromReserve, sokuFreeChoice, extraDiscardHandIndices, payOffInstanceId, fromTegamoto, cores, millDeckCount, oppReserveCores, useOptionalCost, modeArg, preludeTargets, payAllCost, extraExcludeTrashIndices, faceDown, grandwalkerPay, tegamotoSource?.index, trashCoreToFieldPay)
         if (error) return error
     }
 
@@ -787,7 +752,7 @@ export function doSummon(
                     ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}),
                     ...(actualMilled > 0 ? { millDeckCount: actualMilled } : {}),
                     ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
-                }))) - shinsokuDiscount - grandwalkerPayTotal(grandwalkerPay),
+                }))) - shinsokuDiscount - grandwalkerPayTotal(grandwalkerPay) - trashCoreToFieldPayTotal(trashCoreToFieldPay),
     )
     if (preludeRepaid === undefined && sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {
         suspend(state, {
@@ -912,6 +877,27 @@ export function doSummon(
             if (gw !== undefined) takeCoresFromGrandwalker(state, pid, gw, entry.count, "void", pid, null, `${card.name}の召喚コスト`)
         }
     }
+    // F5253-29（BS53-029）：自分のトラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて召喚コストを支払う（Q8346）
+    if (trashCoreToFieldPay !== undefined && trashCoreToFieldPay.length > 0) {
+        const trashGrant = activeSummonTrashCoreToFieldGrant(state, pid, cardId)
+        if (trashGrant !== undefined) noteCoverage(trashGrant, "summonTrashCoreToFieldGrant")
+        for (const entry of trashCoreToFieldPay) {
+            const sp = player.field.spirits.find((s) => s.instanceId === entry.instanceId)
+            if (sp !== undefined) {
+                player.trashCores -= entry.count
+                sp.cores += entry.count
+                recordCorePlaced(state, sp, true)
+                checkExhaustOnCoreChange(state, pid, sp) // 支払いなので「効果以外でコアを置いた」に当たる（BSC22-100）
+                log(state, `${card.name}の召喚コスト：トラッシュのコア${entry.count}個を${getCard(sp.cardId).name}に置いた。（${sp.cores}個）`)
+                continue
+            }
+            const gw = player.field.grandwalkers.find((g) => g.instanceId === entry.instanceId)
+            if (gw !== undefined) {
+                const added = addGrandwalkerCores(state, gw, entry.count, `${card.name}の召喚コスト`, null)
+                player.trashCores -= added
+            }
+        }
+    }
     // W49-5（BS49-025）：かわりに創界神ネクサスからコアをボイドに置いて召喚コストを支払う選択
     if (isFlashGwPay) {
         const gwPay = flashSummonGrandwalkerPaySources(state, pid, cardId, flashZone)
@@ -958,7 +944,7 @@ export function doSummon(
     }
     state.summoningFromHand = true // 通常召喚は手札から（fieldEvent.fromHandOnly）
     state.summoningPaid = true
-    if (cost === 0 && !isSoulSoku && grandwalkerPayTotal(grandwalkerPay) === 0) state.summoningPaidZero = true // 0コスト／軽減0の通常召喚も「1コストも支払わず」（S10・Q8093）
+    if (cost === 0 && !isSoulSoku && grandwalkerPayTotal(grandwalkerPay) === 0 && trashCoreToFieldPayTotal(trashCoreToFieldPay) === 0) state.summoningPaidZero = true // 0コスト／軽減0の通常召喚も「1コストも支払わず」（S10・Q8093）
     if (!state.winner) resolveTensho(state, pid, inst, false, true)
     if (state.pendingChoice) {
         pushResumeFrames(state, [
@@ -995,9 +981,10 @@ export function doResshinsokuSummon(state: GameState, pid: PlayerId, handIndex: 
     const cardId = player.hand[handIndex]!
     // 案B-inside: trashCoresには[ソウルコア]が含まれる。トラッシュを空にするときは
     // [ソウルコア]をリザーブへ退避させる（ボイドと同じく配分の対象にしない。2026-10-06 簡易化）
-    if (soulCoreInTrash(player)) moveSoulCore(player, { zone: "reserve" })
-    const total = player.trashCores
-    player.trashCores = 0
+    const soulBlocked = soulCoreInTrash(player) && soulCoreFromTrashBlocked(state, pid, "reserve")
+    if (soulCoreInTrash(player) && !soulBlocked) moveSoulCore(player, { zone: "reserve" })
+    const total = soulBlocked ? normalTrashOf(player) : player.trashCores
+    player.trashCores -= total
     const info: ResshinsokuInfo = { handIndex, cardId, remaining: total }
     // 非対話（AI・自動応答）は全部リザーブに置く（2026-12-05 ユーザー確定）
     if (!state.interactiveTargets) {
@@ -1334,11 +1321,19 @@ export function doAttack(
     const card = getCard(inst.cardId)
 
     const wasRested = inst.isRested
+    const usedTsuigeki = wasRested && !allowRested && !attackOwnSide && canTsuigekiAttack(state, pid, inst)
     const directNoExhaust = targetSpiritInstanceId !== undefined && directAttackFilter(state, pid, inst)?.noExhaust === true
-    if (!directNoExhaust) {
+    let exhaustedByAttack = false
+    if (usedTsuigeki) {
+        // 「重疲労させることでアタックできる」は支払いと同じ。「アタックしても疲労しない」効果があっても重疲労する
+        inst.heavyRested = true
+        noteHeldKeyword(state, pid, inst, "tsuigeki")
+        exhaustedByAttack = true
+    } else if (!directNoExhaust) {
         const noEx = noExhaustOnAttackSource(state, pid, inst)
         if (noEx === null) {
             inst.isRested = true
+            exhaustedByAttack = !wasRested
         } else if (noEx !== "always") {
             const src = findInstanceAnywhere(state, noEx.sourceInstanceId)
             if (src) (src.triggeredUsedTurn ??= {})[noEx.effectId] = state.turn
@@ -1436,37 +1431,49 @@ export function doAttack(
         log(state, coInsts.length > 0
             ? `${player.name}の${allNames}が同時にアタックし、${card.name}が${targetName}を指定した！`
             : `${player.name}の${card.name}は${targetName}を指定してアタックした！`)
-        applyDirectAttackTargetBonus(state, pid, inst, targetSpiritInstanceId)
     } else if (coInsts.length > 0) {
         log(state, `${player.name}の${allNames}が同時にアタックした！`)
     } else {
         log(state, attackOwnSide ? `${player.name}の${card.name}が${player.name}自身にアタックした！` : `${player.name}の${card.name}がアタックした！`)
     }
 
-    // このターンのアタック回数を加算する（誘発より前に更新する）。持ち主自身へのアタックはターンプレイヤーのアタックに数えない（Q22984）
-    if (pid === state.turnPlayer) state.attacksThisTurn += 1
-    inst.attackedThisTurn = true
-    for (const coInst of coInsts) coInst.attackedThisTurn = true
-    player.maxAttackSymbolsThisTurn = Math.max(player.maxAttackSymbolsThisTurn ?? 0, instanceSymbolCount(inst), ...coInsts.map((c) => instanceSymbolCount(c)))
-    player.minAttackCostThisTurn = Math.min(player.minAttackCostThisTurn ?? Infinity, ...instAllCosts(inst), ...coInsts.flatMap((c) => instAllCosts(c)))
+    // F5558-15（Q17280）：アタック宣言の指定に対する【天魔・影武者】の入口（【影武者】は聞かない）
+    if (targetSpiritInstanceId !== undefined && state.interactiveTargets && !attackOwnSide) {
+        const opp = opponentOf(pid)
+        const tenma = tenmaKagemushaHandCandidates(state, opp, card.type, [targetSpiritInstanceId], [])
+        if (tenma.length > 0) {
+            const attackCtx = {
+                state,
+                owner: pid,
+                opp,
+                self: inst,
+                sourceName: card.name,
+                sourceCardId: card.cardId,
+                srcType: card.type,
+                srcColors: instColors(inst),
+                srcInstanceId: inst.instanceId,
+            } as unknown as import("./actions/types").ActionCtx
+            askRedirectOrKagemusha(
+                attackCtx,
+                {
+                    type: "attackDeclareRedirectInternal",
+                    attackerInstanceId: inst.instanceId,
+                    coAttackerIds: coInsts.map((c) => c.instanceId),
+                    targetSpiritInstanceId,
+                    exhaustedByAttack,
+                    coExhaustedIds,
+                },
+                [targetSpiritInstanceId],
+                [],
+                tenma,
+                [],
+                true,
+            )
+            return null
+        }
+    }
 
-    // 直前の【粉砕】の記録をクリアする（粉砕を持たないスピリットのアタック時に前回の値を拾わないように）
-    delete state.lastFunsai
-
-    recordOpponentAttackSummonCandidates(state, pid, inst, coInsts) // 【粉砕】前に候補確定（Q8053・S10）
-    // 【粉砕】：アタック時、相手のデッキを上からこのスピリットのLvと同じ枚数破棄する（共通処理は resolveFunsai）。
-    // onAttack の誘発より先に解決する：「【粉砕】で破棄した◯枚につき」の onAttack 効果が state.lastFunsai を参照するため、
-    // 順序が逆だと常に空のまま発揮されてしまう
-    resolveFunsai(state, pid, inst)
-    for (const coInst of coInsts) resolveFunsai(state, pid, coInst)
-
-    // アタック時・『バトル時』・アタックしたとき・アタッカーが疲労したときは同時発揮。続けてアタック後バースト（attackDeclared.ts）
-    if (!state.winner) resolveAttackDeclared(state, pid, inst, targetSpiritInstanceId !== undefined, !directNoExhaust && !wasRested, coExhaustedIds)
-    if (state.pendingChoice) return null
-    // アタック時の効果で場を離れてもフラッシュ①は行う（TIMING_CHART §1.8。2026-11-16 ユーザー確認）。
-    // バトルの終了は、フラッシュ①が閉じた後に endBattleIfAttackerLeftField が見る
-
-    if (state.winner) state.battle = null
+    finishAttackDeclaration(state, pid, inst, coInsts, targetSpiritInstanceId, exhaustedByAttack, coExhaustedIds)
     return null
 }
 

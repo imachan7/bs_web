@@ -355,6 +355,57 @@ async function checkCardSeats(c, zones = "#my-spirits") {
 }
 
 // ---- 場面（turn: 誰の番か／phase／ me・opp の盤面／ run: 操作。A=見る側、B=相手役） ----
+// 《転醒》の選択が出るまで待つ。「どれから解決しますか」が先に出たら、《転醒》の行を選ぶ
+async function reachRebirth(doc) {
+  for (let i = 0; i < 60; i++) {
+    if (doc.querySelector("#choice-options .card-pick.is-rebirth .card-pick-card")) return
+    const row = [...doc.querySelectorAll("#choice-options button")].find((b) => b.textContent.includes("転醒") && /カウント\d+以下/.test(b.textContent))
+    if (row) row.click()
+    await sleep(150)
+  }
+  throw new Error("《転醒》の選択が出ない")
+}
+
+// 流したまま見張る：裏返る前から終わりまで、カードがどこにも無い瞬間が無いこと（2027-01-02 ユーザー指摘「何もないところから出ている」）
+async function watchFlip(c, doc) {
+  const t0 = performance.now()
+  let overWait = 0, overLand = 0, panel = 0, gone = 0, waited = 0, flipped = 0, last = t0, prev = "", line = ""
+  while (performance.now() - t0 < 8000 && !(flipped > 0 && !doc.querySelector(".pc-vfx-rebirth-move") && !doc.documentElement.classList.contains("vfx-flipping"))) {
+    await new Promise((r) => setTimeout(r, 16))
+    const now = performance.now(), dt = now - last
+    last = now
+    const still = doc.querySelector(".pc-vfx-rebirth-still"), move = doc.querySelector(".pc-vfx-rebirth-move"), hidden = doc.querySelector(".card.vfx-rebirth-hidden")
+    const st = `${still ? "待" : ""}${move ? "回" : ""}${hidden ? "隠" : ""}${doc.documentElement.classList.contains("vfx-flipping") ? "欄" : ""}` || "-"
+    if (st !== prev) { line += ` ${Math.round(now - t0)}:${st}`; prev = st }
+    if (doc.documentElement.classList.contains("vfx-flipping")) panel += dt
+    // ほかのカードとの重なり：待つ間の絵と、着いたとき（終わる直前）の絵で測る
+    const faceRect = (el) => { const r = el && (el.querySelector(".pc-vfx-rebirth-card") ?? el).getBoundingClientRect(); return r && r.width > 0 ? r : null }
+    const over = (r) => r === null ? 0 : Math.max(0, ...[...doc.querySelectorAll(".spirit-zone .card, .nexus-zone .card, #my-nexuses .card, #opp-nexuses .card")].filter((k) => !k.classList.contains("vfx-rebirth-hidden") && k.dataset.instanceId !== (move && move.dataset.flipInstanceId)).map((k) => {
+      const q = k.getBoundingClientRect()
+      return Math.min(Math.min(r.right, q.right) - Math.max(r.left, q.left), Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top))
+    }))
+    if (still) overWait = Math.max(overWait, over(faceRect(still)))
+    if (move) overLand = over(faceRect(move))
+    if (still) waited += dt
+    if (move) flipped += dt
+    if (hidden && !still && !move && flipped === 0) gone += dt // 裏返った後に消滅するときは、見えなくなるのが正しい
+  }
+  if (flipped === 0) throw new Error("裏返る演出が出なかった")
+  if (gone > 60) throw new Error(`カードが見えない時間が ${Math.round(gone)}ms ある（${line}）`)
+  if (doc.documentElement.classList.contains("vfx-flipping")) throw new Error(`終わった後も選択の欄が隠れたまま（${line}）`)
+  if (/欄/.test(line) && panel > 2600) throw new Error(`選択の欄が ${Math.round(panel)}ms 隠れた`)
+  if (overWait > 4 || overLand > 4) throw new Error(`隣のカードにかぶる：待つ間 ${Math.round(overWait)}px・着いたとき ${Math.round(overLand)}px`)
+  c.notes.push(`かぶり：待つ間 ${Math.round(overWait)}px・着いたとき ${Math.round(overLand)}px・待つ間の絵 ${Math.round(waited)}ms・裏返り ${Math.round(flipped)}ms・見えない時間 ${Math.round(gone)}ms・欄を隠した時間 ${Math.round(panel)}ms`)
+}
+
+// 《転醒》の選択を決定する。候補が1つのときは初めから選ばれているので、押すと外れてしまう
+async function confirmRebirth(doc) {
+  const btn = () => [...doc.querySelectorAll("#choice-options button")].find((b) => b.textContent.trim() === "決定")
+  if (!btn()) throw new Error("《転醒》の「決定」が無い")
+  if (btn().disabled) await clickSel(doc, "#choice-options .card-pick.is-rebirth .card-pick-card")
+  btn().click()
+}
+
 const SCENES = [
   { id: "idle", name: "1 待機", board: standby, run: async () => {} },
   { id: "hand", name: "2 手札を押した", board: standby, run: async (c) => clickSel(c.A, "#hand .card") },
@@ -3988,7 +4039,7 @@ const SCENES = [
       if (mr.height < win.innerHeight - 40) throw new Error(`モーダル高さが画面いっぱいになっていない: ${Math.round(mr.height)}/${win.innerHeight}`)
       const secs = [...doc.querySelectorAll(".winbody .sec")]
       const heads = secs.map((s) => s.querySelector("h3")?.textContent?.trim())
-      if (heads.join(",") !== "キーワード,系統,弾,注意") {
+      if (heads.join(",") !== "キーワード,系統,テーマ,弾,注意") {
         throw new Error(`区画の並びが違う: ${heads.join(",")}`)
       }
       // 既定は全部閉じていること
@@ -4008,9 +4059,9 @@ const SCENES = [
         throw new Error(`選択数が見出しに出ていない: ${secs[0].querySelector("h3")?.textContent}`)
       }
       // 弾を開いて年代が折りたたまれていること
-      secs[2].querySelector(".sec-toggle")?.click()
+      secs[3].querySelector(".sec-toggle")?.click()
       await sleep(150)
-      const eraToggles = [...secs[2].querySelectorAll(".sub-toggle")]
+      const eraToggles = [...secs[3].querySelectorAll(".sub-toggle")]
       if (eraToggles.length === 0) throw new Error("弾の年代折りたたみが見つからない")
       if (eraToggles.some((t) => t.getAttribute("aria-expanded") !== "false")) {
         throw new Error("未選択の年代が既定で閉じていない")
@@ -4018,6 +4069,140 @@ const SCENES = [
       eraToggles[0].click()
       await sleep(150)
       c.notes.push(`全高(${Math.round(mr.height)}/${win.innerHeight}px)・順(${heads.join("→")})・バースト選択・年代折りたたみ OK`)
+    },
+  },
+  {
+    id: "deckThemeFilter", name: "28c2 デッキビルダー：テーマ絞り込み選択",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const total = doc.querySelectorAll(".pool .tile").length
+      if (!total) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const themeSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim().startsWith("テーマ"))
+      if (!themeSec) throw new Error("詳しい絞り込みに「テーマ」区画が無い")
+      themeSec.querySelector(".sec-toggle")?.click()
+      await sleep(150)
+      const chips = [...themeSec.querySelectorAll("button.chip")].map((b) => b.textContent.trim())
+      if (chips.join(",") !== "ディーバ,ゴジラ,デジモン,仮面ライダー,ガンダム") {
+        throw new Error(`テーマの並びが違う: ${chips.join(",")}`)
+      }
+      const divaBtn = [...themeSec.querySelectorAll("button.chip")].find((b) => b.textContent.trim() === "ディーバ")
+      divaBtn.click()
+      await sleep(100)
+      if (!themeSec.querySelector("h3")?.textContent?.includes("（1）")) {
+        throw new Error("テーマ選択数が見出しに出ていない")
+      }
+      doc.querySelector(".winfoot .apply")?.click()
+      await sleep(200)
+      if (isMobile) {
+        doc.querySelector(".sheet-foot .apply")?.click()
+        await sleep(200)
+      }
+      // 一覧は200枚ずつしか並べないので、並んだ枚数ではなく「絞り込み中：N / 全体」の数で見る
+      const hit = doc.body.textContent.match(/絞り込み中[：:]\s*([\d,]+)\s*\/\s*([\d,]+)/)
+      if (!hit) throw new Error("絞り込み中の件数が出ていない")
+      const [filtered, all] = [hit[1], hit[2]].map((x) => Number(x.replace(/,/g, "")))
+      if (filtered === 0 || filtered >= all) throw new Error(`テーマ絞り込みが効いていない: ${filtered}/${all}`)
+      c.notes.push(`テーマ5種表示・ディーバ絞り込み(${filtered}/${all}枚) OK`)
+    },
+  },
+  {
+    id: "deckThemeOpen", name: "28c2b デッキビルダー：詳しい絞り込みの「テーマ」を開いたところ",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const total = doc.querySelectorAll(".pool .tile").length
+      if (!total) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const themeSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim().startsWith("テーマ"))
+      if (!themeSec) throw new Error("詳しい絞り込みに「テーマ」区画が無い")
+      themeSec.querySelector(".sec-toggle")?.click()
+      await sleep(150)
+      const chips = [...themeSec.querySelectorAll("button.chip")].map((b) => b.textContent.trim())
+      if (chips.join(",") !== "ディーバ,ゴジラ,デジモン,仮面ライダー,ガンダム") {
+        throw new Error(`テーマの並びが違う: ${chips.join(",")}`)
+      }
+      const divaBtn = [...themeSec.querySelectorAll("button.chip")].find((b) => b.textContent.trim() === "ディーバ")
+      divaBtn.click()
+      await sleep(100)
+      if (!themeSec.querySelector("h3")?.textContent?.includes("（1）")) {
+        throw new Error("テーマ選択数が見出しに出ていない")
+      }
+      c.notes.push("「テーマ」を開いてディーバを選んだところ")
+    },
+  },
+  {
+    id: "deckGrandwalkerType", name: "28c3 デッキビルダー：創界神ネクサス絞り込み選択",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const total = doc.querySelectorAll(".pool .tile").length
+      if (!total) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      const typeChips = [...doc.querySelectorAll(".filters button[class*=\"type-\"]")].map((b) => b.textContent.trim())
+      const nexusIdx = typeChips.indexOf("ネクサス")
+      if (nexusIdx < 0 || typeChips[nexusIdx + 1] !== "創界神ネクサス") {
+        throw new Error(`「創界神ネクサス」が「ネクサス」の次に無い: ${typeChips.join(",")}`)
+      }
+      const gwBtn = doc.querySelector(".filters button.type-grandwalker")
+      if (!gwBtn) throw new Error("創界神ネクサスのボタンが見つからない")
+      gwBtn.click()
+      await sleep(200)
+      if (!gwBtn.classList.contains("active")) throw new Error("創界神ネクサスが選択状態にならない")
+      if (isMobile) {
+        doc.querySelector(".sheet-foot .apply")?.click()
+        await sleep(200)
+      }
+      // 一覧は200枚ずつしか並べないので、並んだ枚数ではなく「絞り込み中：N / 全体」の数で見る
+      const hit = doc.body.textContent.match(/絞り込み中[：:]\s*([\d,]+)\s*\/\s*([\d,]+)/)
+      if (!hit) throw new Error("絞り込み中の件数が出ていない")
+      const [filtered, all] = [hit[1], hit[2]].map((x) => Number(x.replace(/,/g, "")))
+      if (filtered === 0 || filtered >= all) throw new Error(`創界神ネクサス絞り込みが効いていない: ${filtered}/${all}`)
+      c.notes.push(`ネクサスの次に配置・創界神ネクサス絞り込み(${filtered}/${all}枚) OK`)
     },
   },
   {
@@ -7720,6 +7905,222 @@ const SCENES = [
       c.notes.push("見えない段：粒=0個 / 縁の光(vfx-coreflow-rim)=ON OK")
     },
   },
+  {
+    id: "vfxRebirthSpirit", name: "57e 《転醒》スピリット→スピリット演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=180/350/500/950
+    board: () => ({
+      me: base({
+        count: 0, reserve: 4,
+        field: {
+          spirits: [
+            { cardId: "BS01-X01", cores: 3 },
+            { cardId: "BS53-004", cores: 2 },
+          ],
+          nexuses: [],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 500
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS01-X01"]')
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 700) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card", 6000)
+        const hidden = c.A.querySelector('#my-spirits .card[data-card-id="BS53-004_B"].vfx-rebirth-hidden')
+        if (!hidden) throw new Error("回転中に本物のカードが隠れていない(vfx-rebirth-hidden)")
+        c.notes.push(`freeze=${freezeMs}ms / スピリット→スピリット半回転中・本物隠し OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+      const plate = c.A.querySelector("#pc-vfx-layer .pc-vfx-rebirth-plate")
+      const move = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-rebirth-move").length
+      if (move > 0) throw new Error(`700ms以降も回転オーバーレイが残っている: ${move}`)
+      c.notes.push(`freeze=${freezeMs}ms / 札「${(plate.textContent || "").trim()}」表示 OK`)
+    },
+  },
+  {
+    id: "vfxRebirthToNexus", name: "57f 《転醒》スピリット→創界神ネクサス（段を移る）演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=200/420/860/1300
+    board: () => ({
+      me: base({
+        count: 0, reserve: 4,
+        field: {
+          spirits: [{ cardId: FILL[0], cores: 2 }, { cardId: "BS53-TCP01", cores: 3 }, { cardId: FILL[1], cores: 2 }],
+          nexuses: [{ cardId: NEXUS, cores: 0 }, { cardId: "BS01-098", cores: 0 }], grandwalkers: [{ cardId: "BS46-CP01", cores: 1 }],
+        },
+      }),
+      opp: base({ hand: [GRIP], field: { spirits: [], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 350
+      // アタックしてライフを減らすと《転醒》できる
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS53-TCP01"]', 900)
+      for (let i = 0; i < 12 && !c.A.querySelector("#choice-options .card-pick.is-rebirth"); i++) {
+        if (await pressOpt(c.B, "ライフで受ける", 500)) continue
+        await pressOpt(c.B, "パス", 300)
+        await pressOpt(c.A, "パス", 300)
+      }
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 1020) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-move", 6000)
+        c.notes.push(`freeze=${freezeMs}ms / スピリット→ネクサス段移動＋半回転 OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+      c.notes.push(`freeze=${freezeMs}ms / 段移動後の札表示 OK`)
+    },
+  },
+  {
+    id: "vfxRebirthToSpirit", name: "57g 《転醒》ネクサス→スピリット段移動演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=200/420/860/1300
+    board: () => ({
+      me: base({
+        count: 0, reserve: 3, soulCore: "reserve",
+        field: {
+          spirits: [{ cardId: "SD55-TX01", cores: 1 }],
+          nexuses: [{ cardId: NEXUS, cores: 0 }, { cardId: "SD57-006", cores: 0 }, { cardId: "BS01-098", cores: 0 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 350
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD55-TX01"]')
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 1020) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-move", 6000)
+        c.notes.push(`freeze=${freezeMs}ms / ネクサス→スピリット段移動＋半回転 OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+      c.notes.push(`freeze=${freezeMs}ms / 段移動後の札表示 OK`)
+    },
+  },
+  {
+    id: "vfxRebirthRokuten", name: "57h 《六天転醒》6色の光演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=520/700/950
+    board: () => ({
+      me: base({
+        count: 0, reserve: 4,
+        field: {
+          spirits: [{ cardId: "SD57-TX01", cores: 2 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 700
+      await clickSel(c.A, '#my-spirits .card[data-card-id="SD57-TX01"]')
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs >= 350 && freezeMs < 850) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-burst", 6000)
+        const bursts = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-rebirth-burst").length
+        c.notes.push(`freeze=${freezeMs}ms / 六天転醒 6色波(${bursts}枚表示中) OK`)
+        return
+      }
+      if (freezeMs >= 700) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+        const badge = c.A.querySelector("#pc-vfx-layer .pc-vfx-rebirth-badge")?.textContent || ""
+        if (!badge.includes("六天転醒")) throw new Error(`六天転醒の札になっていない: ${badge}`)
+        c.notes.push(`freeze=${freezeMs}ms / 札「${badge}」OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card", 6000)
+      c.notes.push(`freeze=${freezeMs}ms / 六天転醒 半回転中 OK`)
+    },
+  },
+  {
+    id: "vfxRebirthVanish", name: "57i 《転醒》コア不足で消滅する演出の途中", turn: "opp", phase: "attack", expectNoStateVfx: true, // &freeze=200/460
+    board: () => ({
+      // [ソウルコア]がゲームから除外されているので、置けずに裏返ってコア0で消滅する
+      me: base({ count: 0, reserve: 3, soulCore: "removed", field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [{ cardId: "BS53-TX03", cores: 0 }] } }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 460
+      await clickSel(c.B, "#my-spirits .card.clickable", 900)
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card.is-vanish", 6000)
+      const plate = c.A.querySelector("#pc-vfx-layer .pc-vfx-rebirth-plate")
+      if (plate) throw new Error("消滅時に札が出てしまっている")
+      c.notes.push(`freeze=${freezeMs}ms / コア不足消滅（色褪せ・札なし）OK`)
+    },
+  },
+  {
+    id: "vfxRebirthRested", name: "57j 《転醒》疲労（横向き）カードの演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=180/350/500/950
+    board: () => ({
+      me: base({
+        count: 0, reserve: 4,
+        field: {
+          spirits: [{ cardId: "BS52-007", cores: 2 }],
+          nexuses: [],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 260
+      await clickSel(c.A, '#my-spirits .card[data-card-id="BS52-007"]')
+      await reachRebirth(c.A)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.A)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 700) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-orient", 6000)
+        const tf = c.A.querySelector("#pc-vfx-layer .pc-vfx-rebirth-orient")?.style.transform || ""
+        if (!tf) throw new Error("疲労カードの横向き回転が引き継がれていない")
+        c.notes.push(`freeze=${freezeMs}ms / 疲労カード横向きのまま半回転(${tf}) OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+      c.notes.push(`freeze=${freezeMs}ms / 疲労カード転醒後の札表示 OK`)
+    },
+  },
+  {
+    id: "vfxRebirthOpp", name: "57k 《転醒》相手側で裏返る演出の途中", turn: "opp", phase: "attack", expectNoStateVfx: true, // &freeze=200/500/950
+    board: () => ({
+      me: base({ field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [] } }),
+      opp: base({
+        count: 0, reserve: 4,
+        field: { spirits: [{ cardId: "BS52-007", cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      const qFreeze = new URLSearchParams(location.search).get("freeze")
+      const freezeMs = qFreeze !== null && /^\d+$/.test(qFreeze) ? Number(qFreeze) : 500
+      await clickSel(c.B, '#my-spirits .card[data-card-id="BS52-007"]')
+      await reachRebirth(c.B)
+      if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
+      await confirmRebirth(c.B)
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 700) {
+        await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card", 6000)
+        c.notes.push(`freeze=${freezeMs}ms / 相手側カードの半回転 OK`)
+        return
+      }
+      await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-plate", 6000)
+      c.notes.push(`freeze=${freezeMs}ms / 相手側転醒の札表示 OK`)
+    },
+  },
   // トラッシュからの《煌臨》（SD45-CP01 ホウオウモン）。トラッシュを開いて「煌臨」を押し、場のスピリットを選んで完了する
   {
     id: "trashKourin",
@@ -8057,10 +8458,10 @@ function auditCardPick(f) {
   const rows = Object.keys(PICK_ROWS).filter((k) => r[k])
   for (let i = 1; i < rows.length; i++) if (r[rows[i]].top < r[rows[i - 1]].bottom - 0.5) out.push(`選ぶ欄の${rows[i - 1]}と${rows[i]}が重なる`)
   for (const b of panel.querySelectorAll("button")) {
-    const q = b.getBoundingClientRect(), x = (q.left + q.right) / 2, name = b.textContent.slice(0, 10)
+    const q = b.getBoundingClientRect(), x = (q.left + q.right) / 2, y = (q.top + q.bottom) / 2, name = b.textContent.slice(0, 10)
     if (q.width < 44 || q.height < 44) out.push(`44px未満 ${Math.round(q.width)}×${Math.round(q.height)}: ${name}`)
-    if (b.matches(".card-pick-card") && (x < r.横並び.left || x > r.横並び.right)) continue
-    if (!b.contains(d.elementFromPoint(x, (q.top + q.bottom) / 2))) out.push(`選ぶ欄のボタンが隠れている: ${name}`)
+    if (b.matches(".card-pick-card") && (x < r.横並び.left || x > r.横並び.right || y < r.横並び.top || y > r.横並び.bottom)) continue
+    if (!b.contains(d.elementFromPoint(x, y))) out.push(`選ぶ欄のボタンが隠れている: ${name}`)
   }
   const ok = panel.querySelector("[data-pick-confirm]")
   if (watching ? ok || panel.querySelector("[data-skip-choice]") : !ok || (W <= 768 && ok.getBoundingClientRect().top < H * 0.6)) out.push("決定ボタンの場所か有無が違う")
@@ -10096,6 +10497,415 @@ SCENES.push(
       const tags = c.A.querySelectorAll("#kourin-origins-panel .kimera-gained-tag")
       if (tags.length !== 2) throw new Error(`素材0枚・獲得2の一覧が違う: tags=${tags.length}`)
       c.notes.push("素材0枚・獲得2キマイラガン＋煌臨引き継ぎスピリット（素材1）OK")
+    },
+  },
+)
+
+// ---- 転醒編 画面試作（docs/design/TENSEI.md §7） ----
+const tenseiProtoCards = () => [
+  {
+    cardId: "BS52-TX01", name: "赤の世界", type: "nexus", rarity: "R",
+    colors: ["red"], cost: 3, reduction: ["red", "red"], symbol: ["red"], family: ["起幻"],
+    levels: [{ level: 1, cores: 0, bp: 0 }],
+    face: "front", backFace: "BS52-TX01_b",
+    rebirth: [{
+      name: "転醒", levels: [1], countMax: 5,
+      when: [{ on: "ownAttacks", kind: "spirit", filter: {} }],
+      cores: { type: "ownCore" }, pay: null,
+    }],
+    effect: "Lv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\nコスト5以上の自分の赤のスピリットがアタックしたか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスに自分の[ソウルコア]を置いて裏返せる。\nLv1『このネクサスの配置時』\n最もBPの低い相手のスピリット1体を破壊する。\nLv1『自分のアタックステップ』\n本来のコストが5以上の自分の赤1色のスピリットのバトル終了時、相手のライフのコア1個をリザーブに置く。\nこの効果は重複しない。",
+    effects: [],
+  },
+  {
+    cardId: "BS52-TX01_b", name: "赤き神龍皇", type: "spirit", rarity: "R",
+    colors: ["red"], cost: 6, reduction: [], symbol: ["red"], family: ["起幻", "古竜"],
+    levels: [{ level: 1, cores: 1, bp: 6000 }],
+    face: "back", frontFace: "BS52-TX01", countOnFlip: 1,
+    effect: "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1『このスピリットの転醒時』\nBP10000以下の相手のスピリット1体を破壊する。\n自分のカウント2以上のとき、この「BP破壊効果」の上限を+10000する。\nLv1【根幻回帰】\n相手の効果でフィールドを離れるとき、裏返して配置できる。\nLv1\n本来のコストが5以上の自分の赤のスピリットすべてに赤シンボル1つを追加する。\nこの効果は重複しない。",
+    effects: [{ id: "tx01b-kk", kind: "kongenKaiki", levels: [1] }],
+  },
+  {
+    cardId: "BS52-TX02", name: "白の世界", type: "nexus", rarity: "R",
+    colors: ["white"], cost: 3, reduction: ["white", "white"], symbol: ["white"], family: ["起幻"],
+    levels: [{ level: 1, cores: 0, bp: 0 }],
+    face: "front", backFace: "BS52-TX02_b",
+    rebirth: [{
+      name: "転醒", levels: [1], countMax: 5,
+      when: [{ on: "ownAttacks", kind: "spirit", filter: {} }],
+      cores: { type: "none" }, pay: null,
+    }],
+    effect: "Lv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\n自分の白のスピリットがブロック/効果で回復したか、このネクサスが相手の効果でフィールドを離れるとき、このネクサスに自分の[ソウルコア]を置いて裏返せる。\nLv1『このネクサスの配置時』\nシンボル2つ以上の相手のスピリット1体をデッキの下に戻す。\nLv1\n自分のライフが減ったとき、相手のスピリット1体を手札に戻せる。",
+    effects: [],
+  },
+  {
+    cardId: "BS52-TX02_b", name: "白き機神", type: "spirit", rarity: "R",
+    colors: ["white"], cost: 6, reduction: [], symbol: ["white"], family: ["起幻", "武装"],
+    levels: [{ level: 1, cores: 1, bp: 6000 }],
+    face: "back", frontFace: "BS52-TX02", countOnFlip: 1,
+    effect: "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1『このスピリットの転醒時』\n自分のトラッシュに白1色のスピリットカードが3枚以上あるとき、自分は、相手の手札2枚を内容を見ないで破棄する。\nこの効果はターンに1回しか使えない。\nLv1【根幻回帰】\n相手の効果でフィールドを離れるとき、裏返して配置できる。\nLv1『このスピリットのアタック/ブロック時』\n相手のスピリット1体を手札に戻す。\nこの効果は相手の効果では防げない。",
+    effects: [],
+  },
+  {
+    cardId: "BS52-034", name: "醒皇機ラグナ・セイヴァー -飛行形態-", type: "spirit", rarity: "R",
+    colors: ["white"], cost: 5, reduction: ["white", "white", "white"], symbol: ["white"], family: ["起幻", "武装"],
+    levels: [{ level: 1, cores: 1, bp: 5000 }, { level: 2, cores: 3, bp: 8000 }],
+    face: "front", backFace: "BS52-034_b",
+    rebirth: [
+      {
+        name: "転醒", levels: [1, 2], countMax: 3,
+        when: [{ on: "ownAttacks", kind: "spirit", filter: {} }],
+        cores: { type: "none" }, pay: { type: "cost", cost: 1 },
+      },
+      {
+        name: "転醒", levels: [1, 2], countMax: 3,
+        when: [{ on: "flashTiming" }],
+        cores: { type: "none" }, pay: { type: "cost", cost: 1 },
+      },
+    ],
+    effect: "手札にあるこのカードは、相手のスピリットがアタックしたとき、召喚できる。\nLv1･Lv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\nお互いのアタックステップのフラッシュタイミングで、1コスト支払うことで、このスピリットを裏返す。\nLv2『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。",
+    effects: [],
+  },
+  {
+    cardId: "BS52-034_b", name: "醒皇機ラグナ・セイヴァー -戦闘形態-", type: "spirit", rarity: "R",
+    colors: ["white"], cost: 7, reduction: [], symbol: ["white"], family: ["起幻", "武装"],
+    levels: [{ level: 1, cores: 1, bp: 6000 }, { level: 2, cores: 3, bp: 9000 }, { level: 3, cores: 4, bp: 12000 }],
+    face: "back", frontFace: "BS52-034", countOnFlip: 1,
+    effect: "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒時』\n系統：「起幻」を持たない相手の創界神ネクサス1つを破壊し、このバトルが終了したとき、アタックステップを終了する。\nLv1･Lv2･Lv3\nこのスピリットは相手のスピリット/ネクサスの効果を受けない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復する。",
+    effects: [],
+  },
+  {
+    cardId: "ZZ99-TX01", name: "絵なし転醒カード（表）", type: "nexus", rarity: "R",
+    colors: ["purple"], cost: 3, reduction: ["purple"], symbol: ["purple"], family: ["起幻"],
+    levels: [{ level: 1, cores: 0, bp: 0 }],
+    face: "front", backFace: "ZZ99-TX01_b",
+    rebirth: [{
+      name: "転醒", levels: [1], countMax: 3,
+      when: [{ on: "ownAttacks", kind: "spirit", filter: {} }],
+      cores: { type: "ownCore" }, pay: null,
+    }],
+    effect: "絵を読み込めないときの見え方確認用（表）。",
+    effects: [],
+  },
+  {
+    cardId: "ZZ99-TX01_b", name: "絵なし転醒カード（裏）", type: "spirit", rarity: "R",
+    colors: ["purple"], cost: 5, reduction: [], symbol: ["purple"], family: ["起幻"],
+    levels: [{ level: 1, cores: 1, bp: 5000 }],
+    face: "back", frontFace: "ZZ99-TX01", countOnFlip: 1,
+    effect: "絵を読み込めないときの見え方確認用（裏）。",
+    effects: [],
+  },
+  {
+    cardId: "ZZ99-MG01", name: "破壊テストマジック", type: "magic", rarity: "R",
+    colors: ["red"], cost: 0, reduction: [], symbol: [], family: [],
+    levels: [],
+    effect: "メイン：相手のスピリットすべてを破壊する。",
+    effects: [{ id: "zz-mg-1", kind: "magic", timing: "main", action: { type: "destroy", count: 1, all: true } }],
+  },
+]
+
+const openTipOnCard = async (c, selector) => {
+  const card = c.A.querySelector(selector)
+  if (!card) throw new Error(`カードが無い: ${selector}`)
+  const W = c.A.defaultView
+  if (isMobile(c)) {
+    card.dispatchEvent(new W.PointerEvent("pointerdown", { bubbles: true, pointerType: "touch" }))
+    await sleep(800)
+    card.dispatchEvent(new W.PointerEvent("pointerup", { bubbles: true, pointerType: "touch" }))
+    await sleep(400)
+  } else {
+    const origMatchMedia = W.matchMedia.bind(W)
+    W.matchMedia = (q) => q.includes("hover") ? { matches: false, media: q, addEventListener() {}, removeEventListener() {} } : origMatchMedia(q)
+    card.dispatchEvent(new W.MouseEvent("mouseover", { bubbles: true }))
+    await sleep(400)
+  }
+  const tip = c.A.querySelector("#effect-tooltip:not(.hidden)")
+  if (!tip) throw new Error("#effect-tooltip:not(.hidden) が見つからない")
+}
+
+SCENES.push(
+  {
+    id: "tenseiCountZero",
+    name: "転醒1 カウント：0（出ない）",
+    phase: "main",
+    board: () => ({
+      me: base({ count: 0, burst: BURST }),
+      opp: base({ count: 0, burst: BURST }),
+    }),
+    run: async (c) => {
+      if (c.A.querySelector(".tensei-count-badge")) throw new Error("カウント0・両面カードなしなのにカウント表示が出ている")
+      c.notes.push("カウント0（両面なし）非表示 OK")
+    },
+  },
+  {
+    id: "tenseiCountOne",
+    name: "転醒2 カウント：両者とも1",
+    phase: "main",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({ count: 1, burst: BURST, field: { spirits: spirits(3), nexuses: [{ cardId: "BS52-TX01", cores: 1 }] } }),
+      opp: base({ count: 1, burst: BURST, field: { spirits: spirits(3), nexuses: [{ cardId: "BS52-TX02", cores: 1 }] } }),
+    }),
+    run: async (c) => {
+      const myC = c.A.querySelector("#my-burst .tensei-count-badge")
+      const oppC = c.A.querySelector("#opp-burst .tensei-count-badge")
+      if (!myC || !oppC) throw new Error("カウント表示が出ていない")
+      c.notes.push(`カウント1表示 OK（自:${myC.dataset.count} 相:${oppC.dataset.count}）`)
+    },
+  },
+  {
+    id: "tenseiCountTwoDigit",
+    name: "転醒3 カウント：両者とも2桁",
+    phase: "main",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({ count: 12, burst: BURST, field: { spirits: spirits(3), nexuses: [{ cardId: "BS52-TX01", cores: 1 }] } }),
+      opp: base({ count: 10, burst: BURST, field: { spirits: spirits(3), nexuses: [{ cardId: "BS52-TX02", cores: 1 }] } }),
+    }),
+    run: async (c) => {
+      const myC = c.A.querySelector("#my-burst .tensei-count-badge")
+      const oppC = c.A.querySelector("#opp-burst .tensei-count-badge")
+      if (!myC || !oppC) throw new Error("2桁カウント表示が出ていない")
+      c.notes.push(`カウント2桁表示 OK（自:${myC.dataset.count} 相:${oppC.dataset.count}）`)
+    },
+  },
+  {
+    id: "tenseiPick1",
+    motion: true,
+    name: "転醒4 選ぶ欄：候補1枚",
+    phase: "attack",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({
+        count: 0, reserve: 4,
+        field: { spirits: [{ cardId: FILL[0], cores: 2 }], nexuses: [{ cardId: "BS52-TX01", cores: 1 }] },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"]`)
+      await waitSel(c.A, ".card-pick.is-rebirth .card-pick-card")
+      const cards = c.A.querySelectorAll(".card-pick.is-rebirth .card-pick-card")
+      if (cards.length !== 1) throw new Error(`候補1枚のはずが ${cards.length} 枚`)
+      c.notes.push("転醒候補1枚 OK")
+    },
+  },
+  {
+    id: "tenseiPick2",
+    motion: true,
+    name: "転醒5 選ぶ欄：候補2枚（消滅警告＋コスト支払い）",
+    phase: "attack",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({
+        count: 1, reserve: 4,
+        field: {
+          spirits: [{ cardId: FILL[0], cores: 2 }, { cardId: "BS52-034", cores: 2 }],
+          nexuses: [{ cardId: "BS52-TX02", cores: 0 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"]`)
+      await waitSel(c.A, ".card-pick.is-rebirth .card-pick-card")
+      const dep = c.A.querySelector(".card-pick.is-rebirth .rebirth-deplete")
+      if (!dep) throw new Error("消滅警告が出ていない")
+      c.notes.push("転醒候補2枚（消滅します＋支払いあり）OK")
+    },
+  },
+  {
+    id: "tenseiPickDup",
+    motion: true,
+    name: "転醒6 選ぶ欄：同じカードが2枚（場の強調）",
+    phase: "attack",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({
+        count: 0, reserve: 4,
+        field: {
+          spirits: [{ cardId: FILL[0], cores: 2 }],
+          nexuses: [{ cardId: "BS52-TX01", cores: 1 }, { cardId: "BS52-TX01", cores: 2 }],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"]`)
+      await waitSel(c.A, ".card-pick.is-rebirth .card-pick-card")
+      const tiles = c.A.querySelectorAll(".card-pick.is-rebirth .card-pick-card")
+      if (tiles.length !== 2) throw new Error(`同名2枚のはずが ${tiles.length} 枚`)
+      tiles[1].click()
+      await sleep(250)
+      const focused = c.A.querySelectorAll("#my-nexuses .card.rebirth-focus")
+      if (focused.length !== 1) throw new Error(`場の強調が1枚ではない: ${focused.length}`)
+      c.notes.push("同名2枚で2枚目だけ場の強調 OK")
+    },
+  },
+  {
+    id: "tenseiPick4",
+    motion: true,
+    name: "転醒7 選ぶ欄：候補4枚（絵なし含む）",
+    phase: "attack",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({
+        count: 1, reserve: 5,
+        field: {
+          spirits: [{ cardId: FILL[0], cores: 2 }, { cardId: "BS52-034", cores: 2 }],
+          nexuses: [
+            { cardId: "BS52-TX01", cores: 1 },
+            { cardId: "BS52-TX02", cores: 0 },
+            { cardId: "ZZ99-TX01", cores: 1 },
+          ],
+        },
+      }),
+      opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, `#my-spirits .card[data-card-id="${FILL[0]}"]`)
+      await waitSel(c.A, ".card-pick.is-rebirth .card-pick-card")
+      const tiles = c.A.querySelectorAll(".card-pick.is-rebirth .card-pick-card")
+      if (tiles.length !== 4) throw new Error(`候補4枚のはずが ${tiles.length} 枚`)
+      const clipped = [...c.A.querySelectorAll(".card-pick.is-rebirth .rebirth-back-name, .card-pick.is-rebirth .rebirth-cores, .card-pick.is-rebirth .rebirth-pay")]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+      if (clipped.length > 0) throw new Error(`転醒候補の説明・名前が横にはみ出している: ${clipped.map((e) => e.textContent).join(" / ")}`)
+      c.notes.push("転醒候補4枚（絵なし含む・説明折り返し）OK")
+    },
+  },
+  {
+    id: "tenseiBackField",
+    name: "転醒8 裏を見る：場の両面カード",
+    phase: "main",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({ count: 1, field: { spirits: spirits(2), nexuses: [{ cardId: "BS52-TX01", cores: 1 }] } }),
+      opp: base({ field: { spirits: spirits(2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await openTipOnCard(c, '#my-nexuses .card[data-card-id="BS52-TX01"]')
+      const flip = c.A.querySelector("#effect-tooltip .tooltip-flip-btn")
+      if (!flip || !flip.textContent.includes("裏を見る")) throw new Error("「裏を見る」ボタンが出ていない")
+      flip.click()
+      await sleep(200)
+      const backBtn = c.A.querySelector("#effect-tooltip .tooltip-flip-btn")
+      const name = c.A.querySelector("#effect-tooltip .tooltip-name")?.textContent || ""
+      if (!backBtn?.textContent.includes("表を見る") || !name.includes("赤き神龍皇")) {
+        throw new Error(`裏表示へ切り替わっていない: ${name}`)
+      }
+      c.notes.push("場カードの裏を見る→表を見る OK")
+    },
+  },
+  {
+    id: "tenseiBackHand",
+    name: "転醒9 裏を見る：手札の両面カード",
+    phase: "main",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({ count: 0, hand: ["BS52-TX01", GRIP, "SD06-001", "BS17-010"] }),
+      opp: base({ field: { spirits: spirits(2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await openTipOnCard(c, '#hand .card[data-card-id="BS52-TX01"]')
+      const flip = c.A.querySelector("#effect-tooltip .tooltip-flip-btn")
+      if (!flip || !flip.textContent.includes("裏を見る")) throw new Error("手札の「裏を見る」ボタンが出ていない")
+      flip.click()
+      await sleep(200)
+      const name = c.A.querySelector("#effect-tooltip .tooltip-name")?.textContent || ""
+      if (!name.includes("赤き神龍皇")) throw new Error(`手札の裏表示が違う: ${name}`)
+      c.notes.push("手札カードの裏を見る OK")
+    },
+  },
+  {
+    id: "tenseiKongen",
+    name: "転醒10 【根幻回帰】の選択",
+    turn: "opp",
+    phase: "main",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({
+        count: 1, reserve: 5,
+        field: { spirits: [{ cardId: "BS52-TX01_b", cores: 2 }], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 5,
+        hand: ["ZZ99-MG01"],
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="ZZ99-MG01"]')
+      await sleep(300)
+      if (!(await pressOpt(c.B, "メイン効果を使う", 300))) await pressOpt(c.B, "使う", 300)
+      const tgt = c.B.querySelector('#opp-spirits .card.targetable')
+      if (tgt) { tgt.click(); await sleep(300) }
+      await waitSel(c.A, ".card-pick .card-pick-card")
+      const effText = c.A.querySelector(".card-pick .card-pick-effect")?.textContent || ""
+      if (!effText.includes("根幻回帰") || effText.includes("この面に裏返ったとき")) {
+        throw new Error(`発動している【根幻回帰】の文だけになっていない: ${effText.slice(0, 80)}`)
+      }
+      c.notes.push("【根幻回帰】の選択表示（配置面の効果文）OK")
+    },
+  },
+  {
+    id: "tenseiFlashBtn",
+    name: "転醒11 フラッシュタイミングの《転醒》ボタン",
+    turn: "opp",
+    phase: "attack",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({
+        count: 1, reserve: 4,
+        field: { spirits: [{ cardId: "BS52-034", cores: 2 }], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 4,
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, `#my-spirits .card[data-card-id="${FILL[1]}"]`)
+      await sleep(300)
+      if (isMobile(c)) {
+        const sp = c.A.querySelector('#my-spirits .card[data-card-id="BS52-034"]')
+        if (sp) { sp.click(); await sleep(300) }
+        const btn = [...c.A.querySelectorAll("#card-dock-buttons button")].find((b) => vis(b) && (b.textContent || "").includes("転醒"))
+        if (!btn) throw new Error("フラッシュ《転醒》ボタンが出ていない")
+      } else {
+        const btn = c.A.querySelector('[data-rebirth-flash]')
+        if (!btn || !vis(btn)) throw new Error("フラッシュ《転醒》ボタンが出ていない")
+      }
+      c.notes.push("フラッシュ《転醒》ボタン OK")
+    },
+  },
+  {
+    id: "tenseiKongenBrave",
+    name: "転醒13 【根幻回帰】：合体スピリット",
+    turn: "opp",
+    phase: "main",
+    board: () => ({
+      debugCards: tenseiProtoCards(),
+      me: base({
+        count: 1, reserve: 5,
+        field: { spirits: [{ cardId: "BS52-TX01_b", cores: 2, braves: [BRAVE1] }], nexuses: [] },
+      }),
+      opp: base({
+        reserve: 5,
+        hand: ["ZZ99-MG01"],
+        field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] },
+      }),
+    }),
+    run: async (c) => {
+      await clickSel(c.B, '#hand .card[data-card-id="ZZ99-MG01"]')
+      await sleep(300)
+      if (!(await pressOpt(c.B, "メイン効果を使う", 300))) await pressOpt(c.B, "使う", 300)
+      const tgt = c.B.querySelector('#opp-spirits .card.targetable')
+      if (tgt) { tgt.click(); await sleep(300) }
+      await waitSel(c.A, ".card-pick .card-pick-card")
+      const effText = c.A.querySelector(".card-pick .card-pick-effect")?.textContent || ""
+      if (!effText.includes("根幻回帰") || effText.includes("この面に裏返ったとき")) {
+        throw new Error(`発動している【根幻回帰】の文だけになっていない: ${effText.slice(0, 80)}`)
+      }
+      c.notes.push("【根幻回帰】の選択表示（配置面の効果文）OK")
     },
   },
 )

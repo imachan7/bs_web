@@ -455,6 +455,9 @@
           "excludeBurst": true,
           "perCard": false,
           "count": 1,
+          "dest": "void",
+          "burstBlock": "noActivation",
+          "targetScope": "card",
           "pick": {
             "cardType": [
               "spirit",
@@ -463,8 +466,7 @@
             "cost": {
               "min": 5
             }
-          },
-          "noBurst": true
+          }
         }
       },
       {

@@ -148,12 +148,14 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
         if (timing) return timing
         return "このカードはトラッシュから召喚できません"
     }
-    const flashDenial = permit.kind === "trashSummonGrant" ? null : flashUseDenial(state, pid)
+    // 「フラッシュ効果を使えない」で止まるかはエントリの flashEffect で決まる（見出しの無い CB10-067 は止まらない）
+    const flashDenial = permit.kind === "trashSummonGrant" ? null : flashUseDenial(state, pid, undefined, !permit.effect.flashEffect)
     if (flashDenial) return flashDenial
     const isFree = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free"
     const isNormalPay = permit.kind === "flashSummonFromHand" && permit.effect.payment === "normal"
     let reserveOnly = false
     let requireSoulCore = false
+    let fixedCost: number | undefined
     if (permit.kind === "flashSummonFromTrash") {
         switch (permit.effect.payRequirement) {
             case "reserveOnly":
@@ -163,6 +165,9 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
                 requireSoulCore = true
                 break
             case "normal":
+                break
+            case "fixed":
+                fixedCost = permit.effect.fixedCost
                 break
             default: {
                 const _never: never = permit.effect
@@ -184,11 +189,11 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
             return `手札${discardCost}枚を破棄しなければ召喚できません`
         }
     }
-    const exSymbols = isFree ? [] : exReductionSymbolsOf(state, pid, card, trashIndex, opts.exReductionTrashIndices)
+    const exSymbols = isFree || fixedCost !== undefined ? [] : exReductionSymbolsOf(state, pid, card, trashIndex, opts.exReductionTrashIndices)
     if (typeof exSymbols === "string") return exSymbols
     const excludePlan = summonExtraExcludePlan(state, pid, card, opts.extraExcludeTrashIndices, [trashIndex, ...(opts.exReductionTrashIndices ?? [])])
     if ("error" in excludePlan) return excludePlan.error
-    const cost = isFree ? 0 : trashSummonCost(state, pid, card, exSymbols)
+    const cost = isFree ? 0 : fixedCost !== undefined ? fixedCost : trashSummonCost(state, pid, card, exSymbols)
     if (requireSoulCore) {
         const soulError = soulCorePaymentError({ cost, paySoulCoreFromReserve: opts.paySoulCoreFromReserve, paySources: opts.paySources, soulCore: player.soulCore})
         if (soulError) return soulError
@@ -299,9 +304,9 @@ export function trashSummonPayment(state: GameState, pid: PlayerId, trashIndex: 
         const tries: TrashSummonOptions[] = [{ level }, { level, paySoulCoreFromReserve: true }]
         return tries.find((opts) => validateTrashSummon(state, pid, trashIndex, opts) === null) ?? null
     }
-    if (permit.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "normal") {
-        // 通常の召喚コスト支払い（リザーブ優先→フィールドコア併用→必要なら[ソウルコア]使用）
-        const cost = trashSummonCost(state, pid, card, [])
+    if (permit.kind === "flashSummonFromTrash" && (permit.effect.payRequirement === "normal" || permit.effect.payRequirement === "fixed")) {
+        // 通常・固定コスト支払い（リザーブ優先→フィールドコア併用→必要なら[ソウルコア]使用）
+        const cost = permit.effect.payRequirement === "fixed" ? permit.effect.fixedCost : trashSummonCost(state, pid, card, [])
         const need = cost + maintain
         const tries: TrashSummonOptions[] = [{ level }]
         const plan = autoPayPlan(state, pid, need, false, "lv1", undefined, false)
@@ -428,8 +433,9 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     }
     const excludePlan = summonExtraExcludePlan(state, pid, card, opts.extraExcludeTrashIndices, [trashIndex, ...(opts.exReductionTrashIndices ?? [])])
     const excludeBeforeEx = "indices" in excludePlan ? [...excludePlan.indices] : []
+    const fixedCost = permit?.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "fixed" ? permit.effect.fixedCost : undefined
     // 《継召》：除外は召喚するカードを取り出す前に、インデックスの大きい順に抜く
-    const exSymbols = isFree ? [] : exReductionSymbolsOf(state, pid, card, trashIndex, opts.exReductionTrashIndices)
+    const exSymbols = isFree || fixedCost !== undefined ? [] : exReductionSymbolsOf(state, pid, card, trashIndex, opts.exReductionTrashIndices)
     const symbols = typeof exSymbols === "string"? []: exSymbols
     state.keishoExcludedCardIds = []
     let summonIndex = trashIndex
@@ -452,9 +458,9 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
         }
         applySummonExtraExclude(state, pid, card, adjusted)
     }
-    const cost = isFree ? 0 : trashSummonCost(state, pid, card, symbols)
+    const cost = isFree ? 0 : fixedCost !== undefined ? fixedCost : trashSummonCost(state, pid, card, symbols)
     const paySources = fieldSoulToPlacedWhenFree(opts.paySources, cost)
-    const paidOriginalCost = !isFree && isOriginalSummonCost(state, pid, card, { fromHand: false, origin: "trash", exReductionSymbols: symbols })
+    const paidOriginalCost = !isFree && fixedCost === undefined && isOriginalSummonCost(state, pid, card, { fromHand: false, origin: "trash", exReductionSymbols: symbols })
     const maintain = placedCoresForSummon(card, opts.level, {
             placeSoulCoreFromReserve: opts.placeSoulCoreFromReserve,
             cores: opts.cores,

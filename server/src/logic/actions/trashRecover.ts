@@ -1,5 +1,6 @@
 // デッキ破棄からトラッシュ回収・召喚へつなぐアクションのハンドラ
 import { takeFromTrash } from "../zones/trash"
+import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { handGainDenial } from "../handGate"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, requestTrashReturn, returnTrashCardToHand, suspend } from "../GameState"
@@ -86,7 +87,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
             const pickIdx = usableField.find((i) => player.field.magics[i]?.cardId === action.cardId) ?? usableField[0]!
             const picked = player.field.magics.splice(pickIdx, 1)[0]!
             if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
-            player.hand.push(picked.cardId)
+            player.hand.push(zoneCardId(picked))
             log(state, `${getCard(picked.cardId).name}はフィールドから手札に戻った。`)
             notifyHandGained(state, owner, 1)
             return

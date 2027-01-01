@@ -5,7 +5,6 @@ import { findCombatant } from "../../shared/rules/tenshin"
 import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
-import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
 import { effectSectionChoiceText } from "../../shared/rules/effectSectionMatch"
 import { hasUsableTrashAccel, hasUsableTrashKourin, hasUsableTrashMagic, type HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
@@ -24,7 +23,7 @@ import { setCardLookup } from "../../shared/cardDb"
 import { choiceCounterView } from "./choiceCounter"
 import { renderLeadOptionsChoice, type ChoiceFilterUi } from "./ui/choiceList"
 import { highlightActiveEffectSource, renderPendingChoiceBanner } from "./ui/choiceBanner"
-import { renderCardPick, renderCardPickWatch } from "./ui/cardPickPanel"
+import { rebirthFlashPick, renderCardPick, renderCardPickWatch } from "./ui/cardPickPanel"
 import { effectiveCost } from "../../shared/cost"
 import { minLevelCores, payAssistCandidates } from "../../shared/rules/activation"
 import { flashSummonOwnCost } from "../../shared/rules/flashSummon"
@@ -67,7 +66,8 @@ import { renderOrderPick } from "./ui/orderPick"
 import { isSpectating, noteSpectatedView, renderSpectateButtons, sideWord, spectateStepText } from "./ui/spectate"
 export { toggleOrderPick, takeOrderPicks } from "./ui/orderPick"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
-import { burstEffectSection, displayEffectSection, effectInlineHtml } from "./effectText"
+import { activeEffectHtml, activeEffectPlain, activeEffectThumb } from "./ui/activeEffect"
+import { effectInlineHtml } from "./effectText"
 import { cardName, lang, tr, trMessage, trText } from "../../shared/i18n"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
 
@@ -268,6 +268,7 @@ export interface UiState extends ChoiceFilterUi {
     coreSpreadOpen: boolean // spread の帯で一覧を開いているか（最初は帯だけ）
     // バーストを再セットするときの確認待ち（既存のバーストはトラッシュへ送られるため確認をはさむ）
     burstResetConfirm: { handIndex: number; fromTegamoto?: true } | null
+    rebirthConfirm: string | null // フラッシュの「転醒」ボタンを押したカードの instanceId。前後の効果を見て、使うかを決めている
 }
 
 // 指定アタック（canDirectAttack）を現在レベルで持っていれば対象条件を返す（共有実装）
@@ -357,28 +358,12 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
         case "exhaust":
             return null
         case "kourin":
+        case "flip":
+        case "countUp":
+        case "kongenKaiki":
             return null
     }
 }
-
-// マジックの効果文から、使ったタイミングの部分（「フラッシュ：」以下など）だけを取り出す
-function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter" | undefined): string {
-    return displayEffectSection(master(cardId), (text) => {
-        if (timing === undefined) return text
-        // 【トリガーカウンター】等で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
-        if (timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter") {
-            const m = text.match(/■([\s\S]*?)(?=(メイン|フラッシュ)：|$)/)
-            return m ? m[1]!.trim() : text
-        }
-        const head = timing === "flash" ? "フラッシュ：" : "メイン："
-        const at = text.indexOf(head)
-        if (at === -1) return text
-        const rest = text.slice(at + head.length)
-        const next = rest.search(/(メイン|フラッシュ)：/)
-        return (next === -1 ? rest : rest.slice(0, next)).trim()
-    })
-}
-
 
 // 【Uトリガー】の通知本文（VFXオフ時に統一通知キューへ流す）
 function uTriggerNoticeBody(ev: Extract<GameEvent, { type: "uTrigger" }>): string {
@@ -695,7 +680,7 @@ setDeferredStatsListener((releasedPid, key) => {
     const opp: PlayerId = you === "p1" ? "p2" : "p1"
     renderInfo("opp-info", lastInfoView, lastInfoUi, opp, false, key === "life" && releasedPid === opp)
     renderInfo("my-info", lastInfoView, lastInfoUi, you, true, key === "life" && releasedPid === you)
-    if (key === undefined || key === "burst") {
+    if (key === undefined || key === "burst" || key === "count") {
         renderBurst("opp-burst", lastInfoView, opp, false)
         renderBurst("my-burst", lastInfoView, you, true)
     }
@@ -711,6 +696,10 @@ function processNewEvents(view: GameView): Set<PlayerId> {
     const vfxHandled = isVfxQueueHandlingEvents()
     const notices: NoticeInput[] = []
     for (const ev of newEvents) {
+        if (ev.type === "countUp") {
+            if (vfxHandled && ev.amount > 0) holdDeferredStat(ev.pid, "count", ev.amount)
+            continue
+        }
         if (ev.type === "lifeDamage") {
             if (vfxHandled && ev.amount > 0) {
                 // 演出の順番（Uトリガー結果など）が終わって lifeDamage 演出が始まるまで減る前のライフを保つ（#1114）
@@ -781,7 +770,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                     : ev.timing === "flash"
                       ? tr`${owner}が ${name} を使用（フラッシュ）`
                       : tr`${owner}が ${name} を使用`,
-                body: ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "",
+                body: ev.cardId !== undefined ? activeEffectPlain(master(ev.cardId), { by: "magic", timing: ev.timing }) : "",
                 icon: ev.timing === "triggerCounter" || ev.timing === "zeroCounter" || ev.timing === "paidZeroCounter" ? "flash" : ev.timing,
                 cardId: ev.cardId,
                 logAt: ev.logAt,
@@ -798,7 +787,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 kind: "burst",
                 mine,
                 title: tr`${sideWord(mine, tr`あなた`)}の ${evCardName(ev.cardId, ev.cardName)} バースト発動`,
-                body: ev.cardId !== undefined ? displayEffectSection(master(ev.cardId), burstEffectSection) : "",
+                body: ev.cardId !== undefined ? activeEffectPlain(master(ev.cardId), { by: "burst" }) : "",
                 icon: "burst",
                 cardId: ev.cardId,
                 logAt: ev.logAt,
@@ -815,7 +804,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 title: ev.timing === "flash"
                     ? tr`${owner}の ${name} のフラッシュ効果を発揮`
                     : tr`${owner}の ${name} のメイン効果を発揮`,
-                body: magicEffectText(ev.cardId, ev.timing),
+                body: activeEffectPlain(master(ev.cardId), { by: "magic", timing: ev.timing }),
                 icon: ev.timing,
                 cardId: ev.cardId,
                 logAt: ev.logAt,
@@ -990,14 +979,14 @@ export function render(view: GameView, ui: UiState): void {
         canDefend && !view.battle?.blockerInstanceId && !pendingChoiceActive && ui.blockTarget === null && blockObligationReason(view, view.you) === null,
     )
     const anyMode =
-        ui.targeting !== null || ui.awakenTarget !== null || ui.awakenSoulPick !== null || ui.paying !== null || ui.directedAttack !== null || ui.coAttack !== null || ui.blockTarget !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.extraDiscardPick !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null
+        ui.targeting !== null || ui.awakenTarget !== null || ui.awakenSoulPick !== null || ui.paying !== null || ui.directedAttack !== null || ui.coAttack !== null || ui.blockTarget !== null || ui.battleSwapSummon !== null || ui.braveSummonSelect !== null || ui.altSummonSelect !== null || ui.combineBrave !== null || ui.kourinSelect !== null || ui.exReductionSelect !== null || ui.soulCoreOnlySelect !== null || ui.extraDiscardPick !== null || ui.magicConfirm !== null || ui.soulSwapSelect !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.rebirthConfirm !== null
     // 画面側の選択の途中は出さない（選ぶボタンの隣に並び、押し間違えると優先権を失う）
     show("btn-pass", inFlash && !pendingChoiceActive && !anyMode)
     // 効果による召喚・配置の支払いのシートでは「対象選択をやめる」を出さない（押しても置く数の選択に戻るだけで、「召喚しない」と紛らわしい。#745）。
     // ui.burstResetConfirm（「いいえ」）・ui.abilitySelect（「やめる」）・ui.magicConfirm（「やめる」）も選択肢の中に断るボタンがあるため二重に出さない
     const inEffectSummonSheet = effectSummonSheet(view, ui.paying)
     const inPaySheet = ui.paying?.step !== undefined
-    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null || ui.awakenSoulPick !== null || ui.extraDiscardPick?.optional === true
+    const hasInlineCancel = inEffectSummonSheet || inPaySheet || ui.rebirthConfirm !== null || ui.burstResetConfirm !== null || ui.abilitySelect !== null || ui.magicConfirm !== null || ui.awakenSoulPick !== null || ui.extraDiscardPick?.optional === true
     show("btn-cancel-target", anyMode && !hasInlineCancel)
     $("btn-cancel-target").textContent =
         ui.combineBrave !== null
@@ -1019,8 +1008,10 @@ export function render(view: GameView, ui: UiState): void {
                 : tr`1枚でアタック`
             : tr`プレイヤーへアタック`
     // カードから選ぶ欄は、何の効果か・何をするかを自分の中に出すので、案内の帯は重ねない
-    const cardPick = myPendingChoice && !inPaySheet ? view.cardPick : undefined
-    show("targeting-info", anyMode || (pendingChoiceActive && !cardPick))
+    const rebirthConfirm = ui.rebirthConfirm !== null && !view.pendingChoice ? rebirthFlashPick(view, ui.rebirthConfirm) : null
+    if (rebirthConfirm === null) ui.rebirthConfirm = null
+    const cardPick = rebirthConfirm ?? (myPendingChoice && !inPaySheet ? view.cardPick : undefined)
+    show("targeting-info", (anyMode && !rebirthConfirm) || (pendingChoiceActive && !cardPick))
     // 任意の召喚・配置の支払い（#743）は、支払いのシートを開いている間も「召喚しない」でやめられるようにする
     const skippable = myPendingChoice ?? (view.pendingChoice?.pid === view.you && view.pendingChoice.effectCostPay ? view.pendingChoice : null)
     // #choice-options に選択肢を出す任意選択（効果発動の確認・オープン/トラッシュ選択等）は、断るボタンを同じ欄の中に並べて外側の「選ばない」と離れないようにする
@@ -1159,7 +1150,7 @@ export function render(view: GameView, ui: UiState): void {
         if (thenPay) {
             const text = document.createElement("div")
             text.className = "choice-effect-text"
-            text.innerHTML = effectInlineHtml(`${thenPay.timing === "flash" ? tr`フラッシュ` : tr`メイン`}：${magicEffectText(thenPay.cardId, thenPay.timing)}`, escapeHtml, master(thenPay.cardId).colors)
+            text.innerHTML = effectInlineHtml(`${thenPay.timing === "flash" ? tr`フラッシュ` : tr`メイン`}：${activeEffectPlain(master(thenPay.cardId), { by: "magic", timing: thenPay.timing })}`, escapeHtml, master(thenPay.cardId).colors)
             choiceOptionsEl.appendChild(text)
             // 払えるか・場のコアまで使うことになるかを先に見せる（2026-12-03 ユーザー指摘）
             const reserve = view.players[view.you].reserve
@@ -1874,16 +1865,8 @@ function appendTriggerOrderCard(
     const card = master(src.cardId)
     b.classList.add("trigger-order-card", "tip-card")
     b.dataset.cardId = src.cardId
-    const artUrl = cardImageUrl(src.cardId, "md")
-    if (artUrl) {
-        const img = document.createElement("img")
-        img.src = artUrl
-        img.srcset = cardImageSrcset(src.cardId) ?? ""
-        img.alt = ""
-        img.className = "trigger-order-thumb"
-        img.onerror = () => img.remove()
-        b.appendChild(img)
-    }
+    const thumb = activeEffectThumb(card, "trigger-order-thumb")
+    if (thumb) b.appendChild(thumb)
     const body = document.createElement("span")
     body.className = "trigger-order-body"
     const name = document.createElement("span")
@@ -1900,7 +1883,7 @@ function appendTriggerOrderCard(
     }
     const text = document.createElement("span")
     text.className = "trigger-order-text"
-    text.innerHTML = effectInlineHtml(displayEffectSection(card, () => triggerOrderEffectText(card, src.effectId)), escapeHtml, card.colors)
+    text.innerHTML = activeEffectHtml(card, { by: "id", effectId: src.effectId })
     body.append(name)
     if (src.targetCardId !== undefined) {
         const target = document.createElement("span")

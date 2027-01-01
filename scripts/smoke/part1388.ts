@@ -18,7 +18,7 @@ const sets = [...counts].filter(([s, n]) => /^(BS|SD|BSC)\d+$/.test(s) && n >= 1
 assert.ok(sets.includes("BS31") && sets.includes("BSC20"), "BS31・BSC20 が収録されている")
 assert.deepEqual(sets.filter((s) => (eraIndexOfSeries(s) ?? AFTER_ERA_INDEX) >= AFTER_ERA_INDEX), [], "編の表に入っていない弾がある（shared/deckEra.ts の ERAS に編を足す）")
 assert.deepEqual(sets.filter((s) => seriesLabel(s) === ""), [], "名前の無い弾がある（series.ts の SERIES_LABELS に足す）")
-assert.equal(ERA_REVISIONS.length, ERAS.length, "編を足したら、終わりの改定（data/banlist）も足す")
+assert.ok(ERA_REVISIONS.length >= ERAS.length - 1 && ERA_REVISIONS.length <= ERAS.length, "編を足したら、終わりの改定（data/banlist）も足す（最後の編だけ改定未収録を許す）")
 // プロモも含めて、本番で見える全カードがどれかの編の見出しに入る（「〜より後」「その他」が出たら、足した番号の編を書き忘れている）
 const headings = seriesByEra([...new Set(releasedCards.map((c) => seriesGroupOf(c.cardId)))]).map((g) => g.heading)
 assert.deepEqual(headings.filter((h) => h === AFTER_ERA_LABEL || h === OTHER_ERA_LABEL), [], "編の決まっていないプロモがある（shared/deckEra.ts の PROMO_ERA か、series.ts の LATE_PROMO_HEADING に足す）")

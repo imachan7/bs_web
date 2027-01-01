@@ -58,6 +58,7 @@ export interface ActionCtx {
     denyBurstEffect?: PlayerId | "both" | undefined
     treatOwnLifeAs?: number | undefined
     burstTrackId?: string | undefined
+    unpreventableByOpponent?: true | undefined
     fromGrandwalkerSkill?: string | undefined // 創界神ネクサスの【神技】で解決中（名前。G47-4・G47-6 の revealOpen と、IfCond の fromGrandwalkerSkill が読む）
     // 効果解決中に[ソウルコア]が持ち主のトラッシュへ新たに置かれたとき、一番外側の resolveAction へ通知する（BS34-X03-1）
     notifySoulCoreTrashed?: (pid: PlayerId) => void
@@ -92,6 +93,7 @@ export interface ResolveOpts {
     denyBurstEffect?: PlayerId | "both" | undefined
     treatOwnLifeAs?: number | undefined
     burstTrackId?: string | undefined
+    unpreventableByOpponent?: true | undefined
     fromGrandwalkerSkill?: string | undefined
     notifySoulCoreTrashed?: ((pid: PlayerId) => void) | undefined
 }
@@ -101,6 +103,11 @@ export type ActionHandler<K extends EffectAction["type"]> = (
     ctx: ActionCtx,
     action: Extract<EffectAction, { type: K }>,
 ) => void
+
+// 両陣営を順に見るとき、ctx.opp === ctx.owner でも同じ側を2回数えないようにする
+export function uniquePids(a: PlayerId, b: PlayerId): PlayerId[] {
+    return a === b ? [a] : [a, b]
+}
 
 // 全 EffectAction.type を網羅するハンドラ表。
 // 分割モジュールは Partial<ActionRegistry> を返し、合成結果をこの型に代入することで

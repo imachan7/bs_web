@@ -227,7 +227,7 @@ try {
 
         // 相手の効果から枚数は数えられる（uncountableByOpponent: false）
         s.players.p1.tegamoto = [TEST_SOZO]
-        assert(countEffectCounter(s, "p2", opp, "opponentTegamoto") === 1, "004-e3: 相手の効果で数えられる")
+        assert(countEffectCounter(s, "p2", "p1", opp, "opponentTegamoto") === 1, "004-e3: 相手の効果で数えられる")
 
         // 自分の効果では破棄できる
         resolveAction(s, "p1", null, { type: "discard", from: "tegamoto", side: "own", count: 1 })
@@ -277,7 +277,7 @@ try {
         assert(tegamotoCardsBanned(s, "p1", VANILLA, false) !== null, "018-e3: 表向き手元は使用禁止を受ける")
 
         // 枚数は数えられる（uncountableByOpponent: false）
-        assert(countEffectCounter(s, "p2", opp, "opponentTegamoto") === 2, "018-e3: 裏向き手元の枚数は相手の効果で数えられる")
+        assert(countEffectCounter(s, "p2", "p1", opp, "opponentTegamoto") === 2, "018-e3: 裏向き手元の枚数は相手の効果で数えられる")
 
         // 自分の効果では裏向き手元も破棄できる
         resolveAction(s, "p1", null, { type: "discard", from: "tegamoto", side: "own", count: 1 })
@@ -447,12 +447,12 @@ try {
         assert(tegamotoCardsBanned(s, "p1", undefined, true) === null, "086-e3: 裏向き使用禁止を受けない")
 
         // 相手の効果から手元の枚数が 0 として数えられる
-        assert(countEffectCounter(s, "p2", opp, "opponentTegamoto") === 0, "086-e3: opponentTegamoto=0")
-        assert(countEffectCounter(s, "p2", opp, "opponentHandPlusTegamoto") === 2, "086-e3: opponentHandPlusTegamoto は手札分(2)のみ")
-        assert(countZoneCards(s, "p2", opp, { opponentTegamotoCards: {} }) === 0, "086-e3: opponentTegamotoCards=0")
+        assert(countEffectCounter(s, "p2", "p1", opp, "opponentTegamoto") === 0, "086-e3: opponentTegamoto=0")
+        assert(countEffectCounter(s, "p2", "p1", opp, "opponentHandPlusTegamoto") === 2, "086-e3: opponentHandPlusTegamoto は手札分(2)のみ")
+        assert(countZoneCards(s, "p2", "p1", opp, { opponentTegamotoCards: {} }) === 0, "086-e3: opponentTegamotoCards=0")
 
         // 自分の効果からは普通に数えられる
-        assert(countEffectCounter(s, "p1", null, "ownTegamotoFaceDown") === 2, "086-e3: 自分の効果からは裏向き2枚と数えられる")
+        assert(countEffectCounter(s, "p1", "p2", null, "ownTegamotoFaceDown") === 2, "086-e3: 自分の効果からは裏向き2枚と数えられる")
 
         // handAndTegamoto downTo 1：手元は数えず手札2枚→1枚だけ破棄し、手元は触れない
         resolveAction(s, "p2", opp, { type: "discard", from: "handAndTegamoto", side: "opponent", downTo: 1 })
@@ -466,7 +466,7 @@ try {
         const opp = putSpirit(s, "p2", VANILLA, 1)
         s.players.p1.tegamoto = [VANILLA]
         s.players.p1.tegamotoFaceDown = [SHIRYU]
-        assert(countEffectCounter(s, "p2", opp, "opponentTegamoto") === 2, "086-e3: Lv1では相手から2枚と数えられる")
+        assert(countEffectCounter(s, "p2", "p1", opp, "opponentTegamoto") === 2, "086-e3: Lv1では相手から2枚と数えられる")
         resolveAction(s, "p2", opp, { type: "discard", from: "tegamoto", side: "opponent", count: 2 })
         assert(s.players.p1.tegamoto.length === 0 && s.players.p1.tegamotoFaceDown.length === 0, "086-e3: Lv1では表裏とも破棄される")
     }

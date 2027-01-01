@@ -1,0 +1,1056 @@
+[
+  {
+    "cardId": "BS53-X02",
+    "name": "冥醒王ルシフェルド",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "purple",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある紫の転醒スピリットカード/転醒ネクサスカード3枚までを、1コストずつ支払って召喚/配置できる。\n自分のカウント3以上のとき、相手のリザーブ/ネクサスの[ソウルコア]以外のコアでもコストを支払うことができる。\nこの効果はターンに1回しか使えない。\nLv2･Lv3『このスピリットのアタック時』\nこのターンの間、相手のスピリット/ネクサスすべてのLvコストを+1する。",
+    "effects": [
+      {
+        "id": "BS53-X02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summonOrPlace",
+          "count": 3,
+          "upTo": true,
+          "pick": {
+            "color": "purple",
+            "doubleFaced": true,
+            "cardType": [
+              "spirit",
+              "nexus"
+            ]
+          },
+          "pay": {
+            "fixedWithOpponentCores": {
+              "cost": 1,
+              "ownCountAtLeast": 3,
+              "from": [
+                "reserve",
+                "nexus"
+              ],
+              "excludeSoulCore": true,
+              "to": "opponentTrash"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS53-X02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "content": [
+                {
+                  "type": "levelCostUp",
+                  "amount": 1
+                }
+              ]
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "all": true,
+              "content": [
+                {
+                  "type": "levelCostUp",
+                  "amount": 1,
+                  "nexus": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-X03",
+    "name": "醒獣王レオ・ジーヴェン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "剣獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 18000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n相手のスピリット/アルティメット/ネクサス1つを指定できる。\nそのスピリット/アルティメット/ネクサスは重疲労し、次の相手のエンドステップまで回復できず、効果すべては発揮されない。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)\nLv2･Lv3『自分のアタックステップ』\n自分のスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個をリザーブに置く。\n自分のカウント4以上のとき、かわりに、相手のライフのコア2個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS53-X03-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "heavyExhaust",
+          "pierce": null,
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "lockUntil": "nextOpponentEndStep",
+          "alsoNexuses": true,
+          "allowAlreadyHeavyExhausted": true,
+          "lockEffects": [
+            "cantRefresh",
+            "effectsDisabled"
+          ]
+        }
+      },
+      {
+        "id": "BS53-X03-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "heavyExhaust",
+          "pierce": null,
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          },
+          "lockUntil": "nextOpponentEndStep",
+          "alsoNexuses": true,
+          "allowAlreadyHeavyExhausted": true,
+          "lockEffects": [
+            "cantRefresh",
+            "effectsDisabled"
+          ]
+        }
+      },
+      {
+        "id": "BS53-X03-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 4
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 2,
+            "dest": "reserve"
+          },
+          "else": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "reserve"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-X05",
+    "name": "醒教皇メルティアナ",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nこのターンの間、相手のスピリット/アルティメット1体をBP-10000できる。\nこの効果は、自分のカウントと同じ数だけ追加で発揮でき、BP0になったとき破壊する。\nこの効果はターンに1回しか使えない。\nLv2･Lv3『このスピリットのアタック時』\nボイドからコア1個を自分のライフに置く。\nLv3『自分のアタックステップ』\n自分のライフが増えるとき、ライフを増やすかわりに、相手のライフのコア1個をトラッシュに置ける。",
+    "effects": [
+      {
+        "id": "BS53-X05-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS53-X05-e1",
+          "onceScope": "name",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 10000,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "optionalRepeatCounter": "ownCount",
+                "onlyRecordNewlyZero": true
+              },
+              {
+                "type": "destroy",
+                "all": true,
+                "bpZeroDestroy": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "lastTarget": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-X05-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS53-X05-e1",
+          "onceScope": "name",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "bpMinus",
+                "amount": 10000,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "optionalRepeatCounter": "ownCount",
+                "onlyRecordNewlyZero": true
+              },
+              {
+                "type": "destroy",
+                "all": true,
+                "bpZeroDestroy": true,
+                "filter": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ],
+                  "lastTarget": true
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-X05-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "life",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS53-X05-e3",
+        "kind": "replaceOwnLifeGain",
+        "levels": [
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "optional": true,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "trash"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-X06",
+    "name": "異醒龍バーシュロム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "海首"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\n最もコストの低い相手のスピリット1体を破壊でき、破壊したとき、自分のアタックステップなら、ボイドからコア1個を自分のスピリットに置く。\nLv2『自分のアタックステップ』\n系統：「起幻」を持つ自分の青の転醒前スピリット/転醒前ネクサスが転醒したとき、自分はコアステップかドローステップを指定し、相手は次のターンにそのステップを行えない。",
+    "effects": [
+      {
+        "id": "BS53-X06-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "lowestCost": true,
+              "upTo": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "last": {}
+                  },
+                  {
+                    "ownAttackStepNow": true
+                  }
+                ]
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-X06-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "lowestCost": true,
+              "upTo": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "last": {}
+                  },
+                  {
+                    "ownAttackStepNow": true
+                  }
+                ]
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-X06-e2",
+        "kind": "fieldEvent",
+        "event": "ownFlipped",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "flippedTypes": [
+          "spirit",
+          "nexus"
+        ],
+        "subjectFilter": {
+          "color": "blue",
+          "family": [
+            "起幻"
+          ]
+        },
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "コアステップ",
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "nextRefresh",
+                  "side": "opponent",
+                  "content": [
+                    {
+                      "type": "playerRule",
+                      "rule": {
+                        "type": "skipSteps",
+                        "steps": [
+                          "core"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "ドローステップ",
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "nextRefresh",
+                  "side": "opponent",
+                  "content": [
+                    {
+                      "type": "playerRule",
+                      "rule": {
+                        "type": "skipSteps",
+                        "steps": [
+                          "draw"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-X07",
+    "name": "WBSエース 吉祥女神ローカマーター",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "化神",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 22000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのカードは、カード名に「WBS」を含む自分のスピリット/自分のカード名：「創界神ラクシュミー」の効果で破棄されるとき、トラッシュに置くかわりに、コスト6として召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nコスト8以下の相手のスピリット1体を破壊できる。\nさらに、効果で召喚していたとき、このターンの間、このスピリットはブロックされない。\nLv2･Lv3『自分のアタックステップ』\n自分のカウント1につき、このスピリットに青シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS53-X07-e1",
+        "kind": "freeSummonFromHandOnDiscarded",
+        "levels": null,
+        "by": {
+          "anyOf": [
+            {
+              "ownSpiritNameContains": "WBS"
+            },
+            {
+              "ownCardName": "創界神ラクシュミー"
+            }
+          ]
+        },
+        "pay": {
+          "as": 6
+        }
+      },
+      {
+        "id": "BS53-X07-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "upTo": true,
+              "filter": {
+                "cost": {
+                  "max": 8
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedByEffect": "any"
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS53-X07-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "upTo": true,
+          "filter": {
+            "cost": {
+              "max": 8
+            }
+          }
+        }
+      },
+      {
+        "id": "BS53-X07-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "self",
+        "color": "blue",
+        "counter": "ownCount"
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-X08",
+    "name": "創醒の宝珠ヘキサ・タリスマン",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [],
+    "family": [
+      "神話",
+      "神装",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1『このブレイヴの召喚時』\n自分のカウント2以上のとき、自分はデッキから1枚ドローし、ボイドからコア1個を自分のリザーブに置く。\n合体条件：起幻＆コスト3以上\n【スピリット合体中】\nこのスピリットは、相手の効果でフィールドを離れるとき、このブレイヴを破壊することで、疲労状態でフィールドに残る。\n合体条件：起幻＆創界神ネクサス\n【ネクサス合体中】【神域】\n自分の手札が5枚以下の間、自分の手札は相手の効果を受けない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "起幻＆コスト3以上",
+    "nexusBraveConditionText": "起幻＆創界神ネクサス",
+    "braveKind": "saga",
+    "nexusBraveCondition": {
+      "side": "own",
+      "family": "起幻"
+    },
+    "effects": [
+      {
+        "id": "BS53-X08-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 2
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 1
+              },
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "reserve",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-X08-e2",
+        "kind": "reviveOnDestroy",
+        "levels": null,
+        "scope": "self",
+        "whileCombined": true,
+        "optional": true,
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "cost": {
+          "destroySelf": true
+        },
+        "revived": {
+          "rested": true
+        },
+        "hostKinds": [
+          "spirit"
+        ]
+      },
+      {
+        "id": "BS53-X08-e3",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "condition": {
+          "ownHandAtMost": 5
+        },
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      }
+    ],
+    "braveCondition": {
+      "family": "起幻",
+      "minCost": 3
+    }
+  },
+  {
+    "cardId": "BS53-X09",
+    "name": "創界神ラクシュミー",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "創界神",
+      "起幻",
+      "インディーダ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このネクサス/スピリットは創界神ネクサス対象の効果しか受けない。\nこのネクサス/スピリットには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔闘神/起幻＆コスト3以上〕〔青＆神装＆ブレイヴ〕〔転醒ネクサス〕\n◆対象の自分のスピリット/ブレイヴ/ネクサスを召喚/煌臨/配置したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\nLv1･Lv2\nこのネクサスの色は白としても扱い、シンボルは青としても扱う。\n【転神：3】\nLv1･Lv2\nフラッシュ『自分のアタックステップ』\n〔このネクサスのコア3個をボイドに置く〕このターンの間、このネクサスは、“『このスピリットのアタック時』自分はデッキから1枚ドローした後、手札1枚を破棄する”を持つLv1/Lv2BPが3000のスピリットとしても扱い、創界神ネクサス以外では破壊されない。\n【神域】\nLv2『自分のアタックステップ』\n自分の「WBS」が手札から手元/トラッシュに置かれたとき、コスト6以下の相手のスピリット1体を破壊できる。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "effects": [
+      {
+        "id": "BS53-X09-e1a",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "white"
+        ],
+        "colorOnly": true,
+        "ability": null
+      },
+      {
+        "id": "BS53-X09-e1b",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "blue"
+        ],
+        "symbolOnly": true,
+        "ability": null
+      },
+      {
+        "id": "BS53-X09-e2",
+        "kind": "activated",
+        "ability": null,
+        "keyword": "tenshin",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "tenshin",
+                "bp": 3000,
+                "until": "turn"
+              },
+              {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "turn",
+                "content": [
+                  {
+                    "type": "grantTrigger",
+                    "trigger": "onAttack",
+                    "action": {
+                      "type": "sequence",
+                      "actions": [
+                        {
+                          "type": "draw",
+                          "count": 1
+                        },
+                        {
+                          "type": "moveCards",
+                          "from": "hand",
+                          "dest": "trash",
+                          "count": 1
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS53-X09-e3",
+        "kind": "fieldEvent",
+        "event": "ownHandDiscardedOrPlacedToTegamotoOrTrash",
+        "levels": [
+          2
+        ],
+        "ability": "domain",
+        "phase": "attack",
+        "turn": "own",
+        "handPlacedPick": {
+          "nameIncludes": "WBS"
+        },
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "upTo": true,
+          "filter": {
+            "cost": {
+              "max": 6
+            }
+          }
+        }
+      }
+    ],
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "闘神",
+            "起幻"
+          ],
+          "cost": {
+            "min": 3
+          }
+        },
+        {
+          "cardType": "brave",
+          "color": "blue",
+          "family": [
+            "神装"
+          ]
+        },
+        {
+          "cardType": "nexus",
+          "doubleFaced": true
+        }
+      ],
+      "limit": null
+    }
+  }
+]

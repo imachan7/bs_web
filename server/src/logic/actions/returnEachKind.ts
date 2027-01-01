@@ -53,10 +53,10 @@ function nexusCandidates(ctx: ActionCtx, to: "deckTop" | "deckBottom", pierce?: 
 function candidatesForKind(ctx: ActionCtx, kind: EachKindSlot, to: "deckTop" | "deckBottom", pierce?: Pierce): string[] {
     const { state, owner, opp, srcColors, srcType } = ctx
     if (kind === "spirit" || kind === "ultimate") {
-        return pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "bounce", { kinds: [kind] }, pierce).map((c) => c.instanceId)
+        return pickEnemyCandidates(state, opp, owner, Infinity, () => true, srcColors, srcType, "bounce", { kinds: [kind] }, pierce).map((c) => c.instanceId)
     }
     if (kind === "spiritOrUltimate") {
-        return pickEnemyCandidates(state, opp, Infinity, () => true, srcColors, srcType, "bounce", { kinds: ["spirit", "ultimate"] }, pierce).map((c) => c.instanceId)
+        return pickEnemyCandidates(state, opp, owner, Infinity, () => true, srcColors, srcType, "bounce", { kinds: ["spirit", "ultimate"] }, pierce).map((c) => c.instanceId)
     }
     if (kind === "nexus") {
         return nexusCandidates(ctx, to, pierce)

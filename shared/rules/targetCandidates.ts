@@ -4,6 +4,7 @@
 // 起動能力の宣言時点では未設定＝undefined で、ボタン表示と validateActivateAbility が一致する。
 // コストを払って防ぐ耐性（円卓）は probing では防がない。迷彩は払えなければ候補から外れるので、
 // autoPayPlan で払えるかだけを見る（払う副作用はサーバーの適用点だけ）。
+import { isAttacking } from "./battleSides"
 import { grandwalkersCondMet, nexusInstances, nexusKindRules } from "./grandwalker"
 import type { CardInstance, CardType, Color, EffectAction, EffectDef, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../server/src/type"
 import type { Board, EffectSourceContext } from "../board"
@@ -15,7 +16,7 @@ import { entryActive } from "./effectStop"
 import { kyokaBonus } from "./kyoka"
 import { battlers, bravesOf, currentLevel, displayLevel, effectSources, effectSourcesWithTrash, instBaseCost, instColors, instCostWithoutBraves, instHasColor, isOnlyColor, selfHostOf } from "./level"
 import { instanceSymbolCount } from "./symbols"
-import { matchesFamilyFilter } from "./keywordState"
+import { matchesFamilyFilter, spiritHasFamily } from "./keywordState"
 import type { Pierce } from "./pierce"
 import { pierces } from "./pierce"
 import { grantedPierceFor } from "./pierceGrant"
@@ -74,7 +75,8 @@ function meisaiTollResistance(board: Board, targetOwnerPid: PlayerId, target: Ca
 }
 
 export function probingResistanceAgainst(board: Board, targetOwnerPid: PlayerId, target: CardInstance, attempt: EffectAttempt, ctx?: PayJudgeContext): Resistance | null {
-    const aware = withEffectSource(attempt, ctx)
+    const unpreventable = ctx?.effectSource?.unpreventableByOpponent === true && attempt.actorPid === ctx.effectSource.pid && attempt.actorPid !== targetOwnerPid
+    const aware = withEffectSource(unpreventable ? { ...attempt, pierce: { stoppedOnlyBy: [] } } : attempt, ctx)
     const summonPid = board.resolvingSummonTriggerPid
     if (
         !pierces(aware.pierce, null) &&
@@ -311,6 +313,8 @@ function destroyBpBonusEntryMatches(
     }
     // 条件に合う創界神ネクサスがあるとき（RV005：自分の「地竜」の上限は、この合体先の創界神ネクサスにコア3個以上のとき）
     if (effect.condition !== undefined && "grandwalkers" in effect.condition && !grandwalkersCondMet(board, ownerPid, source, effect.condition.grandwalkers)) return false
+    // F53A-4（BS53-008）：発生源自身（合体中はホスト）がアタックしている間
+    if (effect.condition !== undefined && "selfAttacking" in effect.condition && !isAttacking(board, selfHostOf(board.players[ownerPid], source).instanceId)) return false
     return entryActive(board, ownerPid, source, effect, level)
 }
 
@@ -535,8 +539,9 @@ function hasOwnNexusIndestructible(board: Board, ownerPid: PlayerId, target: Car
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownNexusIndestructible") continue
-            if (targetIsGrandwalker && effect.constraint.selfOnly !== true) continue
+            if (targetIsGrandwalker && effect.constraint.selfOnly !== true && effect.constraint.includeGrandwalkers !== true) continue
             if (!entryActive(board, ownerPid, inst, effect, level)) continue
+            if (effect.constraint.families !== undefined && !effect.constraint.families.some((f) => spiritHasFamily(board, ownerPid, target, f))) continue
             if (effect.constraint.colors !== undefined && !effect.constraint.colors.some((c) => instHasColor(target, c))) continue
             if (effect.constraint.nameIncludes !== undefined && !cardNameContains(target, effect.constraint.nameIncludes)) continue
             if (effect.constraint.selfOnly === true && target.instanceId !== selfHostOf(board.players[ownerPid], inst).instanceId) continue
@@ -566,6 +571,7 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
     }
     if (q.cause === "effect" && timedContentsOn(board, q.target).some((c) => c.type === "indestructible")) return "破壊されない"
     if (q.cause === "effect" && hasTimedEffectDestroyImmunity(board, q.ownerPid, q.target, q.actorPid)) return "破壊されない"
+    if (ctx?.effectSource?.unpreventableByOpponent === true && q.cause === "effect" && q.actorPid === ctx.effectSource.pid && q.actorPid !== q.ownerPid) return null
     if (hasIndestructibleConstraint(board, q.ownerPid, q.target)) return "破壊されない"
     const srcInstId = q.sourceInstanceId ?? ctx?.effectSource?.instanceId
     const srcCardId = q.sourceCardId ?? ctx?.effectSource?.cardId
@@ -581,13 +587,29 @@ export function destroyDenial(board: Board, q: DestroyDenialQuery, ctx?: PayJudg
         return "破壊耐性"
     }
     if (card(q.target.cardId).type !== "nexus") return null
+    const nexusPierce = q.pierce
+    if (
+        q.cause === "effect" &&
+        q.actorPid !== undefined &&
+        boardResistanceAgainst(board, q.ownerPid, q.target, {
+            op: "destroy",
+            scope: "area",
+            actorPid: q.actorPid,
+            ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}),
+            ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}),
+            ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}),
+            ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}),
+            ...(ctx?.effectSource?.burst === true ? { burst: true } : {}),
+            ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}),
+        }) !== null
+    ) {
+        return "効果を受けない状態"
+    }
     if (nexusKindRules(q.target.cardId).takesNexusEffects) {
         if (hasGlobalConstraint(board, "nexusIndestructible")) return "破壊耐性"
-        const nexusPierce = q.pierce
         if (
             q.cause === "effect" &&
-            (hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst) ||
-                (q.actorPid !== undefined && boardResistanceAgainst(board, q.ownerPid, q.target, { op: "destroy", scope: "area", actorPid: q.actorPid, ...(q.sourceType !== undefined ? { sourceType: q.sourceType } : {}), ...(srcCardId !== undefined ? { sourceCardId: srcCardId } : {}), ...(q.sourceColors !== undefined ? { sourceColors: q.sourceColors } : {}), ...(q.extraSourceTypes !== undefined ? { extraSourceTypes: q.extraSourceTypes } : ctx?.effectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: ctx.effectSource.extraSourceTypes } : {}), ...(ctx?.effectSource?.burst === true ? { burst: true } : {}), ...(nexusPierce !== undefined ? { pierce: nexusPierce } : {}) }) !== null))
+            hasNexusEffectImmunity(board, q.actorPid, q.sourceType, q.extraSourceTypes ?? ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst)
         ) {
             return "効果を受けない状態"
         }
@@ -683,7 +705,7 @@ export function returnToDeckTopCandidateCountForPay(
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
     if ("nexus" in action && action.nexus === "only") {
-        if (!pierces(action.pierce, null) && hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst)) return 0
+        if (!pierces(action.pierce, null) && !(ctx?.effectSource?.unpreventableByOpponent === true && ctx.effectSource.pid === owner) && hasNexusEffectImmunity(board, owner, srcType, ctx?.effectSource?.extraSourceTypes, ctx?.effectSource?.burst)) return 0
         const sides: PlayerId[] = "anySide" in action && action.anySide ? [opp, owner] : ["side" in action && action.side === "own" ? owner : opp]
         return sides.reduce((n, pid) => n + targetableNexuses(board, pid, (nx) => action.filter === undefined || matchesTarget(board, pid, nx, filter, selfInstanceId), ctx).length, 0)
     }
