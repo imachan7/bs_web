@@ -31,6 +31,7 @@ export type BurstAlsoOnTrigger =
     | { kind: "ownSpiritSummonedByEffect" } // 自分のスピリットが効果で召喚されたとき（F55A-6・BS55-023・Q8626）
     | { kind: "ownSpiritSummoned"; filter: ResolvedTargetFilter } // 条件に合う自分のスピリットが召喚されたとき（F55A-6・BS55-024・Q8632）
     | { kind: "ownSpiritAttacked"; family: FamilyFilter; minCost: number } // 指定系統・コスト以上の自分のスピリットがアタックしたとき（F55B-3・BS55-047・Q8661・Q8662：宣言時点で判定し場の全効果解決後に発揮）
+    | { kind: "ownLifeIncreased" } // 自分のライフが増えたとき（F55A-6・BS55-057・Q8680：通常のバースト同様、場の全効果解決後に発揮）
 
 export type EffectDefTrigger =
     | {

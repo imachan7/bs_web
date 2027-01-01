@@ -24,7 +24,7 @@ function collect(
     state: GameState,
     pid: PlayerId,
     nexusOwnerPid: PlayerId,
-    event: "ownNexusDeployed" | "opponentNexusDeployed",
+    event: "ownNexusDeployed" | "opponentNexusDeployed" | "opponentDeployTriggerNexusDeployed",
     deployedInst?: CardInstance,
 ): FieldEventExtraItem[] {
     const items: FieldEventExtraItem[] = []
@@ -44,6 +44,11 @@ function collect(
         })
     }
     return items
+}
+
+// F55B-6（BS55-052・Q8671）：相手が『このネクサスの配置時』効果を持つネクサスを配置したとき、その配置時効果より先に解決する手札召喚
+export function opponentDeployTriggerNexusBeforeItems(state: GameState, ownerPid: PlayerId, deployedInst?: CardInstance): FieldEventExtraItem[] {
+    return collect(state, opponentOf(ownerPid), ownerPid, "opponentDeployTriggerNexusDeployed", deployedInst)
 }
 
 // ネクサス1つの配置に反応する、両方のプレイヤーの手札の項目（持ち主の「自分のネクサスが〜」と、相手の「相手がネクサスを〜」）

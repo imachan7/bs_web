@@ -10,7 +10,7 @@ import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems } from "./handFreeSummon"
-import { nexusDeployedHandItems } from "./handSummonOnNexusDeploy"
+import { nexusDeployedHandItems, opponentDeployTriggerNexusBeforeItems } from "./handSummonOnNexusDeploy"
 import { countIncreasedHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems, ownLifeLostByOpponentHandMagicItems } from "./summonOnOpponentAction"
@@ -1682,7 +1682,7 @@ export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId, inst?:
 // **破壊されたネクサスの復活（destroy.ts）とスピリット化の解除（PhaseManager）は「配置」ではない**ので、
 // ここは通さず notifyNexusDeployed だけを呼ぶ（2026-08-28 ユーザー判断）
 // placedTogether＝この配置と同時に配置したネクサスの instanceId（inst 自身を含めてもよい。1枚だけの配置なら空）
-export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, placedTogether: string[], fromHand?: boolean, paidWithSoulCore?: boolean, skipLifeToll = false): void {
+export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, placedTogether: string[], fromHand?: boolean, paidWithSoulCore?: boolean, skipLifeToll = false, skipBeforeDeploy = false): void {
     // ネクサスの『このネクサスの配置時』は `onDeploy`。スピリットの『召喚時』（onSummon）とは
     // **別のカテゴリ**なので分けている（SEMANTICS_AUDIT.md §3.17）。
     // `fireSummonTrigger` を通さないのは、そこで見ている noSummonTriggerByCost（コストの低い
@@ -1704,6 +1704,40 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
                 effectActiveOnBoard(state, ownerPid, inst, e, level) &&
                 (!e.fromHandOnly || fromHand === true),
         )
+    // F55B-6（BS55-052・Q8671）：相手が『このネクサスの配置時』効果を持つネクサスを配置したとき、配置時効果より先に手札召喚を解決する
+    if (!skipBeforeDeploy && hasActiveDeploy) {
+        const beforeItems = opponentDeployTriggerNexusBeforeItems(state, ownerPid, inst)
+        if (beforeItems.length > 0) {
+            const resumeAction: EffectAction = {
+                type: "nexusDeployBeforeResumeInternal",
+                instanceId: inst.instanceId,
+                ownerPid,
+                placedTogether,
+                ...(fromHand === true ? { fromHand: true as const } : {}),
+                ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                ...(skipLifeToll ? { skipLifeToll: true as const } : {}),
+            }
+            const resumeFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, actorPid: ownerPid, action: resumeAction }
+            const beforeCollected: CollectedTrigger[] = beforeItems.map((it) => ({
+                key: it.key,
+                label: it.label,
+                frame: { kind: "action" as const, selfInstanceId: it.selfInstanceId, actorPid: it.actorPid, action: it.action },
+                run: () => resolveAction(state, it.actorPid, null, it.action),
+            }))
+            resolveInOrder(state, beforeCollected, {
+                skip: (i) => i.skip?.() === true,
+                resolve: (i) => i.run(),
+                frame: (i) => i.frame,
+                askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+            })
+            if (state.pendingChoice) {
+                pushResumeFrames(state, [resumeFrame])
+            } else if (!state.winner) {
+                fireNexusDeployed(state, ownerPid, inst, placedTogether, fromHand, paidWithSoulCore, skipLifeToll, true)
+            }
+            return
+        }
+    }
     if (!skipLifeToll && hasActiveDeploy) {
         const resumeAction: EffectAction = {
             type: "nexusDeployLifeTollResume",

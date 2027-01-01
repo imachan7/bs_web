@@ -147,11 +147,16 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
         // usedVia="majutsu"：発生源が【魔述】の起動効果を持つ場合だけ（26系「【魔述】でこのカードを使用していたなら」）。
         // 同じアクションをBS11-X05も使うため、魔述持ちか静的に判定してから渡す
         const viaMajutsu = getCard(self.cardId).effects.some((e) => e.kind === "activated" && e.keyword === "majutsu")
-        const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}), ...(fromHand ? { fromHand: true as const } : {}), ...thenPart }
+        const repeatPart = action.repeatOptional === true && timing === "flash" ? { repeatOptional: true as const } : {}
+        const resume = { type: "useMagicCard" as const, cardId, timing, paidCost: false, ...(viaMajutsu ? { usedVia: "majutsu" as const } : {}), ...(fromHand ? { fromHand: true as const } : {}), ...repeatPart, ...thenPart }
         // 余分を払えないカードは候補に出していない（usableTimings）
         if (payMagicFreeUseSurcharge(state, owner, cardData, resume, decline) === "paid") {
             useMagicByEffect(state, owner, cardId, timing, false, resume.usedVia, false, undefined, undefined, fromHand)
-            runAfterMagicUse(ctx, action.then)
+            const repeatAction = action.repeatOptional === true && timing === "flash" ? { type: "repeatMagicFlashOptionalInternal" as const, cardId, timing: "flash" as const } : undefined
+            const combinedThen = repeatAction !== undefined
+                ? (action.then !== undefined ? { type: "sequence" as const, actions: [repeatAction, action.then] } : repeatAction)
+                : action.then
+            runAfterMagicUse(ctx, combinedThen)
         }
     }
 
