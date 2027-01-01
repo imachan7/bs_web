@@ -375,7 +375,7 @@ body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag, .pc-vfx-effec
 /* 転醒前と転醒後の効果の切り替え */
 #game .card-pick.is-rebirth .rebirth-face-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 #game .card-pick.is-rebirth .rebirth-face-tabs button {
-    min-height: 30px;
+    min-height: 44px;
     padding: 2px 6px;
     font-size: 12px;
     font-weight: 700;
@@ -387,8 +387,5 @@ body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag, .pc-vfx-effec
 }
 #game .card-pick.is-rebirth .rebirth-face-tabs button.is-on { color: #111; background: #f5c542; border-color: #f5c542; }
 #game :is(#choice-options, #card-pick-watch) .card-pick.is-rebirth:has(.rebirth-face-tabs) { --pick-effect-h: 104px; }
-@media (max-width: 768px) {
-    #game .card-pick.is-rebirth .rebirth-face-tabs button { min-height: 44px; }
-}
 /* 選んだ印が、右上でカード名に重ならないようにする */
 #game .card-pick.is-rebirth .rebirth-back-name { padding-right: 24px; }
