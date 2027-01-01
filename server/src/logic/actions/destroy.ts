@@ -4,7 +4,7 @@ import { placeNexusOnField } from "../nexusZone"
 import { restedByKind } from "../../../../shared/rules/braveKind"
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import { nexusDestroyAllowedGrandwalkers } from "../../../../shared/rules/nexusDestroyGrandwalker"
-import { destroyOneGrandwalker } from "../grandwalker/cores"
+import { destroyGrandwalkerTargets, destroyOneGrandwalker } from "../grandwalker/cores"
 import { costEdge } from "../../../../shared/rules/targetFilter"
 import { placeDenial } from "../summonGate"
 import { resolveHandKourinHandler, resolveMainStepStartFreeMagicHandler } from "../handFreeSummon"
@@ -769,9 +769,9 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
                     boardResistanceAgainst(state, opp, s, attemptOf(ctx, "destroy", "area", extraAttempt)) === null,
             )
             .map((s) => ({ pid: opp, inst: s }))
-        // anySide 指定時は自分側も対象に含める（装甲・マジック効果耐性は既存のanySide系アクションと
+        // anySide / side:"both" 指定時は自分側も対象に含める（装甲・マジック効果耐性は既存のanySide系アクションと
         // 同様に自分側には適用しない非対称ルール。BS04魔龍帝ジークフリードLv3）
-        const ownTargets = action.anySide || action.side === "own"
+        const ownTargets = action.anySide || action.side === "own" || action.side === "both"
             ? fieldCandidates(state.players[owner], areaFilter)
                   .filter(
                       (s) =>
@@ -799,11 +799,56 @@ function destroyAllTargets(
             log(state, `${sourceName}：BP参照元がいなかった。`)
             return
         }
+        // F54C-7（BS54-076）：スピリット/アルティメットと同時にネクサス・創界神ネクサスも破壊するときは、破壊前に全対象を確定する
+        const areaFilter = action.alsoNexus === true || action.alsoGrandwalker === true ? normalizeFilter(ctx, action) : null
+        const keepPid = bothSidesRedirectKeepPid(state, ctx.srcType)
+        const sides: PlayerId[] = (action.side === "own" ? [ctx.owner] : action.anySide || action.side === "both" ? [ctx.opp, ctx.owner] : [ctx.opp]).filter(
+            (p) => keepPid === null || p === keepPid,
+        )
+        const nexusTargets =
+            action.alsoNexus === true && areaFilter !== null && areaFilter !== SELF_REQUIRED
+                ? sides.flatMap((pid) =>
+                      state.players[pid].field.nexuses
+                          .filter((n) => !isTrashWaiting(n) && matchesTarget(state, pid, n, areaFilter, ctx.self?.instanceId))
+                          .map((n) => ({ pid, instanceId: n.instanceId })),
+                  )
+                : []
+        const gwTargets =
+            action.alsoGrandwalker === true && areaFilter !== null && areaFilter !== SELF_REQUIRED
+                ? sides.flatMap((pid) =>
+                      state.players[pid].field.grandwalkers
+                          .filter((gw) => !isTrashWaiting(gw) && matchesTarget(state, pid, gw, areaFilter, ctx.self?.instanceId))
+                          .map((gw) => ({ pid, m: gw })),
+                  )
+                : []
         const allPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self, judgeCtxOf(state)) : undefined)
         const extraAttempt = pierceExtraAttempt(allPierce)
         const settled = settleList(ctx, action, list, attemptOf(ctx, "destroy", "area", extraAttempt))
         if (settled === null) return
-        destroyTargetList(ctx, settled, action)
+        if (settled.length > 0 || (nexusTargets.length === 0 && gwTargets.length === 0)) {
+            destroyTargetList(ctx, settled, action)
+        }
+        if (nexusTargets.length > 0) {
+            const nexusCtx = allPierce !== undefined && ctx.destroyContext.pierce !== allPierce ? { ...ctx.destroyContext, pierce: allPierce } : ctx.destroyContext
+            for (const t of nexusTargets) destroyNexus(state, t.pid, t.instanceId, nexusCtx)
+        }
+        if (gwTargets.length > 0) {
+            const srcIsGw = ctx.self !== null && getCard(ctx.self.cardId).nexusKind === "grandwalker"
+            destroyGrandwalkerTargets(
+                state,
+                ctx.owner,
+                gwTargets,
+                sourceName,
+                srcIsGw,
+                ctx.srcType,
+                ctx.srcColors,
+                ctx.self?.cardId ?? state.currentEffectSource?.cardId,
+                ctx.self?.instanceId,
+                false,
+                allPierce,
+                action.braveCantRemain === true,
+            )
+        }
 }
 
 // 「1体を残し、それ以外すべてを破壊する」（F23。BS39-XX03・Q19482）。

@@ -617,6 +617,8 @@ export type PlayerRuleDef =
     | { type: "cantUseAccelForPid"; fromHandOnly: boolean } // このプレイヤーは【アクセル】を使用できない（F15。BS40-064。fromHandOnly: true は手札からのみ）
     | { type: "noHandGain" } // 手札を増やせない（通常ドロー・効果ドロー・手札への戻し・手札への追加すべて。入れ替えは手札が増えないので対象外。判定は shared/rules/handGate.ts の handGainDenial 1か所。期間は timedEffect の duration が持つ。C-18・BSC33-X03。Q12300〜Q12304）
     | { type: "noDraw" } // ドローできない（ドローステップの通常ドローも効果によるドローも不可。ドローステップ自体は飛ばさない。BSC28-032）
+    | { type: "noVoidCoreGainByEffectForPid" } // F54C-5（BS54-075・Q25722）：効果によってボイドからコアを増やせない（コアステップは可。プレイヤー対象）
+    | { type: "noOracleForPid" } // F54C-5（BS54-075・Q25722）：《神託》を発揮できない（プレイヤー対象）
     | { type: "noEffectDraw" } // 効果でドローできない（ドローステップの通常ドローは引ける。期間は timedEffect の duration が持つ。F31-5・BSC31-024-1）
     | { type: "skipAttackStepNextTurn" } // 次の自分のターンのアタックステップを行えない（期間は timedEffect duration:"nextOpponentTurn"・side:"opponent" で書く。判定は shared の attackStepSkippedFor 1か所。F31-2・BSC31-008-2）
     | { type: "noBurstSetForPid" } // このプレイヤーはバーストを新たにセットできない（F11。BS40-CP03。セット済みのバーストはそのまま。Q6482。判定は shared/rules/setBurst.ts と setBurstFromHand ハンドラ）

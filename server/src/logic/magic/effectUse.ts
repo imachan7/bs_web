@@ -4,7 +4,7 @@
 import type { CardData, EffectAction, GameState, MagicEntryDef, PaySource, PlayerId } from "../../type"
 import { getCard, pushSameEffectContinuation } from "../GameState"
 import { hasMagicRestriction } from "../../../../shared/cost"
-import { fieldInstanceAnyZone, magicCastRestrictionDenial, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
+import { fieldInstanceAnyZone, magicCastRestrictionDenial, magicMinPayCost, magicMustPayOriginalCost, magicEntryCaptureOf } from "../../../../shared/rules"
 import { magicUseRestriction } from "../RuleValidator"
 import { flashUseDenial } from "../../../../shared/rules/flashUse"
 import { recordMagicUse } from "../record"
@@ -19,6 +19,10 @@ export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: Card
     if (castDenial) return castDenial
     if (!paidCost && magicMustPayOriginalCost(card)) {
         return "このマジックは本来のコストを支払わなければ使用できません"
+    }
+    const minPay = magicMinPayCost(card)
+    if (!paidCost && minPay > 0) {
+        return `このマジックは${minPay}コスト以上支払わなければ使用できません`
     }
     const restricted = magicUseRestriction(state, pid, card, timing, paySources, fromHand, zone !== undefined ? { zone, cardId: card.cardId } : undefined)
     if (restricted) return restricted

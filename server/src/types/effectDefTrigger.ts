@@ -773,6 +773,7 @@ export type EffectDefTrigger =
           levels: null
           bySources: OwnHandEffectSource[]
           optional: true
+          then?: { optional: true; action: EffectAction } // F54C-11（BS54-X07・Q8557〜Q8558）：手元に置いたとき、続けて解決する効果
       }
     | {
           id: string

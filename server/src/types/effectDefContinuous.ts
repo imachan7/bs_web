@@ -27,6 +27,7 @@ export type EffectDefContinuous =
           notInMainStep?: true
           usablePhaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 「自分のアタックステップでしか使用できず」（BSC32-010・BSC32-040）
           mustPayOriginalCost?: true // 「本来のコストを支払わなければ使用できない」（無償化・ソウルコア1個支払い・効果による無償使用を不可。通常の軽減は可。BSC32-010・BSC32-040）
+          minPayCost?: number
       }
     | {
           id: string
@@ -1525,6 +1526,7 @@ export type EffectDefContinuous =
           condition?: AuraCondition // 発生源が有効になる盤面条件（BS35-X02-1：自分の合体スピリットがアタックしている間）
           blocksUse?: true // 払えなければ使用自体を禁止し、使用宣言後は任意に断れない（BS35-X02-1・BS42-077-2）
           alsoTegamoto?: true // on:"handCard" と併用。手元（表向き・裏向き）から使うカードにも掛ける（BS50-080。耐性は tegamotoImmuneFor で見る）
+          flashTimingOnly?: true
       }
     | {
           id: string

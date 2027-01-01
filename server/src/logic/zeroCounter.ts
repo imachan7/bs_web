@@ -17,13 +17,13 @@ import { useMagicByEffect } from "./magic/effectUse"
 export interface ZeroCounterSubject {
     instanceId: string
     ownerPid: PlayerId
-    cardType: "spirit" | "brave"
+    cardType: "spirit" | "ultimate" | "brave"
     freeByEffect?: boolean // 効果による「コストを支払わずに召喚」（省略時は true。【ゼロカウンター】が反応）
     paidZero?: boolean // 支払ったコストが0（P19-13 等の paidZeroCounter が反応）
 }
 
 export type ZeroCounterTiming = "zeroCounter" | "paidZeroCounter"
-type ZeroEntry = Extract<CardData["effects"][number], { kind: "magic" }> & { timing: ZeroCounterTiming }
+type ZeroEntry = Extract<CardData["effects"][number], { kind: "magic"; timing: ZeroCounterTiming }>
 type WindowAction = Extract<EffectAction, { type: "zeroCounterWindow" }>
 type PresentAction = Extract<WindowAction, { stage: "present" }>
 type ResolveAction = Extract<WindowAction, { stage: "resolve" }>
@@ -32,8 +32,8 @@ export function zeroCounterEntryOf(card: CardData): ZeroEntry | undefined {
     return card.effects.find((e): e is ZeroEntry => e.kind === "magic" && (e.timing === "zeroCounter" || e.timing === "paidZeroCounter"))
 }
 
-function subjectMatchesTiming(s: ZeroCounterSubject, timing: ZeroCounterTiming): boolean {
-    if (timing === "zeroCounter") return s.freeByEffect !== false
+function subjectMatchesEntry(s: ZeroCounterSubject, entry: ZeroEntry): boolean {
+    if (entry.timing === "zeroCounter") return s.freeByEffect !== false && (entry.zeroCounterCardTypes as readonly ("spirit" | "ultimate" | "brave")[]).includes(s.cardType)
     return s.cardType === "spirit" && (s.paidZero === true || s.freeByEffect !== false)
 }
 
@@ -45,9 +45,9 @@ function actionHasEndCurrentStep(action: EffectAction): boolean {
     return false
 }
 
-function subjectStillOnField(state: GameState, subjects: ZeroCounterSubject[], timing?: ZeroCounterTiming): boolean {
+function subjectStillOnField(state: GameState, subjects: ZeroCounterSubject[], entry?: ZeroEntry): boolean {
     return subjects.some((s) => {
-        if (timing !== undefined && !subjectMatchesTiming(s, timing)) return false
+        if (entry !== undefined && !subjectMatchesEntry(s, entry)) return false
         const inst = findInstanceAnywhere(state, s.instanceId)
         return inst !== undefined && isOnFieldAnyZone(state.players[s.ownerPid], s.instanceId)
     })
@@ -57,7 +57,7 @@ export function zeroCounterCandidateUsable(state: GameState, pid: PlayerId, card
     const card = getCard(cardId)
     const entry = zeroCounterEntryOf(card)
     if (entry === undefined) return false
-    if (!subjectStillOnField(state, subjects, entry.timing)) return false
+    if (!subjectStillOnField(state, subjects, entry)) return false
     if (handCardBanned(state, pid, cardId) !== null) return false
     if (hasMagicRestriction(state, pid, "noFreeCastOpponent")) return false
     if (magicUseRestriction(state, pid, card, entry.timing, undefined, true) !== null) return false

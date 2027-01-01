@@ -56,7 +56,7 @@ import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
 import { boardResistanceAgainst, flashUseDenial, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, lentSpiritsOf, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
-import { cantCombineWithBrave, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
+import { cantCombineWithBrave, magicMinPayCost, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 
 import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, onceNameKey, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
@@ -904,7 +904,7 @@ export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: Ca
 // マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
 // 場の効果の制限・カード自身の「自分のターンでは使えない」「ターンに1回」・使用条件（RULES_BATSPI_WIKI §6。#510）
 // taxFrom：使用税を見るときの使うカードの場所（省略時は fromHand が true なら手札）
-export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash" | "zeroCounter" | "paidZeroCounter", paySources?: PaySource[], fromHand = false, taxFrom?: UseFrom): string | null {
+export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash" | "zeroCounter" | "paidZeroCounter", paySources?: PaySource[], fromHand = false, taxFrom?: UseFrom, flashTimingUse = false): string | null {
     const onlyBy = onlyUsableDenial(state, pid, card.cardId)
     if (onlyBy) return onlyBy
     // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
@@ -993,7 +993,7 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
         if (onceErr) return onceErr
     }
     // blocksUse なマジック使用税（BS35-X02-1）：支払えなければマジックカード自体を使用できない（Q5825 の手札耐性は magicUseTaxDenial 内で判定）
-    const taxDenial = magicUseTaxDenial(state, pid, taxFrom ?? (fromHand ? FROM_HAND : undefined))
+    const taxDenial = magicUseTaxDenial(state, pid, taxFrom ?? (fromHand ? FROM_HAND : undefined), flashTimingUse)
     if (taxDenial) return taxDenial
     return null
 }
@@ -1002,7 +1002,7 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
 export function castMagicNonPaymentDenial(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", taxFrom: UseFrom = FROM_HAND, paySources?: PaySource[], paidWithSoulCore?: boolean): string | null {
     if (taxFrom.zone === "trash" && useTiming !== "flash") return "トラッシュからはフラッシュ効果のみ使用できます"
     const fromTegamoto = taxFrom.zone !== "hand"
-    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, taxFrom.zone === "hand", taxFrom)
+    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, taxFrom.zone === "hand", taxFrom, Boolean(state.battle && state.isFlashTiming))
     if (restricted) return restricted
     const allMagicEffects = magicEffectsOf(card, state, pid)
     const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
@@ -1144,6 +1144,8 @@ export function validateCastMagic(
     const magicAssist = magicPayAssistCandidates(state, pid)[0]
     const magicAssistDiscount = magicAssist ? magicAssist.discount : 0
     const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !anyTegamoto && !fromTrash, false, fromTrash ? "trash" : fromTegamotoFaceDown ? "tegamotoFaceDown" : undefined, undefined, true) - magicAssistDiscount)
+    const minPay = magicMinPayCost(card)
+    if (minPay > 0 && (!useSoulCoreOnly ? magicCost < minPay : minPay > 1)) return `このマジックは${minPay}コスト以上支払わなければ使用できません`
     // requiresSoulCorePayment（BS31-101-2）：使う timing のエントリにあれば、支払いに[ソウルコア]が必須
     if (!useSoulCoreOnly && useEntries.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) {
         const soulError = soulCorePaymentError({ cost: magicCost, paySoulCoreFromReserve, paySources, soulCore: player.soulCore })
@@ -1153,7 +1155,7 @@ export function validateCastMagic(
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
         : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
     if (payError) return payError
-    return reserveTaxPayDenial(state, pid, "magic", taxFrom, magicCost, paySources, useSoulCoreOnly, paySoulCoreFromReserve)
+    return reserveTaxPayDenial(state, pid, "magic", taxFrom, magicCost, paySources, useSoulCoreOnly, paySoulCoreFromReserve, Boolean(state.battle && state.isFlashTiming))
 }
 
 export function validateActivateAbility(

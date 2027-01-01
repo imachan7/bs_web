@@ -58,6 +58,7 @@ import {
     isMagicCard,
     magicColorBanned,
     magicEffectsOf,
+    magicMinPayCost,
     magicUseWindowDenial,
     minLevelCores,
     onlyUsableDenial,
@@ -450,6 +451,11 @@ function buildMagicOptions(
     const soulCoreOnlyReady =
         canCastMagicBySoulCoreOnly(board, pid, m) &&
         (player.soulCore?.zone === "reserve" || player.soulCore?.zone === "instance")
+    const minPay = magicMinPayCost(m)
+    const minPayDenial =
+        minPay > 0 && magicCost < minPay && !(soulCoreOnlyReady && minPay <= 1)
+            ? `このマジックは${minPay}コスト以上支払わなければ使用できません`
+            : null
     const soulSurcharge = soulCoreOnlyReady ? magicSurcharge(board, pid, m) : 0
     const normalRes = reserve - (soulInReserve ? 1 : 0)
 
@@ -483,7 +489,7 @@ function buildMagicOptions(
               mainFlashLocked ??
               (hasMainMagic || hasFlashMagic || m.type === "magic" ? null : "このマジックはメインステップでは使用できません")
         const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "magic", timing: spec.timing })] ?? null
-        const denial = commonDenial ?? magicUseWindowDenial(board, pid, cardId, spec.timing) ?? timingDenial ?? serverDenial
+        const denial = commonDenial ?? minPayDenial ?? magicUseWindowDenial(board, pid, cardId, spec.timing) ?? timingDenial ?? serverDenial
         const usable =
             denial === null && (reserve >= magicCost || (soulCoreOnlyReady && normalRes >= soulSurcharge))
         const usableField = denial === null && !usable && reserve + fieldCores >= magicCost
