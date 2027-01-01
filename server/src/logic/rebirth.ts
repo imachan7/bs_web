@@ -30,6 +30,7 @@ import { placeCoresOnSpirit, requestChoice, resolveAction } from "./EffectModule
 import { resolveCollected } from "./fieldEventTriggers"
 import { COST_PAYMENT, derivedHoldId, heldEffectId, holdDerived } from "./derivedSettle"
 import { unpayablePayReason } from "./actions/pay"
+import { askCostPay } from "./summonSurcharge"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { moveSoulCore, moveSoulCoreAllowed, normalCoresOn, normalReserveOf, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
 import { moveSoulCoreWithTrigger } from "./soulCorePlaced"
@@ -910,8 +911,16 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
         const payCost = rebirthPayCost(state, pid, rebirth.pay)
         if (payCost !== null) {
             const nextAction: Extract<EffectAction, { type: "rebirthBundleInternal" }> = { ...action, stage: "cores" }
+            // 「Nコスト支払う」は召喚などと同じ支払い画面を通す（COST_MODEL §12）。ここでやめると転醒しない
+            if (
+                rebirth.pay?.type === "cost" &&
+                askCostPay(state, pid, rebirth.pay.cost, 0, `${frontCard.name}：《転醒》の${rebirth.pay.cost}コストを支払ってください`, inst.cardId, nextAction, { declineLabel: DECLINE_REBIRTH })
+            ) {
+                return
+            }
+            // 使うことは選び終えているので、もう一度「発動しますか」とは聞かない
             ctx.resolve(
-                { type: "pay", cost: payCost, then: nextAction, costOnly: true },
+                { type: "pay", cost: payCost, then: nextAction, costOnly: true, confirmed: true },
                 { self: inst, sourceCardId: inst.cardId, sourceType: frontCard.type, sourceColors: instColors(inst) },
             )
             return

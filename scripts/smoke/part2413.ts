@@ -223,4 +223,38 @@ for (const lost of [true, false]) {
     assert(isCombined(h, b) === !lost && isCombined(other, b) && s.players.p1.field.combinedBraves.includes(b), lost ? "転醒した側だけ外れる" : "条件を満たせば両方と合体したまま")
 }
 
+console.log("=== 7. コストを払う転醒：使うと決めたら二度聞かず、共通の支払い画面で払う（COST_MODEL §12） ===")
+{
+    const p = registerPair("PAY", { when: ATTACKS, pay: { type: "cost", cost: 1 } })
+    const start = (): { s: GameState; h: CardInstance } => {
+        const s = makeState(true)
+        const h = putSpirit(s, "p1", p.frontId, 2)
+        act(s, "p1", { type: "attack", instanceId: h.instanceId })
+        act(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![0]! })
+        return { s, h }
+    }
+    const a = start()
+    assert(a.s.pendingChoice?.effectCostPay?.need === 1, "選んだら、すぐ支払い画面になる")
+    const reserve = a.s.players.p1.reserve
+    act(a.s, "p1", { type: "resolveChoice", option: "支払う" })
+    assert(a.h.cardId === p.backId && a.h.cores === 2 && a.s.players.p1.reserve === reserve - 1 && a.s.players.p1.trashCores === 1, "おまかせならリザーブから払い、転醒する")
+
+    const b = start()
+    act(b.s, "p1", { type: "resolveChoice", option: "支払う", paySources: [{ instanceId: b.h.instanceId, count: 1 }] })
+    assert(b.h.cardId === p.backId && b.h.cores === 1 && b.s.players.p1.reserve === reserve, "フィールドのコアを選んでも払える")
+
+    const c = start()
+    act(c.s, "p1", { type: "resolveChoice" })
+    assert(c.h.cardId === p.frontId && countOf(c.s, "p1") === 0 && c.s.players.p1.reserve === reserve, "支払い画面でやめると、払わず転醒もしない")
+}
+{
+    const p = registerPair("PAY-EXCLUDE", { when: ATTACKS, pay: { type: "excludeOwnTrash", pick: { color: "red" }, count: 1 } })
+    const s = makeState(true)
+    const h = putSpirit(s, "p1", p.frontId, 2)
+    s.players.p1.trashCards = [VANILLA, VANILLA, BLUE_VANILLA]
+    act(s, "p1", { type: "attack", instanceId: h.instanceId })
+    act(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![0]! })
+    assert(s.pendingChoice?.options?.includes("発動する") !== true, "トラッシュを除外する転醒でも、二度聞かない")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part2413）")
