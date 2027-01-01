@@ -428,14 +428,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `timedCantAttackByCost`（fn）：期間つき効果（playerRule "cantAttackByCostForPid"）：コストが配列のいずれかと一致するこのプレイヤーの
 - `instCantAttackByCost`（fn）：器AW：globalConstraint "cantAttackByCost"（両陣営）：コストが配列のいずれかと完全一致するスピリットは
 - `instCantBlockByCost`（fn）：globalConstraint "cantBlockByCost"（両陣営）：コストが配列のいずれかと完全一致するスピリットは
-- `instAttackRequiresCoreToll`（fn）：器BM：globalConstraint "attackRequiresCoreToll"（両陣営）：コストがmaxCost以下のスピリットが
-- `attackSelfCoreTollCheck`（const）
-- `blockSelfCoreTollCheck`（const）
-- `attackSelfCoreToll`（const）
-- `blockSelfCoreToll`（const）
-- `selfCoreToVoidToll`（fn）：期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
-- `attackPayTollCount`（fn）：attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
-- `attackTollTotal`（fn）：アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 - `instCantAttackByFewOwnSpirits`（fn）：器BV：globalConstraint "cantAttackIfFewOwnSpirits"（両陣営それぞれ独立に判定）：
 - `ownCantReturnFromTrashToHand`（fn）：BS51-X09（Q23051）：発生源の持ち主自身に効く「カード名に exceptNameContains を含まないカードは手札に戻せない」
 - `opponentCantReturnFromTrashToHand`（fn）：器BO：globalConstraint "opponentCantReturnFromTrashToHand"。pid は「トラッシュから手札に戻そうとしている本人」。
@@ -532,6 +524,17 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `DeckMillSource`（型）：デッキ破棄を起こす効果の発生源（F5253-23 の exceptSource 判定用）。種別が分からない経路
 - `millSourceMatchesExcept`（fn）：F5253-23：破棄を起こした効果が「指定系統を持たない types の効果」か。
+
+## shared/rules/declareToll.ts
+
+- `instAttackRequiresCoreToll`（fn）：器BM：globalConstraint "attackRequiresCoreToll"（両陣営）：コストがmaxCost以下のスピリットが
+- `attackSelfCoreTollCheck`（const）
+- `blockSelfCoreTollCheck`（const）
+- `attackSelfCoreToll`（const）
+- `blockSelfCoreToll`（const）
+- `selfCoreToVoidToll`（fn）：期間つきプレイヤールール attackBlockSelfCoreToVoidToll。
+- `attackPayTollCount`（fn）：attackPayToll（26RSD06-011）：発生源の持ち主から見た相手のスピリットが、アタックのためにリザーブからトラッシュへ置くコア数。
+- `attackTollTotal`（fn）：アタックの宣言でリザーブからトラッシュへ置くコアの合計（attackRequiresCoreToll の1個と attackPayToll）
 
 ## shared/rules/declineLabel.ts
 
@@ -1996,6 +1999,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/actions/destroyOwnBrave.ts
 
 - `ownBraveCandidates`（fn）：自分のブレイヴ1つ＝合体スピリットに合体しているブレイヴか、スピリット状態のブレイヴ（BS23-075。創界神ネクサス合体中は対象外：Q1209）
+
+## server/src/logic/actions/discardPayable.ts
+
+- `discardPayable`（fn）：手札・バースト・手元の破棄が払えるか（判定表の discard から呼ぶ）
 
 ## server/src/logic/actions/drawDiscard.ts
 
