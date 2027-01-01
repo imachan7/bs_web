@@ -797,8 +797,7 @@ for (const front of FRONT_CARDS) {
         const rb = front.rebirth[0]
         scenarioCount += 1
         const s = freshGame()
-        s.phase = "attack"
-        s.isFlashTiming = true
+        s.phase = "main" // バトル外のフラッシュ効果はメインステップで使う
         s.priorityPlayer = "p1"
         s.players.p1.reserve = 10
         const oppSpirit = putOnField(s, "p2", VANILLA, 1)
@@ -810,14 +809,14 @@ for (const front of FRONT_CARDS) {
         assert(err === null, `${front.cardId} (magic): 転醒選択の確定成功 (${err ?? ""})`)
         finishAfterRebirthChoice(s, true)
         const flipped = [...s.players.p1.field.spirits, ...s.players.p1.field.combinedBraves].find((x) => x.cardId === back.cardId)
+        expectFlips(s, 1, `${front.cardId} (magic)`, "stayed")
         assert(flipped !== undefined, `${front.cardId} (magic): 裏面 ${back.cardId} がフィールドに出た`)
         assert(countOf(s, "p1") >= back.countOnFlip, `${front.cardId} (magic): カウントが +${back.countOnFlip} 以上増えた`)
 
         // カウント超過では転醒できない
         scenarioCount += 1
         const s2 = freshGame()
-        s2.phase = "attack"
-        s2.isFlashTiming = true
+        s2.phase = "main" // バトル外のフラッシュ効果はメインステップで使う
         s2.priorityPlayer = "p1"
         s2.players.p1.reserve = 10
         s2.players.p1.count = rb.countMax + 1
