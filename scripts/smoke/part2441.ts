@@ -2,6 +2,7 @@
 import { timedPlayerRules } from "../../shared/rules/constraints"
 import { act, assert, createGame, effectiveBp, fireTrigger, getCard, handleAction, putOnField, resolveAction, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
+import type { MagicEntryDef } from "../../server/src/type"
 import { attachBrave } from "../../server/src/logic/brave"
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1）
@@ -110,12 +111,12 @@ console.log("=== 069 トラッシュ竜騎士召喚・合体 ===")
     other.summonedTurn = s.turn
     s.players.p1.trashCards = ["BS52-016"]
     const brave = putOnField(s, "p1", "BS10-065", 1)
-    resolveAction(s, "p1", null, getCard("BS54-069").effects.find((e) => e.id === "BS54-069-e2" && e.kind === "magic")!.action!)
+    resolveAction(s, "p1", null, getCard("BS54-069").effects.find((e): e is MagicEntryDef => e.id === "BS54-069-e2" && e.kind === "magic")!.action)
     for (let i = 0; i < 6 && s.pendingChoice; i++) {
         const pc = s.pendingChoice
         const ids = pc.candidates ?? []
         assert(!ids.includes(other.instanceId), "069：別の「竜騎士」は合体先に出ない")
-        act(s, pc.pid, ids.length > 0 ? { type: "resolveChoice", instanceId: ids[0]! } : pc.cardOptions !== undefined || pc.kind === "card" ? { type: "resolveChoice", cardIndex: 0 } : { type: "resolveChoice", option: pc.options?.[0] ?? "" })
+        act(s, pc.pid, ids.length > 0 ? { type: "resolveChoice", instanceId: ids[0]! } : pc.kind === "card" ? { type: "resolveChoice", cardIndex: pc.cardIndices?.[0] ?? 0 } : { type: "resolveChoice", option: pc.options?.[0] ?? "" })
     }
     const fresh = s.players.p1.field.spirits.find((x) => x.cardId === "BS52-016" && x.instanceId !== other.instanceId)
     assert(fresh !== undefined && (fresh.braveRefs ?? []).some((r) => r.instanceId === brave.instanceId), "069：召喚したその1体に合体する")
@@ -156,7 +157,7 @@ console.log("=== 071 起幻回復・バースト不可 ===")
         const s = game(`071-burst-${count}-${attackerId}`)
         s.players.p1.count = count
         const atk = putOnField(s, "p1", attackerId, 1)
-        resolveAction(s, "p1", null, getCard("BS54-071").effects.find((e) => e.id === "BS54-071-e2" && e.kind === "magic")!.action!)
+        resolveAction(s, "p1", null, getCard("BS54-071").effects.find((e): e is MagicEntryDef => e.id === "BS54-071-e2" && e.kind === "magic")!.action)
         assert(!timedPlayerRules(s, "p2").some((r) => r.type === "noBurstEffectForPid"), `071：アタックしていない間は止まらない（カウント${count}）`)
         s.phase = "attack"
         assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "071：アタックする")
