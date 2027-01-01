@@ -1610,5 +1610,12 @@
   "素{0}": "M{0}",
   "置いたカード（素材）": "Placed Cards (Material)",
   "このターン獲得中": "Gained this turn",
-  "このターンの間、{0}枚の効果とシンボルを得ている（押すと一覧）": "Gaining effects & symbols from {0} card(s) this turn (click to view)"
+  "このターンの間、{0}枚の効果とシンボルを得ている（押すと一覧）": "Gaining effects & symbols from {0} card(s) this turn (click to view)",
+  "創界神ネクサス": "Grandwalker Nexus",
+  "テーマ": "Theme",
+  "ディーバ": "Diva",
+  "ゴジラ": "Godzilla",
+  "デジモン": "Digimon",
+  "仮面ライダー": "Kamen Rider",
+  "ガンダム": "Gundam"
 }

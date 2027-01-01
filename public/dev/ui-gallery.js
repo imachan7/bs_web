@@ -3988,7 +3988,7 @@ const SCENES = [
       if (mr.height < win.innerHeight - 40) throw new Error(`モーダル高さが画面いっぱいになっていない: ${Math.round(mr.height)}/${win.innerHeight}`)
       const secs = [...doc.querySelectorAll(".winbody .sec")]
       const heads = secs.map((s) => s.querySelector("h3")?.textContent?.trim())
-      if (heads.join(",") !== "キーワード,系統,弾,注意") {
+      if (heads.join(",") !== "キーワード,系統,テーマ,弾,注意") {
         throw new Error(`区画の並びが違う: ${heads.join(",")}`)
       }
       // 既定は全部閉じていること
@@ -4008,9 +4008,9 @@ const SCENES = [
         throw new Error(`選択数が見出しに出ていない: ${secs[0].querySelector("h3")?.textContent}`)
       }
       // 弾を開いて年代が折りたたまれていること
-      secs[2].querySelector(".sec-toggle")?.click()
+      secs[3].querySelector(".sec-toggle")?.click()
       await sleep(150)
-      const eraToggles = [...secs[2].querySelectorAll(".sub-toggle")]
+      const eraToggles = [...secs[3].querySelectorAll(".sub-toggle")]
       if (eraToggles.length === 0) throw new Error("弾の年代折りたたみが見つからない")
       if (eraToggles.some((t) => t.getAttribute("aria-expanded") !== "false")) {
         throw new Error("未選択の年代が既定で閉じていない")
@@ -4018,6 +4018,140 @@ const SCENES = [
       eraToggles[0].click()
       await sleep(150)
       c.notes.push(`全高(${Math.round(mr.height)}/${win.innerHeight}px)・順(${heads.join("→")})・バースト選択・年代折りたたみ OK`)
+    },
+  },
+  {
+    id: "deckThemeFilter", name: "28c2 デッキビルダー：テーマ絞り込み選択",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const total = doc.querySelectorAll(".pool .tile").length
+      if (!total) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const themeSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim().startsWith("テーマ"))
+      if (!themeSec) throw new Error("詳しい絞り込みに「テーマ」区画が無い")
+      themeSec.querySelector(".sec-toggle")?.click()
+      await sleep(150)
+      const chips = [...themeSec.querySelectorAll("button.chip")].map((b) => b.textContent.trim())
+      if (chips.join(",") !== "ディーバ,ゴジラ,デジモン,仮面ライダー,ガンダム") {
+        throw new Error(`テーマの並びが違う: ${chips.join(",")}`)
+      }
+      const divaBtn = [...themeSec.querySelectorAll("button.chip")].find((b) => b.textContent.trim() === "ディーバ")
+      divaBtn.click()
+      await sleep(100)
+      if (!themeSec.querySelector("h3")?.textContent?.includes("（1）")) {
+        throw new Error("テーマ選択数が見出しに出ていない")
+      }
+      doc.querySelector(".winfoot .apply")?.click()
+      await sleep(200)
+      if (isMobile) {
+        doc.querySelector(".sheet-foot .apply")?.click()
+        await sleep(200)
+      }
+      // 一覧は200枚ずつしか並べないので、並んだ枚数ではなく「絞り込み中：N / 全体」の数で見る
+      const hit = doc.body.textContent.match(/絞り込み中[：:]\s*([\d,]+)\s*\/\s*([\d,]+)/)
+      if (!hit) throw new Error("絞り込み中の件数が出ていない")
+      const [filtered, all] = [hit[1], hit[2]].map((x) => Number(x.replace(/,/g, "")))
+      if (filtered === 0 || filtered >= all) throw new Error(`テーマ絞り込みが効いていない: ${filtered}/${all}`)
+      c.notes.push(`テーマ5種表示・ディーバ絞り込み(${filtered}/${all}枚) OK`)
+    },
+  },
+  {
+    id: "deckThemeOpen", name: "28c2b デッキビルダー：詳しい絞り込みの「テーマ」を開いたところ",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const total = doc.querySelectorAll(".pool .tile").length
+      if (!total) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      doc.querySelector(".detailbtn")?.click()
+      await sleep(250)
+      const themeSec = [...doc.querySelectorAll(".winbody .sec")].find((s) => s.querySelector("h3")?.textContent?.trim().startsWith("テーマ"))
+      if (!themeSec) throw new Error("詳しい絞り込みに「テーマ」区画が無い")
+      themeSec.querySelector(".sec-toggle")?.click()
+      await sleep(150)
+      const chips = [...themeSec.querySelectorAll("button.chip")].map((b) => b.textContent.trim())
+      if (chips.join(",") !== "ディーバ,ゴジラ,デジモン,仮面ライダー,ガンダム") {
+        throw new Error(`テーマの並びが違う: ${chips.join(",")}`)
+      }
+      const divaBtn = [...themeSec.querySelectorAll("button.chip")].find((b) => b.textContent.trim() === "ディーバ")
+      divaBtn.click()
+      await sleep(100)
+      if (!themeSec.querySelector("h3")?.textContent?.includes("（1）")) {
+        throw new Error("テーマ選択数が見出しに出ていない")
+      }
+      c.notes.push("「テーマ」を開いてディーバを選んだところ")
+    },
+  },
+  {
+    id: "deckGrandwalkerType", name: "28c3 デッキビルダー：創界神ネクサス絞り込み選択",
+    board: standby,
+    run: async (c) => {
+      const frame = c.A.defaultView.frameElement
+      if (!frame) throw new Error("iframe が見つからない")
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("デッキビルダーの読み込みがタイムアウト")), 10000)
+        frame.addEventListener("load", () => { clearTimeout(timer); resolve() }, { once: true })
+        frame.contentWindow.location.href = "/deck.html"
+      })
+      const doc = frame.contentDocument
+      const win = frame.contentWindow
+      for (let i = 0; i < 60 && !doc.querySelector(".pool .tile"); i++) await sleep(150)
+      const total = doc.querySelectorAll(".pool .tile").length
+      if (!total) throw new Error("カード一覧が読み込まれない")
+      const isMobile = win.innerWidth < 900
+      if (isMobile) {
+        doc.querySelector(".msearch")?.click()
+        await sleep(200)
+      }
+      const typeChips = [...doc.querySelectorAll(".filters button[class*=\"type-\"]")].map((b) => b.textContent.trim())
+      const nexusIdx = typeChips.indexOf("ネクサス")
+      if (nexusIdx < 0 || typeChips[nexusIdx + 1] !== "創界神ネクサス") {
+        throw new Error(`「創界神ネクサス」が「ネクサス」の次に無い: ${typeChips.join(",")}`)
+      }
+      const gwBtn = doc.querySelector(".filters button.type-grandwalker")
+      if (!gwBtn) throw new Error("創界神ネクサスのボタンが見つからない")
+      gwBtn.click()
+      await sleep(200)
+      if (!gwBtn.classList.contains("active")) throw new Error("創界神ネクサスが選択状態にならない")
+      if (isMobile) {
+        doc.querySelector(".sheet-foot .apply")?.click()
+        await sleep(200)
+      }
+      // 一覧は200枚ずつしか並べないので、並んだ枚数ではなく「絞り込み中：N / 全体」の数で見る
+      const hit = doc.body.textContent.match(/絞り込み中[：:]\s*([\d,]+)\s*\/\s*([\d,]+)/)
+      if (!hit) throw new Error("絞り込み中の件数が出ていない")
+      const [filtered, all] = [hit[1], hit[2]].map((x) => Number(x.replace(/,/g, "")))
+      if (filtered === 0 || filtered >= all) throw new Error(`創界神ネクサス絞り込みが効いていない: ${filtered}/${all}`)
+      c.notes.push(`ネクサスの次に配置・創界神ネクサス絞り込み(${filtered}/${all}枚) OK`)
     },
   },
   {

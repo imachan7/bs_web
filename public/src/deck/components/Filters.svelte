@@ -4,9 +4,10 @@
     import { cardStore, type NoteStatus } from "../state/cards.svelte"
     import {
         COST_CHIP_MAX, filters, filterColors, filterTypes, filterCosts, filterFlags,
-        filterSeries, filterKeywords, filterFamilies, filterNotes,
+        filterThemes, filterSeries, filterKeywords, filterFamilies, filterNotes,
     } from "../state/filters.svelte"
     import { seriesByEra, seriesGroupOf } from "../logic/series"
+    import { THEMES, type Theme } from "../logic/theme"
     import { colorGroupsOf, FAMILY_GROUPS } from "../logic/families"
     import { keywordFilterLabel, ownedKeywordsOf } from "../logic/keywords"
     import { effectBadgeKind, type EffectBadgeKind } from "../../effectText"
@@ -59,6 +60,7 @@
     let pos = $state({ left: 8 })
     let anchor: HTMLButtonElement
     const draftNotes = new SvelteSet<NoteStatus>()
+    const draftThemes = new SvelteSet<Theme>()
     const draftSeries = new SvelteSet<string>()
     const draftKeywords = new SvelteSet<string>()
     const draftFamilies = new SvelteSet<string>()
@@ -67,10 +69,10 @@
     let draftHas = $state(true)
     let draftMention = $state(false)
     const PAIRS = [
-        [filterNotes, draftNotes], [filterSeries, draftSeries],
+        [filterNotes, draftNotes], [filterThemes, draftThemes], [filterSeries, draftSeries],
         [filterKeywords, draftKeywords], [filterFamilies, draftFamilies],
     ] as [SvelteSet<string>, SvelteSet<string>][]
-    const detailCount = $derived(filterNotes.size + filterSeries.size + filterKeywords.size + filterFamilies.size)
+    const detailCount = $derived(filterNotes.size + filterThemes.size + filterSeries.size + filterKeywords.size + filterFamilies.size)
 
     function openPanel() {
         for (const [real, draft] of PAIRS) {
@@ -107,8 +109,14 @@
     const ERA_LOGO_MAX = 7 // public/imgs/era/<編の番号>.webp がある最後の編
     const BADGE_ORDER: readonly EffectBadgeKind[] = ["burst", "sburst", "utrigger", "accel", "seal", "brave", "condition", "keyword"]
     const COLORS = [["red", "赤"], ["purple", "紫"], ["green", "緑"], ["white", "白"], ["yellow", "黄"], ["blue", "青"]] as const
-    const TYPES = [["spirit", "スピリット"], ["ultimate", "アルティメット"], ["nexus", "ネクサス"], ["magic", "マジック"], ["brave", "ブレイヴ"]] as const
+    const TYPES = [["spirit", "スピリット"], ["ultimate", "アルティメット"], ["nexus", "ネクサス"], ["grandwalker", "創界神ネクサス"], ["magic", "マジック"], ["brave", "ブレイヴ"]] as const
     const COSTS = Array.from({ length: COST_CHIP_MAX + 1 }, (_, i) => i)
+    const THEME_GROUPS: PickerGroup[] = $derived([
+        {
+            heading: null,
+            items: THEMES.map((t) => ({ value: t.id, text: trText(t.label) })),
+        },
+    ])
     const NOTE_GROUPS: PickerGroup[] = $derived([
         {
             heading: null,
@@ -178,6 +186,7 @@
         types: filterTypes.size,
         costs: filterCosts.size,
         flags: filterFlags.size,
+        themes: filterThemes.size,
         series: filterSeries.size,
         keywords: filterKeywords.size,
         families: filterFamilies.size,
@@ -223,7 +232,7 @@
     })
 
     function reset() {
-        for (const s of [filterColors, filterTypes, filterCosts, filterFlags, filterSeries, filterKeywords, filterFamilies, filterNotes]) s.clear()
+        for (const s of [filterColors, filterTypes, filterCosts, filterFlags, filterThemes, filterSeries, filterKeywords, filterFamilies, filterNotes]) s.clear()
         filters.keywordHas = true
         filters.keywordMention = true
         filters.familyHas = true
@@ -355,6 +364,7 @@
                     </div>
                 {/snippet}
             </FoldPicker>
+            <FoldPicker label={tr`テーマ`} selected={draftThemes} groups={THEME_GROUPS} />
             <FoldPicker label={tr`弾`} selected={draftSeries} groups={options.seriesGroups} foldGroups />
             <FoldPicker label={tr`注意`} selected={draftNotes} groups={NOTE_GROUPS} />
         </div>
