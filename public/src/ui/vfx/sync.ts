@@ -15,7 +15,7 @@ import { COLOR_HEX, KEYWORD_VFX_MAP, activeAttackRibbonTimer, snap } from "./com
 import { playCoreFlow, playCoreFlowVfx } from "./coreFlow"
 import { playKeywordVfx } from "./keywords"
 import { KOURIN_TOTAL_MS, playKourin, playKourinVfx } from "./kourin"
-import { COUNT_UP_AFTER_FLIP_MS, KONGEN_TOTAL_MS, REBIRTH_EFFECT_MS, REBIRTH_TOTAL_MS, REBIRTH_VANISH_MS, hideRealCardForFlip, playCountUpVfx, playFlipVfx, playKongenKaikiVfx, playRebirth } from "./rebirth"
+import { COUNT_UP_AFTER_FLIP_MS, KONGEN_TOTAL_MS, REBIRTH_EFFECT_MS, REBIRTH_TOTAL_MS, REBIRTH_TRAVEL_MS, REBIRTH_VANISH_MS, flipTravels, hideRealCardForFlip, showFlipStill, playCountUpVfx, playFlipVfx, playKongenKaikiVfx, playRebirth } from "./rebirth"
 import { playMagicCastVfx } from "./magic"
 import { centerInBoard, ensureLayers, playVfxQueue, resolveAceSpec, stopVfxQueue } from "./queue"
 import { playBounceToHandVfx, playDeckMillVfx, playDestroyVfx, playReturnToDeckVfx, playSoulCoreShatterVfx, resolveLeaveOrigin, resolveSoulCoreOrigin } from "./removal"
@@ -985,8 +985,14 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                     suppressOracleEffectNoticeIds.add(e.toInstanceId)
                 }
                 // 転醒・裏返し・根幻回帰で裏の面が回る前に一瞬見えないよう、描画直後に本物のカードを隠す
-                if (e.type === "flip") hideRealCardForFlip(e.instanceId)
-                else if (e.type === "kongenKaiki") hideRealCardForFlip(e.toInstanceId)
+                if (e.type === "flip") {
+                    hideRealCardForFlip(e.instanceId)
+                    showFlipStill(e.instanceId, e.fromCardId, snap.current.cardRects.get(e.instanceId) ?? null)
+                }
+                else if (e.type === "kongenKaiki") {
+                    hideRealCardForFlip(e.toInstanceId)
+                    showFlipStill(e.toInstanceId, e.fromCardId, snap.current.cardRects.get(e.fromInstanceId) ?? null)
+                }
             }
         }
         for (let evIdx = 0; evIdx < newEvents.length; evIdx++) {
@@ -1325,7 +1331,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                           ? REBIRTH_EFFECT_MS
                           : mode === "minimal"
                             ? 900
-                            : REBIRTH_TOTAL_MS
+                            : REBIRTH_TOTAL_MS + (flipTravels(ev.fromCardId, ev.toCardId) ? REBIRTH_TRAVEL_MS : 0)
                     queue.push({
                         badge: isEffect ? tr`裏返し` : isRokuten ? tr`六天転醒` : tr`転醒`,
                         label: name,
@@ -1337,7 +1343,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                             playFlipVfx(view, ev, mode, originPos)
                             // この裏返りで増えたカウントは、裏が開いてから飛ばす
                             for (const up of newEvents) {
-                                if (up.type === "countUp" && up.sourceInstanceId === ev.instanceId) playCountUpVfx(view, up, mode, originPos, mode === "on" ? COUNT_UP_AFTER_FLIP_MS : 0)
+                                if (up.type === "countUp" && up.sourceInstanceId === ev.instanceId) playCountUpVfx(view, up, mode, originPos, mode === "on" ? COUNT_UP_AFTER_FLIP_MS + (flipTravels(ev.fromCardId, ev.toCardId) ? REBIRTH_TRAVEL_MS + 250 : 0) : 0)
                             }
                         },
                     })
@@ -1360,7 +1366,7 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                         badge: tr`根幻回帰`,
                         label: name,
                         tone: "purple",
-                        holdMs: mode === "minimal" ? 600 : KONGEN_TOTAL_MS,
+                        holdMs: mode === "minimal" ? 600 : KONGEN_TOTAL_MS + (flipTravels(ev.fromCardId, ev.toCardId) ? REBIRTH_TRAVEL_MS : 0),
                         noStretch: true,
                         derived: markDerived(),
                         run: () => playKongenKaikiVfx(view, ev, mode, originPos),

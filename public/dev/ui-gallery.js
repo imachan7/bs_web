@@ -366,8 +366,33 @@ async function reachRebirth(doc) {
   throw new Error("《転醒》の選択が出ない")
 }
 
+// 流したまま見張る：裏返る前から終わりまで、カードがどこにも無い瞬間が無いこと（2027-01-02 ユーザー指摘「何もないところから出ている」）
+async function watchFlip(c, doc) {
+  const t0 = performance.now()
+  let panel = 0, gone = 0, waited = 0, flipped = 0, last = t0, prev = "", line = ""
+  while (performance.now() - t0 < 8000 && !(flipped > 0 && !doc.querySelector(".pc-vfx-rebirth-move") && !doc.documentElement.classList.contains("vfx-flipping"))) {
+    await new Promise((r) => setTimeout(r, 16))
+    const now = performance.now(), dt = now - last
+    last = now
+    const still = doc.querySelector(".pc-vfx-rebirth-still"), move = doc.querySelector(".pc-vfx-rebirth-move"), hidden = doc.querySelector(".card.vfx-rebirth-hidden")
+    const st = `${still ? "待" : ""}${move ? "回" : ""}${hidden ? "隠" : ""}${doc.documentElement.classList.contains("vfx-flipping") ? "欄" : ""}` || "-"
+    if (st !== prev) { line += ` ${Math.round(now - t0)}:${st}`; prev = st }
+    if (doc.documentElement.classList.contains("vfx-flipping")) panel += dt
+    if (still) waited += dt
+    if (move) flipped += dt
+    if (hidden && !still && !move && flipped === 0) gone += dt // 裏返った後に消滅するときは、見えなくなるのが正しい
+  }
+  if (flipped === 0) throw new Error("裏返る演出が出なかった")
+  if (gone > 60) throw new Error(`カードが見えない時間が ${Math.round(gone)}ms ある（${line}）`)
+  if (doc.documentElement.classList.contains("vfx-flipping")) throw new Error(`終わった後も選択の欄が隠れたまま（${line}）`)
+  if (/欄/.test(line) && panel > 2600) throw new Error(`選択の欄が ${Math.round(panel)}ms 隠れた`)
+  c.notes.push(`待つ間の絵 ${Math.round(waited)}ms・裏返り ${Math.round(flipped)}ms・見えない時間 ${Math.round(gone)}ms・欄を隠した時間 ${Math.round(panel)}ms`)
+}
+
 // 《転醒》の選択を決定する。候補が1つのときは初めから選ばれているので、押すと外れてしまう
 async function confirmRebirth(doc) {
+  const ring = new URLSearchParams(location.search).get("ring") // params ring：輪の形の見比べ用（試作）
+  if (ring) localStorage.setItem("rebirthRing", ring)
   const btn = () => [...doc.querySelectorAll("#choice-options button")].find((b) => b.textContent.trim() === "決定")
   if (!btn()) throw new Error("《転醒》の「決定」が無い")
   if (btn().disabled) await clickSel(doc, "#choice-options .card-pick.is-rebirth .card-pick-card")
@@ -7761,7 +7786,7 @@ const SCENES = [
       await reachRebirth(c.A)
       if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
       await confirmRebirth(c.A)
-      if (qFreeze === "play") { await sleep(3000); return }
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
       if (freezeMs < 700) {
         await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card", 6000)
         const hidden = c.A.querySelector('#my-spirits .card[data-card-id="BS53-004_B"].vfx-rebirth-hidden')
@@ -7777,7 +7802,7 @@ const SCENES = [
     },
   },
   {
-    id: "vfxRebirthToNexus", name: "57f 《転醒》スピリット→創界神ネクサス（段を移る）演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=200/350/520/950
+    id: "vfxRebirthToNexus", name: "57f 《転醒》スピリット→創界神ネクサス（段を移る）演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=200/420/860/1300
     board: () => ({
       me: base({
         count: 0, reserve: 4,
@@ -7801,8 +7826,8 @@ const SCENES = [
       await reachRebirth(c.A)
       if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
       await confirmRebirth(c.A)
-      if (qFreeze === "play") { await sleep(3000); return }
-      if (freezeMs < 700) {
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 1020) {
         await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-move", 6000)
         c.notes.push(`freeze=${freezeMs}ms / スピリット→ネクサス段移動＋半回転 OK`)
         return
@@ -7812,7 +7837,7 @@ const SCENES = [
     },
   },
   {
-    id: "vfxRebirthToSpirit", name: "57g 《転醒》ネクサス→スピリット段移動演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=200/350/520/950
+    id: "vfxRebirthToSpirit", name: "57g 《転醒》ネクサス→スピリット段移動演出の途中", phase: "attack", expectNoStateVfx: true, // &freeze=200/420/860/1300
     board: () => ({
       me: base({
         count: 0, reserve: 3, soulCore: "reserve",
@@ -7830,8 +7855,8 @@ const SCENES = [
       await reachRebirth(c.A)
       if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
       await confirmRebirth(c.A)
-      if (qFreeze === "play") { await sleep(3000); return }
-      if (freezeMs < 700) {
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
+      if (freezeMs < 1020) {
         await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-move", 6000)
         c.notes.push(`freeze=${freezeMs}ms / ネクサス→スピリット段移動＋半回転 OK`)
         return
@@ -7859,7 +7884,7 @@ const SCENES = [
       await reachRebirth(c.A)
       if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
       await confirmRebirth(c.A)
-      if (qFreeze === "play") { await sleep(3000); return }
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
       if (freezeMs >= 350 && freezeMs < 850) {
         await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-burst", 6000)
         const bursts = c.A.querySelectorAll("#pc-vfx-layer .pc-vfx-rebirth-burst").length
@@ -7891,7 +7916,7 @@ const SCENES = [
       await reachRebirth(c.A)
       if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
       await confirmRebirth(c.A)
-      if (qFreeze === "play") { await sleep(3000); return }
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
       await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card.is-vanish", 6000)
       const plate = c.A.querySelector("#pc-vfx-layer .pc-vfx-rebirth-plate")
       if (plate) throw new Error("消滅時に札が出てしまっている")
@@ -7917,7 +7942,7 @@ const SCENES = [
       await reachRebirth(c.A)
       if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
       await confirmRebirth(c.A)
-      if (qFreeze === "play") { await sleep(3000); return }
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
       if (freezeMs < 700) {
         await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-orient", 6000)
         const tf = c.A.querySelector("#pc-vfx-layer .pc-vfx-rebirth-orient")?.style.transform || ""
@@ -7945,7 +7970,7 @@ const SCENES = [
       await reachRebirth(c.B)
       if (qFreeze !== "play") c.A.documentElement.dataset.vfxFreezeMs = String(freezeMs)
       await confirmRebirth(c.B)
-      if (qFreeze === "play") { await sleep(3000); return }
+      if (qFreeze === "play") { await watchFlip(c, c.A); return }
       if (freezeMs < 700) {
         await waitSel(c.A, "#pc-vfx-layer .pc-vfx-rebirth-card", 6000)
         c.notes.push(`freeze=${freezeMs}ms / 相手側カードの半回転 OK`)

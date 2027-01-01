@@ -3,10 +3,12 @@
 .b{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}button{font:inherit;padding:10px 12px;border:1px solid #c9a24a;background:#2a2412;color:#fff;border-radius:8px}button.on{background:#c9a24a;color:#111}
 iframe{width:100%;height:calc(100vh - 190px);min-height:720px;border:0;background:#000}</style></head><body>
 <header><h1>《転醒》の演出（試作）</h1><p>押すと盤面を作り、自動で転醒させます。出るまで5〜10秒かかります。もう一度押すと最初から流れます。</p>
-<div class="b" id="b"></div><p><label><input type="checkbox" id="pc"> PC の大きさで見る</label></p></header><iframe id="f"></iframe>
+<div class="b" id="b"></div><div class="b" id="r"></div><p><label><input type="checkbox" id="pc"> PC の大きさで見る</label></p></header><iframe id="f"></iframe>
 <script>
 const S=[["vfxRebirthSpirit","スピリット → スピリット"],["vfxRebirthToNexus","スピリット → 創界神ネクサス"],["vfxRebirthToSpirit","ネクサス → スピリット"],["vfxRebirthRokuten","《六天転醒》"],["vfxRebirthRested","疲労中のカード"],["vfxRebirthVanish","コアが足りず消滅"],["vfxRebirthOpp","相手の転醒"]]
 const b=document.getElementById("b"),f=document.getElementById("f"),pc=document.getElementById("pc")
 if(innerWidth>900)pc.checked=true
 S.forEach(([id,n])=>{const e=document.createElement("button");e.textContent=n;e.onclick=()=>{b.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===e));f.src="/dev/ui-gallery.html?scene="+id+"&size="+(pc.checked?"pc":"phone")+"&freeze=play&t="+Date.now()};b.append(e)})
+const r=document.getElementById("r");let cur=null
+;[["gyro","輪：傾きの違う輪（ジャイロ）"],["ecc","輪：中心のずれた円"]].forEach(([v,n])=>{const e=document.createElement("button");e.textContent=n;e.className=(localStorage.getItem("rebirthRing")||"gyro")===v?"on":"";e.onclick=()=>{localStorage.setItem("rebirthRing",v);r.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===e));b.querySelector("button.on")?.click()};r.append(e)})
 </script></body></html>

@@ -5,6 +5,7 @@ import { cardName as displayCardName, trMessage } from "../../../../shared/i18n"
 import { cardImageUrl } from "../../cardArt"
 import { master } from "../../renderer"
 import { releaseDeferredStat } from "../deferredStats"
+import { SYMBOL_IMG } from "../deckVisuals"
 import { COLOR_HEX, type VfxMode } from "./common"
 import { isCardVisibleInBoard } from "./coreFlow"
 import { cardElementById, centerInBoard, ensureLayers } from "./queue"
@@ -26,6 +27,21 @@ export const KONGEN_TOTAL_MS = KONGEN_PLATE_DELAY_MS + KONGEN_PLATE_MS // 1200ms
 
 export const COUNT_UP_MS = 400
 export const COUNT_UP_AFTER_FLIP_MS = 450 // 裏返ったカードから飛ぶ粒は、裏が開いてから
+export const REBIRTH_TRAVEL_MS = 320 // スピリットとネクサスの段を移るときは、その場で裏返り終えてから動く
+const RING_MS = 900
+// 輪の形の見比べ用（試作）：gyro＝傾きの違う輪、ecc＝中心のずれた円。決まったら片方を消す
+function ringStyle(): "gyro" | "ecc" {
+    return localStorage.getItem("rebirthRing") === "ecc" ? "ecc" : "gyro"
+}
+const SYMBOL_MS = 760
+const SYMBOL_STEP_MS = 35
+
+// 表と裏で置き場（スピリットの段・ネクサスの段）が変わるか
+export function flipTravels(fromCardId: string, toCardId: string): boolean {
+    const from = safeMaster(fromCardId)
+    const to = safeMaster(toCardId)
+    return from !== null && to !== null && (from.type === "nexus") !== (to.type === "nexus")
+}
 const ROKUTEN_STEP_MS = 60
 const SIX_COLORS: readonly Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
 const GOLD_HEX = "#E8C252"
@@ -34,9 +50,56 @@ const GOLD_HEX = "#E8C252"
 const hiddenFlipIds = new Set<string>()
 const revealTimers = new Map<string, number>()
 
-// 裏返っている間だけ、次の選択の欄を隠す（css の .vfx-flipping）
+// 裏返り終わるまで、次の選択の欄を隠す（css の .vfx-flipping）。前の演出が長く続いて待たされるときは、
+// 操作を止めないように PANEL_HIDE_MAX_MS で欄を出す（その後の裏返りは欄の上に重ねて流す）
+const PANEL_HIDE_MAX_MS = 1500
+let panelTimer = 0
 function syncFlippingClass(): void {
-    document.documentElement.classList.toggle("vfx-flipping", hiddenFlipIds.size > 0)
+    const root = document.documentElement
+    if (hiddenFlipIds.size === 0) {
+        window.clearTimeout(panelTimer)
+        panelTimer = 0
+        root.classList.remove("vfx-flipping")
+    } else if (panelTimer === 0) {
+        root.classList.add("vfx-flipping")
+        if (currentFreezeMs() === null) panelTimer = window.setTimeout(() => root.classList.remove("vfx-flipping"), PANEL_HIDE_MAX_MS)
+    }
+}
+
+// 前の演出が終わって裏返りが始まるまで、元の場所に置いておく「裏返る前のカード」。
+// 盤面はもう裏返った後で描かれているので、これが無いと、カードの無い所から突然回り始めて見える（2027-01-02 ユーザー指摘）
+const stills = new Map<string, HTMLElement>()
+function removeStill(instanceId: string): void {
+    stills.get(instanceId)?.remove()
+    stills.delete(instanceId)
+}
+function cardBoxSize(el: HTMLElement | null): { w: number; h: number } {
+    const ref = el ?? document.querySelector<HTMLElement>("#my-spirits .card, #opp-spirits .card, #my-nexuses .card, #opp-nexuses .card")
+    const w = ref?.offsetWidth || 68
+    // ネクサスの欄は横長に切り抜いて見せているので、いつもカードの縦横の比で描く（そのままの大きさだと絵がつぶれる）
+    return { w, h: Math.max(ref?.offsetHeight || 0, w * (985 / 675)) }
+}
+export function showFlipStill(instanceId: string, fromCardId: string, pos: { x: number; y: number } | null): void {
+    const layers = ensureLayers()
+    const url = cardImageUrl(fromCardId, "lg")
+    if (!layers || !pos || url === null || stills.has(instanceId)) return
+    const target = cardElementById(instanceId)
+    const { w, h } = cardBoxSize(target)
+    const tf = target ? restingPose(target).transform : ""
+    const el = document.createElement("div")
+    el.className = "pc-vfx-rebirth-still"
+    el.style.left = `${pos.x}px`
+    el.style.top = `${pos.y}px`
+    el.style.width = `${w}px`
+    el.style.height = `${h}px`
+    el.style.transform = tf ? `translate3d(-50%, -50%, 0) ${tf}` : "translate3d(-50%, -50%, 0)"
+    const img = document.createElement("img")
+    img.src = url
+    img.alt = ""
+    img.className = "pc-vfx-rebirth-img"
+    el.appendChild(img)
+    layers.overlay.appendChild(el)
+    stills.set(instanceId, el)
 }
 
 // 演出が何かの理由で始まらなくても、カードと選択の欄が隠れたままにならない上限（前の演出の待ち時間も含む）
@@ -63,6 +126,7 @@ export function hideRealCardForFlip(instanceId: string): void {
 }
 
 export function revealRealCardAfterFlip(instanceId: string): void {
+    removeStill(instanceId)
     hiddenFlipIds.delete(instanceId)
     const prev = revealTimers.get(instanceId)
     if (prev !== undefined) {
@@ -218,6 +282,7 @@ export function playRebirth(params: RebirthVfxParams): void {
         return
     }
 
+    removeStill(params.instanceId)
     const freezeMs = currentFreezeMs()
     const toCard = safeMaster(params.toCardId)
     const colorHex = cardPrimaryColorHex(toCard)
@@ -231,18 +296,18 @@ export function playRebirth(params: RebirthVfxParams): void {
     if (params.mode !== "on" || !dest) {
         revealRealCardAfterFlip(params.instanceId)
     } else {
-        const cardW = targetEl?.offsetWidth || params.fallbackSize?.width || dest.rect.width || 68
-        const tileH = targetEl?.offsetHeight || params.fallbackSize?.height || dest.rect.height || 96
-        // ネクサスの欄は横長に切り抜いて見せているので、そのままの大きさだと絵がつぶれる。回っている間は、いつもカードの縦横の比で描く
-        const cardH = Math.max(tileH, cardW * (985 / 675))
+        const { w: cardW, h: cardH } = cardBoxSize(targetEl)
         const cardTf = pose?.transform || params.fallbackTransform || ""
         const origin = params.originPos ?? { x: dest.x, y: dest.y }
+        // 段を移るときは、その場で裏返ってから新しい場所へ動く。光・輪・シンボルは、裏返る場所に出す
+        const travelMs = params.vanished || Math.hypot(dest.x - origin.x, dest.y - origin.y) <= 12 || !flipTravels(params.fromCardId, params.toCardId) ? 0 : REBIRTH_TRAVEL_MS
+        const at = travelMs > 0 ? origin : { x: dest.x, y: dest.y }
 
         // ① 半回転（0〜700ms。消滅時は 0〜600ms、根幻回帰は 0〜600ms 逆回転）
-        const inFlipWindow = freezeMs === null || freezeMs < flipMs
+        const inFlipWindow = freezeMs === null || freezeMs < flipMs + travelMs
         if (inFlipWindow) {
             hideRealCardForFlip(params.instanceId)
-            if (freezeMs === null) scheduleRevealRealCard(params.instanceId, flipMs)
+            if (freezeMs === null) scheduleRevealRealCard(params.instanceId, flipMs + travelMs)
 
             const move = document.createElement("div")
             move.className = `pc-vfx-rebirth-move${params.vanished ? " is-vanish" : ""}`
@@ -255,7 +320,8 @@ export function playRebirth(params: RebirthVfxParams): void {
             move.style.height = `${cardH}px`
             move.style.setProperty("--vfx-flip-ms", `${flipMs}ms`)
             move.style.setProperty("--vfx-rebirth-color", colorHex)
-            setArcVars(move, origin.x, origin.y, dest.x, dest.y)
+            setArcVars(move, at.x, at.y, dest.x, dest.y)
+            move.style.setProperty("--vfx-travel-ms", `${Math.max(1, travelMs)}ms`)
 
             const orient = document.createElement("div")
             orient.className = "pc-vfx-rebirth-orient"
@@ -307,7 +373,8 @@ export function playRebirth(params: RebirthVfxParams): void {
             layers.overlay.appendChild(move)
             applyChildFreeze(shadow, 0, freezeMs)
             applyChildFreeze(card, 0, freezeMs)
-            applyFreezeOrRemove(move, 0, flipMs, freezeMs)
+            applyChildFreeze(move, flipMs, freezeMs)
+            if (freezeMs === null) window.setTimeout(() => move.remove(), flipMs + travelMs + 40)
         } else {
             revealRealCardAfterFlip(params.instanceId)
         }
@@ -315,14 +382,14 @@ export function playRebirth(params: RebirthVfxParams): void {
         // ② 光（350〜850ms。消滅時は裏が開いた瞬間に光が消えるため出さない）
         if (!params.vanished) {
             const glowDelay = params.kind === "kongenKaiki" ? 300 : REBIRTH_GLOW_DELAY_MS
-            const burstColors = params.kind === "rokuten" ? SIX_COLORS.map((c) => COLOR_HEX[c]) : [colorHex]
+            const burstColors = [colorHex]
             burstColors.forEach((hex, idx) => {
                 const d = glowDelay + idx * ROKUTEN_STEP_MS
                 if (freezeMs === null || (freezeMs >= d && freezeMs < d + REBIRTH_GLOW_MS)) {
                     const burst = document.createElement("div")
                     burst.className = "pc-vfx-rebirth-burst"
-                    burst.style.left = `${dest.x}px`
-                    burst.style.top = `${dest.y}px`
+                    burst.style.left = `${at.x}px`
+                    burst.style.top = `${at.y}px`
                     burst.style.width = `${Math.max(dest.rect.width, cardTf ? 0 : cardW)}px`
                     burst.style.height = `${Math.max(dest.rect.height, cardTf ? 0 : cardH)}px`
                     burst.style.setProperty("--vfx-rebirth-color", hex)
@@ -331,12 +398,55 @@ export function playRebirth(params: RebirthVfxParams): void {
                 }
             })
 
+            // 《転醒》の文字の飾りと同じ黒・赤・青の輪が、カードのまわりに一瞬広がる（《六天転醒》は、さらに6色のシンボル）
+            const isRokuten = params.kind === "rokuten"
+            if (params.kind !== "effect" && params.kind !== "kongenKaiki") {
+                const size = Math.hypot(cardW, cardH)
+                const ringDelay = glowDelay - 60
+                if (freezeMs === null || (freezeMs >= ringDelay && freezeMs < ringDelay + RING_MS)) {
+                    const ring = document.createElement("div")
+                    ring.className = `pc-vfx-rebirth-rings is-${ringStyle()}`
+                    ring.style.left = `${at.x}px`
+                    ring.style.top = `${at.y}px`
+                    ring.style.width = ring.style.height = `${size * 1.55}px`
+                    const big = document.createElement("div")
+                    big.className = "pc-vfx-rebirth-rings-big"
+                    for (const c of ["black", "red", "blue"]) {
+                        const r = document.createElement("i")
+                        r.className = `is-${c}`
+                        big.appendChild(r)
+                        applyChildFreeze(r, ringDelay, freezeMs)
+                    }
+                    ring.appendChild(big)
+                    layers.overlay.appendChild(ring)
+                    applyFreezeOrRemove(ring, ringDelay, RING_MS, freezeMs)
+                }
+                if (isRokuten) {
+                    SIX_COLORS.forEach((c, i) => {
+                        const d = ringDelay + i * SYMBOL_STEP_MS
+                        if (freezeMs !== null && (freezeMs < d || freezeMs >= d + SYMBOL_MS)) return
+                        const a = ((i * 60 - 90) * Math.PI) / 180
+                        const sym = document.createElement("img")
+                        sym.src = SYMBOL_IMG[c]
+                        sym.alt = ""
+                        sym.className = "pc-vfx-rebirth-symbol"
+                        sym.style.left = `${at.x}px`
+                        sym.style.top = `${at.y}px`
+                        sym.style.width = sym.style.height = `${Math.max(20, cardW * 0.46)}px`
+                        sym.style.setProperty("--sx", `${(Math.cos(a) * size * 0.66).toFixed(1)}px`)
+                        sym.style.setProperty("--sy", `${(Math.sin(a) * size * 0.66).toFixed(1)}px`)
+                        layers.overlay.appendChild(sym)
+                        applyFreezeOrRemove(sym, d, SYMBOL_MS, freezeMs)
+                    })
+                }
+            }
+
             // カードの面を細い光の筋が左から右へ1回だけ走る
             if (freezeMs === null || (freezeMs >= glowDelay && freezeMs < glowDelay + REBIRTH_SHIMMER_MS)) {
                 const shimmerWrap = document.createElement("div")
                 shimmerWrap.className = "pc-vfx-rebirth-shimmer-wrap"
-                shimmerWrap.style.left = `${dest.x}px`
-                shimmerWrap.style.top = `${dest.y}px`
+                shimmerWrap.style.left = `${at.x}px`
+                shimmerWrap.style.top = `${at.y}px`
                 shimmerWrap.style.width = `${cardW}px`
                 shimmerWrap.style.height = `${cardH}px`
                 shimmerWrap.style.transform = cardTf ? `translate3d(-50%, -50%, 0) ${cardTf}` : "translate3d(-50%, -50%, 0)"
@@ -358,7 +468,7 @@ export function playRebirth(params: RebirthVfxParams): void {
     const badgeInfo = params.vanished ? null : plateBadgeInfo(params.kind)
     if (badgeInfo) {
         const plateMs = params.kind === "kongenKaiki" ? KONGEN_PLATE_MS : REBIRTH_PLATE_MS
-        const plateDelay = params.mode === "minimal" ? 0 : params.kind === "kongenKaiki" ? KONGEN_PLATE_DELAY_MS : REBIRTH_PLATE_DELAY_MS
+        const plateDelay = params.mode === "minimal" ? 0 : (params.kind === "kongenKaiki" ? KONGEN_PLATE_DELAY_MS : REBIRTH_PLATE_DELAY_MS) + (flipTravels(params.fromCardId, params.toCardId) ? REBIRTH_TRAVEL_MS : 0)
         if (freezeMs === null || (freezeMs >= plateDelay && freezeMs < plateDelay + plateMs)) {
             const plate = document.createElement("div")
             plate.className = "pc-vfx-rebirth-plate"

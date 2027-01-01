@@ -7224,21 +7224,21 @@
     visibility: hidden !important;
 }
 
-/* 段を移る動きは、裏が見える瞬間（半分）までに終える。光はその後に、着いた場所で広がる */
+/* 段を移る動き。その場で裏返り終えてから始まる（rebirth.ts が遅らせる） */
 @keyframes pcVfxRebirthArc {
     0% {
         transform: translate3d(calc(-50% + var(--rx0, 0px)), calc(-50% + var(--ry0, 0px)), 0);
     }
-    12.5% {
+    25% {
         transform: translate3d(calc(-50% + var(--rx25, 0px)), calc(-50% + var(--ry25, 0px)), 0);
     }
-    25% {
+    50% {
         transform: translate3d(calc(-50% + var(--rx50, 0px)), calc(-50% + var(--ry50, 0px)), 0);
     }
-    37.5% {
+    75% {
         transform: translate3d(calc(-50% + var(--rx75, 0px)), calc(-50% + var(--ry75, 0px)), 0);
     }
-    50%, 100% {
+    100% {
         transform: translate3d(-50%, -50%, 0);
     }
 }
@@ -7249,7 +7249,7 @@
     pointer-events: none;
     transform-origin: center center;
     will-change: transform;
-    animation: pcVfxRebirthArc var(--vfx-flip-ms, 700ms) linear forwards;
+    animation: pcVfxRebirthArc var(--vfx-travel-ms, 1ms) cubic-bezier(0.3, 0.1, 0.25, 1) both;
 }
 
 .pc-vfx-rebirth-orient {
@@ -7591,7 +7591,123 @@
     animation: pcVfxCountOrb 400ms linear forwards;
 }
 
-/* 裏返っている間（0.7秒）は、次の選択の欄を出さない。回っているカードに重なって見えなかった */
+.pc-vfx-rebirth-still {
+    position: absolute;
+    z-index: 70;
+    pointer-events: none;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 2px solid #E8C252;
+    background: #0c1014;
+}
+
+/* 《転醒》の文字の飾りと同じ色の輪が3つ、カードのまわりで回る。黒が外側、赤と青が内側。黒は盤面に沈むので、白い細い縁で見せる */
+@keyframes pcVfxRebirthRings {
+    0% { transform: translate3d(-50%, -50%, 0) scale(0.3); opacity: 0; }
+    18% { opacity: 1; }
+    45% { transform: translate3d(-50%, -50%, 0) scale(1); opacity: 1; }
+    72% { transform: translate3d(-50%, -50%, 0) scale(1.05); opacity: 1; }
+    100% { transform: translate3d(-50%, -50%, 0) scale(1.3); opacity: 0; }
+}
+
+.pc-vfx-rebirth-rings {
+    position: absolute;
+    z-index: 73;
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: pcVfxRebirthRings 900ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+/* 4倍で描いて 1/4 に縮める（細かい画面で粗くしない。.pc-vfx-rebirth-super と同じ） */
+.pc-vfx-rebirth-rings-big {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 400%;
+    height: 400%;
+    transform: scale(0.25);
+    transform-origin: 0 0;
+    perspective: 1800px;
+}
+
+.pc-vfx-rebirth-rings-big > i {
+    position: absolute;
+    border-radius: 50%;
+    border-style: solid;
+    animation-duration: 900ms;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+}
+
+.pc-vfx-rebirth-rings-big > .is-black {
+    inset: 0;
+    border-width: 26px;
+    border-color: #050505;
+    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.85), inset 0 0 0 4px rgba(255, 255, 255, 0.55), 0 0 60px 12px rgba(255, 255, 255, 0.25);
+}
+
+.pc-vfx-rebirth-rings-big > .is-red {
+    inset: 9%;
+    border-width: 22px;
+    border-color: #F03A3A;
+    box-shadow: 0 0 70px 18px rgba(240, 58, 58, 0.75), inset 0 0 50px 8px rgba(240, 58, 58, 0.5);
+}
+
+.pc-vfx-rebirth-rings-big > .is-blue {
+    inset: 16%;
+    border-width: 22px;
+    border-color: #2F8DF5;
+    box-shadow: 0 0 70px 18px rgba(47, 141, 245, 0.75), inset 0 0 50px 8px rgba(47, 141, 245, 0.5);
+}
+
+/* gyro：傾きの違う輪が、それぞれの軸で回る */
+@keyframes pcVfxGyroBlack { from { transform: rotateZ(-20deg) rotateX(68deg) rotateZ(0deg); } to { transform: rotateZ(25deg) rotateX(20deg) rotateZ(120deg); } }
+@keyframes pcVfxGyroRed { from { transform: rotateZ(50deg) rotateX(-20deg) rotateY(62deg); } to { transform: rotateZ(95deg) rotateX(-64deg) rotateY(-18deg); } }
+@keyframes pcVfxGyroBlue { from { transform: rotateZ(-55deg) rotateX(62deg) rotateY(10deg); } to { transform: rotateZ(-100deg) rotateX(-10deg) rotateY(68deg); } }
+.is-gyro .is-black { animation-name: pcVfxGyroBlack; }
+.is-gyro .is-red { animation-name: pcVfxGyroRed; }
+.is-gyro .is-blue { animation-name: pcVfxGyroBlue; }
+
+/* ecc：中心が少しずつずれた円が、カードのまわりを振れながら回る */
+@keyframes pcVfxEccBlack { from { transform: rotate(0deg) translate(3%, 0); } to { transform: rotate(150deg) translate(3%, 0); } }
+@keyframes pcVfxEccRed { from { transform: rotate(120deg) translate(9%, 0); } to { transform: rotate(-110deg) translate(9%, 0); } }
+@keyframes pcVfxEccBlue { from { transform: rotate(-60deg) translate(10%, 0); } to { transform: rotate(190deg) translate(10%, 0); } }
+.is-ecc .is-black { animation-name: pcVfxEccBlack; }
+.is-ecc .is-red { animation-name: pcVfxEccRed; }
+.is-ecc .is-blue { animation-name: pcVfxEccBlue; }
+
+/* 《六天転醒》：6色のシンボルが真ん中から出て、カードのまわりに並んで消える */
+@keyframes pcVfxRebirthSymbol {
+    0% {
+        transform: translate3d(-50%, -50%, 0) scale(0.2);
+        opacity: 0;
+    }
+    35% {
+        transform: translate3d(calc(-50% + var(--sx)), calc(-50% + var(--sy)), 0) scale(1.2);
+        opacity: 1;
+    }
+    70% {
+        transform: translate3d(calc(-50% + var(--sx)), calc(-50% + var(--sy)), 0) scale(1);
+        opacity: 1;
+    }
+    100% {
+        transform: translate3d(calc(-50% + var(--sx)), calc(-50% + var(--sy)), 0) scale(0.8);
+        opacity: 0;
+    }
+}
+
+.pc-vfx-rebirth-symbol {
+    position: absolute;
+    z-index: 74;
+    pointer-events: none;
+    object-fit: contain;
+    opacity: 0;
+    will-change: transform, opacity;
+    animation: pcVfxRebirthSymbol 760ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+/* 裏返っている間（0.7秒。段を移るときは約1秒）は、次の選択の欄を出さない。回っているカードに重なって見えなかった */
 .vfx-flipping #action-buttons-container:has(#choice-options:not(.hidden)),
 .vfx-flipping #action-buttons-container:has(#choice-options:not(.hidden)) *,
 .vfx-flipping #choice-options,
