@@ -3841,7 +3841,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `collectNexusLeaveRebirths`（fn）：6（ネクサスの破壊・消滅）：selfLeavesField
 - `collectBounceLeaveRebirths`（fn）：6（手札・手元・デッキへの戻し／除外）：selfLeavesField（Q23094）
 - `collectExhaustedRebirths`（fn）：9（効果・コストでの疲労）：exhausted
-- `collectOwnRefreshedRebirths`（fn）：10（回復。リフレッシュステップは除く Q23098）：ownRefreshed
+- `collectOwnRefreshedRebirths`（fn）：10（回復。リフレッシュステップは除く Q23098）：ownBlocksOrRefreshed
 - `collectOwnBurstActivatedRebirths`（fn）：11（バースト発動後）：ownBurstActivated
 - `notifyTrashGained`（fn）：12（トラッシュにカードが増えた）：trashGained
 - `collectOpponentDeckDiscardedRebirths`（fn）：13（自分のアタックステップで相手のデッキからカードが破棄/除外された）：opponentDeckDiscarded

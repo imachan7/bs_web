@@ -331,9 +331,9 @@ console.log("=== 1. 15種類のきっかけ（動く / 動かない） ===")
     assert(p1Watcher.cardId === pOppEx.backId, "exhausted(Q8343): ブロック宣言の疲労で転醒する")
 }
 
-// 1-9. ownRefreshed（Q23098：リフレッシュステップは不可、効果での回復は可）
+// 1-9. ownBlocksOrRefreshed（Q23098「ブロックするか効果で回復したとき」。リフレッシュステップは不可）
 {
-    const p = registerPair("REFRESH", { when: [{ on: "ownRefreshed", filter: { color: "red" } }] })
+    const p = registerPair("REFRESH", { when: [{ on: "ownBlocksOrRefreshed", filter: { color: "red" } }] })
     // リフレッシュステップでは転醒しない
     const s1 = makeState(false)
     s1.phase = "start"
@@ -341,12 +341,50 @@ console.log("=== 1. 15種類のきっかけ（動く / 動かない） ===")
     const ally1 = putSpirit(s1, "p1", VANILLA, 1)
     ally1.isRested = true
     runTurnStart(s1)
-    assert(sp1.cardId === p.frontId && !ally1.isRested, "ownRefreshed(Q23098): リフレッシュステップの回復では転醒しない")
+    assert(sp1.cardId === p.frontId && !ally1.isRested, "ownBlocksOrRefreshed(Q23098): リフレッシュステップの回復では転醒しない")
 
     // 効果による回復では転醒する
     ally1.isRested = true
     refreshSpirit(s1, "p1", ally1, "spirit")
-    assert(sp1.cardId === p.backId, "ownRefreshed(Q23098): 効果による回復で転醒する")
+    assert(sp1.cardId === p.backId, "ownBlocksOrRefreshed(Q23098): 効果による回復で転醒する")
+
+    // ブロックしただけでも転醒する。条件に合わないスピリットのブロックでは転醒しない
+    const nonRed = "TEST-P2390-WHITE"
+    CARD_DB.set(nonRed, { ...getCard(VANILLA), cardId: nonRed, name: "白のテスト", colors: ["white"] })
+    for (const [blocker, flips] of [[VANILLA, true], [nonRed, false]] as const) {
+        const s2 = makeState(false)
+        s2.turnPlayer = "p2"
+        s2.priorityPlayer = "p2"
+        s2.phase = "attack"
+        const self = putSpirit(s2, "p1", p.frontId, 1)
+        const blk = putSpirit(s2, "p1", blocker, 1)
+        const atk = putSpirit(s2, "p2", VANILLA, 1)
+        act(s2, "p2", { type: "attack", instanceId: atk.instanceId })
+        act(s2, "p1", { type: "pass" })
+        act(s2, "p2", { type: "pass" })
+        act(s2, "p1", { type: "block", instanceId: blk.instanceId })
+        assert((self.cardId === p.backId) === flips, `ownBlocksOrRefreshed(Q23098): ${getCard(blocker).name}のブロックで転醒${flips ? "する" : "しない"}`)
+    }
+
+    // 公開中の3枚（「自分の白のスピリットがブロック/効果で回復した」）も、ブロックで転醒を選べる
+    const whiteKigen = "TEST-P2390-WHITE-KIGEN"
+    CARD_DB.set(whiteKigen, { ...getCard(VANILLA), cardId: whiteKigen, name: "白起幻のテスト", colors: ["white"], family: ["起幻"] })
+    for (const cardId of ["BS52-063", "BS52-TX02", "BS53-038"]) {
+        const s3 = makeState(true)
+        s3.turnPlayer = "p2"
+        s3.priorityPlayer = "p2"
+        s3.phase = "attack"
+        const self = createInstance(cardId, 0, 5)
+        if (getCard(cardId).type === "nexus") s3.players.p1.field.nexuses.push(self)
+        else s3.players.p1.field.spirits.push(self)
+        const blk = putSpirit(s3, "p1", whiteKigen, 1)
+        const atk = putSpirit(s3, "p2", VANILLA, 1)
+        act(s3, "p2", { type: "attack", instanceId: atk.instanceId })
+        act(s3, "p1", { type: "pass" })
+        act(s3, "p2", { type: "pass" })
+        act(s3, "p1", { type: "block", instanceId: blk.instanceId })
+        assert(s3.pendingChoice?.pid === "p1" && JSON.stringify(s3.pendingChoice).includes("転醒"), `${cardId}(Q23098): 白のスピリットのブロックで転醒を選べる`)
+    }
 }
 
 // 1-10. ownBurstActivated

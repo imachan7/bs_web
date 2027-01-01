@@ -616,7 +616,7 @@ function fireRebirthWhen(
             }
             return
         }
-        case "ownRefreshed": {
+        case "ownBlocksOrRefreshed": { // ブロックの方は part2390 で見る
             const targetId = makeMatchingSpirit(when.filter)
             const target = putOnField(s, "p1", targetId, 1)
             target.isRested = true

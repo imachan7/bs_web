@@ -885,7 +885,7 @@
         "countMax": 3,
         "when": [
           {
-            "on": "ownRefreshed",
+            "on": "ownBlocksOrRefreshed",
             "filter": {
               "family": "起幻",
               "color": "white"
