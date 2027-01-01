@@ -27,6 +27,12 @@ function bindSelfCard(action: EffectAction, cardId: string): EffectAction {
     return action
 }
 
+// 解決の入口で、どの効果かを渡す（選択の画面が、その効果の文だけを出す）
+function withEffectId<T extends EffectAction>(state: GameState, effect: { id: string; action: T }): T {
+    state.resumeEffectDefId = effect.id
+    return effect.action
+}
+
 export function doUseHandAbility(
     state: GameState,
     pid: PlayerId,
@@ -80,7 +86,7 @@ export function doUseHandAbility(
         player.tegamoto.splice(idx, 1)
         commitTegamotoDiscardOrExclude(state, pid, pid, "trash", [{ cardId, faceDown: false }], card.name, { srcColors: card.colors, srcType: "spirit" })
         log(state, `${player.name}は手元の${card.name}を破棄して効果を発動した。`)
-        resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
+        resolveAction(state, pid, null, markPayConfirmed(withEffectId(state, effect)), undefined, card.colors, "spirit", undefined, undefined, cardId)
         if (effect.timing === "flash") passFlash(state, pid)
         return null
     }
@@ -92,6 +98,7 @@ export function doUseHandAbility(
         log(state, `${player.name}は手札の${card.name}を提示し、${kw}を発揮した。`)
         const action = markPayConfirmed(bindSelfCard(effect.action, cardId))
         if (!tryArmorShinkaSubstitute(state, pid, cardId, effect, action)) {
+            state.resumeEffectDefId = effect.id
             resolveAction(state, pid, null, action, undefined, card.colors, "spirit", undefined, undefined, cardId)
         }
         if (effect.timing === "flash") passFlash(state, pid)
@@ -146,6 +153,6 @@ export function executeHandDiscardSelf(
     queueHandReduced(state, pid, 1)
     notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "hand" }])
     log(state, `${player.name}は手札の${card.name}を破棄して効果を発動した。`)
-    resolveAction(state, pid, null, markPayConfirmed(effect.action), undefined, card.colors, "spirit", undefined, undefined, cardId)
+    resolveAction(state, pid, null, markPayConfirmed(withEffectId(state, effect)), undefined, card.colors, "spirit", undefined, undefined, cardId)
     if (passFlash !== undefined) passFlash(state, pid)
 }

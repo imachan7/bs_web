@@ -2,9 +2,9 @@
 // 押しただけでは送らず、印を付けて「決定」で送る。印は画面の中だけにあり、答えの形は選択待ちの種類のまま変えない
 import type { CardPickView, CardPickZone, GameAction, GameView } from "../../../server/src/type"
 import { cardName, cardText, tr, trMessage } from "../../../shared/i18n"
-import { triggerOrderEffectText } from "../../../shared/rules/triggerOrderText"
 import { cardImageSrcset, cardImageUrl } from "../cardArt"
-import { displayEffectSection, effectInlineHtml } from "../effectText"
+import { effectInlineHtml } from "../effectText"
+import { activeEffectHtml, activeEffectThumb } from "./activeEffect"
 import { escapeHtml, master, revealCardEl } from "../renderer"
 import { isSpectating } from "./spectate"
 
@@ -190,26 +190,13 @@ function tileEl(cp: CardPickView, tile: { card: PickCard; count: number }, chose
     return b
 }
 
-// 効果の番号が分からなければ、違う節を出さずに全文を出す
-const sourceText = (source: Source): string => {
-    const card = master(source.cardId)
-    return displayEffectSection(card, () => triggerOrderEffectText(card, source.effectId))
-}
-
 function sourceEl(source: Source): HTMLButtonElement {
     const card = master(source.cardId)
     const b = el("button", "card-pick-src")
     b.dataset.pickSource = "1"
-    b.dataset.wide = "何の効果かの行。どこを押しても下の欄がこの効果の全文に戻る"
-    const url = cardImageUrl(card.cardId, "md")
-    if (url) {
-        const img = el("img", "card-pick-src-art")
-        img.src = url
-        img.srcset = cardImageSrcset(card.cardId) ?? ""
-        img.alt = ""
-        img.onerror = () => img.remove()
-        b.append(img)
-    }
+    b.dataset.wide = "何の効果かの行。どこを押しても下の欄がこの効果の文に戻る"
+    const thumb = activeEffectThumb(card, "card-pick-src-art")
+    if (thumb) b.append(thumb)
     b.append(el("span", "card-pick-src-name", cardName(card)))
     return b
 }
@@ -217,7 +204,7 @@ function sourceEl(source: Source): HTMLButtonElement {
 function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement {
     const box = el("div", "card-pick-effect")
     const picked = cp.cards.find((c) => c.key === focus)
-    // カードを押すまでは、今の効果の全文を出しておく（上の行に短く切って出すと、何枚・何を選ぶかが切れて読めない）
+    // カードを押すまでは、今の効果の文を出しておく（上の行に短く切って出すと、何枚・何を選ぶかが切れて読めない）
     const source = picked ? null : cp.source
     const id = source?.cardId ?? picked?.cardId
     if (id) {
@@ -225,7 +212,7 @@ function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement {
         if (!source) box.append(el("div", "card-pick-effect-name", cardName(card)))
         if (!source && picked?.effectNote !== undefined) box.append(el("div", "card-pick-effect-note", trMessage(picked.effectNote)))
         const text = el("div", "")
-        text.innerHTML = effectInlineHtml((source ? sourceText(source) : cardText(card)) || tr`効果なし`, escapeHtml, card.colors)
+        text.innerHTML = source ? activeEffectHtml(card, { by: "id", effectId: source.effectId }) : effectInlineHtml(cardText(card) || tr`効果なし`, escapeHtml, card.colors)
         box.append(text)
     } else box.append(el("div", "card-pick-hint", picked ? tr`裏向きのカードです` : tr`カードを押すと効果が出ます`))
     return box

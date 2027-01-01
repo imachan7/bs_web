@@ -1698,6 +1698,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
     const srcColors = frame.sourceColorsBound === true ? frame.sourceColors : srcInst ? instColors(srcInst) : frame.sourceColors
     // optional な誘発の残りは、解決ではなく**発動確認から**再開する
     if (frame.confirmPrompt !== undefined) {
+        if (frame.effectDefId !== undefined) state.resumeEffectDefId = frame.effectDefId
         // 断ったら「同時破壊につき1回」の消費を戻す（次の破壊誘発元の項目で、もう一度確認できる）。
         // 付与された誘発（grantId）は、断ったらフレームが運んできた付与エントリの id で
         // 「ターンに1回」の記録を戻す（受け手のカードデータに付与エントリは無いので onceClaim は使えない）
