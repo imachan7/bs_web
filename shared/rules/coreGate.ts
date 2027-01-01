@@ -243,6 +243,7 @@ export function grandwalkerCoresProtected(
     effectSource?: EffectSourceContext,
 ): boolean {
     if (gw.cores <= 0) return false
+    if (cause === "effect" && effectSource?.unpreventableByOpponent === true && effectSource.pid === actorPid && actorPid !== gwOwner) return false
     if (
         cause === "effect" &&
         actorPid !== gwOwner &&
@@ -288,7 +289,7 @@ function coreRemovalBounds(board: Board, a: CoreRemovalAttempt, effectSource?: E
     const normalHave = normalCoresOn(player, target)
     const have = Math.max(0, Math.min(a.amount, target.cores))
     if (have === 0 || !nexusKindRules(target.cardId).coresMovable) return { normal: 0, soul: false, total: 0 }
-    if (pierces(a.pierce, null) && cause === "effect") {
+    if (cause === "effect" && (pierces(a.pierce, null) || (effectSource?.unpreventableByOpponent === true && effectSource.pid === actorPid && actorPid !== ownerPid))) {
         return { normal: Math.min(have, normalHave), soul: hasSoul, total: have }
     }
     let totalCap = Math.max(0, Math.min(have, target.cores - coreFloorFor(board, target, ownerPid, actorPid)))

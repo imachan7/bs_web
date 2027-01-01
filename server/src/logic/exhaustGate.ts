@@ -29,6 +29,7 @@ export interface ExhaustAttempt {
 
 export function exhaustDenial(state: GameState, a: ExhaustAttempt): string | null {
     const { actorPid, sourceType } = exhaustCauseActor(a.cause)
+    if (a.cause.kind === "effect" && state.currentEffectSource?.unpreventableByOpponent === true && actorPid === state.currentEffectSource.pid && actorPid !== a.ownerPid) return null
     if (
         a.cause.kind === "effect" &&
         !pierces(a.cause.source.pierce ?? undefined, null) &&

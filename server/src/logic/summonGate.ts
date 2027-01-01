@@ -329,6 +329,8 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     const card = getCard(a.cardId)
     const both: PlayerId[] = ["p1", "p2"]
     const effSrc = a.effectSource ?? state.currentEffectSource
+    // FTS-4（Q17255）：相手の効果では防げないバースト効果による召喚は、相手の召喚禁止・制限を貫通する
+    const unpreventable = a.cause === "effect" && effSrc?.unpreventableByOpponent === true && effSrc.pid === a.pid
     const suppCtx = a.cause === "effect" ? suppressionContextFromEffect(a.pid, a.paid === true, card, a.summonedBy, effSrc) : undefined
 
     // 効果による召喚でも条件が要る（Q445）。満たさない召喚は呼び出し側で不発になり、カードは元の場所に残る
@@ -348,6 +350,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     if (a.cause === "effect") {
         // BS12-072：効果による召喚が両陣営で禁じられている間
         for (const p of both) {
+            if (unpreventable && p !== a.pid) continue
             for (const { effect, inst } of globalConstraintsOf(state, p, "noSummonByEffect", true)) {
                 if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
@@ -356,9 +359,9 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
                 return "効果による召喚が禁じられています"
             }
         }
-        const ultTollDenial = effectUltimateSummonTollDenial(state, a.pid, card)
+        const ultTollDenial = unpreventable ? null : effectUltimateSummonTollDenial(state, a.pid, card)
         if (ultTollDenial) return ultTollDenial
-        if (timedPlayerRulesWithOwner(state, a.pid).some(({ rule: r, ownerPid }) => r.type === "noSummonByEffectForPid" && r.cardTypes.includes(card.type) && !isCantSummonOrKourinSuppressed(state, ownerPid))) {
+        if (timedPlayerRulesWithOwner(state, a.pid).some(({ rule: r, ownerPid }) => r.type === "noSummonByEffectForPid" && r.cardTypes.includes(card.type) && !(unpreventable && ownerPid !== a.pid) && !isCantSummonOrKourinSuppressed(state, ownerPid))) {
             return "このターンの間、効果で召喚できません"
         }
     }
@@ -404,6 +407,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
             ...(effSrc?.extraSourceTypes ?? []),
         ]
         for (const p of both) {
+            if (unpreventable && p !== a.pid) continue
             for (const { effect, inst } of globalConstraintsOf(state, p, "noFreeSummonByEffect", true)) {
                 if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
@@ -418,21 +422,22 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
                 return card.type === "brave" ? "コストを支払わなければブレイヴを召喚できません" : "コストを支払わなければスピリットを召喚できません"
             }
         }
-        const timedNoFree = noFreeSummonForPidDenial(state, a.pid, card.type, isBurst)
+        const timedNoFree = unpreventable ? null : noFreeSummonForPidDenial(state, a.pid, card.type, isBurst)
         if (timedNoFree !== null) return timedNoFree
     }
 
     // BS16-058サテライド・バード（ブレイヴは対象外）
-    if (card.type === "spirit" && (a.viaBurstAction || effSrc?.burst) && timedPlayerRulesWithOwner(state, a.pid).some(({ rule: c, ownerPid }) => c.type === "noBurstSpiritSummonForPid" && !isCantSummonOrKourinSuppressed(state, ownerPid))) {
+    if (card.type === "spirit" && (a.viaBurstAction || effSrc?.burst) && timedPlayerRulesWithOwner(state, a.pid).some(({ rule: c, ownerPid }) => c.type === "noBurstSpiritSummonForPid" && !(unpreventable && ownerPid !== a.pid) && !isCantSummonOrKourinSuppressed(state, ownerPid))) {
         return "このターンの間バースト効果でスピリットを召喚できません"
     }
 
     // コストで絞る召喚禁止（BS33-004-1）。通常・効果・バーストを問わず、現在のコストで判定する
-    const byCost = cantSummonByCostDenial(state, a.pid, card, a.from === "hand" || a.from === "trash" || a.from === "deck" || a.from === "burst" ? a.from : "other", a.currentCost)
+    const byCost = unpreventable ? null : cantSummonByCostDenial(state, a.pid, card, a.from === "hand" || a.from === "trash" || a.from === "deck" || a.from === "burst" ? a.from : "other", a.currentCost)
     if (byCost) return byCost
 
     // CardPick で絞る召喚禁止（BS41-081-1 系統「異魔神」ブレイヴカード等）。通常・効果の召喚とも止める
     for (const p of both) {
+        if (unpreventable && p !== a.pid) continue
         for (const { effect, inst } of globalConstraintsOf(state, p, "cantSummonPick", true)) {
             if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
             if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
@@ -457,6 +462,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
         const isAccel = a.cause === "effect" && src?.usedVia === "accel"
         const isGrandwalker = a.cause === "effect" && src?.cardId !== undefined && nexusKindRules(src.cardId).zone === "grandwalkers"
         for (const p of both) {
+            if (unpreventable && p !== a.pid) continue
             for (const { effect, inst } of globalConstraintsOf(state, p, "spiritSummonSourceOnly", true)) {
                 if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
@@ -474,11 +480,11 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     }
 
     // globalConstraint "lifeToll"（gate:"summon"：SD40-001・BS48-085）：通常のライフコアが足りなければ召喚不可（Q16881・Q16882）
-    const lifeTollDenial = lifeTollSummonDenial(state, a.pid, a.cardId, { from: a.from, cause: a.cause, effectSource: state.currentEffectSource, paidSourceIds: state.summonBatch !== undefined ? state.summonBatchLifeTollPaid : undefined })
+    const lifeTollDenial = unpreventable ? null : lifeTollSummonDenial(state, a.pid, a.cardId, { from: a.from, cause: a.cause, effectSource: state.currentEffectSource, paidSourceIds: state.summonBatch !== undefined ? state.summonBatchLifeTollPaid : undefined })
     if (lifeTollDenial) return lifeTollDenial
 
     // globalConstraint "summonBurstDiscardToll"（F51-15・BS51-034）：相手がトラッシュからスピリットを召喚するとき自分のバーストを破棄できなければ召喚不可（Q8069）
-    const burstTollDenial = summonBurstDiscardTollDenial(state, card, a.pid, a.from, suppCtx)
+    const burstTollDenial = unpreventable ? null : summonBurstDiscardTollDenial(state, card, a.pid, a.from, suppCtx)
     if (burstTollDenial) return burstTollDenial
 
     // 旋風渦巻く渓谷（両陣営の発生源のうち最も厳しい値）。「5体以上召喚できない」は召喚の結果5体以上になる召喚を止める＝データの max は4（2026-10-30 ユーザー確認）
@@ -486,6 +492,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     if (state.phase === "main" && !combinesDirectly) {
         let cap: number | null = null
         for (const p of both) {
+            if (unpreventable && p !== a.pid) continue
             for (const { effect, inst } of globalConstraintsOf(state, p, "maxSpiritsOnField")) {
                 if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
                 noteCoverage(effect, "globalConstraint")
@@ -496,6 +503,7 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
     }
 
     // 発生源の持ち主から見た相手（召喚する側）への制限。数えるのはこのターンに出た体数（通常・効果を合算）
+    if (unpreventable) return null
     const mine = state.players[a.pid].field.spirits
     const opp = opponentOf(a.pid)
     for (const { effect, inst } of globalConstraintsOf(state, opp, "summonLimitByCostForOpponent")) {

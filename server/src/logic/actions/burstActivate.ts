@@ -307,7 +307,13 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
         }
         state.burstEffectSuppressions = state.burstEffectSuppressions ? [...state.burstEffectSuppressions, sup] : [sup]
     }
-    if (!activateBurstCard(state, owner, cardId, "set", true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId, suppressionId)) {
+    const unpreventable =
+        action.from === "set" &&
+        action.unpreventableIfMatch !== undefined &&
+        matchesPick(cardId, action.unpreventableIfMatch, undefined, undefined, state, owner)
+            ? (true as const)
+            : undefined
+    if (!activateBurstCard(state, owner, cardId, "set", true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId, suppressionId, unpreventable)) {
         removeBurstEffectSuppression(state, suppressionId)
         log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
         return

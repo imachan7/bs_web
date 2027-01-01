@@ -1,0 +1,129 @@
+[
+  {
+    "cardId": "SD57-CP01",
+    "name": "天魔 信長",
+    "type": "nexus",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple",
+      "white"
+    ],
+    "family": [
+      "創界神",
+      "天魔王"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔天魔王/魔影/機巧/機獣＆コスト3以上〕\n◆対象の自分のスピリットを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\nLv1･Lv2\nこのネクサスのシンボルは赤/紫/緑/黄/青としても扱う。\n【神技：2】\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\n〔ターンに1回、このネクサスのコア2個をボイドに置く〕自分のシンボルの色1色につき、相手のスピリット1体のコア1個をリザーブに置く。\n【神域】\nLv2\n自分の【六天連鎖】/《六天転醒》の条件にあるシンボルの色1色を満たす。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "天魔王",
+            "魔影",
+            "機巧",
+            "機獣"
+          ],
+          "cost": {
+            "min": 3
+          }
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "SD57-CP01-e1",
+        "kind": "colorAs",
+        "ability": null,
+        "levels": [
+          1,
+          2
+        ],
+        "symbolOnly": true,
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "yellow",
+          "blue"
+        ]
+      },
+      {
+        "id": "SD57-CP01-e2",
+        "kind": "activated",
+        "ability": "skill",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 2
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "reserve",
+            "target": "spread",
+            "count": 1,
+            "countCounter": "ownSymbolColors",
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "SD57-CP01-e3",
+        "kind": "rokutenColorBonus",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "amount": 1
+      }
+    ]
+  }
+]
