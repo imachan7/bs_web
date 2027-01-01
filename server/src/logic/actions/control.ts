@@ -30,7 +30,8 @@ import { matchesPick } from "./revealAction"
 import { withBoundCount } from "../eventCards"
 import { destroyAllTargetList, destroyTargetList, ownSideDestroyCandidates } from "./destroy"
 import { pickDestroySpiritOrNexusForSimultaneous, supportedDestroySpiritOrNexus } from "./simultaneousDestroySpiritOrNexus"
-import { simultaneousDrawGrandwalkerHandler } from "./simultaneousDrawGrandwalker"
+import { simultaneousPickFirstHandler } from "./simultaneousPickFirst"
+import { pickFirstMembers } from "./simultaneousPickFirstMembers"
 import { attemptOf, exhaustCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { markPays, viableModeIndexes } from "./pay"
 import { applyOncePerGameMode, modeAllowedOncePerGame } from "./oncePerGameMode"
@@ -840,8 +841,9 @@ const simultaneousMoveSummonHandler: ActionHandler<"simultaneous"> = (ctx, actio
 // 途中経過は choosing／chosenIds で持ち回る。破壊待機には全部選び終えてからまとめて入れる（BS30-X07-4・BS30-006-1）
 const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
-    if (action.actions.some((a) => a.type === "draw" || a.type === "destroyGrandwalker")) {
-        simultaneousDrawGrandwalkerHandler(ctx, action)
+    // 「先に対象を全部決めて、まとめて解決する」組（draw＋創界神破壊／デッキ下戻し＋創界神破壊）
+    if (pickFirstMembers(action) !== null) {
+        simultaneousPickFirstHandler(ctx, action)
         return
     }
     if (action.actions.some((a) => a.type === "moveCards")) {

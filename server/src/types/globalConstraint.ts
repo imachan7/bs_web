@@ -244,7 +244,9 @@ export type GlobalConstraintDef =
           ignoreBraveCost: boolean // 合体スピリットのブレイヴのコストを無視する（BS45-058: true、BS45-090: false。スピリット状態のブレイヴ自身のコストは無視しない：Q7386）
           forbidMainStep: boolean // メインステップで《煌臨》できない（BS45-090: true、BS45-058: false）
       } // G45-14（BS45-058 Lv2・BS45-090 Lv1-2）：お互い、色が完全一致する allowedOnto にしか《煌臨》できない（手札/手元と煌臨元の双方が耐性を持つ場合のみ通過：Q7387・Q22875）
-    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: Color[] } // side は発生源から見た対象の陣営（opponent＝相手だけ、both＝お互い両陣営。F5253-8）。grandwalkerOnlyColor：書いてあれば、その色1色だけの創界神ネクサスに絞る（084-3 の赤1色/白1色。2色以上は0にならない）。G46-1（BS46-005 Lv3: ["grandwalker"]、BS46-056 Lv2-3: ["nexus", "grandwalker"]）。発生源が場を離れたら即座に戻る
+    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor: Color[]; filter?: never } // side は発生源から見た対象の陣営（opponent＝相手だけ、both＝お互い両陣営。F5253-8）。grandwalkerOnlyColor：その色1色だけの創界神ネクサスに絞る（084-3 の赤1色/白1色。2色以上は0にならない）。filter とは同時に書けない（下の枝）。G46-1。発生源が場を離れたら即座に戻る
+    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: never; filter: ResolvedTargetFilter } // F5558-20（SD58-013-1）：side の陣営の、filter に合うネクサス／創界神ネクサスすべてのシンボルは0になる（区間はエントリの phase／turn）
+    | { type: "nexusSymbolsZero"; side: "opponent" | "both"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: never; filter?: never } // 絞り込みなし。G46-1（BS46-005 Lv3: ["grandwalker"]、BS46-056 Lv2-3: ["nexus", "grandwalker"]）
     | { type: "opponentOracleOncePerTurn" } // BS51-049-e2（G51-9・Q8086）：発生源の持ち主から見た相手の創界神ネクサスそれぞれは、ターンに1回しか《神託》できない（《神託》の記録は制約の有無によらず付ける。grandwalker/oracle.ts）
     | { type: "effectSummonSurcharge"; sourceColors: Color[]; cardTypes: ("spirit" | "brave" | "ultimate")[]; amount: number } // G46-3（BS46-020 Lv1-2）：お互い、sourceColors のいずれかの色を含む効果で cardTypes を召喚するとき、amount コスト余分に支払わなければ召喚できない（phase/turn はエントリ直下）。発生源の色は召喚の引数で渡す
     | { type: "spiritSummonSourceOnly"; allowed: ("burst" | "accel" | "grandwalker")[] } // G46-9（BS46-044 Lv2）：お互い、allowed に含まれる発生源の効果以外でスピリットカードを召喚できない（ブレイヴ・アルティメット・《煌臨》は止めない。phase/turn はエントリ直下）

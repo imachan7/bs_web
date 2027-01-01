@@ -1,5 +1,5 @@
 // 制約・免疫・期間つき効果の読み取り（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
-import { grantedZoneNames } from "./cardPick"
+import { grantedZoneNames, matchesPick } from "./cardPick"
 import { nexusInstances, referencedNexuses } from "./grandwalker"
 import { millSourceMatchesExcept, type DeckMillSource } from "./deckMillBlock"
 import { cardIsType } from "./magicAs"
@@ -312,7 +312,16 @@ export function trashFrozen(board: Board, trashOwnerPid?: PlayerId, cardId?: str
 }
 // トラッシュにあるカード自身の効果の発揮を止めるか。トラッシュだけで効く呼び出し元は zoneSpiritEffectsDisabled ではなくこちらを使う
 export function trashCardEffectsDisabled(board: Board, cardId: string, trashOwnerPid?: PlayerId): boolean {
-    return zoneSpiritEffectsDisabled(board, cardId) || trashFrozen(board, trashOwnerPid, cardId)
+    if (zoneSpiritEffectsDisabled(board, cardId) || trashFrozen(board, trashOwnerPid, cardId)) return true
+    if (trashOwnerPid !== undefined) {
+        return timedPlayerRules(board, trashOwnerPid).some(
+            (r) =>
+                r.type === "trashCardsImmuneForPid" &&
+                r.disableEffects === true &&
+                matchesPick(cardId, r.pick, undefined, undefined, board, trashOwnerPid, "other"),
+        )
+    }
+    return false
 }
 // 効果のコストとして疲労させられないか（BS23-071。Q22553）。スピリットだけが対象で、アタック・ブロック宣言の疲労はここを通らない
 export function costExhaustLocked(board: Board, pid: PlayerId, inst: CardInstance): boolean {

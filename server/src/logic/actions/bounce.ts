@@ -390,7 +390,7 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
             return
         }
         if (action.nexus && !action.all) {
-            returnToHandNexusOrSpirit(ctx, action)
+            returnNexusOrSpirit(ctx, action)
             return
         }
         if (action.target === "opponentBrave") {
@@ -788,13 +788,13 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
         return
 }
 
-// nexus:"also" 版：スピリットとネクサスを1つの一覧から選び、全部選んでから一度に戻す（returnToHand と同じ。2026-11-13 ユーザー決定）。
+// nexus:"also" 版：スピリットとネクサスを1つの一覧から合計 count 個選び、全部選んでから一度に戻す
+// （returnToHand と同じ。2026-11-13 ユーザー決定。F5558-19 でデッキの下版も同じ1関数で受ける）。
 // 非対話は実効BP最大のスピリット優先→残り枠を場の並び順のネクサスへ
-function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBottomReturn): void {
+function returnNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBottomReturn): void {
     const { state, opp, self, sourceName, srcColors, srcType } = ctx
     const toDeckBottom = action.to === "deckBottom"
     const destLabel = toDeckBottom ? "デッキの下" : "手札"
-    const bounceDest: "deck" | "hand" = toDeckBottom ? "deck" : "hand"
     const filter = normalizeFilter(ctx, action)
     if (filter === SELF_REQUIRED) {
         log(state, `${sourceName}の${destLabel}戻し：BP参照元がいなかった。`)
@@ -820,6 +820,7 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBott
             upTo: action.upTo === true,
             prompt: `${sourceName}：${destLabel}に戻す相手の${action.nexus === "also" ? alsoLabel : "ネクサス"}を選んでください`,
             verb: `${destLabel}に戻す`,
+            ...(toDeckBottom ? { ordered: true } : {}),
         })
         if (ids === null) return
     } else {
@@ -855,23 +856,24 @@ function returnToHandNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBott
     for (const id of passed) {
         const n = nexusOf(id)
         if (!n) continue
-        // ownNexusIndestructible の alsoBounce（BS28-068）・alsoDeckReturn（BS42-065-1）・immunityGrant against:"bounce"（G45-5・BS45-087）
+        // ownNexusIndestructible の alsoBounce（BS28-068）・immunityGrant against:"bounce"（G45-5・BS45-087）：相手の効果では戻らない（戻す時点で止める）
         if (
             !pierces(action.pierce, null) &&
-            (hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, bounceDest) ||
-                hasBounceImmunity(state, opp, n, srcType, bounceDest))
+            (hasOwnNexusBounceProtection(state, opp, n, { sourcePid: ctx.owner, ...(srcType !== undefined ? { sourceType: srcType } : {}), ...(srcColors !== undefined ? { sourceColors: srcColors } : {}) }, toDeckBottom ? "deck" : "hand") ||
+                hasBounceImmunity(state, opp, n, srcType, toDeckBottom ? "deck" : "hand"))
         ) {
             log(state, `${getCard(n.cardId).name}は${sourceName}の効果で${destLabel}に戻らなかった。`)
             continue
         }
         if (toDeckBottom) {
-            returnNexusToDeckBottom(state, opp, n.instanceId)
+            if (markNexusBounce(state, opp, n, "deckBottom", pierceOpt)) moved.push(n.cardId)
         } else {
             returnNexusToHand(state, opp, n.instanceId)
+            moved.push(n.cardId)
         }
-        moved.push(n.cardId)
     }
-    flushBounces(state)
+    if (toDeckBottom) flushBounces(state, passed)
+    else flushBounces(state)
     recordMoved(state, moved)
 }
 
@@ -1205,10 +1207,6 @@ const returnToDeckBottomBody = (ctx: ActionCtx, action: DeckReturnAction, deferF
         bounceNexusOnly(ctx, action)
         return undefined
     }
-    if (action.to === "deckBottom" && action.nexus === "also" && !action.all) {
-        returnToHandNexusOrSpirit(ctx, action)
-        return undefined
-    }
     if (action.target === "self") {
         returnSelfToDeckBottomAsCost(ctx)
         return undefined
@@ -1219,6 +1217,11 @@ const returnToDeckBottomBody = (ctx: ActionCtx, action: DeckReturnAction, deferF
     }
     if (action.target === "opponentBrave") {
         returnOpponentBraveToDeck(ctx, action)
+        return undefined
+    }
+    if (action.to === "deckBottom" && action.nexus === "also" && !action.all) {
+        // F5558-19（SD58-012-2）：スピリットとネクサスを合計 count 個、1つの一覧から選ぶ
+        returnNexusOrSpirit(ctx, action)
         return undefined
     }
     if (action.to === "deckBottom" && action.budget !== undefined) {
