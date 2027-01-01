@@ -73,7 +73,8 @@ import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } fro
 import { payOffDestroy } from "./summonPayOff"
 import { summonCostWithPrelude, summonPreludeReduction, summonPreludeSetCost, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
-import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalReserveOf, payCoresToTrash } from "./soulCore"
+import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalReserveOf, normalTrashOf, payCoresToTrash } from "./soulCore"
+import { soulCoreFromTrashBlocked } from "../../../shared/rules/constraints"
 import { postBlockFlashSkipped } from "../../../shared/rules/constraints"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { recordOpponentAttackSummonCandidates, resolveAttackDeclared } from "./attackDeclared"
@@ -1002,9 +1003,10 @@ export function doResshinsokuSummon(state: GameState, pid: PlayerId, handIndex: 
     const cardId = player.hand[handIndex]!
     // 案B-inside: trashCoresには[ソウルコア]が含まれる。トラッシュを空にするときは
     // [ソウルコア]をリザーブへ退避させる（ボイドと同じく配分の対象にしない。2026-10-06 簡易化）
-    if (soulCoreInTrash(player)) moveSoulCore(player, { zone: "reserve" })
-    const total = player.trashCores
-    player.trashCores = 0
+    const soulBlocked = soulCoreInTrash(player) && soulCoreFromTrashBlocked(state, pid, "reserve")
+    if (soulCoreInTrash(player) && !soulBlocked) moveSoulCore(player, { zone: "reserve" })
+    const total = soulBlocked ? normalTrashOf(player) : player.trashCores
+    player.trashCores -= total
     const info: ResshinsokuInfo = { handIndex, cardId, remaining: total }
     // 非対話（AI・自動応答）は全部リザーブに置く（2026-12-05 ユーザー確定）
     if (!state.interactiveTargets) {

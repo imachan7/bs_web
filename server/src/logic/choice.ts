@@ -87,7 +87,7 @@ import { applyBraveToTegamoto, BRAVE_TO_TEGAMOTO, resumeBraveDestroy } from "./b
 import { tryBraveFreeSummon } from "./braveFreeSummon"
 import { doSummonFromTegamoto } from "./tegamotoSummon"
 import { doPlayerSummonAction } from "./playerSummon"
-import { LIFE_TOLL_OPT_PAY } from "./lifeToll"
+import { isLifeTollPayOption } from "./lifeToll"
 import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockDeclaration, destroyBlockToll, doAttack, payBlockDestroyTolls, doBlock, doSummon, exhaustBlockToll, finishBlockDeclaration, placeSummonedSpirit, runDeclaredFlashUse } from "./GameEngine"
 import { answerFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
@@ -492,7 +492,7 @@ function resolveChoiceInner(
         if (option === undefined || !pending.options?.includes(option)) return "選択できない選択肢です"
         const resume = pending.summonLifeTollConfirm.resume
         state.pendingChoice = null
-        if (option !== LIFE_TOLL_OPT_PAY) {
+        if (!isLifeTollPayOption(option)) {
             log(state, `${state.players[pending.pid].name}はライフのコアをボイドに置かなかったため召喚しなかった。`)
             return finishChoiceResolution(state, pending.pid)
         }

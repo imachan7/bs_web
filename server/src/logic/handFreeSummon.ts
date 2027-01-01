@@ -45,7 +45,8 @@ import { chargeEffectFlashUse } from "./flashUseTax"
 import { notifyOwnFieldMagicPlacedTrashReturn } from "./trashFieldMagicReturn"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "./magic/freeUseSurcharge"
 import { magicTargetMissing } from "./magic/targetRequirement"
-import { moveSoulCore, soulCoreInTrash } from "./soulCore"
+import { moveSoulCore, normalTrashOf, soulCoreInTrash } from "./soulCore"
+import { soulCoreFromTrashBlocked } from "../../../shared/rules/constraints"
 import { unpayablePayReason } from "./actions/pay"
 import { targetableSpirits } from "./targeting"
 import { placeDenial, summonDenial } from "./summonGate"
@@ -1423,10 +1424,13 @@ export function useMainStepStartFreeMagic(state: GameState, pid: PlayerId, cardI
     const card = getCard(cardId)
     const effect = card.effects.find((e) => e.kind === "freeMagicOnStepStart" && e.id === effectId)
     if (effect) noteCoverage(effect, "freeMagicOnStepStart")
-    const totalMoved = player.trashCores
-    if (soulCoreInTrash(player)) moveSoulCore(player, { zone: "reserve" })
-    player.reserve += player.trashCores
-    player.trashCores = 0
+    const soulBlocked = soulCoreInTrash(player) && soulCoreFromTrashBlocked(state, pid, "reserve")
+    const soulMoved = soulCoreInTrash(player) && !soulBlocked
+    if (soulMoved) moveSoulCore(player, { zone: "reserve" })
+    const normalMoved = soulBlocked ? normalTrashOf(player) : player.trashCores
+    player.reserve += normalMoved
+    player.trashCores -= normalMoved
+    const totalMoved = normalMoved + (soulMoved ? 1 : 0)
     player.hand.splice(handIndex, 1)
     queueHandReduced(state, pid, 1)
     log(state, `${player.name}はトラッシュのコア${totalMoved}個すべてをリザーブに置き、手札の${card.name}をコストを支払わずに使用した。`)

@@ -9,7 +9,7 @@ import { heavyExhaustableGrandwalkers, nexusInstances } from "../../../../shared
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
-import { costExhaustLocked, nexusRuleZone, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { costExhaustLocked, nexusRuleZone, soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import type { EffectAttempt } from "../../../../shared/rules/resistance"
@@ -465,6 +465,11 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         const player = state.players[owner]
         if (!moveSoulCoreAllowed(player.soulCore, action.from, action.to, self?.instanceId)) return false
         if (action.to === "trash" && soulCoreToTrashBlocked(state, owner)) return false
+        if (
+            player.soulCore?.zone === "trash" &&
+            ((action.to === "reserve" && soulCoreFromTrashBlocked(state, owner, "reserve")) ||
+                (action.to === "instance" && soulCoreFromTrashBlocked(state, owner, "field")))
+        ) return false
         if (player.soulCore?.zone === "life" && (player.life < 1 || !canPayLife(state, lifeCostQuery(owner, 1, self)))) return false
         if (!moveSoulCoreFromFilterOk(state, owner, self, action.fromFilter)) return false
         // 《封印》できない間はライフへ置くコストも払えない（F33。「することで」は両方解決できるときだけ）

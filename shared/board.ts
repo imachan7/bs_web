@@ -151,6 +151,11 @@ export function tegamotoFaceDownCountOf(player: BoardPlayer): number {
     return player.tegamotoFaceDownCount ?? player.tegamotoFaceDown?.length ?? 0
 }
 
+// カウントエリアのコア数（公開情報。PlayerState / PlayerView ともに count を持つ）
+export function countOfBoard(player: BoardPlayer): number {
+    return player.count ?? 0
+}
+
 // コンパイル時の保証: GameState / GameView がどちらも Board を満たしていること。
 // どちらかにフィールドを足し忘れると、この行が型エラーになる
 type Assert<T extends true> = T

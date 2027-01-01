@@ -328,7 +328,7 @@ function matchFieldRebirths(
     state: GameState,
     pid: PlayerId,
     pred: (inst: CardInstance, when: RebirthWhen, rebirth: RebirthDef) => boolean,
-    opts?: { excludeIds?: Set<string>; leaveKind?: RebirthLeaveKind; onlyInstances?: CardInstance[] },
+    opts?: { excludeIds?: Set<string>; leaveKind?: RebirthLeaveKind; allowSimultaneousDestroy?: true; onlyInstances?: CardInstance[] },
 ): RebirthEntry[] {
     const out: RebirthEntry[] = []
     const pool = opts?.onlyInstances ?? allFieldInstances(state, pid)
@@ -336,10 +336,12 @@ function matchFieldRebirths(
         if (opts?.excludeIds?.has(inst.instanceId)) continue
         const card = getCard(inst.cardId)
         if (card.face !== "front") continue
+        const effLeaveKind: RebirthLeaveKind | undefined =
+            opts?.leaveKind ?? (opts?.allowSimultaneousDestroy === true && inst.waiting?.kind === "destroy" ? "destroy" : undefined)
         card.rebirth.forEach((rebirth, rebirthIndex) => {
-            if (!isRebirthBasicEligible(state, pid, inst, rebirth, opts?.leaveKind)) return
+            if (!isRebirthBasicEligible(state, pid, inst, rebirth, effLeaveKind)) return
             if (rebirth.when.some((w) => pred(inst, w, rebirth))) {
-                out.push({ instanceId: inst.instanceId, rebirthIndex, ...(opts?.leaveKind !== undefined ? { leaveKind: opts.leaveKind } : {}) })
+                out.push({ instanceId: inst.instanceId, rebirthIndex, ...(effLeaveKind !== undefined ? { leaveKind: effLeaveKind } : {}) })
             }
         })
     }
@@ -523,20 +525,26 @@ export function collectSpiritLeaveRebirths(
     if (instKind(inst) === "spirit") {
         const oppPid = opponentOf(ownerPid)
         const targetList = lateVanishOpp ?? items
-        const oppMatched = matchFieldRebirths(state, oppPid, (self, when) => {
-            if (when.on === "opponentSpiritGone") return true
-            if (
-                when.on === "ownDestroysOpponent" &&
-                !isVanish &&
-                opts.killerPid === oppPid &&
-                killerInst !== undefined &&
-                instKind(killerInst) === "spirit" &&
-                (opts.byBattle || opts.bySpiritEffect)
-            ) {
-                return matchesTarget(state, oppPid, killerInst, when.filter, self.instanceId)
-            }
-            return false
-        })
+        // デッドリィバランス等の同時破壊で自身も破壊待機中の場合も《転醒》で場に残れる（Q8318）
+        const oppMatched = matchFieldRebirths(
+            state,
+            oppPid,
+            (self, when) => {
+                if (when.on === "opponentSpiritGone") return true
+                if (
+                    when.on === "ownDestroysOpponent" &&
+                    !isVanish &&
+                    opts.killerPid === oppPid &&
+                    killerInst !== undefined &&
+                    instKind(killerInst) === "spirit" &&
+                    (opts.byBattle || opts.bySpiritEffect)
+                ) {
+                    return matchesTarget(state, oppPid, killerInst, when.filter, self.instanceId)
+                }
+                return false
+            },
+            { allowSimultaneousDestroy: true },
+        )
         appendRebirthBundle(state, oppPid, isVanish ? "相手のスピリットが消滅したとき" : "相手のスピリットが破壊されたとき", oppMatched, targetList, eventKey)
     }
     if (lateVanishOpp !== undefined && lateVanishOpp.length > 0) holdDerived(state, COST_PAYMENT, lateVanishOpp)

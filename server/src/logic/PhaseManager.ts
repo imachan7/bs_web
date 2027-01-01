@@ -7,10 +7,10 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import type { CardInstance, Color, EffectDefTrigger, GameState, Phase, PlayerId, TimedRecord } from "../type"
 import { fireGrandwalkerRefreshed, isGrandwalkerInst, isNonTenshinGrandwalker } from "./grandwalker/refreshEvents"
 import { advanceTurnPlayer, extraTurnOrStepBlocked } from "./extraTurn"
-import { moveSoulCore, soulCoreInTrash } from "./soulCore"
+import { moveSoulCore, normalTrashOf, soulCoreInTrash } from "./soulCore"
 import { clearBattle, currentLevel, draw, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { attackStepSkippedFor, attackStepUnavailable, cardNameContains, effectActiveOn, effectSources, instColors, instIsCombined, matchesTarget, refreshBlockedByRule, refreshRestrictionsFor, refreshTrashCoreReturnBlocked, refreshTrashCoreReturnMinusFor, battlers } from "../../../shared/rules"
-import { timedPlayerRules } from "../../../shared/rules/constraints"
+import { soulCoreFromTrashBlocked, timedPlayerRules } from "../../../shared/rules/constraints"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { ownAllBattlersNameIncludes } from "../../../shared/rules/level"
 import { effectActiveOnBoard } from "../../../shared/rules/effectStop"
@@ -188,16 +188,24 @@ function refreshStepCore(state: GameState, pid: PlayerId, withStepRecords: boole
         const cap = caps.length > 0 ? Math.min(...caps) : undefined
         // 案B-inside: トラッシュに[ソウルコア]があるときは、コアと一緒にリザーブへ戻す。
         // これを忘れると数値だけ戻って[ソウルコア]がただの通常コアに化けて消える（2026-10-06 修正）
-        if (soulCoreInTrash(player) && (cap === undefined || cap >= 1)) {
+        // F53A-5（BS53-021）：トラッシュの[ソウルコア]をリザーブに置けない間は、通常コアだけを戻す
+        const soulBlocked = soulCoreInTrash(player) && soulCoreFromTrashBlocked(state, pid, "reserve")
+        const soulMoved = !soulBlocked && soulCoreInTrash(player) && (cap === undefined || cap >= 1)
+        if (soulMoved) {
             moveSoulCore(player, { zone: "reserve" })
         }
-        const moved = cap !== undefined ? Math.min(player.trashCores, cap) : player.trashCores
+        const movable = soulBlocked ? normalTrashOf(player) : player.trashCores
+        const remainCap = cap !== undefined ? Math.max(0, cap - (soulMoved ? 1 : 0)) : undefined
+        const moved = remainCap !== undefined ? Math.min(movable, remainCap) : movable
         player.reserve += moved
         player.trashCores -= moved
-        if (cap !== undefined && player.trashCores > 0) {
-            log(state, `トラッシュのコア${moved}個をリザーブに戻した（制限により${player.trashCores}個は戻せなかった）。`)
+        const totalMoved = moved + (soulMoved ? 1 : 0)
+        if (soulBlocked) {
+            log(state, `トラッシュのコア${totalMoved}個をリザーブに戻した（効果により[ソウルコア]はトラッシュに残った）。`)
+        } else if (cap !== undefined && player.trashCores > 0) {
+            log(state, `トラッシュのコア${totalMoved}個をリザーブに戻した（制限により${player.trashCores}個は戻せなかった）。`)
         } else {
-            log(state, `トラッシュのコア${moved}個をリザーブに戻した。`)
+            log(state, `トラッシュのコア${totalMoved}個をリザーブに戻した。`)
         }
     }
     // リフレッシュステップの制限（BS11-X04 宝瓶神機アクア・エリシオン）

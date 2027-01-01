@@ -14,7 +14,7 @@ import { coreRemovalAllowed } from "../../../../shared/rules/coreGate"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { needsLifeSoulChoice, normalLifeOf, takeLifeCores } from "../lifeCores"
-import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { minLevelCores, battlers } from "../../../../shared/rules"
 import { lastTargetsOf, recordPlacedCores } from "../record"
 import { coreGainAllowance, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "../coreGainCap"
@@ -63,8 +63,9 @@ function sourcesOf(ctx: ActionCtx, action: WidePlaceCores): Src[] {
     for (const f of fromsOf(action)) {
         if (f === "reserve" && normalReserveOf(player) > 0) out.push({ key: "reserve", label: "リザーブ", cap: normalReserveOf(player), spare: Infinity })
         else if (f === "trash") {
-            const rawCap = action.count === "all" && action.to !== "life" && action.to !== "trash" ? player.trashCores : normalTrashOf(player)
             const toZone = action.to === "life" ? "life" : action.to === "reserve" ? "reserve" : action.to === "trash" ? "trash" : "field"
+            const trashSoulBlocked = (toZone === "reserve" || toZone === "field") && soulCoreFromTrashBlocked(state, owner, toZone)
+            const rawCap = action.count === "all" && action.to !== "life" && action.to !== "trash" && !trashSoulBlocked ? player.trashCores : normalTrashOf(player)
             const cap = Math.min(rawCap, coreGainAllowance(state, owner, ctx.srcType, "trash", toZone, ctx.srcColors))
             if (cap > 0) out.push({ key: "trash", label: "トラッシュ", cap, spare: Infinity })
         }
@@ -94,8 +95,9 @@ function take(ctx: ActionCtx, action: WidePlaceCores, src: Src, n: number, soulF
         return t
     }
     if (src.key === "trash") {
-        const avail = action.count === "all" && action.to !== "life" && action.to !== "trash" ? player.trashCores : normalTrashOf(player)
         const toZone = action.to === "life" ? "life" : action.to === "reserve" ? "reserve" : action.to === "trash" ? "trash" : "field"
+        const trashSoulBlocked = (toZone === "reserve" || toZone === "field") && soulCoreFromTrashBlocked(state, owner, toZone)
+        const avail = action.count === "all" && action.to !== "life" && action.to !== "trash" && !trashSoulBlocked ? player.trashCores : normalTrashOf(player)
         const t = takeCoreGainAllowance(state, owner, ctx.srcType, "trash", toZone, Math.min(n, avail), ctx.srcColors)
         player.trashCores -= t
         return t
@@ -301,7 +303,8 @@ function place(ctx: ActionCtx, action: WidePlaceCores, gathered: number): void {
         log(state, `${sourceName}：コアを置かなかった。`)
         return
     }
-    const moveTrashSoulCore = action.count === "all" && fromsOf(action).includes("trash") && action.to !== "life" && action.to !== "trash" && soulCoreInTrash(player)
+    const trashSoulDest = action.to === "reserve" ? "reserve" : action.to !== "life" && action.to !== "trash" ? "field" : null
+    const moveTrashSoulCore = action.count === "all" && fromsOf(action).includes("trash") && trashSoulDest !== null && !soulCoreFromTrashBlocked(state, owner, trashSoulDest) && soulCoreInTrash(player)
     const soulCause = { by: "effect" as const, effectPid: owner, ...(ctx.srcType !== undefined ? { effectType: ctx.srcType } : {}), ...(self ? { effectInstanceId: self.instanceId } : {}) }
     if (action.to === "life") player.life += gathered
     else if (action.to === "reserve") {

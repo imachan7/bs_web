@@ -3,7 +3,7 @@
 import { nexusInstances } from "../../../../shared/rules/grandwalker"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { lifeTollRequirementsForSummonEffect } from "../../../../shared/rules/lifeToll"
-import { LIFE_TOLL_OPT_PAY, payLifeTolls } from "../lifeToll"
+import { isLifeTollPayOption, payLifeTolls } from "../lifeToll"
 import { findInstanceAnywhere, getCard, log, pushResumeFrames } from "../GameState"
 import { fireSummonTrigger } from "../triggers"
 import { fireDeployColumn, fireNexusDeployed, notifyNexusDeployed } from "../fieldEventTriggers"
@@ -13,7 +13,7 @@ const summonEffectLifeTollResumeHandler: ActionHandler<"summonEffectLifeTollResu
     const inst = findInstanceAnywhere(state, action.instanceId)
     if (!inst) return
     if (action.paid !== true) {
-        if (chosenOption !== LIFE_TOLL_OPT_PAY) {
+        if (!isLifeTollPayOption(chosenOption)) {
             log(state, `${getCard(inst.cardId).name}：ライフのコアをボイドに置かなかったため召喚時効果は発揮されなかった。`)
             return
         }
@@ -49,7 +49,7 @@ const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume
         return
     }
     if (action.paid !== true) {
-        if (chosenOption !== LIFE_TOLL_OPT_PAY) {
+        if (!isLifeTollPayOption(chosenOption)) {
             log(state, `${getCard(inst.cardId).name}：ライフのコアをボイドに置かなかったため配置時効果は発揮されなかった。`)
             fireDeployColumn(state, owner, inst, action.placedTogether, null)
             return

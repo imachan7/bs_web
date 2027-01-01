@@ -623,6 +623,7 @@ export type PlayerRuleDef =
     | { type: "deckMillToExclude"; sourceFilter: { cardType: "spirit"; family: string[] } } // G47-23（BS47-X06）：このターンの間、指定系統を持つ自分のスピリットの「相手へのデッキ破棄効果」を「相手へのデッキ除外効果」とし、対象のカードをゲームから除外する（Q7651〜Q7656）
     | { type: "forbidSoulCoreKourin" } // G46-31（BS46-XX01）：このターンの間、このプレイヤーは[ソウルコア]を使って《煌臨》できない（Q19523：創界神ネクサスのコアを使った《神煌臨》は可／Q19524：「置かずに」は不可、「置いたものとして」は可）
     | { type: "noSoulCoreToTrash" } // WSB-5（BS49-034-2）：このターンの間、このプレイヤーは[ソウルコア]を自身のトラッシュに置けない（コスト支払い・効果移動・《煌臨》すべて。判定は shared/rules/constraints.ts の soulCoreToTrashBlocked 1か所）
+    | { type: "noSoulCoreFromTrash"; to: ("field" | "reserve")[] } // F53A-5（BS53-021）：期間中、このプレイヤーは自身のトラッシュの[ソウルコア]を to（フィールド／リザーブ）に置けない（リフレッシュステップの回収・効果移動すべて。判定は shared/rules/soulCoreTrashBlock.ts の soulCoreFromTrashBlocked 1か所。Q8328）
     | { type: "trashCardsImmuneForPid"; exceptOwnCardName: string } // このゲームの間、このプレイヤーのトラッシュにあるカードすべては、自分の exceptOwnCardName 以外の一切の効果を受けない（自分の効果も受けない。判定は shared/rules/level.ts の isTrashCardProtected 1か所）
     | { type: "symbolsZeroForPid"; targets: ("spirit" | "nexus" | "grandwalker")[] } // F5253-10（BS52-045）：期間中、このプレイヤーの targets のシンボルをすべて0にする。発生源の効果を受けなくなった個体は refreshLevelAsOverrides で即座に戻る（Q8226）
 

@@ -1250,10 +1250,11 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
 // 召喚するとき、軽減シンボルによるコスト軽減ができなくなる（BS08超時空重力炉・BS32-034ハクドウトカゲ）。
 // side:"opponent" なら発生源の持ち主から見た相手だけ、省略・"both" なら両陣営。
 // **カード静的なコスト**（軽減前の値）で判定する。effectiveCost（shared/cost.ts）から呼ぶ
-export function noReductionBySummonCost(board: Board, staticCost: number, summonerPid: PlayerId | undefined, cardData: CardData | undefined, suppCtx: SummonSuppressionContext | undefined): boolean {
+export function noReductionBySummonCost(board: Board, staticCost: number, summonerPid: PlayerId | undefined, cardData: CardData | undefined, suppCtx: SummonSuppressionContext | undefined, fromHand: boolean): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, pid)) {
             if (summonerPid !== undefined && cardData !== undefined && isOpponentSpiritSuppressedDuringSummon(board, summonerPid, cardData, pid, source, suppCtx)) continue
+            if (summonerPid !== undefined && pid !== summonerPid && handIgnoresBan(board, summonerPid, fromHand, pid, card(source.cardId).type, cardData?.cardId)) continue
             const level = currentLevel(source).level
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
@@ -1261,7 +1262,10 @@ export function noReductionBySummonCost(board: Board, staticCost: number, summon
                 if (cardData !== undefined && !effect.constraint.cardTypes.includes(cardData.type)) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 if (effect.constraint.side === "opponent" && summonerPid === pid) continue
-                if (staticCost <= effect.constraint.maxCost) return true
+                if (staticCost <= effect.constraint.maxCost) {
+                    noteCoverage(effect, "globalConstraint")
+                    return true
+                }
             }
         }
     }
@@ -1530,7 +1534,7 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
 }
 
 // soulCoreToTrashBlocked は shared/rules/soulCoreTrashBlock.ts へ切り出し（WSB-5）
-export { soulCoreToTrashBlocked } from "./soulCoreTrashBlock"
+export { soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "./soulCoreTrashBlock"
 
 // プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
 // プレイヤー対象なので手札が相手の効果を受けない耐性を貫通する（handIgnoresBan を通さない）
