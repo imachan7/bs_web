@@ -1259,6 +1259,25 @@ console.log("=== 5. BS54-032 / BS54-032_B ===")
     pickOption(sBlk, "p1", "転醒")
     assert(miro.cardId === "BS54-032_B", "BS54-032_B に裏返った")
 
+    // ブロック時のオープン（自身のブロック）：Lv1なので転醒は出ない。オープンした4枚は手札・場・デッキの下に全部残る
+    {
+        const sb = makeGame("u13-032-block-open", false)
+        sb.turnPlayer = "p2"
+        sb.priorityPlayer = "p2"
+        sb.phase = "attack"
+        const self = putOnField(sb, "p1", "BS54-032", 1)
+        sb.players.p1.deck = [QUEEN_FLORES, RED_VANILLA, RED_VANILLA, WHITE_STONE, RED_VANILLA]
+        sb.players.p1.hand = []
+        const a = putOnField(sb, "p2", RED_VANILLA, 1)
+        act(sb, "p2", { type: "attack", instanceId: a.instanceId })
+        passBothFlash(sb)
+        assert(act(sb, "p1", { type: "block", instanceId: self.instanceId }) === null, "032-e1b: 自身がブロック")
+        const p = sb.players.p1
+        assert(p.hand.includes(QUEEN_FLORES), "032-e1b: ブロック時のオープンで「零騎女王クイン・フローレス」を手札に加えた")
+        assert(p.field.creationStones.some((n) => n.cardId === WHITE_STONE), "032-e1b: 白の転醒ネクサスを配置した")
+        assert(p.deck.length === 3 && sb.revealedCards === undefined, `032-e1b: 残り2枚はデッキの下に戻る（消えない。デッキ${p.deck.length}枚）`)
+    }
+
     // 多色白スピリットブロックでは不発
     const sMultiBlk = makeGame("u13-032-multiblk", false)
     sMultiBlk.turnPlayer = "p2"

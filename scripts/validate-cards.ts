@@ -1386,6 +1386,9 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
         }
         if ("exclude" in sc && "nonSoulTo" in sc) add(cardId, "removeCores の soulCore に exclude と nonSoulTo の両方がある（判別共用体のどちらか一方）")
     }
+    if (obj["type"] === "moveCards" && obj["from"] === "revealed" && "all" in obj) {
+        add(cardId, 'moveCards from:"revealed" の「残りすべて」は count:"all" と書く（all:true は読まれず、残りのカードが黙って消える）')
+    }
     if (obj["type"] === "simultaneous") {
         const members = Array.isArray(obj["actions"]) ? (obj["actions"] as Record<string, unknown>[]) : []
         const suppressed = members.filter((m) => JSON.stringify(m).includes('"suppressOwnEffects"') || JSON.stringify(m).includes('"suppressOnDestroy"'))
