@@ -57,14 +57,17 @@ export function destroyNexus(
     // 直近に破壊されたネクサスを記録する（「その破壊されたネクサス」を参照する効果用）
     state.lastDestroyedNexus = { pid: ownerPid, cardId: zoneCardId(inst) }
     const effectActorPid = context?.sourceType !== undefined ? context.sourcePid : undefined
+    const suppressOwn =
+        context?.suppressOwnEffects === true ||
+        (typeof context?.suppressOwnEffects === "object" && instColors(inst).includes(context.suppressOwnEffects.color))
     const effectId = context?.effectId ?? state.currentEffectSource?.effectId
     if (effectId !== undefined && inst.waiting.kind === "destroy") {
         // 効果の中：待機に入れるだけ。列と確定は効果の出口（derivedSettle）
         inst.waiting.effectId = effectId
-        inst.waiting.nexus = { byOpponentEffect: byOpponentEffectOf(context, ownerPid), ...(effectActorPid !== undefined ? { effectActorPid } : {}), ...(after ? { after } : {}), ...(context?.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}) }
+        inst.waiting.nexus = { byOpponentEffect: byOpponentEffectOf(context, ownerPid), ...(effectActorPid !== undefined ? { effectActorPid } : {}), ...(after ? { after } : {}), ...(suppressOwn ? { suppressOwnEffects: true as const } : {}) }
         return true
     }
-    driveNexusDestruction(state, ownerPid, inst, byOpponentEffectOf(context, ownerPid), after, context?.suppressOwnEffects === true, effectActorPid)
+    driveNexusDestruction(state, ownerPid, inst, byOpponentEffectOf(context, ownerPid), after, suppressOwn, effectActorPid)
     return true
 }
 

@@ -18,6 +18,7 @@ import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
+import { offerTrashToHandSummonHandler } from "../zones/trashToHandSummon"
 import { grandwalkerSkillOpenSummonHandler } from "../grandwalkerSkillOpenSummon"
 import { discardDeclaredBurstInternalHandler, resumeDeclaredBurstInternalHandler } from "../burstNegate"
 import { openedExtraToHandPickHandler } from "../keywords/openedExtraToHand"
@@ -286,6 +287,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     onExcludedByDestroyedVanishedInternal: onExcludedByDestroyedVanishedInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
+    offerTrashToHandSummon: offerTrashToHandSummonHandler,
     grandwalkerSkillOpenSummon: grandwalkerSkillOpenSummonHandler,
     discardDeclaredBurstInternal: discardDeclaredBurstInternalHandler,
     resumeDeclaredBurstInternal: resumeDeclaredBurstInternalHandler,
