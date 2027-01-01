@@ -14,14 +14,16 @@ const cfg = ts.getParsedCommandLineOfConfigFile("tsconfig.json", {}, { ...ts.sys
 const program = ts.createProgram(cfg.fileNames, { ...cfg.options, noEmit: true })
 const checker = program.getTypeChecker()
 
-// PlayerState（deck・life・field・count を持つ。PlayerView は deckCount なので当たらない）
+// PlayerState（deck・life・field・count を持つ。PlayerView は deckCount なので当たらない）。
+// 点検用の盤面の指定（debugBoard.ts の DebugPlayer）も同じ名前の欄を持つので、対戦の状態だけにある turnVirtualInstances で見分ける
 const isPlayerState = (t: ts.Type): boolean => {
     const nn = checker.getNonNullableType(t)
     return (
         nn.getProperty("life") !== undefined &&
         nn.getProperty("deck") !== undefined &&
         nn.getProperty("field") !== undefined &&
-        nn.getProperty("count") !== undefined
+        nn.getProperty("count") !== undefined &&
+        nn.getProperty("turnVirtualInstances") !== undefined
     )
 }
 
