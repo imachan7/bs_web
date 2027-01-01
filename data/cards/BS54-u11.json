@@ -1,0 +1,540 @@
+[
+  {
+    "cardId": "BS54-061",
+    "name": "竜人の創界石",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "創界石",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "このネクサスは創界石ネクサス対象の効果しか受けない。\nこのネクサスには解封と創界石ネクサス対象の効果でしかコアを置けず、そのコアは創界石ネクサス対象の効果しか受けず移動できない。\n《解封》〔系統：「竜人」を持つコスト3以上の自分のスピリットの召喚/転醒〕\n◆解封条件を満たしたとき、ボイドからコア1個をこのネクサスに置ける。\nLv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのネクサスのコアが3個以上になったとき、このネクサスを裏返せる(置かれているコアすべてはボイドに置かれる)。\nこのとき、この転醒後ブレイヴは自分のスピリットに合体するか、スピリット状態にする。\n【神秘】\nLv1『自分のアタックステップ』\nカード名に「ドラグノ」を含む自分のスピリットすべては、相手の効果でフィールドから手札/デッキに戻らず、アタックしている間、相手は効果でアタックステップを終了できない。",
+    "nexusKind": "creationStone",
+    "unseal": {
+      "on": "summonOrFlip",
+      "filter": {
+        "family": "竜人"
+      },
+      "minCost": 3
+    },
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownCoresReached",
+            "count": 3
+          }
+        ],
+        "cores": {
+          "type": "allToVoid"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS54-061-e1",
+        "kind": "immunityGrant",
+        "levels": [
+          1
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "ownAll",
+        "nameIncludes": [
+          "ドラグノ"
+        ],
+        "against": "bounce",
+        "toDeck": true
+      },
+      {
+        "id": "BS54-061-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "kinds": [
+              "spirit"
+            ],
+            "nameContains": "ドラグノ"
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-061_B"
+  },
+  {
+    "cardId": "BS54-061_B",
+    "name": "ドラグノ魔神",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "異魔神",
+      "起幻",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの転醒時』\nBP12000以下の相手のスピリット/アルティメット1体を破壊する。\nこの効果で破壊したスピリット/アルティメットの効果は発揮されない。\n左右合体条件：竜人\n【左合体中/右合体中】『このスピリットのアタック時』\nこのターンの間、相手は効果でアタックステップを終了できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": {
+        "family": "竜人"
+      },
+      "right": {
+        "family": "竜人"
+      }
+    },
+    "effects": [
+      {
+        "id": "BS54-061_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": 12000
+          },
+          "suppressOwnEffects": true
+        }
+      },
+      {
+        "id": "BS54-061_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "side": "own",
+          "duration": "turn",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "attackStepEndPrevented",
+                "byEffectOf": "opponent"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-061",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-063",
+    "name": "樹魔の創界石",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "創界石",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "このネクサスは創界石ネクサス対象の効果しか受けない。\nこのネクサスには解封と創界石ネクサス対象の効果でしかコアを置けず、そのコアは創界石ネクサス対象の効果しか受けず移動できない。\n《解封》〔系統：「樹魔」を持つコスト3以上の自分のスピリットの召喚/転醒〕\n◆解封条件を満たしたとき、ボイドからコア1個をこのネクサスに置ける。\nLv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのネクサスのコアが4個以上になったとき、このネクサスを裏返せる(置かれているコアすべてはボイドに置かれる)。\nこのとき、この転醒後ブレイヴは自分のスピリットに合体するか、スピリット状態にする。\n【神秘】\nLv1『自分のアタックステップ』\n系統：「樹魔」を持つ自分のスピリットがアタックしたとき、ボイドからコア1個を自分のスピリットに置く。\nこの効果は重複しない。",
+    "nexusKind": "creationStone",
+    "unseal": {
+      "on": "summonOrFlip",
+      "filter": {
+        "family": "樹魔"
+      },
+      "minCost": 3
+    },
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownCoresReached",
+            "count": 4
+          }
+        ],
+        "cores": {
+          "type": "allToVoid"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS54-063-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "family": "樹魔"
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-063_B"
+  },
+  {
+    "cardId": "BS54-063_B",
+    "name": "樹魔神",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "異魔神",
+      "起幻",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの転醒時』\nボイドからコア2個を系統：「樹魔」を持つ自分のスピリットに置く。\n左右合体条件：樹魔\n【左合体中/右合体中】『このスピリットのアタック時』\n相手は、バースト効果を発揮できない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": {
+        "family": "樹魔"
+      },
+      "right": {
+        "family": "樹魔"
+      }
+    },
+    "effects": [
+      {
+        "id": "BS54-063_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 2,
+          "spread": true,
+          "filter": {
+            "family": "樹魔"
+          }
+        }
+      },
+      {
+        "id": "BS54-063_B-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "condition": {
+          "selfAttacking": true
+        },
+        "constraint": {
+          "type": "noBurstEffect",
+          "cost": {
+            "min": 0,
+            "max": 99
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-063",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-064",
+    "name": "氷姫の創界石",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "創界石",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "このネクサスは創界石ネクサス対象の効果しか受けない。\nこのネクサスには解封と創界石ネクサス対象の効果でしかコアを置けず、そのコアは創界石ネクサス対象の効果しか受けず移動できない。\n《解封》〔系統：「氷姫」を持つコスト3以上の自分のスピリットの召喚/転醒〕\n◆解封条件を満たしたとき、ボイドからコア1個をこのネクサスに置ける。\nLv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのネクサスのコアが4個以上になったとき、このネクサスを裏返せる(置かれているコアすべてはボイドに置かれる)。\nこのとき、この転醒後ブレイヴは自分のスピリットに合体するか、スピリット状態にする。\n【神秘】\nLv1『相手のアタックステップ』\n系統：「氷姫」を持つ自分のスピリットすべてをBP+5000する。\nさらに、このターンの最初のブロックのとき、自分のスピリット1体を回復させる。",
+    "nexusKind": "creationStone",
+    "unseal": {
+      "on": "summonOrFlip",
+      "filter": {
+        "family": "氷姫"
+      },
+      "minCost": 3
+    },
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownCoresReached",
+            "count": 4
+          }
+        ],
+        "cores": {
+          "type": "allToVoid"
+        },
+        "pay": null
+      }
+    ],
+    "effects": [
+      {
+        "id": "BS54-064-e1",
+        "kind": "aura",
+        "levels": [
+          1
+        ],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "family": "氷姫"
+          },
+          "amount": 5000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "opponent"
+          }
+        }
+      },
+      {
+        "id": "BS54-064-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDeclaredBlock",
+        "levels": [
+          1
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "action": {
+          "type": "if",
+          "cond": {
+            "firstBlockOfTurn": true
+          },
+          "then": {
+            "type": "refresh",
+            "count": 1
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-064_B"
+  },
+  {
+    "cardId": "BS54-064_B",
+    "name": "氷魔神姫",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "異魔神",
+      "起幻",
+      "氷姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの転醒時』\n相手のスピリット/アルティメット2体を手札に戻す。\n左右合体条件：氷姫\n【左合体中/右合体中】『このスピリットのアタック時』\nこのスピリットはブロックされない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": {
+        "family": "氷姫"
+      },
+      "right": {
+        "family": "氷姫"
+      }
+    },
+    "effects": [
+      {
+        "id": "BS54-064_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS54-064_B-e2",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "condition": {
+          "selfAttacking": true
+        },
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-064",
+    "countOnFlip": 1
+  }
+]

@@ -25,17 +25,18 @@ export function askBraveCombineChoice(
     cardId: string,
     resumeAction: EffectAction,
     selfInstanceId: string | null,
-    opts?: { canSpiritState?: boolean; sourceName?: string; sourceCardId?: string },
+    opts?: { canSpiritState?: boolean; sourceName?: string; sourceCardId?: string; hosts?: string[]; spiritStatePrompt?: string },
 ): boolean {
     if (getCard(cardId).type !== "brave" || !state.interactiveTargets) return false
-    const hosts = braveCombineCandidates(state, pid, cardId)
+    const hosts = opts?.hosts ?? braveCombineCandidates(state, pid, cardId)
     if (hosts.length === 0) return false
     noteBraveHostChoice(pid, cardId)
     const canSpiritState = opts?.canSpiritState !== false
+    const skipHint = opts?.spiritStatePrompt ?? "選ばない場合は単体で召喚します"
     suspend(state, {
         pid,
         kind: "target",
-        prompt: `${opts?.sourceName !== undefined ? `${opts.sourceName}：` : ""}${getCard(cardId).name}を合体させるスピリットを選んでください${canSpiritState ? "（選ばない場合は単体で召喚します）" : ""}`,
+        prompt: `${opts?.sourceName !== undefined ? `${opts.sourceName}：` : ""}${getCard(cardId).name}を合体させるスピリットを選んでください${canSpiritState ? `（${skipHint}）` : ""}`,
         candidates: hosts,
         optional: canSpiritState,
         ...(canSpiritState ? { resolveOnSkip: true as const } : {}),

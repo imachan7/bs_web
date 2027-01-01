@@ -1010,17 +1010,14 @@ try {
         assert(matchesTarget(state, "p1", normalSp, { face: "any" }) === false, "通常カードは face:'any' に不一致")
     }
 
-    console.log("=== 11. ブレイヴへ裏返る形は未実装エラーで明示的に止める ===")
+    console.log("=== 11. ブレイヴへ裏返る形（詳細は part2454 で検証） ===")
     {
         const state = makeState()
         const sp = putSpirit(state, "p1", SP_BR_F, 1)
-        let threw = false
-        try {
-            flipCard(state, "p1", sp)
-        } catch (e) {
-            threw = e instanceof Error && e.message.includes("未実装")
-        }
-        assert(threw, "ブレイヴへ裏返る形は黙って素通りせず未実装エラーで止まる")
+        const stayed = flipCard(state, "p1", sp)
+        assert(stayed === true, "ブレイヴへ裏返る形がスピリット状態で完了する")
+        assert(sp.cardId === SP_BR_B, "裏面のブレイヴカード番号に切り替わる")
+        assert(countOf(state, "p1") === 1, "ブレイヴへの裏返しでもカウント+1")
     }
 
     console.log("=== 12. 『転醒時』の見出し7通り（validateCards と noticeOf） ===")

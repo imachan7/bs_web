@@ -157,7 +157,8 @@ export function combinedBraveEntryOk(
     if (inst.braveCombined !== true) return true
     if (effect.whileCombined !== undefined) return true
     if (effect.kind === "triggerCounterSummon") return true // 手札で使う効果。合体中も「【トリガーカウンター】を持つ」
-    return effect.kind === "triggered" && effect.trigger === "onSummon"
+    // 『このブレイヴの転醒時』はブレイヴの効果なので合体して転醒しても働く（Q23198）
+    return effect.kind === "triggered" && (effect.trigger === "onSummon" || effect.trigger === "onFlip")
 }
 
 // 効果エントリが**いま発揮されているか**。レベル条件に加えて【合体時】のゲートも見る。

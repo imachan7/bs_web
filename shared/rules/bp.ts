@@ -661,7 +661,9 @@ export function checkAuraCondition(
         return combatants(board.players[oppPid]).some((s) => hasArmorNamedEffect(board, s))
     }
     if ("selfAttacking" in condition) {
-        return sourceInst !== undefined && isAttacking(board, sourceInst.instanceId)
+        if (sourceInst === undefined) return false
+        const hosts = hostsOf(player, sourceInst)
+        return hosts.length > 0 ? hosts.some((h) => isAttacking(board, h.instanceId)) : isAttacking(board, sourceInst.instanceId)
     }
     if ("count" in condition) {
         const n = countAuraCounter(board, sourcePid, condition.count, sourceInst, srcType)
