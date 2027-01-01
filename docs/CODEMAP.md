@@ -4951,6 +4951,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EffectDef`（型）
 - `MagicCondition`（型）：マジックの条件（判定は shared/magicCondition.ts）
 
+## server/src/types/effectDefAmountBonus.ts
+
+- `EffectDefAmountBonus`（型）
+
 ## server/src/types/effectDefContinuous.ts
 
 - `EffectDefContinuous`（型）
