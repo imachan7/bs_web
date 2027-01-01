@@ -139,6 +139,7 @@ export interface EffectSourceContext {
     cardId?: string
     burst?: true
     usedVia?: string
+    unpreventableByOpponent?: true
 }
 
 // デッキの枚数。クライアント（PlayerView）は deckCount、サーバー（PlayerState）は deck 配列から求める

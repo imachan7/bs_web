@@ -1670,3 +1670,9 @@ export type EffectDefContinuous =
           categories: ("exhaust" | "heavyExhaust" | "bounceToHand")[]
           pierce: Pierce
       }
+    | {
+          id: string
+          kind: "rokutenColorBonus" // FTS-5（SD57-CP01 Lv2【神域】Q24300）：自分の【六天連鎖】/《六天転醒》の条件にあるシンボルの色数を+amount色満たす。通常の「自分のシンボルの色1色につき」等には足さない
+          levels: number[]
+          amount: number
+      }
