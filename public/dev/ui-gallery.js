@@ -457,6 +457,14 @@ const SCENES = [
     run: async (c) => { await sleep(500) },
   },
   {
+    id: "nexusShade", name: "58b ネクサスの文字の下の暗い面が六角形からはみ出さない（普通・疲労・重疲労・創界神）",
+    board: () => {
+      const side = () => base({ reserve: 4, field: { spirits: spirits(2), nexuses: [{ cardId: NEXUS, cores: 1 }, { cardId: NEXUS, cores: 0, isRested: true }, { cardId: NEXUS, cores: 0, heavyRested: true }], grandwalkers: [{ cardId: "SD48-X03", cores: 3 }] } })
+      return { me: side(), opp: side() }
+    },
+    run: async (c) => { await sleep(500) },
+  },
+  {
     id: "orderOpenFolded", name: "8c2 選ぶ画面をたたんで盤面を見る（選んだ順番は残る）",
     board: () => ({ me: base({ reserve: 6, hand: ["BS06-107", GRIP], deck: ["BS01-030", "SD06-001", "BS17-010", "BS17-019", GRIP, GRIP], field: { spirits: spirits(3), nexuses: [{ cardId: NEXUS, cores: 0 }] } }), opp: base() }),
     run: async (c) => {
