@@ -13,7 +13,7 @@ import { currentLevel, findInstanceAnywhere, getCard, nextInstanceSeq, opponentO
 import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
-import { applyTimedSymbolsZero } from "./playerRuleContinuous"
+import { applyNexusSymbolsZero, applyTimedSymbolsZero } from "./playerRuleContinuous"
 import { applyColorOverrides } from "./colorOverride"
 import { levelAsSnapshot, levelAsSnapshotEqual, type LevelAsSnapshot } from "./continuousSnapshot"
 import { applyProfileAsGrant } from "./profileAs"
@@ -1853,6 +1853,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
         }
     }
+    applyNexusSymbolsZero(state)
     applyTimedSymbolsZero(state)
     // nexusSymbolControl（WSB-11・mutual:true）の相手側への共有シンボル反映。シンボル増減・0化がすべて揃った最終個数で積む
     for (const { toPid, inst, color } of mutualSymbolGrants) {

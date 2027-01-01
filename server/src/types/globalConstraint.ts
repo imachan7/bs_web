@@ -242,6 +242,7 @@ export type GlobalConstraintDef =
           forbidMainStep: boolean // メインステップで《煌臨》できない（BS45-090: true、BS45-058: false）
       } // G45-14（BS45-058 Lv2・BS45-090 Lv1-2）：お互い、色が完全一致する allowedOnto にしか《煌臨》できない（手札/手元と煌臨元の双方が耐性を持つ場合のみ通過：Q7387・Q22875）
     | { type: "opponentNexusSymbolsZero"; target: ("nexus" | "grandwalker")[]; grandwalkerOnlyColor?: Color[] } // grandwalkerOnlyColor：書いてあれば、その色1色だけの創界神ネクサスに絞る（084-3 の赤1色/白1色。2色以上は0にならない）。 G46-1（BS46-005 Lv3: ["grandwalker"]、BS46-056 Lv2-3: ["nexus", "grandwalker"]）：発生源の持ち主から見た相手の対象ネクサス/創界神ネクサスのシンボルを0にする。発生源が場を離れたら即座に戻る
+    | { type: "nexusSymbolsZero"; side: "both"; target: ("nexus" | "grandwalker")[]; filter: ResolvedTargetFilter } // F5558-20（SD58-013-1）：お互いの、filter に合うネクサス／創界神ネクサスすべてのシンボルは0になる（区間はエントリの phase／turn。判定は continuous.ts の opponentNexusSymbolsZero と同じ場所で symbolsZeroContinuous を立てる。side は省略時の既定を作らず必須）
     | { type: "opponentOracleOncePerTurn" } // BS51-049-e2（G51-9・Q8086）：発生源の持ち主から見た相手の創界神ネクサスそれぞれは、ターンに1回しか《神託》できない（《神託》の記録は制約の有無によらず付ける。grandwalker/oracle.ts）
     | { type: "effectSummonSurcharge"; sourceColors: Color[]; cardTypes: ("spirit" | "brave" | "ultimate")[]; amount: number } // G46-3（BS46-020 Lv1-2）：お互い、sourceColors のいずれかの色を含む効果で cardTypes を召喚するとき、amount コスト余分に支払わなければ召喚できない（phase/turn はエントリ直下）。発生源の色は召喚の引数で渡す
     | { type: "spiritSummonSourceOnly"; allowed: ("burst" | "accel" | "grandwalker")[] } // G46-9（BS46-044 Lv2）：お互い、allowed に含まれる発生源の効果以外でスピリットカードを召喚できない（ブレイヴ・アルティメット・《煌臨》は止めない。phase/turn はエントリ直下）
