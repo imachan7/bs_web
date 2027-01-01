@@ -16,6 +16,7 @@ import { resolveAction } from "../../server/src/logic/EffectModules"
 import { refreshLevelAsOverrides } from "../../server/src/logic/state/continuous"
 import { currentLevel, instanceSymbolCount, canPayGrandwalkerSkill } from "../../shared/rules"
 import { effectiveCost } from "../../shared/cost"
+import { cardHasFamily } from "../../shared/rules/keywordState"
 import { validateActivateAbility, validateBlock, validateCastMagic } from "../../server/src/logic/RuleValidator"
 
 const RED_VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・非起幻・BP1000）
@@ -392,6 +393,16 @@ function testBS52_076(): void {
         }
         assert(!s.players.p1.hand.includes("BS52-076"), "076-4a: 無償使用され手札から離れた")
         assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === oppTarget.instanceId), "076-4a: コスト7以下を破壊した")
+    }
+    // 4a'. 「このカードは系統：「起幻」を持つ。」：手札・トラッシュでも起幻として扱われ、ヴィーナの【神域】で軽減が1つ満たされる
+    {
+        const s = setup("main", "p1")
+        assert(cardHasFamily(s, "p1", getCard("BS52-076"), "起幻"), "076: 場の外でも系統：「起幻」を持つ")
+        const before = effectiveCost(s, "p1", getCard("BS52-076"))
+        putGrandwalker(s, "p1", "BS52-X08", 3)
+        refreshLevelAsOverrides(s)
+        const after = effectiveCost(s, "p1", getCard("BS52-076"))
+        assert(after < before, `076: 起幻のカードの軽減を満たす効果を受ける（${before}→${after}）`)
     }
     // 4b. トラッシュに青1色カードが無いとき（青+赤の多色のみ）は無償使用できない
     {
