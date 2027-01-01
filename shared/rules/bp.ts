@@ -444,7 +444,7 @@ export function checkAuraCondition(
         if (!board.battle) return false
         const filter = condition.ownAttackerMatches as unknown as ResolvedTargetFilter
         const pool = countedCandidates(player, filter)
-        return pool.some((s) => isAttacking(board, s.instanceId) && matchesTarget(board, sourcePid, s, filter))
+        return pool.some((s) => isAttacking(board, s.instanceId) && matchesTarget(board, sourcePid, s, filter, sourceInst?.instanceId))
     }
     if (typeof condition === "object" && "ownInBattleMatches" in condition) {
         const battle = board.battle
@@ -453,7 +453,7 @@ export function checkAuraCondition(
         const ids = [...attackingIds(board), ...(battle.blockerInstanceId !== null ? [battle.blockerInstanceId] : [])]
         if (ids.length === 0) return false
         const pool = countedCandidates(player, filter)
-        return pool.some((s) => ids.includes(s.instanceId) && matchesTarget(board, sourcePid, s, filter))
+        return pool.some((s) => ids.includes(s.instanceId) && matchesTarget(board, sourcePid, s, filter, sourceInst?.instanceId))
     }
     // "hasOwnBurstSet"：自分がバーストエリアにカードをセットしている間（docs/design/BURST.md）。
     // 文字列リテラル判定は "in" 演算子より前に置く（プリミティブに in を使うと例外になる）
