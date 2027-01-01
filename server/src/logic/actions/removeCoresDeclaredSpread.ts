@@ -183,7 +183,7 @@ export function resolveDeclaredSpread(ctx: ActionCtx, action0: RemoveCoresAction
                 action,
                 fieldDeclaredIds,
                 allMatchingFieldIds(ctx, ops),
-                attemptOf(ctx, "coreRemove", "area"),
+                attemptOf(ctx, "coreRemove", "area", action.pierce !== undefined ? { pierce: action.pierce } : undefined),
             )
             if (settled === null) return
             const redirected =

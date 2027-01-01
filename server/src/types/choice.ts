@@ -982,6 +982,7 @@ export type ResumeFrame =
           // 積み忘れで実バグ4件を出して作られたものなので穴を開けず、消化時に無効化する
           requiresPendingDestructionOf?: string
           requiresPendingLeaveOf?: string // この instanceId が場を離れる待機（破壊・消滅・戻し）でなければ何もしない（BS52-X05-1）
+          requiresAnyPendingLeaveOf?: string[] // requiresPendingLeaveOf の複数主体版。どれか1体でも相手によって戻す待機なら発揮し、全員が「残る」等で待機でなくなれば空振り（BS52-X05-1 の同時戻し）
           groupOnce?: string // 同時破壊につき1回の項目（destroyGroup.used の鍵）。解決する時点で消費し、使用済みなら空振りする
           requiresSourceAtLevels?: { instanceId: string; levels: number[] } // 起導の後続（「そのバースト発動後、〜」）。解決する時点で発生源が場にいて（消滅・破壊の待機中は不可。Q952）現在のLvが levels に入っていなければ空振りさせる（Q954）
           requiresRestStateOf?: { instanceId: string; rested: boolean } // 『疲労したとき』『回復したとき』の続き。解決する時点でこの個体の疲労状態が rested と違えば空振りさせる（公式Q230。#537・#567）

@@ -51,7 +51,7 @@ export function accelOf(board: Board, pid: PlayerId, cardId: string, zone: Accel
 export function handAccelUseDenial(board: Board, pid: PlayerId, cardData: CardData, zone: AccelZone = "hand"): string | null {
     if (accelOf(board, pid, cardData.cardId, zone).length === 0) return null
     const fromHand = zone === "hand"
-    if (battleLockedByConstraint(board, pid, "accel", cardData.cardId, fromHand)) {
+    if (battleLockedByConstraint(board, pid, "accel", cardData.cardId, fromHand, false, zone === "tegamoto" ? "tegamoto" : zone === "hand" ? "hand" : zone === "trash" ? "trash" : undefined)) {
         return fromHand
             ? "効果により、このバトルの間、手札の【アクセル】を使用できません"
             : "効果により、このバトルの間、【アクセル】を使用できません"

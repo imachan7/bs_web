@@ -92,6 +92,10 @@ const ARMOR_YELLOW = regCard({
 })
 const ULT_BLOCKER = regCard({ cardId: "TEST-P2425-ULT", name: "テストアルティメット", type: "ultimate", colors: ["blue"], cost: 6, levels: [{ level: 3, cores: 1, bp: 20000 }] })
 const COST8_KIGEN = regCard({ cardId: "TEST-P2425-C8", name: "テスト起幻8", type: "spirit", colors: ["red"], cost: 8, family: ["起幻"] })
+const RETURN_DESTROY = regCard({
+    cardId: "TEST-P2425-RETDESTROY", name: "テスト戻り破壊", type: "nexus", colors: ["yellow"], cost: 3,
+    effects: [{ id: "TEST-P2425-RETDESTROY-e1", kind: "fieldEvent", event: "ownSpiritReturnedToHand", levels: [1, 2], action: { type: "destroy", count: 1 } }] as CardData["effects"],
+})
 
 function game(seed: string, interactive = false): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })
@@ -308,6 +312,49 @@ console.log("=== 4. BS52-X05-1：導魔スピリットが相手によって場�
     resolveAction(s, "p1", null, { type: "destroy", count: 1, filter: { nameContains: "マリン" }, anySide: true })
     answerAll(s)
     assert(!onField(s, "p1", TESMO), "X05: 自分による破壊では召喚できない")
+}
+
+{
+    // 導魔が相手の効果で手札に戻るとき、ほかの「手札に戻ったとき」と同じ列に並び、順番で結果が変わる
+    for (const x05First of [true, false]) {
+        const s = game(x05First ? "x05-order-x05" : "x05-order-other", true)
+        putOnField(s, "p1", "BS52-042", 1)
+        putOnField(s, "p1", RETURN_DESTROY, 0)
+        putOnField(s, "p2", VANILLA, 1)
+        s.players.p1.hand = [TESMO]
+        resolveAction(s, "p2", null, { type: "return", to: "hand", count: 1, filter: { nameContains: "マリン" } })
+        // マリン自身の「フィールドに残る」確認は残らない側で進める
+        if (s.pendingChoice?.options?.includes("残らない")) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: "残らない" })
+        assert(s.pendingChoice?.prompt === "同時に発揮する効果があります。どれから解決しますか？", "X05戻り: 順番選択が立つ")
+        const options = s.pendingChoice?.options ?? []
+        const x05Option = options.find((o) => o.includes("テスモポロス"))
+        const otherOption = options.find((o) => o.includes("テスト戻り破壊"))
+        assert(x05Option !== undefined && otherOption !== undefined, `X05戻り: 両方選べる（${options.join(" / ")}）`)
+        act(s, "p1", { type: "resolveChoice", option: (x05First ? x05Option : otherOption)! })
+        answerAll(s, "テスモポロス")
+        assert(s.players.p1.hand.includes("BS52-042"), "X05戻り: 導魔は手札に戻った")
+        if (x05First) {
+            assert(onField(s, "p1", TESMO), "X05戻り: X05先行なら相手をデッキの下へ戻して召喚できる")
+            assert(s.players.p2.deck[s.players.p2.deck.length - 1] === VANILLA && !s.players.p2.trashCards.includes(VANILLA), "X05戻り: X05先行なら相手はデッキの下")
+        } else {
+            assert(!onField(s, "p1", TESMO) && s.players.p1.hand.includes(TESMO), "X05戻り: 破壊先行なら戻す相手がいなくなり召喚できない")
+            assert(s.players.p2.trashCards.includes(VANILLA), "X05戻り: 破壊先行なら相手はトラッシュ")
+        }
+    }
+}
+{
+    // 同時に2体の導魔が手札に戻っても提示は1回だけ
+    const s = game("x05-return-two", true)
+    putOnField(s, "p1", "BS52-042", 1)
+    putOnField(s, "p1", "BS52-042", 1)
+    putOnField(s, "p2", VANILLA, 1)
+    s.players.p1.hand = [TESMO, TESMO]
+    resolveAction(s, "p2", null, { type: "return", to: "hand", count: 2, filter: { nameContains: "マリン" } })
+    for (let i = 0; i < 4 && s.pendingChoice?.options?.includes("残らない"); i++) act(s, s.pendingChoice.pid, { type: "resolveChoice", option: "残らない" })
+    answerAll(s, "テスモポロス")
+    assert(s.players.p1.field.spirits.filter((i) => i.cardId === TESMO).length === 1, "X05戻り: 同時2体でも1枚だけ召喚")
+    assert(s.players.p1.hand.filter((id) => id === TESMO).length === 1, "X05戻り: 同時2体でも提示は1回だけ")
+    assert(s.players.p1.hand.filter((id) => id === "BS52-042").length === 2, "X05戻り: 導魔2体とも手札に戻った")
 }
 
 console.log("=== 5. BS52-X05-2：Lv2/3 アタック時、カウント1以上で手札/トラッシュから導魔コスト6〜8を2枚まで無償召喚（Q8268） ===")
