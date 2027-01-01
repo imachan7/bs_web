@@ -2,6 +2,7 @@
 // 2026-12 に「CPU が馬神 弾を使うとゲームが終わる」ことがあり、1枚ずつのテストでは見つからなかったため作った。
 // 見るのは壊れ方だけ：例外・手が尽きて進まない・カードの総数が変わる。BS_DEBUG_CHECKS=1 なら、中断した後に盤面が動いていないかも見る。
 // 使い方: tsx scripts/ai-decks.ts <レシピのキー…> [--sets=BS52,BS53] [--n=局数（1組あたり。既定2）] [--seed=数] [--only=再現したい1局の名前] [--part=1/4（4つに分けた1つ目）]
+//   --sets には弾の番号（BS52）か、ハイフンの無い配布カードの頭の文字（P・EX・GX・PX・X）を書く
 //   --sets を付けると、その弾のカードだけで組んだデッキ（3枚ずつ13種＋1枚）を、全部のカードが1度は入るまで作って総当たりする
 import { createGame } from "../server/src/logic/GameState"
 import { runTurnStart } from "../server/src/logic/PhaseManager"
@@ -33,7 +34,7 @@ for (const key of args.filter((a) => !a.startsWith("--"))) {
 }
 const sets = opt("sets")?.split(",") ?? []
 if (sets.length > 0) {
-    const pool = loadAllCards().filter((c) => sets.some((s) => c.cardId.startsWith(`${s}-`)) && !isBackFace(c) && !isTokenCard(c.cardId)).map((c) => c.cardId)
+    const pool = loadAllCards().filter((c) => sets.some((s) => c.cardId.startsWith(`${s}-`) || (!c.cardId.includes("-") && c.cardId.replace(/\d+$/, "") === s)) && !isBackFace(c) && !isTokenCard(c.cardId)).map((c) => c.cardId)
     for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1))
         ;[pool[i], pool[j]] = [pool[j]!, pool[i]!]
