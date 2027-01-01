@@ -10,7 +10,7 @@ import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
-import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems } from "./summonOnOpponentAction"
+import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems, ownLifeLostByOpponentHandMagicItems } from "./summonOnOpponentAction"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { handDiscardedOrToTegamotoItems, type HandDiscardSourceMeta } from "./handDiscardSelf"
@@ -1218,7 +1218,7 @@ export function fireFieldEventTriggers(
     // S3（opponentSummonEffectResolved の fromKourin:true）と同じ時点の列に並ぶ
     const extras =
         event === "ownLifeLost"
-            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause), ...(eventInfo?.soulCoreToReserve === true ? ownSoulCoreToReserveHandItems(state, pid) : [])]
+            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHandMagicItems(state, pid, eventInfo?.lifeLossCause), ...(eventInfo?.soulCoreToReserve === true ? ownSoulCoreToReserveHandItems(state, pid) : [])]
             : event === "opponentSummonEffectResolved" && eventInfo?.fromKourin === true && eventInfo?.summonSourceType === "spirit"
               ? [...(extraItems ?? []), ...opponentKourinEffectResolvedHandItems(state, pid)]
               : event === "anyChangeResolved"

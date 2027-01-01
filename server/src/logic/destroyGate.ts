@@ -4,6 +4,7 @@
 // コストの破壊だけは、全部払えるときだけ払えるので候補から外す（呼び出し側が cause:"cost" で聞く）
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { entryActive } from "../../../shared/rules/effectStop"
+import { spiritHasFamily } from "../../../shared/rules/keywordState"
 import { activeConstraints, boardResistanceAgainst, cardNameContains, checkAuraCondition, effectSourceTypeMatches, hasDestroyImmunity, hasGlobalConstraint, hasTimedEffectDestroyImmunity, hasNexusEffectImmunity, instHasColor, selfHostOf, timedContentsOn, battlers } from "../../../shared/rules"
 import { noteCoverage } from "../../../shared/coverage"
 import type { Pierce } from "../../../shared/rules/pierce"
@@ -29,8 +30,13 @@ function hasOwnNexusIndestructible(
         for (const effect of getCard(inst.cardId).effects) {
             if (effect.kind !== "globalConstraint") continue
             if (effect.constraint.type !== "ownNexusIndestructible") continue
-            if (targetIsGrandwalker && effect.constraint.selfOnly !== true) continue
+            if (targetIsGrandwalker && effect.constraint.selfOnly !== true && effect.constraint.includeGrandwalkers !== true) continue
             if (!entryActive(state, ownerPid, inst, effect, level)) continue
+            // families（F5558-8：SD56-RV007 Lv2＝指定系統を持つ自分のネクサス/創界神ネクサスだけ）：対象が分からないときは守らない側に倒す
+            if (effect.constraint.families !== undefined) {
+                if (!target) continue
+                if (!effect.constraint.families.some((f) => spiritHasFamily(state, ownerPid, target, f))) continue
+            }
             // colors（BS09-062ノルンの泉Lv2＝白/黄のネクサスだけ）：対象が分からないときは守らない側に倒す
             if (effect.constraint.colors !== undefined) {
                 if (!target) continue
