@@ -626,7 +626,7 @@ export type PlayerRuleDef =
     | { type: "noSoulCoreToTrash" } // WSB-5（BS49-034-2）：このターンの間、このプレイヤーは[ソウルコア]を自身のトラッシュに置けない（コスト支払い・効果移動・《煌臨》すべて。判定は shared/rules/constraints.ts の soulCoreToTrashBlocked 1か所）
     | { type: "trashCardsImmuneForPid"; exceptOwnCardName: string; pick?: never; disableEffects?: never; exceptCardName?: never } // このゲームの間、このプレイヤーのトラッシュにあるカードすべては、自分の exceptOwnCardName 以外の一切の効果を受けない（自分の効果も受けない。判定は shared/rules/level.ts の isTrashCardProtected 1か所）
     | { type: "trashCardsImmuneForPid"; pick: CardPick; disableEffects: true; exceptCardName: string; exceptOwnCardName?: never } // F5558-10（SD56-RV010）：このゲームの間、このプレイヤーのトラッシュにある pick に合うカードすべては、掛けた側の exceptCardName 以外の一切の効果を受けず（isTrashCardProtected）、その効果も使えない（trashCardEffectsDisabled）
-    | { type: "symbolsZeroForPid"; targets: ("spirit" | "nexus" | "grandwalker")[] } // F5253-10（BS52-045）：期間中、このプレイヤーの targets のシンボルをすべて0にする。発生源の効果を受けなくなった個体は refreshLevelAsOverrides で即座に戻る（Q8226）
+    | { type: "symbolsZeroForPid"; targets: ("spirit" | "nexus" | "grandwalker")[]; onlyInstanceId?: string } // F5253-10（BS52-045）：期間中、このプレイヤーの targets のシンボルをすべて0にする。発生源の効果を受けなくなった個体は refreshLevelAsOverrides で即座に戻る（Q8226）。onlyInstanceId＝【天魔・影武者】①で対象を1体のみにした場合
 
 
 // ---- クライアントへ送る公開ビュー（相手の手札・デッキ内容は隠す） ----

@@ -20,6 +20,7 @@ import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { nexusRuleZone } from "../../../../shared/rules/constraints"
 import { isAllowedRuleCounter } from "./timedEffectCombo"
 import { registerZoneSpiritEffectTax } from "../effectTax"
+import { askRedirectOrKagemusha, tenmaKagemushaHandCandidates } from "../kagemusha"
 export { isAllowedRuleCounter, timedEffectComboError } from "./timedEffectCombo"
 
 type TimedEffect = Extract<EffectAction, { type: "timedEffect" }>
@@ -811,6 +812,20 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         .map((c) => (c.rule.type === "lifeGuard" && c.rule.sourceSelf === true && self ? { ...c, rule: { ...c.rule, sourceInstanceId: self.instanceId } } : c))
         .map((c) => (c.rule.type === "burstPreEffectForPid" && c.rule.source === undefined ? { ...c, rule: { ...c.rule, source: sourceName, ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}), ...(self ? { sourceInstanceId: self.instanceId } : {}), ...(ctx.srcColors !== undefined ? { sourceColors: ctx.srcColors } : {}), ...(ctx.srcType !== undefined ? { sourceType: ctx.srcType } : {}) } } : c))
     if (rules.length === 0) return
+    // F5558-15（BS52-045 Q17287）：相手のスピリット全体へ掛かる playerRule（symbolsZeroForPid）への【天魔・影武者】入口（【影武者】は聞かない）
+    const hasSymbolsZeroSpirit = rules.some((c) => c.rule.type === "symbolsZeroForPid" && c.rule.targets.includes("spirit"))
+    if (hasSymbolsZeroSpirit && action.picked?.settled !== true && action.side !== "own" && owner !== opp && state.interactiveTargets) {
+        const areaAttempt = attemptOf(ctx, "other", "area", action.pierce !== undefined ? { pierce: action.pierce } : undefined)
+        const affectedSpiritIds = state.players[opp].field.spirits
+            .filter((s) => boardResistanceAgainst(state, opp, s, areaAttempt) === null)
+            .map((s) => s.instanceId)
+        const tenma = affectedSpiritIds.length > 0 ? tenmaKagemushaHandCandidates(state, opp, ctx.srcType, affectedSpiritIds, [], ctx.srcExtraTypes) : []
+        if (tenma.length > 0) {
+            askRedirectOrKagemusha(ctx, action, affectedSpiritIds, [], tenma, [], true)
+            return
+        }
+    }
+    const redirectedId = action.picked?.redirectedTo
     // 消費量（used）や解決時の手札（cardIds）を記録ごとに持つので、カードデータと両陣営で共有しない
     for (const pid of pids) {
         const perPid = rules.map((c) => {
@@ -818,6 +833,9 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
                 const cardType = c.rule.cardType
                 const cardIds = state.players[pid].hand.filter((id) => cardType === undefined || cardIsType(state, pid, getCard(id), cardType))
                 return { ...c, rule: { ...c.rule, cardIds } }
+            }
+            if (c.rule.type === "symbolsZeroForPid" && redirectedId !== undefined) {
+                return { ...c, rule: { ...c.rule, onlyInstanceId: redirectedId } }
             }
             return { ...c, rule: { ...c.rule } }
         })
@@ -833,6 +851,7 @@ function placePlayerRule(ctx: Parameters<ActionHandler<"timedEffect">>[0], actio
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
     }
+    if (hasSymbolsZeroSpirit) refreshLevelAsOverrides(state)
     const period = action.duration === "game" ? "ゲーム中" : action.duration === "battle" ? "このバトルの間" : action.duration === "step" ? "このステップの間" : action.duration === "beforeBlock" ? "ブロック前のフラッシュタイミングの間" : action.duration === "nextRefresh" ? "次のターンの間" : action.duration === "nextOwnStart" ? "次の自分のスタートステップまで" : action.duration === "nextOpponentTurn" ? "次の相手のターンの間" : action.duration === "nextOpponentEndStep" ? "次の相手のエンドステップまで" : "このターンの間"
     log(state, `${sourceName}：${period}、${pids.map((p) => state.players[p].name).join("と")}に効果が掛かった。`)
 }

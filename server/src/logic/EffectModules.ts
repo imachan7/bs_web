@@ -17,6 +17,7 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { hasFieldHandBanForKeyword, isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "../../../shared/rules/summonSuppression"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { noteAction, noteCoverage } from "../../../shared/coverage"
+import { isOpponentIsSelf } from "../types/effectAction"
 
 import { recordBp, refreshLevelAsOverrides } from "./state/continuous"
 import { askTargetNegateIfNeeded, tryPayableTargetNegate } from "./targetNegate"
@@ -1276,7 +1277,7 @@ export function resolveAction(
         if (selfIsSource) emitEffectNotice(state, owner, self, action)
         else if (sourceCardId !== undefined) emitSourceEffectNotice(state, owner, sourceCardId, sourceInstanceId, action)
     }
-    const opp = opponentOf(owner)
+    const opp = isOpponentIsSelf(action) ? owner : opponentOf(owner)
     // 効果の id。一番外側の効果が発行し、入れ子はそれを引き継ぐ。中断からの再開は resumeEffectId で同じ効果の続きになる
     // （derivedSettle：効果の中で待機に入ったカードの列は、この id の効果が終わってから解決する）
     const prevResumeEffectId = state.resumeEffectId
