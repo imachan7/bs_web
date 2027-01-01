@@ -573,7 +573,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `parseEffectSections`（fn）
 - `matchEffectSections`（fn）：効果エントリに対応する候補の節を返す（1件＝一意特定、複数＝候補すべて）。
 - `rebirthEffectId`（const）：《転醒》は effects の外（CardData.rebirth）にあるので、効果の番号の代わりにこの形で指す。番号はカードの中だけで通じる
-- `hasEffectId`（fn）：効果の番号（EffectDef.id か rebirthEffectId）が、このカードのものか
+- `ORACLE_EFFECT_ID`（const）：創界神ネクサスの《神託》（カードデータの oracle）も effects の外にある。1枚に1つなので番号は固定
+- `hasEffectId`（fn）：効果の番号（EffectDef.id・rebirthEffectId・ORACLE_EFFECT_ID）が、このカードのものか
 - `sectionsOfEffectId`（fn）：効果の番号から、対応する候補の節を引く。番号から節を引く表示は、すべてここを通す
 - `effectSectionChoiceText`（fn）：起動効果の選択肢に出す見出しと本文。節が1つに決まるときだけ返し、決まらないときは null
 

@@ -352,10 +352,13 @@ export function matchEffectSections(
 // 《転醒》は effects の外（CardData.rebirth）にあるので、効果の番号の代わりにこの形で指す。番号はカードの中だけで通じる
 export const rebirthEffectId = (rebirthIndex: number): string => `rebirth:${rebirthIndex}`
 const REBIRTH_ID_RE = /^rebirth:(\d+)$/
+// 創界神ネクサスの《神託》（カードデータの oracle）も effects の外にある。1枚に1つなので番号は固定
+export const ORACLE_EFFECT_ID = "oracle"
 
-// 効果の番号（EffectDef.id か rebirthEffectId）が、このカードのものか
+// 効果の番号（EffectDef.id・rebirthEffectId・ORACLE_EFFECT_ID）が、このカードのものか
 export function hasEffectId(card: CardData, effectId: string | undefined): boolean {
     if (effectId === undefined) return false
+    if (effectId === ORACLE_EFFECT_ID) return card.nexusKind === "grandwalker"
     const rebirth = effectId.match(REBIRTH_ID_RE)
     return rebirth ? card.face === "front" && card.rebirth[Number(rebirth[1])] !== undefined : card.effects.some((e) => e.id === effectId)
 }
@@ -363,6 +366,14 @@ export function hasEffectId(card: CardData, effectId: string | undefined): boole
 // 効果の番号から、対応する候補の節を引く。番号から節を引く表示は、すべてここを通す
 export function sectionsOfEffectId(card: CardData, effectId: string | undefined, opts?: { stripReminders?: boolean }): EffectSection[] {
     if (effectId === undefined || !hasEffectId(card, effectId)) return []
+    if (effectId === ORACLE_EFFECT_ID) {
+        // 見出しではなく、先頭の節の中に《神託》の行がある。ルールの説明（「創界神ネクサス対象の効果しか受けない」など）を除き、そこから節の終わりまで
+        for (const s of parseEffectSections(card.effect, opts)) {
+            const from = s.lines.findIndex((l) => l.startsWith("《神託》"))
+            if (from >= 0) return [{ ...s, lines: s.lines.slice(from), body: s.lines.slice(from).join("\n") }]
+        }
+        return []
+    }
     const rebirth = effectId.match(REBIRTH_ID_RE)
     const fixed = EFFECT_SECTION_TABLE[effectId]
     if (fixed !== undefined) return parseEffectSections(card.effect, { stripReminders: true }).slice(fixed, fixed + 1)
