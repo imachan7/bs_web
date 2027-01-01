@@ -8,6 +8,7 @@ import { zeroCounterWindowHandler } from "../zeroCounter"
 import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { useMagicCardHandler } from "../magic/effectUse"
+import { useMagicFromHandHandler } from "./useMagicFromHand"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
 import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
 import { voidKaihouPlacedCoresInternalHandler } from "../kaihouCoreSummon"
@@ -179,6 +180,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     endCurrentStep: endCurrentStepHandler,
     endCurrentStepTransition: endCurrentStepTransitionHandler,
     useMagicCard: useMagicCardHandler,
+    useMagicFromHand: useMagicFromHandHandler,
     applyAttackLifeDamageInternal: applyAttackLifeDamageInternalHandler,
     applyAttackLifeDamageGuardInternal: applyAttackLifeDamageGuardInternalHandler,
     chooseCoAttackLifeOrderInternal: chooseCoAttackLifeOrderInternalHandler,

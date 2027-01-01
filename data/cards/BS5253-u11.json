@@ -1,0 +1,433 @@
+[
+  {
+    "cardId": "BS52-RV005",
+    "name": "魔導女皇アンブロシウス",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、相手によって自分のライフが減ったとき、召喚できる。\nそうしたとき、自分のトラッシュにある黄のマジックカード1枚を手札に戻す。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分の手札にあるマジックカード1枚のフラッシュ効果を、ただちに使用できる。\nその効果発揮後、このスピリットは回復する。\nLv3『お互いのアタックステップ』\n〔重複不可〕自分の黄のマジックカードの効果発揮後、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS52-RV005-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownLifeLost",
+        "pay": "cost",
+        "cause": "opponent",
+        "zones": [
+          "trash"
+        ],
+        "then": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "magic",
+            "color": "yellow"
+          }
+        }
+      },
+      {
+        "id": "BS52-RV005-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "useMagicFromHand",
+          "pay": "cost",
+          "timing": "flash",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "BS52-RV005-e3",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "magicPick": {
+          "color": "yellow"
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-074",
+    "name": "ネイチャーメナス",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\nこのカードが自分のカード名：「創界神デメテール」の《神託》でトラッシュに置かれたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\nこのターンの間、相手のスピリット1体はアタック/ブロックできない。\nまたは、自分のトラッシュにある黄のカード1枚を ゲームから除外することで、相手のスピリット1体を手札に戻す。",
+    "effects": [
+      {
+        "id": "BS52-074-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS52-074-e2",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardName": "創界神デメテール"
+        },
+        "alsoOracle": true,
+        "oracleOnly": true,
+        "optional": false,
+        "thenAction": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one"
+        }
+      },
+      {
+        "id": "BS52-074-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "このターンの間、相手のスピリット1体はアタック/ブロックできない",
+              "actions": [
+                {
+                  "type": "timedEffect",
+                  "duration": "turn",
+                  "content": [
+                    {
+                      "type": "cantAttack"
+                    },
+                    {
+                      "type": "cantBlock"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "label": "自分のトラッシュにある黄のカード1枚をゲームから除外することで、相手のスピリット1体を手札に戻す",
+              "actions": [
+                {
+                  "type": "pay",
+                  "cost": {
+                    "type": "moveCards",
+                    "from": "trash",
+                    "dest": "excluded",
+                    "count": 1,
+                    "pick": {
+                      "color": "yellow"
+                    }
+                  },
+                  "then": {
+                    "type": "return",
+                    "to": "hand",
+                    "count": 1
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS53-078",
+    "name": "スパルタンスロー",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\nこのカードが自分のカード名：「創界神ラクシュミー」の《神託》でトラッシュに置かれたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\nフラッシュ：\nブレイヴのコストを無視して、コスト4/5/6の相手のスピリット1体を破壊する。\nその後、自分のカード名：「創界神ラクシュミー」のコア3個をボイドに置くことで、コスト7/8/9の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS53-078-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS53-078-e2",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardName": "創界神ラクシュミー"
+        },
+        "alsoOracle": true,
+        "oracleOnly": true,
+        "optional": false,
+        "thenAction": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one"
+        }
+      },
+      {
+        "id": "BS53-078-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "costIgnoringBraves": {
+                  "min": 4,
+                  "max": 6
+                }
+              }
+            },
+            {
+              "type": "pay",
+              "cost": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "own",
+                  "name": "創界神ラクシュミー"
+                },
+                "to": "void",
+                "count": 3,
+                "share": "spread"
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "cost": {
+                    "min": 7,
+                    "max": 9
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS52-CP03",
+    "name": "魔羯大鎌シュタインスライサー",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "god",
+      "god"
+    ],
+    "family": [
+      "神話",
+      "霊装",
+      "光導"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "CP",
+    "limited": false,
+    "effect": "合体条件：コスト4以上\n【スピリット合体中】『このスピリットのアタック時』\nこのスピリットの色とシンボルを無色として扱う。\nさらに、相手のスピリット1体のコア2個をリザーブに置き、消滅したとき、自分のトラッシュにある系統：「光導」を持つカード1枚を手札に戻す。\n合体条件：紫＆創界神ネクサス\n【ネクサス合体中】【神域】『自分のアタックステップ』\n〔このネクサスにコア5個以上〕系統：「光導」を持つ自分のスピリットのアタックによって相手のリザーブに置かれるライフのコアすべてはトラッシュに置かれる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト4以上",
+    "nexusBraveConditionText": "紫＆創界神ネクサス",
+    "braveKind": "saga",
+    "braveCondition": {
+      "minCost": 4
+    },
+    "nexusBraveCondition": {
+      "side": "own",
+      "color": "purple"
+    },
+    "effects": [
+      {
+        "id": "BS52-CP03-e1a",
+        "kind": "colorlessGrant",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "whileAttacking": true,
+        "target": "self"
+      },
+      {
+        "id": "BS52-CP03-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "one",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastVanished": {}
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "trash",
+                "dest": "hand",
+                "count": 1,
+                "pick": {
+                  "family": "光導"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS52-CP03-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "grandwalker"
+        ],
+        "ability": "domain",
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "grandwalkers": {
+            "side": "own",
+            "self": true,
+            "minCores": 5
+          }
+        },
+        "constraint": {
+          "type": "ownLifeDamageToTrashByFamily",
+          "family": "光導"
+        }
+      }
+    ]
+  }
+]

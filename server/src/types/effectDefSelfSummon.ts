@@ -147,7 +147,8 @@ export type EffectDefSelfSummon =
           zones: ("hand" | "trash")[]
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定（省略＝いつでも）
           condition?: { ownLifeAtMost: number } // 減った後のライフがこの数以下のときだけ
-          thenOnEffectLoss?: EffectAction // 召喚したとき、効果で自分のライフが減っていたら続けて行う処理（BS46-062）
+          then?: EffectAction // 召喚したときの原因を問わない後続（F5253-20・BS52-RV005）
+          thenOnEffectLoss?: never
           keywordActivatedFilter?: never
           attackerFilter?: never
           returnAttackerAsCost?: never
@@ -159,7 +160,33 @@ export type EffectDefSelfSummon =
           phase?: never
           turn?: never
           magicPick?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
+          // 「自分のライフが減ったとき、召喚できる」のうち、効果でライフが減っていたときだけの後続（BS46-062）。then と併用させないため判別共用体で分離
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownLifeLost"
+          pay: EffectPay
+          cause: "any" | "opponent" | "opponentSpirit"
+          zones: ("hand" | "trash")[]
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition?: { ownLifeAtMost: number }
+          thenOnEffectLoss: EffectAction
           then?: never
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
           reviveDestroyedIfName?: never
           uniqueByName?: never
       }

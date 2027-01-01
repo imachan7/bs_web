@@ -301,6 +301,7 @@ export type EffectAction =
  | UsedMagicDestAction
  | { type: "magicMirrorRepeat" } // 相手が直前に使用したマジックの効果を自分が使用したものとして解決し直す（対象・コストは無償の再現。GameState.lastMagicCast。相手の使用でなければ不発。[マジックミラー]自身は対象にできない＝連鎖ミラー防止）
  | { type: "magicFreeUseFromHandOrTegamoto"; colorFilter?: Color; familyFilter?: FamilyFilter; typeTag?: string; handOnly?: true; alsoKourinOrigins?: true; chooseTiming?: "mainOrFlash"; allowBurstInsteadOfFlash?: true; maxCost?: number; then?: EffectAction; flashTaxPaid?: Runtime<true>; flashTaxPicked?: Runtime<{ zone: "hand" | "tegamoto" | "kourinOrigin"; cardId: string; timing: "main" | "flash"; asBurst: boolean }> } // 手札/手元（handOnly:true 時は手札のみ、alsoKourinOrigins:true 時はこのスピリットの煌臨元カードも含む）のマジック1枚を無償使用（BS36-043・Q5914・BS29-X01・F3435-12 BSC34-X05）。chooseTiming:"mainOrFlash" 時はバトル中かに関わらずメイン/フラッシュ効果1つを選んで使用できる maxCost＝使用できるマジックのコスト上限、then＝使用した効果の発揮後に実行する後続アクション（F49-21・BS49-055-1）
+ | { type: "useMagicFromHand"; pay: "cost"; timing: "flash"; then?: EffectAction; flashTaxPaid?: Runtime<true>; flashTaxCardId?: Runtime<string> } // 手札のマジックカード1枚のフラッシュ効果をコストを支払って使用し、発揮後に then を実行する（F5253-21・BS52-RV005。Q8255・Q8256）
  | ({ type: "invokeFieldMagicEffect"; filter: CardPick; flashTaxPaid?: Runtime<true>; flashTaxPicked?: Runtime<{ instanceId?: string; cardId: string; choiceLabel: string }> } & (
      | { source: "fieldMagic"; thenMayReturnToHand?: true }
      | { source: "revealed"; restTo: "hand" }
