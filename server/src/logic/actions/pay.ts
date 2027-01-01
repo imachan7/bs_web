@@ -9,6 +9,7 @@ import { hasNegatableSymbolTarget } from "./negateOneSymbol"
 import { resolveChoshinkaPresent } from "./keywordPresent"
 import { resolveChooseOneCost } from "./chooseOneCost"
 import { containsTenshinAction } from "../grandwalker/tenshin"
+import { grandwalkerDestroyCandidates } from "../grandwalker/cores"
 import { heavyExhaustableGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
@@ -517,6 +518,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "self") return self !== null && [...battlers(state.players[owner]), ...nexusInstances(state.players[owner])].some((s) => s.instanceId === self.instanceId)
         if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(state, owner, action, srcType) >= (action.count ?? 1)
         return action.count === "any" || destroyCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (action.count ?? 1)
+    },
+    destroyGrandwalker: (state, owner, self, action, srcColors, srcType) => {
+        if (action.type !== "destroyGrandwalker" || action.count === undefined) return false
+        return grandwalkerDestroyCandidates(state, owner, action, { type: srcType, colors: srcColors, cardId: self?.cardId, instanceId: self?.instanceId }).length >= action.count
     },
     return: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "return") return false

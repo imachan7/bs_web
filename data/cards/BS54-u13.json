@@ -915,7 +915,8 @@
         ],
         "pierce": {
           "stoppedOnlyBy": []
-        }
+        },
+        "includeBurst": false
       }
     ],
     "face": "back",

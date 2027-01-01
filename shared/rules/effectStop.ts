@@ -4,6 +4,7 @@ import type { BraveHostKind, CardInstance, Phase, PlayerId, ResolvedTargetFilter
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, hostsOf, instAllCosts, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
+import { effectLevelMet } from "./ignoreEffectLevel"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import { ultimateAttackAsSpiritAllowed } from "./braveIgnore"
@@ -206,7 +207,7 @@ export function entryActive(
         : undefined
     if (source.lentSpiritHostId !== undefined && lentHost === undefined) return false
     const selfInst = lentHost ?? source
-    if (!effectActiveAtLevel(effect.levels, level)) return false
+    if (!effectLevelMet(selfInst, effect.levels, level)) return false
     if (!combinedBraveEntryOk(source, effect)) return false
     if (!combinedGateOk(board, pid, source, effect, host ?? lentHost)) return false
     if (effect.whileKourin === true && !instIsKourin(selfInst)) return false
@@ -342,7 +343,7 @@ export function effectActiveOnBoard(
         : undefined
     if (inst.lentSpiritHostId !== undefined && lentHost === undefined) return false
     const selfInst = lentHost ?? inst
-    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host ?? lentHost) && (effect.whileKourin !== true || instIsKourin(selfInst)) && entryConditionMet(board, pid, selfInst, effect.condition) && !(effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst))
+    return effectLevelMet(selfInst, effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host ?? lentHost) && (effect.whileKourin !== true || instIsKourin(selfInst)) && entryConditionMet(board, pid, selfInst, effect.condition) && !(effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst))
 }
 
 const combinedUsableInFlight = new Set<string>()

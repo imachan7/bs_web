@@ -815,6 +815,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashMagicOptions`（fn）：トラッシュから自身の効果でフラッシュ使用できるマジック（allowFromTrash）の選択肢一覧
 - `hasUsableTrashMagic`（fn）
 
+## shared/rules/ignoreEffectLevel.ts
+
+- `effectLevelMet`（fn）
+
 ## shared/rules/imajin.ts
 
 - `IMAJIN_SLOT_LEFT`（const）
@@ -1107,6 +1111,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `magicFreeUseTimingOf`（fn）
 - `MagicFreeUseCandidate`（型）
 - `magicFreeUseCandidates`（fn）
+
+## shared/rules/mainStepSelfSummon.ts
+
+- `MainStepSelfSummon`（型）
+- `activeMainStepSelfSummon`（fn）
 
 ## shared/rules/nexusCount.ts
 
@@ -2463,6 +2472,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `designateAttackTarget`（fn）：指定アタックの成立。2体同時アタックの2体目が指定したら、その個体がブロックされる側になる（Q22999）
 - `clearBlockers`（fn）
 
+## server/src/logic/bindEventPick.ts
+
+- `bindEventTargetCostPick`（fn）：カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
+- `bindEventSubjectTeamPick`（fn）：pick の sameTeamAsEventSubject をイベント主体のチーム集合（team 配列）に置き換えた action を返す（BSC23-045-2）
+- `bindEventSubjectFamilyPick`（fn）：pick の sameFamilyAsEventSubject をイベント主体の系統集合（family 配列）に置き換えた action を返す（BS38-RVX05-2）
+- `bindEventSubjectColorFilter`（fn）：removeOneOfAnyType の sameColorAsEventSubject をイベント主体の色集合（colors 配列）に置き換えた action を返す（BS43-…
+
 ## server/src/logic/blockDeclared.ts
 
 - `CollectedTrigger`（型）：収集モードで fireTrigger／fireFieldEventTriggers が積む1件。run は非対話時にその場で解決する用、
@@ -3114,7 +3130,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `presentBurstActivatedHandCards`（fn）：バースト本体の効果解決後・派生効果の解決前に手札の該当カードを提示する（F3435-7・Q19638）
 - `ownBurstActivatedHandItems`（fn）：自分のバースト発動後（効果解決終了後。BS38-030・Q6129・BSC34-018・Q19638）、手札の「召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `keywordActivatedHandItems`（fn）：自分のスピリットが指定キーワード（【オンステージ】等）を発揮したとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q20942）
-- `ownNexusDeployedHandItems`（fn）：自分のネクサスが配置されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ）。
 - `deckMillHandItems`（fn）：自分の「相手へのデッキ破棄効果」で相手のデッキが破棄されたとき、手札の「コストを支払わずに召喚できる」すべて（1枚ずつ列に並ぶ。Q18344）。
 - `TRASH_SUMMON_OPTION`（const）
 - `notifyOwnFieldMagicPlaced`（fn）：F31-13：自分のフィールドにタイプ（【歌】等）を持つマジックが置かれたとき、
@@ -3128,6 +3143,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handGainDenial`（fn）：手札にカードを加えてよいか。止めるなら理由、よいなら null。
 - `moveCardsHandGainBlocked`（fn）：moveCards のコスト支払い可否用：手札増加禁止・デッキ上限の判定を1か所へ寄せる
 - `pushHandAndRecord`（fn）
+
+## server/src/logic/handSummonOnNexusDeploy.ts
+
+- `nexusDeployedHandItems`（fn）：ネクサス1つの配置に反応する、両方のプレイヤーの手札の項目（持ち主の「自分のネクサスが〜」と、相手の「相手がネクサスを〜」）
 
 ## server/src/logic/handSwap.ts
 
@@ -4254,6 +4273,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `fieldZoneOf`（fn）：カードの種類ごとの、場の置き場。合体していないブレイヴはスピリット状態としてスピリットの置き場に入る
 - `checkFieldZones`（fn）
+
+## server/src/logic/state/ignoreEffectLevel.ts
+
+- `applyIgnoreEffectLevel`（fn）
 
 ## server/src/logic/state/negatedUnbounceable.ts
 

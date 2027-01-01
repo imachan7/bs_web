@@ -842,3 +842,15 @@ export type EffectDefCost =
           scope: { byKeywords: Keyword[] } | { byOwnSpiritFamilyFree: string } | { byOwnSpiritFamilyEffectSummon: string }
           banOpponentHandUntilEffectEnd?: true // Q23760：その効果発揮後まで、相手は手札のカードを使用できない（CB05-056-e2）
       }
+    | {
+          // 自分のメインステップに、手札/トラッシュにあるこのカード自身を固定コスト（軽減なし）で召喚できる（F55A-7・BS55-010・Q8603）。
+          // 同名でターン1回（手札からでもトラッシュからでも共有）
+          id: string
+          kind: "mainStepSelfSummon"
+          levels: null
+          zones: ("hand" | "trash")[]
+          fixedCost: number
+          condition: AuraCondition
+          oncePerTurn: true
+          onceScope: "name"
+      }

@@ -130,7 +130,33 @@ export function coreFloorFor(board: Board, inst: CardInstance, ownerPid?: Player
     const cardType = card(inst.cardId).type
     if (cardType === "ultimate") return coreFloorByCostFor(board, inst, ownerPid, actorPid, pierce)
     if (cardType !== "spirit") return 0
-    return Math.max(coreFloorByCostFor(board, inst, ownerPid, actorPid, pierce), coreFloorBlockingKeywordFor(board, inst, pierce), coreFloorOwnNamedFor(board, inst, ownerPid, actorPid, pierce))
+    return Math.max(
+        coreFloorByCostFor(board, inst, ownerPid, actorPid, pierce),
+        coreFloorBlockingKeywordFor(board, inst, pierce),
+        coreFloorOwnNamedFor(board, inst, ownerPid, actorPid, pierce),
+        opponentSpiritCoreFloorByOpponentFor(board, ownerPid, actorPid, pierce),
+    )
+}
+
+// F55A-18（BS55-028）：発生源の持ち主から見た相手のスピリットのコアは、相手自身による操作（効果・支払い・コア移動すべて）で floor 個より少なくならない
+function opponentSpiritCoreFloorByOpponentFor(board: Board, ownerPid?: PlayerId, actorPid?: PlayerId, pierce?: Pierce): number {
+    if (ownerPid === undefined || actorPid === undefined || actorPid !== ownerPid) return 0
+    const controllerPid: PlayerId = ownerPid === "p1" ? "p2" : "p1"
+    let floor = 0
+    for (const source of effectSources(board, controllerPid)) {
+        if (pierces(pierce, null, card(source.cardId).type)) continue
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentSpiritCoreFloorByOpponent") continue
+            if (!entryActive(board, controllerPid, source, effect, level)) continue
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
+            if (effect.turn === "own" && controllerPid !== board.turnPlayer) continue
+            if (effect.turn === "opponent" && controllerPid === board.turnPlayer) continue
+            noteCoverage(effect, "globalConstraint")
+            floor = Math.max(floor, effect.constraint.floor)
+        }
+    }
+    return floor
 }
 
 function ruleBlocks(r: CoresProtectedRule, a: CoreRemovalAttempt): boolean {

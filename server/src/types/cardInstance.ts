@@ -155,6 +155,7 @@ export interface CardInstance {
     levelCostBonusByLevelContinuous?: Record<number, number> // 特定Lvだけの継続的なLvコスト増減の合計（F21。BS40-068-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelCostMinByLevelContinuous?: Record<number, number> // 特定LvだけのLvコスト下限（F21。BS40-068-2「ただし、Lvコストは0にならない」＝下限1。Q22795）。複数重なったときは大きい方を採る
     levelAsContinuous?: number // 継続的な「Lv◯として扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（ナイフ投げのジャグリーン／トパーズの流星）
+    ignoreEffectLevelContinuous?: true // 継続的な「すべての効果のLvの条件を無視する」（F55A-15・BS55-021 裏・Q8621〜Q8624）。refreshLevelAsOverridesOnce が毎回再構築する
     bpZeroTurn?: number // 最後に BP が 0超→0 になったターン（firstZeroOfSpiritThisTurn 用。recordBp と fireBpReachedTriggers が書く）
     corePlacedByNonOwnEffectTurn?: number // 自分の効果以外（手動移動・合体・相手の効果）でコアが置かれた最新ターン（召喚時の維持コアは含まない Q11719。BSC22-006）
     timedLevel?: number // 期間つき効果の「Lv◯として扱う」の写し（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す。直接書かない）

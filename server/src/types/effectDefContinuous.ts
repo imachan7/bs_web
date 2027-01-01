@@ -1533,9 +1533,9 @@ export type EffectDefContinuous =
       }
     | ({
           id: string
-          kind: "pierceGrant" // 継続効果による耐性貫通付与（WSB-9・BS49-082-1・BS49-083-2・F54A-8・BS54-032_B）。shared/rules/pierceGrant.ts の grantedPierceFor が読む
+          kind: "pierceGrant" // 継続効果による耐性貫通付与（WSB-9・BS49-082-1・BS49-083-2・F54A-8・BS54-032_B・F55A-4・BS55-004_B）。shared/rules/pierceGrant.ts の grantedPierceFor が読む
           levels: number[] | null
-          categories: ("exhaust" | "heavyExhaust" | "bounceToHand" | "bounceToDeck")[]
+          categories: ("exhaust" | "heavyExhaust" | "bounceToHand" | "bounceToDeck" | "bpDestroy")[]
           pierce: Pierce
       } & (
           | {
@@ -1545,13 +1545,24 @@ export type EffectDefContinuous =
                 includeSelfHost?: true // 発生源自身（合体中ブレイヴは合体先ホスト）が発揮する効果も含める
                 phaseTurn?: never
                 includeBraveSource?: never
+                includeBurst?: never
             }
           | {
-                phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } // F54A-8（BS54-032_B）：有効区間・発生源条件・ブレイヴ発生源フラグを必須にする
+                phaseTurn: { phase?: Phase; turn: "own" | "opponent" | "both" } // 有効区間（phase 省略＝そのターンの間。BS55-004_B『自分のターン』）
                 sourceFilter: ResolvedTargetFilter
-                includeBraveSource: boolean
+                includeBraveSource: boolean // 合体中のブレイヴの効果にも掛かるか（BS54-032_B は「スピリット/ブレイヴの」）
+                includeBurst: boolean // スピリットカードのバースト効果にも掛かるか（BS55-004_B・Q8592）
                 whileCombined?: never
                 whileSelfAttacking?: never
                 includeSelfHost?: never
             }
       ))
+    | {
+          // 自分の条件に合うスピリットのすべての効果のLvの条件を無視する（F55A-15・BS55-021 裏・Q8621〜Q8624）。
+          // 《転醒》のLvも含む。【合体中】/【煌臨中】/《封印中》などの条件は無視しない。発生源同士の循環維持はしない（Q8623）
+          id: string
+          kind: "ignoreEffectLevel"
+          levels: number[] | null
+          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
+          filter: ResolvedTargetFilter
+      }

@@ -10,6 +10,7 @@ export type SummonMode =
     | { kind: "flashSummon"; effectId: string; grandwalkerPaySourceId?: string; trashCoreToFieldPay?: true; returnSpiritInstanceId?: string } // flashSummonFromHand（【神速封印】等）。grandwalkerPaySourceId は創界神ネクサスのコアで払う選択（W49-5・BS49-025）。trashCoreToFieldPay はトラッシュの[ソウルコア]以外のコアを自分のスピリット/創界神ネクサスに置いて召喚コストすべてを支払う選択（F5253-29・BS53-029）。returnSpiritInstanceId は手札に戻す自分のスピリット（F54C-2・BS54-057）
     | { kind: "resshinsoku" } // 【烈神速】。トラッシュのコア5個以上を置く
     | { kind: "soulCoreToTrash" } // フィールド／リザーブの[ソウルコア]をトラッシュに置いてコストを支払わずに召喚（F47-12。BS47-050）
+    | { kind: "mainStepSelfSummon"; effectId: string } // 自分のメインステップに固定コストで召喚する効果（F55A-7・BS55-010）
 
 export type SummonModePayment = "normal" | "reserveOnly" | "reserveOrGrandwalker" | "normalWithSoulCore" | "trashCoreToField" | "soulCoreReserve" | "trashCores" | "soulCoreToTrash"
 

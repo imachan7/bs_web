@@ -2,6 +2,7 @@
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCores, summonPreludeSpecs, validateSummonPreludeTargets, type SummonOrigin, type SummonPreludeSpec, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import type { SummonMode } from "../../../shared/rules/summonModes"
+import { activeMainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
 import { activeFlashSummonFromTrash, activeSummonTrashCoreToFieldGrant, battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, grandwalkerPayCoresAvailable, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, reserveOrGrandwalkerEffect, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, trashCoreToFieldCandidates, handSizeOf, payAssistCandidates, type GrandwalkerPayEntry, type ReserveOrGrandwalkerEffect, type SummonTrashCoreToFieldGrant, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
@@ -93,7 +94,9 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
     const flashTrashPermit = fromTrash && view.isFlashTiming ? activeFlashSummonFromTrash(view, view.you, cardId) : null
-    const fixedFlashTrashCost = flashTrashPermit?.payRequirement === "fixed" ? flashTrashPermit.fixedCost : undefined
+    const mainSelfHand = !isMagicUse && !fromTrash && paying.mode?.kind === "mainStepSelfSummon" ? activeMainStepSelfSummon(view, view.you, cardId, "hand") : null
+    const mainSelfTrash = fromTrash ? activeMainStepSelfSummon(view, view.you, cardId, "trash") : null
+    const fixedFlashTrashCost = mainSelfHand?.fixedCost ?? mainSelfTrash?.fixedCost ?? (flashTrashPermit?.payRequirement === "fixed" ? flashTrashPermit.fixedCost : undefined)
     const cost = paying.payAllCost !== undefined
         ? paying.payAllCost
         : paying.altSummonNexusInstanceIds || isFreeFlashTrash

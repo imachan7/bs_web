@@ -371,7 +371,13 @@ export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, src
             result = combinePierce(result, effect.pierce)
         }
     }
-    return result
+    const granted = grantedPierceFor(board, ownerPid, "bpDestroy", {
+        instanceId: sourceInst?.instanceId ?? ctx?.effectSource?.instanceId,
+        cardId: sourceCardId ?? ctx?.effectSource?.cardId,
+        burst: ctx?.effectSource?.burst,
+        usedVia: ctx?.effectSource?.usedVia,
+    })
+    return combinePierce(result, granted)
 }
 
 export function ownSideDestroyCandidates(board: Board, owner: PlayerId, selfInstanceId: string | undefined, filter: ResolvedTargetFilter, ctx?: PayJudgeContext): CardInstance[] {

@@ -17,6 +17,7 @@ import { putSummonExtraCost } from "./summonHandCost"
 import { createSummoned } from "./summonInstance"
 import { millForSummonCost } from "./summonMillCost"
 import type { SummonMode } from "../../../shared/rules/summonModes"
+import { activeMainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
 import { summonExhaustChoice } from "../../../shared/rules/summonExhaustChoice"
 import type { SummonExhaustAnswer } from "../../../shared/rules/summonMode"
 import { summonFreeFromHandIndex } from "./summon"
@@ -758,9 +759,12 @@ export function doSummon(
     noteSummonCostAllCoverage(state, pid, card, payAllCost)
     const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets, preludePreventedKeys, summonOrigin)
     const excludeSymbolIds = mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined ? new Set([mode.returnSpiritInstanceId]) : undefined
+    const mainSelfEntry = mode.kind === "mainStepSelfSummon" ? activeMainStepSelfSummon(state, pid, cardId, "hand") : null
     const baseCost = Math.max(
         0,
-        (payAllCost ?? (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash || isFlashGwPay
+        (payAllCost ?? (mainSelfEntry !== null
+            ? mainSelfEntry.fixedCost
+            : altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash || isFlashGwPay
             ? summonSurcharge(state, pid, card, false, [], undefined)
             : payOff !== undefined
               ? summonCostWithPayOff(state, pid, cardId, payOff, exReductionSymbols)
@@ -970,6 +974,9 @@ export function doSummon(
         // 「同じカード名のこの効果をターンに1回」＝手札からのフラッシュ召喚の許可を使った時点で枠を取る
         const flashEntry = activeFlashSummonFromHand(state, pid, cardId, flashZone)
         if (flashEntry?.onceScope === "name") markOnceNameUsed(state, pid, cardId, flashEntry.id)
+    } else if (mode.kind === "mainStepSelfSummon" && mainSelfEntry !== null) {
+        noteCoverage(mainSelfEntry, "mainStepSelfSummon")
+        markOnceNameUsed(state, pid, cardId, mainSelfEntry.id)
     }
     state.summoningFromHand = true // 通常召喚は手札から（fieldEvent.fromHandOnly）
     state.summoningPaid = true

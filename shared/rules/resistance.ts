@@ -21,6 +21,7 @@ import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBra
 import { resolveSourceCosts } from "./immunity"
 import { noteHeldKeyword, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { KEYWORDS, cardHasColor, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
+import { effectLevelMet } from "./ignoreEffectLevel"
 import type { ArmorName, Pierce } from "./pierce"
 import { hasSourceTypePierce, pierces } from "./pierce"
 import { cardNameContains, matchesTarget } from "./targetFilter"
@@ -371,7 +372,7 @@ export function hasUntargetableConstraint(inst: CardInstance): boolean {
         if (
             e.kind !== "constraint" ||
             e.constraint.type !== "untargetableByOpponent" ||
-            !effectActiveAtLevel(e.levels, level)
+            !effectLevelMet(inst, e.levels, level)
         ) {
             return false
         }

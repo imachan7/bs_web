@@ -23,6 +23,7 @@ import { effectStoppedFor } from "../../../shared/rules/effectStop"
 import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { isNexusFlipBlocked } from "../../../shared/rules/rebirthBan"
+import { effectLevelMet } from "../../../shared/rules/ignoreEffectLevel"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { countOf } from "./count"
@@ -108,7 +109,7 @@ function isRebirthBasicEligible(
         leaveKind === "vanish" && inst.waiting?.kind === "vanish" && inst.waiting.levelAtVanish !== undefined
             ? inst.waiting.levelAtVanish
             : currentLevel(inst).level
-    if (rebirth.levels !== null && !rebirth.levels.includes(level)) return false
+    if (rebirth.levels !== null && !effectLevelMet(inst, rebirth.levels, level)) return false
     // 効果を発揮できない状態では《転醒》も使えない（Q1306）
     if (instEffectsSuppressed(inst) || effectStoppedFor(state, pid, card, inst)) return false
     if (leaveKind !== undefined) {

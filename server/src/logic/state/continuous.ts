@@ -16,6 +16,7 @@ import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyTimedSymbolsZero } from "./playerRuleContinuous"
+import { applyIgnoreEffectLevel } from "./ignoreEffectLevel"
 import { applyStealOpponentSymbols } from "./stealOpponentSymbols"
 import { applyColorOverrides } from "./colorOverride"
 import { levelAsSnapshot, levelAsSnapshotEqual, type LevelAsSnapshot } from "./continuousSnapshot"
@@ -28,7 +29,7 @@ import { fieldLevelCostKey, recordLevelCostKey } from "../../../../shared/rules/
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import {
     countSymbols,
-    effectActiveOn,
+        effectActiveOn,
     effectiveBp,
     effectSources,
     tegamotoEffectsBanned,
@@ -417,6 +418,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             ...state.players[pid].field.combinedBraves,
         ]) {
             delete inst.levelAsContinuous
+            delete inst.ignoreEffectLevelContinuous
             delete inst.bpAsContinuous
             delete inst.bpEqualizeContinuous
             delete inst.bpFixedContinuous
@@ -604,6 +606,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         }
         return treatAs
     }
+    applyIgnoreEffectLevel(state) // 他の継続効果より先に積む（F55A-15・BS55-021 裏）
     // grantTeams は同周回の symbolAddGrant 等（ownDistinctTeamSpirits）が instTeams で参照するため、
     // 合体ブレイヴがホストより後に回っても漏れないよう本ループより前に先に積む
     for (const pid of ["p1", "p2"] as PlayerId[]) {

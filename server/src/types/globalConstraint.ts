@@ -279,4 +279,5 @@ export type GlobalConstraintDef =
     | { type: "suppressOpponentDrawHandTriggers"; color: Color; onlyColor?: never; sourceType: "spirit" } // F54A-11（BS54-066 Lv1-2）：発生源の持ち主の color を持つ（多色を含む）sourceType の効果でドローしたとき、相手は「ドローしたとき/手札が増えたとき」効果を発揮できない（Q23180・Q23181）
     | { type: "cantRebirthNexus"; filter: ResolvedTargetFilter } // F55A-11（BS55-014 Lv1-2）：お互いの filter に合う転醒前ネクサスすべては裏返せない（《転醒》・効果による裏返しの両方。判定は shared/rules/rebirthBan.ts の isNexusFlipBlocked）
     | { type: "grandwalkerSkillExtraCost"; pick: GrandwalkerPick; count: number; from: ("field" | "reserve")[]; to: "trash" } // F55A-12（BS55-014 Lv1-2）：お互いの pick に合う創界神ネクサスの【神技】を発揮するとき、その持ち主の from のコア count 個を to に置かなければ発揮できない（【転神】は対象外。判定は shared/rules/grandwalker.ts、支払いは grandwalker/skill.ts）
+    | { type: "opponentSpiritCoreFloorByOpponent"; floor: number } // F55A-18（BS55-028 Lv1-3）：発生源の持ち主から見た相手のスピリットすべてのコアは、相手自身による操作（効果・コスト支払い・コア移動すべて）で floor 個より少なくならない（shared/rules/coreGate.ts と server/src/logic/coreRemoval.ts の coreFloorFor）
     | { type: "treatCountAs"; side: "own"; value: number } // TENSEI_LATTER.md §4（BS54-TX01_B）：自分のカウントを value として扱う（固定値扱い中はカウントの増減もできない：Q1336・Q1337・Q8549・Q8550・Q23189・Q23190）
