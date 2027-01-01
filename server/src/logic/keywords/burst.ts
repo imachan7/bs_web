@@ -611,9 +611,9 @@ export function finishSummonEffect(state: GameState): void {
     const src = state.summonEffectSources?.pop()
     if (src === undefined) return
     if (!src.resolved || state.winner) return
-    // アルティメットの召喚時でも出来事は飛ばす（F26。発動できるかはバースト側の summonSourceTypes が決める）。
-    // replayOpponentSummonEffect 用の記録だけは従来どおりアルティメット・煌臨時では立てない
-    if (src.triggerKind !== "onKourin" && src.cardId !== undefined && src.level !== undefined && getCard(src.cardId).type !== "ultimate") state.lastOpponentSummonEffect = { cardId: src.cardId, level: src.level }
+    // アルティメット・ネクサスの召喚/配置時でも出来事は飛ばす（F26。発動できるかはバースト側の summonSourceTypes が決める）。
+    // replayOpponentSummonEffect 用の記録だけは従来どおりアルティメット・ネクサス・煌臨時では立てない
+    if (src.triggerKind !== "onKourin" && src.cardId !== undefined && src.level !== undefined && getCard(src.cardId).type !== "ultimate" && getCard(src.cardId).type !== "nexus") state.lastOpponentSummonEffect = { cardId: src.cardId, level: src.level }
     const opp = opponentOf(src.pid)
     fireFieldEventTriggers(state, opp, "opponentSummonEffectResolved", undefined, src.colors, undefined, undefined, {
         costs: [src.cost],
