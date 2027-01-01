@@ -32,6 +32,10 @@ import { countedAmount } from "../counted"
 import { lastPlacedCoresOf, lastTargetsOf, recordPlacedCores, recordTargets } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
+import { makeResumeLifeGainAction, tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
+import { applyFuuin } from "../keywords/fuuinGate"
+import { gainCoreStepCores } from "../coreStepControl"
+import { payTrashNonSoulOneToLife, payVoidOneToLife } from "../reviveCostHelpers"
 import { canPayLife, lifeCostQuery, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { needsLifeSoulChoice, normalLifeOf, takeLifeCores } from "../lifeCores"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
@@ -720,8 +724,32 @@ function placeCoresOrGrandwalker(ctx: ActionCtx, action: PlaceCoresOrGrandwalker
     placeCoresLegacy({ ...ctx, targetInstanceId: chosen.instanceId }, base)
 }
 
+// orReserve で置き先を1体選ぶ形（SD56-003_B・BSC32-016・CB11-021）：「スピリットかリザーブか」を先に聞き、
+// 答えに合わせて orReserve を外した形で解決する。先に対象を選ばせると、次の「どちらに置くか」で選んだ対象が
+// 引き継がれず、候補が2体以上のときに2つの質問を永遠に繰り返していた（CPU 同士の対戦で発見）
+function askOrReserveFirst(ctx: ActionCtx, action: PlaceCoresAction): boolean {
+    const { state, owner } = ctx
+    if (!action.orReserve || !state.interactiveTargets || (action.to !== "spirit" && action.to !== "nexus") || (action.target ?? "one") !== "one") return false
+    const { orReserve: _or, ...base } = action
+    const next = { ...ctx, chosenOption: undefined, targetInstanceId: undefined }
+    const pool = coreGainBlocked(state, action.from, action.to, ctx.srcColors, owner) !== null ? [] : placeCoresPoolCandidates(ctx, action)
+    if (ctx.chosenOption === "リザーブに置く" || pool === SELF_REQUIRED || pool.length === 0) {
+        const { target: _t, filter: _f, ...toReserve } = base
+        placeCoresLegacy(next, { ...toReserve, to: "reserve" } as PlaceCoresAction)
+        return true
+    }
+    if (ctx.chosenOption === "対象の上に置く") {
+        placeCoresLegacy(next, base as PlaceCoresAction)
+        return true
+    }
+    const count = typeof action.count === "number" ? `${action.count}個` : ""
+    requestChoice(state, owner, `${ctx.sourceName}：コア${count}を、対象か自分のリザーブのどちらに置きますか？`, [], false, action, ctx.self, "option", ["対象の上に置く", "リザーブに置く"])
+    return true
+}
+
 function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     if (inAction.orTrash) return placeCoresOrTrash(ctx, inAction)
+    if (askOrReserveFirst(ctx, inAction)) return
     if (inAction.orGrandwalker !== undefined) return placeCoresOrGrandwalker(ctx, inAction)
     // targetsCounter：置き先の数を効果の解決時に数える（0なら何もしない）。以降は targets と同じ
     let action = inAction
@@ -794,6 +822,32 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
 
     if (action.to === "life" && action.from === "void" && action.seimeiChecked !== true && self && spiritHasKeyword(state, owner, self, "seimei")) {
         if (offerSeimeiReplace(state, owner, self, action)) return
+    }
+    if (action.to === "life") {
+        const lifePid = action.redirectLifePid ?? owner
+        const sourceAvailable =
+            action.from === "void" ||
+            availableFromSource(state, owner, action.from, self, srcType, undefined, canMoveSoulFromZone(action, state, owner), action.replacedFromVoid === true) > 0
+        const underCap = action.maxLife === undefined || state.players[lifePid].life < action.maxLife
+        if (sourceAvailable && underCap) {
+            const rep = tryReplaceOwnLifeGain(state, lifePid, {
+                declinedIds: action.lifeGainReplaceDeclinedIds,
+                makeDeclineAction: (nextDeclinedIds) =>
+                    makeResumeLifeGainAction(lifePid, owner, self, ctx.sourceCardId, ctx.srcType, {
+                        ...action,
+                        lifeGainReplaceDeclinedIds: nextDeclinedIds,
+                    }),
+                runReplacement: (repAction, repSource) => {
+                    const repCard = getCard(repSource.cardId)
+                    if (lifePid === owner) {
+                        ctx.resolve(repAction, { self: repSource, sourceCardId: repSource.cardId, sourceColors: [...repCard.colors], sourceType: repCard.type })
+                    } else {
+                        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: repSource.instanceId, actorPid: lifePid, action: repAction }])
+                    }
+                },
+            })
+            if (rep !== "notReplaced") return
+        }
     }
 
     // 取り元が空でfillTo/upToLevelでもないなら、対象選択より前に打ち切る（無駄な選択を出さない）
@@ -1232,5 +1286,70 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     if (action.from === "life" && lifeTaken > 0) finishPlaceCoresLifeLoss(ctx, action, lifeTaken)
 }
 
-const handlers = { placeCores: placeCoresHandler } satisfies Partial<ActionRegistry>
+// F53B-9（BS53-X05・Q8433）：replaceOwnLifeGain 確認待ちで「置き換えない」を選んだ後の本来のライフ増加再開
+const completeLifeGainInternalHandler: ActionHandler<"completeLifeGainInternal"> = (ctx, action) => {
+    const { state } = ctx
+    if (action.kind === "resumeAction") {
+        const origSelf = action.selfInstanceId !== null ? findInstanceAnywhere(state, action.selfInstanceId) ?? null : null
+        if (action.actorPid === ctx.owner) {
+            ctx.resolve(action.action, {
+                self: origSelf,
+                ...(action.sourceCardId !== null ? { sourceCardId: action.sourceCardId } : {}),
+                ...(action.srcType !== null ? { sourceType: action.srcType } : {}),
+            })
+        } else {
+            pushSameEffectContinuation(state, [
+                {
+                    kind: "action",
+                    selfInstanceId: action.selfInstanceId,
+                    actorPid: action.actorPid,
+                    action: action.action,
+                    ...(action.sourceCardId !== null ? { sourceCardId: action.sourceCardId } : {}),
+                    ...(action.srcType !== null ? { sourceType: action.srcType } : {}),
+                },
+            ])
+        }
+        return
+    }
+    if (action.kind === "fuuin") {
+        const subject = action.subjectInstanceId !== null ? findInstanceAnywhere(state, action.subjectInstanceId) ?? null : null
+        applyFuuin(
+            state,
+            action.lifePid,
+            subject,
+            action.sourceName,
+            (a) => ctx.resolve(a),
+            {
+                ...(action.srcType !== null ? { srcType: action.srcType } : {}),
+                ...(action.srcInstanceId !== null ? { srcInstanceId: action.srcInstanceId } : {}),
+            },
+            action.keepInstanceId ?? undefined,
+            action.lifeGainReplaceDeclinedIds,
+        )
+        return
+    }
+    if (action.kind === "coreStepToLife") {
+        gainCoreStepCores(state, action.lifePid, action.lifeGainReplaceDeclinedIds)
+        return
+    }
+    if (action.kind === "coreStepReserveBonus") {
+        state.players[action.lifePid].reserve += action.count
+        return
+    }
+    if (action.kind === "voidOneToLife") {
+        const inst = findInstanceAnywhere(state, action.instId)
+        if (!inst) return
+        const src = action.sourceId !== null ? findInstanceAnywhere(state, action.sourceId) : undefined
+        payVoidOneToLife(state, action.lifePid, inst, src, action.lifeGainReplaceDeclinedIds)
+        return
+    }
+    const inst = findInstanceAnywhere(state, action.instId)
+    if (!inst) return
+    payTrashNonSoulOneToLife(state, action.lifePid, inst, action.lifeGainReplaceDeclinedIds)
+}
+
+const handlers = {
+    placeCores: placeCoresHandler,
+    completeLifeGainInternal: completeLifeGainInternalHandler,
+} satisfies Partial<ActionRegistry>
 export default handlers

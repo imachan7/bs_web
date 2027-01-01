@@ -108,7 +108,8 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             const oppTrash = state.players[ctx.opp].trashCards
             const pool = action.cardId !== undefined ? [action.cardId] : (self?.burstsDiscardedBySelf ?? [])
             const candidates = [...new Set(pool)].filter((id) => {
-                if (!oppTrash.includes(id)) return false
+                const inOppTrash = oppTrash.includes(id) || (state.declaredBursts ?? []).some((d) => d.pid === ctx.opp && d.origin === "trash" && !d.stayInTrash && d.cardId === id)
+                if (!inOppTrash) return false
                 const entry = getCard(id).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
                 return entry !== undefined && matchesPick(id, action.filter)
             })

@@ -19,6 +19,7 @@ import { summonDenial } from "../../../shared/rules/summonGate"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { summonFreeFromHandIndex } from "./summon"
 import type { ActionHandler } from "./actions/types"
+import { vacateBurst } from "./burstSlot"
 
 type NegateInfo = NonNullable<PendingChoice["burstNegate"]>
 
@@ -267,9 +268,7 @@ export function applyBurstDiscardFaceDownChoice(state: GameState, pid: PlayerId,
 function trashNegatedBurstCard(state: GameState, burstPid: PlayerId, cardId: string, origin?: BurstOrigin): void {
     const holder = state.players[burstPid]
     if (origin !== "hand" && origin !== "uHand" && holder.burst === cardId) {
-        holder.burst = null
-        holder.burstSet = false
-        delete holder.burstRevealedCardId
+        vacateBurst(holder)
         holder.trashCards.push(cardId)
         notifyTrashGained(state, burstPid, [cardId])
     } else if (origin !== "set") {

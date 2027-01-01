@@ -45,6 +45,7 @@ import { matchesPick } from "../actions/revealAction"
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 
 import { countNexusesWeighted, countSpiritsWeighted, instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
+import { vacateBurst, occupyBurstForActivation } from "../burstSlot"
 
 // burstMagicFreeEffect（BS16-070）の選択肢ラベル。actions/control.tsのburstMagicFreeOrThenPayHandlerと
 // 一致させること（circular import回避のためここでは定数を共有せず複製）
@@ -75,6 +76,14 @@ export function placeBurst(state: GameState, pid: PlayerId, cardId: string): voi
         // トラッシュは公開ゾーンなので、この時点でカード名を出しても非公開情報は漏れない
         log(state, `${player.name}は既にセットしていたバースト（${oldName}）をトラッシュに置いた。`)
     }
+    // 手札・オープンから発動中のバーストの効果で新しくセットしたとき：よけていた札も、上書きされてトラッシュへ置かれる
+    const aside = (player.burstAside ?? []).map((b) => b.cardId)
+    delete player.burstAside
+    for (const id of aside) {
+        player.trashCards.push(id)
+        notifyTrashGained(state, pid, [id])
+        log(state, `${player.name}は既にセットしていたバースト（${getCard(id).name}）をトラッシュに置いた。`)
+    }
     player.burst = cardId
     player.burstSet = true
     delete player.burstRevealedCardId
@@ -84,6 +93,7 @@ export function placeBurst(state: GameState, pid: PlayerId, cardId: string): voi
     fireFieldEventTriggers(state, pid, "ownBurstSet")
     fireFieldEventTriggers(state, opponentOf(pid), "opponentBurstSet")
     if (replaced !== null) tryBurstReturnOnSelfDiscard(state, pid, replaced)
+    for (const id of aside) tryBurstReturnOnSelfDiscard(state, pid, id)
 }
 
 // 発動した時点でバーストは公開される。効果の解決（対象選択を含む）より前に相手へ見せる
@@ -167,7 +177,7 @@ export function continueBurstActivation(state: GameState, frame: BurstFinishFram
     // handUse（手札からの発揮）はバーストエリアを経由せず、発動でもないので後始末と「バースト発動後」の誘発を飛ばす
     if (frame.origin.route === "handUse") return
     if (frame.stage === "finish" || frame.stage === "settle") {
-        finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { origin: frame.origin, ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.stayInTrash ? { stayInTrash: true as const } : {}), ...(frame.conditionFailed ? { conditionFailed: true as const } : {}) })
+        finishBurstActivation(state, frame.pid, frame.cardId, frame.actionType, { origin: frame.origin, ...(frame.toHand ? { toHand: true as const } : {}), ...(frame.stayInTrash ? { stayInTrash: true as const } : {}), ...(frame.conditionFailed ? { conditionFailed: true as const } : {}), before: frame.before, ...(frame.trashBefore !== undefined ? { trashBefore: frame.trashBefore } : {}) })
     }
     // F48-13（BS48-064・Q7734・Q7735）：自分の指定色1色のバースト効果と派生を解決し終えた後、
     // 『自分のバースト発動後』の効果の解決に入る前に、手札の条件無視バーストの発動を宣言できる
@@ -236,7 +246,7 @@ export function finishBurstActivation(
     pid: PlayerId,
     cardId: string,
     actionType: EffectAction["type"],
-    opts: { origin: BurstFinishOrigin; toHand?: true; stayInTrash?: true; conditionFailed?: true }, // returnSelfToHandAfter（docs/design/BURST.md）：既定の行き先（トラッシュ）を上書きして手札へ戻す（BS14-X02）。conditionFailed＝【Uハンド】で発動したバーストの条件が適用の時点で満たされなかった（Q902）：元の状態（手札）に戻す
+    opts: { origin: BurstFinishOrigin; toHand?: true; stayInTrash?: true; conditionFailed?: true; before?: string[]; trashBefore?: string[] }, // returnSelfToHandAfter（docs/design/BURST.md）：既定の行き先（トラッシュ）を上書きして手札へ戻す（BS14-X02）。conditionFailed＝【Uハンド】で発動したバーストの条件が適用の時点で満たされなかった（Q902）：元の状態（手札）に戻す
 ): void {
     // トラッシュから移動しない発動（BS34-054-3・Q5714・Q5717）：カードは持ち主のトラッシュに残したまま動かさない
     if (opts.stayInTrash) return
@@ -245,8 +255,9 @@ export function finishBurstActivation(
         // 【Uハンド】・裏向き手元：宣言の時点で元ゾーンから抜いているので、スロットには触れない。
         // 召喚が成功していれば場にあり、効果で手札・トラッシュへ移っていればそこにあるので、どこかにあれば何もしない。
         // どこにも無ければ（不発の召喚など）既定どおりトラッシュへ。toHand・conditionFailed なら手札へ戻す
-        const onField = [...player.field.spirits, ...player.field.ultimates, ...nexusInstances(player), ...player.field.combinedBraves].some((s) => s.cardId === cardId)
-        if (onField || player.hand.includes(cardId) || player.trashCards.includes(cardId) || player.burst === cardId || (opts.origin.origin === "tegamotoFaceDown" && player.tegamotoFaceDown.includes(cardId))) return
+        const onField = [...player.field.spirits, ...player.field.ultimates, ...nexusInstances(player), ...player.field.combinedBraves, ...player.field.magics].some((s) => s.cardId === cardId && (opts.before === undefined || !opts.before.includes(s.instanceId)))
+        const inTrash = opts.trashBefore !== undefined ? player.trashCards.filter((id) => id === cardId).length > opts.trashBefore.filter((id) => id === cardId).length : player.trashCards.includes(cardId)
+        if (onField || inTrash || (opts.origin.origin !== "trash" && player.hand.includes(cardId)) || player.burst === cardId || (opts.origin.origin === "tegamotoFaceDown" && player.tegamotoFaceDown.includes(cardId))) return
         if ((opts.toHand || opts.conditionFailed) && !handGainDenial(state, { pid: pid, from: "other", cause: "effect" })) {
             player.hand.push(cardId)
             log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、手札に戻った。`)
@@ -263,9 +274,7 @@ export function finishBurstActivation(
     // エリアに残るので、召喚せずトラッシュへ置かれる（2026-10-22 ユーザー確認。BURST.md §5.5）
     // 召喚後に同じカードIDの別カードをバーストとしてセットし直したとき（BS44-045等）は burstRevealedCardId が消えているので破棄しない
     if (player.burst === cardId && player.burstRevealedCardId === cardId) {
-        player.burst = null
-        player.burstSet = false
-        delete player.burstRevealedCardId
+        vacateBurst(player)
         if (opts.toHand && !handGainDenial(state, { pid: pid, from: "other", cause: "effect" })) {
             player.hand.push(cardId)
             log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、手札に戻った。`)
@@ -1486,17 +1495,21 @@ export function declareBurst(state: GameState, record: DeclaredBurst): void {
         if (burstEntry) {
             markOnceNameUsed(state, record.pid, record.cardId, burstEntry.id)
         }
-    } else if (record.ownTrashActivation) {
-        // CB10-029（Q13877・Q13878）：ゲーム中1回は、プレイヤー・カード名ごとに宣言の時点で使い切る。
-        // 別のカードの効果で発動したとき（BS28-040・BS34-054）や allowFromTrashOnOpponentAttack（BS50-049）は、この権利を使わない
+    } else if (record.origin === "trash" && !record.stayInTrash) {
+        // トラッシュから発動するバースト（破棄時発動・BS28-040・CB10-029・BS50-049 等）：
+        // 宣言の時点でトラッシュから抜いておき、召喚/配置/手札戻しで元札と二重にならないようにする（stayInTrash は相手トラッシュに残したまま）
         const player = state.players[record.pid]
         const index = player.trashCards.indexOf(record.cardId)
         if (index !== -1) takeFromTrash(state, record.pid, index, { effectOf: record.pid, sourceCardId: record.cardId })
-        const oncePerGame = getCard(record.cardId).effects.some((e) => e.kind === "burst" && e.allowFromTrash?.oncePerGameByName === true)
-        if (oncePerGame) {
-            const name = getCard(record.cardId).name
-            const names = player.usedOncePerGameNames ?? []
-            if (!names.includes(name)) player.usedOncePerGameNames = [...names, name]
+        if (record.ownTrashActivation) {
+            // CB10-029（Q13877・Q13878）：ゲーム中1回は、プレイヤー・カード名ごとに宣言の時点で使い切る。
+            // 別のカードの効果で発動したとき（BS28-040・BS34-054）や allowFromTrashOnOpponentAttack（BS50-049）は、この権利を使わない
+            const oncePerGame = getCard(record.cardId).effects.some((e) => e.kind === "burst" && e.allowFromTrash?.oncePerGameByName === true)
+            if (oncePerGame) {
+                const name = getCard(record.cardId).name
+                const names = player.usedOncePerGameNames ?? []
+                if (!names.includes(name)) player.usedOncePerGameNames = [...names, name]
+            }
         }
     }
     payBurstActivationFee(state, record.pid, record.cardId, record.origin)
@@ -1662,8 +1675,12 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     if (onlyUsableDenial(state, owner, cardId)) return false
     if ((ignoreCondition && burstActivationBlocked(state, owner, cardId, origin, effect.event)) || burstFeeUnpayable(state, owner, cardId, origin)) return false
     noteCoverage(effect, "burst")
-    player.burst = cardId
-    player.burstSet = true
+    // 無効化を断られた後の呼び直しと、セットしている札の発動では、札は既にエリアにある
+    if (!negateChecked && origin !== "set") occupyBurstForActivation(player, cardId)
+    else {
+        player.burst = cardId
+        player.burstSet = true
+    }
     if (!negateChecked && negateBurstActivation(state, owner, cardId, { kind: "card", origin, ignoreCondition, ...(via !== undefined ? { via } : {}), ...(viaSourceType !== undefined ? { viaSourceType } : {}), ...(targetAll ? { targetAll: true as const } : {}), ...(treatOwnLifeAs !== undefined ? { treatOwnLifeAs } : {}), ...(burstTrackId !== undefined ? { burstTrackId } : {}), ...(suppressionId !== undefined ? { suppressionId } : {}), ...(unpreventableByOpponent ? { unpreventableByOpponent: true as const } : {}) })) return true
     payBurstActivationFee(state, owner, cardId, origin)
     announceBurstActivation(state, owner, cardId)

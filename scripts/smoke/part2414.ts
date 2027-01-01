@@ -2,7 +2,7 @@
 import { assert, getCard } from "./helpers"
 import { loadAllCards } from "../../data/loadCards"
 import { activeEffectText } from "../../shared/rules/activeEffect"
-import { matchEffectSections, parseEffectSections, rebirthEffectId } from "../../shared/rules/effectSectionMatch"
+import { matchEffectSections, ORACLE_EFFECT_ID, parseEffectSections, rebirthEffectId, sectionsOfEffectId } from "../../shared/rules/effectSectionMatch"
 import { EFFECT_SECTION_TABLE } from "../../shared/rules/effectSectionTable"
 import type { CardData } from "../../server/src/type"
 
@@ -53,6 +53,18 @@ console.log("=== 4. 節の番号の表：実在し、表が無ければ決まら
         else if (matchEffectSections(card, entry, { stripReminders: true }).length === 1) bad.push(`${id} は表が無くても決まる`)
     }
     assert(bad.length === 0, `表の行は全部必要（${bad.join("、") || "問題なし"}）`)
+}
+
+console.log("=== 5. 《神託》：創界神ネクサス全部で、《神託》の行から後だけを出す（次の効果やルールの説明は混ぜない） ===")
+{
+    const gws = loadAllCards().filter((c) => c.nexusKind === "grandwalker")
+    const bad = gws.filter((c) => {
+        const hit = sectionsOfEffectId(c, ORACLE_EFFECT_ID, { stripReminders: true })
+        const text = activeEffectText(c, { by: "id", effectId: ORACLE_EFFECT_ID })
+        return hit.length !== 1 || !hit[0]!.body.startsWith("《神託》") || text === null || !text.startsWith("《神託》") || /【神技|【神域|しか受けない。|転醒時』/.test(text)
+    })
+    assert(gws.length > 100 && bad.length === 0, `創界神ネクサス${gws.length}枚（出せない: ${bad.map((c) => c.cardId).join(" ") || "なし"}）`)
+    assert(sectionsOfEffectId(getCard("BS01-002"), ORACLE_EFFECT_ID).length === 0, "創界神ネクサスでなければ出さない")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2414）")

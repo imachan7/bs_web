@@ -86,6 +86,8 @@ export interface PlayerState {
     burstSet: boolean
     // 発動を宣言したバーストの cardId（宣言した時点で公開される。場を離れるまで、相手の画面でも表向き）。新しいカードをセットしたら消す
     burstRevealedCardId?: string
+    // 手札・オープンしたカードのバーストを発動している間、よけてあるセット中の札（burstSlot.ts。相手には見せない）
+    burstAside?: { cardId: string; revealed?: true }[]
     // バーストがデッキの下へ戻る待機中（cardId のみでインスタンスが無いため、CardInstance.waiting の代わりにここに置く）
     burstWaiting?: { kind: "return"; to: "deckBottom"; rank: number; sourceName?: string; event?: string; resolving?: true }
     oracleMode: OracleMode // 召喚/煌臨での《神託》で、聞かずに置くか毎回聞くか（GRANDWALKER.md §11）。どの画面にも送らない

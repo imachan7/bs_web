@@ -47,6 +47,24 @@ export function isValidEffectPay(pay: unknown): pay is EffectPay {
         const fg = rec.fromGrandwalker as Record<string, unknown> | null | undefined
         return typeof fg === "object" && fg !== null && typeof fg.count === "number" && Number.isFinite(fg.count) && fg.count >= 0 && fg.to === "void" && typeof fg.pick === "object" && fg.pick !== null
     }
+    if (keys[0] === "fixedWithOpponentCores") {
+        const fo = rec.fixedWithOpponentCores as Record<string, unknown> | null | undefined
+        return (
+            typeof fo === "object" &&
+            fo !== null &&
+            typeof fo.cost === "number" &&
+            Number.isFinite(fo.cost) &&
+            fo.cost >= 0 &&
+            typeof fo.ownCountAtLeast === "number" &&
+            Number.isFinite(fo.ownCountAtLeast) &&
+            fo.ownCountAtLeast >= 0 &&
+            Array.isArray(fo.from) &&
+            fo.from.length > 0 &&
+            fo.from.every((z) => z === "reserve" || z === "nexus") &&
+            fo.excludeSoulCore === true &&
+            fo.to === "opponentTrash"
+        )
+    }
     return false
 }
 
@@ -68,6 +86,7 @@ export function isEffectPayReducible(pay: EffectPay | undefined): boolean {
     if (typeof pay === "object" && "as" in pay) return true
     if (typeof pay === "object" && "minusPerLastMoved" in pay) return true
     if (typeof pay === "object" && "fromGrandwalker" in pay) return false
+    if (typeof pay === "object" && "fixedWithOpponentCores" in pay) return false
     throw new Error(`isEffectPayReducible: 想定外の EffectPay (${JSON.stringify(pay)})`)
 }
 
@@ -207,6 +226,14 @@ export function resolveEffectPay(
         const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSummon ? opts.effectSourceColors : [], opts.summonSuppression)
         return {
             cost: surcharge,
+            reducible: false,
+            paid: true,
+        }
+    }
+    if (typeof pay === "object" && pay !== null && "fixedWithOpponentCores" in pay) {
+        const surcharge = summonSurcharge(board, pid, cardData, opts.effectSummon ?? false, opts.effectSummon ? opts.effectSourceColors : [], opts.summonSuppression)
+        return {
+            cost: Math.max(0, pay.fixedWithOpponentCores.cost) + surcharge,
             reducible: false,
             paid: true,
         }

@@ -2,6 +2,7 @@
 // スキーマは docs/design/CORE_UNIFY_REMOVE.md §3。
 import { hasNexusEffectImmunity } from "../../../../shared/rules/resistance"
 import { lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "../coreGainCap"
+import { makeResumeLifeGainAction, tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { uniquePids } from "./types"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -1681,6 +1682,36 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx0, action0) => {
     recordVanished(state, action.vanishedSoFar ?? [])
     recordMovedSoulCoreToTrash(state, action.movedSoulCoreToTrashSoFar ?? false)
     if (action.recordMovedTargets === true) recordTargets(state, action.movedTargetsSoFar ?? [])
+    const offerLifeGainReplace = (a: RemoveCoresAction): boolean => {
+        if (a.to !== "life" || a.side === "both" || a.side === "any") return false
+        if (a.emptiedSoFar !== undefined || a.picked !== undefined || a.spreadPicked !== undefined || a.soulChoiceTarget !== undefined || a.floorPayTarget !== undefined || a.vanishPayTarget !== undefined) return false
+        const lifePid = a.side === "own" ? owner : opp
+        const filter = normalizeFilter(ctx, a)
+        const hasSource =
+            a.target === "self"
+                ? ctx.self !== null && spreadSpiritRemovable(ctx, lifePid, ctx.self, a.leaveAtLeast, "life", a.taxSource, a.pierce) >= 1
+                : filter !== SELF_REQUIRED && spreadCandidatesFor(ctx, [lifePid], a.from, filter, a.leaveAtLeast, "life", a.taxSource, a.pierce).length > 0
+        if (!hasSource) return false
+        return (
+            tryReplaceOwnLifeGain(state, lifePid, {
+                declinedIds: a.lifeGainReplaceDeclinedIds,
+                makeDeclineAction: (nextDeclinedIds) =>
+                    makeResumeLifeGainAction(lifePid, owner, ctx.self, ctx.sourceCardId, ctx.srcType, {
+                        ...a,
+                        lifeGainReplaceDeclinedIds: nextDeclinedIds,
+                    }),
+                runReplacement: (repAction, repSource) => {
+                    const repCard = getCard(repSource.cardId)
+                    if (lifePid === owner) {
+                        ctx.resolve(repAction, { self: repSource, sourceCardId: repSource.cardId, sourceColors: [...repCard.colors], sourceType: repCard.type })
+                    } else {
+                        pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: repSource.instanceId, actorPid: lifePid, action: repAction }])
+                    }
+                },
+            }) !== "notReplaced"
+        )
+    }
+    if (offerLifeGainReplace(action)) return
     if (action.count === "any") {
         resolveAny(ctx, action)
         return
@@ -1708,7 +1739,8 @@ const removeCoresHandler: ActionHandler<"removeCores"> = (ctx0, action0) => {
         const perSide = (pid: PlayerId): RemoveCoresAction => ({ ...action, side: pid === owner ? "own" : "opponent" })
         const pids = bothSidesPids(state, srcType)
         for (let i = 0; i < pids.length; i++) {
-            dispatchByTarget(ctx, perSide(pids[i]!))
+            const sideAction = perSide(pids[i]!)
+            if (!offerLifeGainReplace(sideAction)) dispatchByTarget(ctx, sideAction)
             if (state.pendingChoice) {
                 const rest = pids.slice(i + 1)
                 if (rest.length > 0) {

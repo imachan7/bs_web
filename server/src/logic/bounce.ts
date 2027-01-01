@@ -19,7 +19,7 @@ import type { CardInstance, CardType, GameState, PlayerId, ResumeFrame } from ".
 import type { BounceRedirectThen } from "../types/cardInstance"
 import { currentLevel, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, findBattler, findNexus } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
-import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, groupOnceUsed, notifyHandGained } from "./fieldEventTriggers"
 import { mergeCollectedByKey } from "./derivedSettle"
 import { fireLeaveField } from "./triggers"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
@@ -34,6 +34,7 @@ import { randomId } from "../../../shared/randomId"
 import { emitEvent, leavingCoresPartialCount, requestChoice, resolveAction } from "./EffectModules"
 import { soulCoreOnInstance } from "./soulCore"
 import { returnByOpponentHandItems } from "./handFreeSummon"
+import { leftByOpponentHandItems } from "./tenseiHandSummon"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { grantedFamilies } from "./removal"
 import { byOpponentSpiritOf } from "./leaveCause"
@@ -409,6 +410,41 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
             fireFieldEventTriggers(state, pid, "anySpiritReturnedToHand", { pid: m.pid, inst: m.inst }, instColors(m.inst), undefined, undefined, w.suppressLeaveEffects === true ? suppressSelfInfo : undefined, undefined, undefined, undefined, true, items)
         }
     }
+    // BS52-X05-1（場離れ側）：導魔等の自分のスピリットが相手によって戻って場を離れるとき、手札の提示を
+    // ほかの「戻ったとき」誘発と同じ列へ並べ、ターンプレイヤーが順番を選べるようにする。同時に複数体が
+    // 離れても持ち主ごとに1回だけ（系統は全員分を束ねる）。集めた主体には印を付け、移動後の提示
+    // （fireBounceTriggers）で二度出さない。手札に無く自身が手札へ戻る分（Q8269）は、集める時点で
+    // 手札に無いのでここでは集まらず、移動後の提示が今までどおり受け持つ
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        const subjects = fresh.filter((m) => {
+            const w = m.inst.waiting
+            return m.pid === pid && w?.kind === "return" && w.byOpponent === true && m.inst.bunshinOf === undefined && instKind(m.inst) === "spirit"
+        })
+        if (subjects.length === 0) continue
+        const families = [...new Set(subjects.flatMap((m) => grantedFamilies(state, pid, m.inst)))]
+        const subjectIds = subjects.map((m) => m.inst.instanceId)
+        for (const extra of leftByOpponentHandItems(state, pid, families, `bounce:${event}`)) {
+            for (const m of subjects) {
+                const w = m.inst.waiting
+                if (w?.kind === "return") w.tenseiLeftQueued = true
+            }
+            items.push({
+                key: extra.key,
+                firedKey: `extra:${extra.key}:${extra.action.type}`,
+                label: extra.label,
+                frame: {
+                    kind: "action",
+                    selfInstanceId: null,
+                    actorPid: pid,
+                    action: extra.action,
+                    requiresAnyPendingLeaveOf: subjectIds,
+                    ...(extra.groupOnce !== undefined ? { groupOnce: extra.groupOnce } : {}),
+                },
+                skip: () => groupOnceUsed(state, extra.groupOnce) || !subjects.some((m) => { const w = m.inst.waiting; return w?.kind === "return" && w.event === event && w.byOpponent === true }),
+                run: () => resolveAction(state, pid, null, extra.action),
+            })
+        }
+    }
     // 自分のマジックの効果で相手のスピリットが手札/デッキに戻ったとき（BS24-X07）。1回の戻しの解決につき、戻した側へ1回だけ
     const magicReturnSides = new Set<PlayerId>()
     for (const m of fresh) {
@@ -548,7 +584,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             return
         }
     }
-    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; redirectThen?: BounceRedirectThen }[] = []
+    const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; tenseiLeftFamilies?: string[]; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; redirectThen?: BounceRedirectThen }[] = []
     const seenRedirectThenKeys = new Set<string>()
     const rank = (inst: CardInstance): number => {
         if (inst.waiting?.kind === "return" && inst.waiting.rank !== undefined) return inst.waiting.rank
@@ -755,7 +791,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 ...(pb.byOpponent ? { byOpponent: true as const } : {}),
                 ...(pb.suppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}),
                 ...(soulCoreToReserve ? { soulCoreToReserve: true as const } : {}),
-                ...(leftSpiritFamilies !== undefined ? { leftSpiritFamilies } : {}),
+                ...(leftSpiritFamilies !== undefined ? { leftSpiritFamilies, ...(pb.tenseiLeftQueued === true ? {} : { tenseiLeftFamilies: leftSpiritFamilies }) } : {}),
                 ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}),
                 ...(pb.sourceType !== undefined ? { sourceType: pb.sourceType } : {}),
                 ...(pb.extraSourceTypes !== undefined ? { extraSourceTypes: pb.extraSourceTypes } : {}),
@@ -795,7 +831,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
 // 移した後の通知：バーストとしてセットした。**選択待ちで中断したら残りを再開スタックへ送る**（docs/design/RESUME_STACK.md）
 export function fireBounceTriggers(
     state: GameState,
-    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; redirectThen?: BounceRedirectThen }[],
+    moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; tenseiLeftFamilies?: string[]; redirectThen?: BounceRedirectThen }[],
     from: number,
 ): void {
     for (let i = from; i < moved.length; i++) {
@@ -841,6 +877,21 @@ export function fireBounceTriggers(
             const fams = m.leftSpiritFamilies
             delete m.leftSpiritFamilies
             resolveOwnSpiritLeftByOpponentHandMagic(state, m.pid, fams)
+        }
+        // BS52-X05-1：系統「導魔」の自分のスピリットが相手によって場を離れたとき（移動後）。
+        // 自身が手札に戻った場合も提示できるよう移動後に見る（Q8269）。同時に離れた分はまとめて1回だけ
+        if (!state.winner && !state.pendingChoice && m.byOpponent === true && m.tenseiLeftFamilies !== undefined) {
+            const fams = new Set<string>()
+            for (const x of moved) {
+                if (x.pid === m.pid && x.byOpponent === true && x.tenseiLeftFamilies !== undefined) {
+                    for (const f of x.tenseiLeftFamilies) fams.add(f)
+                    delete x.tenseiLeftFamilies
+                }
+            }
+            for (const item of leftByOpponentHandItems(state, m.pid, [...fams], `bounce:${m.inst.instanceId}`)) {
+                resolveAction(state, item.actorPid, null, item.action)
+                if (state.pendingChoice) break
+            }
         }
         if (state.pendingChoice) {
             if (i + 1 < moved.length) {

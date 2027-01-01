@@ -907,7 +907,7 @@ export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardD
     if (effectStoppedFor(state, pid, card)) return "効果により、このマジックの効果は発揮されません"
     const player = state.players[pid]
     // battleLock "magic"（BS16-X06）：手札・手元どちらの経路でも「使用」自体を止める。バースト発動は別経路なので掛からない
-    if (timedMagicLocked(state, pid, fromHand, card.cardId)) return "効果により、このバトルの間マジックを使用できません"
+    if (timedMagicLocked(state, pid, fromHand, card.cardId, taxFrom?.zone)) return "効果により、このバトルの間マジックを使用できません"
     // 色で止まったときは元の文言、コストで止まったときだけ色に触れない文言（#1207 差し戻し3）
     const banKind = magicUseBanKind(state, pid, card.colors, card.cost, fromHand)
     if (banKind === "color") return "効果により、この色のマジックは使用できません"

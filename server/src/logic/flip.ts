@@ -20,6 +20,7 @@ import { fireFieldEventTriggers, resolveCollected } from "./fieldEventTriggers"
 import { collectOracle, oracleSelfDeployItems } from "./grandwalker/oracle"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import { pickTargets } from "./pickTargets"
+import { flippedHandItems } from "./tenseiHandSummon"
 
 function findFieldZone(state: GameState, pid: PlayerId, inst: CardInstance): CardInstance[] | null {
     const f = state.players[pid].field
@@ -110,7 +111,7 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
         undefined,
         { eventTargetIds: [inst.instanceId] },
         undefined,
-        undefined,
+        flippedHandItems(state, pid, flippedFrom),
         undefined,
         true,
         items,

@@ -1,0 +1,123 @@
+// 転醒編の「手札にあるこのカードは、〜したとき、召喚できる」4枝（F52B-4・16・21／F53B-5）の誘発収集。
+// 形は types/effectDefSelfSummon.ts の4枝で1回で決め、ここはきっかけごとに同じ列へ項目を並べるだけ。
+// 召喚の確認・支払い・前に付く処理・「そうしたとき」の続きは handFreeSummon.ts が共通に処理する。
+import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
+import type { HandSummonBeforeResolved } from "../types/handSummonBefore"
+import type { FieldEventExtraItem } from "./fieldEventTriggers"
+import { getCard, opponentOf } from "./GameState"
+import { noteCoverage } from "../../../shared/coverage"
+import { spiritHasFamily } from "../../../shared/rules/keywordState"
+import { canPayHandSummon, effectPayLabel, handSummonBeforeMet, handSummonMinMaintain } from "./handFreeSummon"
+import { instColors, instKind } from "../../../shared/rules/level"
+
+type TenseiHandEffect = Extract<EffectDef, { kind: "freeSummonFromHand"; event: "opponentKourined" | "ownFamilySpiritFlippedOrLeftByOpponent" | "ownCountIncreased" | "ownFlipped" }>
+
+function handEffects(state: GameState, pid: PlayerId, event: TenseiHandEffect["event"]): { cardId: string; effect: TenseiHandEffect; nth: number }[] {
+    const out: { cardId: string; effect: TenseiHandEffect; nth: number }[] = []
+    const seen = new Map<string, number>()
+    for (const cardId of state.players[pid].hand) {
+        for (const e of getCard(cardId).effects ?? []) {
+            if (e.kind !== "freeSummonFromHand" || e.event !== event) continue
+            const nth = seen.get(cardId) ?? 0
+            seen.set(cardId, nth + 1)
+            out.push({ cardId, effect: e as TenseiHandEffect, nth })
+        }
+    }
+    return out
+}
+
+function item(
+    state: GameState,
+    pid: PlayerId,
+    cardId: string,
+    effect: TenseiHandEffect,
+    nth: number,
+    before: HandSummonBeforeResolved,
+    opts: { thenTargetInstanceId?: string; groupOnce?: string; requiresPendingLeaveOf?: string } = {},
+): FieldEventExtraItem | null {
+    if (effect.uniqueByName && nth > 0) return null // 「この効果は重複しない」：同名は1枚だけ提示する
+    if (!handSummonBeforeMet(state, pid, cardId, before)) return null
+    if (!canPayHandSummon(state, pid, getCard(cardId), "hand", effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) return null
+    noteCoverage(effect, "freeSummonFromHand")
+    return {
+        key: `tenseiHandSummon:${effect.event}:${pid}:${cardId}:${nth}`,
+        label: effectPayLabel(cardId, "hand", effect.pay),
+        action: {
+            type: "resolveHandFreeSummon",
+            pid,
+            cardId,
+            zone: "hand",
+            pay: effect.pay,
+            ...(effect.then !== null ? { then: effect.then } : {}),
+            ...(opts.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
+            beforeSummon: before,
+        },
+        selfInstanceId: null,
+        actorPid: pid,
+        ...(opts.groupOnce !== undefined ? { groupOnce: opts.groupOnce } : {}),
+        ...(opts.requiresPendingLeaveOf !== undefined ? { requiresPendingLeaveOf: opts.requiresPendingLeaveOf } : {}),
+    }
+}
+
+// BS52-058-1：相手が《煌臨》したとき。『煌臨時』と同じ列（kourinExtraItems）へ、相手の手札から並べる（Q8240）
+export function opponentKourinedHandItems(state: GameState, kourinPid: PlayerId, target: CardInstance): FieldEventExtraItem[] {
+    const pid = opponentOf(kourinPid)
+    return handEffects(state, pid, "opponentKourined")
+        .map(({ cardId, effect, nth }) =>
+            item(state, pid, cardId, effect, nth, { kind: "eventSpiritStillOnField", ownerPid: kourinPid, instanceId: target.instanceId }, { thenTargetInstanceId: target.instanceId }),
+        )
+        .filter((i): i is FieldEventExtraItem => i !== null)
+}
+
+// BS52-X05-1（転醒側）／BS53-X01-1：自分のカードが転醒したとき。条件は転醒前の面で見る（Q8267・Q8417）。
+// 『転醒時』・カウント増加と同じ列（flip.ts の items）へ並べる（Q8266・Q8416）
+export function flippedHandItems(state: GameState, pid: PlayerId, flippedFrom: CardInstance): FieldEventExtraItem[] {
+    const out: FieldEventExtraItem[] = []
+    for (const { cardId, effect, nth } of handEffects(state, pid, "ownFamilySpiritFlippedOrLeftByOpponent")) {
+        if (effect.event !== "ownFamilySpiritFlippedOrLeftByOpponent") continue
+        if (instKind(flippedFrom) !== "spirit" || !spiritHasFamily(state, pid, flippedFrom, effect.family)) continue
+        const i = item(state, pid, cardId, effect, nth, { kind: "returnOpponentSpiritToDeckBottom" }, { groupOnce: `tenseiHandSummon:flipped:${pid}:${cardId}:${flippedFrom.instanceId}` })
+        if (i) out.push(i)
+    }
+    for (const { cardId, effect, nth } of handEffects(state, pid, "ownFlipped")) {
+        if (effect.event !== "ownFlipped") continue
+        if (!effect.subject.types.includes(instKind(flippedFrom) as "spirit" | "nexus")) continue
+        if (!spiritHasFamily(state, pid, flippedFrom, effect.subject.family)) continue
+        const colors = instColors(flippedFrom)
+        if (colors.length !== 1 || colors[0] !== effect.subject.onlyColor) continue
+        if (state.phase !== effect.phaseTurn.phase) continue
+        if (effect.phaseTurn.turn === "own" && state.turnPlayer !== pid) continue
+        if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
+        const i = item(state, pid, cardId, effect, nth, { kind: "none" }, { groupOnce: `tenseiHandSummon:flipped:${pid}:${cardId}:${flippedFrom.instanceId}` })
+        if (i) out.push(i)
+    }
+    return out
+}
+
+// BS52-XX01〜03-1：自分のカウントが増えたとき。転醒が原因なら flip.ts の同じ列、
+// 効果による増加なら ownCountIncreased の fieldEvent と同じ列へ並べる（Q8272〜Q8274）
+export function countIncreasedHandItems(state: GameState, pid: PlayerId, countAfter: number): FieldEventExtraItem[] {
+    const out: FieldEventExtraItem[] = []
+    for (const { cardId, effect, nth } of handEffects(state, pid, "ownCountIncreased")) {
+        if (effect.event !== "ownCountIncreased") continue
+        if (countAfter < effect.countAtLeast) continue
+        const i = item(state, pid, cardId, effect, nth, effect.beforeSummon)
+        if (i) out.push(i)
+    }
+    return out
+}
+
+// BS52-X05-1（場離れ側）：系統 family の自分のスピリットが相手によって場を離れたとき。
+// 破壊・消滅は破壊の列（removal.ts）、手札/デッキ等への移動は戻りの誘発の列（bounce.ts）から呼ばれる。
+// 自身が手札へ戻る分だけは集める時点で手札に無いので、移動後（bounce.ts の fireBounceTriggers）からも呼ばれる（Q8269）。
+// families は離れる直前の系統（付与分を含む）。groupKey は同時の場離れで1回だけにするための鍵
+export function leftByOpponentHandItems(state: GameState, pid: PlayerId, families: readonly string[], groupKey: string, requiresPendingLeaveOf?: string): FieldEventExtraItem[] {
+    const out: FieldEventExtraItem[] = []
+    for (const { cardId, effect, nth } of handEffects(state, pid, "ownFamilySpiritFlippedOrLeftByOpponent")) {
+        if (effect.event !== "ownFamilySpiritFlippedOrLeftByOpponent") continue
+        if (!families.includes(effect.family)) continue
+        const i = item(state, pid, cardId, effect, nth, { kind: "returnOpponentSpiritToDeckBottom" }, { groupOnce: `tenseiHandSummon:left:${pid}:${cardId}:${groupKey}`, ...(requiresPendingLeaveOf !== undefined ? { requiresPendingLeaveOf } : {}) })
+        if (i) out.push(i)
+    }
+    return out
+}

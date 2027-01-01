@@ -14,13 +14,13 @@ import { askMagicEntryChoice } from "./entryChoice"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
 import type { ActionCtx, ActionHandler } from "../actions/types"
 
-export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false, paidCost = false): string | null {
+export function effectMagicUseDenial(state: GameState, pid: PlayerId, card: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false, paidCost = false, zone?: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash"): string | null {
     const castDenial = magicCastRestrictionDenial(state, pid, card.cardId)
     if (castDenial) return castDenial
     if (!paidCost && magicMustPayOriginalCost(card)) {
         return "このマジックは本来のコストを支払わなければ使用できません"
     }
-    const restricted = magicUseRestriction(state, pid, card, timing, paySources, fromHand)
+    const restricted = magicUseRestriction(state, pid, card, timing, paySources, fromHand, zone !== undefined ? { zone, cardId: card.cardId } : undefined)
     if (restricted) return restricted
     const flashDenial = timing === "flash" ? flashUseDenial(state, pid) : null
     if (flashDenial) return flashDenial

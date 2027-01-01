@@ -573,7 +573,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `parseEffectSections`（fn）
 - `matchEffectSections`（fn）：効果エントリに対応する候補の節を返す（1件＝一意特定、複数＝候補すべて）。
 - `rebirthEffectId`（const）：《転醒》は effects の外（CardData.rebirth）にあるので、効果の番号の代わりにこの形で指す。番号はカードの中だけで通じる
-- `hasEffectId`（fn）：効果の番号（EffectDef.id か rebirthEffectId）が、このカードのものか
+- `ORACLE_EFFECT_ID`（const）：創界神ネクサスの《神託》（カードデータの oracle）も effects の外にある。1枚に1つなので番号は固定
+- `hasEffectId`（fn）：効果の番号（EffectDef.id・rebirthEffectId・ORACLE_EFFECT_ID）が、このカードのものか
 - `sectionsOfEffectId`（fn）：効果の番号から、対応する候補の節を引く。番号から節を引く表示は、すべてここを通す
 - `effectSectionChoiceText`（fn）：起動効果の選択肢に出す見出しと本文。節が1つに決まるときだけ返し、決まらないときは null
 
@@ -2134,6 +2135,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `modeAllowedOncePerGame`（fn）
 - `applyOncePerGameMode`（fn）
+- `oncePerGameActionAllowed`（fn）：F52B-14（BS52-X01・Q8261）：if の枝単位「ゲーム中に1回（同名）」判定と記録
+- `applyOncePerGameAction`（fn）
 
 ## server/src/logic/actions/openBothSummon.ts
 
@@ -2590,6 +2593,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveBurstSetSummon`（fn）：列で順番が来たら召喚する。宣言後にセット中カードが替わっていたら不発
 - `resolveBurstSetSummonHandler`（const）
 
+## server/src/logic/burstSlot.ts
+
+- `vacateBurst`（fn）
+- `occupyBurstForActivation`（fn）：手札・オープンしたカードのバーストを発動中の札としてエリアに置く。セット中の札があればよける
+
 ## server/src/logic/cardPickView.ts
 
 - `cardPickViewFor`（fn）：viewer＝null は観戦者。pc は発生源を補ったもの（withChoiceSourceCard）。null＝この欄では出さない（はい・いいえ、数、場や手札をそのまま押す選択…
@@ -3012,6 +3020,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `tryFreeSummonOnHandDiscard`（fn）：手札のカード自身が持つ「〜の効果で手札から破棄されるとき/破棄されたとき、〜召喚できる」。
 - `lifeReducedHandItems`（fn）：自分のライフが減ったとき（ownLifeLost の列）、手札／トラッシュの「召喚できる」すべて。同名が複数あれば1枚ずつ（BSC24-003-1）。
 - `bounceableOppSpiritsForHandCard`（fn）
+- `handSummonBeforeMet`（fn）：転醒編の手札誘発召喚（handSummonBefore.ts）の条件が今も成り立つか。戻す処理そのものは applyZoneCandidate が行う
 - `applyHandFreeSummon`（fn）：確認を出したあとに手札/トラッシュから失われていた場合やコストのアタッカーが場を離れていた場合は何もしない。
 - `continueZoneFreeSummonCandidates`（fn）：候補列の先頭から提示・召喚を続ける。別の選択待ちが立っていたら、その解決後に続ける
 - `resumeHandFreeSummonAfterReturn`（fn）：アタッカーを手札に戻し終わったあとの続き（attackEndedZoneFreeSummonInternal の afterReturn）。
@@ -3788,6 +3797,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `openedReturnsToTrash`（fn）：owner（効果の使用者）の発生源のスピリットの効果で、deckPid（オープンされたデッキの持ち主）のカードをデッキに戻すとき、トラッシュへ置くか
 
+## server/src/logic/opponentCorePay.ts
+
+- `OpponentCorePool`（型）
+- `opponentPayableCores`（fn）
+- `OpponentCorePayOutcome`（型）
+- `resolveOpponentCorePay`（fn）
+
 ## server/src/logic/ownHandDiscardToTegamoto.ts
 
 - `findOwnHandDiscardToTegamoto`（fn）
@@ -3912,6 +3928,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyDestroyBatchAfter`（fn）：「この効果で破壊したスピリット1体につき」の後処理。
 - `byOpponentEffectOf`（fn）：「相手の効果で破壊されたとき」限定のエントリの判定材料。効果による破壊か（sourceType あり）＋発生源が持ち主自身でないか
 
+## server/src/logic/replaceOwnLifeGain.ts
+
+- `LifeGainReplaceResult`（型）
+- `makeResumeLifeGainAction`（fn）：ライフ増加を行うアクションを、元の発生源情報を保ったまま「置き換えない」時の再開アクションへ包む
+- `tryReplaceOwnLifeGain`（fn）：自分のライフが増える全経路の共通判定。
+
 ## server/src/logic/returnMoveOrder.ts
 
 - `markNexusBounce`（fn）
@@ -4009,7 +4031,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `suspendReviveConfirm`（fn）：「破壊される代わりに復活**できる**」の確認を**その場で**出す（保留リストに積まない）。
 - `suspendReviveCostPick`（fn）：「フィールドに残る」のコストの「使う1体／1つ／1枚」を持ち主に選ばせる選択待ち。
 - `suspendReviveLifeSoulChoice`（fn）：ライフからコアを外すコストの[ソウルコア]選択待ち（reviveCostPick.costOptions を再利用）。
-- `suspendReviveVoidCoreDrawChoice`（fn）：F52A-6（Q23130）：破壊時の cost.voidOneToSelf に対して任意の voidCoreGainToDraw でかわりにドローするかを選ぶ
+- `suspendReviveVoidCoreDrawChoice`（fn）：F52A-6（Q23130）：破壊時の cost.voidOneToSelf / cost.voidOneToLife / alsoVoidCoreToReserve / also…
 - `suspendReviveCostOption`（fn）：alsoFromTegamoto のコストで、破棄元（手札／手元のマジック名）を選ばせる。手元は同名を1つにまとめる
 
 ## server/src/logic/reviveReturnOpponent.ts
@@ -4069,6 +4091,21 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownSoulCoreToReserveCollectedTriggers`（fn）：破壊確定・バウンス確定など、CollectedTrigger の列に並べる形へ変換する
 - `resolveOwnSoulCoreToReserveHandItems`（fn）：離脱・コア除去・創界神など、fieldEvent の外でリザーブへ[ソウルコア]が移ったときの入口。
 - `resolveOwnSoulCoreToReserveHandler`（fn）
+
+## server/src/logic/spiritTriggerNegate.ts
+
+- `SpiritTriggerNegateKind`（型）
+- `SpiritTriggerNegateStamp`（型）
+- `markSpiritTriggerNegateDeclined`（fn）
+- `cleanupSpiritTriggerNegateTokens`（fn）：続きのフレームや選択待ちに残っていない token の記録を GameState から掃除する
+- `stampSpiritTriggerNegate`（fn）
+- `getSpiritTriggerNegateStamp`（fn）
+- `forwardSpiritTriggerNegate`（fn）
+- `forwardSpiritTriggerNegateSeq`（fn）
+- `unstampSpiritTriggerNegate`（fn）
+- `TriggerNegateSourceInfo`（型）
+- `applySpiritTriggerNegate`（fn）
+- `offerSpiritTriggerNegate`（fn）：resolveAction の入口で呼ぶ。
 
 ## server/src/logic/state/braveComposite.ts
 
@@ -4408,6 +4445,13 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `doSummonFromTegamoto`（fn）
 
+## server/src/logic/tenseiHandSummon.ts
+
+- `opponentKourinedHandItems`（fn）：BS52-058-1：相手が《煌臨》したとき。『煌臨時』と同じ列（kourinExtraItems）へ、相手の手札から並べる（Q8240）
+- `flippedHandItems`（fn）：BS52-X05-1（転醒側）／BS53-X01-1：自分のカードが転醒したとき。条件は転醒前の面で見る（Q8267・Q8417）。
+- `countIncreasedHandItems`（fn）：BS52-XX01〜03-1：自分のカウントが増えたとき。転醒が原因なら flip.ts の同じ列、
+- `leftByOpponentHandItems`（fn）：BS52-X05-1（場離れ側）：系統 family の自分のスピリットが相手によって場を離れたとき。
+
 ## server/src/logic/trashFieldMagicReturn.ts
 
 - `notifyOwnFieldMagicPlacedTrashReturn`（fn）
@@ -4511,8 +4555,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `findVoidCoreGainToDraw`（fn）：自分の効果でボイドからコアが増えるときに適用できる voidCoreGainToDraw を1件返す。
 - `canDrawForVoidCoreReplace`（fn）：ドロー置換がドロー制限で止められていないか（reviveOnDestroy の voidOneToSelf 支払い可否判定用）
 - `applyVoidCoreGainToDraw`（fn）：ボイドからのコア増加をかわりにドローへ置換して実行する
+- `VOID_CORE_OPTION_DRAW`（const）
+- `VOID_CORE_OPTION_CORE`（const）
+- `voidCoreDrawOptionLabel`（fn）
+- `parseVoidCoreDrawOption`（fn）
 - `clearVoidCoreGainToDrawDecision`（fn）：効果1回の解決終了時・voidCoreEffectRepeat の2回目開始時にその効果の置換記録を消す（Q23131）
-- `tryVoidCoreGainToDrawDirect`（fn）：placeCores 以外の直接コア増加経路（revive の alsoVoidCoreToReserve / voidOneToLife、placeGrandwalkerCore…
+- `VoidCoreDirectCheck`（型）
+- `checkVoidCoreGainToDrawDirect`（fn）：placeCores 以外の直接コア増加経路（revive の alsoVoidCoreToReserve / voidOneToLife / alsoVoidCoreToRevi…
+- `tryVoidCoreGainToDrawDirect`（fn）：非対話・強制置換専用の簡易入口（対話確認を持つ経路は checkVoidCoreGainToDrawDirect を使う）
 - `tryVoidCoreGainToDrawInPlaceCores`（fn）：placeCores（from:"void"）の入口で voidCoreGainToDraw を判定・適用する。
 
 ## server/src/logic/voidCoreReplace.ts
@@ -4933,6 +4983,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectPay.ts
 
 - `EffectPay`（型）
+- `OpponentCorePaySpec`（型）
 
 ## server/src/types/fieldEvent.ts
 
@@ -4966,6 +5017,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `GrandwalkerSkillDiscount`（型）：【神技】自身の割引（G46-29・BS46-X11：手元の系統「機人」1枚につき-1個、最大-3個）
 - `GrandwalkerAction`（型）：「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalke…
 - `OracleArrivalKind`（型）：《神託》の誘発の種類。「配置での神託」は、条件に合うほかのネクサスを配置したときのこと。《神託》を持つネクサス自身の配置は含まない（Q622）
+
+## server/src/types/handSummonBefore.ts
+
+- `HandSummonBefore`（型）：手札から誘発して召喚する効果（転醒編 F52B-4・16・21／F53B-5）の、召喚前に付く処理・条件。
+- `HandSummonBeforeResolved`（型）
 
 ## server/src/types/ifCond.ts
 

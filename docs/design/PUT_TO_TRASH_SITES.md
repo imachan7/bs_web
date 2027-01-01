@@ -35,7 +35,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/blockDiscardToll.ts` | 1 | 1 | — | 呼ぶ（共通入口経由） |
 | `server/src/logic/bounce.ts` | 8 | 0 | フィールド個体・煌臨元・分身の元カード・裏向きスピリットの元カード（BS53-CP01）（to: "trash" の自己トラッシュ行きを含む） | 呼ぶ（全8件で直接呼ぶ） |
 | `server/src/logic/bounceStayChoice.ts` | 1 | 1 | —（F47-25：戻しで残すコストの手札破棄） | 呼ぶ（共通入口経由） |
-| `server/src/logic/brave.ts` | 3 | 0 | フィールドのブレイヴ離脱 | 呼ぶ（全3件で直接呼ぶ） |
+| `server/src/logic/brave.ts` | 5 | 0 | フィールドのブレイヴ離脱 | 呼ぶ（全3件で直接呼ぶ）。勝敗が決まった後に、確認待ちのブレイヴを行き先へ片付ける2件は呼ばない（効果は起きない） |
 | `server/src/logic/braveConditionGate.ts` | 1 | 0 | フィールドのスピリット状態ブレイヴ | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/burstNegate.ts` | 2 | 0 | バーストエリア／【Uハンド】で手札から発動して無効化された分（決定：発動・宣言したカードなので呼ばない。2026-12-27） | 呼ぶ（全2件で直接呼ぶ） |
 | `server/src/logic/choice.ts` | 2 | 1 | トラッシュから使用したマジックの支払い辞退でトラッシュへ戻す分 | 1件は共通入口経由。残り1件は呼ばない（トラッシュから一度抜いて戻すだけなので増えたに数えない） |
@@ -47,7 +47,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/keywords/accelUse.ts` | 1 | 0 | オープン【アクセル】発揮と同時に破棄（Q6757、使用後） | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/keywords/beforeOnKourinOpen.ts` | 2 | 2 | — | 呼ぶ（共通入口経由） |
 | `server/src/logic/keywords/bunshin.ts` | 1 | 0 | フィールドの分身を表にした非スピリット | 呼ぶ（直接呼ぶ） |
-| `server/src/logic/keywords/burst.ts` | 4 | 0 | 上書き・宣言バースト解決後・バーストエリア解決後／バースト効果を持たないカードの防御コード（通らない） | 3件で直接呼ぶ（宣言バースト解決後は `origin === "trash"` の戻しを除外）。防御コード1件は呼ばない（通らない） |
+| `server/src/logic/keywords/burst.ts` | 5 | 0 | 上書き・よけていた札の上書き（手札/オープンから発動中のバーストの効果で新しくセットしたとき）・宣言バースト解決後・バーストエリア解決後／バースト効果を持たないカードの防御コード（通らない） | 4件で直接呼ぶ（宣言バースト解決後は `origin === "trash"` の戻しを除外）。防御コード1件は呼ばない（通らない） |
 | `server/src/logic/keywords/godatsu.ts` | 2 | 2 | — | 呼ぶ（共通入口経由） |
 | `server/src/logic/keywords/kourin.ts` | 3 | 1 | 煌臨元が本体の行き先に追随・煌臨元破棄（いずれも場の下） | 呼ぶ（1件は共通入口経由、残り2件は直接呼ぶ） |
 | `server/src/logic/keywords/kourinAdd.ts` | 1 | 0 | フィールド個体の下の裏向きカード | 呼ぶ（直接呼ぶ） |

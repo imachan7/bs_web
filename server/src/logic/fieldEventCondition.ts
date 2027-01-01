@@ -72,6 +72,9 @@ export function fieldEventConditionMet(
     } else if ("ownFieldHasColorNexus" in cond) {
         // 修理屋バラン・バラン：発生源の持ち主のフィールドに指定色のネクサスがある
         return referencedNexuses(player).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
+    } else if ("allOwnNexusesHaveColor" in cond) {
+        // BS53-TX02（紫の世界）：自分のネクサスすべてがこの色（創界神ネクサスも含む。6色ネクサスも可。Q23121）
+        return referencedNexuses(player).every((n) => instHasColor(n, cond.allOwnNexusesHaveColor))
     } else if ("ownFieldNameIncludes" in cond) {
         return ownFieldNameIncludes(state, pid, cond.ownFieldNameIncludes)
     } else if ("grandwalkers" in cond) {

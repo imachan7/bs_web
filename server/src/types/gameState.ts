@@ -331,4 +331,5 @@ export interface GameState {
     afterAttackResumeCore?: true // G47-25（BS47-X08）：スタートステップ直後の追加アタックステップを終えたらコアステップへ戻る印
     startStepEndPending?: true // スタートステップ開始時誘発で選択待ちになったとき、再開後にスタートステップ終了時誘発を走らせる印
     handUseNegateDeclined?: { pid: PlayerId; cardId: string; label: string } // G47-26（BS47-X09）：ライフ減少ガードの手札効果への無効化確認を断った直後の再入用
+    spiritTriggerNegateByToken?: Record<string, "negated" | "declined"> // F52B-13（BS52-TX03）：1つの『召喚/煌臨/転醒時』効果に対する無効化応答の記録（token -> 状態。その効果の続きが無くなったら消す）
 }

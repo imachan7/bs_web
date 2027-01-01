@@ -75,11 +75,11 @@
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
 | `server/src/logic/actions/destroy.ts` | 11 |
-| `server/src/logic/actions/exhaustRefresh.ts` | 2 |
+| `server/src/logic/actions/exhaustRefresh.ts` | 4 |
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 7 |
 | `server/src/logic/actions/moveCardsCandidates.ts` | 1 |
-| `server/src/logic/actions/pay.ts` | 4 |
+| `server/src/logic/actions/pay.ts` | 5 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
 | `server/src/logic/actions/placeCoresGather.ts` | 1 |
 | `server/src/logic/actions/reduceCoresToTotal.ts` | 3 |
@@ -94,6 +94,7 @@
 | `server/src/logic/debugBoard.ts` | 3 |
 | `server/src/logic/exhaustGate.ts` | 1 |
 | `server/src/logic/flip.ts` | 5 |
+| `server/src/logic/handFreeSummon.ts` | 1 |
 | `server/src/logic/handSwap.ts` | 2 |
 | `server/src/logic/keywords/change.ts` | 1 |
 | `server/src/logic/keywords/fuuinGate.ts` | 1 |
@@ -106,6 +107,7 @@
 | `server/src/logic/magic/targetRequirement.ts` | 2 |
 | `server/src/logic/maintainCoreFrom.ts` | 3 |
 | `server/src/logic/nexusVanish.ts` | 1 |
+| `server/src/logic/opponentCorePay.ts` | 6 |
 | `server/src/logic/revive.ts` | 6 |
 | `server/src/logic/revivePickMany.ts` | 2 |
 | `server/src/logic/state/colorOverride.ts` | 2 |
@@ -568,6 +570,12 @@
 | `fieldEventConditionMet` | `const sources = [...player.field.spirits,...player.field.nexuses]` | 数える・いる | `referencedNexuses` |
 | `fieldEventConditionMet` | `return player.field.nexuses.some((n) => instHasColor(n, cond.ownFieldHasColorNexus))` | 数える・いる | `referencedNexuses` |
 
+### server/src/logic/handFreeSummon.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `handSummonBeforeMet` | `[...owner.field.spirits, ...owner.field.ultimates, ...owner.field.nexuses, ...owner.field.grandwalkers].find(` | 発生源・個体を探す | 創界神ネクサスも足してある（きっかけの個体が場に残っているか） |
+
 ### server/src/logic/gameRestart.ts
 
 | 関数 | 式（置き換える前） | 分け | どうしたか |
@@ -895,6 +903,7 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `exhaustNexusOrSpirit` | `const nexusCandidates = () => (nexusImmune ? [] : oppField.nexuses.filter((n) => !action.excludeIds?.includes(n.instanceId)))` | 対象にする | 足さない |
+| `heavyExhaustHandler` | `const nexus = state.players[opp].field.nexuses.find((n) => n.instanceId === id)` | 対象にする | 足さない（重疲労でネクサスも選べる効果。選んだ個体を引くところ） |
 | `exhaustOwnNexusesHandler` | `const picked = state.players[owner].field.nexuses.find((n) => n.instanceId === targetInstanceId && !n.isRested)` | 対象にする | 足さない |
 
 ### server/src/logic/actions/filter.ts

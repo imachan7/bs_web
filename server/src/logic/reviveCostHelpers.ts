@@ -4,7 +4,8 @@ import { canDiscardHand, cardHasFamily, fieldInstanceAnyZone, instColors, isOnFi
 import type { SourceCoreKeep } from "../../../shared/rules/coreGate"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import type { CardInstance, EffectAction, EffectDef, GameState, Phase, PlayerId } from "../type"
-import { findBattler, getCard, instMinLevelCores, log, opponentOf, summonMinCores } from "./GameState"
+import { findBattler, getCard, instMinLevelCores, log, opponentOf, summonMinCores, pushSameEffectContinuation } from "./GameState"
+import { tryReplaceOwnLifeGain } from "./replaceOwnLifeGain"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { resolveAction, summonFreeFromHandIndex } from "./EffectModules"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
@@ -19,7 +20,7 @@ import { summonPayPlan } from "./summonCores"
 import { summonDenial } from "./summonGate"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "./voidCoreReplace"
-import { applyVoidCoreGainToDraw, canDrawForVoidCoreReplace, findVoidCoreGainToDraw, tryVoidCoreGainToDrawDirect } from "./voidCoreGainToDraw"
+import { applyVoidCoreGainToDraw, canDrawForVoidCoreReplace, checkVoidCoreGainToDrawDirect, findVoidCoreGainToDraw } from "./voidCoreGainToDraw"
 import { moveSoulCore, normalCoresOn, normalTrashOf, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { trashUnderCards } from "./zones/underCards"
@@ -161,16 +162,23 @@ export function payVoidOneToSelf(
 
 // alsoVoidCoreToRevived（F47-25・SD47-003-2）：残した個体にボイドからコアを置く。
 // 置けない制限下では置かれずに終わる（消滅で残した個体は維持コア割れで消滅する側に倒れる）
-export function placeVoidCoresOnRevived(state: GameState, ownerPid: PlayerId, inst: CardInstance, source: CardInstance | undefined, count: number): void {
+export function placeVoidCoresOnRevived(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    source: CardInstance | undefined,
+    count: number,
+    replaceVoidCoreWithDraw?: boolean,
+): void {
     const src = source ?? inst
     const drawReplace = findVoidCoreGainToDraw(state, ownerPid, { self: src, sourceCardId: src.cardId, srcColors: instColors(src) })
-    if (drawReplace !== null && (!drawReplace.effect.optional || !state.interactiveTargets)) {
+    if (drawReplace !== null && replaceVoidCoreWithDraw !== false && (!drawReplace.effect.optional || replaceVoidCoreWithDraw === true || !state.interactiveTargets)) {
         // 複数個置く効果でもドロー置換は1回だけ（Q8212）
-        payVoidOneToSelf(state, ownerPid, inst, source)
+        payVoidOneToSelf(state, ownerPid, inst, source, undefined, replaceVoidCoreWithDraw)
         return
     }
     for (let i = 0; i < count; i += 1) {
-        if (!payVoidOneToSelf(state, ownerPid, inst, source)) return
+        if (!payVoidOneToSelf(state, ownerPid, inst, source, undefined, false)) return
     }
 }
 
@@ -199,25 +207,58 @@ export function canPayVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: 
     if (drawReplace !== null && !drawReplace.effect.optional) {
         return canDrawForVoidCoreReplace(state, ownerPid, drawReplace) ? null : "ドローできない"
     }
+    if (drawReplace !== null && drawReplace.effect.optional && canDrawForVoidCoreReplace(state, ownerPid, drawReplace)) {
+        return null
+    }
     if (hasVoidCoreFromLife(state)) return "ライフからライフにコアを置けない"
     const blocked = coreGainBlocked(state, "void", "life", instColors(src), ownerPid)
     if (blocked !== null) return blocked
     return coreGainAllowance(state, ownerPid, srcType, "void", "life") < 1 ? "ボイドからライフにコアを置けない" : null
 }
 
-export function payVoidOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance, source?: CardInstance): boolean {
+export function payVoidOneToLife(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    source?: CardInstance,
+    lifeGainReplaceDeclinedIds?: readonly string[],
+    finishAction?: EffectAction,
+    replaceVoidCoreWithDraw?: boolean,
+): "paid" | "failed" | "pending" {
     const src = source ?? inst
     const srcType = getCard(src.cardId).type
-    if (tryVoidCoreGainToDrawDirect(state, ownerPid, { self: src, sourceCardId: src.cardId, srcColors: instColors(src) }) === "replaced") {
-        return true
+    const decision = replaceVoidCoreWithDraw === true ? "draw" : replaceVoidCoreWithDraw === false ? "core" : undefined
+    if (checkVoidCoreGainToDrawDirect(state, ownerPid, { self: src, sourceCardId: src.cardId, srcColors: instColors(src) }, decision).status === "replaced") {
+        return "paid"
     }
-    if (hasVoidCoreFromLife(state)) return false
-    if (coreGainBlocked(state, "void", "life", instColors(src), ownerPid)) return false
-    if (takeCoreGainAllowance(state, ownerPid, srcType, "void", "life", 1) < 1) return false
+    if (hasVoidCoreFromLife(state)) return "failed"
+    if (coreGainBlocked(state, "void", "life", instColors(src), ownerPid)) return "failed"
+    if (coreGainAllowance(state, ownerPid, srcType, "void", "life") < 1) return "failed"
+    const rep = tryReplaceOwnLifeGain(state, ownerPid, {
+        ...(lifeGainReplaceDeclinedIds !== undefined ? { declinedIds: lifeGainReplaceDeclinedIds } : {}),
+        makeDeclineAction: (nextDeclinedIds) => ({
+            type: "completeLifeGainInternal",
+            kind: "voidOneToLife",
+            lifePid: ownerPid,
+            instId: inst.instanceId,
+            sourceId: source ? source.instanceId : null,
+            lifeGainReplaceDeclinedIds: nextDeclinedIds,
+        }),
+        runReplacement: (repAction, repSource) => resolveAction(state, ownerPid, repSource, repAction),
+    })
+    if (rep === "asked") {
+        // Q8213：置換しても「〜することで」の後ろ（場に残る処理）は発揮できるため、確認の後ろに積む
+        if (finishAction !== undefined) {
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: src.instanceId, actorPid: ownerPid, action: finishAction }])
+        }
+        return "pending"
+    }
+    if (rep === "replaced") return "paid"
+    if (takeCoreGainAllowance(state, ownerPid, srcType, "void", "life", 1) < 1) return "failed"
     state.players[ownerPid].life += 1
     log(state, `${getCard(inst.cardId).name}：ボイドからコア1個を自分のライフに置いた。`)
     fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentLifeCoreFromVoid", undefined, undefined, undefined, 1)
-    return true
+    return "paid"
 }
 
 // cost.trashNonSoulOneToLife の支払い可否と支払い本体（F46-8・BS46-018-2）
@@ -227,14 +268,39 @@ export function canPayTrashNonSoulOneToLife(state: GameState, ownerPid: PlayerId
     return normalTrashOf(state.players[ownerPid]) < 1 ? "トラッシュに[ソウルコア]以外のコアがない" : null
 }
 
-export function payTrashNonSoulOneToLife(state: GameState, ownerPid: PlayerId, inst: CardInstance): boolean {
-    if (lifeNonSoulCoreBlockedByEffect(state, ownerPid) !== null) return false
+export function payTrashNonSoulOneToLife(
+    state: GameState,
+    ownerPid: PlayerId,
+    inst: CardInstance,
+    lifeGainReplaceDeclinedIds?: readonly string[],
+    finishAction?: EffectAction,
+): "paid" | "failed" | "pending" {
+    if (lifeNonSoulCoreBlockedByEffect(state, ownerPid) !== null) return "failed"
     const player = state.players[ownerPid]
-    if (normalTrashOf(player) < 1) return false
+    if (normalTrashOf(player) < 1) return "failed"
+    const rep = tryReplaceOwnLifeGain(state, ownerPid, {
+        ...(lifeGainReplaceDeclinedIds !== undefined ? { declinedIds: lifeGainReplaceDeclinedIds } : {}),
+        makeDeclineAction: (nextDeclinedIds) => ({
+            type: "completeLifeGainInternal",
+            kind: "trashNonSoulOneToLife",
+            lifePid: ownerPid,
+            instId: inst.instanceId,
+            lifeGainReplaceDeclinedIds: nextDeclinedIds,
+        }),
+        runReplacement: (repAction, repSource) => resolveAction(state, ownerPid, repSource, repAction),
+    })
+    if (rep === "asked") {
+        // Q8213：置換しても「〜することで」の後ろ（場に残る処理）は発揮できるため、確認の後ろに積む
+        if (finishAction !== undefined) {
+            pushSameEffectContinuation(state, [{ kind: "action", selfInstanceId: inst.instanceId, actorPid: ownerPid, action: finishAction }])
+        }
+        return "pending"
+    }
+    if (rep === "replaced") return "paid"
     player.trashCores -= 1
     player.life += 1
     log(state, `${getCard(inst.cardId).name}：自分のトラッシュの[ソウルコア]以外のコア1個を自分のライフに置いた。`)
-    return true
+    return "paid"
 }
 
 // cost.handDiscardMany（BS41-X02-3）の支払い可否判定。pay.ts の discardPayable と同じ扱い

@@ -1374,7 +1374,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false, faceDown = false): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false, faceDown = false, zone?: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash"): boolean {
     if (!board.battle) return false
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, sourcePid)) {
@@ -1390,8 +1390,10 @@ export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock
                 if (!lockMatches) continue
                 if (c.fromHandOnly && !fromHand) continue // 手札にあるカードの使用だけを止める（BS39-047-2。手元・トラッシュからは使える）
                 if (handIgnoresBan(board, holderPid, fromHand, sourcePid, card(source.cardId).type, cardId)) continue
-                if (lock === "tegamotoCards" || (lock === "handAndTegamoto" && !fromHand)) {
-                    if (faceDown ? tegamotoImmuneFor(board, holderPid, sourcePid, { kind: "card", faceDown: true }) : cardId !== undefined && tegamotoImmuneFor(board, holderPid, sourcePid, { kind: "card", cardId, faceDown: false })) continue
+                if (lock === "tegamotoCards" || (lock === "handAndTegamoto" && !fromHand) || zone === "tegamoto" || zone === "tegamotoFaceDown") {
+                    // 手元が「相手の効果を受けない」ときは、手元から使うマジック／【アクセル】も止めない（BS53-XX02 Q8447。手札は handIgnoresBan で別に見る）
+                    const fromFaceDown = faceDown || zone === "tegamotoFaceDown"
+                    if (fromFaceDown ? tegamotoImmuneFor(board, holderPid, sourcePid, { kind: "card", faceDown: true }) : cardId !== undefined && tegamotoImmuneFor(board, holderPid, sourcePid, { kind: "card", cardId, faceDown: false })) continue
                 }
                 if (c.colors !== undefined && (cardId === undefined || !card(cardId).colors.some((col) => c.colors!.includes(col)))) continue
                 // 指定色1色だけを通し、それ以外（指定色を含む多色も）を使用不可にする（F52B-18：BS52-X06・Q23089・Q8271）
@@ -1513,8 +1515,8 @@ export function magicColorBanned(board: Board, pid: PlayerId, colors: Color[], c
 
 // 期間つき効果で、このバトルの間マジックを使用できないか（BS16-X06）。バースト発動は「使用」ではない。
 // flashMagic は「フラッシュタイミングで」の分だけ止める（アタック宣言直後などの【トリガーカウンター】は止めない）
-export function timedMagicLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string): boolean {
-    return timedContentsFor(board, pid, fromHand, cardId).some((c) => c.type === "battleLock" && (c.lock === "magic" || (c.lock === "flashMagic" && board.isFlashTiming))) || battleLockedByConstraint(board, pid, "magic", cardId, fromHand)
+export function timedMagicLocked(board: Board, pid: PlayerId, fromHand = false, cardId?: string, zone?: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash"): boolean {
+    return timedContentsFor(board, pid, fromHand, cardId).some((c) => c.type === "battleLock" && (c.lock === "magic" || (c.lock === "flashMagic" && board.isFlashTiming))) || battleLockedByConstraint(board, pid, "magic", cardId, fromHand, false, zone)
 }
 
 // 期間つき効果でアタック／ブロックできないか

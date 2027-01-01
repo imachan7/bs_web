@@ -1,5 +1,6 @@
 // 《神託》（docs/design/GRANDWALKER.md §4）。条件はカードの oracle に書き、いつ・何個置くかはここだけに書く。
 // 誘発は『召喚時』『煌臨時』『配置時』と同じ列に並べ、順番はターンプレイヤーが決める（Q24312）
+import { ORACLE_EFFECT_ID } from "../../../../shared/rules/effectSectionMatch"
 import { currentLevel, effectSources, instAllCosts, instEffectsSuppressed, instNonContinuousEffectsSuppressed, nexusEffectsStopped } from "../../../../shared/rules"
 import { grandwalkerCorePlacementBlocked, hasGlobalConstraint } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -217,7 +218,7 @@ const oracleArrivalHandler: ActionHandler<"oracleArrival"> = (ctx, action) => {
     if (self === null || !state.players[owner].field.grandwalkers.includes(self) || !canReceive(state, owner, self, action.kind)) return
     const name = getCard(self.cardId).name
     if (state.interactiveTargets && state.players[owner].oracleMode === "ask" && action.confirmed !== true) {
-        requestActivationConfirm(state, owner, `${name}《神託》：コアを置きますか？`, { ...action, confirmed: true }, self, undefined, undefined, "置く")
+        requestActivationConfirm(state, owner, `${name}《神託》：コアを置きますか？`, { ...action, confirmed: true }, self, undefined, { effectDefId: ORACLE_EFFECT_ID }, "置く")
         return
     }
     const once = onceKey(state, oracleOf(self), action.kind)
@@ -285,11 +286,14 @@ const oracleDeployHandler: ActionHandler<"oracleDeploy"> = (ctx, action) => {
                 self,
                 "option",
                 [optReplace, optMill, optDecline],
+                undefined,
+                undefined,
+                { sourceCardId: replacer.inst.cardId, effectDefId: replacer.effect.id },
             )
             return
         }
     } else if (state.interactiveTargets && action.confirmed !== true) {
-        requestActivationConfirm(state, owner, `${name}《神託》：デッキの上から${count}枚をトラッシュに置きますか？`, { ...action, confirmed: true }, self, undefined, undefined, "置く")
+        requestActivationConfirm(state, owner, `${name}《神託》：デッキの上から${count}枚をトラッシュに置きますか？`, { ...action, confirmed: true }, self, undefined, { effectDefId: ORACLE_EFFECT_ID }, "置く")
         return
     }
     claimOnce(state, owner, self, ORACLE_ANY, "triggeredUsedTurn")

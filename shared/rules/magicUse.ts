@@ -21,13 +21,13 @@ export function oncePerTurnByNameDenial(board: Board, pid: PlayerId, cardName: s
         : null
 }
 
-export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardData, useTiming: "main" | "flash" | "zeroCounter" | "paidZeroCounter", paySources?: PaySource[], fromHand = false): string | null {
+export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardData, useTiming: "main" | "flash" | "zeroCounter" | "paidZeroCounter", paySources?: PaySource[], fromHand = false, zone?: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash"): string | null {
     const onlyBy = onlyUsableDenial(board, pid, cardData.cardId)
     if (onlyBy) return onlyBy
     // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
     if (effectStoppedFor(board, pid, cardData)) return "効果により、このマジックの効果は発揮されません"
     const player = board.players[pid]
-    if (timedMagicLocked(board, pid, fromHand, cardData.cardId)) return "効果により、このバトルの間マジックを使用できません"
+    if (timedMagicLocked(board, pid, fromHand, cardData.cardId, zone)) return "効果により、このバトルの間マジックを使用できません"
     const banKind = magicUseBanKind(board, pid, cardData.colors, cardData.cost, fromHand)
     if (banKind === "color") return "効果により、この色のマジックは使用できません"
     if (banKind === "cost") return "効果により、このマジックは使用できません"
@@ -94,8 +94,8 @@ export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardD
     return null
 }
 
-export function effectMagicUseDenial(board: Board, pid: PlayerId, cardData: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false): string | null {
-    const restricted = magicUseRestriction(board, pid, cardData, timing, paySources, fromHand)
+export function effectMagicUseDenial(board: Board, pid: PlayerId, cardData: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false, zone?: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash"): string | null {
+    const restricted = magicUseRestriction(board, pid, cardData, timing, paySources, fromHand, zone)
     if (restricted) return restricted
     const flashDenial = timing === "flash" ? flashUseDenial(board, pid) : null
     if (flashDenial) return flashDenial
@@ -134,7 +134,7 @@ export function magicFreeUseCandidates(
         return (
             isMagicCard(cardData, fromHand ? "hand" : "tegamoto", board, owner) &&
             magicEffectsOf(cardData, board, owner).some((e) => e.timing === timing) &&
-            effectMagicUseDenial(board, owner, cardData, timing, undefined, fromHand) === null &&
+            effectMagicUseDenial(board, owner, cardData, timing, undefined, fromHand, fromHand ? "hand" : "tegamoto") === null &&
             canPayMagicFreeUseSurcharge(board, owner, cardData) &&
             (action.colorFilter === undefined || cardData.colors.includes(action.colorFilter)) &&
             (action.familyFilter === undefined || cardHasFamily(board, owner, cardData, action.familyFilter)) &&

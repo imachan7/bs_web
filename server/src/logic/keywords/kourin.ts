@@ -68,12 +68,14 @@ import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { clearCardSwapTimedEffects } from "../state/timedCardSwap"
 import { requestChoice } from "../targeting"
+import { opponentKourinedHandItems } from "../tenseiHandSummon"
 import { fireTrigger, hasGrantedTrigger } from "../triggers"
 import { currentRecordScope, recordMoved } from "../record"
 import { findKourinOriginCountAsEffect, notifyKourinOriginDiscarded } from "./kourinOriginEffect"
 import { runBeforeOnKourinOpen } from "./beforeOnKourinOpen"
 import { resolvePostStackOriginEffects } from "./souten"
 import { destVerb } from "../destVerb"
+import { vacateBurst } from "../burstSlot"
 
 // 個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
 export function takeKourinOrigins(inst: CardInstance): string[] {
@@ -215,6 +217,7 @@ function finishKourinTriggers(
         ...(instKind(t) === "spirit" || instKind(t) === "ultimate"
             ? opponentBattlerSummonedOrKourinedHandExtraItems(state, opponentOf(pid), instKind(t) === "ultimate" ? "ultimate" : "spirit")
             : []),
+        ...opponentKourinedHandItems(state, pid, t),
         ...oracleArrivalItems(state, pid, [t], "summonOrKourin", []),
     ]
     if (summonedOrigin !== undefined) {
@@ -496,8 +499,7 @@ function takeKourinCardFromZone(state: GameState, pid: PlayerId, cardId: string,
             return state.revealedCards?.pid === pid ? take(state.revealedCards.cardIds) : false
         case "burst": {
             if (player.burst !== cardId) return false
-            player.burst = null
-            player.burstSet = false
+            vacateBurst(player)
             return true
         }
         default: {
