@@ -267,7 +267,7 @@ export interface DestroyContext {
     levelAtVanish?: number // 消滅（deplete）限定：Lvコスト上昇で維持コア割れしたとき、上昇前のLvを消滅待機へ運ぶ（Q6610）
     suppressOnDestroy?: true
     pierce?: Pierce // 耐性の貫通（S1。BS45-X01・Q7409〜Q7411。破壊時復活は残る）
-    suppressOwnEffects?: true // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）
+    suppressOwnEffects?: true | { color: Color } // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）。{ color } はその色を含む個体だけ抑止（F54B-2・BS54-008）
     braveCantRemain?: true // 合体スピリットが破壊されるとき、ブレイヴを残す確認を出さずトラッシュへ（BS22-016）
     braveRemainedAction?: { actorPid: PlayerId; action: EffectAction; sourceType?: CardType; sourceCardId?: string } // 合体スピリットの破壊でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊の確定とブレイヴを残すかの確認は効果の出口（derivedSettle）なので、破壊アクションの直後には解決できない）。sourceType／sourceCardId＝発生源（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
     forbidOpponentDestroyBurst?: true // この破壊では、効果の持ち主（sourcePid）以外のプレイヤーは破壊後バーストを発動できない（BS24-099）

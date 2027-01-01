@@ -632,6 +632,14 @@ export type EffectDefTrigger =
       }
     | {
           id: string
+          kind: "summonInsteadOfTrashToHand" // F54B-3（BS54-012 魔法少女ドール†パナシェ†・Q8490）：トラッシュにあるこのカードが自分の指定色の効果で手札に戻るとき、手札に戻すかわりにコストを支払わずに召喚できる（〔重複不可〕）
+          levels: null
+          byColor: Color
+          pay: "free"
+          uniqueByName: true
+      }
+    | {
+          id: string
           kind: "magicBeforeOpponentMill" // 手札にあるこのマジックは、相手の「デッキ破棄効果」が発揮するとき、その効果発揮前にコストを支払ってフラッシュ効果を使用できる（BS41-092 アフターイメージ）
           levels: null
       }

@@ -4,7 +4,7 @@
 import { entryActive } from "./effectStop"
 import { checkAuraCondition } from "./bp"
 import { noteCoverage } from "../coverage"
-import type { CardType, PlayerId} from "../../server/src/type"
+import type { CardInstance, CardType, PlayerId } from "../../server/src/type"
 import type { Board} from "../board"
 import { card} from "../cardDb"
 import { currentLevel, effectSources, instEffectsSuppressed, battlers} from "./level"
@@ -51,6 +51,35 @@ export function bpMinusBonusTotal(board: Board, pid: PlayerId, srcType?: CardTyp
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.condition !== undefined && !checkAuraCondition(board, pid, effect.condition, source)) continue
             noteCoverage(effect, "bpMinusBonus")
+            total += effect.amount
+        }
+    }
+    return total
+}
+
+// 【強化】ではない「コア除去効果」の個数加算（F54B-4・BS54-015）。
+// opponentKyokaSuppressed には掛からない。行き先 dest（リザーブ→トラッシュ置換後の実際の行き先）が
+// effect.to に含まれるときだけ加算する。合体中ブレイヴが self ならホスト個体へ揃えて判定する
+export function coreRemoveBonusTotal(
+    board: Board,
+    pid: PlayerId,
+    dest: "reserve" | "trash" | "void" | "life",
+    sourceInst?: CardInstance | null,
+): number {
+    if (dest !== "reserve" && dest !== "trash") return 0
+    const hostId = sourceInst?.braveCombined === true
+        ? (battlers(board.players[pid]).find((b) => b.braveRefs?.some((r) => r.instanceId === sourceInst.instanceId))?.instanceId ?? sourceInst.instanceId)
+        : sourceInst?.instanceId
+    let total = 0
+    for (const source of effectSources(board, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "coreRemoveBonus") continue
+            if (!effect.to.includes(dest)) continue
+            if (effect.scope === "self" && (hostId === undefined || source.instanceId !== hostId)) continue
+            if (!entryActive(board, pid, source, effect, level)) continue
+            if (effect.condition !== undefined && !checkAuraCondition(board, pid, effect.condition, source)) continue
+            noteCoverage(effect, "coreRemoveBonus")
             total += effect.amount
         }
     }

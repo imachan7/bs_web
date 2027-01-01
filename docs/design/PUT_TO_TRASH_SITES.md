@@ -74,4 +74,5 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/zones/fieldMagic.ts` | 1 | 0 | フィールドに置かれたマジックの破棄 | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/zones/mill.ts` | 4 | 3 | 破棄時発揮でトラッシュから抜いたマジックの戻し（元のミルは `noteMilled` 済み） | 3件は共通入口経由。残り1件は呼ばない（トラッシュから一度抜いて戻すだけなので増えたに数えない） |
 | `server/src/logic/zones/tegamotoLeave.ts` | 1 | 1 | —（手元破棄の共通入口。置換で手札に戻した分は通知しない） | 呼ぶ（共通入口経由） |
+| `server/src/logic/zones/trashToHandSummon.ts` | 1 | 0 | トラッシュから手札に戻る途中のカードを、かわりに召喚するために一度トラッシュへ戻すだけ（BS54-012） | 呼ばない（トラッシュから一度抜いて戻すだけなので増えたに数えない） |
 | `server/src/logic/zones/underCards.ts` | 1 | 0 | フィールド個体の下のカード破棄（場離れ・コスト共用） | 呼ぶ（直接呼ぶ） |

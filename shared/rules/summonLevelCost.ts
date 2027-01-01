@@ -52,6 +52,15 @@ function levelCostModMatchesCardKind(effectKinds: ("spirit" | "ultimate")[] | un
     return (cardType === "spirit" || cardType === "brave") && kinds.includes("spirit")
 }
 
+function levelCostModMatchesColor(
+    effect: { color?: CardData["colors"][number]; onlyColor?: CardData["colors"][number] },
+    colors: readonly CardData["colors"][number][],
+): boolean {
+    if (effect.color !== undefined && !colors.includes(effect.color)) return false
+    if (effect.onlyColor !== undefined && (colors.length !== 1 || colors[0] !== effect.onlyColor)) return false
+    return true
+}
+
 export function summonLevelCostBonus(board: Board, pid: PlayerId, cardData: CardData): number {
     return summonLevelCostAdds(board, pid, cardData).reduce((sum, a) => sum + a.amount, 0)
 }
@@ -72,7 +81,7 @@ function summonLevelCostAdds(board: Board, pid: PlayerId, cardData: CardData): L
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 // costIn（BS32-X02-2）：これから出すカードは印刷コストで見る（場に出た後は continuous.ts が instAllCosts で見る）
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
-                if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
+                if (!levelCostModMatchesColor(effect, cardData.colors)) continue
                 if (!levelCostModNameContains(board, pid, cardData, effect.nameContains)) continue
                 if (levelCostModNameExcluded(board, pid, cardData, effect.nameExcludes)) continue
                 const hitsPid =
@@ -118,7 +127,7 @@ function summonLevelCostByLevel(board: Board, pid: PlayerId, cardData: CardData)
                 if (!entryActive(board, owner, source, effect, currentLevel(source).level)) continue
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
-                if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
+                if (!levelCostModMatchesColor(effect, cardData.colors)) continue
                 if (!levelCostModNameContains(board, pid, cardData, effect.nameContains)) continue
                 if (levelCostModNameExcluded(board, pid, cardData, effect.nameExcludes)) continue
                 const hitsPid =
@@ -156,6 +165,7 @@ export function summonLv1Lock(board: Board, pid: PlayerId, cardData: CardData): 
                 const hitsPid = effect.target === "opponentAll" ? owner !== pid : effect.target === "ownAll" ? owner === pid : false
                 if (!hitsPid) continue
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
+                if (!levelCostModMatchesColor(effect, cardData.colors)) continue
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 if (!levelCostModNameContains(board, pid, cardData, effect.nameContains)) continue
                 if (levelCostModNameExcluded(board, pid, cardData, effect.nameExcludes)) continue
@@ -187,7 +197,7 @@ function summonLevelSet(board: Board, pid: PlayerId, cardData: CardData): { leve
                 if (!levelCostModMatchesCardKind(effect.kinds, cardData.type)) continue
                 if (effect.target === "opponentAll" ? owner === pid : effect.target === "ownAll" ? owner !== pid : true) continue
                 if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
-                if (effect.color !== undefined && !cardData.colors.includes(effect.color)) continue
+                if (!levelCostModMatchesColor(effect, cardData.colors)) continue
                 if (!levelCostModCostIn(effect.costIn, [cardData.cost])) continue
                 if (!levelCostModNameContains(board, pid, cardData, effect.nameContains)) continue
                 if (levelCostModNameExcluded(board, pid, cardData, effect.nameExcludes)) continue

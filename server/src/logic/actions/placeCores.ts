@@ -29,7 +29,7 @@ import { checkNexusDeplete, takeCoresFromSpirit } from "../removal"
 import { matchesTarget, fieldCandidates } from "../../../../shared/rules"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
-import { lastPlacedCoresOf, lastTargetsOf, recordPlacedCores, recordTargets } from "../record"
+import { addPlacedCoresOnInstance, lastPlacedCoresOf, lastTargetsOf, recordPlacedCores, recordTargets, resetPlacedCoresByInstance } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { makeResumeLifeGainAction, tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
@@ -332,7 +332,11 @@ export function placeCoresPoolCandidates(
 function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     const player = state.players[owner]
-    if (action.spreadRemaining === undefined) recordTargets(state, [])
+    if (action.spreadRemaining === undefined) {
+        recordTargets(state, [])
+        recordPlacedCores(state, 0)
+        resetPlacedCoresByInstance(state)
+    }
     const blocked = coreGainBlocked(state, action.from, blockTo(action), ctx.srcColors, owner)
     if (blocked) {
         log(state, `${sourceName}：${blocked}ため発動しなかった。`)
@@ -467,6 +471,8 @@ function placeCoresSpread(ctx: ActionCtx, action: PlaceCoresAction): void {
         }
         if (!chosen.includes(t.instanceId)) chosen = [...chosen, t.instanceId]
         recordTargets(state, chosen)
+        recordPlacedCores(state, lastPlacedCoresOf(state) + taken)
+        addPlacedCoresOnInstance(state, t.instanceId, taken)
         log(state, `${sourceName}：${action.from === "life" ? "ライフから" : action.from === "trash" ? "トラッシュから" : ""}コア${taken}個を${getCard(t.cardId).name}に置いた。`)
         left--
     }
@@ -805,6 +811,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
     const { state, owner, self, sourceName, srcType, targetInstanceId, chosenOption } = ctx
     const player = state.players[owner]
     recordPlacedCores(state, action.accumulatePlaced ?? 0) // 途中で「置けない」と分かって抜けたときに、前の記録が残らないようにする（分けて置くときは持ち回り分を残す）
+    if (action.accumulatePlaced === undefined) resetPlacedCoresByInstance(state)
 
     // ライフからライフへの配置（voidCoreFromLife で置換されたライフ増加効果）は何も起きない（Q5376）
     if (action.from === "life" && action.to === "life" && !action.orReserve) {
@@ -1179,6 +1186,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             const targetOwner = isOwnTarget(t) ? owner : ctx.opp
             const levelBefore = currentLevel(t).level
             placeCoresOnSpirit(state, t, taken, targetOwner, { from: action.from, srcType: ctx.srcType, srcExtraTypes: ctx.srcExtraTypes, actorPid: owner })
+            addPlacedCoresOnInstance(state, t.instanceId, taken)
             if (action.ifBecameLevel !== undefined && levelBefore !== action.ifBecameLevel.level && currentLevel(t).level === action.ifBecameLevel.level) {
                 becameLevelTargetId = t.instanceId
             }

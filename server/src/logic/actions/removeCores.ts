@@ -48,6 +48,7 @@ import { recordCores, recordEmptiedSpirits, recordGrandwalkerCores, recordLeftCo
 import { canPayLife, lifeCostQuery, lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { lifeCoresRedirectDest, lifeSoulInclusionDecision, needsLifeSoulChoice, normalLifeOf, spiritEffectLifeLossBonus, spiritLifeSource, takeLifeCores } from "../lifeCores"
 import { finishHandLifeGuardThenPay, tegamotoLifeDamageGuardDecision, withoutGuardDecided } from "../tegamotoLifeGuard"
+import { coreRemoveBonusTotal } from "../../../../shared/rules/kyoka"
 import { kyokaBonus } from "../keywords/kyoka"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 import { coreFloorPayApplicable, revealFloorPayCard } from "../state/coreFloorPay"
@@ -103,7 +104,7 @@ export function removeCoresKyokaBonus(
 ): number {
     if (action.kyokaSettled === true) return 0
     const from = action.from
-    if ((action.to ?? "reserve") !== "reserve") return 0
+    const rawTo = action.to ?? "reserve"
     // Q765：行き先が変わるのは相手のスピリットから取るときだけ。陣営を書かない除去は対象が決まってから見る（2026-11-16 ユーザー指示）
     const takesOpponentsCore = targetPid !== undefined ? targetPid === opponentOf(owner) : action.side !== "own" && action.side !== "any"
     const redirectSource = {
@@ -112,14 +113,19 @@ export function removeCoresKyokaBonus(
         ...(sourceCardId !== undefined ? { cardId: sourceCardId } : {}),
         ...(state.currentEffectSource?.effectDefId !== undefined ? { effectDefId: state.currentEffectSource.effectDefId } : {}),
     }
-    if (takesOpponentsCore && coresToOpponentReserveGoToTrash(state, opponentOf(owner), srcType, redirectSource)) return 0
+    const effectiveTo =
+        rawTo === "reserve" && takesOpponentsCore && coresToOpponentReserveGoToTrash(state, opponentOf(owner), srcType, redirectSource)
+            ? "trash"
+            : rawTo
+    if (effectiveTo !== "reserve" && effectiveTo !== "trash") return 0
     // ponytail: すべてのスピリットから取る除去は Q760（追加の1個は1体からだけ）の分け方が要る。該当カードが出たら足す
     if (action.target === "all") return 0
     if (action.side === "own") return 0 // 自分のスピリットのコアを置くのは「相手へのコアシュート」ではない
     if (!takesSpirits(from) || from.includes("life")) return 0
     // Q761 が除くのは「1個残して残りすべて」（count:"all"）だけ。数値の count に「0個にはできない」が付いた除去には足す（2026-11-08）
     if (action.downTo !== undefined || (action.leaveAtLeast !== undefined && action.count === "all")) return 0
-    return kyokaBonus(state, owner, "coreRemove", srcType)
+    const kyoka = effectiveTo === "reserve" ? kyokaBonus(state, owner, "coreRemove", srcType) : 0
+    return kyoka + coreRemoveBonusTotal(state, owner, effectiveTo, sourceInst)
 }
 
 // countCounter を解決した後の count（typeof action.count === "number" のときだけ EffectCounter を適用）

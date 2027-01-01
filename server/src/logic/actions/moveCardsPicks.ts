@@ -12,6 +12,7 @@ import { notifyHandGained, summonFreeFromHandIndex, summonFreeFromTrashIndex } f
 import { recordMoved } from "../record"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
 import { handGainDenial } from "../handGate"
+import { pushHandFromTrashWithSummonOffer } from "../zones/trashToHandSummon"
 import { destVerb } from "../destVerb"
 import { isEffectPayPaid } from "../../../../shared/rules/effectPay"
 
@@ -373,9 +374,13 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
             return
         }
         for (const j of [...selected].sort((a, b) => b - a)) zone.splice(j, 1)
+        recordMoved(state, ids)
+        if (from === "trash") {
+            pushHandFromTrashWithSummonOffer(state, owner, ids, owner, ctx.srcColors)
+            return
+        }
         state.players[owner].hand.push(...ids)
         notifyHandGained(state, owner, ids.length)
-        recordMoved(state, ids)
         log(state, `${state.players[owner].name}は${sourceName}の効果で、${ids.map((id) => getCard(id).name).join("・")}を手札に加えた。`)
         return
     }

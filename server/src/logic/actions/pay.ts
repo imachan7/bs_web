@@ -289,6 +289,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     offerTrashToHand: () => true,
     // offerDeckBottomToTegamoto：デッキ下戻し時の任意手元置きの内部専用（zones/deckBottomToTegamoto.ts）
     offerDeckBottomToTegamoto: () => true,
+    // offerTrashToHandSummon：トラッシュから手札に戻るときの任意無償召喚の内部専用（zones/trashToHandSummon.ts）
+    offerTrashToHandSummon: () => true,
     onHandDiscardedOrToTegamotoInternal: () => true,
     offerDeployInsteadOnTrashed: () => true,
     offerHandDiscardSelfToTegamoto: () => true,

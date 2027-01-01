@@ -932,6 +932,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `KyokaKind`（型）：の対象になる効果の種類（effectDef.ts の keyword エントリの kyoka 欄と同じ値）
 - `kyokaBonus`（fn）：効果の使用者（発生源の持ち主）pid の（種類 kind）の数。effectSources＝発生源のうち
 - `bpMinusBonusTotal`（fn）：自分の「BP-効果」への上乗せの合計（【強化】（黄）×1000＋bpMinusBonus の amount 合計）。
+- `coreRemoveBonusTotal`（fn）：【強化】ではない「コア除去効果」の個数加算（F54B-4・BS54-015）。
 
 ## shared/rules/lend.ts
 
@@ -3866,6 +3867,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordCores`（fn）
 - `recordPlacedCores`（fn）：placeCores が実際に置いたコアの数（BS25-X03-2「コアが1個以上置かれたら」・BS45-075「ライフに置ける。そうしたとき」）
 - `lastPlacedCoresOf`（fn）
+- `resetPlacedCoresByInstance`（fn）
+- `addPlacedCoresOnInstance`（fn）
+- `lastPlacedCoresByInstanceOf`（fn）
 - `recordGrandwalkerCores`（fn）
 - `lastGrandwalkerCoresOf`（fn）
 - `recordEmptiedSpirits`（fn）
@@ -4678,6 +4682,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `TrashTakeBy`（型）：{ effectOf, sourceCardId }＝誰のどのカードの効果で動かすか（保護を見る）。rule＝効果の対象にしない動き（《継召》のコストとして除外する・使ったマジック…
 - `trashTakeableByEffect`（fn）：効果がトラッシュから動かせるカードか（候補を作るときに使う。選ばせてから取り出せない、を避けるため）
 - `takeFromTrash`（fn）：index のカードを取り出して返す。無い・保護されていて取り出せないときは null（トラッシュはそのまま。保護のときはログを出す）
+
+## server/src/logic/zones/trashToHandSummon.ts
+
+- `OfferTrashToHandSummonAction`（型）
+- `pushHandFromTrashWithSummonOffer`（fn）：トラッシュから手札に戻すカードのうち summonInsteadOfTrashToHand に合うものは、かわりに無償召喚する（対話時は1枚ずつ確認）。
+- `offerTrashToHandSummonHandler`（const）
 
 ## server/src/logic/zones/underCards.ts
 

@@ -1426,6 +1426,15 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "coreRemoveBonus" // F54B-4（BS54-015。後続 BS55-024 は scope:"ownAll" の枝で足せる形）：【強化】ではない「コア除去効果」で to の行き先に置くコア数に amount を足す。読み手は shared/rules/kyoka.ts の coreRemoveBonusTotal 1か所で、opponentKyokaSuppressed には掛からない
+          levels: number[] | null
+          scope: "self" // 発生源自身のコア除去効果（合体中ブレイヴ由来の効果もホストが self なので含む）
+          to: ("reserve" | "trash")[] // 加算が乗る行き先（BS54-015 は ["reserve"]、BS55-024 は ["reserve", "trash"]）
+          amount: number
+          condition?: AuraCondition
+      }
+    | {
+          id: string
           kind: "uTriggerGuard" // Uトリガーで置かれたとき、そのUトリガーをガードする（札側の静的な性質。ultimateMaxCost 以下のコストのアルティメットに対してだけ。省略＝コスト不問）
           levels: number[] | null
           ultimateMaxCost?: number
