@@ -171,10 +171,9 @@ const extraTurnStepsHandler: ActionHandler<"extraTurnSteps"> = (ctx) => {
 
 // 【煌革命】（BS42-X05）：次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う（Q6817・Q6818）
 const swapOpponentStepsHandler: ActionHandler<"swapOpponentSteps"> = (ctx) => {
-    const { state, owner, sourceName } = ctx
-    const target = opponentOf(owner)
-    state.swappedStepsPid = target
-    log(state, `${sourceName}：次の【煌革命】までの間、${state.players[target].name}はリフレッシュステップとアタックステップを入れ替えて行う。`)
+    const { state, opp, sourceName } = ctx
+    state.swappedStepsPid = opp
+    log(state, `${sourceName}：次の【煌革命】までの間、${state.players[opp].name}はリフレッシュステップとアタックステップを入れ替えて行う。`)
 }
 
 const endAttackStepHandler: ActionHandler<"endAttackStep"> = (ctx, action) => {
@@ -335,7 +334,7 @@ const lifeCrushHandler: ActionHandler<"lifeCrush"> = (ctx, rawAction) => {
         const player = state.players[opp]
         // countCounter指定時はcount×EffectCounterの値を個数として使う（BS08メテオストーム）
         if (action.count === undefined) throw new Error("lifeCrush: declared が未置換のまま解決された")
-        const baseCount = action.upToChosen ?? (action.countCounter !== undefined ? countedAmount(state, owner, self, action.count || 1, action.countCounter, srcType, action.countMax) : action.count)
+        const baseCount = action.upToChosen ?? (action.countCounter !== undefined ? countedAmount(state, owner, opp, self, action.count || 1, action.countCounter, srcType, action.countMax) : action.count)
         const count = action.upToChosen ?? (baseCount > 0 ? baseCount + spiritEffectLifeLossBonus(state, owner, srcType) : 0)
         const finishNoCrush = (): void => {
             if (resolveOpenedWithLifeCrush(ctx)) {
@@ -530,7 +529,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
         }
         if (action.count !== undefined || action.countCounter !== undefined) {
             const limit = action.countCounter !== undefined
-                ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+                ? countedAmount(state, owner, ctx.opp, self, action.count ?? 1, action.countCounter, srcType)
                 : action.count ?? 0
             if (limit <= 0) return
             type Picked = { zone: "hand" | "trash"; index: number; placeCores?: number; coresDrawn?: true; placeSoulCore?: true }
@@ -836,7 +835,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
     const action: typeof rawAction = (() => {
         if (rawAction.countCounter === undefined) return rawAction
         const { countCounter, ...rest } = rawAction
-        return { ...rest, count: countedAmount(state, owner, self, rawAction.count ?? 1, countCounter, srcType), chooseEach: true }
+        return { ...rest, count: countedAmount(state, owner, opp, self, rawAction.count ?? 1, countCounter, srcType), chooseEach: true }
     })()
     if (rawAction.countCounter !== undefined && action.count === 0) return
     // F9：count の無い手札/手元・手元だけの召喚も、count:1 の置き場選択へ寄せる
@@ -883,7 +882,7 @@ function summonFromHandFreeHandler(ctx: ActionCtx, rawAction: Extract<EffectActi
             // BSC33-052-1：変更したときは書き換えた支払い（固定額1。リザーブとフィールドのコア）で召喚する
             ...(typeof action.keywordPayRewrite === "object" ? { effectPay: action.keywordPayRewrite.pay } : {}),
             ...(action.payCost && action.fullReduction ? { fullReduction: true as const } : {}),
-            ...(action.payCost && action.costPaidAsIfCounter !== undefined ? { paidAsIf: countEffectCounter(state, owner, self, action.costPaidAsIfCounter) } : {}),
+            ...(action.payCost && action.costPaidAsIfCounter !== undefined ? { paidAsIf: countEffectCounter(state, owner, opp, self, action.costPaidAsIfCounter) } : {}),
             ...(action.skipOnSummon ? { skipOnSummon: action.skipOnSummon } : {}),
             ...(action.destroyAtBattleEnd ? { destroyAtBattleEnd: true as const } : {}),
             ...(action.forbidOpponentBurst ? { forbidOpponentBurst: true as const } : {}),
@@ -1724,7 +1723,7 @@ const removeOneOfAnyTypeHandler: ActionHandler<"removeOneOfAnyType"> = (ctx, act
     // countCounter指定時はcount(??1)×EffectCounterの値、無指定なら1回。0なら不発（候補が尽きたぶんは不発＝COST_MODEL.mdの「あるだけ処理」）
     const resolvedCount =
         action.countCounter !== undefined
-            ? countedAmount(state, owner, self, action.count ?? 1, action.countCounter, srcType)
+            ? countedAmount(state, owner, ctx.opp, self, action.count ?? 1, action.countCounter, srcType)
             : (action.count ?? 1)
     if (resolvedCount === 0) {
         log(state, `${sourceName}：カウントが0のため発動しなかった。`)
@@ -1790,7 +1789,7 @@ const lifeCoresBySymbolDiffHandler: ActionHandler<"lifeCoresBySymbolDiff"> = (ct
         log(state, `${sourceName}：対象がいなかった。`)
         return
     }
-    const bonus = action.selfBonusCounter !== undefined ? countEffectCounter(state, ctx.owner, self, action.selfBonusCounter, ctx.srcType) : 0
+    const bonus = action.selfBonusCounter !== undefined ? countEffectCounter(state, ctx.owner, ctx.opp, self, action.selfBonusCounter, ctx.srcType) : 0
     const diff = instanceSymbolCount(self) + bonus - instanceSymbolCount(blocker.inst)
     if (diff <= 0) {
         log(state, `${sourceName}：シンボルの数で上回っていないため発動しなかった。`)

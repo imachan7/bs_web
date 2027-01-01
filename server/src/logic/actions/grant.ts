@@ -188,7 +188,7 @@ function pickSingleTarget(
         return found?.inst
     }
     const candidates = action.anySide
-        ? pickAnySideCandidates(state, owner, () => true, srcColors, srcType)
+        ? pickAnySideCandidates(state, owner, ctx.opp, () => true, srcColors, srcType)
         : state.players[owner].field.spirits.slice()
     if (state.interactiveTargets && tryInteractiveTargetChoice(state, owner, self, prompt, candidates, action as EffectAction, null)) {
         return "pending"
@@ -336,7 +336,7 @@ const negateLifeDamageFromTargetHandler: ActionHandler<"negateLifeDamageFromTarg
     const { state, owner, opp, self, sourceName, srcColors, srcType, targetInstanceId } = ctx
         // 「相手のスピリット1体を指定する」＝対話中は常に持ち主が選ぶ（非対話は従来どおり自動。2026-10-02 ユーザー確認）
         const filter = normalizeFilter(ctx, action)
-        const pool = filter === SELF_REQUIRED ? [] : pickEnemyCandidates(state, opp, Infinity, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), srcColors, srcType)
+        const pool = filter === SELF_REQUIRED ? [] : pickEnemyCandidates(state, opp, owner, Infinity, (s) => matchesTarget(state, owner, s, filter, self?.instanceId), srcColors, srcType)
         if (action.count !== undefined) {
             const candidateIds = pool.map((s) => s.instanceId)
             const pickedIds = state.interactiveTargets
@@ -396,7 +396,7 @@ const negateLifeDamageFromTargetHandler: ActionHandler<"negateLifeDamageFromTarg
         const found0 = (reentry ?? targetInstanceId)
             ? findSpiritAny(state, (reentry ?? targetInstanceId)!)
             : (() => {
-                  const t = action.filter === undefined ? pickEnemyByBp(state, opp, Infinity, undefined, srcColors, srcType) : pool[0]
+                  const t = action.filter === undefined ? pickEnemyByBp(state, opp, owner, Infinity, undefined, srcColors, srcType) : pool[0]
                   return t ? { pid: opp, inst: t } : null
               })()
         if (!found0) {
@@ -475,7 +475,7 @@ const targetChoiceLendThisTurnHandler: ActionHandler<"targetChoiceLendThisTurn">
         const candidates =
             action.side === "own"
                 ? state.players[owner].field.spirits.filter((s) => canBeTargeted(state, s) && pred(s))
-                : pickAnySideCandidates(state, owner, pred)
+                : pickAnySideCandidates(state, owner, ctx.opp, pred)
         if (candidates.length === 0) {
             log(state, "効果：対象がいなかった。")
             return
@@ -494,7 +494,7 @@ const targetChoiceLendThisTurnHandler: ActionHandler<"targetChoiceLendThisTurn">
         }
         const found =
             action.filter === undefined && action.side === undefined
-                ? pickAnySideByBp(state, owner, Infinity, () => true)?.inst.instanceId
+                ? pickAnySideByBp(state, owner, ctx.opp, Infinity, () => true)?.inst.instanceId
                 : candidates[0]!.instanceId
         if (found === undefined) {
             log(state, "効果：対象がいなかった。")

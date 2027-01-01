@@ -2298,6 +2298,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ActionCtx`（型）
 - `ResolveOpts`（型）：ctx.resolve の任意引数。旧 resolveAction の第3・5〜9引数に対応する
 - `ActionHandler`（型）：単一アクションのハンドラ。action は type で絞り込まれた具体型が渡る
+- `uniquePids`（fn）：両陣営を順に見るとき、ctx.opp === ctx.owner でも同じ側を2回数えないようにする
 - `ActionRegistry`（型）：全 EffectAction.type を網羅するハンドラ表。
 
 ## server/src/logic/actions/useMagicFromHand.ts

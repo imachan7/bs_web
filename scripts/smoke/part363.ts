@@ -156,19 +156,19 @@ console.log("=== 6. 新設4カウンタがサーバーの既存の数え方と�
     putNexus(s, "p1", ARENA, 0)
 
     assert(
-        countAuraCounter(s, "p1", "exhaustedEnemies", target) === countEffectCounter(s, "p1", null, "exhaustedEnemies", undefined),
+        countAuraCounter(s, "p1", "exhaustedEnemies", target) === countEffectCounter(s, "p1", "p2", null, "exhaustedEnemies", undefined),
         "exhaustedEnemies：AuraCounter版とEffectCounter版が一致",
     )
     assert(
-        countAuraCounter(s, "p1", "ownRestedNexuses", target) === countEffectCounter(s, "p1", null, "ownRestedNexuses", undefined),
+        countAuraCounter(s, "p1", "ownRestedNexuses", target) === countEffectCounter(s, "p1", "p2", null, "ownRestedNexuses", undefined),
         "ownRestedNexuses：AuraCounter版とEffectCounter版が一致",
     )
     assert(
-        countAuraCounter(s, "p1", "targetSymbols", target) === countedAmount(s, "p1", null, 1, "targetSymbols", undefined, undefined, target),
+        countAuraCounter(s, "p1", "targetSymbols", target) === countedAmount(s, "p1", "p2", null, 1, "targetSymbols", undefined, undefined, target),
         "targetSymbols：AuraCounter版とcounted.ts版が一致",
     )
     assert(
-        countAuraCounter(s, "p1", "targetSameFamilyOwn", target) === countedAmount(s, "p1", null, 1, "targetSameFamilyOwn", undefined, undefined, target),
+        countAuraCounter(s, "p1", "targetSameFamilyOwn", target) === countedAmount(s, "p1", "p2", null, 1, "targetSameFamilyOwn", undefined, undefined, target),
         "targetSameFamilyOwn：AuraCounter版とcounted.ts版が一致",
     )
 }
