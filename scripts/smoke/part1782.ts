@@ -3,7 +3,7 @@ import { loadAllCards } from "../../data/loadCards"
 import { matchEffectSections } from "../../shared/rules/effectSectionMatch"
 import { assert, getCard } from "./helpers"
 import { effectSections, isEffectBadgeOnlyLine } from "../../shared/rules/effectSections"
-import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
+import { activeEffectText } from "../../shared/rules/activeEffect"
 
 const TIGER = "BS37-X01" // 寅の十二神皇リボル・ティーガ（赤・コスト7）
 
@@ -23,7 +23,7 @@ console.log("=== 1. BS37-X01 の3節：2・3節目の頭に【封印時】が付
 
 console.log("=== 2. 同時誘発の札でも【封印時】が抜けない ===")
 {
-    const text = triggerOrderEffectText(getCard(TIGER), "BS37-X01-e2")
+    const text = activeEffectText(getCard(TIGER), { by: "id", effectId: "BS37-X01-e2" })!
     assert(text.startsWith("【封印時】\nLv1･Lv2･Lv3【砲撃】"), `e2 の札は【封印時】から始まる（実際: ${text.split("\n")[0]}）`)
 }
 

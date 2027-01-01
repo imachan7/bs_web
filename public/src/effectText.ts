@@ -5,14 +5,6 @@ import { COLOR_LABELS, SYMBOL_LABELS } from "../../data/constants"
 import { cardText, lang, trText } from "../../shared/i18n"
 import { SYMBOL_IMG } from "./ui/deckVisuals"
 
-// 節の切り出しはサーバー側の通知（見出しの特定）とも共有するため shared に置き、ここから出す
-export { effectSections, isEffectBadgeOnlyLine } from "../../shared/rules/effectSections"
-
-// 効果文の一部の節だけを切り出す箇所用：英語では節の数が合わず別の節が出るため全文を出す
-export function displayEffectSection(card: { cardId: string; effect: string }, slice: (jaEffect: string) => string): string {
-    return lang() === "en" ? cardText(card) : slice(card.effect)
-}
-
 export type EffectBadgeKind =
     | "keyword"
     | "seal"
@@ -172,16 +164,4 @@ export function effectLineSegments(effect: string, cardColors?: readonly Color[]
 export function burstConditionText(effect: string): string {
     const m = effect.match(/【S?バースト[：:]([^】]+)】/)
     return m ? m[1]!.trim() : ""
-}
-
-// バーストの効果文から、【バースト…】／【Sバースト…】の行と、その直後の本文（次の見出し行の手前まで）だけを取り出す。
-// 見出しが無ければ効果文全体。本文にも「Lv1のスピリット」「【神速】/【暴風】を持つ」のような行があるので、
-// 見出しは「Lv1･Lv2『」「Lv2：フラッシュ」「【合体時】Lv2」の形だけを見る
-export function burstEffectSection(effect: string): string {
-    const lines = effect.split("\n")
-    const start = lines.findIndex((l) => BURST_HEAD.test(l))
-    if (start === -1) return effect
-    let end = start + 1
-    while (end < lines.length && !/^(Lv\d(･Lv\d)*($|『|：|【)|【[^】]*】($|Lv|『)|『|メイン：|フラッシュ：)/.test(lines[end] ?? "")) end++
-    return lines.slice(start, end).join("\n")
 }

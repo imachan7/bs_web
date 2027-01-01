@@ -5,7 +5,6 @@ import { findCombatant } from "../../shared/rules/tenshin"
 import { isWaiting } from "../../shared/rules/waiting"
 import { nextStep } from "../../shared/rules/stepOrder"
 import { renderPhaseBar } from "./ui/phaseBar"
-import { triggerOrderEffectText } from "../../shared/rules/triggerOrderText"
 import { effectSectionChoiceText } from "../../shared/rules/effectSectionMatch"
 import { hasUsableTrashAccel, hasUsableTrashKourin, hasUsableTrashMagic, type HandUsageOption } from "../../shared/rules/handUsage"
 import { onlyColors } from "../../shared/rules/symbols"
@@ -67,7 +66,8 @@ import { renderOrderPick } from "./ui/orderPick"
 import { isSpectating, noteSpectatedView, renderSpectateButtons, sideWord, spectateStepText } from "./ui/spectate"
 export { toggleOrderPick, takeOrderPicks } from "./ui/orderPick"
 import { renderInfo, renderBurst, renderBattle, flashBurstReveal, blockObligationReason } from "./ui/infoPanels"
-import { burstEffectSection, displayEffectSection, effectInlineHtml } from "./effectText"
+import { activeEffectHtml, activeEffectPlain, activeEffectThumb } from "./ui/activeEffect"
+import { effectInlineHtml } from "./effectText"
 import { cardName, lang, tr, trMessage, trText } from "../../shared/i18n"
 export { activeConstraints, cantActByTimed, hasArmorAgainst, hasGlobalConstraint, hasKeyword, instHasCost, instHasColor, isUntargetableByOpponent }
 
@@ -360,25 +360,6 @@ function eventBannerText(ev: GameEvent, you: PlayerId): string | null {
             return null
     }
 }
-
-// マジックの効果文から、使ったタイミングの部分（「フラッシュ：」以下など）だけを取り出す
-function magicEffectText(cardId: string, timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter" | undefined): string {
-    return displayEffectSection(master(cardId), (text) => {
-        if (timing === undefined) return text
-        // 【トリガーカウンター】等で発揮するのは「■」の行だけ（フラッシュ効果は発揮しない）
-        if (timing === "triggerCounter" || timing === "zeroCounter" || timing === "paidZeroCounter") {
-            const m = text.match(/■([\s\S]*?)(?=(メイン|フラッシュ)：|$)/)
-            return m ? m[1]!.trim() : text
-        }
-        const head = timing === "flash" ? "フラッシュ：" : "メイン："
-        const at = text.indexOf(head)
-        if (at === -1) return text
-        const rest = text.slice(at + head.length)
-        const next = rest.search(/(メイン|フラッシュ)：/)
-        return (next === -1 ? rest : rest.slice(0, next)).trim()
-    })
-}
-
 
 // 【Uトリガー】の通知本文（VFXオフ時に統一通知キューへ流す）
 function uTriggerNoticeBody(ev: Extract<GameEvent, { type: "uTrigger" }>): string {
@@ -781,7 +762,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                     : ev.timing === "flash"
                       ? tr`${owner}が ${name} を使用（フラッシュ）`
                       : tr`${owner}が ${name} を使用`,
-                body: ev.cardId !== undefined ? magicEffectText(ev.cardId, ev.timing) : "",
+                body: ev.cardId !== undefined ? activeEffectPlain(master(ev.cardId), { by: "magic", timing: ev.timing }) : "",
                 icon: ev.timing === "triggerCounter" || ev.timing === "zeroCounter" || ev.timing === "paidZeroCounter" ? "flash" : ev.timing,
                 cardId: ev.cardId,
                 logAt: ev.logAt,
@@ -798,7 +779,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 kind: "burst",
                 mine,
                 title: tr`${sideWord(mine, tr`あなた`)}の ${evCardName(ev.cardId, ev.cardName)} バースト発動`,
-                body: ev.cardId !== undefined ? displayEffectSection(master(ev.cardId), burstEffectSection) : "",
+                body: ev.cardId !== undefined ? activeEffectPlain(master(ev.cardId), { by: "burst" }) : "",
                 icon: "burst",
                 cardId: ev.cardId,
                 logAt: ev.logAt,
@@ -815,7 +796,7 @@ function processNewEvents(view: GameView): Set<PlayerId> {
                 title: ev.timing === "flash"
                     ? tr`${owner}の ${name} のフラッシュ効果を発揮`
                     : tr`${owner}の ${name} のメイン効果を発揮`,
-                body: magicEffectText(ev.cardId, ev.timing),
+                body: activeEffectPlain(master(ev.cardId), { by: "magic", timing: ev.timing }),
                 icon: ev.timing,
                 cardId: ev.cardId,
                 logAt: ev.logAt,
@@ -1159,7 +1140,7 @@ export function render(view: GameView, ui: UiState): void {
         if (thenPay) {
             const text = document.createElement("div")
             text.className = "choice-effect-text"
-            text.innerHTML = effectInlineHtml(`${thenPay.timing === "flash" ? tr`フラッシュ` : tr`メイン`}：${magicEffectText(thenPay.cardId, thenPay.timing)}`, escapeHtml, master(thenPay.cardId).colors)
+            text.innerHTML = effectInlineHtml(`${thenPay.timing === "flash" ? tr`フラッシュ` : tr`メイン`}：${activeEffectPlain(master(thenPay.cardId), { by: "magic", timing: thenPay.timing })}`, escapeHtml, master(thenPay.cardId).colors)
             choiceOptionsEl.appendChild(text)
             // 払えるか・場のコアまで使うことになるかを先に見せる（2026-12-03 ユーザー指摘）
             const reserve = view.players[view.you].reserve
@@ -1874,16 +1855,8 @@ function appendTriggerOrderCard(
     const card = master(src.cardId)
     b.classList.add("trigger-order-card", "tip-card")
     b.dataset.cardId = src.cardId
-    const artUrl = cardImageUrl(src.cardId, "md")
-    if (artUrl) {
-        const img = document.createElement("img")
-        img.src = artUrl
-        img.srcset = cardImageSrcset(src.cardId) ?? ""
-        img.alt = ""
-        img.className = "trigger-order-thumb"
-        img.onerror = () => img.remove()
-        b.appendChild(img)
-    }
+    const thumb = activeEffectThumb(card, "trigger-order-thumb")
+    if (thumb) b.appendChild(thumb)
     const body = document.createElement("span")
     body.className = "trigger-order-body"
     const name = document.createElement("span")
@@ -1900,7 +1873,7 @@ function appendTriggerOrderCard(
     }
     const text = document.createElement("span")
     text.className = "trigger-order-text"
-    text.innerHTML = effectInlineHtml(displayEffectSection(card, () => triggerOrderEffectText(card, src.effectId)), escapeHtml, card.colors)
+    text.innerHTML = activeEffectHtml(card, { by: "id", effectId: src.effectId })
     body.append(name)
     if (src.targetCardId !== undefined) {
         const target = document.createElement("span")

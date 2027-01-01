@@ -245,6 +245,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `burstFixedActivationFee`（const）
 - `magicFixedActivationFee`（const）
 
+## shared/rules/activeEffect.ts
+
+- `MagicEffectTiming`（型）
+- `ActiveEffectRef`（型）
+- `activeEffectText`（fn）
+
 ## shared/rules/allFieldCards.ts
 
 - `countAllFieldCards`（fn）
@@ -554,8 +560,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EffectSection`（型）
 - `parseEffectSections`（fn）
 - `matchEffectSections`（fn）：効果エントリに対応する候補の節を返す（1件＝一意特定、複数＝候補すべて）。
+- `rebirthEffectId`（const）：《転醒》は effects の外（CardData.rebirth）にあるので、効果の番号の代わりにこの形で指す。番号はカードの中だけで通じる
+- `hasEffectId`（fn）：効果の番号（EffectDef.id か rebirthEffectId）が、このカードのものか
+- `sectionsOfEffectId`（fn）：効果の番号から、対応する候補の節を引く。番号から節を引く表示は、すべてここを通す
 - `effectSectionChoiceText`（fn）：起動効果の選択肢に出す見出しと本文。節が1つに決まるときだけ返し、決まらないときは null
-- `effectSectionText`（fn）：効果エントリに対応する表示用の節テキスト。1つに決まらないときは候補の節をすべてつないで返す
 
 ## shared/rules/effectSections.ts
 
@@ -1493,10 +1501,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/triggerCounterFree.ts
 
 - `triggerCounterFree`（fn）
-
-## shared/rules/triggerOrderText.ts
-
-- `triggerOrderEffectText`（fn）
 
 ## shared/rules/triggerSuppression.ts
 
@@ -5233,7 +5237,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## public/src/effectText.ts
 
-- `displayEffectSection`（fn）：効果文の一部の節だけを切り出す箇所用：英語では節の数が合わず別の節が出るため全文を出す
 - `EffectBadgeKind`（型）
 - `EffectSegment`（型）
 - `effectBadgeKind`（fn）：【…】の中の文字だけで札の種類を決める（実物カードの印刷に対応）
@@ -5241,7 +5244,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `effectInlineHtml`（fn）：文字列中の【…】を種別ごとの札 HTML に変える。cardColors は、その文が載っているカードの色
 - `effectLineSegments`（fn）：バースト効果の「召喚する／配置する」は、「コストを支払わずに」と書かれていなくても無償
 - `burstConditionText`（fn）：【バースト：条件】／【Sバースト：条件】の条件部分。見出しが無ければ空
-- `burstEffectSection`（fn）：バーストの効果文から、【バースト…】／【Sバースト…】の行と、その直後の本文（次の見出し行の手前まで）だけを取り出す。
 
 ## public/src/handToggleChoice.ts
 
@@ -5297,6 +5299,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `showWaiting`（fn）：ロビー側の表示制御
 - `hideWaiting`（fn）
 - `showToast`（fn）
+
+## public/src/ui/activeEffect.ts
+
+- `activeEffectPlain`（fn）：その効果の文（文字だけ）。どの効果か分からなければ空（カードと案内だけを出す）。
+- `activeEffectHtml`（fn）
+- `activeEffectThumb`（fn）：発動しているカードの小さな絵。画像が無ければ null
 
 ## public/src/ui/aiPacing.ts
 
@@ -5400,7 +5408,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `NoticeKind`（型）
 - `NoticeInput`（型）
-- `effectBodyText`（fn）：見出し行のある節の本文。見出し行は Lv1･Lv2『…』／【合体時】Lv2『…』のように行頭が見出しの形。
 - `clearEffectNotice`（fn）
 - `enqueueNotices`（fn）
 - `syncEffectNotice`（fn）：描画のたびに呼ぶ。ステップが進んだ古い通知は画面とキューから即座に外し、発生源のカードが場にいるときだけ光らせ直す
