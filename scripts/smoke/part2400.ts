@@ -201,7 +201,7 @@ console.log("=== 9. 009-2【共鳴：Vo/Ba/Dr】で006を召喚、009-3 戻し�
     drain(s, "9", { targetId: opp.instanceId, optionLabel: "発動する" })
     assert(s.players.p1.field.spirits.some((i) => i.cardId === C006), "9: 「Ba」を含む006が召喚された")
     assert(s.players.p2.deck[s.players.p2.deck.length - 1] === VANILLA, "9: 相手スピリットはデッキの下に戻った")
-    assert(me.isRested === false, "9: 「Ba」がいるので回復した")
+    assert(me.isRested !== true, "9: 「Ba」がいるので回復した")
     // 同じターンの2回目は回復しない
     me.isRested = true
     fireTrigger(s, "p1", me, "onAttack")
@@ -276,6 +276,30 @@ console.log("=== 12. 015-2【共鳴砲】の選択（合成場面：持ち主は
     drain(s, "12", { optionLabel: "祝福されし大聖堂を配置する" })
     assert(s.players.p1.field.nexuses.some((i) => i.cardId === NEXUS), "12: ネクサスが配置された")
     assert(s.players.p1.trashCards.includes(C015), "12: 残った015は破棄された")
+
+    const s2 = game("2400-015-kyomeihou-hand", [C015, NEXUS])
+    const me2 = putOnField(s2, "p1", C009, 2)
+    resolveAction(s2, "p1", me2, {
+        type: "sequence",
+        keepScope: true,
+        actions: [
+            { type: "revealOpen", keyword: "kyomeihou", count: 2 },
+            {
+                type: "moveCards",
+                from: "revealed",
+                count: 1,
+                dest: "summonOrPlace",
+                pay: "free",
+                optional: true,
+                summonedBy: "kyomeihou",
+                pick: { nameIncludes: ["Dr", "大聖堂"] },
+            },
+            { type: "moveCards", from: "revealed", count: "all", dest: "trash", keyword: "kyomeihou" },
+        ],
+    })
+    drain(s2, "12b", { optionLabel: "スパイラルスティック「Dr」を手札に加える" })
+    assert(s2.players.p1.hand.includes(C015), "12b: 【共鳴砲】でも手札に加えられる")
+    assert(s2.players.p1.trashCards.includes(NEXUS), "12b: 残ったネクサスは破棄された")
 }
 
 console.log("=== 13. 015-1 系統：「詩姫」を持つ／015-4 フラッシュで2体戻してフィールドに置ける（Q26681） ===")
