@@ -24,6 +24,7 @@ import { validateSummonPreludeAndCost } from "./summonPrelude"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed, coreRemovalCapacity } from "./coreGate"
 import { validateAttackSelfCoreToll } from "./attackToll"
+import { validateBlockCostTolls } from "./blockDiscardToll"
 import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
@@ -1468,21 +1469,8 @@ export function validateBlock(
     }
     const targetAtkId = targetAttackerInstanceId ?? state.battle.attackerInstanceId
     const costAttacker = findCombatant(state.players[attackerPid], targetAtkId)
-    let fieldCoreToll = 0
-    for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
-        if (c.type !== "blockCost") continue
-        if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid" || c.cost === "spiritCoreToTrash" || c.cost === "reserveCoreToTrash") continue
-        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && (!c.ultimateOnly || instKind(inst) === "ultimate")) {
-            const availLife = c.cost === "lifeCoreToVoid" ? normalLifeOf(state, pid) : state.players[pid].life
-            if (availLife < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, attackerPid))) return "ライフのコアが足りないためブロックできません"
-        }
-        if (c.cost === "fieldCoreToTrash") fieldCoreToll += c.count
-        if (c.cost === "discardHand" && (state.players[pid].hand.length < c.count || !canDiscardHand(state, pid))) return "手札を破棄できないためブロックできません"
-        if (c.cost === "discardMagic" && !canDiscardHand(state, pid)) return "手札を破棄できないためブロックできません"
-        if (c.cost === "discardMagic" && state.players[pid].hand.filter((id) => isMagicCard(getCard(id), "hand", state, pid)).length < c.count) {
-            return "手札にマジックカードがないためブロックできません"
-        }
-    }
+    const { error: blockCostErr, fieldCoreToll } = validateBlockCostTolls(state, pid, attackerPid, inst, costAttacker)
+    if (blockCostErr !== null) return blockCostErr
     // 発生源ごとに1体ずつ別のスピリットを破壊するので、候補の合計が破壊の数に足りなければブロックできない（#700）。
     // ponytail: 発生源ごとに耐性が違う場合の割り当て（二部マッチング）はせず、どの破壊にも候補がいて、候補の和集合が数に足りるかだけ見る
     const destroyTolls = blockDestroyTolls(state, costAttacker)

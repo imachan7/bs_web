@@ -7,6 +7,7 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { sokuPayableInstanceIds } from "./activation"
 import { isAttacking } from "./battleSides"
+import { checkAuraCondition } from "./bp"
 import { matchesPick } from "./cardPick"
 import { globalConstraintWindowOpen, ownHandKeyword, trashCardEffectsDisabled, trashFrozen, zoneSpiritEffectsDisabled } from "./constraints"
 import { normalCoresOn, normalTrashOf } from "./coreGate"
@@ -523,6 +524,8 @@ export function activeFlashSummonFromTrash(
             const ok = board.players[opp].field.spirits.some((s) => matchesTarget(board, opp, s, effect.opponentSpiritFilter))
             if (!ok) continue
         }
+        if (effect.condition !== undefined && !checkAuraCondition(board, pid, effect.condition)) continue
+        if (effect.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + effect.id.slice(effect.id.lastIndexOf("-e"))] === board.turn) continue
         if (effect.ownBattler !== undefined) {
             if (!board.battle) continue
             const blockerIds = battleBlockerIds(board.battle)

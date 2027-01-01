@@ -22,6 +22,7 @@ import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTIO
 import { effectStoppedFor } from "../../../shared/rules/effectStop"
 import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
+import { isNexusFlipBlocked } from "../../../shared/rules/rebirthBan"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { countOf } from "./count"
@@ -96,6 +97,7 @@ function isRebirthBasicEligible(
 ): boolean {
     const card = getCard(inst.cardId)
     if (card.face !== "front") return false
+    if (isNexusFlipBlocked(state, pid, inst)) return false
     if (countOf(state, pid) > rebirth.countMax) return false
     // 消滅待機中はすでにコアが0なので、消滅直前のLv（levelAtVanish）で判定する（removal.ts と同じ）
     const level =
