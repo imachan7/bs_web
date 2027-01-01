@@ -1,0 +1,1108 @@
+[
+  {
+    "cardId": "BS54-058",
+    "name": "クロム・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nブレイヴのコストを無視して、コスト6以下の相手のスピリット1体を破壊する。\nLv2･Lv3\nフラッシュ『お互いのアタックステップ』\n自分の転醒ネクサス1つを疲労させることで、このスピリットは回復し、ボイドからコア1個を自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS54-058-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "costIgnoringBraves": {
+              "max": 6
+            }
+          }
+        }
+      },
+      {
+        "id": "BS54-058-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "costIgnoringBraves": {
+              "max": 6
+            }
+          }
+        }
+      },
+      {
+        "id": "BS54-058-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "face": "any"
+            },
+            "nexusOnly": true
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "refresh",
+                "target": "self"
+              },
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 1,
+                "spread": true,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-067",
+    "name": "イラプションドロー",
+    "type": "magic",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "purple"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン：\n自分はデッキから2枚ドローする。\nさらに、自分のカウント2以上のとき、自分はデッキから1枚ドローする。\nフラッシュ：\nこのターンの間、スピリット1体をBP+3000する。",
+    "effects": [
+      {
+        "id": "BS54-067-e1",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownCount",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-067-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 3000
+            }
+          ],
+          "duration": "turn",
+          "side": "both",
+          "filter": {
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-069",
+    "name": "リターンズドラグーン",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\nフラッシュ：\n自分のトラッシュにあるカード名に「竜騎士」を含むコスト7以下のカード1枚を、コストを支払わずに召喚する。\nその後、自分のブレイヴ1つを、そのスピリットに合体できる。",
+    "effects": [
+      {
+        "id": "BS54-069-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS54-069-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "summon",
+              "pay": "free",
+              "count": 1,
+              "pick": {
+                "cardType": [
+                  "spirit",
+                  "brave"
+                ],
+                "nameIncludes": "竜騎士",
+                "cost": {
+                  "max": 7
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "combineOwnBrave",
+              "alsoCombinedBraves": true,
+              "count": 1,
+              "upTo": true,
+              "hostFilter": {
+                "nameContains": "竜騎士",
+                "summonedThisTurn": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-070",
+    "name": "デスアタラクシア",
+    "type": "magic",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "魔弾"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手によって自分のライフが減ったとき、コストを支払わずに使用できる。\nフラッシュ：\n相手のスピリット/アルティメット1体のコア3個をリザーブに置く。\nさらに、自分のトラッシュが6枚以上あるとき、このカードを無色として扱う。",
+    "effects": [
+      {
+        "id": "BS54-070-e1",
+        "kind": "freeMagicFromHandOnEvent",
+        "levels": null,
+        "event": "ownLifeLostByOpponent",
+        "oncePerTurnByName": false,
+        "requireOwnTrashOnlyColor": null
+      },
+      {
+        "id": "BS54-070-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "colorless": {
+          "condition": {
+            "count": {
+              "ownTrashCards": {}
+            },
+            "atLeast": 6
+          }
+        },
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "count": 3,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-071",
+    "name": "グロウスブースター",
+    "type": "magic",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\nフラッシュ：\n系統：「起幻」を持つ自分のスピリット2体を回復させる。\nさらに、自分のカウント2以上のとき、このターンの間、系統：「起幻」を持つ自分のスピリットがアタックしている間、相手は、バースト効果を発揮できない。",
+    "effects": [
+      {
+        "id": "BS54-071-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS54-071-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "count": 2,
+              "filter": {
+                "family": "起幻",
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownCount",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "timedEffect",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "noBurstEffectForPid"
+                    }
+                  }
+                ],
+                "duration": "turn",
+                "side": "opponent",
+                "whileCondition": {
+                  "ownAttackerMatches": {
+                    "family": "起幻",
+                    "kinds": [
+                      "spirit"
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-073",
+    "name": "リインフォースメント",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\nフラッシュ：\n自分のデッキを上から2枚オープンする。\nその中の系統：「起幻」を持つコスト6以下の白1色のスピリットカードを、コストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。",
+    "effects": [
+      {
+        "id": "BS54-073-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS54-073-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "summon",
+              "pay": "free",
+              "ask": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "起幻",
+                "cost": {
+                  "max": 6
+                },
+                "onlyColor": [
+                  "white"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-074",
+    "name": "フリージングピラー",
+    "type": "magic",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "魔弾"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手によって自分のライフが減ったとき、コストを支払わずに使用できる。\nフラッシュ：\n相手のスピリット/アルティメット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "BS54-074-e1",
+        "kind": "freeMagicFromHandOnEvent",
+        "levels": null,
+        "event": "ownLifeLostByOpponent",
+        "oncePerTurnByName": false,
+        "requireOwnTrashOnlyColor": null
+      },
+      {
+        "id": "BS54-074-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-077",
+    "name": "ウェーブスマッシュ",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\nフラッシュ：\nブレイヴのコストを無視して、コスト5以下の相手のスピリット/アルティメット2体を破壊する。\nその後、自分のカウント2以上のとき、このカードは手札に戻せる。\nこの「手札に戻す」効果はターンに1回しか発揮しない。",
+    "effects": [
+      {
+        "id": "BS54-077-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS54-077-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 2,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "costIgnoringBraves": {
+                  "max": 5
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownCount",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "redirectUsedMagic",
+                "to": "hand",
+                "optional": true,
+                "oncePerTurnByName": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-078",
+    "name": "ビーストレイン",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\nメイン：\n自分はデッキから3枚ドローした後、手札2枚を破棄する。\nさらに、自分のカウント2以上のとき、最もコストの低い相手のスピリット1体を破壊する。\nフラッシュ：\nこのターンの間、系統：「闘神」を持つ自分のスピリット1体をBP+5000する。",
+    "effects": [
+      {
+        "id": "BS54-078-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS54-078-e2",
+        "kind": "magic",
+        "timing": "main",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 3
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "ownCount",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ]
+                },
+                "lowestCost": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-078-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "bp",
+              "amount": 5000
+            }
+          ],
+          "duration": "turn",
+          "side": "own",
+          "filter": {
+            "family": "闘神",
+            "kinds": [
+              "spirit"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-X08",
+    "name": "真・炎魔神",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "異魔神",
+      "起幻",
+      "機竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "このブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\n左右合体条件：コスト4以上\n【左合体中/右合体中】『このスピリットのアタック時』\n相手のバースト1つを破棄する。\nまたは、BP10000以下の相手のスピリット/BP20000以下の相手のアルティメット2体を破壊し、破壊したスピリット/アルティメットの効果を発揮させない。\n【ダブルドライブ】このブレイヴの左右に系統：「起幻」/「神皇」を持つスピリットが合体しているとき、自分のカウント3以上なら、相手のライフのコア1個をリザーブに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": {
+        "minCost": 4
+      },
+      "right": {
+        "minCost": 4
+      }
+    },
+    "effects": [
+      {
+        "id": "BS54-X08-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "chooseActionMode",
+              "modes": [
+                {
+                  "label": "相手のバースト1つを破棄する",
+                  "actions": [
+                    {
+                      "type": "discard",
+                      "from": "burst",
+                      "side": "opponent",
+                      "count": 1
+                    }
+                  ]
+                },
+                {
+                  "label": "BP10000以下の相手のスピリット/BP20000以下の相手のアルティメット2体を破壊し、破壊したスピリット/アルティメットの効果を発揮させない",
+                  "actions": [
+                    {
+                      "type": "destroy",
+                      "count": 2,
+                      "filter": {
+                        "kinds": [
+                          "spirit",
+                          "ultimate"
+                        ],
+                        "anyOf": [
+                          {
+                            "kinds": [
+                              "spirit"
+                            ],
+                            "maxBp": 10000
+                          },
+                          {
+                            "kinds": [
+                              "ultimate"
+                            ],
+                            "maxBp": 20000
+                          }
+                        ]
+                      },
+                      "suppressOwnEffects": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "braveBothSlots": {
+                      "family": [
+                        "起幻",
+                        "神皇"
+                      ]
+                    }
+                  },
+                  {
+                    "count": "ownCount",
+                    "atLeast": 3
+                  }
+                ]
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "life"
+                ],
+                "to": "reserve",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-XX01",
+    "name": "三天神デイブレイカー",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "三天神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：色1色＆転醒後》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2･Lv3『このスピリットの煌臨時』\nBP30000以下の相手のスピリット/アルティメット2体を破壊する。\n自分のカウント3以上のとき、この効果で破壊したスピリット/アルティメットのコアすべては、リザーブではなくトラッシュに置かれる。\nLv2･Lv3『このスピリットのアタック時』\n自分のカウント1につき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS54-XX01-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "onlyColor": [
+            "red",
+            "purple",
+            "green",
+            "white",
+            "yellow",
+            "blue"
+          ],
+          "face": "back"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS54-XX01-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 3
+          },
+          "then": {
+            "type": "destroy",
+            "count": 2,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "maxBp": 30000
+            },
+            "destroyRedirect": {
+              "kind": "coresToTrash"
+            }
+          },
+          "else": {
+            "type": "destroy",
+            "count": 2,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "maxBp": 30000
+            }
+          }
+        }
+      },
+      {
+        "id": "BS54-XX01-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1,
+          "countCounter": "ownCount"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-XX02",
+    "name": "三天神ヌーンタイド",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "green",
+      "green",
+      "green",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "三天神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "XX",
+    "limited": false,
+    "effect": "フラッシュ《煌臨：色1色＆転醒後》『お互いのアタックステップ』\n自分の[ソウルコア]をトラッシュに置くことで、対象の自分のスピリットに手札から重ねる。\nLv1･Lv2『このスピリットの煌臨時』\n自分のカウント1につき、自分のデッキを上から1枚オープンできる。\nその中の系統：「起幻」を持つスピリットカードを、コストを支払わずに好きなだけ召喚する。\n残ったカードは破棄する。\nLv2『このスピリットのアタック時』\nコスト12以下の相手のスピリット/アルティメット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS54-XX02-e1",
+        "kind": "kourin",
+        "from": [
+          "hand"
+        ],
+        "kourinKind": "normal",
+        "levels": null,
+        "soul": "trash",
+        "onto": "spirit",
+        "filter": {
+          "onlyColor": [
+            "red",
+            "purple",
+            "green",
+            "white",
+            "yellow",
+            "blue"
+          ],
+          "face": "back"
+        },
+        "window": {
+          "phase": "attack",
+          "turn": "both",
+          "timing": "flash"
+        }
+      },
+      {
+        "id": "BS54-XX02-e2",
+        "kind": "triggered",
+        "trigger": "onKourin",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "countCounter": "ownCount"
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "summon",
+              "pay": "free",
+              "ask": true,
+              "pick": {
+                "cardType": "spirit",
+                "family": "起幻"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "trash"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-XX02-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "cost": {
+              "max": 12
+            }
+          }
+        }
+      }
+    ]
+  }
+]
