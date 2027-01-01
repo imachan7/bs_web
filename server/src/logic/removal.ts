@@ -1029,6 +1029,9 @@ function collectDestroyTriggers(
         suppressOwnEffects: dctx?.suppressOwnEffects === true,
         ...(killerPid !== undefined ? { killerPid } : {}),
         ...(killerInstanceId !== undefined ? { killerInstanceId } : {}),
+        ...(ownEffect?.sourceType === "magic" && ownEffect.sourcePid !== undefined && ownEffect.sourceCardId !== undefined
+            ? { magicSourcePid: ownEffect.sourcePid, magicSourceCardId: ownEffect.sourceCardId }
+            : {}),
     }, items, `leave:${inst.instanceId}`)
     collectSpiritLeaveKongenKaiki(state, ownerPid, inst, {
         byOpponentEffect,

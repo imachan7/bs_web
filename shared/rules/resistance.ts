@@ -1,8 +1,9 @@
 // 効果耐性（装甲・効果を受けない・対象にならない）の一本化（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { nexusInstances } from "./grandwalker"
 import { entryActive } from "./effectStop"
-import { battlers, hostsOf } from "./level"
+import { battlers, hostsOf, instKind } from "./level"
 import { isAttacking } from "./battleSides"
+import { isColorlessOnCoreRemove } from "./colorlessOnCoreRemove"
 import { noteCoverage } from "../coverage"
 
 import type {
@@ -161,7 +162,16 @@ export function boardResistanceAgainst(
     attempt: EffectAttempt,
 ): Resistance | null {
     const extraTypes = tenshinExtraSourceTypes(board, attempt.actorPid, attempt.sourceInstanceId, attempt.sourceType, attempt.extraSourceTypes)
-    const eff = extraTypes !== attempt.extraSourceTypes ? { ...attempt, ...(extraTypes !== undefined ? { extraSourceTypes: extraTypes } : {}) } : attempt
+    const baseEff = extraTypes !== attempt.extraSourceTypes ? { ...attempt, ...(extraTypes !== undefined ? { extraSourceTypes: extraTypes } : {}) } : attempt
+    const eff =
+        baseEff.op === "coreRemove" &&
+        baseEff.actorPid !== targetOwnerPid &&
+        instKind(target) === "spirit" &&
+        baseEff.sourceInstanceId !== undefined &&
+        (baseEff.sourceType === "spirit" || baseEff.extraSourceTypes?.includes("spirit") === true) &&
+        isColorlessOnCoreRemove(board, baseEff.actorPid, baseEff.sourceInstanceId)
+            ? { ...baseEff, sourceColors: [] }
+            : baseEff
     const first = boardResistanceAgainstOne(board, targetOwnerPid, target, eff)
     if (first !== null || !eff.extraSourceTypes || eff.extraSourceTypes.length === 0) return first
     const { extraSourceTypes: _drop, ...rest } = eff

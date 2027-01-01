@@ -40,6 +40,7 @@ import { coreProtectionLeaveFloor, coreRemovalAllowed, coreRemovalCapacity } fro
 import type { CoreRemovalAttempt } from "../coreGate"
 import type { Pierce } from "../../../../shared/rules"
 import { coreZoneChoiceId, coresToOpponentReserveGoToTrash, currentLevel, effectiveBp, instBaseCost, matchesTarget, battlers, pierces, removableCoresAt } from "../../../../shared/rules"
+import { lifePayableTo } from "../../../../shared/rules/payResolve"
 import { battlerFilterForCores, fieldCandidates } from "../../../../shared/rules/targetFilter"
 import { attemptOf, coreCauseOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
@@ -560,9 +561,10 @@ export function removeCoresAchievableCountForPay(
         if (action.side !== "own") return 0
         // count:"any" は効果として好きなだけ置く形（BS29-X08）。コストの床（ライフは0にならない）は掛からないので、
         // 効果として減らせる量がそのまま置ける上限になる
-        if (action.count === "any") return lifeLossAllowed(state, { pid: owner, amount: state.players[owner].life, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
+        const payableLife = lifePayableTo(state, owner, action.to)
+        if (action.count === "any") return lifeLossAllowed(state, { pid: owner, amount: payableLife, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
         if (typeof countSpec !== "number") return 0
-        return canPayLife(state, lifeCostQuery(owner, countSpec, self)) ? state.players[owner].life : 0
+        return canPayLife(state, lifeCostQuery(owner, countSpec, self)) ? payableLife : 0
     }
 
     const toVoidOrLife = action.to === "void" || action.to === "life" || (action.soulCore !== undefined && "exclude" in action.soulCore) // exclude は通常コアだけ数える
