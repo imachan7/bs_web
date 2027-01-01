@@ -1742,15 +1742,18 @@ export function cantBlockReason(
         return "回復状態のスピリットではブロックできません"
     }
     if (blockerInst.isRested && !opts?.ignoreRested) {
+        // 重疲労状態は疲労状態とは別の状態で、「疲労状態でブロックできる」効果ではブロックできない（Q8543。BS54-RV005-1）
         const canBlockRested =
             mustBeRested ||
-            attackerAllowsRestedBlock(board, blockerPid, attackerPid, attackerInst) ||
-            blockerConstraints.some((c) => {
-                if (c.type !== "canBlockWhileRested") return false
-                if (c.filter === undefined) return true
-                // 「自身のコスト以下」などの self はブロッカー（P063）
-                return attackerInst !== undefined && matchesTarget(board, attackerPid, attackerInst, resolveSelfRelative(c.filter, blockerInst), blockerInst.instanceId)
-            }) || canBlockWhileRestedThisTurn(board, blockerPid, blockerInst)
+            (!blockerInst.heavyRested &&
+                (attackerAllowsRestedBlock(board, blockerPid, attackerPid, attackerInst) ||
+                    blockerConstraints.some((c) => {
+                        if (c.type !== "canBlockWhileRested") return false
+                        if (c.filter === undefined) return true
+                        // 「自身のコスト以下」などの self はブロッカー（P063）
+                        return attackerInst !== undefined && matchesTarget(board, attackerPid, attackerInst, resolveSelfRelative(c.filter, blockerInst), blockerInst.instanceId)
+                    }) ||
+                    canBlockWhileRestedThisTurn(board, blockerPid, blockerInst)))
         if (!canBlockRested) return "疲労しているためブロックできません"
     }
     // 自分のスピリットすべての『ブロックできない』効果を無効にする（BSC22-119。アルティメットは対象外）
