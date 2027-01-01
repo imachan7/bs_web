@@ -858,6 +858,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "action": {
             "type": "lifeCrush",
             "count": 1,

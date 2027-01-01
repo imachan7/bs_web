@@ -373,6 +373,7 @@
         "optional": false,
         "action": {
           "type": "atBattleEnd",
+          "requireSelfEntryActive": true,
           "action": {
             "type": "placeCores",
             "from": "void",

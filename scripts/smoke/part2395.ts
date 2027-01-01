@@ -182,11 +182,11 @@ console.log("=== 3. BS52-X03-e2a/e2b（アタック/ブロック時 重疲労2�
     assert(s.players.p2.life === lifeBefore - 2, `3a: アタックダメージ1+バトル終了時効果1でライフが2減る（${s.players.p2.life}）`)
     assert(s.players.p2.reserve === resBefore + 2, "3a: 相手リザーブにコアが2増える")
 
-    // 3b: ブロック時（e2b）＋Q8264（バトル中にBS52-X03が破壊されてもバトル終了時のライフ減少が発揮する）
-    const s2 = game("nubiara-block-q8264")
+    // 3b: ブロック時（e2b）：バトル中にBS52-X03が破壊されたらバトル終了時のライフ減少は発揮しない（CONFIRMED_RULES 180行・Q8479・Q8304）
+    const s2 = game("nubiara-block-destroyed")
     s2.phase = "attack"
     s2.turnPlayer = "p1"
-    // p1の高BPスピリット（BS52-023 Lv3 9000）でアタックし、p2のBS52-X03 Lv1(6000)でブロックして破壊される
+    // p1の高BPスピリット（BS52-023 Lv3 11000）でアタックし、p2のBS52-X03 Lv1(6000)でブロックして破壊される
     const atk = putSpirit(s2, "p1", CONDUCTOR, 5)
     const p1Other1 = putSpirit(s2, "p1", VANILLA, 1)
     const p1Other2 = putSpirit(s2, "p1", VANILLA, 1)
@@ -201,10 +201,29 @@ console.log("=== 3. BS52-X03-e2a/e2b（アタック/ブロック時 重疲労2�
     assert(heavyCount === 2, `3b: ブロック時効果でp1スピリット2体が重疲労（実際:${heavyCount}）`)
     assert(handleAction(s2, s2.priorityPlayer, { type: "pass" }) === null, "3b: ブロック後先手パス")
     assert(handleAction(s2, s2.priorityPlayer, { type: "pass" }) === null, "3b: ブロック後後手パス")
-    // バトル解決：blk(6000) は atk(11000) に破壊されるが、バトル終了時効果でp1ライフが1減る（Q8264）
+    // バトル解決：blk(6000) は atk(11000) に破壊されて場から離れるため、バトル終了時効果は発揮しない
     assert(!s2.players.p2.field.spirits.some((sp) => sp.instanceId === blk.instanceId), "3b: ブロッカーBS52-X03はBP負けで破壊される")
-    assert(s2.players.p1.life === p1LifeBefore - 1, `3b: Q8264 フィールドを離れてもバトル終了時にp1ライフが1減る（${s2.players.p1.life}）`)
-    assert(s2.players.p1.reserve === p1ResBefore + 1, "3b: p1リザーブに1増える")
+    assert(s2.players.p1.life === p1LifeBefore, `3b: 破壊されて場にいなければバトル終了時のライフ減少は発揮しない（${s2.players.p1.life}）`)
+    assert(s2.players.p1.reserve === p1ResBefore, "3b: p1リザーブも増えない")
+
+    // 3c: ブロック時（e2b）：BS52-X03が生存していればバトル終了時に相手ライフ1リザーブ
+    const s3 = game("nubiara-block-survive")
+    s3.phase = "attack"
+    s3.turnPlayer = "p1"
+    const atk3 = putSpirit(s3, "p1", VANILLA, 1) // BP1000
+    const blk3 = putSpirit(s3, "p2", NUBIARA, 1) // BP6000
+    const p1LifeBefore3 = s3.players.p1.life
+    const p1ResBefore3 = s3.players.p1.reserve
+    assert(handleAction(s3, "p1", { type: "attack", instanceId: atk3.instanceId }) === null, "3c: p1アタック宣言")
+    assert(handleAction(s3, "p2", { type: "pass" }) === null, "3c: p2パス")
+    assert(handleAction(s3, "p1", { type: "pass" }) === null, "3c: p1パス")
+    assert(handleAction(s3, "p2", { type: "block", instanceId: blk3.instanceId }) === null, "3c: p2のBS52-X03でブロック")
+    assert(handleAction(s3, s3.priorityPlayer, { type: "pass" }) === null, "3c: ブロック後先手パス")
+    assert(handleAction(s3, s3.priorityPlayer, { type: "pass" }) === null, "3c: ブロック後後手パス")
+    assert(s3.players.p2.field.spirits.some((sp) => sp.instanceId === blk3.instanceId), "3c: ブロッカーBS52-X03は生存")
+    assert(s3.players.p1.life === p1LifeBefore3 - 1, `3c: 生存していればバトル終了時にp1ライフが1減る（${s3.players.p1.life}）`)
+    // atk3（コア1）の破壊分+1とバトル終了時のライフ減少分+1で計+2
+    assert(s3.players.p1.reserve === p1ResBefore3 + 2, `3c: p1リザーブに破壊分+1とライフ分+1で計2増える（${s3.players.p1.reserve}）`)
 }
 
 console.log("=== 4. BS52-023-e1（F5253-7・【音速】/【絶対音速】3体まで戻し＋【絶対音速】ならトラッシュの[ソウルコア]をリザーブへ・Q8197） ===")

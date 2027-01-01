@@ -184,7 +184,7 @@ const bunshinStackHandler: ActionHandler<"bunshinStack"> = (ctx, action) => {
     recordTimed(state, record)
     log(state, `${getCard(host.cardId).name}は、このバトルの間“コスト6/BP20000/[緑][緑]”の分身スピリット1体として扱う。`)
     // 分離は2つの時点：バトル終了時（この予約）と、下の分身がフィールドを離れるとき（leaveField から separateStackedBunshin）
-    ctx.resolve({ type: "atBattleEnd", action: { type: "bunshinSeparate", hostInstanceId: host.instanceId } })
+    ctx.resolve({ type: "atBattleEnd", requireSelfEntryActive: false, action: { type: "bunshinSeparate", hostInstanceId: host.instanceId } })
 }
 
 // 上に重ねた分身を疲労状態で分離する。コアはQ4775「はい、その通りです。」：リザーブと自分のフィールド
