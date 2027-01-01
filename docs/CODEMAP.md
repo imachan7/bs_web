@@ -3740,6 +3740,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `collectSelfBattleEndRebirths`（fn）：14（このスピリットのバトル終了時）：selfBattleEnd
 - `validateRebirthFlash`（fn）：15（フラッシュタイミングの起動《転醒》。フラッシュ効果ではないのでフラッシュ効果使用禁止では止まらない）
 - `flashRebirthCandidates`（fn）
+- `flashRebirthOptions`（fn）：画面へ送る候補。使うかを決める前に、裏返した後の Lv・BP・コア・支払いを見せる
 - `doRebirthFlash`（fn）
 
 ## server/src/logic/record.ts
@@ -5335,6 +5336,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `driveCardPick`（fn）：状態が届くたびに、描く前に呼ぶ。送った答えの続きがあれば次の1枚を送る
 - `cancelCardPickSend`（fn）：サーバーが断ったとき、もう一度選べる状態に戻す
 - `renderCardPick`（fn）
+- `rebirthFlashPick`（fn）：フラッシュの「転醒」ボタンを押した後に、前後の効果を見て決める欄。サーバーの選択待ちではないので、見出し以外は選ぶ欄と同じ形を画面で作る
 - `renderCardPickWatch`（fn）：見ているだけの人の欄。画面の上に出し、カードを押すと効果文だけが出る。× で閉じたら、その選択の間は出さない
 
 ## public/src/ui/choiceBanner.ts

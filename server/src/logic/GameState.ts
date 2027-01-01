@@ -14,7 +14,7 @@ import { summonConditionIgnoreNeedsSoulCore, summonConditionMet } from "./summon
 import { validateEndTurn } from "./RuleValidator"
 import { trashSummonableIndices } from "./trashSummon"
 import { trashDeployableIndices } from "./setNexus"
-import { flashRebirthCandidates } from "./rebirth"
+import { flashRebirthOptions } from "./rebirth"
 import { computeHandUseDenials } from "./handUseDenials"
 import { noteCoverage, noteInstance } from "../../../shared/coverage"
 import { globalConstraintsOf } from "../../../shared/rules/summonGate"
@@ -1722,7 +1722,7 @@ function ownGameFields(state: GameState, pid: PlayerId): Partial<GameView> {
     const denials = computeHandUseDenials(state, pid)
     const trashSummonable = trashSummonableIndices(state, pid)
     const trashDeployable = trashDeployableIndices(state, pid)
-    const rebirthFlashIds = flashRebirthCandidates(state, pid).map((i) => i.instanceId)
+    const rebirthFlash = flashRebirthOptions(state, pid)
     const costSources = [...battlers(state.players[pid]), ...state.players[pid].field.nexuses]
     return {
         ...(endTurnBlockedReason !== null ? { endTurnBlockedReason } : {}),
@@ -1730,7 +1730,7 @@ function ownGameFields(state: GameState, pid: PlayerId): Partial<GameView> {
         ...(reqSoul.length > 0 ? { summonConditionRequiresSoulCore: reqSoul } : {}),
         ...(trashSummonable.length > 0 ? { trashSummonable } : {}),
         ...(trashDeployable.length > 0 ? { trashDeployable } : {}),
-        ...(rebirthFlashIds.length > 0 ? { rebirthFlashIds } : {}),
+        ...(rebirthFlash.length > 0 ? { rebirthFlash } : {}),
         costSpendable: Object.fromEntries(costSources.map((i) => [i.instanceId, costSpendableOn(state, pid, i)])),
         costRemovalAllowed: Object.fromEntries(costSources.map((i) => [i.instanceId, costRemovalAllowedOn(state, pid, i)])),
     }

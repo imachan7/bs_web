@@ -153,7 +153,7 @@ function attachActivateBadge(el: HTMLElement, view: GameView, inst: CardInstance
         badge.title = tr`発動できる効果が複数あります。クリックして選ぶ`
         offer(el, badge, (b) => cardActions(el).appendChild(b))
     }
-    if (view.rebirthFlashIds?.includes(inst.instanceId)) {
+    if (view.rebirthFlash?.some((r) => r.rebirth.instanceId === inst.instanceId)) {
         const badge = document.createElement("button")
         badge.className = "activate-badge"
         badge.dataset.rebirthFlash = inst.instanceId

@@ -45,6 +45,7 @@ let picks: string[] = []
 let focused: string | null = null // 効果文を出しているカードの key。"source"＝何の効果か
 let rowScroll = 0
 let hoveredRebirthId: string | null = null
+let rebirthFace: "front" | "back" = "back" // 《転醒》の候補の、どちらの面の効果を出しているか
 // 「何枚か選ぶ」の答えは今までどおり1枚ずつ送る。送り終えるまでは、押したときの見た目のまま止めておく
 let sending: { view: CardPickView; last: string; rest: string[] } | null = null
 let sent = false
@@ -78,6 +79,7 @@ function reset(key: string): void {
     focused = null
     rowScroll = 0
     hoveredRebirthId = null
+    rebirthFace = "back"
     sending = null
     sent = false
     syncRebirthFieldHighlight(null)
@@ -119,6 +121,11 @@ function answerOf(view: GameView, _cp: CardPickView, key: string): GameAction {
 // 欄の中を押したとき。欄の操作でなければ false。startPaying はコアが足りないときに支払いの画面へ移る（移ったら true）
 export function onCardPickClick(target: HTMLElement, view: GameView, send: (a: GameAction) => void, startPaying: (cardIndex: number) => boolean): boolean {
     const cp = view.cardPick
+    const face = target.closest<HTMLElement>("[data-rebirth-face]")?.dataset.rebirthFace
+    if (face === "front" || face === "back") {
+        rebirthFace = face
+        return true
+    }
     const el = target.closest<HTMLElement>("[data-pick-key], [data-pick-source], [data-pick-confirm]")
     if (!cp || !el || sent) return false
     if (el.dataset.pickKey !== undefined) return toggleCardPick(cp, el.dataset.pickKey)
@@ -284,21 +291,27 @@ function rebirthTileEl(cp: CardPickView, card: PickCard, chosen: string[], focus
     return b
 }
 
-function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement {
+function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement[] {
     const box = el("div", "card-pick-effect")
     const picked = cp.cards.find((c) => c.key === focus)
     if (isRebirthPick(cp)) {
         const rb = picked?.rebirth
-        if (rb) {
-            const backCard = master(rb.backCardId)
-            box.append(el("div", "card-pick-effect-name", cardName(backCard)))
+        if (rb && picked.cardId !== null) {
+            const tabs = el("div", "rebirth-face-tabs")
+            for (const face of ["back", "front"] as const) {
+                const t = el("button", rebirthFace === face ? "is-on" : "", face === "back" ? tr`転醒後の効果` : tr`転醒前の効果`)
+                t.dataset.rebirthFace = face
+                t.setAttribute("aria-pressed", String(rebirthFace === face))
+                tabs.append(t)
+            }
+            const card = master(rebirthFace === "back" ? rb.backCardId : picked.cardId)
             const text = el("div", "")
-            text.innerHTML = effectInlineHtml(cardText(backCard) || tr`効果なし`, escapeHtml, backCard.colors)
-            box.append(text)
-        } else {
-            box.append(el("div", "card-pick-hint", tr`候補を押すと裏面の効果が出ます`))
+            text.innerHTML = effectInlineHtml(cardText(card) || tr`効果なし`, escapeHtml, card.colors)
+            box.append(el("div", "card-pick-effect-name", cardName(card)), text)
+            return [tabs, box]
         }
-        return box
+        box.append(el("div", "card-pick-hint", tr`候補を押すと、転醒前と転醒後の効果が出ます`))
+        return [box]
     }
     // カードを押すまでは、今の効果の文を出しておく（上の行に短く切って出すと、何枚・何を選ぶかが切れて読めない）
     const source = picked ? null : cp.source
@@ -311,7 +324,7 @@ function effectEl(cp: CardPickView, focus: string | null): HTMLDivElement {
         text.innerHTML = source ? activeEffectHtml(card, { by: "id", effectId: source.effectId }) : effectInlineHtml(cardText(card) || tr`効果なし`, escapeHtml, card.colors)
         box.append(text)
     } else box.append(el("div", "card-pick-hint", picked ? tr`裏向きのカードです` : tr`カードを押すと効果が出ます`))
-    return box
+    return [box]
 }
 
 function build(cp: CardPickView, chosen: string[], focus: string | null, watching = false): { panel: HTMLDivElement; row: HTMLDivElement } {
@@ -321,7 +334,7 @@ function build(cp: CardPickView, chosen: string[], focus: string | null, watchin
     const row = el("div", "card-pick-row")
     if (rebirth) {
         const head = el("div", "card-pick-rebirth-head")
-        head.append(el("span", "card-pick-src-name", tr`転醒させるカードを選ぶ（使えるのは1枚だけ）`))
+        head.append(el("span", "card-pick-src-name", cp.cards.length === 1 ? tr`このカードを転醒させますか？` : tr`転醒させるカードを選ぶ（使えるのは1枚だけ）`))
         const sep = cp.ask.indexOf("：")
         const reason = sep > 0 ? cp.ask.slice(0, sep) : cp.ask
         const askText = el("span", "")
@@ -330,7 +343,7 @@ function build(cp: CardPickView, chosen: string[], focus: string | null, watchin
         for (const card of cp.cards) {
             if (card.rebirth) row.append(rebirthTileEl(cp, card, chosen, focus))
         }
-        panel.append(head, ask, row, effectEl(cp, focus))
+        panel.append(head, ask, row, ...effectEl(cp, focus))
         return { panel, row }
     }
     const askText = el("span", "")
@@ -339,14 +352,21 @@ function build(cp: CardPickView, chosen: string[], focus: string | null, watchin
     const zones = new Set(cp.cards.map((c) => c.zone)).size > 1
     for (const tile of tilesOf(cp, chosen)) row.append(tileEl(cp, tile, chosen, focus, zones))
     if (cp.source) panel.append(sourceEl(cp.source))
-    panel.append(ask, row, effectEl(cp, focus))
+    panel.append(ask, row, ...effectEl(cp, focus))
     return { panel, row }
 }
 
 export function renderCardPick(host: HTMLElement, current: CardPickView): void {
     const cp = sending?.view ?? current
-    if (!sent && pickKey !== keyOf(cp)) reset(keyOf(cp))
     const rebirth = isRebirthPick(cp)
+    if (!sent && pickKey !== keyOf(cp)) {
+        reset(keyOf(cp))
+        // 候補が1枚なら、押さなくても前後の効果を見て決められるようにする
+        if (rebirth && cp.cards.length === 1) {
+            focused = cp.cards[0]!.key
+            picks = [focused]
+        }
+    }
     const { panel, row } = build(cp, picks, focused)
     const foot = el("div", "card-pick-foot")
     for (const opt of cp.others) {
@@ -380,6 +400,16 @@ export function renderCardPick(host: HTMLElement, current: CardPickView): void {
         row.scrollLeft = rowScroll
         row.addEventListener("scroll", () => (rowScroll = row.scrollLeft))
         clearRebirthFieldHighlight()
+    }
+}
+
+// フラッシュの「転醒」ボタンを押した後に、前後の効果を見て決める欄。サーバーの選択待ちではないので、見出し以外は選ぶ欄と同じ形を画面で作る
+export function rebirthFlashPick(view: GameView, instanceId: string): CardPickView | null {
+    const hit = view.rebirthFlash?.find((r) => r.rebirth.instanceId === instanceId)
+    if (!hit) return null
+    return {
+        source: null, ask: "フラッシュタイミング：", audience: "you", mode: { kind: "one" }, others: [], decline: "転醒しない",
+        cards: [{ key: instanceId, cardId: hit.cardId, zone: "field", enabled: true, rebirth: hit.rebirth }],
     }
 }
 
