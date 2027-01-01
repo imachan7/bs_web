@@ -159,6 +159,7 @@ export function fireBattleWonTriggers(
             levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id },
             sourceCardId: e.inst.cardId,
             sourceInstanceId: e.inst.instanceId,
+            effectDefId: e.effect.id,
             ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
         }),
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）
@@ -391,6 +392,7 @@ export function fireStepTriggers(
             ...(e.effect.onceScope === "name" ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id } } : {}),
             ...(e.effect.oncePerGameByName === true ? { onceRevert: { instanceId: e.inst.instanceId, effectId: e.effect.id, oncePerGameName: { pid: e.pid, name: getCard(e.inst.cardId).name } } } : {}),
             logText: `${state.players[e.pid].name}の${getCard(e.inst.cardId).name}の効果が発動した。（${STEP_LABELS[step]}${timing === "end" ? "終了時" : ""}）`,
+            effectDefId: e.effect.id,
             ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
         }),
         // 同時発揮の解決順はターンプレイヤーが決める（TIMING_CHART.md §0-3）

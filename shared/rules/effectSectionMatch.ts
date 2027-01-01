@@ -4,6 +4,7 @@
 // 1つに決まらないときは推測で1節を選ばず、候補の節をすべて返す。
 import type { CardData, EffectDef } from "../../server/src/type"
 import { KEYWORD_REGISTRY } from "../keywords"
+import { EFFECT_SECTION_TABLE } from "./effectSectionTable"
 import { effectSections, isEffectBadgeOnlyLine, isEffectHeadingLine } from "./effectSections"
 
 export interface EffectSection {
@@ -37,6 +38,12 @@ const TRIGGER_HEADINGS: Record<string, string[]> = {
     onLifeDealt: ["バトル時"],
 }
 
+// 「『このスピリットの召喚/破壊時』」のように2つ並ぶ見出し。単独の見出しの節が無いときだけ見る
+const JOINT_TRIGGER_HEADINGS: Record<string, RegExp> = {
+    onSummon: /召喚\/[^』]*時』/,
+    onVanish: /消滅\/[^』]*時』/,
+}
+
 const HEADING_TAG_WORDS: Record<string, string[]> = {
     attack: ["アタック時", "アタック/ブロック時"],
     block: ["ブロック時", "アタック/ブロック時"],
@@ -57,6 +64,7 @@ const REMINDER_LINE_RE = /^[（(].*[)）]$/
 const COMBINED_HEAD_RE = /【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中)】/
 const BURST_HEAD_RE = /【S?バースト/
 const KOURIN_HEAD_RE = /^(?:フラッシュ|メイン)?《(?:檀黎斗神|神|超)?煌臨：/m
+const FROM_ZONE_SUMMON_RE = /^(?:手札|手元|トラッシュ)[^。]*にあるこの[^。]*召喚/
 const REBIRTH_HEAD_RE = /《(?:六天|零)?転醒：/
 const NON_KW_BADGE_RE = /^【(?:合体時|合体中|左合体時|右合体時|左合体中|右合体中|封印時|S?バースト[^】]*|召喚条件[^】]*|ミラージュ[^】]*)】$/
 
@@ -197,6 +205,12 @@ export function matchEffectSections(
     const kourinSections = candidates.filter((s) => KOURIN_HEAD_RE.test(s.heading) === (entry.kind === "kourin"))
     if (kourinSections.length > 0) candidates = kourinSections
 
+    // 手札・手元・トラッシュから召喚できる効果は、見出しの無い「手札にあるこのカードは、〜召喚できる」の節
+    if (entry.kind === "freeSummonFromHand") {
+        const fromZone = candidates.filter((s) => s.lines.some((l) => FROM_ZONE_SUMMON_RE.test(l)))
+        if (fromZone.length > 0) candidates = fromZone
+    }
+
     // 2. 合体時・合体中の見出し
     const whileCombined = "whileCombined" in entry ? entry.whileCombined : undefined
     if (whileCombined !== undefined) {
@@ -224,7 +238,10 @@ export function matchEffectSections(
     const words = headingTimingWords(entry)
     if (words.length > 0) {
         const byTiming = candidates.filter((s) => words.some((w) => s.heading.includes(w)))
+        const joint = entry.kind === "triggered" ? JOINT_TRIGGER_HEADINGS[entry.trigger] : undefined
+        const byJoint = byTiming.length === 0 && joint !== undefined ? candidates.filter((s) => joint.test(s.heading)) : []
         if (byTiming.length > 0) candidates = byTiming
+        else if (byJoint.length > 0) candidates = byJoint
     }
 
     // 4b. 起動効果のステップ・手番の明示（phaseTurn）。同じ Lv・同じ「フラッシュ」見出しが
@@ -280,6 +297,8 @@ export function hasEffectId(card: CardData, effectId: string | undefined): boole
 export function sectionsOfEffectId(card: CardData, effectId: string | undefined, opts?: { stripReminders?: boolean }): EffectSection[] {
     if (effectId === undefined || !hasEffectId(card, effectId)) return []
     const rebirth = effectId.match(REBIRTH_ID_RE)
+    const fixed = EFFECT_SECTION_TABLE[effectId]
+    if (fixed !== undefined) return parseEffectSections(card.effect, { stripReminders: true }).slice(fixed, fixed + 1)
     if (!rebirth) return matchEffectSections(card, card.effects.find((e) => e.id === effectId)!, opts)
     // 《転醒》の節は、効果文に出てくる順が rebirth の並びと同じ（validate:text が数を照らす）
     const hit = parseEffectSections(card.effect, opts).filter((s) => REBIRTH_HEAD_RE.test(s.heading))[Number(rebirth[1])]

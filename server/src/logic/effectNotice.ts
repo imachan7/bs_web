@@ -2,7 +2,7 @@
 import type { CardData, CardInstance, EffectAction, EffectDef, GameState, PendingChoice, PlayerId } from "../type"
 import { getCard } from "./GameState"
 import { emitEvent } from "./EffectModules"
-import { hasEffectId, matchEffectSections, rebirthEffectId, type EffectSection } from "../../../shared/rules/effectSectionMatch"
+import { hasEffectId, matchEffectSections, rebirthEffectId, sectionsOfEffectId, type EffectSection } from "../../../shared/rules/effectSectionMatch"
 
 // 誘発の種類ごとに、効果文の段落を探す語。head は見出し行（『このスピリットのアタック時』）、trig は本文の「〜したとき、」の文。
 // head が当たる段落を先に採り、無ければ trig で探す。trig だけで探した場合と fieldEvent・battleWon は、画面に誘発の文を出す
@@ -173,11 +173,35 @@ function effectOf(card: CardData, action: EffectAction): EffectDef | undefined {
     // 確認済みの印（markPays）やアタック時の印を付けた写しで来ることがあるので、印を除いた形で引く。見出しの違う効果が同じ形なら決めない
     const shape = shapeOf(action)
     const hits = card.effects.filter((e) => "action" in e && (e.action as EffectAction).type === action.type && shapeOf(e.action) === shape)
-    return new Set(hits.map((e) => noticeOf(card.cardId, e).heading)).size === 1 ? hits[0] : undefined
+    if (hits.length > 0) return new Set(hits.map((e) => noticeOf(card.cardId, e).heading)).size === 1 ? hits[0] : undefined
+    return enclosingEffectOf(card, action)
 }
 
+// 効果の途中の手（「破壊した後、手札を破棄する」の破棄など）や、包み直した action から、それを含む効果を引く。
+// 同じ形の手を含む効果が1つだけのときに限る（推測で選ばない）
+function enclosingEffectOf(card: CardData, action: EffectAction): EffectDef | undefined {
+    const shapes = new Set<string>()
+    for (let a: unknown = action; a !== null && typeof a === "object" && "type" in a; a = (a as { action?: unknown }).action) shapes.add(shapeOf(a))
+    const contains = (node: unknown): boolean =>
+        node !== null && typeof node === "object" && (("type" in node && shapes.has(shapeOf(node))) || Object.values(node).some(contains))
+    const hits = card.effects.filter((e) => contains(e))
+    // 「召喚/アタック時」を2つのエントリに分けて書いたものなど、同じ節の効果なら、どれを指しても出す文は同じ
+    const sections = new Set(hits.map((e) => sectionsOfEffectId(card, e.id, { stripReminders: true }).map((s) => s.index).join(",")))
+    return sections.size === 1 ? hits[0] : undefined
+}
+
+// 選んでいる途中の印。効果の形には含めない
+const RUNTIME_KEYS = new Set(["choosing", "picked", "chosenIds", "chosen", "remaining", "pickedIds"])
+
 function shapeOf(action: unknown): string {
-    return JSON.stringify(action, (k, v) => (k === "confirmed" || k === "onceRevert" || k === "rensa" || k === "fromOnAttack" || k === "magicSlot" ? undefined : v))
+    return JSON.stringify(action, (k, v) => (k === "confirmed" || k === "onceRevert" || k === "rensa" || k === "fromOnAttack" || k === "magicSlot" || RUNTIME_KEYS.has(k) ? undefined : v))
+}
+
+// 手札・トラッシュから召喚できる効果の待ち（するか・合体先・置くコア）。1枚に1つしか無いので、種類で決まる
+function handSummonIdOf(card: CardData, pc: PendingChoice): string | undefined {
+    if (pc.handFreeSummon === undefined && pc.action.type !== "summonFreeIndexInternal" && pc.action.type !== "resolveHandFreeSummon") return undefined
+    const hits = card.effects.filter((e) => e.kind === "freeSummonFromHand")
+    return hits.length === 1 ? hits[0]!.id : undefined
 }
 
 // 《転醒》の手順（選ぶ・払う・コアを置く・裏返す）は、どの段でもその《転醒》の効果
@@ -203,7 +227,7 @@ export function choiceEffectDefId(cardId: string, pc: PendingChoice): string | u
     const card = getCard(cardId)
     const own = Object.values(pc).map((v) => (v !== null && typeof v === "object" && "effectId" in v ? (v as { effectId?: unknown }).effectId : undefined))
     const hit = card.effects.find((e) => own.includes(e.id))?.id ?? rebirthIdOf(card, pc.action) ?? (hasEffectId(card, pc.effectDefId) ? pc.effectDefId : undefined)
-    return hit ?? effectOf(card, pc.action)?.id
+    return hit ?? effectOf(card, pc.action)?.id ?? handSummonIdOf(card, pc)
 }
 
 // timedEffect の grantTrigger で与えられた誘発の中身（バトル終了時など）は、カードの効果の入れ子の奥にある。

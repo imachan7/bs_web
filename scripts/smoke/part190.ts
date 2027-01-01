@@ -11,7 +11,8 @@
 // カバレッジの穴を埋めるついでに、めったに触られないカードのクラッシュを拾う網になる。
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { assert, viewFor } from "./helpers"
+import { assert, getCard, viewFor } from "./helpers"
+import { parseEffectSections, sectionsOfEffectId } from "../../shared/rules/effectSectionMatch"
 import { CARDS, fireAll, parseShard } from "./fireAll"
 
 const { fired, crashed, crashes } = fireAll({}, parseShard(process.env.SMOKE_SHARD))
@@ -26,8 +27,10 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
     const names = [...new Set(CARDS.map((c) => c.name).filter((n) => n.length >= 3))]
     // 系統を選ぶ選択肢（「天魔神皇」など）は、カード名の一部と重なっていてもカード名ではない
     const families = new Set(CARDS.flatMap((c) => c.family))
-    const baseline = JSON.parse(readFileSync(join(__dirname, "../../data/choice-source-baseline.json"), "utf8")) as Record<"noSource" | "nameOnly", Record<string, string>>
-    const found = { noSource: new Map<string, string>(), nameOnly: new Map<string, string>() }
+    const baseline = JSON.parse(readFileSync(join(__dirname, "../../data/choice-source-baseline.json"), "utf8")) as Record<"noSource" | "nameOnly" | "noEffect", Record<string, string>>
+    const found = { noSource: new Map<string, string>(), nameOnly: new Map<string, string>(), noEffect: new Map<string, string>() }
+    // 効果ではなく、合体の操作を聞いている待ち（異魔神の左右）。効果の文は出さない
+    const NOT_EFFECT = new Set<string>(["attachImajinSlotInternal"])
     // 同じ文は1回だけ調べる（カード名7,000件×選択待ちの数だけ回り、part190 が15分かかっていた。2026-12-27）
     const nameHits = new Map<string, string[]>()
     const containsName = (text: string, own: string | undefined): boolean => {
@@ -47,7 +50,16 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
             seen++
             if (pc.optionCards && pc.optionCards.length !== pc.options?.length) misaligned.add(label)
             const key = `${card.cardId} ${pc.action.type}`
-            if (viewFor(s, { kind: "player", pid: pc.pid }).pendingChoice?.sourceCardId === undefined) found.noSource.set(key, `${label}「${pc.prompt}」`)
+            const sent = viewFor(s, { kind: "player", pid: pc.pid }).pendingChoice
+            if (sent?.sourceCardId === undefined) found.noSource.set(key, `${label}「${pc.prompt}」`)
+            // 2つ以上の効果を持つカードは、どの効果かまで1つに決まること（決まらないと、画面に効果の文が出ない。shared/rules/activeEffect.ts）
+            else if (!NOT_EFFECT.has(pc.action.type)) {
+                const source = getCard(sent.sourceCardId)
+                if (parseEffectSections(source.effect, { stripReminders: true }).length > 1) {
+                    const hits = sectionsOfEffectId(source, sent.effectDefId, { stripReminders: true }).length
+                    if (hits !== 1) found.noEffect.set(key, `${label}「${pc.prompt}」（効果の番号 ${sent.effectDefId ?? "なし"}・候補${hits}）`)
+                }
+            }
             // 発生源のカード自身の名前は、もう「何の効果か」で出ている（「手元の◯◯を破棄してライフを守る」の1択など）
             const own = found.noSource.has(key) ? undefined : nameOf.get(pc.sourceCardId ?? "")
             const bare = pc.options?.find((o, i) => !pc.optionCards?.[i] && !families.has(o) && containsName(own === undefined ? o : o.replaceAll(own, ""), own))
@@ -56,7 +68,7 @@ assert(crashed === 0, `全カードの火入れが通る（発火${fired}回／�
     }, parseShard(process.env.SMOKE_SHARD))
     if (process.env.FIRE_ONLY === undefined) assert(seen > 0, `選択待ちを調べた（${seen}件）`) // 数枚だけ発火させるときは選択待ちが出ないこともある
     assert(misaligned.size === 0, `optionCards は options と同じ数（ずれ: ${[...misaligned].join(" ")}）`)
-    for (const [kind, what] of [["noSource", "発生源の分からない選択待ち"], ["nameOnly", "カード名だけの選択肢"]] as const) {
+    for (const [kind, what] of [["noSource", "発生源の分からない選択待ち"], ["nameOnly", "カード名だけの選択肢"], ["noEffect", "どの効果か決まらない選択待ち"]] as const) {
         const added = [...found[kind]].filter(([key]) => !(key in baseline[kind]))
         assert(added.length === 0, `${what}が基準より増えていない${added.map(([key, ex]) => `\n    ${key}：${ex}`).join("")}`)
     }

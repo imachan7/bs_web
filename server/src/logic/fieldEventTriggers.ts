@@ -1323,6 +1323,7 @@ export function fireFieldEventTriggers(
             // interactiveTargets=false（テスト）では従来どおり常に発動する。BS08聖なる柱状彫刻Lv2）
             if (e.effect.optional && state.interactiveTargets) {
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
+                state.resumeEffectDefId = e.effect.id
                 requestActivationConfirm(
                     state,
                     c.actionPid,
@@ -1340,6 +1341,7 @@ export function fireFieldEventTriggers(
                 // 中の pay が確認で止まったとき、断った／不発で消費を戻せるよう渡す（triggered と同じ）
                 const action = markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } })
                 emitEffectNoticeFor(state, c.actionPid, e.inst, e.effect)
+                state.resumeEffectDefId = e.effect.id
                 const skillHost = selfHostOf(state.players[pid], e.inst)
                 const skillUsedVia = isGrandwalkerSkillEntry(state.players[pid], skillHost, e.inst, e.effect.id) ? "grandwalkerSkill" : undefined
                 resolveAction(state, c.actionPid, c.actionSelf, action, c.actionTargetId, c.srcColors, c.srcType, undefined, undefined, c.srcCardId, undefined, undefined, c.srcInstanceId, skillUsedVia, paidOf(e) ? true : undefined)
@@ -1390,6 +1392,7 @@ export function fireFieldEventTriggers(
                 ...(c.srcType !== undefined ? { sourceType: c.srcType } : {}),
                 // 確認・対象選択の発生源カードはエントリの持ち主（合体中のブレイヴならブレイヴ。#1099）
                 sourceCardId: e.inst.cardId,
+                effectDefId: e.effect.id, // 列の後ろで解決しても、画面がどの効果かを出せるようにする
                 ...confirmPromptIfOptional(state, e.inst, e.effect.optional),
                 ...(isGrandwalkerSkillEntry(state.players[pid], selfHostOf(state.players[pid], e.inst), e.inst, e.effect.id) ? { usedVia: "grandwalkerSkill" } : {}),
                 ...(paidOf(e) ? { paidWithSoulCore: true as const } : {}),

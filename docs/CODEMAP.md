@@ -565,6 +565,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `sectionsOfEffectId`（fn）：効果の番号から、対応する候補の節を引く。番号から節を引く表示は、すべてここを通す
 - `effectSectionChoiceText`（fn）：起動効果の選択肢に出す見出しと本文。節が1つに決まるときだけ返し、決まらないときは null
 
+## shared/rules/effectSectionTable.ts
+
+- `EFFECT_SECTION_TABLE`（const）：見出し（Lv・タイミング・キーワード）が同じ効果が2つあり、見出しだけでは決まらない効果エントリの、効果文の節の番号。
+
 ## shared/rules/effectSections.ts
 
 - `isEffectHeadingLine`（fn）
