@@ -8,6 +8,7 @@ import { runTurnStart } from "../server/src/logic/PhaseManager"
 import { pumpAiSync } from "../server/src/ai/runner"
 import { loadAllCards } from "../data/loadCards"
 import { DECK_RECIPES } from "../data/constants"
+import { isTokenCard } from "../shared/cardDb"
 import { isBackFace } from "../shared/rules/cardFace"
 import type { DeckSpec, GameState, PlayerId } from "../server/src/type"
 import { countCards } from "./smoke/countCards"
@@ -30,7 +31,7 @@ for (const key of args.filter((a) => !a.startsWith("--"))) {
 }
 const sets = opt("sets")?.split(",") ?? []
 if (sets.length > 0) {
-    const pool = loadAllCards().filter((c) => sets.some((s) => c.cardId.startsWith(`${s}-`)) && !isBackFace(c)).map((c) => c.cardId)
+    const pool = loadAllCards().filter((c) => sets.some((s) => c.cardId.startsWith(`${s}-`)) && !isBackFace(c) && !isTokenCard(c.cardId)).map((c) => c.cardId)
     for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1))
         ;[pool[i], pool[j]] = [pool[j]!, pool[i]!]
