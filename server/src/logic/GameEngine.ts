@@ -46,6 +46,7 @@ import { doPlayerSummonAction } from "./playerSummon"
 import { exSymbolsOfTrashCard, findSokuFreeSummonSource, isOriginalSummonCost, selfSetCost, summonSurcharge } from "../../../shared/cost"
 import type { CardInstance, Color, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
+import { flushBounces, markBounce } from "./bounce"
 import { queueHandReduced } from "./fieldEventTriggers"
 import { payHandCardUseTax } from "./effectTax"
 import {
@@ -755,6 +756,7 @@ export function doSummon(
     }
     noteSummonCostAllCoverage(state, pid, card, payAllCost)
     const preludeDiscount = summonPreludeReduction(state, pid, cardId, preludeTargets, preludePreventedKeys, summonOrigin)
+    const excludeSymbolIds = mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined ? new Set([mode.returnSpiritInstanceId]) : undefined
     const baseCost = Math.max(
         0,
         (payAllCost ?? (altSummonNexusInstanceIds !== undefined || isSoulSoku || isSoulCoreToTrash || isFlashGwPay
@@ -771,6 +773,7 @@ export function doSummon(
                     ...(flashTrashExcludeCount > 0 ? { flashTrashExcludeCount } : {}),
                     ...(isSoku ? { viaShinsoku: true } : {}),
                     ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
+                    ...(excludeSymbolIds !== undefined ? { excludeSymbolIds } : {}),
                 }))) - shinsokuDiscount - grandwalkerPayTotal(grandwalkerPay) - trashCoreToFieldPayTotal(trashCoreToFieldPay),
     )
     if (preludeRepaid === undefined && sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {
@@ -925,6 +928,12 @@ export function doSummon(
             takeCoresFromGrandwalker(state, pid, gw, gwPay.count, gwPay.to, pid, null, `${card.name}の召喚コスト`)
         }
     }
+    // F54C-2（BS54-057・Q8536・Q8537）：条件に合う自分のスピリット1体を手札に戻す待機状態にしてからコストを支払い召喚する。
+    // コアをすべて召喚先へ移して消滅しても、待機状態（waiting.to === "hand"）のまま手札に戻る（removal.ts depleteWhileReturning）
+    if (mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined) {
+        const retSp = player.field.spirits.find((s) => s.instanceId === mode.returnSpiritInstanceId)
+        if (retSp !== undefined) markBounce(state, pid, retSp, "hand", card.name)
+    }
     const { placedFromField, millFallbackSoulMaintain, soulTrashed } = executeSummonCorePay(
         state, pid, payPlan, cost, isSoulSoku || isSoulCoreToTrash, soulSokuBase, soulSokuFromReserve, paySources, paySoulCoreFromReserve,
     )
@@ -981,6 +990,7 @@ export function doSummon(
         return null
     }
     placeSummonedSpirit(state, pid, inst, reserveDelta, logText, card.name, braveTargetInstanceId, placeSoulOnSummon, paidWithSoulCore, bySokuAction, soulTrashed, flashSummonEffectId, paidOriginalCost, exhaust)
+    if (mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined && !state.pendingChoice) flushBounces(state)
     passFlashPriority(state, pid)
     if (state.winner) state.battle = null
     return null

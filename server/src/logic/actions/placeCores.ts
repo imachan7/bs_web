@@ -1,6 +1,8 @@
 // コアを「置く」器（R5。旧 coreGain/voidCoreToSelf/voidCoreToOther/voidCoreToOwnNexuses/
 // voidCoresToNexusLevel/trashCoresToSpirit/trashCoresToReserve/selfCoreToOwnLife/fieldCoreToLife/
 // 旧 lifeCharge 等の統合先）。旧ハンドラは data 移行が済むまで残す（cores.ts）。
+import { canBeTargeted } from "../../../../shared/rules/waiting"
+import { targetableNexuses } from "../targeting"
 import { grandwalkerCoreCapacity, grandwalkerVoidCoreGainBlocked, matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { coreGainAllowanceDetail, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { addGrandwalkerCores } from "../grandwalker/oracle"
@@ -770,17 +772,46 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
         action = { ...rest, targets: n }
     }
     if (action.spread) return placeCoresSpread(ctx, action)
-    // slots：「◯◯1体と△△1体にコア1個ずつを置く」（BS51-055-2）。枠ごとに別々の個体を選び、
+    // slots：「◯◯1体と△△1体にコア1個ずつを置く」（BS51-055-2・F54B-15）。枠ごとに別々の個体を選び、
     // 全枠の対象を決めてから同時に置く。候補の無い枠は置かずに次へ進む
     if (action.slots !== undefined) {
         const chosen: (string | null)[] = [...(action.slotsChosen ?? [])]
         if (action.slotsPicking === true && ctx.targetInstanceId !== undefined) chosen.push(ctx.targetInstanceId)
+        const player = ctx.state.players[ctx.owner]
+        const spiritVoidBlocked = action.from === "void" && coreGainBlocked(ctx.state, "void", "spirit", ctx.srcColors, ctx.owner) !== null
+        const canPlaceOn = (inst: CardInstance): boolean =>
+            !chosen.includes(inst.instanceId) &&
+            canBeTargeted(ctx.state, inst) && // 離れるのを待っている個体には置けない
+            (!spiritVoidBlocked || instKind(inst) !== "spirit") &&
+            !coreIntakeRefused(inst, ctx.self?.instanceId)
         while (chosen.length < action.slots.length) {
             const slot = action.slots[chosen.length]!
-            const slotFilter = normalizeFilter(ctx, { filter: slot.filter })
-            const candidates = slotFilter === SELF_REQUIRED ? [] : fieldCandidates(ctx.state.players[ctx.owner], slotFilter).filter(
-                (c) => !chosen.includes(c.instanceId) && matchesTarget(ctx.state, ctx.owner, c, slotFilter, ctx.self?.instanceId),
-            )
+            let candidates: CardInstance[]
+            switch (slot.to) {
+                case "self": {
+                    const selfOnField = ctx.self && battlers(player).includes(ctx.self) ? ctx.self : null
+                    candidates = selfOnField && canPlaceOn(selfOnField) ? [selfOnField] : []
+                    break
+                }
+                case "spirit": {
+                    const slotFilter = normalizeFilter(ctx, { filter: slot.filter })
+                    candidates = slotFilter === SELF_REQUIRED ? [] : fieldCandidates(player, slotFilter).filter(
+                        (c) => canPlaceOn(c) && matchesTarget(ctx.state, ctx.owner, c, slotFilter, ctx.self?.instanceId),
+                    )
+                    break
+                }
+                case "nexus": {
+                    const slotFilter = normalizeFilter(ctx, { filter: slot.filter })
+                    candidates = slotFilter === SELF_REQUIRED ? [] : targetableNexuses(ctx.state, ctx.owner).filter(
+                        (c) => canPlaceOn(c) && matchesTarget(ctx.state, ctx.owner, c, slotFilter, ctx.self?.instanceId),
+                    )
+                    break
+                }
+                default: {
+                    const _exhaustive: never = slot
+                    throw new Error(`未対応の placeCores slot: ${JSON.stringify(_exhaustive)}`)
+                }
+            }
             if (candidates.length === 0) {
                 chosen.push(null)
                 continue
@@ -806,7 +837,7 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             return
         }
         const { slots: _slots, slotsChosen: _chosen, slotsPicking: _picking, ...rest } = action
-        placeCoresLegacy({ ...ctx, targetInstanceId: undefined }, { ...rest, filter: { instanceIn: ids }, targets: ids.length })
+        placeCoresLegacy({ ...ctx, targetInstanceId: undefined }, { ...rest, anyField: true, filter: { kinds: ["spirit", "ultimate"], instanceIn: ids }, targets: ids.length })
         return
     }
     const { state, owner, self, sourceName, srcType, targetInstanceId, chosenOption } = ctx

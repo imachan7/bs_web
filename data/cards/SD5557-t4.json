@@ -55,7 +55,7 @@
         "when": [
           {
             "on": "selfAttacks",
-            "requireOwnBurstSet": true
+            "condition": "hasOwnBurstSet"
           }
         ],
         "cores": {
@@ -495,7 +495,7 @@
         "when": [
           {
             "on": "selfAttacks",
-            "requireOwnBurstSet": false
+            "condition": null
           }
         ],
         "cores": {

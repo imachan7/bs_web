@@ -178,7 +178,7 @@ export function handUseDenialKey(zone: "hand" | "tegamoto" | "tegamotoFaceDown" 
     if (op.kind === "handAbility") return `${zone}:${index}:handAbility:${op.effectId}`
     const modePart =
         op.mode.kind === "flashSummon"
-            ? `flashSummon:${op.mode.effectId}${op.mode.grandwalkerPaySourceId !== undefined ? `:gw:${op.mode.grandwalkerPaySourceId}` : ""}${op.mode.trashCoreToFieldPay === true ? ":trashField" : ""}`
+            ? `flashSummon:${op.mode.effectId}${op.mode.grandwalkerPaySourceId !== undefined ? `:gw:${op.mode.grandwalkerPaySourceId}` : ""}${op.mode.trashCoreToFieldPay === true ? ":trashField" : ""}${op.mode.returnSpiritInstanceId !== undefined ? `:ret:${op.mode.returnSpiritInstanceId}` : ""}`
             : op.mode.kind
     return `${zone}:${index}:summon:${modePart}${op.optionalCost !== undefined ? `:opt:${op.optionalCost}` : ""}${op.payAllCost !== undefined ? `:all:${op.payAllCost}` : ""}`
 }
@@ -278,7 +278,8 @@ function buildSummonOption(
     const flashSummonable = mode.kind !== "normal" && mode.kind !== "soulCoreToTrash"
 
     const viaShinsoku = mode.kind === "soku"
-    const cost = payAllCost ?? (isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : isFlashGwPay ? summonSurcharge(board, pid, m, false, [], undefined) : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, 0, undefined, undefined, 0, viaShinsoku))
+    const excludeSymbolIds = mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined ? new Set([mode.returnSpiritInstanceId]) : undefined
+    const cost = payAllCost ?? (isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : isFlashGwPay ? summonSurcharge(board, pid, m, false, [], undefined) : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, 0, undefined, undefined, 0, viaShinsoku, excludeSymbolIds))
     // 合体先候補があるブレイヴはダイレクトブレイヴ（維持コア0）で出せるため、入口判定の必要数に
     // 単体召喚の維持コアを含めない（placedCoresForSummon の braveTarget と同じ実態。#2529）。
     // 単体召喚を選んだ場合は支払い画面が維持コア込みで数え直す
@@ -289,9 +290,9 @@ function buildSummonOption(
     const summonOrigin: SummonOrigin = { zone, index }
     const hasPrelude = payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId, summonOrigin).length > 0
     const minCostWithMill = hasPrelude
-        ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, summonOrigin, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}), ...(viaShinsoku ? { viaShinsoku: true } : {}) })
+        ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, summonOrigin, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}), ...(viaShinsoku ? { viaShinsoku: true } : {}), ...(excludeSymbolIds !== undefined ? { excludeSymbolIds } : {}) })
         : maxMill > 0
-          ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill, undefined, undefined, 0, viaShinsoku)
+          ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill, undefined, undefined, 0, viaShinsoku, excludeSymbolIds)
           : cost
     const soulReserveDiscount = !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
     const soulAnyDiscount =
