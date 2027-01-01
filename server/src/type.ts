@@ -21,7 +21,7 @@ import type { AuraCondition } from "./types/auraCondition"
 export type { AuraCounter } from "./types/auraCounter"
 export type { AuraCondition } from "./types/auraCondition"
 export type { PlayerState } from "./types/playerState"
-export type { TimedContent } from "./types/timedContent"
+export type { SymbolNegateOrigin, TimedContent } from "./types/timedContent"
 export type { CantRefreshDef } from "./types/cantRefresh"
 export type { AuraDef } from "./types/auraDef"
 export type { GrantableKeyword, Keyword } from "./types/keyword"
@@ -557,6 +557,7 @@ export type TimedRecord = {
     sourceCardId?: string // 発生源のカードID（immuneToEffects の発生源カード名例外の判定に使う）
     sourceType?: CardType // amountCounter を数え直すとき、数える効果の発生源の種別（スリーカードの sourceTypes 判定に要る）
     levelCostSeq?: number // levelCostUp を持つ記録だけ。働き始めた順（levelCostOrder）の鍵
+    symbolAddSeq?: number // symbolAdd を持つ記録だけ。symbolNegateOne（F52B-9）がどの追加記録のシンボルか識別する鍵
     fromAccel?: true // 【アクセル】の効果で置かれた期間つき記録の印（BS46-030 の効果発揮中の【アクセル】/マジック無効化が読む）
     whileEntry?: { sourceInstanceId: string; effectId: string; slot?: number; copyKey?: string } // copyKey＝別のカードから得た効果のとき、どのカードの写しか（写しごとに重なる。gainedTriggers.ts）。 置いた誘発エントリが有効（発生源が場にいて Lv・合体・効果停止を満たす）な間だけ効く記録（whileEntryHolds）。slot はエントリの中のどの手か（#888。重複除去のキーに使う）
     whileTargetMatches?: ResolvedTargetFilter // 対象の個体（target.kind:"instance"）が今この絞りに合う間だけ効く記録（whileEntryHolds。timedEffect の同名の欄から写す）
@@ -619,13 +620,13 @@ export type PlayerRuleDef =
     | { type: "nexusDeployByReserveOneCoreForPid" } // このターンの間、自分の手札のネクサスカードをメインステップの配置で、自分のリザーブのコア1個をトラッシュに置くことでコストを支払わずに配置できる（F-B5。BS42-095。Q25551〜Q25553）
     | { type: "spiritEffectLifeLossBonusForPid"; amount: number } // このターンの間、自分のスピリットの効果で相手のライフのコアが減るとき、減らすコアを +amount 個する（F-R8。BS42-CP01-3）
     | { type: "noFreeSummonForPid"; kinds: ("spirit" | "brave")[]; burst: "banned" | "allowed" } // このターンの間、コストを支払わずに kinds のカードを召喚できない（F30-2。BSC30-002-1。軽減で0になった通常の召喚は止めない：Q12112・Q12113）
+    | { type: "noSoulCoreFromTrash"; to: ("field" | "reserve")[] } // F53A-5（BS53-021）：期間中、このプレイヤーは自身のトラッシュの[ソウルコア]を to（フィールド／リザーブ）に置けない（リフレッシュステップの回収・効果移動すべて。判定は shared/rules/soulCoreTrashBlock.ts の soulCoreFromTrashBlocked 1か所。Q8328）
     | { type: "deckMillBonus"; amount: number; sourceFilter: { fieldSpiritOnly: true; family?: string }; alsoExclude?: true; uniqueByCardId?: string } // このターンの間、フィールドの自分のスピリット（family 指定時はその系統）の「相手へのデッキ破棄効果」の枚数を +amount する（バースト・【アクセル】は対象外：Q25601）。alsoExclude は常時効果の同名の欄と同じ。uniqueByCardId が同じ記録は重複しない（省略＝重複する）
     | { type: "deckMillToExclude"; sourceFilter: { cardType: "spirit"; family: string[] } } // G47-23（BS47-X06）：このターンの間、指定系統を持つ自分のスピリットの「相手へのデッキ破棄効果」を「相手へのデッキ除外効果」とし、対象のカードをゲームから除外する（Q7651〜Q7656）
     | { type: "forbidSoulCoreKourin" } // G46-31（BS46-XX01）：このターンの間、このプレイヤーは[ソウルコア]を使って《煌臨》できない（Q19523：創界神ネクサスのコアを使った《神煌臨》は可／Q19524：「置かずに」は不可、「置いたものとして」は可）
     | { type: "noSoulCoreToTrash" } // WSB-5（BS49-034-2）：このターンの間、このプレイヤーは[ソウルコア]を自身のトラッシュに置けない（コスト支払い・効果移動・《煌臨》すべて。判定は shared/rules/constraints.ts の soulCoreToTrashBlocked 1か所）
     | { type: "trashCardsImmuneForPid"; exceptOwnCardName: string; pick?: never; disableEffects?: never; exceptCardName?: never } // このゲームの間、このプレイヤーのトラッシュにあるカードすべては、自分の exceptOwnCardName 以外の一切の効果を受けない（自分の効果も受けない。判定は shared/rules/level.ts の isTrashCardProtected 1か所）
     | { type: "trashCardsImmuneForPid"; pick: CardPick; disableEffects: true; exceptCardName: string; exceptOwnCardName?: never } // F5558-10（SD56-RV010）：このゲームの間、このプレイヤーのトラッシュにある pick に合うカードすべては、掛けた側の exceptCardName 以外の一切の効果を受けず（isTrashCardProtected）、その効果も使えない（trashCardEffectsDisabled）
-    | { type: "noSoulCoreFromTrash"; to: ("field" | "reserve")[] } // F53A-5（BS53-021）：期間中、このプレイヤーは自身のトラッシュの[ソウルコア]を to（フィールド／リザーブ）に置けない（リフレッシュステップの回収・効果移動すべて。判定は shared/rules/soulCoreTrashBlock.ts の soulCoreFromTrashBlocked 1か所。Q8328）
     | { type: "symbolsZeroForPid"; targets: ("spirit" | "nexus" | "grandwalker")[] } // F5253-10（BS52-045）：期間中、このプレイヤーの targets のシンボルをすべて0にする。発生源の効果を受けなくなった個体は refreshLevelAsOverrides で即座に戻る（Q8226）
 
 

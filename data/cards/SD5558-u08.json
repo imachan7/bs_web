@@ -120,7 +120,8 @@
         "kind": "freeMagicFromHandOnEvent",
         "levels": null,
         "event": "ownLifeLostByOpponent",
-        "oncePerTurnByName": false
+        "oncePerTurnByName": false,
+        "requireOwnTrashOnlyColor": null
       },
       {
         "id": "SD56-RV008-e4",
@@ -229,7 +230,8 @@
         "kind": "freeMagicFromHandOnEvent",
         "levels": null,
         "event": "ownLifeLostByOpponent",
-        "oncePerTurnByName": false
+        "oncePerTurnByName": false,
+        "requireOwnTrashOnlyColor": null
       },
       {
         "id": "SD56-RV009-e4",
