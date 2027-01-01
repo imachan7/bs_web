@@ -1199,7 +1199,7 @@ const ifHandler: ActionHandler<"if"> = (ctx, action) => {
     }
     // 【連鎖】の[色]の節が発揮したら、解決後に「【連鎖】が発揮したとき」を起こす（027・033）
     if (action.rensa !== true) {
-        ctx.resolve(branch)
+        ctx.resolve(branch, { targetInstanceId: ctx.targetInstanceId })
         return
     }
     // ownColorSymbols は究極・神のシンボルも数えられるが、【連鎖】が発揮したときの色は色シンボルのときだけ

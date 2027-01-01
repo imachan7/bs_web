@@ -482,11 +482,12 @@ export type EffectDefCost =
           // trashSymbols＝自分のトラッシュのシンボルでも軽減できる／
           // perOppReserveCore＝相手のリザーブのコア1個につき軽減シンボル1つを（色を問わず）満たせる（軽減シンボルの数が上限）／
           // perOwnFamilySpirit＝family を持つ自分のスピリット1体につきコストを per ずつ増減する（maxTotal が累計の上限。軽減の前に総コストへ足す）
+          // perOwnCount＝自分のカウント1につきコストを per ずつ増減する（BS53-XX01-1。軽減の前に総コストへ足す）
           kind: "selfSummonCost"
           levels: null
           // setCost＝総コストを setTo にする（そこから軽減できる）。oncePerTurnName＝同じカード名でターンに1回（この注記で setTo になった状態で召喚したら1回。2026-10-10 ユーザー確認）
           // soulCoreToTrash＝フィールド／リザーブの[ソウルコア]をトラッシュに置くことでコストを支払わずに召喚できる（F47-12。BS47-050。Q7608：通常召喚）
-          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "perAllFieldCards" | "perOwnTrashCards" | "setCost" | "millDeckUpTo" | "soulCoreToTrash"
+          mode: "fullReduction" | "trashSymbols" | "perOppReserveCore" | "perOwnFamilySpirit" | "perOwnCount" | "perAllFieldCards" | "perOwnTrashCards" | "setCost" | "millDeckUpTo" | "soulCoreToTrash"
           side?: "own" | "both" // perAllFieldCards 用："both"＝お互いのフィールドにあるカードすべて（FCB08-24・CB08-XX01-1）
           from?: "hand" | "tegamoto" // 指定時はその領域から召喚するときだけ有効（BS37-023：手元／BS47-060：手札）
           effectSummonOnly?: true // 効果で召喚するときだけ有効（BS47-060「手札にあるこのカードを効果で召喚するとき、コスト2にする」。通常召喚・対象選択のコスト判定には効かない Q7620）
