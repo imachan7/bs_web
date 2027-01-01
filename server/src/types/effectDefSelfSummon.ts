@@ -92,8 +92,9 @@ export type EffectDefSelfSummon =
           kind: "freeSummonFromHand" // 手札にあるこのカード自身の効果（「できる」＝任意）。event の出来事で誘発した効果の列に並ぶ
           levels: null // 手札のカードにレベルは無いので常にnull
           // ownUTriggerGuarded＝自分のUトリガーのガードで誘発した列に並ぶ（ULTIMATE_PLAN C12 段5）／coresGainedFromVoid＝ボイドからコアが増えた出来事の列に並ぶ（Q5537）／ownSpiritVanishedByAwaken＝【覚醒】で自分のスピリットが消滅した列に並ぶ（Q5512）／opponentSpiritVanishedByOwnEffect＝自分の効果で相手のスピリット/アルティメットが消滅した列に並ぶ（BS38-016）／ownMagicUsed＝自分のマジック使用の効果発揮後に並ぶ（Q5581・Q5582）／opponentSoulCoreTrashed＝相手の[ソウルコア]が相手のトラッシュに置かれたとき、その効果発揮後（派生効果前に提示・解決後に召喚。Q5733〜Q5740）／opponentBurstActivated＝相手のバースト発動後（効果解決終了後。Q11697）／ownNexusDeployed＝自分のネクサスが配置されたとき（通常・効果・復活いずれも含む）
-          event: "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated" | "ownNexusDeployed"
+          event: "ownUTriggerGuarded" | "coresGainedFromVoid" | "ownSpiritVanishedByAwaken" | "ownMagicUsed" | "ownAttackEnded" | "opponentSoulCoreTrashed" | "opponentBurstActivated" | "ownKeywordActivated"
           pay: EffectPay // 支払い方法（必須。無償も "free" と明示する。SHINKOURIN_PARTS §2）
+          nexusPick?: never
           keywordActivatedFilter?: Keyword // ownKeywordActivated 限定：発揮されたキーワードで絞る（BSC23-043-1：onstage）
           zones: ("hand" | "trash")[] // 誘発するゾーン（必須。省略で手札にしない）
           attackerFilter?: ResolvedTargetFilter // ownAttackEnded 限定：アタック終了した自分のスピリットの絞り込み
@@ -107,6 +108,35 @@ export type EffectDefSelfSummon =
           ownerSide?: "own" | "opponent" // coresGainedFromVoid 限定：誰の効果でコアが増えたときか（省略＝相手の効果。"own"＝自分の効果/《神託》。G46-8・BS46-041）
           alsoOracle?: true // coresGainedFromVoid 限定：《神託》で自分の創界神ネクサスにコアが置かれたときも誘発する（G46-8・BS46-041）
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
+          uniqueByName?: never
+      }
+    | {
+          // 「自分/相手の◯◯ネクサスが配置されたとき、手札にあるこのカードを召喚できる」（BS14-060・F55A-16・BS55-026・BS55-030）。
+          // 配置されたネクサスの絞り込み（nexusPick）は省略不可（絞らないなら null と明示する）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownNexusDeployed" | "opponentNexusDeployed"
+          pay: EffectPay
+          zones: ("hand" | "trash")[]
+          nexusPick: CardPick | null
+          then?: EffectAction
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          reducedOpponentLife?: never
+          oncePerTurnByName?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          ownerSide?: never
+          alsoOracle?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          reviveDestroyedIfName?: never
           uniqueByName?: never
       }
     | {

@@ -47,6 +47,7 @@ import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { trashMagicConditionDenial } from "../../../shared/rules/trashMagic"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
+import { activeMainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
 import { battleSwapSummonCheck, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSelfCoreTollReason, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreMovePayable, blockSpiritCoreMoveRequired, blockMinLevelSum, blockPayCost, blockReserveTollReason, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
@@ -283,6 +284,7 @@ export function validateSummon(
         case "soulSoku":
         case "flashSummon":
         case "soulCoreToTrash":
+        case "mainStepSelfSummon":
             break
         case "resshinsoku":
             return validateResshinsokuSummon(state, pid, handIndex)
@@ -312,7 +314,8 @@ export function validateSummon(
         return "この召喚では創界神ネクサスのコアで召喚コストを支払えません"
     }
     const isNormalWithSoulCore = mode.kind === "flashSummon" && !isTrashCoreToField && normalWithSoulCoreEffect(state, pid, cardId, flashZone)?.id === mode.effectId
-    const flashSummon = mode.kind !== "normal" && !isSoulCoreToTrash
+    const mainSelfEntry = mode.kind === "mainStepSelfSummon" ? activeMainStepSelfSummon(state, pid, cardId, "hand") : null
+    const flashSummon = mode.kind !== "normal" && !isSoulCoreToTrash && mode.kind !== "mainStepSelfSummon"
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
     const isFlashFree = isFlashFreeSummon(state, pid, cardId, flashZone)
@@ -388,7 +391,7 @@ export function validateSummon(
 
     // 【神速】／flashSummonFromHand(reserveOnly) 召喚の支払い制限：基礎ルールではリザーブからのみ。
     // 【神速】は kind:"sokuPaySourceGrant" が許可した個体だけ例外可。flashSummonFromHand(reserveOnly) は【神速】扱いしないため完全リザーブ限定（Q16829）
-    const payableFieldIds = mode.kind === "normal" || isSoulCoreToTrash ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
+    const payableFieldIds = mode.kind === "normal" || isSoulCoreToTrash || mode.kind === "mainStepSelfSummon" ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
     if (payableFieldIds !== null && paySources && paySources.length > 0) {
         for (const src of paySources) {
             if (!payableFieldIds.has(src.instanceId)) {
@@ -511,8 +514,8 @@ export function validateSummon(
         flashTrashExcludeCount: flashTrashExcludeIndices?.length,
         viaShinsoku: isSoku,
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash || isFlashGwPay,
-        payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay,
-        ...(payAllCost !== undefined ? { payAllCost } : {}), ...(mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined ? { excludeSymbolIds: new Set([mode.returnSpiritInstanceId]) } : {}),
+        payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay || mainSelfEntry !== null,
+        ...(payAllCost !== undefined ? { payAllCost } : mainSelfEntry !== null ? { payAllCost: mainSelfEntry.fixedCost } : {}), ...(mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined ? { excludeSymbolIds: new Set([mode.returnSpiritInstanceId]) } : {}),
         summonOrigin: (fromTegamotoFaceDown === true
             ? { zone: "tegamotoFaceDown", index: tegamotoIndex ?? handIndex, handCopyIndex: handIndex }
             : fromTegamoto === true

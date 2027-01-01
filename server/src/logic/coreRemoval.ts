@@ -422,7 +422,33 @@ export function coreFloorFor(state: GameState, inst: CardInstance, ownerPid?: Pl
     const cardType = getCard(inst.cardId).type
     if (cardType === "ultimate") return coreFloorByCostFor(state, inst, ownerPid, actorPid, pierce)
     if (cardType !== "spirit") return 0
-    return Math.max(coreFloorByCostFor(state, inst, ownerPid, actorPid, pierce), coreFloorBlockingKeywordFor(state, inst, pierce), coreFloorOwnNamedFor(state, inst, ownerPid, actorPid, pierce))
+    return Math.max(
+        coreFloorByCostFor(state, inst, ownerPid, actorPid, pierce),
+        coreFloorBlockingKeywordFor(state, inst, pierce),
+        coreFloorOwnNamedFor(state, inst, ownerPid, actorPid, pierce),
+        opponentSpiritCoreFloorByOpponentFor(state, ownerPid, actorPid, pierce),
+    )
+}
+
+// F55A-18（BS55-028）：発生源の持ち主から見た相手のスピリットのコアは、相手自身による操作で floor 個より少なくならない
+function opponentSpiritCoreFloorByOpponentFor(state: GameState, ownerPid?: PlayerId, actorPid?: PlayerId, pierce?: Pierce): number {
+    if (ownerPid === undefined || actorPid === undefined || actorPid !== ownerPid) return 0
+    const controllerPid = opponentOf(ownerPid)
+    let floor = 0
+    for (const source of effectSources(state, controllerPid)) {
+        if (pierces(pierce, null, getCard(source.cardId).type)) continue
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentSpiritCoreFloorByOpponent") continue
+            if (!entryActive(state, controllerPid, source, effect, level)) continue
+            if (effect.phase !== undefined && state.phase !== effect.phase) continue
+            if (effect.turn === "own" && controllerPid !== state.turnPlayer) continue
+            if (effect.turn === "opponent" && controllerPid === state.turnPlayer) continue
+            noteCoverage(effect, "globalConstraint")
+            floor = Math.max(floor, effect.constraint.floor)
+        }
+    }
+    return floor
 }
 
 // 「このスピリットと、自分の「X」すべてのコアは相手の効果では N 個より少なくならない」。actorPid が相手のときだけ

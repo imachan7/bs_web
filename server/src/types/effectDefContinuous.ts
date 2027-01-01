@@ -1525,12 +1525,23 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "pierceGrant" // 継続効果による耐性貫通付与（WSB-9・BS49-082-1・BS49-083-2）。shared/rules/pierceGrant.ts の grantedPierceFor が読む
+          kind: "pierceGrant" // 継続効果による耐性貫通付与（WSB-9・BS49-082-1・BS49-083-2・F55A-4 BS55-004_B）。shared/rules/pierceGrant.ts の grantedPierceFor が読む
           levels: number[] | null
           whileCombined?: WhileCombined
           whileSelfAttacking?: true // 発生源自身（合体中ブレイヴはホスト）がアタックしている間だけ有効（BS49-082-1）
-          sourceFilter?: ResolvedTargetFilter // 場にいる自分のスピリット/アルティメットの絞り込み（手札【アクセル】・バーストは対象外：Q20690）
+          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのターン/ステップの間だけ（F55A-4 BS55-004_B『自分のターン』）
+          sourceFilter?: ResolvedTargetFilter // 場にいる自分のスピリット/アルティメットの絞り込み（includeBurst 無し時はバースト対象外：Q20690）
+          includeBurst?: true // スピリットカードのバースト効果として発揮する効果にも適用する（F55A-4 BS55-004_B・Q8592）
           includeSelfHost?: true // 発生源自身（合体中ブレイヴは合体先ホスト）が発揮する効果も含める
-          categories: ("exhaust" | "heavyExhaust" | "bounceToHand")[]
+          categories: ("exhaust" | "heavyExhaust" | "bounceToHand" | "bpDestroy")[]
           pierce: Pierce
+      }
+    | {
+          // 自分の条件に合うスピリットのすべての効果のLvの条件を無視する（F55A-15・BS55-021 裏・Q8621〜Q8624）。
+          // 《転醒》のLvも含む。【合体中】/【煌臨中】/《封印中》などの条件は無視しない。発生源同士の循環維持はしない（Q8623）
+          id: string
+          kind: "ignoreEffectLevel"
+          levels: number[] | null
+          phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
+          filter: ResolvedTargetFilter
       }

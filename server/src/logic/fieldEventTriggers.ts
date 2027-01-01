@@ -8,7 +8,7 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
-import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { lifeReducedHandItems, opponentNexusDeployedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
 import { countIncreasedHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems, ownLifeLostByOpponentHandMagicItems } from "./summonOnOpponentAction"
@@ -1756,7 +1756,11 @@ export function fireQueuedHandGained(state: GameState): void {
 export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId, inst?: CardInstance): void {
     if (state.winner) return
     const info = inst ? { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] } : undefined
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, info, undefined, ownNexusDeployedHandItems(state, ownerPid))
+    const handItems = [
+        ...ownNexusDeployedHandItems(state, ownerPid, inst),
+        ...opponentNexusDeployedHandItems(state, opponentOf(ownerPid), ownerPid, inst),
+    ]
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, info, undefined, handItems)
 }
 
 // ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
@@ -1824,7 +1828,11 @@ export function fireDeployColumn(state: GameState, ownerPid: PlayerId, inst: Car
     items.push(...oracle)
     if (state.winner) return
     const deployInfo = { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] }
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, deployInfo, undefined, ownNexusDeployedHandItems(state, ownerPid), undefined, undefined, items)
+    const handItems = [
+        ...ownNexusDeployedHandItems(state, ownerPid, inst),
+        ...opponentNexusDeployedHandItems(state, opponentOf(ownerPid), ownerPid, inst),
+    ]
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, deployInfo, undefined, handItems, undefined, undefined, items)
     resolveCollected(state, items)
 }
 

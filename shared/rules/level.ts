@@ -110,7 +110,7 @@ export function hasKeyword(cardId: string, keyword: Keyword | Keyword[]): boolea
 export function instHasTriggerEffect(inst: CardInstance, trigger: TriggerEvent): boolean {
     const level = currentLevel(inst).level
     return card(inst.cardId).effects.some(
-        (e) => e.kind === "triggered" && e.trigger === trigger && effectActiveAtLevel(e.levels, level),
+        (e) => e.kind === "triggered" && e.trigger === trigger && (inst.ignoreEffectLevelContinuous === true || effectActiveAtLevel(e.levels, level)),
     )
 }
 
@@ -122,7 +122,7 @@ export function staticKeywordCount(inst: CardInstance, keyword: Keyword): number
     const level = currentLevel(inst).level
     for (const effect of card(inst.cardId).effects) {
         if (effect.kind !== "keyword" || effect.keyword !== keyword) continue
-        if (!effectActiveAtLevel(effect.levels, level)) continue
+        if (inst.ignoreEffectLevelContinuous !== true && !effectActiveAtLevel(effect.levels, level)) continue
         return effect.count ?? 1
     }
     return undefined
@@ -172,7 +172,7 @@ export function effectActiveOn(
     effect: { levels: number[] | null; whileCombined?: WhileCombined; kind?: string; trigger?: string },
     level: number,
 ): boolean {
-    if (!effectActiveAtLevel(effect.levels, level)) return false
+    if (inst.ignoreEffectLevelContinuous !== true && !effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(inst, effect)) return false
     return effect.whileCombined === undefined || instIsCombined(inst)
 }

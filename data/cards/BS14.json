@@ -3746,6 +3746,7 @@
     "zones": ["hand"],
     "pay": "free",
     "event": "ownNexusDeployed",
+    "nexusPick": null,
     "levels": null
    },
    {

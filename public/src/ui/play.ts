@@ -6,6 +6,7 @@ import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, co
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
+import { activeMainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
 import { magicUseTiming } from "../../../shared/magicTiming"
 import { canBlockAttacker, canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
@@ -255,8 +256,10 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
     // サーバーと同じ activeFlashSummonFromTrash で支払い方式を決める（CB04-034 reserveOnly／CB10-067 normal／BSC20-006 soulCore）
     const flashTrash = activeFlashSummonFromTrash(view, view.you, cardId)
+    const mainSelfTrash = activeMainStepSelfSummon(view, view.you, cardId, "trash")
     const reserveOnlyTrash = flashTrash?.payRequirement === "reserveOnly"
     const normalPayTrash =
+        mainSelfTrash !== null ||
         flashTrash?.payRequirement === "normal" ||
         flashTrash?.payRequirement === "fixed" ||
         (view.isFlashTiming && card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "normal"))

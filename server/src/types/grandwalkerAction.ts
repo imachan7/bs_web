@@ -134,6 +134,7 @@ export type GrandwalkerAction =
                 keptIds?: never
                 // 再入用（内部専用）：複数選ぶときの選択済み個体 id
                 pickedIds?: Runtime<string[]>
+                suppressOwnEffects?: true // F55A-3（BS55-004）：破壊した創界神ネクサス自身の効果を発揮させない
             }
       )
     | {
