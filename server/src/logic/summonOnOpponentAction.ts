@@ -62,7 +62,7 @@ export function opponentKourinEffectResolvedHandItems(state: GameState, pid: Pla
         if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, pid, cardId) !== null) continue
         const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "opponentKourinEffectResolved")
         if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "opponentKourinEffectResolved") continue
-        if (effect.cost.kind === "returnOpponentSpiritToHand" && bounceableOppSpiritsForHandCard(state, pid, cardId).length === 0) continue
+        if (effect.cost.kind === "returnOpponentSpiritToHand" && bounceableOppSpiritsForHandCard(state, pid, cardId, "hand").length === 0) continue
         if (!canPayHandSummon(state, pid, getCard(cardId), "hand", effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) continue
         noteCoverage(effect, "freeSummonFromHand")
         items.push({

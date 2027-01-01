@@ -1405,6 +1405,10 @@ function ownFamilySpiritCostAdjust(board: Board, pid: PlayerId, cardData: CardDa
         const raw = (e.per ?? 0) * n
         total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
     }
+    for (const e of selfSummonCostNotes(board, pid, cardData, "perOwnCount", viaSoryo)) {
+        const raw = (e.per ?? 0) * (board.players[pid].count ?? 0)
+        total += e.maxTotal === undefined ? raw : Math.sign(raw) * Math.min(Math.abs(raw), e.maxTotal)
+    }
     for (const e of selfSummonCostNotes(board, pid, cardData, "perAllFieldCards", viaSoryo)) {
         const n = e.side === "both" ? countAllFieldCards(board, "p1") + countAllFieldCards(board, "p2") : countAllFieldCards(board, pid)
         const raw = (e.per ?? 0) * n

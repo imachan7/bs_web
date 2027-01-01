@@ -1632,6 +1632,7 @@ export function runActionFrame(state: GameState, pid: PlayerId, frame: Extract<R
         const target = findInstanceAnywhere(state, frame.requiresPendingDestructionOf)
         if (target == null || !isDestroyWaiting(target)) return
     }
+    if (frame.requiresPendingLeaveOf !== undefined && findInstanceAnywhere(state, frame.requiresPendingLeaveOf)?.waiting === undefined) return
     if (groupOnceUsed(state, frame.groupOnce)) return
     if (frame.requiresRestStateOf !== undefined && !restStateHolds(state, frame.requiresRestStateOf)) return
     if (frame.requiresReturnWaitingOf !== undefined && !isReturnWaiting(findInstanceAnywhere(state, frame.requiresReturnWaitingOf))) return

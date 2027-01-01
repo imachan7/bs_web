@@ -9,6 +9,7 @@ import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { countIncreasedHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems, ownLifeLostByOpponentHandMagicItems } from "./summonOnOpponentAction"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
@@ -174,6 +175,7 @@ export interface FieldEventExtraItem {
     selfInstanceId: string | null
     actorPid: PlayerId
     requiresPendingDestructionOf?: string // このフレームのガード
+    requiresPendingLeaveOf?: string // 場を離れる待機（破壊・消滅・戻し）のどれかでなければ空振り（BS52-X05-1：先に「残る」が解決したら発揮しない）
     // 同時破壊につき1回だけ解決する項目の鍵（destroyGroup.used）。当てはまる破壊誘発元ごとに項目を作り、解決する時点で消費する
     groupOnce?: string
     // 非対話（テスト・AI）で順番を聞かないときの既定位置。true なら fieldEvent の誘発より前に置く。
@@ -1225,7 +1227,7 @@ export function fireFieldEventTriggers(
                 ? [...(extraItems ?? []), ...anyChangeResolvedHandItems(state, pid)]
                 : event === "ownBurstDiscardedByOpponent"
                   ? [...(extraItems ?? []), ...ownBurstDiscardedHandItems(state, pid, eventInfo?.discardedCardIds ?? [])]
-                  : (extraItems ?? [])
+                  : event === "ownCountIncreased" ? [...(extraItems ?? []), ...countIncreasedHandItems(state, pid, eventInfo?.countAfter ?? 0)] : (extraItems ?? [])
     // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
     // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
     // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が
@@ -1303,6 +1305,7 @@ export function fireFieldEventTriggers(
             groupOnceUsed(state, groupOnceOf(e)) ||
             (e.extra === undefined && returnLeaveClaim && isOnceUsed(state, pid, e.inst, { id: onceKeyOf(e.effect) }, "triggeredUsedTurn")) ||
             (e.extra !== undefined && e.extra.requiresPendingDestructionOf !== undefined && !isDestroyWaiting(findInstanceAnywhere(state, e.extra.requiresPendingDestructionOf))) ||
+            (e.extra !== undefined && e.extra.requiresPendingLeaveOf !== undefined && findInstanceAnywhere(state, e.extra.requiresPendingLeaveOf)?.waiting === undefined) ||
             (e.extra === undefined && !isVirtualSource(e.inst) && !extraSources?.some((x) => x.instanceId === e.inst.instanceId) && !isStillOnField(state, pid, e.inst.instanceId)) ||
             (e.extra === undefined && destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) && !(e.effect.alsoOnVanishByOpponent === true ? isTrashWaiting(findInstanceAnywhere(state, destroyGuard)) : isDestroyWaiting(findInstanceAnywhere(state, destroyGuard)))) ||
             (e.extra === undefined && event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true && isTrashWaiting(e.inst)) ||
@@ -1369,6 +1372,7 @@ export function fireFieldEventTriggers(
                     ...(e.extra.requiresPendingDestructionOf !== undefined
                         ? { requiresPendingDestructionOf: e.extra.requiresPendingDestructionOf }
                         : {}),
+                    ...(e.extra.requiresPendingLeaveOf !== undefined ? { requiresPendingLeaveOf: e.extra.requiresPendingLeaveOf } : {}),
                 }
             }
             const c = contextOf(e.inst, e.effect)

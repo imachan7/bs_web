@@ -1,5 +1,6 @@
 // 手札・トラッシュ・手元にあるカード自身の「〜のとき、召喚できる」（freeSummonFromHand 系）。支払いは EffectPay（SHINKOURIN_PARTS.md §2）
 import type { EffectPay } from "./effectPay"
+import type { HandSummonBefore } from "./handSummonBefore"
 import type { CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter } from "../type"
 
 export type HandDiscardByAtom =
@@ -697,6 +698,57 @@ export type EffectDefSelfSummon =
           reviveAllDestroyedOwn?: never
           reviveOneDestroyedOwn?: never
           uniqueByName?: never
+      }
+    | {
+          // 転醒編の手札誘発召喚4枝（F52B-4・16・21／F53B-5）は、きっかけ・払い方・前に付く処理・
+          // 「そうしたとき」の続き・重複不可の単位だけが違う。使わない組み合わせは枝ごとに書けなくする。
+          // 共通の欄（zones・pay・beforeSummon・then・uniqueByName）はすべて必須で、省略時の既定値はない（beforeSummon は HandSummonBefore の枝を1つに絞った形）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentKourined" // 相手が《煌臨》したとき。『煌臨時』と同じ列に並び、提示後にターンプレイヤーが順を決める（BS52-058-1・Q8240）
+          zones: ("hand")[]
+          pay: EffectPay
+          beforeSummon: Extract<HandSummonBefore, { kind: "eventSpiritStillOnField" }>
+          then: EffectAction // 召喚できたときの続き（thenTargetInstanceId に煌臨したスピリットが渡る）
+          uniqueByName: false
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownFamilySpiritFlippedOrLeftByOpponent" // 系統 family の自分のスピリットが転醒した／相手によって場を離れたとき（BS52-X05-1・Q8266・Q8267・Q8269）
+          zones: ("hand")[]
+          pay: EffectPay
+          family: string // 転醒は転醒前の面、場離れは離れた時点の系統で見る
+          beforeSummon: Extract<HandSummonBefore, { kind: "returnOpponentSpiritToDeckBottom" }>
+          then: null
+          uniqueByName: true // 「この効果は重複しない」
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownCountIncreased" // 自分のカウントが増えたとき。『転醒時』と同じ列に並ぶ（BS52-XX01〜03-1・Q8272〜Q8274）
+          zones: ("hand")[]
+          pay: EffectPay
+          countAtLeast: number // 増えた後のカウントがこの数以上のときだけ（条件が無いカードは1と書く）
+          beforeSummon: Extract<HandSummonBefore, { kind: "notSummonedNameContainsThisTurn" }>
+          then: EffectAction
+          uniqueByName: false
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownFlipped" // 自分の転醒前スピリット/ネクサスが転醒したとき。『転醒時』と同じ列に並ぶ（BS53-X01-1・Q8416・Q8417）
+          zones: ("hand")[]
+          pay: EffectPay
+          subject: { family: string; onlyColor: Color; types: ("spirit" | "nexus")[] } // 転醒前の面の系統・色（onlyColor 1色だけ）・種別で見る
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          beforeSummon: Extract<HandSummonBefore, { kind: "none" }>
+          then: EffectAction
+          uniqueByName: true // 「この効果は重複しない」
       }
     | {
           // 「セットしているこのカードは、自分の◯◯がアタックしたとき、Nコスト支払って召喚できる。そうしたとき、〜」（SD46-005-1。Q17014〜Q17016）。
