@@ -44,7 +44,7 @@ import { effectSourceKeywordMatches } from "../../../shared/rules/coreGate"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { holdDerived, hasDerivedForEffect, settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete } from "./soulCore"
-import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
+import { declareEventBurst, fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import ACTION_HANDLERS from "./actions"
 
 import { magicSlotFor } from "./magic/slot"
@@ -992,6 +992,7 @@ function hasCorePlacedWatcher(state: GameState): boolean {
                 if (effect.kind === "freeSummonFromHand" && effect.event === "coresGainedFromVoid") return true
             }
         }
+        if (player.burst !== null && getCard(player.burst).effects.some((e) => e.kind === "burst" && e.alsoOn?.kind === "ownLifeIncreased")) return true
     }
     return hasVoidCoreEffectRepeatCard(state)
 }
@@ -1094,8 +1095,12 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
             for (const w of ["p1", "p2"] as PlayerId[]) {
                 const rebirths: CollectedTrigger[] = []
                 if (w === pid) collectOwnLifeIncreasedRebirths(state, pid, sourceFamilies, rebirths, `lifeInc:${pid}:${randomId()}`)
-                resolveWithRebirths(state, "lifeCorePlaced", rebirths, (collect) =>
-                    fireFieldEventTriggers(state, w, "lifeCorePlaced", undefined, undefined, undefined, lifeUp, info, undefined, undefined, undefined, undefined, collect))
+                let collected = false
+                resolveWithRebirths(state, "lifeCorePlaced", rebirths, (collect) => {
+                    collected = collect !== undefined
+                    fireFieldEventTriggers(state, w, "lifeCorePlaced", undefined, undefined, undefined, lifeUp, info, undefined, undefined, undefined, undefined, collect)
+                })
+                if (collected && w === pid) declareEventBurst(state, { pid, event: "lifeCorePlaced", info })
             }
         }
     }

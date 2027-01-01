@@ -25,6 +25,8 @@ export type RebirthWhen =
     | { on: "lifeReduced"; side: "own" | "opponent" | "both" }
     | { on: "ownLifeIncreased"; family: string }
     | { on: "selfLeavesField"; by: "opponent" | "opponentEffect" }
+    | { on: "ownSpiritLeavesField"; by: "opponent" | "opponentEffect"; filter: ResolvedTargetFilter } // F55B-5（BS55-051(A)）：条件に合う自分のスピリット（自身含む）が相手によって/相手の効果でフィールドを離れるとき
+    | { on: "opponentLifeReducedByOwnSpirit"; filter: ResolvedTargetFilter } // F55B-5（BS55-063(A)）：条件に合う自分のスピリットによって相手のライフが減ったとき
     | { on: "opponentSpiritGone" } // 消滅/破壊した主体は問わない（Q8187・Q8317）
     | { on: "ownDestroysOpponent"; filter: ResolvedTargetFilter }
     | { on: "exhausted"; side: "own" | "opponent"; filter: ResolvedTargetFilter }

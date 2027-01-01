@@ -227,7 +227,7 @@ function placeBp(ctx: Parameters<ActionHandler<"timedEffect">>[0], inAction: Tim
         if (chosen.length + 1 < action.count) ctx.resolve({ ...action, chosenIds: [...chosen, t.instanceId] })
         return
     }
-    // 「相手のスピリットN体（まで）を指定する。そ���らをBP±」：own 側と同じく1体ずつ選ぶ（選んだ個体は chosenIds で除く）。
+    // 「相手のスピリットN体（まで）を指定する。それらをBP±」：own 側と同じく1体ずつ選ぶ（選んだ個体は chosenIds で除く）。
     // 【分散】で count が書き換わった BP の timedEffect（BS29-081）がここに来る。全データ走査で
     // count>=2 の BP の timedEffect は0件のため、書き換わり経由以外では発火しない
     if ((action.side === undefined || action.side === "opponent") && typeof action.count === "number" && action.count > 1 && content.amountCounter === undefined) {

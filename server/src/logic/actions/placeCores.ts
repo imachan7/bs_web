@@ -848,7 +848,10 @@ function placeCoresLegacy(ctx: ActionCtx, inAction: PlaceCoresAction): void {
             let candidates: CardInstance[]
             switch (slot.to) {
                 case "self": {
-                    const selfOnField = ctx.self && battlers(player).includes(ctx.self) ? ctx.self : null
+                    const selfOnField =
+                        ctx.self && (battlers(player).includes(ctx.self) || targetableNexuses(ctx.state, ctx.owner).includes(ctx.self))
+                            ? ctx.self
+                            : null
                     candidates = selfOnField && canPlaceOn(selfOnField) ? [selfOnField] : []
                     break
                 }

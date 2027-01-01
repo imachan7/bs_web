@@ -1104,7 +1104,7 @@ export function destroyGrandwalkerTargets(
     pierce?: Pierce,
     braveCantRemain = false,
     suppressOwnEffects = false,
-): void {
+): number {
     const destroyed = targets.filter(({ pid, m }) =>
         destroyOneGrandwalker(state, owner, pid, m, sourceName, sourceIsGrandwalker, sourceType, sourceColors, piercesTenshinOnly, true, sourceCardId, sourceInstanceId, pierce, braveCantRemain, suppressOwnEffects),
     )
@@ -1114,6 +1114,7 @@ export function destroyGrandwalkerTargets(
         flushBraveKeeps(state)
         for (const { pid, m } of destroyed) notifyOwnGrandwalkerDestroyed(state, pid, m)
     }
+    return destroyed.length
 }
 
 // destroyGrandwalker 形②の候補（filter に合い、この効果の対象に取れる創界神ネクサス）。
@@ -1217,20 +1218,20 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
         destroyGrandwalkerTargets(state, owner, picked, sourceName, sourceIsGrandwalker, sourceType, sourceColors, sourceCardId, sourceInstanceId, piercesTenshinOnly, undefined, false, suppressOwn)
         return
     }
-    // 形③：全体で合計 keepTotal 個だけ残して残りを破壊する（F55C-3・BS55-033・BS55-TCP06_B）。残す個体は効果を使った側が選ぶ
+    // 形③：全体で keepTotal 個だけ残して残りを破壊する（F55A-19・BS55-033・BS55-TCP06裏）
     if (action.keepTotal !== undefined) {
-        const members: { pid: PlayerId; m: CardInstance }[] = []
+        const all: { pid: PlayerId; m: CardInstance }[] = []
         for (const pid of targetPids) {
             for (const gw of state.players[pid].field.grandwalkers) {
-                members.push({ pid, m: gw })
+                all.push({ pid, m: gw })
             }
         }
-        if (members.length <= action.keepTotal) return
+        if (all.length <= action.keepTotal) return
         if (action.optional && action.confirmed !== true && state.interactiveTargets) {
             requestActivationConfirm(
                 state,
                 owner,
-                `${sourceName}：創界神ネクサスを${action.keepTotal}つだけ残して破壊しますか？`,
+                `${sourceName}：創界神ネクサスが${action.keepTotal}つだけになるように破壊しますか？`,
                 { ...action, confirmed: true },
                 self,
                 undefined,
@@ -1240,11 +1241,11 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
             return
         }
         const keptIds = [...(action.keptIds ?? [])]
-        if (targetInstanceId !== undefined && !keptIds.includes(targetInstanceId) && members.some((x) => x.m.instanceId === targetInstanceId)) {
+        if (targetInstanceId !== undefined && !keptIds.includes(targetInstanceId) && all.some((x) => x.m.instanceId === targetInstanceId)) {
             keptIds.push(targetInstanceId)
         }
         if (keptIds.length < action.keepTotal) {
-            const remaining = members.filter((x) => !keptIds.includes(x.m.instanceId))
+            const remaining = all.filter((x) => !keptIds.includes(x.m.instanceId))
             if (state.interactiveTargets) {
                 requestChoice(
                     state,
@@ -1264,8 +1265,11 @@ const destroyGrandwalkerHandler: ActionHandler<"destroyGrandwalker"> = (ctx, act
                 keptIds.push(x.m.instanceId)
             }
         }
-        const targets = members.filter((x) => !keptIds.includes(x.m.instanceId))
-        destroyGrandwalkerTargets(state, owner, targets, sourceName, sourceIsGrandwalker, sourceType, sourceColors, sourceCardId, sourceInstanceId, false)
+        const targets = all.filter((x) => !keptIds.includes(x.m.instanceId))
+        const destroyedCount = destroyGrandwalkerTargets(state, owner, targets, sourceName, sourceIsGrandwalker, sourceType, sourceColors, sourceCardId, sourceInstanceId, false, undefined, false, action.suppressOwnEffects === true)
+        if (destroyedCount > 0 && action.thenOnDestroyed !== undefined) {
+            ctx.resolve(action.thenOnDestroyed, ctx)
+        }
         return
     }
     const groups: { pid: PlayerId; name: string; members: CardInstance[] }[] = []

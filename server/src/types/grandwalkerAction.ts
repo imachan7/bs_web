@@ -1,7 +1,7 @@
 // 創界神ネクサスのアクション：【神技】の支払い、《神託》の誘発の種類、コアを置く／取る部品（GRANDWALKER_PARTS.md §2.1・§2.2）
 import type { Color, EffectCounter, FamilyFilter, Oracle, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
-import type { Runtime } from "./effectAction"
+import type { Runtime, EffectAction } from "./effectAction"
 
 export type GrandwalkerPick = {
     side: "own" | "opponent" | "any" // 必須
@@ -116,6 +116,7 @@ export type GrandwalkerAction =
                 keepTotal?: never
                 count?: never
                 filter?: never
+                thenOnDestroyed?: never
                 // 再入用（内部専用）
                 confirmed?: Runtime<true>
                 keptIds?: Runtime<string[]>
@@ -134,19 +135,24 @@ export type GrandwalkerAction =
                 keepTotal?: never
                 optional?: never
                 keptIds?: never
+                thenOnDestroyed?: never
                 // 再入用（内部専用）：複数選ぶときの選択済み個体 id
                 pickedIds?: Runtime<string[]>
                 suppressOwnEffects?: true // F55A-3（BS55-004）：破壊した創界神ネクサス自身の効果を発揮させない
             }
           | {
-                // 形③：全体で合計 keepTotal 個だけ残して残りを破壊する（F55C-3・BS55-033・BS55-TCP06_B）。残す個体は効果を使った側が選ぶ
+                // 形③：対象陣営の創界神ネクサス全体で keepTotal 個だけ残して残りを破壊する（F55A-19・BS55-033・BS55-TCP06裏）。残す個体は効果を使った側が選ぶ
                 type: "destroyGrandwalker"
                 side: "opponent" | "own" | "any"
                 keepTotal: number
                 optional: boolean
+                thenOnDestroyed?: EffectAction // 1つ以上実際に破壊したときに実行する後続（BS55-033）
                 keepPerName?: never
                 count?: never
                 filter?: never
+                pickedIds?: never
+                suppressOwnEffects?: true
+                // 再入用（内部専用）
                 confirmed?: Runtime<true>
                 keptIds?: Runtime<string[]>
             }

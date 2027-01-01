@@ -542,6 +542,20 @@ export function grandwalkerSkillBlockedFor(board: Board, pid: PlayerId): boolean
     )
 }
 
+// F55A-10（BS55-012(B)）：gw の【神域】が globalConstraint "grandwalkerDomainDisabled" で抑止されているか（【神技】【転神】《神託》は止めない）
+export function grandwalkerDomainBlockedFor(board: Board, gwPid: PlayerId, gw: CardInstance): boolean {
+    if (card(gw.cardId).nexusKind !== "grandwalker") return false
+    return hasGlobalConstraint(
+        board,
+        "grandwalkerDomainDisabled",
+        (effect, sourcePid, sourceInst) => {
+            if (effect.constraint.type !== "grandwalkerDomainDisabled") return false
+            if (!globalConstraintWindowOpen(board, effect, sourcePid)) return false
+            return matchesGrandwalker(board, gwPid, gw, effect.constraint.pick, sourceInst)
+        },
+    )
+}
+
 // destroyGrandwalker 形② の候補絞り込み（payResolve と destroyGrandwalkerHandler の両方がここを通る）
 export function matchesGrandwalkerDestroyFilter(
     board: Board,
