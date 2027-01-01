@@ -73,7 +73,7 @@ const tempCards: CardData[] = [
         effect: "テスト用表",
         face: "front",
         backFace: T_NORM_B,
-        rebirth: [{ maxCount: 6, when: [{ on: "ownCoresReached", count: 3 }], cores: { type: "none" } }],
+        rebirth: [{ name: "転醒", levels: [1], countMax: 5, when: [{ on: "ownCoresReached", count: 3 }], cores: { type: "none" }, pay: null }],
         effects: [],
     },
     {
@@ -244,7 +244,7 @@ const tempCards: CardData[] = [
         effect: "",
         face: "front",
         backFace: T_FLIP_RYUJIN_B,
-        rebirth: [{ maxCount: 6, when: [{ on: "ownCoresReached", count: 3 }], cores: { type: "none" } }],
+        rebirth: [{ name: "転醒", levels: [1], countMax: 5, when: [{ on: "ownCoresReached", count: 3 }], cores: { type: "none" }, pay: null }],
         effects: [],
     },
     {
