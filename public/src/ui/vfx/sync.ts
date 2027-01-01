@@ -15,7 +15,7 @@ import { COLOR_HEX, KEYWORD_VFX_MAP, activeAttackRibbonTimer, snap } from "./com
 import { playCoreFlow, playCoreFlowVfx } from "./coreFlow"
 import { playKeywordVfx } from "./keywords"
 import { KOURIN_TOTAL_MS, playKourin, playKourinVfx } from "./kourin"
-import { COUNT_UP_AFTER_FLIP_MS, KONGEN_TOTAL_MS, REBIRTH_EFFECT_MS, REBIRTH_TOTAL_MS, REBIRTH_TRAVEL_MS, REBIRTH_VANISH_MS, flipTravels, hideRealCardForFlip, showFlipStill, playCountUpVfx, playFlipVfx, playKongenKaikiVfx, playRebirth } from "./rebirth"
+import { COUNT_UP_AFTER_FLIP_MS, KONGEN_TOTAL_MS, REBIRTH_EFFECT_MS, REBIRTH_TOTAL_MS, REBIRTH_TRAVEL_MS, REBIRTH_VANISH_MS, flipTravels, hideRealCardForFlip, holdGap, showFlipStill, playCountUpVfx, playFlipVfx, playKongenKaikiVfx, playRebirth } from "./rebirth"
 import { playMagicCastVfx } from "./magic"
 import { centerInBoard, ensureLayers, playVfxQueue, resolveAceSpec, stopVfxQueue } from "./queue"
 import { playBounceToHandVfx, playDeckMillVfx, playDestroyVfx, playReturnToDeckVfx, playSoulCoreShatterVfx, resolveLeaveOrigin, resolveSoulCoreOrigin } from "./removal"
@@ -987,10 +987,12 @@ export function syncBattleVfx(view: GameView, newEvents: GameEvent[], choiceActi
                 // 転醒・裏返し・根幻回帰で裏の面が回る前に一瞬見えないよう、描画直後に本物のカードを隠す
                 if (e.type === "flip") {
                     hideRealCardForFlip(e.instanceId)
+                    if (flipTravels(e.fromCardId, e.toCardId)) holdGap(e.instanceId, e.instanceId, e.pid === view.you, master(e.fromCardId).type === "nexus", snap.current.cardRects)
                     showFlipStill(e.instanceId, e.fromCardId, snap.current.cardRects.get(e.instanceId) ?? null)
                 }
                 else if (e.type === "kongenKaiki") {
                     hideRealCardForFlip(e.toInstanceId)
+                    if (flipTravels(e.fromCardId, e.toCardId)) holdGap(e.toInstanceId, e.fromInstanceId, e.pid === view.you, master(e.fromCardId).type === "nexus", snap.current.cardRects)
                     showFlipStill(e.toInstanceId, e.fromCardId, snap.current.cardRects.get(e.fromInstanceId) ?? null)
                 }
             }

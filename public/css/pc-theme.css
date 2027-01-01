@@ -7243,13 +7243,26 @@
     }
 }
 
+/* 元の欄の大きさから、カードの大きさへ。着く先では、その欄の大きさへ縮める（隣のカードにかぶせない） */
+@keyframes pcVfxRebirthLift {
+    0% { scale: var(--fit-from, 1); }
+    35%, 100% { scale: 1; }
+}
+@keyframes pcVfxRebirthLand {
+    0% { scale: 1; }
+    80%, 100% { scale: var(--fit-to, 1); }
+}
+
 .pc-vfx-rebirth-move {
     position: absolute;
     z-index: 72;
     pointer-events: none;
     transform-origin: center center;
     will-change: transform;
-    animation: pcVfxRebirthArc var(--vfx-travel-ms, 1ms) cubic-bezier(0.3, 0.1, 0.25, 1) both;
+    animation:
+        pcVfxRebirthArc var(--vfx-travel-ms, 1ms) cubic-bezier(0.3, 0.1, 0.25, 1) both,
+        pcVfxRebirthLift var(--vfx-flip-ms, 700ms) ease-out both,
+        pcVfxRebirthLand var(--vfx-travel-ms, 1ms) ease-in-out forwards;
 }
 
 .pc-vfx-rebirth-orient {
@@ -7591,6 +7604,12 @@
     animation: pcVfxCountOrb 400ms linear forwards;
 }
 
+.pc-vfx-rebirth-gap {
+    flex: 0 0 auto;
+    visibility: hidden;
+    pointer-events: none;
+}
+
 .pc-vfx-rebirth-still {
     position: absolute;
     z-index: 70;
@@ -7661,21 +7680,13 @@
     box-shadow: 0 0 70px 18px rgba(47, 141, 245, 0.75), inset 0 0 50px 8px rgba(47, 141, 245, 0.5);
 }
 
-/* gyro：傾きの違う輪が、それぞれの軸で回る */
+/* ジャイロのように、傾きの違う輪がそれぞれの軸で回る */
 @keyframes pcVfxGyroBlack { from { transform: rotateZ(-20deg) rotateX(68deg) rotateZ(0deg); } to { transform: rotateZ(25deg) rotateX(20deg) rotateZ(120deg); } }
 @keyframes pcVfxGyroRed { from { transform: rotateZ(50deg) rotateX(-20deg) rotateY(62deg); } to { transform: rotateZ(95deg) rotateX(-64deg) rotateY(-18deg); } }
 @keyframes pcVfxGyroBlue { from { transform: rotateZ(-55deg) rotateX(62deg) rotateY(10deg); } to { transform: rotateZ(-100deg) rotateX(-10deg) rotateY(68deg); } }
-.is-gyro .is-black { animation-name: pcVfxGyroBlack; }
-.is-gyro .is-red { animation-name: pcVfxGyroRed; }
-.is-gyro .is-blue { animation-name: pcVfxGyroBlue; }
-
-/* ecc：中心が少しずつずれた円が、カードのまわりを振れながら回る */
-@keyframes pcVfxEccBlack { from { transform: rotate(0deg) translate(3%, 0); } to { transform: rotate(150deg) translate(3%, 0); } }
-@keyframes pcVfxEccRed { from { transform: rotate(120deg) translate(9%, 0); } to { transform: rotate(-110deg) translate(9%, 0); } }
-@keyframes pcVfxEccBlue { from { transform: rotate(-60deg) translate(10%, 0); } to { transform: rotate(190deg) translate(10%, 0); } }
-.is-ecc .is-black { animation-name: pcVfxEccBlack; }
-.is-ecc .is-red { animation-name: pcVfxEccRed; }
-.is-ecc .is-blue { animation-name: pcVfxEccBlue; }
+.pc-vfx-rebirth-rings-big > .is-black { animation-name: pcVfxGyroBlack; }
+.pc-vfx-rebirth-rings-big > .is-red { animation-name: pcVfxGyroRed; }
+.pc-vfx-rebirth-rings-big > .is-blue { animation-name: pcVfxGyroBlue; }
 
 /* 《六天転醒》：6色のシンボルが真ん中から出て、カードのまわりに並んで消える */
 @keyframes pcVfxRebirthSymbol {

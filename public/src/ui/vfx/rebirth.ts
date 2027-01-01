@@ -29,10 +29,6 @@ export const COUNT_UP_MS = 400
 export const COUNT_UP_AFTER_FLIP_MS = 450 // 裏返ったカードから飛ぶ粒は、裏が開いてから
 export const REBIRTH_TRAVEL_MS = 320 // スピリットとネクサスの段を移るときは、その場で裏返り終えてから動く
 const RING_MS = 900
-// 輪の形の見比べ用（試作）：gyro＝傾きの違う輪、ecc＝中心のずれた円。決まったら片方を消す
-function ringStyle(): "gyro" | "ecc" {
-    return localStorage.getItem("rebirthRing") === "ecc" ? "ecc" : "gyro"
-}
 const SYMBOL_MS = 760
 const SYMBOL_STEP_MS = 35
 
@@ -79,7 +75,15 @@ function cardBoxSize(el: HTMLElement | null): { w: number; h: number } {
     // ネクサスの欄は横長に切り抜いて見せているので、いつもカードの縦横の比で描く（そのままの大きさだと絵がつぶれる）
     return { w, h: Math.max(ref?.offsetHeight || 0, w * (985 / 675)) }
 }
-export function showFlipStill(instanceId: string, fromCardId: string, pos: { x: number; y: number } | null): void {
+// 欄の大きさ（box）に収まる縮め方。ネクサスの欄はカードより小さいので、そのまま置くと隣のカードにかぶる
+interface PosBox { x: number; y: number; w?: number; h?: number }
+function fitScale(card: { w: number; h: number }, tf: string, box: { w?: number | undefined; h?: number | undefined } | null): number {
+    if (!box?.w || !box.h) return 1
+    const sideways = tf !== "" && Math.abs(new DOMMatrix(tf).b) > 0.5
+    return Math.min(1, box.w / (sideways ? card.h : card.w), box.h / (sideways ? card.w : card.h))
+}
+
+export function showFlipStill(instanceId: string, fromCardId: string, pos: PosBox | null): void {
     const layers = ensureLayers()
     const url = cardImageUrl(fromCardId, "lg")
     if (!layers || !pos || url === null || stills.has(instanceId)) return
@@ -93,6 +97,7 @@ export function showFlipStill(instanceId: string, fromCardId: string, pos: { x: 
     el.style.width = `${w}px`
     el.style.height = `${h}px`
     el.style.transform = tf ? `translate3d(-50%, -50%, 0) ${tf}` : "translate3d(-50%, -50%, 0)"
+    el.style.scale = String(fitScale({ w, h }, tf, pos))
     const img = document.createElement("img")
     img.src = url
     img.alt = ""
@@ -100,6 +105,53 @@ export function showFlipStill(instanceId: string, fromCardId: string, pos: { x: 
     el.appendChild(img)
     layers.overlay.appendChild(el)
     stills.set(instanceId, el)
+}
+
+// 段を移るカードが抜けた場所。盤面はもう詰めて描かれているので、裏返って動き出すまで、見えない板で元の場所を空けておく
+// （空けないと、詰めてきた隣のカードに、裏返るカードが重なる。2027-01-02 ユーザー指摘）
+interface Gap { el: HTMLElement; zone: HTMLElement; beforeId: string | null; watch: MutationObserver }
+const gaps = new Map<string, Gap>()
+type OldRects = ReadonlyMap<string, { x: number; y: number; w: number; h: number }>
+
+export function holdGap(instanceId: string, leavingId: string, isMine: boolean, fromNexus: boolean, old: OldRects): void {
+    const pos = old.get(leavingId)
+    const zone = document.getElementById(`${isMine ? "my" : "opp"}-${fromNexus ? "nexuses" : "spirits"}`)
+    if (!pos || !zone || gaps.has(instanceId)) return
+    const idOf = (el: Element): string | undefined => (el as HTMLElement).dataset?.instanceId
+    // 元の並びで、抜けたカードの次にあったカード（同じ行の右、または次の行）
+    const next = [...zone.children].find((el) => {
+        const o = old.get(idOf(el) ?? "")
+        return o !== undefined && (o.y > pos.y + pos.h / 2 || (Math.abs(o.y - pos.y) <= pos.h / 2 && o.x > pos.x))
+    })
+    const beforeId = next ? (idOf(next) ?? null) : null
+    const el = document.createElement("div")
+    el.className = "pc-vfx-rebirth-gap"
+    el.style.width = `${pos.w}px`
+    el.style.height = `${pos.h}px`
+    const put = (): void => {
+        const at = beforeId === null ? null : ([...zone.children].find((k) => idOf(k) === beforeId) ?? null)
+        if (beforeId !== null) zone.insertBefore(el, at)
+    }
+    put()
+    // 余白のぶんを合わせる：次のカードが、元の位置に戻る幅にする
+    const nextPos = beforeId === null ? undefined : old.get(beforeId)
+    const nextEl = beforeId === null ? null : cardElementById(beforeId)
+    const nowPos = nextEl ? restingPose(nextEl).center : null
+    if (nextPos && nowPos && Math.abs(nowPos.y - nextPos.y) < 8) el.style.width = `${Math.max(0, pos.w + (nextPos.x - nowPos.x))}px`
+    // 描き直されても空けておく
+    const watch = new MutationObserver(() => {
+        if (!el.isConnected) put()
+    })
+    watch.observe(zone, { childList: true })
+    gaps.set(instanceId, { el, zone, beforeId, watch })
+}
+
+function releaseGap(instanceId: string): void {
+    const gap = gaps.get(instanceId)
+    if (!gap) return
+    gaps.delete(instanceId)
+    gap.watch.disconnect()
+    gap.el.remove()
 }
 
 // 演出が何かの理由で始まらなくても、カードと選択の欄が隠れたままにならない上限（前の演出の待ち時間も含む）
@@ -127,6 +179,7 @@ export function hideRealCardForFlip(instanceId: string): void {
 
 export function revealRealCardAfterFlip(instanceId: string): void {
     removeStill(instanceId)
+    releaseGap(instanceId)
     hiddenFlipIds.delete(instanceId)
     const prev = revealTimers.get(instanceId)
     if (prev !== undefined) {
@@ -214,7 +267,7 @@ export interface RebirthVfxParams {
     vanished: boolean
     isMine: boolean
     mode: VfxMode
-    originPos?: { x: number; y: number } | null | undefined
+    originPos?: PosBox | null | undefined
     fallbackSize?: { width: number; height: number } | null | undefined
     fallbackTransform?: string | undefined
 }
@@ -307,6 +360,11 @@ export function playRebirth(params: RebirthVfxParams): void {
         const inFlipWindow = freezeMs === null || freezeMs < flipMs + travelMs
         if (inFlipWindow) {
             hideRealCardForFlip(params.instanceId)
+            // 動き出したら、空けておいた元の場所を詰める
+            if (travelMs > 0) {
+                if (freezeMs === null) window.setTimeout(() => releaseGap(params.instanceId), flipMs + travelMs * 0.4)
+                else if (freezeMs >= flipMs + travelMs * 0.4) releaseGap(params.instanceId)
+            }
             if (freezeMs === null) scheduleRevealRealCard(params.instanceId, flipMs + travelMs)
 
             const move = document.createElement("div")
@@ -314,6 +372,7 @@ export function playRebirth(params: RebirthVfxParams): void {
             move.dataset.fromCardId = params.fromCardId
             move.dataset.toCardId = params.toCardId
             move.dataset.kind = params.kind
+            move.dataset.flipInstanceId = params.instanceId
             move.style.left = `${dest.x}px`
             move.style.top = `${dest.y}px`
             move.style.width = `${cardW}px`
@@ -322,6 +381,8 @@ export function playRebirth(params: RebirthVfxParams): void {
             move.style.setProperty("--vfx-rebirth-color", colorHex)
             setArcVars(move, at.x, at.y, dest.x, dest.y)
             move.style.setProperty("--vfx-travel-ms", `${Math.max(1, travelMs)}ms`)
+            move.style.setProperty("--fit-from", String(fitScale({ w: cardW, h: cardH }, cardTf, params.originPos ?? null)))
+            move.style.setProperty("--fit-to", String(travelMs > 0 ? fitScale({ w: cardW, h: cardH }, cardTf, { w: dest.rect.width, h: dest.rect.height }) : 1))
 
             const orient = document.createElement("div")
             orient.className = "pc-vfx-rebirth-orient"
@@ -373,7 +434,10 @@ export function playRebirth(params: RebirthVfxParams): void {
             layers.overlay.appendChild(move)
             applyChildFreeze(shadow, 0, freezeMs)
             applyChildFreeze(card, 0, freezeMs)
-            applyChildFreeze(move, flipMs, freezeMs)
+            // 動きは3つ：段の移動・持ち上げて元の欄の大きさから広げる・着く先の欄の大きさへ縮める
+            const shift = freezeMs ?? 0
+            move.style.animationDelay = [flipMs, 0, flipMs].map((d) => `${d - shift}ms`).join(", ")
+            if (freezeMs !== null) move.style.animationPlayState = "paused"
             if (freezeMs === null) window.setTimeout(() => move.remove(), flipMs + travelMs + 40)
         } else {
             revealRealCardAfterFlip(params.instanceId)
@@ -405,7 +469,7 @@ export function playRebirth(params: RebirthVfxParams): void {
                 const ringDelay = glowDelay - 60
                 if (freezeMs === null || (freezeMs >= ringDelay && freezeMs < ringDelay + RING_MS)) {
                     const ring = document.createElement("div")
-                    ring.className = `pc-vfx-rebirth-rings is-${ringStyle()}`
+                    ring.className = "pc-vfx-rebirth-rings"
                     ring.style.left = `${at.x}px`
                     ring.style.top = `${at.y}px`
                     ring.style.width = ring.style.height = `${size * 1.55}px`
@@ -502,7 +566,7 @@ export function playFlipVfx(
     view: GameView,
     ev: Extract<GameEvent, { type: "flip" }>,
     mode: VfxMode,
-    originPos?: { x: number; y: number } | null,
+    originPos?: PosBox | null,
 ): void {
     playRebirth({
         kind: kindFromCause(ev.cause),
@@ -521,7 +585,7 @@ export function playKongenKaikiVfx(
     view: GameView,
     ev: Extract<GameEvent, { type: "kongenKaiki" }>,
     mode: VfxMode,
-    originPos?: { x: number; y: number } | null,
+    originPos?: PosBox | null,
 ): void {
     playRebirth({
         kind: "kongenKaiki",
@@ -542,7 +606,7 @@ export interface CountUpVfxParams {
     sourceInstanceId: string | null
     isMine: boolean
     mode: VfxMode
-    originPos?: { x: number; y: number } | null | undefined
+    originPos?: PosBox | null | undefined
     delayMs?: number | undefined // 裏返ったカードから飛ぶときは、裏が開いてから飛ばす
 }
 
@@ -635,7 +699,7 @@ export function playCountUpVfx(
     view: GameView,
     ev: Extract<GameEvent, { type: "countUp" }>,
     mode: VfxMode,
-    originPos?: { x: number; y: number } | null,
+    originPos?: PosBox | null,
     delayMs?: number,
 ): void {
     playCountUp({

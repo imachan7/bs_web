@@ -369,7 +369,7 @@ async function reachRebirth(doc) {
 // 流したまま見張る：裏返る前から終わりまで、カードがどこにも無い瞬間が無いこと（2027-01-02 ユーザー指摘「何もないところから出ている」）
 async function watchFlip(c, doc) {
   const t0 = performance.now()
-  let panel = 0, gone = 0, waited = 0, flipped = 0, last = t0, prev = "", line = ""
+  let overWait = 0, overLand = 0, panel = 0, gone = 0, waited = 0, flipped = 0, last = t0, prev = "", line = ""
   while (performance.now() - t0 < 8000 && !(flipped > 0 && !doc.querySelector(".pc-vfx-rebirth-move") && !doc.documentElement.classList.contains("vfx-flipping"))) {
     await new Promise((r) => setTimeout(r, 16))
     const now = performance.now(), dt = now - last
@@ -378,6 +378,14 @@ async function watchFlip(c, doc) {
     const st = `${still ? "待" : ""}${move ? "回" : ""}${hidden ? "隠" : ""}${doc.documentElement.classList.contains("vfx-flipping") ? "欄" : ""}` || "-"
     if (st !== prev) { line += ` ${Math.round(now - t0)}:${st}`; prev = st }
     if (doc.documentElement.classList.contains("vfx-flipping")) panel += dt
+    // ほかのカードとの重なり：待つ間の絵と、着いたとき（終わる直前）の絵で測る
+    const faceRect = (el) => { const r = el && (el.querySelector(".pc-vfx-rebirth-card") ?? el).getBoundingClientRect(); return r && r.width > 0 ? r : null }
+    const over = (r) => r === null ? 0 : Math.max(0, ...[...doc.querySelectorAll(".spirit-zone .card, .nexus-zone .card, #my-nexuses .card, #opp-nexuses .card")].filter((k) => !k.classList.contains("vfx-rebirth-hidden") && k.dataset.instanceId !== (move && move.dataset.flipInstanceId)).map((k) => {
+      const q = k.getBoundingClientRect()
+      return Math.min(Math.min(r.right, q.right) - Math.max(r.left, q.left), Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top))
+    }))
+    if (still) overWait = Math.max(overWait, over(faceRect(still)))
+    if (move) overLand = over(faceRect(move))
     if (still) waited += dt
     if (move) flipped += dt
     if (hidden && !still && !move && flipped === 0) gone += dt // 裏返った後に消滅するときは、見えなくなるのが正しい
@@ -386,13 +394,12 @@ async function watchFlip(c, doc) {
   if (gone > 60) throw new Error(`カードが見えない時間が ${Math.round(gone)}ms ある（${line}）`)
   if (doc.documentElement.classList.contains("vfx-flipping")) throw new Error(`終わった後も選択の欄が隠れたまま（${line}）`)
   if (/欄/.test(line) && panel > 2600) throw new Error(`選択の欄が ${Math.round(panel)}ms 隠れた`)
-  c.notes.push(`待つ間の絵 ${Math.round(waited)}ms・裏返り ${Math.round(flipped)}ms・見えない時間 ${Math.round(gone)}ms・欄を隠した時間 ${Math.round(panel)}ms`)
+  if (overWait > 4 || overLand > 4) throw new Error(`隣のカードにかぶる：待つ間 ${Math.round(overWait)}px・着いたとき ${Math.round(overLand)}px`)
+  c.notes.push(`かぶり：待つ間 ${Math.round(overWait)}px・着いたとき ${Math.round(overLand)}px・待つ間の絵 ${Math.round(waited)}ms・裏返り ${Math.round(flipped)}ms・見えない時間 ${Math.round(gone)}ms・欄を隠した時間 ${Math.round(panel)}ms`)
 }
 
 // 《転醒》の選択を決定する。候補が1つのときは初めから選ばれているので、押すと外れてしまう
 async function confirmRebirth(doc) {
-  const ring = new URLSearchParams(location.search).get("ring") // params ring：輪の形の見比べ用（試作）
-  if (ring) localStorage.setItem("rebirthRing", ring)
   const btn = () => [...doc.querySelectorAll("#choice-options button")].find((b) => b.textContent.trim() === "決定")
   if (!btn()) throw new Error("《転醒》の「決定」が無い")
   if (btn().disabled) await clickSel(doc, "#choice-options .card-pick.is-rebirth .card-pick-card")
@@ -7807,8 +7814,8 @@ const SCENES = [
       me: base({
         count: 0, reserve: 4,
         field: {
-          spirits: [{ cardId: FILL[0], cores: 2 }, { cardId: "BS53-TCP01", cores: 3 }],
-          nexuses: [{ cardId: NEXUS, cores: 0 }],
+          spirits: [{ cardId: FILL[0], cores: 2 }, { cardId: "BS53-TCP01", cores: 3 }, { cardId: FILL[1], cores: 2 }],
+          nexuses: [{ cardId: NEXUS, cores: 0 }, { cardId: "BS01-098", cores: 0 }], grandwalkers: [{ cardId: "BS46-CP01", cores: 1 }],
         },
       }),
       opp: base({ hand: [GRIP], field: { spirits: [], nexuses: [] } }),
@@ -7843,7 +7850,7 @@ const SCENES = [
         count: 0, reserve: 3, soulCore: "reserve",
         field: {
           spirits: [{ cardId: "SD55-TX01", cores: 1 }],
-          nexuses: [{ cardId: "SD57-006", cores: 0 }],
+          nexuses: [{ cardId: NEXUS, cores: 0 }, { cardId: "SD57-006", cores: 0 }, { cardId: "BS01-098", cores: 0 }],
         },
       }),
       opp: base({ field: { spirits: [{ cardId: FILL[1], cores: 2 }], nexuses: [] } }),
