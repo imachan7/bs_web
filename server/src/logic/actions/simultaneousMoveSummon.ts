@@ -1,3 +1,4 @@
+// 手札とトラッシュのカードを1枚ずつ選び、まとめて同時に召喚する（simultaneous の moveCards 召喚メンバー）
 import type { ActionHandler } from "./types"
 import type { EffectAction, MoveCardsSummonAction } from "../../type"
 import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
