@@ -12,6 +12,7 @@ import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAct
 import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
 import { voidKaihouPlacedCoresInternalHandler } from "../kaihouCoreSummon"
 import { onHandDiscardedByOpponentEffectInternalHandler } from "../handDiscardedAction"
+import { offerHandDiscardSelfToTegamotoHandler, onHandDiscardedOrToTegamotoInternalHandler } from "../handDiscardSelf"
 import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
@@ -38,6 +39,7 @@ import { kourinNegateDecideHandler } from "./kourinNegate"
 import countActions from "../count"
 import flipActions from "../flip"
 import rebirthActions from "../rebirth"
+import kongenKaikiActions from "../kongenKaiki"
 import { rebirthNexusVanishCommitInternalHandler } from "../nexusVanish"
 import battleFlow from "./battleFlow"
 import summonResume from "./summonResume"
@@ -271,6 +273,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,
+    onHandDiscardedOrToTegamotoInternal: onHandDiscardedOrToTegamotoInternalHandler,
+    offerHandDiscardSelfToTegamoto: offerHandDiscardSelfToTegamotoHandler,
     onSelfPutToTrashByEffectInternal: onSelfPutToTrashByEffectInternalHandler,
     onExcludedByDestroyedVanishedInternal: onExcludedByDestroyedVanishedInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
@@ -290,6 +294,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...countActions,
     ...flipActions,
     ...rebirthActions,
+    ...kongenKaikiActions,
     rebirthNexusVanishCommitInternal: rebirthNexusVanishCommitInternalHandler,
 }
 

@@ -388,6 +388,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "freeSummonFromHandOnOwnSummoned",
     "burstSetSummonOnAttack",
     "onHandDiscardedByOpponentEffect",
+    "onHandDiscardedOrToTegamoto",
     "onSelfPutToTrashByEffect",
     "stackFromHandOnOwnKourin",
     "extraStepAfterAttackStep",

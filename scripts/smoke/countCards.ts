@@ -74,5 +74,8 @@ export function countCards(state: GameState): number {
     // コストを支払わないネクサスの配置で、置くコアの数を聞いている間の1枚（選択待ちの action が持つ）
     const asked = state.pendingChoice?.action
     total += asked?.type === "revealApplyOne" && asked.dest === "placeNexus" && !asked.fromRevealed && !asked.fromDeck ? 1 : 0
+    // 【根幻回帰】の配置待ち（元のスピリットを抜いてから表ネクサスを配置するまでの間、braveKeep 待ちの resumeStack または支払い待ちの pendingChoice.action に1枚保持）
+    total += (state.resumeStack ?? []).filter((f) => f.kind === "action" && f.action.type === "kongenKaikiInternal" && f.action.stage === "deploy").length
+    total += asked?.type === "kongenKaikiInternal" && asked.stage === "deploy" ? 1 : 0
     return total
 }

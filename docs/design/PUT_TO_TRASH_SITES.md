@@ -52,6 +52,7 @@ BSC32-002-2（kind `onSelfPutToTrashByEffect`、#2125 F47-28）。通知入口�
 | `server/src/logic/keywords/kourin.ts` | 3 | 1 | 煌臨元が本体の行き先に追随・煌臨元破棄（いずれも場の下） | 呼ぶ（1件は共通入口経由、残り2件は直接呼ぶ） |
 | `server/src/logic/keywords/kourinAdd.ts` | 1 | 0 | フィールド個体の下の裏向きカード | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/keywords/kourinOriginMagic.ts` | 1 | 0 | 煌臨元マジックを破棄してフラッシュ発揮（場の下） | 呼ぶ（直接呼ぶ） |
+| `server/src/logic/kongenKaiki.ts` | 3 | 0 | 【根幻回帰】で場から抜けたスピリットの煌臨元（場の下）／配置できなくなったときの表のカード（場にあったカード） | 呼ぶ（全3件で直接呼ぶ） |
 | `server/src/logic/lifeGate.ts` | 1 | 1 | —（手札を増やせない間のオープン残りの破棄。C-18） | 呼ぶ（共通入口経由） |
 | `server/src/logic/keywords/revealedAccel.ts` | 1 | 0 | 宣言済みオープン【アクセル】が発揮されず破棄される分（決定：発動・宣言したカードなので呼ばない。2026-12-27） | 呼ぶ（直接呼ぶ） |
 | `server/src/logic/magic/inUse.ts` | 1 | 0 | 使用し終わったマジックの行き先 | 呼ぶ（直接呼ぶ。`fromTrash === true` の戻しは除外） |

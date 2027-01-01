@@ -618,6 +618,11 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             const paidSoulInfo = JSON.stringify(entry["action"] ?? {}).includes('"paidWithSoulCore":true') ? { paidWithSoulCore: true } : undefined
             // firstSummonOfTurn（そのターンの最初の召喚のときだけ。BS31-091-1）は、その引数を立てて発火する
             const firstSummonInfo = entry["firstSummonOfTurn"] === true ? { firstSummonOfTurn: true } : undefined
+            const handPlacedPick = entry["handPlacedPick"] as { nameIncludes?: string } | undefined
+            const handPlacedCardId = handPlacedPick !== undefined
+                ? CARDS.find((c) => handPlacedPick.nameIncludes === undefined || (c.name ?? "").includes(handPlacedPick.nameIncludes))?.cardId
+                : undefined
+            const handPlacedInfo = handPlacedCardId !== undefined ? { discardedCardIds: [handPlacedCardId] } : undefined
             const fromHandInfo = entry["fromHandOnly"] === true ? { fromHand: true } : undefined
             const summonedFromInfo = entry["summonedFrom"] !== undefined ? { summonedFrom: entry["summonedFrom"] as never } : undefined
             let vanishInfo: { vanishEvent: string } | undefined
@@ -706,7 +711,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     ? { sourceInstanceId: s.players.p1.field.spirits.find((x) => x.braveRefs?.some((r) => r.instanceId === sourceInst!.instanceId))?.instanceId ?? sourceInst.instanceId, openedCostTotal: 99 }
                     : {}
                 const causeInfo6 = { ...causeInfo5, ...(millInfo ?? {}), ...openedInfo }
-                const causeInfo7 = firstSummonInfo ? { ...causeInfo6, ...firstSummonInfo } : causeInfo6
+                const causeInfo7 = { ...causeInfo6, ...(firstSummonInfo ?? {}), ...(handPlacedInfo ?? {}) }
                 const byAnyEffectInfo = entry["byAnyEffectOnly"] === true ? { causePid: "p2" as const } : undefined
                 const byEffectInfo = entry["byEffectOnly"] === true ? { byEffect: true as const } : undefined
                 const bySelfSummonInfo = event === "ownSpiritSummoned" && entry["bySelfEffectOnly"] === true && sourceInst !== undefined

@@ -8,6 +8,7 @@ import type { Pierce } from "../../../shared/rules/pierce"
 import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { collectBounceStayItems, suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
 import { collectBounceLeaveRebirths, notifyTrashGained } from "./rebirth"
+import { collectBounceLeaveKongenKaiki } from "./kongenKaiki"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
 import { effectSources, instKind, battlers } from "../../../shared/rules"
@@ -490,6 +491,7 @@ export function flushBouncesAfterOrder(state: GameState, fresh: { pid: PlayerId;
         items.unshift(...collectBounceStayItems(state, fresh, event), ...leftFieldItems)
     }
     collectBounceLeaveRebirths(state, fresh, items, `bounce:${event}`)
+    collectBounceLeaveKongenKaiki(state, fresh, items, `bounce:${event}`)
     mergeCollectedByKey(state, items)
     resolveInOrder(state, items, {
         skip: (i) => i.skip?.() === true,

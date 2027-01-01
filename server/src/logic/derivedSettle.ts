@@ -88,7 +88,7 @@ export function hasDerivedForEffect(state: GameState, effectId: string): boolean
 const HELD_EVENTS = new Set<string>([
     "ownSpiritExhausted", "anySpiritExhausted", "ownNexusExhausted", "ownBofuExhausted", "opponentSpiritExhaustedByOwnSpiritEffect",
     "onRefreshed", "ownSpiritRefreshed", "anySpiritRefreshed", "ownGrandwalkerRefreshed",
-    "opponentDrew", "opponentDrewByEffect", "ownDrew", "opponentHandAdded", "anyHandAdded", "opponentHandReduced",
+    "opponentDrew", "opponentDrewByEffect", "ownDrew", "opponentHandAdded", "anyHandAdded", "opponentHandReduced", "ownHandDiscardedOrPlacedToTegamotoOrTrash",
     "opponentCorePlaced", "coresGainedFromVoid", "lifeCorePlaced", "ownSeimeiLifeCharged", "opponentLifeCoreFromVoid",
     "opponentSpiritCoresEmptied", "ownSpiritCoresRemovedByOpponent", "opponentSpiritCoresToReserve",
     "ownLifeLost", "ownLifeDamaged", "opponentLifeLost", "onLifeReduced", "ownChimeiMilled", "ownSpiritReducedLife",

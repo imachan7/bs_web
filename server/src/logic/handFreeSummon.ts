@@ -383,7 +383,7 @@ export function tryFreeSummonOnHandDiscard(
     // 破棄されてトラッシュに置かれた後に発揮するため、トラッシュでの効果封じも受ける（Q7346）
     if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, targetPid, cardId) !== null || trashCardEffectsDisabled(state, cardId, targetPid)) return false
     if (handDiscardSource !== undefined) offerMilledSourceToHand(state, targetPid, [cardId], handDiscardSource, false, "hand")
-    const matchesDiscardBy = (by: Extract<EffectDef, { kind: "freeSummonFromHandOnDiscarded" }>["by"]): boolean => {
+    const matchesDiscardByAtom = (by: import("../types/effectDefSelfSummon").HandDiscardByAtom): boolean => {
         if (by === "opponentSpirit") return sourceType === "spirit" && sourcePid !== targetPid
         if (by === "opponent") return sourcePid !== targetPid
         if (by === "ownEffect") return sourcePid === targetPid
@@ -396,8 +396,22 @@ export function tryFreeSummonOnHandDiscard(
             const src = state.currentEffectSource?.instanceId !== undefined ? findInstanceAnywhere(state, state.currentEffectSource.instanceId) : undefined
             return sourcePid === targetPid && sourceType === "spirit" && src !== undefined && cardNameContains(src, by.ownSpiritNameContains)
         }
+        // 指定したカード名の自分のカードの効果だけ（F5253-33・BS53-057。創界神ネクサスや【転神】中も含む）
+        if (typeof by === "object" && "ownCardName" in by) {
+            if (sourcePid !== targetPid) return false
+            const src = state.currentEffectSource?.instanceId !== undefined ? findInstanceAnywhere(state, state.currentEffectSource.instanceId) : undefined
+            if (src !== undefined) return cardNameIs(src, by.ownCardName)
+            return state.currentEffectSource?.cardId !== undefined && getCard(state.currentEffectSource.cardId).name === by.ownCardName
+        }
         const _exhaustive: never = by
         throw new Error(`想定外の freeSummonFromHandOnDiscarded.by: ${String(_exhaustive)}`)
+    }
+    const matchesDiscardBy = (by: Extract<EffectDef, { kind: "freeSummonFromHandOnDiscarded" }>["by"]): boolean => {
+        if (typeof by === "object" && "anyOf" in by) {
+            if (by.anyOf.length < 2) throw new Error(`freeSummonFromHandOnDiscarded.by.anyOf は2件以上必要: ${by.anyOf.length}`)
+            return by.anyOf.some((atom) => matchesDiscardByAtom(atom))
+        }
+        return matchesDiscardByAtom(by)
     }
     const own = getCard(cardId).effects.find(
         (e): e is Extract<EffectDef, { kind: "freeSummonFromHandOnDiscarded" }> =>

@@ -46,6 +46,7 @@ const ALLOW: Record<string, string> = {
     // 場に出ない・デバッグ・コア概念なし
     "server/src/logic/actions/drawDiscard.ts:discardBurstOf": "仮個体。場に出ない",
     "server/src/logic/actions/gainTegamotoImajinSide.ts:gainTegamotoImajinSideHandler": "手元に置く個体。場に出ない",
+    "server/src/logic/kongenKaiki.ts:canAffordKongenDeploy": "【根幻回帰】が払えるかの試算。残すブレイヴを仮に置いて軽減を数え、同じ関数の中で必ず戻す（Q1372）",
     "server/src/logic/actions/gainPlacedSpiritEffects.ts:lendSpiritCard": "仮想発生源。場に出ない",
     "server/src/logic/actions/grant.ts:pushVirtualSource": "仮想発生源。場に出ない",
     "server/src/logic/actions/moveCards.ts:finish": "場に残るマジック。コア概念なし",
