@@ -25,6 +25,7 @@
         "kind": "magic",
         "keyword": "zeroCounter",
         "timing": "zeroCounter",
+        "zeroCounterCardTypes": ["spirit", "brave"],
         "action": {
           "type": "sequence",
           "actions": [
@@ -1215,6 +1216,7 @@
         "kind": "magic",
         "keyword": "zeroCounter",
         "timing": "zeroCounter",
+        "zeroCounterCardTypes": ["spirit", "brave"],
         "action": {
           "type": "sequence",
           "actions": [

@@ -196,6 +196,7 @@ export interface GameState {
     // 「破壊できた数」に算入するかの判定に使う（断って破壊された＝算入する。RESUME_STACK.md §7 ①）。
     // 承認して場に残った／手札へ戻った場合は false。読み取ったら消す
     lastReviveDestroyed?: boolean
+    lifeGuardUsedRevealIds?: string[] // F54C-8（BS54-RV004・Q8544）：同じライフ減少で既にオープンして失敗した lifeLossReveal の個体ID（やり直し禁止、2体目は使用可）
     // 直前の「どの誘発から解決するか」（PendingChoice.triggerOrder）でターンプレイヤーが選んだ番号。
     // 誘発バッチ（ResumeFrame の triggerBatch）が再開時に読み取り、読んだら消す
     triggerOrderPick?: number
