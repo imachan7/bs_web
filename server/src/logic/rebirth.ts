@@ -712,6 +712,15 @@ export function flashRebirthCandidates(state: GameState, pid: PlayerId): CardIns
     return allFieldInstances(state, pid).filter((inst) => validateRebirthFlash(state, pid, inst.instanceId) === null)
 }
 
+// 画面へ送る候補。使うかを決める前に、裏返した後の Lv・BP・コア・支払いを見せる
+export function flashRebirthOptions(state: GameState, pid: PlayerId): { cardId: string; rebirth: RebirthOptionInfo }[] {
+    return flashRebirthCandidates(state, pid).flatMap((inst) => {
+        const card = getCard(inst.cardId)
+        const rebirth = card.face === "front" ? card.rebirth.find((r) => r.when.some((w) => w.on === "flashTiming")) : undefined
+        return rebirth === undefined ? [] : [{ cardId: inst.cardId, rebirth: buildRebirthOptionInfo(state, pid, inst, rebirth) }]
+    })
+}
+
 export function doRebirthFlash(state: GameState, pid: PlayerId, instanceId: string): string | null {
     const err = validateRebirthFlash(state, pid, instanceId)
     if (err) return err
@@ -726,6 +735,7 @@ export function doRebirthFlash(state: GameState, pid: PlayerId, instanceId: stri
         entries: [entry],
         chosen: entry,
         stage: "pay",
+        fromFlash: true,
     })
     passFlashPriority(state, pid)
     return null
@@ -912,10 +922,11 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
         const payCost = rebirthPayCost(state, pid, rebirth.pay)
         if (payCost !== null) {
             const nextAction: Extract<EffectAction, { type: "rebirthBundleInternal" }> = { ...action, stage: "cores" }
-            // 「Nコスト支払う」は召喚などと同じ支払い画面を通す（COST_MODEL §12）。ここでやめると転醒しない
+            // 「Nコスト支払う」は召喚などと同じ支払い画面を通す（COST_MODEL §12）。ここでやめると転醒しない。
+            // フラッシュのボタンは、画面で前後の効果を見て決めてから送ってくるので、支払いではやめられない（やめると、何もせずに優先権だけ移る）
             if (
                 rebirth.pay?.type === "cost" &&
-                askCostPay(state, pid, rebirth.pay.cost, 0, `${frontCard.name}：《転醒》の${rebirth.pay.cost}コストを支払ってください`, inst.cardId, nextAction, { declineLabel: DECLINE_REBIRTH })
+                askCostPay(state, pid, rebirth.pay.cost, 0, `${frontCard.name}：《転醒》の${rebirth.pay.cost}コストを支払ってください`, inst.cardId, nextAction, action.fromFlash === true ? {} : { declineLabel: DECLINE_REBIRTH })
             ) {
                 return
             }

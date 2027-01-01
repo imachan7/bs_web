@@ -24,6 +24,7 @@ import { loadLang } from "./lang"
 import { registerCardNames, cardName, lang, tr, trMessage } from "../../shared/i18n"
 import { installCardDock } from "./ui/cardDock"
 import { cancelCardPickSend, driveCardPick, onCardPickClick } from "./ui/cardPickPanel"
+import { onRebirthConfirmClick, onRebirthFlashButton } from "./ui/rebirthFlash"
 import { installStatusMenu } from "./ui/statusMenu"
 import { installSpiritLayout } from "./ui/spiritLayout"
 import { buildKourinAction, chooseBraveSummon, confirmExtraCost, executeHandUsageOption, onActivateSetBurstClick, onBurstSetClick, onHandAbilityClick, onHandBurstEffectClick, onHandClick, onMySpiritClick, onOppSpiritClick, onTegamotoClick, onTegamotoFaceDownClick, onTrashAccelClick, onTrashKourinClick, onTrashMagicClick, proceedHandSummon, sendAttack, sendCoreRemove, sendSoulCoreRemove, startMagic, startTrashDeploy, startTrashSummon, tryPlay, tryResolveChoice } from "./ui/play"
@@ -143,7 +144,7 @@ function connectAndRun(button: HTMLElement, action: () => void): void {
 
 
 export let view: GameView | null = null
-export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, awakenSoulPick: null, paying: null, directedAttack: null, coAttack: null, blockTarget: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, kourinSelect: null, exReductionSelect: null, soulCoreOnlySelect: null, extraDiscardPick: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, choiceMoreKey: null, choiceMoreOpen: false, choiceFilter: "", coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, abilitySelect: null }
+export const ui: UiState = { payMode: loadPayMode(), targeting: null, awakenTarget: null, awakenSoulPick: null, paying: null, directedAttack: null, coAttack: null, blockTarget: null, battleSwapSummon: null, braveSummonSelect: null, altSummonSelect: null, combineBrave: null, kourinSelect: null, exReductionSelect: null, soulCoreOnlySelect: null, extraDiscardPick: null, magicConfirm: null, magicTiming: null, soulSwapSelect: null, stepper: null, choiceMoreKey: null, choiceMoreOpen: false, choiceFilter: "", coreAlloc: null, coreAllocOpen: false, coreSpreadPlan: null, coreSpreadAuto: false, coreSpreadOpen: false, burstResetConfirm: null, rebirthConfirm: null, abilitySelect: null }
 type TrashTab = "mine" | "opp" | "myExcluded" | "oppExcluded"
 let activeTrashTab: TrashTab = "mine"
 let activeTegamotoTab: "mine" | "opp" = "mine"
@@ -651,6 +652,7 @@ onGame("state", (v: GameView) => {
     ui.soulCoreOnlySelect = null // 《ソウルマジック》の選択もリセット
     ui.extraDiscardPick = null
     ui.magicConfirm = null
+    ui.rebirthConfirm = null
     ui.magicTiming = null
     ui.abilitySelect = null // 起動能力の選択もリセット
     ui.soulSwapSelect = null // [ソウルコア]の交換モードもリセット
@@ -889,6 +891,7 @@ function cardButtonAction(t: HTMLElement): boolean {
         return true
     }
     if (onActivateSetBurstClick(t)) return true // セット中バーストのフラッシュ発動（flashActivate。G51-4）
+    if (onRebirthFlashButton(t)) return true // フラッシュタイミングの《転醒》
     // 起動能力バッジ（覚醒と同様、カードクリックより先に判定）
     const activateBtn = t.closest<HTMLElement>("[data-activate]")
     if (activateBtn) {
@@ -1493,6 +1496,7 @@ async function init(): Promise<void> {
         ui.abilitySelect = null
         ui.soulSwapSelect = null
         ui.burstResetConfirm = null
+        ui.rebirthConfirm = null
         rerender()
     })
     byId("btn-skip-choice").addEventListener("click", () => {
@@ -1520,6 +1524,7 @@ async function init(): Promise<void> {
     })
     byId("choice-options").addEventListener("click", onPayStageClick)
     byId("choice-options").addEventListener("click", (e) => {
+        if (onRebirthConfirmClick(e.target as HTMLElement)) return e.stopImmediatePropagation()
         if (view && onCardPickClick(e.target as HTMLElement, view, send, startChoicePaying)) {
             rerender()
             return
