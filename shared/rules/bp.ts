@@ -411,6 +411,9 @@ export function checkAuraCondition(
 ): boolean {
     const srcType = countingSourceType ?? (sourceInst ? card(sourceInst.cardId).type : undefined)
     const player = board.players[sourcePid]
+    if (typeof condition === "object" && "ownCreationStone" in condition) {
+        return player.field.creationStones.some((cs) => condition.ownCreationStone.color === "any" || instHasColor(cs, condition.ownCreationStone.color))
+    }
     if (typeof condition === "object" && "anyOf" in condition) return condition.anyOf.some((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType, opts))
     if (typeof condition === "object" && "allOf" in condition) return condition.allOf.every((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType, opts))
     if (typeof condition === "object" && "duringIkkidachi" in condition) return opts?.duringIkkidachi === true

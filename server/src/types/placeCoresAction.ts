@@ -1,15 +1,15 @@
 // placeCores（コアを置く）の型。effectAction.ts の肥大化を抑えるため切り出し
-import type { EffectCounter, GrandwalkerPick, PlayerId, TargetFilter } from "../type"
+import type { Color, EffectCounter, GrandwalkerPick, PlayerId, TargetFilter } from "../type"
 import type { EffectAction, Runtime } from "./effectAction"
 
 // placeCores の取り元と行き先・個数の組み合わせ（#1268）。void／destroyed／paidSpirit は
 // 複数取り元用の placeCoresGather が取り元に持たないので、to:"self"・count:"any"・取り元の配列と
 // 組み合わせると無言で何も置かれない（甲蛾忍ルニヘル #1424）。その組み合わせは型で書けなくする。
 // 自身へ置くときは to:"spirit", target:"self" で書く。
-export type PlaceCoresTo = "reserve" | "trash" | "life" | "spirit" | "nexus" | "deckSide" | "deckSideToReserve" | "self" | "selfOrOwnNexus"
+export type PlaceCoresTo = "reserve" | "trash" | "life" | "spirit" | "nexus" | "deckSide" | "deckSideToReserve" | "self" | "selfOrOwnNexus" | "creationStone" | "selfOrCreationStone"
 export type PlaceCoresGatherFrom = "reserve" | "trash" | "self" | "field" | "ownField" | "ownSpirits" | "life"
 
-export type PlaceCoresCommon = { type: "placeCores"; soulChoiceTarget?: Runtime<string>; ifSoulCorePlaced?: EffectAction; ifBecameLevel?: { level: number; action: EffectAction }; andThen?: Runtime<EffectAction>; eventTargetId?: Runtime<string>; target?: "self" | "one" | "all"; anyField?: true; anySide?: true; targets?: number; targetsCounter?: Runtime<EffectCounter>; filter?: TargetFilter; fromInstanceId?: Runtime<string>; countCounter?: EffectCounter; countMax?: number; upTo?: true; fillTo?: number; downTo?: number; upToLevel?: number; orReserve?: true; orTrash?: never; orTrashRemaining?: never; orTrashAsked?: never; orGrandwalker?: never; excludeIds?: Runtime<string[]>; upToTargetId?: Runtime<string>; spread?: true; spreadRemaining?: Runtime<number>; spreadChosen?: Runtime<string[]>; spreadBecameLevelTargetId?: Runtime<string>; gathered?: Runtime<number>; gatherNeed?: Runtime<number>; lifeTaken?: Runtime<true>; lifeTakenCount?: Runtime<number>; gatherPick?: Runtime<string>; gatherLifeCount?: Runtime<number>; destInstanceId?: Runtime<string>; destDone?: Runtime<string[]>; soulMovedCount?: Runtime<number>; noOwnBurst?: true; replacedFromVoid?: Runtime<true>; voidCoreDrawDeclined?: Runtime<true>; lifeGainReplaceDeclinedIds?: Runtime<string[]>; redirectLifePid?: Runtime<PlayerId>; seimeiChecked?: Runtime<true>; excludeUltimate?: true; maxLife?: number; slots?: { filter: TargetFilter }[]; slotsChosen?: Runtime<(string | null)[]>; slotsPicking?: Runtime<true>; accumulatePlaced?: Runtime<number> }
+export type PlaceCoresCommon = { type: "placeCores"; creationStoneFilter?: never; soulChoiceTarget?: Runtime<string>; ifSoulCorePlaced?: EffectAction; ifBecameLevel?: { level: number; action: EffectAction }; andThen?: Runtime<EffectAction>; eventTargetId?: Runtime<string>; target?: "self" | "one" | "all"; anyField?: true; anySide?: true; targets?: number; targetsCounter?: Runtime<EffectCounter>; filter?: TargetFilter; fromInstanceId?: Runtime<string>; countCounter?: EffectCounter; countMax?: number; upTo?: true; fillTo?: number; downTo?: number; upToLevel?: number; orReserve?: true; orTrash?: never; orTrashRemaining?: never; orTrashAsked?: never; orGrandwalker?: never; excludeIds?: Runtime<string[]>; upToTargetId?: Runtime<string>; spread?: true; spreadRemaining?: Runtime<number>; spreadChosen?: Runtime<string[]>; spreadBecameLevelTargetId?: Runtime<string>; gathered?: Runtime<number>; gatherNeed?: Runtime<number>; lifeTaken?: Runtime<true>; lifeTakenCount?: Runtime<number>; gatherPick?: Runtime<string>; gatherLifeCount?: Runtime<number>; destInstanceId?: Runtime<string>; destDone?: Runtime<string[]>; soulMovedCount?: Runtime<number>; noOwnBurst?: true; replacedFromVoid?: Runtime<true>; voidCoreDrawDeclined?: Runtime<true>; lifeGainReplaceDeclinedIds?: Runtime<string[]>; redirectLifePid?: Runtime<PlayerId>; seimeiChecked?: Runtime<true>; excludeUltimate?: true; maxLife?: number; slots?: { filter: TargetFilter }[]; slotsChosen?: Runtime<(string | null)[]>; slotsPicking?: Runtime<true>; accumulatePlaced?: Runtime<number> }
 // orTrash＝「自分のスピリット/トラッシュに置く」（G51-5・BS51-027。1個ずつ置き先を選ぶ。
 // 自分のスピリットがいなければトラッシュへ）。orReserve（全個数を1回で選ぶ）と両方書く形は
 // 置き先が定まらないので、共通部から orReserve を外した専用の枝にして型で書けなくする。
@@ -50,4 +50,35 @@ export type PlaceCoresOrGrandwalkerAction = Omit<PlaceCoresCommon, "orReserve" |
 // slotsChosen／slotsPicking は選択待ちをまたぐ内部用。accumulatePlaced は複数体へ分けて置くときの置いた総数の持ち回り（内部用）
 // placeCoresGather が受ける枝。単一取り元の枝と混ぜると spread が union になって exactOptionalPropertyTypes で落ちる
 // excludeSoulCore＝トラッシュ/リザーブ等から置くときに[ソウルコア]を除く（F26。BS40-009。void/destroyed には書けないようこの枝だけに置く）
-export type PlaceCoresGatherAction = PlaceCoresCommon & { from: PlaceCoresGatherFrom | PlaceCoresGatherFrom[]; to: PlaceCoresTo; count: number | "all" | "any"; excludeSoulCore?: true }
+// F54A-2（BS54-027・050・060 等）：ボイドから自分の創界石ネクサス（または自身/創界石ネクサス）へコアを置く枝。
+// 創界石側へ置くときはボイド増加阻害を受けず（Q1384）、ボイド増加誘発も起こさず（Q1385）、[ソウルコア]は置けない（Q1396）。
+// 置く先の数が書かれていない効果は複数体へ分けて置ける（CONFIRMED_RULES）
+export type CreationStoneFilter =
+    | { color: Color | "any"; onlyColor?: never }
+    | { onlyColor: Color; color?: never }
+
+export type PlaceCoresToCreationStoneAction = {
+    type: "placeCores"
+    from: "void"
+    to: "creationStone" | "selfOrCreationStone"
+    creationStoneFilter: CreationStoneFilter
+    count: number
+    upTo?: true
+    creationStonePlan?: Runtime<Record<string, number>>
+    creationStoneRemaining?: Runtime<number>
+    // 他枝専用オプションは型で書けなくする（pay.ts / payResolve.ts からの共通参照も安全に通す）
+    filter?: never
+    ifSoulCorePlaced?: never
+    anyField?: never
+    anySide?: never
+    countCounter?: never
+    countMax?: never
+    orReserve?: never
+    orTrash?: never
+    orGrandwalker?: never
+    spread?: never
+    slots?: never
+    excludeSoulCore?: never
+}
+
+export type PlaceCoresGatherAction = PlaceCoresCommon & { from: PlaceCoresGatherFrom | PlaceCoresGatherFrom[]; to: Exclude<PlaceCoresTo, "creationStone" | "selfOrCreationStone">; count: number | "all" | "any"; excludeSoulCore?: true }

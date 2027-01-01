@@ -2212,6 +2212,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `availableFromSource`（fn）：from の残量（count:"all" の解決に使う。void は上限なしなので呼び出し側で扱う）。
 - `placeCoresPoolCandidates`（fn）：to:"spirit"/"nexus" の置き先候補（filter一致分のみ。target:"self"/"all"/"one" の絞り込みは
 
+## server/src/logic/actions/placeCoresCreationStone.ts
+
+- `placeCoresToCreationStone`（fn）
+
 ## server/src/logic/actions/placeCoresGather.ts
 
 - `gatherPayable`（fn）：pay の成立判定からも使う。行き先が成立し、取り元に count 個以上あるか（好きなだけ／fillTo は成立）
@@ -5133,7 +5137,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `PlaceCoresCommon`（型）
 - `PlaceCoresOrTrashAction`（型）：orTrash＝「自分のスピリット/トラッシュに置く」（G51-5・BS51-027。1個ずつ置き先を選ぶ。
 - `PlaceCoresOrGrandwalkerAction`（型）：orGrandwalker＝「自分の条件に合う創界神ネクサスか、自分のスピリットに置く」（G50-11・BS50-044）。
-- `PlaceCoresGatherAction`（型）：slots＝「◯◯1体と△△1体にコア1個ずつを置く」枠ごとの絞り込み（BS51-055-2）。to:"spirit"・count は1枠あたりの個数。
+- `CreationStoneFilter`（型）：slots＝「◯◯1体と△△1体にコア1個ずつを置く」枠ごとの絞り込み（BS51-055-2）。to:"spirit"・count は1枠あたりの個数。
+- `PlaceCoresToCreationStoneAction`（型）
+- `PlaceCoresGatherAction`（型）
 
 ## server/src/types/playerState.ts
 

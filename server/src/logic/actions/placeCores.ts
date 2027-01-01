@@ -31,6 +31,7 @@ import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { countedAmount } from "../counted"
 import { addPlacedCoresOnInstance, lastPlacedCoresOf, lastTargetsOf, recordPlacedCores, recordTargets, resetPlacedCoresByInstance } from "../record"
 import { placeCoresGather } from "./placeCoresGather"
+import { placeCoresToCreationStone } from "./placeCoresCreationStone"
 import { offerSeimeiReplace, seimeiCoreCountOverride } from "../keywords/seimei"
 import { makeResumeLifeGainAction, tryReplaceOwnLifeGain } from "../replaceOwnLifeGain"
 import { applyFuuin } from "../keywords/fuuinGate"
@@ -48,8 +49,8 @@ type WidePlaceCores = Extract<EffectAction, { type: "placeCores" }>
 export type PlaceCoresAction =
     | PlaceCoresOrTrashAction
     | PlaceCoresOrGrandwalkerAction
-    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus">; count: number | "all"; excludeSoulCore?: never })
-    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus">; count: number | "all"; excludeSoulCore?: true })
+    | (PlaceCoresCommon & { from: "void" | "destroyed"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus" | "creationStone" | "selfOrCreationStone">; count: number | "all"; excludeSoulCore?: never })
+    | (PlaceCoresCommon & { from: "reserve" | "trash" | "self" | "field" | "life"; to: Exclude<PlaceCoresTo, "self" | "selfOrOwnNexus" | "creationStone" | "selfOrCreationStone">; count: number | "all"; excludeSoulCore?: true })
 
 // 置き先を問い合わせの区分へ（スピリット・ネクサスはフィールド。トラッシュなどはそのまま＝禁止も上限も掛からない）
 export function gainTo(to: PlaceCoresAction["to"]): string {
@@ -78,6 +79,8 @@ export function isLegacyPlaceCores(action: WidePlaceCores): action is PlaceCores
             (action.from === "life" && (action.replacedFromVoid === true || action.downTo !== undefined || action.to === "spirit"))) &&
         action.to !== "self" &&
         action.to !== "selfOrOwnNexus" &&
+        action.to !== "creationStone" &&
+        action.to !== "selfOrCreationStone" &&
         action.count !== "any"
     )
 }
@@ -577,6 +580,10 @@ const placeCoresHandler: ActionHandler<"placeCores"> = (ctx, wide) => {
         return
     }
     // paidSpirit は pay が destroyed へ書き換えるのでここには来ない。来ても gather の取り元に無く置けない（従来どおり）
+    if (wide.to === "creationStone" || wide.to === "selfOrCreationStone") {
+        placeCoresToCreationStone(ctx, wide)
+        return
+    }
     if (!isLegacyPlaceCores(wide)) return placeCoresGather(ctx, wide as PlaceCoresGatherAction)
     let current: PlaceCoresAction = wide
     if (current.from === "void") {
