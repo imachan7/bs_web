@@ -1263,10 +1263,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "treatCountAsZeroForRebirth" // C16A-2（CB16-004・CB16-016）：filter に合う自分のスピリットが《零転醒》（zeroRebirthOnly:true）を発揮するとき、自分のカウントを0として扱う（BS54-TX01 の「カウント6扱い」より優先：Q14547・Q14567）
+          kind: "treatCountAsZeroForRebirth" // C16A-2（CB16-004・CB16-016・CB16-071）：filter に合う自分のスピリット（includeBrave:true 時はブレイヴ含む）が《零転醒》（zeroRebirthOnly:true）を発揮するとき、自分のカウントを0として扱う（BS54-TX01 の「カウント6扱い」より優先：Q14547・Q14567・Q23884）
           levels: number[] | null
           filter: ResolvedTargetFilter
           zeroRebirthOnly?: true
+          includeBrave?: true
       }
     | {
           id: string

@@ -1965,7 +1965,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `driveTurnStart`（fn）：ターン開始処理のステップ列を fromIndex から順に実行する。
 - `firstSegmentOf`（fn）：ステップを途中で終えたときに、どの区間から続けるか。
 - `EXTRA_STEP_OPTIONS`（const）
-- `runExtraStep`（fn）：BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
+- `runExtraStep`（fn）：BS15-X04 Lv2・BSC23-024・BSC23-025・CB16-073：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
 - `extraStepKey`（fn）
 - `executeExtraStepCandidate`（fn）：選んだ1件の extraStepAfterAttackStep を確認または実行する
 - `continueExtraStepAfterAttack`（fn）

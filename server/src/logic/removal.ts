@@ -963,6 +963,11 @@ function collectDestroyTriggers(
     const dctx = destroyContextOf(inst)
     const vanishWaiting = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const ownEffect = !byBattle && dctx?.bpCompare === undefined && dctx?.sourcePid !== undefined && dctx.sourcePid !== ownerPid ? dctx : undefined
+    // 消滅（alsoOnVanish）でも自分のコア除去効果による消滅なら destroyedByOwnEffect・発生源系統を判定できるよう渡す
+    const vanishOwnEffect = !byBattle && vanishWaiting?.coreRemoval !== undefined && vanishWaiting.coreRemoval.actorPid !== ownerPid ? vanishWaiting.coreRemoval : undefined
+    const effectiveOwnSrcType = ownEffect?.sourceType ?? vanishOwnEffect?.srcType
+    const effectiveOwnExtraSrcTypes = ownEffect?.extraSourceTypes ?? vanishOwnEffect?.extraSourceTypes
+    const effectiveOwnUsedVia = ownEffect?.usedVia ?? vanishOwnEffect?.usedVia
     // 消滅（alsoOnVanish）の killer も効果の発生源個体から引数（eventInfo）で渡す（フィールドの個体だけ。アクセル・チェンジ・マジックは sourceInstanceId が無い＝Q29491）
     const killerPid = byBattle ? dctx?.battleOpponent?.pid : (dctx?.sourcePid ?? vanishWaiting?.coreRemoval?.actorPid)
     const killerInstanceId = byBattle ? dctx?.battleOpponent?.instanceId : (dctx?.sourceInstanceId ?? vanishWaiting?.coreRemoval?.sourceInstanceId)
@@ -977,14 +982,14 @@ function collectDestroyTriggers(
         ...(dctx?.byKeyword !== undefined ? { byKeyword: dctx.byKeyword } : {}),
         bySpiritEffect,
         byOpponentEffect,
-        ...(ownEffect !== undefined ? { byOwnEffect: true as const } : {}),
+        ...(ownEffect !== undefined || vanishOwnEffect !== undefined ? { byOwnEffect: true as const } : {}),
         ...(killerPid === opponentOf(ownerPid) && killerInstanceId !== undefined ? { killerPid, killerInstanceId } : {}),
         eventTargetIds: [inst.instanceId],
         destroyedBp: effectiveBp(state, ownerPid, inst),
-        ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
-        ...(ownEffect?.extraSourceTypes !== undefined ? { ownEffectExtraSourceTypes: ownEffect.extraSourceTypes } : {}),
-        ...(ownEffect?.usedVia !== undefined ? { ownEffectUsedVia: ownEffect.usedVia } : {}),
-        ...ownEffectSourceInfo(ownEffect),
+        ...(effectiveOwnSrcType !== undefined ? { ownEffectSourceType: effectiveOwnSrcType } : {}),
+        ...(effectiveOwnExtraSrcTypes !== undefined ? { ownEffectExtraSourceTypes: effectiveOwnExtraSrcTypes } : {}),
+        ...(effectiveOwnUsedVia !== undefined ? { ownEffectUsedVia: effectiveOwnUsedVia } : {}),
+        ...ownEffectSourceInfo(ownEffect ?? vanishOwnEffect),
         ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
         families,
         costs: instAllCosts(inst),

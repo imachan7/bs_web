@@ -639,8 +639,80 @@ const redistributeCoresHandler: ActionHandler<"redistributeCores"> = (ctx, actio
     )
 }
 
+// C16B-14（CB16-068）：発生源（ネクサス等）上のコアすべてを filter 一致の自分のスピリットへ好きなように配分し、
+// 1個以上コアを置いたスピリットすべてへ期間つき効果（unblockable 等）を付与する（Q23881：後に系統を失っても有効）
+const distributeSelfCoresHandler: ActionHandler<"distributeSelfCores"> = (ctx, action) => {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    if (!self) return
+    const player = state.players[owner]
+    const candidates = player.field.spirits.filter(
+        (s) => s.instanceId !== self.instanceId && !coreIntakeRefused(s, self.instanceId) && matchesTarget(state, owner, s, action.filter, self.instanceId),
+    )
+    const distributed = [...(action.distributedIds ?? [])]
+    const finishGrant = (): void => {
+        if (!action.grantToRecipients || distributed.length === 0) return
+        const uniqueIds = [...new Set(distributed)]
+        for (const id of uniqueIds) {
+            recordTimed(state, {
+                content: action.grantToRecipients.content,
+                target: { kind: "instance", instanceId: id },
+                until: action.grantToRecipients.duration,
+                ownerPid: owner,
+                sourceCardId: self.cardId,
+                sourceInstanceId: self.instanceId,
+            })
+        }
+    }
+    const moveOneCore = (dest: CardInstance): void => {
+        const moveSoul = soulCoreOnInstance(player, self.instanceId) && normalCoresOn(player, self) <= 0
+        self.cores -= 1
+        dest.cores += 1
+        if (moveSoul) {
+            moveSoulCore(player, { zone: "instance", instanceId: dest.instanceId })
+            stampSoulCorePlaced(dest)
+        }
+        recordCorePlaced(state, dest, true)
+        if (!distributed.includes(dest.instanceId)) distributed.push(dest.instanceId)
+    }
+    if (targetInstanceId !== undefined) {
+        const dest = candidates.find((s) => s.instanceId === targetInstanceId)
+        if (dest && self.cores > 0) {
+            moveOneCore(dest)
+            log(state, `${sourceName}：コア1個を${getCard(dest.cardId).name}に置いた。`)
+        }
+    }
+    if (self.cores <= 0) {
+        finishGrant()
+        return
+    }
+    if (candidates.length === 0) {
+        log(state, `${sourceName}：コアを置ける対象のスピリットがいなかった。`)
+        finishGrant()
+        return
+    }
+    if (!state.interactiveTargets || candidates.length === 1) {
+        const dest = candidates[0]!
+        const moved = self.cores
+        while (self.cores > 0) moveOneCore(dest)
+        log(state, `${sourceName}：コア${moved}個を${getCard(dest.cardId).name}に置いた。`)
+        finishGrant()
+        return
+    }
+    requestChoice(
+        state,
+        owner,
+        `${sourceName}：コアを置くスピリットを選んでください（残り${self.cores}個）`,
+        candidates.map((s) => s.instanceId),
+        false,
+        { ...action, distributedIds: distributed },
+        self,
+        "target",
+    )
+}
+
 const handlers = {
     moveCoresLeavingOne: moveCoresLeavingOneHandler,
+    distributeSelfCores: distributeSelfCoresHandler,
     swapOpponentCores: swapOpponentCoresHandler,
     redistributeCores: redistributeCoresHandler,
     coreDrainAllOthers: coreDrainAllOthersHandler,

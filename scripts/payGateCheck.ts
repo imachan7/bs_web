@@ -64,7 +64,7 @@ const GATE_KINDS = new Set([
     "summonTrashCoreToFieldGrant", // トラッシュのコアを置いて払うかは手札の使い方（SummonMode）と支払いシート①でプレイヤーが選ぶ（F5253-29・BS53-029）
 ])
 // cost 欄があるときだけ関門になる kind
-const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
+const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble", "extraStepAfterAttackStep"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）。extraStepAfterAttackStep の cost は PhaseManager.ts の extraStepCostPayable で事前確認・選択後に支払う（C16B-15・CB16-073）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
 const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai", "tsuigeki", "daitsuigeki", "cBreak"]) // shorai・cBreak は発動確認を必ず出す（候補/カウント不足なら聞かない）。tsuigeki・daitsuigeki はプレイヤーが疲労スピリットでアタック宣言したときだけ重疲労する
 // 支払いを引数で持つ action の欄

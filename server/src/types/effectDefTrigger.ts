@@ -40,6 +40,9 @@ export type EffectDefTrigger =
           kind: "extraStepAfterAttackStep" // 既定はターン1回・断れない。アタックステップが無いターンは発揮しない
           levels: number[]
           fixedStep?: "draw" | "refresh" | "refreshAndAttack" // あれば選択待ちを出さず指定ステップを固定で行う（refreshAndAttack＝リフレッシュ→追加アタック）
+          stepChoices?: ("core" | "draw" | "refresh" | "main")[] // C16B-15（CB16-073）：選べるステップの一覧（省略時はドロー/リフレッシュ/メイン）
+          cost?: EffectAction // C16B-15（CB16-073）：追加ステップを行うために支払うコスト（創界神コア3個ボイド送り等）
+          perInstance?: true // C16B-15（CB16-073・Q23889）：同名複数あっても個体ごとに1回ずつ発揮できる（同じステップは1回のみ）
           condition?:
               | { ownFieldStrictlyOnlyColor: Color }
               | { ownFieldHasNames: string[] }

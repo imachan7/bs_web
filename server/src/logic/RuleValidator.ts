@@ -58,7 +58,7 @@ import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByRes
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
-import { boardResistanceAgainst, flashUseDenial, timedContentsOn, cantSpiritStateBrave, instColors, lentSpiritsOf, matchesBraveCondition, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
+import { boardResistanceAgainst, flashUseDenial, timedContentsOn, cantSpiritStateBrave, instColors, lentSpiritsOf, matchesBraveCondition, matchesTarget, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
 import { cantCombineWithBrave, magicMinPayCost, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 
@@ -1173,6 +1173,14 @@ export function validateActivateAbility(
     }
     if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst, effect.action).length === 0) {
         return "合体させられるブレイヴがいません"
+    }
+    if (effect.action.type === "distributeSelfCores") {
+        if (actionSelf.cores <= 0) return "移動できるコアがありません"
+        const filter = effect.action.filter
+        const hasTarget = state.players[pid].field.spirits.some(
+            (s) => s.instanceId !== actionSelf.instanceId && matchesTarget(state, pid, s, filter, actionSelf.instanceId),
+        )
+        if (!hasTarget) return "対象のスピリットがいません"
     }
     const condDenial = activatedConditionsDenial(state, pid, inst, host, effect.condition)
     if (condDenial !== null) return condDenial

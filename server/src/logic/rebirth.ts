@@ -61,12 +61,12 @@ const DECLINE_OWN_CORE = "コアを置かない"
 
 function findFieldInstance(state: GameState, pid: PlayerId, instanceId: string): CardInstance | undefined {
     const player = state.players[pid]
-    return [...battlers(player), ...nexusInstances(player)].find((inst) => inst.instanceId === instanceId)
+    return [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)].find((inst) => inst.instanceId === instanceId)
 }
 
 function allFieldInstances(state: GameState, pid: PlayerId): CardInstance[] {
     const player = state.players[pid]
-    return [...battlers(player), ...nexusInstances(player)]
+    return [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
 }
 
 // RebirthPay を既存の pay アクションの cost へ直す。支払いが要らないときは null
@@ -105,11 +105,15 @@ function canPayRebirth(state: GameState, pid: PlayerId, inst: CardInstance, pay:
 // C16A-2（CB16-004・CB16-016）：指定の自分のスピリットが《零転醒》を発揮するとき、自分のカウントを0として扱う。
 // BS54-TX01 の「カウントを6として扱う」が発揮中でも、こちらが優先される（Q14547・Q14567）
 function effectiveCountForRebirth(state: GameState, pid: PlayerId, inst: CardInstance, rebirth: RebirthDef): number {
+    const instType = getCard(inst.cardId).type
+    const isCombinedBrave = state.players[pid].field.combinedBraves.includes(inst)
     for (const source of effectSources(state, pid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "treatCountAsZeroForRebirth") continue
             if (effect.zeroRebirthOnly === true && rebirth.name !== "零転醒") continue
+            if (instType !== "spirit" && instType !== "brave") continue
+            if (isCombinedBrave && effect.includeBrave !== true) continue
             if (!entryActive(state, pid, source, effect, level)) continue
             if (!matchesTarget(state, pid, inst, effect.filter, source.instanceId)) continue
             noteCoverage(effect, "treatCountAsZeroForRebirth")
