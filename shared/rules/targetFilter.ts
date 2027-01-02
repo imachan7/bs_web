@@ -206,6 +206,7 @@ export function matchesTarget(
     // destroy/exhaust/refresh等すべてが付与コストを無視していた）
     if (filter.minPrintedCost !== undefined && card(inst.cardId).cost < filter.minPrintedCost) return false
     if (filter.maxPrintedCost !== undefined && card(inst.cardId).cost > filter.maxPrintedCost) return false
+    if (filter.printedCostIn !== undefined && !filter.printedCostIn.includes(card(inst.cardId).cost)) return false
     if (filter.cost !== undefined && !instMatchesCostFilter(inst, filter.cost)) return false
     if (filter.cost?.notIn !== undefined && instAllCosts(inst).some((c) => filter.cost!.notIn!.includes(c))) return false
     // 合体ブレイヴのコストを0として数えたコストへの絞り込み（cost 軸とは独立の AND。F13①・F23）
@@ -350,6 +351,7 @@ export function matchesTarget(
     if (filter.nameExcludes !== undefined && filter.nameExcludes.some((n) => cardNameIs(inst, n))) return false
     // 「アタックしている」（BS07桜の妖精オウカ）：現在のバトルのアタッカーだけ。バトル外では対象なし
     if (filter.attackingOnly && !isAttacking(board, inst.instanceId)) return false
+    if (filter.unblockedOnly && (!isAttacking(board, inst.instanceId) || battleBlockerIds(board.battle).length > 0)) return false
     if (filter.heavyRested && !inst.heavyRested) return false
     if (filter.notHeavyRested && inst.heavyRested) return false
     if (filter.notAttacking && isAttacking(board, inst.instanceId)) return false
@@ -400,14 +402,14 @@ export function matchesTarget(
         const edge = costEdge(pool, filter.highestCost === true)
         if (edge === undefined || !instAllCosts(inst).includes(edge)) return false
     }
-    if (filter.highestCores) {
-        const { highestCores: _hco, ...baseFilter } = filter
+    if (filter.highestCores || filter.lowestCores) {
+        const { highestCores: _hco, lowestCores: _lco, ...baseFilter } = filter
         const pool = fieldCandidates(board.players[ownerPid], baseFilter).filter(
             (s) => !isTrashWaiting(s) && matchesTarget(board, ownerPid, s, baseFilter, selfInstanceId),
         )
         if (pool.length === 0) return false
-        const maxCores = Math.max(...pool.map((s) => s.cores))
-        if (inst.cores !== maxCores) return false
+        const edgeCores = filter.highestCores ? Math.max(...pool.map((s) => s.cores)) : Math.min(...pool.map((s) => s.cores))
+        if (inst.cores !== edgeCores) return false
     }
     return true
 }

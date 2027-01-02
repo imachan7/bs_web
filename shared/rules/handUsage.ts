@@ -190,7 +190,7 @@ export function handUseDenialKey(zone: "hand" | "tegamoto" | "tegamotoFaceDown" 
 // （BSC29-021。Q26205：《神速封印》も含む。【ソウル神速】【烈神速】は召喚コストを払わない方式なので、選んでも変わらない）。
 // 方式そのものがコストを決めているとき（【雷神速】のコスト4）は重ねない
 export function modeTakesOptionalCost(board: Board, pid: PlayerId, cardData: CardData, mode: SummonMode): boolean {
-    return mode.kind === "soku" || (mode.kind === "flashSummon" && flashSummonCostAs(board, pid, cardData) === undefined && flashSummonFixedCost(board, pid, cardData.cardId) === undefined && flashSummonOwnCost(board, pid, cardData.cardId) === undefined && !isFlashFreeSummon(board, pid, cardData.cardId))
+    return mode.kind === "soku" || (mode.kind === "flashSummon" && flashSummonCostAs(board, pid, cardData) === undefined && flashSummonFixedCost(board, pid, cardData.cardId) === undefined && flashSummonOwnCost(board, pid, cardData.cardId, "hand", mode.effectId) === undefined && !isFlashFreeSummon(board, pid, cardData.cardId))
 }
 
 // どの使い方もできないカードを押したときに出す理由（最初の1つ）。コア不足は画面の別の表示が受け持つ
@@ -283,7 +283,8 @@ function buildSummonOption(
 
     const viaShinsoku = mode.kind === "soku"
     const excludeSymbolIds = mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined ? new Set([mode.returnSpiritInstanceId]) : undefined
-    const cost = payAllCost ?? (mainSelfEntry !== null ? mainSelfEntry.fixedCost : isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : isFlashGwPay ? summonSurcharge(board, pid, m, false, [], undefined) : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, 0, undefined, undefined, 0, viaShinsoku, excludeSymbolIds))
+    const flashSummonEffectId = mode.kind === "flashSummon" ? mode.effectId : undefined
+    const cost = payAllCost ?? (mainSelfEntry !== null ? mainSelfEntry.fixedCost : isSoulSoku || isSoulCoreToTrash ? 1 + soulSokuSurcharge : isFlashGwPay ? summonSurcharge(board, pid, m, false, [], undefined) : effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, 0, undefined, undefined, 0, viaShinsoku, excludeSymbolIds, flashSummonEffectId))
     // 合体先候補があるブレイヴはダイレクトブレイヴ（維持コア0）で出せるため、入口判定の必要数に
     // 単体召喚の維持コアを含めない（placedCoresForSummon の braveTarget と同じ実態。#2529）。
     // 単体召喚を選んだ場合は支払い画面が維持コア込みで数え直す
@@ -294,9 +295,9 @@ function buildSummonOption(
     const summonOrigin: SummonOrigin = { zone, index }
     const hasPrelude = payAllCost === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && (m.type === "spirit" || m.type === "brave" || m.type === "ultimate") && summonPreludeSpecs(board, pid, cardId, summonOrigin).length > 0
     const minCostWithMill = hasPrelude
-        ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, summonOrigin, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}), ...(viaShinsoku ? { viaShinsoku: true } : {}), ...(excludeSymbolIds !== undefined ? { excludeSymbolIds } : {}) })
+        ? minCostWithSummonPrelude(board, pid, cardId, { fromHand: true, summonOrigin, ...(costOrigin !== undefined ? { origin: costOrigin } : {}), ...(optionalCost !== undefined ? { costOverride: optionalCost } : {}), ...(maxMill > 0 ? { millDeckCount: maxMill } : {}), ...(viaShinsoku ? { viaShinsoku: true } : {}), ...(excludeSymbolIds !== undefined ? { excludeSymbolIds } : {}), ...(flashSummonEffectId !== undefined ? { flashSummonEffectId } : {}) })
         : maxMill > 0
-          ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill, undefined, undefined, 0, viaShinsoku, excludeSymbolIds)
+          ? effectiveCost(board, pid, m, false, [], false, true, false, costOrigin, optionalCost, false, false, maxMill, undefined, undefined, 0, viaShinsoku, excludeSymbolIds, flashSummonEffectId)
           : cost
     const soulReserveDiscount = !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && soulInReserve ? summonSoulCoreDiscount(board, pid, m, minCostWithMill, true) : 0
     const soulAnyDiscount =
@@ -305,10 +306,13 @@ function buildSummonOption(
             : 0
     const minNeedWithMill = minCostWithMill + minLvCores
 
+    const mainFlashLocked = myMainFree && mode.kind === "flashSummon" && !notFlashEffect && flashLocked
     const timingDenial =
-        myMainFree || (inFlash && !flashLocked && (flashSummonable || extras.swapReady))
+        (myMainFree && !mainFlashLocked) || (inFlash && !flashLocked && (flashSummonable || extras.swapReady))
             ? null
-            : (checkMainTimingError(board, pid) ?? "召喚できるタイミングではありません")
+            : mainFlashLocked
+              ? "今はフラッシュ効果を使えません"
+              : (checkMainTimingError(board, pid) ?? "召喚できるタイミングではありません")
     const serverDenial = board.handUseDenials?.[handUseDenialKey(zone, index, { kind: "summon", mode, ...(optionalCost !== undefined ? { optionalCost } : {}), ...(payAllCost !== undefined ? { payAllCost } : {}) })] ?? null
     const zoneBanDenial = isFaceDown ? tegamotoCardsBanned(board, pid, undefined, true) : zone === "tegamoto" ? tegamotoCardsBanned(board, pid, cardId) : null
     const denial =

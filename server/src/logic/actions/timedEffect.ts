@@ -1207,9 +1207,15 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
         // count 体に1体ずつ（選んだ個体は chosenIds で除く）
         const total = typeof action.count === "number" ? action.count : 1
         const chosen = action.chosenIds ?? []
-        const candidates = targetableSpirits(state, owner, (s) => !chosen.includes(s.instanceId) && matchesTarget(state, owner, s, filter, self?.instanceId), filter)
-        if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを追加するスピリットを選んでください`, candidates, action, null)) return
-        const target = targetInstanceId !== undefined ? candidates.find((s) => s.instanceId === targetInstanceId) : candidates[0]
+        const { lowestCost: useLowest, ...baseFilter } = filter
+        const raw = action.side === "both"
+            ? pickAnySideCandidates(state, owner, opp, (s) => !chosen.includes(s.instanceId) && matchesTarget(state, findSpiritAny(state, s.instanceId)?.pid ?? owner, s, baseFilter, self?.instanceId), srcColors, srcType, "other", baseFilter)
+            : targetableSpirits(state, owner, (s) => !chosen.includes(s.instanceId) && matchesTarget(state, owner, s, filter, self?.instanceId), filter)
+        const minC = action.side === "both" && useLowest && raw.length > 0 ? Math.min(...raw.map((s) => instBaseCost(s))) : undefined
+        const candidates = minC !== undefined ? raw.filter((s) => instBaseCost(s) === minC) : raw
+        const pickId = action.side === "both" && useLowest ? undefined : targetInstanceId
+        if (pickId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを追加するスピリットを選んでください`, candidates, action, null)) return
+        const target = pickId !== undefined ? candidates.find((s) => s.instanceId === pickId) : candidates[0]
         if (!target) {
             log(state, `${sourceName}：シンボルを追加する対象がいなかった。`)
             return
@@ -1320,9 +1326,17 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
         const candidates = targetableSpirits(state, owner, (s) => matchesFilter(s, owner), filter)
         if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを変えるスピリットを選んでください`, candidates, action, null)) return
         target = pickOwnBpTarget(state, owner, filter, self?.instanceId)
+    } else if (action.side === "both") {
+        // C16B-2（CB16-043 Lv2・Q14638）：お互いのフィールドで効果を受ける候補から選ぶ（lowestCost なら両陣営通して最小コストの1体）
+        const { lowestCost: useLowestCost, ...baseFilter } = filter
+        const raw = pickAnySideCandidates(state, owner, opp, (s) => matchesTarget(state, findSpiritAny(state, s.instanceId)?.pid ?? owner, s, baseFilter, self?.instanceId), srcColors, srcType, "other", baseFilter)
+        const minCost = useLowestCost && raw.length > 0 ? Math.min(...raw.map((s) => instBaseCost(s))) : undefined
+        const candidates = minCost !== undefined ? raw.filter((s) => instBaseCost(s) === minCost) : raw
+        if (tryInteractiveTargetChoice(state, owner, self, `${sourceName}：シンボルを変えるスピリットを選んでください`, candidates, action, null)) return
+        target = candidates[0] ?? null
     }
     else {
-        // side:"both" の1体指定は想定外（すべてに掛ける形は all でルール記録へ進む）。黙って自分の場扱いにしない
+        // 想定外の side 指定は黙って自分の場扱いにしない
         log(state, `${sourceName}：この陣営の指定は未対応のため発揮しなかった。`)
         return
     }

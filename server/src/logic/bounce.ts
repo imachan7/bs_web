@@ -681,13 +681,13 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 continue
             }
             if (inst.faceDownCardId !== undefined) {
-                // F5253-41（BS53-CP01・Q8467）：待機状態の解決後、手札・手元・デッキに戻るときは破棄（トラッシュへ）
                 const kourinOrigins = takeKourinOrigins(inst)
+                const fdId = inst.faceDownCardId
                 if (pb.to === "excluded") {
-                    player.excludedCards.push(inst.faceDownCardId, ...kourinOrigins)
+                    player.excludedCards.push(fdId, ...kourinOrigins)
                     log(state, `${prefix}${player.name}の${name}はゲームから除外された。`)
                 } else if (pb.to === "burst") {
-                    player.burst = inst.faceDownCardId
+                    player.burst = fdId
                     player.burstSet = true
                     delete player.burstRevealedCardId
                     if (kourinOrigins.length > 0) {
@@ -695,8 +695,37 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                         notifyTrashGained(state, pid, kourinOrigins)
                     }
                     log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
+                } else if (inst.faceDownReturnRules === true && pb.to !== "trash") {
+                    // C16A-16（CB16-036・Q14619・Q14621）：破棄されず、相手に見せず手札/デッキに戻る（手元は表向き）
+                    if (pb.to === "hand") {
+                        player.hand.push(fdId, ...kourinOrigins)
+                        log(state, `${prefix}${player.name}の${name}は手札に戻った。`)
+                        emitEvent(state, {
+                            type: "returnToHand",
+                            pid,
+                            cardName: name,
+                            instanceId: inst.instanceId,
+                            ...(sourceName !== undefined ? { sourceName } : {}),
+                        })
+                    } else if (pb.to === "tegamoto") {
+                        player.tegamoto.push(fdId, ...kourinOrigins)
+                        log(state, `${prefix}${player.name}の${name}はオープンして手元に置かれた。`)
+                    } else {
+                        const top = pb.to === "deckTop"
+                        returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, [fdId, ...kourinOrigins], top, pb.skipDeckOrderPick === true)
+                        log(state, `${prefix}${player.name}の${name}はデッキの一番${top ? "上" : "下"}に戻った。`)
+                        emitEvent(state, {
+                            type: "returnToDeck",
+                            pid,
+                            cardName: name,
+                            position: top ? "top" : "bottom",
+                            instanceId: inst.instanceId,
+                            ...(sourceName !== undefined ? { sourceName } : {}),
+                        })
+                    }
                 } else {
-                    const trashed = [inst.faceDownCardId, ...kourinOrigins]
+                    // F5253-41（BS53-CP01・Q8467）：待機状態の解決後、手札・手元・デッキに戻るときは破棄（トラッシュへ）
+                    const trashed = [fdId, ...kourinOrigins]
                     player.trashCards.push(...trashed)
                     notifyTrashGained(state, pid, trashed)
                     log(state, `${prefix}${player.name}の${name}は手札・手元・デッキに戻らず破棄され、トラッシュに置かれた。`)
@@ -804,7 +833,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
     }
     if (moved.length === 0) return
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const gained = moved.filter((m) => m.pid === pid && m.to === "hand" && !isTokenCard(m.inst.cardId))
+        const gained = moved.filter((m) => m.pid === pid && m.to === "hand" && (!isTokenCard(m.inst.cardId) || m.inst.faceDownReturnRules === true))
         if (gained.length > 0) {
             const src = gained.find((m) => m.sourcePid !== undefined)
             notifyHandGained(

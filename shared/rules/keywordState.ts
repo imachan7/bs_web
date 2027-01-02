@@ -611,6 +611,8 @@ export function flashSummonFromHandConditionMet(
     if (e.payment === "free" && e.discardHandCost !== undefined && !canDiscardHand(board, pid)) return false
     if (e.payment === "returnOwnSpiritToHand" && flashSummonReturnSpiritCandidates(board, pid, e.returnOwnSpiritFilter).length === 0) return false
     if (e.payment === "freeExhaustOwnNexus" && flashSummonExhaustNexusCandidates(board, pid, e.exhaustOwnNexusFilter).length === 0) return false
+    // 【トップガン】（CB16・Q1409・Q1414）：ブレイヴ以外の自分のスピリットがいないとき（スピリット状態のブレイヴ・ネクサスは数えない）
+    if (e.keyword === "topGun" && e.noOwnNonBraveSpirits === true && me.field.spirits.some((sp) => !isWaiting(sp) && card(sp.cardId).type !== "brave")) return false
     if (e.payment === "normal" && "requireOtherHandAtLeast" in e && e.requireOtherHandAtLeast !== undefined) {
         const otherHand = zone === "hand" ? handSizeOf(me) - 1 : handSizeOf(me)
         if (otherHand < e.requireOtherHandAtLeast) return false

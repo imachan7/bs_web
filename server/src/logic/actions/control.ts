@@ -803,6 +803,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx0, action) => {
         a.lowestCost !== true &&
         a.highestCost !== true &&
         a.highestCores !== true &&
+        a.lowestCores !== true &&
         a.kindSwitch === undefined &&
         a.levelFilter === undefined
     const supportedDestroyAll = (a: EffectAction): boolean =>
@@ -822,6 +823,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx0, action) => {
         a.lowestCost !== true &&
         a.highestCost !== true &&
         a.highestCores !== true &&
+        a.lowestCores !== true &&
         a.kindSwitch === undefined
     const supportedNexusDestroyAll = (a: EffectAction): boolean =>
         a.type === "destroy" &&

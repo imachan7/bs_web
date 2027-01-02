@@ -7,13 +7,15 @@ import {
     battlers,
     currentLevel,
     effectiveBp,
+    instColors,
     instHasTriggerEffect,
     instanceSymbolCount,
     instMinLevelCores,
     nonGrandwalkerCombinedBraves,
     spiritHasKeywordOrLabel,
 } from "../../../shared/rules"
-import { isTrashWaiting } from "../../../shared/rules/waiting"
+import { boardResistanceAgainst } from "../../../shared/rules/resistance"
+import { canBeTargeted, isTrashWaiting } from "../../../shared/rules/waiting"
 import { handUseDenialKey } from "../../../shared/rules/handUsage"
 import { anyNode, burstRank, fieldEffectTags } from "./moveTags"
 import { isGuardFlash, isStopFlash } from "./keepGuard"
@@ -215,6 +217,14 @@ function scoreTargetChoice(view: GameView, me: PlayerId, choice: PendingChoice, 
         return score
     }
 
+    // 【武士道】（chooser:"self"）：自分のスピリットのBPより低い相手を優先して指定する（勝てる中で最強を優先）
+    if (choice.action?.type === "ikkidachi" && choice.action.chooser === "self") {
+        const self = choice.selfInstanceId ? view.players[me].field.spirits.find((s) => s.instanceId === choice.selfInstanceId) : undefined
+        const myBp = self ? effectiveBp(view, me, self) : 0
+        const oppBp = effectiveBp(view, opp, found.inst)
+        return oppBp < myBp ? 100 + strength + combinedBonus + fxBonus : 10 - bp
+    }
+
     return 50 + strength + combinedBonus + (syms > 1 ? 5 : 0) + fxBonus
 }
 
@@ -258,6 +268,28 @@ function confirmIsSelfHarmful(view: GameView, me: PlayerId, choice: PendingChoic
     const opp = opponentOf(me)
     const act = choice.action
     if (!act) return false
+
+    // 【武士道】（CB16）：自分のスピリットのBPの方が高い（かつ効果で指定できる）相手のスピリットがいるときだけ使う
+    if (act.type === "ikkidachi" && act.chooser === "self") {
+        const self = choice.selfInstanceId ? mine.field.spirits.find((s) => s.instanceId === choice.selfInstanceId) : undefined
+        if (!self) return true
+        const selfBp = effectiveBp(view, me, self)
+        const colors = instColors(self)
+        const hasWinningTarget = view.players[opp].field.spirits.some(
+            (s) =>
+                canBeTargeted(view, s) &&
+                boardResistanceAgainst(view, opp, s, {
+                    op: "other",
+                    scope: "targeted",
+                    actorPid: me,
+                    sourceType: "spirit",
+                    sourceColors: colors,
+                    sourceInstanceId: self.instanceId,
+                }) === null &&
+                effectiveBp(view, opp, s) < selfBp,
+        )
+        return !hasWinningTarget
+    }
 
     let ownDraw = 0
     let discardsAllOwnHand = false

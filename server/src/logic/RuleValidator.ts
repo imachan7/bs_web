@@ -43,12 +43,13 @@ import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAtta
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, activeSummonTrashCoreToFieldGrant, flashSummonEntryIsFlashEffect, flashSummonPayableInstanceIds, validateFlashTrashExcludeIndices, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, normalWithSoulCoreEffect, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, trashCoreToFieldPayTotal, trashCoreToFieldPrecheck, validateTrashCoreToFieldPay, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
+import { cardHasFamily, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, activeSummonTrashCoreToFieldGrant, flashSummonEntryIsFlashEffect, flashSummonEntryIsReserveOnly, flashSummonPayableInstanceIds, validateFlashTrashExcludeIndices, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, normalWithSoulCoreEffect, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, timedFlashLocked, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, trashCoreToFieldPayTotal, trashCoreToFieldPrecheck, validateTrashCoreToFieldPay, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { trashMagicConditionDenial } from "../../../shared/rules/trashMagic"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { activeMainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
+import { opponentCantPayCostByEffect } from "../../../shared/rules/cb16Constraints"
 import { battleSwapSummonCheck, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSelfCoreTollReason, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreMovePayable, blockSpiritCoreMoveRequired, blockMinLevelSum, blockPayCost, blockReserveTollReason, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
@@ -320,8 +321,13 @@ export function validateSummon(
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
     const isFlashFree = isFlashFreeSummon(state, pid, cardId, flashZone)
-    // メインで神速・神速封印を選んだら、支払いはリザーブだけに固定する（Q5396・Q16828。sokuPaySourceGrant 例外可）
-    if (!state.isFlashTiming && (mode.kind === "soku" || mode.kind === "flashSummon")) {
+    // C16B-7（CB16-047 Lv1・Q14643〜Q14651）：相手プレイヤーはスピリット/ネクサスの効果でコストを支払えない（無償召喚は止めない）
+    if ((flashSummon || mainSelfEntry !== null) && !isFlashFree && opponentCantPayCostByEffect(state, pid, card.type)) {
+        return "スピリット/ネクサスの効果でコストを支払うことができません"
+    }
+    // メインで神速・神速封印（reserveOnly）を選んだら、支払いはリザーブだけに固定する（Q5396・Q16828。sokuPaySourceGrant 例外可）。
+    // 【トップガン】（payment:"normal"）はメインステップでも通常どおりフィールド/リザーブから支払える（Q1409・Q1415）
+    if (!state.isFlashTiming && (mode.kind === "soku" || (mode.kind === "flashSummon" && flashSummonEntryIsReserveOnly(cardId, mode.effectId)))) {
         const allowedIds = mainStepReservePayableIds(state, pid, mode.kind, cardId)
         if (
             (paySources?.some((src) => src.count > 0 && !allowedIds.has(src.instanceId)) ?? false) ||
@@ -352,9 +358,12 @@ export function validateSummon(
         if (flashEntry) noteCoverage(flashEntry, "flashSummonFromHand")
     }
     if (!state.isFlashTiming) {
-        // 通常召喚と、メインで選んだ神速・神速封印（リザーブ払い）はメインのタイミングで見る
+        // 通常召喚と、メインで選んだ神速・神速封印・トップガンはメインのタイミングで見る
         const timing = checkMainTiming(state, pid)
         if (timing) return timing
+        if (mode.kind === "flashSummon" && flashSummonEntryIsFlashEffect(cardId, mode.effectId) && timedFlashLocked(state, pid, !fromTegamoto, cardId)) {
+            return "今はフラッシュ効果を使えません"
+        }
     } else {
         // フラッシュ中の【神速】／【ソウル神速】／flashSummonFromHand 召喚：優先権・lockFlash は validateHandFlash に共有。
         // 「フラッシュ効果を使えない」で止まるかはエントリの flashEffect で決まる（見出しの無い BS53-X04 だけ止まらない。Q8430）
@@ -516,7 +525,7 @@ export function validateSummon(
         viaShinsoku: isSoku,
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash || isFlashGwPay,
         payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay || mainSelfEntry !== null,
-        ...(payAllCost !== undefined ? { payAllCost } : mainSelfEntry !== null ? { payAllCost: mainSelfEntry.fixedCost } : {}), ...(mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined ? { excludeSymbolIds: new Set([mode.returnSpiritInstanceId]) } : {}),
+        ...(payAllCost !== undefined ? { payAllCost } : mainSelfEntry !== null ? { payAllCost: mainSelfEntry.fixedCost } : {}), ...(mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined ? { excludeSymbolIds: new Set([mode.returnSpiritInstanceId]) } : {}), ...(mode.kind === "flashSummon" ? { flashSummonEffectId: mode.effectId } : {}),
         summonOrigin: (fromTegamotoFaceDown === true
             ? { zone: "tegamotoFaceDown", index: tegamotoIndex ?? handIndex, handCopyIndex: handIndex }
             : fromTegamoto === true
@@ -586,7 +595,7 @@ export function validateSummon(
                   ? 0
                   : Math.max(
                         0,
-                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0, undefined, undefined, flashTrashExcludeIndices?.length ?? 0, isSoku) - surcharge,
+                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0, undefined, undefined, flashTrashExcludeIndices?.length ?? 0, isSoku, undefined, mode.kind === "flashSummon" ? mode.effectId : undefined) - surcharge,
                     )
         if (sokuFree || isFlashFree || printedPaid < needsCost.minCost) {
             noteCoverage(needsCost, "summonNeedsCost")

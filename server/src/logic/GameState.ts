@@ -1821,6 +1821,8 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         accelUsedThisTurn: { ...state.accelUsedThisTurn },
         ...(state.lifeLostThisTurn ? { lifeLostThisTurn: state.lifeLostThisTurn } : {}),
         ...(state.spiritVanishedThisTurn ? { spiritVanishedThisTurn: state.spiritVanishedThisTurn } : {}),
+        ...(state.handSwapKeywordUsedThisTurn ? { handSwapKeywordUsedThisTurn: state.handSwapKeywordUsedThisTurn } : {}),
+        ...(state.handSwapKeywordLimitThisTurn ? { handSwapKeywordLimitThisTurn: state.handSwapKeywordLimitThisTurn } : {}),
         ...(state.magicIdsUsedThisTurn ? { magicIdsUsedThisTurn: state.magicIdsUsedThisTurn } : {}),
         ...(state.summonsThisTurn ? { summonsThisTurn: state.summonsThisTurn } : {}),
         ...(state.kourinsThisTurn ? { kourinsThisTurn: state.kourinsThisTurn } : {}),

@@ -51,7 +51,7 @@ import type { CapturedBlockerGone } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
 import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
 import { awakenVanishHandItems, matchesLeftFieldHandCard } from "./handFreeSummon"
-import { anySpiritDestroyedHandItems, leftByOpponentHandItems, ownBraveDestroyedByOpponentHandItems, ownDestroyedByOpponentHandItems } from "./tenseiHandSummon"
+import { anySpiritDestroyedHandItems, leftByOpponentHandItems, ownBraveDestroyedByOpponentHandItems, ownBraveOrNexusDestroyedByOpponentHandItems, ownDestroyedByOpponentHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveCollectedTriggers, resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
 import type { BattleWinner } from "./battleOutcomeTriggers"
@@ -719,6 +719,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         extraItems.push(...ownDestroyedByOpponentHandItems(state, ownerPid, inst, inst.waiting?.event ?? inst.instanceId, inst.instanceId))
         if (instKind(inst) === "brave") {
             extraItems.push(...ownBraveDestroyedByOpponentHandItems(state, ownerPid, [inst], inst.waiting?.event ?? inst.instanceId))
+            extraItems.push(...ownBraveOrNexusDestroyedByOpponentHandItems(state, ownerPid, [inst], inst.waiting?.event ?? inst.instanceId, inst.instanceId))
         }
     }
     if (cause === "destroy" && instKind(inst) === "spirit") {
@@ -858,6 +859,9 @@ function collectAnySpiritVanished(
             vanishedByOpponent: vanish.vanishedByOpponent,
             families: grantedFamilies(state, ownerPid, inst),
             costs: instAllCosts(inst),
+            ...(inst.waiting?.kind === "vanish" && inst.waiting.coreRemoval?.sourceInstanceId !== undefined
+                ? { sourceInstanceId: inst.waiting.coreRemoval.sourceInstanceId }
+                : {}),
         }, [inst], undefined, undefined, true, items, skipVanishGuard ? true : undefined)
     }
     collectTrashReturnOnEvent(state, { event: "opponentSpiritVanished", pid: opponentOf(ownerPid), subject: inst }, items)
@@ -970,6 +974,7 @@ function collectDestroyTriggers(
     fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritDestroyed", { pid: ownerPid, inst }, colors, undefined, undefined, {
         byBattle,
         byBpCompare: dctx?.bpCompare === true,
+        ...(dctx?.byKeyword !== undefined ? { byKeyword: dctx.byKeyword } : {}),
         bySpiritEffect,
         byOpponentEffect,
         ...(ownEffect !== undefined ? { byOwnEffect: true as const } : {}),
@@ -1463,7 +1468,7 @@ export function commitPendingDestruction(
     let soulTrashed = false
     let soulToReserve = false
     if (soulCoreOnInstance(player, inst.instanceId)) {
-        const soulToTrash = !(handRedirectByWaiting !== undefined && toHand) && (redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state))
+        const soulToTrash = !(handRedirectByWaiting !== undefined && toHand) && (redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state, ownerPid, "spirit"))
         if (soulToTrash) {
             soulTrashed = moveSoulCore(player, { zone: "trash" }, inst)
         } else {
@@ -1493,7 +1498,7 @@ export function commitPendingDestruction(
             ? "reserve"
             : redirect === "void"
               ? "void"
-              : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state)
+              : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state, ownerPid, "spirit")
                 ? "trash"
                 : "reserve"
     // F60（BSC24-X03-2）：破壊されたスピリットのLvと同じ数だけ通常コアをボイドへ。ソウルコアは上でリザーブ等へ退避済み

@@ -155,6 +155,7 @@
         ],
         "action": {
           "type": "ikkidachi",
+          "chooser": "opponent",
           "then": {
             "type": "timedEffect",
             "duration": "turn",

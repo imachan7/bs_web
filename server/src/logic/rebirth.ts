@@ -9,7 +9,9 @@ import {
     battlers,
     cardNameIs,
     checkAuraCondition,
+    effectSources,
     instColors,
+    instFamilies,
     instEffectsSuppressed,
     instKind,
     instanceSymbolCount,
@@ -17,11 +19,12 @@ import {
     minLevelCores,
     rokutenSymbolColorCount,
 } from "../../../shared/rules"
+import { noteCoverage } from "../../../shared/coverage"
 import { matchesPick } from "./actions/revealAction"
 import { notifyOwnTrashCardPlaced } from "./fieldEventTriggers"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTION_CORE, voidCoreDrawOptionLabel } from "./voidCoreGainToDraw"
-import { effectStoppedFor } from "../../../shared/rules/effectStop"
+import { effectStoppedFor, entryActive } from "../../../shared/rules/effectStop"
 import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { isNexusFlipBlocked } from "../../../shared/rules/rebirthBan"
@@ -99,6 +102,23 @@ function canPayRebirth(state: GameState, pid: PlayerId, inst: CardInstance, pay:
     return unpayablePayReason(state, pid, payAction, getCard(inst.cardId), inst) === null
 }
 
+// C16A-2（CB16-004・CB16-016）：指定の自分のスピリットが《零転醒》を発揮するとき、自分のカウントを0として扱う。
+// BS54-TX01 の「カウントを6として扱う」が発揮中でも、こちらが優先される（Q14547・Q14567）
+function effectiveCountForRebirth(state: GameState, pid: PlayerId, inst: CardInstance, rebirth: RebirthDef): number {
+    for (const source of effectSources(state, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "treatCountAsZeroForRebirth") continue
+            if (effect.zeroRebirthOnly === true && rebirth.name !== "零転醒") continue
+            if (!entryActive(state, pid, source, effect, level)) continue
+            if (!matchesTarget(state, pid, inst, effect.filter, source.instanceId)) continue
+            noteCoverage(effect, "treatCountAsZeroForRebirth")
+            return 0
+        }
+    }
+    return countOf(state, pid)
+}
+
 function isRebirthBasicEligible(
     state: GameState,
     pid: PlayerId,
@@ -109,7 +129,7 @@ function isRebirthBasicEligible(
     const card = getCard(inst.cardId)
     if (card.face !== "front") return false
     if (isNexusFlipBlocked(state, pid, inst)) return false
-    if (countOf(state, pid) > rebirth.countMax) return false
+    if (effectiveCountForRebirth(state, pid, inst, rebirth) > rebirth.countMax) return false
     // 消滅待機中はすでにコアが0なので、消滅直前のLv（levelAtVanish）で判定する（removal.ts と同じ）
     const level =
         leaveKind === "vanish" && inst.waiting?.kind === "vanish" && inst.waiting.levelAtVanish !== undefined
@@ -991,11 +1011,16 @@ export function notifyOwnCoresReached(state: GameState, pid: PlayerId, inst: Car
 function flashRebirthWhenMatches(state: GameState, pid: PlayerId, when: Extract<RebirthWhen, { on: "flashTiming" }>): boolean {
     if (when.turn === "own" && state.turnPlayer !== pid) return false
     if (when.condition !== null) {
-        const minSym = when.condition.anyFieldSpiritMinSymbols
-        const hasMatch = [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].some(
-            (s) => !isWaiting(s) && instanceSymbolCount(s) >= minSym,
-        )
-        if (!hasMatch) return false
+        if ("ownNexusHasFamily" in when.condition) {
+            const family = when.condition.ownNexusHasFamily
+            if (!nexusInstances(state.players[pid]).some((n) => !isWaiting(n) && instFamilies(n).includes(family))) return false
+        } else {
+            const minSym = when.condition.anyFieldSpiritMinSymbols
+            const hasMatch = [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].some(
+                (s) => !isWaiting(s) && instanceSymbolCount(s) >= minSym,
+            )
+            if (!hasMatch) return false
+        }
     }
     return true
 }

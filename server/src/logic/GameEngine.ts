@@ -786,6 +786,7 @@ export function doSummon(
                     ...(isSoku ? { viaShinsoku: true } : {}),
                     ...(preludePreventedKeys !== undefined ? { preventedKeys: preludePreventedKeys } : {}),
                     ...(excludeSymbolIds !== undefined ? { excludeSymbolIds } : {}),
+                    ...(mode.kind === "flashSummon" ? { flashSummonEffectId: mode.effectId } : {}),
                 }))) - shinsokuDiscount - grandwalkerPayTotal(grandwalkerPay) - trashCoreToFieldPayTotal(trashCoreToFieldPay),
     )
     if (preludeRepaid === undefined && sokuFreeChoice === undefined && sokuFree && baseCost > 0 && state.interactiveTargets && player.reserve >= baseCost) {
@@ -960,13 +961,13 @@ export function doSummon(
     // ⚠️ 維持コアをリザーブから引くのは**場に出す時点**（placeSummonedSpirit）。
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 
-    // フラッシュでの手札からの召喚：【神速】は "soku"、【ソウル神速】は "soulSoku"（Q16766：【神速】として扱わない）、【武力介入】は "buryokuKainyu"
+    // フラッシュでの手札からの召喚：【神速】は "soku"、【ソウル神速】は "soulSoku"（Q16766：【神速】として扱わない）、【武力介入】は "buryokuKainyu"、【トップガン】は "topGun"
     const flashEntry = mode.kind === "flashSummon" ? card.effects.find((e) => e.id === mode.effectId) : undefined
     const flashKeyword = flashEntry?.kind === "flashSummonFromHand" ? flashEntry.keyword : undefined
-    const summonedBy = isSoulSoku ? "soulSoku" : isSoku ? "soku" : flashKeyword === "buryokuKainyu" ? "buryokuKainyu" : altSummonNexusInstanceIds !== undefined || sokuFreeChoice === true || isFlashFreeSummon(state, pid, cardId, flashZone) ? "freeEffect" : "summon"
+    const summonedBy = isSoulSoku ? "soulSoku" : isSoku ? "soku" : flashKeyword === "buryokuKainyu" ? "buryokuKainyu" : flashKeyword === "topGun" ? "topGun" : altSummonNexusInstanceIds !== undefined || sokuFreeChoice === true || isFlashFreeSummon(state, pid, cardId, flashZone) ? "freeEffect" : "summon"
     payConditionExhaust()
     const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", summonedBy, exhaustChoice !== null ? true : undefined, summonedBy === "summon" ? undefined : pid)
-    const flashNote = isSoulSoku ? "【ソウル神速】で" : isSoku ? "【神速】で" : ""
+    const flashNote = isSoulSoku ? "【ソウル神速】で" : isSoku ? "【神速】で" : flashKeyword === "topGun" ? "【トップガン】で" : ""
     const soulWaiverNote = placeSoulCoreFromReserve === true && maintain === 1 && card.levels.some((l) => l.soulCoreRequired === true) ? "《真界放》で" : ""
     const levelNote = level !== undefined && level > 1 ? `Lv${level}で` : soulWaiverNote
     const braveNote =
@@ -993,7 +994,7 @@ export function doSummon(
         if (flashEntry?.onceScope === "name") markOnceNameUsed(state, pid, cardId, flashEntry.id)
     } else if (mode.kind === "mainStepSelfSummon" && mainSelfEntry !== null) {
         noteCoverage(mainSelfEntry, "mainStepSelfSummon")
-        markOnceNameUsed(state, pid, cardId, mainSelfEntry.id)
+        if (mainSelfEntry.oncePerTurn) markOnceNameUsed(state, pid, cardId, mainSelfEntry.id)
     }
     state.summoningFromHand = true // 通常召喚は手札から（fieldEvent.fromHandOnly）
     state.summoningPaid = true

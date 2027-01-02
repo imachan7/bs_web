@@ -5,7 +5,7 @@
 import { costPayPlan } from "../../../../shared/rules/coreGate"
 import type { CardInstance, EffectAction, GameState, PlayerId } from "../../type"
 import { payAutoPlan, requestChoice } from "../EffectModules"
-import { instMinLevelCores, log, suspend } from "../GameState"
+import { currentLevel, instMinLevelCores, log, suspend } from "../GameState"
 import type { ActionHandler, ActionRegistry } from "./types"
 
 export function maxPayableCostForTiers(
@@ -99,6 +99,15 @@ const payUpToCostTiersHandler: ActionHandler<"payUpToCostTiers"> = (ctx, action)
         }
         payAutoPlan(state, owner, paid, 0, plan)
         log(state, `${sourceName}：${paid}コストを支払った。`)
+    }
+
+    // C16B-9（CB16-049・Q14660）：支払い後に発生源が消滅または指定Lv未満になっていたら後続効果は不発
+    if (action.noSelfDeplete === false) {
+        const alive = self !== null && state.players[owner].field.spirits.some((s) => s.instanceId === self.instanceId)
+        if (!alive || !action.requireLevelsAfterPay.includes(currentLevel(self).level)) {
+            log(state, `${sourceName}：支払い後にLvを維持できなかったため発揮しなかった。`)
+            return
+        }
     }
 
     const actions: EffectAction[] = []

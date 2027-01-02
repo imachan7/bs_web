@@ -317,7 +317,7 @@ export type EffectDefCost =
           effectSummonOnly?: true // 効果による召喚だけ（通常召喚には掛からない）
           hasTrigger?: "onSummon" // 対象カードが『このスピリット/アルティメットの召喚時』の誘発効果を持つものだけ（BS51-073-2。Q8115。判定は cardPick の hasTriggeredEffect）
           fromHandOnly?: true // 「手札にある」カードだけ（トラッシュ・デッキから使うカードには効かない。BS31-059-2）
-          zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 加算が効くゾーン。未指定は全ゾーン（従来どおり。BSC23-049-1）
+          zones?: ("hand" | "tegamoto" | "deck" | "trash" | "revealed")[] // 加算が効くゾーン。未指定は全ゾーン（従来どおり。BSC23-049-1）
           costIn?: number[] // 対象カードの印刷のコストがこの一覧のどれか
           minOriginalCost?: number // 対象カードの印刷のコストがこの値以上（SD33-010）
           side?: "opponent" | "own" // 指定時は「発生源の持ち主から見て相手／自分」のカードのみに適用
@@ -350,7 +350,7 @@ export type EffectDefCost =
           colorFilter?: Color // 対象カードの色
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 持ち主基準のステップ・turn条件
           fromHandOnly?: true // 「手札にある」カードの召喚だけ（トラッシュ・デッキからの召喚には効かない）
-          zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 置き換えが効くゾーン。未指定は全ゾーン（従来どおり）。BS30-005-1（Q5196：デッキからオープンされた札もコスト4で召喚できる）。"hand"／"trash" はその場所にある間の置換で、読みは shared/cost.ts の zoneCardCostAs 1か所（召喚コストだけでなく、その場所にある間のコストを見る判定すべて。F6・BS31-095-2）
+          zones?: ("hand" | "tegamoto" | "deck" | "trash" | "revealed")[] // 置き換えが効くゾーン。未指定は全ゾーン（従来どおり）。BS30-005-1（Q5196：デッキからオープンされた札もコスト4で召喚できる）。"hand"／"trash" はその場所にある間の置換で、読みは shared/cost.ts の zoneCardCostAs 1か所（召喚コストだけでなく、その場所にある間のコストを見る判定すべて。F6・BS31-095-2）
           keywordFilter?: Keyword // 対象カードが静的に持つキーワード
           costFilter?: { max?: number; min?: number } // 対象カードの元コストの範囲
           nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ
@@ -371,7 +371,7 @@ export type EffectDefCost =
           reduction: Color[] // 置換後の軽減シンボル
           cardTypeFilter?: CardType // 対象カードの種別
           fromHandOnly?: true // 手札にあるカードだけ
-          zones?: ("hand" | "tegamoto" | "deck" | "trash")[] // 置き換えが効くゾーン
+          zones?: ("hand" | "tegamoto" | "deck" | "trash" | "revealed")[] // 置き換えが効くゾーン
           nameContains?: string // 対象カードのカード名にこの文字列を含むもののみ（G34-11）
           lentOnly?: true // 仮想発生源（lendSelfThisTurn で貸したもの）からのみ有効（G34-11）
       }
@@ -877,8 +877,7 @@ export type EffectDefCost =
           banOpponentHandUntilEffectEnd?: true // Q23760：その効果発揮後まで、相手は手札のカードを使用できない（CB05-056-e2）
       }
     | {
-          // 自分のメインステップに、手札/トラッシュにあるこのカード自身を固定コスト（軽減なし）で召喚できる（F55A-7・BS55-010・Q8603）。
-          // 同名でターン1回（手札からでもトラッシュからでも共有）
+          // 自分のメインステップに、手札/トラッシュにあるこのカード自身を固定コスト（軽減なし）で召喚できる（F55A-7・BS55-010・Q8603）
           id: string
           kind: "mainStepSelfSummon"
           levels: null
@@ -887,6 +886,17 @@ export type EffectDefCost =
           condition: AuraCondition
           oncePerTurn: true
           onceScope: "name"
+      }
+    | {
+          // C16B-3・CB16-044：ターン1回制限なしの自分のメインステップ自己召喚
+          id: string
+          kind: "mainStepSelfSummon"
+          levels: null
+          zones: ("hand" | "trash")[]
+          fixedCost: number
+          condition: AuraCondition
+          oncePerTurn: false
+          onceScope?: never
       }
     | {
           // C15A-9（CB15-029）：自分のメインステップに、トラッシュにあるこのカード以外の指定カード count 枚をゲームから除外することで、コストを支払わずに召喚できる

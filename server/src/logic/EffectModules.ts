@@ -324,16 +324,25 @@ export function isResisted(
 // スピリットのコアが増減したとき、相手フィールドの exhaustOnManualCoreAdd 持ち発生源（レベル有効。effectSources 経由で lendSelfThisTurn の貸与も対応）があれば、そのスピリットを疲労させる。
 // opts 省略時＝手動操作かつ増加時のみ、持ち主の相手のメインステップ限定。opts.viaEffect:true＝効果による増減時に判定し、フェーズ不問
 // （isRemoval:true の減少側は effect.onRemove がある場合のみ反応する）
-// 破壊/消滅したスピリット上のコアをリザーブでなくトラッシュへ置くか。効果文が陣営を限定していないため、両陣営の発生源を見る
-export function destroyedCoresGoToTrash(state: GameState): boolean {
+// 破壊/消滅したスピリット（targetKind:"nexus" のときは includeNexus:true のみ）上のコアをリザーブでなくトラッシュへ置くか。
+// 効果文が陣営を限定していないため、side 省略時は両陣営の発生源を見る。side:"opponent" は破壊された側の相手が持つ発生源だけを見る（C16A-6：CB16-010）
+export function destroyedCoresGoToTrash(state: GameState, targetOwnerPid?: PlayerId, targetKind: "spirit" | "nexus" = "spirit"): boolean {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(state, pid)) {
             const level = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
                 if (effect.kind !== "destroyedCoresToTrash") continue
+                if (targetKind === "nexus" && effect.includeNexus !== true) continue
+                if (effect.side === "opponent" && (targetOwnerPid === undefined || pid === targetOwnerPid)) continue
                 if (!entryActive(state, pid, source, effect, level)) continue
                 if (effect.turn === "own" && pid !== state.turnPlayer) continue
                 if (effect.turn === "opponent" && pid === state.turnPlayer) continue
+                if (effect.phaseTurn) {
+                    if (state.phase !== effect.phaseTurn.phase) continue
+                    if (effect.phaseTurn.turn === "own" && pid !== state.turnPlayer) continue
+                    if (effect.phaseTurn.turn === "opponent" && pid === state.turnPlayer) continue
+                }
+                if (effect.condition !== undefined && !checkAuraCondition(state, pid, effect.condition, source)) continue
                 noteCoverage(effect, "destroyedCoresToTrash")
                 return true
             }

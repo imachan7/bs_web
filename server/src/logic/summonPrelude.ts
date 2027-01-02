@@ -71,6 +71,7 @@ export function validateSummonPreludeAndCost(
         summonOrigin?: SummonOrigin
         payAllCost?: number // F47-33：この額で召喚コストすべてを支払う（余分コストも上乗せしない）
         excludeSymbolIds?: ReadonlySet<string>
+        flashSummonEffectId?: string
     },
 ): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; costBeforeAssist: number } {
     const payOffCheck = validateSummonPayOff(state, pid, cardId, opts.payOffInstanceId, opts.payOffBlocked)
@@ -84,6 +85,7 @@ export function validateSummonPreludeAndCost(
         ...(opts.flashTrashExcludeCount !== undefined && opts.flashTrashExcludeCount > 0 ? { flashTrashExcludeCount: opts.flashTrashExcludeCount } : {}),
         ...(opts.viaShinsoku === true ? { viaShinsoku: true } : {}),
         ...(opts.excludeSymbolIds !== undefined ? { excludeSymbolIds: opts.excludeSymbolIds } : {}),
+        ...(opts.flashSummonEffectId !== undefined ? { flashSummonEffectId: opts.flashSummonEffectId } : {}),
     }, opts.summonOrigin)
     if ("error" in check) return check
     const card = getCard(cardId)
@@ -261,6 +263,7 @@ export function prepareSummonPreludeBeforeMove(
                         summonOrigin: origin,
                         ...(resumeAction?.useOptionalCost !== undefined ? { costOverride: resumeAction.useOptionalCost } : {}),
                         ...(resumeAction?.millDeckCount !== undefined && resumeAction.millDeckCount > 0 ? { millDeckCount: resumeAction.millDeckCount } : {}),
+                        ...(resumeAction?.mode?.kind === "flashSummon" ? { flashSummonEffectId: resumeAction.mode.effectId } : {}),
                         preventedKeys,
                     })
         const baseCost = Math.max(0, rawCost - shinsokuDiscount - grandwalkerPayTotal(resumeAction?.grandwalkerPay) - trashCoreToFieldPayTotal(resumeAction?.trashCoreToFieldPay))

@@ -60,6 +60,10 @@ export interface CardInstance {
     bunshinOf?: string
     // F5253-41（BS53-CP01）：デッキの上から裏向きで別プロフィールとして置かれた元のカードの cardId。持ち主にだけ見せる（Q8464）。分身と違い合体・煌臨可（Q8468）、入れ替え不可、手札/手元/デッキに戻るとき破棄（Q8467）
     faceDownCardId?: string
+    // C16A-16（CB16-036・Q14618〜Q14625）：裏向きスピリットの追加規則（煌臨・入れ替えで faceDownCardId が消えると一緒に消える）
+    faceDownReturnRules?: true // true＝手札/手元/デッキに戻るとき破棄されず元のカードが戻る（手札/デッキは見せず、手元は表向き）、裏向きのまま入れ替え可（Q14621・Q14622）
+    faceDownCantCombine?: true // true＝裏向きスピリットの間は合体できない（Q14622・Q14623）
+    faceDownReturnAtEachEndStep?: true // true＝裏向きスピリットの間はお互いのエンドステップに相手に見せず手札に戻る（Q14619・Q14623）
     // この分身スピリットの上に重ねられた分身スピリット（BS25-023）。重ねられている間はフィールドから外れており、
     // 体数・シンボル・効果の対象に入らない（Q4772）。バトル終了時かこの個体が場を離れるとき、疲労状態で分離する（Q4775）
     stackedBunshin?: CardInstance
