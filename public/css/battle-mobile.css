@@ -68,6 +68,12 @@
         width: 44px; height: 32px; padding: 0; font-size: 0; z-index: 2;
         background: var(--bg-panel); border: 1px solid #555; border-radius: 8px; box-shadow: none;
     }
+    :root #game #center-info-area > #notice-history-btn {
+        position: absolute; left: 4px; top: 50%; transform: translateY(-50%);
+        width: 44px; max-width: none; height: 32px; padding: 0; font-size: 10.5px; line-height: 1; white-space: nowrap; z-index: 2;
+        background: var(--t-surface, var(--bg-panel)); border: 1.5px solid var(--t-gold, #555); border-radius: 3px; color: var(--t-gold, var(--text-main)); box-shadow: none;
+    }
+    :root[data-menuside="left"] #game #center-info-area > #notice-history-btn { left: auto; right: 4px; }
     #center-info-area > #btn-status-menu::before { content: "≡"; font-size: 20px; line-height: 1; }
     #status-bar.menu-open #status-menu {
         display: grid;
@@ -105,8 +111,9 @@
     #board { overflow: visible; }
     /* 案内は「何が起きたか」を太字、「何をすればよいか」を小さく1行にする（ui/infoPanels.ts）。効果の発動は絵を出さず、効果文は2行まで（光っている場のカードで分かる） */
     #battle-info .battle-hint { display: block; font-size: 10px; font-weight: normal; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* 上の行と相手の情報の行（手札の枚数など）の下から出す（2027-01-02 ユーザー指摘） */
     #effect-notice-stack {
-        top: 40px;
+        top: calc(36px + var(--info-h));
         left: 8px;
         width: min(296px, calc(100vw - 16px));
         gap: 4px;
@@ -723,6 +730,8 @@
     /* ≡ の位置（<html data-menuside>）。左なら中央の帯の左端に置き、案内はその右側に出す */
     :root[data-menuside="left"] #center-info-area > #btn-status-menu { right: auto; left: 4px; }
     :root[data-menuside="left"] #center-info-area { padding-right: 8px; padding-left: 52px; }
+    /* 「履歴 N」は ≡ の反対の端。出ている間は案内の文が隠れないよう両端を空ける */
+    :root #center-info-area:has(> #notice-history-btn) { padding-left: 52px; padding-right: 52px; }
     #choice-options .pay-sheet button { min-height: 44px; }
     /* 中がスクロールしても、次へ・戻る・召喚／配置のボタンはシートの下端に見えたままにする（スクロールの先に隠れていた） */
     /* スマホの支払い・配分・spread のボタン並び（#962）：上の行に見送り・取り消しを等幅横並び、下の行に決定（主ボタン）を全幅1つ。高さは 44px 以上でそろえる */

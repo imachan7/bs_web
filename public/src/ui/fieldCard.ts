@@ -8,7 +8,7 @@ import { attachCardArt, cardImageUrl, preserveImages } from "../cardArt"
 import {activeConstraints, attackingIds, battleSides, isAttacking, canAttackInCurrentPosture, cantActByTimed, instCantAttack, instCostCantAct, instSingleCoreCantAct, effectiveBp, minLevelCores, effectActiveAtLevel, boardResistanceAgainst, bravesOf, battlers, findCombatant, instanceSymbolFaces, instColors, instBaseCost, canSwapImajinSlot, ownSymbolColorCount, stepConditionMet, checkAuraCondition, imajinDualSwapHosts, isImajinBrave} from "../../../shared/rules"
 import { payingCardId, payingPreludeSpecs, paySourceSplitOf, spendableNormals } from "./paying"
 import { preludeTargetOf } from "../../../shared/rules/summonPrelude"
-import { soulCoreRemovableOn, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
+import { soulCoreRemovableOn, payReducing, soulCoreSelectableOn, syncPayDelta, usableOn } from "./payStages"
 import { coreAllocCanMove } from "./coreAllocSheet"
 import { plannedOf } from "./coreSpreadDock"
 import { master, COLOR_SYMBOLS, levelOf, canBlockAttacker, canAwaken, activatableAbilities, UiState, matchesDirectedAttackFilter, $ } from "../renderer"
@@ -1348,7 +1348,7 @@ export function fieldCardEl(
             }
             if (ui.paying.step === "cost") {
                 const ownPreludes = payingPreludeSpecs(view, ui.paying).filter((s) => s.side === "own")
-                if (ownPreludes.some((s) => s.candidateIds.includes(inst.instanceId))) {
+                if (payReducing(view, ui.paying) && ownPreludes.some((s) => s.candidateIds.includes(inst.instanceId))) {
                     el.classList.add("targetable", "clickable")
                 }
                 if (ownPreludes.some((s) => preludeTargetOf(s, ui.paying!.preludeTargets).includes(inst.instanceId))) {
@@ -1522,7 +1522,7 @@ export function fieldCardEl(
         if (ui.paying !== null) {
             if (ui.paying.step === "cost") {
                 const oppPreludes = payingPreludeSpecs(view, ui.paying).filter((s) => s.side === "opponent")
-                if (oppPreludes.some((s) => s.candidateIds.includes(inst.instanceId))) {
+                if (payReducing(view, ui.paying) && oppPreludes.some((s) => s.candidateIds.includes(inst.instanceId))) {
                     el.classList.add("targetable", "clickable")
                 }
                 if (oppPreludes.some((s) => preludeTargetOf(s, ui.paying!.preludeTargets).includes(inst.instanceId))) {
