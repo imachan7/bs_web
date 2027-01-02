@@ -2,6 +2,7 @@
 import { assert, createGame, getCard, handleAction, putOnField, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { CardInstance, GameAction, GameState, PlayerId } from "./helpers"
 import { addCount } from "../../server/src/logic/count"
+import { validateBlock } from "../../server/src/logic/RuleValidator"
 import { effectiveCost } from "../../shared/cost"
 
 const V = "BS01-002" // ロクケラトプス（赤・コスト1）
@@ -26,6 +27,7 @@ function must(s: GameState, pid: PlayerId, a: GameAction, what: string): void {
     const err = act(s, pid, a)
     if (err !== null) throw new Error(`${what}: ${err}`)
 }
+const canBlockError = (s: GameState, f: CardInstance): string | null => validateBlock(s, "p2", f.instanceId)
 function drain(s: GameState): void {
     const seen = new Set<string>()
     for (let i = 0; i < 40 && s.pendingChoice; i++) {
@@ -124,6 +126,31 @@ for (const [nexus, less] of [["黄", 1], ["赤", 0]] as const) {
     putOnField(s, "p1", nexus === "黄" ? "BS02-049" : V, 1)
     refreshLevelAsOverrides(s)
     assert(base - effectiveCost(s, "p1", getCard("CB17-043")) === less, `${nexus}のシンボルで${less ? "軽減できる" : "軽減できない"}（${base}→${effectiveCost(s, "p1", getCard("CB17-043"))}）`)
+}
+
+console.log("=== 046【チェンジ】：相手1体をアタック/ブロックできなくし、系統：仮面のコスト6以下と回復状態で入れ替える ===")
+for (const [host, ok, why] of [["CB15-046", true, "仮面・コスト6"], ["CB15-050", false, "仮面・コスト7"], [V, false, "仮面ではない"]] as const) {
+    const s = game("main", "p1")
+    const mine = putOnField(s, "p1", host, 1) // Lv1：入れ替わった後のアタック時効果（Lv2から）を働かせない
+    mine.isRested = true
+    const foes = [putOnField(s, "p2", V, 1), putOnField(s, "p2", V, 1)]
+    s.players.p1.hand = ["CB17-046"]
+    refreshLevelAsOverrides(s)
+    must(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: "CB17-046-e1" }, "チェンジ")
+    drain(s)
+    const beast = s.players.p1.field.spirits.find((x) => x.cardId === "CB17-046")
+    assert((beast !== undefined && !beast.isRested && s.players.p1.hand.includes(host)) === ok, `${why}：${ok ? "回復状態で入れ替わり、元のスピリットは手札へ" : "入れ替えられない"}`)
+    if (!ok) assert(s.players.p1.trashCards.includes("CB17-046"), `${why}：使ったカードはトラッシュへ`)
+    // このターンのアタックを、選んだ1体だけがブロックできない
+    const attacker = beast ?? mine
+    attacker.isRested = false
+    s.phase = "attack"
+    refreshLevelAsOverrides(s)
+    must(s, "p1", { type: "attack", instanceId: attacker.instanceId }, "アタック")
+    drain(s)
+    for (let i = 0; i < 2 && s.isFlashTiming; i++) must(s, s.priorityPlayer, { type: "pass" }, "パス")
+    const errs = foes.filter((f) => s.players.p2.field.spirits.includes(f)).map((f) => canBlockError(s, f))
+    assert(errs.filter((e) => e !== null).length === 1 && errs.length === 2, `選んだ1体だけがブロックできない（${errs.join("・")}）`)
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2511）")
