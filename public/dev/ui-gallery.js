@@ -5076,6 +5076,20 @@ const SCENES = [
     },
   },
   {
+    id: "flashTrashExclude", name: "31c3 BS54-X06：トラッシュから0〜4枚を除外してコストを下げる（支払いの前に選ぶ）",
+    turn: "opp", phase: "attack",
+    board: () => ({ me: base({ reserve: 10, hand: ["BS54-X06", GRIP], trashCards: ["BS55-050", "BS55-050", "BS55-RV005", GRIP], field: { spirits: spirits(2, 0, 2), nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await clickSel(c.B, "#my-spirits .card.clickable", 1500)
+      await find(c.A, "パス")
+      await clickSel(c.A, '#hand .card[data-card-id="BS54-X06"]', 900)
+      if (isMobile(c)) await press(c.A, "フラッシュで召喚する", 600)
+      await waitSel(c.A, "#choice-options [data-ex-group]")
+      if (c.A.querySelector("#choice-options .pay-sheet")) throw new Error("選ぶ前に支払いの欄が出ている")
+      await clickSel(c.A, '#choice-options [data-ex-group="0"]', 300)
+    },
+  },
+  {
     id: "tegamotoBraveSummon",
     name: "31d 手元のブレイヴ SD44-RV003 を召喚するとき、合体先を選ぶ場面（#2180）",
     board: () => ({ me: base({ reserve: 10, tegamoto: ["SD44-RV003"], field: { spirits: [{ cardId: "BS13-X01", cores: 1 }], nexuses: [] } }), opp: base() }),
