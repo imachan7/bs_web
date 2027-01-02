@@ -1,4 +1,4 @@
-// smoke パート2491（CB15 u08 7枚：CB15-CP04・X01・X03・X04・X05・X06・XX01、部品 C15B-16〜18）
+// smoke パート2491（CB15 u08 8枚：CB15-CP04・X01・X02・X03・X04・X05・X06・XX01、部品 C15B-16〜18）
 import { assert, createGame, effectiveCost, getCard, handleAction, putOnField, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { CardInstance, GameAction, GameState, PlayerId } from "./helpers"
 
@@ -110,6 +110,37 @@ console.log("=== CB15-X01：破壊して2枚ドロー・カード名の種類数
     must(one, "p1", { type: "resolveChoice" }, "破壊しない")
     drain(one)
     assert(one.players.p1.hand.length === 0 && foe1.cores === 6, "断ればドローせず、Lv1 はコアも外さない")
+}
+
+console.log("=== CB15-X02：召喚時の破壊・「滅」「亡」「迅」「雷」がそれぞれ1体以上 ===")
+for (const [ark, broken] of [["CB15-069", true], [VANILLA, false]] as const) {
+    const s = mk("main")
+    putOnField(s, "p1", ark, 1)
+    const foes = [1, 3, 3, 2, 4].map((n) => putOnField(s, "p2", VANILLA, n))
+    const gw = nexus(s, "p2", "CB12-CP01", 2)
+    s.players.p1.hand = ["CB15-X02"]
+    s.players.p1.reserve = 20
+    must(s, "p1", { type: "summon", handIndex: 0 }, "召喚")
+    drain(s)
+    assert(foes.filter((f) => on(s, "p2", f)).length === 1 && on(s, "p2", foes[4]!), "コア3個以下の4体を破壊し、コア4個は残る")
+    assert(s.players.p2.field.grandwalkers.includes(gw) === !broken, `「アーク」の紫のカードが${broken ? "あれば、創界神ネクサスを破壊する" : "なければ、破壊しない"}`)
+}
+for (const [allies, hit] of [
+    [["CB15-022", "CB15-022"], true], // Q14534：自身（滅）＋「滅亡迅雷」2体では3体。下の3体の場面と比べる
+    [["CB15-022", "CB15-022", "CB15-022"], true],
+    [[VANILLA, VANILLA, VANILLA], false],
+] as const) {
+    const want = hit && allies.length >= 3
+    const s = mk("attack")
+    const x = putOnField(s, "p1", "CB15-X02", 2)
+    for (const a of allies) putOnField(s, "p1", a, 1)
+    const big = putOnField(s, "p2", VANILLA, 4)
+    refreshLevelAsOverrides(s)
+    const life = s.players.p2.life
+    must(s, "p1", { type: "attack", instanceId: x.instanceId }, "アタック")
+    drain(s)
+    assert(!on(s, "p2", big), "コア4個以上の1体を破壊する")
+    assert(life - s.players.p2.life === (want ? 2 : 0), `自身のほかに${allies.length}体（${getCard(allies[0]).name}）：相手のライフのコアは${want ? "2個ボイドへ（Q14534）" : "減らない"}`)
 }
 
 console.log("=== CB15-X03：ゲーム中1回のコア・疲労してデッキの下・フラッシュ封じ（C15B-18） ===")

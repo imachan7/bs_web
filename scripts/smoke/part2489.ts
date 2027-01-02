@@ -611,12 +611,12 @@ console.log("=== 3. CB15-069 衛星アーク + C15B-12 ===")
     resolveAction(s3, "p2", null, { type: "destroy", all: true })
     assert(s3.players.p1.field.spirits.length === 0, "CB15-069-e2：Lv1では残れない")
 
-    // 3d. C15B-12 AuraCondition：ownFieldNameIncludesMaxMatch の二部最大マッチング検証
+    // 3d. C15B-12 AuraCondition：ownSpiritsCoverNames の二部最大マッチング検証
     const s4 = setupMain("p1")
     putOnField(s4, "p1", HOROBI_ARK_C4, 1) // 「滅」を含む
     putOnField(s4, "p1", METSUBOU_C4, 1) // 「滅」「亡」「迅」「雷」を含む
-    assert(checkAuraCondition(s4, "p1", { ownFieldNameIncludesMaxMatch: ["滅", "亡"] }) === true, "C15B-12：2体で「滅」「亡」を別々に割り当て可能")
-    assert(checkAuraCondition(s4, "p1", { ownFieldNameIncludesMaxMatch: ["滅", "亡", "迅"] }) === false, "C15B-12：2体しかいないので3枠は割り当て不可")
+    assert(checkAuraCondition(s4, "p1", { ownSpiritsCoverNames: { names: ["滅", "亡"], filter: {} } }) === true, "C15B-12：2体で「滅」「亡」を別々に割り当て可能")
+    assert(checkAuraCondition(s4, "p1", { ownSpiritsCoverNames: { names: ["滅", "亡", "迅"], filter: {} } }) === false, "C15B-12：2体しかいないので3枠は割り当て不可")
 }
 
 // =========================================================================

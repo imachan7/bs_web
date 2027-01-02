@@ -1,5 +1,6 @@
 // if アクションの条件（IfCond）の判定。actions/control.ts から切り出した（#1523）。
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
+import { checkAuraCondition } from "../../../shared/rules/bp"
 import { instHasColor, instKind } from "../../../shared/rules/level"
 import { canonicalCardName, instPrimaryName } from "../../../shared/rules/targetFilter"
 import { zoneCardCostAs } from "../../../shared/cost"
@@ -182,6 +183,8 @@ export function ifCondMet(
           ? cond.selfSummonedByEffect === "own"
               ? self?.summonedByEffectActor === owner
               : self?.summonedByEffectActor !== undefined
+          : "ownSpiritsCoverNames" in cond
+          ? checkAuraCondition(state, owner, cond)
           : "selfSummonedByOwnCardName" in cond
           ? (() => {
                 if (self?.summonedByEffectActor !== owner) return false

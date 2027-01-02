@@ -28,6 +28,7 @@ import type { SoulCoreZoneCond } from "./soulCoreCond"
 // ownImajinHasTwoSpirits＝自分のフィールドに、系統：「異魔神」を持つブレイヴ1つに自分のスピリット2体が合体しているものがある（F10・BS36-075）
 // lastTargetsShareBrave＝直前の placeCores などでコアを置いたスピリット2体が同じブレイヴと合体している（BSC25 F8・BSC25-022）
 export type IfCond =
+    | { ownSpiritsCoverNames: { names: string[]; filter: TargetFilter } } // AuraCondition の同名軸と同じ判定（CB15-X02）
     | { burstActivatedFromHand: true }
     | { ownImajinHasTwoSpirits: true }
     | { lastTargetsShareBrave: true }

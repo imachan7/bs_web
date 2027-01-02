@@ -620,9 +620,9 @@ export function checkAuraCondition(
     if ("ownFieldNameIncludes" in condition) {
         return ownFieldNameIncludes(board, sourcePid, condition.ownFieldNameIncludes)
     }
-    if ("ownFieldNameIncludesMaxMatch" in condition) {
-        const needles = condition.ownFieldNameIncludesMaxMatch
-        const pool = [...countedSpirits(player), ...player.field.ultimates]
+    if ("ownSpiritsCoverNames" in condition) {
+        const { names: needles, filter } = condition.ownSpiritsCoverNames
+        const pool = countedSpirits(player).filter((s) => matchesTarget(board, sourcePid, s, filter as ResolvedTargetFilter))
         const slotCands = needles.map((n) => pool.filter((s) => cardNameContains(s, n)).map((s) => s.instanceId))
         const canMatch = (idx: number, used: Set<string>): boolean => {
             if (idx >= slotCands.length) return true

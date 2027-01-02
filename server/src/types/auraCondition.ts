@@ -84,4 +84,4 @@ export type AuraCondition =
     | { count: AuraCounter; atMost: number; atLeast?: number }
     | { phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } } // 指定ステップかつ指定陣営のターンの間（CB11-002-e2「『自分のアタックステップ』このスピリットは相手によって破壊されない」）
     | { ownTrashDistinctNamesAtLeast: { pick: CardPick; count: number } } // C15A-6（CB15-005 等）：自分のトラッシュにある pick 一致カードの異なるカード名の種類数が count 以上ある間
-    | { ownFieldNameIncludesMaxMatch: string[] } // C15B-12（CB15-X02・Q14534）：指定した文字列すべてを、自分の別々のスピリット/アルティメットに1体ずつ二部グラフ最大マッチングで割り当てられる間
+    | { ownSpiritsCoverNames: { names: string[]; filter: TargetFilter } } // C15B-12（CB15-X02・Q14534）：filter に合う自分のスピリットから、names の言葉をそれぞれ含むものを別々に1体ずつ割り当てられる間（「それぞれ1体以上いるとき」）
