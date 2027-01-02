@@ -731,6 +731,20 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                     putToTrash(state, pid, trashed)
                     log(state, `${prefix}${player.name}の${name}は手札・手元・デッキに戻らず破棄され、トラッシュに置かれた。`)
                 }
+                // 通常のスピリットカードと同じように戻ったもの（Q14621）は、移したものとして数える。数えないと、まとめて手札に加える所まで届かない
+                if (inst.faceDownReturnRules === true && (pb.to === "hand" || pb.to === "tegamoto" || pb.to === "deckTop" || pb.to === "deckBottom")) {
+                    moved.push({
+                        pid,
+                        inst,
+                        to: pb.to,
+                        ...(pb.byOpponent ? { byOpponent: true as const } : {}),
+                        ...(pb.suppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}),
+                        ...(soulCoreToReserve ? { soulCoreToReserve: true as const } : {}),
+                        ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}),
+                        ...(pb.sourceType !== undefined ? { sourceType: pb.sourceType } : {}),
+                        ...(pb.extraSourceTypes !== undefined ? { extraSourceTypes: pb.extraSourceTypes } : {}),
+                    })
+                }
                 continue
             }
             const kourinOrigins = takeKourinOrigins(inst)
