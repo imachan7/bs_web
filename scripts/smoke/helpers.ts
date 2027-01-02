@@ -1,5 +1,6 @@
 // ゲームエンジンの簡易動作確認スクリプト（npm run smoke で実行）
 // ソケットを介さず、エンジンを直接叩いて一連の流れを検証する
+import { takeBattleLeftovers } from "../../server/src/logic/battleLeftovers"
 import { nexusInstances } from "../../shared/rules/grandwalker"
 import { isBackFace } from "../../shared/rules/cardFace"
 import {
@@ -338,6 +339,11 @@ export function reportMutationAfterSuspend(label: string): void {
     for (const problem of takeMutationAfterSuspend()) {
         invariantViolations++
         console.error(`  ❌ [中断ガード] ${problem}（${label}）`)
+    }
+    // バトルが終わったのに残っているもの（battleLeftovers.ts）。同じ場所で報告する
+    for (const problem of new Set(takeBattleLeftovers())) {
+        invariantViolations++
+        console.error(`  ❌ [バトルの残り物] ${problem}（${label}）`)
     }
 }
 

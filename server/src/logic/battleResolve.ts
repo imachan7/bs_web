@@ -1,4 +1,5 @@
 // ブロック成立後のバトル解決（BP比較・破壊・ライフ減少）と、中断されたバトル解決の再開
+import { finishInterruptedBattle } from "./battleFinish"
 import { battleRoleOf, setBattler } from "./battler"
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -719,7 +720,7 @@ function runLifeDamageStep(state: GameState, f: LifeDamageResolveFrame, step: nu
 }
 
 // バトル参加者のバトル終了時。ブロックの有無・ブロッカーが離れたかを問わず通す（アタックした時点でバトル。2026-11-27 ユーザー確認。TIMING_CHART §1.9）
-function fireBattleEndFor(state: GameState, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker", opponentId?: string): void {
+export function fireBattleEndFor(state: GameState, pid: PlayerId, inst: CardInstance, role: "attacker" | "blocker", opponentId?: string): void {
     const blockedByDirected = role === "attacker" && state.battle?.blockedByDirectedTarget === true
     const rebirths: CollectedTrigger[] = []
     collectSelfBattleEndRebirths(state, pid, inst, rebirths, `battleEnd:${inst.instanceId}`)
@@ -737,7 +738,7 @@ function fireBattleEndFor(state: GameState, pid: PlayerId, inst: CardInstance, r
 
 // 印（destroyAtBattleEnd）を付けられたスピリットと合体中のブレイヴの、バトル終了時の破壊。
 // 参加者は case 8/9 で破壊済みなので、残っている個体が対象。合体中のブレイヴ（X13-11）は field.spirits にいないので別に拾う
-function destroyMarkedAtBattleEnd(state: GameState): void {
+export function destroyMarkedAtBattleEnd(state: GameState): void {
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         for (const sp of battlers(state.players[pid])) {
             if (!state.winner && sp.destroyAtBattleEnd) destroySpirit(state, pid, sp.instanceId)
@@ -868,14 +869,8 @@ function endBattleWithoutBlocker(state: GameState, attackerPid: PlayerId, blocke
     // フラッシュ②の間にブロッカーが場を離れてバトルが不成立になった場合も、このバトルは
     // ここで終わる。生存しているアタッカーの『バトル終了時』誘発は発火する（26系【地鳴】。
     // 減算記録はこの時点で確定させる＝ブロッカーがトラッシュに無ければ減らない）
-    if (attacker) {
-        recordBlockerTrashCost(state, blockerPid)
-        fireBattleEndFor(state, attackerPid, attacker, "attacker", state.battle?.blockerInstanceId ?? undefined)
-    }
-    resolveBattleEndActions(state)
-    destroyMarkedAtBattleEnd(state)
-    if (attacker) resolveKoboOnBattleEnd(state, attackerPid, attacker)
-    clearBattle(state)
+    if (attacker) recordBlockerTrashCost(state, blockerPid)
+    finishInterruptedBattle(state)
 }
 
 function battlersOf(state: GameState) {
@@ -980,7 +975,7 @@ export function resolveBattle(state: GameState): void {
         !findCombatant(state.players[attackerPid], attacker.instanceId) ||
         blockers.every((b) => !findCombatant(state.players[blockerPid], b.instanceId))
     ) {
-        clearBattle(state)
+        finishInterruptedBattle(state)
         return
     }
     // 「バトル解決時」：BP比較の前に、バトルしている2体の誘発を1つの列にして解決する（同時発揮はターンプレイヤーが順を決める。
@@ -1661,34 +1656,15 @@ export function endBattleNow(state: GameState): void {
     const { attackerPid, defenderPid } = battleSides(state)
     const attacker = findCombatant(state.players[attackerPid], battle.attackerInstanceId)
     const blockerIds = battleBlockerIds(battle)
-    if (blockerIds.length === 0) {
-        if (attacker) {
-            finishUnblockedBattle(state, attackerPid, attacker)
-        } else {
-            resolveBattleEndActions(state)
-            destroyMarkedAtBattleEnd(state)
-            clearBattle(state)
-        }
+    if (blockerIds.length === 0 && attacker) {
+        finishUnblockedBattle(state, attackerPid, attacker)
         return
     }
     const blockerPid = battle.blockerPid ?? defenderPid
-    const blocker = findCombatant(state.players[blockerPid], blockerIds[0]!)
+    const blocker = blockerIds[0] !== undefined ? findCombatant(state.players[blockerPid], blockerIds[0]) : undefined
     const coBlocker = blockerIds[1] !== undefined ? findCombatant(state.players[blockerPid], blockerIds[1]) : undefined
     if (!attacker || !blocker) {
-        if (attacker) fireBattleEndFor(state, attackerPid, attacker, "attacker", blockerIds[0])
-        const coAttackers = (battle.coAttackerInstanceIds ?? [])
-            .map((id) => findCombatant(state.players[attackerPid], id))
-            .filter((s): s is CardInstance => s !== undefined)
-        for (const coAttacker of coAttackers) {
-            if (!state.winner) fireBattleEndFor(state, attackerPid, coAttacker, "attacker")
-        }
-        if (blocker && !state.winner) fireBattleEndFor(state, blockerPid, blocker, "blocker", battle.attackerInstanceId)
-        if (coBlocker && !state.winner) fireBattleEndFor(state, blockerPid, coBlocker, "blocker", battle.attackerInstanceId)
-        resolveBattleEndActions(state)
-        destroyMarkedAtBattleEnd(state)
-        resolveKoboOnBattleEnd(state, attackerPid, attacker)
-        for (const coAttacker of coAttackers) resolveKoboOnBattleEnd(state, attackerPid, coAttacker)
-        clearBattle(state)
+        finishInterruptedBattle(state)
         return
     }
     driveBattleResolution(state, {

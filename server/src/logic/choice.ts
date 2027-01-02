@@ -1,4 +1,5 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
+import { resumeBattleFinish } from "./battleFinish"
 import { payCoresToTrash } from "./soulCore"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { battleSides } from "../../../shared/rules/battleSides"
@@ -1963,6 +1964,10 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
         }
         if (frame.kind === "battleResolveStart") {
             resumeBattleCompare(state)
+            continue
+        }
+        if (frame.kind === "battleFinish") {
+            resumeBattleFinish(state, frame)
             continue
         }
         if (frame.kind === "lifeDamageResolve") {
