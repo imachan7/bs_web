@@ -45,6 +45,7 @@ import { forwardSpiritTriggerNegate, forwardSpiritTriggerNegateSeq } from "../sp
 import { unpayableLine } from "./payReason"
 import { redirectedTargetId, settleList } from "../designation"
 import { endBattleNow } from "../battleResolve"
+import { battleEndBlockedByEffect } from "../../../../shared/rules/attackStepGate"
 import { destroyNexus } from "../removal"
 import { fireEventBursts, markSummonEffectResolved } from "../keywords/burst"
 import { unknownCondition } from "../../../../shared/unknownCondition"
@@ -499,6 +500,10 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         if (!hasEndBattle) return
         if (!state.battle) {
             log(state, `${sourceName}：バトルが発生していないため終了できなかった。`)
+            return
+        }
+        if (battleEndBlockedByEffect(state, owner)) {
+            log(state, `${sourceName}：バトルを終了できない効果により、バトルは終了しない。`)
             return
         }
         log(state, `${sourceName}によって、行っていたバトルはただちに終了した。`)

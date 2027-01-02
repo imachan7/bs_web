@@ -110,6 +110,54 @@ export function resolveSourceCosts(
     return undefined
 }
 
+// 発生源の本来のコスト（印刷コスト）。【VPS装甲】用（Q1404〜Q1408）。
+// 場のスピリット／ネクサスはコスト増減や合体ブレイヴのコスト加算を見ずカード本来のコストを返す。
+// 合体中のブレイヴは『このブレイヴの召喚時』等（sourceType:"brave"）ならブレイヴ本来のコスト（Q1406）、
+// 【合体中】効果（sourceType:"spirit" 等）なら合体先ホスト本来のコスト（Q1407）。
+// 場外の【アクセル】（Q1405）・ミラージュ（Q1408）・マジック・バーストは sourceCardId の印刷コスト
+export function resolveSourceOriginalCosts(
+    board: Board,
+    sourceInstanceId: string | undefined,
+    sourceCardId: string | undefined,
+    sourceType: CardType | undefined,
+): number[] | undefined {
+    if (sourceInstanceId !== undefined) {
+        for (const p of [board.players.p1, board.players.p2]) {
+            const onField = [...battlers(p), ...nexusInstances(p)].find((s) => s.instanceId === sourceInstanceId)
+            if (onField) return [card(onField.cardId).cost]
+            const brave = p.field.combinedBraves.find((b) => b.instanceId === sourceInstanceId)
+            if (brave) {
+                if (sourceType === "brave") return [card(brave.cardId).cost]
+                const host = allBraveHosts(p).find((h) => h.braveRefs?.some((r) => r.instanceId === sourceInstanceId))
+                return [card((host ?? brave).cardId).cost]
+            }
+        }
+    }
+    if (sourceCardId !== undefined) return [card(sourceCardId).cost]
+    return undefined
+}
+
+// 発生源のスピリットの現在Lv。【TP装甲】用（Q1362〜Q1364）。
+// スピリットの効果（sourceType === "spirit"）だけ対象で、ブレイヴの召喚時効果等（Q1363）や場外のスピリット効果は undefined。
+// 合体中ブレイヴがホストの【合体中】効果を発揮するときは、合体先スピリットの現在Lvを返す
+export function resolveSourceSpiritLevel(
+    board: Board,
+    sourceInstanceId: string | undefined,
+    sourceType: CardType | undefined,
+): number | undefined {
+    if (sourceType !== "spirit" || sourceInstanceId === undefined) return undefined
+    for (const p of [board.players.p1, board.players.p2]) {
+        const sp = p.field.spirits.find((s) => s.instanceId === sourceInstanceId)
+        if (sp) return currentLevel(sp).level
+        const brave = p.field.combinedBraves.find((b) => b.instanceId === sourceInstanceId)
+        if (brave) {
+            const host = p.field.spirits.find((h) => h.braveRefs?.some((r) => r.instanceId === sourceInstanceId))
+            if (host) return currentLevel(host).level
+        }
+    }
+    return undefined
+}
+
 // actorPid＝破壊する効果の持ち主（by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。F17）。
 // opts.battleOnly＝バトルのBP比較の問い合わせで、alsoBattle の免疫だけが防ぐ（F47-34）
 export function hasDestroyImmunity(

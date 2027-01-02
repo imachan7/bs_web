@@ -268,7 +268,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasCostArmorAgainst`（fn）：【PS装甲】【弾幕】（SD52・SD54。Q1213〜Q1218・Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない。
 - `heavyArmorColorsOf`（fn）：器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
 - `hasBraveImmuneAgainst`（fn）：第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
-- `hasArmorNamedEffect`（fn）：効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】【PS装甲】）を持っているか（G45-4・BS45-027）
+- `hasTpArmorAgainst`（fn）：【TP装甲：Lv＊】（CB13。Q1362〜Q1364）。指定Lvの相手のスピリットの効果だけを受けない。
+- `hasArmorNamedEffect`（fn）：効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】【PS装甲】【VPS装甲】【TP装甲】）を持っているか（G45-4・BS45-027）
 
 ## shared/rules/attack.ts
 
@@ -290,6 +291,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackStepSkippedFor`（fn）：F31-2：pid のこのターンのアタックステップを行えないか（playerRule skipAttackStepNextTurn）。
 - `attackStepUnavailable`（fn）：pid がいまのターンのアタックステップを行えないか（「お互い、アタックステップは行えず」と、上の「次のターンのアタックステップを行えない」）
 - `attackStepEndBlockedByEffect`（fn）：S4：actorPid の効果によるアタックステップ終了が止められているか（継続の globalConstraint と期間つき playerRule の両方を1か所で判定。Q75…
+- `battleEndBlockedByEffect`（fn）：C13A-9（CB13-032 Lv2-3）：actorPid の効果によるバトル終了が止められているか
 
 ## shared/rules/battleSides.ts
 
@@ -852,6 +854,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
 - `cantBounceActive`（fn）：globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
 - `resolveSourceCosts`（fn）：発生源のコスト一覧（場の個体は合体ブレイヴ込みの実効コスト、場外はカード印刷コスト。CB08-059・Q1214〜Q1218）
+- `resolveSourceOriginalCosts`（fn）：発生源の本来のコスト（印刷コスト）。【VPS装甲】用（Q1404〜Q1408）。
+- `resolveSourceSpiritLevel`（fn）：発生源のスピリットの現在Lv。【TP装甲】用（Q1362〜Q1364）。
 - `hasDestroyImmunity`（fn）：actorPid＝破壊する効果の持ち主（by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。F17）。
 - `hasTimedEffectDestroyImmunity`（fn）：期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
 - `hasTimedEffectBounceImmunity`（fn）：期間つき「効果で手札/デッキに戻らない」（TimedContent effectUnbounceable。FCB07-11・CB07-050）。
@@ -1222,6 +1226,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/rebirthBan.ts
 
 - `isNexusFlipBlocked`（fn）
+
+## shared/rules/reductionFill.ts
+
+- `reductionFillTotal`（fn）：F52B-20（BS52-X08 Lv2【神域】）＋ F54B-10（BS54-021・BS55-011 自己軽減充足）：指定条件のカードを召喚/配置/使用するとき、色・種別を問わ…
+- `reductionFillColorUnits`（fn）：F54A-12（BS54-TX01）：指定条件（OR配列）のカードの召喚/配置/使用時に、指定色の軽減シンボルだけを count 個満たす柔軟単位を返す
+- `hasFieldFullReduction`（fn）：C13A-14（CB13-042）：場の発生源が、指定条件のカードを手札等から召喚/配置/使用するとき、軽減シンボルすべてを満たしたものとして扱うか
 
 ## shared/rules/regulation.ts
 
@@ -4968,7 +4978,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `RebirthWhen`（型）：前半45枚（SD55〜SD57・BS52・BS53）＋後半の創界石に現れる《転醒》のきっかけ一覧。
 - `RebirthCores`（型）
 - `RebirthPay`（型）
-- `RebirthDef`（型）
+- `RebirthDef`（型）：通常の《転醒》《六天転醒》は countMax: 3 | 5 のみ、《零転醒》（CB13）は countMax: 0 のみ（TENSEI_CB.md §1）
 - `Face`（型）
 
 ## server/src/types/cardInstance.ts
@@ -5009,7 +5019,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 - `CostPayDecline`（型）：効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
 - `OptionCardZone`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
-- `RebirthOptionInfo`（型）：転醒候補1枚ごとに画面へ渡す情報（裏のカード・コア移動後のLv/BP・コア移動・支払い・消滅するか・個体ID）
+- `RebirthOptionInfo`（型）：転醒候補1枚ごとに画面へ渡す情報（裏のカード・転醒名・コア移動後のLv/BP・コア移動・支払い・消滅するか・個体ID）
 - `OptionCard`（型）：note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
 - `BurstNegateResume`（型）：相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄／FW1-24…
 - `BurstNegateInfo`（型）

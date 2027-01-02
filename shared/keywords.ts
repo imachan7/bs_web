@@ -331,6 +331,8 @@ export const KEYWORD_REGISTRY = {
     tomodachiKara: { label: "トモダチカラ", grant: "labelOnly", labeled: true, vfx: { caption: "星麗の数でシンボル追加", color: "#E0679A", style: "radiance" } },
     // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）
     tosshin: { label: "突進", grant: "labelOnly", labeled: true, vfx: { caption: "最低コストを指定し連鎖ブロック", color: "#2F80C7", style: "clash" } },
+    // CB13（Q1362〜Q1364）。指定Lvの相手のスピリットの効果を受けない。【装甲】とは別枠（KEYWORD_INCLUDES に入れない）
+    tpArmor: { label: "TP装甲", grant: "engine", vfx: { caption: "指定Lvの相手スピリット効果無効", color: "#A8C6DF", style: "shield" } },
     // SD53。挙動は triggered の pay（自身手札戻し）→ moveCards（トラッシュから指定名を無償召喚。Q1240〜Q1245）
     transam: { label: "トランザム", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻しトラッシュから無償召喚", color: "#E05232", style: "speed" } },
     // マジックは kind:"magic" timing:"triggerCounter"、スピリット／ブレイヴは kind:"triggerCounterSummon" に付与
@@ -339,6 +341,8 @@ export const KEYWORD_REGISTRY = {
     tsuigeki: { label: "追撃", grant: "engine", vfx: { caption: "重疲労で再アタック", color: "#D94A32", style: "assault" } },
     // BS28。挙動は keywords/burst.ts
     uHand: { label: "Uハンド", grant: "labelOnly", vfx: { caption: "手札からバースト発動", color: "#E6A635", style: "awaken" } },
+    // CB13・CB16（Q1404〜Q1408）。本来のコストが指定以下の相手の効果すべてを受けない。【PS装甲】【装甲】とは別枠
+    vpsArmor: { label: "VPS装甲", grant: "engine", vfx: { caption: "本来のコスト以下の相手効果無効", color: "#B8D0E8", style: "shield" } },
     // BS50〜。挙動は pay（cost: takeGrandwalkerCores to:"self"）→ lifeCrush（kaihouVoid）。【天界放】とは別枠
     yamikaihou: { label: "闇界放", grant: "labelOnly", labeled: true, vfx: { caption: "創界神のコアを置いて発揮", color: "#6B4FA0", style: "awaken" } },
     // BS42-X03 ほか。挙動は globalConstraint の keyword ラベル。条件は ownCardsOnlyColor（Q6804〜Q6810）

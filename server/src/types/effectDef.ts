@@ -76,7 +76,8 @@ type EffectDefBase =
           outsideFieldOnly?: true // 手札・デッキ・トラッシュなど場の外でだけ持つ（BS23-X01「このカードは【強化】を持つものとして扱う」。場では持たない＝Q4582・Q4583）
           // ⚠️ このキーはゲートを実装したkindにしか宣言できない（他kindに書くとvalidate:cardsが落ちる）
           colors?: Color[] // 装甲用: この色の相手効果を受けない
-          sourceMaxCost?: number // PS装甲・弾幕用: このコスト以下の相手効果を受けない（Q1213〜Q1218・Q1232〜Q1234）
+          sourceMaxCost?: number // PS装甲・VPS装甲・弾幕用: このコスト（VPS装甲は本来のコスト）以下の相手効果を受けない（Q1213〜Q1218・Q1232〜Q1234・Q1404〜Q1408）
+          sourceLevels?: number[] // TP装甲用: このLvの相手スピリットの効果を受けない（Q1362〜Q1364）
           color?: Color | "all" // Uハンド用: 手札から発動できるバーストカードの色（"all"＝全色。colors は装甲用の欄なので流用しない）
           colorsFrom?: "opponentFieldSymbols" | "selfColors" // 装甲/重装甲用: 固定値の代わりに相手フィールド色または自分の色（instColors込み）を毎回算出（【装甲：∞】【重装甲：可変】）
           count?: number // 暴風用: 指定数（【暴風：2】＝2体）

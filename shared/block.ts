@@ -688,13 +688,14 @@ export function matchesDirectedAttackFilter(
             return "最もBPの高いスピリットしか指定できません"
         }
     }
-    // CB07-041 ヴィカラーラモン：相手のフィールドで最もコストの高いスピリットしか指定できない（同値が複数ならどれも指定できる）
+    // CB07-041 ヴィカラーラモン・CB13-040（Q14189）：ブロックできない・効果を受けないスピリットを除いて最もコストの高いスピリットのみ指定できる（同値が複数ならどれも指定できる）
     if (filter.targetHighestCost) {
-        const maxCost = Math.max(
-            ...board.players[targetPid].field.spirits.flatMap((s) => instAllCosts(s)),
-        )
-        if (Math.max(...instAllCosts(target)) < maxCost) {
-            return "最もコストの高いスピリットしか指定できません"
+        const eligible = board.players[targetPid].field.spirits.filter((s) => eligibilityError(s) === null)
+        if (eligible.length > 0) {
+            const maxCost = Math.max(...eligible.flatMap((s) => instAllCosts(s)))
+            if (Math.max(...instAllCosts(target)) < maxCost) {
+                return "最もコストの高いスピリットしか指定できません"
+            }
         }
     }
     // FCB08-17（CB08-065・Q13619）：ブロックできない・効果を受けないスピリットを除いて最もコストの低いスピリットのみ指定できる

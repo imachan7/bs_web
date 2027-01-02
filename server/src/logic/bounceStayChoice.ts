@@ -239,6 +239,7 @@ function findBounceStayOffers(
                 if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.optional !== true) continue
                 if (!alsoOnReturnCovers(effect, w.to)) continue
                 if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
+                if (w.to === "tegamoto" && "toTegamoto" in effect.revived) continue
                 if (!entryActive(state, ownerPid, inst, effect, level)) continue
                 if (reviveLimitBlocked(state, ownerPid, effect, inst)) continue
                 if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
@@ -255,6 +256,7 @@ function findBounceStayOffers(
                     if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.whileCombined === undefined || effect.optional !== true) continue
                     if (!alsoOnReturnCovers(effect, w.to)) continue
                     if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
+                    if (w.to === "tegamoto" && "toTegamoto" in effect.revived) continue
                     if (!entryActive(state, ownerPid, brave, effect, braveLevel, inst)) continue
                     if (reviveLimitBlocked(state, ownerPid, effect, brave)) continue
                     if (!matchesTarget(state, ownerPid, inst, effect.filter, brave.instanceId)) continue
@@ -271,6 +273,7 @@ function findBounceStayOffers(
                     if (effect.kind !== "reviveOnDestroy" || effect.scope !== "self" || effect.optional !== true) continue
                     if (!alsoOnReturnCovers(effect, w.to)) continue
                     if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
+                    if (w.to === "tegamoto" && "toTegamoto" in effect.revived) continue
                     if (!entryActive(state, ownerPid, lent, effect, lentLevel, inst)) continue
                     if (reviveLimitBlocked(state, ownerPid, effect, lent)) continue
                     if (!matchesTarget(state, ownerPid, inst, effect.filter, lent.instanceId)) continue
