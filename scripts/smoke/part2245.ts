@@ -151,7 +151,7 @@ registerCard(
 console.log("=== 前提: カードの機械確認 ===")
 {
     assert(getCard(RYUKI).name === "仮面ライダー龍騎サバイブ" && getCard(RYUKI).cost === 7, "CB10-X01 確認")
-    assert(getCard(RYUTA).name === "リュウタロス ［2］" && getCard(RYUTA).type === "brave", "CB12-025 確認")
+    assert(getCard(RYUTA).deckName === "リュウタロス ［2］" && getCard(RYUTA).type === "brave", "CB12-025 確認")
     assert(getCard(RYUTA).braveCondition !== undefined, "CB12-025 合体条件が構造化されている")
 }
 

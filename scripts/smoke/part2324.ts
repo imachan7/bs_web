@@ -10,7 +10,7 @@ const KABUTERI = "CB11-009"
 const ATLUR = "CB02-X04"
 
 console.log("=== 前提: カードの機械確認 ===")
-assert(getCard(KABUTERI).name === "カブテリモン ［2］" && getCard(ATLUR).name === "アトラーカブテリモン" && getCard(ATLUR).family.includes("完全体"), "カード名")
+assert(getCard(KABUTERI).deckName === "カブテリモン ［2］" && getCard(ATLUR).name === "アトラーカブテリモン" && getCard(ATLUR).family.includes("完全体"), "カード名")
 
 // p1 の Lv2 カブテリモンがアタックして【超進化】し、p2 の foes 体のうち2体は召喚時効果で疲労する
 function evolve(seed: string, foes: number, level = 4): GameState {

@@ -231,11 +231,11 @@ registerCard({
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    assert(getCard(C003).name === "仮面ライダーカブト ライダーフォーム ［3］", "CB10-003")
+    assert(getCard(C003).deckName === "仮面ライダーカブト ライダーフォーム ［3］", "CB10-003")
     assert(getCard(C005).name === "仮面ライダー龍騎", "CB10-005")
     assert(getCard(C006).name === "仮面ライダーナックル クルミアームズ", "CB10-006")
     assert(getCard(C007).name === "仮面ライダーバロン マンゴーアームズ", "CB10-007")
-    assert(getCard(C008).name === "仮面ライダー龍騎 ［2］", "CB10-008")
+    assert(getCard(C008).deckName === "仮面ライダー龍騎 ［2］", "CB10-008")
     assert(getCard(C010).name === "仮面ライダーバロン リンゴアームズ", "CB10-010")
     assert(getCard(C012).name === "仮面ライダージオウ オーマフォーム", "CB10-012")
     assert(getCard(C013).name === "ユルセン" && getCard(C013).symbol.length === 0, "CB10-013")

@@ -299,6 +299,7 @@ export type MagicEntryDef = Extract<EffectDef, { kind: "magic" }>
 interface CardBase {
     cardId: string
     name: string
+    deckName?: string // 「［2］」付きの印刷名。ゲーム中の名前（name）は番号を外した元の名前で、デッキの枚数と画面の表示だけこちらを使う（公式Q&A「同名カードに関して」。splitDeckName が読み込み時に付ける）
     colors: Color[] // カードの色（単色なら要素1。多色は表記順。BS05-X19 聖皇ジークフリーデン＝["red","white"]）
     cost: number
     reduction: SymbolMark[] // 軽減シンボル（色の配列。長さ=軽減数。多色カードは混色になる）

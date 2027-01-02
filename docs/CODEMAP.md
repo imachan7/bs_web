@@ -365,6 +365,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `isBackFace`（fn）
 - `zoneCardId`（fn）：場の1枚を場の外の置き場へ移す・探すときのカード番号。裏の面なら表の番号（frontFace）に戻す（Q1262・Q1293）。
 - `deckCardNameKey`（fn）：デッキ構築時の同名判定キー（Q1264・Q542・Q544）。
+- `splitDeckName`（fn）：「仮面ライダーファイズ ［2］」のような番号付きのカードは、ゲーム中は番号の無いカードと同じ名前として扱い、
 
 ## shared/rules/cardPick.ts
 
@@ -2111,7 +2112,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/logic/actions/keywordPresent.ts
 
-- `presentedCardNameMatches`（fn）：「カード名：『X』」の完全一致（「含む」ではない）。［2］・［3］等の同名表記（CB11-004 Q13976）も同一扱い
+- `presentedCardNameMatches`（fn）：「カード名：『X』」の完全一致（「含む」ではない）。［2］・［3］等は読み込み時に番号を外してある（splitDeckName。CB11-004 Q13976）
 - `ChoshinkaPresentResult`（型）
 - `resolveChoshinkaPresent`（fn）：① 召喚するカードを手札から選んで提示する → ② ownKeywordPresented を解決 → ③④へ進む
 
