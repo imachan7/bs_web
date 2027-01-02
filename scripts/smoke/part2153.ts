@@ -866,7 +866,7 @@ console.log("=== u02 前提: 対象12枚と補助カードの機械確認 ===")
     ]
     assert(targets.length === 12, "u02対象は12枚")
     for (const [id, name, cost] of targets) {
-        assert(getCard(id).name === name && getCard(id).type === "spirit" && getCard(id).cost === cost, `${id}は${name}（スピリット・コスト${cost}）`)
+        assert((getCard(id).deckName ?? getCard(id).name) === name && getCard(id).type === "spirit" && getCard(id).cost === cost, `${id}は${name}（スピリット・コスト${cost}）`)
     }
     assert(getCard(U02_035).family.includes("光導") && getCard(U02_035).levels[1]!.bp === 6000, "035は光導・Lv2 BP6000")
     assert(getCard(U02_036).family.includes("冥主") && getCard(U02_036).levels[1]!.cores === 2, "036は冥主・Lv2はコア2個")
@@ -2295,12 +2295,20 @@ console.log("=== CB09-078-e1a オレンジアームズの効果でオープン�
     assert(s.players.p1.hand.includes(U03_078), "オレンジアームズのオープンで手札に加わる")
 }
 {
-    // ［2］付きの同名カード（完全一致でない）では手札に加わらない
-    const s = game("u03-078-e1a-none")
+    // 「オレンジアームズ ［2］」は、ゲーム中は「オレンジアームズ」と同じ名前として扱う（CB09-056 の公式Q&A）
+    const s = game("u03-078-e1a-numbered")
     const src = put(s, "p1", U03_ORANGE, 1)
     s.players.p1.deck[0] = U03_078
     u03Open(s, src)
-    assert(!s.players.p1.hand.includes(U03_078) && s.players.p1.trashCards.includes(U03_078), "カード名が完全一致しない発生源では手札に加わらない")
+    assert(s.players.p1.hand.includes(U03_078), "オレンジアームズ ［2］のオープンでも手札に加わる")
+}
+{
+    // カード名が違う発生源では手札に加わらない
+    const s = game("u03-078-e1a-none")
+    const src = put(s, "p1", U03_059, 1)
+    s.players.p1.deck[0] = U03_078
+    u03Open(s, src)
+    assert(!s.players.p1.hand.includes(U03_078) && s.players.p1.trashCards.includes(U03_078), "カード名が違う発生源では手札に加わらない")
 }
 console.log("=== CB09-078-e1b 変身!! 仮面ライダー鎧武の効果でトラッシュに置かれたとき手札に加えられる ===")
 {
