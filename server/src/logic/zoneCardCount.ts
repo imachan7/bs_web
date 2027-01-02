@@ -1,6 +1,6 @@
 // 効果の量のうち「置き場（手札・トラッシュ・手元・煌臨元・場のマジック）にある、絞り込みに合うカードの枚数」
 import type { CardInstance, CardPick, GameState, PlayerId } from "../type"
-import { countTegamotoCards, countTrashCards } from "../../../shared/rules/cardPick"
+import { countTegamotoCards, countTrashCards, countTrashDistinctNames } from "../../../shared/rules/cardPick"
 import { countFieldMagics } from "../../../shared/rules/bp"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { matchesPick } from "./actions/revealAction"
@@ -9,6 +9,7 @@ export type ZoneCardCounter =
     | { opponentHandCards: CardPick }
     | { opponentTrashCards: CardPick }
     | { ownTrashCards: CardPick }
+    | { ownTrashDistinctNames: CardPick }
     | { ownTegamotoCards: CardPick }
     | { opponentTegamotoCards: CardPick }
     | { selfKourinOrigins: CardPick }
@@ -24,6 +25,9 @@ export function countZoneCards(state: GameState, owner: PlayerId, oppPid: Player
     }
     if ("ownTrashCards" in counter) {
         return countTrashCards(state, owner, counter.ownTrashCards, state.currentEffectSource)
+    }
+    if ("ownTrashDistinctNames" in counter) {
+        return countTrashDistinctNames(state, owner, counter.ownTrashDistinctNames, state.currentEffectSource)
     }
     if ("ownTegamotoCards" in counter) {
         return countTegamotoCards(state, owner, counter.ownTegamotoCards)

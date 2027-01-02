@@ -81,7 +81,7 @@ import { summonCostWithPrelude, summonPreludeFillAllReduction, summonPreludeRedu
 import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalReserveOf, normalTrashOf, payCoresToTrash } from "./soulCore"
 import { soulCoreFromTrashBlocked } from "../../../shared/rules/constraints"
-import { postBlockFlashSkipped } from "../../../shared/rules/constraints"
+import { flashTimingBlocked, postBlockFlashSkipped } from "../../../shared/rules/constraints"
 import { fireSoulCorePlaced } from "./soulCorePlaced"
 import { exhaustDeclaredBlocker, resolveBlockDeclared } from "./blockDeclared"
 import { applyDeclaredBursts, finishSummonEffect } from "./keywords/burst"
@@ -220,6 +220,12 @@ export function handleAction(
         delete state.battle.skipPostBlockFlashPending
         log(state, "効果により、ブロック後のフラッシュタイミングは行えない。")
         resolveBattle(state)
+        settleAfterResolution(state)
+        while (applyDeclaredBursts(state) > 0) settleAfterResolution(state)
+    }
+    // C15A-17（CB15-042(A) Lv2 / (B) Lv1-2）：フラッシュタイミングを行えない効果が有効なら、開いたフラッシュタイミングを即座に閉じる（Q14467）
+    if (state.battle && state.isFlashTiming && flashTimingBlocked(state) && !state.winner && !state.pendingChoice && state.resumeStack.length === 0 && (state.declaredBursts?.length ?? 0) === 0) {
+        closeFlashTiming(state, "効果により、フラッシュタイミングは行えない。")
         settleAfterResolution(state)
         while (applyDeclaredBursts(state) > 0) settleAfterResolution(state)
     }
@@ -1870,8 +1876,8 @@ export function finishBlockDeclaration(
         return null
     }
     if (!state.battle) return null
-    // ブロック宣言後は通常フラッシュ②を開く（ownFlashFirst 有効時はアタック側から）。skipPostBlockFlash 有効時は開かず解決へ進む
-    if (skipPostBlockFlash) {
+    // ブロック宣言後は通常フラッシュ②を開く（ownFlashFirst 有効時はアタック側から）。skipPostBlockFlash / flashTimingBlocked 有効時は開かず解決へ進む
+    if (skipPostBlockFlash || flashTimingBlocked(state)) {
         state.battle.skipPostBlockFlashPending = true
     } else {
         openFlashTiming(state)
@@ -1910,51 +1916,52 @@ function doSurrender(state: GameState, pid: PlayerId): string | null {
     return null
 }
 
+function closeFlashTiming(state: GameState, reason: string): void {
+    state.isFlashTiming = false
+    log(state, reason)
+    // マジックミラーが写せるのは「このフラッシュタイミングで」相手が直前に使用したマジックなので、タイミングが閉じた時点で記録も切る。
+    // 無いとフラッシュ①で使われたマジックを②で写せてしまう
+    delete state.lastMagicCast
+    if (state.battle && state.battle.tosshin?.nextTargetId !== undefined) {
+        // 【突進】（Q5962）：フラッシュ中の効果でブロッカーが破壊され次の指定先があるなら、バトル解決へ進まずブロック宣言へ戻る
+        if (tryTosshinChainBlock(state)) return
+    }
+    if (state.battle && state.battle.blockerInstanceId) {
+        // ブロック後のフラッシュ終了 → バトルを解決する
+        resolveBattle(state)
+    } else if (state.battle && state.battle.forcedBlockerInstanceId) {
+        resolveForcedBlock(state)
+    } else if (state.battle && state.battle.directedTargetInstanceId) {
+        // 指定アタック：アタック時効果と【バースト】の解決がすべて終わり、ブロック宣言に入る時点で自動的にブロックを確定させる（防御側に選ばせない）
+        resolveDirectedBlock(state)
+    } else if (state.battle && !state.battle.blockerInstanceId) {
+        // BS31-004-1：相手がブロックを宣言するとき（Q5259）に、アタック側へブロッカー指定の選択待ちを立てる
+        const offer = blockerDesignateOffer(state)
+        if (offer) {
+            state.pendingChoice = {
+                pid: offer.attackerPid,
+                kind: "target",
+                prompt: offer.count > 1 ? "相手がブロックするスピリット/アルティメットを指定してください（1体目）" : "相手がブロックするスピリット/アルティメットを指定してください",
+                candidates: offer.candidates.map((s) => s.instanceId),
+                optional: true,
+                skipLabel: "指定しない",
+                action: { type: "noop" },
+                selfInstanceId: state.battle.attackerInstanceId,
+                blockerDesignate: { defenderPid: offer.defenderPid, count: offer.count, pickedIds: [], sourceInstanceId: offer.source.instanceId },
+            }
+        }
+    }
+    // ブロック未宣言なら isFlashTiming を下ろすのみ（ライフ受けはフラッシュ②を開かず宣言時に即解決するため、ここでは扱わない）
+    // ブロックされずに閉じたフラッシュ①の印（ブロックが確定した経路は blockerInstanceId が立っているので付かない）
+    if (state.battle && !state.battle.blockerInstanceId) state.battle.flashOneClosed = true
+}
+
 function doPass(state: GameState, pid: PlayerId): string | null {
     const error = validatePass(state, pid)
     if (error) return error
 
     state.flashCount += 1
     state.priorityPlayer = opponentOf(pid)
-    if (state.flashCount >= 2) {
-        // 両者が連続でパスした → フラッシュ終了
-        state.isFlashTiming = false
-        log(state, "フラッシュ終了")
-        // マジックミラーが写せるのは「このフラッシュタイミングで」相手が直前に使用したマジックなので、タイミングが閉じた時点で記録も切る。
-        // 無いとフラッシュ①で使われたマジックを②で写せてしまう
-        delete state.lastMagicCast
-        if (state.battle && state.battle.tosshin?.nextTargetId !== undefined) {
-            // 【突進】（Q5962）：フラッシュ中の効果でブロッカーが破壊され次の指定先があるなら、バトル解決へ進まずブロック宣言へ戻る
-            if (tryTosshinChainBlock(state)) return null
-        }
-        if (state.battle && state.battle.blockerInstanceId) {
-            // ブロック後のフラッシュ終了 → バトルを解決する
-            resolveBattle(state)
-        } else if (state.battle && state.battle.forcedBlockerInstanceId) {
-            resolveForcedBlock(state)
-        } else if (state.battle && state.battle.directedTargetInstanceId) {
-            // 指定アタック：アタック時効果と【バースト】の解決がすべて終わり、ブロック宣言に入る時点で自動的にブロックを確定させる（防御側に選ばせない）
-            resolveDirectedBlock(state)
-        } else if (state.battle && !state.battle.blockerInstanceId) {
-            // BS31-004-1：相手がブロックを宣言するとき（Q5259）に、アタック側へブロッカー指定の選択待ちを立てる
-            const offer = blockerDesignateOffer(state)
-            if (offer) {
-                state.pendingChoice = {
-                    pid: offer.attackerPid,
-                    kind: "target",
-                    prompt: offer.count > 1 ? "相手がブロックするスピリット/アルティメットを指定してください（1体目）" : "相手がブロックするスピリット/アルティメットを指定してください",
-                    candidates: offer.candidates.map((s) => s.instanceId),
-                    optional: true,
-                    skipLabel: "指定しない",
-                    action: { type: "noop" },
-                    selfInstanceId: state.battle.attackerInstanceId,
-                    blockerDesignate: { defenderPid: offer.defenderPid, count: offer.count, pickedIds: [], sourceInstanceId: offer.source.instanceId },
-                }
-            }
-        }
-        // ブロック未宣言なら isFlashTiming を下ろすのみ（ライフ受けはフラッシュ②を開かず宣言時に即解決するため、ここでは扱わない）
-        // ブロックされずに閉じたフラッシュ①の印（ブロックが確定した経路は blockerInstanceId が立っているので付かない）
-        if (state.battle && !state.battle.blockerInstanceId) state.battle.flashOneClosed = true
-    }
+    if (state.flashCount >= 2) closeFlashTiming(state, "フラッシュ終了")
     return null
 }

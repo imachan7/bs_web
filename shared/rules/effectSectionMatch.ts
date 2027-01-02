@@ -83,6 +83,8 @@ function kindPhrase(entry: EffectDef): RegExp[] | undefined {
             return [/オープンされたこの/]
         case "tegamotoLifeDamageGuard":
             return [/ライフが減るとき/]
+        case "replaceSelfHandGainWithLife":
+            return [/手札が増えるとき/]
         case "magicBeforeOpponentMill":
             return [/発揮前に使用できる/]
         case "handActivated":

@@ -40,6 +40,9 @@ export function createSummoned(state: GameState, pid: PlayerId, cardId: string, 
     if (byEffectActorPid !== undefined && state.currentEffectSource?.instanceId !== undefined) {
         inst.summonedByEffectSourceId = state.currentEffectSource.instanceId
     }
+    if (byEffectActorPid !== undefined && state.currentEffectSource?.cardId !== undefined) {
+        inst.summonedByEffectSourceCardId = state.currentEffectSource.cardId
+    }
     // exhausted＝効果文の「疲労状態で召喚する」（【フレンド】#1557）。summonExhausted（制約）と同じ場所で疲労させる
     const byEffect = byEffectActorPid !== undefined ? { actorPid: byEffectActorPid } : undefined
     inst.isRested = resolveSummonRested(state, pid, cardId, exhausted, byEffect, inst.isRested)

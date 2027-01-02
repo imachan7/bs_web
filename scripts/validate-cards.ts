@@ -1106,7 +1106,7 @@ function checkFilterAxes(
                 ((obj["kind"] === "openedBy" && obj["by"] === "sourceDeckOpen") ||
                     (obj["kind"] === "onMilledFromDeck" && obj["by"] === "source"))
             if (isDeckSourceFilter && value && typeof value === "object" && !Array.isArray(value)) {
-                const validSingleKeys = new Set(["side", "color", "onlyColor", "cardType", "family", "cardName", "cardNameIncludes", "grandwalkerNameIncludes", "grandwalkerSkillName", "nexusKind"])
+                const validSingleKeys = new Set(["side", "color", "onlyColor", "cardType", "family", "familyAll", "cardName", "cardNameIncludes", "grandwalkerNameIncludes", "grandwalkerSkillName", "nexusKind"])
                 const srcObj = value as Record<string, unknown>
                 if ("anyOf" in srcObj) {
                     for (const k of Object.keys(srcObj)) {
@@ -2003,10 +2003,10 @@ const VALID_PICK_KEYS = (() => {
 // CardPick を受け取る欄の名前（型の宣言から洗ったもの。filter は
 // activateBurstIgnoringCondition のときだけ CardPick で、通常は TargetFilter）
 const PICK_FIELD_NAMES = new Set([
-    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "placedMagicPick", "stackedPick",
+    "pick", "picks", "milledPick", "magicPick", "changePick", "hitCardPick", "placedPick", "placedMagicPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
-    "lastMilled", "ownTrashCards", "ownTegamotoCards", "opponentTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins", "allFieldKourinOrigins",
+    "lastMilled", "ownTrashCards", "ownTrashDistinctNames", "ownTegamotoCards", "opponentTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins", "allFieldKourinOrigins",
 ])
 
 function checkPickObject(
@@ -3282,7 +3282,7 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS52-X08", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12", "BS55-TCP10_B"]) // BS53-CP09〜12・BS55-TCP10_B＝シンボルを持たない創界神ネクサス（staging の symbol は []）
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS52-X08", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12", "BS55-TCP10_B", "CB15-XX01"]) // BS53-CP09〜12・BS55-TCP10_B＝シンボルを持たない創界神ネクサス（staging の symbol は []）
 const AWAITING_MIGRATION = new Set<string>([
     "tenshin",
     // 転醒編のカード（SD55-006・SD55-X01・BS52-RV006 ほか）で使う

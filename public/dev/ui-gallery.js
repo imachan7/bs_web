@@ -2934,6 +2934,23 @@ const SCENES = [
       c.notes.push("トラッシュから：支払いの欄が開き、場のコアは選べない OK")
     },
   },
+  // CB15-029：トラッシュの7枚をゲームから除外して、コストを払わずに召喚する（除外する札を選ぶ → 置くコアだけを払う）
+  ...[false, true].map((done) => ({
+    id: done ? "trashExcludeSummonPay" : "trashExcludeSummon", name: `53b CB15-029：トラッシュの7枚を除外して召喚（${done ? "選んだ後の支払い" : "除外する札を選ぶ"}）`,
+    board: () => ({
+      me: base({ reserve: 3, trashCards: ["CB15-029", "BS18-010", "BS18-010", "BS18-010", "BS18-010", "BS18-010", "BS18-012", "BS18-012", "BS18-012", "BS18-012"], field: { spirits: spirits(1, 0, 1), nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      await clickSel(c.A, "#mat-trash-self", 350)
+      await waitSel(c.A, "#trash-content .trash-summon-btn")
+      await clickSel(c.A, "#trash-content .trash-summon-btn", 600)
+      if (!done) return
+      for (let i = 0; i < 7; i++) await clickSel(c.A, `#choice-options button[data-ex-group="${i < 3 ? 1 : 0}"]`, 120)
+      await clickSel(c.A, "#choice-options button[data-ex-confirm]", 700)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+    },
+  })),
   // F8（BS31-088-2）：ソウルコア必須の支払いでソウルコアを外した状態（支払う／次へボタンが押せない）
   {
     id: "soulCorePayRequired", name: "21p ソウルコア必須の支払い（ソウルコアを外すと確定不可）",

@@ -2,7 +2,7 @@
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCores, summonPreludeSpecs, validateSummonPreludeTargets, type SummonOrigin, type SummonPreludeSpec, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import type { SummonMode } from "../../../shared/rules/summonModes"
-import { activeMainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
+import { activeMainStepSelfSummon, activeMainSummonFromTrash } from "../../../shared/rules/mainStepSelfSummon"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
 import { activeFlashSummonFromTrash, activeSummonTrashCoreToFieldGrant, battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, grandwalkerPayCoresAvailable, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, reserveOrGrandwalkerEffect, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, trashCoreToFieldCandidates, handSizeOf, payAssistCandidates, type GrandwalkerPayEntry, type ReserveOrGrandwalkerEffect, type SummonTrashCoreToFieldGrant, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
@@ -99,7 +99,7 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const fixedFlashTrashCost = mainSelfHand?.fixedCost ?? mainSelfTrash?.fixedCost ?? (flashTrashPermit?.payRequirement === "fixed" ? flashTrashPermit.fixedCost : undefined)
     const cost = paying.payAllCost !== undefined
         ? paying.payAllCost
-        : paying.altSummonNexusInstanceIds || isFreeFlashTrash
+        : paying.altSummonNexusInstanceIds || isFreeFlashTrash || (fromTrash && activeMainSummonFromTrash(view, view.you, cardId) !== null)
           ? 0
           : fixedFlashTrashCost !== undefined
             ? fixedFlashTrashCost
@@ -607,9 +607,10 @@ export function summonExtraDiscardPlan(view: GameView, card: CardData, exceptInd
 }
 
 // 召喚の追加コストでトラッシュからゲームから除外するカード（kind:"summonExtraExclude"：CB06-041）
-export function summonExtraExcludePlan(view: GameView, card: CardData, reservedTrashIndices?: readonly number[]): { count: number; eligible: number[] } | null {
-    const extra = card.effects.find((e) => e.kind === "summonExtraExclude")
-    if (extra === undefined || extra.kind !== "summonExtraExclude") return null
+// fromTrash＝トラッシュにあるこのカードを召喚するとき（「〜7枚をゲームから除外することで、コストを支払わずに召喚する」CB15-029 もここで選ぶ）
+export function summonExtraExcludePlan(view: GameView, card: CardData, reservedTrashIndices?: readonly number[], fromTrash = false): { count: number; eligible: number[] } | null {
+    const extra = (fromTrash ? activeMainSummonFromTrash(view, view.you, card.cardId)?.excludeTrash : undefined) ?? card.effects.find((e) => e.kind === "summonExtraExclude")
+    if (extra === undefined) return null
     const reserved = new Set(reservedTrashIndices ?? [])
     const trash = view.players[view.you].trashCards
     const eligible = trash.flatMap((id, i) =>

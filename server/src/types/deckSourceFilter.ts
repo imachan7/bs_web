@@ -9,6 +9,7 @@ export interface DeckEffectSourceSingleFilter {
     cardType?: CardType | CardType[] // 発生源の種別（配列＝OR）
     nexusKind?: NexusKind // 発生源のネクサス種別（"grandwalker" 等。BS45-034）
     family?: string | string[] // 発生源の系統（配列＝OR）
+    familyAll?: string[] // 発生源がすべての系統を持つ（AND。CB15-065・066「系統：「仮面」と「戦騎」を持つ自分のスピリット」）
     cardName?: string // 発生源のカード名（完全一致）
     cardNameIncludes?: string // 発生源のカード名（部分一致。cardNameContains で別名扱いも含めて見る。F1012-19・CB10-066）
     grandwalkerNameIncludes?: string // 創界神ネクサスのカード名部分一致
@@ -26,6 +27,7 @@ export type DeckEffectSourceFilter =
           cardType?: never
           nexusKind?: never
           family?: never
+          familyAll?: never
           cardName?: never
           cardNameIncludes?: never
           grandwalkerNameIncludes?: never

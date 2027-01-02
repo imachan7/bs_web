@@ -42,40 +42,45 @@ export function enforceCoreCaps(state: GameState): void {
     }
 }
 
+// C15A-14（CB15-024・Q14424）：対象スピリットに掛かっている coreCap の最小上限（掛かっていなければ null）
+export function coreCapMaxForSpirit(state: GameState, targetPid: PlayerId, inst: CardInstance): { max: number; effect: CoreCapEffect } | null {
+    if (isWaiting(inst)) return null
+    const oppPid = opponentOf(targetPid)
+    const sources = effectSources(state, oppPid)
+    let best: { max: number; effect: CoreCapEffect } | null = null
+    for (const src of sources) {
+        const level = currentLevel(src).level
+        const srcType = getCard(src.cardId).type
+        const srcColors = instColors(src)
+        for (const e of getCard(src.cardId).effects) {
+            if (e.kind !== "coreCap") continue
+            if (e.side !== "opponent") continue
+            if (!entryActive(state, oppPid, src, e, level)) continue
+            if (!matchesTarget(state, targetPid, inst, resolveSelfRelative(e.filter, src), src.instanceId)) continue
+            if (
+                boardResistanceAgainst(state, targetPid, inst, {
+                    op: "coreRemove",
+                    scope: "area",
+                    actorPid: oppPid,
+                    sourceType: srcType,
+                    sourceColors: srcColors,
+                    sourceInstanceId: src.instanceId,
+                    sourceCardId: src.cardId,
+                }) !== null
+            ) {
+                continue
+            }
+            if (best === null || e.max < best.max) best = { max: e.max, effect: e }
+        }
+    }
+    return best
+}
+
 function findCoreCapExcess(state: GameState): { targetPid: PlayerId; inst: CardInstance; max: number; effect: CoreCapEffect } | null {
     for (const targetPid of ["p1", "p2"] as PlayerId[]) {
-        const oppPid = opponentOf(targetPid)
-        const sources = effectSources(state, oppPid)
         for (const inst of battlers(state.players[targetPid])) {
-            if (isWaiting(inst)) continue
-            let best: { max: number; effect: CoreCapEffect } | null = null
-            for (const src of sources) {
-                const level = currentLevel(src).level
-                const srcType = getCard(src.cardId).type
-                const srcColors = instColors(src)
-                for (const e of getCard(src.cardId).effects) {
-                    if (e.kind !== "coreCap") continue
-                    if (e.side !== "opponent") continue
-                    if (!entryActive(state, oppPid, src, e, level)) continue
-                    if (inst.cores <= e.max) continue
-                    if (!matchesTarget(state, targetPid, inst, resolveSelfRelative(e.filter, src), src.instanceId)) continue
-                    if (
-                        boardResistanceAgainst(state, targetPid, inst, {
-                            op: "coreRemove",
-                            scope: "area",
-                            actorPid: oppPid,
-                            sourceType: srcType,
-                            sourceColors: srcColors,
-                            sourceInstanceId: src.instanceId,
-                            sourceCardId: src.cardId,
-                        }) !== null
-                    ) {
-                        continue
-                    }
-                    if (best === null || e.max < best.max) best = { max: e.max, effect: e }
-                }
-            }
-            if (best !== null) return { targetPid, inst, max: best.max, effect: best.effect }
+            const best = coreCapMaxForSpirit(state, targetPid, inst)
+            if (best !== null && inst.cores > best.max) return { targetPid, inst, max: best.max, effect: best.effect }
         }
     }
     return null

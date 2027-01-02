@@ -6,6 +6,7 @@ import { card } from "../cardDb"
 import { instKind, instColors, currentLevel, effectSources, instAllCosts } from "./level"
 import { entryActive } from "./effectStop"
 import { continuousEffectReaches } from "./resistance"
+import { checkAuraCondition } from "./bp"
 import { handSizeOf } from "./symbols"
 import { matchesTarget } from "./targetFilter"
 import { isTenshin } from "./tenshin"
@@ -113,7 +114,7 @@ export function selfCoreToVoidToll(board: Board, actorPid: PlayerId, inst: CardI
         if (r.target.kind !== "player" || r.target.pid !== actorPid) continue
         for (const c of r.content) {
             if (c.type !== "playerRule" || c.rule.type !== "attackBlockSelfCoreToVoidToll") continue
-            if (c.activeWhile !== undefined && handSizeOf(board.players[actorPid]) < c.activeWhile.handAtLeast) continue
+            if (c.activeWhile !== undefined && ("handAtLeast" in c.activeWhile ? handSizeOf(board.players[actorPid]) < c.activeWhile.handAtLeast : !checkAuraCondition(board, r.ownerPid, c.activeWhile.condition))) continue
             if (c.rule.kinds !== undefined && !c.rule.kinds.includes(kind)) continue
             // Q28727：【転神】中の創界神ネクサスはコアをボイドに置けないため宣言不可
             if (isTenshin(inst)) return { count: 0, blocked: true }

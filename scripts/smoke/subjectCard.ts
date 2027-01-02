@@ -32,6 +32,7 @@ export function pickSubjectCard(entry: Record<string, unknown>, exclude: string)
     }
     const fam = sf["family"] ?? entry["familyFilter"]
     const wantFams = typeof fam === "string" ? [fam] : Array.isArray(fam) ? (fam as string[]) : []
+    const wantFamsAll = Array.isArray(sf["familyAll"]) ? (sf["familyAll"] as string[]) : []
     const nm = sf["nameContains"] ?? entry["nameIncludes"]
     const wantNames = typeof nm === "string" ? [nm] : Array.isArray(nm) ? (nm as string[]) : []
     const wantExactName = sf["nameIs"] as string | undefined
@@ -69,6 +70,7 @@ export function pickSubjectCard(entry: Record<string, unknown>, exclude: string)
             (wantFace === undefined || (wantFace === "any" ? c.face === "front" || c.face === "back" : wantFace === "notBack" ? c.face !== "back" : c.face === wantFace)) &&
             c.cardId !== exclude &&
             (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
+            (wantFamsAll.length === 0 || wantFamsAll.every((f) => (c.family ?? []).includes(f))) &&
             (wantNames.length === 0 || wantNames.some((n) => c.name.includes(n))) &&
             (wantExactName === undefined || c.name === wantExactName) &&
             (wantColors.length === 0 || wantColors.some((x) => (c.colors ?? []).includes(x))) &&

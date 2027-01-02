@@ -2,10 +2,12 @@
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { battlers } from "../../../../shared/rules/level"
 import { ownBurstDiscardBlocked } from "../../../../shared/rules/constraints"
+import { canSwapWithFieldSpirit } from "../../../../shared/rules/handSwap"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { takeFromTrash } from "../zones/trash"
+import { swapCardWithFieldSpirit } from "../handSwap"
 import { requestActivationConfirm, targetableSpirits, targetableNexuses } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
@@ -837,6 +839,62 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     // BS43-X05（F43-16）：マジック効果発揮後、トラッシュに置かずにコストを支払わずに召喚できる（任意）。
     // 召喚できない・断ったときは何もしない（finishMagicUse が通常どおりトラッシュへ置く）
     if (action.to === "trash") {
+        if (action.after.kind === "swapWithOwnSpirit" && !fromField) {
+            // C15A-1（CB15-003 等）：マジック効果発揮後、このカードを破棄するか、条件に合う自分のスピリット1体と指定状態で入れ替える（非召喚・元のスピリットは手札へ）
+            const filter = normalizeFilter(ctx, { filter: action.after.filter })
+            const candidates =
+                filter === SELF_REQUIRED
+                    ? []
+                    : targetableSpirits(state, owner, (s) =>
+                          canSwapWithFieldSpirit(state, owner, s, filter, { sourceCardId: entry.cardId, isChange: false, oldDest: "hand" }),
+                      )
+            if (candidates.length === 0) return
+            const doSwap = (target: CardInstance): void => {
+                const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
+                if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
+                if (state.magicsInUse?.length === 0) delete state.magicsInUse
+                const fromZone = entry.fromTrash === true ? "trash" : "hand"
+                const { oldCardId } = swapCardWithFieldSpirit(state, owner, entry.cardId, target, action.after.kind === "swapWithOwnSpirit" ? action.after.posture : "keep", "hand", fromZone)
+                log(state, `${player.name}は${sourceName}の効果で${getCard(oldCardId).name}と${card.name}を入れ替え、${getCard(oldCardId).name}を手札に戻した。`)
+            }
+            if (action.swapConfirmed === true) {
+                const chosen = (targetInstanceId !== undefined ? candidates.find((c) => c.instanceId === targetInstanceId) : undefined) ?? candidates[0]
+                if (chosen) doSwap(chosen)
+                return
+            }
+            if (chosenOption === undefined && state.interactiveTargets) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：${card.name}を破棄せず、自分のスピリットと入れ替えますか？`,
+                    [],
+                    false,
+                    action,
+                    self,
+                    "option",
+                    ["入れ替える", "破棄する"],
+                )
+                return
+            }
+            if (chosenOption === "入れ替える" || (chosenOption === undefined && !state.interactiveTargets)) {
+                if (state.interactiveTargets && candidates.length >= 2) {
+                    requestChoice(
+                        state,
+                        owner,
+                        `${sourceName}：${card.name}と入れ替える自分のスピリットを選んでください`,
+                        candidates.map((c) => c.instanceId),
+                        false,
+                        { ...action, swapConfirmed: true },
+                        self,
+                        "target",
+                    )
+                    return
+                }
+                doSwap(candidates[0]!)
+                return
+            }
+            return
+        }
         if (action.after.kind === "summonInstead" && !fromField) {
             if ("pay" in action.after) {
                 // F51-26（BS51-RV004）：マジック効果発揮後、トラッシュに置かずに pay（固定コスト）を支払って召喚できる（任意）。

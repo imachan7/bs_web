@@ -114,7 +114,10 @@ import myUnit from "../keywords/myUnit"
 import soulDrive from "../keywords/soulDrive"
 import exDrive from "../keywords/exDrive"
 import fuuin from "../keywords/fuuin"
-import grandwalkerCores from "../grandwalker/cores"
+import grandwalkerCores, { grandwalkerReviveDecideInternalHandler } from "../grandwalker/cores"
+import borrowSummon from "./borrowSummon"
+import returnAndSummonByName from "./returnAndSummonByName"
+import withChosenSpiritColor from "./withChosenSpiritColor"
 import grandwalkerSkill from "../grandwalker/skill"
 import tenshin from "../grandwalker/tenshin"
 import grandwalkerTenshinUse from "../grandwalker/useTenshin"
@@ -324,6 +327,10 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...unseal,
     ...kongenKaikiActions,
     ...negateOneSymbol,
+    ...borrowSummon,
+    ...returnAndSummonByName,
+    ...withChosenSpiritColor,
+    grandwalkerReviveDecideInternal: grandwalkerReviveDecideInternalHandler,
     rebirthNexusVanishCommitInternal: rebirthNexusVanishCommitInternalHandler,
     // attackDeclaration → EffectModules → この表、と輪になるので、呼ばれた時に読む
     attackDeclareRedirectInternal: (ctx, action) => attackDeclareRedirectInternalHandler(ctx, action),

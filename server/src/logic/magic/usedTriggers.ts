@@ -11,6 +11,7 @@ import { oracleMagicUseItems } from "../grandwalker/oracle"
 import { magicUsedHandItems } from "../handFreeSummon"
 import { soulCoreTrashedHandItems } from "../summonOnOpponentAction"
 import { revertOncePerTurn } from "../triggers"
+import { collectTrashReturnOnEvent } from "../trashReturnOnEvent"
 
 type Held = MagicUsedDecision["own"][number]
 
@@ -75,6 +76,11 @@ export function decideMagicUsedTriggers(
               frame: { kind: "action" as const, selfInstanceId: i.selfInstanceId, actorPid: i.actorPid, action: i.action, notice: true as const },
           }))
         : []
+    const trashReturnSink: CollectedTrigger[] = []
+    collectTrashReturnOnEvent(state, { event: "ownMagicUsed", pid: owner, magicCardId: card.cardId }, trashReturnSink)
+    const trashReturnItems: Held[] = trashReturnSink.flatMap((i) =>
+        i.frame.kind === "action" ? [{ key: i.key, label: i.label, frame: { ...i.frame, notice: true as const } }] : [],
+    )
     return {
         own: [
             ...collect(owner, "ownMagicUsed", {
@@ -85,6 +91,7 @@ export function decideMagicUsedTriggers(
                 ...(fromHand !== undefined ? { fromHand } : {}),
             }),
             ...oracleItems,
+            ...trashReturnItems,
         ],
         // コストは軽減前の素のコスト。magicCardId は magicHasEndAttackStep（効果の中身で絞る軸。BS25-011）が読む
         opponent: collect(opponentOf(owner), "opponentMagicUsed", { magicCardId: card.cardId, magicCost: card.cost, magicTiming: timing }),

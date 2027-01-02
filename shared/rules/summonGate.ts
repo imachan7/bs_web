@@ -25,7 +25,7 @@ import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
 import { freeSummonPreludeSetCost } from "./summonPrelude"
 import { lifeTollSummonDenial } from "./lifeToll"
-import { cardHasColor, currentLevel, effectSources, hasKeyword, isVanillaCard, trashCardGrantedImmune } from "./level"
+import { cardHasColor, currentLevel, effectSources, effectSourcesWithTrash, hasKeyword, isVanillaCard, trashCardGrantedImmune } from "./level"
 import { cardHasFamily } from "./keywordState"
 import { onlyUsableDenial } from "./onlyUsableBy"
 import { summonMinCores } from "./summonLevelCost"
@@ -102,7 +102,7 @@ export function placeDenial(cardId: string, paid: boolean): string | null {
 export function globalConstraintsOf(board: Board, pid: PlayerId, type: string, withBraves = false) {
     const out: { effect: any; inst: ReturnType<typeof effectSources>[number] }[] = []
     const owners = board.players[pid].field
-    const insts = withBraves ? effectSources(board, pid) : [...owners.spirits, ...nexusInstances(board.players[pid])]
+    const insts = withBraves ? effectSourcesWithTrash(board, pid, `globalConstraint:${type}`) : [...owners.spirits, ...nexusInstances(board.players[pid])]
     for (const inst of insts) {
         const level = currentLevel(inst).level
         for (const effect of card(inst.cardId).effects) {

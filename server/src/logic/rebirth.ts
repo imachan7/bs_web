@@ -18,6 +18,7 @@ import {
     rokutenSymbolColorCount,
 } from "../../../shared/rules"
 import { matchesPick } from "./actions/revealAction"
+import { notifyOwnTrashCardPlaced } from "./fieldEventTriggers"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTION_CORE, voidCoreDrawOptionLabel } from "./voidCoreGainToDraw"
 import { effectStoppedFor } from "../../../shared/rules/effectStop"
@@ -77,6 +78,8 @@ function rebirthPayCost(state: GameState, pid: PlayerId, pay: RebirthPay | null)
             // 5色以上なら、かわりに相手のライフのコア1個をトラッシュに置く（SD57-TX01・Q24300）
             if (rokutenSymbolColorCount(state, pid) < pay.minColors) return null
             return { type: "lifeCrush", count: 1, dest: "trash" }
+        case "discardOwnHand":
+            return { type: "moveCards", from: "hand", dest: "trash", count: pay.count, pick: pay.pick }
         default: {
             const _never: never = pay
             throw new Error(`想定外の RebirthPay: ${JSON.stringify(_never)}`)
@@ -258,6 +261,8 @@ function payDescription(state: GameState, pid: PlayerId, pay: RebirthPay | null)
             return `${pay.cost}コスト支払う`
         case "excludeOwnTrash":
             return `トラッシュのカード${pay.count}枚を除外`
+        case "discardOwnHand":
+            return `手札のカード${pay.count}枚を破棄`
         case "opponentLifeIfSymbolColors":
             return rokutenSymbolColorCount(state, pid) >= pay.minColors
                 ? `相手のライフのコア1個をトラッシュへ（${pay.minColors}色以上）`
@@ -639,6 +644,7 @@ export function collectSpiritLeaveRebirths(
             oppPid,
             (self, when) => {
                 if (when.on === "opponentSpiritGone") return true
+                if (when.on === "opponentDestroyed" && !isVanish && when.targetKinds.includes("spirit")) return true
                 if (
                     when.on === "ownDestroysOpponent" &&
                     !isVanish &&
@@ -697,7 +703,7 @@ export function collectSpiritLeaveRebirths(
     if (lateVanishOpp !== undefined && lateVanishOpp.length > 0) holdDerived(state, COST_PAYMENT, lateVanishOpp)
 }
 
-// 6（ネクサスの破壊・消滅）：selfLeavesField
+// 6（ネクサスの破壊・消滅）：selfLeavesField / C15A-2（CB15-004(A)）：opponentDestroyed
 export function collectNexusLeaveRebirths(
     state: GameState,
     ownerPid: PlayerId,
@@ -708,14 +714,47 @@ export function collectNexusLeaveRebirths(
     items: CollectedTrigger[],
     eventKey: string,
 ): void {
-    if (!byOpponentEffect || suppressOwnEffects) return
+    if (byOpponentEffect && !suppressOwnEffects) {
+        const matched = matchFieldRebirths(
+            state,
+            ownerPid,
+            (_self, when) => when.on === "selfLeavesField",
+            { leaveKind, onlyInstances: [inst] },
+        )
+        appendRebirthBundle(state, ownerPid, leaveKind === "vanish" ? "消滅でフィールドを離れるとき" : "破壊でフィールドを離れるとき", matched, items, eventKey)
+    }
+    if (leaveKind === "destroy") {
+        const oppPid = opponentOf(ownerPid)
+        const oppMatched = matchFieldRebirths(
+            state,
+            oppPid,
+            (_self, when) => when.on === "opponentDestroyed" && when.targetKinds.includes("nexus"),
+            { allowSimultaneousDestroy: true },
+        )
+        appendRebirthBundle(state, oppPid, "相手のネクサスが破壊されたとき", oppMatched, items, eventKey)
+    }
+}
+
+// C15A-4（CB15-033(A)）：自分の【チェンジ】の効果発揮後（宣言時点で場にいた個体のみ。Q14441・Q14442）
+export function collectOwnChangeResolvedRebirths(
+    state: GameState,
+    userPid: PlayerId,
+    cardId: string,
+    presentAtChangeIds: string[],
+    items: CollectedTrigger[],
+    eventKey: string,
+): void {
+    if (presentAtChangeIds.length === 0) return
+    const allowed = new Set(presentAtChangeIds)
     const matched = matchFieldRebirths(
         state,
-        ownerPid,
-        (_self, when) => when.on === "selfLeavesField",
-        { leaveKind, onlyInstances: [inst] },
+        userPid,
+        (self, when) =>
+            when.on === "ownChangeResolved" &&
+            allowed.has(self.instanceId) &&
+            matchesPick(cardId, when.cardPick, undefined, self.cardId, state, userPid, self, "trash"),
     )
-    appendRebirthBundle(state, ownerPid, leaveKind === "vanish" ? "消滅でフィールドを離れるとき" : "破壊でフィールドを離れるとき", matched, items, eventKey)
+    appendRebirthBundle(state, userPid, "自分の【チェンジ】の効果発揮後", matched, items, eventKey)
 }
 
 // 6（手札・手元・デッキへの戻し／除外）：selfLeavesField（Q23094）
@@ -877,6 +916,8 @@ export function collectOpponentUsedMagicOrAccelRebirths(
 // 12（トラッシュにカードが増えた）：trashGained
 export function notifyTrashGained(state: GameState, pid: PlayerId, cardIds: readonly string[]): void {
     if (cardIds.length === 0 || state.winner) return
+    notifyOwnTrashCardPlaced(state, pid, cardIds)
+    if (state.winner) return
     const matched = matchFieldRebirths(state, pid, (self, when) => {
         if (when.on !== "trashGained") return false
         return cardIds.some((cardId) => matchesPick(cardId, when.pick, undefined, self.cardId, state, pid, self, "trash"))

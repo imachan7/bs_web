@@ -45,6 +45,8 @@ export type RebirthWhen =
     | { on: "hadouSucceeded" } // 【覇導】の効果で条件を満たしたとき（TENSEI_LATTER.md §3。相手の「場に残す」「手札に戻す」「回復する」等で打ち消しても成り立つ：Q25749・Q25755・Q25761・Q25768・Q25775）
     | { on: "selfSummonedSpiritByEffect" } // F55C-7（BS55-TX02(A)）：このスピリットが効果でスピリットを召喚したとき
     | { on: "opponentUsedMagicOrAccel" } // F55C-8（BS55-TX03(A)）：相手がマジックカード/【アクセル】を使用したとき（破壊待機中など離脱待機時は発火しない：Q8741）
+    | { on: "opponentDestroyed"; targetKinds: ("spirit" | "nexus")[] } // C15A-2（CB15-004(A)）：相手のスピリット/ネクサスが破壊されたとき（破壊した側を問わない：Q14392。同時破壊でも場に残る：Q14393）
+    | { on: "ownChangeResolved"; cardPick: CardPick } // C15A-4（CB15-033(A)）：自分が条件一致カードの【チェンジ】を使用したとき、その効果発揮後（破棄/入れ替え後、使用時点で場にいた個体のみ：Q14441・Q14442）
 
 export type RebirthCores =
     | { type: "none" } // コアを動かさない
@@ -61,6 +63,7 @@ export type RebirthPay =
     | { type: "cost"; cost: number } // Nコスト支払う（BS52-034）
     | { type: "excludeOwnTrash"; pick: CardPick; count: number } // 自分のトラッシュの条件に合うカードN枚を除外する（BS52-046）
     | { type: "opponentLifeIfSymbolColors"; minColors: number } // 自分のシンボルがN色以上なら、かわりに相手のライフのコア1個をトラッシュに置く（SD57-TX01）
+    | { type: "discardOwnHand"; pick: CardPick; count: number } // C15A-3（CB15-019(A)）：自分の手札の条件に合うカードN枚を破棄する
 
 interface RebirthDefBase {
     levels: [number, ...number[]] | null // マジック等のレベルを持たないカードは null

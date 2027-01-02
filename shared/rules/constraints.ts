@@ -22,7 +22,7 @@ import { braveKindRules } from "./braveKind"
 import { isSagaBrave } from "./sagaBrave"
 import { braveConditionIgnored } from "./braveIgnore"
 import { cardHasFamily, hasFamilyOtherThan, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { isOnlyColor, instKind, hostsOf, hasKeyword, instColors, bravesOf, lentSpiritsOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
+import { isOnlyColor, instKind, hostsOf, hasKeyword, instColors, bravesOf, lentSpiritsOf, cardHasColor, colorlessWhenAttacking, combinedBraveColorsOk, currentLevel, effectSources, effectSourcesWithTrash, effectSurvivesSuppression, instAllCosts, instEffectsSuppressed, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVirtualSource, battlerOwnerOf, battlers } from "./level"
 import { continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "./effectStop"
 import { handIgnoresBan, opponentCantUseHandCardsActive } from "./handImmunity"
 import { tegamotoImmuneFor } from "./tegamotoImmunity"
@@ -172,7 +172,7 @@ export function activeConstraintsWithSource(
     const isNexus = board.players[pid].field.nexuses.includes(inst)
     const isGrandwalker = board.players[pid].field.grandwalkers.includes(inst)
     const isCreationStone = board.players[pid].field.creationStones.includes(inst)
-    const sources = effectSources(board, pid)
+    const sources = effectSourcesWithTrash(board, pid, "constraintGrant")
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -211,7 +211,7 @@ export function activeConstraintsWithSource(
     // target:"opponentAll"（N9）：発生源の持ち主から見て相手の側（pid）に効く制約。
     // phaseTurn・turn は効果文どおり発生源の持ち主（oppPid）基準で判定する
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-    for (const source of fromOpponent && !selfSuppressed ? effectSources(board, oppPid) : []) {
+    for (const source of fromOpponent && !selfSuppressed ? effectSourcesWithTrash(board, oppPid, "constraintGrant") : []) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant" || effect.target !== "opponentAll") continue
@@ -380,15 +380,26 @@ export function postBlockFlashSkipped(board: Board, designatedBlock: boolean): b
             (!effect.constraint.excludeDesignatedBlock || !designatedBlock),
     )
 }
+// C15A-17（CB15-042(A)/(B)）：バトル中またはアタックステップ中に「お互い、フラッシュタイミングを行えない」が有効か（Q14467）
+export function flashTimingBlocked(board: Board): boolean {
+    if (board.timedEffects.some((t) => t.target.kind === "battle" && t.content.some((c) => c.type === "noFlashTiming"))) return true
+    return hasGlobalConstraint(
+        board,
+        "noFlashTiming",
+        (effect, sourcePid) => effect.constraint.type === "noFlashTiming" && globalConstraintWindowOpen(board, effect, sourcePid),
+    )
+}
 // match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
 export function hasGlobalConstraint(
     board: Board,
     type: GlobalConstraintDef["type"],
     match?: (effect: Extract<EffectDef, { kind: "globalConstraint" }>, sourcePid: PlayerId, source: CardInstance) => boolean,
 ): boolean {
+    const skipTrash = type === "handTrashSpiritEffectsDisabled" || type === "trashFrozen"
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        // effectSources()：このターンだけの仮想発生源（マジックが貸した継続効果。BS02グレートウォール）も含める
-        for (const inst of effectSources(board, pid)) {
+        // effectSourcesWithTrash()：仮想発生源とトラッシュ発揮（whileInTrash）も含める。
+        // ただしトラッシュ効果停止の判定自身は effectSourcesWithTrash が呼ぶため、再帰を避けて場だけを見る
+        for (const inst of skipTrash ? effectSources(board, pid) : effectSourcesWithTrash(board, pid, `globalConstraint:${type}`)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
@@ -1377,7 +1388,7 @@ export function timedPlayerRules(board: Board, pid: PlayerId, fromHand = false, 
 export function timedPlayerRulesWithOwner(board: Board, pid: PlayerId, fromHand = false, cardId?: string): { rule: PlayerRuleDef; ownerPid: PlayerId }[] {
     return timedRecordsFor(board, pid, fromHand, cardId).flatMap((r) =>
         r.content.flatMap((c) =>
-            c.type === "playerRule" && (c.activeWhile === undefined || handSizeOf(board.players[pid]) >= c.activeWhile.handAtLeast) ? [{ rule: c.rule, ownerPid: r.ownerPid }] : [],
+            c.type === "playerRule" && (c.activeWhile === undefined || ("handAtLeast" in c.activeWhile ? handSizeOf(board.players[pid]) >= c.activeWhile.handAtLeast : checkAuraCondition(board, r.ownerPid, c.activeWhile.condition))) ? [{ rule: c.rule, ownerPid: r.ownerPid }] : [],
         ),
     )
 }
@@ -1389,7 +1400,7 @@ export function timedBattleContents(board: Board): TimedContent[] {
 
 // globalConstraint "battleLockWhileBattling"：holderPid が lock を封じられているか。発生源（合体中のブレイヴはホスト）が
 // 現在のバトルの role である間だけ。見る側は発生源の持ち主の相手（holderPid の相手側の発生源を走査する）
-export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false, faceDown = false, zone?: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash"): boolean {
+export function battleLockedByConstraint(board: Board, holderPid: PlayerId, lock: "burst" | "magic" | "flash" | "allFlash" | "handCards" | "tegamotoCards" | "handAndTegamoto" | "accel" | "magicOrAccel", cardId?: string, fromHand = false, faceDown = false, zone?: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash"): boolean {
     if (!board.battle) return false
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
         for (const source of effectSources(board, sourcePid)) {
@@ -1445,6 +1456,7 @@ export { soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "./soulCoreTras
 // プレイヤーを対象に「このバトルの間、フラッシュ効果を使えない」が掛かっているか（BSC22-X03-2・Q11775〜Q11777）。
 // プレイヤー対象なので手札が相手の効果を受けない耐性を貫通する（handIgnoresBan を通さない）
 export function timedAllFlashLocked(board: Board, pid: PlayerId): boolean {
+    if (battleLockedByConstraint(board, pid, "allFlash")) return true // 常在の側（CB15-X03 Lv3）。手札から使うかは渡さない＝手札の耐性では防げない
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.some((r) =>
         r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && r.content.some((c) => c.type === "battleLock" && c.lock === "allFlash"),

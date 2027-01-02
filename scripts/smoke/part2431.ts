@@ -238,7 +238,16 @@ function makeMatchingCardForPick(pick: CardPick): string {
             : []
     const cost = typeof pick.cost === "number" ? pick.cost : (pick.cost?.min ?? pick.cost?.max ?? 3)
     const cardType = Array.isArray(pick.cardType) ? (pick.cardType[0] ?? "spirit") : (pick.cardType ?? "spirit")
-    const namePart = typeof pick.name === "string" ? pick.name : Array.isArray(pick.name) ? pick.name[0] : undefined
+    const namePart =
+        typeof pick.name === "string"
+            ? pick.name
+            : Array.isArray(pick.name)
+                ? pick.name[0]
+                : typeof pick.nameIncludes === "string"
+                    ? pick.nameIncludes
+                    : Array.isArray(pick.nameIncludes)
+                        ? pick.nameIncludes[0]
+                        : undefined
     const base = {
         cardId,
         name: namePart ? `テスト${namePart}` : cardId,
@@ -483,7 +492,7 @@ function finishAfterRebirthChoice(s: GameState, acceptCoreMove = true): void {
 }
 
 // 支払い条件の準備（RebirthPay を型で網羅）
-function prepareRebirthPay(s: GameState, pay: RebirthPay | null): { beforeTrashExcluded: number; beforeOppLife: number; beforeReserve: number } {
+function prepareRebirthPay(s: GameState, pay: RebirthPay | null): { beforeTrashExcluded: number; beforeTrashLen: number; beforeOppLife: number; beforeReserve: number } {
     if (pay !== null) {
         switch (pay.type) {
             case "cost":
@@ -492,6 +501,11 @@ function prepareRebirthPay(s: GameState, pay: RebirthPay | null): { beforeTrashE
             case "excludeOwnTrash": {
                 const cid = makeMatchingCardForPick(pay.pick)
                 for (let i = 0; i < pay.count; i++) s.players.p1.trashCards.push(cid)
+                break
+            }
+            case "discardOwnHand": {
+                const cid = makeMatchingCardForPick(pay.pick)
+                for (let i = 0; i < pay.count; i++) s.players.p1.hand.push(cid)
                 break
             }
             case "opponentLifeIfSymbolColors": {
@@ -510,6 +524,7 @@ function prepareRebirthPay(s: GameState, pay: RebirthPay | null): { beforeTrashE
     }
     return {
         beforeTrashExcluded: s.players.p1.excludedCards.length,
+        beforeTrashLen: s.players.p1.trashCards.length,
         beforeOppLife: s.players.p2.life,
         beforeReserve: s.players.p1.reserve,
     }
@@ -794,6 +809,62 @@ function fireRebirthWhen(
             assert(err === null, `${front.cardId} opponentUsedMagicOrAccel: ${err ?? ""}`)
             return
         }
+        case "opponentDestroyed": {
+            s.turnPlayer = "p1"
+            s.priorityPlayer = "p1"
+            s.phase = "main"
+            if (when.targetKinds.includes("spirit")) {
+                const victim = putOnField(s, "p2", VANILLA, 1)
+                playMagicViaAction(s, "p1", H_DESTROY_SP, victim.instanceId)
+            } else {
+                putOnField(s, "p2", makeMatchingCardForPick({ cardType: "nexus" }), 1)
+                playMagicViaAction(s, "p1", H_DESTROY_NX)
+            }
+            return
+        }
+        case "ownChangeResolved": {
+            synthCounter += 1
+            const chgId = `SWEEP-CHG-${synthCounter}`
+            const family = typeof when.cardPick.family === "string"
+                ? [when.cardPick.family]
+                : Array.isArray(when.cardPick.family) && when.cardPick.family.length > 0
+                    ? [when.cardPick.family[0]!]
+                    : []
+            registerTempCard({
+                cardId: chgId,
+                name: chgId,
+                type: "spirit",
+                colors: ["green"],
+                cost: 3,
+                reduction: [],
+                family,
+                levels: [{ level: 1, cores: 1, bp: 3000 }],
+                symbol: ["green"],
+                flash: true,
+                rarity: "C",
+                limited: false,
+                effect: "",
+                effects: [
+                    {
+                        id: `${chgId}-e1`,
+                        kind: "handActivated",
+                        timing: "flash",
+                        keyword: "change",
+                        cost: { pay: 1, reduction: [] },
+                        action: { type: "change", then: { type: "draw", count: 1 }, swap: { filter: { family: "古竜" }, state: "refreshed" } },
+                    },
+                ],
+            })
+            s.turnPlayer = "p1"
+            s.priorityPlayer = "p1"
+            s.phase = "main"
+            s.isFlashTiming = false
+            s.players.p1.reserve = 10
+            s.players.p1.hand.push(chgId)
+            const err = act(s, "p1", { type: "useHandAbility", handIndex: s.players.p1.hand.length - 1, effectId: `${chgId}-e1` })
+            assert(err === null, `${front.cardId} ownChangeResolved: ${err ?? ""}`)
+            return
+        }
         default: {
             const _exhaustive: never = when
             throw new Error(`未対応の RebirthWhen.on: ${JSON.stringify(_exhaustive)}`)
@@ -956,6 +1027,8 @@ for (const front of FRONT_CARDS) {
                 assert(s.players.p1.reserve <= paySnap.beforeReserve - rb.pay.cost, `${front.cardId}: 転醒の支払いコストが引かれた`)
             } else if (rb.pay?.type === "excludeOwnTrash") {
                 assert(s.players.p1.excludedCards.length >= paySnap.beforeTrashExcluded + rb.pay.count, `${front.cardId}: 転醒のトラッシュ除外が払われた`)
+            } else if (rb.pay?.type === "discardOwnHand") {
+                assert(s.players.p1.trashCards.length >= paySnap.beforeTrashLen + rb.pay.count, `${front.cardId}: 転醒の手札破棄が払われた`)
             } else if (rb.pay?.type === "opponentLifeIfSymbolColors") {
                 assert(s.players.p2.life <= paySnap.beforeOppLife - 1, `${front.cardId}: 転醒の相手ライフ減少が払われた`)
             }

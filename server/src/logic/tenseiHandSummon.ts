@@ -30,6 +30,7 @@ type TenseiHandEffect = Extract<
             | "ownSpiritOrNexusDestroyedByOpponent"
             | "anyAttackLifeLostOrSpiritDestroyed"
             | "ownBraveDestroyedByOpponent"
+            | "ownNexusDestroyed"
     }
 >
 
@@ -318,6 +319,38 @@ export function ownBraveDestroyedByOpponentHandItems(
             nth,
             { kind: "returnAllDestroyedBravesToHand", ownerPid: pid, event: groupKey, family: effect.family },
             { groupOnce: `tenseiHandSummon:ownBraveDestroyed:${pid}:${cardId}:${nth}:${groupKey}` },
+        )
+        if (i) out.push(i)
+    }
+    return out
+}
+
+// C15B-4（CB15-048）：自分のネクサスが破壊されたとき手札から召喚できる
+export function ownNexusDestroyedHandItems(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    byOpponentEffect: boolean,
+    groupKey: string,
+    requiresPendingDestructionOf: string,
+): FieldEventExtraItem[] {
+    const out: FieldEventExtraItem[] = []
+    const colors = instColors(inst)
+    for (const { cardId, effect, nth } of handEffects(state, pid, "ownNexusDestroyed")) {
+        if (effect.event !== "ownNexusDestroyed") continue
+        if (effect.byOpponentEffectOnly && !byOpponentEffect) continue
+        if (effect.colorFilter !== null && !colors.includes(effect.colorFilter)) continue
+        const i = item(
+            state,
+            pid,
+            cardId,
+            effect,
+            nth,
+            { kind: "none" },
+            {
+                groupOnce: `tenseiHandSummon:ownNexusDestroyed:${pid}:${cardId}:${nth}:${groupKey}`,
+                requiresPendingDestructionOf,
+            },
         )
         if (i) out.push(i)
     }
