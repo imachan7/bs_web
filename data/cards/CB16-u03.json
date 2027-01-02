@@ -140,6 +140,18 @@
         }
       },
       {
+        "id": "CB16-042-e2",
+        "kind": "treatCountAsZeroForRebirth",
+        "levels": [
+          1,
+          2
+        ],
+        "filter": {
+          "family": "CB"
+        },
+        "zeroRebirthOnly": true
+      },
+      {
         "id": "CB16-042-e3",
         "kind": "activated",
         "timing": "flash",
