@@ -470,7 +470,7 @@ console.log("=== 5. 追加8枚のカード動作検証 ===")
     pyr2.isRested = false
     ok(s2, "p1", { type: "attack", instanceId: pyr2.instanceId })
     assert(pyr2.cores === 3 && s2.pendingChoice !== null, "BS44-063 e1: 断った後の同じターン2回目アタックでも支払い確認が出る")
-    ok(s2, "p1", { type: "resolveChoice", option: "発動する" })
+    ok(s2, "p1", { type: "resolveChoice", option: "置く" })
     assert(gw2.cores === 2 && !pyr2.isRested, "BS44-063 e1: 2回目で支払えば回復する")
 }
 
