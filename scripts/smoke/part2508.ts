@@ -575,7 +575,7 @@ for (const [attacking, take] of [[true, 2], [true, 3], [false, 0]] as const) {
     const wise = putOnField(s, "p1", "CB17-045_B", getCard("CB17-045_B").levels[1]!.cores)
     const other = putOnField(s, "p1", "T2508-VANILLA", 1)
     refreshLevelAsOverrides(s)
-    const symbols = (): number => symbolUnitsForInstance(wise, s.players.p1).length
+    const symbols = (): number => symbolUnitsForInstance(wise).length
     const before = symbols()
     const attacker = attacking ? wise : other
     assert(rawAct(s, "p1", { type: "attack", instanceId: attacker.instanceId }) === null, "アタックする")
