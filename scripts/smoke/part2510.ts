@@ -1,4 +1,4 @@
-// smoke パート2510：CB16 u03（041〜053）の効果を、実際の操作（handleAction）で使って確かめる。
+// smoke パート2510：CB16 u03（041〜053）・u07（074〜XX01）の効果を、実際の操作（handleAction）で使って確かめる。
 // part2495 は部品を直接呼ぶ場面が多く、11の効果が一度も発火していなかったので足した（2027-01-02）
 import { assert, createGame, getCard, handleAction, putOnField, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { CardInstance, GameAction, GameState, PlayerId } from "./helpers"
@@ -172,6 +172,41 @@ for (const blocked of [false, true]) {
     assert((err === null) === blocked, blocked ? "ブロックされた後は、対象にできる" : `ブロックされていない間は、相手の破壊の対象にならない（${err}）`)
     drain(s)
     assert(on(s, "p1", host) === !blocked, blocked ? "ブロックされた後は、相手の効果を受けて破壊される" : "ブロックされていない間は、相手の効果を受けない")
+}
+
+console.log("=== 076：自分の紫1色の効果でオープンされたら、手札に加えられる ===")
+for (const [opener, ok] of [["CB16-066", false], ["CB16-069", true]] as const) {
+    // 名瀬・タービン（紫1色）の配置時は3枚オープンして「テイワズ」を加える。もっとよこせは「テイワズ」ではないので、自身の効果でだけ手札に入る
+    const s = game("main")
+    s.players.p1.hand = [opener]
+    s.players.p1.deck = ["CB16-076", V, V, ...Array<string>(20).fill(V)]
+    must(s, "p1", { type: "setNexus", handIndex: 0 }, "配置")
+    drain(s)
+    assert(s.players.p1.hand.includes("CB16-076") === ok, `${getCard(opener).name}：${ok ? "オープンされて手札に加わる" : "オープンしないので加わらない"}`)
+}
+
+console.log("=== 079：相手の「ガンダム」が召喚されたとき、トラッシュから手札に戻せる（同名は1枚だけ） ===")
+for (const [id, ok] of [["CB16-019", true], [V, false]] as const) {
+    const s = game("main", "p2")
+    s.players.p1.trashCards = ["CB16-079", "CB16-079"]
+    s.players.p2.hand = [id]
+    must(s, "p2", { type: "summon", handIndex: 0, cores: 1 }, "相手の召喚")
+    drain(s)
+    assert(s.players.p1.hand.filter((x) => x === "CB16-079").length === (ok ? 1 : 0), `${getCard(id).name}の召喚：${ok ? "1枚だけ戻る" : "戻らない"}`)
+}
+
+console.log("=== X04：相手のアタックステップに、手札・手元からコスト5として召喚し、BP10000以下を手札に戻す ===")
+for (const zone of ["hand", "tegamoto"] as const) {
+    const s = flashInOpponentAttack((g) => {
+        g.players.p1[zone] = ["CB16-X04"]
+        putOnField(g, "p2", V, 1)
+    })
+    const before = s.players.p1.reserve
+    const err = act(s, "p1", { type: "summon", handIndex: 0, cores: 1, mode: { kind: "flashSummon", effectId: "CB16-X04-e1b" }, ...(zone === "tegamoto" ? { fromTegamoto: true as const } : {}) })
+    assert(err === null, `${zone === "hand" ? "手札" : "手元"}から召喚できる（${err}）`)
+    drain(s)
+    assert(has(s, "p1", "CB16-X04") && before - s.players.p1.reserve === 6, `コスト5と維持コア1個を払う（${before - s.players.p1.reserve}）`)
+    assert(!has(s, "p2", V), "BP10000以下の相手のスピリットが手札に戻る")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2510）")
