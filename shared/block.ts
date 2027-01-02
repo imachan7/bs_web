@@ -4,12 +4,14 @@
 // 進行状態の前提を先に検証してからこの関数を呼び、クライアント（renderer）は
 // ブロック可能ハイライトの判定に同じ関数を使う。
 // エラー理由の文字列を返し、ブロック可能なら null を返す（サーバーはその文字列をそのまま拒否理由に使う）。
-import type { CardInstance, CardType, Color, PlayerId } from "../server/src/type"
+import type { CardInstance, CardType, Color, EffectDef, PlayerId } from "../server/src/type"
 import type { Board } from "./board"
 import { coreRemovalAllowed, normalCoresOn, normalReserveOf } from "./rules/coreGate"
 import { battleSides } from "./rules/battleSides"
 import { countAuraCounter } from "./rules/bp"
-import { blockSelfCoreTollCheck, selfCoreToVoidToll, soulCoreToTrashBlocked } from "./rules/constraints"
+import { blockSelfCoreTollCheck, globalConstraintWindowOpen, selfCoreToVoidToll, soulCoreToTrashBlocked } from "./rules/constraints"
+import { entryActive } from "./rules/effectStop"
+import { noteCoverage } from "./coverage"
 import { exhaustBoardResistance, spiritExhaustDenial, type ExhaustCause } from "./rules/exhaustGate"
 import { instKind, instMinLevelCores } from "./rules/level"
 import { countedSpirits, findCombatant } from "./rules/tenshin"
@@ -220,7 +222,29 @@ export function blockDestroyTolls(board: Board, attackerInst: CardInstance | und
                       sourceInstanceId,
                   }))
               })
-    return [...fromTimed, ...fromConstraints]
+    // C15A-15（CB15-028・Q14429〜Q14432）：場の常在 globalConstraint "blockDestroyOwnSpirit"
+    const fromGlobal: BlockDestroyToll[] = []
+    if (attackerOwner !== undefined) {
+        for (const source of effectSources(board, attackerOwner)) {
+            const level = currentLevel(source).level
+            const srcType = card(source.cardId).type
+            const srcColors = instColors(source)
+            for (const e of card(source.cardId).effects) {
+                if (e.kind !== "globalConstraint" || e.constraint.type !== "blockDestroyOwnSpirit") continue
+                if (!entryActive(board, attackerOwner, source, e, level)) continue
+                noteCoverage(e, "globalConstraint")
+                for (let k = 0; k < e.constraint.count; k++) {
+                    fromGlobal.push({
+                        ownerPid: attackerOwner,
+                        sourceType: srcType,
+                        sourceColors: srcColors,
+                        sourceInstanceId: source.instanceId,
+                    })
+                }
+            }
+        }
+    }
+    return [...fromTimed, ...fromConstraints, ...fromGlobal]
 }
 
 // 破壊コストの明細から combinedOnly / includeUltimates を読む
@@ -252,6 +276,14 @@ export function blockDestroyCandidates(board: Board, blockerPid: PlayerId, block
                 ...(rec.sourceColors !== undefined ? { sourceColors: rec.sourceColors } : {}),
             }) === null,
     )
+}
+
+export function blockDestroyPayable(board: Board, blockerPid: PlayerId, blockerInstanceId: string, attackerInst: CardInstance | undefined): boolean {
+    const tolls = blockDestroyTolls(board, attackerInst)
+    if (tolls.length === 0) return true
+    const pools = tolls.map((rec) => blockDestroyCandidates(board, blockerPid, blockerInstanceId, rec))
+    const union = new Set(pools.flatMap((pool) => pool.map((sp) => sp.instanceId)))
+    return !pools.some((pool) => pool.length === 0) && union.size >= tolls.length
 }
 
 // blockCost heavyExhaustOwnSpirit の「重疲労1体ぶん」を、記録の count だけ並べたもの（destroyOwnSpirit と同じ形。BS42-034-2）
@@ -396,14 +428,38 @@ export function blockSpiritCoreMovePayable(
     return maxPerSpirit >= tolls.length
 }
 
-// このアタッカーをブロックするのに、ブロックするスピリット以外の回復状態のスピリット1体を疲労させる必要があるか（制約 blockExhaustSpirit）
-export function blockExhaustSpiritRequired(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): boolean {
-    if (!attackerInst) return false
-    return activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockExhaustSpirit")
+// C15B-5（CB15-049・Q14491〜Q14494）：globalConstraint "blockExhaustOwnSpirit" の有効な発生源一覧
+function activeBlockExhaustOwnSpiritSources(
+    board: Board,
+    attackerPid: PlayerId,
+    attackerInst: CardInstance,
+): { source: CardInstance; effect: Extract<EffectDef, { kind: "globalConstraint" }>; count: number }[] {
+    const out: { source: CardInstance; effect: Extract<EffectDef, { kind: "globalConstraint" }>; count: number }[] = []
+    for (const source of effectSources(board, attackerPid)) {
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "blockExhaustOwnSpirit") continue
+            if (!entryActive(board, attackerPid, source, effect, level)) continue
+            if (!globalConstraintWindowOpen(board, effect, attackerPid)) continue
+            if (!matchesTarget(board, attackerPid, attackerInst, effect.constraint.attackerFilter, source.instanceId)) continue
+            out.push({ source, effect, count: effect.constraint.count })
+        }
+    }
+    return out
 }
 
-// 制約 blockExhaustSpirit で疲労コストとして選べる自分のスピリット一覧。
-// 発生源の効果を受けない個体（【装甲】【超装甲】等）や疲労しない個体（異魔神ブレイヴ等）は選べない（Q11955）
+// このアタッカーをブロックするのに、ブロックするスピリット以外の回復状態のスピリット1体を疲労させる必要があるか（制約 blockExhaustSpirit・C15B-5 blockExhaustOwnSpirit）
+export function blockExhaustSpiritRequired(board: Board, attackerPid: PlayerId, attackerInst: CardInstance | undefined): boolean {
+    if (!attackerInst) return false
+    if (activeConstraints(board, attackerPid, attackerInst).some((c) => c.type === "blockExhaustSpirit")) return true
+    const globals = activeBlockExhaustOwnSpiritSources(board, attackerPid, attackerInst)
+    for (const g of globals) noteCoverage(g.effect, "globalConstraint")
+    return globals.length > 0
+}
+
+// 制約 blockExhaustSpirit / blockExhaustOwnSpirit で疲労コストとして選べる自分のスピリット一覧。
+// blockExhaustSpirit は発生源の効果を受けない個体（【装甲】【超装甲】等）も選べない（Q11955）。
+// blockExhaustOwnSpirit（C15B-5）はプレイヤー対象のため【超装甲】等を貫通し、「疲労しない」効果（spiritExhaustDenial）だけを見る（Q14492・Q14493）
 export function blockExhaustSpiritCandidates(
     board: Board,
     blockerPid: PlayerId,
@@ -415,25 +471,28 @@ export function blockExhaustSpiritCandidates(
     const sources = activeConstraintsWithSource(board, attackerPid, attackerInst)
         .filter((e) => e.constraint.type === "blockExhaustSpirit")
         .map((e) => effectSources(board, attackerPid).find((s) => s.instanceId === e.sourceInstanceId))
-    if (sources.length === 0) return []
+    const globals = activeBlockExhaustOwnSpiritSources(board, attackerPid, attackerInst)
+    if (sources.length === 0 && globals.length === 0) return []
     return board.players[blockerPid].field.spirits.filter((sp) => {
         if (sp.instanceId === blockerInstanceId || sp.isRested) return false
-        return sources.every((source) => {
-            const cause: ExhaustCause = {
-                kind: "effect",
-                source: {
-                    actorPid: attackerPid,
-                    sourceType: source !== undefined ? card(source.cardId).type : undefined,
-                    sourceColors: source !== undefined ? instColors(source) : undefined,
-                    sourceInstanceId: source?.instanceId,
-                    sourceCardId: source?.cardId,
-                    extraSourceTypes: undefined,
-                    scope: "area",
-                    pierce: null,
-                },
-            }
-            return spiritExhaustDenial(board, blockerPid, sp, cause) === null && exhaustBoardResistance(board, blockerPid, sp, cause) === null
+        const makeCause = (source: CardInstance | undefined): ExhaustCause => ({
+            kind: "effect",
+            source: {
+                actorPid: attackerPid,
+                sourceType: source !== undefined ? card(source.cardId).type : undefined,
+                sourceColors: source !== undefined ? instColors(source) : undefined,
+                sourceInstanceId: source?.instanceId,
+                sourceCardId: source?.cardId,
+                extraSourceTypes: undefined,
+                scope: "area",
+                pierce: null,
+            },
         })
+        if (!sources.every((source) => {
+            const cause = makeCause(source)
+            return spiritExhaustDenial(board, blockerPid, sp, cause) === null && exhaustBoardResistance(board, blockerPid, sp, cause) === null
+        })) return false
+        return globals.every(({ source }) => spiritExhaustDenial(board, blockerPid, sp, makeCause(source)) === null)
     })
 }
 
@@ -555,6 +614,10 @@ export function canBlock(
         blockExhaustSpiritRequired(board, attackerPid, attackerInst) &&
         blockExhaustSpiritCandidates(board, blockerPid, blockerInst.instanceId, attackerPid, attackerInst).length === 0
             ? "疲労させるスピリットがいないためブロックできません"
+            : null) ??
+        // blockCost destroyOwnSpirit／blockDestroyOwnSpirit：ブロックする個体以外に破壊できる自分のスピリットが足りなければブロックできない（CB05-054・CB15-028 Q14430）
+        (attackerInst !== undefined && !blockDestroyPayable(board, blockerPid, blockerInst.instanceId, attackerInst)
+            ? "破壊できるスピリットがいないためブロックできません"
             : null) ??
         // blockCost heavyExhaustOwnSpirit：重疲労できる自分のスピリットが足りなければブロックできない（BS42-034-2）
         (attackerInst !== undefined && !blockHeavyExhaustPayable(board, blockerPid, blockerInst.instanceId, attackerInst)

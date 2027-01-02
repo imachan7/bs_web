@@ -333,7 +333,7 @@ function destroyBonusTotal(
     activationLevel: number | undefined,
 ): number {
     let total = 0
-    for (const source of effectSourcesWithTrash(board, ownerPid)) {
+    for (const source of effectSourcesWithTrash(board, ownerPid, "destroyBpThresholdBonus")) {
         const curLv = currentLevel(source).level
         const level = source.instanceId === sourceInst?.instanceId && activationLevel !== undefined ? Math.max(curLv, activationLevel) : curLv
         for (const effect of card(source.cardId).effects) {
@@ -362,7 +362,7 @@ export function destroyCostThresholdBonusFor(board: Board, ownerPid: PlayerId, s
 
 export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, srcType: CardType | undefined, numeric: boolean, sourceCardId?: string, sourceInst?: CardInstance | null, ctx?: PayJudgeContext): Pierce | undefined {
     let result: Pierce | undefined
-    for (const source of effectSourcesWithTrash(board, ownerPid)) {
+    for (const source of effectSourcesWithTrash(board, ownerPid, "destroyBpThresholdBonus")) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "destroyBpThresholdBonus" || effect.pierce === undefined) continue

@@ -195,6 +195,7 @@ function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
                 if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
                 // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
                 if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
+                if (c.type === "symbolAdd" && c.activeWhile !== undefined && !checkAuraCondition(state, r.ownerPid, c.activeWhile, inst)) continue
                 if (c.type === "symbolAdd" && c.color && c.liveCounter === undefined) {
                     const count = c.count ?? 1
                     ;(inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark | { anyOf: Color[] }>(count).fill(c.color))
@@ -409,7 +410,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     const mutualSymbolGrants: { toPid: PlayerId; inst: CardInstance; color: Color }[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         delete state.players[pid].borrowedSymbolsContinuous
-        const bannedTegamoto = state.players[pid].tegamoto.filter((id) => tegamotoEffectsBanned(state, pid, id) !== null)
+        // カードを渡さなければ「封じている効果があるか」だけを見る。無ければ1枚ずつは調べない（常時効果の再計算のたびに通るので、手元の枚数だけ重くなっていた）
+        const bannedTegamoto = tegamotoEffectsBanned(state, pid) === null ? [] : state.players[pid].tegamoto.filter((id) => tegamotoEffectsBanned(state, pid, id) !== null)
         if (bannedTegamoto.length > 0) state.players[pid].tegamotoSymbolBannedIdsContinuous = bannedTegamoto
         else delete state.players[pid].tegamotoSymbolBannedIdsContinuous
         for (const inst of [

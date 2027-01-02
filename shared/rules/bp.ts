@@ -36,7 +36,7 @@ import { braveBothSlotsMet } from "./imajin"
 import { firesAs, headingRewritesOn } from "./effectHeading"
 import { triggerStopped } from "./triggerSuppression"
 import { grantReaches } from "./lend"
-import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isOnlyColor, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
+import { bravesOf, braveBpBonus, instColors, currentLevel, effectActiveAtLevel, effectSources, effectSourcesWithTrash, instAllCosts, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, instKind, instTeams, isOnlyColor, isSpiritOnField, isVirtualSource, opponentFieldColorCount, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllNexusesHaveFamily, ownAllHaveTeam, ownAllSpiritsHaveFamily, ownDistinctTeamSpiritCount, ownFamilyNameKindsAtLeast, ownFieldOnlyColor, ownTeamAtLeast, battlerOwnerOf, spiritCountWeight } from "./level"
 import { isSagaBrave } from "./sagaBrave"
 import { countSymbols, handPlusTegamotoSizeOf, tegamotoSizeOf, handSizeOf, instanceSymbolCount, ownCardsOnlyColor, ownFieldOnlySymbolColor, ownSymbolColorCount } from "./symbols"
 import { rokutenSymbolColorCount } from "./rokuten"
@@ -620,6 +620,22 @@ export function checkAuraCondition(
     if ("ownFieldNameIncludes" in condition) {
         return ownFieldNameIncludes(board, sourcePid, condition.ownFieldNameIncludes)
     }
+    if ("ownSpiritsCoverNames" in condition) {
+        const { names: needles, filter } = condition.ownSpiritsCoverNames
+        const pool = countedSpirits(player).filter((s) => matchesTarget(board, sourcePid, s, filter as unknown as ResolvedTargetFilter))
+        const slotCands = needles.map((n) => pool.filter((s) => cardNameContains(s, n)).map((s) => s.instanceId))
+        const canMatch = (idx: number, used: Set<string>): boolean => {
+            if (idx >= slotCands.length) return true
+            for (const id of slotCands[idx]!) {
+                if (used.has(id)) continue
+                used.add(id)
+                if (canMatch(idx + 1, used)) return true
+                used.delete(id)
+            }
+            return false
+        }
+        return canMatch(0, new Set())
+    }
     if ("ownFieldNameAtLeast" in condition) {
         const cond = condition.ownFieldNameAtLeast
         const n = countedSpirits(player).filter((sp) =>
@@ -722,6 +738,14 @@ export function checkAuraCondition(
     if ("count" in condition) {
         const n = countAuraCounter(board, sourcePid, condition.count, sourceInst, srcType)
         return (condition.atLeast === undefined || n >= condition.atLeast) && (condition.atMost === undefined || n <= condition.atMost)
+    }
+    if ("ownTrashDistinctNamesAtLeast" in condition) {
+        const names = new Set<string>()
+        for (const cid of player.trashCards) {
+            if (!matchesPick(cid, condition.ownTrashDistinctNamesAtLeast.pick, undefined, undefined, board, sourcePid, "trash")) continue
+            names.add(card(cid).name)
+        }
+        return names.size >= condition.ownTrashDistinctNamesAtLeast.count
     }
     const _exhaustive: never = condition
     return unknownCondition("aura", _exhaustive)
@@ -855,7 +879,7 @@ function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmou
         // 古代闘技場Lv1：この陣営の「BPを+する」効果は発揮されない。オーラは1体ぶんずつ加算されるため、
         // 加算値が正のものだけを落とす（BP-のオーラは抑止の対象外。現データに負のBPオーラは無い）
         const bpBuffSuppressed = isBpBuffSuppressed(board, pid)
-        const sources = effectSources(board, pid)
+        const sources = effectSourcesWithTrash(board, pid, "aura:bp")
         for (const source of sources) {
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "aura" || effect.aura.type !== "bp") continue

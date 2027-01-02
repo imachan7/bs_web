@@ -12,7 +12,7 @@ const ARK = "CB06-039"
 const PENPRESS = "BS43-RV024"
 
 console.log("=== 前提: カードの機械確認 ===")
-assert(getCard(FAIZ2).name === "仮面ライダーファイズ ［2］", "CB06-003＝仮面ライダーファイズ［2］（ウルフオルフェノクとしても扱う）")
+assert(getCard(FAIZ2).deckName === "仮面ライダーファイズ ［2］", "CB06-003＝仮面ライダーファイズ［2］（ウルフオルフェノクとしても扱う）")
 assert(getCard(JOKER).name === "仮面ライダージョーカー", "CB06-018＝仮面ライダージョーカー（仮面ライダーWとしても扱う）")
 assert(getCard(ARK).name === "アークオルフェノク", "CB06-039＝アークオルフェノク")
 assert(getCard(PENPRESS).name === "女帝ペンプレス", "BS43-RV024＝女帝ペンプレス（ペンタンとしても扱う）")

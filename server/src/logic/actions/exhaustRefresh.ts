@@ -598,11 +598,18 @@ function exhaustNexusOrSpirit(ctx: ActionCtx, action: ExhaustNum): void {
     const oppField = state.players[opp].field
     const pierceOpt = action.pierce !== undefined ? { pierce: action.pierce } : undefined
     const nexusImmune = !pierces(action.pierce, null) && hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
+    // 絞り込みはスピリットにもネクサスにも掛かる（CB15-X03「コアの数以下の相手のスピリット/ネクサスすべて」）
+    const filter = action.filter === undefined ? undefined : normalizeFilter(ctx, action)
+    if (filter === SELF_REQUIRED) {
+        log(state, `${sourceName}の疲労付与：参照元がいなかった。`)
+        return
+    }
+    const fits = (t: CardInstance): boolean => filter === undefined || matchesTarget(state, opp, t, filter, self?.instanceId)
     // 疲労状態のスピリット／ネクサスも選べる（確定規則298行目）。選んだ分は excludeIds で除く
-    const nexusCandidates = () => (nexusImmune ? [] : oppField.nexuses.filter((n) => !action.excludeIds?.includes(n.instanceId)))
+    const nexusCandidates = () => (nexusImmune ? [] : oppField.nexuses.filter((n) => !action.excludeIds?.includes(n.instanceId) && fits(n)))
     const spiritCandidates = () =>
         action.nexus === "also"
-            ? oppField.spirits.filter((s) => !action.excludeIds?.includes(s.instanceId) && !isResisted(state, opp, s, { ...attemptOf(ctx, "exhaust", action.all ? "area" : "targeted", pierceOpt), probing: true }))
+            ? oppField.spirits.filter((s) => !action.excludeIds?.includes(s.instanceId) && fits(s) && !isResisted(state, opp, s, { ...attemptOf(ctx, "exhaust", action.all ? "area" : "targeted", pierceOpt), probing: true }))
             : []
     const label = action.nexus === "also" ? "スピリット/ネクサス" : "ネクサス"
 

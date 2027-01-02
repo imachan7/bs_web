@@ -107,7 +107,17 @@ function selectAuditCards(): AuditCardRow[] {
     return [...picked.values()]
 }
 
-const TARGET_CARDS = selectAuditCards()
+// `--part=2/4` でカードを分けて回す（CI は組ごとに並列。全組を合わせると分けないときと同じ）
+function partOf(cards: AuditCardRow[]): AuditCardRow[] {
+    const arg = process.argv.find((a) => a.startsWith("--part="))
+    if (arg === undefined) return cards
+    const m = /^--part=(\d+)\/(\d+)$/.exec(arg)
+    const [k, n] = [Number(m?.[1]), Number(m?.[2])]
+    if (!(k >= 1 && k <= n)) throw new Error(`--part の書き方が違う: ${arg}（例：--part=2/4）`)
+    return cards.filter((_, i) => i % n === k - 1)
+}
+
+const TARGET_CARDS = partOf(selectAuditCards())
 const stats = new Map<string, OpStats>()
 const mismatches: Mismatch[] = []
 // 支払い条件（支払いの選び方で初めて決まるため viewFor の handUseDenials には入れない）として理由つきで残すもの

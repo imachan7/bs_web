@@ -128,6 +128,10 @@ jobs:
     needs: reuse
     if: needs.reuse.outputs.done != 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4] # 数を変えたら、下の「/4」も変える
     steps:
       - name: リポジトリを取得
         uses: actions/checkout@v5
@@ -141,9 +145,9 @@ jobs:
       - name: 依存関係をインストール
         run: npm ci
 
-      # 画面がボタンを出すのにサーバーが断る起動能力が無いか（#1529。約160秒かかるため checks から分けて並列で回す）
+      # 画面がボタンを出すのにサーバーが断る起動能力が無いか（#1529。通しで15分ほどかかるため、カードを4組に分けて並列で回す）
       - name: 起動能力のボタンとサーバー判定の食い違い
-        run: npm run audit:parity
+        run: npm run audit:parity -- --part=${{ matrix.part }}/4
 
   images:
     needs: reuse

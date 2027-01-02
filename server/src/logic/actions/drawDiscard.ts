@@ -22,6 +22,7 @@ import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instance
 import { setBurstLeaveBlocked } from "../../../../shared/rules/burstStop"
 import { countedAmount } from "../counted"
 import { handGainCapRemaining, handGainDenial } from "../handGate"
+import { tryReplaceSelfHandGainWithLife } from "../selfHandGainReplace"
 import { lastMovedOf, recordAllTargetedDiscarded, recordDrawn, recordMoved } from "../record"
 import { ifCondMet } from "../ifCond"
 import { commitTegamotoDiscardOrExclude, type TegamotoLeaveEntry } from "../zones/tegamotoLeave"
@@ -92,6 +93,10 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
                 : action.count
         if (action.countCounter !== undefined && count === 0) {
             log(state, `${sourceName}：カウントが0のためドローしなかった。`)
+            return
+        }
+        if (drawer === owner && count > 0 && state.players[drawer].deck.length > 0 && tryReplaceSelfHandGainWithLife(state, owner, self)) {
+            recordDrawn(state, 0)
             return
         }
         // upTo：0〜count の好きな枚数を選んで引く（P17-EXG01。revealAction の任意枚数選択と同じ option 形式）

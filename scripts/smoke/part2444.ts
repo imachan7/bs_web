@@ -140,7 +140,7 @@ try {
         assert(getCard(DILANOS).name === "暴双恐龍スーパーディラノス", "BS41-012 確認")
         assert(getCard(CAVAL).name === "転聖剣キャバルシフトオーダー", "SJ19-04 確認")
         assert(getCard(MARICI).name === "聖仙龍マ・リーチ -人態-", "BS49-009 確認")
-        assert(getCard(KAIZA).name === "仮面ライダーカイザ ［2］", "CB12-X01 確認")
+        assert(getCard(KAIZA).deckName === "仮面ライダーカイザ ［2］", "CB12-X01 確認")
         assert(getCard(CYCLE).name === "サイクルパワー", "BS24-103 確認")
         assert(getCard(HYDRA).name === "霊峰魔龍ヤマタノヒドラ", "BS16-X06 確認")
         assert(getCard(RED_5).colors.length === 1 && getCard(RED_5).colors[0] === "red" && getCard(RED_5).cost >= 5, "BS10-007 は赤1色コスト5以上")

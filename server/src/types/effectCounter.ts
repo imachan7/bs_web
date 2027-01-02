@@ -92,6 +92,7 @@ export type EffectCounter =
     | "lastFunsaiSpirits" // 直前の【粉砕】で破棄したカードのうちスピリットカードの枚数（GameState.lastFunsai。BS04二刀流のアムブローズ）
     | "lastMilledMagic" // 直前のデッキ破棄（GameState.lastDeckMill）で破棄したカードのうちマジックカードの枚数（BS24-084「この効果でマジックカードが破棄されるたび」）
     | { lastMilled: CardPick } // 直前のデッキ破棄（GameState.lastDeckMill）で破棄したカードのうち pick に合う枚数（F7。BS31-019-2）
+    | "lastMilledCost" // C15B-7（CB15-056）：直前のデッキ破棄（GameState.lastDeckMill）で破棄したカードの印刷コスト合計（0枚なら0）
     | { revealed: CardPick } // オープン中（state.revealedCards）のカードのうち pick に合う枚数（【砲撃】BS37-X01）
     | "ownCombinedSpirits" // 自分のフィールドの合体スピリット数（braveRefsを持つホストの数。instIsCombinedで判定。BS10-029木星神龍ノブナガード・ゼウシスLv2-3＝「自分の合体スピリット1体につき」）
     | "ownBraveSpirits" // 自分のフィールドで**スピリット状態のブレイヴ**数（card.type==="brave"かつfield.spiritsにいる個体。合体中はfield.combinedBravesなので対象外。BS12-004ドラゴン・フェゼント：「自分のスピリット状態のブレイヴ1体につき」）
@@ -108,6 +109,7 @@ export type EffectCounter =
     | "attackerCost" // 現在のバトルのアタッカーのコスト。アタッカーがフィールドにいなければ0（BS38-047-1。F18）
     | { lastVanished: TargetFilter & { hadSoulCore?: boolean } } // 直前の removeCores で消滅待機になった個体のうち絞り込みに合う数（「この効果で消滅したアルティメット1体につき」。今の状態で絞る。hadSoulCore は消滅時点の待機控え waiting.soulCoreAtLeave で判定。BSC20-X02-1）
     | { opponentSpirits: TargetFilter } // 絞り込みに合う相手のスピリットの数
+    | { ownTrashDistinctNames: CardPick } // 自分のトラッシュで pick に合うカードの、カード名の種類数（「［2］」は元の名前・両面カードは表の名前。CB15-X01 Q14532）
     | { ownTrashCards: CardPick } // 自分のトラッシュで pick に合うカードの枚数（26系「自分のトラッシュに系統：「瞳剣」を持つマジックカードが2枚以上あるなら」）
     | { ownTegamotoCards: CardPick } // 自分の手元で pick に合うカードの枚数（ownTrashCards の手元版。「自分の手元のアクセルを持つスピリットカード1枚につき」BS37-015・020。#1514）
     | { opponentTegamotoCards: CardPick } // 相手の手元で pick に合うカードの枚数（ownTegamotoCards の相手版。BS48-033）
@@ -132,6 +134,7 @@ export type EffectCounter =
     | { ownNexusNameIncludes: string } // 自分のフィールドで、カード名に指定文字列を含むネクサス数（同名重複もそのまま数える。ownNexusNameKindsAtLeastの「種類数」とは別軸。BS13-045巨人船長イアソンLv2：「カード名に「古代戦艦」と入っている自分のネクサス1つにつき」）
     | { enemyCost: { max?: number; min?: number } } // 持ち主から見た相手フィールドの、コスト条件を満たすスピリット数（instMatchesCostFilterで判定＝付与コストも見る。BS07バジリザード：コスト3以下の相手1体につき）
     | "opponentFieldColors" // 持ち主から見た相手フィールド（スピリット+ネクサス）の色の種類数（重複除く。多色は複数色、合体中ブレイヴの色も数える。shared/rules.opponentFieldColorCount。BS15共通器）
+    | "opponentFieldSymbols" // 相手フィールドのシンボル合計数（ownFieldSymbolUnits(state.players[opp]).length。CB15-036）
     | "opponentFieldColorsWithUltimates" // 相手フィールドのスピリット/アルティメット/ネクサスの色の種類数（重複除く。BS32-026）
     | "opponentFieldSpiritColors" // opponentFieldColorsのスピリット限定版（ネクサスを含めない。BS15共通器）
     | "ownFieldSpiritColors" // 自分のフィールドのスピリットの色の種類数（重複除く。多色1体は色の数だけ数える。ネクサスは含めない。fieldColorCount を自分側で使う）

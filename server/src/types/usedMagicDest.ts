@@ -42,7 +42,13 @@ export type UsedMagicDestAction =
                     kind: "summonInstead" // F51-26（BS51-RV004）：トラッシュに置かずに pay（固定コスト）を支払って召喚できる
                     pay: Exclude<EffectPay, "free">
                 }
+              | {
+                    kind: "swapWithOwnSpirit" // C15A-1（CB15-003 等）：破棄するか、条件に合う自分のスピリット1体と指定状態で入れ替える（非召喚・元のスピリットは手札へ）
+                    filter: TargetFilter
+                    posture: "keep" | "refreshed"
+                }
           magicUseId?: Runtime<string>
+          swapConfirmed?: Runtime<true>
       }
     | {
           // F47-39（BSC32-036）：使用中のこのマジック自身をバーストとしてセットする。

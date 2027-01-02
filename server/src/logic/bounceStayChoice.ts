@@ -197,6 +197,13 @@ function applyBounceStay(state: GameState, ownerPid: PlayerId, inst: CardInstanc
         runReviveThen(state, ownerPid, inst, effect, source.instanceId)
         return true
     }
+    if ("toTrash" in effect.revived && inst.waiting?.kind === "return") {
+        // フィールドは離れるので、戻し待機のまま行き先だけを変える（CB15-011 Lv2）
+        inst.waiting.to = "trash"
+        log(state, `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、${getCard(source.cardId).name}の効果で手札/デッキに戻る代わりにトラッシュに置かれる。`)
+        runReviveThen(state, ownerPid, inst, effect, source.instanceId)
+        return true
+    }
     delete inst.waiting
     if (effect.alsoVoidCoreToRevived) placeVoidCoresOnRevived(state, ownerPid, inst, source, effect.alsoVoidCoreToRevived)
     if ("rested" in effect.revived) inst.isRested = restedByKind(inst.cardId, effect.revived.rested)
@@ -240,6 +247,7 @@ function findBounceStayOffers(
                 if (!alsoOnReturnCovers(effect, w.to)) continue
                 if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
                 if (w.to === "tegamoto" && "toTegamoto" in effect.revived) continue
+                if (w.to === "trash" && "toTrash" in effect.revived) continue
                 if (!entryActive(state, ownerPid, inst, effect, level)) continue
                 if (reviveLimitBlocked(state, ownerPid, effect, inst)) continue
                 if (!matchesTarget(state, ownerPid, inst, effect.filter, inst.instanceId)) continue
@@ -288,11 +296,13 @@ function findBounceStayOffers(
             if (suppressSelf && (source.instanceId === inst.instanceId || selfHostsOf(state.players[ownerPid], source).some((h) => h.instanceId === inst.instanceId))) continue
             const sourceLevel = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {
-                if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownAll" || effect.optional !== true) continue
+                if (effect.kind !== "reviveOnDestroy" || (effect.scope !== "ownAll" && effect.scope !== "chosenInstance") || effect.optional !== true) continue
+                if (effect.scope === "chosenInstance" && source.lentChoiceInstanceId !== inst.instanceId) continue
                 if (!alsoOnReturnCovers(effect, w.to)) continue
                 if (!matchesRevivePhaseTurn(state, ownerPid, effect.phaseTurn)) continue
                 // CB04-070：もともと手元行きなら「手元に置く」確認は行き先が変わらないので聞かない
                 if (w.to === "tegamoto" && "toTegamoto" in effect.revived) continue
+                if (w.to === "trash" && "toTrash" in effect.revived) continue
                 if (!entryActive(state, ownerPid, source, effect, sourceLevel)) continue
                 if (reviveLimitBlocked(state, ownerPid, effect, source)) continue
                 const isIncludedSelf = effect.includeSelf === true && source.instanceId === inst.instanceId
@@ -449,12 +459,13 @@ function processBounceStayOffer(
     }
     const toTegamoto = "toTegamoto" in offer.effect.revived
     const toHand = "toHand" in offer.effect.revived
+    const toTrash = "toTrash" in offer.effect.revived
     suspend(state, {
         pid: offer.ownerPid,
         kind: "option",
-        prompt: `${getCard(offer.source.cardId).name}：${getCard(offer.inst.cardId).name}を${toHand ? "手札に戻し" : toTegamoto ? "手元に置き" : "フィールドに残し"}ますか？`,
+        prompt: `${getCard(offer.source.cardId).name}：${getCard(offer.inst.cardId).name}を${toHand ? "手札に戻し" : toTegamoto ? "手元に置き" : toTrash ? "トラッシュに置き" : "フィールドに残し"}ますか？`,
         candidates: [],
-        options: toHand ? ["手札に戻す", "戻さない"] : toTegamoto ? ["手元に置く", "置かない"] : ["フィールドに残る", "残らない"],
+        options: toHand ? ["手札に戻す", "戻さない"] : toTegamoto ? ["手元に置く", "置かない"] : toTrash ? ["トラッシュに置く", "置かない"] : ["フィールドに残る", "残らない"],
         optional: false,
         bounceStayChoice: {
             pid: offer.ownerPid,
@@ -513,7 +524,8 @@ export function collectBounceStayItems(
         seenGroup.add(groupKey)
         const toHand = "toHand" in offer.effect.revived
         const toTegamoto = "toTegamoto" in offer.effect.revived
-        const label = `${getCard(offer.source.cardId).name}（${getCard(offer.inst.cardId).name}が${toHand ? "手札に戻る" : toTegamoto ? "手元に置かれる" : "フィールドに残る"}）`
+        const toTrash = "toTrash" in offer.effect.revived
+        const label = `${getCard(offer.source.cardId).name}（${getCard(offer.inst.cardId).name}が${toHand ? "手札に戻る" : toTegamoto ? "手元に置かれる" : toTrash ? "トラッシュに置かれる" : "フィールドに残る"}）`
         const action = {
             type: "applyBounceStay" as const,
             instanceId: offer.inst.instanceId,

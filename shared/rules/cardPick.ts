@@ -151,6 +151,10 @@ export function matchesPick(
         const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id, zone) : []
         if (!needles.some((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) return false
     }
+    if (pick.nameIncludesAll !== undefined) {
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id, zone) : []
+        if (!pick.nameIncludesAll.every((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) return false
+    }
     if (pick.nameNotContains !== undefined) {
         const needles = Array.isArray(pick.nameNotContains) ? pick.nameNotContains : [pick.nameNotContains]
         const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id, zone) : []
@@ -198,6 +202,15 @@ export function countTegamotoCards(board: Board, pid: PlayerId, pick: CardPick):
     // __eid は coverage:effects がカードデータに足す計測用の印なので絞り込みとして読まない（CI の COV_OUT 実行で空の pick にも付く）
     const unfiltered = Object.entries(pick).every(([k, v]) => k === "__eid" || v === undefined)
     return unfiltered ? faceUp + tegamotoFaceDownCountOf(player) : faceUp
+}
+
+// トラッシュにある pick に合うカードの、カード名の種類数。両面カードは表の名前で数える（Q14532。トラッシュには表の番号で置かれる）
+export function countTrashDistinctNames(board: Board, pid: PlayerId, pick: CardPick, effectSource?: { pid: PlayerId; colors?: Color[]; type?: CardType }): number {
+    return new Set(
+        board.players[pid].trashCards
+            .filter((id) => matchesPick(id, pick, trashCardCostAs(board, pid, card(id)), undefined, board, pid, "trash", effectSource))
+            .map((id) => card(id).name),
+    ).size
 }
 
 // トラッシュにある pick に合うカードの枚数（EffectCounter と AuraCounter で共有する 1 か所）。

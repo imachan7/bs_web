@@ -7,11 +7,13 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { getCard, opponentOf } from "./GameState"
 import { isOnceNameUsed, onceNameKey } from "./oncePerTurn"
 import { resolveAction } from "./EffectModules"
+import { matchesPick } from "./actions/revealAction"
 
 export type TrashReturnEvent =
     | { event: "ownSpiritAttack"; pid: PlayerId; subject: CardInstance }
     | { event: "opponentSpiritVanished"; pid: PlayerId; subject: CardInstance }
     | { event: "opponentSummoned"; pid: PlayerId; subject: CardInstance }
+    | { event: "ownMagicUsed"; pid: PlayerId; magicCardId: string }
 
 type TrashReturnOnEventDef = Extract<EffectDefTrigger, { kind: "trashReturnOnEvent" }>
 
@@ -22,10 +24,14 @@ function matchesEvent(state: GameState, ev: TrashReturnEvent, effect: TrashRetur
             if (ev.event !== "ownSpiritAttack") return false
             return instKind(ev.subject) === "spirit" && matchesTarget(state, ev.pid, ev.subject, effect.on.subject)
         case "opponentSpiritVanished":
+            if (ev.event !== "opponentSpiritVanished") return false
             return instKind(ev.subject) === "spirit"
         case "opponentSummoned":
             if (ev.event !== "opponentSummoned") return false
             return matchesTarget(state, opponentOf(ev.pid), ev.subject, effect.on.subject)
+        case "ownMagicUsed":
+            if (ev.event !== "ownMagicUsed") return false
+            return matchesPick(ev.magicCardId, effect.on.magicPick, undefined, undefined, state, ev.pid)
         default: {
             const _exhaustive: never = effect.on
             throw new Error(`想定外の trashReturnOnEvent.on: ${String(_exhaustive)}`)

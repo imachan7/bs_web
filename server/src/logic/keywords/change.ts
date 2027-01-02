@@ -28,12 +28,16 @@ import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
 import { swapCardWithFieldSpirit } from "../handSwap"
 import { beginMagicUse, finishMagicUseOrDefer, redirectMagicInUse } from "../magic/inUse"
 import { requestActivationConfirm } from "../targeting"
+import { takeFromTrash } from "../zones/trash"
 import { tryOfferHandUseNegate } from "../magic/negate"
+import { askCostPay } from "../summonSurcharge"
 
 export interface ChangeUseMode {
     from: ChangeFromZone
-    pay: "printed" | "free" | { fixed: number }
+    pay: "printed" | "free" | { fixed: number } | "autoCost" | { alreadyPaid: number }
     swapMode: ChangeSwapMode
+    stayInTrash?: boolean
+    swapDest?: "hand" | "trash"
 }
 
 type HandActivatedDef = Extract<EffectDef, { kind: "handActivated" }>
@@ -147,6 +151,7 @@ function performChangeSwap(
     target: CardInstance,
     swapOutDecided: boolean,
     swapTriggerDone: boolean,
+    swapDest: "hand" | "trash" = "hand",
 ): void {
     const player = state.players[pid]
     const card = getCard(cardId)
@@ -234,7 +239,7 @@ function performChangeSwap(
     const afterSwapMatches = afterSwap !== undefined && matchesTarget(state, pid, target, afterSwap.replacedFilter)
     const combineBraveAfterSwap = shouldCombineAfterChangeSwapAsBrave(state, pid, target, cardId)
     redirectMagicInUse(state, pid, cardId, "field", target.instanceId)
-    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, combineBraveAfterSwap ? "stayForCombine" : "hand", fromZone)
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, swap.state, combineBraveAfterSwap ? "stayForCombine" : swapDest, fromZone)
     if (combineBraveAfterSwap) {
         const canCombine = braveCombineCandidates(state, pid, oldCardId).includes(target.instanceId)
         if (canCombine) {
@@ -304,6 +309,7 @@ function resolveChangeSwap(
     swapMode: ChangeSwapMode,
     magicUseId: string,
     fromZone: ChangeFromZone,
+    swapDest: "hand" | "trash" = "hand",
 ): void {
     const player = state.players[pid]
     const card = getCard(cardId)
@@ -333,13 +339,13 @@ function resolveChangeSwap(
             optional: true,
             skipLabel: "破棄する",
             resolveOnSkip: true,
-            action: { type: "changeSwapInternal", cardId, swap, ...(afterSwap !== undefined ? { afterSwap } : {}), swapMode, magicUseId, fromZone, decided: true },
+            action: { type: "changeSwapInternal", cardId, swap, ...(afterSwap !== undefined ? { afterSwap } : {}), swapMode, magicUseId, fromZone, ...(swapDest !== "hand" ? { swapDest } : {}), decided: true },
             selfInstanceId: null,
             sourceCardId: cardId,
         })
         return
     }
-    performChangeSwap(state, pid, cardId, swap, afterSwap, swapMode, magicUseId, fromZone, candidates[0]!, false, false)
+    performChangeSwap(state, pid, cardId, swap, afterSwap, swapMode, magicUseId, fromZone, candidates[0]!, false, false, swapDest)
 }
 
 // 本文が pay（または pay を含む chooseActionMode）のとき、入れ替え（とその前の settleDerived）を
@@ -385,7 +391,7 @@ export function runChangeUse(
 
     let costText: string
     if (mode.pay === "printed") {
-        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, mode.from === "kourinOrigin" ? undefined : mode.from, "change") // 煌臨元からは必ず free なのでここに来ない
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, mode.from === "kourinOrigin" || mode.from === "trash" ? undefined : mode.from, "change") // 煌臨元からは必ず free なのでここに来ない
         const oppPaid =
             mode.from === "hand" || mode.from === "tegamoto"
                 ? changeOppReservePayAmount(state, pid, card, cost, input.paySources, input.paySoulCoreFromReserve === true, input.oppReserveCores)
@@ -405,6 +411,13 @@ export function runChangeUse(
         costText = `使用した。（コスト${cost}）`
     } else if (mode.pay === "free") {
         costText = "コストを支払わずに使用した。"
+    } else if (mode.pay === "autoCost") {
+        const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, undefined, "change")
+        const plan = autoPayPlan(state, pid, cost, false, undefined, undefined, false)
+        if (plan !== null) payAutoPlan(state, pid, cost, 0, plan)
+        costText = `使用した。（コスト${cost}）`
+    } else if (typeof mode.pay === "object" && "alreadyPaid" in mode.pay) {
+        costText = `使用した。（コスト${mode.pay.alreadyPaid}）`
     } else if (typeof mode.pay === "object" && "fixed" in mode.pay) {
         // 効果で使うときは支払い元の指定が無いので、足りない分は自動でフィールドから払う（候補を出す側と同じ計画）
         const plan = autoPayPlan(state, pid, mode.pay.fixed, false, undefined, undefined, false)
@@ -426,6 +439,8 @@ export function runChangeUse(
         resolveAction(state, pid, null, { type: "revealRest", destPid: pid, rest: "trash" })
     } else if (mode.from === "kourinOrigin") {
         // 既に煌臨元からデッキの下へ戻し済み（FCB06-22・Q13428）
+    } else if (mode.from === "trash") {
+        if (mode.stayInTrash !== true && takeFromTrash(state, pid, input.index, { effectOf: pid, sourceCardId: cardId }) === null) return
     } else {
         unknownCondition("runChangeUse.from", mode.from)
         return
@@ -436,8 +451,12 @@ export function runChangeUse(
         // カードはデッキの下のまま移動しない（Q13424・Q13430）ため、finishMagicUse でトラッシュへ二重送りしない
         redirectMagicInUse(state, pid, cardId, "field")
         log(state, `${player.name}は煌臨元の${card.name}をデッキの下に戻し、その【チェンジ】を${costText}`)
+    } else if (mode.from === "trash" && mode.stayInTrash === true) {
+        // C15B-6（CB15-051）：トラッシュから移動しないため finishMagicUse でトラッシュへ二重送りしない
+        redirectMagicInUse(state, pid, cardId, "field")
+        log(state, `${player.name}はトラッシュの${card.name}の【チェンジ】を${costText}`)
     } else {
-        const fromLabel = mode.from === "hand" ? "手札の" : mode.from === "tegamoto" ? "手元の" : "オープンした"
+        const fromLabel = mode.from === "hand" ? "手札の" : mode.from === "tegamoto" ? "手元の" : mode.from === "trash" ? "トラッシュの" : "オープンした"
         log(state, `${player.name}は${fromLabel}${card.name}の【チェンジ】を${costText}`)
     }
 
@@ -464,7 +483,7 @@ export function runChangeUse(
         )
         if (res === "asked" || res === "negated") return
     }
-    continueChangeUse(state, pid, cardId, effect, mode.from, mode.swapMode, magicUseId, heldEffectId(state), effect.timing === "flash" ? input.passFlash : undefined)
+    continueChangeUse(state, pid, cardId, effect, mode.from, mode.swapMode, magicUseId, heldEffectId(state), effect.timing === "flash" ? input.passFlash : undefined, mode.swapDest)
 }
 
 // 【チェンジ】の本文解決と入れ替え。最初の使用と、無効化を断った後の再開（magic/negate.ts）の両方から呼ぶ
@@ -478,6 +497,7 @@ export function continueChangeUse(
     magicUseId: string,
     outerEffectId: string | undefined,
     passFlash: ((state: GameState, pid: PlayerId) => void) | undefined,
+    swapDest: "hand" | "trash" = "hand",
 ): void {
     const card = getCard(cardId)
     if (effect.action.type !== "change") {
@@ -496,6 +516,7 @@ export function continueChangeUse(
         swapMode: swapMode,
         magicUseId,
         fromZone: fromZone,
+        ...(swapDest !== "hand" ? { swapDest } : {}),
     }
     const wrapped = swapMode === "effectOnly" ? null : wrapChangeBodyWithSwap(effect.action.then, [{ type: "settleDerived" }, swapAction])
     state.resumeEffectDefId = effect.id // 選択の画面が、その効果の文だけを出す
@@ -526,7 +547,7 @@ export function continueChangeUse(
                 ...(swapMode !== "effectOnly" ? [{ kind: "action" as const, selfInstanceId: null, actorPid: pid, action: swapAction }] : []),
             ])
         } else if (!state.winner && swapMode !== "effectOnly") {
-            resolveChangeSwap(state, pid, cardId, effect.action.swap, effect.action.afterSwap, swapMode, magicUseId, fromZone)
+            resolveChangeSwap(state, pid, cardId, effect.action.swap, effect.action.afterSwap, swapMode, magicUseId, fromZone, swapDest)
         }
         finishMagicUseOrDefer(state, magicUseId)
     }
@@ -557,7 +578,7 @@ const changeSwapInternalHandler: ActionHandler<"changeSwapInternal"> = (ctx, act
         return
     }
     if (action.decided !== true) {
-        resolveChangeSwap(state, owner, action.cardId, action.swap, action.afterSwap, action.swapMode, action.magicUseId, action.fromZone)
+        resolveChangeSwap(state, owner, action.cardId, action.swap, action.afterSwap, action.swapMode, action.magicUseId, action.fromZone, action.swapDest ?? "hand")
         return
     }
     const player = state.players[owner]
@@ -572,7 +593,7 @@ const changeSwapInternalHandler: ActionHandler<"changeSwapInternal"> = (ctx, act
         handleChangeDiscard(state, owner, action.cardId, action.magicUseId, action.fromZone, `${player.name}は入れ替えるスピリットがいないため${card.name}を破棄した。`)
         return
     }
-    performChangeSwap(state, owner, action.cardId, action.swap, action.afterSwap, action.swapMode, action.magicUseId, action.fromZone, target, action.swapOutDecided === true, action.swapTriggerDone === true)
+    performChangeSwap(state, owner, action.cardId, action.swap, action.afterSwap, action.swapMode, action.magicUseId, action.fromZone, target, action.swapOutDecided === true, action.swapTriggerDone === true, action.swapDest ?? "hand")
 }
 
 const changeEntryOf = (cardId: string): HandActivatedDef | undefined =>
@@ -588,11 +609,17 @@ export function changeFreeCandidates(state: GameState, owner: PlayerId, self: Ca
             ? state.players[owner].hand
             : action.from === "kourinOrigin"
               ? (self?.kourinOrigins ?? [])
-              : (state.revealedCards?.cardIds ?? [])
+              : action.from === "trash"
+                ? state.players[owner].trashCards
+                : (state.revealedCards?.cardIds ?? [])
     return cards.flatMap((id, i) => {
         const entry = changeEntryOf(id)
         if (zoneSpiritEffectsDisabled(state, id) || entry === undefined || flashEffectDenied(state, owner, entry.timing)) return []
         if (action.from === "hand" && handCardBanned(state, owner, id) !== null) return []
+        if (action.changeCostPaid !== true && action.from === "trash" && action.pay === "cost" && "pay" in entry.cost) {
+            const cost = handAbilityEffectiveCost(state, owner, entry.cost.pay, entry.cost.reduction, getCard(id), undefined, "change")
+            if (autoPayPlan(state, owner, cost, false, undefined, undefined, false) === null) return []
+        }
         return matchesPick(id, action.pick, undefined, self?.cardId, state, owner) ? [i] : []
     })
 }
@@ -651,7 +678,7 @@ const useChangeFreeHandler: ActionHandler<"useChangeFree"> = (ctx, action) => {
             state,
             owner,
             `${sourceName}：【チェンジ】を使用するカードを選んでください`,
-            action.from === "hand" ? "hand" : "reveal",
+            action.from === "hand" ? "hand" : action.from === "trash" ? "trash" : "reveal",
             candidates,
             action.optional,
             action,
@@ -662,20 +689,59 @@ const useChangeFreeHandler: ActionHandler<"useChangeFree"> = (ctx, action) => {
     }
     const index = action.flashTaxPickedIndex ?? chosenCardIndex ?? candidates[0]!
     if (!candidates.includes(index)) return
-    const cardId = (action.from === "hand" ? state.players[owner].hand : state.revealedCards!.cardIds)[index]!
+    const cardId = (action.from === "hand" ? state.players[owner].hand : action.from === "trash" ? state.players[owner].trashCards : state.revealedCards!.cardIds)[index]!
     const entry = changeEntryOf(cardId)!
+    const trashCost =
+        action.from === "trash" && action.pay === "cost" && "pay" in entry.cost
+            ? handAbilityEffectiveCost(state, owner, entry.cost.pay, entry.cost.reduction, getCard(cardId), undefined, "change")
+            : undefined
+    const needAfter = action.fixedCost ?? (action.changeCostPaid !== true ? trashCost : undefined)
     if (entry.timing === "flash") {
         const tax = chargeEffectFlashUse(state, owner, {
             paid: action.flashTaxPaid === true,
             again: { ...action, flashTaxPaid: true, flashTaxPickedIndex: index },
             selfInstanceId: self ? self.instanceId : null,
             sourceCardId: cardId,
-            ...(action.fixedCost !== undefined ? { needAfterCores: action.fixedCost } : {}),
+            ...(needAfter !== undefined ? { needAfterCores: needAfter } : {}),
         })
         if (tax !== "go") return
     }
-    const payMode = action.fixedCost !== undefined ? ({ fixed: action.fixedCost } as const) : ("free" as const)
-    runChangeUse(state, owner, { from: action.from, pay: payMode, swapMode: action.swapMode }, { cardId, effect: entry, index })
+    if (trashCost !== undefined && action.changeCostPaid !== true) {
+        if (
+            askCostPay(
+                state,
+                owner,
+                trashCost,
+                0,
+                `${getCard(cardId).name}：【チェンジ】のコスト${trashCost}を支払ってください`,
+                cardId,
+                { ...action, changeCostPaid: true, flashTaxPickedIndex: index },
+                ...(action.optional ? [{ declineLabel: "使用しない" }] : []),
+            )
+        ) {
+            state.pendingChoice!.selfInstanceId = self?.instanceId ?? null
+            return
+        }
+    }
+    const payMode =
+        action.from === "trash" && action.pay === "cost"
+            ? action.changeCostPaid === true && trashCost !== undefined
+                ? ({ alreadyPaid: trashCost } as const)
+                : ("autoCost" as const)
+            : action.fixedCost !== undefined
+              ? ({ fixed: action.fixedCost } as const)
+              : ("free" as const)
+    runChangeUse(
+        state,
+        owner,
+        {
+            from: action.from,
+            pay: payMode,
+            swapMode: action.swapMode,
+            ...(action.from === "trash" ? { stayInTrash: action.stayInTrash, swapDest: action.swapDest } : {}),
+        },
+        { cardId, effect: entry, index },
+    )
     if (action.then !== undefined && !state.winner) {
         if (state.pendingChoice) {
             pushResumeFrames(state, [

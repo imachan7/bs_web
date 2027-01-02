@@ -76,19 +76,19 @@ function takeOwnBurst(state: GameState, holderPid: PlayerId, effectOwnerPid: Pla
 export function grantedZoneNames(state: GameState, pid: PlayerId, cardId: string, zone?: "hand" | "other" | "revealed" | "trash"): string[] {
     const card = getCard(cardId)
     const out: string[] = []
-    if (card.type === "spirit") {
-        // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いは、ゾーンにあるときも効く
-        for (const effect of card.effects) {
-            // C13A-1（CB13-004(A)・Q14104）：カードの状態のときだけの名前扱い
-            if (effect.kind === "cardStateNameAs") {
-                noteCoverage(effect, "cardStateNameAs")
-                if (!out.includes(effect.name)) out.push(effect.name)
-                continue
-            }
-            if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
-            noteCoverage(effect, "nameAsGrant")
-            if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+    // F32（BSC19-014-1）：カード自身の名前扱いは（マジックなども。CB15-074）、ゾーンにあるときも効く
+    for (const effect of card.effects) {
+        // C13A-1（CB13-004(A)・Q14104）：カードの状態のときだけの名前扱い
+        if (effect.kind === "cardStateNameAs") {
+            noteCoverage(effect, "cardStateNameAs")
+            if (!out.includes(effect.name)) out.push(effect.name)
+            continue
         }
+        if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
+        noteCoverage(effect, "nameAsGrant")
+        if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+    }
+    if (card.type === "spirit") {
         for (const source of effectSources(state, pid)) {
             const level = currentLevel(source).level
             for (const effect of getCard(source.cardId).effects) {

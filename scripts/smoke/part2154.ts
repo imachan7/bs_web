@@ -236,7 +236,7 @@ try {
         assert(getCard(MAMMO).name === "古代象龍マンモ・ラーガ" && getCard(MAMMO).type === "spirit", "MAMMO 確認")
         assert(getCard(BATREY).name === "輝石の竜玉使いバトレイ" && getCard(BATREY).type === "spirit", "BATREY 確認")
         assert(getCard(ZEBRA).name === "シューティングゼブラー", "ZEBRA 確認")
-        assert(getCard(GODZILLA).name === "ゴジラ［1989］", "GODZILLA 確認")
+        assert(getCard(GODZILLA).deckName === "ゴジラ［1989］", "GODZILLA 確認")
         assert(getCard(VANILLA).cost === 1 && getCard(VANILLA).colors.includes("red"), "VANILLA 確認")
         assert(getCard(RED3).cost >= 3 && getCard(RED3).colors.includes("red"), "RED3 確認")
         assert(getCard(RED_MAGIC).type === "magic" && getCard(RED_MAGIC).colors.includes("red"), "RED_MAGIC 確認")

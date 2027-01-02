@@ -1104,7 +1104,7 @@ function placeBattleCompare(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
     // 比べる個体は直前の指定（designate）に束縛する。指定が無ければ置かない
     const boundId = lastTargetsOf(state)[0]
     const bound = (c: Content): Content => (c.type === "compareBy" && c.by === "instanceBp" ? { ...c, ...((c.instanceId ?? boundId) !== undefined ? { instanceId: (c.instanceId ?? boundId)! } : {}), forPid: owner } : c)
-    const contents = action.content.map(bound).filter((c) => !(c.type === "compareBy" && c.by === "instanceBp" && c.instanceId === undefined)).filter((c) => c.type !== "swapBattleBp" || usedInBattle).filter((c) => c.type === "compareBy" || c.type === "swapBattleBp" || c.type === "invertBattleWinner" || c.type === "restedNexusEffectsDisabled" || c.type === "coresProtected")
+    const contents = action.content.map(bound).filter((c) => !(c.type === "compareBy" && c.by === "instanceBp" && c.instanceId === undefined)).filter((c) => c.type !== "swapBattleBp" || usedInBattle).filter((c) => c.type === "compareBy" || c.type === "swapBattleBp" || c.type === "invertBattleWinner" || c.type === "restedNexusEffectsDisabled" || c.type === "coresProtected" || c.type === "noFlashTiming")
     recordFrom(ctx, { content: contents, target: { kind: "battle" }, until: forTurn ? "turn" : "battle", ownerPid: owner })
     const label = { level: "Lv", cores: "コアの数", cost: "コスト" }
     for (const c of contents) {
@@ -1118,6 +1118,8 @@ function placeBattleCompare(ctx: Parameters<ActionHandler<"timedEffect">>[0], ac
             log(state, `${sourceName}：このバトルの間、疲労状態のネクサスすべての効果は発揮されない。`)
         } else if (c.type === "coresProtected") {
             log(state, `${sourceName}：このバトルの間、ブロックしたスピリット上のコアは取り除けない。`)
+        } else if (c.type === "noFlashTiming") {
+            log(state, `${sourceName}：このバトルの間、お互い、フラッシュタイミングを行えない。`)
         } else {
             log(state, `${sourceName}：バトル解決時、BPの高い方が破壊される。`)
         }
@@ -1195,7 +1197,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：シンボルを追加しなかった。`)
             return
         }
-        const record = { content: [{ type: "symbolAdd" as const, color: content.color, count }], target: { kind: "instance" as const, instanceId: fixed.instanceId }, until: action.duration, ownerPid: owner }
+        const record = { content: [{ type: "symbolAdd" as const, color: content.color, count, ...(content.activeWhile !== undefined ? { activeWhile: content.activeWhile } : {}) }], target: { kind: "instance" as const, instanceId: fixed.instanceId }, until: action.duration, ownerPid: owner }
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
         log(state, `${sourceName}：${getCard(fixed.cardId).name}に、${untilText}${symbolLabel(content.color)}シンボル${count}つを追加した。`)
@@ -1228,7 +1230,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：シンボルを追加しなかった。`)
             return
         }
-        recordFrom(ctx, { content: [{ type: "symbolAdd", color: content.color, count }], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner })
+        recordFrom(ctx, { content: [{ type: "symbolAdd", color: content.color, count, ...(content.activeWhile !== undefined ? { activeWhile: content.activeWhile } : {}) }], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner })
         log(state, `${sourceName}：${getCard(target.cardId).name}に、${untilText}${symbolLabel(content.color)}シンボル${count}つを追加した。`)
         if (chosen.length + 1 < total) ctx.resolve({ ...action, chosenIds: [...chosen, target.instanceId] })
         return
@@ -1772,7 +1774,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         placeTriggerSuppressionRule(ctx, action)
         return
     }
-    if (action.content.some((c) => c.type === "compareBy" || c.type === "swapBattleBp" || c.type === "invertBattleWinner" || c.type === "restedNexusEffectsDisabled" || (c.type === "coresProtected" && c.battle === "blocker"))) {
+    if (action.content.some((c) => c.type === "compareBy" || c.type === "swapBattleBp" || c.type === "invertBattleWinner" || c.type === "restedNexusEffectsDisabled" || c.type === "noFlashTiming" || (c.type === "coresProtected" && c.battle === "blocker"))) {
         placeBattleCompare(ctx, action)
         return
     }

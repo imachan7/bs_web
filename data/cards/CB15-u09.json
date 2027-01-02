@@ -1,0 +1,139 @@
+[
+  {
+    "cardId": "CB15-X02",
+    "name": "仮面ライダー滅 スティングスコーピオン ［2］",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 15000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nコア3個以下の相手のスピリット4体を破壊する。\nさらに、カード名に「アーク」を含む自分の紫のスピリット/ネクサスがあれば、系統：「起幻」を持たない相手の創界神ネクサス1つを破壊する。\nLv2･Lv3『このスピリットのアタック時』\nコア4個以上の相手のスピリット1体を破壊する。\nさらに、系統：「仮面」を持つカード名に「滅」/「亡」/「迅」/「雷」を含む自分のスピリットがそれぞれ1体以上いるとき、相手のライフのコア2個をボイドに置く。",
+    "effects": [
+      {
+        "id": "CB15-X02-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 4,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxCores": 3
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownFieldCards": {
+                    "nameContains": "アーク",
+                    "color": "purple"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "destroyGrandwalker",
+                "side": "opponent",
+                "count": 1,
+                "filter": {
+                  "familyExclude": "起幻"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-X02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "minCores": 4
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "ownSpiritsCoverNames": {
+                  "names": [
+                    "滅",
+                    "亡",
+                    "迅",
+                    "雷"
+                  ],
+                  "filter": {
+                    "family": "仮面"
+                  }
+                }
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 2,
+                "dest": "void"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

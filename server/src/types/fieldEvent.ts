@@ -36,6 +36,7 @@ export const FIELD_EVENTS = [
     "opponentHandReduced", // 持ち主から見て相手の手札からカードが離れたとき（queueHandReduced→fireQueuedHandReduced から発火。結果として枚数が減っていなくても・手札の使用でも発火：Q6301・Q6302。BS39-X06）
     "ownHandDiscardedByEffect", // お互いの効果によって自分の手札が破棄されたとき（notifyHandDiscardedByEffect から発火。カードの使用・召喚・配置等は含まない。BS38-065）
     "ownHandDiscardedOrPlacedToTegamotoOrTrash", // 自分のカードが手札から破棄されたか手元/トラッシュに置かれたとき（F5253-32・BS53-056 Q8397/Q8398/Q8400。破棄されて召喚・手元へ置き換わっても発火。手元↔トラッシュの移動は含まない）。handPlacedPick は必須
+    "ownTrashCardPlaced", // C15A-10（CB15-017・Q14405）：領域を問わず自分のトラッシュに条件一致カードが置かれたとき（notifyTrashGained から発火）。placedPick は必須
     "ownHandOrTegamotoLostByOpponentEffect", // 相手の効果によって自分の手札か手元（裏向きを含む）のカードが破棄または除外されたとき（notifyHandDiscardedByEffect・commitTegamotoDiscardOrExclude・excludeCardsFromHand から発火。G50-11・BS50-044）
     "ownSpiritCoresRemovedByOpponent", // 自分のスピリット上のコアが相手の効果でリザーブ/トラッシュへ置かれたとき（eventCount=影響を受けた自分のスピリット数。極光の大地）
     "ownSpiritSummoned", // 自分のフィールドにスピリットが召喚されたとき（doSummonの召喚時効果・転召の解決後に発火）。**self には召喚されたスピリットが渡る**（selfOverride）ため、maxBpFromSelf で「召喚されたスピリットのBP以下」を表現できる（BS04七龍帝の玉座Lv2／鋼葉の樹林Lv2）

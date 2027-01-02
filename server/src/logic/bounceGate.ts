@@ -49,7 +49,7 @@ export function findReviveOnReturnStay(state: GameState, ownerPid: PlayerId, tar
     for (const source of effectSources(state, ownerPid)) {
         if (suppressSelf && (source.instanceId === target.instanceId || selfHostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId))) continue
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind === "reviveOnDestroy" && effect.scope === "ownAll") candidates.push({ source, effect })
+            if (effect.kind === "reviveOnDestroy" && (effect.scope === "ownAll" || (effect.scope === "chosenInstance" && source.lentChoiceInstanceId === target.instanceId))) candidates.push({ source, effect })
         }
     }
     for (const { source, effect } of candidates) {
@@ -101,7 +101,7 @@ export function reviveOnReturnRedirect(
     for (const source of effectSources(state, ownerPid)) {
         if (suppressSelf && (source.instanceId === target.instanceId || selfHostsOf(state.players[ownerPid], source).some((h) => h.instanceId === target.instanceId))) continue
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind === "reviveOnDestroy" && effect.scope === "ownAll") candidates.push({ source, effect })
+            if (effect.kind === "reviveOnDestroy" && (effect.scope === "ownAll" || (effect.scope === "chosenInstance" && source.lentChoiceInstanceId === target.instanceId))) candidates.push({ source, effect })
         }
     }
     for (const { source, effect } of candidates) {

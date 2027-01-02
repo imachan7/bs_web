@@ -5,6 +5,7 @@ import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { targetableNexuses } from "../targeting"
 import { grandwalkerCoreCapacity, grandwalkerVoidCoreGainBlocked, matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { coreGainAllowanceDetail, coreGainBlocked, recordCoreGain } from "../coreGainCap"
+import { coreCapMaxForSpirit } from "../coreCap"
 import { addGrandwalkerCores } from "../grandwalker/oracle"
 import { noteKeyword } from "../../../../shared/coverage"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -329,7 +330,15 @@ export function placeCoresPoolCandidates(
     const resolvedFilter = normalizeFilter(ctx, action)
     if (resolvedFilter === SELF_REQUIRED) return SELF_REQUIRED
     const spiritVoidBlocked = action.from === "void" && coreGainBlocked(state, "void", "spirit", ctx.srcColors, owner) !== null
-    return pool.filter((inst) => (!spiritVoidBlocked || instKind(inst) !== "spirit") && matchesTarget(state, owner, inst, resolvedFilter, self?.instanceId) && !coreIntakeRefused(inst, self?.instanceId))
+    return pool.filter((inst) => {
+        if (spiritVoidBlocked && instKind(inst) === "spirit") return false
+        if (action.from === "void" && instKind(inst) === "spirit") {
+            const instOwner: PlayerId = state.players[owner].field.spirits.includes(inst) ? owner : opp
+            const cap = coreCapMaxForSpirit(state, instOwner, inst)
+            if (cap !== null && inst.cores >= cap.max) return false
+        }
+        return matchesTarget(state, owner, inst, resolvedFilter, self?.instanceId) && !coreIntakeRefused(inst, self?.instanceId)
+    })
 }
 
 // spread：トラッシュなどから count 個まで（取り元にあるだけ）を、targets 体までの別々の置き先へ1個ずつ振り分ける。

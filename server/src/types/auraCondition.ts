@@ -1,6 +1,7 @@
 // 継続効果が発揮される条件 AuraCondition
 import { TargetFilter } from "./targetFilter";
 import { Keyword } from "./keyword";
+import type { CardPick } from "./effectAction";
 import type { GrandwalkerPick } from "./grandwalkerAction";
 import type { SoulCoreZoneCond } from "./soulCoreCond";
 import { AuraCounter, Color, FamilyFilter, Phase, ResolvedTargetFilter, SelfRelativeBpFilter, SymbolMark } from "../type";
@@ -82,3 +83,5 @@ export type AuraCondition =
     | { count: AuraCounter; atLeast: number; atMost?: never } // 数えた値が atLeast 以上の間（if の count 条件と同形。カウンタは共有層で数え直せる AuraCounter に限る。P18-06「自分のトラッシュのコアが5個以上の間」）
     | { count: AuraCounter; atMost: number; atLeast?: number }
     | { phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } } // 指定ステップかつ指定陣営のターンの間（CB11-002-e2「『自分のアタックステップ』このスピリットは相手によって破壊されない」）
+    | { ownTrashDistinctNamesAtLeast: { pick: CardPick; count: number } } // C15A-6（CB15-005 等）：自分のトラッシュにある pick 一致カードの異なるカード名の種類数が count 以上ある間
+    | { ownSpiritsCoverNames: { names: string[]; filter: TargetFilter } } // C15B-12（CB15-X02・Q14534）：filter に合う自分のスピリットから、names の言葉をそれぞれ含むものを別々に1体ずつ割り当てられる間（「それぞれ1体以上いるとき」）

@@ -36,6 +36,7 @@ export type EffectDefRevive =
           optional?: true // 承認でコスト支払い＋復活確定、断ればその場で破壊（非対話は即時確定）。省略時は必ず戻る
           filter?: ResolvedTargetFilter // 復活させる（破壊される）スピリットの絞り込み。scope:"self" でも自身に掛かる
           includeSelf?: true // scope:"ownAll" 用。filter に関わらず発生源自身も対象に含める（G45-9・BS45-046）
+          includeGrandwalker?: true // C15B-13（CB15-071 衛星ゼア）：scope:"ownAll" 用。自分の創界神ネクサスが破壊されるときも対象に含める
           keywordFilter?: Keyword | Keyword[] // scope:"ownAll" 用。filter.keyword に寄せなかった残り（【激突】。matchesTarget は付与込みで見ないため。BS08-056）
           minFamilies?: number // scope:"ownAll" 用。カード静的な family 配列の要素数。TargetFilter に対応する軸が無い
           requireOwnFieldHasName?: string // 持ち主のフィールドにこのカード名の個体が1体以上いるときのみ
@@ -162,15 +163,15 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
     // 他の発生源の経路：requireOwnFieldHasName は読まれない
     // （alsoOnReturn・returnOnly は bounceStayChoice が scope:"ownAll" も見る）
     ownAll: [
-        "ability", "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "hostKinds", "whileKourin", "lentOnly", "optional", "filter", "includeSelf",
+        "ability", "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "hostKinds", "whileKourin", "lentOnly", "optional", "filter", "includeSelf", "includeGrandwalker",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "limit", "condition",
         "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
-    // ownAll と同じ経路だが対象は選んだ1体だけ（戻し経路 bounceStayChoice は chosenInstance を見ない）
+    // ownAll と同じ経路だが対象は選んだ1体だけ（C15B-8：戻し経路 bounceStayChoice・bounceGate も chosenInstance を見る）
     chosenInstance: [
         "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "limit", "condition",
-        "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "onVanishByOpponent", "alsoOnVanishByOpponent",
+        "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // 相手側の発生源の経路。確認・コスト支払い・then・alsoVoidCoreToReserve は
     // 破壊された側の持ち主に対して解決されるため、書くと支払者・受益者が逆になる。

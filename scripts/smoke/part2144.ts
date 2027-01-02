@@ -191,7 +191,7 @@ console.log("=== 前提: カードの機械確認 ===")
     ]
     for (const [id, name, type, cost, fx] of expect) {
         const c = getCard(id)
-        assert(c.name === name && c.type === type && c.cost === cost && c.effects.length === fx, `${id}は${name}（${type}・コスト${cost}・${fx}エントリ）`)
+        assert((c.deckName ?? c.name) === name && c.type === type && c.cost === cost && c.effects.length === fx, `${id}は${name}（${type}・コスト${cost}・${fx}エントリ）`)
     }
     assert(getCard(C032).family.includes("制服") && getCard(C032).team?.includes("CoZ12") === true, "BSC35-032は制服・CoZ12")
     assert(getCard(A001).family.join() === "星麗,詩姫,衣装", "BSC35-A001は星麗/詩姫/衣装")
@@ -2286,7 +2286,7 @@ console.log("=== 前提: カードの機械確認 ===")
     ]
     for (const [id, name, type, cost] of expect) {
         const c = getCard(id)
-        assert(c.name === name && c.type === type && c.cost === cost, `${id}は${name}（${type}・コスト${cost}）`)
+        assert((c.deckName ?? c.name) === name && c.type === type && c.cost === cost, `${id}は${name}（${type}・コスト${cost}）`)
     }
     assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).cost === 1, "VANILLAはコスト1のバニラ")
     assert(getCard(KAMEN5).family.includes("仮面") && getCard(KAMEN5).cost === 5, "KAMEN5は仮面コスト5")

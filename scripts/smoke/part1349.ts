@@ -18,7 +18,7 @@ const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニ�
 console.log("=== 前提: カードの機械確認 ===")
 {
     assert(getCard(GARUDA).name === "ガルーダ" && getCard(GARUDA).type === "brave" && getCard(GARUDA).cost === 5, "GARUDAはガルーダ（ブレイヴ・コスト5）")
-    assert(getCard(MECHAGODZILLA).name === "メカゴジラ［1993］", "MECHAGODZILLAはメカゴジラ［1993］")
+    assert(getCard(MECHAGODZILLA).deckName === "メカゴジラ［1993］", "MECHAGODZILLAはメカゴジラ［1993］")
     assert(getCard(KIRYU).name === "3式機龍", "KIRYUは3式機龍")
 }
 

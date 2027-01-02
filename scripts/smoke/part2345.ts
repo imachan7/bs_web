@@ -22,7 +22,7 @@ const MASK_LOW = "SD42-001" // ディケイド響鬼（赤・系統「仮面」�
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    assert(getCard(KAIZA).name === "仮面ライダーカイザ ［2］" && getCard(KAIZA).type === "spirit", "KAIZAは仮面ライダーカイザ ［2］")
+    assert(getCard(KAIZA).deckName === "仮面ライダーカイザ ［2］" && getCard(KAIZA).type === "spirit", "KAIZAは仮面ライダーカイザ ［2］")
     assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).cost === 1, "VANILLAはコスト1のバニラ")
     assert(getCard(RED_ARMOR).type === "spirit", "RED_ARMORはスピリット")
     assert(getCard(STEP_REMOVER).type === "spirit", "STEP_REMOVERはスピリット")

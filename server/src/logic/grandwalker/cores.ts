@@ -15,7 +15,7 @@ import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { notifyTrashGained } from "../rebirth"
 import { notifyKaihouCoresPlaced } from "../kaihouCoreSummon"
 import { notifyOwnGrandwalkerDestroyed } from "../grandwalkerDestroyedSummon"
-import { hostsOf, instKind } from "../../../../shared/rules/level"
+import { effectSources, hostsOf, instKind } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isTenshin } from "../../../../shared/rules/tenshin"
 import { pierces, type Pierce } from "../../../../shared/rules/pierce"
@@ -24,9 +24,11 @@ import type { CardInstance, CardType, Color, EffectAction, GameState, Grandwalke
 import { takeCoresFromSpirit } from "../coreRemoval"
 import { countedAmount } from "../counted"
 import { destroyDenial } from "../destroyGate"
+import { findGrandwalkerReviveSource } from "../nexusRevive"
 import { emitEvent, placeCoresOnSpirit } from "../EffectModules"
 import { refreshLevelAsOverrides } from "../state/continuous"
-import { findInstanceAnywhere, getCard, log, opponentOf } from "../GameState"
+import { noteCoverage } from "../../../../shared/coverage"
+import { findInstanceAnywhere, getCard, log, opponentOf, suspend } from "../GameState"
 import { normalLifeOf, takeLifeCores } from "../lifeCores"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { fireLifeLostTriggers } from "../lifeReducedTriggers"
@@ -1078,6 +1080,37 @@ export function destroyOneGrandwalker(
         log(state, `${sourceName}：${getCard(m.cardId).name}は${denial}のため破壊されない。`)
         return false
     }
+    // C15B-13（CB15-071 衛星ゼア）：創界神ネクサスが破壊される代わりに同じ状態でフィールドに残る効果
+    const gwRevive = findGrandwalkerReviveSource(state, pid, m, pid !== owner)
+    if (gwRevive) {
+        if (!state.interactiveTargets || !gwRevive.effect.optional) {
+            noteCoverage(gwRevive.effect, "reviveOnDestroy")
+            log(state, `${state.players[pid].name}の${getCard(m.cardId).name}は、${getCard(gwRevive.source.cardId).name}の効果で破壊される代わりに同じ状態でフィールドに残った。`)
+            return false
+        }
+        suspend(state, {
+            pid,
+            kind: "option",
+            prompt: `${getCard(gwRevive.source.cardId).name}：${getCard(m.cardId).name}を破壊される代わりに同じ状態でフィールドに残しますか？`,
+            candidates: [],
+            options: ["フィールドに残す", "破壊する"],
+            optional: false,
+            action: {
+                type: "grandwalkerReviveDecideInternal",
+                gwOwnerPid: pid,
+                gwInstanceId: m.instanceId,
+                sourceInstanceId: gwRevive.source.instanceId,
+                effectId: gwRevive.effect.id,
+                destroySourceName: sourceName,
+                byOpponent: pid !== owner,
+                braveCantRemain,
+                suppressOwnEffects,
+            },
+            selfInstanceId: gwRevive.source.instanceId,
+            sourceCardId: gwRevive.source.cardId,
+        })
+        return false
+    }
     // F55A-3（BS55-004）：破壊した創界神ネクサス自身の効果（破壊時・残存効果等）を発揮させない
     if (suppressOwnEffects) m.negatedDuringAction = true
     const ok = leaveGrandwalkerToTrash(state, pid, m, sourceName, true, pid !== owner, braveCantRemain)
@@ -1087,6 +1120,26 @@ export function destroyOneGrandwalker(
         notifyOwnGrandwalkerDestroyed(state, pid, m)
     }
     return ok
+}
+
+export const grandwalkerReviveDecideInternalHandler: ActionHandler<"grandwalkerReviveDecideInternal"> = (ctx, action) => {
+    const { state, chosenOption } = ctx
+    const gw = state.players[action.gwOwnerPid].field.grandwalkers.find((g) => g.instanceId === action.gwInstanceId)
+    if (!gw) return
+    const src = effectSources(state, action.gwOwnerPid).find((n) => n.instanceId === action.sourceInstanceId)
+    if (chosenOption === "フィールドに残す") {
+        const eff = src ? getCard(src.cardId).effects.find((e) => e.id === action.effectId) : undefined
+        if (eff) noteCoverage(eff, "reviveOnDestroy")
+        log(state, `${state.players[action.gwOwnerPid].name}の${getCard(gw.cardId).name}は、${src ? getCard(src.cardId).name : "効果"}の効果で破壊される代わりに同じ状態でフィールドに残った。`)
+        return
+    }
+    if (action.suppressOwnEffects) gw.negatedDuringAction = true
+    const ok = leaveGrandwalkerToTrash(state, action.gwOwnerPid, gw, action.destroySourceName, true, action.byOpponent, action.braveCantRemain)
+    if (ok) {
+        refreshLevelAsOverrides(state)
+        flushBraveKeeps(state)
+        notifyOwnGrandwalkerDestroyed(state, action.gwOwnerPid, gw)
+    }
 }
 
 // 選んだ創界神ネクサスを破壊する共通の後始末（形①の残す選択の後・形②の選択の後・destroy{all,alsoGrandwalker} で同じものを通す）

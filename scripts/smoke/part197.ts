@@ -229,6 +229,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
                 }
             }
+            // refresh 等の filter.nameContains（CB15-072-e2「W」/「アクセル」/「スカル」）は、その名前を含む自分の疲労スピリットを置く
+            const nameContainsMatch = entryActJson.match(/"nameContains":\[?"([^"\]]+)"/)
+            if (nameContainsMatch) {
+                const namedSpirit = CARDS.find((c) => c.type === "spirit" && c.name.includes(nameContainsMatch[1]!))
+                if (namedSpirit) put(s, "p1", namedSpirit, coresFor(namedSpirit, 1)).isRested = true
+            }
             const anyNexus = CARDS.find((c) => c.type === "nexus")!
             putNexus(s, "p1", anyNexus, coresFor(anyNexus, 1))
             // 相手のネクサスを破壊する効果（BS31-085-1 等）は相手側にもネクサスを置く
@@ -696,6 +702,8 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const matchesMagicPick = (c: CardRow): boolean =>
                     (mp["color"] === undefined || (c.colors ?? []).includes(mp["color"] as string)) &&
                     (mp["family"] === undefined || (c.family ?? []).includes(mp["family"] as string)) &&
+                    (mp["nameIncludes"] === undefined || [mp["nameIncludes"] as string | string[]].flat().some((n) => (getCard(c.cardId).name).includes(n))) &&
+                    (mp["familyAll"] === undefined || (mp["familyAll"] as string[]).every((f) => (c.family ?? []).includes(f))) &&
                     (mpCost === undefined ||
                         (typeof mpCost === "number"
                             ? c.cost === mpCost
@@ -704,7 +712,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 // その種別でマジックとして使えるカード（magicAs 持ち）を使う
                 const magics = mp["cardType"] !== undefined
                     ? CARDS.filter((c) => c.type === mp["cardType"] && JSON.stringify(c.effects ?? []).includes('"kind":"magicAs"'))
-                    : CARDS.filter((c) => c.type === "magic")
+                    : CARDS.filter((c) => c.type === "magic" || JSON.stringify(c.effects ?? []).includes('"kind":"magicAs"'))
                 const usedMagic = magics.filter(matchesMagicPick).sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))[0] ?? magics[0]!
                 const caster: PlayerId = event === "ownMagicUsed" ? "p1" : "p2"
                 const magicCard = getCard(usedMagic.cardId)
@@ -752,13 +760,22 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     }
                     gwDeployInfo = { nexusKind: "grandwalker", eventTargetIds: [gw.instanceId] }
                 }
-                const changeInfo = event === "anyChangeResolved" ? { changeUserPid: (entry["subjectSide"] === "opponent" ? "p2" : "p1") as PlayerId } : undefined
+                const changeInfo = event === "anyChangeResolved" ? { changeUserPid: (entry["subjectSide"] === "opponent" ? "p2" : "p1") as PlayerId, ...(entry["changePick"] !== undefined ? { changeCardId: "CB15-055" } : {}) } : undefined // CB15-055＝「仮面」「導魔」の【チェンジ】
                 const byAttackInfo = event === "ownSpiritReducedLife" && entry["byAttackOnly"] === true ? { byAttack: true as const } : undefined
                 const lostInfo = event === "ownHandOrTegamotoLostByOpponentEffect" ? { lostCardIds: ["BS50-044"] } : undefined
                 // 《神託》で置いた札（表裏のあるカードと、ふつうのカード1枚ずつ）。効果はトラッシュのこの札を動かす
                 const oracleInfo = event === "ownOraclePlaced" ? { oraclePlacedCardIds: ["BS52-057", "BS01-002"] } : undefined
                 if (oracleInfo) s.players.p1.trashCards.push(...oracleInfo.oraclePlacedCardIds)
-                const causeInfo8 = { ...causeInfo7, ...(event === "opponentSpiritLeftByOwnSpirit" ? { causeFamilies: entry["causeFamilies"] as string[] } : {}), ...(byAttackInfo ?? {}), ...(changeInfo ?? {}), ...(lostInfo ?? {}), ...(oracleInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
+                // ownTrashCardPlaced（C15A-10・CB15-017-e2）は置かれたカードのIDを渡す
+                const trashPlacedInfo = event === "ownTrashCardPlaced"
+                    ? (() => {
+                          const pp = (entry["placedPick"] ?? {}) as { nameIncludes?: string | string[] }
+                          const names = typeof pp.nameIncludes === "string" ? [pp.nameIncludes] : Array.isArray(pp.nameIncludes) ? pp.nameIncludes : []
+                          const card = CARDS.find((c) => names.length === 0 || names.some((n) => c.name.includes(n)))
+                          return card ? { trashPlacedCardIds: [card.cardId] } : undefined
+                      })()
+                    : undefined
+                const causeInfo8 = { ...causeInfo7, ...(event === "opponentSpiritLeftByOwnSpirit" ? { causeFamilies: entry["causeFamilies"] as string[] } : {}), ...(byAttackInfo ?? {}), ...(changeInfo ?? {}), ...(lostInfo ?? {}), ...(oracleInfo ?? {}), ...(trashPlacedInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }

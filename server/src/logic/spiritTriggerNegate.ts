@@ -98,11 +98,13 @@ export function forwardSpiritTriggerNegateSeq(from: EffectAction, actions: Effec
 export function unstampSpiritTriggerNegate(action: EffectAction): EffectAction {
     const stamped = action as Stamped
     if (stamped.spiritTriggerNegate === undefined) return action
-    const { spiritTriggerNegate: _s, spiritTriggerNegateUnstamped: orig, ...rest } = stamped
-    const a = rest as Record<string, unknown>
+    // EffectAction は種類が多く、そのまま分解すると型の計算が上限を超えるので、ただの記録として分ける
+    const { spiritTriggerNegate: _s, spiritTriggerNegateUnstamped: _u, ...rest } = stamped as unknown as Record<string, unknown>
+    const orig = stamped.spiritTriggerNegateUnstamped
+    const a = rest
     const b = (orig ?? {}) as Record<string, unknown>
     const same = orig !== undefined && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k])
-    return (same ? orig : rest) as EffectAction
+    return (same ? orig : (rest as unknown)) as EffectAction
 }
 
 interface FoundNegateSource {
