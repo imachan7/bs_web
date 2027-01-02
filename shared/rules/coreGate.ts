@@ -130,7 +130,33 @@ export function coreFloorFor(board: Board, inst: CardInstance, ownerPid?: Player
     const cardType = card(inst.cardId).type
     if (cardType === "ultimate") return coreFloorByCostFor(board, inst, ownerPid, actorPid, pierce)
     if (cardType !== "spirit") return 0
-    return Math.max(coreFloorByCostFor(board, inst, ownerPid, actorPid, pierce), coreFloorBlockingKeywordFor(board, inst, pierce), coreFloorOwnNamedFor(board, inst, ownerPid, actorPid, pierce))
+    return Math.max(
+        coreFloorByCostFor(board, inst, ownerPid, actorPid, pierce),
+        coreFloorBlockingKeywordFor(board, inst, pierce),
+        coreFloorOwnNamedFor(board, inst, ownerPid, actorPid, pierce),
+        opponentSpiritCoreFloorByOpponentFor(board, ownerPid, actorPid, pierce),
+    )
+}
+
+// F55A-18（BS55-028）：発生源の持ち主から見た相手のスピリットのコアは、相手自身による操作（効果・支払い・コア移動すべて）で floor 個より少なくならない
+function opponentSpiritCoreFloorByOpponentFor(board: Board, ownerPid?: PlayerId, actorPid?: PlayerId, pierce?: Pierce): number {
+    if (ownerPid === undefined || actorPid === undefined || actorPid !== ownerPid) return 0
+    const controllerPid: PlayerId = ownerPid === "p1" ? "p2" : "p1"
+    let floor = 0
+    for (const source of effectSources(board, controllerPid)) {
+        if (pierces(pierce, null, card(source.cardId).type)) continue
+        const level = currentLevel(source).level
+        for (const effect of card(source.cardId).effects) {
+            if (effect.kind !== "globalConstraint" || effect.constraint.type !== "opponentSpiritCoreFloorByOpponent") continue
+            if (!entryActive(board, controllerPid, source, effect, level)) continue
+            if (effect.phase !== undefined && board.phase !== effect.phase) continue
+            if (effect.turn === "own" && controllerPid !== board.turnPlayer) continue
+            if (effect.turn === "opponent" && controllerPid === board.turnPlayer) continue
+            noteCoverage(effect, "globalConstraint")
+            floor = Math.max(floor, effect.constraint.floor)
+        }
+    }
+    return floor
 }
 
 function ruleBlocks(r: CoresProtectedRule, a: CoreRemovalAttempt): boolean {
@@ -190,13 +216,33 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
     }
     const targetIsNexus = board.players[ownerPid].field.nexuses.some((n) => n.instanceId === target.instanceId)
     const targetIsGrandwalker = board.players[ownerPid].field.grandwalkers.some((n) => n.instanceId === target.instanceId)
+    const targetIsCreationStone = board.players[ownerPid].field.creationStones.some((n) => n.instanceId === target.instanceId)
     for (const r of timedRecordsFor(board, ownerPid)) {
         if (pierces(effPierce, null, r.sourceType)) continue
         for (const c of r.content) {
-            if (c.type !== "coresProtected" || !("scope" in c) || c.scope !== "allField") continue
-            if (targetIsGrandwalker) continue
-            if (targetIsNexus && !c.includeNexuses) continue
-            see(c)
+            if (c.type !== "coresProtected" || !("scope" in c)) continue
+            if (c.scope === "allField") {
+                if (targetIsGrandwalker || targetIsCreationStone) continue
+                if (targetIsNexus && !c.includeNexuses) continue
+                see(c)
+                continue
+            }
+            if (c.scope === "opponentFieldAndGrandwalkers") {
+                if (targetIsCreationStone) continue
+                if (c.onlyOpponentOfSource === true && a.actorPid === r.ownerPid) continue
+                if (
+                    c.armorChecked === true &&
+                    !continuousEffectReaches(board, ownerPid, target, {
+                        pid: r.ownerPid,
+                        type: r.sourceType ?? "spirit",
+                        colors: r.sourceColors ?? [],
+                        ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}),
+                        ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}),
+                    })
+                )
+                    continue
+                see(c)
+            }
         }
     }
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
@@ -206,7 +252,8 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "coresProtected") continue
                 const c = effect.constraint
-                // 創界神ネクサスは「ネクサス」に含まれない（Q12373）。includeGrandwalkers:true のときだけ対象にする（WSB-10・BS49-082-2）
+                // 創界神・創界石ネクサスは「ネクサス」に含まれない（Q12373・Q1376）。includeGrandwalkers:true のときだけ創界神を対象にする（WSB-10・BS49-082-2）
+                if (targetIsCreationStone) continue
                 if (targetIsGrandwalker && !("includeGrandwalkers" in c && c.includeGrandwalkers === true)) continue
                 // globalConstraint の coresProtected は通常スピリット/アルティメット対象（includeNexuses:true のときだけ通常ネクサスも含む。F3435-17・BSC35-020）
                 if (targetIsNexus && !("includeNexuses" in c && c.includeNexuses === true)) continue

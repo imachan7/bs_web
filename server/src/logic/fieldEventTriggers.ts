@@ -1,4 +1,5 @@
 // 盤面の出来事（fieldEvent）で起きる誘発の収集と解決。手札を得た・ネクサスを配置したときの通知もここ
+import { bindEventTargetCostPick, bindEventSubjectTeamPick, bindEventSubjectFamilyPick, bindEventSubjectColorFilter } from "./bindEventPick"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
 import { levelStillMet } from "./levelRecheck"
@@ -8,10 +9,12 @@ import { unknownCondition } from "../../../shared/unknownCondition"
 import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
-import { lifeReducedHandItems, ownNexusDeployedHandItems } from "./handFreeSummon"
+import { lifeReducedHandItems } from "./handFreeSummon"
+import { nexusDeployedHandItems, opponentDeployTriggerNexusBeforeItems } from "./handSummonOnNexusDeploy"
 import { countIncreasedHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems, ownLifeLostByOpponentHandMagicItems } from "./summonOnOpponentAction"
+import { opponentSummonEffectResolvedHadouItems, ownLifeLostByOpponentHadouItems } from "./hadou"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { handDiscardedOrToTegamotoItems, type HandDiscardSourceMeta } from "./handDiscardSelf"
@@ -42,94 +45,6 @@ import { fieldEventConditionMet } from "./fieldEventCondition"
 // 主体（selfOverride）がアルティメットでも、subjectFilter 無しのエントリを発揮するイベント。
 // 《煌臨》の2つは重ね先がアルティメットのこともある（「自分が《煌臨》で〜重ねるとき」は重ね先の種別を問わない）
 export const ULTIMATE_SUBJECT_EVENTS: ReadonlySet<FieldEvent> = new Set<FieldEvent>(["ownUTriggerHit", "ownUTriggerGuarded", "ownUTriggered", "ownUltimateBattled", "opponentUltimateAttacked", "ownUltimateAttacked", "ownKourinStacking", "ownKourinStacked", "ownFlipped"])
-
-// カードの効果の中に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるか。
-// sequence・if・pay などに入れ子になった action まで辿る（magicHasEndAttackStep の判定。BS25-011）
-// pick の costVsEventTarget を「イベント対象のコスト未満／より高い」（cost.max / cost.min）に置き換えた action を返す。含まなければ undefined。
-// sequence の直下の moveCards にも効く（BS26-067。先に revealOpen してから比べる形）。
-function bindEventTargetCostPick(action: EffectAction, eventCost: number): EffectAction | undefined {
-    if (action.type === "moveCards" && action.pick?.costVsEventTarget !== undefined) {
-        const { costVsEventTarget, ...pickRest } = action.pick
-        let boundCost: { min?: number; max?: number }
-        if (costVsEventTarget === "lower") {
-            boundCost = { max: eventCost - 1 }
-        } else if (costVsEventTarget === "higher") {
-            boundCost = { min: eventCost + 1 }
-        } else {
-            const _exhaustive: never = costVsEventTarget
-            throw new Error(`想定外の costVsEventTarget: ${String(_exhaustive)}`)
-        }
-        return { ...action, pick: { ...pickRest, cost: boundCost } }
-    }
-    if (action.type === "sequence") {
-        let changed = false
-        const actions = action.actions.map((a) => {
-            const bound = bindEventTargetCostPick(a, eventCost)
-            if (bound === undefined) return a
-            changed = true
-            return bound
-        })
-        return changed ? { ...action, actions } : undefined
-    }
-    return undefined
-}
-
-// pick の sameTeamAsEventSubject をイベント主体のチーム集合（team 配列）に置き換えた action を返す（BSC23-045-2）
-function bindEventSubjectTeamPick(action: EffectAction, teams: string[]): EffectAction | undefined {
-    if (action.type === "moveCards" && action.pick?.sameTeamAsEventSubject) {
-        const { sameTeamAsEventSubject: _s, ...pickRest } = action.pick
-        return { ...action, pick: { ...pickRest, team: teams } }
-    }
-    if (action.type === "sequence") {
-        let changed = false
-        const actions = action.actions.map((a) => {
-            const bound = bindEventSubjectTeamPick(a, teams)
-            if (bound === undefined) return a
-            changed = true
-            return bound
-        })
-        return changed ? { ...action, actions } : undefined
-    }
-    return undefined
-}
-
-// pick の sameFamilyAsEventSubject をイベント主体の系統集合（family 配列）に置き換えた action を返す（BS38-RVX05-2）
-function bindEventSubjectFamilyPick(action: EffectAction, families: string[]): EffectAction | undefined {
-    if (action.type === "moveCards" && action.pick?.sameFamilyAsEventSubject) {
-        const { sameFamilyAsEventSubject: _s, ...pickRest } = action.pick
-        return { ...action, pick: { ...pickRest, family: families } }
-    }
-    if (action.type === "sequence") {
-        let changed = false
-        const actions = action.actions.map((a) => {
-            const bound = bindEventSubjectFamilyPick(a, families)
-            if (bound === undefined) return a
-            changed = true
-            return bound
-        })
-        return changed ? { ...action, actions } : undefined
-    }
-    return undefined
-}
-
-// removeOneOfAnyType の sameColorAsEventSubject をイベント主体の色集合（colors 配列）に置き換えた action を返す（BS43-078-1）
-function bindEventSubjectColorFilter(action: EffectAction, colors: Color[]): EffectAction | undefined {
-    if (action.type === "removeOneOfAnyType" && action.sameColorAsEventSubject) {
-        const { sameColorAsEventSubject: _s, ...rest } = action
-        return { ...rest, colors }
-    }
-    if (action.type === "sequence") {
-        let changed = false
-        const actions = action.actions.map((a) => {
-            const bound = bindEventSubjectColorFilter(a, colors)
-            if (bound === undefined) return a
-            changed = true
-            return bound
-        })
-        return changed ? { ...action, actions } : undefined
-    }
-    return undefined
-}
 
 function treeHasEndAttackStep(node: unknown): boolean {
     if (Array.isArray(node)) return node.some(treeHasEndAttackStep)
@@ -225,6 +140,22 @@ function firesOnVanish(effect: Extract<EffectDef, { kind: "fieldEvent" }>): bool
     )
 }
 
+// F55B-10（BS55-068・Q25732）：破壊した自分のスピリットが解決時点でも場にいて条件を満たすか再確認する
+export function killerMatchesOnField(
+    state: GameState,
+    pid: PlayerId,
+    killerInstanceId: string,
+    filter: ResolvedTargetFilter,
+    sourceInstanceId?: string,
+): boolean {
+    const rawKiller = findInstanceAnywhere(state, killerInstanceId)
+    if (rawKiller === undefined) return false
+    const killer = selfHostOf(state.players[pid], rawKiller)
+    if (!isStillOnField(state, pid, killer.instanceId)) return false
+    if (killer.waiting !== undefined) return false
+    return matchesTarget(state, pid, killer, filter, sourceInstanceId)
+}
+
 export function fireFieldEventTriggers(
     state: GameState,
     pid: PlayerId,
@@ -270,7 +201,7 @@ export function fireFieldEventTriggers(
         // event: "coresGainedFromVoid" 限定：《神託》によってコアが増えたときの印（alsoOracle: true を持つ誘発だけ発火する）
         byOracle?: true
         // event: "ownNexusDeployed" 限定：配置されたネクサスの種類（nexusKind:"grandwalker" の絞り込みに使う）
-        nexusKind?: "normal" | "grandwalker"
+        nexusKind?: "normal" | "grandwalker" | "creationStone"
         // event: "anyHandAdded" 限定：手札が増えた直後の手札枚数（handCountAtLeast の判定に使う。N3・BS35-X06）
         handCountAfter?: number
         // event: "ownCountIncreased" 限定：カウントが増えた直後のカウント数（alsoOnOwnCountAtLeast の判定に使う。Q8181）
@@ -1220,10 +1151,12 @@ export function fireFieldEventTriggers(
     // S3（opponentSummonEffectResolved の fromKourin:true）と同じ時点の列に並ぶ
     const extras =
         event === "ownLifeLost"
-            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHandMagicItems(state, pid, eventInfo?.lifeLossCause), ...(eventInfo?.soulCoreToReserve === true ? ownSoulCoreToReserveHandItems(state, pid) : [])]
+            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHandMagicItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHadouItems(state, pid, eventInfo?.lifeLossCause), ...(eventInfo?.soulCoreToReserve === true ? ownSoulCoreToReserveHandItems(state, pid) : [])]
             : event === "opponentSummonEffectResolved" && eventInfo?.fromKourin === true && eventInfo?.summonSourceType === "spirit"
               ? [...(extraItems ?? []), ...opponentKourinEffectResolvedHandItems(state, pid)]
-              : event === "anyChangeResolved"
+              : event === "opponentSummonEffectResolved"
+                ? [...(extraItems ?? []), ...opponentSummonEffectResolvedHadouItems(state, pid, eventInfo)]
+                : event === "anyChangeResolved"
                 ? [...(extraItems ?? []), ...anyChangeResolvedHandItems(state, pid)]
                 : event === "ownBurstDiscardedByOpponent"
                   ? [...(extraItems ?? []), ...ownBurstDiscardedHandItems(state, pid, eventInfo?.discardedCardIds ?? [])]
@@ -1312,7 +1245,8 @@ export function fireFieldEventTriggers(
             (e.extra === undefined && restGuard !== undefined && !restStateHolds(state, restGuard)) ||
             (e.extra === undefined && returnGuard !== undefined && !isReturnWaiting(findInstanceAnywhere(state, returnGuard))) ||
             (e.extra === undefined && (event === "opponentSpiritVanished" || event === "anySpiritVanished" || eventInfo?.vanishEvent !== undefined) && !vanishWaitingHolds(state, eventInfo)) ||
-            (e.extra === undefined && !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id })),
+            (e.extra === undefined && !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id })) ||
+            (e.extra === undefined && e.effect.recheckKillerAtResolve === true && e.effect.killerFilter !== undefined && (eventInfo?.killerInstanceId === undefined || !killerMatchesOnField(state, pid, eventInfo.killerInstanceId, e.effect.killerFilter, e.inst.instanceId))),
         resolve: (e) => withWaitingEvent(state, waitingEventFor(related || e.extra !== undefined, subjectOf(e), state.waitingEvent), () => {
             claimGroupOnce(state, groupOnceOf(e))
             if (e.extra !== undefined) {
@@ -1385,6 +1319,7 @@ export function fireFieldEventTriggers(
                 action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } }) : bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount),
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(e.lateLevel === true ? { lateLevel: true as const } : {}) },
+                ...(e.effect.recheckKillerAtResolve === true && e.effect.killerFilter !== undefined && eventInfo?.killerInstanceId !== undefined ? { killerRecheck: { pid, killerInstanceId: eventInfo.killerInstanceId, filter: e.effect.killerFilter, sourceInstanceId: e.inst.instanceId } } : {}),
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
                 ...(destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) ? { requiresPendingDestructionOf: destroyGuard } : {}),
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
@@ -1756,7 +1691,7 @@ export function fireQueuedHandGained(state: GameState): void {
 export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId, inst?: CardInstance): void {
     if (state.winner) return
     const info = inst ? { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] } : undefined
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, info, undefined, ownNexusDeployedHandItems(state, ownerPid))
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, info, undefined, nexusDeployedHandItems(state, ownerPid, inst))
 }
 
 // ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
@@ -1768,7 +1703,7 @@ export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId, inst?:
 // **破壊されたネクサスの復活（destroy.ts）とスピリット化の解除（PhaseManager）は「配置」ではない**ので、
 // ここは通さず notifyNexusDeployed だけを呼ぶ（2026-08-28 ユーザー判断）
 // placedTogether＝この配置と同時に配置したネクサスの instanceId（inst 自身を含めてもよい。1枚だけの配置なら空）
-export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, placedTogether: string[], fromHand?: boolean, paidWithSoulCore?: boolean, skipLifeToll = false): void {
+export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, placedTogether: string[], fromHand?: boolean, paidWithSoulCore?: boolean, skipLifeToll = false, skipBeforeDeploy = false): void {
     // ネクサスの『このネクサスの配置時』は `onDeploy`。スピリットの『召喚時』（onSummon）とは
     // **別のカテゴリ**なので分けている（SEMANTICS_AUDIT.md §3.17）。
     // `fireSummonTrigger` を通さないのは、そこで見ている noSummonTriggerByCost（コストの低い
@@ -1790,6 +1725,40 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
                 effectActiveOnBoard(state, ownerPid, inst, e, level) &&
                 (!e.fromHandOnly || fromHand === true),
         )
+    // F55B-6（BS55-052・Q8671）：相手が『このネクサスの配置時』効果を持つネクサスを配置したとき、配置時効果より先に手札召喚を解決する
+    if (!skipBeforeDeploy && hasActiveDeploy) {
+        const beforeItems = opponentDeployTriggerNexusBeforeItems(state, ownerPid, inst)
+        if (beforeItems.length > 0) {
+            const resumeAction: EffectAction = {
+                type: "nexusDeployBeforeResumeInternal",
+                instanceId: inst.instanceId,
+                ownerPid,
+                placedTogether,
+                ...(fromHand === true ? { fromHand: true as const } : {}),
+                ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                ...(skipLifeToll ? { skipLifeToll: true as const } : {}),
+            }
+            const resumeFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, actorPid: ownerPid, action: resumeAction }
+            const beforeCollected: CollectedTrigger[] = beforeItems.map((it) => ({
+                key: it.key,
+                label: it.label,
+                frame: { kind: "action" as const, selfInstanceId: it.selfInstanceId, actorPid: it.actorPid, action: it.action },
+                run: () => resolveAction(state, it.actorPid, null, it.action),
+            }))
+            resolveInOrder(state, beforeCollected, {
+                skip: (i) => i.skip?.() === true,
+                resolve: (i) => i.run(),
+                frame: (i) => i.frame,
+                askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+            })
+            if (state.pendingChoice) {
+                pushResumeFrames(state, [resumeFrame])
+            } else if (!state.winner) {
+                fireNexusDeployed(state, ownerPid, inst, placedTogether, fromHand, paidWithSoulCore, skipLifeToll, true)
+            }
+            return
+        }
+    }
     if (!skipLifeToll && hasActiveDeploy) {
         const resumeAction: EffectAction = {
             type: "nexusDeployLifeTollResume",
@@ -1824,7 +1793,7 @@ export function fireDeployColumn(state: GameState, ownerPid: PlayerId, inst: Car
     items.push(...oracle)
     if (state.winner) return
     const deployInfo = { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] }
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, deployInfo, undefined, ownNexusDeployedHandItems(state, ownerPid), undefined, undefined, items)
+    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, deployInfo, undefined, nexusDeployedHandItems(state, ownerPid, inst), undefined, undefined, items)
     resolveCollected(state, items)
 }
 

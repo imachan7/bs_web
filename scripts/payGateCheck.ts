@@ -45,6 +45,7 @@ const GATE_KINDS = new Set([
     "summonPayOff", // 召喚アクションが破壊する個体を指定したときだけ使う（指定しなければ通常の召喚）
     "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
     "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
+    "handStartStepDiscard", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
     "tegamotoLifeDamageGuard", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS37-049・055・CP03）
     "trashExcludeLifeLossReduce", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（F5253-4・BS52-013）
     "beforeOwnLifeDamagedFromHand", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS38-073）
@@ -62,7 +63,7 @@ const GATE_KINDS = new Set([
 // cost 欄があるときだけ関門になる kind
 const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
-const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai", "tsuigeki"]) // shorai は keywords/shorai.ts が「発動しますか？」を必ず出す（候補が無ければ聞かない）。tsuigeki はプレイヤーが疲労スピリットでアタック宣言したときだけ重疲労する
+const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai", "tsuigeki", "daitsuigeki", "cBreak"]) // shorai・cBreak は発動確認を必ず出す（候補/カウント不足なら聞かない）。tsuigeki・daitsuigeki はプレイヤーが疲労スピリットでアタック宣言したときだけ重疲労する
 // 支払いを引数で持つ action の欄
 const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreStep", "costSkipDraw", "thenPay", "afterPay"]
 
@@ -70,6 +71,8 @@ const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreSte
 const VERIFIED: Record<string, string> = {
     "P19-17": "「ことで」は onMilledFromDeck の payGrandwalkerCore（PR19-1）。神託で置かれた直後に「コア1個をボイドに置いて手札に加えるか」を対話では必ず聞き、断ればトラッシュに残る（zones/mill.ts）",
     "BS52-X03": "「ことで」は【絶対音速】（flashSummonFromHand payment:normalWithSoulCore）の召喚コストに[ソウルコア]を含める条件で、プレイヤーが手札の使い方と支払いシートで選ぶ（F5253-22・Q8263）",
+    "BS54-X06": "「ことで」は flashSummonFromHand の trashExcludeCostMod（0〜4枚トラッシュから除外してコスト-1）で、プレイヤーがフラッシュ召喚の除外選択画面で0〜4枚を選び、払えない選び方は検証で弾いて除外しない（F54C-10・Q8556）",
+    "BS54-057": "「ことで」は flashSummonFromHand（payment: returnOwnSpiritToHand）の自分の青1色の転醒後スピリット1体を手札に戻す条件で、プレイヤーが手札の使い方から戻すスピリットを選んで召喚する（F54C-2・Q8536・Q8537）",
     "BS44-X07": "「ことで」は【神技：2】の中。【神技】はまだ作っていない（card-notes.json に未実装と書いてある）。作ったらこの行を消す",
     "BS42-060": "「ことで」は煌臨時・アタック時の moveKourinOrigin（optional:true。トラッシュの天霊を煌臨元カードとして追加するか対話では必ず聞き、断ればブロック不可は付かない）。pay の moveKourinOrigin は煌臨元から動かす形専用で、追加する形は sequence＋if lastMoved で書く",
     "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",
@@ -96,6 +99,7 @@ const VERIFIED: Record<string, string> = {
     "BS29-017": "BS22-X03 と同じ（【分身】）",
     "BS33-028": "BS22-X03 と同じ（【分身】）",
     "BS33-030": "BS22-X03 と同じ（【分身】）",
+    "BS54-028": "BS22-X03 と同じ（【分身】）",
     "BSC24-024": "BS22-X03 と同じ（【分身】）",
     "CB01-026": "BS22-X03 と同じ（【分身】）",
     "BS25-023": "「重ねることで」は bunshinStack アクションが「重ねますか？」の確認（断れる）を必ず出す。重ねる分身がいなければ聞かない",

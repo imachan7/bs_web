@@ -126,7 +126,7 @@ CARD_DB.set(IMAJIN, { ...getCard("BS35-067"), cardId: IMAJIN, effects: [], brave
 
 const leavePair = (id: string, cores: RebirthCores, o: Partial<Parameters<typeof registerPair>[1]> = {}) =>
     registerPair(id, { when: [{ on: "selfLeavesField", by: "opponentEffect" }], cores, ...o })
-const ATTACKS: [RebirthWhen] = [{ on: "selfAttacks", requireOwnBurstSet: false }]
+const ATTACKS: [RebirthWhen] = [{ on: "selfAttacks", condition: null }]
 function combine(s: GameState, host: CardInstance): CardInstance {
     const b = createInstance(BRAVE, s.turn, 0)
     attachBrave(s, "p1", host, b)

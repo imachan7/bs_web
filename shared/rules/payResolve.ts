@@ -5,11 +5,13 @@
 // payActionSupportedForShared で落とし、マジック・誘発の pay はサーバー従来判定へ戻す。
 // 起動 pay にそういう形を書いたら validate の全カード走査で落ちる（範囲外を true で素通りさせない）。
 import { matchesGrandwalkerDestroyFilter, nexusInstances } from "./grandwalker"
+import { boardCountOf } from "./count"
 import { ownSymbolColorCount } from "./symbols"
 import { kaihouCoreTreatedAsPaid } from "./kaihou"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import { containsTenshinAction, isTenshin } from "./tenshin"
 import { symbolUnitsWithOrigin } from "./symbols"
+import { actionIsOnlyBurstStop, burstStopEffectsBlocked } from "./burstStop"
 import type {
     CardData,
     CardInstance,
@@ -740,6 +742,13 @@ function defaultRemoveTarget(action: RemoveCoresActionShared): NonNullable<Remov
     return takesSpiritsShared(from) || takesNexusesShared(from) ? "one" : "spread"
 }
 
+// 自分のライフから to へ置けるコアの数。ライフの[ソウルコア]はボイドに置けない（トラッシュも、置けない効果を受けている間は同じ）
+export function lifePayableTo(board: Board, pid: PlayerId, to: string | undefined): number {
+    const p = board.players[pid]
+    const soulStuck = p.soulCore?.zone === "life" && (to === "void" || (to === "trash" && soulCoreToTrashBlocked(board, pid)))
+    return soulStuck ? Math.max(0, p.life - 1) : p.life
+}
+
 export function removeCoresAchievableCountForPayShared(
     board: Board,
     owner: PlayerId,
@@ -765,11 +774,12 @@ export function removeCoresAchievableCountForPayShared(
             return lifeLossAllowed(board, { pid: opp, amount: Math.max(0, wanted), cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
         }
         if (action.side !== "own") return 0
+        const payableLife = lifePayableTo(board, owner, action.to)
         if (action.count === "any") {
-            return lifeLossAllowed(board, { pid: owner, amount: board.players[owner].life, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
+            return lifeLossAllowed(board, { pid: owner, amount: payableLife, cause: "effect", actorPid: owner, sourceType: srcType, sourceInstance: self ?? undefined })
         }
         if (typeof countSpec !== "number") return 0
-        return canPayLifeShared(board, owner, countSpec, self) ? board.players[owner].life : 0
+        return canPayLifeShared(board, owner, countSpec, self) ? payableLife : 0
     }
     const toVoidOrLife = action.to === "void" || action.to === "life"
     if (defaultRemoveTarget(action) === "self") {
@@ -1190,7 +1200,7 @@ export function canPayResolveShared(
             if (action.target === "self" || action.target === "braveHost") return self !== null
             if (action.target === "lastBuffed" || action.target === "lastTargets" || action.target === "nextAttack") return false
             if (action.target === "event") return ctx?.eventTarget !== undefined ? findBattlerOnBoard(board, ctx.eventTarget) !== null : true
-            if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus" || c.type === "lifeDamageCoresTo" || c.type === "sourceEffectCoresToTrash" || c.type === "magicRepeat" || (c.type === "coresProtected" && "scope" in c && c.scope === "allField"))) return true
+            if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus" || c.type === "lifeDamageCoresTo" || c.type === "sourceEffectCoresToTrash" || c.type === "magicRepeat" || (c.type === "coresProtected" && "scope" in c && (c.scope === "allField" || c.scope === "opponentFieldAndGrandwalkers")))) return true
             const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
             if (filter.kinds === undefined) {
                 const alsoKinds = grantedTargetKinds(board, owner, self)
@@ -1520,9 +1530,15 @@ function canPayEnemyExhaustShared(
         (!heavy || (!s.heavyRested && (pierces(pierce, null) || !isExhaustImmuneOnBoard(board, opp, s, srcType)))) &&
         !costExhaustLocked(board, opp, s) &&
         matchesTarget(board, opp, s, filter, self?.instanceId)
-    const candidates = heavy
+    const spiritCandidates = heavy
         ? pickEnemyCandidates(board, opp, Number.POSITIVE_INFINITY, pred, srcColors, srcType, "exhaust", filter, pierce, ctx)
         : fieldCandidates(board.players[opp], filter).filter(pred)
+    // exhaust の nexus:"also"/"only" は相手ネクサスも対象（BS54-X04-1）。候補判定でも数える
+    const nexusCandidates =
+        action.type === "exhaust" && action.nexus
+            ? board.players[opp].field.nexuses.filter((n) => !n.isRested && !action.excludeIds?.includes(n.instanceId))
+            : []
+    const candidates = action.type === "exhaust" && action.nexus === "only" ? nexusCandidates : [...spiritCandidates, ...nexusCandidates]
     const grandwalkers = action.type === "heavyExhaust" && action.alsoGrandwalkers
         ? heavyExhaustableGrandwalkers(board, opp, (g) => boardResistanceAgainst(board, opp, g, { op: "exhaust", scope: "targeted", actorPid: owner, ...(srcType ? { sourceType: srcType } : {}), ...(srcColors ? { sourceColors: srcColors } : {}), ...(pierce ? { pierce } : {}) }) !== null)
         : []
@@ -1834,6 +1850,9 @@ export function judgePayShared(
     ctx?: PayJudgeContext,
     skipThen = false,
 ): { cost: EffectAction; reason: string | null } {
+    if (burstStopEffectsBlocked(board) && actionIsOnlyBurstStop(action.then)) {
+        return { cost: action.cost, reason: "バーストを止める効果は使えない" }
+    }
     let c: EffectAction = action.cost.type === "destroy" && action.cost.nexus === "only" ? { ...action.cost, asCost: true } : action.cost
     if (c.type === "grandwalkerCores" && containsTenshinAction(action.then)) c = { ...c, forTenshin: true }
     const narrowed = narrowCostByLastRecordShared(board, owner, self, action, c)
@@ -1933,7 +1952,7 @@ export function viableModeIndexesShared(
     if (!action.viableOnly) return null
     return action.modes.flatMap((m, i) => {
         if (m.cond !== undefined && "count" in m.cond && m.cond.count === "ownCount") {
-            const n = board.players[owner].count ?? 0
+            const n = boardCountOf(board, owner)
             if (m.cond.atLeast !== undefined && n < m.cond.atLeast) return []
             if (m.cond.atMost !== undefined && n > m.cond.atMost) return []
         }

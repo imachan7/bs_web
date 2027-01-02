@@ -50,6 +50,7 @@ export const KEYWORD_ENTRY_AXES: Partial<Record<Keyword, KeywordEntryAxes>> = {
     soulSoku: { axes: [] },
     resshinsoku: { axes: [] },
     tsuigeki: { axes: [] },
+    daitsuigeki: { axes: [] },
     // 装甲系：colors（固定色）か colorsFrom（都度算出）のどちらか一方。
     // colorsFrom の読み手は opponentFieldSymbols＝armor/heavyArmor/superHeavyArmor、
     // selfColors＝heavyArmor/superArmor の組み合わせだけを見る（continuous.ts・armor.ts）

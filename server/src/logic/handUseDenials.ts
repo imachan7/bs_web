@@ -137,7 +137,7 @@ function collectZoneDenials(
         // 3. 手札の【アクセル】（blocksUse 使用税。BS42-077-2）
         if (zone === "hand") {
             for (const eff of accelOf(state, pid, cardId, "hand")) {
-                const reason = accelUseTaxDenial(state, pid, FROM_HAND)
+                const reason = accelUseTaxDenial(state, pid, FROM_HAND, Boolean(state.battle && state.isFlashTiming))
                 if (reason !== null) out[handUseDenialKey("hand", index, { kind: "handAbility", effectId: eff.id })] = reason
             }
         }

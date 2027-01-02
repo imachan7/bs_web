@@ -207,12 +207,14 @@
               "count": 1,
               "slots": [
                 {
+                  "to": "spirit",
                   "filter": {
                     "family": "機巧",
                     "excludeSelf": true
                   }
                 },
                 {
+                  "to": "spirit",
                   "filter": {
                     "family": "武竜"
                   }

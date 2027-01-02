@@ -34,7 +34,7 @@ import { handGainCapRemaining, handGainDenial, pushHandAndRecord } from "../hand
 import { canDiscardHand } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
 import { payCostWithSoul } from "../payCost"
-import { zoneCardCostAs } from "../../../../shared/cost"
+import { fixedMagicCost, zoneCardCostAs } from "../../../../shared/cost"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { countedAmount } from "../counted"
 import { destVerb } from "../destVerb"
@@ -54,10 +54,11 @@ import { keywordRevealRestMod, summonExhaustedAfterMods } from "../keywords/keyw
 import { noteKeywordThenRepeat } from "../keywords/keywordSummonReport"
 import { isEffectPayPaid, isValidEffectPay, resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { pushDeckBottomWithTegamotoOffer } from "../zones/deckBottomToTegamoto"
+import { pushHandFromTrashWithSummonOffer } from "../zones/trashToHandSummon"
 import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonPayRewrite"
 import { askKeywordSummonPayRewrite, shinkaPayRewrite } from "../keywords/keywordSummonPayRewrite"
 import type { MoveCards } from "./moveCardsCandidates"
-import { isSummonMove, isPaidMove, directCombineHosts, distinctColorsAssignable, sameCostViableCosts, zoneOf, zoneLabel, carry, skipLabelOf, effectiveFrom, zoneCardCost, cardPickZone, moveCardCandidates, sameNameOnField, moveCardsPayable, viaSoryo, affordable, fieldCoresSpendable } from "./moveCardsCandidates"
+import { isSummonMove, isPaidMove, directCombineHosts, distinctColorsAssignable, sameCostViableCosts, zoneOf, zoneLabel, carry, skipLabelOf, effectiveFrom, zoneCardCost, optionalEffectSummonPay, noteOptionalEffectSummonCost, cardPickZone, moveCardCandidates, sameNameOnField, moveCardsPayable, viaSoryo, affordable, fieldCoresSpendable } from "./moveCardsCandidates"
 
 // 「〜できる」の召喚・配置は、支払いの選択待ちで「しない」を選べる。declinable はカードを選ぶ段階を変えずにこれだけを付けるデータの印
 // （効果全体の optional は支払いまで届かず、選ぶ段階を任意にする optional/upTo を足すと、確認のあとにもう一度選ばせることになった。2026-11-28）
@@ -113,8 +114,10 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     // summonOrPlace（BS42-X06-2）：ブレイヴは召喚、ネクサスは下の配置分岐へ
     if ((action.dest === "summon" || (action.dest === "summonOrPlace" && card.type !== "nexus")) && effectiveFrom(action) === "hand") {
         const before = zone.length
+        const optCostOverride = optionalEffectSummonPay(state, pid, action, cardId, ctx.self)?.as
+        if (optCostOverride !== undefined) noteOptionalEffectSummonCost(cardId)
         const paidOpts = isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly"
-            ? { payCost: true as const, effectPay: action.pay, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
+            ? { payCost: true as const, effectPay: optCostOverride !== undefined ? { as: optCostOverride } : action.pay, ...(optCostOverride !== undefined ? { costOverride: optCostOverride } : {}), ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
             : {}
         summonFreeFromHandIndex(state, pid, sourceName, j, action.skipTensho, {
             ...paidOpts,
@@ -190,8 +193,10 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if (action.dest === "summon" || (action.dest === "summonOrPlace" && card.type !== "nexus")) {
         if (effectiveFrom(action) !== "trash") return false
         const before = zone.length
+        const optCostOverride = optionalEffectSummonPay(state, pid, action, cardId, ctx.self)?.as
+        if (optCostOverride !== undefined) noteOptionalEffectSummonCost(cardId)
         const paidOpts = isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly"
-            ? { payCost: true as const, effectPay: action.pay, ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
+            ? { payCost: true as const, effectPay: optCostOverride !== undefined ? { as: optCostOverride } : action.pay, ...(optCostOverride !== undefined ? { costOverride: optCostOverride } : {}), ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
             : {}
         summonFreeFromTrashIndex(state, pid, sourceName, j, {
             ...(action.summonedBy ? { summonedBy: action.summonedBy } : {}),
@@ -220,9 +225,10 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         log(state, `${sourceName}：このステップの間、トラッシュの${card.name}の${COLOR_LABELS[action.exColor]}シンボル1つを${COLOR_LABELS[action.exColor]}のEXシンボルとして扱う。`)
         return true
     }
-    if (action.dest === "cast" && action.pay === "cost") {
+    if (action.dest === "cast" && action.pay !== undefined) {
         const from = effectiveFrom(action)
-        return castWithCost(ctx, pid, from, zone, j, from === "trash" ? "trash" : undefined)
+        const fixedCost = typeof action.pay === "object" && "fixed" in action.pay ? action.pay.fixed : undefined
+        return castWithCost(ctx, pid, from, zone, j, from === "trash" ? "trash" : undefined, false, fixedCost, action.castTiming)
     }
     if (action.dest === "placeNexus" && action.pay === "fieldCoresOnly") return deployByFieldCores(ctx, pid, zone, j, action.from === "hand" ? "hand" : "trash")
     // 配置／使用：オープンしたカードと同じ送り先の処理に渡す
@@ -265,23 +271,23 @@ function deployByFieldCores(ctx: ActionCtx, pid: PlayerId, zone: string[], j: nu
 
 // トラッシュのマジックを、手札にあるときと同様にコストを支払って使用する（BS08堕天使ミカファールLv2-3）。
 // 支払い元はリザーブ＋フィールドのスピリット/ネクサス上のコア（手札から使うときと同じ。2026-08-24 ユーザー確認）
-function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/moveCardsAction").MoveCardsAction["from"] | "burst", zone: string[], j: number, origin?: "trash", flashTaxPaid = false): boolean {
+function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/moveCardsAction").MoveCardsAction["from"] | "burst", zone: string[], j: number, origin?: "trash", flashTaxPaid = false, fixedCost?: number, castTiming?: "flash"): boolean {
     const { state, sourceName } = ctx
     const player = state.players[pid]
     const cardId = zone[j]!
     const card = getCard(cardId)
     const hasMain = card.effects.some((e) => e.kind === "magic" && e.timing === "main")
-    const timing: "main" | "flash" = state.battle ? "flash" : hasMain ? "main" : "flash"
+    const timing: "main" | "flash" = castTiming ?? (state.battle ? "flash" : hasMain ? "main" : "flash")
     const denial = effectMagicUseDenial(state, pid, card, timing, ctx.paySources, false, true)
     if (denial) {
         log(state, `${sourceName}：${card.name}を使用できなかった（${denial}）。`)
         return false
     }
-    const cost = effectiveCost(state, pid, card, false, [], false, true, false, origin)
+    const cost = fixedCost !== undefined ? fixedMagicCost(state, pid, card, fixedCost) : effectiveCost(state, pid, card, false, [], false, true, false, origin)
     if (timing === "flash") {
         const tax = chargeEffectFlashUse(state, pid, {
             paid: flashTaxPaid,
-            again: { type: "castMoveCardFlashInternal", pid, from, cardId, ...(origin !== undefined ? { origin } : {}), flashTaxPaid: true },
+            again: { type: "castMoveCardFlashInternal", pid, from, cardId, ...(origin !== undefined ? { origin } : {}), ...(fixedCost !== undefined ? { fixedCost } : {}), ...(castTiming !== undefined ? { castTiming } : {}), flashTaxPaid: true },
             selfInstanceId: ctx.self ? ctx.self.instanceId : null,
             sourceCardId: cardId,
             needAfterCores: cost,
@@ -292,6 +298,8 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/m
             return false
         }
     }
+    const fromHand = from === "hand"
+    const fromLabel = fromHand ? "手札の" : "トラッシュの"
     // 支払い元の指定が無いときは払い方を聞く（対話）／自動で払う。払う間、カードは使用中に置く（magic/inUse.ts）
     if (!ctx.paySources && ctx.paySoulCoreFromReserve !== true) {
         if (!canPayMagicCost(state, pid, cost)) {
@@ -299,9 +307,10 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/m
             return false
         }
         zone.splice(j, 1)
+        if (fromHand) queueHandReduced(state, pid, 1)
         beginMagicUse(state, pid, cardId)
-        log(state, `${player.name}はトラッシュの${card.name}を手札にあるときと同様に使用する。（コスト${cost}）`)
-        payMagicCostThenResolve(state, pid, cardId, cost, { type: "useMagicCard", cardId, timing, paidCost: true, inUse: true }, { decline: { magicReturn: { cardId, to: "trash" } } })
+        log(state, `${player.name}は${fromLabel}${card.name}を使用する。（コスト${cost}）`)
+        payMagicCostThenResolve(state, pid, cardId, cost, { type: "useMagicCard", cardId, timing, paidCost: true, inUse: true, ...(fromHand ? { fromHand: true as const } : {}) }, { decline: { magicReturn: { cardId, to: fromHand ? "hand" : "trash" } } })
         return true
     }
     const payError = validatePaySources(state, pid, cost, ctx.paySources, ctx.paySoulCoreFromReserve, undefined, undefined, ctx.paySoulCoreFromReserve === true)
@@ -310,10 +319,11 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/m
         return false
     }
     zone.splice(j, 1)
+    if (fromHand) queueHandReduced(state, pid, 1)
     const { soulTrashed } = payCostWithSoul(state, pid, cost, ctx.paySources, 0, ctx.paySoulCoreFromReserve)
     if (soulTrashed) ctx.notifySoulCoreTrashed?.(pid)
     const paidWithSoulCore = ctx.paySoulCoreFromReserve === true || ctx.paySources?.some((s) => s.includeSoulCore === true) === true
-    log(state, `${player.name}はトラッシュの${card.name}を手札にあるときと同様に使用した。（コスト${cost}）`)
+    log(state, `${player.name}は${fromLabel}${card.name}を使用した。（コスト${cost}）`)
     useMagicByEffect(state, pid, cardId, timing, true, undefined, false, undefined, undefined, false, undefined, paidWithSoulCore)
     return true
 }
@@ -430,7 +440,7 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             (action.costBudget === undefined || zoneCardCost(state, action, pid, zone[j]!) <= action.costBudget) &&
             ((action.dest !== "summon" && !(action.dest === "summonOrPlace" && getCard(zone[j]!).type !== "nexus")) || (action.pay === "free" ? canPayFreeSummonSurcharge(state, pid, getCard(zone[j]!), 0, true, false, sourceKeepOf(self, isSummonMove(action) ? action.sourceKeepLevel : undefined), srcColors, suppressionContextFromEffect(pid, false, getCard(zone[j]!), action.summonedBy, state.currentEffectSource)) : isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly" ? affordable(state, pid, action, zone[j]!, viaSoryo(action), self, srcColors) : false)) &&
             (!((action.dest === "placeNexus" || (action.dest === "summonOrPlace" && getCard(zone[j]!).type === "nexus")) && isPaidMove(action)) || affordable(state, pid, action, zone[j]!, false, self)) &&
-            (!(action.dest === "cast" && action.pay === "cost") || affordable(state, pid, action, zone[j]!)) &&
+            (!(action.dest === "cast" && action.pay !== undefined) || affordable(state, pid, action, zone[j]!)) &&
             // F1：既に送ったカードと合わせて色の割り当てが存在する候補だけ（担当は保存しない）
             (action.pick?.distinctColors !== true || distinctColorsAssignable([...done, zone[j]!])) &&
             (action.pick?.distinctNames !== true || !done.some((id) => getCard(id).name === getCard(zone[j]!).name)) &&
@@ -447,7 +457,8 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     }
     // 支払いがあるときと「N枚まで」「〜できる」(optional)は候補1枚でも聞く（やめる・支払い元を選ぶ機会がここにしか無い）
     // costBudget（「合計コスト○まで好きなだけ」）も対話では1枚ずつ選ばせ、スキップで終える（#437 SP-2）
-    const optional = isPaidMove(action) || action.upTo === true || action.optional === true || action.costBudget !== undefined
+    const minCount = !isSummonMove(action) && action.minCount !== undefined ? action.minCount : 0
+    const optional = isPaidMove(action) || (action.upTo === true && done.length >= minCount) || action.optional === true || action.costBudget !== undefined
     if (state.interactiveTargets && (choosable.length >= 2 || optional)) {
         const chooser = action.chooserIsTarget ? pid : owner
         suspend(state, {
@@ -1678,6 +1689,10 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             log(state, `${player.name}：効果によって手札が増やせないため、${names}は元の場所に残った。`)
             return
         }
+        if (fromZone === "trash") {
+            pushHandFromTrashWithSummonOffer(state, zonePid, movedIds, owner, ctx.srcColors)
+            return
+        }
         pushHandAndRecord(state, zonePid, movedIds)
         log(state, `${player.name}は${names}を${zoneLabel(fromZone)}から手札に戻した。`)
         notifyHandGained(state, zonePid, movedIds.length)
@@ -1826,7 +1841,7 @@ export const castMoveCardFlashInternalHandler: ActionHandler<"castMoveCardFlashI
     const zone = zoneOf(player, action.from)
     const idx = zone.indexOf(action.cardId)
     if (idx === -1) return
-    castWithCost(ctx, action.pid, action.from, zone, idx, action.origin, action.flashTaxPaid === true)
+    castWithCost(ctx, action.pid, action.from, zone, idx, action.origin, action.flashTaxPaid === true, action.fixedCost, action.castTiming)
 }
 
 const handlers = {

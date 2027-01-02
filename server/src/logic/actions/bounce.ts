@@ -9,6 +9,7 @@ import { onDeckInsertAt } from "../zones/deckFaceUp"
 import { handGainDenial } from "../handGate"
 import { opponentHandLimitFor } from "../../../../shared/rules/handGate"
 import { bounceDenial, bounceRedirectToDeckBottom } from "../bounceGate"
+import { setBurstLeaveBlocked } from "../../../../shared/rules/burstStop"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
@@ -32,6 +33,7 @@ import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kouri
 import { runKourinLeaveSummon } from "../keywords/kourinLeaveSummon"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { returnEachKindToDeck } from "./returnEachKind"
+import { canTargetSetBurstToDeckBottom, returnSpiritOrBurstToDeckBottom } from "./returnSpiritOrBurst"
 import { resolveNegateDuringResolve, withOpponentEffectsNegated } from "./negateDuringResolve"
 import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/targetCandidates"
 import { returnFromTegamotoOrField } from "./returnTegamotoOrField"
@@ -374,9 +376,13 @@ const returnToHandBody = (ctx: ActionCtx, action: HandReturn, deferFlush: boolea
             return
         }
         // target:"self" の入口は2つ。破壊待機中・場にいない個体は破壊時の誘発（returnDestroyedSelfToHand）、
-        // 場に健在な個体は pay のコスト（returnOwnAsCost）。データ側のどちらも onDestroy でしか使われないので状態で見分ける
+        // 場に健在な個体は自分自身を手札に戻す効果（BS55-TCP06_B-e2 等）または pay のコスト
         if (action.target === "self" && (isTrashWaiting(self) || !self || !battlers(state.players[owner]).some((s) => s.instanceId === self.instanceId))) {
             returnDestroyedSelfToHand(ctx)
+            return
+        }
+        if (action.target === "self" && self) {
+            if (returnSpiritToHand(state, owner, self, sourceName)) recordMoved(state, [self.cardId])
             return
         }
         if (action.countCounter !== undefined) {
@@ -655,12 +661,13 @@ function bounceNexusOnly(ctx: ActionCtx, action: NexusBounceAction): void {
                 return
             }
             recordMoved(state, [...lastMovedOf(state), nexus.cardId])
+            const nxOpts = { byOpponent: pid !== owner, suppressLeaveEffects: action.suppressLeaveEffects === true }
             if (action.to === "deckTop") {
-                returnNexusToDeckTop(state, pid, nexus.instanceId)
+                returnNexusToDeckTop(state, pid, nexus.instanceId, nxOpts)
             } else if (action.to === "deckBottom") {
-                returnNexusToDeckBottom(state, pid, nexus.instanceId)
+                returnNexusToDeckBottom(state, pid, nexus.instanceId, nxOpts)
             } else {
-                returnNexusToHand(state, pid, nexus.instanceId)
+                returnNexusToHand(state, pid, nexus.instanceId, nxOpts)
             }
             if (pid !== owner && voidCore) {
                 ctx.resolve({ type: "placeCores", from: "void", to: "trash", count: voidCore })
@@ -804,7 +811,12 @@ function returnNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBottomRetu
         : []
     const nexuses = !pierces(action.pierce, null) && hasNexusEffectImmunity(state, ctx.owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)
         ? []
-        : [...oppField.nexuses]
+        : oppField.nexuses.filter(
+              (n) =>
+                  n.waiting === undefined &&
+                  (filter?.instanceIn === undefined || filter.instanceIn.includes(n.instanceId)) &&
+                  (filter?.instanceIds === undefined || filter.instanceIds.includes(n.instanceId)),
+          )
     const count = typeof action.count === "number" ? action.count : 1
     let ids: string[] | null
     if (state.interactiveTargets) {
@@ -863,7 +875,7 @@ function returnNexusOrSpirit(ctx: ActionCtx, action: HandReturn | DeckBottomRetu
         if (toDeckBottom) {
             if (markNexusBounce(state, opp, n, "deckBottom", pierceOpt)) moved.push(n.cardId)
         } else {
-            returnNexusToHand(state, opp, n.instanceId)
+            returnNexusToHand(state, opp, n.instanceId, { byOpponent: true, ...(action.suppressLeaveEffects === true ? { suppressLeaveEffects: true } : {}) })
             moved.push(n.cardId)
         }
     }
@@ -1070,7 +1082,9 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         if (includeBurst && !ordered.includes(burstId)) {
             const burstCardId = state.players[targetPid].burst
             if (burstCardId !== null) {
-                if (!pierces(action.pierce, null) && burstCardIgnoresEffects(state, targetPid, burstCardId, owner)) {
+                if (setBurstLeaveBlocked(state, targetPid, "deck", pierces(action.pierce, null) ? owner : undefined)) {
+                    if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバーストはデッキの下に戻らなかった。`)
+                } else if (!canTargetSetBurstToDeckBottom(state, targetPid, owner, action.pierce)) {
                     if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバースト「${getCard(burstCardId).name}」は効果を受けないためデッキの下に戻らなかった。`)
                 } else {
                     remainingIds.push(burstId)
@@ -1219,6 +1233,11 @@ const returnToDeckBottomBody = (ctx: ActionCtx, action: DeckReturnAction, deferF
         returnNexusOrSpirit(ctx, action)
         return undefined
     }
+    if (action.to === "deckBottom" && action.includeBurst === true && !action.all) {
+        // BS55-X06：相手のスピリットとセット中バーストを1つの一覧から選んでデッキの下に戻す
+        returnSpiritOrBurstToDeckBottom(ctx, action)
+        return undefined
+    }
     if (action.to === "deckBottom" && action.budget !== undefined) {
         returnToDeckBottomByBudget(ctx, action)
         return undefined
@@ -1300,6 +1319,7 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             const n = countedAmount(state, owner, opp, self, typeof action.count === "number" ? action.count : 1, action.countCounter, srcType, max)
             const leave = action.to === "deckBottom" && action.leaveCount === true
             if (n <= 0 && !leave) {
+                recordMoved(state, [])
                 log(state, `${sourceName}：カウントが0のためデッキに戻さなかった。`)
                 return
             }
@@ -1427,8 +1447,8 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
             return returnDeckBottomWithArea(ctx, action, action.withArea, ids, pool, anyCount, deferFlush)
         }
         if (ids.length === 0) {
-            // 「N体まで」で0体を選んだときも、直前の記録を0枚で更新する（lastMoved を数える後続が前の効果の枚数を読まないように）
-            if (action.upTo === true || anyCount) recordMoved(state, [])
+            // 0体戻しのときも直前の記録を0枚で更新する（lastMoved を数える後続が前の効果の枚数を読まないように）
+            recordMoved(state, [])
             log(state, `${sourceName}のデッキ戻し：対象がいなかった。`)
             return
         }
@@ -1938,9 +1958,15 @@ const handlers = {
                       returnToHandHandler(ctx, p !== undefined ? { ...action, pierce: p } : action)
                   })
                 : action.to === "deckTop"
-                  ? withBounceBraveCantRemain(action.braveCantRemain === true, () => returnToDeckTopHandler(ctx, action))
+                  ? withBounceBraveCantRemain(action.braveCantRemain === true, () => {
+                        const p = action.side !== "own" ? effectivePierceFor(ctx, "bounceToDeck", action.pierce) : undefined
+                        returnToDeckTopHandler(ctx, p !== undefined ? { ...action, pierce: p } : action)
+                    })
                   : action.to === "deckTopOrBottom"
-                    ? returnToDeckTopOrBottomHandler(ctx, action)
+                    ? (() => {
+                          const p = effectivePierceFor(ctx, "bounceToDeck", action.pierce)
+                          return returnToDeckTopOrBottomHandler(ctx, p !== undefined ? { ...action, pierce: p } : action)
+                      })()
                     : action.to === "tegamoto"
                       ? action.target === "self"
                           ? returnSelfToTegamoto(ctx)
@@ -1949,7 +1975,10 @@ const handlers = {
                         ? returnSelfToTrash(ctx)
                         : action.to === "excluded"
                           ? returnSelfFieldToExcluded(ctx)
-                          : returnToDeckBottomHandler(ctx, action),
+                          : (() => {
+                                const p = action.side !== "own" ? effectivePierceFor(ctx, "bounceToDeck", action.pierce) : undefined
+                                return returnToDeckBottomHandler(ctx, p !== undefined ? { ...action, pierce: p } : action)
+                            })(),
         ),
     excludeFromGame: (ctx) => returnSelfToExcluded(ctx),
     returnEach: returnEachHandler,

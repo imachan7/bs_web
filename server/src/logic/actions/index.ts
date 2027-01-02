@@ -7,7 +7,8 @@ import { finishMagicUseHandler } from "../magic/inUse"
 import { zeroCounterWindowHandler } from "../zeroCounter"
 import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
-import { useMagicCardHandler } from "../magic/effectUse"
+import { repeatMagicFlashOptionalInternalHandler, useMagicCardHandler } from "../magic/effectUse"
+import { magicFreeUseFromTrashHandler } from "./magicFreeUseTrash"
 import { useMagicFromHandHandler } from "./useMagicFromHand"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
 import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
@@ -18,6 +19,7 @@ import { onSelfPutToTrashByEffectInternalHandler } from "../zones/putToTrash"
 import { onExcludedByDestroyedVanishedInternalHandler } from "../destroyedExcluded"
 import { stackFromHandOnOwnKourinInternalHandler } from "../keywords/kourinHandStack"
 import { offerDeckBottomToTegamotoHandler } from "../zones/deckBottomToTegamoto"
+import { offerTrashToHandSummonHandler } from "../zones/trashToHandSummon"
 import { grandwalkerSkillOpenSummonHandler } from "../grandwalkerSkillOpenSummon"
 import { discardDeclaredBurstInternalHandler, resumeDeclaredBurstInternalHandler } from "../burstNegate"
 import { openedExtraToHandPickHandler } from "../keywords/openedExtraToHand"
@@ -25,7 +27,7 @@ import { openedDirectCombineSummonStepHandler } from "../keywords/openedDirectCo
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
 import { resolveHandSwapOnEventHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler, chooseCoAttackLifeOrderInternalHandler } from "../battleResolve"
-import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler } from "../tegamotoLifeGuard"
+import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler, finishLifeLossRevealExcludeHandler } from "../tegamotoLifeGuard"
 import { burstThenPayFlashHandler } from "../keywords/burst"
 import { applyProvocationUseInternalHandler } from "../magic/cast"
 import { attackDeclareRedirectInternalHandler } from "../attackDeclaration"
@@ -39,7 +41,12 @@ import { finishAttackStepStart } from "../PhaseManager"
 import { braveSwapNegateDecideHandler } from "./braveSwapNegate"
 import { kourinNegateDecideHandler } from "./kourinNegate"
 import countActions from "../count"
+import turnDrawBonusActions from "../turnDrawBonus"
 import flipActions from "../flip"
+import tenseiActions from "./tenseiActions"
+import flipBraveActions from "../flipBrave"
+import flipMagicToSpiritActions from "../flipMagicToSpirit"
+import hadouActions from "../hadou"
 import rebirthActions from "../rebirth"
 import kongenKaikiActions from "../kongenKaiki"
 import negateOneSymbol from "./negateOneSymbol"
@@ -111,6 +118,7 @@ import grandwalkerSkill from "../grandwalker/skill"
 import tenshin from "../grandwalker/tenshin"
 import grandwalkerTenshinUse from "../grandwalker/useTenshin"
 import oracle from "../grandwalker/oracle"
+import unseal from "../creationStone/unseal"
 import keywordResolved from "../keywords/keywordResolved"
 import accel from "../keywords/accel"
 import accelUse from "../keywords/accelUse"
@@ -183,6 +191,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     endCurrentStep: endCurrentStepHandler,
     endCurrentStepTransition: endCurrentStepTransitionHandler,
     useMagicCard: useMagicCardHandler,
+    repeatMagicFlashOptionalInternal: repeatMagicFlashOptionalInternalHandler,
+    magicFreeUseFromTrash: magicFreeUseFromTrashHandler,
     useMagicFromHand: useMagicFromHandHandler,
     applyAttackLifeDamageInternal: applyAttackLifeDamageInternalHandler,
     applyAttackLifeDamageGuardInternal: applyAttackLifeDamageGuardInternalHandler,
@@ -276,6 +286,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     castMoveCardFlashInternal: castMoveCardFlashInternalHandler,
     kourinStackFlashInternal: kourinStackFlashInternalHandler,
     lifeGuardPlaceSelfOnField: lifeGuardPlaceSelfOnFieldHandler,
+    finishLifeLossRevealExcludeInternal: finishLifeLossRevealExcludeHandler,
     resolveCoreStepReplace: resolveCoreStepReplaceHandler,
     kourinOriginRedirectSummonInternal: kourinOriginRedirectSummonInternalHandler,
     onHandDiscardedByOpponentEffectInternal: onHandDiscardedByOpponentEffectInternalHandler,
@@ -285,6 +296,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     onExcludedByDestroyedVanishedInternal: onExcludedByDestroyedVanishedInternalHandler,
     stackFromHandOnOwnKourinInternal: stackFromHandOnOwnKourinInternalHandler,
     offerDeckBottomToTegamoto: offerDeckBottomToTegamotoHandler,
+    offerTrashToHandSummon: offerTrashToHandSummonHandler,
     grandwalkerSkillOpenSummon: grandwalkerSkillOpenSummonHandler,
     discardDeclaredBurstInternal: discardDeclaredBurstInternalHandler,
     resumeDeclaredBurstInternal: resumeDeclaredBurstInternalHandler,
@@ -298,8 +310,14 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...mirrorSteps,
     ...keywordPresent,
     ...countActions,
+    ...turnDrawBonusActions,
     ...flipActions,
+    ...tenseiActions,
+    ...flipBraveActions,
+    ...flipMagicToSpiritActions,
+    ...hadouActions,
     ...rebirthActions,
+    ...unseal,
     ...kongenKaikiActions,
     ...negateOneSymbol,
     rebirthNexusVanishCommitInternal: rebirthNexusVanishCommitInternalHandler,

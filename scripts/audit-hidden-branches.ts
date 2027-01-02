@@ -68,6 +68,10 @@ const KNOWN_BRANCHES: Record<string, string> = {
     "BS52-004|summon|ソウルコア|BS52-004-e1c": SOUL_REASON,
     "BS52-RV002|summon|ソウルコア|BS52-RV002-e1": SOUL_REASON,
     "BS52-RV002|summon|ソウルコア|BS52-RV002-e2": SOUL_REASON,
+    "BS55-014|summon|ソウルコア|BS55-014-e1a": SOUL_REASON,
+    "BS55-014|summon|ソウルコア|BS55-014-e1b": SOUL_REASON,
+    "BS55-049|summon|ソウルコア|BS55-049-e2a": SOUL_REASON,
+    "BS55-049|summon|ソウルコア|BS55-049-e2b": SOUL_REASON,
 }
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニラ）。盤面の脇役
@@ -164,8 +168,8 @@ const started = Date.now()
 let executed = 0
 let rejected = 0
 
-const only = process.env["AUDIT_BRANCHES_ONLY"]
-const cards = only ? CARDS.filter((c) => c.cardId === only) : CARDS
+const only = process.env["AUDIT_BRANCHES_ONLY"]?.split(",") // 手元で増えたカードだけを見るとき用（CI は全カード）
+const cards = only ? CARDS.filter((c) => only.includes(c.cardId)) : CARDS
 
 for (const card of cards) {
     for (const scene of ["main", "flash"] as Scene[]) {

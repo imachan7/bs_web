@@ -7,6 +7,7 @@ import { effectiveCost, exSymbolsOfTrashCard, exTrashReductionCandidateIndices, 
 import { noteCoverage} from "../../../shared/coverage"
 import { activeFlashSummonFromTrash, canDiscardHand, flashSummonFromHandConditionMet, placedCoresForSummon, summonLevelCostBonus, summonLv1Lock, zoneSpiritEffectsDisabled} from "../../../shared/rules"
 import { soulCoreToTrashBlocked, trashCardEffectsDisabled } from "../../../shared/rules/constraints"
+import { activeMainStepSelfSummon, type MainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
 import { entryActive} from "../../../shared/rules/effectStop"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import type { CardData, Color, EffectDef, GameAction, GameState, PaySource, PlayerId} from "../type"
@@ -93,15 +94,17 @@ function selfFlashGrantFor(state: GameState, pid: PlayerId, cardId: string): Fla
     return null
 }
 
-// いまのタイミングと盤面で有効なトラッシュ召喚許可（メインの trashSummonGrant かフラッシュの flashSummonFromTrash / flashSummonFromHand）
+// いまのタイミングと盤面で有効なトラッシュ召喚許可（メインの trashSummonGrant / mainStepSelfSummon かフラッシュの flashSummonFromTrash / flashSummonFromHand）
 function activeTrashSummonPermit(
     state: GameState,
     pid: PlayerId,
     cardId: string,
-): { kind: "trashSummonGrant"; effect: TrashSummonGrant } | { kind: "flashSummonFromTrash"; effect: FlashSummonFromTrash } | { kind: "flashSummonFromHand"; effect: FlashSummonFromHand } | null {
+): { kind: "trashSummonGrant"; effect: TrashSummonGrant } | { kind: "mainStepSelfSummon"; effect: MainStepSelfSummon } | { kind: "flashSummonFromTrash"; effect: FlashSummonFromTrash } | { kind: "flashSummonFromHand"; effect: FlashSummonFromHand } | null {
     if (checkMainTiming(state, pid) === null) {
         const grant = grantFor(state, pid, cardId)
         if (grant !== null) return { kind: "trashSummonGrant", effect: grant }
+        const mainSelf = activeMainStepSelfSummon(state, pid, cardId, "trash")
+        if (mainSelf !== null) return { kind: "mainStepSelfSummon", effect: mainSelf }
     }
     if (state.isFlashTiming && (!state.battle || state.priorityPlayer === pid)) {
         const selfGrant = selfFlashGrantFor(state, pid, cardId)
@@ -149,14 +152,16 @@ export function validateTrashSummon(state: GameState, pid: PlayerId, trashIndex:
         return "このカードはトラッシュから召喚できません"
     }
     // 「フラッシュ効果を使えない」で止まるかはエントリの flashEffect で決まる（見出しの無い CB10-067 は止まらない）
-    const flashDenial = permit.kind === "trashSummonGrant" ? null : flashUseDenial(state, pid, undefined, !permit.effect.flashEffect)
+    const flashDenial = permit.kind === "trashSummonGrant" || permit.kind === "mainStepSelfSummon" ? null : flashUseDenial(state, pid, undefined, !permit.effect.flashEffect)
     if (flashDenial) return flashDenial
     const isFree = permit.kind === "flashSummonFromHand" && permit.effect.payment === "free"
     const isNormalPay = permit.kind === "flashSummonFromHand" && permit.effect.payment === "normal"
     let reserveOnly = false
     let requireSoulCore = false
     let fixedCost: number | undefined
-    if (permit.kind === "flashSummonFromTrash") {
+    if (permit.kind === "mainStepSelfSummon") {
+        fixedCost = permit.effect.fixedCost
+    } else if (permit.kind === "flashSummonFromTrash") {
         switch (permit.effect.payRequirement) {
             case "reserveOnly":
                 reserveOnly = true
@@ -304,9 +309,9 @@ export function trashSummonPayment(state: GameState, pid: PlayerId, trashIndex: 
         const tries: TrashSummonOptions[] = [{ level }, { level, paySoulCoreFromReserve: true }]
         return tries.find((opts) => validateTrashSummon(state, pid, trashIndex, opts) === null) ?? null
     }
-    if (permit.kind === "flashSummonFromTrash" && (permit.effect.payRequirement === "normal" || permit.effect.payRequirement === "fixed")) {
+    if (permit.kind === "mainStepSelfSummon" || (permit.kind === "flashSummonFromTrash" && (permit.effect.payRequirement === "normal" || permit.effect.payRequirement === "fixed"))) {
         // 通常・固定コスト支払い（リザーブ優先→フィールドコア併用→必要なら[ソウルコア]使用）
-        const cost = permit.effect.payRequirement === "fixed" ? permit.effect.fixedCost : trashSummonCost(state, pid, card, [])
+        const cost = permit.kind === "mainStepSelfSummon" ? permit.effect.fixedCost : permit.effect.payRequirement === "fixed" ? permit.effect.fixedCost : trashSummonCost(state, pid, card, [])
         const need = cost + maintain
         const tries: TrashSummonOptions[] = [{ level }]
         const plan = autoPayPlan(state, pid, need, false, "lv1", undefined, false)
@@ -378,11 +383,12 @@ export function trashSummonableIndices(state: GameState, pid: PlayerId): number[
     const mainOk = checkMainTiming(state, pid) === null
     const grants = mainOk ? activeTrashSummonGrants(state, pid) : []
     const flashOk = state.isFlashTiming && (!state.battle || state.priorityPlayer === pid)
-    if (grants.length === 0 && !flashOk) return []
+    if (!mainOk && !flashOk) return []
     const result: number[] = []
     state.players[pid].trashCards.forEach((cardId, i) => {
         const permitted =
             (grants.length > 0 && grantFor(state, pid, cardId, grants) !== null) ||
+            (mainOk && activeMainStepSelfSummon(state, pid, cardId, "trash") !== null) ||
             (flashOk && selfFlashGrantFor(state, pid, cardId) !== null)
         if (!permitted) return
         if (trashSummonPayment(state, pid, i) !== null) result.push(i)
@@ -407,8 +413,13 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     const permit = activeTrashSummonPermit(state, pid, cardId)
     // 計測の検査（part160）は kind を文字列のまま探すので、分けて書く
     if (permit?.kind === "trashSummonGrant") noteCoverage(permit.effect, "trashSummonGrant")
-    else if (permit?.kind === "flashSummonFromTrash") noteCoverage(permit.effect, "flashSummonFromTrash")
-    else if (permit?.kind === "flashSummonFromHand") {
+    else if (permit?.kind === "mainStepSelfSummon") {
+        noteCoverage(permit.effect, "mainStepSelfSummon")
+        markOnceNameUsed(state, pid, cardId, permit.effect.id)
+    } else if (permit?.kind === "flashSummonFromTrash") {
+        noteCoverage(permit.effect, "flashSummonFromTrash")
+        if (permit.effect.onceScope === "name") markOnceNameUsed(state, pid, cardId, permit.effect.id)
+    } else if (permit?.kind === "flashSummonFromHand") {
         noteCoverage(permit.effect, "flashSummonFromHand")
         if (permit.effect.onceScope === "name") markOnceNameUsed(state, pid, cardId, permit.effect.id)
     }
@@ -433,7 +444,7 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
     }
     const excludePlan = summonExtraExcludePlan(state, pid, card, opts.extraExcludeTrashIndices, [trashIndex, ...(opts.exReductionTrashIndices ?? [])])
     const excludeBeforeEx = "indices" in excludePlan ? [...excludePlan.indices] : []
-    const fixedCost = permit?.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "fixed" ? permit.effect.fixedCost : undefined
+    const fixedCost = permit?.kind === "mainStepSelfSummon" ? permit.effect.fixedCost : permit?.kind === "flashSummonFromTrash" && permit.effect.payRequirement === "fixed" ? permit.effect.fixedCost : undefined
     // 《継召》：除外は召喚するカードを取り出す前に、インデックスの大きい順に抜く
     const exSymbols = isFree || fixedCost !== undefined ? [] : exReductionSymbolsOf(state, pid, card, trashIndex, opts.exReductionTrashIndices)
     const symbols = typeof exSymbols === "string"? []: exSymbols

@@ -1,0 +1,539 @@
+[
+  {
+    "cardId": "BS54-006",
+    "name": "ドラグノ総軍団長",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『自分のアタックステップ開始時』\n自分のトラッシュの[ソウルコア]以外のコア5個までを、自分のスピリットに置く。\nこの効果でカード名：「ドラグノ総軍団長」以外のカード名に「ドラグノ」を含むスピリットにコアを2個以上置いたとき、自分はデッキから2枚ドローする。\nLv2･Lv3『自分のアタックステップ』\n系統：「竜人」を持つ自分のスピリットがアタックしたとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS54-006-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "trash",
+              "to": "spirit",
+              "count": 5,
+              "upTo": true,
+              "spread": true,
+              "excludeSoulCore": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "lastPlacedCores": {
+                    "nameContains": "ドラグノ",
+                    "nameExcludes": [
+                      "ドラグノ総軍団長"
+                    ]
+                  }
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "draw",
+                "count": 2
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-006-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "own",
+        "subjectFilter": {
+          "family": "竜人"
+        },
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-008",
+    "name": "ドラグノ攻城兵",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "相手のネクサスがある間、手札にあるこのカードをコスト4にする。\nLv1･Lv2『このスピリットの召喚/アタック時』\nターンに1回、相手のネクサス1つを破壊する。\nこの効果で破壊した白のネクサスの効果は発揮されない。\nLv2『このスピリットのアタック時』\nこのスピリットをBP+5000する。\nさらに、このターンの間、系統：「起幻」を持つ自分の赤のスピリットがアタックしている間、相手は効果でアタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "BS54-008-e1",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 4,
+        "scope": "self",
+        "zones": [
+          "hand"
+        ],
+        "condition": {
+          "count": {
+            "minus": [
+              "allNexuses",
+              "ownNexuses"
+            ]
+          },
+          "atLeast": 1
+        }
+      },
+      {
+        "id": "BS54-008-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS54-008-e2",
+          "then": {
+            "type": "destroy",
+            "nexus": "only",
+            "count": 1,
+            "suppressOwnEffects": {
+              "color": "white"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS54-008-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS54-008-e2",
+          "then": {
+            "type": "destroy",
+            "nexus": "only",
+            "count": 1,
+            "suppressOwnEffects": {
+              "color": "white"
+            }
+          }
+        }
+      },
+      {
+        "id": "BS54-008-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "target": "self",
+              "duration": "battle",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 5000
+                }
+              ]
+            },
+            {
+              "type": "timedEffect",
+              "side": "own",
+              "duration": "turn",
+              "content": [
+                {
+                  "type": "playerRule",
+                  "rule": {
+                    "type": "attackStepEndPrevented",
+                    "byEffectOf": "opponent",
+                    "attackerFilter": {
+                      "family": "起幻",
+                      "color": "red"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-012",
+    "name": "魔法少女ドール†パナシェ†",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "界渡",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "〔重複不可〕トラッシュにあるこのカードは、自分の紫の効果で手札に戻るかわりに、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nコア1個の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS54-012-e1",
+        "kind": "summonInsteadOfTrashToHand",
+        "levels": null,
+        "byColor": "purple",
+        "pay": "free",
+        "uniqueByName": true
+      },
+      {
+        "id": "BS54-012-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS54-012-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "cores": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-015",
+    "name": "ノーリッジスネーク",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手のスピリットのコア1個をリザーブに置き、消滅したとき、自分はデッキから1枚ドローする。\nLv2･Lv3\n自分のカウント2以上の間、このスピリットの「コア除去効果」でリザーブに置くコアの数を+1個する。",
+    "effects": [
+      {
+        "id": "BS54-015-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "spread",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastEmptiedSpirits",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-015-e2",
+        "kind": "coreRemoveBonus",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "self",
+        "to": [
+          "reserve"
+        ],
+        "amount": 1,
+        "condition": {
+          "count": "ownCount",
+          "atLeast": 2
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-017",
+    "name": "紅の公爵エル・フォリオ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "夜族"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「起幻」を持つ自分の紫のスピリット1体につき、疲労状態の相手のスピリット1体を破壊できる。\nこの効果で破壊したスピリット1体につき、自分のトラッシュにある系統：「起幻」を持つ紫1色のスピリットカード1枚を手札に戻す。\nLv2･Lv3\nこのスピリット以外の系統：「起幻」を持つ自分の紫1色のスピリットすべてのLv2コストを1にする。",
+    "effects": [
+      {
+        "id": "BS54-017-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "countCounter": {
+                "ownSpirits": {
+                  "family": "起幻",
+                  "color": "purple"
+                }
+              },
+              "upTo": true,
+              "filter": {
+                "rested": true
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "countCounter": "lastDestroyedCount",
+              "pick": {
+                "cardType": "spirit",
+                "family": "起幻",
+                "onlyColor": [
+                  "purple"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-017-e2",
+        "kind": "levelCostMod",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "excludeSelf": true,
+        "familyFilter": "起幻",
+        "onlyColor": "purple",
+        "setLevel": {
+          "level": 2,
+          "value": 1
+        }
+      }
+    ]
+  }
+]

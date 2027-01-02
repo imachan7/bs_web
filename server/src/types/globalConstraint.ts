@@ -49,9 +49,18 @@ export type GlobalConstraintDef =
           type: "ownSetBurstAlsoOn"
           events: ("ownLifeDamaged" | "ownSpiritDestroyedOrVanishByOpponent" | "opponentAttacked")[]
           color?: Color // 指定時はこの色を持つ自分のセット中バーストだけに適用（BS38-CP06）
+          family?: never
           recheckSourceOnApply?: true // 宣言から解決までに発生源の効果が失われたら発動不可でセット状態に戻す（Q22774。BS38-CP06）
           lifeAs?: { name: string; life: number } // この追加条件で発動したバーストがこのカード名のとき、解決中の自分のライフを life として扱う（BS38-CP06。Lv2破棄時発動には適用されない：Q22775）
       } // 発生源の持ち主のセット中バースト（手札のバーストには効かない：Q11699・Q22773）に発動条件を追加する（BSC20-X03・BS38-CP06）
+    | {
+          type: "ownSetBurstAlsoOn"
+          events: ("opponentSpiritSummonEffectResolved")[]
+          family: string // F55A-1（BS55-001）：指定系統を持つ自分のセット中バーストだけに適用（手札の【Uハンド】対象には効かない：Q8582）
+          recheckSourceOnApply: true // 宣言から解決までに発生源の効果が失われたら発動不可でセット状態に戻す（Q8583）
+          color?: never
+          lifeAs?: never
+      }
     | { type: "ownSetBurstImmune"; from: "opponent"; families: string[] } // F5558-7（SD56-RV007 Lv2）：持ち主のセット中バーストのうち、指定系統のいずれかを持つものは相手の効果を受けない。プレイヤー対象の「バースト効果を発揮できない」は防がない（Q24286）。判定は shared/rules/level.ts の isBurstSetImmune
     | CantRefreshDef
     | { type: "refreshOnlyOneUncombined" } // 両陣営とも、リフレッシュステップで合体していないスピリットは1体しか回復できない（どれかはそのステップのプレイヤーが選ぶ）
@@ -73,8 +82,9 @@ export type GlobalConstraintDef =
     | { type: "attackOncePerTurnTotalByCost"; maxCost: number } // attackOncePerTurnByCost の合計版：コストが maxCost 以下のスピリットは、そのプレイヤーの該当スピリット全体でターンに合計1回しかアタックできない（PlayerState.minAttackCostThisTurn で判定。両陣営それぞれ。2026-10-11 ユーザー指示の解釈）
     | { type: "attackOncePerTurnTotalBySymbolCount"; minSymbols: number } // シンボル minSymbols 以上のスピリットは、そのプレイヤーの該当スピリット全体でターンに合計1回（PlayerState.maxAttackSymbolsThisTurn。両陣営それぞれ。EX13-04 Q18613）
     | { type: "attackOncePerTurnByCost"; maxCost: number } // attackOncePerTurnBySymbolCount のコスト版（両陣営。instHasCost で判定＝付与コストも見る）
-    | { type: "ownNexusIndestructible"; colors?: Color[]; nameIncludes?: string; sourceColors?: Color[]; sourceTypes?: CardType[]; selfOnly?: true; alsoBounce?: true; alsoDeckReturn?: true; families?: never; includeGrandwalkers?: never } // 発生源の持ち主のネクサスは、相手の効果によって破壊されない。colors＝そのいずれかの色のネクサスだけ守る。nameIncludes＝カード名にこの文字列を含むネクサスだけ守る（対象が分からないときは守らない側に倒す）。selfOnly＝守るのはエントリを持つインスタンス自身だけ（対象が分からないときは守らない。BS28-068）。alsoBounce＝相手の効果で手札に戻すことも防ぐ。alsoDeckReturn＝相手の効果でデッキに戻ることも防ぐ（BS42-065-1）
-    | { type: "ownNexusIndestructible"; families: string[]; includeGrandwalkers: true; colors?: never; nameIncludes?: never; sourceColors?: never; sourceTypes?: never; selfOnly?: never; alsoBounce?: never; alsoDeckReturn?: never } // F5558-8（SD56-RV007 Lv2）：指定系統のいずれかを持つ自分のネクサス/創界神ネクサスすべては破壊されない
+    | { type: "ownNexusIndestructible"; colors?: Color[]; nameIncludes?: string; sourceColors?: Color[]; sourceTypes?: CardType[]; selfOnly?: true; alsoBounce?: true; alsoDeckReturn?: true; families?: never; includeGrandwalkers?: never; grandwalkersOnly?: never } // 発生源の持ち主のネクサスは、相手の効果によって破壊されない。colors＝そのいずれかの色のネクサスだけ守る。nameIncludes＝カード名にこの文字列を含むネクサスだけ守る（対象が分からないときは守らない側に倒す）。selfOnly＝守るのはエントリを持つインスタンス自身だけ（対象が分からないときは守らない。BS28-068）。alsoBounce＝相手の効果で手札に戻すことも防ぐ。alsoDeckReturn＝相手の効果でデッキに戻ることも防ぐ（BS42-065-1）
+    | { type: "ownNexusIndestructible"; families: string[]; includeGrandwalkers: true; colors?: never; nameIncludes?: never; sourceColors?: never; sourceTypes?: never; selfOnly?: never; alsoBounce?: never; alsoDeckReturn?: never; grandwalkersOnly?: never } // F5558-8（SD56-RV007 Lv2）：指定系統のいずれかを持つ自分のネクサス/創界神ネクサスすべては破壊されない
+    | { type: "ownNexusIndestructible"; grandwalkersOnly: true; nameIncludes: string; colors?: never; families?: never; includeGrandwalkers?: never; sourceColors?: never; sourceTypes?: never; selfOnly?: never; alsoBounce?: never; alsoDeckReturn?: never } // F55A-2（BS55-003 Lv2）：カード名に nameIncludes を含む自分の創界神ネクサスすべては相手の効果で破壊されない
     // sourceColors / sourceTypes 指定時は、破壊しようとしている効果の発生源をさらに絞る。
     // どちらかを指定した場合は DestroyContext が要り、発生源が不明なときは守らない側に倒す（colors と同じ方針）。
     // 「相手の」を明示している効果なので、指定時は sourcePid が持ち主と異なることも求める
@@ -218,10 +228,11 @@ export type GlobalConstraintDef =
           type: "destroyedByOwnEffectSuppressed"
           by: "effect" | "effectOrBattle" | "battle"
           source: "any" | "self" | { kinds: ("spirit" | "ultimate" | "grandwalker")[]; family?: FamilyFilter; nameContains?: string | string[] }
-          targetKinds: ("spirit" | "ultimate")[]
+          targetKinds: ("spirit" | "ultimate" | "nexus")[]
           onlyOpponentDestroyed?: true // バトルで相手の対象だけを破壊したとき（相打ちは除く。G46-11・BS46-081）
           includeVanish?: true // 相手の効果による消滅でも対象自身の効果を抑止する（WS-6・BS48-075。Q20670）
-      } // S6：発生源の持ち主の効果（by:"effectOrBattle" ならバトルも含む、by:"battle" ならバトルのみ）で破壊（includeVanish:true なら消滅も含む）した相手の targetKinds の効果は発揮されない（BS41-072・CB02-X08・BS46-008・BS46-011・BS46-081・BS48-075。removal.ts の enterDestroyWaiting で suppressOnDestroy と suppressOwnEffects を立てる）
+          includeReturn?: true // 手札/デッキ/手元戻し・除外を含む「フィールドを離れる」全般でも対象自身の効果を抑止する（F55A-17・BS55-027(B)）
+      } // S6：発生源の持ち主の効果（by:"effectOrBattle" ならバトルも含む、by:"battle" ならバトルのみ）で破壊（includeVanish:true なら消滅も含む、includeReturn:true ならバウンス等離脱も含む）した相手の targetKinds の効果は発揮されない（BS41-072・CB02-X08・BS46-008・BS46-011・BS46-081・BS48-075・BS55-027(B)）
     | { type: "ownFlashFirst" } // 発生源の持ち主のアタックステップ中、フラッシュタイミングは発生源の持ち主（アタック側）から先に行う（BS41-X05-2。Q6635。phase:"attack"・turn:"own" で区間を絞る）
     | { type: "imajinSymbolsZero" } // お互い、異魔神ブレイヴのシンボルは0になる（BS41-081-1。isImajinBrave で判定。スピリット状態・合体中とも。合体中の異魔神は合体先スピリットが1体でもこの効果を受けないなら0にならない：Q22809・Q22810・Q22811）
     | { type: "cantSummonPick"; side: "both" | "opponent"; pick: CardPick; fromHandOnly?: true; alsoBanKourin?: true } // side:"both"＝お互い、side:"opponent"＝相手は pick に合うカードを召喚できない（効果による召喚も含む。BS41-081-1。fromHandOnly:true＝手札からのみ、alsoBanKourin:true＝《煌臨》も禁止 BS45-007。判定は shared/rules/summonGate.ts の summonDenial と shared/rules/kourin.ts の kourinCheckCard）
@@ -265,4 +276,12 @@ export type GlobalConstraintDef =
     | { type: "coAttackCountOverride"; grandwalkerName: string; max: number } // BS50-X03 Lv2：指定名の自分の創界神ネクサスの Lv2【神域】（allowCoAttack）が有効な間、同時アタックできる体数を max 体までに増やす（Q7995）
     | { type: "openedReturnToDeckToTrash"; sourceFamily: FamilyFilter } // F51-31（BS51-X06 Lv2）：発生源の持ち主の、sourceFamily の系統を持つスピリットの効果で相手のデッキからオープンされてデッキに戻るカードを、デッキに戻さずトラッシュに置く（Q8152。デッキ破棄の耐性は見ない）。判定は logic/openedReturnToTrash.ts
     | { type: "kaihouCoreAsPlaced"; keywords: ("tenshokaihou" | "tenkaihou")[] } // F5253-9（BS52-036 Lv2）：発生源の持ち主の指定界放キーワードが発揮するとき、指定されたコアを自分のスピリットに置いたものとして発揮できる（コアは1つも動かさない。創界神ネクサスが無くても可。Q8218）。読み口は shared/rules/kaihou.ts
-    | { type: "suppressOpponentDrawHandTriggers"; onlyColor: Color; sourceType: "spirit" } // F5253-11（BS52-052 Lv2）：発生源の持ち主の onlyColor 1色の sourceType の効果でドローしたとき、相手は「ドローしたとき/手札が増えたとき」効果を発揮できない（バースト条件は止めない Q8233・プレイヤー対象のため耐性では防げない Q8234）
+    | { type: "suppressOpponentDrawHandTriggers"; onlyColor: Color; color?: never; sourceType: "spirit" } // F5253-11（BS52-052 Lv2）：発生源の持ち主の onlyColor 1色の sourceType の効果でドローしたとき、相手は「ドローしたとき/手札が増えたとき」効果を発揮できない（バースト条件は止めない Q8233・プレイヤー対象のため耐性では防げない Q8234）
+    | { type: "suppressOpponentDrawHandTriggers"; color: Color; onlyColor?: never; sourceType: "spirit" } // F54A-11（BS54-066 Lv1-2）：発生源の持ち主の color を持つ（多色を含む）sourceType の効果でドローしたとき、相手は「ドローしたとき/手札が増えたとき」効果を発揮できない（Q23180・Q23181）
+    | { type: "cantRebirthNexus"; filter: ResolvedTargetFilter } // F55A-11（BS55-014 Lv1-2）：お互いの filter に合う転醒前ネクサスすべては裏返せない（《転醒》・効果による裏返しの両方。判定は shared/rules/rebirthBan.ts の isNexusFlipBlocked）
+    | { type: "grandwalkerDomainDisabled"; pick: GrandwalkerPick } // F55A-10（BS55-012(B)）：お互いの pick に合う創界神ネクサスすべての【神域】は発揮されない（【神技】【転神】《神託》は止めない。判定は shared/rules/grandwalker.ts の grandwalkerDomainBlockedFor）
+    | { type: "grandwalkerSkillExtraCost"; pick: GrandwalkerPick; count: number; from: ("field" | "reserve")[]; to: "trash" } // F55A-12（BS55-014 Lv1-2）：お互いの pick に合う創界神ネクサスの【神技】を発揮するとき、その持ち主の from のコア count 個を to に置かなければ発揮できない（【転神】は対象外。判定は shared/rules/grandwalker.ts、支払いは grandwalker/skill.ts）
+    | { type: "opponentSpiritCoreFloorByOpponent"; floor: number } // F55A-18（BS55-028 Lv1-3）：発生源の持ち主から見た相手のスピリットすべてのコアは、相手自身による操作（効果・コスト支払い・コア移動すべて）で floor 個より少なくならない（shared/rules/coreGate.ts と server/src/logic/coreRemoval.ts の coreFloorFor）
+    | { type: "treatCountAs"; side: "own"; value: number } // TENSEI_LATTER.md §4（BS54-TX01_B）：自分のカウントを value として扱う（固定値扱い中はカウントの増減もできない：Q1336・Q1337・Q8549・Q8550・Q23189・Q23190）
+    | { type: "noSetBurstLeave"; side: "both"; prevent: ("discard" | "hand" | "deck")[] } // F55C-15（BS55-XX02・Q8757・Q8758）：お互いのセット中のバーストは prevent（破棄／手札／デッキ）へ離れない（発動して発揮中のバーストは対象外。判定は shared/rules/burstStop.ts）
+    | { type: "noBurstStopEffects"; side: "both" } // F55C-16（BS55-XX03・Q8759〜Q8762）：お互い、「バーストは発動できない/バースト効果を発揮できない」効果は使えない（プレイヤー対象のため耐性貫通・既に適用済みの時限効果は消さない・複合効果はバーストを止める部分だけ止める。判定は shared/rules/burstStop.ts）

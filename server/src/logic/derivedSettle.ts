@@ -1,6 +1,7 @@
 // 効果の中で待機に入った破壊・消滅・戻す待機の出口（docs/design/DERIVED_AFTER_EFFECT.md §8）。
 // 効果の一番外側の出口（EffectModules.resolveAction）と、区切りの action settleDerived から呼ぶ。
 // 誘発の収集・列の解決・確定・破壊後バーストはここから始まる。効果の外の破壊（バトル・維持コア割れ・召喚の支払いなど）はここを通らない
+import { finishMagicsWaitingFor } from "./magic/inUse"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { ActionHandler } from "./actions/types"
 import type { EffectAction, GameState, PlayerId, ResumeFrame } from "../type"
@@ -225,7 +226,9 @@ export function settleDerived(state: GameState, effectId: string, recordTo?: str
     const prevScope = state.recordScope
     state.recordScope = newRecordScope()
     try {
-        return settleAll(state, effectId, recordTo, separateAfterCommit)
+        const n = settleAll(state, effectId, recordTo, separateAfterCommit)
+        finishMagicsWaitingFor(state, effectId) // この効果の中で使ったマジックの片付けを、派生の解決（《転醒》の選択）まで待たせていた分
+        return n
     } finally {
         // 選択待ちで止まったときは suspend が枠を控えているので、ここで戻してよい
         if (prevScope !== undefined) state.recordScope = prevScope
@@ -359,12 +362,12 @@ function collectBraveNexusItems(state: GameState, effectId: string, items: Colle
         for (const inst of [...nexusInstances(state.players[pid])]) {
             const w = inst.waiting
             if (w?.kind !== "destroy" || w.effectId !== effectId || w.nexus === undefined) continue
-            const { byOpponentEffect, effectActorPid, after, suppressOwnEffects } = w.nexus
+            const { byOpponentEffect, effectActorPid, after, suppressOwnEffects, destroyer } = w.nexus
             delete w.effectId
             delete w.nexus
             if (!isTrashWaiting(inst)) continue
             collectNexusDestructionItems(state, pid, inst, byOpponentEffect, items, suppressOwnEffects === true, effectActorPid)
-            tail.push({ kind: "destroyNexusCommit", pid, instanceId: inst.instanceId, byOpponentEffect, ...(after ? { after } : {}) })
+            tail.push({ kind: "destroyNexusCommit", pid, instanceId: inst.instanceId, byOpponentEffect, ...(after ? { after } : {}), ...(destroyer ? { destroyer } : {}) })
         }
     }
     return tail
@@ -439,11 +442,11 @@ function settleNexuses(state: GameState, effectId: string): void {
         for (const inst of [...nexusInstances(state.players[pid])]) {
             const w = inst.waiting
             if (w?.kind !== "destroy" || w.effectId !== effectId || w.nexus === undefined) continue
-            const { byOpponentEffect, effectActorPid, after, suppressOwnEffects } = w.nexus
+            const { byOpponentEffect, effectActorPid, after, suppressOwnEffects, destroyer } = w.nexus
             delete w.effectId
             delete w.nexus
             if (!isTrashWaiting(inst)) continue
-            driveNexusDestruction(state, pid, inst, byOpponentEffect, after, suppressOwnEffects === true, effectActorPid)
+            driveNexusDestruction(state, pid, inst, byOpponentEffect, after, suppressOwnEffects === true, effectActorPid, destroyer)
             if (state.pendingChoice && !state.winner) return
         }
     }

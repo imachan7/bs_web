@@ -2,7 +2,10 @@
 // いまは「〜する。**または**、〜する」の分岐だけが入っている。
 import { flipVanishNote } from "../flip"
 import { onlyColors } from "../../../../shared/rules/symbols"
+import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
+import { burstStopEffectsBlocked } from "../../../../shared/rules/burstStop"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
+import { destroyGrandwalkerTargets } from "../grandwalker/cores"
 import { pickEnemyCandidates, requestActivationConfirm, targetableNexuses, targetableSpirits } from "../targeting"
 import { canBeTargeted, isReturnWaiting, isTrashWaiting } from "../../../../shared/rules/waiting"
 import { markNexusBounce } from "../returnMoveOrder"
@@ -12,7 +15,7 @@ import { payMagicCostThenResolve } from "../magic/payThenResolve"
 import { chargeEffectFlashUse } from "../flashUseTax"
 import { withMagicSlot } from "../magic/slot"
 import { announceBurstMagicEffect } from "../keywords/burstMagicEffect"
-import type { ActionHandler, ActionRegistry } from "./types"
+import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { simultaneousMoveSummonHandler } from "./simultaneousMoveSummon"
 import { ifCondMet } from "../ifCond"
 import type { CardInstance, EffectAction, EffectDef, EventBurstCheck, PlayerId, TargetFilter } from "../../type"
@@ -57,7 +60,9 @@ import { finishReviveAfterSummon, stayOnFieldRevived } from "../revive"
 import { attackStepSkippedFor, battlers, effectiveBp, iceWallColorsOf, instEffectsSuppressed, matchesTarget, ownBurstDiscardBlocked, spiritHasKeyword, timedPlayerRules } from "../../../../shared/rules"
 import { COLOR_LABELS } from "../../../../data/constants"
 import { claimOnce, isOnceNameUsed, isOnceUsed, markOnceNameUsed, markOnceUsed } from "../oncePerTurn"
+import { burstSummonedEffectsStopped } from "../burstSummonedStop"
 import { currentRecordScope, lastMovedOf, newRecordScope, recordMoved } from "../record"
+import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { modeHasDestroyTarget, modeNeedsEventTarget } from "./chooseActionMode"
 import { vacateBurst } from "../burstSlot"
 
@@ -231,14 +236,17 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
         // 自分の枠を作る。前半を選ばなかった（「〜できる」）とき後ろの if が前の効果の記録を見ない・途中に挟まった別の効果の記録と混ざらない（IF_UNIFY.md §6）
         const scope = action.keepScope ? currentRecordScope(state) : newRecordScope()
         const sourceSelf = self !== null && (ctx.sourceCardId === undefined || ctx.sourceCardId === self.cardId) && !instEffectsSuppressed(self) ? self : null
+        const burstSource = state.currentEffectSource?.burst === true
         let stepIndex = 0
         resolveInOrder(state, forwardSpiritTriggerNegateSeq(action, actions), {
             resolve: (a) => {
                 const idx = stepIndex++
                 if (idx > 0 && sourceSelf !== null) {
                     const live = findInstanceAnywhere(state, sourceSelf.instanceId)
-                    if (live && instEffectsSuppressed(live)) return
+                    if (live && (instEffectsSuppressed(live) || effectStoppedFor(state, owner, getCard(live.cardId), live))) return
                 }
+                // Q23200（BS54-TX02＋BS43-071等）：バースト効果で召喚したスピリットが着地直後に効果停止されたら、「その後」の処理は発揮しない
+                if (idx > 0 && burstSource && burstSummonedEffectsStopped(state, owner)) return
                 state.recordScope = scope
                 ctx.resolve(a, { ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}) })
             },
@@ -249,6 +257,7 @@ const sequenceHandler: ActionHandler<"sequence"> = (ctx, action) => {
                 actorPid: owner,
                 recordScope: scope,
                 ...(sourceSelf !== null ? { requiresUnsuppressedSelf: sourceSelf.instanceId } : {}),
+                ...(burstSource ? { requiresUnsuppressedBurstSummoned: true as const } : {}),
                 ...(action.passEventTarget && ctx.targetInstanceId !== undefined ? { targetInstanceId: ctx.targetInstanceId } : {}),
                 ...(srcColors !== undefined ? { sourceColors: srcColors } : {}),
                 ...(srcType !== undefined ? { sourceType: srcType } : {}),
@@ -321,7 +330,8 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
             m.nexus === undefined &&
             m.chooserIsTarget !== true &&
             typeof m.count === "number" &&
-            (m.to === "deckTop" || (m.leaveCount !== true && m.budget === undefined && m.countCounter === undefined))
+            m.countCounter === undefined &&
+            (m.to === "deckTop" || (m.leaveCount !== true && m.budget === undefined))
         ) {
             return { kind: "deck", to: m.to, count: m.count, ...(m.filter !== undefined ? { filter: m.filter } : {}) }
         }
@@ -722,12 +732,20 @@ const simultaneousExhaustHandler: ActionHandler<"simultaneous"> = (ctx, action) 
     }
 }
 
+// 同時に破壊するメンバー全部に「破壊した〜の効果を発揮させない」が付いているときは、全体の破壊の文脈に立てる（BS55-009）。
+// 一部のメンバーだけに付く形は validate-cards が止める
+function withSimultaneousSuppress(ctx: ActionCtx, action: Extract<EffectAction, { type: "simultaneous" }>): ActionCtx {
+    const all = action.actions.every((a) => (a.type === "destroy" || (a.type === "destroyGrandwalker" && a.all === true)) && a.suppressOwnEffects === true)
+    return all ? { ...ctx, destroyContext: { ...ctx.destroyContext, suppressOnDestroy: true, suppressOwnEffects: true } } : ctx
+}
+
 // 「Aして、B」＝同時に解決する（CONJUNCTION.md。BS04-108。2026-09-27 ユーザー確認）。
 // 対象はすべて解決の開始時に決め、1回の破壊にまとめる（片方の破壊時の誘発がもう片方の対象を変えないように）。
 // 「このスピリットと自分の〜1体を破壊することで」（BS13-004）の2体も同時（2026-10-02 ユーザー確認）。
 // 選ぶ分（destroy{side:"own"}・相手側を選ぶ destroy{count:数}・相手のネクサスを選ぶ destroy{nexus:"only", count:数}）は持ち主が先に全部決め、
 // 途中経過は choosing／chosenIds で持ち回る。破壊待機には全部選び終えてからまとめて入れる（BS30-X07-4・BS30-006-1）
-const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
+const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx0, action) => {
+    const ctx = withSimultaneousSuppress(ctx0, action)
     const { state, owner, opp, self, sourceName, srcColors, srcType } = ctx
     // 「先に対象を全部決めて、まとめて解決する」組（draw＋創界神破壊／デッキ下戻し＋創界神破壊）
     if (pickFirstMembers(action) !== null) {
@@ -800,12 +818,21 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
         a.highestCost !== true &&
         a.highestCores !== true &&
         a.kindSwitch === undefined
+    const supportedNexusDestroyAll = (a: EffectAction): boolean =>
+        a.type === "destroy" &&
+        a.nexus === "only" &&
+        a.all === true &&
+        a.side === undefined &&
+        a.anySide !== true &&
+        a.filter === undefined
+    const supportedGrandwalkerDestroyAll = (a: EffectAction): boolean =>
+        a.type === "destroyGrandwalker" && a.all === true
     const supported = (a: EffectAction): boolean => {
         if (a.type === "if") return a.else === undefined && (supportedDestroyBrave(a.then) || supportedDestroyAnyBrave(a.then) || supportedDestroySpiritOrNexus(a.then) || supportedNexusDestroy(a.then) || supportedDestroyAll(a.then) || supportedEnemyDestroy(a.then))
-        if (supportedDestroyBrave(a) || supportedDestroyAnyBrave(a) || supportedDestroySpiritOrNexus(a)) return true
+        if (supportedDestroyBrave(a) || supportedDestroyAnyBrave(a) || supportedDestroySpiritOrNexus(a) || supportedGrandwalkerDestroyAll(a)) return true
         if (a.type !== "destroy") return false
-        if (a.target === "self" || a.all === true || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
-        if (a.nexus === "only") return supportedNexusDestroy(a)
+        if (a.target === "self" || (a.all === true && a.nexus === undefined) || (a.side === "own" && typeof a.count === "number")) return a.nexus === undefined
+        if (a.nexus === "only") return supportedNexusDestroy(a) || supportedNexusDestroyAll(a)
         return supportedEnemyDestroy(a)
     }
     if (!action.actions.every(supported)) {
@@ -816,6 +843,7 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
     if (action.choosing && ctx.targetInstanceId !== undefined && action.picked?.settled !== true) picked.push(ctx.targetInstanceId)
     const targets: { pid: PlayerId; instanceId: string }[] = []
     const nexusTargets: { pid: PlayerId; instanceId: string }[] = []
+    const gwTargets: { pid: PlayerId; m: CardInstance; suppressOwnEffects: boolean }[] = []
     const braveTargets: { host: CardInstance; brave: CardInstance }[] = []
     const memberDraws: { ids: string[]; hasOpponent: boolean; count: number }[] = []
     const add = (pid: PlayerId, instanceId: string, bucket?: { ids: string[]; hasOpponent: boolean }): void => {
@@ -1069,8 +1097,24 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
             if (pickDestroySpiritOrNexus()) return
             continue
         }
+        if (a.type === "destroyGrandwalker" && a.all === true) {
+            for (const { pid, inst } of matchingGrandwalkers(state, owner, a.pick, self)) {
+                if (!gwTargets.some((g) => g.m.instanceId === inst.instanceId)) {
+                    gwTargets.push({ pid, m: inst, suppressOwnEffects: a.suppressOwnEffects })
+                }
+            }
+            continue
+        }
         if (a.type !== "destroy" || a.target === "self") continue
         if (a.nexus === "only") {
+            if (a.all === true) {
+                for (const n of targetableNexuses(state, opp)) {
+                    if (isTrashWaiting(n)) continue
+                    if (resistanceAgainst(state, opp, n, attemptOf(ctx, "destroy", "area")) !== null) continue
+                    if (!nexusTargets.some((x) => x.instanceId === n.instanceId)) nexusTargets.push({ pid: opp, instanceId: n.instanceId })
+                }
+                continue
+            }
             if (pickNexuses(a.count as number)) return
             continue
         }
@@ -1102,6 +1146,33 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx, action) => {
             if (nexus !== undefined && destroyNexus(state, t.pid, t.instanceId, ctx.destroyContext)) {
                 recordMoved(state, [nexus.cardId], nexusScope)
             }
+        }
+        if (gwTargets.length > 0) {
+            const gwSourceType = srcType ?? state.currentEffectSource?.type ?? (self !== null ? getCard(self.cardId).type : undefined)
+            const gwSourceColors = srcColors ?? state.currentEffectSource?.colors ?? (ctx.sourceCardId !== undefined ? getCard(ctx.sourceCardId).colors : self !== null ? getCard(self.cardId).colors : undefined)
+            const gwSourceCardId = ctx.sourceCardId ?? state.currentEffectSource?.cardId ?? self?.cardId
+            const gwSourceInstanceId = self?.instanceId ?? state.currentEffectSource?.instanceId
+            const gwSourceIsGw =
+                ctx.usedVia === "grandwalkerSkill" ||
+                ctx.fromGrandwalkerSkill !== undefined ||
+                (ctx.sourceCardId !== undefined && getCard(ctx.sourceCardId).nexusKind === "grandwalker") ||
+                (self !== null && getCard(self.cardId).nexusKind === "grandwalker")
+            const suppressGw = gwTargets.some((g) => g.suppressOwnEffects)
+            destroyGrandwalkerTargets(
+                state,
+                owner,
+                gwTargets.map(({ pid, m }) => ({ pid, m })),
+                sourceName,
+                gwSourceIsGw,
+                gwSourceType,
+                gwSourceColors,
+                gwSourceCardId,
+                gwSourceInstanceId,
+                false,
+                undefined,
+                false,
+                suppressGw,
+            )
         }
     }
     const passedBraves: { host: CardInstance; brave: CardInstance }[] = []
@@ -1632,6 +1703,11 @@ const remainOnFieldSelfHandler: ActionHandler<"remainOnFieldSelf"> = (ctx, actio
 
 const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ctx, action) => {
     const innerAction = forwardSpiritTriggerNegate(action, action.action)
+    // F55C-16（BS55-XX03・Q8762）：バーストを止める効果は使えないが、複合している本体の効果はそのまま解決する
+    if (burstStopEffectsBlocked(ctx.state)) {
+        ctx.resolve(innerAction)
+        return
+    }
     if ("afterPay" in action && action.afterPay !== undefined) {
         const { state, owner, opp } = ctx
         const effectId = state.currentEffectSource?.effectId
@@ -1683,6 +1759,11 @@ const suppressOpponentBurstHandler: ActionHandler<"suppressOpponentBurst"> = (ct
 }
 
 const denyBurstEffectHandler: ActionHandler<"denyBurstEffect"> = (ctx, action) => {
+    // F55C-16（BS55-XX03・Q8762）：バーストを止める効果は使えないが、複合している本体の効果はそのまま解決する
+    if (burstStopEffectsBlocked(ctx.state)) {
+        ctx.resolve(action.action)
+        return
+    }
     const prev = ctx.denyBurstEffect
     let next: PlayerId | "both"
     if (action.side === "both") next = "both"

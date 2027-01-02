@@ -1,27 +1,48 @@
-// 両面カード（転醒カード）の面と《転醒》の型（docs/design/TENSEI.md §2・§4）。
+// 両面カード（転醒カード）の面と《転醒》・《解封》の型（docs/design/TENSEI.md §2・§4、TENSEI_LATTER.md §1）。
 // 《転醒》は effects に書かず、表のカードだけが持つ rebirth に限定し、転醒以外の挙動を書けない形にする。
-import type { ResolvedTargetFilter } from "../type"
+import type { AuraCondition, ResolvedTargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 
-// 前半45枚（SD55〜SD57・BS52・BS53）に現れる《転醒》のきっかけ一覧。
+// 創界石ネクサスの《解封》条件（docs/design/TENSEI_LATTER.md §1）。
+// 創界石ネクサスだけが持つ必須の欄 unseal に書く。書けるのは条件だけで、置くのはいつもボイドから1個。
+export type UnsealFrontFilter =
+    | { family: string; nameIncludes?: never }
+    | { nameIncludes: string; family?: never }
+
+export type UnsealWhen =
+    | { on: "summonOrFlip"; filter: UnsealFrontFilter; minCost: 3 } // BS54-061〜066（系統か、カード名に「竜騎士」）
+    | { on: "attack"; filter: UnsealFrontFilter; minCost: 3 } // BS54-TX01
+    | { on: "drawBySpirit"; family: "起幻" } // BS54-TX02
+    | { on: "voidCoreBySpirit"; family: "起幻" } // BS54-TX03
+    | { on: "lifeReduced"; side: "both" } // BS55-TX04
+
+// 前半45枚（SD55〜SD57・BS52・BS53）＋後半の創界石に現れる《転醒》のきっかけ一覧。
 // すべての欄を必須にし、省略時の既定値は作らない。絞り込みは既存の ResolvedTargetFilter / CardPick を使う。
 export type RebirthWhen =
-    | { on: "selfAttacks"; requireOwnBurstSet: boolean }
+    | { on: "selfAttacks"; condition: AuraCondition | null }
     | { on: "ownAttacks"; kind: "spirit"; filter: ResolvedTargetFilter }
     | { on: "ownAttacks"; kind: "grandwalker"; name: string }
     | { on: "lifeReduced"; side: "own" | "opponent" | "both" }
     | { on: "ownLifeIncreased"; family: string }
     | { on: "selfLeavesField"; by: "opponent" | "opponentEffect" }
+    | { on: "ownSpiritLeavesField"; by: "opponent" | "opponentEffect"; filter: ResolvedTargetFilter } // F55B-5（BS55-051(A)）：条件に合う自分のスピリット（自身含む）が相手によって/相手の効果でフィールドを離れるとき
+    | { on: "opponentLifeReducedByOwnSpirit"; filter: ResolvedTargetFilter } // F55B-5（BS55-063(A)）：条件に合う自分のスピリットによって相手のライフが減ったとき
     | { on: "opponentSpiritGone" } // 消滅/破壊した主体は問わない（Q8187・Q8317）
     | { on: "ownDestroysOpponent"; filter: ResolvedTargetFilter }
     | { on: "exhausted"; side: "own" | "opponent"; filter: ResolvedTargetFilter }
     | { on: "ownBlocksOrRefreshed"; filter: ResolvedTargetFilter } // 「ブロック/効果で回復したとき」＝ブロックするか、効果で回復したとき（リフレッシュステップは除く。Q23098）
+    | { on: "ownVoidCoreGained"; excludeSelf: boolean; filter: ResolvedTargetFilter; includeBrave: boolean } // 条件一致する自分のスピリット/ブレイヴの効果でボイドからコアが増えたとき（F54A-7・BS54-024）
     | { on: "ownBurstActivated" }
     | { on: "trashGained"; pick: CardPick }
     | { on: "opponentDeckDiscarded" } // 自分のアタックステップで相手のデッキから破棄/除外
     | { on: "selfBattleEnd" }
     | { on: "selfBlockedBy"; minCores: number }
     | { on: "flashTiming" } // お互いのアタックステップのフラッシュタイミング
+    | { on: "ownCoresReached"; count: 3 | 4 } // 創界石ネクサス上のコアが指定個以上になったとき（TENSEI_LATTER.md §1）
+    | { on: "selfMagicDestroysOpponent"; kinds: ("spirit" | "ultimate")[] } // 使用中のこのマジックの効果で相手のスピリット/アルティメットを破壊したとき（TENSEI_LATTER.md §2・BS54-TX04・Q25788〜Q25792）
+    | { on: "hadouSucceeded" } // 【覇導】の効果で条件を満たしたとき（TENSEI_LATTER.md §3。相手の「場に残す」「手札に戻す」「回復する」等で打ち消しても成り立つ：Q25749・Q25755・Q25761・Q25768・Q25775）
+    | { on: "selfSummonedSpiritByEffect" } // F55C-7（BS55-TX02(A)）：このスピリットが効果でスピリットを召喚したとき
+    | { on: "opponentUsedMagicOrAccel" } // F55C-8（BS55-TX03(A)）：相手がマジックカード/【アクセル】を使用したとき（破壊待機中など離脱待機時は発火しない：Q8741）
 
 export type RebirthCores =
     | { type: "none" } // コアを動かさない
@@ -29,6 +50,10 @@ export type RebirthCores =
     | { type: "ownCore" } // 自分のフィールド/リザーブの1個を置ける
     | { type: "voidCore" } // ボイドから1個を置く
     | { type: "allToReserve" } // 全部リザーブへ（裏が創界神ネクサスの6枚）
+    | { type: "allToVoid" } // 全部ボイドへ（創界石ネクサスで裏がブレイヴ等。TENSEI_LATTER.md §1）
+    | { type: "allButOneToVoid" } // 1個残して残りをボイドへ（創界石ネクサスで裏がスピリット。BS54-TX01〜04）
+    | { type: "ownSpiritOrReserveOnSpiritState" } // スピリット状態にするときだけ、自分のスピリット/リザーブのコア1個を置く。置けなければ消滅（BS54-TX04・Q25789）
+    | { type: "ownFieldOrReserveAny" } // 自分のフィールド/リザーブからコアを好きなだけ、この転醒後スピリットに置く。最低Lvに足りなければ消滅（TENSEI_LATTER.md §3・Q1315）
 
 export type RebirthPay =
     | { type: "cost"; cost: number } // Nコスト支払う（BS52-034）
@@ -37,11 +62,12 @@ export type RebirthPay =
 
 export interface RebirthDef {
     name: "転醒" | "六天転醒" // 《零転醒》などは、その弾を入れるときに足す
-    levels: [number, ...number[]]
+    levels: [number, ...number[]] | null // マジック等のレベルを持たないカードは null
     countMax: 3 | 5
     when: [RebirthWhen, ...RebirthWhen[]] // 決まった出来事の一覧から選ぶ。自由な条件は書けない
     cores: RebirthCores
     pay: RebirthPay | null // 払うものがある3枚だけ。無いときも null と書く
+    refreshOnFlip?: true // F55C-8（BS55-TX03(A)）：1回回復してから裏返す（重疲労なら疲労状態になる）
 }
 
 export type Face =

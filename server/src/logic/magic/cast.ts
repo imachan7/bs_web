@@ -103,6 +103,7 @@ function resolveMagicInner(
     magicEntries?: MagicEntryDef[], // 使用決定時点で捕捉した効果エントリの一覧（選んだ側だけ。BS32-X05-1・#1213）
     soulCoreTrashed?: boolean, // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
     taxFrom?: UseFrom, // 使うカードの場所（手元からの使用税の判定。省略時は fromHand から決める）
+    flashTimingUse = false, // F54C-12（BS54-X07・Q8561）：フラッシュタイミングの通常使用である印
 ): void {
     taxFrom ??= fromHand ? FROM_HAND : undefined
     // 解決中のマジック効果（action "if" の magicUsedVia）から読めるように、いまの使用経路を記録する
@@ -258,7 +259,7 @@ function resolveMagicInner(
     }
 
     if (askBothSidesRedirect(state, owner, card, flashTiming, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, taxFrom)) return
-    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, fromHand, taxFrom)
+    resolveMagicEffects(state, owner, cardId, timing, targetInstanceId, paidCost, triggers, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, fromHand, taxFrom, flashTimingUse)
 }
 
 // oncePerBattle の magicFreeGrant を「このバトルで1枚使った」として記録し、
@@ -537,7 +538,7 @@ export function doCastMagic(
     if (state.battle) {
         // クライアントが先に選んだ対象は、効果の条件に合うものだけ採用する（usableMagicTarget）
         const target = usableMagicTarget(state, pid, cardId, "flash", targetInstanceId)
-        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true, undefined, paidWithSoulCore, anyTegamoto, fromHand, magicUseId, magicEntries, soulCoreTrashed, taxFrom)
+        resolveMagic(state, pid, cardId, "flash", target, true, undefined, undefined, true, undefined, paidWithSoulCore, anyTegamoto, fromHand, magicUseId, magicEntries, soulCoreTrashed, taxFrom, Boolean(state.battle && state.isFlashTiming))
         if (state.lastMagicCast === beforeLastMagicCast) {
             state.lastMagicCast = {
                 pid,

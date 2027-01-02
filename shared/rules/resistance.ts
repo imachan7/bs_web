@@ -1,8 +1,9 @@
 // 効果耐性（装甲・効果を受けない・対象にならない）の一本化（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { nexusInstances } from "./grandwalker"
 import { entryActive } from "./effectStop"
-import { battlers, hostsOf } from "./level"
+import { battlers, hostsOf, instKind } from "./level"
 import { isAttacking } from "./battleSides"
+import { isColorlessOnCoreRemove } from "./colorlessOnCoreRemove"
 import { noteCoverage } from "../coverage"
 
 import type {
@@ -18,8 +19,9 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasCostArmorAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, sourceCardTypeOf, timedPlayerRules, timedRecordsOn } from "./constraints"
 import { resolveSourceCosts } from "./immunity"
-import { spiritHasFamily } from "./keywordState"
+import { noteHeldKeyword, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { KEYWORDS, cardHasColor, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
+import { effectLevelMet } from "./ignoreEffectLevel"
 import type { ArmorName, Pierce } from "./pierce"
 import { hasSourceTypePierce, pierces } from "./pierce"
 import { cardNameContains, matchesTarget } from "./targetFilter"
@@ -161,7 +163,16 @@ export function boardResistanceAgainst(
     attempt: EffectAttempt,
 ): Resistance | null {
     const extraTypes = tenshinExtraSourceTypes(board, attempt.actorPid, attempt.sourceInstanceId, attempt.sourceType, attempt.extraSourceTypes)
-    const eff = extraTypes !== attempt.extraSourceTypes ? { ...attempt, ...(extraTypes !== undefined ? { extraSourceTypes: extraTypes } : {}) } : attempt
+    const baseEff = extraTypes !== attempt.extraSourceTypes ? { ...attempt, ...(extraTypes !== undefined ? { extraSourceTypes: extraTypes } : {}) } : attempt
+    const eff =
+        baseEff.op === "coreRemove" &&
+        baseEff.actorPid !== targetOwnerPid &&
+        instKind(target) === "spirit" &&
+        baseEff.sourceInstanceId !== undefined &&
+        (baseEff.sourceType === "spirit" || baseEff.extraSourceTypes?.includes("spirit") === true) &&
+        isColorlessOnCoreRemove(board, baseEff.actorPid, baseEff.sourceInstanceId)
+            ? { ...baseEff, sourceColors: [] }
+            : baseEff
     const first = boardResistanceAgainstOne(board, targetOwnerPid, target, eff)
     if (first !== null || !eff.extraSourceTypes || eff.extraSourceTypes.length === 0) return first
     const { extraSourceTypes: _drop, ...rest } = eff
@@ -308,6 +319,16 @@ function boardResistanceAgainstOne(
     ) {
         return { category: "fullImmune", label: "相手のバースト効果を受けない" }
     }
+    // 【大追撃】（BS54-X01・Q8546）：疲労状態（重疲労含む）の間、相手の効果を受けない
+    if (
+        !pierceUnnamed &&
+        !pierces(attempt.pierce, null, card(target.cardId).type) &&
+        (target.isRested || target.heavyRested) &&
+        spiritHasKeyword(board, targetOwnerPid, target, "daitsuigeki")
+    ) {
+        noteHeldKeyword(board, targetOwnerPid, target, "daitsuigeki")
+        return { category: "fullImmune", label: `【${KEYWORDS.daitsuigeki.label}】` }
+    }
     if (!pierceUnnamed && hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors, attempt.pierce)) {
         return { category: "fullImmune", label: "相手の効果を受けない" }
     }
@@ -351,7 +372,7 @@ export function hasUntargetableConstraint(inst: CardInstance): boolean {
         if (
             e.kind !== "constraint" ||
             e.constraint.type !== "untargetableByOpponent" ||
-            !effectActiveAtLevel(e.levels, level)
+            !effectLevelMet(inst, e.levels, level)
         ) {
             return false
         }

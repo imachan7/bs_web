@@ -15,7 +15,7 @@ import { nexusReviveSource } from "./nexusRevive"
 import { takeNexusOffField } from "./nexusZone"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { notifyOwnGrandwalkerDestroyed } from "./grandwalkerDestroyedSummon"
-import { byOpponentEffectOf } from "./removal"
+import { byOpponentEffectOf, isOwnEffectsSuppressedByRemoval } from "./removal"
 import { collectNexusLeaveRebirths, notifyTrashGained } from "./rebirth"
 
 // ネクサスを破壊する。破壊耐性（nexusIndestructible）で不発なら false（呼び出し側はカウント・ドロー処理の可否を判定する）。
@@ -57,14 +57,29 @@ export function destroyNexus(
     // 直近に破壊されたネクサスを記録する（「その破壊されたネクサス」を参照する効果用）
     state.lastDestroyedNexus = { pid: ownerPid, cardId: zoneCardId(inst) }
     const effectActorPid = context?.sourceType !== undefined ? context.sourcePid : undefined
+    const destroyer =
+        context?.sourcePid !== undefined && context?.sourceType !== undefined
+            ? {
+                  pid: context.sourcePid,
+                  sourceType: context.sourceType,
+                  families: context.sourceFamilies ?? (context.sourceCardId !== undefined ? [...getCard(context.sourceCardId).family] : []),
+              }
+            : undefined
+    const suppressOwn =
+        context?.suppressOwnEffects === true ||
+        (typeof context?.suppressOwnEffects === "object" &&
+            ("color" in context.suppressOwnEffects
+                ? instColors(inst).includes(context.suppressOwnEffects.color)
+                : getCard(inst.cardId).cost <= context.suppressOwnEffects.maxCost)) ||
+        isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, "destroy", context)
     const effectId = context?.effectId ?? state.currentEffectSource?.effectId
     if (effectId !== undefined && inst.waiting.kind === "destroy") {
         // 効果の中：待機に入れるだけ。列と確定は効果の出口（derivedSettle）
         inst.waiting.effectId = effectId
-        inst.waiting.nexus = { byOpponentEffect: byOpponentEffectOf(context, ownerPid), ...(effectActorPid !== undefined ? { effectActorPid } : {}), ...(after ? { after } : {}), ...(context?.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}) }
+        inst.waiting.nexus = { byOpponentEffect: byOpponentEffectOf(context, ownerPid), ...(effectActorPid !== undefined ? { effectActorPid } : {}), ...(after ? { after } : {}), ...(suppressOwn ? { suppressOwnEffects: true as const } : {}), ...(destroyer ? { destroyer } : {}) }
         return true
     }
-    driveNexusDestruction(state, ownerPid, inst, byOpponentEffectOf(context, ownerPid), after, context?.suppressOwnEffects === true, effectActorPid)
+    driveNexusDestruction(state, ownerPid, inst, byOpponentEffectOf(context, ownerPid), after, suppressOwn, effectActorPid, destroyer)
     return true
 }
 
@@ -131,6 +146,7 @@ export function driveNexusDestruction(
     after?: { actorPid: PlayerId; action: EffectAction },
     suppressOwnEffects = false,
     effectActorPid?: PlayerId,
+    destroyer?: { pid: PlayerId; sourceType: import("../type").CardType; families: string[] },
 ): void {
     const items: CollectedTrigger[] = []
     collectNexusDestructionItems(state, ownerPid, inst, byOpponentEffect, items, suppressOwnEffects, effectActorPid)
@@ -140,7 +156,7 @@ export function driveNexusDestruction(
         frame: (i) => i.frame,
         askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
     })
-    finishNexusDestruction(state, ownerPid, inst, byOpponentEffect, after)
+    finishNexusDestruction(state, ownerPid, inst, byOpponentEffect, after, destroyer)
 }
 
 // 列を解決し終えたら確定する。after（破壊した側の「破壊したとき〜」）とバーストは、実際にトラッシュへ置いたときだけ
@@ -151,10 +167,11 @@ function finishNexusDestruction(
     inst: CardInstance,
     byOpponentEffect: boolean,
     after?: { actorPid: PlayerId; action: EffectAction },
+    destroyer?: { pid: PlayerId; sourceType: import("../type").CardType; families: string[] },
 ): void {
     if (state.pendingChoice && !state.winner) {
         // 列（とその項目の続き）の後ろに積む（suspendDestroyCommit と同じ）
-        pushResumeFrames(state, [{ kind: "destroyNexusCommit", pid: ownerPid, instanceId: inst.instanceId, byOpponentEffect, ...(after ? { after } : {}) }])
+        pushResumeFrames(state, [{ kind: "destroyNexusCommit", pid: ownerPid, instanceId: inst.instanceId, byOpponentEffect, ...(after ? { after } : {}), ...(destroyer ? { destroyer } : {}) }])
         return
     }
     const colors = instColors(inst)
@@ -163,8 +180,8 @@ function finishNexusDestruction(
     if (after) resolveAction(state, after.actorPid, null, after.action)
     if (state.winner) return
     const checks: EventBurstCheck[] = [
-        { pid: ownerPid, event: "anyNexusDestroyed" },
-        { pid: opponentOf(ownerPid), event: "anyNexusDestroyed" },
+        { pid: ownerPid, event: "anyNexusDestroyed", ...(destroyer ? { info: { destroyedOwnerPid: ownerPid, destroyer } } : {}) },
+        { pid: opponentOf(ownerPid), event: "anyNexusDestroyed", ...(destroyer ? { info: { destroyedOwnerPid: ownerPid, destroyer } } : {}) },
         { pid: ownerPid, event: "ownNexusDestroyed", colors, info: { byOpponentEffect } },
     ]
     if (state.pendingChoice) pushResumeFrames(state, [eventBurstsFrame(state, checks)])
@@ -177,7 +194,7 @@ export function resumeDestroyNexusCommit(
 ): void {
     const inst = nexusInstances(state.players[frame.pid]).find((n) => n.instanceId === frame.instanceId)
     if (!inst || !isTrashWaiting(inst)) return
-    finishNexusDestruction(state, frame.pid, inst, frame.byOpponentEffect, frame.after)
+    finishNexusDestruction(state, frame.pid, inst, frame.byOpponentEffect, frame.after, frame.destroyer)
 }
 
 export function commitPendingNexusDestruction(

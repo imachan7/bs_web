@@ -16,14 +16,14 @@
 
 | 分け | 行数 | どうしたか | 理由 |
 | :-- | --: | :-- | :-- |
-| 対象にする | 128 | 足さない | 「ネクサス」を対象にした効果は受けない（Q599・Q601・Q602） |
+| 対象にする | 129 | 足さない | 「ネクサス」を対象にした効果は受けない（Q599・Q601・Q602） |
 | 数える・いる | 36 | `referencedNexuses` | 数える・いる・あるの参照ではネクサス（Q618・Q635） |
 | 発生源・個体を探す | 162 | `nexusInstances` | 創界神ネクサスの効果も働き、個体としても見つかる必要がある（Q603） |
-| コア | 78 | 足さない | 上のコアは支払い・移動・「フィールドのコアの数」に入らない（Q605・Q607・Q608） |
+| コア | 79 | 足さない | 上のコアは支払い・移動・「フィールドのコアの数」に入らない（Q605・Q607・Q608） |
 | 配置・離脱 | 29 | `nexusZone.ts` の共通関数 | 置き場とコアの行き先を種類の決まりで決める（Q629） |
 | 画面の表示・操作 | 16 | 下の表のとおり1行ずつ | 描く所は同じ列、コア・疲労の候補には足さない |
 | 対象外（型・文字・同じ名前の変数） | 35 | — | 場のネクサスを読んでいない |
-| 合計 | 484 | | |
+| 合計 | 486 | | |
 
 ## 置き場を見ずに「ネクサスか」で分かれる所
 
@@ -65,7 +65,7 @@
 | `server/src/index.ts` | 1 |
 | `server/src/logic/flashUseTax.ts` | 1 |
 | `server/src/logic/EffectModules.ts` | 4 |
-| `server/src/logic/effectCounters.ts` | 1 |
+| `server/src/logic/effectCounters.ts` | 2 |
 | `server/src/logic/GameEngine.ts` | 1 |
 | `server/src/logic/GameState.ts` | 2 |
 | `server/src/logic/PhaseManager.ts` | 7 |
@@ -74,26 +74,31 @@
 | `server/src/logic/actions/control.ts` | 2 |
 | `server/src/logic/actions/cores.ts` | 6 |
 | `server/src/logic/actions/declare.ts` | 2 |
+| `server/src/logic/actions/designate.ts` | 1 |
 | `server/src/logic/actions/destroy.ts` | 11 |
+| `server/src/logic/actions/destroyAlsoNexus.ts` | 1 |
 | `server/src/logic/actions/exhaustRefresh.ts` | 4 |
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 7 |
 | `server/src/logic/actions/moveCardsCandidates.ts` | 1 |
 | `server/src/logic/actions/pay.ts` | 5 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
-| `server/src/logic/actions/placeCoresGather.ts` | 1 |
+| `server/src/logic/actions/placeCoresGather.ts` | 3 |
 | `server/src/logic/actions/reduceCoresToTotal.ts` | 3 |
 | `server/src/logic/actions/removeOneCandidates.ts` | 1 |
 | `server/src/logic/actions/removeCores.ts` | 11 |
 | `server/src/logic/actions/removeCoresDeclaredSpread.ts` | 2 |
 | `server/src/logic/actions/returnAllToDeckBottom.ts` | 2 |
 | `server/src/logic/actions/soulCoreEffects.ts` | 2 |
+| `server/src/logic/actions/tenseiActions.ts` | 1 |
+| `server/src/logic/actions/timedEffect.ts` | 1 |
 | `server/src/logic/actions/voidGainedCores.ts` | 1 |
 | `server/src/logic/brave.ts` | 2 |
 | `server/src/logic/braveConditionGate.ts` | 1 |
 | `server/src/logic/debugBoard.ts` | 3 |
 | `server/src/logic/exhaustGate.ts` | 1 |
 | `server/src/logic/flip.ts` | 4 |
+| `server/src/logic/flipMagicToSpirit.ts` | 4 |
 | `server/src/logic/handFreeSummon.ts` | 1 |
 | `server/src/logic/handSwap.ts` | 2 |
 | `server/src/logic/keywords/change.ts` | 1 |
@@ -123,14 +128,14 @@
 | `shared/rules/effectStop.ts` | 1 |
 | `shared/rules/fieldNameCount.ts` | 1 |
 | `shared/rules/filterNormalize.ts` | 1 |
-| `shared/rules/grandwalker.ts` | 2 |
+| `shared/rules/grandwalker.ts` | 3 |
 | `shared/rules/handCardTax.ts` | 1 |
 | `shared/rules/handSwap.ts` | 2 |
 | `shared/rules/handUsage.ts` | 6 |
 | `shared/rules/kourin.ts` | 2 |
 | `shared/rules/level.ts` | 3 |
 | `shared/rules/payMoveSoulCore.ts` | 1 |
-| `shared/rules/payResolve.ts` | 13 |
+| `shared/rules/payResolve.ts` | 14 |
 | `shared/rules/resistance.ts` | 1 |
 | `shared/rules/summonGate.ts` | 1 |
 | `shared/rules/targetCandidates.ts` | 4 |
@@ -234,6 +239,7 @@
 | `RULES` | `normal: { zone: "nexuses", coresMovable: true, levelCostChangeable: true, coresOnLeave: "res` | 対象外（型・文字・同じ名前の変数） | — |
 | `nexusKindRules` | `type NexusZones = { field: { nexuses: CardInstance[]; grandwalkers: CardInstance[] } }` | 対象外（型・文字・同じ名前の変数） | — |
 | `referencedNexuses` | `return player.field.grandwalkers.length === 0 ? player.field.nexuses : [...player.field.nexuses, ...player.field.grandwalkers]` | 対象外（型・文字・同じ名前の変数） | — |
+| `fieldAndReservePayableToTrash` | `for (const inst of [...battlers(player), ...player.field.nexuses])` | コアの支払い（創界神・創界石は対象外 Q607） | そのまま |
 
 ### shared/rules/handGate.ts
 
@@ -318,6 +324,7 @@
 | `effectCostDiscountNexusShared` | `for (const nexus of board.players[owner].field.nexuses) {` | 発生源・個体を探す | `nexusInstances` |
 | `canPayResolveShared` | `(n, pid) => n + board.players[pid].field.nexuses.filter((nx) => matchesTarget(board, pid, nx, filter, self?.instance` | 対象にする | 足さない |
 | `canPayResolveShared` | `return self !== null && [...battlers(board.players[owner]), ...board.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)` | 発生源・個体を探す | `nexusInstances` |
+| `canPayEnemyExhaustShared` | `board.players[opp].field.nexuses.filter((n) => !n.isRested && !action.excludeIds?.includes(n.instanceId))` | 対象にする | 足さない（exhaust の nexus:"also"/"only" は通常ネクサスだけ。BS54-X04-1） |
 | `canPayResolveShared` | `board.players[owner].field.nexuses.filter((n) => !n.isRested && (filter === undefined \|\| matchesTarget` | 対象にする | 足さない |
 | `canPayResolveShared` | `if (![...battlers(board.players[owner]), ...board.players[owner].field.nexuses].some((s) => s.instanceId === self.instanceId)) return false` | 発生源・個体を探す | `nexusInstances` |
 | `canPayResolveShared` | `const pool = action.targetType === "nexus" ? p.field.nexuses : p.field.spirits` | 対象にする | 足さない（Q30229：裏返し対象は通常ネクサスのみ） |
@@ -897,6 +904,12 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `ownHandDiscardModFor` | `for (const source of [...battlers(player), ...player.field.nexuses]) {` | 発生源・個体を探す | `nexusInstances` |
+
+### server/src/logic/actions/destroyAlsoNexus.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `alsoDestroyTargets` | `action.alsoNexus === true ? pick("nexuses")` | 対象にする | 足さない（創界神ネクサスは `alsoGrandwalker` で別に集める。BS54-076） |
 
 ### server/src/logic/actions/exhaustRefresh.ts
 

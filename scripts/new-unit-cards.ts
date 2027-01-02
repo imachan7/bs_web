@@ -90,11 +90,14 @@ function buildCard(cardId: string, raw: Record<string, unknown>): Record<string,
     if (card.type === "nexus") {
         // 種類はここで1回だけ決めてデータに書く（実行時に系統から推し量らない）
         const grandwalker = (card.family as string[]).includes("創界神")
-        card.nexusKind = grandwalker ? "grandwalker" : "normal"
+        const creationStone = (card.family as string[]).includes("創界石")
+        card.nexusKind = grandwalker ? "grandwalker" : creationStone ? "creationStone" : "normal"
         if (grandwalker) {
             const limit = effect.normalize("NFKC").match(/コアは最大(\d+)個/)
             card.coreLimit = limit ? Number(limit[1]) : null
             leftForImplementer.push(`${cardId}: oracle「${effect.match(/^《神託》.*$/m)?.[0] ?? "（文が見つからない）"}」`)
+        } else if (creationStone) {
+            leftForImplementer.push(`${cardId}: unseal「${effect.match(/^《解封》.*$/m)?.[0] ?? "（文が見つからない）"}」`)
         }
     }
     const listOf = (label: string) => [...effect.matchAll(new RegExp(`【${label}：([^】]+)】`, "g"))].flatMap((m) => m[1]!.split("/"))

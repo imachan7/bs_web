@@ -7,6 +7,7 @@ import { relative } from "node:path"
 const ALLOW = new Set<string>([
     "server/src/logic/count.ts:countOf",
     "server/src/logic/count.ts:addCount",
+    "server/src/logic/count.ts:spendCount",
 ])
 
 const root = process.cwd()

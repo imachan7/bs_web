@@ -249,6 +249,7 @@ export function submitPaying(): void {
         pay.fromTegamotoFaceDown,
         grandwalkerPay.length > 0 ? grandwalkerPay : undefined,
         trashCoreToFieldPay.length > 0 ? trashCoreToFieldPay : undefined,
+        pay.flashTrashExcludeIndices && pay.flashTrashExcludeIndices.length > 0 ? pay.flashTrashExcludeIndices : undefined,
     )
     ui.paying = null
 }
@@ -389,7 +390,7 @@ export function assignPayCore(instanceId: string): void {
     // 代替召喚は召喚コスト0、ダイレクトブレイヴは維持コアを置かない
     const isMagicUse = pay.asMagic === true || card.type === "magic"
     const costOrigin = pay.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : pay.fromTegamoto === true ? "tegamoto" : undefined
-    const cost = pay.payAllCost ?? (pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, [], false, !(isMagicUse && costOrigin !== undefined), false, costOrigin, isMagicUse ? undefined : pay.useOptionalCost, isMagicUse, false, isMagicUse || pay.fromTegamotoFaceDown === true ? 0 : (pay.millDeckCount ?? 0)))
+    const cost = pay.payAllCost ?? (pay.altSummonNexusInstanceIds ? 0 : effectiveCost(view, view.you, card, false, [], false, !(isMagicUse && costOrigin !== undefined), false, costOrigin, isMagicUse ? undefined : pay.useOptionalCost, isMagicUse, false, isMagicUse || pay.fromTegamotoFaceDown === true ? 0 : (pay.millDeckCount ?? 0), undefined, undefined, 0, !isMagicUse && pay.mode?.kind === "soku"))
     // [ソウルコア]を維持コアに使う選択の《真界放》マーカー付きはwaiver配置（1コア）
     const maintain =
         isMagicUse || pay.braveTargetInstanceId !== undefined

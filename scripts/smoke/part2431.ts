@@ -1,3 +1,4 @@
+import { fireSummonSequence } from "../../server/src/logic/summon"
 // smoke パート2431：全両面カード（face:"front"）の自動一斉検証（《転醒》・裏返り後・非転醒・消滅・合体・zoneCardId・【根幻回帰】・相手視点マスク）
 import {
     act as rawAct,
@@ -17,6 +18,7 @@ import type { CardData, Color, EffectAction, GameEvent, ResolvedTargetFilter } f
 import type { RebirthCores, RebirthDef, RebirthPay, RebirthWhen } from "../../server/src/types/cardFace"
 import type { CardPick } from "../../server/src/types/cardPick"
 import { addCount, countOf } from "../../server/src/logic/count"
+import { notifyOwnCoresReached } from "../../server/src/logic/rebirth"
 import { attachBrave } from "../../server/src/logic/brave"
 import {
     effectiveBp,
@@ -173,15 +175,17 @@ function makeMatchingSpirit(filter: ResolvedTargetFilter, opts?: { ability?: Eff
     synthCounter += 1
     const cardId = `SWEEP-SP-${synthCounter}`
     // 知らない条件を黙って落とすと、合わないカードで「転醒しない」ように見えるので止める
-    const known = new Set(["color", "family", "cost", "nameContains", "kinds", "minColors"])
+    const known = new Set(["color", "onlyColor", "family", "cost", "nameContains", "kinds", "minColors"])
     const unknown = Object.keys(filter).filter((k) => !known.has(k))
     if (unknown.length > 0) throw new Error(`makeMatchingSpirit が知らない条件：${unknown.join("・")}（作り方を足すこと）`)
     const baseColors: Color[] = opts?.colors ?? (
-        typeof filter.color === "string"
-            ? [filter.color]
-            : Array.isArray(filter.color) && filter.color.length > 0
-                ? [filter.color[0]!]
-                : ["red"]
+        typeof filter.onlyColor === "string"
+            ? [filter.onlyColor]
+            : typeof filter.color === "string"
+                ? [filter.color]
+                : Array.isArray(filter.color) && filter.color.length > 0
+                    ? [filter.color[0]!]
+                    : ["red"]
     )
     const others = (["red", "purple", "green", "white", "yellow", "blue"] as const).filter((c) => !baseColors.includes(c))
     const colors: Color[] = [...baseColors, ...others.slice(0, Math.max(0, (filter.minColors ?? 1) - baseColors.length))]
@@ -379,6 +383,7 @@ function minCoresForLevel(card: CardData, level: number): number {
 }
 
 function coresForRebirth(front: FrontCard, rb: RebirthDef): number {
+    if (rb.levels === null) return 0
     const minLv = Math.min(...rb.levels)
     const need = minCoresForLevel(front, minLv)
     // スピリットは最低1コア、ネクサスはLv1なら0（または必要コア）
@@ -512,7 +517,11 @@ function fireRebirthWhen(
 ): string | undefined {
     switch (when.on) {
         case "selfAttacks": {
-            if (when.requireOwnBurstSet) placeBurst(s, "p1", H_BURST_DRAW)
+            if (when.condition === "hasOwnBurstSet") placeBurst(s, "p1", H_BURST_DRAW)
+            else if (when.condition !== null && typeof when.condition === "object" && "count" in when.condition && when.condition.count === "allNexuses") putOnField(s, "p1", makeMatchingCardForPick({ cardType: "nexus" }), 1)
+            else if (when.condition !== null && typeof when.condition === "object" && "count" in when.condition && when.condition.count === "ownHand" && when.condition.atLeast !== undefined) {
+                while (s.players.p1.hand.length < when.condition.atLeast) s.players.p1.hand.push(H_BURST_DRAW)
+            }
             s.turnPlayer = "p1"
             s.phase = "attack"
             const err = act(s, "p1", { type: "attack", instanceId: self.instanceId })
@@ -626,6 +635,16 @@ function fireRebirthWhen(
             playMagicViaAction(s, "p1", H_REFRESH_OWN)
             return target.instanceId
         }
+        case "ownVoidCoreGained": {
+            const helperId = makeMatchingSpirit(when.filter, { ability: { type: "placeCores", from: "void", to: "reserve", count: 1 } })
+            const helper = putOnField(s, "p1", helperId, 1)
+            s.turnPlayer = "p1"
+            s.priorityPlayer = "p1"
+            s.phase = "main"
+            const err = act(s, "p1", { type: "activateAbility", instanceId: helper.instanceId, effectId: `${helperId}-e1` })
+            assert(err === null, `${front.cardId} ownVoidCoreGained: ${err ?? ""}`)
+            return helper.instanceId
+        }
         case "ownBurstActivated": {
             placeBurst(s, "p1", H_BURST_DRAW)
             const atk = putOnField(s, "p2", VANILLA, 1)
@@ -693,6 +712,52 @@ function fireRebirthWhen(
             assert(err === null, `${front.cardId} flashTiming: ${err ?? ""}`)
             return
         }
+        case "ownCoresReached": {
+            self.cores = when.count
+            notifyOwnCoresReached(s, "p1", self)
+            return
+        }
+        case "selfMagicDestroysOpponent":
+        case "hadouSucceeded": {
+            throw new Error(`${when.on} はマジック使用経路で別検証する`)
+        }
+        case "ownSpiritLeavesField": {
+            const targetId = makeMatchingSpirit(when.filter)
+            const target = putOnField(s, "p1", targetId, 1)
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "main"
+            playMagicViaAction(s, "p2", H_DESTROY_SP, target.instanceId)
+            return target.instanceId
+        }
+        case "opponentLifeReducedByOwnSpirit": {
+            const atkId = makeMatchingSpirit(when.filter)
+            const atk = putOnField(s, "p1", atkId, 1)
+            s.turnPlayer = "p1"
+            s.priorityPlayer = "p1"
+            s.phase = "attack"
+            act(s, "p1", { type: "attack", instanceId: atk.instanceId })
+            passBothFlash(s)
+            act(s, "p2", { type: "takeLife" })
+            return
+        }
+        case "selfSummonedSpiritByEffect": {
+            const sp = putOnField(s, "p1", VANILLA, 1)
+            sp.summonedByEffectActor = "p1"
+            sp.summonedByEffectSourceId = self.instanceId
+            fireSummonSequence(s, "p1", sp)
+            return
+        }
+        case "opponentUsedMagicOrAccel": {
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "main"
+            s.players.p2.reserve = 10
+            s.players.p2.hand.push("BS01-130")
+            const err = act(s, "p2", { type: "castMagic", handIndex: s.players.p2.hand.length - 1 })
+            assert(err === null, `${front.cardId} opponentUsedMagicOrAccel: ${err ?? ""}`)
+            return
+        }
         default: {
             const _exhaustive: never = when
             throw new Error(`未対応の RebirthWhen.on: ${JSON.stringify(_exhaustive)}`)
@@ -703,6 +768,7 @@ function fireRebirthWhen(
 function fieldZoneHas(s: GameState, pid: PlayerId, back: BackCard, instanceId: string): boolean {
     const f = s.players[pid].field
     if (back.type === "spirit") return f.spirits.some((x) => x.instanceId === instanceId)
+    if (back.type === "brave") return f.spirits.some((x) => x.instanceId === instanceId) || f.combinedBraves.some((x) => x.instanceId === instanceId)
     if (back.type === "nexus" && back.nexusKind === "grandwalker") return f.grandwalkers.some((x) => x.instanceId === instanceId)
     if (back.type === "nexus") return f.nexuses.some((x) => x.instanceId === instanceId)
     return false
@@ -715,6 +781,7 @@ function verifyCoresAfterFlip(
     beforeCores: number,
     beforeReserve: number,
     cardId: string,
+    back?: BackCard,
 ): void {
     switch (cores.type) {
         case "none":
@@ -730,6 +797,21 @@ function verifyCoresAfterFlip(
             break
         case "allToReserve":
             assert(s.players.p1.reserve >= beforeReserve + beforeCores, `${cardId}: allToReserve でコアがリザーブへ移った`)
+            break
+        case "allToVoid": {
+            const backPlacesCoresOnFlip = back?.effects.some(
+                (e) => e.kind === "triggered" && e.trigger === "onFlip" && JSON.stringify(e.action).includes('"type":"placeCores"'),
+            ) ?? false
+            if (!backPlacesCoresOnFlip) {
+                assert(inst.cores === 0, `${cardId}: allToVoid でコアがすべてボイドへ移った (after=${inst.cores})`)
+            }
+            break
+        }
+        case "allButOneToVoid":
+            assert(inst.cores >= 1, `${cardId}: allButOneToVoid で1個以上残った (after=${inst.cores})`)
+            break
+        case "ownSpiritOrReserveOnSpiritState":
+        case "ownFieldOrReserveAny":
             break
         default: {
             const _exhaustive: never = cores
@@ -749,6 +831,45 @@ for (const front of FRONT_CARDS) {
     const backRaw = getCard(front.backFace)
     assert(backRaw.face === "back", `${front.cardId}: backFace(${front.backFace}) が face:"back"`)
     const back = backRaw as BackCard
+
+    // 表面がマジックの転醒カード（例：BS54-TX04）：フィールドに置かずに手札から使用して転醒を検証する
+    if (front.type === "magic") {
+        // 【覇導】マジックは通常のフラッシュ使用では転醒できない（Q25751）。覇導経由の転醒は part2463 で検証する
+        if (front.rebirth.every((r) => r.when.every((w) => w.on === "hadouSucceeded"))) {
+            continue
+        }
+        const rb = front.rebirth[0]
+        scenarioCount += 1
+        const s = freshGame()
+        s.phase = "main" // バトル外のフラッシュ効果はメインステップで使う
+        s.priorityPlayer = "p1"
+        s.players.p1.reserve = 10
+        const oppSpirit = putOnField(s, "p2", VANILLA, 1)
+        playMagicViaAction(s, "p1", front.cardId, oppSpirit.instanceId)
+        const gotPrompt = drainUntilRebirthOrDone(s, front, true)
+        assert(gotPrompt, `${front.cardId} (magic): 転醒の選択待ちが出る`)
+        const opt = findRebirthOption(s, front)!
+        const err = act(s, "p1", { type: "resolveChoice", option: opt })
+        assert(err === null, `${front.cardId} (magic): 転醒選択の確定成功 (${err ?? ""})`)
+        finishAfterRebirthChoice(s, true)
+        const flipped = [...s.players.p1.field.spirits, ...s.players.p1.field.combinedBraves].find((x) => x.cardId === back.cardId)
+        expectFlips(s, 1, `${front.cardId} (magic)`, "stayed")
+        assert(flipped !== undefined, `${front.cardId} (magic): 裏面 ${back.cardId} がフィールドに出た`)
+        assert(countOf(s, "p1") >= back.countOnFlip, `${front.cardId} (magic): カウントが +${back.countOnFlip} 以上増えた`)
+
+        // カウント超過では転醒できない
+        scenarioCount += 1
+        const s2 = freshGame()
+        s2.phase = "main" // バトル外のフラッシュ効果はメインステップで使う
+        s2.priorityPlayer = "p1"
+        s2.players.p1.reserve = 10
+        s2.players.p1.count = rb.countMax + 1
+        const oppSpirit2 = putOnField(s2, "p2", VANILLA, 1)
+        playMagicViaAction(s2, "p1", front.cardId, oppSpirit2.instanceId)
+        const gotPrompt2 = drainUntilRebirthOrDone(s2, front, true)
+        assert(!gotPrompt2, `${front.cardId} (magic): カウント超過(${rb.countMax + 1})では転醒選択が出ない`)
+        continue
+    }
 
     // =========================================================================
     // 1 & 2. 《転醒》の各条件で裏返り、コア移動・支払い・状態引継ぎ・カウント・裏面能力を検証
@@ -781,15 +902,20 @@ for (const front of FRONT_CARDS) {
             assert(fieldZoneHas(s, "p1", back, self.instanceId), `${front.cardId} (${when.on}): 裏面の種類(${back.type})の置き場にいる`)
             assert(countOf(s, "p1") >= back.countOnFlip, `${front.cardId} (${when.on}): カウントが +${back.countOnFlip} 以上増えた (got ${countOf(s, "p1")})`)
 
-            // 疲労引継ぎ（転醒時効果で自身を回復するカードは除外して確認）
+            // 疲労引継ぎ（転醒時効果で自身を回復するカード、および疲労しない異魔神ブレイヴは除外して確認）
             const backSelfRefreshesOnFlip = back.effects.some(
                 (e) => e.kind === "triggered" && e.trigger === "onFlip" && JSON.stringify(e.action).includes('"type":"refresh"'),
             )
-            if (testRested && !backSelfRefreshesOnFlip) {
-                assert(flipped!.isRested === restedBefore, `${front.cardId} (${when.on}): 疲労状態が引き継がれた`)
+            const backCannotRest = back.type === "brave" && back.braveKind === "imajin"
+            if (testRested && !backSelfRefreshesOnFlip && !backCannotRest) {
+                if (rb.refreshOnFlip === true) {
+                    assert(flipped!.isRested === false, `${front.cardId} (${when.on}): refreshOnFlip で回復してから裏返った`)
+                } else {
+                    assert(flipped!.isRested === restedBefore, `${front.cardId} (${when.on}): 疲労状態が引き継がれた`)
+                }
             }
 
-            verifyCoresAfterFlip(s, flipped!, rb.cores, beforeCores, paySnap.beforeReserve, `${front.cardId} (${when.on})`)
+            verifyCoresAfterFlip(s, flipped!, rb.cores, beforeCores, paySnap.beforeReserve, `${front.cardId} (${when.on})`, back)
             if (rb.pay?.type === "cost") {
                 assert(s.players.p1.reserve <= paySnap.beforeReserve - rb.pay.cost, `${front.cardId}: 転醒の支払いコストが引かれた`)
             } else if (rb.pay?.type === "excludeOwnTrash") {
@@ -845,7 +971,7 @@ for (const front of FRONT_CARDS) {
     }
 
     // 3b. Lv 不足（最小Lvが2以上のカード）
-    const minRbLv = Math.min(...primaryRb.levels)
+    const minRbLv = primaryRb.levels === null ? 1 : Math.min(...primaryRb.levels)
     if (minRbLv > 1) {
         scenarioCount += 1
         const s = freshGame()

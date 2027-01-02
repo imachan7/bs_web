@@ -53,12 +53,13 @@ export function resolveMagicEffects(
     soulCoreTrashed?: boolean, // 使用コストの支払いで[ソウルコア]がトラッシュに置かれた（BS34-X03-1）
     fromHand?: boolean, // 手札からの使用（Q5825：手札耐性でマジック使用税を免れる判定に使う）
     taxFrom?: UseFrom, // 手元からの使用（fromHand と別に、手元（表向き・裏向き）の場所を渡す）
+    flashTimingUse = false,
 ): void {
     // BS07大天使イスフィール：使用者のフィールドに magicRepeatGrant が有効な発生源があれば、
     // 効果の並びをもう1周する。判定は1周目を始める前に固定する（1周目の結果で発生源が場を離れても
     // 「発揮後にもう1度」は約束どおり行う）
     const repeatSource = findMagicRepeatGrantSource(state, owner, cardId)
-    const run = runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, fromHand, taxFrom)
+    const run = runMagicActions(state, owner, cardId, timing, targetInstanceId, hitCardId, isUse, eventTargetInstanceId, paidWithSoulCore, magicEntries, soulCoreTrashed, fromHand, taxFrom, flashTimingUse)
     const trashed = soulCoreTrashed === true || run.soulCoreTrashed === true
     // 選択待ちで中断したら、残りのエントリ（runMagicActions が積んだ）の後に再発揮の確認と誘発を積む。
     // 積まないと選択のあるマジックで「マジックを使用したとき」が発火しなかった（BS09-X39 の報告。2026-11-11）
@@ -342,6 +343,7 @@ export function runMagicActions(
     soulCoreTrashed?: boolean,
     fromHand?: boolean,
     taxFrom?: UseFrom, // 手元からの使用の場所（省略時は fromHand が true なら手札）
+    flashTimingUse = false,
 ): { effectId: string; bodySuspended: boolean; presentedHand?: PresentedHandCard[]; soulCoreTrashed?: boolean; presentedOppSoulCoreHand?: PresentedHandCard[] } {
     const card = getCard(cardId)
     const useTax: UseFrom | undefined = taxFrom ?? (fromHand ? FROM_HAND : undefined)
@@ -350,7 +352,7 @@ export function runMagicActions(
     // （BS32-X05-1。使った時点の効果で最後まで解決し、選ばなかった側は発揮しない）
     const effects = magicEntries !== undefined ? magicEntries : magicEffectsOf(card, state, owner)
     // 税を課されているときは、同じタイミングの効果をまとめて1回だけ払わせるため、集めてから解決する
-    const taxed = hasEffectTax(state, owner, "magic", { from: useTax })
+    const taxed = hasEffectTax(state, owner, "magic", { from: useTax, flashTimingUse })
     const collected: EffectAction[] = []
     // エントリは別々に解決するが、1枚のマジックの効果は1つ。破壊・戻すの派生は、全エントリを解決し終えてから解決する
     const effectId = randomId()
@@ -393,7 +395,7 @@ export function runMagicActions(
     if (collected.length > 0) {
         // 1つなら sequence で包まない：sequence は子へ対象（targetInstanceId）を渡さないので、対象つきマジックの対象が税の後で失われる
         state.resumeEffectId = effectId
-        resolveAction(state, owner, null, withMagicSlot(withEffectTax(state, owner, "magic", cardId, collected.length === 1 ? collected[0]! : { type: "sequence", actions: collected }, { from: useTax }), timing), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, undefined, undefined, onSoulTrashed)
+        resolveAction(state, owner, null, withMagicSlot(withEffectTax(state, owner, "magic", cardId, collected.length === 1 ? collected[0]! : { type: "sequence", actions: collected }, { from: useTax, flashTimingUse }), timing), targetInstanceId, magicEffectiveColors(state, owner, card), "magic", undefined, undefined, card.cardId, undefined, undefined, undefined, undefined, paidWithSoulCore, undefined, undefined, undefined, onSoulTrashed)
         delete state.resumeEffectId
         if (state.pendingChoice) return { effectId, bodySuspended: true, ...(ownerSoulTrashed ? { soulCoreTrashed: true } : {}) }
     }

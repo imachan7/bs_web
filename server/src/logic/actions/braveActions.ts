@@ -9,7 +9,7 @@ import { uniquePids } from "./types"
 import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
 import { attachBrave, destroyCombinedBrave, destroyCombinedBraves, detachBraveByEffect, detachBraveByOwnerChoice, fireCombinedAttackTrigger, instanceSymbolCount, refreshSpirit, requestChoice, requestActivationConfirm, resolveAction, recordTimed } from "../EffectModules"
-import { activeConstraints, cantCombineWithBrave, bravesOf, currentLevel, effectActiveAtLevel, hostAvailableImajinSlots, hostsOf, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, isImajinBrave, isInBattle, matchesBraveCondition, matchingImajinSlots, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
+import { activeConstraints, cantCombineWithBrave, bravesOf, currentLevel, effectActiveAtLevel, hostAvailableImajinSlots, hostsOf, IMAJIN_SLOT_LEFT, IMAJIN_SLOT_RIGHT, instIsCombined, instKind, isImajinBrave, isInBattle, matchesBraveCondition, matchingImajinSlots, matchesTarget, braveCombineOntoSelfCandidates, firesAs, headingRewritesOn, printedSides, battlers } from "../../../../shared/rules"
 import { detachImajinOneSideByEffect, flushBraveKeeps, maybeAskBattleContinue } from "../brave"
 import { braveCombineCandidates, canCombineBraveCount, combineLimitFor, combineOwnBraveCandidates } from "../../../../shared/summon"
 import { isCombineBanned } from "../../../../shared/rules/combineBan"
@@ -17,7 +17,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import { affectableBraves, destroyBraveHostCandidates, destroyableBravesOfHost, gateBraveTargets } from "../braveTargetGate"
-import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, recordDestroyedCount, recordTargets } from "../record"
+import { currentRecordScope, lastDestroyedCountOf, lastTargetsOf, recordDestroyedCount, recordTargets, lastSummonedOf } from "../record"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "../state/exhaust"
 import type { ActionRegistry } from "./types"
 import { opponentBraveHosts } from "./bounce"
@@ -222,9 +222,11 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
     const player = state.players[owner]
 
     // hostTarget:"event"：合体先をイベント対象（召喚された個体など）に固定し、最大 count つまで合体させる（BSC23-X01-2）
-    if (action.hostTarget === "event") {
-        const hostId = action.hostInstanceId ?? targetInstanceId
-        const host = hostId !== undefined ? battlers(player).find((sp) => sp.instanceId === hostId) : undefined
+    if (action.hostTarget !== undefined) {
+        // "lastSummoned"：直前にこの効果で召喚したスピリット。ブレイヴを召喚したときは「そのスピリット」がいない（BS54-069・Q25718）
+        const hostId = action.hostInstanceId ?? (action.hostTarget === "lastSummoned" ? lastSummonedOf(state)[0] : targetInstanceId)
+        const found = hostId !== undefined ? battlers(player).find((sp) => sp.instanceId === hostId) : undefined
+        const host = action.hostTarget === "lastSummoned" && found !== undefined && instKind(found) !== "spirit" ? undefined : found
         if (!host) {
             log(state, `${sourceName}：合体先がいなかった。`)
             return

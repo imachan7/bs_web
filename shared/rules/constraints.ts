@@ -2,6 +2,7 @@
 export { instAttackRequiresCoreToll, attackSelfCoreTollCheck, blockSelfCoreTollCheck, attackSelfCoreToll, blockSelfCoreToll, selfCoreToVoidToll, attackPayTollCount, attackTollTotal } from "./declareToll"
 import { grantedZoneNames, matchesPick } from "./cardPick"
 import { nexusInstances, referencedNexuses } from "./grandwalker"
+import { burstStopEffectsBlocked, setBurstLeaveBlocked } from "./burstStop"
 import { millSourceMatchesExcept, type DeckMillSource } from "./deckMillBlock"
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
@@ -170,6 +171,7 @@ export function activeConstraintsWithSource(
     const granted: ConstraintWithSource[] = inst.asSpiritCantCombine === true ? [{ constraint: { type: "cantCombine" }, sourceInstanceId: inst.instanceId }] : []
     const isNexus = board.players[pid].field.nexuses.includes(inst)
     const isGrandwalker = board.players[pid].field.grandwalkers.includes(inst)
+    const isCreationStone = board.players[pid].field.creationStones.includes(inst)
     const sources = effectSources(board, pid)
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
@@ -182,7 +184,7 @@ export function activeConstraintsWithSource(
             } else if (effect.target === "ownAllGrandwalkers") {
                 if (!isGrandwalker) continue
             } else {
-                if (isNexus) continue
+                if (isNexus || isCreationStone) continue
                 if (isGrandwalker && !isTenshin(inst)) continue
             }
             if (effect.lentOnly && !isVirtualSource(source)) continue
@@ -414,6 +416,7 @@ export function grandwalkerCorePlacementBlocked(board: Board): boolean {
 // globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
 // 破棄アクション（discardBurstOf）だけでなく、自分で上書きセットする経路も同じ判定で止める（Q17994）
 export function ownBurstDiscardBlocked(board: Board, pid: PlayerId): boolean {
+    if (setBurstLeaveBlocked(board, pid, "discard")) return true
     return hasGlobalConstraint(board, "noOwnBurstDiscard", (effect, sourcePid) =>
         sourcePid === pid &&
         (effect.phase === undefined || board.phase === effect.phase) &&
@@ -1259,10 +1262,11 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 
 // このプレイヤーに掛かっている期間つき効果の記録
 // fromHand：手札のカードを使えるかを見るとき true（handIgnoresBan）
-export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false, cardId?: string): TimedRecord[] {
+// pick：見たい種類の記録だけに先に絞る（whileEntry の確かめは effectSources を読むので、effectSources の中から呼ぶときは必ず絞る。part2077 が無限に呼び合って落ちた）
+export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false, cardId?: string, pick?: (r: TimedRecord) => boolean): TimedRecord[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.filter((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && (r.until !== "nextOpponentTurn" || board.turnPlayer !== r.ownerPid) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType, cardId),
+        (pick === undefined || pick(r)) && r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && (r.until !== "nextOpponentTurn" || board.turnPlayer !== r.ownerPid) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType, cardId),
     )
 }
 
@@ -1340,6 +1344,17 @@ export function magicMustPayOriginalCost(cardData: { effects: readonly { kind: s
         noteCoverage(e, "castRestriction")
         return true
     })
+}
+
+// 「Nコスト以上支払わなければ使用できない」（F54C-6：BS54-076・Q27323）。必要な最小支払いコスト（無ければ 0）
+export function magicMinPayCost(cardData: { effects: readonly { kind: string; minPayCost?: number }[] }): number {
+    let min = 0
+    for (const e of cardData.effects) {
+        if (e.kind !== "castRestriction" || e.minPayCost === undefined) continue
+        noteCoverage(e, "castRestriction")
+        if (e.minPayCost > min) min = e.minPayCost
+    }
+    return min
 }
 
 // useWindow:"beforeBlock" および castRestriction のマジックを、いまの場面で使えるか。使えないなら理由
@@ -1535,6 +1550,7 @@ export function globalConstraintWindowOpen(board: Board, effect: { phase?: strin
 // globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動できないか。
 // burstCardId は色の軸（noBurstActivationByColor・battleLock colors）の判定に使う。省略時は色の軸を見ない
 export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: BurstEvent, burstCardId?: string, destroyedBp?: number, ignoreOpponentProhibition = false): boolean {
+    if (burstStopEffectsBlocked(board)) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     if (!ignoreOpponentProhibition) {
         if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true
@@ -1779,7 +1795,7 @@ export function blockPaymentRequired(
 ): boolean {
     for (const c of timedContentsOn(board, attackerInst)) {
         if (c.type !== "blockCost") continue
-        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && c.ultimateOnly && instKind(blockerInst) !== "ultimate") continue
+        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid" || c.cost === "lifeCoreToTrash") && c.ultimateOnly && instKind(blockerInst) !== "ultimate") continue
         return true
     }
     return activeConstraints(board, attackerPid, attackerInst).some(

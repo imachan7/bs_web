@@ -3272,6 +3272,22 @@ button:active {
 .spirit-zone .card.has-art.rested > .card-overlay .stat-lv,
 .spirit-zone .card.has-art.rested > .card-overlay .stat-bp { display: inline; }
 .nexus-zone .card.has-art.rested > .card-overlay { transform: rotate(-90deg); }
+/* ネクサスは六角形なので、文字の下の暗い面もカード本体の六角形に切り抜く。文字の枠（四角）に塗ると下の角がはみ出す（2027-01-02 ユーザー指摘）。
+   --shade-from は暗くし始める高さ（スマホは文字の枠が高いので battle-mobile.css で上げる） */
+.nexus-zone .card.has-art.has-art.has-art.has-art > .card-overlay { background: none; } /* 相手側・疲労の塗り直しに勝つため重ねて書く */
+.nexus-zone .card.has-art::before {
+    display: block;
+    inset: 0;
+    height: auto;
+    border-radius: 0;
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    background: linear-gradient(to bottom, transparent var(--shade-from, 50%), rgba(10, 12, 18, 0.8) calc(var(--shade-from, 50%) + 18%));
+    pointer-events: none;
+    z-index: 1;
+}
+.nexus-zone .card.grandwalker.has-art::before { inset: 4px; }
+/* 相手の疲労したネクサスだけは、文字の枠がカードの上半分にある */
+.nexus-zone .card[data-side="opp"].has-art.rested:not(.heavy-rested)::before { transform: rotate(180deg); }
 
 /* ---- 手札を画像表示にする ----
    名前・色/種別・BP などは画像に入っているので文字は隠す。コストバッジ（軽減後のコスト）と

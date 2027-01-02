@@ -371,7 +371,13 @@ export function destroyBpIgnoresSuperArmor(board: Board, ownerPid: PlayerId, src
             result = combinePierce(result, effect.pierce)
         }
     }
-    return result
+    const granted = grantedPierceFor(board, ownerPid, "bpDestroy", {
+        instanceId: sourceInst?.instanceId ?? ctx?.effectSource?.instanceId,
+        cardId: sourceCardId ?? ctx?.effectSource?.cardId,
+        burst: ctx?.effectSource?.burst,
+        usedVia: ctx?.effectSource?.usedVia,
+    })
+    return combinePierce(result, granted)
 }
 
 export function ownSideDestroyCandidates(board: Board, owner: PlayerId, selfInstanceId: string | undefined, filter: ResolvedTargetFilter, ctx?: PayJudgeContext): CardInstance[] {
@@ -712,10 +718,12 @@ export function returnToDeckTopCandidateCountForPay(
     const tegamotoCount = action.to === "deckBottom" && action.alsoFrom === "tegamoto" ? tegamotoReturnToDeckBottomCandidates(board, owner, action).length : 0
     if ("side" in action && action.side === "own") return ownSideBounceCandidates(board, owner, selfInstanceId, filter, "deckTop", ctx).length + tegamotoCount
     const matches = (s: CardInstance) => matchesTarget(board, opp, s, filter, selfInstanceId)
+    const granted = grantedPierceFor(board, owner, "bounceToDeck", { instanceId: selfInstanceId ?? ctx?.effectSource?.instanceId, burst: ctx?.effectSource?.burst, usedVia: ctx?.effectSource?.usedVia })
+    const pierce = combinePierce(action.pierce, granted)
     return (
         ("anySide" in action && action.anySide
-            ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, action.pierce, ctx).length
-            : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, action.pierce, ctx).length) + tegamotoCount
+            ? pickAnySideCandidates(board, owner, matches, srcColors, srcType, "bounce", filter, pierce, ctx).length
+            : pickEnemyCandidates(board, opp, Infinity, matches, srcColors, srcType, "bounce", filter, pierce, ctx).length) + tegamotoCount
     )
 }
 

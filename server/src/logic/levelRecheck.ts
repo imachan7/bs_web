@@ -6,6 +6,7 @@ import type { GameState } from "../type"
 import { currentLevel, findInstanceAnywhere, getCard, log } from "./GameState"
 import { ownerPidOfInstance } from "./oncePerTurn"
 import { effectActiveAtLevel, timedContentsOn } from "../../../shared/rules"
+import { effectLevelMet } from "../../../shared/rules/ignoreEffectLevel"
 import { isWaiting } from "../../../shared/rules/waiting"
 
 export interface LevelRecheck {
@@ -26,7 +27,7 @@ function levelShortfall(state: GameState, ref: LevelRecheck): { name: string; le
     // 消滅待機の個体は取り除き直前のLvで判定（PENDING_STATE §1。集める時点の fieldEventTriggers と同じ）
     const w = src.waiting
     const level = w?.kind === "vanish" && w.levelAtVanish !== undefined ? w.levelAtVanish : currentLevel(src).level
-    if (effectActiveAtLevel(effect.levels ?? null, level)) return undefined
+    if (effectLevelMet(src, effect.levels ?? null, level)) return undefined
     return { name: getCard(src.cardId).name, level }
 }
 

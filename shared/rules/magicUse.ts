@@ -5,7 +5,7 @@ import type { Board } from "../board"
 import { card } from "../cardDb"
 import { hasMagicBanAll, hasMagicColorBan, hasMagicCostLock, hasMagicRestriction, magicFreeUseSurcharge, oncePerTurnMagicLimitReached, ownFieldSymbolColors, zoneCardCostAs } from "../cost"
 import { magicConditionFailure } from "../magicCondition"
-import { handCardBanned, magicUseBanKind, timedMagicLocked } from "./constraints"
+import { handCardBanned, magicMinPayCost, magicMustPayOriginalCost, magicUseBanKind, timedMagicLocked } from "./constraints"
 import { tegamotoCardsBanned } from "./tegamotoBan"
 import { summonPayPlan } from "./coreGate"
 import { isMagicCard, magicEffectsOf } from "./magicAs"
@@ -95,6 +95,13 @@ export function magicUseRestriction(board: Board, pid: PlayerId, cardData: CardD
 }
 
 export function effectMagicUseDenial(board: Board, pid: PlayerId, cardData: CardData, timing: "main" | "flash", paySources?: PaySource[], fromHand = false, zone?: "hand" | "tegamoto" | "tegamotoFaceDown" | "trash"): string | null {
+    if (magicMustPayOriginalCost(cardData)) {
+        return "このマジックは本来のコストを支払わなければ使用できません"
+    }
+    const minPay = magicMinPayCost(cardData)
+    if (minPay > 0) {
+        return `このマジックは${minPay}コスト以上支払わなければ使用できません`
+    }
     const restricted = magicUseRestriction(board, pid, cardData, timing, paySources, fromHand, zone)
     if (restricted) return restricted
     const flashDenial = timing === "flash" ? flashUseDenial(board, pid) : null

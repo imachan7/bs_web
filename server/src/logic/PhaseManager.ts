@@ -1283,6 +1283,8 @@ function resetPerTurnPlayerState(state: GameState): void {
         state.players[pid].noRestWhenBlockingUsedThisTurn = []
         state.players[pid].payAssistUsedThisTurn = []
         delete state.players[pid].lifeGuardTurnTotalUsed
+        delete state.players[pid].turnEffectDrawBonuses
+        delete state.players[pid].turnEffectDrawBonusUsedEffectIds
         // バーストのセットはターン1回（docs/design/BURST.md。setBurstFromHandはこの制限を受けない）
         state.players[pid].burstSetThisTurn = false
         // 「このバトルの間」の貸与は clearBattle で切れるのが本筋だが、バトルが成立しないまま

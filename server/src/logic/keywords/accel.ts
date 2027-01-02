@@ -18,26 +18,32 @@ import { currentLevel, findInstanceAnywhere, getCard, log, pushResumeFrames } fr
 import { keywordActivatedHandItems } from "../handFreeSummon"
 import { MAGIC_REPEAT_OPTIONS } from "../magic/resolve"
 import { findUsableAccelEntry, stripTegamotoForAccel } from "./accelUse"
+import { collectOpponentUsedMagicOrAccelRebirths, resolveWithRebirths } from "../rebirth"
 
 type HandActivatedDef = Extract<EffectDef, { kind: "handActivated" }>
 
 const accelActivatedHandler: ActionHandler<"accelActivated"> = (ctx, action) => {
     const { state, owner } = ctx
-    fireFieldEventTriggers(
-        state,
-        owner,
-        "ownKeywordActivated",
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        {
-            keyword: "accel",
-            keywordCardId: action.cardId,
-        },
-        undefined,
-        keywordActivatedHandItems(state, owner, "accel"),
-    )
+    resolveWithRebirths(state, "ownKeywordActivated", collectOpponentUsedMagicOrAccelRebirths(state, owner), (collect) => {
+        fireFieldEventTriggers(
+            state,
+            owner,
+            "ownKeywordActivated",
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            {
+                keyword: "accel",
+                keywordCardId: action.cardId,
+            },
+            undefined,
+            keywordActivatedHandItems(state, owner, "accel"),
+            undefined,
+            true,
+            collect,
+        )
+    })
 }
 
 // BS38-XX02 黄の起源龍デルフィニュート：

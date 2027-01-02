@@ -64,6 +64,7 @@ import { tryNexusReviveOnDestroy } from "../nexusRevive"
 import { runBounceStayItem, runBounceStayNonOptionalItem } from "../bounceStayChoice"
 import { recordDestroysOf, resolveAttackEndedZoneFreeSummonInternal, resolveHandFreeSummon } from "../removal"
 import { destroyEachOwnSymbolColor } from "./destroyByOwnSymbols"
+import { alsoDestroyTargets, destroyAlsoTargets } from "./destroyAlsoNexus"
 import destroyMutual from "./destroyMutual"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
 import { settleList, settleOne } from "../designation"
@@ -320,8 +321,8 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
     }
     // 後続の動作へ印を持ち越さないよう、この破壊だけのコピーに付ける
     const marks: Partial<DestroyContext> = {
-        ...(action.suppressOnDestroy || action.suppressOwnEffects ? { suppressOnDestroy: true as const } : {}),
-        ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+        ...(action.suppressOnDestroy || action.suppressOwnEffects === true ? { suppressOnDestroy: true as const } : {}),
+        ...(action.suppressOwnEffects !== undefined ? { suppressOwnEffects: action.suppressOwnEffects } : {}),
         ...(action.braveCantRemain ? { braveCantRemain: true as const } : {}),
         ...(action.forbidOpponentDestroyBurst ? { forbidOpponentDestroyBurst: true as const } : {}),
         ...(action.destroyRedirect ? { destroyRedirect: action.destroyRedirect } : action.voidNonSoulCoreIfOpponent !== undefined ? { destroyRedirect: { kind: "voidNonSoulCoreIfOpponent" as const, count: action.voidNonSoulCoreIfOpponent, actorPid: owner } } : {}),
@@ -356,7 +357,24 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         // （1文の破壊は同時。sequence で分けると1体ごとに破壊誘発とバーストが挟まる。2026-11-14 ユーザー確認。#552）。
         // eachChosen は選択の再入で持ち回る途中経過（候補のいない条件は ""）
         if (action.eachFilter) {
-            const resolvedFilters = action.eachFilter.map((f) => applyDestroyFilterBonuses(state, owner, srcType, self?.cardId, self ?? undefined, f))
+            const resolvedFilters = action.eachFilter.map((f) => {
+                const res = applyDestroyFilterBonuses(state, owner, srcType, self?.cardId, self ?? undefined, f)
+                // highestCost／lowestCost：この破壊効果を受けるものの中での最大・最小（Q23183）
+                if (res.filter.highestCost || res.filter.lowestCost) {
+                    const rf = { ...res.filter }
+                    const highest = rf.highestCost === true
+                    delete rf.highestCost
+                    delete rf.lowestCost
+                    const pierce = combinePierce(action.pierce, res.pierce)
+                    const pool = action.anySide
+                        ? pickAnySideCandidates(state, owner, opp, (s) => !isTrashWaiting(s) && matchesTarget(state, findSpiritAny(state, s.instanceId)?.pid ?? opp, s, rf, self?.instanceId), srcColors, srcType, "other", rf, pierce)
+                        : pickEnemyCandidates(state, opp, owner, Infinity, (s) => !isTrashWaiting(s) && matchesTarget(state, opp, s, rf, self?.instanceId), srcColors, srcType, "other", rf, pierce)
+                    const edge = costEdge(pool, highest)
+                    if (edge !== undefined) rf.cost = { ...(rf.cost ?? {}), min: edge, max: edge }
+                    return { ...res, filter: rf }
+                }
+                return res
+            })
             const bestEachPierce = resolvedFilters.reduce<Pierce | undefined>((acc, r) => combinePierce(acc, r.pierce), action.pierce)
             const eachExtraAttempt = pierceExtraAttempt(bestEachPierce)
             let ids = action.picked?.ids
@@ -439,7 +457,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
         // 器BS16：destroyBpThresholdBonus（BS16-061暗雲射す鬼ヶ島）。自分のスピリット/マジックの
         // 効果による破壊のときだけ、「BP◯以下を破壊する」の閾値に加算する（ブレイヴ・ネクサスの効果には効かない）
         const numericMaxBp = typeof action.filter?.maxBp === "number"
-        const bpPierce = filter !== SELF_REQUIRED && filter.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, self?.cardId, self, judgeCtxOf(state)) : undefined
+        const bpPierce = filter !== SELF_REQUIRED && filter.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, self?.cardId ?? ctx.sourceCardId ?? state.currentEffectSource?.cardId, self, judgeCtxOf(state)) : undefined
         const armorIgnore = combinePierce(action.pierce, bpPierce)
         const extraAttempt = pierceExtraAttempt(armorIgnore)
         if (filter !== SELF_REQUIRED && filter.maxBp !== undefined) {
@@ -760,7 +778,7 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
             areaFilter.maxBp += destroyBpThresholdBonusFor(state, owner, srcType, true, self?.cardId, self, judgeCtxOf(state))
         }
         applyDestroyCostBonus(state, owner, srcType, self?.cardId, self, areaFilter, action.filter)
-        const allPierce = combinePierce(action.pierce, areaFilter.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, self?.cardId, self, judgeCtxOf(state)) : undefined)
+        const allPierce = combinePierce(action.pierce, areaFilter.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, owner, srcType, numericMaxBp, self?.cardId ?? ctx.sourceCardId ?? state.currentEffectSource?.cardId, self, judgeCtxOf(state)) : undefined)
         const extraAttempt = pierceExtraAttempt(allPierce)
         const oppTargets = action.side === "own" ? [] : fieldCandidates(state.players[opp], areaFilter)
             .filter(
@@ -769,9 +787,9 @@ export function destroyAllTargetList(ctx: ActionCtx, action: AllTargetsSpec): { 
                     boardResistanceAgainst(state, opp, s, attemptOf(ctx, "destroy", "area", extraAttempt)) === null,
             )
             .map((s) => ({ pid: opp, inst: s }))
-        // anySide 指定時は自分側も対象に含める（装甲・マジック効果耐性は既存のanySide系アクションと
+        // anySide / side:"both" 指定時は自分側も対象に含める（装甲・マジック効果耐性は既存のanySide系アクションと
         // 同様に自分側には適用しない非対称ルール。BS04魔龍帝ジークフリードLv3）
-        const ownTargets = action.anySide || action.side === "own"
+        const ownTargets = action.anySide || action.side === "own" || action.side === "both"
             ? fieldCandidates(state.players[owner], areaFilter)
                   .filter(
                       (s) =>
@@ -799,11 +817,13 @@ function destroyAllTargets(
             log(state, `${sourceName}：BP参照元がいなかった。`)
             return
         }
-        const allPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self, judgeCtxOf(state)) : undefined)
+        const also = alsoDestroyTargets(ctx, action) // 破壊する前に、ネクサス・創界神ネクサスの対象も確定する（F54C-7）
+        const allPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId ?? ctx.sourceCardId ?? state.currentEffectSource?.cardId, ctx.self, judgeCtxOf(state)) : undefined)
         const extraAttempt = pierceExtraAttempt(allPierce)
         const settled = settleList(ctx, action, list, attemptOf(ctx, "destroy", "area", extraAttempt))
         if (settled === null) return
-        destroyTargetList(ctx, settled, action)
+        if (settled.length > 0 || also === null) destroyTargetList(ctx, settled, action)
+        if (also !== null) destroyAlsoTargets(ctx, action, also, allPierce)
 }
 
 // 「1体を残し、それ以外すべてを破壊する」（F23。BS39-XX03・Q19482）。
@@ -819,7 +839,7 @@ function destroyKeepOneTargets(
         log(state, `${sourceName}：BP参照元がいなかった。`)
         return
     }
-    const keepPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId, ctx.self, judgeCtxOf(state)) : undefined)
+    const keepPierce = combinePierce(action.pierce, action.filter?.maxBp !== undefined ? destroyBpIgnoresSuperArmor(state, ctx.owner, ctx.srcType, typeof action.filter.maxBp === "number", ctx.self?.cardId ?? ctx.sourceCardId ?? state.currentEffectSource?.cardId, ctx.self, judgeCtxOf(state)) : undefined)
     const extraAttempt = pierceExtraAttempt(keepPierce)
     // settleList の「払って受けない」確認からの再入時はすでに doomed が決まっている
     if (action.picked !== undefined && action.picked.settled !== true) {
@@ -983,13 +1003,15 @@ function destroyNexusRecorded(...args: Parameters<typeof destroyNexus>): boolean
 const destroyNexusHandler = (ctx: ActionCtx, action: Counted<DestroyNexusAction>): void => {
     // suppressOnDestroy／suppressOwnEffects の印は、スピリット側（destroyHandler）と同じく、この破壊だけの context のコピーへ載せる。
     // ここを通らないと、ネクサス破壊では印が context へ届かない（F13③）
-    const wantsSuppress = action.suppressOnDestroy || action.suppressOwnEffects
-    const hasSuppress = ctx.destroyContext?.suppressOnDestroy === true && (!action.suppressOwnEffects || ctx.destroyContext?.suppressOwnEffects === true)
+    const wantsSuppress = action.suppressOnDestroy === true || action.suppressOwnEffects !== undefined
+    const hasSuppress =
+        (!action.suppressOnDestroy && action.suppressOwnEffects !== true || ctx.destroyContext?.suppressOnDestroy === true) &&
+        (action.suppressOwnEffects === undefined || ctx.destroyContext?.suppressOwnEffects === action.suppressOwnEffects)
     if (wantsSuppress && !hasSuppress) {
         const destroyContext: DestroyContext = {
             ...ctx.destroyContext,
-            suppressOnDestroy: true,
-            ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+            ...(action.suppressOnDestroy || action.suppressOwnEffects === true ? { suppressOnDestroy: true as const } : {}),
+            ...(action.suppressOwnEffects !== undefined ? { suppressOwnEffects: action.suppressOwnEffects } : {}),
         }
         return destroyNexusHandler({ ...ctx, destroyContext }, action)
     }
@@ -1434,7 +1456,7 @@ export function budgetDestroyHasTarget(state: GameState, owner: PlayerId, self: 
     const budget = budgetOf(state, owner, opp, self, action, srcType)
     const b = action.budget!
     const byBp = b.by === "bp" || b.by === "bpIgnoringBraves"
-    const bpPierce = byBp ? destroyBpIgnoresSuperArmor(state, owner, srcType, b.counter === undefined && b.amount !== undefined, self?.cardId, self, judgeCtxOf(state)) : undefined
+    const bpPierce = byBp ? destroyBpIgnoresSuperArmor(state, owner, srcType, b.counter === undefined && b.amount !== undefined, self?.cardId ?? state.currentEffectSource?.cardId, self, judgeCtxOf(state)) : undefined
     const weightOf = (sp: CardInstance): number => budgetWeightOf(state, opp, sp, b.by)
     const pierce = combinePierce(action.pierce, bpPierce)
     return budget > 0 && pickEnemyCandidates(state, opp, owner, Infinity, (s) => weightOf(s) <= budget, srcColors, srcType, "other", action.filter, pierce).length >= 1
@@ -1448,7 +1470,7 @@ export function destroyWithinBudget(ctx: ActionCtx, action: DestroyAction): void
     const b = action.budget!
     const byBp = b.by === "bp" || b.by === "bpIgnoringBraves"
     const budget = budgetOf(state, owner, opp, self, action, srcType)
-    const bpPierce = byBp ? destroyBpIgnoresSuperArmor(state, owner, srcType, b.counter === undefined && b.amount !== undefined, self?.cardId, self, judgeCtxOf(state)) : undefined
+    const bpPierce = byBp ? destroyBpIgnoresSuperArmor(state, owner, srcType, b.counter === undefined && b.amount !== undefined, self?.cardId ?? ctx.sourceCardId ?? state.currentEffectSource?.cardId, self, judgeCtxOf(state)) : undefined
     const weightOf = (sp: CardInstance): number => budgetWeightOf(state, opp, sp, b.by)
     const unit = byBp ? "BP" : b.by === "symbols" ? "シンボル" : "コスト"
     if (budgetToggleDestroy(ctx, action, budget, unit, weightOf)) return
@@ -1794,8 +1816,8 @@ const destroyRecordedHandler: ActionHandler<"destroy"> = (ctx, action) => {
     }
     const extraMarks: Partial<DestroyContext> = {
         ...(action.summonBottomKourinOriginOnLeave ? { summonBottomKourinOriginOnLeave: action.summonBottomKourinOriginOnLeave } : {}),
-        ...(action.suppressOnDestroy || action.suppressOwnEffects ? { suppressOnDestroy: true as const } : {}),
-        ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}),
+        ...(action.suppressOnDestroy || action.suppressOwnEffects === true ? { suppressOnDestroy: true as const } : {}),
+        ...(action.suppressOwnEffects !== undefined ? { suppressOwnEffects: action.suppressOwnEffects } : {}),
         ...(action.bpZeroDestroy || action.filter?.maxBp === 0 ? { byBpZero: true as const } : {}),
         ...(action.pierce !== undefined ? { pierce: action.pierce } : {}),
     }
@@ -1821,8 +1843,15 @@ const destroyEntryHandler: ActionHandler<"destroy"> = (ctx, action) => {
         // 合計の範囲で選ぶ形も破壊したカードを lastMoved に残す（「そうしたなら」が読む）。
         // 選択待ちで抜けた回は書かない：予算を lastMoved から引く形（maxCostAsLast 等）が、選び直しの再入で読むため
         const scope = currentRecordScope(ctx.state)
-        const budgetCtx = action.suppressOnDestroy || action.suppressOwnEffects
-            ? { ...ctx, destroyContext: { ...ctx.destroyContext, suppressOnDestroy: true as const, ...(action.suppressOwnEffects ? { suppressOwnEffects: true as const } : {}) } }
+        const budgetCtx = action.suppressOnDestroy || action.suppressOwnEffects !== undefined
+            ? {
+                  ...ctx,
+                  destroyContext: {
+                      ...ctx.destroyContext,
+                      ...(action.suppressOnDestroy || action.suppressOwnEffects === true ? { suppressOnDestroy: true as const } : {}),
+                      ...(action.suppressOwnEffects !== undefined ? { suppressOwnEffects: action.suppressOwnEffects } : {}),
+                  },
+              }
             : ctx
         const ids = recordDestroysOf(budgetCtx.destroyContext, () => destroyWithinBudget(budgetCtx, action))
         if (ids.length > 0 || !ctx.state.pendingChoice) recordMoved(ctx.state, ids, scope)

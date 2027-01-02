@@ -418,6 +418,7 @@
           "turn": "own"
         },
         "optional": true,
+        "sourceFilter": null,
         "action": {
           "type": "lifeCrush",
           "count": 1,

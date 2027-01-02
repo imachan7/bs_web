@@ -17,6 +17,7 @@ import type {
     Keyword,
     LevelDef,
     PlayerId,
+    TimedRecord,
     TriggerEvent,
     WhileCombined,
 } from "../../server/src/type"
@@ -24,7 +25,7 @@ import { deckCountOf, type Board, type BoardPlayer } from "../board"
 import type { CardPick } from "../../server/src/types/effectAction"
 import { card } from "../cardDb"
 import { minLevelCoresOf } from "./activation"
-import { activeConstraints, braveBpBonusZeroFor, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, timedPlayerRulesWithOwner, trashCardEffectsDisabled, trashFrozen } from "./constraints"
+import { activeConstraints, braveBpBonusZeroFor, braveExtraMinCostFor, hasGlobalConstraint, timedBattleContents, timedPlayerRules, timedPlayerRulesWithOwner, timedRecordsFor, timedRecordsOn, trashCardEffectsDisabled, trashFrozen } from "./constraints"
 import { braveConditionIgnored } from "./braveIgnore"
 import { tegamotoEffectsBanned } from "./tegamotoBan"
 import { resolveSourceCosts } from "./immunity"
@@ -110,7 +111,7 @@ export function hasKeyword(cardId: string, keyword: Keyword | Keyword[]): boolea
 export function instHasTriggerEffect(inst: CardInstance, trigger: TriggerEvent): boolean {
     const level = currentLevel(inst).level
     return card(inst.cardId).effects.some(
-        (e) => e.kind === "triggered" && e.trigger === trigger && effectActiveAtLevel(e.levels, level),
+        (e) => e.kind === "triggered" && e.trigger === trigger && (inst.ignoreEffectLevelContinuous === true || effectActiveAtLevel(e.levels, level)),
     )
 }
 
@@ -122,7 +123,7 @@ export function staticKeywordCount(inst: CardInstance, keyword: Keyword): number
     const level = currentLevel(inst).level
     for (const effect of card(inst.cardId).effects) {
         if (effect.kind !== "keyword" || effect.keyword !== keyword) continue
-        if (!effectActiveAtLevel(effect.levels, level)) continue
+        if (inst.ignoreEffectLevelContinuous !== true && !effectActiveAtLevel(effect.levels, level)) continue
         return effect.count ?? 1
     }
     return undefined
@@ -157,7 +158,8 @@ export function combinedBraveEntryOk(
     if (inst.braveCombined !== true) return true
     if (effect.whileCombined !== undefined) return true
     if (effect.kind === "triggerCounterSummon") return true // 手札で使う効果。合体中も「【トリガーカウンター】を持つ」
-    return effect.kind === "triggered" && effect.trigger === "onSummon"
+    // 『このブレイヴの転醒時』はブレイヴの効果なので合体して転醒しても働く（Q23198）
+    return effect.kind === "triggered" && (effect.trigger === "onSummon" || effect.trigger === "onFlip")
 }
 
 // 効果エントリが**いま発揮されているか**。レベル条件に加えて【合体時】のゲートも見る。
@@ -171,7 +173,7 @@ export function effectActiveOn(
     effect: { levels: number[] | null; whileCombined?: WhileCombined; kind?: string; trigger?: string },
     level: number,
 ): boolean {
-    if (!effectActiveAtLevel(effect.levels, level)) return false
+    if (inst.ignoreEffectLevelContinuous !== true && !effectActiveAtLevel(effect.levels, level)) return false
     if (!combinedBraveEntryOk(inst, effect)) return false
     return effect.whileCombined === undefined || instIsCombined(inst)
 }
@@ -447,8 +449,9 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
         ...player.field.nexuses.filter(
             (n) => !instEffectsSuppressed(n) && !nexusEffectsDisabledFor(board, pid, n) && !(restedNexusEffectsDisabled(board) && n.isRested) && !effectStoppedFor(board, pid, card(n.cardId), n),
         ),
-        // 「ネクサスすべての効果は発揮されない」は受けない（Q599）
-        ...player.field.grandwalkers,
+        // 「ネクサスすべての効果は発揮されない」は受けない（Q599・Q1376）。includeGrandwalkers:true の期間効果だけ止まる（F55B-13・BS55-075・Q25740〜Q25742）。創界石自身への効果発揮不可は止まる（Q1399）
+        ...player.field.grandwalkers.filter((g) => !nexusEffectsDisabledFor(board, pid, g)),
+        ...player.field.creationStones.filter((c) => !instEffectsSuppressed(c)),
         // **合体中のブレイヴ**（BRAVE.md §4）。これで aura / constraint / keywordGrant / fieldEvent /
         // reviveOnDestroy / mustBlockGrant など走査すべてが【合体中】効果に対応する。
         // ⚠️ ホストが「持つ効果すべては発揮されない」を受けていたら、**合体中ブレイヴの効果も止まる**
@@ -510,6 +513,9 @@ export function effectSourcesWithTrash(board: Board, pid: PlayerId): CardInstanc
 // 場のネクサス1つの効果が止められているか。常在効果は effectSources が外すが、誘発・ステップ効果は
 // 場の配列を直接走査するので、その入口はこちらで止める（BS15-034 の雪の結晶樹のステップ効果など）
 export function nexusEffectsStopped(board: Board, pid: PlayerId, inst: CardInstance): boolean {
+    if (board.players[pid].field.grandwalkers.includes(inst)) {
+        return nexusEffectsDisabledFor(board, pid, inst) || effectStoppedFor(board, pid, card(inst.cardId), inst)
+    }
     if (!board.players[pid].field.nexuses.includes(inst)) return false
     return nexusEffectsDisabledFor(board, pid, inst) || (restedNexusEffectsDisabled(board) && inst.isRested) || effectStoppedFor(board, pid, card(inst.cardId), inst)
 }
@@ -531,7 +537,7 @@ function restedNexusEffectsDisabled(board: Board): boolean {
 // entry 省略時は targetEffectLevels を持つ効果を無視する（個体丸ごとは止めない。エントリ単位は entryActive が見る）
 // 自分の場のネクサス以外の発生源が constraintGrant(target:"ownAllNexuses", immuneToEffects) で
 // ネクサスへ相手効果耐性を与えているか。nexusEffectsDisabledFor から呼ばれるため effectSources は使わない
-function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: CardType): boolean {
+function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, nexus: CardInstance, sourceType: CardType): boolean {
     const own = board.players[pid]
     const sources = [
         ...own.field.spirits.filter((s) => !instEffectsSuppressed(s)),
@@ -552,6 +558,7 @@ function nexusImmuneToOpponentEffect(board: Board, pid: PlayerId, sourceType: Ca
             const against = effect.constraint.against
             if (against !== undefined && !(Array.isArray(against) ? against.includes(sourceType) : against === sourceType)) continue
             if (!effectActiveOnBoard(board, pid, source, effect, level)) continue
+            if (effect.filter && !matchesTarget(board, pid, nexus, effect.filter, source.instanceId)) continue
             if (effect.phaseTurn) {
                 if (board.phase !== effect.phaseTurn.phase) continue
                 if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
@@ -587,13 +594,78 @@ function nexusSelfImmuneTo(board: Board, nexus: CardInstance, source: CardInstan
     return false
 }
 
+// 期間つき「ネクサス/創界神ネクサスすべての効果は発揮されない」（nexusEffectsDisabledForPid）に対する耐性判定。
+// effectSources を呼ばず直接走査して無限再帰を避ける（F55B-13・BS55-075・Q25740）
+function nexusImmuneToTimedDisable(board: Board, pid: PlayerId, nexus: CardInstance, record: TimedRecord): boolean {
+    if (record.ownerPid === pid) return false
+    if (nexus.immuneToOpponentThisTurn || nexus.immuneToAllThisTurn) return true
+    const isGw = board.players[pid].field.grandwalkers.includes(nexus)
+    if (!isGw && record.sourceType !== undefined && nexusImmuneToOpponentEffect(board, pid, nexus, record.sourceType)) return true
+    const srcColors = record.sourceColors ?? []
+    const srcType = record.sourceType
+    const armorCovers = (colors: readonly Color[] | undefined): boolean =>
+        colors !== undefined && colors.some((c) => srcColors.includes(c))
+    const checkCardEffects = (cardId: string, level: number, combinedOnly: boolean): boolean => {
+        for (const e of card(cardId).effects) {
+            if (combinedOnly && !("whileCombined" in e && e.whileCombined !== undefined)) continue
+            if (e.kind === "constraint" && e.constraint.type === "immuneToEffects") {
+                if (!effectActiveAtLevel(e.levels, level)) continue
+                const c = e.constraint
+                if (c.from !== "any" && c.from !== "opponent") continue
+                if (c.against !== undefined && (srcType === undefined || !(Array.isArray(c.against) ? c.against.includes(srcType) : c.against === srcType))) continue
+                return true
+            }
+            if (e.kind === "keyword" && (e.keyword === "armor" || e.keyword === "heavyArmor" || e.keyword === "superArmor" || e.keyword === "superHeavyArmor")) {
+                if (!effectActiveAtLevel(e.levels, level)) continue
+                if (armorCovers(e.colors)) return true
+            }
+            if (e.kind === "keyword" && e.keyword === "danmaku" && e.sourceMaxCost !== undefined) {
+                if (!effectActiveAtLevel(e.levels, level)) continue
+                if (record.sourceCardId !== undefined && card(record.sourceCardId).cost <= e.sourceMaxCost) return true
+            }
+        }
+        return false
+    }
+    const level = currentLevel(nexus).level
+    if (checkCardEffects(nexus.cardId, level, false)) return true
+    for (const brave of bravesOf(board.players[pid], nexus)) {
+        if (checkCardEffects(brave.cardId, level, true)) return true
+    }
+    for (const r of timedRecordsOn(board, nexus)) {
+        for (const c of r.content) {
+            if (c.type === "immune" && (c.from === undefined || c.from === "opponent" || c.from === "any")) {
+                if (c.against === undefined || (srcType !== undefined && c.against.includes(srcType))) return true
+            }
+            if (c.type === "keyword" && (c.keyword === "armor" || c.keyword === "heavyArmor" || c.keyword === "superArmor" || c.keyword === "superHeavyArmor") && armorCovers(c.colors)) return true
+        }
+    }
+    return false
+}
+
+let checkingTimedDisable = false // 記録が有効かの確かめ（whileEntry）が effectSources を通ってここへ戻ってきたとき、もう一度は見ない
+function nexusTimedDisabled(board: Board, pid: PlayerId, nexus: CardInstance | undefined, isGw: boolean): boolean {
+    if (checkingTimedDisable) return false
+    const hits = (c: TimedRecord["content"][number]): boolean =>
+        c.type === "playerRule" && c.rule.type === "nexusEffectsDisabledForPid" && (!isGw || c.rule.includeGrandwalkers === true)
+    checkingTimedDisable = true
+    try {
+        return timedRecordsFor(board, pid, false, undefined, (r) => r.content.some(hits)).some((r) => nexus === undefined || !nexusImmuneToTimedDisable(board, pid, nexus, r))
+    } finally {
+        checkingTimedDisable = false
+    }
+}
+
 export function nexusEffectsDisabledFor(
     board: Board,
     pid: PlayerId,
     nexus?: CardInstance,
     entry?: { levels: number[] | null },
 ): boolean {
-    if (timedPlayerRules(board, pid).some((c) => c.type === "nexusEffectsDisabledForPid")) return true
+    const isGw = nexus !== undefined && board.players[pid].field.grandwalkers.includes(nexus)
+    const isStone = nexus !== undefined && board.players[pid].field.creationStones.includes(nexus)
+    if (isStone) return false
+    if (nexusTimedDisabled(board, pid, nexus, isGw)) return true
+    if (isGw) return false
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     const opp = board.players[oppPid]
     const sources = [
@@ -617,7 +689,7 @@ export function nexusEffectsDisabledFor(
             if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
             if (effect.phase !== undefined && effect.phase !== board.phase) continue
             if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
-            if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, card(source.cardId).type)) continue
+            if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, nexus, card(source.cardId).type)) continue
             if (nexus !== undefined && nexusSelfImmuneTo(board, nexus, source, true)) continue
             noteCoverage(effect, "nexusEffectsDisabled")
             return true
@@ -772,6 +844,7 @@ export function cardMatchesSummonPick(c: CardData, pick: CardPick, board?: Board
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false
     if (pick.vanilla && !isVanillaCard(c)) return false
     if (pick.costIn !== undefined && !pick.costIn.includes(c.cost)) return false
+    if (pick.costNotIn !== undefined && pick.costNotIn.includes(c.cost)) return false
     if (pick.keywordNameContains !== undefined && !cardHasKeywordNameContaining(board, pid, c, pick.keywordNameContains)) return false
     return true
 }

@@ -42,8 +42,8 @@ export { KOURIN_MODE_AS_PRINTED } from "./types/kourin"
 import type { GrandwalkerPick } from "./types/grandwalkerAction"
 export type { GrandwalkerCoreFrom, GrandwalkerCoreShare, GrandwalkerCoreTo, GrandwalkerPick, GrandwalkerSkillDiscount } from "./types/grandwalkerAction"
 export type { EffectPay } from "./types/effectPay"
-import type { Face } from "./types/cardFace"
-export type { Face, RebirthCores, RebirthDef, RebirthPay, RebirthWhen } from "./types/cardFace"
+import type { Face, UnsealWhen } from "./types/cardFace"
+export type { Face, RebirthCores, RebirthDef, RebirthPay, RebirthWhen, UnsealFrontFilter, UnsealWhen } from "./types/cardFace"
 
 // プレイヤーIDやステップ名を厳格に定義（タイポを防ぎます）
 // サーバー・クライアント両方から参照する共有型定義
@@ -267,7 +267,7 @@ export interface DestroyContext {
     levelAtVanish?: number // 消滅（deplete）限定：Lvコスト上昇で維持コア割れしたとき、上昇前のLvを消滅待機へ運ぶ（Q6610）
     suppressOnDestroy?: true
     pierce?: Pierce // 耐性の貫通（S1。BS45-X01・Q7409〜Q7411。破壊時復活は残る）
-    suppressOwnEffects?: true // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）
+    suppressOwnEffects?: true | { color: Color } | { maxCost: number } // suppressOnDestroy に加え、破壊された個体自身の「フィールドに残る／戻る」も出さない（BS22-054。【不死】やほかのカードの効果は止めない。2026-11-07 ユーザー確認）。{ color } はその色を含む個体だけ抑止（F54B-2・BS54-008）。{ maxCost } はコスト maxCost 以下だけ抑止（BS55-TCP04）
     braveCantRemain?: true // 合体スピリットが破壊されるとき、ブレイヴを残す確認を出さずトラッシュへ（BS22-016）
     braveRemainedAction?: { actorPid: PlayerId; action: EffectAction; sourceType?: CardType; sourceCardId?: string } // 合体スピリットの破壊でブレイヴがフィールドに残ったときにだけ解決するアクション（destroy の ifBraveRemained。破壊の確定とブレイヴを残すかの確認は効果の出口（derivedSettle）なので、破壊アクションの直後には解決できない）。sourceType／sourceCardId＝発生源（BS25-074 のドローをマジックのドローとして扱い、BS24-094 の倍ドロー確認が出るように。#869）
     forbidOpponentDestroyBurst?: true // この破壊では、効果の持ち主（sourcePid）以外のプレイヤーは破壊後バーストを発動できない（BS24-099）
@@ -375,7 +375,7 @@ interface NotBrave {
 
 // ネクサスの種類。種類が共通して持つ決まりは shared/rules/grandwalker.ts の表に置き、カードの effects には書かない
 // （共通の文が印刷されていない創界神ネクサスも、無効にされた創界神ネクサスも同じ決まり。Q599・Q632）。系統「創界神」からは決めない
-export type NexusKind = "normal" | "grandwalker"
+export type NexusKind = "normal" | "grandwalker" | "creationStone"
 
 interface NexusBase {
     type: "nexus"
@@ -384,17 +384,26 @@ interface NormalNexus extends NexusBase {
     nexusKind: "normal"
     oracle?: never
     coreLimit?: never
+    unseal?: never
 }
 interface Grandwalker extends NexusBase {
     nexusKind: "grandwalker"
     oracle: Oracle
     coreLimit: number | null // 「このネクサスに置けるコアは最大6個」。効果を無効にされても消えない（Q22925）。制限が無ければ null
+    unseal?: never
+}
+interface CreationStone extends NexusBase {
+    nexusKind: "creationStone"
+    unseal: UnsealWhen // 《解封》の条件（TENSEI_LATTER.md §1）。創界石ネクサスだけが必須で持つ
+    oracle?: never
+    coreLimit?: never
 }
 interface NotNexus {
     type: Exclude<CardType, "nexus">
     nexusKind?: never
     oracle?: never
     coreLimit?: never
+    unseal?: never
 }
 // 《神託》の条件
 export interface Oracle {
@@ -402,7 +411,7 @@ export interface Oracle {
     // (召喚/煌臨での神託はターンに1回)。このネクサス自身を配置したときの分は数えない（Q622）。無ければ null
     limit: { per: "turn" | "step"; on: ("summonOrKourin" | "deploy" | "magicUse")[] } | null
 }
-export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | NotNexus) & Face
+export type CardData = CardBase & (NormalBrave | ImajinBrave | SagaBrave | PilotBrave | NotBrave) & (NormalNexus | Grandwalker | CreationStone | NotNexus) & Face
 // 創界神ネクサスの効果。【神技】＝"skill"、【神域】＝"domain"、どちらの見出しも付かない効果（「シンボルは赤としても扱う」）＝null
 export type GrandwalkerEffectDef = EffectDef & { ability: "skill" | "domain" | null }
 // 神話ブレイヴの効果。【〜合体中】（whileCombined）では hostKinds を必須にし、
@@ -488,6 +497,7 @@ export interface BattleState {
     skipBpCompare?: true // 器AV：バトル解決時にBP比較（とその結果の破壊）自体を飛ばす。outcomeが"none"になり、勝敗判定・onBattleWin/onBattleLose・fireBattleWonTriggersは発火しない。【呪撃】・endBattleDestroy等のBP比較に依らない処理はそのまま動く（BS13-082ペガサスフラップ）
     battleEndedFired?: 1 | 2 // fieldEvent:"battleEnded" の1バトル1回ガード（1＝ターン側発火済み、2＝両者発火済み）
     deferredCollectedKeys?: string[] // バトル解決時／終了時に集め直した『アタック時』『ブロック時』の予約型効果（発生源個体:効果エントリ）の記録。集め直しは選択待ちで同じ段を何度も通るため、1バトルで1回だけ出す（#2245）
+    usedMagics?: { pid: PlayerId; cardId: string }[] // F55C-4（BS55-TCP08_B）：このバトル中に各プレイヤーが使用したマジックカード（clearBattle でリセット）
     usedMagicCardIds?: { p1: string[]; p2: string[] } // このバトル中に使用されたマジックのcardId（光芒用）
     treatAsUnblocked?: ("blockerDestroyed" | "always" | "blockerLevel1" | "levelAtLeastBlocker" | { blockerMaxBp: number } | { blockerMaxLevel: number } | { blockerMinCost: number } | { blockerBpBelowSelf: true; selfInstanceId: string })[] // バトルの解決で条件を満たせば、BPを比べずブロックされなかったものとして扱う（action treatAsUnblocked）。blockerBpBelowSelf の selfInstanceId は置くときに発生源を埋める
     // oncePerBattle 指定の magicFreeGrant / magicRepeatGrant を、このバトルで既に使い切った発生源のinstanceId
@@ -589,7 +599,7 @@ export type PlayerRuleDef =
     | Extract<GlobalConstraintDef, { type: "millCap" }> // 記録してから合計 maxCount 枚まで（total:true）。相手の効果による破棄だけを数える（BS05-076）
     | LifeGuardDef // ライフを減らす処理への制限（このターンの間の写し。timedEffect の playerRule。守られるのは積まれた側）
     | { type: "bounceToDeckTopForPid" } // このプレイヤーの効果で手札に戻すスピリットは、手札の代わりにデッキの上へ
-    | { type: "nexusEffectsDisabledForPid" } // ネクサスすべての効果が発揮されない
+    | { type: "nexusEffectsDisabledForPid"; includeGrandwalkers?: true } // ネクサスすべての効果が発揮されない（includeGrandwalkers:true で創界神ネクサスの個別効果・《神託》も含む。F55B-13・BS55-075）
     | { type: "handReductionColorAsForPid"; color: Color; cardType: CardType } // 手札にある cardType のカードすべての軽減シンボルを color 一色として扱う（件数は変えない）
     | { type: "handReductionVoidForPid"; cardType?: CardType; keywordExclude?: Keyword } // 手札にある、cardType が一致し keywordExclude を持たないカードすべての軽減シンボルを無いものとして扱う（BS19-078「相手の手札にある【連鎖】を持たないマジックカードすべての軽減シンボルすべてを無いものとして扱う」）
     | { type: "noDeckMill"; by?: "any" | "opponent" } // このターンの間デッキが破棄されない。by:"opponent" は相手の効果による破棄だけ止める（BS13-034）。既定は any
@@ -617,6 +627,8 @@ export type PlayerRuleDef =
     | { type: "cantUseAccelForPid"; fromHandOnly: boolean } // このプレイヤーは【アクセル】を使用できない（F15。BS40-064。fromHandOnly: true は手札からのみ）
     | { type: "noHandGain" } // 手札を増やせない（通常ドロー・効果ドロー・手札への戻し・手札への追加すべて。入れ替えは手札が増えないので対象外。判定は shared/rules/handGate.ts の handGainDenial 1か所。期間は timedEffect の duration が持つ。C-18・BSC33-X03。Q12300〜Q12304）
     | { type: "noDraw" } // ドローできない（ドローステップの通常ドローも効果によるドローも不可。ドローステップ自体は飛ばさない。BSC28-032）
+    | { type: "noVoidCoreGainByEffectForPid" } // F54C-5（BS54-075・Q25722）：効果によってボイドからコアを増やせない（コアステップは可。プレイヤー対象）
+    | { type: "noOracleForPid" } // F54C-5（BS54-075・Q25722）：《神託》を発揮できない（プレイヤー対象）
     | { type: "noEffectDraw" } // 効果でドローできない（ドローステップの通常ドローは引ける。期間は timedEffect の duration が持つ。F31-5・BSC31-024-1）
     | { type: "skipAttackStepNextTurn" } // 次の自分のターンのアタックステップを行えない（期間は timedEffect duration:"nextOpponentTurn"・side:"opponent" で書く。判定は shared の attackStepSkippedFor 1か所。F31-2・BSC31-008-2）
     | { type: "noBurstSetForPid" } // このプレイヤーはバーストを新たにセットできない（F11。BS40-CP03。セット済みのバーストはそのまま。Q6482。判定は shared/rules/setBurst.ts と setBurstFromHand ハンドラ）
@@ -661,6 +673,7 @@ export interface PlayerView {
         ultimates: CardInstance[]
         nexuses: CardInstance[]
         grandwalkers: CardInstance[]
+        creationStones: CardInstance[]
         combinedBraves: CardInstance[] // 公開情報のため自分/相手とも常に配信する（合体表示に要る）
         magics: CardInstance[] // 場に残るマジック（BS19-099 等）。公開情報のため両者に配信する
     }

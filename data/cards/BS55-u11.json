@@ -1,0 +1,1102 @@
+[
+  {
+    "cardId": "BS55-TX01",
+    "name": "爆覇龍エクスプロード・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3《転醒：自分のカウント5以下》(転醒は同時に使えない)\n相手のライフが減ったとき、このスピリットを裏返せる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット/アルティメット1体を破壊する。\nLv3『自分のアタックステップ』\n系統：「竜人」を持つ自分のスピリットが相手のスピリット/アルティメットを破壊したとき、相手のライフのコア1個をリザーブに置く。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS55-TX01-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ],
+            "maxBp": "selfBp"
+          }
+        }
+      },
+      {
+        "id": "BS55-TX01-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "destroyedByOwn": true,
+        "killerFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "竜人"
+        },
+        "uniqueByName": true,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS55-TX01_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "lifeReduced",
+            "side": "opponent"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-TX01_B",
+    "name": "爆覇造神ビッグバン・ゴレム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "造兵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このスピリットの転醒時』\nアタックステップなら、相手のデッキを上から10枚破棄する。\n自分のカウント1につき、この「相手へのデッキ破棄効果」の枚数を+1枚する。\nLv2『自分のアタックステップ』\n自分のカウント5以上の間、このスピリットの「相手へのデッキ破棄効果」で破棄するカードすべての効果は発揮されない。",
+    "effects": [
+      {
+        "id": "BS55-TX01_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "anyOf": [
+              {
+                "ownAttackStepNow": true
+              },
+              {
+                "opponentAttackStepNow": true
+              }
+            ]
+          },
+          "then": {
+            "type": "discard",
+            "from": "deck",
+            "side": "opponent",
+            "count": 1,
+            "countCounter": {
+              "plus": [
+                "ownCount",
+                10
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS55-TX01_B-e2",
+        "kind": "suppressMilledCardEffects",
+        "scope": "self",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": {
+          "count": "ownCount",
+          "atLeast": 5
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS55-TX01",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS55-TX02",
+    "name": "神産ノ大醒獣オオヤシマ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 8,
+    "reduction": [
+      "purple",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "昔渡",
+      "化神",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/アタック時』\nボイドからコア2個を自分のスピリットに置ける。\nLv1･Lv2《転醒：自分のカウント5以下》(転醒は同時に使えない)\nこのスピリットが、効果でスピリットを召喚したか、相手によってフィールドを離れるとき、このスピリットを裏返せる。\nLv2『このスピリットのアタック時』\n自分の手札にある系統：「霊獣」/「樹魔」を持つスピリットカード1枚を召喚できる。\nこの効果で召喚したスピリットがコスト5以上のとき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "BS55-TX02-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 2,
+          "spread": true
+        }
+      },
+      {
+        "id": "BS55-TX02-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 2,
+          "spread": true
+        }
+      },
+      {
+        "id": "BS55-TX02-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "count": 1,
+              "pay": "cost",
+              "pick": {
+                "cardType": "spirit",
+                "family": [
+                  "霊獣",
+                  "樹魔"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "cost": {
+                    "min": 5
+                  }
+                }
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 1,
+                "dest": "reserve"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS55-TX02_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1,
+          2
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "selfSummonedSpiritByEffect"
+          },
+          {
+            "on": "selfLeavesField",
+            "by": "opponent"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-TX02_B",
+    "name": "黄泉ノ醒獣帝ヨモツオオカミ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [],
+    "family": [
+      "昔渡",
+      "化神",
+      "霊獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1･Lv2･Lv3『このスピリットの転醒時』\n自分のフィールドのコア2個につき、相手のスピリット/アルティメットのコア1個をトラッシュに置く。\nこの効果は相手の効果では防げない。\nLv2･Lv3\nこのスピリットは、相手によってフィールドを離れるとき、手札に戻せる。\nこのスピリットのバトル終了時、相手のライフのコア1個をトラッシュに置く。",
+    "effects": [
+      {
+        "id": "BS55-TX02_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 1,
+          "countCounter": {
+            "div": [
+              "ownFieldCores",
+              2
+            ]
+          },
+          "pierce": {
+            "stoppedOnlyBy": []
+          },
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS55-TX02_B-e2a",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "self",
+        "optional": true,
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnReturn": "leave",
+        "alsoOnVanishByOpponent": true,
+        "revived": {
+          "toHand": true
+        }
+      },
+      {
+        "id": "BS55-TX02_B-e2b",
+        "kind": "fieldEvent",
+        "event": "battleEnded",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": "selfInBattle",
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "trash"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS55-TX02",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS55-TX03",
+    "name": "時の監視者ロンバルディア",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 10,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "時冠",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "Lv1･Lv2《転醒：自分のカウント5以下》(転醒は同時に使えない)\n相手のライフが減ったか、相手がマジックカード/【アクセル】を使用したとき、このスピリットは回復して裏返せる。\nLv1･Lv2『このスピリットのアタック時』\n最もコストの高い相手のスピリット1体を破壊し、破壊したとき、このバトルの間、このスピリットはブロックされない。\nLv2\nこのスピリットは、相手のスピリット/マジックの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS55-TX03-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "highestCost": true,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "timedEffect",
+                "target": "self",
+                "duration": "battle",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS55-TX03-e2",
+        "kind": "constraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "magic"
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS55-TX03_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1,
+          2
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "lifeReduced",
+            "side": "opponent"
+          },
+          {
+            "on": "opponentUsedMagicOrAccel"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null,
+        "refreshOnFlip": true
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-TX03_B",
+    "name": "時の破壊者ロンバルディア・Ω",
+    "type": "spirit",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 12,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "時冠",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 12000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 16000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 30000
+      }
+    ],
+    "symbol": [
+      "blue",
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1･Lv2･Lv3『このスピリットの転醒時』\n自分のトラッシュにある系統：「時冠」を持つ青のスピリットカード3枚をゲームから除外することで、相手は次のターンのメインステップを行えない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nコスト10以下の相手のスピリット1体を破壊する。\nLv2･Lv3\nこのスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "BS55-TX03_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "excluded",
+            "count": 3,
+            "pick": {
+              "cardType": "spirit",
+              "color": "blue",
+              "family": "時冠"
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "nextRefresh",
+            "content": [
+              {
+                "type": "playerRule",
+                "rule": {
+                  "type": "skipMainStep"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS55-TX03_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "cost": {
+              "max": 10
+            }
+          }
+        }
+      },
+      {
+        "id": "BS55-TX03_B-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "nexus",
+            "magic",
+            "ultimate",
+            "burst"
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS55-TX03",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS55-TX04",
+    "name": "創醒の大創界石",
+    "type": "nexus",
+    "colors": [
+      "green",
+      "yellow"
+    ],
+    "cost": 2,
+    "reduction": [
+      "green",
+      "yellow"
+    ],
+    "family": [
+      "創界石",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "このネクサスは創界石ネクサス対象の効果しか受けない。\nこのネクサスには解封と創界石ネクサス対象の効果でしかコアを置けず、そのコアは創界石ネクサス対象の効果しか受けず移動できない。\n《解封》〔自分か相手のライフが減ったとき〕\n◆解封条件を満たしたとき、ボイドからコア1個をこのネクサスに置ける。\nLv1《転醒：自分のカウント5以下》(転醒は同時に使えない)\nこのネクサスのコアが4個以上になったとき、このネクサスを裏返せる(置かれているコアは1個を残してボイドに置かれる)。\n【神秘】\nLv1\nコスト3以下のネクサス/創界神ネクサスすべてのシンボルを0にする。\nさらに、6色のネクサス/創界神ネクサスすべての効果は発揮されない。",
+    "nexusKind": "creationStone",
+    "effects": [
+      {
+        "id": "BS55-TX04-e1a",
+        "kind": "globalConstraint",
+        "levels": [
+          1
+        ],
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "nexus",
+            "grandwalker"
+          ],
+          "filter": {
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "BS55-TX04-e1b",
+        "kind": "effectStop",
+        "levels": [
+          1
+        ],
+        "stop": {
+          "side": "both",
+          "kinds": [
+            "nexus",
+            "grandwalker"
+          ],
+          "minColors": 6
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS55-TX04_B",
+    "unseal": {
+      "on": "lifeReduced",
+      "side": "both"
+    },
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 5,
+        "when": [
+          {
+            "on": "ownCoresReached",
+            "count": 4
+          }
+        ],
+        "cores": {
+          "type": "allButOneToVoid"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-TX04_B",
+    "name": "大地の御子ヴィーナ",
+    "type": "spirit",
+    "colors": [
+      "yellow",
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "案内人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒時』\nボイドからコア2個をこのスピリットに置ける。\nまたは、自分はデッキの下から2枚ドローできる。\nLv3\nフラッシュ『お互いのアタックステップ』\n系統：「起幻」を持つ自分のスピリット1体を回復し、このスピリットを転醒前ネクサスに戻す(置かれているコアすべてはリザーブに置かれる)。",
+    "effects": [
+      {
+        "id": "BS55-TX04_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "ボイドからコア2個をこのスピリットに置く",
+              "actions": [
+                {
+                  "type": "placeCores",
+                  "from": "void",
+                  "to": "spirit",
+                  "target": "self",
+                  "count": 2
+                }
+              ]
+            },
+            {
+              "label": "デッキの下から2枚ドローする",
+              "actions": [
+                {
+                  "type": "draw",
+                  "from": "bottom",
+                  "count": 2
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS55-TX04_B-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          3
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "count": 1,
+              "filter": {
+                "family": "起幻"
+              }
+            },
+            {
+              "type": "flipBackToFront",
+              "cores": "allToReserve"
+            }
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS55-TX04",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS55-X03",
+    "name": "五英雄 竜騎士皇アヴァルケイン",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "起幻",
+      "醒皇",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nターンに1回、相手のフィールドのコア2個をトラッシュに置ける。\n自分のカウント2以上のとき、この効果は相手の効果では防げない。\nLv1･Lv2･Lv3『自分のターン』\nカード名に「竜騎士」を含む自分のスピリットすべては、相手のスピリット/ネクサスの効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\n自分のカウント5以下のとき、カード名に「竜騎士」を含む自分の転醒前スピリット1体を裏返すことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS55-X03-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS55-X03-e1",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 2
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2,
+            "pierce": {
+              "stoppedOnlyBy": []
+            }
+          },
+          "else": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2
+          }
+        }
+      },
+      {
+        "id": "BS55-X03-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS55-X03-e1",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 2
+          },
+          "then": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2,
+            "pierce": {
+              "stoppedOnlyBy": []
+            }
+          },
+          "else": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "field"
+            ],
+            "to": "trash",
+            "target": "spread",
+            "count": 2
+          }
+        }
+      },
+      {
+        "id": "BS55-X03-e2",
+        "kind": "constraintGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": "竜騎士"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "nexus"
+          ]
+        },
+        "turn": "own"
+      },
+      {
+        "id": "BS55-X03-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atMost": 5
+          },
+          "then": {
+            "type": "pay",
+            "cost": {
+              "type": "flipOwnFrontSpirit",
+              "filter": {
+                "nameContains": "竜騎士"
+              }
+            },
+            "then": {
+              "type": "refresh",
+              "target": "self"
+            }
+          }
+        }
+      }
+    ]
+  }
+]

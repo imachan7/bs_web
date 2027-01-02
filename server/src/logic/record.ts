@@ -67,6 +67,23 @@ export function lastPlacedCoresOf(state: GameState, scope: string = currentRecor
     return state.lastPlacedCores?.[scope] ?? 0
 }
 
+export function resetPlacedCoresByInstance(state: GameState, scope: string = currentRecordScope(state)): void {
+    state.lastPlacedCoresByInstance = { ...(state.lastPlacedCoresByInstance ?? {}), [scope]: {} }
+}
+
+export function addPlacedCoresOnInstance(state: GameState, instanceId: string, added: number, scope: string = currentRecordScope(state)): void {
+    if (added <= 0) return
+    const prev = state.lastPlacedCoresByInstance?.[scope] ?? {}
+    state.lastPlacedCoresByInstance = {
+        ...(state.lastPlacedCoresByInstance ?? {}),
+        [scope]: { ...prev, [instanceId]: (prev[instanceId] ?? 0) + added },
+    }
+}
+
+export function lastPlacedCoresByInstanceOf(state: GameState, scope: string = currentRecordScope(state)): Record<string, number> {
+    return state.lastPlacedCoresByInstance?.[scope] ?? {}
+}
+
 export function recordGrandwalkerCores(state: GameState, n: number): void {
     state.lastGrandwalkerCores = { ...(state.lastGrandwalkerCores ?? {}), [currentRecordScope(state)]: n }
 }
@@ -217,6 +234,9 @@ function bumpOncePerTurnMagicCount(state: GameState, pid: PlayerId, useKind: Onc
 export function recordMagicUsed(state: GameState, pid: PlayerId, cardId: string): void {
     state.magicUsedThisTurn[pid] = (state.magicUsedThisTurn[pid] ?? 0) + 1
     state.magicIdsUsedThisTurn = { ...(state.magicIdsUsedThisTurn ?? {}), [pid]: [...(state.magicIdsUsedThisTurn?.[pid] ?? []), cardId] }
+    if (state.battle !== null) {
+        state.battle.usedMagics = [...(state.battle.usedMagics ?? []), { pid, cardId }]
+    }
     bumpOncePerTurnMagicCount(state, pid, "magic")
 }
 

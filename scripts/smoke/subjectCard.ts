@@ -37,6 +37,8 @@ export function pickSubjectCard(entry: Record<string, unknown>, exclude: string)
     const wantExactName = sf["nameIs"] as string | undefined
     const col = sf["color"] ?? entry["colorFilter"]
     const wantColors = typeof col === "string" ? [col] : Array.isArray(col) ? (col as string[]) : []
+    const onlyCol = sf["onlyColor"]
+    const wantOnlyColors = typeof onlyCol === "string" ? [onlyCol] : Array.isArray(onlyCol) ? (onlyCol as string[]) : []
     const rawKw = sf["keyword"] ?? entry["keywordFilter"]
     const kw = (Array.isArray(rawKw) ? rawKw[0] : rawKw) as string | undefined
     const costFilter = (sf["cost"] ?? entry["costFilter"]) as Record<string, unknown> | undefined
@@ -57,19 +59,20 @@ export function pickSubjectCard(entry: Record<string, unknown>, exclude: string)
     // subjectFilter.maxBp があるときは Lv1 の BP がそれ以下の札を主体にする（置くコア数も Lv1 に合わせる）
     const maxBp = sf["maxBp"] as number | undefined
     const minColors = sf["minColors"] as number | undefined
-    const wantFace = sf["face"] as "front" | "back" | "any" | undefined
+    const wantFace = sf["face"] as "front" | "back" | "any" | "notBack" | undefined
     return CARDS.find(
         (c) =>
             wantTypes.includes(c.type ?? "") &&
             (!imajinOnly || (c as { braveSlots?: unknown }).braveSlots !== undefined) &&
             (maxBp === undefined || (c.levels?.[0]?.bp ?? 999999) <= maxBp) &&
             (minColors === undefined || (c.colors ?? []).length >= minColors) &&
-            (wantFace === undefined || (wantFace === "any" ? c.face === "front" || c.face === "back" : c.face === wantFace)) &&
+            (wantFace === undefined || (wantFace === "any" ? c.face === "front" || c.face === "back" : wantFace === "notBack" ? c.face !== "back" : c.face === wantFace)) &&
             c.cardId !== exclude &&
             (wantFams.length === 0 || wantFams.some((f) => (c.family ?? []).includes(f))) &&
             (wantNames.length === 0 || wantNames.some((n) => c.name.includes(n))) &&
             (wantExactName === undefined || c.name === wantExactName) &&
             (wantColors.length === 0 || wantColors.some((x) => (c.colors ?? []).includes(x))) &&
+            (wantOnlyColors.length === 0 || ((c.colors ?? []).length > 0 && (c.colors ?? []).every((x) => wantOnlyColors.includes(x)))) &&
             // ラベルだけのキーワード（【連鎖】など）は、宣言でなく効果エントリの keyword ラベルで持つ
             (kw === undefined || (c.effects ?? []).some((e) => e["keyword"] === kw && (e["kind"] === "keyword" || LABELED_KEYWORDS.has(kw as Keyword)))) &&
             (maxCost === undefined || (c.cost ?? 99) <= maxCost) &&
