@@ -5973,38 +5973,64 @@ const SCENES = [
       }
     },
   },
-  // 相手の創界神ネクサス2柱から3個取る召喚：名前の下に −／＋ を並べ、どちらも枠の中で押せる大きさにする（2027-01-02 ユーザー指摘）
-  {
-    id: "summonPreludeGw", name: "34a 召喚前効果：相手の創界神ネクサスのコア3個（BS51-059・相手2柱）",
+  // 相手の創界神ネクサス2柱から3個取る召喚：先に使うかを決め、決まったコストで支払いの欄を開く。−／＋ は名前の下に並べ、枠の中で押せる大きさにする（2027-01-02 ユーザー指摘）
+  ...["pick", "use", "skip"].map((mode) => ({
+    id: { pick: "summonPreludeGw", use: "summonPreludeGwUse", skip: "summonPreludeGwSkip" }[mode],
+    name: `34a 召喚前効果：相手の創界神ネクサスのコア3個（BS51-059・相手2柱）：${{ pick: "使うかを決める", use: "使って支払いへ", skip: "使わないで支払いへ" }[mode]}`,
     board: () => ({
-      me: base({ reserve: 6, hand: ["BS51-059", GRIP], field: { spirits: spirits(1), nexuses: [] } }),
+      me: base({ reserve: 9, hand: ["BS51-059", GRIP], field: { spirits: spirits(1), nexuses: [] } }),
       opp: base({ field: { spirits: spirits(1), nexuses: [], grandwalkers: [{ cardId: "BS49-X09", cores: 3 }, { cardId: "BS50-X12", cores: 2 }] } }),
     }),
     run: async (c) => {
       await play(c, "BS51-059", "召喚")
-      await waitSel(c.A, "#choice-options .pay-sheet .pay-prelude-gw")
-      const sheet = c.A.querySelector("#choice-options .pay-sheet")
-      const check = () => {
-        const sr = sheet.getBoundingClientRect()
+      await waitSel(c.A, "#choice-options .pay-reduce .pay-prelude-gw")
+      const q = (sel) => c.A.querySelector(`#choice-options ${sel}`)
+      const cost = () => Number(q(".pay-reduce-cost").textContent.match(/\d+/)[0])
+      if (q('[data-ps="res+"]')) throw new Error("使うかを決める前に、支払いの −／＋ が出ている")
+      const full = cost()
+      if (mode === "skip") {
+        q('[data-ps="reduce-skip"]').click(); await sleep(200)
+      } else {
+        const sr = q(".pay-sheet").getBoundingClientRect()
         const btns = [...c.A.querySelectorAll('#choice-options [data-ps^="prelude-core"]')]
         if (btns.length !== 4) throw new Error(`−／＋ が4つでない: ${btns.length}`)
         for (const b of btns) {
           const r = b.getBoundingClientRect()
-          if (r.width < 30 || r.left < sr.left || r.right > sr.right) throw new Error(`−／＋ が細い・はみ出している（幅${Math.round(r.width)}・左${Math.round(r.left)}・右${Math.round(r.right)}／枠${Math.round(sr.left)}〜${Math.round(sr.right)}）`)
+          if (r.width < 30 || r.left < sr.left || r.right > sr.right) throw new Error(`−／＋ が細い・はみ出している（幅${Math.round(r.width)}）`)
         }
+        for (const i of [0, 1, 1]) { c.A.querySelectorAll('#choice-options [data-ps="prelude-core+"]')[i].click(); await sleep(150) }
+        if (cost() !== full - 3) throw new Error(`3個選ぶとコスト8→5で支払いが3減るはず: ${full}→${cost()}`)
+        if (mode === "pick") { c.notes.push(`支払い ${full}→${cost()} OK`); return }
+        q('[data-ps="reduce-use"]').click(); await sleep(200)
       }
-      check()
-      const needNow = () => Number(c.A.querySelector("#choice-options .pay-stage-title").textContent.split("／")[1])
-      const before = needNow()
-      const plus = (i) => c.A.querySelectorAll('#choice-options [data-ps="prelude-core+"]')[i]
-      plus(0).click(); await sleep(150)
-      plus(1).click(); await sleep(150)
-      const values = [...c.A.querySelectorAll("#choice-options .pay-prelude-gw .stepper-value")].map((e) => e.textContent)
-      if (values.join() !== "1／3,1／2") throw new Error(`個数が想定と違う: ${values.join()}`)
-      plus(1).click(); await sleep(150)
-      const after = needNow()
-      if (after !== before - 3) throw new Error(`3個選ぶとコスト8→5で支払いが3減るはず: ${before}→${after}`)
-      c.notes.push(`創界神ごとの個数 ${values.join("・")} OK／支払い ${before}→${after}`)
+      const shown = Number(q(".pay-stage-title").textContent.split("／")[1])
+      const want = mode === "skip" ? full : full - 3
+      if (shown !== want) throw new Error(`支払いの欄の数が違う: ${shown}（${want} のはず）`)
+      if (q(".pay-prelude")) throw new Error("支払いの欄に、使うかの選択が残っている")
+      const back = q('[data-ps="back"]')
+      if (!back) throw new Error("選び直す「戻る」が無い")
+      back.click(); await sleep(200)
+      if (!q(".pay-reduce")) throw new Error("「戻る」で選び直せない")
+      q(`[data-ps="${mode === "skip" ? "reduce-skip" : "reduce-use"}"]`).click(); await sleep(200)
+      c.notes.push(`支払いの欄 ${shown} OK・戻る OK`)
+    },
+  })),
+  // デッキ破棄でコストを減らす召喚も、先に枚数を決めてから支払う
+  {
+    id: "reduceMill", name: "34b デッキ破棄でコスト軽減（BS33-019 紫煙獅子）：先に枚数を決める",
+    board: () => ({ me: base({ reserve: 9, hand: ["BS33-019", GRIP], field: { spirits: [], nexuses: [] } }), opp: base() }),
+    run: async (c) => {
+      await play(c, "BS33-019", "召喚")
+      await waitSel(c.A, "#choice-options .pay-reduce .pay-mill-deck")
+      const q = (sel) => c.A.querySelector(`#choice-options ${sel}`)
+      const cost = () => Number(q(".pay-reduce-cost").textContent.match(/\d+/)[0])
+      const full = cost()
+      q('[data-mill="2"]').click(); await sleep(150)
+      if (cost() !== full - 2) throw new Error(`2枚で支払いが2減るはず: ${full}→${cost()}`)
+      q('[data-ps="reduce-use"]').click(); await sleep(200)
+      const shown = Number(q(".pay-stage-title").textContent.split("／")[1])
+      if (shown !== full - 2) throw new Error(`支払いの欄の数が違う: ${shown}`)
+      c.notes.push(`デッキ破棄2枚 ${full}→${shown} OK`)
     },
   },
   {
