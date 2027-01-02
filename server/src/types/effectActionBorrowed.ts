@@ -37,8 +37,6 @@ export type BorrowedEffectAction =
           summonAlsoIncludes: string
           optional?: true
           confirmed?: Runtime<true>
-          returnInstanceId?: Runtime<string>
-          summonHandIndex?: Runtime<number>
       }
     // C15B-15（CB15-079 ストライクウィザード）：条件に合う自分のスピリット（合体ブレイヴ含む）の色の中から1色を指定し、このマジックの色をその1色のみとして扱って then を解決する（Q26355・Q26356）
     | {

@@ -1,4 +1,5 @@
 // smoke パート2489（CB15 u06 10枚：CB15-064・068・069・071・074・075・076・077・078・079、および部品 C15B-10〜C15B-15）
+import { splitDeckName } from "../../shared/rules/cardFace"
 import {
     act,
     assert,
@@ -19,7 +20,7 @@ const DECK: Record<string, number> = { [RED_VANILLA]: 40 }
 const TEMP_CARD_IDS: string[] = []
 function reg(card: CardData): string {
     if (!CARD_DB.has(card.cardId)) {
-        CARD_DB.set(card.cardId, card)
+        CARD_DB.set(card.cardId, splitDeckName(card))
         TEMP_CARD_IDS.push(card.cardId)
     }
     return card.cardId
@@ -673,6 +674,22 @@ console.log("=== 5. CB15-074 サバイブ + C15B-14 ===")
     s3.players.p1.hand = ["CB15-074", RYUKI_SURVIVE]
     assert(act(s3, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "龍騎サバイブを戻して龍騎サバイブ召喚")
     assert(s3.players.p1.field.spirits.some((sp) => sp.cardId === RYUKI_SURVIVE) && s3.players.p1.hand.includes(RYUKI_SURVIVE), "Q26350：同名「龍騎サバイブ」でも戻して召喚できる")
+
+    // 5c-2. 手札に戻すのは共通の処理：合体中のブレイヴは手札に行かず、煌臨元カードはトラッシュへ
+    {
+        const sB = setupMain("p1")
+        const host = putOnField(sB, "p1", RYUKI_2, 1)
+        const brave = putOnField(sB, "p1", "CB15-065", 1)
+        host.braveRefs = [{ slot: "single", instanceId: brave.instanceId }]
+        brave.braveCombined = true
+        sB.players.p1.field.spirits = sB.players.p1.field.spirits.filter((x) => x !== brave)
+        sB.players.p1.field.combinedBraves.push(brave)
+        host.kourinOrigins = [RED_VANILLA]
+        sB.players.p1.hand = ["CB15-074", RYUKI_SURVIVE]
+        assert(act(sB, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }) === null, "合体・煌臨中のスピリットを戻す")
+        assert(sB.players.p1.hand.includes(RYUKI_2) && !sB.players.p1.hand.includes("CB15-065"), "戻るのはスピリットだけ（ブレイヴは手札に行かない）")
+        assert(sB.players.p1.hand.includes(RED_VANILLA), "煌臨元カードも一緒に手札に戻る（消えない）")
+    }
 
     // 5d. Q26351：「龍騎 ブランク体」を戻して「龍騎サバイブ」は召喚できない
     const s4 = setupMain("p1")

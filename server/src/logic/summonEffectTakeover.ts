@@ -25,11 +25,13 @@ export function stampSummonEffect(action: EffectAction, summonEffect: SummonEffe
 
 // 載せた後に欄が足されていたら（「払うと決めた」印など）、足された方を使う
 function unstamp(stamped: Stamped): EffectAction {
-    const { summonEffect: _s, unstamped, ...rest } = stamped
-    const a = rest as Record<string, unknown>
+    // EffectAction は種類が多く、そのまま分解すると型の計算が上限を超えるので、ただの記録として分ける
+    const { summonEffect: _s, unstamped: _u, ...rest } = stamped as unknown as Record<string, unknown>
+    const unstamped = stamped.unstamped
+    const a = rest
     const b = (unstamped ?? {}) as Record<string, unknown>
     const same = Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => a[k] === b[k])
-    return (same ? unstamped : rest) as EffectAction
+    return (same ? unstamped : (rest as unknown)) as EffectAction
 }
 
 function takeoverEntry(cardId: string, sourceType: CardType) {
