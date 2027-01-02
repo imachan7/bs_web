@@ -7,6 +7,7 @@ import { canBeTargeted } from "../../../../shared/rules/waiting"
 import { coreGainAllowanceDetail, coreGainBlocked, recordCoreGain } from "../coreGainCap"
 import { notifyOwnCoresReached } from "../rebirth"
 import { placeCoresOnSpirit, requestChoice } from "../EffectModules"
+import { requestUpToChoice } from "../targeting"
 import { getCard, log } from "../GameState"
 import { recordPlacedCores, recordTargets } from "../record"
 import { finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
@@ -15,6 +16,72 @@ import type { ActionCtx } from "./types"
 function matchesCreationStoneFilter(inst: CardInstance, filter: PlaceCoresToCreationStoneAction["creationStoneFilter"]): boolean {
     if (filter.onlyColor !== undefined) return isOnlyColor(instColors(inst), filter.onlyColor)
     return filter.color === "any" || instHasColor(inst, filter.color)
+}
+
+function placeCoresToCreationStoneEach(
+    ctx: ActionCtx,
+    action: Extract<PlaceCoresToCreationStoneAction, { share: "each" }>,
+    stones: CardInstance[],
+): void {
+    const { state, owner, self, sourceName, targetInstanceId } = ctx
+    if (stones.length === 0 || action.targets <= 0 || action.count <= 0) {
+        recordPlacedCores(state, 0)
+        recordTargets(state, [])
+        log(state, `${sourceName}：コアを置く対象がいなかった。`)
+        return
+    }
+    const pickedIds: string[] = [...(action.creationStonePickedIds ?? [])]
+    const skipped = action.creationStonePickedIds !== undefined && targetInstanceId === undefined
+    if (!skipped && action.creationStonePickedIds !== undefined && targetInstanceId !== undefined) {
+        if (!stones.some((s) => s.instanceId === targetInstanceId) || pickedIds.includes(targetInstanceId)) return
+        pickedIds.push(targetInstanceId)
+    }
+    const remaining = stones.filter((s) => !pickedIds.includes(s.instanceId))
+    if (!skipped && pickedIds.length < action.targets && remaining.length > 0) {
+        if (!action.optional && pickedIds.length + remaining.length <= action.targets) {
+            for (const s of remaining) pickedIds.push(s.instanceId)
+        } else if (state.interactiveTargets) {
+            const cap = Math.min(action.targets, stones.length)
+            const prompt = `${sourceName}：コアを${action.count}個置く創界石ネクサスを選んでください（${pickedIds.length + 1}/${cap}つ目）`
+            const remainingIds = remaining.map((s) => s.instanceId)
+            const nextAction = { ...action, creationStonePickedIds: pickedIds }
+            if (action.optional) {
+                requestUpToChoice(state, owner, prompt, remainingIds, nextAction, self)
+                if (state.pendingChoice) state.pendingChoice.resolveOnSkip = true
+            } else {
+                requestChoice(state, owner, prompt, remainingIds, false, nextAction, self, "target")
+            }
+            return
+        } else {
+            const need = action.targets - pickedIds.length
+            for (const s of remaining.slice(0, need)) pickedIds.push(s.instanceId)
+        }
+    }
+    if (pickedIds.length === 0) {
+        recordPlacedCores(state, 0)
+        recordTargets(state, [])
+        log(state, `${sourceName}：コアを置かなかった。`)
+        return
+    }
+    let totalPlaced = 0
+    const placedIds: string[] = []
+    const stonesPlaced: CardInstance[] = []
+    for (const id of pickedIds) {
+        const stone = stones.find((s) => s.instanceId === id)
+        if (!stone) continue
+        // 創界石ネクサスへの配置はボイド増加阻害を受けず（Q1384）、ボイド増加誘発も起こさない（Q1385）
+        stone.cores += action.count
+        log(state, `${sourceName}：ボイドからコア${action.count}個を${getCard(stone.cardId).name}に置いた。（${stone.cores}個）`)
+        totalPlaced += action.count
+        placedIds.push(stone.instanceId)
+        stonesPlaced.push(stone)
+    }
+    recordPlacedCores(state, totalPlaced)
+    recordTargets(state, placedIds)
+    // コアは同時に置き、《解封》や「コアが増えたとき」は置き終わってから判定する
+    for (const stone of stonesPlaced) {
+        notifyOwnCoresReached(state, owner, stone)
+    }
 }
 
 export function placeCoresToCreationStone(ctx: ActionCtx, action: PlaceCoresToCreationStoneAction): void {
@@ -26,6 +93,10 @@ export function placeCoresToCreationStone(ctx: ActionCtx, action: PlaceCoresToCr
     }
     const player = state.players[owner]
     const stones = player.field.creationStones.filter((cs) => canBeTargeted(state, cs) && matchesCreationStoneFilter(cs, action.creationStoneFilter))
+    if (action.share === "each") {
+        placeCoresToCreationStoneEach(ctx, action, stones)
+        return
+    }
     const canPlaceOnSelf =
         action.to === "selfOrCreationStone" &&
         self !== null &&

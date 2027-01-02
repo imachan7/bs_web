@@ -23,6 +23,7 @@ import type {
     FamilyFilter,
     PlayerId,
     ResolvedTargetFilter,
+    TargetFilter,
     WhileCombined,
 } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
@@ -359,6 +360,9 @@ export function countAuraCounter(
         return matchingGrandwalkers(board, sourcePid, counter.grandwalkers).length
     }
     if ("grandwalkerCores" in counter) return grandwalkerCoreTotal(board, sourcePid, counter.grandwalkerCores)
+    if ("opponentNexuses" in counter) {
+        return countOpponentNexuses(board, sourcePid, counter.opponentNexuses, targetInst?.instanceId, countingSourceType)
+    }
     // { ownTeam: string }：発生源自身を含む自分フィールドの指定チーム（CardData.team）所属スピリット数。
     // 数え方は level.ts の ownTeamAtLeast と同じ（grantTeams で付与されたチームも数える。instTeams）
     if ("ownTeam" in counter) {
@@ -379,6 +383,19 @@ export function countAuraCounter(
         countingSourceType,
     )
 }
+// 絞り込みに合う相手のネクサス（通常・創界神・創界石すべて）の数（AuraCounter・EffectCounter で共用。BS55-065）
+export function countOpponentNexuses(
+    board: Board,
+    sourcePid: PlayerId,
+    filter: TargetFilter,
+    selfInstanceId?: string,
+    countingSourceType?: CardType,
+): number {
+    const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+    const resolved = filter as unknown as ResolvedTargetFilter
+    return countNexusesWeighted(board, opp, (n) => matchesTarget(board, opp, n, resolved, selfInstanceId), countingSourceType)
+}
+
 // 自分フィールドに残っているマジック（field.magics）で pick に合う枚数（AuraCounter・EffectCounter で共用。F48-11）
 export function countFieldMagics(board: Board, pid: PlayerId, pick: CardPick): number {
     return board.players[pid].field.magics.filter((m) => matchesPick(m.cardId, pick, undefined, undefined, board, pid)).length

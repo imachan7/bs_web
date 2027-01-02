@@ -62,15 +62,11 @@ export type CreationStoneFilter =
     | { color: Color | "any"; onlyColor?: never }
     | { onlyColor: Color; color?: never }
 
-export type PlaceCoresToCreationStoneAction = {
+type PlaceCoresToCreationStoneBase = {
     type: "placeCores"
     from: "void"
-    to: "creationStone" | "selfOrCreationStone"
     creationStoneFilter: CreationStoneFilter
     count: number
-    upTo?: true
-    creationStonePlan?: Runtime<Record<string, number>>
-    creationStoneRemaining?: Runtime<number>
     // 他枝専用オプションは型で書けなくする（pay.ts / payResolve.ts からの共通参照も安全に通す）
     filter?: never
     ifSoulCorePlaced?: never
@@ -85,5 +81,30 @@ export type PlaceCoresToCreationStoneAction = {
     slots?: never
     excludeSoulCore?: never
 }
+
+export type PlaceCoresToCreationStoneAction = PlaceCoresToCreationStoneBase & (
+    | {
+          to: "creationStone" | "selfOrCreationStone"
+          share?: never
+          targets?: never
+          optional?: never
+          upTo?: true
+          creationStonePlan?: Runtime<Record<string, number>>
+          creationStoneRemaining?: Runtime<number>
+          creationStonePickedIds?: never
+      }
+    | {
+          // BS55-X04：「ボイドからコア count 個ずつを自分の条件一致創界石ネクサス最大 targets つに置く」。
+          // 同じ創界石は2回選べない。optional: true なら置かない・少なく置くも可。コアは同時に置く
+          to: "creationStone"
+          share: "each"
+          targets: number
+          optional: boolean
+          upTo?: never
+          creationStonePlan?: never
+          creationStoneRemaining?: never
+          creationStonePickedIds?: Runtime<string[]>
+      }
+)
 
 export type PlaceCoresGatherAction = PlaceCoresCommon & { from: PlaceCoresGatherFrom | PlaceCoresGatherFrom[]; to: Exclude<PlaceCoresTo, "creationStone" | "selfOrCreationStone">; count: number | "all" | "any"; excludeSoulCore?: true }

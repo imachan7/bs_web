@@ -72,3 +72,4 @@ export type AuraCounter =
     | { enemyCost: { max?: number; min?: number } }
     | { grandwalkerCores: GrandwalkerPick } // 条件に合う創界神ネクサス上のコアの合計数（EffectCounter の同名軸と同じ判定 grandwalkerCoreTotal。BS46-010）
     | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスの数（EffectCounter の同名軸と同じ判定 matchingGrandwalkers。B35-3・BSC35-013「お互いの創界神ネクサスの「アルテミス」1つにつき」）
+    | { opponentNexuses: TargetFilter } // 絞り込みに合う相手のネクサス（通常・創界神・創界石含む）の数（EffectCounter の同名軸と同じ判定 countOpponentNexuses。BS55-065）

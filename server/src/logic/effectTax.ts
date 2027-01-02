@@ -163,6 +163,9 @@ function describeTaxCost(cost: EffectAction, printed: number, isCostPay?: true):
     if (cost.type === "moveSoulCore" && cost.to === "trash") {
         return { phrase: "[ソウルコア]をトラッシュに置か", verb: { prompt: "置き", accept: "置く" } }
     }
+    if (cost.type === "return" && cost.to === "deckBottom" && cost.side === "own" && typeof cost.count === "number") {
+        return { phrase: `自分のスピリット${cost.count}体をデッキの下に戻さ`, verb: { prompt: "戻し", accept: "戻す" } }
+    }
     return { phrase: "コストを支払わ", verb: { prompt: "支払い", accept: "支払う" } }
 }
 

@@ -6,7 +6,8 @@ import { globalConstraintWindowOpen, hasGlobalConstraint } from "./constraints"
 
 // F55C-15（BS55-XX02・Q8757・Q8758）：pid のセット中のバーストが dest へ離れられない状態か。
 // バースト効果を発揮している最中（発動宣言して表向きになっている間）はセット中ではないため対象外（Q8758）
-export function setBurstLeaveBlocked(board: Board, pid: PlayerId, dest: "discard" | "hand" | "deck"): boolean {
+// fromPid：その人の「離れない」効果だけを見る（「相手の効果では防げない」効果が、自分の側の効果では防がれるかを見るとき）
+export function setBurstLeaveBlocked(board: Board, pid: PlayerId, dest: "discard" | "hand" | "deck", fromPid?: PlayerId): boolean {
     const p = board.players[pid]
     if (!p.burstSet) return false
     const raw = p as { burst?: string | null; burstRevealedCardId?: string }
@@ -16,6 +17,7 @@ export function setBurstLeaveBlocked(board: Board, pid: PlayerId, dest: "discard
         "noSetBurstLeave",
         (effect, sourcePid) =>
             effect.constraint.type === "noSetBurstLeave" &&
+            (fromPid === undefined || fromPid === sourcePid) &&
             effect.constraint.prevent.includes(dest) &&
             globalConstraintWindowOpen(board, effect, sourcePid),
     )
