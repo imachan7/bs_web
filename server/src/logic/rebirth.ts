@@ -7,6 +7,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./actions/types"
 import {
     battlers,
+    bravesOf,
     cardNameIs,
     checkAuraCondition,
     effectSources,
@@ -52,7 +53,7 @@ import { checkExhaustOnCoreChange, recordCorePlaced } from "./state/exhaust"
 import { passFlashPriority } from "./GameEngine"
 
 export type RebirthLeaveKind = "destroy" | "vanish" | "return"
-export type RebirthFieldEntry = { instanceId: string; rebirthIndex: number; leaveKind?: RebirthLeaveKind; magicUseId?: never; requireDestroyWaitingIds?: never }
+export type RebirthFieldEntry = { instanceId: string; rebirthIndex: number; leaveKind?: RebirthLeaveKind; hostInstanceId?: string; magicUseId?: never; requireDestroyWaitingIds?: never }
 export type RebirthMagicEntry = { magicUseId: string; rebirthIndex: number; requireDestroyWaitingIds: string[]; instanceId?: never; leaveKind?: never }
 export type RebirthEntry = RebirthFieldEntry | RebirthMagicEntry
 
@@ -61,12 +62,12 @@ const DECLINE_OWN_CORE = "コアを置かない"
 
 function findFieldInstance(state: GameState, pid: PlayerId, instanceId: string): CardInstance | undefined {
     const player = state.players[pid]
-    return [...battlers(player), ...nexusInstances(player)].find((inst) => inst.instanceId === instanceId)
+    return [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves].find((inst) => inst.instanceId === instanceId)
 }
 
 function allFieldInstances(state: GameState, pid: PlayerId): CardInstance[] {
     const player = state.players[pid]
-    return [...battlers(player), ...nexusInstances(player)]
+    return [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]
 }
 
 // RebirthPay を既存の pay アクションの cost へ直す。支払いが要らないときは null
@@ -123,9 +124,13 @@ function isRebirthBasicEligible(
     inst: CardInstance,
     rebirth: RebirthDef,
     leaveKind?: RebirthLeaveKind,
+    hostInstanceId?: string,
 ): boolean {
     const card = getCard(inst.cardId)
     if (card.face !== "front") return false
+    // C16B-13（CB16-065(A)）：【合体中】のみ発揮する《零転醒》は合体中ブレイヴだけ、それ以外は合体中ブレイヴでは発揮しない（Q21238）
+    const isCombinedBrave = state.players[pid].field.combinedBraves.includes(inst)
+    if (rebirth.whileCombined === true ? !isCombinedBrave : isCombinedBrave) return false
     if (isNexusFlipBlocked(state, pid, inst)) return false
     if (effectiveCountForRebirth(state, pid, inst, rebirth) > rebirth.countMax) return false
     // 消滅待機中はすでにコアが0なので、消滅直前のLv（levelAtVanish）で判定する（removal.ts と同じ）
@@ -137,8 +142,10 @@ function isRebirthBasicEligible(
     // 効果を発揮できない状態では《転醒》も使えない（Q1306）
     if (instEffectsSuppressed(inst) || effectStoppedFor(state, pid, card, inst)) return false
     if (leaveKind !== undefined) {
-        if (inst.waiting?.kind !== leaveKind) return false
-        if (inst.waiting.kind === "return" && inst.waiting.suppressLeaveEffects === true) return false
+        // 合体先が場を離れるとき（hostInstanceId あり）は、待機は合体先側に付いている
+        const leaving = hostInstanceId !== undefined ? findFieldInstance(state, pid, hostInstanceId) : inst
+        if (leaving === undefined || leaving.waiting?.kind !== leaveKind) return false
+        if (leaving.waiting.kind === "return" && leaving.waiting.suppressLeaveEffects === true) return false
     } else {
         if (isTrashWaiting(inst) || inst.waiting?.kind === "return") return false
     }
@@ -409,7 +416,7 @@ function matchFieldRebirths(
     state: GameState,
     pid: PlayerId,
     pred: (inst: CardInstance, when: RebirthWhen, rebirth: RebirthDef) => boolean,
-    opts?: { excludeIds?: Set<string>; leaveKind?: RebirthLeaveKind; allowSimultaneousDestroy?: true; onlyInstances?: CardInstance[] },
+    opts?: { excludeIds?: Set<string>; leaveKind?: RebirthLeaveKind; allowSimultaneousDestroy?: true; onlyInstances?: CardInstance[]; hostInstanceId?: string },
 ): RebirthEntry[] {
     const out: RebirthEntry[] = []
     const pool = opts?.onlyInstances ?? allFieldInstances(state, pid)
@@ -420,9 +427,9 @@ function matchFieldRebirths(
         const effLeaveKind: RebirthLeaveKind | undefined =
             opts?.leaveKind ?? (opts?.allowSimultaneousDestroy === true && inst.waiting?.kind === "destroy" ? "destroy" : undefined)
         card.rebirth.forEach((rebirth, rebirthIndex) => {
-            if (!isRebirthBasicEligible(state, pid, inst, rebirth, effLeaveKind)) return
+            if (!isRebirthBasicEligible(state, pid, inst, rebirth, effLeaveKind, opts?.hostInstanceId)) return
             if (rebirth.when.some((w) => pred(inst, w, rebirth))) {
-                out.push({ instanceId: inst.instanceId, rebirthIndex, ...(effLeaveKind !== undefined ? { leaveKind: effLeaveKind } : {}) })
+                out.push({ instanceId: inst.instanceId, rebirthIndex, ...(effLeaveKind !== undefined ? { leaveKind: effLeaveKind } : {}), ...(opts?.hostInstanceId !== undefined ? { hostInstanceId: opts.hostInstanceId } : {}) })
             }
         })
     }
@@ -650,6 +657,14 @@ export function collectSpiritLeaveRebirths(
             appendRebirthBundle(state, ownerPid, isVanish ? "自分のスピリットが消滅で離れるとき" : "自分のスピリットが破壊で離れるとき", deduped, items, eventKey)
         }
     }
+    // C16B-13（CB16-065(A)）：合体先スピリットが相手によって場を離れるとき、合体中ブレイヴの《零転醒》
+    if (!opts.suppressOwnEffects && byOpp) {
+        const hostBraves = bravesOf(state.players[ownerPid], inst)
+        if (hostBraves.length > 0) {
+            const matched = matchFieldRebirths(state, ownerPid, (_self, when) => when.on === "selfOrHostLeavesField", { leaveKind, onlyInstances: hostBraves, hostInstanceId: inst.instanceId })
+            appendRebirthBundle(state, ownerPid, "合体スピリットがフィールドを離れるとき", matched, items, eventKey)
+        }
+    }
     const oppPid = opponentOf(ownerPid)
     const destroyedKind = instKind(inst)
     if (destroyedKind === "spirit") {
@@ -758,6 +773,18 @@ export function collectBounceLeaveRebirths(
             { leaveKind: "return", onlyInstances: targets },
         )
         appendRebirthBundle(state, pid, "フィールドを離れるとき", matched, items, eventKey)
+        // C16B-13：合体中ブレイヴ自身が戻しで離れるとき
+        for (const brave of targets.filter((t) => state.players[pid].field.combinedBraves.includes(t))) {
+            const m = matchFieldRebirths(state, pid, (_self, when) => when.on === "selfOrHostLeavesField", { leaveKind: "return", onlyInstances: [brave] })
+            appendRebirthBundle(state, pid, "このブレイヴがフィールドを離れるとき", m, items, eventKey)
+        }
+        // C16B-13：合体先が戻しで離れるときの合体中ブレイヴ
+        for (const host of targets) {
+            const hostBraves = bravesOf(state.players[pid], host)
+            if (hostBraves.length === 0) continue
+            const m = matchFieldRebirths(state, pid, (_self, when) => when.on === "selfOrHostLeavesField", { leaveKind: "return", onlyInstances: hostBraves, hostInstanceId: host.instanceId })
+            appendRebirthBundle(state, pid, "合体スピリットがフィールドを離れるとき", m, items, eventKey)
+        }
         // F55B-5（BS55-051(A)）：戻しで離れる自分のスピリット
         const spiritTargets = targets.filter((t) => instKind(t) === "spirit")
         if (spiritTargets.length > 0) {
@@ -1197,7 +1224,7 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
             if (card.face !== "front") continue
             const rebirth = card.rebirth[entry.rebirthIndex]
             if (!rebirth) continue
-            if (!isRebirthBasicEligible(state, pid, inst, rebirth, entry.leaveKind)) continue
+            if (!isRebirthBasicEligible(state, pid, inst, rebirth, entry.leaveKind, entry.hostInstanceId)) continue
             // 同タイミングのアタック時効果でバーストをセットしたり手札・ネクサス条件を満たしてから転醒できるよう
             // （SD56-TX01・BS54-055 等）、selfAttacks の condition は解決時点で判定する
             const selfAtkCond =
@@ -1353,7 +1380,7 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
 
     if (stage === "cores") {
         // フィールドを離れるとき（selfLeavesField）：裏返すことが決まったので待機を解き、離脱を取り消す（Q1299）
-        if (chosen.leaveKind !== undefined && inst.waiting?.kind === chosen.leaveKind) {
+        if (chosen.hostInstanceId === undefined && chosen.leaveKind !== undefined && inst.waiting?.kind === chosen.leaveKind) {
             delete inst.waiting
         }
         const nextFlip: Extract<EffectAction, { type: "rebirthBundleInternal" }> = { ...action, stage: "flip" }
@@ -1481,7 +1508,7 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
         if (!findFieldInstance(state, pid, inst.instanceId)) return
         if (getCard(inst.cardId).face !== "front") return
         if (rebirth.refreshOnFlip === true) refreshSpirit(state, pid, inst, getCard(inst.cardId).type)
-        flipCard(state, pid, inst, { kind: "rebirth", name: rebirth.name })
+        flipCard(state, pid, inst, { kind: "rebirth", name: rebirth.name }, rebirth.forceSpiritState === true ? { forceSpiritState: true } : undefined)
         return
     }
 
@@ -1494,3 +1521,27 @@ const handlers: Pick<ActionRegistry, "rebirthBundleInternal"> = {
 }
 
 export default handlers
+
+// C16B-13（CB16-065(A)）：相手のエンドステップ。turnPid の相手側（非ターンプレイヤー）の【合体中】《零転醒》
+export function collectOpponentEndStepRebirths(state: GameState, turnPid: PlayerId, items: CollectedTrigger[], eventKey: string): void {
+    const pid = opponentOf(turnPid)
+    const matched = matchFieldRebirths(state, pid, (_self, when) => when.on === "opponentEndStep")
+    appendRebirthBundle(state, pid, "相手のエンドステップ", matched, items, eventKey)
+}
+
+// C16B-13：合体中ブレイヴ自身が相手によって破壊されるとき（brave.ts の破壊の列から呼ぶ。待機はブレイヴ自身に付いている）
+export function collectCombinedBraveLeaveRebirths(state: GameState, ownerPid: PlayerId, braves: CardInstance[], items: CollectedTrigger[], eventKey: string): void {
+    const matched = matchFieldRebirths(state, ownerPid, (_self, when) => when.on === "selfOrHostLeavesField", { leaveKind: "destroy", onlyInstances: braves })
+    appendRebirthBundle(state, ownerPid, "このブレイヴがフィールドを離れるとき", matched, items, eventKey)
+}
+
+// C16B-13：合体中ブレイヴ自身が相手によって戻されるとき（brave.ts が待機を付けてから呼ぶ）
+export function collectCombinedBraveReturnRebirths(state: GameState, ownerPid: PlayerId, brave: CardInstance, items: CollectedTrigger[], eventKey: string): void {
+    const matched = matchFieldRebirths(state, ownerPid, (_self, when) => when.on === "selfOrHostLeavesField", { leaveKind: "return", onlyInstances: [brave] })
+    appendRebirthBundle(state, ownerPid, "このブレイヴがフィールドを離れるとき", matched, items, eventKey)
+}
+
+// C16B-13：合体中ブレイヴ自身の戻しで《零転醒》候補があるか（brave.ts が待機を付けてから聞く）
+export function hasCombinedBraveReturnRebirth(state: GameState, ownerPid: PlayerId, brave: CardInstance): boolean {
+    return matchFieldRebirths(state, ownerPid, (_self, when) => when.on === "selfOrHostLeavesField", { leaveKind: "return", onlyInstances: [brave] }).length > 0
+}

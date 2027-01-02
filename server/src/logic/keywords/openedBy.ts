@@ -588,6 +588,10 @@ export function stepAnyDeckOpenToHand(
                 item.cardId,
             )
             added.push({ pid: item.pid, cardId: item.cardId })
+            if (thenAction !== undefined) {
+                if (state.pendingChoice) return { moved: true, pendingThen: { pid: item.pid, cardId: item.cardId, action: thenAction } }
+                resolveAction(state, item.pid, null, thenAction, undefined, card.colors, card.type, undefined, undefined, item.cardId)
+            }
             return { moved: true }
         }
         if (dest === "placeNexus") {

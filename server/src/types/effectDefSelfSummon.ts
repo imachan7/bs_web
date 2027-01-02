@@ -388,6 +388,31 @@ export type EffectDefSelfSummon =
           uniqueByName?: true
       }
     | {
+          // C16B-6②（CB16-061）：「手札にあるこのカードは、カード名に〜を含む自分のスピリットを召喚/《煌臨》/転醒したとき、1コスト支払って召喚できる」。
+          // 召喚・《煌臨》は重ねた後の姿、転醒は転醒前の姿で subjectFilter を照合する（転醒後→転醒前の戻りでは誘発しない。Q21220）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownSpiritSummonedOrKourinOrFlipped"
+          pay: EffectPay
+          subjectFilter: ResolvedTargetFilter
+          zones: ("hand" | "trash" | "tegamoto")[]
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
           // 「手札にあるこのスピリットカードは、相手がブレイヴを召喚したとき、召喚できる」（BS41-XX01。Q6643〜Q6647）。
           // 召喚されたブレイヴの『召喚時』と同じ列に並び、ターンプレイヤーが解決順を決める
           id: string

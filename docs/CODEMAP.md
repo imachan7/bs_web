@@ -2621,6 +2621,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `destroyCombinedBraves`（fn）：1つの効果で破壊されるブレイヴは同時破壊（1つでも同じ手順。PENDING_STATE §3 C6〜C8。2026-11-16 ユーザー確認）。
 - `collectBraveDestroyItems`（fn）：合体中のブレイヴの破壊で誘発するものを items へ集める（効果の出口では他の破壊の列と1本にするため、集める部分だけ分けてある）
 - `resumeBraveDestroy`（fn）
+- `queueBraveOnlyLeave`（fn）：ブレイヴだけが相手によって離れるとき（合体元は残る）の「手元に置きますか？」。フィールドに残すことは選べないので noKeep
 - `returnCombinedBraveToHand`（fn）：合体中のブレイヴ**だけ**を手札へ戻す（destroyCombinedBrave のバウンス版。
 - `returnCombinedBraveToDeckBottom`（fn）：合体中のブレイヴ**だけ**をデッキの一番下へ戻す（returnCombinedBraveToHand のデッキ下版。
 - `returnCombinedBraveToDeckTop`（fn）：合体中のブレイヴ**だけ**をデッキの一番上へ戻す（returnCombinedBraveToDeckBottom のデッキ上版。BS24-039）
@@ -4043,6 +4044,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashRebirthCandidates`（fn）
 - `flashRebirthOptions`（fn）：画面へ送る候補。使うかを決める前に、裏返した後の Lv・BP・コア・支払いを見せる
 - `doRebirthFlash`（fn）
+- `collectOpponentEndStepRebirths`（fn）：C16B-13（CB16-065(A)）：相手のエンドステップ。turnPid の相手側（非ターンプレイヤー）の【合体中】《零転醒》
+- `collectCombinedBraveLeaveRebirths`（fn）：C16B-13：合体中ブレイヴ自身が相手によって破壊されるとき（brave.ts の破壊の列から呼ぶ。待機はブレイヴ自身に付いている）
+- `collectCombinedBraveReturnRebirths`（fn）：C16B-13：合体中ブレイヴ自身が相手によって戻されるとき（brave.ts が待機を付けてから呼ぶ）
+- `hasCombinedBraveReturnRebirth`（fn）：C16B-13：合体中ブレイヴ自身の戻しで《零転醒》候補があるか（brave.ts が待機を付けてから聞く）
 
 ## server/src/logic/record.ts
 

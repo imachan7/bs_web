@@ -45,6 +45,8 @@ export type RebirthWhen =
     | { on: "hadouSucceeded" } // 【覇導】の効果で条件を満たしたとき（TENSEI_LATTER.md §3。相手の「場に残す」「手札に戻す」「回復する」等で打ち消しても成り立つ：Q25749・Q25755・Q25761・Q25768・Q25775）
     | { on: "selfSummonedSpiritByEffect" } // F55C-7（BS55-TX02(A)）：このスピリットが効果でスピリットを召喚したとき
     | { on: "opponentUsedMagicOrAccel" } // F55C-8（BS55-TX03(A)）：相手がマジックカード/【アクセル】を使用したとき（破壊待機中など離脱待機時は発火しない：Q8741）
+    | { on: "opponentEndStep" } // C16B-13（CB16-065(A)）：相手のエンドステップ（【合体中】のブレイヴ用）
+    | { on: "selfOrHostLeavesField"; by: "opponent" } // C16B-13（CB16-065(A)）：合体中のこのブレイヴか合体先スピリットが相手によってフィールドを離れるとき（Q21237）
 
 export type RebirthCores =
     | { type: "none" } // コアを動かさない
@@ -68,6 +70,8 @@ interface RebirthDefBase {
     cores: RebirthCores
     pay: RebirthPay | null // 払うものがある3枚だけ。無いときも null と書く
     refreshOnFlip?: true // F55C-8（BS55-TX03(A)）：1回回復してから裏返す（重疲労なら疲労状態になる）
+    whileCombined?: true // C16B-13（CB16-065(A)）：【合体中】のブレイヴだけが発揮できる（スピリット状態では発揮しない：Q21238）
+    forceSpiritState?: true // C16B-13（CB16-065(A)）：裏返したとき必ずスピリット状態にする（合体を選べない：Q21237）
 }
 
 // 通常の《転醒》《六天転醒》は countMax: 3 | 5 のみ、《零転醒》（CB13）は countMax: 0 のみ（TENSEI_CB.md §1）

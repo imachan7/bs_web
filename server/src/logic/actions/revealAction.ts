@@ -10,6 +10,8 @@ import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { chargeEffectFlashUse } from "../flashUseTax"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
+import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
+import { beginMagicUse } from "../magic/inUse"
 import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "../handGate"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
@@ -441,6 +443,31 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             return
         }
         case "cast": {
+            // C16B-11（CB16-059）：コストを支払って使用する形。タイミングは通常の使用と同じ（バトル中はフラッシュ）
+            if (isEffectPayPaid(action.pay)) {
+                if (!isMagicCard(card, "revealed", state, owner)) {
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
+                    return
+                }
+                const hasMain = card.effects.some((e) => e.kind === "magic" && e.timing === "main")
+                const timing: "main" | "flash" = state.battle ? "flash" : hasMain ? "main" : "flash"
+                const denial = effectMagicUseDenial(state, owner, card, timing, undefined, false, true)
+                if (denial) {
+                    log(state, `${sourceName}：${card.name}を使用できなかった（${denial}）。`)
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
+                    return
+                }
+                const cost = effectiveCost(state, owner, card, false, [], false, false, false, "deck")
+                if (!canPayMagicCost(state, owner, cost)) {
+                    log(state, `${sourceName}：${card.name}のコストを支払えないため使用しなかった。`)
+                    failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
+                    return
+                }
+                beginMagicUse(state, owner, cardId)
+                log(state, `${state.players[owner].name}はオープンした${card.name}を使用する。（コスト${cost}）`)
+                payMagicCostThenResolve(state, owner, cardId, cost, { type: "useMagicCard", cardId, timing, paidCost: true, inUse: true }, { decline: { magicReturn: { cardId, to: "revealedFail", ...(action.orHand ? { orHand: true as const } : {}), ...(action.fromDeck ? { fromDeck: true as const } : {}) } } })
+                return
+            }
             if (action.flashTaxDeclined === true || !isMagicCard(card, "revealed", state, owner)) {
                 failDest(ctx, action.orHand, cardId, action.fromDeck, action.keywordResolvedRecord, action.addedByOtherEffect ? "other" : "thisEffect")
                 return

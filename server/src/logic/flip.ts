@@ -170,7 +170,7 @@ export function previewFlip(state: GameState, pid: PlayerId, instanceId: string,
     sim.pendingChoice = null
     const player = sim.players[pid]
     const f = player.field
-    const inst = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.grandwalkers, ...f.creationStones].find((i) => i.instanceId === instanceId)
+    const inst = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.grandwalkers, ...f.creationStones, ...f.combinedBraves].find((i) => i.instanceId === instanceId)
     if (inst === undefined) throw new Error(`転醒の候補が場にいない: ${instanceId}`)
     delete inst.waiting
     inst.cores = afterCores
@@ -191,7 +191,7 @@ export function previewFlip(state: GameState, pid: PlayerId, instanceId: string,
 
 // 場の転醒前カード inst を裏返す（docs/design/TENSEI.md §3 の2〜6。コア移動は呼び出し側）。
 // 消滅して裏返しが完結しなかったとき・裏返せないときは false を返す
-export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance, cause: FlipCause = { kind: "effect" }): boolean {
+export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance, cause: FlipCause = { kind: "effect" }, opts?: { forceSpiritState?: true }): boolean {
     if (state.winner) return false
     const frontCard = getCard(inst.cardId)
     if (frontCard.face !== "front") return false
@@ -202,7 +202,7 @@ export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance, ca
         throw new Error(`転醒先のカード ${backCardId} が裏面データ（face: "back"）ではない`)
     }
     if (backCard.type === "brave") {
-        return beginFlipToBrave(state, pid, inst, frontCard, backCard, cause)
+        return beginFlipToBrave(state, pid, inst, frontCard, backCard, cause, opts)
     }
 
     // 2. 「〜が転醒したとき」（ownFlipped）の絞り込みは裏返る前の面で見るため、切替前の写しを残す（Q8267・Q8417・Q8436）

@@ -1085,20 +1085,20 @@ export function ownSummonedHandItems(
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
             // 召喚されたスピリットの名前・系統・召喚の由来で絞る形（F7）。カード名の完全一致だけの形（下の spiritSummoned）とは別の kind
             const byFilter = when === "spiritSummoned" && summonedInst !== undefined
-                ? getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritSummoned")
+                ? getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && (e.event === "ownSpiritSummoned" || e.event === "ownSpiritSummonedOrKourinOrFlipped"))
                 : undefined
-            if (byFilter?.kind === "freeSummonFromHand" && byFilter.event === "ownSpiritSummoned" && summonedInst !== undefined) {
+            if (byFilter?.kind === "freeSummonFromHand" && (byFilter.event === "ownSpiritSummoned" || byFilter.event === "ownSpiritSummonedOrKourinOrFlipped") && summonedInst !== undefined) {
                 if (!byFilter.zones.includes(zone)) continue
-                if (byFilter.summonedBy !== "any" && summonedInst.summonedBy !== byFilter.summonedBy) continue
+                if (byFilter.event === "ownSpiritSummoned" && byFilter.summonedBy !== "any" && summonedInst.summonedBy !== byFilter.summonedBy) continue
                 if (!matchesTarget(state, pid, summonedInst, byFilter.subjectFilter)) continue
-                if (byFilter.oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) continue
+                if (byFilter.event === "ownSpiritSummoned" && byFilter.oncePerTurnByName && isFreeSummonByNameUsed(state, pid, cardId)) continue
                 if (byFilter.uniqueByName) {
                     const name = getCard(cardId).name
                     if (queuedUniqueNames.has(name)) continue
                     queuedUniqueNames.add(name)
                 }
                 noteCoverage(byFilter, "freeSummonFromHand")
-                items.push(freeSummonItem(cardId, zone, byFilter.pay, byFilter.oncePerTurnByName))
+                items.push(freeSummonItem(cardId, zone, byFilter.pay, byFilter.event === "ownSpiritSummoned" ? byFilter.oncePerTurnByName : undefined))
                 continue
             }
             if (zone === "tegamoto") continue
@@ -1151,8 +1151,8 @@ export function ownKourinStackedHandItems(state: GameState, pid: PlayerId, stack
             if (zone === "hand" && handCardBanned(state, pid, cardId) !== null) continue
             if (zone === "tegamoto" && tegamotoCardsBanned(state, pid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, pid)) continue
-            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownKourinStacked")
-            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownKourinStacked") continue
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && (e.event === "ownKourinStacked" || e.event === "ownSpiritSummonedOrKourinOrFlipped"))
+            if (!effect || effect.kind !== "freeSummonFromHand" || (effect.event !== "ownKourinStacked" && effect.event !== "ownSpiritSummonedOrKourinOrFlipped")) continue
             if (!effect.zones.includes(zone)) continue
             if (!matchesTarget(state, pid, stacked, effect.subjectFilter)) continue
             if (effect.uniqueByName) {

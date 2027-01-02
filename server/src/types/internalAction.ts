@@ -273,11 +273,11 @@ export type InternalAction =
       type: "rebirthBundleInternal"
       reason: string
       entries: (
-          | { instanceId: string; rebirthIndex: number; leaveKind?: "destroy" | "vanish" | "return"; magicUseId?: never; requireDestroyWaitingIds?: never }
+          | { instanceId: string; rebirthIndex: number; leaveKind?: "destroy" | "vanish" | "return"; hostInstanceId?: string; magicUseId?: never; requireDestroyWaitingIds?: never }
           | { magicUseId: string; rebirthIndex: number; requireDestroyWaitingIds: string[]; instanceId?: never; leaveKind?: never }
       )[]
       chosen?:
-          | { instanceId: string; rebirthIndex: number; leaveKind?: "destroy" | "vanish" | "return"; magicUseId?: never; requireDestroyWaitingIds?: never }
+          | { instanceId: string; rebirthIndex: number; leaveKind?: "destroy" | "vanish" | "return"; hostInstanceId?: string; magicUseId?: never; requireDestroyWaitingIds?: never }
           | { magicUseId: string; rebirthIndex: number; requireDestroyWaitingIds: string[]; instanceId?: never; leaveKind?: never }
       stage?: "pick" | "pay" | "cores" | "flip"
       fromFlash?: true

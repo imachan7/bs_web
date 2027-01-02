@@ -152,8 +152,22 @@ export function beginFlipToBrave(
     frontCard: CardData,
     backCard: CardData,
     cause: FlipCause,
+    opts?: { forceSpiritState?: true },
 ): boolean {
     if (findFieldZone(state, pid, inst) === null) return false
+    // C16B-13（CB16-065(A)）：必ずスピリット状態にする。合体先から分離し、合体先の疲労状態を引き継ぐ（Q21237）
+    if (opts?.forceSpiritState === true) {
+        const player = state.players[pid]
+        const host = battlers(player).find((h) => (h.braveRefs ?? []).some((r) => r.instanceId === inst.instanceId))
+        if (host) inst.isRested = host.isRested
+        for (const h of battlers(player)) {
+            if (!(h.braveRefs ?? []).some((r) => r.instanceId === inst.instanceId)) continue
+            h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== inst.instanceId)
+            if (h.braveRefs.length === 0) delete h.braveRefs
+        }
+        delete inst.braveCombined
+        return applyFlipToBrave(state, pid, inst, frontCard, backCard, cause, { mode: "spirit" })
+    }
     const hosts = flipCombineHosts(state, pid, inst, backCard.cardId)
     const canSpiritState = !cantSpiritStateBrave(state, pid)
 

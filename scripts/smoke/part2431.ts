@@ -806,6 +806,27 @@ function fireRebirthWhen(
             assert(err === null, `${front.cardId} opponentUsedMagicOrAccel: ${err ?? ""}`)
             return
         }
+        case "opponentEndStep": {
+            // C16B-13：合体中ブレイヴの《零転醒》。ホストに合体させ、相手ターンでエンドステップへ進める
+            const host = putOnField(s, "p1", VANILLA, 2)
+            host.isRested = self.isRested
+            attachBrave(s, "p1", host, self)
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "attack"
+            const err = act(s, "p2", { type: "endTurn" })
+            assert(err === null, `${front.cardId} opponentEndStep nextPhase: ${err ?? ""}`)
+            return
+        }
+        case "selfOrHostLeavesField": {
+            const host = putOnField(s, "p1", VANILLA, 2)
+            attachBrave(s, "p1", host, self)
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "main"
+            playMagicViaAction(s, "p2", H_DESTROY_SP, host.instanceId)
+            return
+        }
         default: {
             const _exhaustive: never = when
             throw new Error(`未対応の RebirthWhen.on: ${JSON.stringify(_exhaustive)}`)
@@ -929,7 +950,7 @@ for (const front of FRONT_CARDS) {
             const startCores = coresForRebirth(front, rb)
             const self = putOnField(s, "p1", front.cardId, startCores)
             // selfAttacks/selfBattleEnd/selfBlockedBy/selfBlocks 以外は疲労状態で置いて疲労引継ぎも確かめる
-            const testRested = when.on !== "selfAttacks" && when.on !== "selfBattleEnd" && when.on !== "selfBlockedBy" && when.on !== "selfBlocks"
+            const testRested = when.on !== "opponentEndStep" && when.on !== "selfAttacks" && when.on !== "selfBattleEnd" && when.on !== "selfBlockedBy" && when.on !== "selfBlocks"
             if (testRested) self.isRested = true
             const restedBefore = self.isRested
             const beforeCores = self.cores
@@ -964,7 +985,7 @@ for (const front of FRONT_CARDS) {
             }
 
             verifyCoresAfterFlip(s, flipped!, rb.cores, beforeCores, paySnap.beforeReserve, `${front.cardId} (${when.on})`, back)
-            if (rb.pay?.type === "cost") {
+            if (rb.pay?.type === "cost" && rb.whileCombined !== true) {
                 assert(s.players.p1.reserve <= paySnap.beforeReserve - rb.pay.cost, `${front.cardId}: 転醒の支払いコストが引かれた`)
             } else if (rb.pay?.type === "excludeOwnTrash") {
                 assert(s.players.p1.excludedCards.length >= paySnap.beforeTrashExcluded + rb.pay.count, `${front.cardId}: 転醒のトラッシュ除外が払われた`)
