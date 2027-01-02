@@ -229,7 +229,7 @@ export function soulCoreRemovableOn(v: GameView, pay: PayingState, source: strin
 // 必要数まで取った後も出す（押すと通常コア1個と入れ替わる。2026-12-13 ユーザー決定）
 export function soulCoreSelectableOn(v: GameView, pay: PayingState, source: "reserve" | string): boolean {
     const stage = pay.step
-    if (stage === undefined) return false
+    if (stage === undefined || payReducing(v, pay)) return false
     const soul = v.players[v.you].soulCore
     if (source === "reserve") {
         if (soul?.zone !== "reserve" && !payingPreludeReturnedCores(v, pay).soul) return false
@@ -487,8 +487,39 @@ function waiverPlace(v: GameView, pay: PayingState): boolean {
 function placeFollowsSources(v: GameView, pay: PayingState): boolean {
     return pay.step === "place" && !waiverPlace(v, pay) && (summonLevelChoosable(v, pay) || (effectKeeps(v, pay)?.length ?? 0) >= 2)
 }
+// 召喚の前に使うかを決める、コストを減らす効果（kind:"summonPrelude"・デッキ破棄で軽減）があるか
+function hasReduceChoice(v: GameView, pay: PayingState): boolean {
+    return payingPreludeSpecs(v, pay).length > 0 || payingMillDeckMax(v, pay) > 0
+}
+// その「使う／使わない」を決めている間か。決めるまで支払いは始めない（同時に出すと、減る前のコストで払い始められて分かりにくい。2027-01-02 ユーザー決定）
+export function payReducing(v: GameView, pay: PayingState): boolean {
+    return pay.step === "cost" && pay.reduceDone !== true && hasReduceChoice(v, pay)
+}
+function reduceUsed(v: GameView, pay: PayingState): boolean {
+    return (pay.millDeckCount ?? 0) > 0 || payingPreludeSpecs(v, pay).some((s) => preludeTargetOf(s, pay.preludeTargets).length > 0 || preludeCoreAllocationsOf(s, pay.preludeTargets).length > 0)
+}
+// 使わずに払えるか。手札以外の肩代わり（相手のリザーブ・疲労・破壊払い）があるときは、払えるものとして支払いの欄に任せる
+function reduceSkippable(v: GameView, pay: PayingState): boolean {
+    const plain: PayingState = { ...pay, preludeTargets: [], millDeckCount: 0 }
+    const cardId = payingCardId(v, pay)
+    if (cardId === undefined) return true
+    if (payingMillDeckMax(v, pay) > 0 && !payingMillDeckCountAffordable(v, plain, 0)) return false
+    if (payingOppReserveMax(v, plain) > 0 || payingShinsokuAssistCandidates(v, plain).length > 0 || summonPayOffOptions(v, v.you, cardId).length > 0) return true
+    const needs = payingStageNeeds(v, plain)
+    const cores = v.players[v.you].reserve + payableFieldCores(v, cardId, pay.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : pay.fromTegamoto === true ? "tegamoto" : "hand")
+    return cores >= needs.cost + needs.place
+}
+// 使うかが決まった。払うコストが無くなったら②へ進む
+function finishReduce(v: GameView, pay: PayingState): void {
+    pay.reduceDone = true
+    const needs = payingStageNeeds(v, pay)
+    const over = payingStageFilled(pay, "cost") - needs.cost
+    if (over > 0) trimStage(pay, "cost", over)
+    if (needs.cost === 0 && needs.place > 0) pay.step = "place"
+}
 // この段でまだコアを取れるか。置く数が取った数で決まるときは、効果による召喚・配置だけ候補の最大で止める
 function canTakeMore(v: GameView, pay: PayingState, stage: "cost" | "place"): boolean {
+    if (payReducing(v, pay)) return false
     const filled = payingStageFilled(pay, stage)
     if (filled < payingStageNeeds(v, pay)[stage]) return true
     if (!placeFollowsSources(v, pay)) return false
@@ -602,6 +633,7 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
     const instMap = new Map(payInsts(v, pay).map((i) => [i.instanceId, i]))
     const canMore = canTakeMore(v, pay, stage)
     const preludeSpecsNow = stage === "cost" ? payingPreludeSpecs(v, pay) : []
+    const reducing = payReducing(v, pay)
     const preludeSelectedOwn = new Set<string>()
     const preludeTargetableOwn = new Set<string>()
     const preludeSelectedOpp = new Set<string>()
@@ -613,10 +645,10 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
         for (const cid of spec.candidateIds) {
             if (spec.side === "own") {
                 if (chosenSet.has(cid)) preludeSelectedOwn.add(cid)
-                if (chosenSet.has(cid) || canAdd) preludeTargetableOwn.add(cid)
+                if (reducing && (chosenSet.has(cid) || canAdd)) preludeTargetableOwn.add(cid)
             } else {
                 if (chosenSet.has(cid)) preludeSelectedOpp.add(cid)
-                if (chosenSet.has(cid) || canAdd) preludeTargetableOpp.add(cid)
+                if (reducing && (chosenSet.has(cid) || canAdd)) preludeTargetableOpp.add(cid)
             }
         }
     }
@@ -896,7 +928,7 @@ function adjustPreludeCoreAllocation(
 export function togglePayPreludeByInstance(instanceId: string, side: "own" | "opponent"): boolean {
     const v = deps?.view()
     const pay = ui().paying
-    if (!v || !pay || pay.step !== "cost") return false
+    if (!v || !pay || !payReducing(v, pay)) return false
     const spec = payingPreludeSpecs(v, pay).find((s) => s.side === side && s.candidateIds.includes(instanceId))
     if (!spec) return false
     if (spec.op === "takeGrandwalkerCores") {
@@ -910,13 +942,6 @@ export function togglePayPreludeByInstance(instanceId: string, side: "own" | "op
         syncPlaceToSources(v, pay)
         updatePayUi(v, pay)
         return true
-    }
-    if (side === "own") {
-        // 自分のスピリットはコア支払い元にもなるため、破壊選択中（支払い元不可）またはコア支払い不可のときだけ盤面クリックでトグルする
-        const chosen = preludeTargetOf(spec, pay.preludeTargets).includes(instanceId)
-        const inst = fieldInsts(v).find((i) => i.instanceId === instanceId)
-        const canPayHere = inst !== undefined && usableOn(v, pay, inst) > 0 && canTakeMore(v, pay, "cost")
-        if (!chosen && canPayHere) return false
     }
     if (!togglePreludeSelection(v, pay, spec.effectId, spec.sourceInstanceId, instanceId)) return false
     syncPlaceToSources(v, pay)
@@ -980,13 +1005,23 @@ export function onPayStageClick(e: Event): void {
             deps?.rerender()
             return
         case "next":
-            if (payingStageFilled(pay, "cost") === needs.cost && payingSoulCoreError(v, pay) === null && payingPreludeError(v, pay) === null && payingBlockFieldSatisfied(pay)) pay.step = "place"
+            if (!payReducing(v, pay) && payingStageFilled(pay, "cost") === needs.cost && payingSoulCoreError(v, pay) === null && payingPreludeError(v, pay) === null && payingBlockFieldSatisfied(pay)) pay.step = "place"
             break
         case "back":
+            if (stage === "cost" || needs.cost === 0) pay.reduceDone = false
             pay.step = "cost"
             break
+        case "reduce-use":
+            if (reduceUsed(v, pay) && payingPreludeError(v, pay) === null) finishReduce(v, pay)
+            break
+        case "reduce-skip":
+            if (!reduceSkippable(v, pay)) break
+            pay.preludeTargets = []
+            pay.millDeckCount = 0
+            finishReduce(v, pay)
+            break
         case "submit":
-            if (payingStageFilled(pay, "cost") === needs.cost && payingStageFilled(pay, "place") === needs.place && payingSoulCoreError(v, pay) === null && payingPreludeError(v, pay) === null && payingBlockFieldSatisfied(pay)) deps?.submitPaying()
+            if (!payReducing(v, pay) && payingStageFilled(pay, "cost") === needs.cost && payingStageFilled(pay, "place") === needs.place && payingSoulCoreError(v, pay) === null && payingPreludeError(v, pay) === null && payingBlockFieldSatisfied(pay)) deps?.submitPaying()
             return
         case "prelude": {
             const effectId = String(t.dataset.effectId ?? "")
@@ -1120,9 +1155,131 @@ export function payStageHeading(v: GameView, pay: PayingState): string {
     return tr`${payVerb(v, pay)}：${name}`
 }
 
+// 支払いの前に、コストを減らす効果を使うかどうかと、その中身を決める欄。決めた後のコストで支払いの欄を開く
+function renderReduceSheet(v: GameView, pay: PayingState, host: HTMLElement): void {
+    const sheet = div("pay-sheet pay-reduce")
+    const preludeSpecs = payingPreludeSpecs(v, pay)
+    const preludeErr = payingPreludeError(v, pay)
+    const millMax = payingMillDeckMax(v, pay)
+    sheet.append(div("pay-stage-title", tr`コストを減らす効果を使いますか？`))
+    // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：召喚前に破壊・疲労させる対象を選ぶ
+    if (preludeSpecs.length > 0) {
+        const oppPid = v.you === "p1" ? "p2" : "p1"
+        for (const spec of preludeSpecs) {
+            const box = div("pay-mill-deck pay-prelude")
+            box.append(div("pay-mill-label", trMessage(spec.prompt)))
+            const row = div("pay-mill-row")
+            if (spec.op === "takeGrandwalkerCores") {
+                const allocs = preludeCoreAllocationsOf(spec, pay.preludeTargets)
+                const total = allocs.reduce((sum, a) => sum + a.count, 0)
+                const req = spec.requiredCores ?? 0
+                const gws = v.players[oppPid].field.grandwalkers
+                for (const cid of spec.candidateIds) {
+                    const gw = gws.find((g) => g.instanceId === cid)
+                    const name = gw ? cardName(master(gw.cardId)) : cid
+                    const maxForInst = spec.takeableById?.[cid] ?? 0
+                    const cur = allocs.find((a) => a.instanceId === cid)?.count ?? 0
+                    const minus = btn("−", "prelude-core-", { id: cid, disabled: cur <= 0 })
+                    const plus = btn("＋", "prelude-core+", { id: cid, disabled: cur >= maxForInst || total >= req })
+                    minus.dataset.effectId = spec.effectId
+                    plus.dataset.effectId = spec.effectId
+                    if (spec.sourceInstanceId !== null) {
+                        minus.dataset.sourceId = spec.sourceInstanceId
+                        plus.dataset.sourceId = spec.sourceInstanceId
+                    }
+                    // 名前の下に −／＋ を並べる。名前と横に並べると、長い名前や2柱以上で＋が枠の外へ押し出された（2027-01-02 ユーザー指摘）
+                    const stepper = div("stepper-row")
+                    const value = document.createElement("span")
+                    value.className = "stepper-value"
+                    value.textContent = `${cur}／${maxForInst}`
+                    stepper.append(minus, value, plus)
+                    const item = div("pay-prelude-gw")
+                    item.append(div("pay-prelude-gw-name", name), stepper)
+                    row.append(item)
+                }
+                row.className = "pay-prelude-gws"
+                box.append(row)
+                if (total > 0 && total < req) {
+                    box.append(div("pay-warn", tr`あと${req - total}個選んでください（使わない場合は0個に戻す）`))
+                }
+                sheet.append(box)
+                continue
+            }
+            const chosen = preludeTargetOf(spec, pay.preludeTargets)
+            const targetPid = spec.side === "own" ? v.you : oppPid
+            const spirits = v.players[targetPid].field.spirits
+            for (const cid of spec.candidateIds) {
+                const inst = spirits.find((s) => s.instanceId === cid)
+                const trashCardId = spec.op === "moveCards" ? v.players[v.you].trashCards[Number(cid.slice("trash:".length))] : undefined
+                const handCardId = spec.op === "discard" ? v.players[v.you].hand?.[Number(cid.slice("hand:".length))] : undefined
+                const action = spec.effect.action
+                const name = inst
+                    ? cardName(master(inst.cardId))
+                    : trashCardId !== undefined
+                      ? cardName(master(trashCardId))
+                      : handCardId !== undefined
+                        ? cardName(master(handCardId))
+                        : spec.op === "placeCores" && action.type === "placeCores" && typeof action.count === "number"
+                          ? tr`ライフのコア${action.count}個をトラッシュへ`
+                          : cid
+                const on = chosen.includes(cid)
+                const detail =
+                    spec.reduceBy.kind === "targetCost" && inst
+                        ? inst.isRested ? tr`(${instBaseCost(inst)}・疲)` : `(${instBaseCost(inst)})`
+                        : inst
+                          ? `(${inst.cores})`
+                          : ""
+                const disabled = !on && spec.maxCount > 1 && chosen.length >= spec.maxCount
+                const b = btn(`${on ? "☑" : "☐"}${name}${detail}`, "prelude", { id: cid, on, disabled })
+                b.style.padding = "0 6px"
+                b.title = inst
+                    ? spec.reduceBy.kind === "targetCost"
+                        ? inst.isRested ? tr`${name}（コスト${instBaseCost(inst)}・疲労済）` : tr`${name}（コスト${instBaseCost(inst)}）`
+                        : tr`${name}（コア${inst.cores}）`
+                    : name
+                b.dataset.effectId = spec.effectId
+                if (spec.sourceInstanceId !== null) b.dataset.sourceId = spec.sourceInstanceId
+                row.append(b)
+            }
+            box.append(row)
+            sheet.append(box)
+        }
+    }
+
+    // F12（BS33-019-1）：デッキ破棄でコスト軽減（0〜max、召喚できない枚数は選べない：Q5530）
+    if (millMax > 0) {
+        const millBox = div("pay-mill-deck")
+        millBox.append(div("pay-mill-label", tr`デッキ破棄でコスト軽減（0〜${millMax}枚）`))
+        const millRow = div("pay-mill-row")
+        const currentMill = pay.millDeckCount ?? 0
+        for (let n = 0; n <= millMax; n++) {
+            const affordable = payingMillDeckCountAffordable(v, pay, n)
+            const b = btn(n === 0 ? tr`0枚` : tr`${n}枚(-${n})`, "mill", { on: currentMill === n, disabled: !affordable })
+            b.dataset.mill = String(n)
+            millRow.append(b)
+        }
+        millBox.append(millRow)
+        sheet.append(millBox)
+    }
+    if (preludeErr !== null) sheet.append(div("pay-hint pay-reason", trMessage(preludeErr)))
+    sheet.append(div("pay-hint pay-reason pay-reduce-cost", tr`この選び方での支払い：${payingStageNeeds(v, pay).cost}個`))
+    const skippable = reduceSkippable(v, pay)
+    if (!skippable) sheet.append(div("pay-hint pay-reason", tr`使わないとコアが足りません`))
+    const nav = div("pay-nav")
+    const subNav = div("pay-sub-nav")
+    subNav.append(btn(tr`やめる`, "cancel", { role: "ghost" }), btn(tr`使わない`, "reduce-skip", { disabled: !skippable, role: "ghost" }))
+    nav.append(subNav, btn(tr`使って支払いへ`, "reduce-use", { disabled: !reduceUsed(v, pay) || preludeErr !== null, role: "primary" }))
+    sheet.append(nav)
+    host.append(sheet)
+}
+
 export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLElement): void {
     const stage = pay.step
     if (stage === undefined) return
+    if (payReducing(v, pay)) {
+        renderReduceSheet(v, pay, host)
+        return
+    }
     const needs = payingStageNeeds(v, pay)
     const need = needs[stage]
     const filled = payingStageFilled(pay, stage)
@@ -1327,97 +1484,9 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         const note = vanishingNote(v, pay.assigned)
         if (note) sheet.append(div("pay-warn", note))
 
-        // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：召喚前に破壊・疲労させる対象を支払いシート内で選ぶ
-        if (stage === "cost" && preludeSpecs.length > 0) {
-            const oppPid = v.you === "p1" ? "p2" : "p1"
-            for (const spec of preludeSpecs) {
-                const box = div("pay-mill-deck pay-prelude")
-                box.append(div("pay-mill-label", trMessage(spec.prompt)))
-                const row = div("pay-mill-row")
-                if (spec.op === "takeGrandwalkerCores") {
-                    const allocs = preludeCoreAllocationsOf(spec, pay.preludeTargets)
-                    const total = allocs.reduce((sum, a) => sum + a.count, 0)
-                    const req = spec.requiredCores ?? 0
-                    const gws = v.players[oppPid].field.grandwalkers
-                    for (const cid of spec.candidateIds) {
-                        const gw = gws.find((g) => g.instanceId === cid)
-                        const name = gw ? cardName(master(gw.cardId)) : cid
-                        const maxForInst = spec.takeableById?.[cid] ?? 0
-                        const cur = allocs.find((a) => a.instanceId === cid)?.count ?? 0
-                        const minus = btn("−", "prelude-core-", { id: cid, disabled: cur <= 0 })
-                        const plus = btn("+", "prelude-core+", { id: cid, disabled: cur >= maxForInst || total >= req })
-                        minus.dataset.effectId = spec.effectId
-                        plus.dataset.effectId = spec.effectId
-                        if (spec.sourceInstanceId !== null) {
-                            minus.dataset.sourceId = spec.sourceInstanceId
-                            plus.dataset.sourceId = spec.sourceInstanceId
-                        }
-                        const item = div("pay-mill-row")
-                        item.append(div("pay-mill-label", `${name} ${cur}/${maxForInst}`), minus, plus)
-                        row.append(item)
-                    }
-                    box.append(row)
-                    if (total > 0 && total < req) {
-                        box.append(div("pay-warn", tr`あと${req - total}個選んでください（使わない場合は0個に戻す）`))
-                    }
-                    sheet.append(box)
-                    continue
-                }
-                const chosen = preludeTargetOf(spec, pay.preludeTargets)
-                const targetPid = spec.side === "own" ? v.you : oppPid
-                const spirits = v.players[targetPid].field.spirits
-                for (const cid of spec.candidateIds) {
-                    const inst = spirits.find((s) => s.instanceId === cid)
-                    const trashCardId = spec.op === "moveCards" ? v.players[v.you].trashCards[Number(cid.slice("trash:".length))] : undefined
-                    const handCardId = spec.op === "discard" ? v.players[v.you].hand?.[Number(cid.slice("hand:".length))] : undefined
-                    const action = spec.effect.action
-                    const name = inst
-                        ? cardName(master(inst.cardId))
-                        : trashCardId !== undefined
-                          ? cardName(master(trashCardId))
-                          : handCardId !== undefined
-                            ? cardName(master(handCardId))
-                            : spec.op === "placeCores" && action.type === "placeCores" && typeof action.count === "number"
-                              ? tr`ライフのコア${action.count}個をトラッシュへ`
-                              : cid
-                    const on = chosen.includes(cid)
-                    const detail =
-                        spec.reduceBy.kind === "targetCost" && inst
-                            ? inst.isRested ? tr`(${instBaseCost(inst)}・疲)` : `(${instBaseCost(inst)})`
-                            : inst
-                              ? `(${inst.cores})`
-                              : ""
-                    const disabled = !on && spec.maxCount > 1 && chosen.length >= spec.maxCount
-                    const b = btn(`${on ? "☑" : "☐"}${name}${detail}`, "prelude", { id: cid, on, disabled })
-                    b.style.padding = "0 6px"
-                    b.title = inst
-                        ? spec.reduceBy.kind === "targetCost"
-                            ? inst.isRested ? tr`${name}（コスト${instBaseCost(inst)}・疲労済）` : tr`${name}（コスト${instBaseCost(inst)}）`
-                            : tr`${name}（コア${inst.cores}）`
-                        : name
-                    b.dataset.effectId = spec.effectId
-                    if (spec.sourceInstanceId !== null) b.dataset.sourceId = spec.sourceInstanceId
-                    row.append(b)
-                }
-                box.append(row)
-                sheet.append(box)
-            }
-        }
-
-        // F12（BS33-019-1）：デッキ破棄でコスト軽減（0〜max、召喚できない枚数は選べない：Q5530）
-        if (stage === "cost" && millMax > 0) {
-            const millBox = div("pay-mill-deck")
-            millBox.append(div("pay-mill-label", tr`デッキ破棄でコスト軽減（0〜${millMax}枚）`))
-            const millRow = div("pay-mill-row")
-            const currentMill = pay.millDeckCount ?? 0
-            for (let n = 0; n <= millMax; n++) {
-                const affordable = payingMillDeckCountAffordable(v, pay, n)
-                const b = btn(n === 0 ? tr`0枚` : tr`${n}枚(-${n})`, "mill", { on: currentMill === n, disabled: !affordable })
-                b.dataset.mill = String(n)
-                millRow.append(b)
-            }
-            millBox.append(millRow)
-            sheet.append(millBox)
+        // 先に決めた「コストを減らす効果」を1行で出す（変えるときは「戻る」）
+        if (stage === "cost" && hasReduceChoice(v, pay)) {
+            sheet.append(div("pay-hint pay-reason pay-reduce-note", reduceUsed(v, pay) ? tr`コストを減らす効果：使う` : tr`コストを減らす効果：使わない`))
         }
 
         const discardNames = (pay.extraDiscardHandIndices ?? []).flatMap((i) => v.players[v.you].hand?.[i] ?? []).map((id) => cardName(master(id)))
@@ -1509,7 +1578,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         if (open) {
             const subNav = div("pay-sub-nav")
             subNav.append(btn(tr`やり直す`, "reset", { role: "ghost" }))
-            if (stage === "place" && hasCostStage) subNav.append(btn(tr`戻る`, "back", { role: "ghost" }))
+            if (stage === "place" ? hasCostStage : hasReduceChoice(v, pay)) subNav.append(btn(tr`戻る`, "back", { role: "ghost" }))
             appendDeclineOrCancel(subNav)
             if (subNav.childElementCount > 0) nav.append(subNav)
         }
@@ -1522,7 +1591,7 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
         // PC でも「やめる」「戻る」を決定ボタンと同じ欄の中に並べる（右下に離さない）
         const subNav = div("pay-sub-nav")
         subNav.append(btn(tr`やり直す`, "reset", { role: "ghost" }))
-        if (stage === "place" && hasCostStage) subNav.append(btn(tr`戻る`, "back", { role: "ghost" }))
+        if (stage === "place" ? hasCostStage : hasReduceChoice(v, pay)) subNav.append(btn(tr`戻る`, "back", { role: "ghost" }))
         appendDeclineOrCancel(subNav)
         if (subNav.childElementCount > 0) nav.append(subNav)
         if (stage === "cost" && hasPlaceStage) {

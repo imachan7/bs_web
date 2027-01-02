@@ -267,6 +267,8 @@ export interface PayingState {
     payOffInstanceId?: string
     // kind:"summonPrelude"（N3：BS39-023-1・BS39-040-1）：召喚前に破壊・疲労させる対象の選択
     preludeTargets?: SummonPreludeTarget[]
+    // コストを減らす効果（preludeTargets・millDeckCount）を使うかを決め終えた（payStages.ts の payReducing）
+    reduceDone?: boolean
     // リザーブの[ソウルコア]をコスト支払い1個ぶんとして使う（docs/design/SOULCORE.md 部品3）。
     // 支払いでプレイヤーが選ぶ（2026-10-05 ユーザー確認）。置くコアだけの支払いでは使わない
     useSoulCore?: boolean
