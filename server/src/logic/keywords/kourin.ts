@@ -489,8 +489,12 @@ function takeKourinCardFromZone(state: GameState, pid: PlayerId, cardId: string,
         return true
     }
     switch (mode.from) {
-        case "hand":
-            return take(player.hand)
+        case "hand": {
+            // 手札から使ったので「相手の手札が減ったとき」が働く（BS39-X06 Q6301「相手が手札を使用したときに発揮する」）
+            const taken = take(player.hand)
+            if (taken) queueHandReduced(state, pid, 1)
+            return taken
+        }
         case "tegamoto":
             return take(player.tegamoto)
         case "trash":

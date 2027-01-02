@@ -4824,6 +4824,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ZoneCardCounter`（型）
 - `countZoneCards`（fn）
 
+## server/src/logic/zoneLedger.ts
+
+- `LedgerKind`（型）
+- `noteLedger`（fn）：知らせを出す関数から呼ぶ
+- `openLedger`（fn）：handleAction の入口から呼ぶ。解決待ちの途中でなければ、ここを新しい基準にする（テストが盤面を直接書き換えた分は数えない）
+- `closeLedger`（fn）：handleAction の出口から呼ぶ。解決しきったところで突き合わせる
+- `takeLedger`（fn）
+
 ## server/src/logic/zones/deckBottomToTegamoto.ts
 
 - `OfferDeckBottomToTegamotoAction`（型）

@@ -4,6 +4,7 @@
 // 合体ブレイヴ（異魔神含む）・受けていた期間つき効果・バトル参加を引き継ぐ（Q5846〜Q5851・Q1137）。
 // 煌臨元カードも元のスピリットと一緒に手札に戻す（Q1138）。
 // 入れ替え後のコア不足による消滅・合体条件喪失による分離は handleAction 末尾の settleRuleProcessing が担う。
+import { noteLedger } from "./zoneLedger"
 import { FROM_HAND } from "../../../shared/rules/handCardTax"
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import { clearUsedRecordsOnCardSwap } from "./oncePerTurn"
@@ -57,6 +58,8 @@ export function swapCardWithFieldSpirit(
     }
     if (oldDest === "hand") {
         player.hand.push(oldZoneCardId)
+        // 入れ替えでは手札は増えたことにならないので、知らせない（公式 Q1230・Q12302。煌臨元カードも同じ）。帳簿には数えた印だけ付ける
+        noteLedger("handGained", pid, 1 + (target.kourinOrigins?.length ?? 0))
         moveKourinOriginsTo(state, pid, target, "hand")
     } else if (oldDest === "trash") {
         player.trashCards.push(oldZoneCardId)

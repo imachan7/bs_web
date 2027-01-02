@@ -1,4 +1,5 @@
 // 盤面の出来事（fieldEvent）で起きる誘発の収集と解決。手札を得た・ネクサスを配置したときの通知もここ
+import { noteLedger } from "./zoneLedger"
 import { bindEventTargetCostPick, bindEventSubjectTeamPick, bindEventSubjectFamilyPick, bindEventSubjectColorFilter } from "./bindEventPick"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
@@ -1501,6 +1502,7 @@ export function notifyHandGained(
     suppressFieldTriggersFor?: PlayerId,
 ): void {
     if (count < 1 || state.winner) return
+    noteLedger("handGained", gainerPid, count)
     const resolvedCausePid = cause?.causePid ?? effectPid ?? state.currentEffectSource?.pid
     const resolvedCauseType = cause?.causeType ?? (cause === undefined && effectPid === undefined ? state.currentEffectSource?.type : undefined)
     const resolvedCauseExtraTypes = cause?.causeExtraTypes ?? (cause === undefined && effectPid === undefined ? state.currentEffectSource?.extraSourceTypes : undefined)
@@ -1634,6 +1636,7 @@ function notifyHandReduced(state: GameState, pid: PlayerId, count = 1): void {
 // 同じ効果の中でドロー後に破棄して結果的に枚数が減っていなくても、手札から離れた時点で積む（Q6301・Q6302）
 export function queueHandReduced(state: GameState, pid: PlayerId, count = 1): void {
     if (count < 1 || state.winner) return
+    noteLedger("handReduced", pid, count)
     ;(state.pendingHandReducedQueue ??= []).push({ pid, count })
 }
 
@@ -1665,6 +1668,7 @@ export function fireQueuedHandReduced(state: GameState): void {
 // 確定の途中で割り込ませず、破壊の列を確定し終えた地点（fireQueuedDestroyBursts の入口）で
 // fireQueuedHandGained が notifyHandGained へ渡す。cause* は手札を増やした効果の発生源
 export function queueHandGained(state: GameState, pid: PlayerId, cause: { causePid: PlayerId; causeType: CardType; causeColors: Color[] }): void {
+    noteLedger("handGained", pid, 1)
     ;(state.pendingHandGainedQueue ??= []).push({ pid, count: 1, ...cause })
 }
 

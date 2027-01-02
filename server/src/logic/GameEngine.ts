@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { closeLedger, openLedger } from "./zoneLedger"
 import { finishInterruptedBattle } from "./battleFinish"
 import { checkBattleLeftovers, noteBattleAtEntry } from "./battleLeftovers"
 import { finishAttackDeclaration } from "./attackDeclaration"
@@ -210,6 +211,7 @@ export function handleAction(
     if (!state.pendingChoice) delete state.flashTaxSettled
     noteHandleActionEntry(state)
     noteBattleAtEntry(state)
+    openLedger(state)
     const result = dispatchAction(state, pid, action)
     settleAfterResolution(state)
     // 宣言したバーストは、以降に解決する効果が無くなったここで適用する（BURST.md §1.4）。
@@ -235,6 +237,7 @@ export function handleAction(
     settleAllLifeZero(state)
     checkNoMutationAfterSuspend(state)
     checkBattleLeftovers(state, action.type)
+    closeLedger(state, action.type)
     clampNegativeCores(state, action.type)
     return result
 }
