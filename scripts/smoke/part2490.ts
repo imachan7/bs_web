@@ -902,7 +902,7 @@ function finishBlock(s: GameState, blockerInstanceId: string): void {
 // 10. CB15-CP02 変身!! 仮面ライダーゴースト（＋ effectCostPay 検証）
 // ============================================================
 {
-    // e1: トラッシュからメインステッ��に配置＋《神託》
+    // e1: トラッシュからメインステップに配置＋《神託》
     const s = setupGame(false)
     s.players.p1.deck = [T_MASK_MAEI, T_YURUSEN, VANILLA, ...Array(10).fill(VANILLA)]
     s.players.p1.trashCards = [CP02]
