@@ -43,6 +43,29 @@ const lampResBoard = () => ({
 
 // ---- 操作の部品 ----
 const isMobile = (c) => c.w <= 768
+// 表示どうしの重なりを0.1秒ごとに測り、止めたとき一番重なった瞬間の見た目を画面に残す
+function watchOverlap(doc, sels) {
+  const seen = new Map(); let max = 0, shot = null
+  const tick = () => {
+    const els = sels.flatMap((s) => [...doc.querySelectorAll(s)].filter((e) => vis(e) && Number(doc.defaultView.getComputedStyle(e).opacity) > 0.3).map((e) => [s, e, e.getBoundingClientRect()]))
+    let area = 0
+    for (let i = 0; i < els.length; i++) for (let k = i + 1; k < els.length; k++) {
+      const [sa, ea, a] = els[i], [sb, eb, b] = els[k]
+      if (sa === sb || ea.contains(eb) || eb.contains(ea)) continue
+      const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+      if (w <= 2 || h <= 2) continue
+      const key = `${sa} × ${sb}`, v = Math.round(w * h); area += v
+      if (v > (seen.get(key)?.v ?? 0)) seen.set(key, { v, t: `${key}：幅${Math.round(w)}×高さ${Math.round(h)}` })
+    }
+    // 重なりが無ければ、表示が一番多く出ている瞬間を残す
+    const score = area * 100 + els.length
+    if (score <= max) return
+    max = score
+    shot = els.map(([, e, r]) => { const z = doc.defaultView.getComputedStyle(e).zIndex, n = e.cloneNode(true); n.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;right:auto;bottom:auto;width:${r.width}px;height:${r.height}px;margin:0;box-sizing:border-box;transform:none;translate:none;animation:none;opacity:1;z-index:${z === "auto" ? 60 : z}`; return [e.parentElement, n] })
+  }
+  const id = setInterval(tick, 100)
+  return { stop() { clearInterval(id); for (const [parent, n] of shot ?? []) (parent?.isConnected ? parent : doc.body).appendChild(n); if (seen.size > 0) throw new Error(`表示が重なっている：${[...seen.values()].map((x) => x.t).join("／")}`) } }
+}
 async function find(doc, text, sel = "button", ms = 2000) {
   const t0 = Date.now()
   for (;;) {
@@ -7009,6 +7032,24 @@ const SCENES = [
       if (c.A.querySelector("#choice-options [data-skip-choice]")) throw new Error("断れない選択に断るボタンが出ている")
     },
   },
+  // オープンしたカードから手札に加えた直後の、オープンの欄・通知・演出の重なり（2027-01-02 ユーザー指摘）
+  ...[["Self", "me"], ["Opp", "opp"]].map(([who, turn]) => ({
+    id: `openTake${who}`, name: `49g オープンした札を手札に加える間に一番重なった瞬間（${who === "Self" ? "自分" : "相手"}が使ったとき）`, turn, motion: true,
+    board: () => {
+      const user = base({ reserve: 8, hand: ["CB10-005"], deck: ["CB10-034", "SD37-012", GRIP, GRIP, GRIP], field: { spirits: spirits(2, 0, 1), nexuses: [] } })
+      return turn === "me" ? { me: user, opp: base({ field: { spirits: spirits(2), nexuses: [] } }) } : { me: base({ field: { spirits: spirits(2), nexuses: [] } }), opp: user }
+    },
+    run: async (c) => {
+      const best = watchOverlap(c.A, ["#reveal-panel", ".pc-vfx-effect-plate", ".pc-vfx-reveal-stage", ".pc-vfx-draw-pop", "#effect-notice-stack .notice-card", ".event-banner", "#toast", ".card-pick", "#card-pick-watch"])
+      const U = turn === "me" ? c.A : c.B
+      await clickSel(U, '#hand .card[data-card-id="CB10-005"]', 500)
+      await pressOpt(U, "召喚する", 900)
+      for (let i = 0; i < 7 && ![...U.querySelectorAll("#choice-options .card-pick-card")].some(vis); i++) { const b = [...U.querySelectorAll("#choice-options button, #action-buttons button")].find((e) => vis(e) && /発動する|次へ|確定|^はい|^召喚$/.test((e.textContent || "").trim())); if (b) b.click(); await sleep(700) }
+      for (let i = 0; i < 4; i++) { if (![...U.querySelectorAll("#choice-options .card-pick-card")].some(vis)) break; const last = i > 0; const k = [...U.querySelectorAll("#choice-options .card-pick-card:not(.is-off)")].find(vis); if (!k) break; k.click(); await sleep(150); U.querySelector("#choice-options [data-pick-confirm]:not(:disabled)")?.click(); if (!last) await sleep(900) }
+      await sleep(3500)
+      best.stop()
+    },
+  })),
   {
     id: "pickWatchOpen", name: "49e 相手がオープンしたカードを選んでいるところ（見ているだけの人）", turn: "opp",
     board: () => ({ me: base(), opp: base({ reserve: 3, hand: [LAMP], deck: [NEXUS, GRIP, GRIP, GRIP], field: { spirits: spirits(2, 0, 3), nexuses: [] } }) }),

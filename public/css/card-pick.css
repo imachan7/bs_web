@@ -180,6 +180,8 @@
 
 /* 欄に同じカードが並ぶので、オープンの演出の窓は重ねない。効果発動の札も、何の効果かの行に重なるので出さない。見ているだけの人の欄は「相手が選んでいる」も自分で出す */
 body:has(.card-pick) :is(.pc-vfx-reveal-stage, .pc-vfx-effect-tag, .pc-vfx-effect-plate),
+/* オープン中の欄（#reveal-panel）に同じカードが並んでいる間も、真ん中の演出は出さない。効果の札（「〜を手札に加えた」）と同じ場所に出て、文が読めなかった（2027-01-02 ユーザー指摘） */
+body:has(#reveal-panel) .pc-vfx-reveal-stage,
 #game:has(#card-pick-watch) #targeting-info { display: none !important; }
 
 @media (min-width: 769px) {

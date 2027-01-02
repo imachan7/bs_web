@@ -1,6 +1,7 @@
 // デッキ破棄（GameEvent mill）を1枚ずつ見せる：デッキとトラッシュの枚数を数え、破棄されたカードを並べる（並べ終えて3秒で消す。× でも閉じる）。
 // 盤面は破棄の後の枚数で届くので、まだ数えていないカードを持っておき、デッキには足し・トラッシュからは引いて出す。
 // 数える間は、印（data-mill-deck／data-mill-trash／data-mill-box）の付いた要素の文字とクラスだけを書き換え、盤面は描き直さない
+import { trackOpenPanel } from "./openPanelBottom"
 import type { PlayerId } from "../../../server/src/type"
 import { tr } from "../../../shared/i18n"
 import { revealCardEl } from "../renderer"
@@ -56,6 +57,7 @@ function openPanel(title: string): void {
         row.className = "reveal-row"
         panel.append(head, row)
         document.getElementById("game")?.appendChild(panel)
+        trackOpenPanel(panel)
     }
     panel.querySelector(".reveal-head > span")!.textContent = title
 }
