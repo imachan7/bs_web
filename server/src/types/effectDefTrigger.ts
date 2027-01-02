@@ -134,6 +134,7 @@ export type EffectDefTrigger =
               | { ownSpiritMatches: ResolvedTargetFilter } // 自分のスピリットのうち絞り込みに合うものが1体以上いる（発生源自身も数える。AuraCondition.ownSpiritMatches と同じ判定）
               | { anySideSpiritMatches: ResolvedTargetFilter } // 自分か相手のフィールドのいずれかに絞り込みに合うものが1体以上いる（ownSpiritMatches の両陣営版。CP14-X01R）
               | { ownFieldHasColorNexus: Color } // 自分のフィールド
+              | { ownNexusHasFamily: string } // C16A-9（CB16-020-3）：系統を持つ自分のネクサス（創界神ネクサス含む Q14573）があるとき
               | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある（matchingGrandwalkers）
               | { selfNotOwnOracleTarget: true } // 自分の創界神ネクサスの《神託》対象ではない（G47-11・BS47-052・Q7610）
               | { targetSameLevelAsSelf: true } // onBlocked 用
@@ -398,6 +399,7 @@ export type EffectDefTrigger =
           destroyedByOwn?: true // opponentSpiritDestroyed 限定。自分のスピリット/アルティメットとのバトル、または自分の効果による破壊だけ（相手自身の効果・コスト・消滅は除く）
           killerFilter?: ResolvedTargetFilter // opponentSpiritDestroyed 限定。破壊・消滅させた自分のフィールド個体（バトル＝battleOpponent、効果＝sourceInstanceId、消滅＝alsoOnVanish 時のみ coreRemoval.sourceInstanceId。アクセル・チェンジ・マジックなど場外の発生源は不成立＝Q29491）を matchesTarget で絞る（F3・F1012-14/33）
           recheckKillerAtResolve?: true // F55B-10（BS55-068・Q25732）：killerFilter を解決直前にも再確認する。破壊した自分のスピリットが《転醒》等で条件から外れたら不発にする
+          bySelfEffectOrBattle?: true // C16A-10（CB16-022(B)-3・Q14583）：opponentSpiritDestroyed（alsoOnVanish 併用で消滅も）／anySpiritVanished 限定。発生源自身（合体中はホスト・合体中ブレイヴ）の効果またはバトルで相手のスピリットを消滅/破壊したときだけ
           killerIsSelf?: true // opponentSpiritDestroyed／ownSpiritDestroyed 限定。破壊した自分の個体が発生源個体そのもの（合体中はホスト・合体中ブレイヴのいずれか）のときだけ（消滅・バトルによる破壊は除く。BS34-CP07-3・BSC24-010-2。ownSpiritDestroyed では eventInfo.sourceInstanceId と突合する）
           bySelfCombinedBraveWhileCombinedEffect?: true // opponentSpiritDestroyed／opponentSpiritVanished 限定。発生源（合体中のブレイヴならホスト）に合体しているブレイヴの【合体時】効果（異魔神の【右合体時】/【左合体時】含む）で相手スピリットを消滅/破壊したときだけ（バトル破壊・ホスト自身の効果・他のカードの効果は除く。SD34-008 Q16808）
           destroyedMaxBp?: number // opponentSpiritDestroyed 限定。破壊直前の実効BP
@@ -409,7 +411,7 @@ export type EffectDefTrigger =
           // opponentLifeLost は eventInfo.lifeLossCause.kind === "attack" で区別する（BS39-019。#1895）
           // event:"opponentSpiritBpReachedZero"。BP0 になった個体が、そのターンにまだ BP0 になっていなかったときだけ（個体ごと。oncePerTurn は発生源ごとなので別）
           firstZeroOfSpiritThisTurn?: true
-          duringSelfAttack?: true // 発生源自身（合体中のブレイヴならホスト）が今のバトルのアタッカーのときだけ（opponentSpiritDestroyed・opponentSpiritBpReachedZero・opponentDeckMilled で使う）
+          duringSelfAttack?: true // 発生源自身（合体中のブレイヴならホスト）が今のバトルのアタッカーのときだけ（opponentSpiritDestroyed・opponentSpiritBpReachedZero・opponentDeckMilled・anySpiritVanished（C16A-10・CB16-021-3）で使う）
           selfOnly?: true // ownSpiritDestroyed | ownSpiritExhausted | ownSpiritReducedLife | anySpiritAttacked | soulCorePlaced | ownKeywordActivated（イベントの主体が発生源自身のときだけ。SD36-X02）
           soutenBraveIsSelf?: true // ownSoutenCombined 限定。このブレイヴ自身が【装填】で合体したときだけ発揮する（selfOnly はホストを比べるためブレイヴ個体同士で比べる。BSC30-018-e3）
           exhaustedBy?: "kyoshu" // ownNexusExhausted 限定。【強襲】のコストとしての疲労だけ（pay が exhaust に viaKyoshu を付けて運ぶ）

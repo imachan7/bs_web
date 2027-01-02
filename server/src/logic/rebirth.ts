@@ -10,6 +10,7 @@ import {
     cardNameIs,
     checkAuraCondition,
     instColors,
+    instFamilies,
     instEffectsSuppressed,
     instKind,
     instanceSymbolCount,
@@ -953,11 +954,16 @@ export function notifyOwnCoresReached(state: GameState, pid: PlayerId, inst: Car
 function flashRebirthWhenMatches(state: GameState, pid: PlayerId, when: Extract<RebirthWhen, { on: "flashTiming" }>): boolean {
     if (when.turn === "own" && state.turnPlayer !== pid) return false
     if (when.condition !== null) {
-        const minSym = when.condition.anyFieldSpiritMinSymbols
-        const hasMatch = [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].some(
-            (s) => !isWaiting(s) && instanceSymbolCount(s) >= minSym,
-        )
-        if (!hasMatch) return false
+        if ("ownNexusHasFamily" in when.condition) {
+            const family = when.condition.ownNexusHasFamily
+            if (!nexusInstances(state.players[pid]).some((n) => !isWaiting(n) && instFamilies(n).includes(family))) return false
+        } else {
+            const minSym = when.condition.anyFieldSpiritMinSymbols
+            const hasMatch = [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].some(
+                (s) => !isWaiting(s) && instanceSymbolCount(s) >= minSym,
+            )
+            if (!hasMatch) return false
+        }
     }
     return true
 }

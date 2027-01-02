@@ -895,6 +895,17 @@ export type EffectDefSelfSummon =
           uniqueByName: boolean
       }
     | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownBraveOrNexusDestroyedByOpponent" // C16A-9（CB16-020-1）：onlyColor 1色の自分のブレイヴ（合体中・スピリット状態とも）/ネクサスが相手によって（効果・バトル）破壊されたとき、手札/手元から pay で召喚できる
+          zones: ("hand" | "tegamoto")[]
+          pay: EffectPay
+          onlyColor: Color // 破壊されたブレイヴ/ネクサスの色（1色だけ。多色は対象外）
+          then: EffectAction | null
+          uniqueByName: boolean
+      }
+    | {
           // 「セットしているこのカードは、自分の◯◯がアタックしたとき、Nコスト支払って召喚できる。そうしたとき、〜」（SD46-005-1。Q17014〜Q17016）。
           // 宣言はアタック時効果の解決順を決める前に持ち主だけへ聞き、使うと宣言して初めてオープンする。
           // 断ればカード名・番号は相手に見せない。解決中に新しくセットした同名は同じアタックでは宣言できない。

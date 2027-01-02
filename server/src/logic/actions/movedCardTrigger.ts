@@ -7,6 +7,7 @@ import { isCombinedAttackEntry } from "../../../../shared/rules/effectHeading"
 import { cardNameIs, currentLevel, instColors, instIsCombined, spiritHasFamily, trashCardEffectsDisabled } from "../../../../shared/rules"
 import type { CardInstance, EffectAction, EffectDef } from "../../type"
 import { getCard, log } from "../GameState"
+import { noteCoverage } from "../../../../shared/coverage"
 import { requestChoice } from "../EffectModules"
 import { lastMovedOf } from "../record"
 import { stampOnAttackMill } from "../triggers"
@@ -227,4 +228,38 @@ const fireLastMovedTriggerHandler: ActionHandler<"fireLastMovedTrigger"> = (ctx,
     ctx.resolve(actions.length === 1 ? actions[0]! : { type: "sequence", actions }, resolveOpts)
 }
 
-export default { fireLastMovedTrigger: fireLastMovedTriggerHandler } satisfies Partial<ActionRegistry>
+// C16A-9（CB16-020-3）：発生源自身の『このスピリットの召喚時』効果を発揮する。
+// Lv・条件は今の状態で判定し、任意の節は通常どおり確認を出す
+const fireOwnSummonTriggerHandler: ActionHandler<"fireOwnSummonTrigger"> = (ctx) => {
+    const { state, owner, self, sourceName } = ctx
+    if (self === null) return
+    const level = currentLevel(self).level
+    const entries = getCard(self.cardId).effects.filter((e): e is Triggered => {
+        if (e.kind !== "triggered" || e.trigger !== "onSummon") return false
+        if (e.levels !== null && !e.levels.includes(level)) return false
+        if (e.whileCombined !== undefined && !instIsCombined(self)) return false
+        if (e.whileKourin === true && !instIsKourin(self)) return false
+        if (
+            e.condition !== undefined &&
+            !triggeredConditionMet(state, owner, self, self, level, e.condition, {
+                targetInstanceId: undefined,
+                byFushi: false,
+                byOpponent: false,
+                blockedByDirectedTarget: false,
+                paidOriginalCost: false,
+            })
+        ) {
+            return false
+        }
+        return true
+    })
+    if (entries.length === 0) {
+        log(state, `${sourceName}：発揮できる『このスピリットの召喚時』効果がありません。`)
+        return
+    }
+    for (const e of entries) noteCoverage(e, "triggered")
+    const actions = entries.map((e): EffectAction => (e.optional ? { type: "grantedTriggerAskInternal", action: e.action } : e.action))
+    ctx.resolve(actions.length === 1 ? actions[0]! : { type: "sequence", actions })
+}
+
+export default { fireLastMovedTrigger: fireLastMovedTriggerHandler, fireOwnSummonTrigger: fireOwnSummonTriggerHandler } satisfies Partial<ActionRegistry>

@@ -21,6 +21,7 @@ import {
     isAttacking,
     countedCandidates,
     instColors,
+    instFamilies,
     instHasColor,
     instMatchesCostFilter,
     isCombinedWithSymbollessBrave,
@@ -103,6 +104,8 @@ export function triggeredConditionMet(
     } else if ("ownFieldHasColorNexus" in cond) {
         // 天使キュリオ：発生源の持ち主のフィールドに指定色のネクサスがあるときのみ発火
         return referencedNexuses(state.players[owner]).some((n) => instHasColor(n, cond.ownFieldHasColorNexus))
+    } else if ("ownNexusHasFamily" in cond) {
+        return referencedNexuses(state.players[owner]).some((n) => instFamilies(n).includes(cond.ownNexusHasFamily))
     } else if ("grandwalkers" in cond) {
         return matchingGrandwalkers(state, owner, cond.grandwalkers, selfInstance).length > 0
     } else if ("selfNotOwnOracleTarget" in cond) {

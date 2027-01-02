@@ -176,4 +176,5 @@ export interface TargetFilter {
     highestCost?: true // 候補の中でコスト（合体・増減込み）が最も高いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F26・BS35-X06-3）
     lowestCost?: true // 候補の中でコスト（合体・増減込み）が最も低いものだけ（同値が複数なら対象選択で使う側が選ぶ。destroy の相手側プールで解決。F19・BS38-059-1）
     highestCores?: true // 候補の中でコア数が最も多い個体だけに絞る（anySide:true と併用時は両陣営合算の最大。CB02-036-2 Q12947・Q12948）
+    lowestCores?: true // C16A-11（CB16-022(B)-2・Q14581）：候補の中でコア数が最も少ない個体だけに絞る（効果を受ける候補の中で最小。同数は自分が1体選ぶ）
 }

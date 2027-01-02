@@ -123,7 +123,7 @@ export function tryLifeLossRevealGuard(state: GameState, targetPid: PlayerId, ac
             const revealedId = player.deck.shift()!
             onDeckRemoveTop(player, 1)
             const revealedCard = getCard(revealedId)
-            const matched = matchesPick(revealedId, effect.pick, zoneCardCostAs(state, targetPid, revealedCard, "deck"), source.cardId, state, targetPid)
+            const matched = matchesPick(revealedId, effect.pick, zoneCardCostAs(state, targetPid, revealedCard, "revealed"), source.cardId, state, targetPid)
             const srcCard = getCard(source.cardId)
             // 手札を増やせない間はオープンしても加えられず、残ったカードとして破棄する（C-18・Q12304 の読み）
             if (handGainDenial(state, { pid: targetPid, from: "revealed", cause: "effect", srcColors: srcCard.colors })) {

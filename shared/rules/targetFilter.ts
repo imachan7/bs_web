@@ -395,14 +395,14 @@ export function matchesTarget(
         const edge = costEdge(pool, filter.highestCost === true)
         if (edge === undefined || !instAllCosts(inst).includes(edge)) return false
     }
-    if (filter.highestCores) {
-        const { highestCores: _hco, ...baseFilter } = filter
+    if (filter.highestCores || filter.lowestCores) {
+        const { highestCores: _hco, lowestCores: _lco, ...baseFilter } = filter
         const pool = fieldCandidates(board.players[ownerPid], baseFilter).filter(
             (s) => !isTrashWaiting(s) && matchesTarget(board, ownerPid, s, baseFilter, selfInstanceId),
         )
         if (pool.length === 0) return false
-        const maxCores = Math.max(...pool.map((s) => s.cores))
-        if (inst.cores !== maxCores) return false
+        const edgeCores = filter.highestCores ? Math.max(...pool.map((s) => s.cores)) : Math.min(...pool.map((s) => s.cores))
+        if (inst.cores !== edgeCores) return false
     }
     return true
 }

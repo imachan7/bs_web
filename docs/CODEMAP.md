@@ -4671,6 +4671,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnAllDestroyedBravesToHand`（fn）
 - `ownBraveDestroyedByOpponentHandItems`（fn）：C13B-18（CB13-XX01 ユニコーンガンダム［覚醒］）：指定系統の自分のブレイヴが相手によって破壊されたとき、すべて手札に戻して召喚できる
 - `ownNexusDestroyedHandItems`（fn）：C15B-4（CB15-048）：自分のネクサスが破壊されたとき手札から召喚できる
+- `ownBraveOrNexusDestroyedByOpponentHandItems`（fn）：C16A-9（CB16-020-1）：onlyColor 1色の自分のブレイヴ/ネクサスが相手によって破壊されたとき、手札/手元から召喚できる。
 
 ## server/src/logic/trashFieldMagicReturn.ts
 

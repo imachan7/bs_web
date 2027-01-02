@@ -1288,11 +1288,13 @@ export function canPayResolveShared(
                 )
             }
             if (action.to !== "hand") {
-                if ((action.to === "deckBottom" || action.to === "deckTop") && action.target === "self") {
+                if ((action.to === "deckBottom" || action.to === "deckTop" || action.to === "deckTopOrBottom") && action.target === "self") {
                     return (
                         self !== null &&
                         battlers(board.players[owner]).some((s) => s.instanceId === self.instanceId) &&
-                        bounceDenial(board, owner, self, action.to, true, ctx?.effectSource) === null
+                        (action.to === "deckTopOrBottom"
+                            ? bounceDenial(board, owner, self, "deckTop", true, ctx?.effectSource) === null || bounceDenial(board, owner, self, "deckBottom", true, ctx?.effectSource) === null
+                            : bounceDenial(board, owner, self, action.to, true, ctx?.effectSource) === null)
                     )
                 }
                 // 相手のバーストをデッキの下に戻すコスト（BS43-CP02-4）。クライアント側はセット有無だけ見える
