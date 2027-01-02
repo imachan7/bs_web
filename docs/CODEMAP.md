@@ -5926,6 +5926,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `refreshMillTexts`（fn）：描画した直後にも呼ぶ（数えている途中で描き直されたとき、光らせるクラスを付け直すため）
 - `markMillCount`（fn）：数える対象の文字の要素に印を付ける。base は破棄の後の（本当の）枚数
 
+## public/src/ui/openPanelBottom.ts
+
+- `trackOpenPanel`（fn）：欄を画面に足したときに1回だけ呼ぶ
+
 ## public/src/ui/oracleMode.ts
 
 - `installOracleMode`（fn）
