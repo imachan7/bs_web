@@ -25,7 +25,7 @@ import { discardDeclaredBurstInternalHandler, resumeDeclaredBurstInternalHandler
 import { openedExtraToHandPickHandler } from "../keywords/openedExtraToHand"
 import { openedDirectCombineSummonStepHandler } from "../keywords/openedDirectCombineSummon"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
-import { resolveHandSwapOnEventHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
+import { completeHandSwapOnEventHandler, resolveHandSwapOnEventHandler, resolveKansouBeforeReturnHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler, chooseCoAttackLifeOrderInternalHandler } from "../battleResolve"
 import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler, finishLifeLossRevealExcludeHandler } from "../tegamotoLifeGuard"
 import { burstThenPayFlashHandler } from "../keywords/burst"
@@ -94,6 +94,7 @@ import removeCores from "./removeCores"
 import revealAction from "./revealAction"
 import openBothSummon from "./openBothSummon"
 import destroyOwnBrave from "./destroyOwnBrave"
+import payUpToCostTiers from "./payUpToCostTiers"
 import tegamoto from "./tegamoto"
 import tensho from "./tensho"
 import timedEffect from "./timedEffect"
@@ -216,6 +217,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...revealAction,
     ...openBothSummon,
     ...destroyOwnBrave,
+    ...payUpToCostTiers,
     ...tegamoto,
     ...tensho,
     ...timedEffect,
@@ -276,6 +278,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     swapWithHandInternal: swapWithHandInternalHandler,
     resolveHandSwapOnEvent: resolveHandSwapOnEventHandler,
+    resolveKansouBeforeReturn: resolveKansouBeforeReturnHandler,
+    completeHandSwapOnEvent: completeHandSwapOnEventHandler,
     setKeywordTurnLimit: setKeywordTurnLimitHandler,
     swapSelfWithZone: swapSelfWithZoneHandler,
     swapSelfWithZoneInternal: swapSelfWithZoneInternalHandler,

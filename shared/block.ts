@@ -585,7 +585,9 @@ export function unblockableReason(
     // レッドウォール使用中は、ブロック側がこのターン「ブロックされない」効果を無視できる
     // BS09-049炎蜥蜴クトゥグマ：このスピリットは「ブロックされない」効果を持つ相手もブロックできる
     // （継続的な制約・ターン限定の印のどちらも乗り越える。2026-08-14 ユーザー確認）
-    const ignoresUnblockable = activeConstraints(board, blockerPid, blockerInst).some((c) => c.type === "canBlockUnblockable")
+    const ignoresUnblockable =
+        activeConstraints(board, blockerPid, blockerInst).some((c) => c.type === "canBlockUnblockable") ||
+        timedContentsOn(board, blockerInst).some((c) => c.type === "canBlockUnblockable")
     if (attackerInst && !ignoresUnblockable && !timedPlayerRules(board, blockerPid).some((c) => c.type === "ignoreUnblockableForPid")) {
         // 期間つき効果の「ブロックされない」（1体・すべて・ブレイヴのホスト）。from があればそれに合う相手からだけ
         for (const c of timedContentsOn(board, attackerInst)) {
@@ -688,13 +690,14 @@ export function matchesDirectedAttackFilter(
             return "最もBPの高いスピリットしか指定できません"
         }
     }
-    // CB07-041 ヴィカラーラモン：相手のフィールドで最もコストの高いスピリットしか指定できない（同値が複数ならどれも指定できる）
+    // CB07-041 ヴィカラーラモン・CB13-040（Q14189）：ブロックできない・効果を受けないスピリットを除いて最もコストの高いスピリットのみ指定できる（同値が複数ならどれも指定できる）
     if (filter.targetHighestCost) {
-        const maxCost = Math.max(
-            ...board.players[targetPid].field.spirits.flatMap((s) => instAllCosts(s)),
-        )
-        if (Math.max(...instAllCosts(target)) < maxCost) {
-            return "最もコストの高いスピリットしか指定できません"
+        const eligible = board.players[targetPid].field.spirits.filter((s) => eligibilityError(s) === null)
+        if (eligible.length > 0) {
+            const maxCost = Math.max(...eligible.flatMap((s) => instAllCosts(s)))
+            if (Math.max(...instAllCosts(target)) < maxCost) {
+                return "最もコストの高いスピリットしか指定できません"
+            }
         }
     }
     // FCB08-17（CB08-065・Q13619）：ブロックできない・効果を受けないスピリットを除いて最もコストの低いスピリットのみ指定できる

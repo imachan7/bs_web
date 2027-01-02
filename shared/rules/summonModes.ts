@@ -9,7 +9,7 @@ import { checkMainTimingError } from "../magicTiming"
 import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
 import { activeSummonTrashCoreToFieldGrant, flashHandSummonKind, flashSummonGrandwalkerPaySources } from "./flashSummon"
 import { summonExhaustChoice } from "./summonExhaustChoice"
-import { activeFlashSummonFromHand, derivedKeywordLabel, flashSummonFromHandConditionMet, flashSummonReturnSpiritCandidates } from "./keywordState"
+import { activeFlashSummonFromHand, derivedKeywordLabel, flashSummonExhaustNexusCandidates, flashSummonFromHandConditionMet, flashSummonReturnSpiritCandidates } from "./keywordState"
 import { activeMainStepSelfSummon } from "./mainStepSelfSummon"
 import type { SummonMode, SummonModeDef } from "./summonMode"
 
@@ -58,6 +58,14 @@ export function summonModesFor(
                         defs.push({
                             mode: { kind: "flashSummon", effectId: entry.id, returnSpiritInstanceId: sp.instanceId },
                             label: `${card(sp.cardId).name}を手札に戻して召喚する`,
+                            payment: "normal",
+                        })
+                    }
+                } else if (entry.payment === "freeExhaustOwnNexus") {
+                    for (const nx of flashSummonExhaustNexusCandidates(board, pid, entry.exhaustOwnNexusFilter)) {
+                        defs.push({
+                            mode: { kind: "flashSummon", effectId: entry.id, exhaustNexusInstanceId: nx.instanceId },
+                            label: `${card(nx.cardId).name}を疲労させて無償召喚する`,
                             payment: "normal",
                         })
                     }
@@ -145,7 +153,8 @@ export function summonModeAvailable(
                     d.mode.effectId === mode.effectId &&
                     d.mode.grandwalkerPaySourceId === mode.grandwalkerPaySourceId &&
                     d.mode.trashCoreToFieldPay === mode.trashCoreToFieldPay &&
-                    d.mode.returnSpiritInstanceId === mode.returnSpiritInstanceId)) &&
+                    d.mode.returnSpiritInstanceId === mode.returnSpiritInstanceId &&
+                    d.mode.exhaustNexusInstanceId === mode.exhaustNexusInstanceId)) &&
             (d.mode.kind !== "normal" || (mode.kind === "normal" && d.mode.exhausted === mode.exhausted)) &&
             (d.mode.kind !== "mainStepSelfSummon" || (mode.kind === "mainStepSelfSummon" && d.mode.effectId === mode.effectId)),
     )

@@ -1,6 +1,6 @@
 // removeOneOfAnyType の候補収集と耐性判定（ハンドラ本体 battleFlow.ts と
 // 同時指定 simultaneousPickFirst.ts が同じ候補を見るための共有部）
-import { battlers, effectiveBp, instColors } from "../../../../shared/rules"
+import { battlers, effectiveBp, instColors, instFamilies } from "../../../../shared/rules"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -49,7 +49,7 @@ export function collectRemoveOneCandidates(
     // 候補になる（ブレイヴ型も自然に含まれるので二重管理にはならない。BS13-X06巨人勇者ペルセウス：
     // 「相手のスピリット状態のブレイヴ1体か、相手の合体スピリットのブレイヴ1つを破壊する」＝types:["brave"]のみ）。
     // "combinedBrave"は合体中のブレイヴだけを候補にする（BS41-015）
-    const imajinMatch = (c: CardInstance): boolean => action.imajinOnly !== true || isImajinBrave(c.cardId)
+    const imajinMatch = (c: CardInstance): boolean => (action.imajinOnly !== true || isImajinBrave(c.cardId)) && (action.braveFamilyExclude === undefined || !instFamilies(c).includes(action.braveFamilyExclude))
     const spirits = (
         types.includes("spirit")
             ? targetableSpirits(state, opp)

@@ -346,6 +346,8 @@ const RULES: RuleDef[] = [
             }
             // 「〜を持つ自分のスピリットの効果で相手のライフが減ったとき」は原因を絞る ownSpiritReducedLife＋byEffectOnly（BS51-024）
             if (/スピリットの効果で相手のライフが減ったとき/.test(sentence) && entries.some((e) => e.kind === "fieldEvent" && e.event === "ownSpiritReducedLife" && e.byEffectOnly === true)) return null
+            // 手札からの召喚誘発（C13A-10・CB13-035 等）は freeSummonFromHand(event:"opponentLifeLost")
+            if (entries.some((e) => e.kind === "freeSummonFromHand" && e.event === "opponentLifeLost")) return null
             if (oppEntries.length === 0) {
                 const first = entries[0]
                 return first ? { entryId: first.id, detail: "「相手のライフが減ったとき」なのに opponentLifeLost のエントリが無い" } : null
@@ -414,8 +416,8 @@ const RULES: RuleDef[] = [
             if (isPotential) {
                 // 【覚醒】【超覚醒】の説明文（「〜好きなだけ置ける」）はキーワード自体で処理されるため除外
                 if (/【超?覚醒/.test(block.header ?? "") || /^【超?覚醒/.test(block.body)) return null
-                // 《転醒》《六天転醒》は card.rebirth に構造化されており、card.effects 側の任意フラグでは判定しない
-                if (/《(?:六天)?転醒/.test(block.header ?? "") || /^《(?:六天)?転醒/.test(block.body) || (/裏返せる[」”\)）]*$/.test(sentence) && Array.isArray((card as { rebirth?: unknown }).rebirth))) return null
+                // 《転醒》《六天転醒》《零転醒》は card.rebirth に構造化されており、card.effects 側の任意フラグでは判定しない
+                if (/《(?:零|六天)?転醒/.test(block.header ?? "") || /^《(?:零|六天)?転醒/.test(block.body) || (/裏返せる[」”\)）]*$/.test(sentence) && Array.isArray((card as { rebirth?: unknown }).rebirth))) return null
                 // 節内（またはカード内の置換・手札入替など任意kind）に任意確認が1つでもあれば合格
                 if (entries.some((e) => entryHasOptionalAction(e))) return null
                 const actionable = entries.filter((e) => ACTIONABLE_KINDS.has(e.kind))

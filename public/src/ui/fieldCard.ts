@@ -161,12 +161,14 @@ function attachActivateBadge(el: HTMLElement, view: GameView, inst: CardInstance
         badge.title = tr`発動できる効果が複数あります。クリックして選ぶ`
         offer(el, badge, (b) => cardActions(el).appendChild(b))
     }
-    if (view.rebirthFlash?.some((r) => r.rebirth.instanceId === inst.instanceId)) {
+    const rf = view.rebirthFlash?.find((r) => r.rebirth.instanceId === inst.instanceId)
+    if (rf !== undefined) {
         const badge = document.createElement("button")
         badge.className = "activate-badge"
         badge.dataset.rebirthFlash = inst.instanceId
-        badge.textContent = tr`転醒`
-        badge.title = tr`フラッシュタイミングの《転醒》を使う`
+        const isZero = rf.rebirth.rebirthName === "零転醒"
+        badge.textContent = isZero ? tr`零転醒` : tr`転醒`
+        badge.title = isZero ? tr`フラッシュタイミングの《零転醒》を使う` : tr`フラッシュタイミングの《転醒》を使う`
         offer(el, badge, (b) => cardActions(el).appendChild(b))
     }
 }

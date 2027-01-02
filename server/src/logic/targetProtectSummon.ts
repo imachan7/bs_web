@@ -3,7 +3,8 @@
 // 元の効果の解決前にそのスピリット1体へ期間つき耐性を与える（対象の変更はしない）。
 import type { CardInstance, EffectAction, EffectDef, GameState, PendingChoice, PlayerId, ResumeFrame, TargetProtectResume } from "../type"
 import type { EffectAttempt } from "../../../shared/rules"
-import { matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { handCardBanned, matchesTarget, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { resolveSourceCosts } from "../../../shared/rules/immunity"
 import { targetableSpirits } from "./targeting"
 import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { braveCombineCandidates } from "../../../shared/summon"
@@ -18,11 +19,17 @@ import { recordTimed } from "./state/continuous"
 import { summonDenial } from "./summonGate"
 
 type ProtectSummonEffect = Extract<EffectDef, { kind: "targetProtectSummon" }>
+type RedirectOtherEffect = Extract<EffectDef, { kind: "targetRedirect"; to: "chosenOwnOtherThanSummoned" }>
 
 export interface ProtectSummonOffer {
     cardId: string
     effect: ProtectSummonEffect
     matchingTargetIds: string[]
+}
+
+export interface RedirectOtherOffer {
+    cardId: string
+    effect: RedirectOtherEffect
 }
 
 function canAffordProtectSummon(state: GameState, holder: PlayerId, cardId: string, fixedCost: number): boolean {
@@ -69,7 +76,42 @@ export function protectSummonHandCandidates(
     return out
 }
 
-function reenterOriginal(state: GameState, info: TargetProtectResume): void {
+// C13A-11（CB13-036 フォビドゥンガンダム・Q14169〜Q14173）：自分のスピリットがコスト minSourceCost 以上の相手の効果の対象になるとき、
+// 手札から召喚して対象を自身以外の自分のスピリット1体のみに変更する候補を収集する
+export function handRedirectOtherCandidates(
+    state: GameState,
+    holder: PlayerId,
+    ids: string[],
+    attempt: EffectAttempt,
+    srcInstanceId?: string,
+    srcCardId?: string,
+): RedirectOtherOffer[] {
+    if (!state.players[holder].hand.some((id) => getCard(id).effects.some((e) => e.kind === "targetRedirect" && e.to === "chosenOwnOtherThanSummoned"))) return []
+    const resolvedInstId = attempt.sourceInstanceId ?? srcInstanceId ?? state.currentEffectSource?.instanceId
+    const resolvedCardId = attempt.sourceCardId ?? srcCardId ?? state.currentEffectSource?.cardId
+    const sourceCosts = resolveSourceCosts(state, attempt.sourceCost, resolvedInstId, resolvedCardId)
+    if (sourceCosts === undefined || sourceCosts.length === 0) return []
+    const ownTargeted = targetableSpirits(state, holder, (s) => ids.includes(s.instanceId))
+    if (ownTargeted.length === 0) return []
+    const seenNames = new Set<string>()
+    const out: RedirectOtherOffer[] = []
+    for (const cardId of state.players[holder].hand) {
+        const card = getCard(cardId)
+        if (seenNames.has(card.name)) continue
+        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (handCardBanned(state, holder, cardId) !== null) continue
+        const eff = card.effects.find((e): e is RedirectOtherEffect => e.kind === "targetRedirect" && e.to === "chosenOwnOtherThanSummoned")
+        if (!eff) continue
+        if (!sourceCosts.some((c) => c >= eff.minSourceCost)) continue
+        const fixedCost = typeof eff.pay === "object" && "fixed" in eff.pay ? eff.pay.fixed : 0
+        if (!canAffordProtectSummon(state, holder, cardId, fixedCost)) continue
+        seenNames.add(card.name)
+        out.push({ cardId, effect: eff })
+    }
+    return out
+}
+
+function reenterOriginal(state: GameState, info: TargetProtectResume, redirectedTo?: string): void {
     const prevBurst = state.resumeBurst
     const prevFlash = state.flashEffect
     state.recordScope = info.recordScope ?? newRecordScope()
@@ -79,10 +121,12 @@ function reenterOriginal(state: GameState, info: TargetProtectResume): void {
     if (info.burst !== undefined) state.resumeBurst = info.burst
     if (info.flashEffect) state.flashEffect = true
     const origSelf = info.selfInstanceId ? findInstanceAnywhere(state, info.selfInstanceId) ?? null : null
-    const reentryAction = {
-        ...info.action,
-        protectChecked: true as const,
-    } as EffectAction & PickProgress
+    const extra: PickProgress = info.redirectOther
+        ? redirectedTo !== undefined
+            ? { redirectOtherChecked: true, picked: { ids: info.originalIds, passed: [], failed: [], settled: true, redirectedTo } }
+            : { redirectOtherChecked: true }
+        : { protectChecked: true }
+    const reentryAction = Object.assign({}, info.action, extra) as EffectAction & PickProgress
     resolveAction(
         state,
         info.actorPid,
@@ -183,6 +227,68 @@ export function askTargetProtectSummon(
     })
 }
 
+export function askHandRedirectOther(
+    ctx: ActionCtx,
+    action: EffectAction,
+    ids: string[],
+    offers: RedirectOtherOffer[],
+): void {
+    const { state, owner, self } = ctx
+    const holder: PlayerId = owner === "p1" ? "p2" : "p1"
+    const cur = state.currentEffectSource
+    const offerItems = offers.map((o) => {
+        const fixedCost = typeof o.effect.pay === "object" && "fixed" in o.effect.pay ? o.effect.pay.fixed : 0
+        return {
+            label: `${getCard(o.cardId).name}を${fixedCost}コスト支払って召喚し、対象を変更する`,
+            cardId: o.cardId,
+            effectId: o.effect.id,
+            matchingTargetIds: [],
+        }
+    })
+    const info: TargetProtectResume = {
+        holder,
+        actorPid: owner,
+        selfInstanceId: self ? self.instanceId : null,
+        originalIds: ids,
+        ...(ctx.targetInstanceId !== undefined ? { originalTargetInstanceId: ctx.targetInstanceId } : {}),
+        action,
+        redirectOther: true,
+        stage: "offer",
+        offers: offerItems,
+        ...(cur?.effectId !== undefined ? { effectId: cur.effectId } : {}),
+        ...(cur?.effectDefId !== undefined ? { effectDefId: cur.effectDefId } : {}),
+        ...(cur?.burst === true && cur.cardId !== undefined ? { burst: { pid: cur.pid, cardId: cur.cardId } } : {}),
+        ...(state.flashEffect ? { flashEffect: true as const } : {}),
+        ...(ctx.sourceCardId !== undefined ? { sourceCardId: ctx.sourceCardId } : {}),
+        effectSource: {
+            ...(ctx.srcType !== undefined ? { type: ctx.srcType } : {}),
+            ...(ctx.srcExtraTypes !== undefined ? { extraSourceTypes: ctx.srcExtraTypes } : {}),
+            ...(ctx.srcColors !== undefined ? { colors: ctx.srcColors } : {}),
+            ...(ctx.srcInstanceId !== undefined ? { instanceId: ctx.srcInstanceId } : {}),
+            ...(ctx.usedVia !== undefined ? { usedVia: ctx.usedVia } : {}),
+            ...(ctx.paidWithSoulCore ? { paidWithSoulCore: true as const } : {}),
+            ...(ctx.soulCoreAtLeave ? { soulCoreAtLeave: true as const } : {}),
+        },
+        ...(state.recordScope !== undefined ? { recordScope: state.recordScope } : {}),
+        ...(state.waitingEvent !== undefined ? { waitingEvent: state.waitingEvent } : {}),
+    }
+    suspend(state, {
+        pid: holder,
+        kind: "option",
+        prompt: `${ctx.sourceName}：手札の${offers.map((o) => getCard(o.cardId).name).join("・")}を召喚して対象を変更しますか？`,
+        candidates: [],
+        options: offerItems.map((o) => o.label),
+        optionCards: offerItems.map((o) => ({ cardId: o.cardId, zone: "hand" as const })),
+        optional: true,
+        resolveOnSkip: true,
+        skipLabel: "使わない",
+        targetProtect: info,
+        action,
+        selfInstanceId: self ? self.instanceId : null,
+        actorPid: owner,
+    })
+}
+
 export function resolveTargetProtectChoice(
     state: GameState,
     pending: PendingChoice,
@@ -201,17 +307,20 @@ export function resolveTargetProtectChoice(
         if (!pick) return "選択できない候補です"
         const handIndex = state.players[info.holder].hand.indexOf(pick.cardId)
         const card = getCard(pick.cardId)
-        const eff = card.effects.find((e): e is ProtectSummonEffect => e.kind === "targetProtectSummon" && e.id === pick.effectId)
+        const eff = info.redirectOther
+            ? card.effects.find((e): e is RedirectOtherEffect => e.kind === "targetRedirect" && e.to === "chosenOwnOtherThanSummoned" && e.id === pick.effectId)
+            : card.effects.find((e): e is ProtectSummonEffect => e.kind === "targetProtectSummon" && e.id === pick.effectId)
         if (handIndex < 0 || !eff) {
             reenterOriginal(state, info)
             return null
         }
         const player = state.players[info.holder]
         const beforeFieldCount = player.field.spirits.length + player.field.combinedBraves.length
+        const beforeSpiritIds = info.redirectOther ? player.field.spirits.map((s) => s.instanceId) : undefined
         pushResumeFrames(state, [
             {
                 kind: "targetProtectStep",
-                resume: { ...info, stage: "pickTarget", cardId: pick.cardId, effectId: pick.effectId, matchingTargetIds: pick.matchingTargetIds },
+                resume: { ...info, ...(beforeSpiritIds !== undefined ? { beforeSpiritIds } : {}), stage: "pickTarget", cardId: pick.cardId, effectId: pick.effectId, matchingTargetIds: pick.matchingTargetIds },
                 cardId: pick.cardId,
                 effectId: pick.effectId,
                 beforeFieldCount,
@@ -236,9 +345,15 @@ export function resolveTargetProtectChoice(
         return null
     }
 
-    // stage === "pickTarget"（Q21003：2体以上が同時に対象になったとき、守る1体を選ぶ）
+    // stage === "pickTarget"
     if (instanceId === undefined || !info.matchingTargetIds.includes(instanceId)) return "選択できない候補です"
     state.pendingChoice = null
+    if (info.redirectOther) {
+        const sp = findBattler(state.players[info.holder], instanceId)
+        if (sp) log(state, `${getCard(info.cardId).name}：相手の効果の対象を${getCard(sp.cardId).name}のみに変更した。`)
+        reenterOriginal(state, info, instanceId)
+        return null
+    }
     const eff = getCard(info.cardId).effects.find((e): e is ProtectSummonEffect => e.kind === "targetProtectSummon" && e.id === info.effectId)
     if (eff) applyProtectGrant(state, info.holder, info.cardId, eff, instanceId)
     reenterOriginal(state, info)
@@ -252,6 +367,38 @@ export function runTargetProtectStep(state: GameState, frame: Extract<ResumeFram
         return
     }
     const player = state.players[info.holder]
+    if (info.redirectOther) {
+        const eff = getCard(frame.cardId).effects.find((e): e is RedirectOtherEffect => e.kind === "targetRedirect" && e.to === "chosenOwnOtherThanSummoned" && e.id === frame.effectId)
+        const summoned = player.field.spirits.find((s) => !(info.beforeSpiritIds ?? []).includes(s.instanceId))
+        if (!summoned || !eff) {
+            reenterOriginal(state, info)
+            return
+        }
+        noteCoverage(eff, "targetRedirect")
+        const others = targetableSpirits(state, info.holder, (s) => s.instanceId !== summoned.instanceId).map((s) => s.instanceId)
+        if (others.length === 0) {
+            reenterOriginal(state, info)
+            return
+        }
+        if (others.length === 1) {
+            const sp = findBattler(player, others[0]!)
+            if (sp) log(state, `${getCard(frame.cardId).name}：相手の効果の対象を${getCard(sp.cardId).name}のみに変更した。`)
+            reenterOriginal(state, info, others[0]!)
+            return
+        }
+        suspend(state, {
+            pid: info.holder,
+            kind: "target",
+            prompt: `${getCard(frame.cardId).name}：相手の効果の対象を変更する自分のスピリット1体を選んでください`,
+            candidates: others,
+            optional: false,
+            targetProtect: { ...info, matchingTargetIds: others },
+            action: info.action,
+            selfInstanceId: info.selfInstanceId,
+            actorPid: info.actorPid,
+        })
+        return
+    }
     const nowFieldCount = player.field.spirits.length + player.field.combinedBraves.length
     const eff = getCard(frame.cardId).effects.find((e): e is ProtectSummonEffect => e.kind === "targetProtectSummon" && e.id === frame.effectId)
     if (nowFieldCount <= frame.beforeFieldCount || !eff) {

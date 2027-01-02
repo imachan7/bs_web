@@ -179,7 +179,7 @@ export function handUseDenialKey(zone: "hand" | "tegamoto" | "tegamotoFaceDown" 
     if (op.kind === "handAbility") return `${zone}:${index}:handAbility:${op.effectId}`
     const modePart =
         op.mode.kind === "flashSummon"
-            ? `flashSummon:${op.mode.effectId}${op.mode.grandwalkerPaySourceId !== undefined ? `:gw:${op.mode.grandwalkerPaySourceId}` : ""}${op.mode.trashCoreToFieldPay === true ? ":trashField" : ""}${op.mode.returnSpiritInstanceId !== undefined ? `:ret:${op.mode.returnSpiritInstanceId}` : ""}`
+            ? `flashSummon:${op.mode.effectId}${op.mode.grandwalkerPaySourceId !== undefined ? `:gw:${op.mode.grandwalkerPaySourceId}` : ""}${op.mode.trashCoreToFieldPay === true ? ":trashField" : ""}${op.mode.returnSpiritInstanceId !== undefined ? `:ret:${op.mode.returnSpiritInstanceId}` : ""}${op.mode.exhaustNexusInstanceId !== undefined ? `:exNx:${op.mode.exhaustNexusInstanceId}` : ""}`
             : op.mode.kind === "mainStepSelfSummon"
               ? `mainStepSelfSummon:${op.mode.effectId}`
               : op.mode.kind

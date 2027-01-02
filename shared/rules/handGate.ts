@@ -8,7 +8,8 @@ import { card } from "../cardDb"
 import { noteCoverage } from "../coverage"
 import { hasGlobalConstraint, opponentCantReturnFromTrashToHand, ownCantReturnFromTrashToHand, timedPlayerRules, trashFrozen } from "./constraints"
 import { entryActive } from "./effectStop"
-import { isOnlyColor, battlers, currentLevel } from "./level"
+import { isOnlyColor, currentLevel, effectSources } from "./level"
+import { cardHasFamily } from "./keywordState"
 import { effectSourceTypeMatches } from "./resistance"
 
 export type { HandGainFrom }
@@ -120,9 +121,8 @@ export function handGainDenial(
 }
 
 export function ownHandDiscardModFor(board: Board, owner: PlayerId, srcColors: Color[] | undefined, srcType: CardType | undefined, effectSource?: EffectSourceContext): number {
-    const player = board.players[owner]
     let mod = 0
-    for (const source of [...battlers(player), ...nexusInstances(player)]) {
+    for (const source of effectSources(board, owner)) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "ownHandDiscardMod") continue
@@ -130,6 +130,14 @@ export function ownHandDiscardModFor(board: Board, owner: PlayerId, srcColors: C
             if (!srcColors?.includes(effect.color)) continue
             const extra = effectSource !== undefined && effectSource.type === srcType ? effectSource.extraSourceTypes : undefined
             if (!effectSourceTypeMatches(effect.sourceTypes, srcType, extra)) continue
+            if (effect.sourceFamily !== undefined) {
+                const req = ([] as string[]).concat(effect.sourceFamily)
+                const ok =
+                    effectSource?.families !== undefined
+                        ? req.some((f) => effectSource.families!.includes(f))
+                        : effectSource?.cardId !== undefined && cardHasFamily(board, owner, card(effectSource.cardId), effect.sourceFamily)
+                if (!ok) continue
+            }
             noteCoverage(effect, "ownHandDiscardMod")
             mod += effect.amount
         }

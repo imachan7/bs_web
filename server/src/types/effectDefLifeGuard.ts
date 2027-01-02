@@ -1,5 +1,5 @@
 // 効果の定義のうち、ライフが減るときに働くもの（減らさない・置き換える・減るときに使う）
-import type { CardPick, CardType, Color, EffectAction, EffectPay, FamilyFilter, Keyword, Phase } from "../type"
+import type { BraveHostKind, CardPick, CardType, Color, EffectAction, EffectPay, FamilyFilter, Keyword, Phase, WhileCombined } from "../type"
 
 export type EffectDefLifeGuard =
     | {
@@ -74,9 +74,24 @@ export type EffectDefLifeGuard =
           kind: "lifeDamageDeckMillGuard" // 相手によって自分のライフが減るとき、このスピリットをデッキの下に戻すことでそのライフ減少を無効にする（BSC28-041-1。Q12068）
           levels: number[] | null
           cost: "selfToDeckBottom"
+          whileCombined?: never
+          hostKinds?: never
+          oncePerGameByName?: never
           millCount?: never
           byAttackOnly?: true
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+      }
+    | {
+          id: string
+          kind: "lifeDamageDeckMillGuard" // C13B-7（CB13-059）：【合体中】相手によって自分のライフが減るとき、合体先スピリットをデッキの下に戻すことで減らさない（ゲーム中同名1回：Q21130）
+          levels: null
+          cost: "selfToDeckBottom"
+          whileCombined: WhileCombined
+          hostKinds: readonly BraveHostKind[]
+          oncePerGameByName: true
+          millCount?: never
+          byAttackOnly?: never
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string

@@ -45,6 +45,7 @@ const PROMO_ERA: Record<string, number> = {
     P17: 7, PX17: 7, SJ17: 7, PB17: 7, LM17: 7, CB01: 7, CB02: 7, CB03: 7, CB04: 7,
     P18: 8, PX18: 8, SJ18: 8, PB18: 8, LM18: 8, CB05: 8, CB06: 8, CB07: 8, CB08: 8,
     P19: 9, PX19: 9, SJ19: 9, PB01: 9, PB02: 9, PB05: 9, LM19: 9, CB09: 9, CB10: 9, CB11: 9, CB12: 9,
+    CB13: 10, CB14: 10, CB15: 10, CB16: 10, CB17: 10, // 転醒編（docs/design/TENSEI_ERA.md）
     PB14: AFTER_ERA_INDEX,
 }
 

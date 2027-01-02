@@ -268,7 +268,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasCostArmorAgainst`（fn）：【PS装甲】【弾幕】（SD52・SD54。Q1213〜Q1218・Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない。
 - `heavyArmorColorsOf`（fn）：器AJ：instがその時点で実際に持つ【重装甲】の色を列挙する（静的keyword＋heavyArmorColorsGranted。
 - `hasBraveImmuneAgainst`（fn）：第3の耐性軸：相手のブレイヴの効果を受けない（kind:"braveImmuneGrant"）。装甲/重装甲とは別枠
-- `hasArmorNamedEffect`（fn）：効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】【PS装甲】）を持っているか（G45-4・BS45-027）
+- `hasTpArmorAgainst`（fn）：【TP装甲：Lv＊】（CB13。Q1362〜Q1364）。指定Lvの相手のスピリットの効果だけを受けない。
+- `hasArmorNamedEffect`（fn）：効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】【PS装甲】【VPS装甲】【TP装甲】）を持っているか（G45-4・BS45-027）
 
 ## shared/rules/attack.ts
 
@@ -290,6 +291,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackStepSkippedFor`（fn）：F31-2：pid のこのターンのアタックステップを行えないか（playerRule skipAttackStepNextTurn）。
 - `attackStepUnavailable`（fn）：pid がいまのターンのアタックステップを行えないか（「お互い、アタックステップは行えず」と、上の「次のターンのアタックステップを行えない」）
 - `attackStepEndBlockedByEffect`（fn）：S4：actorPid の効果によるアタックステップ終了が止められているか（継続の globalConstraint と期間つき playerRule の両方を1か所で判定。Q75…
+- `battleEndBlockedByEffect`（fn）：C13A-9（CB13-032 Lv2-3）：actorPid の効果によるバトル終了が止められているか
 
 ## shared/rules/battleSides.ts
 
@@ -701,7 +703,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateTrashCoreToFieldPay`（fn）：トラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置く支払いの検証（Q8346〜Q8349）。
 - `trashCoreToFieldPrecheck`（fn）：F5253-29（BS53-029）：トラッシュコア払いの前提（方式・効果有効・混ぜ払い不可）をまとめて検査
 - `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
-- `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
+- `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free" / "freeExhaustOwnNexus"）による無償召喚か（BS35-033・CB13-…
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
 - `isSoulSokuSummon`（fn）
@@ -852,6 +854,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `hasBounceImmunity`（fn）：発生源の持ち主の familyFilter/colorFilter 一致スピリットは、相手の効果によるバウンス
 - `cantBounceActive`（fn）：globalConstraint cantBounce。発生源の持ち主基準の phase/turn を見るので hasGlobalConstraint ではなく専用に走査する
 - `resolveSourceCosts`（fn）：発生源のコスト一覧（場の個体は合体ブレイヴ込みの実効コスト、場外はカード印刷コスト。CB08-059・Q1214〜Q1218）
+- `resolveSourceOriginalCosts`（fn）：発生源の本来のコスト（印刷コスト）。【VPS装甲】用（Q1404〜Q1408）。
+- `resolveSourceSpiritLevel`（fn）：発生源のスピリットの現在Lv。【TP装甲】用（Q1362〜Q1364）。
 - `hasDestroyImmunity`（fn）：actorPid＝破壊する効果の持ち主（by:"opponent" は相手の効果だけ、by:"any" は自分の効果も防ぐ。F17）。
 - `hasTimedEffectDestroyImmunity`（fn）：期間つき「効果で破壊されない」（TimedContent effectIndestructible。BS41-067）。
 - `hasTimedEffectBounceImmunity`（fn）：期間つき「効果で手札/デッキに戻らない」（TimedContent effectUnbounceable。FCB07-11・CB07-050）。
@@ -897,6 +901,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `targetArmorColorCount`（fn）：対象インスタンス自身が持つ【装甲】の指定色数（静的keyword・期間つきの付与・継続付与armorColorsGrantedを
 - `familiesSuppressed`（fn）：状態を考慮した系統判定：カード静的 ‖ 継続付与（kind: "familyGrant"。ポム／尖兵／音鳥クルーク）。
 - `flashSummonReturnSpiritCandidates`（fn）：F54C-2（BS54-057）：flashSummonFromHand（payment:"returnOwnSpiritToHand"）で手札に戻せる自分のスピリット候補
+- `flashSummonExhaustNexusCandidates`（fn）：C13A-8（CB13-031(A)）：flashSummonFromHand（payment:"freeExhaustOwnNexus"）で疲労させられる回復状態の自分のネクサス…
 - `flashSummonFromHandConditionMet`（fn）：kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
 - `activeFlashSummonFromHand`（fn）：kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026・BS49-X02 等）：いまフラッシュタイミングで有効なエントリ…
 - `flashSummonFromHandNow`（fn）
@@ -1223,6 +1228,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `isNexusFlipBlocked`（fn）
 
+## shared/rules/reductionFill.ts
+
+- `reductionFillTotal`（fn）：F52B-20（BS52-X08 Lv2【神域】）＋ F54B-10（BS54-021・BS55-011 自己軽減充足）：指定条件のカードを召喚/配置/使用するとき、色・種別を問わ…
+- `reductionFillColorUnits`（fn）：F54A-12（BS54-TX01）：指定条件（OR配列）のカードの召喚/配置/使用時に、指定色の軽減シンボルだけを count 個満たす柔軟単位を返す
+- `hasFieldFullReduction`（fn）：C13A-14（CB13-042）：場の発生源が、指定条件のカードを手札等から召喚/配置/使用するとき、軽減シンボルすべてを満たしたものとして扱うか
+
 ## shared/rules/regulation.ts
 
 - `Regulation`（型）：banlist:true は to 指定があるときだけ（改定データは to の時代のものを使うため）。
@@ -1416,6 +1427,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `preludeTargetKey`（fn）
 - `summonPreludeSetCost`（fn）：選んだ preludeTargets によって召喚コストを置き換える値（reduceBy.kind:"setCost"。無ければ undefined）
 - `freeSummonPreludeSetCost`（fn）：効果による手札召喚の事前判定向け：onFreeSummon:"ask" で選べる setCost 型の召喚前代価があればその最小コストを返す
+- `summonPreludeFillAllReduction`（fn）：選んだ preludeTargets に「軽減シンボルすべてを満たす」（fillAllReduction）が含まれるか
 - `summonPreludeReduction`（fn）：選んだ preludeTargets によって下がる召喚コストの合計
 - `summonPreludeDestroyIds`（fn）：召喚前の破壊対象として選ばれた自分のスピリットの ID 集合
 - `summonPreludeReturnedCores`（fn）：召喚前の破壊によってリザーブに戻るコア数（通常コアとソウルコア有無）
@@ -2243,6 +2255,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveCardsUnpayableReason`（fn）：旧 type ごとの理由の文言を、どこから・どこへで引き継ぐ
 - `unpayableLine`（const）
 
+## server/src/logic/actions/payUpToCostTiers.ts
+
+- `maxPayableCostForTiers`（fn）
+
 ## server/src/logic/actions/peekHand.ts
 
 - `bindRevealedColors`（fn）：オープンしたカードの色を then の絞り込みへ入れてから解決する形にする
@@ -2347,9 +2363,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DrawAction`（型）
 - `DestroyGrandwalkerAction`（型）
 - `RemoveOneAction`（型）
+- `TakeGrandwalkerCoresAction`（型）
 - `TimedEffectAction`（型）
 - `PickFirstMember`（型）：resolveOrder：指定が全部済んでから解決する順。ドローは破壊より先（BS52-X09）、
-- `pickFirstMembers`（fn）：書ける組は次の2つだけ：
+- `pickFirstMembers`（fn）：書ける組は次の3つだけ：
 
 ## server/src/logic/actions/soulCoreEffects.ts
 
@@ -3403,6 +3420,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handSwapOnEventItems`（fn）：宣言した自分のスピリットと入れ替えられる手札のカードを、同時発揮の1項目にまとめて返す。
 - `resolveHandSwapOnEvent`（fn）
 - `resolveHandSwapOnEventHandler`（const）
+- `resolveKansouBeforeReturnHandler`（const）
+- `completeHandSwapOnEventHandler`（const）
 - `setKeywordTurnLimitHandler`（const）
 
 ## server/src/logic/keywords/keywordRepeat.ts
@@ -3983,7 +4002,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `RebirthEntry`（型）
 - `resolveWithRebirths`（fn）：今ある誘発（fire）と《転醒》（rebirths）を、同じ出来事として解決する。
 - `collectAttackRebirths`（fn）：1・2・3・9（アタック宣言）：selfAttacks / ownAttacks（spirit・grandwalker）/ アタック疲労（exhausted。Q8202）
-- `collectBlockRebirths`（fn）：14・9（ブロック宣言）：selfBlockedBy / ブロック疲労（exhausted。Q8343）
+- `collectBlockRebirths`（fn）：14・9（ブロック宣言）：selfBlockedBy / opponentSpiritAttacksOrBlocks / ブロック疲労（exhausted。Q8343）
 - `collectLifeReducedRebirths`（fn）：4（ライフ減少）：lifeReduced（own / opponent / both）および F55B-5 opponentLifeReducedByOwnSpirit
 - `collectOwnLifeIncreasedRebirths`（fn）：5（自分のライフ増加）：ownLifeIncreased（指定系統を持つ効果で増加）
 - `collectSpiritLeaveRebirths`（fn）：6・7・8（スピリット/アルティメットの破壊・消滅）：selfLeavesField / opponentSpiritGone / ownDestroysOpponent
@@ -4290,6 +4309,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `symbolAddGrantConditionMet`（fn）：kind:"symbolAddGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
 - `symbolFixConditionMet`（fn）：kind:"symbolFix" の condition 判定（BS35 F12）。末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
 - `levelAsConditionMet`（fn）：kind:"levelAs" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して判定を
+- `applyEffectStopSymbolsZero`（fn）：C13B-3（CB13-078）：effectStop の symbolsZero:true 分を symbolsZeroContinuous に書き戻す
+- `placeNameContainsAs`（fn）：C13B-14（CB13-079）：期間つき「カード名に nameContains を含むものとして扱う」をプレイヤー対象で登録する
+- `applyTimedNameContainsAs`（fn）：C13B-14（CB13-079）：プレイヤー対象の期間つき nameContainsAs（zones に "field" を含む）を場のスピリットの namesAsContinu…
 
 ## server/src/logic/state/continuousSnapshot.ts
 
@@ -4492,6 +4514,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveOwnSpiritLeftByOpponentHandMagic`（fn）
 - `ownLifeLostByOpponentHandMagicItems`（fn）
 - `opponentKaihouActivatedHandMagicItems`（fn）：F52B-11（BS52-076・Q25701〜Q25702）：相手が効果名に「界放」を含む効果を発揮したとき（コア移動0個でも可）、
+- `opponentSpiritAttackedHandMagicItems`（fn）：C13B-11（CB13-076・Q26312）：相手のスピリットがアタックしたとき、アタック時効果より先にただちに無償使用できる手札マジック
 - `resolveHandFreeMagicAsk`（fn）：手札の無償使用マジック1枚分の任意確認。使う場合は resolveHandFreeMagic ハンドラ（magic/effectUse.ts）が使用手続きへ進める
 - `useHandFreeMagic`（fn）：手札の無償使用マジックを使う（使用の制限を受け、無効化・使用時の誘発も通常の使用と同じ）
 - `resolveHandFreeMagicHandler`（const）
@@ -4570,8 +4593,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/targetProtectSummon.ts
 
 - `ProtectSummonOffer`（型）
+- `RedirectOtherOffer`（型）
 - `protectSummonHandCandidates`（fn）：対象になった自分のスピリット（耐性で受けない個体は除く：Q21007）に対して、手札から召喚できる targetProtectSummon 候補を収集する
+- `handRedirectOtherCandidates`（fn）：C13A-11（CB13-036 フォビドゥンガンダム・Q14169〜Q14173）：自分のスピリットがコスト minSourceCost 以上の相手の効果の対象になるとき、
 - `askTargetProtectSummon`（fn）
+- `askHandRedirectOther`（fn）
 - `resolveTargetProtectChoice`（fn）
 - `runTargetProtectStep`（fn）
 
@@ -4618,6 +4644,14 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flippedHandItems`（fn）：BS52-X05-1（転醒側）／BS53-X01-1：自分のカードが転醒したとき。条件は転醒前の面で見る（Q8267・Q8417）。
 - `countIncreasedHandItems`（fn）：BS52-XX01〜03-1：自分のカウントが増えたとき。転醒が原因なら flip.ts の同じ列、
 - `leftByOpponentHandItems`（fn）：BS52-X05-1（場離れ側）：系統 family の自分のスピリットが相手によって場を離れたとき。
+- `opponentLifeLostHandItems`（fn）：C13A-10（CB13-035 レイダーガンダム）：相手のライフが減ったとき opponentLifeAtMost 以下なら手札から召喚できる
+- `opponentHandAddedHandItems`（fn）：C13A-10（CB13-037 カラミティガンダム）：相手のブレイヴ/ネクサスの効果で相手の手札が増えたとき手札から召喚できる
+- `ownDestroyedByOpponentHandItems`（fn）：C13A-10（CB13-038(A) ジャスティスガンダム）：指定系統の自分のスピリット/ネクサスが相手によって破壊されたとき手札から召喚できる
+- `attackLifeLostHandItems`（fn）：C13B-16（CB13-X05 アルケーガンダム）：スピリットのアタックによって自分か相手のライフが減ったとき手札から召喚できる
+- `anySpiritDestroyedHandItems`（fn）：C13B-16（CB13-X05 アルケーガンダム）：スピリットが破壊されたとき手札から召喚できる
+- `hasDestroyedWaitingBraves`（fn）
+- `returnAllDestroyedBravesToHand`（fn）
+- `ownBraveDestroyedByOpponentHandItems`（fn）：C13B-18（CB13-XX01 ユニコーンガンダム［覚醒］）：指定系統の自分のブレイヴが相手によって破壊されたとき、すべて手札に戻して召喚できる
 
 ## server/src/logic/trashFieldMagicReturn.ts
 
@@ -4968,7 +5002,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `RebirthWhen`（型）：前半45枚（SD55〜SD57・BS52・BS53）＋後半の創界石に現れる《転醒》のきっかけ一覧。
 - `RebirthCores`（型）
 - `RebirthPay`（型）
-- `RebirthDef`（型）
+- `RebirthDef`（型）：通常の《転醒》《六天転醒》は countMax: 3 | 5 のみ、《零転醒》（CB13）は countMax: 0 のみ（TENSEI_CB.md §1）
 - `Face`（型）
 
 ## server/src/types/cardInstance.ts
@@ -5009,7 +5043,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DeclaredBurst`（型）：発動を宣言したバースト（BURST.md §1.4「宣言と適用は別の時点」）。適用は applyDeclaredBursts が、以降に解決する効果が無くなってから行う。
 - `CostPayDecline`（型）：効果コストの支払い待ちを断ったとき（#1118：払う欄の「やめる」＝発動しない）の後始末。
 - `OptionCardZone`（型）：効果解決中のプレイヤー選択（v1は対象選択のみ）。resolveAction が候補2件以上のときに
-- `RebirthOptionInfo`（型）：転醒候補1枚ごとに画面へ渡す情報（裏のカード・コア移動後のLv/BP・コア移動・支払い・消滅するか・個体ID）
+- `RebirthOptionInfo`（型）：転醒候補1枚ごとに画面へ渡す情報（裏のカード・転醒名・コア移動後のLv/BP・コア移動・支払い・消滅するか・個体ID）
 - `OptionCard`（型）：note は、カード名だけでは区別できないときに置き場の代わりに出す短い文字（「コア3個」「コスト-1」など）
 - `BurstNegateResume`（型）：相手のバーストの発動を無効にするかの待ち（BS21-052 の異合破壊／magicNegate alsoBurst の確認／BS49-019-2 の裏向き手元除外破棄／FW1-24…
 - `BurstNegateInfo`（型）
@@ -5084,6 +5118,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/effectActionExhaust.ts
 
 - `ExhaustAction`（型）
+
+## server/src/types/effectActionRemoveOne.ts
+
+- `RemoveOneOfAnyTypeAction`（型）：相手のS/U/B/N/(創界神)対象（braveは合体中も含む、combinedBraveは合体中のみ、grandwalkerはdestroy専用でgrandwalkerFilte…
 
 ## server/src/types/effectActionReturn.ts
 
@@ -5279,6 +5317,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/myUnitAction.ts
 
 - `LineUpAction`（型）：【マイユニット：N】のコスト（pay の cost にだけ書く。logic/keywords/myUnit.ts）。filter に合う自分のスピリット（アルティメットは除く・発生…
+
+## server/src/types/payUpToCostTiersAction.ts
+
+- `PayUpToCostTier`（型）
+- `PayUpToCostTiersAction`（型）：C13B-16（CB13-X05 アルケーガンダム・Q14240〜Q14248）：1〜maxCost までを支払うことで、支払ったコスト以上の段を上から順に同時発揮
 
 ## server/src/types/placeCoresAction.ts
 

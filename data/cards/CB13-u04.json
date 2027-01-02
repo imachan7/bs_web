@@ -1,0 +1,1024 @@
+[
+  {
+    "cardId": "CB13-044",
+    "name": "ガンダムスローネツヴァイ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【武力介入：コスト5(3)】『相手のアタックステップ』\n手札にあるこのカードは5(3)支払って召喚できる。\nLv1･Lv2『このスピリットの召喚/アタック時』\nコスト合計4まで相手のスピリットを好きなだけ破壊する。\nさらに、ブレイヴとの合体中、相手のブレイヴ1つを破壊する。\nLv2\nカード名に「スローネ」を含む自分のスピリットがアタックしている間、相手は、手札の系統：「MS」を持たないスピリットカードを使用できない。",
+    "effects": [
+      {
+        "id": "CB13-044-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "keyword": "buryokuKainyu",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "payment": "normal",
+        "ownCost": {
+          "total": 5,
+          "reduction": [
+            "blue",
+            "blue",
+            "blue"
+          ]
+        }
+      },
+      {
+        "id": "CB13-044-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "budget": {
+                "by": "cost",
+                "amount": 4
+              },
+              "count": "any"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "combined": true
+                }
+              },
+              "then": {
+                "type": "removeOneOfAnyType",
+                "mode": "destroy",
+                "types": [
+                  "brave"
+                ],
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-044-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "budget": {
+                "by": "cost",
+                "amount": 4
+              },
+              "count": "any"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "combined": true
+                }
+              },
+              "then": {
+                "type": "removeOneOfAnyType",
+                "mode": "destroy",
+                "types": [
+                  "brave"
+                ],
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-044-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "ownAttackerMatches": {
+            "nameContains": "スローネ"
+          }
+        },
+        "constraint": {
+          "type": "opponentCantUseHandCards",
+          "pick": {
+            "cardType": "spirit",
+            "familyExclude": "MS"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-045",
+    "name": "ガンダムスローネドライ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードは、系統：「CB」を持つ自分のスピリットが相手の効果で破壊されたとき召喚できる。\nそうしたとき、破壊されたスピリット1体を疲労状態でフィールドに残す。\nLv1･Lv2『自分のアタックステップ』\n系統：「CB」を持つ自分のスピリットがアタックしている間、系統：「母艦」を持たない相手のネクサスすべての効果は発揮されない。\nLv2『お互いのアタックステップ』\n系統：「パイロット」を持たない相手のブレイヴの効果は発揮されない。",
+    "effects": [
+      {
+        "id": "CB13-045-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritDestroyed",
+        "pay": "cost",
+        "cause": {
+          "destroyed": "opponentEffect",
+          "vanished": "none"
+        },
+        "zones": [
+          "hand"
+        ],
+        "filter": {
+          "family": "CB"
+        },
+        "reviveOneDestroyedOwn": {
+          "filter": {
+            "family": "CB"
+          },
+          "rested": true
+        }
+      },
+      {
+        "id": "CB13-045-e2",
+        "kind": "nexusEffectsDisabled",
+        "levels": [
+          1,
+          2
+        ],
+        "target": "opponentAll",
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "family": "CB"
+          }
+        },
+        "filter": {
+          "familyExclude": "母艦"
+        }
+      },
+      {
+        "id": "CB13-045-e3",
+        "kind": "effectStop",
+        "levels": [
+          2
+        ],
+        "stop": {
+          "side": "opponent",
+          "cardTypes": [
+            "brave"
+          ],
+          "familyExclude": "パイロット",
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-048",
+    "name": "ジンクス",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "国連軍"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカードはデッキに29枚まで入れることができる。\nLv1･Lv2･Lv3\n系統：「CB」/「ガンダムマイスター」を持つ本来のコスト2/3の相手のスピリット/ブレイヴ/ネクサスがある間、このスピリットは相手の効果を受けず、このスピリットのシンボルを青シンボル5つに固定する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分はデッキから2枚ドローできる。\nそうしたとき、自分は手札2枚を破棄する。\nその後、自分の手札にあるスピリットカードの「ジンクス」1枚を召喚できる。",
+    "effects": [
+      {
+        "id": "CB13-048-e1",
+        "kind": "deckRule",
+        "rule": "maxCopies",
+        "count": 29
+      },
+      {
+        "id": "CB13-048-e2a",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": {
+          "opponentCardMatches": {
+            "kinds": [
+              "spirit",
+              "brave",
+              "nexus"
+            ],
+            "family": [
+              "CB",
+              "ガンダムマイスター"
+            ],
+            "printedCostIn": [
+              2,
+              3
+            ]
+          }
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "nexus",
+            "magic",
+            "ultimate",
+            "burst"
+          ]
+        }
+      },
+      {
+        "id": "CB13-048-e2b",
+        "kind": "symbolFix",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "self",
+        "condition": {
+          "opponentCardMatches": {
+            "kinds": [
+              "spirit",
+              "brave",
+              "nexus"
+            ],
+            "family": [
+              "CB",
+              "ガンダムマイスター"
+            ],
+            "printedCostIn": [
+              2,
+              3
+            ]
+          }
+        },
+        "symbols": [
+          "blue",
+          "blue",
+          "blue",
+          "blue",
+          "blue"
+        ]
+      },
+      {
+        "id": "CB13-048-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2,
+              "optional": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDrawn",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "own",
+                "count": 2
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "count": 1,
+              "pay": "cost",
+              "optional": true,
+              "pick": {
+                "cardType": "spirit",
+                "nameIncludes": "ジンクス"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-050",
+    "name": "アグリッサ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "MA"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：相手の効果によって相手の手札が増えた後】\nこのカードをコストを支払わずに召喚する。\nその後、自分は、相手の手札を4枚になるように、内容を見ないで破棄する。\nLv1･Lv2･Lv3\nこのスピリットのコスト以下の『このスピリット/アルティメットの召喚時』効果は発揮されない。\nLv2･Lv3『このスピリットのアタック時』\nコスト5以下の相手のスピリット1体を破壊することで、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "CB13-050-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "burst",
+              "pay": "free"
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "opponent",
+              "downTo": 4,
+              "random": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-050-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "noSummonTriggerByCost",
+          "maxCostAsSelf": true,
+          "excludeBrave": true
+        }
+      },
+      {
+        "id": "CB13-050-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 5
+              }
+            }
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-056",
+    "name": "リディ・マーセナス",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS/MA＆コスト3以上\n【合体中】『このスピリットのアタック時』\n相手のネクサス1つを破壊するか、相手の創界神ネクサスのコア2個をボイドに置く。\nさらに、このブレイヴがスピリットの「バンシィ」に合体していないとき、このブレイヴのシンボルを0に固定する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "MS/MA＆コスト3以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB13-056-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のネクサス1つを破壊する",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "nexus": "only",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "相手の創界神ネクサスのコア2個をボイドに置く",
+              "actions": [
+                {
+                  "type": "takeGrandwalkerCores",
+                  "pick": {
+                    "side": "opponent"
+                  },
+                  "count": 2,
+                  "share": "spread",
+                  "to": "void"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-056-e2",
+        "kind": "symbolFix",
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "levels": null,
+        "target": "self",
+        "count": 0,
+        "hostFilter": {
+          "attackingOnly": true,
+          "nameNotContains": "バンシィ"
+        }
+      }
+    ],
+    "braveCondition": [
+      {
+        "family": "MS",
+        "minCost": 3
+      },
+      {
+        "family": "MA",
+        "minCost": 3
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-059",
+    "name": "ムウ・ラ・フラガ",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS/MA/支援機＆コスト3以上\n【合体中】『このスピリットのアタック時』\nBP4000以下の相手のスピリット1体を手札に戻し、ボイドからコア1個をこのスピリットに置く。\n【合体中】『相手のアタックステップ』\n相手によって自分のライフが減るとき、このスピリットをデッキの下に戻すことで、自分のライフは減らない。\nこの効果は ゲーム中に1回しか使えない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "MS/MA/支援機＆コスト3以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB13-059-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "maxBp": 4000
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-059-e2",
+        "kind": "lifeDamageDeckMillGuard",
+        "levels": null,
+        "cost": "selfToDeckBottom",
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "oncePerGameByName": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        }
+      }
+    ],
+    "braveCondition": [
+      {
+        "family": "MS",
+        "minCost": 3
+      },
+      {
+        "family": "MA",
+        "minCost": 3
+      },
+      {
+        "family": "支援機",
+        "minCost": 3
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-062",
+    "name": "パトリック・コーラサワー",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\nトラッシュにあるこのカードは、自分のエンドステップに手札に戻せる。\nこの効果はターンに1回しか使えない。\n合体条件：MS/MA＆コスト2以上\n【合体中】『自分のアタックステップ』\n系統：「MS」を持つ自分の青のスピリットの効果で破棄する自分の手札の枚数を-1枚する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "MS/MA＆コスト2以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB13-062-e1",
+        "kind": "trashReturnAtStep",
+        "step": "end",
+        "turn": "own",
+        "maxCount": 1,
+        "oncePerTurnByName": true
+      },
+      {
+        "id": "CB13-062-e2",
+        "kind": "ownHandDiscardMod",
+        "levels": null,
+        "whileCombined": true,
+        "hostKinds": [
+          "spirit"
+        ],
+        "sourceFamily": "MS",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "color": "blue",
+        "sourceTypes": [
+          "spirit"
+        ],
+        "amount": 1
+      }
+    ],
+    "braveCondition": [
+      {
+        "family": "MS",
+        "minCost": 2
+      },
+      {
+        "family": "MA",
+        "minCost": 2
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-070",
+    "name": "ラー・カイラム［UC］",
+    "type": "nexus",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "母艦",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【弾幕：コスト5以下】\nこのネクサスはコスト5以下の相手の効果を受けない。\nLv1･Lv2\nフラッシュ『お互いのアタックステップ』\nこのネクサスを疲労させることで、BP6000以下の相手のスピリット1体を破壊する。\nそうしたとき、自分はデッキから1枚ドローする。\nLv2『自分のメインステップ』\nターンに1回、自分の手札にある系統：「パイロット」を持つ赤のブレイヴカードを召喚するとき、コスト5以上の相手のスピリットがいれば、召喚するカードの軽減シンボルすべてを満たせる。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB13-070-e1",
+        "kind": "keyword",
+        "keyword": "danmaku",
+        "levels": [
+          1,
+          2
+        ],
+        "sourceMaxCost": 5
+      },
+      {
+        "id": "CB13-070-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 6000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-070-e3",
+        "kind": "summonPrelude",
+        "scope": "field",
+        "levels": [
+          2
+        ],
+        "pick": {
+          "cardType": "brave",
+          "color": "red",
+          "family": "パイロット"
+        },
+        "fromHandOnly": true,
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "condition": {
+          "opponentSpiritMatches": {
+            "cost": {
+              "min": 5
+            }
+          }
+        },
+        "onFreeSummon": "skip",
+        "reduceBy": {
+          "kind": "fillAllReduction"
+        },
+        "oncePerTurn": true
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-071",
+    "name": "クサナギ",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "母艦",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2【弾幕：コスト4以下】\nこのネクサスはコスト4以下の相手の効果を受けない。\nLv1･Lv2『相手のターン』\n本来のコストが3以下の相手の効果で相手の手札が増えたとき、増えたカード1枚につき、相手は、相手の手札1枚を破棄する。\nLv2\n自分が「ストライクガンダム」か系統：「オーブ」を持つスピリットカードを召喚するとき、このネクサスのシンボルを白シンボル3つに固定する。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB13-071-e1",
+        "kind": "keyword",
+        "keyword": "danmaku",
+        "levels": [
+          1,
+          2
+        ],
+        "sourceMaxCost": 4
+      },
+      {
+        "id": "CB13-071-e2",
+        "kind": "fieldEvent",
+        "event": "opponentHandAdded",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "opponent",
+        "sourceMaxOriginalCost": 3,
+        "repeatPerCount": true,
+        "action": {
+          "type": "discard",
+          "from": "hand",
+          "side": "opponent",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB13-071-e3",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          2
+        ],
+        "on": [
+          "summon"
+        ],
+        "color": "white",
+        "count": 3,
+        "mode": "replace",
+        "pick": {
+          "cardType": "spirit",
+          "anyOf": [
+            {
+              "nameIncludes": "ストライクガンダム"
+            },
+            {
+              "family": "オーブ"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

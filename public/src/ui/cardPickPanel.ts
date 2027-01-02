@@ -350,7 +350,20 @@ function build(cp: CardPickView, chosen: string[], focus: string | null, watchin
     const row = el("div", "card-pick-row")
     if (rebirth) {
         const head = el("div", "card-pick-rebirth-head")
-        head.append(el("span", "card-pick-src-name", cp.cards.length === 1 ? tr`このカードを転醒させますか？` : tr`転醒させるカードを選ぶ（使えるのは1枚だけ）`))
+        const isZero = cp.cards.length > 0 && cp.cards.every((c) => c.rebirth?.rebirthName === "零転醒")
+        head.append(
+            el(
+                "span",
+                "card-pick-src-name",
+                isZero
+                    ? cp.cards.length === 1
+                        ? tr`このカードを零転醒させますか？`
+                        : tr`零転醒させるカードを選ぶ（使えるのは1枚だけ）`
+                    : cp.cards.length === 1
+                      ? tr`このカードを転醒させますか？`
+                      : tr`転醒させるカードを選ぶ（使えるのは1枚だけ）`,
+            ),
+        )
         const sep = cp.ask.indexOf("：")
         const reason = sep > 0 ? cp.ask.slice(0, sep) : cp.ask
         const askText = el("span", "")

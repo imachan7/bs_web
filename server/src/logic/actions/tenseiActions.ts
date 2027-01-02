@@ -3,12 +3,13 @@
 // - F55C-11 flipOwnFrontSpirit：条件一致する自分の転醒前スピリット1体を裏返す（pay のコストとしても使用可）
 import type { CardInstance, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import type { ActionHandler, ActionRegistry } from "./types"
-import { matchesTarget } from "../../../../shared/rules"
+import { instLevels, matchesTarget } from "../../../../shared/rules"
 import { isNexusFlipBlocked } from "../../../../shared/rules/rebirthBan"
 import { getCard, log } from "../GameState"
 import { battleRoleOf, clearAttacker, clearBlockers } from "../battler"
-import { separateBravesOfFlippedNexus } from "../braveConditionGate"
+import { separateBravesLostCondition, separateBravesOfFlippedNexus, separateBravesOverLimit } from "../braveConditionGate"
 import { findFieldZone, flipCard, vanishNoteOf } from "../flip"
+import { destroySpirit } from "../removal"
 import { targetableSpirits } from "../targeting"
 import { pickTargets } from "../pickTargets"
 import { soulCoreLeavesField } from "../soulCore"
@@ -47,6 +48,7 @@ const flipBackToFrontHandler: ActionHandler<"flipBackToFront"> = (ctx, action) =
     }
 
     // Q23218：「コアは取り除けない」効果を受けていても、置かれているコアすべてをリザーブに置いて転醒前ネクサスに戻す
+    // CB13-046（Q14200）：cores:"keep" のときはコアをそのまま残して転醒前スピリットに戻す
     let soulToReserve = false
     if (action.cores === "allToReserve") {
         soulCoreLeavesField(player, self, "reserve", () => {
@@ -56,6 +58,9 @@ const flipBackToFrontHandler: ActionHandler<"flipBackToFront"> = (ctx, action) =
             player.reserve += self.cores
             self.cores = 0
         }
+    } else if (action.cores !== "keep") {
+        const _never: never = action.cores
+        throw new Error(`flipBackToFront: 未対応の cores: ${String(_never)}`)
     }
 
     self.cardId = frontCard.cardId
@@ -67,6 +72,7 @@ const flipBackToFrontHandler: ActionHandler<"flipBackToFront"> = (ctx, action) =
 
     log(state, `${player.name}の${backCard.name}は${frontCard.name}に戻った。`)
 
+    refreshLevelAsOverrides(state)
     if (frontCard.type === "nexus") {
         if (state.battle) {
             const role = battleRoleOf(state, self.instanceId)
@@ -74,9 +80,17 @@ const flipBackToFrontHandler: ActionHandler<"flipBackToFront"> = (ctx, action) =
             else if (role === "blocker" || role === "coBlocker") clearBlockers(state.battle)
         }
         separateBravesOfFlippedNexus(state, owner, self)
+    } else {
+        // 戻った後の表面スピリット／アルティメットで合体条件を満たさない・上限超過のブレイヴだけ分離する
+        separateBravesLostCondition(state)
+        if (!state.pendingChoice && !state.winner) separateBravesOverLimit(state)
+        // 戻った面の最低Lv維持コアに満たなければ消滅
+        const minCores = Math.min(...instLevels(self).map((lv) => lv.cores))
+        if (self.cores < minCores) {
+            destroySpirit(state, owner, self.instanceId, "deplete")
+        }
     }
 
-    refreshLevelAsOverrides(state)
     if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
 }
 

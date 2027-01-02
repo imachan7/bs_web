@@ -6,9 +6,11 @@ export type HandSummonBefore =
     | { kind: "returnOpponentSpiritToDeckBottom" } // 相手のスピリット1体をデッキの下に戻し、戻せなければ召喚もできない（BS52-X05-1）
     | { kind: "eventSpiritStillOnField" } // きっかけのスピリットがまだ場にいなければ発揮できない（BS52-058-1・Q8245）
     | { kind: "notSummonedNameContainsThisTurn"; nameContains: string } // このターン、カード名に nameContains を含むスピリットを召喚していなければ（BS52-XX01〜03-1）
+    | { kind: "returnAllDestroyedBravesToHand" } // 相手によって破壊された対象系統の自分のブレイヴすべてを手札に戻すことで召喚する（C13B-18・CB13-XX01）
 
 export type HandSummonBeforeResolved =
     | { kind: "none" }
     | { kind: "returnOpponentSpiritToDeckBottom" }
     | { kind: "eventSpiritStillOnField"; ownerPid: "p1" | "p2"; instanceId: string }
     | { kind: "notSummonedNameContainsThisTurn"; nameContains: string }
+    | { kind: "returnAllDestroyedBravesToHand"; ownerPid: "p1" | "p2"; family: string; event: string }

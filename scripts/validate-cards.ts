@@ -236,7 +236,7 @@ function checkLentEffects(
         // （fieldEvent は action 持ちだが、lentOnly を書けば仮想発生源からのみ発火する貸与効果になる。
         //  levels を null 以外で書くと仮想発生源は Lv0 なので**無言で一度も発火しない**）
         const lentOnlyEntry = isLentOnly(e)
-        if (!lentOnlyEntry && (ACTION_BEARING_KINDS.has(e.kind ?? "") || e.kind === "keyword")) continue
+        if (!lentOnlyEntry && (ACTION_BEARING_KINDS.has(e.kind ?? "") || e.kind === "keyword" || e.kind === "trashReturnAtStep")) continue
         if (!lentOnlyEntry && hasExplicitLentOnly) continue
 
         // §2.2: levels が null 以外だと、仮想発生源の currentLevel が 0 のため
@@ -3087,8 +3087,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 if (e.event === "ownFlipped" && (typeof raw.subject?.family !== "string" || typeof raw.subject?.onlyColor !== "string" || !Array.isArray(raw.subject?.types) || raw.subject.types.length === 0 || typeof raw.phaseTurn !== "object" || raw.phaseTurn === null)) add(id, `freeSummonFromHand event:"ownFlipped" の subject{family,onlyColor,types} / phaseTurn が未指定: ${String(e.id)}`)
                 if (e.event === "anyFlipped" && (!Array.isArray(raw.kinds) || raw.kinds.length === 0)) add(id, `freeSummonFromHand event:"anyFlipped" の kinds が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "opponentKourined" && e.event !== "ownFamilySpiritFlippedOrLeftByOpponent" && e.event !== "ownCountIncreased" && e.event !== "ownFlipped" && e.event !== "anyFlipped" && (e as { beforeSummon?: unknown }).beforeSummon !== undefined) {
-                add(id, `freeSummonFromHand の beforeSummon は転醒編の5 event 限定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event !== "opponentKourined" && e.event !== "ownFamilySpiritFlippedOrLeftByOpponent" && e.event !== "ownCountIncreased" && e.event !== "ownFlipped" && e.event !== "anyFlipped" && e.event !== "ownBraveDestroyedByOpponent" && (e as { beforeSummon?: unknown }).beforeSummon !== undefined) {
+                add(id, `freeSummonFromHand の beforeSummon は転醒編の6 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {
                 add(id, `freeSummonFromHand の phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)
@@ -3170,9 +3170,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // 「XのときA。この効果発揮後、B」は条件 X が B まで掛かる（確定規則・Q17104・Q1006）。
             // A が全部 if の外に B が出ていると、条件を満たさなくても B が起きる
             if (a.type === "sequence") {
-                const steps = (a as { actions?: { type?: unknown; else?: unknown }[] }).actions ?? []
+                const steps = (a as { actions?: { type?: unknown; cond?: unknown; else?: unknown }[] }).actions ?? []
                 const at = steps.findIndex((x) => x.type === "settleDerived")
-                if (at > 0 && at < steps.length - 1 && steps.slice(0, at).every((x) => x.type === "if" && x.else === undefined)) {
+                if (at > 0 && at < steps.length - 1 && steps.slice(0, at).every((x) => x.type === "if" && x.cond !== undefined && x.else === undefined)) {
                     add(id, `「この効果発揮後」の続きが条件（if）の外にある。条件は続きまで掛かるので、settleDerived と続きも then の中に入れる（Q17104）`)
                 }
             }

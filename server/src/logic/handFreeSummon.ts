@@ -27,6 +27,7 @@ import type { DeckEffectSourceInfo } from "./deckSourceMatch"
 import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
 import { payZoneSpiritEffectTax } from "./effectTax"
 import { braveCombineCandidates } from "../../../shared/summon"
+import { hasDestroyedWaitingBraves, returnAllDestroyedBravesToHand } from "./tenseiHandSummon"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import type { CollectedTrigger } from "./blockDeclared"
 import { summonPayPlan } from "./summonCores"
@@ -586,6 +587,8 @@ export function handSummonBeforeMet(state: GameState, pid: PlayerId, cardId: str
                 const summoned = getCard(r.cardId)
                 return summoned.type === "spirit" && summoned.name.includes(before.nameContains)
             })
+        case "returnAllDestroyedBravesToHand":
+            return hasDestroyedWaitingBraves(state, before.ownerPid, before.event, before.family)
     }
 }
 
@@ -704,6 +707,10 @@ function applyZoneCandidate(state: GameState, info: HandFreeSummonInfo): ApplyRe
     if (info.beforeSummon !== undefined && info.beforeSummon.kind !== "returnOpponentSpiritToDeckBottom" && !handSummonBeforeMet(state, info.pid, info.cardId, info.beforeSummon)) {
         declineHandFreeSummon(state, info)
         return "failed"
+    }
+    if (info.beforeSummon?.kind === "returnAllDestroyedBravesToHand" && info.returnCostPaid !== true) {
+        if (!returnAllDestroyedBravesToHand(state, info.beforeSummon.ownerPid, info.beforeSummon.event, info.beforeSummon.family, info.cardId)) { declineHandFreeSummon(state, info); return "failed" }
+        info = { ...info, returnCostPaid: true }
     }
     // 相手のスピリット1体をデッキの下に戻して召喚する（BS52-X05-1）：両方行うか、どちらも行わないか。
     // 戻せる相手がいない・この効果を受けないときは召喚もできない

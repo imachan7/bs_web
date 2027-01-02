@@ -19,7 +19,7 @@ import { offerTrashBurstOnOpponentAttack } from "./keywords/burstTrashOnAttack"
 import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems } from "./handFreeSummon"
 import { handSwapOnEventItems } from "./keywords/kansou"
 import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
-import { opponentBattlerAttackedCandidates, opponentBattlerAttackedItems } from "./summonOnOpponentAction"
+import { opponentBattlerAttackedCandidates, opponentBattlerAttackedItems, opponentSpiritAttackedHandMagicItems } from "./summonOnOpponentAction"
 import { opponentBattlerAttackedHadouItems } from "./hadou"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { collectAttackRebirths } from "./rebirth"
@@ -214,6 +214,33 @@ export function continueAttackDeclared(
     const coInsts = (state.battle?.coAttackerInstanceIds ?? [])
         .map((id) => findCombatant(state.players[pid], id))
         .filter((s): s is CardInstance => s !== undefined)
+    // C13B-11（CB13-076・Q26312）：相手スピリットがアタックしたとき、アタック時効果より先に手札マジックをただちに使用宣言・解決する
+    if (
+        state.battle &&
+        !state.battle.opponentSpiritAttackedMagicAsked &&
+        state.battle.attackOwnSide === undefined &&
+        [inst, ...coInsts].some((a) => instKind(a) === "spirit")
+    ) {
+        state.battle.opponentSpiritAttackedMagicAsked = true
+        const magicItems = opponentSpiritAttackedHandMagicItems(state, pid)
+        if (magicItems.length > 0) {
+            resolveInOrder(state, magicItems, {
+                resolve: (i) => i.run(),
+                frame: (i) => i.frame,
+            })
+            if (state.winner) return
+            if (state.pendingChoice) {
+                pushResumeFrames(state, [{
+                    kind: "attackDeclared",
+                    attackerPid: pid,
+                    attackerInstanceId: inst.instanceId,
+                    directed,
+                    exhausted,
+                }])
+                return
+            }
+        }
+    }
     if (trashBurstRemaining === undefined || trashBurstRemaining.length > 0) {
         const trashRes = offerTrashBurstOnOpponentAttack(state, pid, inst, coInsts, trashBurstRemaining)
         if (state.winner) return

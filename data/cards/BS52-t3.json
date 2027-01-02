@@ -454,7 +454,9 @@
         "countMax": 3,
         "when": [
           {
-            "on": "flashTiming"
+            "on": "flashTiming",
+            "turn": "both",
+            "condition": null
           }
         ],
         "cores": {

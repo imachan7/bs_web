@@ -16,6 +16,7 @@ import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave
 import { actionIsOnlyBurstStop, burstStopEffectsBlocked } from "../../../../shared/rules/burstStop"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked, nexusRuleZone, soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { battleEndBlockedByEffect } from "../../../../shared/rules/attackStepGate"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import type { EffectAttempt } from "../../../../shared/rules/resistance"
@@ -103,7 +104,7 @@ import {
 } from "../../../../shared/rules/payResolve"
 import { canActivateBurstIgnoringConditionShared } from "../../../../shared/rules/payBurst"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
-import { effectSources } from "../../../../shared/rules/level"
+import { effectSources, instFamilies } from "../../../../shared/rules/level"
 import { destroyDenial } from "../../../../shared/rules/targetCandidates"
 import { minTrashReturnCountForSummon } from "../../../../shared/rules/presentHandAbility"
 import { isWaiting } from "../../../../shared/rules/waiting"
@@ -173,7 +174,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     toTegamoto: (state, owner, _self, action) => {
         if (action.type !== "toTegamoto") return false
-        if ("side" in action) return state.players[opponentOf(owner)].hand.length >= action.count
+        if ("side" in action) return action.count === "all" ? state.players[opponentOf(owner)].hand.length >= 1 : state.players[opponentOf(owner)].hand.length >= action.count
         return action.count === "any" || state.players[owner].hand.filter((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand")).length >= action.count
     },
     // バースト条件を無視して発動：セット中のバーストが、filter の盤面に依らない軸（種類・名前など）に合うこと。
@@ -212,8 +213,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     discardAndFireSummonAsSkill: () => true,
     // 「次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う」（BS42-X05-3）
     swapOpponentSteps: () => true,
-    // バトルをただちに終了させる：バトル中のときだけ成立する（BSC22-094-1）
-    endBattle: (state) => state.battle !== null,
+    // バトルをただちに終了させる：バトル中で効果によるバトル終了が止められていないときだけ成立する（BSC22-094-1・CB13-032）
+    endBattle: (state, owner) => state.battle !== null && !battleEndBlockedByEffect(state, owner),
     // peekOpponentHand：相手の手札が1枚以上あるか
     peekOpponentHand: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
     // godatsu：【強奪】相手の手札が1枚以上あるか
@@ -350,7 +351,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             ...(srcType !== undefined ? { sourceType: srcType } : {}),
             ...(self !== null ? { sourceInstanceId: self.instanceId, sourceCardId: self.cardId } : {}),
         }
-        const imajinMatch = (c: CardInstance): boolean => action.imajinOnly !== true || isImajinBrave(c.cardId)
+        const imajinMatch = (c: CardInstance): boolean =>
+                (action.imajinOnly !== true || isImajinBrave(c.cardId)) && (action.braveFamilyExclude === undefined || !instFamilies(c).includes(action.braveFamilyExclude))
         const spiritBraves = targetableSpirits(state, opp, (sp) =>
             getCard(sp.cardId).type === "brave" && !isWaiting(sp) && imajinMatch(sp) &&
             resistanceAgainst(state, opp, sp, attempt) === null &&

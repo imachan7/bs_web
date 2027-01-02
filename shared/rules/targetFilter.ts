@@ -21,7 +21,7 @@ import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, heavyArm
 import { isImajinBrave } from "./imajin"
 import { isSagaBrave } from "./sagaBrave"
 import { isTrashWaiting } from "./waiting"
-import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
+import { cardHasFamily, familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
 import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, hasAtLeastColors, isOnlyColor, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, selfHostOf, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
@@ -239,6 +239,10 @@ export function matchesTarget(
     if (filter.braveFamily !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => matchesFamilyFilter(board, ownerPid, b, filter.braveFamily!))) return false
     // 合体しているブレイヴのカード名（BSC16-023-2。名前扱い込みは cardNameIs）
     if (filter.braveName !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => cardNameIs(b, filter.braveName!))) return false
+    if (filter.braveNameContains !== undefined) {
+        const names = Array.isArray(filter.braveNameContains) ? filter.braveNameContains : [filter.braveNameContains]
+        if (!bravesOf(board.players[ownerPid], inst).some((b) => names.some((n) => cardNameContains(b, n)))) return false
+    }
     if (filter.combinedWithSymbollessBrave === true && !isCombinedWithSymbollessBrave(board, ownerPid, inst)) return false
     if (filter.combinedWithSagaBrave === true && !bravesOf(board.players[ownerPid], inst).some((b) => isSagaBrave(b.cardId))) return false
     if (filter.symbolless === true && instanceSymbolCount(inst) !== 0) return false
@@ -483,13 +487,29 @@ export function cardNameIs(inst: CardInstance, name: string): boolean {
 // kind:"trashNameAs"（トラッシュにある間だけ別名としても扱う。BS10-056蒼天大聖モンゴクウ）を持つカードは
 // その名前でも一致する。トラッシュのカード名を照合する呼び出し側はすべてこれを通すこと
 // （直接 getCard(cardId).name.includes(...) を書くと trashNameAs が無言ですり抜ける）
-export function trashCardNameMatches(cardId: string, needle: string, board?: Board, exact?: boolean): boolean {
+export function trashCardNameMatches(cardId: string, needle: string, board?: Board, exact?: boolean, pid?: PlayerId): boolean {
     const c = card(cardId)
     if (exact ? c.name === needle : c.name.includes(needle)) return true
+    if (board !== undefined) {
+        // C13B-14（CB13-079）：プレイヤー対象の期間つき名前付与（トラッシュのカードすべてが対象）
+        for (const rec of board.timedEffects) {
+            if (rec.target.kind !== "player") continue
+            if (pid !== undefined && rec.target.pid !== pid) continue
+            for (const item of rec.content) {
+                if (item.type !== "nameContainsAs" || !item.zones.includes("trash")) continue
+                if (!cardHasFamily(board, rec.target.pid, c, item.family)) continue
+                if (exact ? item.nameContains === needle : item.nameContains.includes(needle)) return true
+            }
+        }
+    }
     if (board !== undefined && trashCardEffectsDisabled(board, cardId)) return false
     const found = c.effects.find((e) => e.kind === "trashNameAs" && (exact ? e.name === needle : e.name.includes(needle)))
     if (found) noteCoverage(found, "trashNameAs")
     if (found !== undefined) return true
+    // C13A-1（CB13-004(A)・Q14104）：カード状態のときだけ別名扱いする常時効果（トラッシュもカード状態）
+    const cardStateName = c.effects.find((e) => e.kind === "cardStateNameAs" && (exact ? e.name === needle : e.name.includes(needle)))
+    if (cardStateName) noteCoverage(cardStateName, "cardStateNameAs")
+    if (cardStateName !== undefined) return true
     // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いはトラッシュでも効く。
     const selfName = c.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && (exact ? e.nameIncludes === needle : e.nameIncludes.includes(needle)))
     if (selfName) noteCoverage(selfName, "nameAsGrant")

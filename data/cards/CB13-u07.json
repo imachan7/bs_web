@@ -1,0 +1,1376 @@
+[
+  {
+    "cardId": "CB13-035",
+    "name": "レイダーガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手のライフが減ったとき3以下なら、1コスト支払って召喚できる。\nそうしたとき、系統：「起幻」を持たない相手の創界神ネクサス1つを破壊する。\nこの効果は重複しない。\nLv1･Lv2･Lv3【TP装甲：Lv1】\nこのスピリットはLv1の相手のスピリットの効果を受けない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「連合」を持つカード名に「レイダー」を含まない、コスト6のスピリットカード1枚を、コストを支払わずに召喚する。\n残ったカードは破棄する。",
+    "effects": [
+      {
+        "id": "CB13-035-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "opponentLifeLost",
+        "zones": [
+          "hand"
+        ],
+        "pay": {
+          "fixed": 1
+        },
+        "opponentLifeAtMost": 3,
+        "then": {
+          "type": "destroyGrandwalker",
+          "side": "opponent",
+          "count": 1,
+          "filter": {
+            "familyExclude": "起幻"
+          }
+        },
+        "uniqueByName": true
+      },
+      {
+        "id": "CB13-035-e2",
+        "kind": "keyword",
+        "keyword": "tpArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "sourceLevels": [
+          1
+        ]
+      },
+      {
+        "id": "CB13-035-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "pay": "free",
+              "pick": {
+                "cardType": "spirit",
+                "family": "連合",
+                "nameNotContains": "レイダー",
+                "cost": 6
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-036",
+    "name": "フォビドゥンガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、自分のスピリットがコスト5以上の相手の効果の対象になるとき、1コスト支払って召喚できる。\nそうしたとき、その効果の対象をこのスピリット以外の自分のスピリット1体のみにする。\nこの効果は重複しない。\nLv1･Lv2･Lv3【TP装甲：Lv1】\nこのスピリットはLv1の相手のスピリットの効果を受けない。\nLv1･Lv2･Lv3『このスピリットのアタック/ブロック時』\nコスト5以下の相手のスピリットのコア1個をリザーブに置く。\nまたは、相手の創界神ネクサスのコア3個をボイドに置く。",
+    "effects": [
+      {
+        "id": "CB13-036-e1",
+        "kind": "targetRedirect",
+        "levels": null,
+        "includes": "own",
+        "minSourceCost": 5,
+        "to": "chosenOwnOtherThanSummoned",
+        "summonFrom": "hand",
+        "pay": {
+          "fixed": 1
+        },
+        "uniqueByName": true,
+        "optional": true
+      },
+      {
+        "id": "CB13-036-e2",
+        "kind": "keyword",
+        "keyword": "tpArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "sourceLevels": [
+          1
+        ]
+      },
+      {
+        "id": "CB13-036-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "コスト5以下の相手のスピリットのコア1個をリザーブに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "from": [
+                    "spirit"
+                  ],
+                  "to": "reserve",
+                  "count": 1,
+                  "filter": {
+                    "cost": {
+                      "max": 5
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "label": "相手の創界神ネクサスのコア3個をボイドに置く",
+              "actions": [
+                {
+                  "type": "takeGrandwalkerCores",
+                  "pick": {
+                    "side": "opponent"
+                  },
+                  "count": 3,
+                  "share": "spread",
+                  "to": "void"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-036-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "コスト5以下の相手のスピリットのコア1個をリザーブに置く",
+              "actions": [
+                {
+                  "type": "removeCores",
+                  "from": [
+                    "spirit"
+                  ],
+                  "to": "reserve",
+                  "count": 1,
+                  "filter": {
+                    "cost": {
+                      "max": 5
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "label": "相手の創界神ネクサスのコア3個をボイドに置く",
+              "actions": [
+                {
+                  "type": "takeGrandwalkerCores",
+                  "pick": {
+                    "side": "opponent"
+                  },
+                  "count": 3,
+                  "share": "spread",
+                  "to": "void"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-037",
+    "name": "カラミティガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "green",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手のブレイヴ/ネクサスの効果で相手の手札が増えたとき、1コスト支払って召喚できる。\nこの効果は重複しない。\nLv1･Lv2･Lv3【TP装甲：Lv1】\nこのスピリットはLv1の相手のスピリットの効果を受けない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nコスト5以下の相手のスピリット2体を手札に戻す。\nこの効果で2体戻したとき、自分は、相手の手札1枚を内容を見ないで破棄する。",
+    "effects": [
+      {
+        "id": "CB13-037-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "opponentHandAddedBySource",
+        "zones": [
+          "hand"
+        ],
+        "pay": {
+          "fixed": 1
+        },
+        "sourceTypes": [
+          "brave",
+          "nexus"
+        ],
+        "then": null,
+        "uniqueByName": true
+      },
+      {
+        "id": "CB13-037-e2",
+        "kind": "keyword",
+        "keyword": "tpArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "sourceLevels": [
+          1
+        ]
+      },
+      {
+        "id": "CB13-037-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 2,
+              "filter": {
+                "cost": {
+                  "max": 5
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastMoved",
+                "atLeast": 2
+              },
+              "then": {
+                "type": "discard",
+                "from": "hand",
+                "side": "opponent",
+                "count": 1,
+                "random": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-038",
+    "name": "ジャスティスガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、系統：「オーブ」/「連合」/「ザフト」を持つ自分のスピリット/ネクサスが相手によって破壊されたとき、1コスト支払って召喚できる。\nLv1･Lv2【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。\nLv2《零転醒：自分のカウント0》(転醒は同時に使えない)\nお互いのアタックステップのフラッシュタイミングで、1コスト支払うことで、このスピリットを裏返す。",
+    "effects": [
+      {
+        "id": "CB13-038-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritOrNexusDestroyedByOpponent",
+        "zones": [
+          "hand"
+        ],
+        "pay": {
+          "fixed": 1
+        },
+        "families": [
+          "オーブ",
+          "連合",
+          "ザフト"
+        ],
+        "then": null,
+        "uniqueByName": false
+      },
+      {
+        "id": "CB13-038-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          1,
+          2
+        ],
+        "sourceMaxCost": 7
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-038_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          2
+        ],
+        "when": [
+          {
+            "on": "flashTiming",
+            "turn": "both",
+            "condition": null
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": {
+          "type": "cost",
+          "cost": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-038_B",
+    "name": "ジャスティスガンダム［ミーティア装備］",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [],
+    "family": [
+      "MS",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\nこのバトルの間、相手のスピリットすべての効果は発揮されない。\nその後、ブレイヴのコストを無視して、コスト2/4/6/8/10の相手のスピリットすべてをデッキの下に戻す。\nLv1･Lv2･Lv3【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "CB13-038_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "opponent",
+              "all": true,
+              "content": [
+                {
+                  "type": "effectsDisabled"
+                }
+              ]
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "all": true,
+              "filter": {
+                "anyOf": [
+                  {
+                    "costIgnoringBraves": 2
+                  },
+                  {
+                    "costIgnoringBraves": 4
+                  },
+                  {
+                    "costIgnoringBraves": 6
+                  },
+                  {
+                    "costIgnoringBraves": 8
+                  },
+                  {
+                    "costIgnoringBraves": 10
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-038_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "opponent",
+              "all": true,
+              "content": [
+                {
+                  "type": "effectsDisabled"
+                }
+              ]
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "all": true,
+              "filter": {
+                "anyOf": [
+                  {
+                    "costIgnoringBraves": 2
+                  },
+                  {
+                    "costIgnoringBraves": 4
+                  },
+                  {
+                    "costIgnoringBraves": 6
+                  },
+                  {
+                    "costIgnoringBraves": 8
+                  },
+                  {
+                    "costIgnoringBraves": 10
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-038_B-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "sourceMaxCost": 7
+      },
+      {
+        "id": "CB13-038_B-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-038",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB13-039",
+    "name": "フリーダムガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個をこのスピリットに置く。\nLv1･Lv2【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。\nLv2《零転醒：自分のカウント0》(転醒は同時に使えない)\nお互いのアタックステップのフラッシュタイミングで、1コスト支払うことで、このスピリットを裏返す。",
+    "effects": [
+      {
+        "id": "CB13-039-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2
+        }
+      },
+      {
+        "id": "CB13-039-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          1,
+          2
+        ],
+        "sourceMaxCost": 7
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-039_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          2
+        ],
+        "when": [
+          {
+            "on": "flashTiming",
+            "turn": "both",
+            "condition": null
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": {
+          "type": "cost",
+          "cost": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-039_B",
+    "name": "フリーダムガンダム［ミーティア装備］",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 9,
+    "reduction": [],
+    "family": [
+      "MS",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 9000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 15000
+      },
+      {
+        "level": 3,
+        "cores": 7,
+        "bp": 25000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\nこのバトルの間、相手のスピリットすべての効果は発揮されない。\nその後、ブレイヴのコストを無視して、コスト1/3/5/7/9/11の相手のスピリットすべてをデッキの下に戻す。\nLv1･Lv2･Lv3【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットはブロックされない。",
+    "effects": [
+      {
+        "id": "CB13-039_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "opponent",
+              "all": true,
+              "content": [
+                {
+                  "type": "effectsDisabled"
+                }
+              ]
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "all": true,
+              "filter": {
+                "anyOf": [
+                  {
+                    "costIgnoringBraves": 1
+                  },
+                  {
+                    "costIgnoringBraves": 3
+                  },
+                  {
+                    "costIgnoringBraves": 5
+                  },
+                  {
+                    "costIgnoringBraves": 7
+                  },
+                  {
+                    "costIgnoringBraves": 9
+                  },
+                  {
+                    "costIgnoringBraves": 11
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-039_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "battle",
+              "side": "opponent",
+              "all": true,
+              "content": [
+                {
+                  "type": "effectsDisabled"
+                }
+              ]
+            },
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "all": true,
+              "filter": {
+                "anyOf": [
+                  {
+                    "costIgnoringBraves": 1
+                  },
+                  {
+                    "costIgnoringBraves": 3
+                  },
+                  {
+                    "costIgnoringBraves": 5
+                  },
+                  {
+                    "costIgnoringBraves": 7
+                  },
+                  {
+                    "costIgnoringBraves": 9
+                  },
+                  {
+                    "costIgnoringBraves": 11
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-039_B-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "sourceMaxCost": 7
+      },
+      {
+        "id": "CB13-039_B-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "unblockableBy"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-039",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB13-046",
+    "name": "アリオスガンダム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "フラッシュ【武力介入：コスト5(3)】『相手のアタックステップ』\n手札にあるこのカードは5(3)支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nボイドからコア1個を自分のカード名：「プトレマイオス2」に置く。\nLv2･Lv3《零転醒：自分のカウント0》(転醒は同時に使えない)\nこのスピリットがアタック/ブロックしたとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "CB13-046-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "keyword": "buryokuKainyu",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "payment": "normal",
+        "ownCost": {
+          "total": 5,
+          "reduction": [
+            "blue",
+            "blue",
+            "blue"
+          ]
+        }
+      },
+      {
+        "id": "CB13-046-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "anyField": true,
+          "count": 1,
+          "filter": {
+            "nameIs": "プトレマイオス2"
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-046_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          2,
+          3
+        ],
+        "when": [
+          {
+            "on": "selfAttacks",
+            "condition": null
+          },
+          {
+            "on": "selfBlocks"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-046_B",
+    "name": "アリオスガンダム［トランザム］",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒時』\nこのスピリットは回復する。\nさらに、ボイドからコア1個を系統：「CB」を持つ自分のスピリットに置く。\nLv1･Lv2･Lv3『自分のエンドステップ』\nこのスピリットは転醒前スピリットに戻る。\nLv3『このスピリットのアタック時』\nこのスピリットは、本来のコストが6以上の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "CB13-046_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "target": "self"
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "count": 1,
+              "filter": {
+                "family": "CB"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-046_B-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "flipBackToFront",
+          "cores": "keep"
+        }
+      },
+      {
+        "id": "CB13-046_B-e3",
+        "kind": "constraint",
+        "levels": [
+          3
+        ],
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "minPrintedCost": 6
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-046",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB13-047",
+    "name": "ケルディムガンダム",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "フラッシュ【武力介入：コスト5(3)】『相手のアタックステップ』\n手札にあるこのカードは5(3)支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nブレイヴのコストを無視して、コスト4以下の相手のスピリット1体を破壊する。\nLv2･Lv3《零転醒：自分のカウント0》(転醒は同時に使えない)\nこのスピリットがアタック/ブロックしたとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "CB13-047-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "keyword": "buryokuKainyu",
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "payment": "normal",
+        "ownCost": {
+          "total": 5,
+          "reduction": [
+            "blue",
+            "blue",
+            "blue"
+          ]
+        }
+      },
+      {
+        "id": "CB13-047-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "costIgnoringBraves": {
+              "max": 4
+            }
+          }
+        }
+      },
+      {
+        "id": "CB13-047-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "costIgnoringBraves": {
+              "max": 4
+            }
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-047_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          2,
+          3
+        ],
+        "when": [
+          {
+            "on": "selfAttacks",
+            "condition": null
+          },
+          {
+            "on": "selfBlocks"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-047_B",
+    "name": "ケルディムガンダム［トランザム］",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒時』\nブレイヴのコストを無視して、コスト5/6/7の相手のスピリット1体を破壊する。\nLv1･Lv2･Lv3『自分のエンドステップ』\nこのスピリットは転醒前スピリットに戻る。\nLv3『自分のアタックステップ』\n系統：「CB」を持つ自分のスピリットの効果で相手のスピリットを破壊したとき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB13-047_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "anyOf": [
+              {
+                "costIgnoringBraves": 5
+              },
+              {
+                "costIgnoringBraves": 6
+              },
+              {
+                "costIgnoringBraves": 7
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB13-047_B-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "flipBackToFront",
+          "cores": "keep"
+        }
+      },
+      {
+        "id": "CB13-047_B-e3",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "destroyedByOwnEffect": {
+          "sourceType": "spirit",
+          "sourceFamily": "CB"
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-047",
+    "countOnFlip": 0
+  }
+]

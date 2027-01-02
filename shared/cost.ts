@@ -28,6 +28,7 @@ import { countedSpirits, instanceSymbolCount, cardHasFamily, cardIsType, isMagic
 import { countOwnFieldMagicsByPick, countTrashColorSymbols, isSymbolFixed, ownFieldSymbolUnits, ownSymbolFieldInstances, ownTrashOnlySymbolColor } from "./rules/symbols"
 import { hasHandAbilityFullReduction, selfHandAbilityCostDelta, selfHandAbilityCostReplace, type HandAbilityKeyword } from "./rules/handAbilityCost"
 import { hasMagicRestriction } from "./rules/magicRestriction"
+import { hasFieldFullReduction, reductionFillColorUnits, reductionFillTotal } from "./rules/reductionFill"
 export { hasMagicRestriction, activeOncePerTurnMagicSources, oncePerTurnMagicLimitReached, hasMagicBanAll, hasMagicCostLock, hasMagicColorBan } from "./rules/magicRestriction"
 export type { OncePerTurnMagicUseKind } from "./rules/magicRestriction"
 
@@ -1308,62 +1309,6 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
 // costMod（例: ルビーの太陽の白カード+1コスト）を加算した実コスト。
 // reductionGrant（ペンタン／天使バーチュ）で付与された軽減シンボルは cardData.reduction に連結してから計算する。
 // noReductionOpponent（イワトビペンタン）が有効なマジックは軽減シンボルによる軽減自体ができない
-// F52B-20（BS52-X08 Lv2【神域】）＋ F54B-10（BS54-021・BS55-011 自己軽減充足）：指定条件のカードを召喚/配置/使用するとき、色・種別を問わず軽減シンボルを満たす数
-function reductionFillTotal(board: Board, pid: PlayerId, cardData: CardData, mode: "summon" | "deploy" | "magic", fromHand: boolean, viaShinsoku: boolean): number {
-    let total = 0
-    const seen = new Set<string>()
-    for (const source of effectSources(board, pid)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "reductionFill" || effect.scope !== undefined) continue
-            if (!effect.on.includes(mode)) continue
-            if (!entryActive(board, pid, source, effect, level)) continue
-            if (!cardMatchesSummonPick(cardData, effect.pick, board, pid)) continue
-            if (effect.uniqueByName) {
-                const key = `${card(source.cardId).name}:${effect.id}`
-                if (seen.has(key)) continue
-                seen.add(key)
-            }
-            noteCoverage(effect, "reductionFill")
-            total += effect.count
-        }
-    }
-    if (mode === "summon" && !zoneSpiritEffectsDisabled(board, cardData.cardId)) {
-        for (const effect of cardData.effects) {
-            if (effect.kind !== "reductionFill" || effect.scope !== "self") continue
-            if (effect.from === "hand" && !fromHand) continue
-            if (effect.via === "soku" && !viaShinsoku) continue
-            if (!inPhaseTurn(board, pid, effect.phaseTurn)) continue
-            if (!checkAuraCondition(board, pid, effect.condition)) continue
-            noteCoverage(effect, "reductionFill")
-            total += effect.count
-        }
-    }
-    return total
-}
-
-// F54A-12（BS54-TX01）：指定条件（OR配列）のカードの召喚/配置/使用時に、指定色の軽減シンボルだけを count 個満たす柔軟単位を返す
-function reductionFillColorUnits(board: Board, pid: PlayerId, cardData: CardData, mode: "summon" | "deploy" | "magic"): SymbolMark[][] {
-    const units: SymbolMark[][] = []
-    const seen = new Set<string>()
-    for (const source of effectSources(board, pid)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "reductionFill" || effect.scope !== "colored") continue
-            if (!entryActive(board, pid, source, effect, level)) continue
-            if (!effect.targets.some((t) => t.on.includes(mode) && cardMatchesSummonPick(cardData, t.pick, board, pid))) continue
-            if (effect.uniqueByName) {
-                const key = `${card(source.cardId).name}:${effect.id}`
-                if (seen.has(key)) continue
-                seen.add(key)
-            }
-            noteCoverage(effect, "reductionFill")
-            for (let i = 0; i < effect.count; i++) units.push([...effect.colors])
-        }
-    }
-    return units
-}
-
 // kind:"symbolWhenSummoning"（26系RDB01-030「自分がコスト7以上で【イエローライズ】を持つスピリットカードを召喚する時、
 // このスピリットに黄シンボル1つを追加する」）。召喚するカードによって変わるので、盤面のシンボルでなく軽減計算で足す
 // 召喚するカードに対して有効な symbolWhenSummoning エントリ（件数は count×追加先の数）
@@ -1640,13 +1585,17 @@ export function effectiveCost(
         if (!reductionBlocked && !reductionBlockedBySummonCost) {
             // BS10-092／BS10-X05：フィールドのシンボルに加え、自分のトラッシュにあるカードのシンボルでも
             // 軽減できる（ループの外で1回だけ判定し、色ごとには呼ばない）
+            const fromHandExact = fromHand && origin === undefined
+            const symMode = isMagicUse ? "magic" : cardData.type === "nexus" ? "deploy" : "summon"
             const withTrash = hasTrashSymbolReduction(board, pid, cardData, viaSoryo)
-            const fullReduction = flashOwnCost === undefined && (forceFullReduction || selfSummonCostNotes(board, pid, cardData, "fullReduction", viaSoryo).length > 0)
+            const fullReduction =
+                flashOwnCost === undefined &&
+                (forceFullReduction ||
+                    selfSummonCostNotes(board, pid, cardData, "fullReduction", viaSoryo).length > 0 ||
+                    hasFieldFullReduction(board, pid, cardData, symMode, fromHandExact))
             const alsoEntries = flashOwnCost === undefined && fromHand ? reductionAlsoColors(board, pid, cardData) : []
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
             // 極・神の枠はそのシンボルと、シンボルを足す効果だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
-            const fromHandExact = fromHand && origin === undefined
-            const symMode = isMagicUse ? "magic" : cardData.type === "nexus" ? "deploy" : "summon"
             const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact, symMode)
             const excludeIds =
                 symFx.excludeIds.size > 0 && excludeSymbolIds !== undefined && excludeSymbolIds.size > 0

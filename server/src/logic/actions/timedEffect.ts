@@ -21,7 +21,9 @@ import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { nexusRuleZone } from "../../../../shared/rules/constraints"
 import { isAllowedRuleCounter } from "./timedEffectCombo"
 import { registerZoneSpiritEffectTax } from "../effectTax"
+import { placeNameContainsAs } from "../state/continuousConditions"
 import { askRedirectOrKagemusha, tenmaKagemushaHandCandidates } from "../kagemusha"
+import { separateBravesLostCondition } from "../braveConditionGate"
 export { isAllowedRuleCounter, timedEffectComboError } from "./timedEffectCombo"
 
 type TimedEffect = Extract<EffectAction, { type: "timedEffect" }>
@@ -32,7 +34,7 @@ const bpUntil = (action: TimedEffect): "turn" | "battle" => (action.duration ===
 type Content = TimedEffect["content"][number]
 
 // 一覧 state.timedEffects に記録する内容（docs/design/TIMED_EFFECTS.md。移し終えたものから増やす）
-const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "onDestroyWhileBlocking", "opponentMustBlock", "canBlockWhileRested", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "funsaiMillBonusPerSymbol", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "effectUnbounceable", "levelCostUp", "grandwalkerDomainTargetCount", "attackOwnSide"] as const
+const RECORDED = ["cantAttack", "cantBlock", "mustAttack", "mustBlock", "onDestroyWhileBlocking", "opponentMustBlock", "canBlockWhileRested", "canBlockUnblockable", "blockableWhileRested", "suppressTrigger", "uTriggerSuppressed", "uTriggerHitReversed", "uTriggerDestroyBpBonus", "funsaiMillBonusPerSymbol", "kindSwitch", "attackStepEffectsDisabled", "effectsDisabled", "vanillaAs", "grantTrigger", "grantEntry", "keyword", "color", "level", "symbolAdd", "symbolSet", "symbolLoss", "cost", "alsoCost", "unblockable", "triggerSwap", "compareBy", "swapBattleBp", "invertBattleWinner", "noBpCompareDestroy", "battleLock", "playerRule", "bp", "blockCost", "bpAs", "bpSet", "immune", "cantRefresh", "untargetableByOpponentMagic", "colorless", "blockRequiresCount", "indestructible", "effectIndestructible", "effectUnbounceable", "levelCostUp", "grandwalkerDomainTargetCount", "attackOwnSide"] as const
 const isRecorded = (c: Content): boolean => (RECORDED as readonly string[]).includes(c.type)
 const symbolLabel = (s: SymbolMark | { anyOf: Color[] }): string =>
     typeof s !== "string"
@@ -1263,25 +1265,30 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
                 return
             }
             recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: self.instanceId }, until: action.duration, ownerPid: owner })
+            separateBravesLostCondition(state)
             const durLabel = action.duration === "battle" ? "このバトルの間" : action.duration === "effect" ? "この効果の間" : "このターンの間"
             log(state, `${getCard(self.cardId).name}は、${durLabel}コスト${content.setTo ?? instBaseCost(self)}として扱う。`)
             return
         }
-        // setTo（コストNとして扱う）は filter に合う自分のスピリット/アルティメットから使用時に1体選ぶ
-        const own = state.players[owner].field
-        const pool = content.setTo !== undefined ? [...own.spirits, ...own.ultimates].filter((s) => matchesTarget(state, owner, s, filter, self?.instanceId)) : own.spirits
-        if (
-            targetInstanceId === undefined &&
-            tryInteractiveTargetChoice(state, owner, self, `${sourceName}：コストを変えるスピリットを選んでください`, pool, action, null)
-        ) {
-            return
+        let target: CardInstance | null = null
+        if (action.side === "opponent") {
+            const mOpp = (s: CardInstance) => matchesTarget(state, opp, s, filter, self?.instanceId)
+            const pool = pickEnemyCandidates(state, opp, owner, Infinity, mOpp, srcColors, srcType, "other", filter)
+            if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：コストを変えるスピリットを選んでください`, pool, action, null)) return
+            const raw = targetInstanceId !== undefined ? (pool.find((s) => s.instanceId === targetInstanceId) ?? null) : (pool[0] ?? null)
+            if (raw) { const moved = settleOneTimed(ctx, action, raw, mOpp); if (moved === null) return; target = moved ?? null }
+        } else {
+            const own = state.players[owner].field
+            const pool = content.setTo !== undefined ? [...own.spirits, ...own.ultimates].filter((s) => matchesTarget(state, owner, s, filter, self?.instanceId)) : own.spirits
+            if (targetInstanceId === undefined && tryInteractiveTargetChoice(state, owner, self, `${sourceName}：コストを変えるスピリットを選んでください`, pool, action, null)) return
+            target = content.setTo !== undefined ? (pool.find((s) => s.instanceId === targetInstanceId) ?? pool[0] ?? null) : pickOwnKeywordTarget(state, owner, targetInstanceId)
         }
-        const target = content.setTo !== undefined ? (pool.find((s) => s.instanceId === targetInstanceId) ?? pool[0] ?? null) : pickOwnKeywordTarget(state, owner, targetInstanceId)
         if (!target) {
             log(state, `${sourceName}：対象のスピリットがいなかった。`)
             return
         }
         recordFrom(ctx, { content: [content], target: { kind: "instance", instanceId: target.instanceId }, until: "turn", ownerPid: owner })
+        separateBravesLostCondition(state)
         log(state, `${getCard(target.cardId).name}は、このターンの間コスト${instBaseCost(target)}になる。${content.setTo !== undefined ? "" : `（コスト${content.amount >= 0 ? "+" : ""}${content.amount}）`}`)
         return
     }
@@ -1708,6 +1715,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         return
     }
     if (action.content.some((c) => c.type === "zoneSpiritEffectTax")) { registerZoneSpiritEffectTax(ctx.state, ctx.owner, ctx.opp, ctx.sourceName, action, (e) => recordFrom(ctx, e)); return }
+    if (action.content.some((c) => c.type === "nameContainsAs")) { placeNameContainsAs(ctx.state, ctx.owner, ctx.opp, ctx.sourceName, action, (e) => recordFrom(ctx, e)); refreshLevelAsOverrides(ctx.state); return }
     if (action.content.some((c) => c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")) {
         placeTrashCoreReturnCap(ctx, action)
         return

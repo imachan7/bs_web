@@ -352,7 +352,11 @@ export function executeSummonPreludes(
                 ? null
                 : battlers(state.players[pid]).find((b) => b.instanceId === spec.sourceInstanceId) ?? nexusInstances(state.players[pid]).find((n) => n.instanceId === spec.sourceInstanceId) ?? null
         if (spec.effect.scope === "field" && spec.effect.oncePerTurn && sourceInst !== null) {
-            markOnceNameUsed(state, pid, sourceInst.cardId, spec.effect.id)
+            if (spec.effect.onceScope === "name") {
+                markOnceNameUsed(state, pid, sourceInst.cardId, spec.effect.id)
+            } else {
+                sourceInst.summonPreludeUsedTurn = { ...(sourceInst.summonPreludeUsedTurn ?? {}), [spec.effect.id]: state.turn }
+            }
         }
         const srcColors = sourceInst ? instColors(sourceInst) : srcCard.colors
         if (spec.op === "destroy") {
@@ -369,7 +373,7 @@ export function executeSummonPreludes(
             }
         } else if (spec.op === "moveCards") {
             const action = spec.effect.action
-            if (action.type !== "moveCards" || action.from !== "trash" || (action.dest !== "hand" && action.dest !== "excluded")) {
+            if (!action || action.type !== "moveCards" || action.from !== "trash" || (action.dest !== "hand" && action.dest !== "excluded")) {
                 throw new Error(`未対応の summonPrelude moveCards: ${JSON.stringify(action)}`)
             }
             const toHand = action.dest === "hand"
@@ -403,7 +407,7 @@ export function executeSummonPreludes(
             }
         } else if (spec.op === "placeCores") {
             const action = spec.effect.action
-            if (action.type !== "placeCores" || action.from !== "life" || action.to !== "trash" || typeof action.count !== "number") {
+            if (!action || action.type !== "placeCores" || action.from !== "life" || action.to !== "trash" || typeof action.count !== "number") {
                 throw new Error(`未対応の summonPrelude placeCores: ${JSON.stringify(action)}`)
             }
             const player = state.players[pid]
@@ -462,6 +466,8 @@ export function executeSummonPreludes(
                 if (prevSrc !== undefined) state.currentEffectSource = prevSrc
                 else delete state.currentEffectSource
             }
+        } else if (spec.op === "fillAllReduction") {
+            log(state, `${spec.sourceName}の効果で${card.name}の軽減シンボルすべてを満たした。`)
         } else {
             const _exhaustive: never = spec.op
             throw new Error(`未対応の summonPrelude op: ${String(_exhaustive)}`)

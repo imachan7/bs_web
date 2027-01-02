@@ -3,6 +3,7 @@
 
 import type { Pierce } from "../../../shared/rules/pierce"
 import type { GrandwalkerDestroyFilter } from "./grandwalkerAction"
+import type { PayUpToCostTiersAction } from "./payUpToCostTiersAction"
 import type {
  AuraCondition,
  AuraCounter,
@@ -48,6 +49,7 @@ import type { UseChangeFreeAction } from "./effectActionChange"
 import type { BorrowedEffectAction } from "./effectActionBorrowed"
 import type { DeckSideCoreAction } from "./effectActionDeckSide"
 import type { ScheduledAction } from "./effectActionScheduled"
+import type { RemoveOneOfAnyTypeAction } from "./effectActionRemoveOne"
 import type { ReturnAction } from "./effectActionReturn"
 import type { ExhaustAction } from "./effectActionExhaust"
 import type { BraveAction } from "./effectActionBrave"
@@ -320,10 +322,7 @@ export type EffectAction =
  | { type: "borrowCombinedAttackEffect"; confirmed?: Runtime<true>; borrowInstanceId?: Runtime<string>} // 再入専用：借りる元のカード（選んだ後に「どの効果を借りるか」を聞き直すとき、その答えと一緒に戻すため）。合体スピリットのブレイヴ（発生源自身を含む）が持つ『合体アタック時』（onAttack whileCombined:true）効果を1つ選び、発生源自身（self＝合体スピリット。BRAVE.md §12）の効果として発揮する。レベル判定もself基準。同じ個体の借りるエントリ（triggered と指定アタック constraint）は effects の順にすべて発揮する（2026-11-16 ユーザー確認。#583）
  | { type: "borrowUTrigger"; borrowInstanceId?: Runtime<string>} // 再入専用：選んだ借り先の個体（1枚に借りられるエントリが2つ以上あるとき、「どのエントリか」の選択の再入で運ぶ。カード選択の再入は targetInstanceId）。このアルティメット以外のお互いのアルティメットの『アタック時』Uトリガー1つを、発生源（合体アルティメット）のUトリガーとして発揮する（BS30-058-3。Q20502〜Q20509）。Lv・【合体時】などの条件は借り元の個体で判定する。バトル時のエントリは合体アタック時に選んでその場で発揮する（TIMING_CHART §1.9。遅らせない）。XUだけのエントリは借りられない（Q20506）。ヒット判定は発生源（ホスト）のコストで行う（Q20502）
  | { type: "directAttack"; picked?: Runtime<PickedTargets>; constraint: Extract<ConstraintDef, { type: "canDirectAttack" }>; condition?: AuraCondition; optional?: true; allowRedesignate?: true; designatedId?: Runtime<string>; confirmed?: Runtime<true>; then?: EffectAction[]; uTriggerHit?: Runtime<true>; maxTargets?: number; allowRested?: true; kinds?: ("spirit" | "ultimate")[]; minLevel?: number; battleOpponentLeftEffectId?: string; chosenIds?: Runtime<string[]>;} // アタック中に効果の解決の途中で指定アタックの相手を立てる（イリテバンが借りた指定。2026-11-16 ユーザー確認。#583）。optional＝指定は強制で「そのスピリットにアタックできる」の確認だけ任意（Q19704・Q19706・Q19707）。allowRedesignate＝既に別の効果で指定先が立っていても指定し直せる（【走破】の重複発揮 Q16805）。designatedId/confirmed/chosenIds/designatedIds は実行時専用。maxTargets/allowRested/kinds/minLevel/battleOpponentLeftEffectId＝複数体指定やアルティメット・疲労指定・Lv維持条件・バトル相手離脱誘発（真・連刃 BS34-X01 等）。then＝指定した後に続ける効果で、指定した個体は subjectFilter.instanceIds に書き換えて入る。カードデータでは「この効果発揮後、〜を指定し、アタックできる」等だけに使い、ほかの指定アタックは constraint canDirectAttack で書く（2026-11-20 ユーザー決定。LM13-01）。【連鎖】などの条件は指定を立てる時点で判定する（2026-11-16 ユーザー指示）。uTriggerHit＝段4 で付けた Uトリガーのヒット効果の印（BS29-002-2。targetKindsGrant の uTriggerHitOnly が読む）
- | ({ type: "removeOneOfAnyType"; picked?: Runtime<PickedTargets>; mode: "destroy" | "toHand" | "toDeckBottom"; maxBpFromSelf?: true; imajinOnly?: true; sameColorAsEventSubject?: true; colors?: Runtime<Color[]>; all?: true; count?: number; countCounter?: EffectCounter; countMax?: number; chosenIds?: Runtime<string[]> } & (
-     | { types?: ("spirit" | "ultimate" | "brave" | "combinedBrave" | "nexus")[]; grandwalkerFilter?: never }
-     | { mode: "destroy"; types: [...("spirit" | "ultimate" | "brave" | "combinedBrave" | "nexus")[], "grandwalker"] | ["grandwalker", ...("spirit" | "ultimate" | "brave" | "combinedBrave" | "nexus")[]]; grandwalkerFilter: GrandwalkerDestroyFilter }
- )) // 相手のS/U/B/N/(創界神)対象（braveは合体中も含む、combinedBraveは合体中のみ、grandwalkerはdestroy専用でgrandwalkerFilter必須、sameColorAsEventSubjectは誘発主体と同色、imajinOnlyは異魔神ブレイヴ、allは同時処理、count/countCounter/countMaxは複数同時破壊、maxBpFromSelfはself以下）
+ | RemoveOneOfAnyTypeAction
  | { type: "destructionCoresToOwnSpirit" } // 破壊時：selfが破壊直前に置いていたコア数（coresAtDestruction）ぶんを、リザーブから自分の実効BP最大のスピリットへ移す（destroySpiritがリザーブへ移した分の付け替え。対象がいなければリザーブに残る。決定的簡略化）
  // targetInstanceIdが見つからなければ不発（ログのみ）
  | { type: "reviveLastDestroyedNexus"; coreCost?: number; costFrom?: "ownFieldOrReserve" } // costFrom:"ownFieldOrReserve"＝コストをself上ではなく自分のフィールド/リザーブのコアから払う（リザーブ優先）。coreCost省略時はself上のコアすべて。コア不足なら不発。GameState.lastDestroyedNexus をトラッシュから戻す
@@ -387,6 +386,8 @@ export type EffectAction =
  | { type: "markNoRefreshTarget"; picked?: Runtime<PickedTargets>} // 相手の疲労状態のスピリット1体を「回復できない」と指定する。発生源＝selfに noRefreshTargetInstanceId として記録し、**selfが疲労状態で持ち主のフィールドにいる間**だけ効く（PhaseManagerのリフレッシュステップがisRefreshBlockedByMarkで参照）。対象は実効BP最大の1体を自動選択する決定的簡略化（アタック宣言中に発火しうるため pendingChoice を立てない）
  | { type: "toTegamoto"; count: number | "any"; upTo?: number; pick?: CardPick; open?: true; placed?: Runtime<string[]>; awaitingSkip?: Runtime<true>; anyMax?: Runtime<number>} // count:"any"＝好きなだけ（0枚も可）。open＝オープンして相手に提示（Q22703）。手元のカードは置いた効果を問わず手札と同様に使える（2026-11-29 ユーザー）。lastMoved に書く。placed／awaitingSkip／anyMax は内部用（anyMax は pay が後半を解決しきれる数として渡す上限）
  | { type: "toTegamoto"; side: "opponent"; count: number; random: true } // F46-11（BS46-033）：相手の手札を内容を見ないでランダムに相手の手元に置き、置いたカードを recordMoved へ残す（手札耐性を通す）
+ | { type: "toTegamoto"; side: "opponent"; count: "all"; open: true } // C13B-17（CB13-X06 ダブルオーライザー）：相手の手札すべてをオープンして相手の手元に置く（手札耐性があるカードは手札に残る）
+ | PayUpToCostTiersAction
  // **置くのを全部済ませてからまとめてドローする**。1枚ごとにドローすると、引いたマジックカードをそのまま次に置けてデッキが尽きるまで回せてしまう（drawPerHandDiscard と同じ不具合。2026-08-10 修正）。
  // interactiveTargets時はcard choice（cardZone:"hand"、optional=スキップ可）を1枚ずつ繰り返し、スキップ・max到達・手札のマジックが尽きた時点でドロー。自動時は該当カードをmax枚まで（未指定なら全部）一括移動して同数ドロー（決定的簡略化）
  // placedSoFar / awaitingSkip は解決の途中経過を持ち回る内部フィールドで、cards.json には書かない
@@ -406,7 +407,7 @@ export type EffectAction =
  | { type: "addCount"; side: "own" | "opponent" | "any"; count: number; max?: number; then?: EffectAction } // カウントを増やす（転醒編。TENSEI.md §5・F54C-9。side 必須。max 指定時は既に max を超えていても減らさない：Q26794。then は実際に増えたときだけ解決：Q8549）
  | { type: "spendCount"; side: "own" | "opponent" | "any"; count: number; then?: EffectAction } // カウントを減らす（TENSEI_LATTER.md §4・F54C-9。side 必須。count 個に満たないときは減らさず then も解決しない：Q8550・Q8552）
  | { type: "flip"; side: "own"; targetType: "nexus" | "spirit"; face: "front"; color?: Color | Color[]; count: 1; choosing?: Runtime<true>; picked?: Runtime<PickedTargets> } // 転醒カードを裏返す効果（TENSEI.md §3・§4。コアの欄は型に持たない：Q1283。転醒として扱う：Q1278。1枚のみ）
- | { type: "flipBackToFront"; cores: "allToReserve" } // F55C-10（BS55-TX04(B)）：転醒後スピリットを転醒前ネクサスに戻す（全コアをリザーブへ・coresProtected貫通：Q23218。転醒ではないのでカウント増減・転醒時効果なし）
+ | { type: "flipBackToFront"; cores: "allToReserve" | "keep" } // F55C-10（BS55-TX04(B)）・CB13-046（Q14200）：転醒後を転醒前へ戻す（allToReserve＝全コアをリザーブへ・coresProtected貫通：Q23218、keep＝コアをそのまま残す。転醒ではないのでカウント増減・転醒時効果なし）
  | { type: "flipOwnFrontSpirit"; filter: ResolvedTargetFilter; choosing?: Runtime<true>; picked?: Runtime<PickedTargets> } // F55C-11（BS55-X03）：条件一致する自分の転醒前スピリット1体を裏返す（payのコストとしても使用可）
  | { type: "placeSelfOnField"; ask?: true } // ask＝置く前に確認（BSC18-042）。このマジック自身を、破棄条件を満たすまで自分のフィールド（PlayerState.field.magics）に置く。
  // 使用直後（トラッシュへ置かれた直後）のこのカードをトラッシュから取り上げて移す。同じカードの他の効果エントリ（levels:null）が

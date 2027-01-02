@@ -16,6 +16,7 @@ import { instIsKourin } from "./kourin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
 import { inDateRange, type DateRange } from "./dateRange"
 import { matchesTarget } from "./targetFilter"
+import { matchesFamilyFilter } from "./keywordState"
 import { continuousEffectReaches } from "./resistance"
 import { noteCoverage } from "../coverage"
 import type { CardData } from "../../server/src/type"
@@ -33,10 +34,11 @@ export function effectStoppedFor(
     ownerPid: PlayerId,
     targetCard: CardData,
     targetInst?: CardInstance,
+    isCombinedEffect = false,
 ): boolean {
     if (checkingEffectStop) return false
-    // 止められるのはスピリット／アルティメット／ネクサス（創界神含む）／マジック
-    if (targetCard.type !== "spirit" && targetCard.type !== "ultimate" && targetCard.type !== "nexus" && targetCard.type !== "magic") return false
+    // 止められるのはスピリット／アルティメット／ブレイヴ／ネクサス（創界神含む）／マジック
+    if (targetCard.type !== "spirit" && targetCard.type !== "ultimate" && targetCard.type !== "brave" && targetCard.type !== "nexus" && targetCard.type !== "magic") return false
     const nexusKind = targetCard.type === "nexus" ? targetCard.nexusKind : undefined
     checkingEffectStop = true
     try {
@@ -88,8 +90,25 @@ export function effectStoppedFor(
                 for (const effect of card(source.cardId).effects) {
                     if (effect.kind !== "effectStop") continue
                     if (!effectActiveOnBoard(board, stopperPid, source, effect, level)) continue
+                    if (effect.condition !== undefined && !checkAuraCondition(board, stopperPid, effect.condition, source)) continue
                     const stop = effect.stop
-                    if (stop.side === "both" && "kinds" in stop) {
+                    if (stop.side === "both" && "printedCostIn" in stop) {
+                        // C13B-3（CB13-078・Q26317〜Q26322）：お互いの系統・本来のコスト一致の場のスピリット/ブレイヴ/ネクサスすべての効果を発揮させない
+                        if (targetInst === undefined) continue
+                        if (targetCard.type === "brave" && isCombinedEffect) continue
+                        const targetKind: "spirit" | "brave" | "nexus" | null =
+                            targetCard.type === "spirit"
+                                ? "spirit"
+                                : targetCard.type === "brave"
+                                  ? "brave"
+                                  : targetCard.type === "nexus" && nexusKind === "normal"
+                                    ? "nexus"
+                                    : null
+                        if (targetKind === null || !stop.kinds.includes(targetKind)) continue
+                        if (!stop.printedCostIn.includes(targetCard.cost)) continue
+                        if (!matchesFamilyFilter(board, ownerPid, targetInst, stop.family)) continue
+                        if (ownerPid !== stopperPid && !continuousEffectReaches(board, ownerPid, targetInst, { pid: stopperPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
+                    } else if (stop.side === "both" && "kinds" in stop) {
                         // F54A-13（BS54-TX02・Q23196〜Q23203）：場の本来のコスト上限以下・minColors色以上の指定種別すべての効果を発揮させない
                         if (targetInst === undefined) continue
                         const targetKind: "spirit" | "ultimate" | "nexus" | "grandwalker" | null =
@@ -114,6 +133,14 @@ export function effectStoppedFor(
                         if (board.phase !== stop.phase) continue
                         if (!(stop.cardTypes as readonly string[]).includes(targetCard.type)) continue
                         if (targetCard.cost !== stop.cost) continue
+                    } else if ("familyExclude" in stop) {
+                        // C13B-3（CB13-045 Lv2）：場の相手ブレイヴ（系統除外）の効果を発揮させない。
+                        // 場外のブレイヴカード（Q14196）や【合体中】効果（合体先スピリットの効果として発揮：Q26320）は止めない
+                        if (ownerPid === stopperPid) continue
+                        if (targetCard.type !== "brave" || targetInst === undefined || isCombinedEffect) continue
+                        if (!inActivePeriod(board, stopperPid, stop.phaseTurn)) continue
+                        if (matchesFamilyFilter(board, ownerPid, targetInst, stop.familyExclude)) continue
+                        if (!continuousEffectReaches(board, ownerPid, targetInst, { pid: stopperPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
                     } else {
                         if (ownerPid === stopperPid) continue
                         if (targetCard.type !== "spirit" || targetInst === undefined) continue
@@ -225,7 +252,7 @@ export function entryActive(
         const resolvedHost = host ?? (source.braveCombined === true ? hostsOf(board.players[pid], source)[0] : undefined)
         if (resolvedHost !== undefined && resolvedHost.instanceId !== source.instanceId && board.players[pid].field.grandwalkers.some((g) => g.instanceId === resolvedHost.instanceId) && instEffectsSuppressed(resolvedHost)) return false
         if (effect.ability === "domain" && grandwalkerDomainBlockedFor(board, pid, resolvedHost ?? selfInst)) return false
-        if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
+        if (effectStoppedFor(board, pid, card(source.cardId), source, source.braveCombined === true && effect.whileCombined !== undefined)) return false
         if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
         // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
         // 継続効果は止めない（isNonContinuousEntry が偽の kind は通す）。前例 timedAttackStepEffectsDisabled と同じ形

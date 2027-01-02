@@ -379,6 +379,15 @@ export function summonDenial(board: Board, a: SummonAttempt, effectSource?: Effe
                 if (isCantSummonOrKourinSuppressed(board, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(board, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.constraint.opponentOnly === true) {
+                    if (p === a.pid) continue
+                    // 相手自身の効果またはバースト効果のみ止める（発生源の持ち主の効果で相手が召喚する場合は止めない）
+                    if (effectSource !== undefined && effectSource.pid === p && a.viaBurstAction !== true && effectSource.burst !== true) continue
+                    if (!effect.constraint.cardTypes.includes(card.type)) continue
+                    if (a.from === "hand" && handIgnoresBan(board, a.pid, true, p, cardDataOf(inst.cardId).type, a.cardId)) continue
+                    noteCoverage(effect, "globalConstraint")
+                    return "相手の効果/バースト効果による召喚が禁じられています"
+                }
                 if (effect.constraint.spiritOnly && card.type !== "spirit") continue
                 return "効果による召喚が禁じられています"
             }

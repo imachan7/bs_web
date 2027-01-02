@@ -351,41 +351,46 @@ function mandatoryPreludeTargets(state: GameState, pid: PlayerId, cardId: string
     return out
 }
 
-// 任意の summonPrelude（BS39-040：漂精の破壊）で、破壊する体数を 1..maxCount と増やした候補を順に返す（コストの低い漂精から選ぶ）
+// 任意の summonPrelude（BS39-040：漂精の破壊、CB13-070：全軽減充足など）の候補を順に返す。代償のない全軽減充足を先に試す
 function optionalPreludeTargetSets(state: GameState, pid: PlayerId, cardId: string, base: SummonPreludeTarget[], origin?: SummonOrigin): SummonPreludeTarget[][] {
-    const optSpecs = summonPreludeSpecs(state, pid, cardId, origin).filter((s) => s.optional && s.maxCount > 0)
+    const optSpecs = summonPreludeSpecs(state, pid, cardId, origin)
+        .filter((s) => s.optional && s.maxCount > 0)
+        .sort((a, b) => (a.op === "fillAllReduction" ? 0 : 1) - (b.op === "fillAllReduction" ? 0 : 1))
     if (optSpecs.length === 0) return []
-    const spec = optSpecs[0]!
-    if (spec.op === "takeGrandwalkerCores") {
-        const allocs = defaultGrandwalkerCoreAllocations(spec)
-        if (allocs.length === 0) return []
-        return [[
-            ...base,
-            {
-                effectId: spec.effectId,
-                ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
-                instanceIds: [],
-                coreAllocations: allocs,
-            },
-        ]]
-    }
-    const targetPid = spec.side === "own" ? pid : opponentOf(pid)
-    const spirits = state.players[targetPid].field.spirits
-    const byLowCost = [...spec.candidateIds].sort((a, b) => {
-        const sa = spirits.find((s) => s.instanceId === a)
-        const sb = spirits.find((s) => s.instanceId === b)
-        return (sa ? instBaseCost(sa) : 0) - (sb ? instBaseCost(sb) : 0)
-    })
     const sets: SummonPreludeTarget[][] = []
-    for (let n = 1; n <= spec.maxCount; n++) {
-        sets.push([
-            ...base,
-            {
-                effectId: spec.effectId,
-                ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
-                instanceIds: byLowCost.slice(0, n),
-            },
-        ])
+    for (const spec of optSpecs) {
+        if (spec.op === "takeGrandwalkerCores") {
+            const allocs = defaultGrandwalkerCoreAllocations(spec)
+            if (allocs.length > 0) {
+                sets.push([
+                    ...base,
+                    {
+                        effectId: spec.effectId,
+                        ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+                        instanceIds: [],
+                        coreAllocations: allocs,
+                    },
+                ])
+            }
+            continue
+        }
+        const targetPid = spec.side === "own" ? pid : opponentOf(pid)
+        const spirits = state.players[targetPid].field.spirits
+        const byLowCost = [...spec.candidateIds].sort((a, b) => {
+            const sa = spirits.find((s) => s.instanceId === a)
+            const sb = spirits.find((s) => s.instanceId === b)
+            return (sa ? instBaseCost(sa) : 0) - (sb ? instBaseCost(sb) : 0)
+        })
+        for (let n = 1; n <= spec.maxCount; n++) {
+            sets.push([
+                ...base,
+                {
+                    effectId: spec.effectId,
+                    ...(spec.sourceInstanceId !== null ? { sourceInstanceId: spec.sourceInstanceId } : {}),
+                    instanceIds: byLowCost.slice(0, n),
+                },
+            ])
+        }
     }
     return sets
 }
@@ -503,20 +508,49 @@ function summonMovesForCard(state: GameState, pid: PlayerId, zone: "hand" | "teg
         } else {
             const millDeckCount = bestMillDeckCount(state, pid, card, zone)
             const basePrelude = mandatoryPreludeTargets(state, pid, cardId, summonOrigin)
-            const pt = basePrelude.length > 0 ? basePrelude : undefined
+            const optPreludes = optionalPreludeTargetSets(state, pid, cardId, basePrelude, summonOrigin)
+            const basePt = basePrelude.length > 0 ? basePrelude : undefined
             // ブレイヴは「スピリットとして単体で出す」手と「自分のスピリットに合体させて出す」手（ダイレクトブレイヴ）がある。
-            for (const o of payLevels(state, pid, levelsDesc, true, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined))) {
+            const checkStandalone = (pt: SummonPreludeTarget[] | undefined) => (lv: number, ps?: PaySource[]) =>
+                validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined)
+            let chosenStandalonePt = basePt
+            let standaloneOpts = payLevels(state, pid, levelsDesc, true, checkStandalone(chosenStandalonePt))
+            if (standaloneOpts.length === 0) {
+                for (const pt of optPreludes) {
+                    const tryOpts = payLevels(state, pid, levelsDesc, true, checkStandalone(pt))
+                    if (tryOpts.length > 0) {
+                        chosenStandalonePt = pt
+                        standaloneOpts = tryOpts
+                        break
+                    }
+                }
+            }
+            for (const o of standaloneOpts) {
                 moves.push({
-                    action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
+                    action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(chosenStandalonePt ? { preludeTargets: chosenStandalonePt } : {}) },
                     reason: `${card.name}をLv${o.level}で召喚`,
                     ...(o.added || isTegamoto ? { added: true as const } : {}),
                 })
             }
             for (const hostId of braveCombineCandidates(state, pid, cardId, { fromHand: !isTegamoto })) {
                 const hostName = getCard(allBraveHosts(player).find((h) => h.instanceId === hostId)!.cardId).name
-                for (const o of payLevels(state, pid, levelsDesc, false, (lv, ps) => validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined))) {
+                const checkDirect = (pt: SummonPreludeTarget[] | undefined) => (lv: number, ps?: PaySource[]) =>
+                    validateSummon(state, pid, checkIndex, ps, lv, undefined, undefined, hostId, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, fromTegamotoArg, undefined, millDeckCount, undefined, undefined, mode, pt, undefined, undefined, undefined, undefined, isTegamoto ? index : undefined)
+                let chosenDirectPt = basePt
+                let directOpts = payLevels(state, pid, levelsDesc, false, checkDirect(chosenDirectPt))
+                if (directOpts.length === 0) {
+                    for (const pt of optPreludes) {
+                        const tryOpts = payLevels(state, pid, levelsDesc, false, checkDirect(pt))
+                        if (tryOpts.length > 0) {
+                            chosenDirectPt = pt
+                            directOpts = tryOpts
+                            break
+                        }
+                    }
+                }
+                for (const o of directOpts) {
                     moves.push({
-                        action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(pt ? { preludeTargets: pt } : {}) },
+                        action: { type: "summon", handIndex: index, ...tegamotoField, level: o.level, ...(mode ? { mode } : {}), braveTargetInstanceId: hostId, ...(o.paySources ? { paySources: o.paySources } : {}), ...(millDeckCount ? { millDeckCount } : {}), ...(chosenDirectPt ? { preludeTargets: chosenDirectPt } : {}) },
                         reason: `${card.name}を${hostName}に合体させて召喚`,
                         ...(o.added || isTegamoto ? { added: true as const } : {}),
                     })

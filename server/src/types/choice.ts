@@ -1,6 +1,6 @@
 // 選択待ち（PendingChoice）と、中断した処理の再開情報（ResumeFrame）。2026-09-28 に type.ts から切り出した（type.ts が re-export）。
 
-import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, Keyword, MagicEntryDef, PaySource, PlayerId, ResolvedTargetFilter, SymbolMark } from "../type"
+import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, Keyword, MagicEntryDef, PaySource, PlayerId, RebirthDef, ResolvedTargetFilter, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
 import type { EffectPay } from "./effectPay"
 import type { GameAction } from "./gameAction"
@@ -176,9 +176,10 @@ export type CostPayDecline = {
 // （fireTrigger / resolveMagic のエントリループが積む。selfInstanceId から self を復元して再開する）。
 // 選択肢に並べるカードの置き場（札の見出しに出す）
 export type OptionCardZone = "hand" | "trash" | "tegamoto" | "tegamotoFaceDown" | "field" | "kourinOrigin" | "burst" | "reveal"
-// 転醒候補1枚ごとに画面へ渡す情報（裏のカード・コア移動後のLv/BP・コア移動・支払い・消滅するか・個体ID）
+// 転醒候補1枚ごとに画面へ渡す情報（裏のカード・転醒名・コア移動後のLv/BP・コア移動・支払い・消滅するか・個体ID）
 export interface RebirthOptionInfo {
     backCardId: string
+    rebirthName: RebirthDef["name"]
     afterLevel: number
     afterBp: number | null
     coresText: string
@@ -1399,6 +1400,8 @@ export type TargetProtectResume = {
     effectSource?: PendingChoice["effectSource"]
     recordScope?: string
     waitingEvent?: string
+    redirectOther?: true // C13A-11（CB13-036）：召喚した自身以外の自分のスピリット1体のみへ対象変更
+    beforeSpiritIds?: string[] // redirectOther 時、召喚前の自スピリット一覧（新規召喚された自身を除外するため）
 } & (
     | {
           stage: "offer"

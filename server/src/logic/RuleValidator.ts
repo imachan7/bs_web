@@ -28,6 +28,7 @@ import { validateBlockCostTolls } from "./blockDiscardToll"
 import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
+import { maxPayableCostForTiers } from "./actions/payUpToCostTiers"
 import { moveCardCandidates } from "./actions/moveCardsCandidates"
 import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PaySource, PlayerId, TimedContent } from "../type"
 import { summonFromHandFreeCandidateMatches, summonZoneCards, summonZones } from "./summon"
@@ -1157,6 +1158,9 @@ export function validateActivateAbility(
     if (effect.action.type === "pay") {
         const payFailure = unpayablePayReason(state, pid, effect.action, getCard(isGwHost ? host.cardId : inst.cardId), actionSelf, true)
         if (payFailure !== null) return `${payFailure}ため、発動できません`
+    }
+    if (effect.action.type === "payUpToCostTiers" && maxPayableCostForTiers(state, pid, actionSelf, effect.action.maxCost, effect.action.noSelfDeplete) < 1) {
+        return "コストを支払えないため、発動できません"
     }
     if (effect.action.type === "combineOwnBrave" && effect.action.hostSelf && braveCombineOntoSelfCandidates(state, pid, inst, effect.action).length === 0) {
         return "合体させられるブレイヴがいません"
