@@ -75,7 +75,8 @@ export function cantBounceActive(
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "cantBounce") continue
                 const c = effect.constraint
                 if (c.side === "own" && pid !== ownerPid) continue
-                if (isCombinedBrave && c.includeBrave !== true) continue
+                // 自分のカードだけを守る指定（CB16-015）のときだけ、ブレイヴを含むかを見る。既存の「戻らない」は合体中のブレイヴにも働く（BS39-RV015）
+                if (c.side === "own" && isCombinedBrave && c.includeBrave !== true) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && pid !== board.turnPlayer) continue

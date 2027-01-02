@@ -645,8 +645,11 @@ const distributeSelfCoresHandler: ActionHandler<"distributeSelfCores"> = (ctx, a
     const { state, owner, self, sourceName, targetInstanceId } = ctx
     if (!self) return
     const player = state.players[owner]
-    const candidates = player.field.spirits.filter(
+    const candidates = targetableSpirits(
+        state,
+        owner,
         (s) => s.instanceId !== self.instanceId && !coreIntakeRefused(s, self.instanceId) && matchesTarget(state, owner, s, action.filter, self.instanceId),
+        { kinds: ["spirit"] },
     )
     const distributed = [...(action.distributedIds ?? [])]
     const finishGrant = (): void => {

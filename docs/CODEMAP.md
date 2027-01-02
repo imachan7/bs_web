@@ -5200,6 +5200,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `DeckSideCoreAction`（型）
 
+## server/src/types/effectActionDeckTopTegamoto.ts
+
+- `DeckTopTegamotoAction`（型）
+
 ## server/src/types/effectActionDiscard.ts
 
 - `DiscardAction`（型）

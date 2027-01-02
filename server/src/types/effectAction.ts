@@ -50,6 +50,7 @@ import type { BorrowedEffectAction } from "./effectActionBorrowed"
 import type { DeckSideCoreAction } from "./effectActionDeckSide"
 import type { ScheduledAction } from "./effectActionScheduled"
 import type { RemoveOneOfAnyTypeAction } from "./effectActionRemoveOne"
+import type { DeckTopTegamotoAction } from "./effectActionDeckTopTegamoto"
 import type { ReturnAction } from "./effectActionReturn"
 import type { ExhaustAction } from "./effectActionExhaust"
 import type { BraveAction } from "./effectActionBrave"
@@ -194,8 +195,7 @@ export type EffectAction =
  | { type: "godatsu" } // 【強奪】（BS39-X06。keywords/godatsu.ts）。相手の手札すべてを見てマジック1枚（godatsuAllowAccel 適用時は【アクセル】持ちスピリットも可）を破棄し、そのメイン/フラッシュ効果（または【アクセル】）を自分の効果としてコストを支払わずにただちに発揮できる。カードはトラッシュから移動しない（Q6299〜Q6304・Q22783）
  | { type: "bunshinStack"; hostInstanceId?: Runtime<string>;} // バトル中の自分の分身スピリット（self）に、回復状態の別の自分の分身スピリット1体を上に重ねる（BS25-023。keywords/bunshin.ts）。hostInstanceId／pickedId は選択から戻る再入用
  | { type: "flipBunshin"; pick: CardPick } // 自分の分身1体を表にし、pick に合うスピリットカードなら無償召喚・それ以外は破棄（BS33-076・F54B-11 BS54-028。keywords/bunshin.ts）
- | { type: "placeDeckFaceDownAsSpirit"; max: number; profileCardId: string; coreFrom: "trash"; excludeSoulCore: true; coresPerCard: number } // F5253-41（BS53-CP01）：デッキの上から max 枚までを裏向きでフィールドに置き、トラッシュの[ソウルコア]以外のコアを1枚ごとに coresPerCard 個置くことで profileCardId のスピリットにする（召喚扱いではない Q8469）
- | { type: "placeDeckFaceDownAsSpirit"; max: number; profileCardId: string; coreFrom: "reserve"; minCores: number; requireNoFaceDownSpirit?: true; cantCombine?: true; returnToHandAtEachEndStep?: true; faceDownReturnRules?: true; chosenCores?: Runtime<number>; includeSoulCore?: Runtime<boolean> } // C16A-16（CB16-036・Q14618〜Q14625）：自分の裏向きのスピリットがいないとき、デッキの上から裏向きで置きリザーブのコア minCores 個以上を置くことで profileCardId のスピリットにする（非召喚・合体不可・お互いのエンドステップ手札戻り・裏向き離脱規則）
+ | DeckTopTegamotoAction
  | { type: "moveSoulCore"; side?: never; from?: "reserve" | "trash" | "self" | "field" | "life" | ("reserve" | "trash" | "self" | "field" | "life")[]; fromFilter?: TargetFilter; to: "reserve" | "trash" | "removed"; target?: never; destKind?: never; filter?: never; optional?: never }
  | { type: "moveSoulCore"; side?: never; from?: "reserve" | "trash" | "self" | "field" | ("reserve" | "trash" | "self" | "field")[]; fromFilter?: TargetFilter; to: "life"; target?: never; destKind?: never; filter?: never; optional?: true }
  | { type: "moveSoulCore"; side?: never; from?: "reserve" | "trash" | "self" | "field" | "life" | ("reserve" | "trash" | "self" | "field" | "life")[]; fromFilter?: TargetFilter; to: "instance"; target: "self"; destKind?: never; filter?: never; optional?: true }
@@ -264,7 +264,6 @@ export type EffectAction =
  | { type: "peekOpponentHand"; count: 1 | "all" } // 1＝相手の手札1枚を**内容を見ないで選び**（ランダム。SEMANTICS_AUDIT.md §3.14）、その内容だけを見る。"all"＝手札すべてを見る。PlayerState.peekedOpponentCardIds に積み、持ち主の PlayerView にだけ返す
 | { type: "peekOpponentDeckTop" } // 相手のデッキの1番上の内容だけを見る（盤面は変わらない。BS26-021）。PlayerState.peekedOpponentDeckTop に控え、持ち主の PlayerView にだけ返す
  | { type: "flipDeckTop"; side?: "own" | "opponent" | "any" } // 自分／相手のデッキの1番上のカードをひっくり返す（表↔裏。N7・BS33-045。side:"any"は持ち主が選ぶ）
- | { type: "peekOwnDeckTop"; count: number; takeToHand: number; pick?: CardPick; revealToTake?: true; stage?: Runtime<"take" | "bottom" | "top">; taken?: Runtime<number[]>; bottom?: Runtime<number[]>} // 自分のデッキ上を自分だけが見て、takeToHand 枚を手札に加え（0＝加えない。pick 指定時は条件一致カードのみ、revealToTake:true は相手に見せることで手札に加える・見せずに戻すことも選べる：C16A-1 CB16-001 Q14544）、残りを下／上へ振り分ける（BS33-064。Q22701。位置だけ運ぶ）
  // all＝countを無視し、各自の手札すべて（枚数は各自バラバラ。count自体は0を置く）
  // countCounter指定時はcountを無視し、EffectCounterの値を破棄枚数として使う（0ならログのみ）
  | { type: "renjin"; levels?: number[] } // 【連刃】（BS31-X01-3 の pay の then）：このバトルに2体ブロックの義務を立てる（BattleState.renjin）。指定アタックと競合したら後から発揮した方が残る（Q943）。levels 指定時は義務判定で発生源の現在Lvと照らす（Q18673：Lv低下で一時無効・復帰で再有効）
@@ -386,9 +385,6 @@ export type EffectAction =
  | { type: "takeLast"; pick: CardPick; to: "hand" | "summon"; skipOnSummon?: true } // 直前に動いたカード（record.ts）のうち pick に合う最後の1枚を、まだトラッシュにあれば to へ（「その後、トラッシュにあるそのカード」）
  | { type: "grantKeywordToHandCard"; keyword: Keyword; familyFilter?: FamilyFilter; cardType?: "spirit" | "nexus" | "magic"; all?: true } // 自分の手札の条件一致カード1枚に、このターンの間キーワードを付与（PlayerState.tempHandKeywordGrants。自動選択は手札末尾。付与はcardId単位＝同名重複カードにも効く簡略化）。all＝選択を挟まず条件一致する手札カードすべて
  | { type: "markNoRefreshTarget"; picked?: Runtime<PickedTargets>} // 相手の疲労状態のスピリット1体を「回復できない」と指定する。発生源＝selfに noRefreshTargetInstanceId として記録し、**selfが疲労状態で持ち主のフィールドにいる間**だけ効く（PhaseManagerのリフレッシュステップがisRefreshBlockedByMarkで参照）。対象は実効BP最大の1体を自動選択する決定的簡略化（アタック宣言中に発火しうるため pendingChoice を立てない）
- | { type: "toTegamoto"; count: number | "any"; upTo?: number; pick?: CardPick; open?: true; placed?: Runtime<string[]>; awaitingSkip?: Runtime<true>; anyMax?: Runtime<number>} // count:"any"＝好きなだけ（0枚も可）。open＝オープンして相手に提示（Q22703）。手元のカードは置いた効果を問わず手札と同様に使える（2026-11-29 ユーザー）。lastMoved に書く。placed／awaitingSkip／anyMax は内部用（anyMax は pay が後半を解決しきれる数として渡す上限）
- | { type: "toTegamoto"; side: "opponent"; count: number; random: true } // F46-11（BS46-033）：相手の手札を内容を見ないでランダムに相手の手元に置き、置いたカードを recordMoved へ残す（手札耐性を通す）
- | { type: "toTegamoto"; side: "opponent" | "both"; count: "all"; open: true } // C13B-17（CB13-X06 ダブルオーライザー）・C16B-19（CB16-XX01）：相手（またはお互い）の手札すべてをオープンして持ち主の手元に置く（手札耐性があるカードは手札に残る）
  | PayUpToCostTiersAction
  // **置くのを全部済ませてからまとめてドローする**。1枚ごとにドローすると、引いたマジックカードをそのまま次に置けてデッキが尽きるまで回せてしまう（drawPerHandDiscard と同じ不具合。2026-08-10 修正）。
  // interactiveTargets時はcard choice（cardZone:"hand"、optional=スキップ可）を1枚ずつ繰り返し、スキップ・max到達・手札のマジックが尽きた時点でドロー。自動時は該当カードをmax枚まで（未指定なら全部）一括移動して同数ドロー（決定的簡略化）

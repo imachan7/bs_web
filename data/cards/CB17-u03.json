@@ -811,14 +811,13 @@
       },
       {
         "id": "CB17-040-e2a",
-        "kind": "constraintGrant",
+        "kind": "constraint",
         "levels": [
           1,
           2,
           3
         ],
         "turn": "own",
-        "target": "self",
         "constraint": {
           "type": "immuneToEffects",
           "from": "opponent",
