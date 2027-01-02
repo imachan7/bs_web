@@ -467,7 +467,7 @@ export function run(): void {
         destroySpirit(s, "p1", ally.instanceId, "destroy", { sourcePid: "p2", sourceType: "spirit", sourceColors: ["red"] })
         drainPending(s)
         const byarlant = s.players.p1.field.spirits.find((sp) => sp.cardId === CB16_006)
-        assert(byarlant !== undefined, "006-e1: 連邦スピ��ットが相手により破壊されたとき手札から無償召喚")
+        assert(byarlant !== undefined, "006-e1: 連邦スピリットが相手により破壊されたとき手札から無償召喚")
         assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === opp1.instanceId), "006-e2a: 召喚時BP合計5000破壊(1体目)")
         assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === opp2.instanceId), "006-e2a: 召喚時BP合計5000破壊(2体目)")
         assert(s.players.p2.field.spirits.some((sp) => sp.instanceId === opp3.instanceId), "006-e2a: BP6000は残る")
@@ -516,7 +516,7 @@ export function run(): void {
         assert(!s.players.p2.field.spirits.some((sp) => sp.instanceId === armorPurple.instanceId), "007_B C16A-4 Q14552: 元カードは紫でも赤の効果扱いなので重装甲:紫を破壊できる（Lv無視）")
     }
     {
-        // (c) 裏面アタック時：召喚/アタック時複合効果も発揮できる（Q14551）＋フル・フロンタル��体中4枚破棄ライフ2点貫通
+        // (c) 裏面アタック時：召喚/アタック時複合効果も発揮できる（Q14551）＋フル・フロンタル合体中4枚破棄ライフ2点貫通
         const s = setup()
         const neo = putOnField(s, "p1", CB16_007_B, 3) // Lv2
         const frontal = putOnField(s, "p1", T_FRONTAL, 1)

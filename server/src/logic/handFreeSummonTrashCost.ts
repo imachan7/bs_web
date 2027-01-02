@@ -4,6 +4,7 @@ import type { CardInstance, GameState } from "../type"
 import type { HandFreeSummonInfo } from "../types/choice"
 import { getCard, log, opponentOf, pushResumeFrames, suspend } from "./GameState"
 import { returnSpiritToDeckBottom } from "./bounce"
+import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
 
 export function payReturnOwnTrashToDeckBottom(
     state: GameState,
@@ -14,7 +15,7 @@ export function payReturnOwnTrashToDeckBottom(
     const need = before.remaining ?? before.count
     const player = state.players[info.pid]
     const indices = player.trashCards
-        .map((id, i) => (matchesCardPick(id, before.pick, undefined, info.cardId, state, info.pid) ? i : -1))
+        .map((id, i) => (matchesCardPick(id, before.pick, undefined, info.cardId, state, info.pid) && trashTakeableByEffect(state, id, info.pid, info.pid, info.cardId) ? i : -1))
         .filter((i) => i >= 0)
     if (indices.length < need) return "failed"
     if (state.interactiveTargets && (indices.length > 1 || need > 1)) {
@@ -36,8 +37,8 @@ export function payReturnOwnTrashToDeckBottom(
     const picked = indices.slice(0, need)
     const movedNames: string[] = []
     for (let k = picked.length - 1; k >= 0; k -= 1) {
-        const [moved] = player.trashCards.splice(picked[k]!, 1)
-        if (moved !== undefined) {
+        const moved = takeFromTrash(state, info.pid, picked[k]!, { effectOf: info.pid, sourceCardId: info.cardId })
+        if (moved !== null) {
             player.deck.push(moved)
             movedNames.unshift(getCard(moved).name)
         }
@@ -56,7 +57,7 @@ export function resumeReturnOwnTrashToDeckBottom(
     const player = state.players[info.pid]
     const moved = player.trashCards[chosenCardIndex]
     if (moved === undefined || !matchesCardPick(moved, before.pick, undefined, info.cardId, state, info.pid)) return null
-    player.trashCards.splice(chosenCardIndex, 1)
+    if (takeFromTrash(state, info.pid, chosenCardIndex, { effectOf: info.pid, sourceCardId: info.cardId }) === null) return null
     player.deck.push(moved)
     log(state, `${player.name}は${getCard(info.cardId).name}のコストとしてトラッシュの${getCard(moved).name}をデッキの下に戻した。`)
     const nextNeed = (before.remaining ?? before.count) - 1
