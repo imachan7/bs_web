@@ -1,4 +1,5 @@
 // 受け取った状態をDOMへ反映する描画処理
+import { trackOpenPanel } from "./ui/openPanelBottom"
 import { nexusInstances } from "../../shared/rules/grandwalker"
 import { attackingIds, battleSides } from "../../shared/rules/battleSides"
 import { findCombatant } from "../../shared/rules/tenshin"
@@ -613,6 +614,7 @@ function renderRevealPanel(view: GameView): void {
             }
         })
         document.getElementById("game")?.appendChild(panel)
+        trackOpenPanel(panel)
     }
     panel.dataset.live = live && live.cardIds.length > 0 ? "1" : ""
     const head = document.createElement("div")
