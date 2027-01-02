@@ -3170,9 +3170,9 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             // 「XのときA。この効果発揮後、B」は条件 X が B まで掛かる（確定規則・Q17104・Q1006）。
             // A が全部 if の外に B が出ていると、条件を満たさなくても B が起きる
             if (a.type === "sequence") {
-                const steps = (a as { actions?: { type?: unknown; else?: unknown }[] }).actions ?? []
+                const steps = (a as { actions?: { type?: unknown; cond?: unknown; else?: unknown }[] }).actions ?? []
                 const at = steps.findIndex((x) => x.type === "settleDerived")
-                if (at > 0 && at < steps.length - 1 && steps.slice(0, at).every((x) => x.type === "if" && x.else === undefined)) {
+                if (at > 0 && at < steps.length - 1 && steps.slice(0, at).every((x) => x.type === "if" && x.cond !== undefined && x.else === undefined)) {
                     add(id, `「この効果発揮後」の続きが条件（if）の外にある。条件は続きまで掛かるので、settleDerived と続きも then の中に入れる（Q17104）`)
                 }
             }

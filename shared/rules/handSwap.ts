@@ -9,11 +9,11 @@ import { unknownCondition } from "../unknownCondition"
 import { bounceDenial } from "./bounceGate"
 import { cardSelfCantReturnOrSwap } from "./cardSelfImmunity"
 import { matchesPick } from "./cardPick"
-import { activeConstraints, braveCostAsFor, handCardBanned, zoneSpiritEffectsDisabled } from "./constraints"
+import { activeConstraints, braveCostAsFor, globalConstraintWindowOpen, handCardBanned, hasGlobalConstraint, zoneSpiritEffectsDisabled } from "./constraints"
 import { flashUseDenial } from "./flashUse"
 import { entryActive } from "./effectStop"
-import { instKind, bravesOf, lentSpiritsOf, currentLevel, instBaseCost } from "./level"
-import { boardResistanceAgainst } from "./resistance"
+import { instKind, bravesOf, lentSpiritsOf, currentLevel, instBaseCost, instColors } from "./level"
+import { boardResistanceAgainst, continuousEffectReaches } from "./resistance"
 import { instanceSymbolCount } from "./symbols"
 import { matchesCostFilter, matchesTarget } from "./targetFilter"
 import { isWaiting } from "./waiting"
@@ -249,6 +249,28 @@ export function swapWithHandCheck(
         }
         const flashDenial = flashUseDenial(board, pid)
         if (flashDenial) return flashDenial
+        // C13A-4（CB13-016-2）：相手のスピリットの【NT-D】は発揮できない（耐性持ちは通る）
+        if (
+            effect.keyword !== undefined &&
+            hasGlobalConstraint(
+                board,
+                "opponentSwapWithHandDisabled",
+                (e, sourcePid, sourceInst) => {
+                    if (e.constraint.type !== "opponentSwapWithHandDisabled") return false
+                    if (e.constraint.keyword !== effect.keyword) return false
+                    if (sourcePid === pid || !globalConstraintWindowOpen(board, e, sourcePid)) return false
+                    return continuousEffectReaches(board, pid, inst, {
+                        pid: sourcePid,
+                        type: card(sourceInst.cardId).type,
+                        colors: instColors(sourceInst),
+                        instanceId: sourceInst.instanceId,
+                        cardId: sourceInst.cardId,
+                    })
+                },
+            )
+        ) {
+            return "相手の効果により発揮できません"
+        }
     }
     // 起動条件（【NT-D】はどちらかの場にシンボル2つ以上のスピリットがいる。アルティメットは数えない。Q1246）
     if (opts?.skipCondition !== true && effect.condition && "anyFieldSpiritMinSymbols" in effect.condition) {
