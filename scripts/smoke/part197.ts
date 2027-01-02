@@ -702,6 +702,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const matchesMagicPick = (c: CardRow): boolean =>
                     (mp["color"] === undefined || (c.colors ?? []).includes(mp["color"] as string)) &&
                     (mp["family"] === undefined || (c.family ?? []).includes(mp["family"] as string)) &&
+                    (mp["nameIncludes"] === undefined || [mp["nameIncludes"] as string | string[]].flat().some((n) => (getCard(c.cardId).name).includes(n))) &&
                     (mp["familyAll"] === undefined || (mp["familyAll"] as string[]).every((f) => (c.family ?? []).includes(f))) &&
                     (mpCost === undefined ||
                         (typeof mpCost === "number"

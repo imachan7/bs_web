@@ -1037,7 +1037,7 @@ console.log("=== 8. CB15-044 仮面ライダーW サイクロンジョーカー 
     const modes = summonModesFor(s, "p1", "CB15-044", "hand")
     assert(modes.length > 0, "CB15-044 e1: トラッシュにWがあればフラッシュ召喚可")
     const opp = putOnField(s, "p2", VANILLA, 1)
-    assert(act(s, "p1", { type: "summon", handIndex: 0, payFrom: "reserve", initialCores: 1, mode: modes[0]!.mode }) === null, "CB15-044: フラッシュ召喚実行")
+    assert(act(s, "p1", { type: "summon", handIndex: 0, mode: modes[0]!.mode }) === null, "CB15-044: フラッシュ召喚実行")
     const cj = s.players.p1.field.spirits.find((x) => x.cardId === "CB15-044")!
     assert(cj.cores === 2 && opp.isRested === true, "CB15-044 e2: 召喚時+1コア＆相手1体疲労")
 }
