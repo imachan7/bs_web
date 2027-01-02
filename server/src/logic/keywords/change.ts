@@ -30,10 +30,11 @@ import { beginMagicUse, finishMagicUseOrDefer, redirectMagicInUse } from "../mag
 import { requestActivationConfirm } from "../targeting"
 import { takeFromTrash } from "../zones/trash"
 import { tryOfferHandUseNegate } from "../magic/negate"
+import { askCostPay } from "../summonSurcharge"
 
 export interface ChangeUseMode {
     from: ChangeFromZone
-    pay: "printed" | "free" | { fixed: number } | "autoCost"
+    pay: "printed" | "free" | { fixed: number } | "autoCost" | { alreadyPaid: number }
     swapMode: ChangeSwapMode
     stayInTrash?: boolean
     swapDest?: "hand" | "trash"
@@ -415,6 +416,8 @@ export function runChangeUse(
         const plan = autoPayPlan(state, pid, cost, false, undefined, undefined, false)
         if (plan !== null) payAutoPlan(state, pid, cost, 0, plan)
         costText = `使用した。（コスト${cost}）`
+    } else if (typeof mode.pay === "object" && "alreadyPaid" in mode.pay) {
+        costText = `使用した。（コスト${mode.pay.alreadyPaid}）`
     } else if (typeof mode.pay === "object" && "fixed" in mode.pay) {
         // 効果で使うときは支払い元の指定が無いので、足りない分は自動でフィールドから払う（候補を出す側と同じ計画）
         const plan = autoPayPlan(state, pid, mode.pay.fixed, false, undefined, undefined, false)
@@ -613,7 +616,7 @@ export function changeFreeCandidates(state: GameState, owner: PlayerId, self: Ca
         const entry = changeEntryOf(id)
         if (zoneSpiritEffectsDisabled(state, id) || entry === undefined || flashEffectDenied(state, owner, entry.timing)) return []
         if (action.from === "hand" && handCardBanned(state, owner, id) !== null) return []
-        if (action.from === "trash" && action.pay === "cost" && "pay" in entry.cost) {
+        if (action.changeCostPaid !== true && action.from === "trash" && action.pay === "cost" && "pay" in entry.cost) {
             const cost = handAbilityEffectiveCost(state, owner, entry.cost.pay, entry.cost.reduction, getCard(id), undefined, "change")
             if (autoPayPlan(state, owner, cost, false, undefined, undefined, false) === null) return []
         }
@@ -688,19 +691,43 @@ const useChangeFreeHandler: ActionHandler<"useChangeFree"> = (ctx, action) => {
     if (!candidates.includes(index)) return
     const cardId = (action.from === "hand" ? state.players[owner].hand : action.from === "trash" ? state.players[owner].trashCards : state.revealedCards!.cardIds)[index]!
     const entry = changeEntryOf(cardId)!
+    const trashCost =
+        action.from === "trash" && action.pay === "cost" && "pay" in entry.cost
+            ? handAbilityEffectiveCost(state, owner, entry.cost.pay, entry.cost.reduction, getCard(cardId), undefined, "change")
+            : undefined
+    const needAfter = action.fixedCost ?? (action.changeCostPaid !== true ? trashCost : undefined)
     if (entry.timing === "flash") {
         const tax = chargeEffectFlashUse(state, owner, {
             paid: action.flashTaxPaid === true,
             again: { ...action, flashTaxPaid: true, flashTaxPickedIndex: index },
             selfInstanceId: self ? self.instanceId : null,
             sourceCardId: cardId,
-            ...(action.fixedCost !== undefined ? { needAfterCores: action.fixedCost } : {}),
+            ...(needAfter !== undefined ? { needAfterCores: needAfter } : {}),
         })
         if (tax !== "go") return
     }
+    if (trashCost !== undefined && action.changeCostPaid !== true) {
+        if (
+            askCostPay(
+                state,
+                owner,
+                trashCost,
+                0,
+                `${getCard(cardId).name}：【チェンジ】のコスト${trashCost}を支払ってください`,
+                cardId,
+                { ...action, changeCostPaid: true, flashTaxPickedIndex: index },
+                ...(action.optional ? [{ declineLabel: "使用しない" }] : []),
+            )
+        ) {
+            state.pendingChoice!.selfInstanceId = self?.instanceId ?? null
+            return
+        }
+    }
     const payMode =
         action.from === "trash" && action.pay === "cost"
-            ? ("autoCost" as const)
+            ? action.changeCostPaid === true && trashCost !== undefined
+                ? ({ alreadyPaid: trashCost } as const)
+                : ("autoCost" as const)
             : action.fixedCost !== undefined
               ? ({ fixed: action.fixedCost } as const)
               : ("free" as const)

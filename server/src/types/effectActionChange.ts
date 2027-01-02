@@ -20,6 +20,7 @@ export type UseChangeFreeAction = {
     then?: EffectAction
     flashTaxPaid?: Runtime<true>
     flashTaxPickedIndex?: Runtime<number>
+    changeCostPaid?: Runtime<true>
 } & (
     | { from: "hand"; discardRestBeforeUse?: never }
     | { from: "revealed"; discardRestBeforeUse: true } // 使う1枚を決めたら、使用する前に残りを破棄する（Q13109）

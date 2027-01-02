@@ -306,6 +306,11 @@ export function matchesTarget(
         const excludeId = resolveSelfOnBoard(board, selfInstanceId)?.inst.instanceId ?? selfInstanceId
         if (inst.instanceId === excludeId) return false
     }
+    if (filter.selfOnly) {
+        if (selfInstanceId === undefined) return false
+        const selfId = resolveSelfOnBoard(board, selfInstanceId)?.inst.instanceId ?? selfInstanceId
+        if (inst.instanceId !== selfId) return false
+    }
     if (filter.excludeInstanceId !== undefined && inst.instanceId === filter.excludeInstanceId) return false
     if (filter.onlyInstanceId !== undefined && inst.instanceId !== filter.onlyInstanceId) return false
     if (filter.cores !== undefined && inst.cores !== filter.cores) return false

@@ -12,7 +12,7 @@ import { currentLevel, findInstanceAnywhere, getCard, findBattler, opponentOf } 
 import { countOf } from "./count"
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
-import { countSymbols, handPlusTegamotoSizeOf, ownCardsWithColorCount, tegamotoSizeOf } from "../../../shared/rules/symbols"
+import { countSymbols, handPlusTegamotoSizeOf, ownCardsWithColorCount, ownFieldSymbolUnits, tegamotoSizeOf } from "../../../shared/rules/symbols"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
 import { countOpponentNexuses, countOwnColorPairs, countSelfBraves } from "../../../shared/rules/bp"
 import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
@@ -84,6 +84,7 @@ export function countEffectCounter(
         return monoColors.size
     }
     if (counter === "ownFieldSpiritColors") return fieldColorCount(state, owner, true)
+    if (counter === "opponentFieldSymbols") return ownFieldSymbolUnits(state.players[opp]).length
     if (counter === "ownSymbolColors") return ownSymbolColorCount(state.players[owner])
     if (counter === "ownDistinctTeamSpirits") return ownDistinctTeamSpiritCount(state, owner)
     if (typeof counter === "object" && "ownSpiritSymbolColors" in counter) {
