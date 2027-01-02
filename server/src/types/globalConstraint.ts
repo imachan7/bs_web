@@ -128,10 +128,11 @@ export type GlobalConstraintDef =
     | { type: "opponentSummonCostIncrease"; amount: number; maxCost?: number; keywordExclude?: Keyword } // 発生源の持ち主の相手は、
     // 条件を満たすスピリットカードを召喚するときコストを amount だけ余分に支払う
     // （maxCost＝カード記載コストがこれ以下のもの限定／keywordExclude＝そのキーワードを持たないもの限定）
-    | ({ type: "noSummonTriggerByCost"; maxCost?: number; side?: "opponent"; excludeUltimate?: true; excludeBrave?: true; hasFamilyOtherThan?: string; colors?: Color[] } & (
+    | ({ type: "noSummonTriggerByCost"; maxCost?: number; maxCostAsSelf?: never; side?: "opponent"; excludeUltimate?: true; excludeBrave?: true; hasFamilyOtherThan?: string; colors?: Color[] } & (
           | { includeNexusDeploy?: true; nexusMaxCost?: never }
           | { nexusMaxCost: number; includeNexusDeploy?: never }
       )) // お互い、コストが maxCost 以下のスピリットの『このスピリットの召喚時』効果は発揮されない（召喚時トリガーの発火直前に判定して落とす）。maxCost 省略時はコストを問わずすべて。エントリの phase / turn を書けばその区間だけ有効。side:"opponent" 指定時は発生源の持ち主から見た相手のスピリット/ブレイヴだけが対象（既定は両陣営）。includeNexusDeploy＝『このネクサスの配置時』効果もコストを問わず止める（BS27-075）。nexusMaxCost＝コストが nexusMaxCost 以下のネクサスの『このネクサスの配置時』効果を止める（BS39-RV019。includeNexusDeploy とは排他）。excludeUltimate＝アルティメットの『召喚時』は止めない。excludeBrave＝ブレイヴの『召喚時』は止めない。hasFamilyOtherThan＝その系統以外の系統を1つでも持つスピリットだけを止める（併有も止まる Q24218。付与・書き換え・系統なし扱い込み。ブレイヴ・アルティメット・ネクサス配置時は止めない。maxCost とは AND。SD39-012）。colors＝いずれかの色を持つカードだけを止める（多色は1色でも該当。BS42-078。直接合体ブレイヴは合体先スピリットの耐性を見る Q22815）
+    | { type: "noSummonTriggerByCost"; maxCostAsSelf: true; maxCost?: never; side?: "opponent"; excludeUltimate?: true; excludeBrave?: true; hasFamilyOtherThan?: string; colors?: Color[]; includeNexusDeploy?: never; nexusMaxCost?: never } // C13B-5（CB13-050 Lv2）：お互い、このスピリットのコスト以下のスピリットの『召喚時』効果を発揮させない
     | { type: "coreGainCap"; max: number; perEffect?: true; sourceTypes?: ("spirit" | "brave" | "nexus" | "magic" | "ultimate")[]; sourceColors?: Color[]; from: ("void" | "trash")[]; to: ("life" | "field" | "reserve")[]; side?: "opponent" | "both" } // side:"both" で発生源の持ち主にも掛かる（省略時は相手だけ）。perEffect:true＝1つの効果ごとの上限（BS47-095。ターン累計ではない）。sourceColors＝発生源の色で絞る（BS47-096）。max:0 はコアが1個も増えない（ボイド→ライフも対象。2026-10-23確認）。発生源の持ち主の相手が、sourceTypes の効果で自分の from から自分の to へ置くコアは、ターンに合計 max 個まで（coreGainCap.ts。置けたぶんだけ置く）。sourceTypes 省略時は原因を問わない（効果によらない動きも含む。エントリの phase / turn でステップを絞る。BS21-013）
     | { type: "noReductionGrantToHand"; sourceTypes: CardType[] } // お互い、sourceTypes の種別のカードの効果では、手札のカードに軽減シンボルを増やせない（付与だけ止める。印刷の軽減・軽減そのものは止めない。2026-10-23 ユーザー確認）
     | { type: "noVoidToLife" } // お互い、ボイドからライフにコアを置けない（placeCores の void→life を落とす。【聖命】も止まる）
@@ -181,7 +182,8 @@ export type GlobalConstraintDef =
     | { type: "voidCoreBlockedOutsideCoreStep" } // お互い、コアステップ以外でボイドからフィールド/リザーブにコアを置けない（ライフ・トラッシュへは対象外）。
     // ボイドから直接置く各アクションが冒頭で coreGainCap.ts の coreGainBlocked を呼ぶ（コアステップ自身の `player.reserve += 1` はガード不要）
     | { type: "noFreeSummonByEffect"; kinds: ("spirit" | "brave")[]; burst: "banned" | "allowed"; sourceTypes?: CardType[]; maxCost?: number; opponentOnly?: true } // お互い（opponentOnly:true なら発生源の持ち主から見た相手のみ＝FC2-8a・CB02-044-2）、効果による無償の召喚ができない（kinds で対象種別を指定。burst:"banned"＝バースト効果も止める（P040・PX13-04）、burst:"allowed"＝バースト効果以外を止める（BS41-069）。sourceTypes＝発生源の種別で絞る（BS42-047・057）。maxCost＝召喚するカードのコスト上限）。コストを払う召喚（軽減で0になった場合も「0を払った」）は止めない（公式 Q17764）。summonDenial が cause:"effect" かつ !paid の対象種別を弾く
-    | { type: "noSummonByEffect"; spiritOnly?: true } // お互い、スピリット/ブレイヴ/ネクサス/マジックの効果でスピリット/ブレイヴを召喚できない（通常の doSummon 経由は対象外。主語なし）。
+    | { type: "noSummonByEffect"; spiritOnly?: true; opponentOnly?: never; cardTypes?: never } // お互い、スピリット/ブレイヴ/ネクサス/マジックの効果でスピリット/ブレイヴを召喚できない（通常の doSummon 経由は対象外。主語なし）。
+    | { type: "noSummonByEffect"; opponentOnly: true; cardTypes: ("spirit" | "brave")[] } // C13B-18（CB13-XX01・Q14250〜Q14252）：相手は相手の効果/バースト効果で指定種別のカードを召喚できない（手札耐性があるカードは召喚可、セット中耐性バーストは解決時セット中でないため不可）
     // エントリの phase を書けばその区間だけ有効。summonByEffectBlocked が判定し、
     // summonFreeFromHandIndex/summonFreeFromTrashIndex/summonRevealedFree（効果による召喚の共通経路）の冒頭で弾く
     // spiritOnly指定時はスピリットの召喚だけ止め、ブレイヴの召喚は止めない（SD03-014オリンスピア競技場。効果文が「スピリットを召喚できない」でブレイヴに言及しない。BS12-072は「スピリット/ブレイヴ」と明記）
@@ -240,7 +242,8 @@ export type GlobalConstraintDef =
     | { type: "combineBan"; scope: { brave: CardPick } | { host: "opponentSpirits" } } // 合体禁止（BS42-004-1 系統「異魔神」ブレイヴ／SD41-RVX01-1 相手スピリットすべて。新規合体はホストとブレイヴ両方が耐性を持つときだけ無視 Q6687・Q6688、既存合体はホストに耐性が無ければ分離 Q6685。判定は shared/rules/combineBan.ts）
     | { type: "lifeToll"; gate: "summonEffect"; side: "both" | "opponent"; count: number; pick?: CardPick; noBurst: boolean } // お互い/相手が召喚時/配置時効果の発揮の直前に、通常ライフのコア count 個をボイドに置かなければ発揮できない（BS42-003・BS42-009。side・noBurst 必須。Q6681・Q6682）
     | { type: "lifeToll"; gate: "summon"; side: "both" | "opponent"; count: number; pick?: CardPick; dest: "void" | "trash"; burstBlock: "none" | "noActivation" | "noEffect"; targetScope: "card" | "player"; excludeBurst?: true; perCard: boolean } // お互い/相手が召喚の直前に、ライフのコア count 個を dest（"void"＝ボイド・通常コアのみ／"trash"＝トラッシュ・[ソウルコア]可）に置かなければ召喚できない（SD40-001・BS48-085・BS53-002。F53A-2：side・dest・burstBlock・targetScope・perCard 必須。burstBlock:"noActivation"＝発動不可／"noEffect"＝発動可・効果発揮不可 Q8294。targetScope:"card"＝カード対象で手札耐性免除 Q16882／"player"＝プレイヤー対象で手札耐性貫通 Q8290。excludeBurst:true＝バースト効果以外。perCard:false＝同時召喚は1回だけ Q22965・Q8292）
-    | { type: "opponentCantUseHandCards" } // F31-12：発生源の持ち主の相手は手札のカードを使用できない。区間・条件はエントリの phase／turn／condition で書き、判定は handCardBanned（battleLockWhileBattling lock:"handCards" と同じ共通入口。BSC31-CP04-4）
+    | { type: "opponentCantUseHandCards"; pick?: never } // F31-12：発生源の持ち主の相手は手札のカードを使用できない。区間・条件はエントリの phase／turn／condition で書き、判定は handCardBanned（battleLockWhileBattling lock:"handCards" と同じ共通入口。BSC31-CP04-4）
+    | { type: "opponentCantUseHandCards"; pick: CardPick } // C13B-7（CB13-059）：pick に一致する相手の手札カードだけ使用不可にする
     | { type: "attackRequiresHandDiscard"; count: number; maxCost: number; side: "opponent" } // F31-9：発生源の持ち主から見た相手の、今のコストが maxCost 以下のスピリットがアタックするとき（アタックするかわりの起動能力を含む）、相手は手札 count 枚を破棄しなければ宣言できない。個数・上限・陣営は必須。判定は attackHandDiscardRequirement（BSC31-052-1。Q23654・Q26951）
     | { type: "ignoreYamiOugiCondition" } // F44-18：発生源の持ち主のスピリットすべての【闇奥義・地獄/天獄】は、条件（ownCardsOnlyColor）を無視して発揮する（タイミングは通常どおり。BS44-053 Lv3・Q7232・Q7233）
     | { type: "cantEndAttackStepByEffect"; side: "opponent" | "both" } // S4：効果でアタックステップを終了できない（side:"opponent"＝発生源の持ち主の相手／"both"＝お互い。条件はエントリの condition に書く。実行点 forceEndTurnIfFlagged・endAttackStep・endAttackStepAfterBattle の1関数 attackStepEndBlockedByEffect で止める。Q7506）

@@ -371,6 +371,7 @@ export type EffectDefTrigger =
           byOwnEffectOnly?: true // event:"opponentDeckMilled"・"anyNexusDestroyed" 限定。自分の効果による相手のデッキ破棄（BS31-068-2）または自分の効果によるネクサス破壊（CB01 FC1-4a・CB01-005-2・Q12804）のときだけ発火。event:"ownSpiritSummoned"・"anySpiritSummoned" でも使え、見る側の効果で召喚されたときだけ発火（BS50-X11。アルティメットの召喚も同じ出来事なので subjectFilter で kinds:["spirit"] を併せる）
           byAnyEffectOnly?: true // event:"opponentHandAdded"・"anyHandAdded" 限定（anyHandAdded は Q23027＝どちらの効果でも）。自分・相手いずれかの効果による手札増加のときだけ発火（ドローステップ等の効果によらない増加では発火しない。sourceTypes 併用時は自分の効果も含める。BSC20-010）
           excludeSourceCardName?: string // event:"opponentHandAdded" 限定。指定したカード名の効果で手札が増えたときは発火しない（G46-14・BS46-089「カード名：「アテナの城塞神殿」以外の効果で相手の手札が増えたとき」）
+          sourceMaxOriginalCost?: number // C13B-10（CB13-071）：event:"opponentHandAdded" 限定。本来のコストがこの値以下の相手の効果で手札が増えたときだけ発火（Q23849・Q23850）
           handCountAtLeast?: number // event:"anyHandAdded" 限定。手札が増えた後の手札枚数がこの値以上のときだけ発火（eventInfo.handCountAfter で判定。N3・BS35-X06）
           millSourceFilter?: ResolvedTargetFilter // event:"opponentDeckMilled" 限定。破棄を起こした自分のフィールド個体（合体中ブレイヴならホスト）が絞り込みに合うときだけ発火（kinds 省略時はスピリットのみ。BS31-096-2 / BS31-X06-2）
           millSourceOnAttackOnly?: true // event:"opponentDeckMilled" 限定。破棄を起こした効果が『このスピリットのアタック時』（【粉砕】を含む）のときだけ発火（BS31-X06-2）

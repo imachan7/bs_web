@@ -552,6 +552,19 @@ export function checkAuraCondition(
         const filter = condition.opponentSpiritMatches as unknown as ResolvedTargetFilter
         return countedSpirits(board.players[oppPid]).some((s) => matchesTarget(board, sourcePid, s, filter))
     }
+    if ("opponentCardMatches" in condition) {
+        const oppPid: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+        const opp = board.players[oppPid]
+        const { kinds, family, printedCostIn } = condition.opponentCardMatches
+        const pool: CardInstance[] = []
+        if (kinds.includes("spirit")) pool.push(...countedSpirits(opp))
+        if (kinds.includes("brave")) {
+            for (const s of countedSpirits(opp)) if (card(s.cardId).type === "brave" && !pool.includes(s)) pool.push(s)
+            pool.push(...opp.field.combinedBraves.filter((b) => b.waiting === undefined))
+        }
+        if (kinds.includes("nexus")) pool.push(...referencedNexuses(opp))
+        return pool.some((inst) => printedCostIn.includes(card(inst.cardId).cost) && matchesFamilyFilter(board, oppPid, inst, family))
+    }
     if ("ownEffectVanishedOpponentSpirit" in condition) {
         return board.oppSpiritRemovedByEffectThisTurn?.[sourcePid]?.includes("vanish") === true
     }

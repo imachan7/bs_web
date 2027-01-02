@@ -15,29 +15,41 @@ import { isSagaBrave } from "./sagaBrave"
 import { cardHasAccel } from "./targetFilter"
 import { resolveSelfCostAs } from "./selfCostAs"
 
-export function grantedZoneNames(board: Board, pid: PlayerId, cardId: string): string[] {
+export function grantedZoneNames(board: Board, pid: PlayerId, cardId: string, zone?: "hand" | "other" | "trash"): string[] {
     const c = card(cardId)
-    if (c.type !== "spirit") return []
     const out: string[] = []
-    for (const effect of c.effects) {
-        if (effect.kind === "cardStateNameAs") {
-            noteCoverage(effect, "cardStateNameAs")
-            if (!out.includes(effect.name)) out.push(effect.name)
-            continue
-        }
-        if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
-        noteCoverage(effect, "nameAsGrant")
-        if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
-    }
-    for (const source of effectSources(board, pid)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "nameAsGrant" || effect.includeZones !== true) continue
-            if (!entryActive(board, pid, source, effect, level)) continue
-            if (effect.familyFilter !== undefined) {
-                if (!cardHasFamily(board, pid, c, effect.familyFilter)) continue
+    if (c.type === "spirit") {
+        for (const effect of c.effects) {
+            // C13A-1（CB13-004(A)・Q14104）：カードの状態のときだけの名前扱い
+            if (effect.kind === "cardStateNameAs") {
+                noteCoverage(effect, "cardStateNameAs")
+                if (!out.includes(effect.name)) out.push(effect.name)
+                continue
             }
+            if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
+            noteCoverage(effect, "nameAsGrant")
             if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+        }
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "nameAsGrant" || effect.includeZones !== true) continue
+                if (!entryActive(board, pid, source, effect, level)) continue
+                if (effect.familyFilter !== undefined) {
+                    if (!cardHasFamily(board, pid, c, effect.familyFilter)) continue
+                }
+                if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+            }
+        }
+    }
+    if (zone === "trash") {
+        for (const rec of board.timedEffects) {
+            if (rec.target.kind !== "player" || rec.target.pid !== pid) continue
+            for (const item of rec.content) {
+                if (item.type !== "nameContainsAs" || !item.zones.includes("trash")) continue
+                if (!cardHasFamily(board, pid, c, item.family)) continue
+                if (!out.includes(item.nameContains)) out.push(item.nameContains)
+            }
         }
     }
     return out
@@ -85,7 +97,7 @@ export function matchesPick(
         if (!board.battle.usedMagics.some((m) => m.pid === pid && m.cardId === id)) return false
     }
     if (pick.name !== undefined) {
-        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id, zone) : []
         if (c.name !== pick.name && !granted.includes(pick.name)) return false
     }
     if (pick.cardType !== undefined) {
@@ -136,12 +148,12 @@ export function matchesPick(
     if (pick.hasEx === true && c.symbolEx !== true) return false
     if (pick.nameIncludes !== undefined) {
         const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]
-        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id, zone) : []
         if (!needles.some((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) return false
     }
     if (pick.nameNotContains !== undefined) {
         const needles = Array.isArray(pick.nameNotContains) ? pick.nameNotContains : [pick.nameNotContains]
-        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id, zone) : []
         if (needles.some((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) return false
     }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(c, t))) return false

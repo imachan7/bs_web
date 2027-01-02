@@ -355,6 +355,16 @@ export function summonDenial(state: GameState, a: SummonAttempt): string | null 
                 if (isCantSummonOrKourinSuppressed(state, p, inst)) continue
                 if (isOpponentSpiritSuppressedDuringSummon(state, a.pid, card, p, inst, suppCtx, "beforeDeclaration")) continue
                 if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (effect.constraint.opponentOnly === true) {
+                    if (p === a.pid) continue
+                    // 相手自身の効果またはバースト効果のみ止める（発生源の持ち主の効果で相手が召喚する場合は止めない）
+                    if (effSrc !== undefined && effSrc.pid === p && a.viaBurstAction !== true && effSrc.burst !== true) continue
+                    if (!effect.constraint.cardTypes.includes(card.type)) continue
+                    // 手札のカードが耐性を持つ場合は召喚できる（Q14250・Q14252）。バースト効果は from:"burst" なので貫通しない（Q14251）
+                    if (a.from === "hand" && handIgnoresBan(state, a.pid, true, p, getCard(inst.cardId).type, a.cardId)) continue
+                    noteCoverage(effect, "globalConstraint")
+                    return "相手の効果/バースト効果による召喚が禁じられています"
+                }
                 if (effect.constraint.spiritOnly && card.type !== "spirit") continue
                 return "効果による召喚が禁じられています"
             }

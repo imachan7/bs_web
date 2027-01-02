@@ -94,6 +94,7 @@ import removeCores from "./removeCores"
 import revealAction from "./revealAction"
 import openBothSummon from "./openBothSummon"
 import destroyOwnBrave from "./destroyOwnBrave"
+import payUpToCostTiers from "./payUpToCostTiers"
 import tegamoto from "./tegamoto"
 import tensho from "./tensho"
 import timedEffect from "./timedEffect"
@@ -216,6 +217,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...revealAction,
     ...openBothSummon,
     ...destroyOwnBrave,
+    ...payUpToCostTiers,
     ...tegamoto,
     ...tensho,
     ...timedEffect,

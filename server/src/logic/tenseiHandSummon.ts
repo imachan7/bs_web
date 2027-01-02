@@ -1,15 +1,19 @@
 // 転醒編の「手札にあるこのカードは、〜したとき、召喚できる」4枝（F52B-4・16・21／F53B-5）の誘発収集。
 // 形は types/effectDefSelfSummon.ts の4枝で1回で決め、ここはきっかけごとに同じ列へ項目を並べるだけ。
 // 召喚の確認・支払い・前に付く処理・「そうしたとき」の続きは handFreeSummon.ts が共通に処理する。
-import type { CardInstance, CardType, EffectDef, GameState, PlayerId } from "../type"
+import type { CardInstance, CardType, EffectDef, FamilyFilter, GameState, PlayerId } from "../type"
 import type { HandSummonBeforeResolved } from "../types/handSummonBefore"
-import type { FieldEventExtraItem } from "./fieldEventTriggers"
-import { getCard, opponentOf } from "./GameState"
+import type { FieldEventExtraItem, LifeLossCause } from "./fieldEventTriggers"
+import { notifyHandGained } from "./fieldEventTriggers"
+import { getCard, log, opponentOf } from "./GameState"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectSourceTypeMatches, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { handGainDenial } from "../../../shared/rules/handGate"
 import { spiritHasFamily } from "../../../shared/rules/keywordState"
 import { canPayHandSummon, effectPayLabel, handSummonBeforeMet, handSummonMinMaintain } from "./handFreeSummon"
+import { zoneCardId } from "../../../shared/rules/cardFace"
 import { instColors, instKind } from "../../../shared/rules/level"
+import { leaveField } from "./leaveField"
 
 type TenseiHandEffect = Extract<
     EffectDef,
@@ -24,6 +28,8 @@ type TenseiHandEffect = Extract<
             | "opponentLifeLost"
             | "opponentHandAddedBySource"
             | "ownSpiritOrNexusDestroyedByOpponent"
+            | "anyAttackLifeLostOrSpiritDestroyed"
+            | "ownBraveDestroyedByOpponent"
     }
 >
 
@@ -204,6 +210,114 @@ export function ownDestroyedByOpponentHandItems(
                 groupOnce: `tenseiHandSummon:ownDestroyed:${pid}:${cardId}:${nth}:${groupKey}`,
                 requiresPendingDestructionOf,
             },
+        )
+        if (i) out.push(i)
+    }
+    return out
+}
+
+// C13B-16（CB13-X05 アルケーガンダム）：スピリットのアタックによって自分か相手のライフが減ったとき手札から召喚できる
+export function attackLifeLostHandItems(state: GameState, pid: PlayerId, cause?: LifeLossCause): FieldEventExtraItem[] {
+    if (cause?.kind !== "attack" || cause.sourceType !== "spirit") return []
+    const out: FieldEventExtraItem[] = []
+    for (const { cardId, effect, nth } of handEffects(state, pid, "anyAttackLifeLostOrSpiritDestroyed")) {
+        if (effect.event !== "anyAttackLifeLostOrSpiritDestroyed") continue
+        const i = item(state, pid, cardId, effect, nth, { kind: "none" })
+        if (i) out.push(i)
+    }
+    return out
+}
+
+// C13B-16（CB13-X05 アルケーガンダム）：スピリットが破壊されたとき手札から召喚できる
+export function anySpiritDestroyedHandItems(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    groupKey: string,
+    requiresPendingDestructionOf: string,
+): FieldEventExtraItem[] {
+    if (instKind(inst) !== "spirit") return []
+    const out: FieldEventExtraItem[] = []
+    for (const { cardId, effect, nth } of handEffects(state, pid, "anyAttackLifeLostOrSpiritDestroyed")) {
+        if (effect.event !== "anyAttackLifeLostOrSpiritDestroyed") continue
+        const i = item(
+            state,
+            pid,
+            cardId,
+            effect,
+            nth,
+            { kind: "none" },
+            {
+                groupOnce: `tenseiHandSummon:anyAttackLifeLostOrSpiritDestroyed:${pid}:${cardId}:${nth}:${groupKey}`,
+                requiresPendingDestructionOf,
+            },
+        )
+        if (i) out.push(i)
+    }
+    return out
+}
+
+function matchesFamilyFilter(state: GameState, pid: PlayerId, inst: CardInstance, family: FamilyFilter): boolean {
+    return Array.isArray(family) ? family.some((f) => spiritHasFamily(state, pid, inst, f)) : spiritHasFamily(state, pid, inst, family)
+}
+
+function destroyedWaitingBraves(state: GameState, ownerPid: PlayerId, event: string, family: FamilyFilter): CardInstance[] {
+    const player = state.players[ownerPid]
+    return [...player.field.spirits, ...player.field.combinedBraves].filter(
+        (b) => b.waiting?.kind === "destroy" && b.waiting.event === event && instKind(b) === "brave" && matchesFamilyFilter(state, ownerPid, b, family),
+    )
+}
+
+export function hasDestroyedWaitingBraves(state: GameState, ownerPid: PlayerId, event: string, family: FamilyFilter): boolean {
+    if (handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null) return false
+    return destroyedWaitingBraves(state, ownerPid, event, family).length > 0
+}
+
+export function returnAllDestroyedBravesToHand(
+    state: GameState,
+    ownerPid: PlayerId,
+    event: string,
+    family: FamilyFilter,
+    sourceCardId: string,
+): boolean {
+    if (handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) !== null) return false
+    const braves = destroyedWaitingBraves(state, ownerPid, event, family)
+    if (braves.length === 0) return false
+    const player = state.players[ownerPid]
+    for (const b of braves) {
+        if (player.field.spirits.includes(b)) {
+            leaveField(state, ownerPid, b, () => {}, false)
+        } else {
+            const idx = player.field.combinedBraves.indexOf(b)
+            if (idx >= 0) player.field.combinedBraves.splice(idx, 1)
+        }
+        delete b.waiting
+        player.hand.push(zoneCardId(b))
+        log(state, `${getCard(sourceCardId).name}：破壊された${getCard(b.cardId).name}を手札に戻した。`)
+    }
+    notifyHandGained(state, ownerPid, braves.length)
+    return true
+}
+
+// C13B-18（CB13-XX01 ユニコーンガンダム［覚醒］）：指定系統の自分のブレイヴが相手によって破壊されたとき、すべて手札に戻して召喚できる
+export function ownBraveDestroyedByOpponentHandItems(
+    state: GameState,
+    pid: PlayerId,
+    braves: readonly CardInstance[],
+    groupKey: string,
+): FieldEventExtraItem[] {
+    const out: FieldEventExtraItem[] = []
+    for (const { cardId, effect, nth } of handEffects(state, pid, "ownBraveDestroyedByOpponent")) {
+        if (effect.event !== "ownBraveDestroyedByOpponent") continue
+        if (!braves.some((b) => instKind(b) === "brave" && matchesFamilyFilter(state, pid, b, effect.family))) continue
+        const i = item(
+            state,
+            pid,
+            cardId,
+            effect,
+            nth,
+            { kind: "returnAllDestroyedBravesToHand", ownerPid: pid, event: groupKey, family: effect.family },
+            { groupOnce: `tenseiHandSummon:ownBraveDestroyed:${pid}:${cardId}:${nth}:${groupKey}` },
         )
         if (i) out.push(i)
     }

@@ -1,7 +1,7 @@
 // 召喚・配置の支払いを「①コスト → ②置くコア」の2段で見せる画面と、その入力。
 // 状態は PayingState の step／costAssigned／costReserve／placeReserve に持つ。①②は画面の上で分けて数えるだけで、
 // サーバーへ送る形（assigned の合計＝paySources）は変えない。リザーブの取り分はサーバーが残りから取るので送らない
-import { nexusKindRules } from "../../../shared/rules/grandwalker"
+import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardInstance, GameView } from "../../../server/src/type"
 import { battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, isSoulSokuSummon, minLevelCores, sokuPayableInstanceIds, summonLevels, summonMinCores, trashCoreToFieldCandidates } from "../../../shared/rules"
 import { payAssistCandidates } from "../../../shared/rules/activation"
@@ -675,11 +675,11 @@ export function updatePayUi(v: GameView, pay: PayingState): void {
             const inst = instMap.get(id)
             const split = paySourceSplitOf(pay, id)
             const canTake = inst !== undefined && canMore && split.normal < usableOn(v, pay, inst)
-            const isPreludeTarget = zoneId === "my-spirits" && preludeTargetableOwn.has(id)
-            const isPreludeSelected = zoneId === "my-spirits" && preludeSelectedOwn.has(id)
+            const isPreludeTarget = preludeTargetableOwn.has(id)
+            const isPreludeSelected = preludeSelectedOwn.has(id)
             el.classList.toggle("targetable", canTake || isPreludeTarget)
             el.classList.toggle("clickable", canTake || isPreludeTarget)
-            if (zoneId === "my-spirits") syncPreludeMark(el, isPreludeSelected)
+            syncPreludeMark(el, isPreludeSelected)
             syncPayDelta(el, el.querySelector<HTMLElement>(".cores"), inst?.cores ?? 0, inst !== undefined ? split : { normal: 0, soul: 0 }, "field")
             // 盤面カード上のソウルコア札をこの段の可否・選択状態に同期する
             const existingSoul = el.querySelector<HTMLButtonElement>(":scope > .soul-pay-badge")
@@ -1207,9 +1207,10 @@ function renderReduceSheet(v: GameView, pay: PayingState, host: HTMLElement): vo
             }
             const chosen = preludeTargetOf(spec, pay.preludeTargets)
             const targetPid = spec.side === "own" ? v.you : oppPid
+            const nexuses = nexusInstances(v.players[targetPid])
             const spirits = v.players[targetPid].field.spirits
             for (const cid of spec.candidateIds) {
-                const inst = spirits.find((s) => s.instanceId === cid)
+                const inst = spirits.find((s) => s.instanceId === cid) ?? nexuses.find((n) => n.instanceId === cid)
                 const trashCardId = spec.op === "moveCards" ? v.players[v.you].trashCards[Number(cid.slice("trash:".length))] : undefined
                 const handCardId = spec.op === "discard" ? v.players[v.you].hand?.[Number(cid.slice("hand:".length))] : undefined
                 const action = spec.effect.action
@@ -1219,12 +1220,14 @@ function renderReduceSheet(v: GameView, pay: PayingState, host: HTMLElement): vo
                       ? cardName(master(trashCardId))
                       : handCardId !== undefined
                         ? cardName(master(handCardId))
-                        : spec.op === "placeCores" && action.type === "placeCores" && typeof action.count === "number"
+                        : spec.op === "placeCores" && action?.type === "placeCores" && typeof action.count === "number"
                           ? tr`ライフのコア${action.count}個をトラッシュへ`
                           : cid
                 const on = chosen.includes(cid)
                 const detail =
-                    spec.reduceBy.kind === "targetCost" && inst
+                    spec.op === "fillAllReduction"
+                        ? ""
+                        : spec.reduceBy.kind === "targetCost" && inst
                         ? inst.isRested ? tr`(${instBaseCost(inst)}・疲)` : `(${instBaseCost(inst)})`
                         : inst
                           ? `(${inst.cores})`
@@ -1233,7 +1236,9 @@ function renderReduceSheet(v: GameView, pay: PayingState, host: HTMLElement): vo
                 const b = btn(`${on ? "☑" : "☐"}${name}${detail}`, "prelude", { id: cid, on, disabled })
                 b.style.padding = "0 6px"
                 b.title = inst
-                    ? spec.reduceBy.kind === "targetCost"
+                    ? spec.op === "fillAllReduction"
+                        ? name
+                        : spec.reduceBy.kind === "targetCost"
                         ? inst.isRested ? tr`${name}（コスト${instBaseCost(inst)}・疲労済）` : tr`${name}（コスト${instBaseCost(inst)}）`
                         : tr`${name}（コア${inst.cores}）`
                     : name

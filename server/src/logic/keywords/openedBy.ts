@@ -471,7 +471,7 @@ function anyDeckOpenDestAvailable(state: GameState, item: AnyDeckOpenItem): bool
     }
     if (item.dest === "hand") return handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
     if (item.dest === "placeNexus") return anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
-    if (item.dest === "tegamoto") return true
+    if (item.dest === "tegamoto" || item.dest === "fieldMagic") return true
     if (item.dest === "summon") {
         if (item.summonPay === undefined) throw new Error(`anyDeckOpenDestAvailable: dest:"summon" に summonPay が無い (${item.cardId})`)
         return anyDeckOpenSummonAvailable(state, item.pid, item.cardId, item.summonPay)
@@ -531,14 +531,14 @@ export function stepAnyDeckOpenToHand(
     const zone = state.revealedCards
     const isFromRevealed = action.after === undefined
 
-    const moveOne = (item: AnyDeckOpenItem, chosenDest?: "hand" | "placeNexus" | "tegamoto" | "summon"): { moved: boolean; pendingThen?: { pid: PlayerId; cardId: string; action: EffectAction } } => {
-        const dest: "hand" | "placeNexus" | "tegamoto" | "summon" = chosenDest ?? (Array.isArray(item.dest) ? "hand" : item.dest)
+    const moveOne = (item: AnyDeckOpenItem, chosenDest?: "hand" | "placeNexus" | "tegamoto" | "fieldMagic" | "summon"): { moved: boolean; pendingThen?: { pid: PlayerId; cardId: string; action: EffectAction } } => {
+        const dest: "hand" | "placeNexus" | "tegamoto" | "fieldMagic" | "summon" = chosenDest ?? (Array.isArray(item.dest) ? "hand" : item.dest)
         const ok =
             dest === "hand"
                 ? handGainDenial(state, { pid: item.pid, from: "deck", cause: "effect" }) === null
                 : dest === "placeNexus"
                   ? anyDeckOpenPlaceAvailable(state, item.pid, item.cardId, item.placePayFixed)
-                  : dest === "tegamoto"
+                  : dest === "tegamoto" || dest === "fieldMagic"
                     ? true
                     : dest === "summon"
                       ? item.summonPay !== undefined && anyDeckOpenSummonAvailable(state, item.pid, item.cardId, item.summonPay)
@@ -607,7 +607,7 @@ export function stepAnyDeckOpenToHand(
             }
             return { moved: true }
         }
-        if (dest === "tegamoto") {
+        if (dest === "tegamoto" || dest === "fieldMagic") {
             const card = getCard(item.cardId)
             resolveAction(
                 state,
@@ -617,7 +617,7 @@ export function stepAnyDeckOpenToHand(
                     type: "revealApplyOne",
                     cardId: item.cardId,
                     srcPid: item.pid,
-                    dest: "tegamoto",
+                    dest,
                     ...(isFromRevealed ? { fromRevealed: true as const } : {}),
                 },
                 undefined,
@@ -689,7 +689,7 @@ export function stepAnyDeckOpenToHand(
     if (action.cursor > 0 && action.skipPrev !== true) {
         const prev = action.items[action.cursor - 1]
         if (prev !== undefined) {
-            const chosenDest: "hand" | "placeNexus" | "tegamoto" | "summon" | null = Array.isArray(prev.dest)
+            const chosenDest: "hand" | "placeNexus" | "tegamoto" | "fieldMagic" | "summon" | null = Array.isArray(prev.dest)
                 ? chosenOption === "手札に加える"
                     ? "hand"
                     : chosenOption === `${prev.placePayFixed}コスト支払って配置する`
@@ -707,6 +707,10 @@ export function stepAnyDeckOpenToHand(
                       ? chosenOption === "手元に置く"
                           ? "tegamoto"
                           : null
+                      : prev.dest === "fieldMagic"
+                        ? chosenOption === "フィールドに置く"
+                            ? "fieldMagic"
+                            : null
                       : prev.dest === "summon"
                         ? prev.summonPay !== undefined && chosenOption === summonOptionLabel(prev.summonPay)
                             ? "summon"
@@ -789,6 +793,8 @@ export function stepAnyDeckOpenToHand(
                       ? `${getCard(item.cardId).name}：オープンされたこのネクサスをコストを支払わずに配置しますか？`
                       : item.dest === "tegamoto"
                         ? `${getCard(item.cardId).name}：オープンされたこのカードを手元に置きますか？`
+                        : item.dest === "fieldMagic"
+                          ? `${getCard(item.cardId).name}：オープンされたこのカードを自分のフィールドに置きますか？`
                         : item.dest === "summon"
                           ? item.summonPay === "free"
                               ? `${getCard(item.cardId).name}：オープンされたこのカードをコストを支払わずに${item.summonExhausted === true ? "疲労状態で" : ""}召喚しますか？`
@@ -805,6 +811,8 @@ export function stepAnyDeckOpenToHand(
                       ? ["配置する", "配置しない"]
                       : item.dest === "tegamoto"
                         ? ["手元に置く", "置かない"]
+                        : item.dest === "fieldMagic"
+                          ? ["フィールドに置く", "置かない"]
                         : [summonOptionLabel(item.summonPay!), "召喚しない"]
             requestChoice(
                 state,

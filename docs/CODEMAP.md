@@ -1427,6 +1427,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `preludeTargetKey`（fn）
 - `summonPreludeSetCost`（fn）：選んだ preludeTargets によって召喚コストを置き換える値（reduceBy.kind:"setCost"。無ければ undefined）
 - `freeSummonPreludeSetCost`（fn）：効果による手札召喚の事前判定向け：onFreeSummon:"ask" で選べる setCost 型の召喚前代価があればその最小コストを返す
+- `summonPreludeFillAllReduction`（fn）：選んだ preludeTargets に「軽減シンボルすべてを満たす」（fillAllReduction）が含まれるか
 - `summonPreludeReduction`（fn）：選んだ preludeTargets によって下がる召喚コストの合計
 - `summonPreludeDestroyIds`（fn）：召喚前の破壊対象として選ばれた自分のスピリットの ID 集合
 - `summonPreludeReturnedCores`（fn）：召喚前の破壊によってリザーブに戻るコア数（通常コアとソウルコア有無）
@@ -2253,6 +2254,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `costReasonOf`（fn）
 - `moveCardsUnpayableReason`（fn）：旧 type ごとの理由の文言を、どこから・どこへで引き継ぐ
 - `unpayableLine`（const）
+
+## server/src/logic/actions/payUpToCostTiers.ts
+
+- `maxPayableCostForTiers`（fn）
 
 ## server/src/logic/actions/peekHand.ts
 
@@ -4304,6 +4309,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `symbolAddGrantConditionMet`（fn）：kind:"symbolAddGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
 - `symbolFixConditionMet`（fn）：kind:"symbolFix" の condition 判定（BS35 F12）。末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
 - `levelAsConditionMet`（fn）：kind:"levelAs" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して判定を
+- `applyEffectStopSymbolsZero`（fn）：C13B-3（CB13-078）：effectStop の symbolsZero:true 分を symbolsZeroContinuous に書き戻す
+- `placeNameContainsAs`（fn）：C13B-14（CB13-079）：期間つき「カード名に nameContains を含むものとして扱う」をプレイヤー対象で登録する
+- `applyTimedNameContainsAs`（fn）：C13B-14（CB13-079）：プレイヤー対象の期間つき nameContainsAs（zones に "field" を含む）を場のスピリットの namesAsContinu…
 
 ## server/src/logic/state/continuousSnapshot.ts
 
@@ -4639,6 +4647,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `opponentLifeLostHandItems`（fn）：C13A-10（CB13-035 レイダーガンダム）：相手のライフが減ったとき opponentLifeAtMost 以下なら手札から召喚できる
 - `opponentHandAddedHandItems`（fn）：C13A-10（CB13-037 カラミティガンダム）：相手のブレイヴ/ネクサスの効果で相手の手札が増えたとき手札から召喚できる
 - `ownDestroyedByOpponentHandItems`（fn）：C13A-10（CB13-038(A) ジャスティスガンダム）：指定系統の自分のスピリット/ネクサスが相手によって破壊されたとき手札から召喚できる
+- `attackLifeLostHandItems`（fn）：C13B-16（CB13-X05 アルケーガンダム）：スピリットのアタックによって自分か相手のライフが減ったとき手札から召喚できる
+- `anySpiritDestroyedHandItems`（fn）：C13B-16（CB13-X05 アルケーガンダム）：スピリットが破壊されたとき手札から召喚できる
+- `hasDestroyedWaitingBraves`（fn）
+- `returnAllDestroyedBravesToHand`（fn）
+- `ownBraveDestroyedByOpponentHandItems`（fn）：C13B-18（CB13-XX01 ユニコーンガンダム［覚醒］）：指定系統の自分のブレイヴが相手によって破壊されたとき、すべて手札に戻して召喚できる
 
 ## server/src/logic/trashFieldMagicReturn.ts
 
@@ -5300,6 +5313,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/myUnitAction.ts
 
 - `LineUpAction`（型）：【マイユニット：N】のコスト（pay の cost にだけ書く。logic/keywords/myUnit.ts）。filter に合う自分のスピリット（アルティメットは除く・発生…
+
+## server/src/types/payUpToCostTiersAction.ts
+
+- `PayUpToCostTier`（型）
+- `PayUpToCostTiersAction`（型）：C13B-16（CB13-X05 アルケーガンダム・Q14240〜Q14248）：1〜maxCost までを支払うことで、支払ったコスト以上の段を上から順に同時発揮
 
 ## server/src/types/placeCoresAction.ts
 

@@ -1,6 +1,6 @@
 // 継続効果を個体へ書き戻す再計算（refreshLevelAsOverrides）と、期間つき効果の記録
 import { braveCompositeOf } from "./braveComposite"
-import { levelAsConditionMet, symbolAddGrantConditionMet, symbolFixConditionMet } from "./continuousConditions"
+import { applyEffectStopSymbolsZero, applyTimedNameContainsAs, levelAsConditionMet, symbolAddGrantConditionMet, symbolFixConditionMet } from "./continuousConditions"
 import { checkFieldZones } from "./fieldZoneCheck"
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { isAttacking } from "../../../../shared/rules/battleSides"
@@ -1059,7 +1059,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // spiritEffectsDisabledGrant と同じ目印を立てる（entryActive 側の判定と二重だが、
                     // spiritHasKeyword 等 entryActive を通らない読み手はこちらを見る）。
                     // 【装甲】で防げるかは BS31-067 の前例に合わせ continuousEffectReaches で見る
-                    if (effect.stop.side !== "opponent") continue
+                    if (effect.stop.side !== "opponent" || !("filter" in effect.stop)) continue
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
                     if (effect.condition !== undefined && !checkAuraCondition(state, pid, effect.condition, source)) continue
                     const targetPid = opponentOf(pid)
@@ -1871,6 +1871,8 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             }
         }
     }
+    applyTimedNameContainsAs(state)
+    applyEffectStopSymbolsZero(state)
     applyTimedSymbolsZero(state)
     // nexusSymbolControl（WSB-11・mutual:true）の相手側への共有シンボル反映。シンボル増減・0化がすべて揃った最終個数で積む
     for (const { toPid, inst, color } of mutualSymbolGrants) {

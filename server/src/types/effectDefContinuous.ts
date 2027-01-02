@@ -1,6 +1,6 @@
 // 効果の定義のうち、場にある間ずっと効く継続効果と付与（〜Grant・〜As・抑制など）
 import type { ProfileAs } from "./cardInstance"
-import type { AuraCondition, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectPay, FamilyFilter, GlobalConstraintDef, GrandwalkerPick, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
+import type { AuraCondition, BraveHostKind, AuraCounter, AuraDef, CardPick, CardType, Color, ConstraintDef, EffectAction, EffectPay, FamilyFilter, GlobalConstraintDef, GrandwalkerPick, GrantableKeyword, Keyword, LevelDef, Phase, ResolvedTargetFilter, SymbolMark, TargetFilter, TriggerEvent, WhileCombined } from "../type"
 import type { EffectDef } from "./effectDef"
 import type { EffectDefAmountBonus } from "./effectDefAmountBonus"
 import type { EffectDefLifeGuard } from "./effectDefLifeGuard"
@@ -547,7 +547,22 @@ export type EffectDefContinuous =
           id: string
           kind: "ownHandDiscardMod" // 持ち主の手札を破棄する枚数の増減（BS28-071-2）。発生源の色・種別で絞る
           levels: number[] | null
+          whileCombined?: never
+          hostKinds?: never
+          sourceFamily?: never
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
+          color: Color
+          sourceTypes: CardType[]
+          amount: number
+      }
+    | {
+          id: string
+          kind: "ownHandDiscardMod" // C13B-8（CB13-062）：【合体中】指定系統・色・種別の自分のスピリット効果で破棄する手札枚数の増減
+          levels: null
+          whileCombined: WhileCombined
+          hostKinds: readonly BraveHostKind[]
+          sourceFamily: FamilyFilter
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           color: Color
           sourceTypes: CardType[]
           amount: number
@@ -1207,6 +1222,8 @@ export type EffectDefContinuous =
               | { side: "opponent"; cardTypes: ["spirit"]; filter: TargetFilter }
               | { side: "both"; kinds: ("spirit" | "ultimate" | "nexus" | "grandwalker")[]; maxPrintedCost: number; minColors: number } // F54A-13（BS54-TX02(A)）：本来のコスト maxPrintedCost 以下かつ minColors 色以上の場の指定種別すべての効果を止める（離脱待機・創界神《神託》含む、ブレイヴ効果・場外カード状態・耐性持ちは除外：Q23196〜Q23203）
               | { side: "both"; kinds: ("nexus" | "grandwalker")[]; maxPrintedCost?: never; minColors: number } // BS55-TX04(A) 【神秘】：minColors色以上の場の指定種別すべての効果を止める（Q23214〜Q23217）
+              | { side: "opponent"; cardTypes: ["brave"]; familyExclude: FamilyFilter; phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" } } // C13B-2（CB13-045 Lv2）：相手の指定系統以外のブレイヴの効果を指定ステップ中発揮させない
+              | { side: "both"; kinds: ("spirit" | "brave" | "nexus")[]; family: FamilyFilter; printedCostIn: number[]; symbolsZero: true } // C13B-3（CB13-078）：お互いの系統・本来のコスト一致の場のスピリット/ブレイヴ/ネクサスすべての効果を発揮させずシンボルを0にする（Q26317〜Q26322）
       }
     | {
           // F55C-6（BS55-TX01(B) Lv2）：このスピリットの「相手へのデッキ破棄効果」で破棄するカードすべての効果を発揮させない
@@ -1227,7 +1244,7 @@ export type EffectDefContinuous =
           targetEffectLevels?: number[] // 止める対象は「Lvが合う」エントリ。levels が null か、これのいずれかを含むエントリが止まる（ネクサスの現在Lvは問わない）
           phase?: Phase
           turn?: "own" | "opponent" // F50-15（BS50-053）：指定時、発生源の持ち主のターン（own）／相手のターン（opponent）だけ有効
-          condition?: { ownFieldOnlyColor: Color; spiritsOnly?: true } | { selfHasSoulCore: true } // ownFieldOnlyColor は target:"bothAll" 用の発揮条件。selfHasSoulCore は発生源自身に[ソウルコア]が置かれている間（BS31-094-2。entryActive を通らない読み口なので nexusEffectsDisabledFor の中で読む）
+          condition?: { ownFieldOnlyColor: Color; spiritsOnly?: true } | { selfHasSoulCore: true } | AuraCondition // ownFieldOnlyColor は target:"bothAll" 用の発揮条件。selfHasSoulCore は発生源自身に[ソウルコア]が置かれている間（BS31-094-2。entryActive を通らない読み口なので nexusEffectsDisabledFor の中で読む）
           filter?: ResolvedTargetFilter // 止める対象ネクサスの絞り込み（BS31-094-2＝カード名に「No.」が入っていない）。対象が渡されていない呼び出しでは止めない側に倒す
           lentOnly?: boolean
       }

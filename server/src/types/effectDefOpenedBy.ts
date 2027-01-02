@@ -90,7 +90,7 @@ export type EffectDefOpenedBy =
                 by: "sourceDeckOpen" // 発生源絞り込みオープン（BS44-077/086/088/092・BS46-091/092/094/095・BS51-036・W49-1 BS49-007）
                 source: DeckEffectSourceFilter
                 timing: "immediate"
-                dest: "hand" | "placeNexus" | "tegamoto"
+                dest: "hand" | "placeNexus" | "tegamoto" | "fieldMagic"
                 optional: true
                 pay?: never
                 exhausted?: never
