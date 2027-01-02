@@ -688,7 +688,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
         ...(override?.addedByOtherEffect ? { addedByOtherEffect: true as const } : {}),
         ...("openedBurstDiscard" in action && action.openedBurstDiscard ? { openedBurstDiscard: true as const } : {}),
-        ...(override === undefined && isEffectPayPaid(action.pay) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus") ? { pay: action.pay } : {}),
+        ...(override === undefined && isEffectPayPaid(action.pay) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus" || dest === "cast") ? { pay: action.pay } : {}),
         ...(override === undefined && isSummonMove(action) && action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
         ...(override === undefined && isSummonMove(action) && action.maintainCoreFrom !== undefined ? { maintainCoreFrom: action.maintainCoreFrom } : {}),
         ...declinableOf(action),
@@ -705,6 +705,11 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     }
     // コストを支払う召喚・配置は、リザーブとフィールドのコアで払えるカードに限る（支払い方は revealApplyOne が置くコアの待ちで聞く）。公開中の札はデッキ出どころ（F2）
     const payable = (id: string, pay: MoveCards["pay"] = action.pay): boolean => {
+        if (dest === "cast") {
+            if (!isEffectPayPaid(pay)) return true
+            const card = getCard(id)
+            return canPayMagicCost(state, owner, effectiveCost(state, owner, card, false, [], false, false, false, "deck"))
+        }
         if (dest !== "summon" && dest !== "summonOrPlace" && dest !== "placeNexus") return true
         if (!isEffectPayPaid(pay)) return true
         const card = getCard(id)

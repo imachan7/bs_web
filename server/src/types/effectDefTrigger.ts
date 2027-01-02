@@ -123,6 +123,7 @@ export type EffectDefTrigger =
           optional: boolean // 「〜できる」＝任意。interactiveTargetsでは発動確認を出す
           eventTarget?: "use" | "ignore" // onBlock/onBlocked/onBattleStart/onBattleResolve/onBattleEnd では必須。"ignore"＝行動に渡さない（condition 等の判定には常に渡す）
           oncePerTurn?: true // 発生源1体につきターン1回
+          uniqueByName?: true // 「この効果は重複しない」：同名発生源の同じ効果は1回の出来事で1つだけ（CB16-062-3）
           oncePerAttackStep?: true // F47-14（BS47-081）：発生源1体につきアタックステップに1回（追加アタックステップでは再び使える）
           onceScope?: "name" // oncePerTurn と併用。個体でなくプレイヤー・カード名ごとに1回
           oncePerGameByName?: true // 〔ゲームに1回：同名〕。プレイヤーごとに、同じカード名で2回目以降は発揮できない

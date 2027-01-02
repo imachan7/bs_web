@@ -47,6 +47,8 @@ export type RebirthWhen =
     | { on: "opponentUsedMagicOrAccel" } // F55C-8（BS55-TX03(A)）：相手がマジックカード/【アクセル】を使用したとき（破壊待機中など離脱待機時は発火しない：Q8741）
     | { on: "opponentDestroyed"; targetKinds: ("spirit" | "nexus")[] } // C15A-2（CB15-004(A)）：相手のスピリット/ネクサスが破壊されたとき（破壊した側を問わない：Q14392。同時破壊でも場に残る：Q14393）
     | { on: "ownChangeResolved"; cardPick: CardPick } // C15A-4（CB15-033(A)）：自分が条件一致カードの【チェンジ】を使用したとき、その効果発揮後（破棄/入れ替え後、使用時点で場にいた個体のみ：Q14441・Q14442）
+    | { on: "opponentEndStep" } // C16B-13（CB16-065(A)）：相手のエンドステップ（【合体中】のブレイヴ用）
+    | { on: "selfOrHostLeavesField"; by: "opponent" } // C16B-13（CB16-065(A)）：合体中のこのブレイヴか合体先スピリットが相手によってフィールドを離れるとき（Q21237）
 
 export type RebirthCores =
     | { type: "none" } // コアを動かさない
@@ -72,6 +74,8 @@ interface RebirthDefBase {
     cores: RebirthCores
     pay: RebirthPay | null // 払うものがある3枚だけ。無いときも null と書く
     refreshOnFlip?: true // F55C-8（BS55-TX03(A)）：1回回復してから裏返す（重疲労なら疲労状態になる）
+    whileCombined?: true // C16B-13（CB16-065(A)）：【合体中】のブレイヴだけが発揮できる（スピリット状態では発揮しない：Q21238）
+    forceSpiritState?: true // C16B-13（CB16-065(A)）：裏返したとき必ずスピリット状態にする（合体を選べない：Q21237）
 }
 
 // 通常の《転醒》《六天転醒》は countMax: 3 | 5 のみ、《零転醒》（CB13）は countMax: 0 のみ（TENSEI_CB.md §1）

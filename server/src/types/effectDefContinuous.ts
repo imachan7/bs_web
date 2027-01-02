@@ -1268,6 +1268,7 @@ export type EffectDefContinuous =
           filter: ResolvedTargetFilter
           zeroRebirthOnly?: true
           includeBrave?: true
+          whileCombined?: true // CB16-061：【合体中】のみ
       }
     | {
           id: string
@@ -1520,6 +1521,7 @@ export type EffectDefContinuous =
           requireHostBraveFamily?: string
           hostName?: string
           hostNameContains?: string
+          hostFamily?: string // C16B-12（CB16-062）：指定系統を持つホストの合体可能なブレイヴ数に数えない（合体条件は通常どおり要る。異魔神ブレイヴとは同時に合体できない：Q21221〜Q21223）
           hostOnlyColor?: Color // hostName／hostNameContains と一緒に書く。合体先の今の色（合体中のブレイヴの色も含む）がこの1色だけのときだけ数えない（BS50-079・Q20705）
       }
     | {

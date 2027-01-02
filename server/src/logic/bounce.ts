@@ -23,7 +23,8 @@ import type { CollectedTrigger } from "./blockDeclared"
 import { fireFieldEventTriggers, groupOnceUsed } from "./fieldEventTriggers"
 import { mergeCollectedByKey } from "./derivedSettle"
 import { fireLeaveField } from "./triggers"
-import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
+import { detachBravesOnLeave, flushBraveKeeps, queueBraveOnlyLeave } from "./brave"
+import { braveMayGoToTegamoto } from "./braveLeaveReplace"
 import { recordLeftBp, recordLeftCost } from "./record"
 import { isTokenCard } from "../../../shared/cardDb"
 import { leaveField } from "./leaveField"
@@ -32,7 +33,7 @@ import { runKourinLeaveSummon } from "./keywords/kourinLeaveSummon"
 import { instAllCosts, instBaseCost, instColors, timedPlayerRules } from "../../../shared/rules"
 import { resolveOwnSpiritLeftByOpponentHandMagic } from "./summonOnOpponentAction"
 import { randomId } from "../../../shared/randomId"
-import { emitEvent, leavingCoresPartialCount, requestChoice, resolveAction } from "./EffectModules"
+import { emitEvent, leavingCoresPartialCount, refreshLevelAsOverrides, requestChoice, resolveAction } from "./EffectModules"
 import { soulCoreOnInstance } from "./soulCore"
 import { returnByOpponentHandItems, selfReturnedToHandFreeSummonAction } from "./handFreeSummon"
 import { leftByOpponentHandItems } from "./tenseiHandSummon"
@@ -204,7 +205,7 @@ export function flushBounces(state: GameState, order?: string[], declined?: stri
     const fresh: { pid: PlayerId; inst: CardInstance }[] = []
     const freshBursts: PlayerId[] = []
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid])]) {
+        for (const inst of [...battlers(state.players[pid]), ...nexusInstances(state.players[pid]), ...state.players[pid].field.combinedBraves]) {
             if (inst.waiting?.kind === "return" && inst.waiting.resolving !== true) fresh.push({ pid, inst })
         }
         const bw = state.players[pid].burstWaiting
@@ -601,7 +602,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const player = state.players[pid]
         const entries: ({ kind: "card"; inst: CardInstance; r: number } | { kind: "burst"; r: number; sourceName?: string })[] = []
-        for (const inst of [...battlers(player), ...nexusInstances(player)]) {
+        for (const inst of [...battlers(player), ...nexusInstances(player), ...player.field.combinedBraves]) {
             if (inst.waiting?.kind === "return" && inst.waiting.event === event) entries.push({ kind: "card", inst, r: rank(inst) })
         }
         const bw = player.burstWaiting
@@ -628,6 +629,41 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             const inst = entry.inst
             const pb = inst.waiting?.kind === "return" && inst.waiting.event === event ? inst.waiting : undefined
             if (!pb) continue
+            // C16B-13：合体中ブレイヴ自身の戻し（《零転醒》を断った／使えなかった分）。ホストは場に残る
+            if (player.field.combinedBraves.includes(inst)) {
+                for (const h of [...battlers(player), ...nexusInstances(player)]) {
+                    if ((h.braveRefs ?? []).some((r) => r.instanceId === inst.instanceId)) {
+                        h.braveRefs = (h.braveRefs ?? []).filter((r) => r.instanceId !== inst.instanceId)
+                        if (h.braveRefs.length === 0) delete h.braveRefs
+                    }
+                }
+                player.field.combinedBraves.splice(player.field.combinedBraves.indexOf(inst), 1)
+                delete inst.braveCombined
+                delete inst.waiting
+                const dest = pb.to === "deckTop" ? "deckTop" as const : pb.to === "deckBottom" ? "deckBottom" as const : "hand" as const
+                if (pb.byOpponent === true && braveMayGoToTegamoto(state, pid, inst)) {
+                    queueBraveOnlyLeave(state, pid, inst, dest)
+                    flushBraveKeeps(state)
+                } else if (dest === "hand") {
+                    addToHand(state, pid, [zoneCardId(inst)], {
+                        gate: "checked",
+                        effectPid: pb.sourcePid,
+                        cause: pb.sourcePid !== undefined ? { causePid: pb.sourcePid, ...(pb.sourceType !== undefined ? { causeType: pb.sourceType } : {}), ...(pb.extraSourceTypes !== undefined ? { causeExtraTypes: pb.extraSourceTypes } : {}) } : undefined,
+                        beforeNotify: () => log(state, `${player.name}のブレイヴ「${getCard(inst.cardId).name}」は手札に戻った。`),
+                    })
+                } else if (dest === "deckBottom") {
+                    player.deck.push(zoneCardId(inst))
+                    log(state, `${player.name}のブレイヴ「${getCard(inst.cardId).name}」はデッキの一番下に戻った。`)
+                    emitEvent(state, { type: "returnToDeck", pid, cardName: getCard(inst.cardId).name, position: "bottom" })
+                } else {
+                    player.deck.unshift(zoneCardId(inst))
+                    onDeckInsertAt(player, 0, 1)
+                    log(state, `${player.name}のブレイヴ「${getCard(inst.cardId).name}」はデッキの一番上に戻った。`)
+                    emitEvent(state, { type: "returnToDeck", pid, cardName: getCard(inst.cardId).name, position: "top" })
+                }
+                refreshLevelAsOverrides(state)
+                continue
+            }
             const nexusOnField = getCard(inst.cardId).type === "nexus" && nexusInstances(player).some((n) => n.instanceId === inst.instanceId)
             if (moveReturnedNexusIfNexus(state, pid, inst, bounceSourceNames, handAddedByPid[pid])) {
                 if (nexusOnField) {

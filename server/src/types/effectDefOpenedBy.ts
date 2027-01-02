@@ -125,7 +125,7 @@ export type EffectDefOpenedBy =
                 placePay?: never
                 handAtMost?: never
                 oncePerTurnByName?: never
-                thenIfAdded?: never
+                thenIfAdded?: EffectAction // 召喚した直後に解決する追加アクション（CB16-058「そうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く」）
             }
           | {
                 by: "sourceDeckOpen" // 発生源絞り込みオープン・強制手札回収か固定コスト配置（BSC32-009・Q28146）

@@ -12,6 +12,7 @@ import { spiritHasFamily } from "../../../shared/rules/keywordState"
 import { canPayHandSummon, effectPayLabel, handSummonBeforeMet, handSummonMinMaintain } from "./handFreeSummon"
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import { instColors, instKind } from "../../../shared/rules/level"
+import { cardNameContains } from "../../../shared/rules/targetFilter"
 import { leaveField } from "./leaveField"
 import { addToHand } from "./zones/hand"
 
@@ -32,6 +33,7 @@ type TenseiHandEffect = Extract<
             | "ownBraveDestroyedByOpponent"
             | "ownNexusDestroyed"
             | "ownBraveOrNexusDestroyedByOpponent"
+            | "ownSpiritSummonedOrKourinOrFlipped"
     }
 >
 
@@ -74,7 +76,7 @@ function item(
             cardId,
             zone,
             pay: effect.pay,
-            ...(effect.then !== null ? { then: effect.then } : {}),
+            ...(effect.then != null ? { then: effect.then } : {}),
             ...(opts.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
             beforeSummon: before,
         },
@@ -117,6 +119,18 @@ export function flippedHandItems(state: GameState, pid: PlayerId, flippedFrom: C
         if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
         const i = item(state, pid, cardId, effect, nth, { kind: "none" }, { groupOnce: `tenseiHandSummon:flipped:${pid}:${cardId}:${flippedFrom.instanceId}` })
         if (i) out.push(i)
+    }
+    // C16B-6②（CB16-061）：カード名に〜を含む自分のスピリットが転醒（前→後）したとき。転醒前の姿で照合する（Q21220）
+    if (getCard(flippedFrom.cardId).face === "front" && instKind(flippedFrom) === "spirit") {
+        for (const cardId of state.players[pid].hand) {
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritSummonedOrKourinOrFlipped")
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownSpiritSummonedOrKourinOrFlipped") continue
+            if (!effect.zones.includes("hand")) continue
+            const needles = effect.subjectFilter.nameContains === undefined ? [] : [effect.subjectFilter.nameContains].flat()
+            if (needles.length > 0 && !needles.some((n) => cardNameContains(flippedFrom, n))) continue
+            const i = item(state, pid, cardId, effect as TenseiHandEffect, 0, { kind: "none" }, { groupOnce: `tenseiHandSummon:flipped:${pid}:${cardId}:${flippedFrom.instanceId}` })
+            if (i) out.push(i)
+        }
     }
     const fromKind = instKind(flippedFrom)
     if (fromKind === "spirit" || fromKind === "nexus") {

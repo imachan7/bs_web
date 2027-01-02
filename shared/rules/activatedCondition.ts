@@ -118,6 +118,11 @@ export function activatedConditionDenial(
             ? null
             : "条件となるカード名を含む自分のスピリットがそろっていません"
     }
+    if ("anyOf" in cond) {
+        return cond.anyOf.some((c) => activatedConditionDenial(board, pid, source, host, c) === null)
+            ? null
+            : "この効果は発動の条件を満たしていません"
+    }
     if ("count" in cond) {
         return checkAuraCondition(board, pid, cond, source) ? null : "この効果は発動の条件を満たしていません"
     }
