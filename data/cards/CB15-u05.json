@@ -1,0 +1,1089 @@
+[
+  {
+    "cardId": "CB15-059",
+    "name": "白い魔法使い",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 6,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "仮面",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このカードは、マジックカードとしても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nLv1/Lv2の相手のスピリット1体をデッキの下に戻す。\nこの効果発揮後、このカードをトラッシュに置かずに、コストを支払わずに召喚できる。\nこの効果はターンに1回しか使えない。\nLv2『このスピリットのアタック時』\n相手の創界神ネクサス1つのコアすべてをボイドに置く。",
+    "effects": [
+      {
+        "id": "CB15-059-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "CB15-059-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "oncePerTurnByName": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1,
+              "filter": {
+                "level": [
+                  1,
+                  2
+                ],
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "trash",
+              "after": {
+                "kind": "summonInstead",
+                "require": "none"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-059-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "from": [
+            "grandwalker"
+          ],
+          "to": "void",
+          "count": "all",
+          "target": "one"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-060",
+    "name": "仮面ライダーウィザード オールドラゴン",
+    "type": "spirit",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 7,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "仮面",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 3,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手元にあるこのカードはセットできる。\n【バースト：自分のライフ減少後】\nボイドからコア1個を自分のライフに置く。\nさらに、このターンの間、相手のスピリット1体をBP-12000し、BP0になったとき破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3\n自分が系統：「仮面」と「導魔」を持つマジックカードを使用したとき、そのカードがスピリットカードなら、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "CB15-060-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "canSetFromTegamoto": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "life",
+              "count": 1
+            },
+            {
+              "type": "bpMinus",
+              "amount": 12000,
+              "count": 1,
+              "onlyRecordNewlyZero": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "all": true,
+              "bpZeroDestroy": true,
+              "filter": {
+                "lastTarget": true
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-060-e2",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "magicPick": {
+          "cardType": "spirit",
+          "familyAll": [
+            "仮面",
+            "導魔"
+          ]
+        },
+        "action": {
+          "type": "redirectUsedMagic",
+          "to": "summonFree"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-061",
+    "name": "仮面ライダーウィザード ウォータースタイル",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "仮面",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは、マジックカードとしても扱い、軽減シンボルは黄としても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nこのターンの間、系統：「仮面」と「導魔」を持つ自分のスピリット1体を、そのスピリットが持つ最高Lvとして扱う。\nLv2『このスピリットのアタック時』\n自分はデッキから1枚ドローした後、手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "CB15-061-e1",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "CB15-061-e2",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "yellow"
+        ]
+      },
+      {
+        "id": "CB15-061-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "content": [
+            {
+              "type": "level",
+              "max": true
+            }
+          ],
+          "duration": "turn",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "familyAll": [
+              "仮面",
+              "導魔"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB15-061-e4",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-062",
+    "name": "仮面ライダーブレイズ ライオン戦記",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "仮面",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローした後、手札1枚を破棄する。\n破棄したカードが系統：「仮面」を持つカードのとき、コスト6以下の相手のスピリット1体を破壊する。\nLv2『このスピリットのアタック時』\nボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "CB15-062-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "family": "仮面"
+                }
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "cost": {
+                    "max": 6
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-062-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-065",
+    "name": "ドラグレッダー",
+    "type": "brave",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "古竜",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "系統：「仮面」と「戦騎」を持つ自分のスピリットの効果でデッキからオープンされたか、自分のカード名：「変身!! 仮面ライダー龍騎」の効果でトラッシュに置かれたこのカードは手札に加えられる。\n合体条件：仮面＆戦騎＆コスト4以上\n【合体中】『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nさらに、カード名に「サバイブ」を含むスピリットとの合体中、このスピリットが相手のスピリットを破壊したとき、相手のライフのコア1個をトラッシュに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "仮面＆戦騎＆コスト4以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "戦騎"
+      ],
+      "minCost": 4
+    },
+    "effects": [
+      {
+        "id": "CB15-065-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardType": "spirit",
+          "familyAll": [
+            "仮面",
+            "戦騎"
+          ]
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "CB15-065-e2",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardName": "変身!! 仮面ライダー龍騎"
+        },
+        "alsoOracle": true,
+        "optional": true,
+        "then": "returnThisToHand"
+      },
+      {
+        "id": "CB15-065-e3",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any"
+        }
+      },
+      {
+        "id": "CB15-065-e4",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "levels": null,
+        "whileCombined": true,
+        "killerIsSelf": true,
+        "duringSelfAttack": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "nameContains": "サバイブ"
+            }
+          },
+          "then": {
+            "type": "lifeCrush",
+            "count": 1,
+            "dest": "trash"
+          }
+        },
+        "selfMode": "source"
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-066",
+    "name": "ダークウイング",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "夜族",
+      "想獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このカード/ブレイヴのシンボルと軽減シンボルは赤としても扱う。\n系統：「仮面」と「戦騎」を持つ自分のスピリットの効果でデッキからオープンされたか、自分のカード名：「変身!! 仮面ライダー龍騎」の効果でトラッシュに置かれたこのカードは手札に加えられる。\n合体条件：仮面＆戦騎＆コスト5以上\n【合体中】『このスピリットのアタック時』\nターンに1回、自分のトラッシュにあるカード名に「ベント」を含むカード1枚を手札に戻せる。\nさらに、カード名に「サバイブ」を含むスピリットとの合体中、相手のスピリットのコア2個をトラッシュに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "仮面＆戦騎＆コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "familyAll": [
+        "仮面",
+        "戦騎"
+      ],
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "CB15-066-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "CB15-066-e2",
+        "kind": "colorAs",
+        "levels": null,
+        "symbolOnly": true,
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "CB15-066-e3",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "cardType": "spirit",
+          "familyAll": [
+            "仮面",
+            "戦騎"
+          ]
+        },
+        "timing": "immediate",
+        "dest": "hand",
+        "optional": true
+      },
+      {
+        "id": "CB15-066-e4",
+        "kind": "onMilledFromDeck",
+        "levels": null,
+        "by": "source",
+        "source": {
+          "side": "own",
+          "cardName": "変身!! 仮面ライダー龍騎"
+        },
+        "alsoOracle": true,
+        "optional": true,
+        "then": "returnThisToHand"
+      },
+      {
+        "id": "CB15-066-e5",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "upTo": true,
+              "pick": {
+                "nameIncludes": "ベント"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "nameContains": "サバイブ"
+                }
+              },
+              "then": {
+                "type": "removeCores",
+                "from": [
+                  "spirit"
+                ],
+                "to": "trash",
+                "count": 2,
+                "target": "spread"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-067",
+    "name": "ハードボイルダー",
+    "type": "brave",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "バイク"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "〔ターンに1回：同名〕トラッシュにあるこのカードは、系統：「仮面」を持つ自分のスピリットの「W」が召喚されたとき、手札に戻せる。\n合体条件：「W」/「スカル」\n【合体中】『このスピリットのアタック時』\n相手のスピリット1体を疲労させる。\nさらに、相手のライフが3以上のとき、ボイドからコア1個を自分のスピリットに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "「W」/「スカル」",
+    "braveKind": "normal",
+    "braveCondition": [
+      {
+        "cardName": "W"
+      },
+      {
+        "cardName": "スカル"
+      }
+    ],
+    "effects": [
+      {
+        "id": "CB15-067-e1",
+        "kind": "trashReturnOnNameSummoned",
+        "levels": null,
+        "on": [
+          "summoned"
+        ],
+        "nameIncludes": "W",
+        "family": "仮面",
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "CB15-067-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "exhaust",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "opponentLife",
+                "atLeast": 3
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-070",
+    "name": "倒壊する風都タワー",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から3枚破棄できる。\nその後、自分のトラッシュにあるカード名に「エターナル」/「ドーパント」を含むカード1枚を手札に戻す。\nLv2\nフラッシュ『自分のアタックステップ』\nこのネクサスを破壊することで、このバトルの間、自分のカード名：「仮面ライダーエターナル」1体に、相手のリザーブ/トラッシュのコア合計5個につき、紫シンボル1つを追加する。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB15-070-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "costOnly": true,
+              "cost": {
+                "type": "discard",
+                "from": "deck",
+                "side": "own",
+                "count": 3
+              },
+              "then": {
+                "type": "sequence",
+                "actions": []
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "nameIncludes": [
+                  "エターナル",
+                  "ドーパント"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-070-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "target": "self",
+            "count": 1
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "nameIs": "仮面ライダーエターナル"
+            },
+            "content": [
+              {
+                "type": "symbolAdd",
+                "color": "purple",
+                "liveCounter": {
+                  "div": [
+                    {
+                      "plus": [
+                        "opponentReserve",
+                        "opponentTrashCores"
+                      ]
+                    },
+                    5
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-072",
+    "name": "鳴海探偵事務所",
+    "type": "nexus",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nこのネクサスを疲労させることで、自分のデッキを上から1枚オープンできる。\nそれがカード名に「W」/「アクセル」/「スカル」/「地球の本棚」を含む緑のカードのとき、ボイドからコア1個を自分のトラッシュに置く。\nオープンしたカードはデッキの上か下に戻す。\nこの効果はターンに1回しか使えない。\nLv2『相手のアタックステップ』\n相手のスピリットがアタックしたとき、カード名に「W」/「アクセル」/「スカル」を含む自分のスピリット1体を回復できる。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB15-072-e1",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "cost": {
+          "exhaustSelf": true
+        },
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "nameIncludes": [
+                    "W",
+                    "アクセル",
+                    "スカル",
+                    "地球の本棚"
+                  ],
+                  "color": "green"
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "trash",
+                "count": 1
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-072-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "nameContains": [
+              "W",
+              "アクセル",
+              "スカル"
+            ]
+          }
+        },
+        "selfMode": "source",
+        "ignoreEventTarget": true
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-073",
+    "name": "アンダーワールド",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『お互いのアタックステップ』\n自分が系統：「仮面」と「導魔」を持つマジックカード/【チェンジ】を使用したとき、自分はデッキから1枚ドローできる。\nこの効果は重複しない。\nLv2\n自分の手元/トラッシュにある系統：「仮面」と「導魔」を持つカードすべては相手の効果を受けない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB15-073-e1",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "optional": true,
+        "uniqueByName": true,
+        "magicPick": {
+          "familyAll": [
+            "仮面",
+            "導魔"
+          ]
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB15-073-e2",
+        "kind": "fieldEvent",
+        "event": "anyChangeResolved",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "subjectSide": "own",
+        "optional": true,
+        "uniqueByName": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB15-073-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "tegamotoImmuneForPid",
+          "scope": "faceUpPick",
+          "pick": {
+            "familyAll": [
+              "仮面",
+              "導魔"
+            ]
+          },
+          "uncountableByOpponent": false
+        }
+      },
+      {
+        "id": "CB15-073-e4",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "constraint": {
+          "type": "trashCardImmuneForPid",
+          "pick": {
+            "familyAll": [
+              "仮面",
+              "導魔"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
