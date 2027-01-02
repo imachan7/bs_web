@@ -198,6 +198,8 @@ export function fireFieldEventTriggers(
         gainerPid?: PlayerId
         // event: "anyChangeResolved" 限定：【チェンジ】を使った側（subjectSide はこの陣営で判定する）
         changeUserPid?: PlayerId
+        // event: "anyChangeResolved" 限定：使った【チェンジ】のカード（changePick の判定に使う）
+        changeCardId?: string
         // event: "coresGainedFromVoid" 限定：《神託》によってコアが増えたときの印（alsoOracle: true を持つ誘発だけ発火する）
         byOracle?: true
         // event: "ownNexusDeployed" 限定：配置されたネクサスの種類（nexusKind:"grandwalker" の絞り込みに使う）
@@ -995,6 +997,7 @@ export function fireFieldEventTriggers(
             if (effect.byEffectOnly && (event === "anySpiritRefreshed" ? eventInfo?.refreshSourceType === undefined : eventInfo?.byEffect !== true)) continue
             if (effect.hitCardPick && !eventInfo?.uTriggerHitCardIds?.some((id) => matchesPick(id, effect.hitCardPick!))) continue
             if (effect.placedPick && !(eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds ?? eventInfo?.trashPlacedCardIds)?.some((id) => matchesPick(id, effect.placedPick!, undefined, undefined, state, pid))) continue
+            if (effect.changePick && !(eventInfo?.changeCardId && matchesPick(eventInfo.changeCardId, effect.changePick))) continue
             if (effect.magicPick && !(eventInfo?.magicCardId && matchesPick(eventInfo.magicCardId, effect.magicPick))) continue
             if (effect.placedMagicPick && !(eventInfo?.placedMagicCardId && matchesPick(eventInfo.placedMagicCardId, effect.placedMagicPick))) continue
             // 「ターンに2回しか使えない」：実際に無償使用した回数（confirmで断った・候補が無かった場合は含まない）で絞る

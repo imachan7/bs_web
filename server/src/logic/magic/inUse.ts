@@ -99,7 +99,7 @@ function finishMagicUse(state: GameState, magicUseId?: string): void {
     }
     if (entry.isChange === true && !state.winner) {
         for (const pid of [state.turnPlayer, opponentOf(state.turnPlayer)]) {
-            fireFieldEventTriggers(state, pid, "anyChangeResolved", undefined, undefined, undefined, undefined, { changeUserPid: entry.pid })
+            fireFieldEventTriggers(state, pid, "anyChangeResolved", undefined, undefined, undefined, undefined, { changeUserPid: entry.pid, changeCardId: entry.cardId })
         }
     }
 }

@@ -2003,7 +2003,7 @@ const VALID_PICK_KEYS = (() => {
 // CardPick を受け取る欄の名前（型の宣言から洗ったもの。filter は
 // activateBurstIgnoringCondition のときだけ CardPick で、通常は TargetFilter）
 const PICK_FIELD_NAMES = new Set([
-    "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "placedMagicPick", "stackedPick",
+    "pick", "picks", "milledPick", "magicPick", "changePick", "hitCardPick", "placedPick", "placedMagicPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
     "lastMilled", "ownTrashCards", "ownTrashDistinctNames", "ownTegamotoCards", "opponentTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins", "allFieldKourinOrigins",

@@ -276,6 +276,20 @@ console.log("=== 073 マジック使用ドロー / 手元・トラッシュ免�
     assert(castErr === null, `061フラッシュ使用 ${JSON.stringify(castErr)} log=${s.log.slice(-3).join("/")}`)
     assert(s.players.p1.hand.length === handBefore, `073: 使用-1+重複せず1ドロー (hand=${s.players.p1.hand.length})`)
 }
+// 【チェンジ】も「仮面」と「導魔」を持つカードのときだけ引ける（CB15-055＝仮面/導魔、CB15-046＝仮面だけ）
+for (const [change, drawn] of [["CB15-055", 1], ["CB15-046", 0]] as const) {
+    const s = game()
+    s.phase = "attack"
+    putOnField(s, "p1", "CB15-073", 1)
+    const atk = putOnField(s, "p1", VANILLA, 1)
+    s.players.p1.hand = [change]
+    assert(handleAction(s, "p1", { type: "attack", instanceId: atk.instanceId }) === null, "アタック")
+    handleAction(s, "p2", { type: "pass" })
+    const deck = s.players.p1.deck.length
+    const err = handleAction(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: `${change}-e1` })
+    assert(err === null, `${change}：【チェンジ】を使用（${String(err)}）`)
+    assert(deck - s.players.p1.deck.length === drawn, `${change}：ドロー${drawn}枚（実際 ${deck - s.players.p1.deck.length}）`)
+}
 {
     const s = game()
     putOnField(s, "p1", "CB15-073", 2)

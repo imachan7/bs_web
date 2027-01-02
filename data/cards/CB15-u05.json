@@ -1045,6 +1045,12 @@
         "subjectSide": "own",
         "optional": true,
         "uniqueByName": true,
+        "changePick": {
+          "familyAll": [
+            "仮面",
+            "導魔"
+          ]
+        },
         "action": {
           "type": "draw",
           "count": 1

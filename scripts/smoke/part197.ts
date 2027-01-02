@@ -759,7 +759,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     }
                     gwDeployInfo = { nexusKind: "grandwalker", eventTargetIds: [gw.instanceId] }
                 }
-                const changeInfo = event === "anyChangeResolved" ? { changeUserPid: (entry["subjectSide"] === "opponent" ? "p2" : "p1") as PlayerId } : undefined
+                const changeInfo = event === "anyChangeResolved" ? { changeUserPid: (entry["subjectSide"] === "opponent" ? "p2" : "p1") as PlayerId, ...(entry["changePick"] !== undefined ? { changeCardId: "CB15-055" } : {}) } : undefined // CB15-055＝「仮面」「導魔」の【チェンジ】
                 const byAttackInfo = event === "ownSpiritReducedLife" && entry["byAttackOnly"] === true ? { byAttack: true as const } : undefined
                 const lostInfo = event === "ownHandOrTegamotoLostByOpponentEffect" ? { lostCardIds: ["BS50-044"] } : undefined
                 // 《神託》で置いた札（表裏のあるカードと、ふつうのカード1枚ずつ）。効果はトラッシュのこの札を動かす
