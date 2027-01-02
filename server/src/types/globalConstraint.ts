@@ -277,6 +277,7 @@ export type GlobalConstraintDef =
     | { type: "destroyedBySelfToDeckBottom"; whileBattling: boolean; targetKinds: ("spirit" | "ultimate")[] } // F5054-10（SD52-012 キラ・ヤマト）：発生源（合体中は合体先）が破壊した相手の targetKinds の行き先を、破壊時/離れる効果の解決後にトラッシュのかわりにデッキの下へ変える（対象を取らないため耐性貫通・破壊後バースト不発。Q21655〜Q21657）
     | { type: "opponentCantUseTegamotoCards" } // W49-9（BS49-033-2）：発生源の持ち主から見た相手は手元のカードを使えない（使用・効果発揮の両方。Q7426。裏向きの手元バースト発動は使用ではないので止めない Q7787）。区間・条件はエントリの phase／turn／condition で書き、判定は shared/rules/tegamotoBan.ts の tegamotoEffectsBanned 1か所
     | { type: "skipPostBlockFlash"; excludeDesignatedBlock: boolean } // WS-14（SD49-005-3）：ブロックされたとき、お互いブロック後のフラッシュタイミングを行えない（バースト発動は可。excludeDesignatedBlock:true なら指定アタック・ブロッカー指定等の指定する効果によるブロックを除く。Q19790〜Q19795）
+    | { type: "noFlashTiming" } // C15A-17（CB15-042(B)）：お互い、フラッシュタイミングを行えない（ブロック前・後とも。区間はエントリ直下の phase / turn。耐性持ちも不可：Q14467）
     | { type: "allowCoAttack"; family: string; maxSymbols: number } // BS49-X08 創界神アレス【神域】：自分のアタックステップに、指定系統かつシンボル maxSymbols 個以下の自分のスピリット2体で同時にアタックできる（Q22997〜Q23013）
     | { type: "coAttackCountOverride"; grandwalkerName: string; max: number } // BS50-X03 Lv2：指定名の自分の創界神ネクサスの Lv2【神域】（allowCoAttack）が有効な間、同時アタックできる体数を max 体までに増やす（Q7995）
     | { type: "openedReturnToDeckToTrash"; sourceFamily: FamilyFilter } // F51-31（BS51-X06 Lv2）：発生源の持ち主の、sourceFamily の系統を持つスピリットの効果で相手のデッキからオープンされてデッキに戻るカードを、デッキに戻さずトラッシュに置く（Q8152。デッキ破棄の耐性は見ない）。判定は logic/openedReturnToTrash.ts

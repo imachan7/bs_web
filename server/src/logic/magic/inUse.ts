@@ -5,9 +5,10 @@ import type { ActionHandler } from "../actions/types"
 import { getCard, log, opponentOf, pushResumeFrames } from "../GameState"
 import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
 import { claimCostForMagic, settleMagicCost } from "../derivedSettle"
-import { notifyTrashGained } from "../rebirth"
+import { collectOwnChangeResolvedRebirths, notifyTrashGained, resolveWithRebirths } from "../rebirth"
+import type { CollectedTrigger } from "../blockDeclared"
 import { randomId } from "../../../../shared/randomId"
-import { battlers } from "../../../../shared/rules"
+import { battlers, nexusInstances } from "../../../../shared/rules"
 
 export type MagicInUseEntry = NonNullable<GameState["magicsInUse"]>[number]
 
@@ -17,7 +18,12 @@ export function beginMagicUse(state: GameState, pid: PlayerId, cardId: string, o
         id,
         pid,
         cardId,
-        ...(opts?.isChange === true ? { isChange: true as const } : {}),
+        ...(opts?.isChange === true
+            ? {
+                  isChange: true as const,
+                  presentAtChangeIds: [...state.players[pid].field.spirits, ...nexusInstances(state.players[pid])].map((s) => s.instanceId),
+              }
+            : {}),
         ...(opts?.fromTrash === true ? { fromTrash: true as const } : {}),
     })
     claimCostForMagic(state)
@@ -98,9 +104,13 @@ function finishMagicUse(state: GameState, magicUseId?: string): void {
         if (entry.fromTrash !== true) notifyTrashGained(state, entry.pid, [entry.cardId])
     }
     if (entry.isChange === true && !state.winner) {
-        for (const pid of [state.turnPlayer, opponentOf(state.turnPlayer)]) {
-            fireFieldEventTriggers(state, pid, "anyChangeResolved", undefined, undefined, undefined, undefined, { changeUserPid: entry.pid, changeCardId: entry.cardId })
-        }
+        const rebirths: CollectedTrigger[] = []
+        collectOwnChangeResolvedRebirths(state, entry.pid, entry.cardId, entry.presentAtChangeIds ?? [], rebirths, `change:${entry.id}`)
+        resolveWithRebirths(state, "anyChangeResolved", rebirths, (collect) => {
+            for (const pid of [state.turnPlayer, opponentOf(state.turnPlayer)]) {
+                fireFieldEventTriggers(state, pid, "anyChangeResolved", undefined, undefined, undefined, undefined, { changeUserPid: entry.pid, changeCardId: entry.cardId }, undefined, undefined, undefined, undefined, collect)
+            }
+        })
     }
 }
 

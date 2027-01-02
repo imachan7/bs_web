@@ -1,0 +1,1827 @@
+[
+  {
+    "cardId": "CB15-004",
+    "name": "仮面ライダー龍騎",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2《零転醒：自分のカウント0》(転醒は同時に使えない)\n相手のスピリット/ネクサスを破壊したとき、このスピリットを裏返せる。\nLv1･Lv2『このスピリットのアタック時』\nターンに1回、相手のネクサス1つを破壊することで、このスピリットは回復する。\n【合体中】Lv2『このスピリットのアタック時』\nシンボル1つの相手のスピリット1体を破壊し、破壊したとき、自分はデッキから2枚ドローする。",
+    "effects": [
+      {
+        "id": "CB15-004-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "nexus": "only",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "CB15-004-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "symbolCount": 1
+          },
+          "thenDrawFixed": 2
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB15-004_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          1,
+          2
+        ],
+        "when": [
+          {
+            "on": "opponentDestroyed",
+            "targetKinds": [
+              "spirit",
+              "nexus"
+            ]
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-004_B",
+    "name": "仮面ライダー龍騎サバイブ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [],
+    "family": [
+      "仮面",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\n最もBPの低い相手のスピリット1体を破壊する。\nLv2･Lv3『自分のアタックステップ』\n系統：「仮面」と「戦騎」を持つ自分のスピリットがブロックされたとき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB15-004_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "lowestBp": true
+          }
+        }
+      },
+      {
+        "id": "CB15-004_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "lowestBp": true
+          }
+        }
+      },
+      {
+        "id": "CB15-004_B-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "familyAll": [
+            "仮面",
+            "戦騎"
+          ]
+        },
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB15-004",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB15-019",
+    "name": "仮面ライダーナイト",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "このカード/スピリットのシンボルと軽減シンボルは赤としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分はデッキから2枚ドローする。\nLv1･Lv2･Lv3《零転醒：自分のカウント0》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、自分の手札にあるカード名に「ベント」を含むマジックカード1枚を破棄することで、このスピリットを裏返す。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nターンに1回、相手のスピリットのコア2個をリザーブに置くことで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB15-019-e1a",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "CB15-019-e1b",
+        "kind": "colorAs",
+        "levels": null,
+        "symbolOnly": true,
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "CB15-019-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      },
+      {
+        "id": "CB15-019-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "whileCombined": true,
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "opponent",
+            "from": [
+              "spirit"
+            ],
+            "to": "reserve",
+            "target": "spread",
+            "count": 2
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB15-019_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "when": [
+          {
+            "on": "selfAttacks",
+            "condition": null
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": {
+          "type": "discardOwnHand",
+          "pick": {
+            "cardType": "magic",
+            "nameIncludes": "ベント"
+          },
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-019_B",
+    "name": "仮面ライダーナイトサバイブ",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 8,
+    "reduction": [],
+    "family": [
+      "仮面",
+      "戦騎"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒時』\n相手のスピリット1体を相手が指定する。\nそのスピリットとこのスピリット以外のスピリットすべてを破壊する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n自分がカード名に「ベント」を含むマジックカードを使用したとき、このスピリットは回復する。\nLv2･Lv3\nこのスピリット以外の自分のスピリット/アルティメットがいない間、このスピリットは相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "CB15-019_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroyAllExceptOpponentChosenAndSelf"
+        }
+      },
+      {
+        "id": "CB15-019_B-e2",
+        "kind": "fieldEvent",
+        "event": "ownMagicUsed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "condition": "selfIsAttacking",
+        "magicPick": {
+          "nameIncludes": "ベント"
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "CB15-019_B-e3",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": {
+          "count": {
+            "ownSpiritsMatching": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            },
+            "otherThanTarget": true
+          },
+          "atMost": 0
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit",
+            "brave",
+            "magic",
+            "nexus",
+            "burst",
+            "ultimate"
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB15-019",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB15-033",
+    "name": "仮面ライダーゼロワン ライジングホッパー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nLv1･Lv2《零転醒：自分のカウント0》(転醒は同時に使えない)\n自分が系統：「仮面」を持つカードの【チェンジ】を使用したとき、その効果発揮後、このスピリットを裏返せる。\nLv2『このスピリットのアタック/ブロック時』\n相手のスピリット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "CB15-033-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB15-033-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB15-033-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB15-033_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          1,
+          2
+        ],
+        "when": [
+          {
+            "on": "ownChangeResolved",
+            "cardPick": {
+              "family": "仮面"
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-033_B",
+    "name": "仮面ライダーゼロワン シャイニングホッパー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\nターンに1回、疲労状態の相手のスピリット1体をデッキの下に戻せる。\nLv2･Lv3『このスピリットのアタック時』\nバトル終了時、ターンに1回、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "CB15-033_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB15-033_B-e1",
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "rested": true
+            }
+          }
+        }
+      },
+      {
+        "id": "CB15-033_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB15-033_B-e1",
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "count": 1,
+            "filter": {
+              "rested": true
+            }
+          }
+        }
+      },
+      {
+        "id": "CB15-033_B-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB15-033",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB15-034",
+    "name": "仮面ライダーW サイクロントリガー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「W」/「アクセル」/「スカル」を含むカード1枚と、カード名に「W」を含む転醒カード1枚を手札に加える。\n残ったカードは破棄する。\nLv2《零転醒：自分のカウント0》(転醒は同時に使えない)\n相手のスピリットが疲労したとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "CB15-034-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "nameIncludes": [
+                  "W",
+                  "アクセル",
+                  "スカル"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "nameIncludes": "W",
+                "doubleFaced": true
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB15-034_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          2
+        ],
+        "when": [
+          {
+            "on": "exhausted",
+            "side": "opponent",
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-034_B",
+    "name": "仮面ライダーW サイクロンジョーカー",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2『このスピリットの転醒/アタック時』\n相手のスピリットのコア1個をリザーブに置く。\nLv2\nフラッシュ『お互いのアタックステップ』\nこのスピリットを手札に戻すことで、自分の手札にあるカード名に「エクストリーム」を含むスピリットカード1枚を召喚できる。",
+    "effects": [
+      {
+        "id": "CB15-034_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB15-034_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "spirit"
+          ],
+          "to": "reserve",
+          "target": "one",
+          "count": 1
+        }
+      },
+      {
+        "id": "CB15-034_B-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "return",
+            "to": "hand",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "hand",
+            "dest": "summon",
+            "count": 1,
+            "pay": "cost",
+            "pick": {
+              "cardType": "spirit",
+              "nameIncludes": "エクストリーム"
+            }
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB15-034",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB15-039",
+    "name": "仮面ライダーW ヒートジョーカー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2《零転醒：自分のカウント0》(転醒は同時に使えない)\n相手のスピリットが疲労したとき、このスピリットを裏返せる。\nLv1･Lv2『このスピリットのアタック時』\n相手のスピリット1体を疲労させることで、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "CB15-039-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "count": 1
+          },
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB15-039_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          1,
+          2
+        ],
+        "when": [
+          {
+            "on": "exhausted",
+            "side": "opponent",
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-039_B",
+    "name": "仮面ライダーW ヒートメタル",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2『このスピリットの転醒/アタック時』\nBP7000以下の相手のスピリット1体を破壊でき、破壊したとき、ターンに1回、このスピリットは回復する。\nLv2『このスピリットのアタック/ブロック時』\nバトル終了時、相手のスピリット/ネクサスが合計2つ以上あれば、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB15-039_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 7000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "oncePerTurn": "CB15-039_B-e1-refresh",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-039_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxBp": 7000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "oncePerTurn": "CB15-039_B-e1-refresh",
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-039_B-e2a",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "plus": [
+                {
+                  "opponentSpirits": {}
+                },
+                {
+                  "opponentNexuses": {}
+                }
+              ]
+            },
+            "atLeast": 2
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "CB15-039_B-e2b",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "block",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "plus": [
+                {
+                  "opponentSpirits": {}
+                },
+                {
+                  "opponentNexuses": {}
+                }
+              ]
+            },
+            "atLeast": 2
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB15-039",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB15-040",
+    "name": "仮面ライダーW ルナジョーカー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 4,
+    "reduction": [
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置ける。\nその後、相手の手札が4枚以上のとき、自分のデッキを上から3枚オープンできる。\nその中のカード名に「W」を含むカードすべてを手札に加える。\n残ったカードは破棄する。\nこの効果はターンに1回しか使えない。\nLv2《零転醒：自分のカウント0》(転醒は同時に使えない)\nお互いのアタックステップのフラッシュタイミングで、1コスト支払うことで、このスピリットを裏返す。",
+    "effects": [
+      {
+        "id": "CB15-040-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "opponentHand",
+                "atLeast": 4
+              },
+              "optional": true,
+              "then": {
+                "type": "sequence",
+                "keepScope": true,
+                "actions": [
+                  {
+                    "type": "revealOpen",
+                    "count": 3
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "dest": "hand",
+                    "count": "all",
+                    "pick": {
+                      "nameIncludes": "W"
+                    }
+                  },
+                  {
+                    "type": "moveCards",
+                    "from": "revealed",
+                    "dest": "trash",
+                    "count": "all"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB15-040_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          2
+        ],
+        "when": [
+          {
+            "on": "flashTiming",
+            "turn": "both",
+            "condition": null
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": {
+          "type": "cost",
+          "cost": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-040_B",
+    "name": "仮面ライダーW ルナトリガー",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2『このスピリットの転醒時』\nこのターンの間、Lv1/Lv2の相手のスピリットすべてはアタック/ブロックできない。\nLv2『このスピリットのアタック時』\nバトル終了時、相手の手札/手元のカードが合計5枚以上あれば、相手は、相手の手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "CB15-040_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "all": true,
+          "side": "opponent",
+          "filter": {
+            "level": [
+              1,
+              2
+            ]
+          },
+          "content": [
+            {
+              "type": "cantAttack"
+            },
+            {
+              "type": "cantBlock"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-040_B-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "opponentHandPlusTegamoto",
+            "atLeast": 5
+          },
+          "then": {
+            "type": "discard",
+            "from": "hand",
+            "side": "opponent",
+            "count": 1
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB15-040",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB15-042",
+    "name": "仮面ライダーアクセル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個をこのスピリットに置く。\nこの効果はターンに1回しか使えない。\nLv1･Lv2《零転醒：自分のカウント0》(転醒は同時に使えない)\n相手のスピリットが疲労したとき、このスピリットを裏返せる。\nLv2『このスピリットのブロック時』\nこのバトルの間、お互い、フラッシュタイミングを行えない。",
+    "effects": [
+      {
+        "id": "CB15-042-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 2
+        }
+      },
+      {
+        "id": "CB15-042-e2",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "target": "battle",
+          "content": [
+            {
+              "type": "noFlashTiming"
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB15-042_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          1,
+          2
+        ],
+        "when": [
+          {
+            "on": "exhausted",
+            "side": "opponent",
+            "filter": {
+              "kinds": [
+                "spirit"
+              ]
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-042_B",
+    "name": "仮面ライダーアクセル バイクフォーム",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "仮面",
+      "バイク"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2『相手のアタックステップ』\nお互い、フラッシュタイミングを行えない。\nLv2『このスピリットのアタック/ブロック時』\nバトル終了時、相手のトラッシュにあるカード1枚をゲームから除外することで、このスピリットを転醒前スピリットに戻す。",
+    "effects": [
+      {
+        "id": "CB15-042_B-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "constraint": {
+          "type": "noFlashTiming"
+        }
+      },
+      {
+        "id": "CB15-042_B-e2a",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "trash",
+            "side": "opponent",
+            "dest": "excluded",
+            "count": 1
+          },
+          "then": {
+            "type": "flipBackToFront",
+            "cores": "keep"
+          }
+        }
+      },
+      {
+        "id": "CB15-042_B-e2b",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "block",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "moveCards",
+            "from": "trash",
+            "side": "opponent",
+            "dest": "excluded",
+            "count": 1
+          },
+          "then": {
+            "type": "flipBackToFront",
+            "cores": "keep"
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB15-042",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB15-044",
+    "name": "仮面ライダーW サイクロンジョーカー",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、自分のトラッシュにカード名に「W」を含むカードがあるとき、召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置き、相手のスピリット1体を疲労させる。\nLv1･Lv2《零転醒：自分のカウント0》(転醒は同時に使えない)\nこのスピリットがアタック/ブロックしたとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "CB15-044-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "count": {
+            "ownTrashCards": {
+              "nameIncludes": "W"
+            }
+          },
+          "atLeast": 1
+        },
+        "payment": "normal"
+      },
+      {
+        "id": "CB15-044-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "exhaust",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB15-044_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "countMax": 0,
+        "levels": [
+          1,
+          2
+        ],
+        "when": [
+          {
+            "on": "selfAttacks",
+            "condition": null
+          },
+          {
+            "on": "selfBlocks"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB15-044_B",
+    "name": "仮面ライダーW サイクロンジョーカーエクストリーム",
+    "type": "spirit",
+    "colors": [
+      "green",
+      "purple"
+    ],
+    "cost": 7,
+    "reduction": [],
+    "family": [
+      "仮面"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\n疲労状態の相手のスピリット1体をデッキの下に戻せる。\nその後、ターンに1回、相手のスピリット/ネクサスが合計3つ以上あるとき、このスピリットは回復できる。\nLv2･Lv3『このスピリットのアタック時』\n疲労状態の相手のスピリットがいる間、このスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB15-044_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "rested": true
+                }
+              }
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "CB15-044_B-e1-refresh",
+              "cond": {
+                "count": {
+                  "plus": [
+                    {
+                      "opponentSpirits": {}
+                    },
+                    {
+                      "opponentNexuses": {}
+                    }
+                  ]
+                },
+                "atLeast": 3
+              },
+              "optional": true,
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-044_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "return",
+                "to": "deckBottom",
+                "count": 1,
+                "filter": {
+                  "rested": true
+                }
+              }
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "CB15-044_B-e1-refresh",
+              "cond": {
+                "count": {
+                  "plus": [
+                    {
+                      "opponentSpirits": {}
+                    },
+                    {
+                      "opponentNexuses": {}
+                    }
+                  ]
+                },
+                "atLeast": 3
+              },
+              "optional": true,
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB15-044_B-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2,
+          3
+        ],
+        "condition": "selfIsAttacking",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "exhaustedEnemies",
+            "atLeast": 1
+          },
+          "then": {
+            "type": "lifeCrush",
+            "dest": "reserve",
+            "count": 1
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB15-044",
+    "countOnFlip": 0
+  }
+]

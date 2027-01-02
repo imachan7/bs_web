@@ -380,6 +380,15 @@ export function postBlockFlashSkipped(board: Board, designatedBlock: boolean): b
             (!effect.constraint.excludeDesignatedBlock || !designatedBlock),
     )
 }
+// C15A-17（CB15-042(A)/(B)）：バトル中またはアタックステップ中に「お互い、フラッシュタイミングを行えない」が有効か（Q14467）
+export function flashTimingBlocked(board: Board): boolean {
+    if (board.timedEffects.some((t) => t.target.kind === "battle" && t.content.some((c) => c.type === "noFlashTiming"))) return true
+    return hasGlobalConstraint(
+        board,
+        "noFlashTiming",
+        (effect, sourcePid) => effect.constraint.type === "noFlashTiming" && globalConstraintWindowOpen(board, effect, sourcePid),
+    )
+}
 // match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
 export function hasGlobalConstraint(
     board: Board,

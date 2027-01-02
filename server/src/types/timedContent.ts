@@ -109,5 +109,6 @@ export type TimedContent =
     | { type: "grandwalkerDomainTargetCount"; count: number } // このターンの間、この創界神ネクサスの【神域】の対象体数を count 体までにする（BS45-088 アルテミスの泉）
     | { type: "lifeLossDeckExcludeGuard"; count: number; color: Color; sourceCardId: string; recordId?: Runtime<number> } // このターンの間、相手によって自分のライフが減るとき、デッキ上 count 枚をゲームから除外でき、すべて color 1色ならその1回の減少は無効。その後 sourceCardId をフィールドに置ける（BSC33-056。Q26214・Q26215。sourceCardId は置く時点に発生源へ束縛する。recordId は置く時点で採番する記録の番号で、カードデータには書かない。1回の減少で同じ記録をやり直さない判定に使う。判定は tegamotoLifeGuard.ts）
     | { type: "borrowedFlashAttack"; cardId: string; effectId: string } // FCB08-14（CB08-051・CB08-X06：Q13587・Q13655）：借りたカードのフラッシュ『このスピリットのアタック時』起動効果。until:"battle" でそのバトル中のフラッシュタイミングに何回でも起動できる（Lv無視・selfはこのスピリット自身）
+    | { type: "noFlashTiming" } // C15A-17（CB15-042(A)）：このバトルの間、お互い、フラッシュタイミングを行えない（target:"battle"・duration:"battle"、耐性持ちも不可：Q14467）
     | { type: "zoneSpiritEffectTax"; cost: number } // G50-22（BS50-072：Q7971・Q7972）：期間中、このプレイヤーが手札/手元/バーストのスピリットカードの効果を発揮するとき、cost コスト支払わなければ発揮できない（重複しない・プレイヤー対象・フィールドのコアからも払える）
     | { type: "nameContainsAs"; zones: ("field" | "trash")[]; family: FamilyFilter; nameContains: string } // C13B-14（CB13-079）：ターン中、指定系統の自分のスピリットと自分のトラッシュのカードすべてをカード名に nameContains を含むものとして扱う

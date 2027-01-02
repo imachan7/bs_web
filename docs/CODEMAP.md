@@ -429,6 +429,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ownHandKeyword`（fn）：手札にあるカード自身のキーワード（【神速】【烈神速】）を行使できるか。持っているかの参照には hasKeyword を使うこと
 - `selfIsAttacking`（fn）：whileSelfAttacking の判定。合体中のブレイヴが発生源のときは、合体先のホストがアタッカーなら自分のアタック中とみなす
 - `postBlockFlashSkipped`（fn）：WS-14（SD49-005-3）：ブロック宣言後にフラッシュタイミング（フラッシュ②）を飛ばす制約が効いているか。
+- `flashTimingBlocked`（fn）：C15A-17（CB15-042(A)/(B)）：バトル中またはアタックステップ中に「お互い、フラッシュタイミングを行えない」が有効か（Q14467）
 - `hasGlobalConstraint`（fn）：match：型ごとの追加の絞り込み（発生源の持ち主 pid とエントリを受ける）。発生源が効いているかの判定はここ1か所
 - `grandwalkerCorePlacementBlocked`（fn）：globalConstraint "noCoresToGrandwalker"（G47-12・BS47-055）：お互い、創界神ネクサスにコアを置けない状態か。
 - `ownBurstDiscardBlocked`（fn）：globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
@@ -4019,7 +4020,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `collectLifeReducedRebirths`（fn）：4（ライフ減少）：lifeReduced（own / opponent / both）および F55B-5 opponentLifeReducedByOwnSpirit
 - `collectOwnLifeIncreasedRebirths`（fn）：5（自分のライフ増加）：ownLifeIncreased（指定系統を持つ効果で増加）
 - `collectSpiritLeaveRebirths`（fn）：6・7・8（スピリット/アルティメットの破壊・消滅）：selfLeavesField / opponentSpiritGone / ownDestroysOpponent
-- `collectNexusLeaveRebirths`（fn）：6（ネクサスの破壊・消滅）：selfLeavesField
+- `collectNexusLeaveRebirths`（fn）：6（ネクサスの破壊・消滅）：selfLeavesField / C15A-2（CB15-004(A)）：opponentDestroyed
+- `collectOwnChangeResolvedRebirths`（fn）：C15A-4（CB15-033(A)）：自分の【チェンジ】の効果発揮後（宣言時点で場にいた個体のみ。Q14441・Q14442）
 - `collectBounceLeaveRebirths`（fn）：6（手札・手元・デッキへの戻し／除外）：selfLeavesField（Q23094）
 - `collectExhaustedRebirths`（fn）：9（効果・コストでの疲労）：exhausted
 - `collectOwnRefreshedRebirths`（fn）：10（回復。リフレッシュステップは除く Q23098）：ownBlocksOrRefreshed
