@@ -209,4 +209,24 @@ for (const zone of ["hand", "tegamoto"] as const) {
     assert(!has(s, "p2", V), "BP10000以下の相手のスピリットが手札に戻る")
 }
 
+console.log("=== XX01【チェンジ】：コスト合計10まで破壊し、「ダブルオー」と回復状態で入れ替える ===")
+for (const withHost of [true, false]) {
+    const s = game("main")
+    s.players.p1.hand = ["CB16-XX01"]
+    const host = putOnField(s, "p1", withHost ? "CB16-XX01" : V, 1)
+    host.isRested = true
+    const foes = [putOnField(s, "p2", V, 1), putOnField(s, "p2", "T2510-CB", 1), putOnField(s, "p2", "CB16-X05", 1)] // コスト1・7・9
+    refreshLevelAsOverrides(s)
+    must(s, "p1", { type: "useHandAbility", handIndex: 0, effectId: "CB16-XX01-e2" }, "チェンジ")
+    must(s, "p1", { type: "resolveChoice", instanceId: foes[0]!.instanceId }, "コスト1を選ぶ")
+    must(s, "p1", { type: "resolveChoice", instanceId: foes[1]!.instanceId }, "コスト7を選ぶ")
+    assert(act(s, "p1", { type: "resolveChoice", instanceId: foes[2]!.instanceId }) !== null, "合計が10を超えるコスト9は、足して選べない")
+    must(s, "p1", { type: "resolveChoice" }, "決定")
+    drain(s)
+    assert(!on(s, "p2", foes[0]!) && !on(s, "p2", foes[1]!) && on(s, "p2", foes[2]!), "コスト1と7を破壊し、合計10を超えるコスト9は残る")
+    const swapped = s.players.p1.field.spirits.find((x) => x.cardId === "CB16-XX01")
+    assert(withHost ? swapped !== undefined && !swapped.isRested && s.players.p1.hand.includes("CB16-XX01") : swapped === undefined && s.players.p1.trashCards.includes("CB16-XX01"),
+        withHost ? "「ダブルオー」と回復状態で入れ替わり、元のカードは手札に戻る" : "「ダブルオー」がいなければ、使ったカードはトラッシュへ")
+}
+
 console.log("すべてのチェックに合格しました 🎉（part2510）")
