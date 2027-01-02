@@ -1330,6 +1330,7 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
 }
 
 // 木の中の pay すべてに内部欄を付けた写しを返す（元は変えない）。
+// else（払わないときの別の効果）がある pay は、使うと決めても払うとは決まらないので確認済みにしない（BS55-070 でコア5個が聞かれずに払われていた。2027-01-02）
 // confirmed：発動の確認（マジック使用・起動・バースト・任意効果）を済ませた経路から入る action に掛け、二重に聞かないようにする（COST_MODEL.md §10）
 // onceRevert：確認を断った／押したが不発のとき「ターンに1回」の消費を戻す先（2026-10-01 ユーザー確認）。消費した側（誘発の解決）が付ける
 // skipRevealOpenConfirmed：revealOpen をコストにする pay だけ confirmed を付けない。バースト発動の確認ではオープンを済ませたことにせず、
@@ -1350,7 +1351,7 @@ export function markPays(
                 // modes は選んだこと自体が払う決定なので、中の先頭は確認済みにする（BSC30-X04）
                 out[k] = k === "actions" && Array.isArray(x) ? x.map((a, i) => walk(a, lead && i === 0)) : walk(x, k === "modes" || (lead && !(isPay && k === "then")))
             }
-            if (isPay && ((out.tax === undefined && out.confirmAtResolve !== true && out.chooser !== "opponent") || out.confirmed === true)) {
+            if (isPay && ((out.tax === undefined && out.confirmAtResolve !== true && out.else === undefined && out.chooser !== "opponent") || out.confirmed === true)) {
                 const cost = out.cost as { type?: string; count?: unknown } | undefined
                 const { confirmed, ...rest } = fields
                 // 「好きなだけ」は0個を選べば払わずに済むので、重ねて聞かない
@@ -1512,8 +1513,8 @@ const payHandler: ActionHandler<"pay"> = (ctx, action) => {
             fizzle(unpaidLine(pre.reason))
             return
         }
-        // 税・confirmAtResolve・chooser:"opponent" は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
-        const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax || action.confirmAtResolve || action.chooser === "opponent" ? { confirmed: true as const } : {}) }
+        // 税・confirmAtResolve・else・chooser:"opponent" は外側の markPays では確認済みにならないので、ここで自分に印を付ける（対象つきのマジックでも同じ）
+        const resume = { ...action, ...(eventTargetId !== undefined ? { eventTargetId } : {}), ...(action.tax || action.confirmAtResolve || action.else !== undefined || action.chooser === "opponent" ? { confirmed: true as const } : {}) }
         const { prompt, accept } = payConfirmText(state, owner, sourceName, action, soulCoreToTrashTreatedAsPaid(state, owner, self, action.cost))
         requestActivationConfirm(
             state,

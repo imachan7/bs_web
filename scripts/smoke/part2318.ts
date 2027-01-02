@@ -110,8 +110,8 @@ console.log("=== 2. BS51-004（トラッシュにあるとき、名前指定の�
     putGw(s, "p1", GW_RED, 3)
     s.players.p1.trashCards = [...TRASH_RED_5, A004]
     attack(s, x)
-    assert(s.pendingChoice !== null && s.pendingChoice.kind === "option" && s.pendingChoice.options?.join(",") === "発動する", "004 2a: 支払いの確認（発動する）が出る")
-    handleAction(s, "p1", { type: "resolveChoice", option: "発動する" })
+    assert(s.pendingChoice !== null && s.pendingChoice.kind === "option" && s.pendingChoice.options?.join(",") === "置く", "004 2a: 支払いの確認（置く）が出る")
+    handleAction(s, "p1", { type: "resolveChoice", option: "置く" })
     assert(s.pendingChoice !== null && s.pendingChoice.kind === "option" && s.pendingChoice.options?.join(",") === "0,1,2", "004 2a: 支払いを済ませると、ボイドに置く数（0〜2）の選択が出る")
     handleAction(s, "p1", { type: "resolveChoice", option: "0" })
     assert(s.players.p2.life === 5, `004 2a: 0個を選ぶと相手のライフは減らない（life=${s.players.p2.life}）`)
@@ -123,7 +123,7 @@ console.log("=== 2. BS51-004（トラッシュにあるとき、名前指定の�
     putGw(s, "p1", GW_RED, 3)
     s.players.p1.trashCards = [...TRASH_RED_5, A004]
     attack(s, x)
-    handleAction(s, "p1", { type: "resolveChoice", option: "発動する" })
+    handleAction(s, "p1", { type: "resolveChoice", option: "置く" })
     handleAction(s, "p1", { type: "resolveChoice", option: "2" })
     assert(s.players.p2.life === 3, `004 2b: 2個を選ぶと相手のライフが2つボイドへ（life=${s.players.p2.life}）`)
 }
