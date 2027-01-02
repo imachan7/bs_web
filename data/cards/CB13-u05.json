@@ -700,10 +700,6 @@
           "type": "sequence",
           "actions": [
             {
-              "type": "draw",
-              "count": 1
-            },
-            {
               "type": "moveCards",
               "from": "trash",
               "dest": "hand",
@@ -712,6 +708,10 @@
                 "cardType": "brave",
                 "color": "red"
               }
+            },
+            {
+              "type": "draw",
+              "count": 1
             }
           ]
         }

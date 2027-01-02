@@ -482,7 +482,9 @@
         ],
         "when": [
           {
-            "on": "flashTiming"
+            "on": "flashTiming",
+            "turn": "both",
+            "condition": null
           }
         ],
         "cores": {
@@ -739,7 +741,9 @@
         ],
         "when": [
           {
-            "on": "flashTiming"
+            "on": "flashTiming",
+            "turn": "both",
+            "condition": null
           }
         ],
         "cores": {
