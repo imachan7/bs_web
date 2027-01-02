@@ -1,5 +1,5 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
-import { resumeBattleFinish } from "./battleFinish"
+import { isBattleFrame, resumeBattleFrame } from "./battleFinish"
 import { payCoresToTrash } from "./soulCore"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { battleSides } from "../../../shared/rules/battleSides"
@@ -94,7 +94,6 @@ import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockD
 import { answerFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { finishActivateSetBurst } from "./flashBurstAction"
-import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { claimGameKeyword, releaseGameKeyword } from "./oncePerGameKeyword"
 import { burstSummonedEffectsStopped } from "./burstSummonedStop"
 import { newRecordScope, recordTargets } from "./record"
@@ -1957,21 +1956,8 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
             flushBounces(state, frame.order, frame.declined)
             continue
         }
-        if (frame.kind === "battleResolve") {
-            // 中断していたバトル解決（＞６破壊処理〜＞７バトル終了）を続きのステップから再開する
-            resumeBattleResolution(state, frame)
-            continue
-        }
-        if (frame.kind === "battleResolveStart") {
-            resumeBattleCompare(state)
-            continue
-        }
-        if (frame.kind === "battleFinish") {
-            resumeBattleFinish(state, frame)
-            continue
-        }
-        if (frame.kind === "lifeDamageResolve") {
-            resumeLifeDamageResolution(state, frame)
+        if (isBattleFrame(frame)) {
+            resumeBattleFrame(state, frame)
             continue
         }
         if (frame.kind === "triggerBatch") {

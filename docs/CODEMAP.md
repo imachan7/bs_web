@@ -2488,6 +2488,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `BattleFinishFrame`（型）
 - `finishInterruptedBattle`（fn）
 - `resumeBattleFinish`（fn）：中断していた終わり方の続き（drainResumeStack からも呼ぶ）
+- `isBattleFrame`（fn）
+- `resumeBattleFrame`（fn）
 
 ## server/src/logic/battleLeftovers.ts
 

@@ -6,7 +6,7 @@
 // バトルを途中で終わらせる処理を足すときは、clearBattle を直接呼ばずにこれを呼ぶ
 import { attackingIds, battleSides, findCombatant } from "../../../shared/rules"
 import { battleBlockerIds, type CardInstance, type GameState, type ResumeFrame } from "../type"
-import { destroyMarkedAtBattleEnd, fireBattleEndFor } from "./battleResolve"
+import { destroyMarkedAtBattleEnd, fireBattleEndFor, resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { clearBattle, pushResumeFrames, resolveBattleEndActions } from "./GameState"
 import { resolveKoboOnBattleEnd } from "./keywords/kobo"
 
@@ -68,4 +68,25 @@ export function resumeBattleFinish(state: GameState, frame: BattleFinishFrame): 
         if (stopped({ ...frame, step: "clear", participants: [] })) return
     }
     clearBattle(state)
+}
+
+// 中断していたバトルの続き（解決・ライフ受け・途中で終わるとき）。drainResumeStack がまとめてここへ渡す
+const BATTLE_FRAMES = ["battleResolve", "battleResolveStart", "lifeDamageResolve", "battleFinish"] as const
+type BattleFrame = Extract<ResumeFrame, { kind: (typeof BATTLE_FRAMES)[number] }>
+
+export function isBattleFrame(frame: ResumeFrame): frame is BattleFrame {
+    return (BATTLE_FRAMES as readonly string[]).includes(frame.kind)
+}
+
+export function resumeBattleFrame(state: GameState, frame: BattleFrame): void {
+    switch (frame.kind) {
+        case "battleResolve":
+            return resumeBattleResolution(state, frame) // ＞６破壊処理〜＞７バトル終了の続きのステップから
+        case "battleResolveStart":
+            return resumeBattleCompare(state)
+        case "lifeDamageResolve":
+            return resumeLifeDamageResolution(state, frame)
+        case "battleFinish":
+            return resumeBattleFinish(state, frame)
+    }
 }
