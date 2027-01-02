@@ -68,8 +68,20 @@ const nexusDeployLifeTollResumeHandler: ActionHandler<"nexusDeployLifeTollResume
 // 召喚のために払ったライフが減った後の誘発・バースト（召喚が終わってから解決する）
 const lifeTollLostInternalHandler: ActionHandler<"lifeTollLostInternal"> = (ctx, action) => fireLifeTollLost(ctx.state, ctx.owner, action.lifeReduced, action.burst)
 
+// F55B-6（BS55-052・Q8671）：配置時効果前割り込み（freeSummonFromHand.opponentDeployTriggerNexusDeployed）解決後にネクサス配置手続きへ戻る
+const nexusDeployBeforeResumeInternalHandler: ActionHandler<"nexusDeployBeforeResumeInternal"> = (ctx, action) => {
+    const { state } = ctx
+    const inst = nexusInstances(state.players[action.ownerPid]).find((n) => n.instanceId === action.instanceId)
+    if (!inst) {
+        notifyNexusDeployed(state, action.ownerPid)
+        return
+    }
+    fireNexusDeployed(state, action.ownerPid, inst, action.placedTogether, action.fromHand === true, action.paidWithSoulCore, action.skipLifeToll === true, true)
+}
+
 export default {
     lifeTollLostInternal: lifeTollLostInternalHandler,
     summonEffectLifeTollResume: summonEffectLifeTollResumeHandler,
     nexusDeployLifeTollResume: nexusDeployLifeTollResumeHandler,
+    nexusDeployBeforeResumeInternal: nexusDeployBeforeResumeInternalHandler,
 } satisfies Partial<ActionRegistry>

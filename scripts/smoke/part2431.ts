@@ -1,3 +1,4 @@
+import { fireSummonSequence } from "../../server/src/logic/summon"
 // smoke パート2431：全両面カード（face:"front"）の自動一斉検証（《転醒》・裏返り後・非転醒・消滅・合体・zoneCardId・【根幻回帰】・相手視点マスク）
 import {
     act as rawAct,
@@ -716,8 +717,46 @@ function fireRebirthWhen(
             notifyOwnCoresReached(s, "p1", self)
             return
         }
-        case "selfMagicDestroysOpponent": {
-            throw new Error("selfMagicDestroysOpponent はマジック使用経路で別検証する")
+        case "selfMagicDestroysOpponent":
+        case "hadouSucceeded": {
+            throw new Error(`${when.on} はマジック使用経路で別検証する`)
+        }
+        case "ownSpiritLeavesField": {
+            const targetId = makeMatchingSpirit(when.filter)
+            const target = putOnField(s, "p1", targetId, 1)
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "main"
+            playMagicViaAction(s, "p2", H_DESTROY_SP, target.instanceId)
+            return target.instanceId
+        }
+        case "opponentLifeReducedByOwnSpirit": {
+            const atkId = makeMatchingSpirit(when.filter)
+            const atk = putOnField(s, "p1", atkId, 1)
+            s.turnPlayer = "p1"
+            s.priorityPlayer = "p1"
+            s.phase = "attack"
+            act(s, "p1", { type: "attack", instanceId: atk.instanceId })
+            passBothFlash(s)
+            act(s, "p2", { type: "takeLife" })
+            return
+        }
+        case "selfSummonedSpiritByEffect": {
+            const sp = putOnField(s, "p1", VANILLA, 1)
+            sp.summonedByEffectActor = "p1"
+            sp.summonedByEffectSourceId = self.instanceId
+            fireSummonSequence(s, "p1", sp)
+            return
+        }
+        case "opponentUsedMagicOrAccel": {
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "main"
+            s.players.p2.reserve = 10
+            s.players.p2.hand.push("BS01-130")
+            const err = act(s, "p2", { type: "castMagic", handIndex: s.players.p2.hand.length - 1 })
+            assert(err === null, `${front.cardId} opponentUsedMagicOrAccel: ${err ?? ""}`)
+            return
         }
         default: {
             const _exhaustive: never = when
@@ -772,6 +811,7 @@ function verifyCoresAfterFlip(
             assert(inst.cores >= 1, `${cardId}: allButOneToVoid で1個以上残った (after=${inst.cores})`)
             break
         case "ownSpiritOrReserveOnSpiritState":
+        case "ownFieldOrReserveAny":
             break
         default: {
             const _exhaustive: never = cores
@@ -794,6 +834,10 @@ for (const front of FRONT_CARDS) {
 
     // 表面がマジックの転醒カード（例：BS54-TX04）：フィールドに置かずに手札から使用して転醒を検証する
     if (front.type === "magic") {
+        // 【覇導】マジックは通常のフラッシュ使用では転醒できない（Q25751）。覇導経由の転醒は part2463 で検証する
+        if (front.rebirth.every((r) => r.when.every((w) => w.on === "hadouSucceeded"))) {
+            continue
+        }
         const rb = front.rebirth[0]
         scenarioCount += 1
         const s = freshGame()
@@ -864,7 +908,11 @@ for (const front of FRONT_CARDS) {
             )
             const backCannotRest = back.type === "brave" && back.braveKind === "imajin"
             if (testRested && !backSelfRefreshesOnFlip && !backCannotRest) {
-                assert(flipped!.isRested === restedBefore, `${front.cardId} (${when.on}): 疲労状態が引き継がれた`)
+                if (rb.refreshOnFlip === true) {
+                    assert(flipped!.isRested === false, `${front.cardId} (${when.on}): refreshOnFlip で回復してから裏返った`)
+                } else {
+                    assert(flipped!.isRested === restedBefore, `${front.cardId} (${when.on}): 疲労状態が引き継がれた`)
+                }
             }
 
             verifyCoresAfterFlip(s, flipped!, rb.cores, beforeCores, paySnap.beforeReserve, `${front.cardId} (${when.on})`, back)

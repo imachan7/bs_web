@@ -2,7 +2,7 @@
 import { COLOR_LABELS } from "../../../../data/constants"
 import { activatedConditionsDenial } from "../../../../shared/rules/activatedCondition"
 import { normalCoresOn } from "../../../../shared/rules/coreGate"
-import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerSkillExtraCoreCount, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
+import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerDomainBlockedFor, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerSkillExtraCoreCount, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
 import { sagaOnceHost } from "../../../../shared/rules/sagaBrave"
@@ -62,6 +62,7 @@ function usableGrandwalkerDomainEntries(
     const lv = currentLevel(afterGw).level
     const gwCard = getCard(gw.cardId)
     if (effectStoppedFor(state, pid, gwCard, afterGw) || afterGw.effectsDisabledContinuous) return []
+    if (grandwalkerDomainBlockedFor(state, pid, afterGw)) return []
     const gwColors = instColors(gw)
     const out: { source: CardInstance; effect: FieldEventDomain }[] = []
     for (const { source, effect: e } of grandwalkerAbilities(state.players[pid], gw, "domain")) {

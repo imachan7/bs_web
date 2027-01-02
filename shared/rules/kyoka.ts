@@ -2,7 +2,7 @@
 // keyword エントリの kyoka 欄が効果の種類（赤=bpDestroy・紫=coreRemove・緑=exhaust・白=refresh・黄=bpMinus・青=deckMill）。
 // カードの色ではなく効果の種類で効くので、既存の弾の効果（マジック・ネクサス・バーストも）にも乗る（Q758）
 import { entryActive } from "./effectStop"
-import { checkAuraCondition } from "./bp"
+import { checkAuraCondition, countAuraCounter } from "./bp"
 import { noteCoverage } from "../coverage"
 import type { CardInstance, CardType, EffectDef, PlayerId } from "../../server/src/type"
 import type { Board} from "../board"
@@ -52,7 +52,7 @@ export function bpMinusBonusTotal(board: Board, pid: PlayerId, srcType?: CardTyp
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.condition !== undefined && !checkAuraCondition(board, pid, effect.condition, source)) continue
             noteCoverage(effect, "bpMinusBonus")
-            total += effect.amount
+            total += effect.counter !== undefined ? countAuraCounter(board, pid, effect.counter, source, srcType) * effect.amount : effect.amount
         }
     }
     return total

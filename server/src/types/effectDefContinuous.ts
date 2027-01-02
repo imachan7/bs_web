@@ -913,6 +913,7 @@ export type EffectDefContinuous =
               | { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } // 自分のフィールドの指定色のシンボルがcount個以上の間（ネクサス・創界神も数える。【連鎖：条件《青シンボル》】[青][青] 等。BS25-X01-2・Q600）
               | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } } // AuraCondition.ownTeamAtLeast と同じ判定（BSC18-017-3）
               | { selfHasSoulCore: true } // 発生源自身に[ソウルコア]が置かれている間だけ（entryActive が判定）
+              | { count: AuraCounter; atLeast?: number; atMost?: number } // カウント等の個数条件（BS55-RV006：自分のカウント2以上の間）
           sourceMinLevel?: number // 素のレベル（コア数基準。上書き無視）
           sourceLevels?: number[] // 素のレベル（上書き無視）がこのどれかのとき
           subjectRawLevels?: number[] // 対象の素のレベル（コア数基準・上書き無視）がこのどれかのときだけ（BS40-RV011「Lv1/Lv2の自分のスピリットすべては、Lv2として扱う」）
@@ -992,25 +993,40 @@ export type EffectDefContinuous =
           kind: "colorAs" // target:"ownAll"は持ち主のスピリットすべて、"bothAllFields"は両陣営のスピリット/アルティメット/ネクサスすべて
           levels: number[] | null
           whileCombined?: WhileCombined // 合体中のみ発揮し、合体先（ホスト）へ載せる（WS-4・SD48-X02。symbolAddGrant と同じ）
-          colors: Color[]
-          alsoUltimateSymbol?: true // シンボルを究極シンボルとしても扱う（カードの色には加えない。G45-35・BS45-X09）
-          alsoGodSymbol?: true // シンボルを神シンボルとしても扱う（カードの色には加えない。FCB08-10・CB08-044）
           target?: "self" | "ownAll" | "ownNexusesAll" | "bothAllFields" | "ownGrandwalkers" // 省略時は"self"
           familyFilter?: FamilyFilter // target:"ownGrandwalkers" 等で系統を絞る（G46-25・BS46-X09/X12）
-          replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
           lentOnly?: boolean
           name?: string
           nameIncludes?: string
           turn?: "own" | "opponent"
+          condition?: AuraCondition
       } & (
+          | ({
+                colors: Color[]
+                alsoUltimateSymbol?: true // シンボルを究極シンボルとしても扱う（カードの色には加えない。G45-35・BS45-X09）
+                alsoGodSymbol?: true // シンボルを神シンボルとしても扱う（カードの色には加えない。FCB08-10・CB08-044）
+                replace?: true // true は元の色とシンボルを置き換え（colorOverrideContinuous）。省略時は追加（colorsAsContinuous）
+                symbolPairAs?: never
+            } & (
+                | {
+                      symbolOnly?: true // シンボルのみ（F3435-27・Q18137）
+                      colorOnly?: never
+                  }
+                | {
+                      colorOnly?: true // カードの色だけ（シンボルの色には足さない。Q23053）
+                      symbolOnly?: never
+                  }
+            ))
           | {
-                symbolOnly?: true // シンボルのみ（F3435-27・Q18137）
-                colorOnly?: never
-            }
-          | {
-                colorOnly?: true // カードの色だけ（シンボルの色には足さない。Q23053）
+                // F55C-14（BS55-X09）：本来のシンボル2つをそれぞれ別々の色（1つ目=pair[0]、2つ目=pair[1]）としても扱う（カード自身の色は増やさない）
+                symbolPairAs: [Color, Color]
+                colors?: never
                 symbolOnly?: never
+                colorOnly?: never
+                alsoUltimateSymbol?: never
+                alsoGodSymbol?: never
+                replace?: never
             }
       ))
     | {
@@ -1161,6 +1177,16 @@ export type EffectDefContinuous =
               | { side: "both"; cardTypes: ["nexus", "magic"]; cost: number; phase: Phase }
               | { side: "opponent"; cardTypes: ["spirit"]; filter: TargetFilter }
               | { side: "both"; kinds: ("spirit" | "ultimate" | "nexus" | "grandwalker")[]; maxPrintedCost: number; minColors: number } // F54A-13（BS54-TX02(A)）：本来のコスト maxPrintedCost 以下かつ minColors 色以上の場の指定種別すべての効果を止める（離脱待機・創界神《神託》含む、ブレイヴ効果・場外カード状態・耐性持ちは除外：Q23196〜Q23203）
+              | { side: "both"; kinds: ("nexus" | "grandwalker")[]; maxPrintedCost?: never; minColors: number } // BS55-TX04(A) 【神秘】：minColors色以上の場の指定種別すべての効果を止める（Q23214〜Q23217）
+      }
+    | {
+          // F55C-6（BS55-TX01(B) Lv2）：このスピリットの「相手へのデッキ破棄効果」で破棄するカードすべての効果を発揮させない
+          id: string
+          kind: "suppressMilledCardEffects"
+          scope: "self"
+          levels: number[]
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition: AuraCondition
       }
     | {
           id: string
@@ -1393,10 +1419,11 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "replaceOwnLifeGain" // F53B-9（BS53-X05・Q8433）：自分のライフが増えるとき、ライフを増やすかわりに action を発揮できる（何体いても1回のみ置換）
+          kind: "replaceOwnLifeGain" // F53B-9（BS53-X05・Q8433）／F55C-13（BS55-X07・Q8723）：自分のライフが増えるとき、ライフを増やすかわりに action を発揮できる（何体いても1回のみ置換）
           levels: number[] | null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           optional: boolean
+          sourceFilter: ResolvedTargetFilter | null // null＝原因を問わない。指定時は「その条件に合う自分のスピリットの効果でライフが増えるとき」限定
           action: EffectAction
       }
     | {

@@ -99,6 +99,7 @@ export type TimedContent =
     | ({ type: "coresProtected"; battle: "blocker"; scope?: undefined } & Pick<CoresProtectedRule, "causes">) // このバトルのブロッカー上のコアを取り除けない（target.kind:"battle"。アタック時にはまだブロッカーが決まっていないため）
     | ({ type: "coresProtected"; battle?: undefined; scope?: undefined } & CoresProtectedRule) // 指定した個体上のコアを取り除けない（target.kind:"instance"。CB06-040「次の自分のスタートステップまで〜そのスピリットからコアを取り除けない」Q13347・Q13348）
     | ({ type: "coresProtected"; scope: "allField"; includeNexuses: true; battle?: undefined } & CoresProtectedRule) // G51-21（BS51-10thX01-4）：期間中、場全体のスピリット/アルティメット/通常ネクサスすべてのコアを移動できない（創界神ネクサスは含めない。target.kind:"player"）
+    | ({ type: "coresProtected"; scope: "opponentFieldAndGrandwalkers"; onlyOpponentOfSource: true; includeNexuses: true; includeGrandwalkers: true; armorChecked: true; exceptSoulCore: true; battle?: undefined } & Omit<CoresProtectedRule, "by" | "exceptOwnerEffects" | "leaveAtLeast" | "exceptSoulCore">) // F55C-12（BS55-X05・Q8715〜Q8718）：期間中、相手は、相手のフィールド/創界神ネクサスの[ソウルコア]以外のコアを移動できない（発生源側の効果では移動でき、耐性ある個体は対象外。target.kind:"player"）
     | { type: "magicRepeat" } // G51-22（BS51-10thX02-4）：期間中、自分のマジックの効果発揮後、その効果をもう1度だけ発揮できる（target.kind:"player"。読むのは magic/resolve.ts）
     | { type: "refreshWhenBlockedBy"; color: Color }
     | { type: "blockRequiresCount"; spiritCount: number; ultimateCount: number } // この個体のアタックに対し、スピリット spiritCount 体かアルティメット ultimateCount 体でないとブロックできない（混ぜては不可。constraintGrant の同名の期間つき版。BS24-066/067 は 3/1、SJ16-15 は 2/2。Q18721）

@@ -1,6 +1,7 @@
 // 付与系（キーワード／色／系統／レベル置換など）のアクションハンドラ（旧 resolveAction の switch から移設）。
 // 本体は移設元と同一のロジックで、closure ローカルの参照だけを ctx からの分割代入に置き換えている。
 import { battlers } from "../../../../shared/rules/level"
+import { ownBurstDiscardBlocked } from "../../../../shared/rules/constraints"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
@@ -714,6 +715,10 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
             const found = findMagicInUseById(state, owner, action.magicUseId)
             if (!found) {
                 log(state, `${sourceName}：使用したマジックカードはすでに別の領域へ移動していた。`)
+                return
+            }
+            if (player.burstSet && ownBurstDiscardBlocked(state, owner)) {
+                log(state, `${sourceName}：${player.name}のバーストは破棄できないためセットできなかった。`)
                 return
             }
             found.entry.dest = "burstSet"

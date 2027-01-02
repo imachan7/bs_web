@@ -173,6 +173,7 @@ export interface CardInstance {
     alsoGodSymbolContinuous?: true // この個体のシンボルを神シンボルとしても扱う（colorAs.alsoGodSymbol。FCB08-10・CB08-044）
     colorsAsContinuous?: Color[] // 継続的な「〜の色としても扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（百面相のフラットフェイス／妖精ティングリー）
     symbolColorsAsContinuous?: Color[] // 継続的な「シンボルを◯色としても扱う」上書き（カード/スピリット自身の色は増やさない。colorAs.symbolOnly。F3435-27・P19-20・Q18137）
+    symbolPairAsContinuous?: [Color, Color] // F55C-14（BS55-X09）：本来のシンボル2つをそれぞれ別々の色（1つ目=pair[0]、2つ目=pair[1]）としても扱う上書き（カード自身の色は増やさない）
     colorOnlyAsContinuous?: Color[] // 継続的な「色のみ得る」上書き（シンボル色は変えない。colorFromTegamotoBraves・BS39-X04 Q6294）
     colorOverrideContinuous?: Color[] // 継続的な「色とシンボルは◯として扱う」置き換え（colorAs replace:true）。元の色・シンボルを置き換える（BS34-036）
     lentImajinSide?: "left" | "right" // バトル中だけ手元の異魔神ブレイヴの左/右合体時効果を借りる仮想発生源（gainTegamotoImajinSide・BS39-X04）

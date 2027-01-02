@@ -37,6 +37,7 @@ import { bravesOf, currentLevel, battlers, allBraveHosts, headingRewritesOn, mat
 import { fireFieldEventTriggers, fireNexusDeployed, queueHandReduced, resolveCollected } from "./fieldEventTriggers"
 import { collectOracle, oracleArrivalItems } from "./grandwalker/oracle"
 import { collectUnseal, unsealSummonItems } from "./creationStone/unseal"
+import { collectSelfSummonedSpiritRebirths } from "./rebirth"
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { ownBraveSummonedHandKourinItems, ownSummonedHandItems } from "./handFreeSummon"
 import { opponentBattlerSummonedOrKourinedHandItems, opponentBraveSummonedHandItems, opponentSpiritFreeSummonedHandItems, opponentEffectSpiritSummonedHandMagicItems, opponentSummonedWithoutPayingHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
@@ -432,7 +433,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         ...(forbidOpponentBurst === true ? { forbidOpponentBurst: true as const } : {}),
     })
     if (collected === null) return
-    items.push(...derivedFreeItems)
+    items.push(...derivedFreeItems, ...collectSelfSummonedSpiritRebirths(state, pid, inst))
     const { checks, summoningPaid } = collected
     const presentedOppSoulCoreHand = holdId === undefined && soulCoreTrashed === true ? presentSoulCoreTrashedHandCards(state, pid) : undefined
     if (holdId !== undefined) holdDerived(state, holdId, items)

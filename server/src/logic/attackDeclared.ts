@@ -11,6 +11,7 @@ import { eventBurstsFrame, fireEventBursts, fireFieldEventTriggers, fireTrigger,
 import { consumeNextAttackTimedEffects } from "./state/continuous"
 import { exhaustedEvents } from "./state/exhaust"
 import { instKind, attackEffectsTollActive, instAllCosts } from "../../../shared/rules"
+import { grantedFamilies } from "./removal"
 import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { offerImmediateBurst } from "./keywords/burstImmediate"
@@ -19,6 +20,7 @@ import { ownSpiritAttackedHandFreeSummonItems, ownSpiritAttackedHandKourinItems 
 import { handSwapOnEventItems } from "./keywords/kansou"
 import { burstSetSummonItem, offerBurstSetSummon } from "./burstSetSummon"
 import { opponentBattlerAttackedCandidates, opponentBattlerAttackedItems } from "./summonOnOpponentAction"
+import { opponentBattlerAttackedHadouItems } from "./hadou"
 import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { collectAttackRebirths } from "./rebirth"
 import { collectUnseal, unsealAttackItems } from "./creationStone/unseal"
@@ -97,7 +99,7 @@ export function collectAttackTriggers(
     for (const a of attackers) {
         const cur = a.inst
         const colors = instColors(cur)
-        const attacked = { costs: instAllCosts(cur) }
+        const attacked = { costs: instAllCosts(cur), attacker: { kind: instKind(cur), families: grantedFamilies(state, pid, cur) } }
         const anyEvents = [
             { pid, event: "anySpiritAttacked" as const, info: attacked },
             { pid: opponentOf(pid), event: "anySpiritAttacked" as const, info: attacked },
@@ -278,6 +280,8 @@ export function resolveAttackTriggers(
     // 相手アタック誘発召喚（opponentBattlerAttacked）は宣言時点で確定した候補だけを列に入れる（Q8053・S10）。
     // 集め直し（collectAttackTriggers）には入れないので、解決中に来た同名は出ない
     items.push(...opponentBattlerAttackedItems(state, state.battle.opponentAttackSummonCandidates ?? []))
+    // 【覇導】相手アタック時（BS55-TCP04 等）。手札から無償で使用できる
+    items.push(...opponentBattlerAttackedHadouItems(state, opponentOf(pid)))
     // 1つ解決するたびに集め直す（#1090）。すでに出た効果は firedKeys で二度出さず、
     // 宣言時点でフィールドに無かったカードの効果は足さない
     const coNotExhaustedIds = coInsts.filter((c) => !coExhIds.includes(c.instanceId)).map((c) => c.instanceId)

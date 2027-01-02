@@ -1392,7 +1392,7 @@ function checkPayActions(cardId: string, node: unknown, add: (cardId: string, me
     if (obj["type"] === "simultaneous") {
         const members = Array.isArray(obj["actions"]) ? (obj["actions"] as Record<string, unknown>[]) : []
         const suppressed = members.filter((m) => JSON.stringify(m).includes('"suppressOwnEffects"') || JSON.stringify(m).includes('"suppressOnDestroy"'))
-        if (suppressed.length > 0 && !members.every((m) => m["type"] === "destroy" && m["suppressOwnEffects"] === true)) {
+        if (suppressed.length > 0 && !members.every((m) => (m["type"] === "destroy" || (m["type"] === "destroyGrandwalker" && m["all"] === true)) && m["suppressOwnEffects"] === true)) {
             add(cardId, "simultaneous の suppressOwnEffects は、全メンバーが destroy で suppressOwnEffects:true のときだけ効く（一部だけ・色つき・if の中は黙って無視される）")
         }
         for (const k of ["choosing", "chosenIds", "memberChosen", "choosingMember"]) if (k in obj) add(cardId, `simultaneous に実行時専用の内部欄 ${k} が書かれている（カードデータには書かない）`)
@@ -2369,8 +2369,10 @@ function checkInnerDiscriminators(c: CardData, add: (cardId: string, message: st
             const isGrandwalkerPick =
                 ((obj["type"] === "takeGrandwalkerCores" ||
                     obj["type"] === "placeGrandwalkerCores" ||
+                    obj["type"] === "destroyGrandwalker" ||
                     obj["type"] === "useGrandwalkerTenshin" ||
                     obj["type"] === "grandwalkerCoreFloorByOpponent" ||
+                    obj["type"] === "grandwalkerDomainDisabled" ||
                     obj["type"] === "grandwalkerSkillExtraCost" ||
                     obj["kind"] === "oracleDeployReplace" ||
                     // refreshGrandwalkers（G50-12）：pick は GrandwalkerPick（side・tenshin・excludeName を持つ）
@@ -3071,20 +3073,22 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             if (e.kind === "freeSummonFromHand" && e.event !== "ownLifeLost" && e.event !== "ownSpiritDestroyed" && (e.cause !== undefined || e.condition !== undefined || (e.phaseTurn !== undefined && e.event !== "opponentBattlerSummonedOrKourined" && e.event !== "anyChangeResolved" && e.event !== "ownSoulCoreToReserve" && e.event !== "ownFlipped"))) {
                 add(id, `freeSummonFromHand の cause / phaseTurn / condition は対応 event 限定: ${String(e.id)}`)
             }
-            // 転醒編の手札誘発召喚4枝（F52B-4・16・21／F53B-5）：共通欄はすべて必須で、枝ごとに beforeSummon / then / uniqueByName が決まる
-            if (e.kind === "freeSummonFromHand" && (e.event === "opponentKourined" || e.event === "ownFamilySpiritFlippedOrLeftByOpponent" || e.event === "ownCountIncreased" || e.event === "ownFlipped")) {
-                const raw = e as { zones?: unknown; pay?: unknown; beforeSummon?: { kind?: unknown; nameContains?: unknown }; then?: unknown; uniqueByName?: unknown; family?: unknown; countAtLeast?: unknown; subject?: { family?: unknown; onlyColor?: unknown; types?: unknown }; phaseTurn?: unknown }
+            // 転醒編の手札誘発召喚5枝（F52B-4・16・21／F53B-5／F55C-2）：共通欄はすべて必須で、枝ごとに beforeSummon / then / uniqueByName が決まる
+            if (e.kind === "freeSummonFromHand" && (e.event === "opponentKourined" || e.event === "ownFamilySpiritFlippedOrLeftByOpponent" || e.event === "ownCountIncreased" || e.event === "ownFlipped" || e.event === "anyFlipped")) {
+                const raw = e as { zones?: unknown; pay?: unknown; beforeSummon?: { kind?: unknown; nameContains?: unknown }; then?: unknown; uniqueByName?: unknown; family?: unknown; countAtLeast?: unknown; subject?: { family?: unknown; onlyColor?: unknown; types?: unknown }; phaseTurn?: unknown; kinds?: unknown }
                 const wantBefore = e.event === "opponentKourined" ? "eventSpiritStillOnField" : e.event === "ownFamilySpiritFlippedOrLeftByOpponent" ? "returnOpponentSpiritToDeckBottom" : e.event === "ownCountIncreased" ? "notSummonedNameContainsThisTurn" : "none"
-                const wantUnique = e.event === "ownFamilySpiritFlippedOrLeftByOpponent" || e.event === "ownFlipped"
-                if (JSON.stringify(raw.zones) !== '["hand"]' || raw.pay === undefined || raw.beforeSummon?.kind !== wantBefore || raw.uniqueByName !== wantUnique || (e.event === "ownFamilySpiritFlippedOrLeftByOpponent" ? raw.then !== null : typeof raw.then !== "object" || raw.then === null)) {
+                const wantUnique = e.event === "ownFamilySpiritFlippedOrLeftByOpponent" || e.event === "ownFlipped" || e.event === "anyFlipped"
+                const thenOk = e.event === "ownFamilySpiritFlippedOrLeftByOpponent" ? raw.then === null : e.event === "anyFlipped" ? raw.then === null || typeof raw.then === "object" : typeof raw.then === "object" && raw.then !== null
+                if (JSON.stringify(raw.zones) !== '["hand"]' || raw.pay === undefined || raw.beforeSummon?.kind !== wantBefore || raw.uniqueByName !== wantUnique || !thenOk) {
                     add(id, `freeSummonFromHand event:"${e.event}" の zones:["hand"] / pay / beforeSummon.kind:"${wantBefore}" / then / uniqueByName:${wantUnique} が不正または未指定: ${String(e.id)}`)
                 }
                 if (e.event === "ownFamilySpiritFlippedOrLeftByOpponent" && typeof raw.family !== "string") add(id, `freeSummonFromHand event:"ownFamilySpiritFlippedOrLeftByOpponent" の family が未指定: ${String(e.id)}`)
                 if (e.event === "ownCountIncreased" && (typeof raw.countAtLeast !== "number" || typeof raw.beforeSummon?.nameContains !== "string")) add(id, `freeSummonFromHand event:"ownCountIncreased" の countAtLeast / beforeSummon.nameContains が未指定: ${String(e.id)}`)
                 if (e.event === "ownFlipped" && (typeof raw.subject?.family !== "string" || typeof raw.subject?.onlyColor !== "string" || !Array.isArray(raw.subject?.types) || raw.subject.types.length === 0 || typeof raw.phaseTurn !== "object" || raw.phaseTurn === null)) add(id, `freeSummonFromHand event:"ownFlipped" の subject{family,onlyColor,types} / phaseTurn が未指定: ${String(e.id)}`)
+                if (e.event === "anyFlipped" && (!Array.isArray(raw.kinds) || raw.kinds.length === 0)) add(id, `freeSummonFromHand event:"anyFlipped" の kinds が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "opponentKourined" && e.event !== "ownFamilySpiritFlippedOrLeftByOpponent" && e.event !== "ownCountIncreased" && e.event !== "ownFlipped" && (e as { beforeSummon?: unknown }).beforeSummon !== undefined) {
-                add(id, `freeSummonFromHand の beforeSummon は転醒編の4 event 限定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event !== "opponentKourined" && e.event !== "ownFamilySpiritFlippedOrLeftByOpponent" && e.event !== "ownCountIncreased" && e.event !== "ownFlipped" && e.event !== "anyFlipped" && (e as { beforeSummon?: unknown }).beforeSummon !== undefined) {
+                add(id, `freeSummonFromHand の beforeSummon は転醒編の5 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {
                 add(id, `freeSummonFromHand の phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)
@@ -3278,7 +3282,7 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS52-X08", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12"]) // BS53-CP09〜12＝コードマンの創界神ネクサス。staging の symbol は []（神シンボルを持たない印刷）
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS52-X08", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12", "BS55-TCP10_B"]) // BS53-CP09〜12・BS55-TCP10_B＝シンボルを持たない創界神ネクサス（staging の symbol は []）
 const AWAITING_MIGRATION = new Set<string>([
     "tenshin",
     // 転醒編のカード（SD55-006・SD55-X01・BS52-RV006 ほか）で使う
@@ -3349,8 +3353,10 @@ export function findBadSimultaneous(cards: CardData[]): { cardId: string; messag
             for (const a of isPickFirst ? [] : acts) {
                 const thenObj = a["then"] as Record<string, unknown> | undefined
                 const ok = (a["type"] === "destroy" && (((a["target"] === "self" || a["all"] === true || (a["side"] === "own" && typeof a["count"] === "number")) && !a["nexus"]) ||
+                    (a["nexus"] === "only" && a["all"] === true && a["side"] === undefined && a["anySide"] !== true && a["filter"] === undefined) ||
                     (a["nexus"] === "only" && a["side"] === undefined && typeof a["count"] === "number" && a["filter"] === undefined && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["anySide"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined && a["levelFilter"] === undefined) ||
                     (!a["nexus"] && a["side"] === undefined && typeof a["count"] === "number" && a["anySide"] !== true && a["eachFilter"] === undefined && a["countCounter"] === undefined && a["countPerOpponentTrashMagicColors"] !== true && a["chooserIsTarget"] !== true && a["upTo"] !== true && a["lowestCost"] !== true && a["highestCost"] !== true && a["highestCores"] !== true && a["kindSwitch"] === undefined)))
+                    || (a["type"] === "destroyGrandwalker" && a["all"] === true)
                     || (a["type"] === "destroyBrave" && a["side"] === undefined && a["allHosts"] !== true && a["allBraves"] !== true && a["recordHost"] !== true)
                     || (a["type"] === "removeOneOfAnyType" && a["mode"] === "destroy" && Array.isArray(a["types"]) && ((a["types"].length === 1 && a["types"][0] === "brave") || (a["types"].length === 2 && a["types"].includes("spirit") && a["types"].includes("nexus"))) && a["imajinOnly"] !== true && a["maxBpFromSelf"] !== true && a["sameColorAsEventSubject"] !== true && a["colors"] === undefined && (a["count"] === undefined || a["count"] === 1) && a["countCounter"] === undefined && a["all"] !== true)
                     || (a["type"] === "if" && a["else"] === undefined && thenObj?.["type"] === "removeOneOfAnyType" && thenObj["mode"] === "destroy" && Array.isArray(thenObj["types"]) && ((thenObj["types"].length === 1 && thenObj["types"][0] === "brave") || (thenObj["types"].length === 2 && thenObj["types"].includes("spirit") && thenObj["types"].includes("nexus"))) && thenObj["imajinOnly"] !== true && thenObj["maxBpFromSelf"] !== true && thenObj["sameColorAsEventSubject"] !== true && thenObj["colors"] === undefined && (thenObj["count"] === undefined || thenObj["count"] === 1) && thenObj["countCounter"] === undefined && thenObj["all"] !== true)

@@ -2,6 +2,7 @@
 export { instAttackRequiresCoreToll, attackSelfCoreTollCheck, blockSelfCoreTollCheck, attackSelfCoreToll, blockSelfCoreToll, selfCoreToVoidToll, attackPayTollCount, attackTollTotal } from "./declareToll"
 import { grantedZoneNames, matchesPick } from "./cardPick"
 import { nexusInstances, referencedNexuses } from "./grandwalker"
+import { burstStopEffectsBlocked, setBurstLeaveBlocked } from "./burstStop"
 import { millSourceMatchesExcept, type DeckMillSource } from "./deckMillBlock"
 import { cardIsType } from "./magicAs"
 import { countNexusesWeighted } from "./nexusCount"
@@ -415,6 +416,7 @@ export function grandwalkerCorePlacementBlocked(board: Board): boolean {
 // globalConstraint "noOwnBurstDiscard"（BS33-041・P16-15）：pid のバーストが破棄されない状態か。
 // 破棄アクション（discardBurstOf）だけでなく、自分で上書きセットする経路も同じ判定で止める（Q17994）
 export function ownBurstDiscardBlocked(board: Board, pid: PlayerId): boolean {
+    if (setBurstLeaveBlocked(board, pid, "discard")) return true
     return hasGlobalConstraint(board, "noOwnBurstDiscard", (effect, sourcePid) =>
         sourcePid === pid &&
         (effect.phase === undefined || board.phase === effect.phase) &&
@@ -1260,10 +1262,11 @@ export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyw
 
 // このプレイヤーに掛かっている期間つき効果の記録
 // fromHand：手札のカードを使えるかを見るとき true（handIgnoresBan）
-export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false, cardId?: string): TimedRecord[] {
+// pick：見たい種類の記録だけに先に絞る（whileEntry の確かめは effectSources を読むので、effectSources の中から呼ぶときは必ず絞る。part2077 が無限に呼び合って落ちた）
+export function timedRecordsFor(board: Board, pid: PlayerId, fromHand = false, cardId?: string, pick?: (r: TimedRecord) => boolean): TimedRecord[] {
     const open = isBeforeBlockWindow(board)
     return board.timedEffects.filter((r) =>
-        r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && (r.until !== "nextOpponentTurn" || board.turnPlayer !== r.ownerPid) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType, cardId),
+        (pick === undefined || pick(r)) && r.target.kind === "player" && r.target.pid === pid && (r.until !== "beforeBlock" || open) && (r.until !== "firstAttackBattle" || (board.battle !== null && board.attacksThisTurn === 1)) && (r.until !== "nextOpponentTurn" || board.turnPlayer !== r.ownerPid) && whileEntryHolds(board, r) && (r.whileCondition === undefined || checkAuraCondition(board, r.ownerPid, r.whileCondition)) && !handIgnoresBan(board, pid, fromHand, r.ownerPid, r.sourceType, cardId),
     )
 }
 
@@ -1547,6 +1550,7 @@ export function globalConstraintWindowOpen(board: Board, effect: { phase?: strin
 // globalConstraint "noBurstActivationByEvent"／"noBurstActivationByColor"：holderPid のバーストが発動できないか。
 // burstCardId は色の軸（noBurstActivationByColor・battleLock colors）の判定に使う。省略時は色の軸を見ない
 export function burstActivationForbidden(board: Board, holderPid: PlayerId, event: BurstEvent, burstCardId?: string, destroyedBp?: number, ignoreOpponentProhibition = false): boolean {
+    if (burstStopEffectsBlocked(board)) return false
     const opp: PlayerId = holderPid === "p1" ? "p2" : "p1"
     if (!ignoreOpponentProhibition) {
         if (battleLockedByConstraint(board, holderPid, "burst", burstCardId)) return true

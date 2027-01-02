@@ -13,6 +13,7 @@ import { grandwalkerDestroyCandidates } from "../grandwalker/cores"
 import { heavyExhaustableGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
+import { actionIsOnlyBurstStop, burstStopEffectsBlocked } from "../../../../shared/rules/burstStop"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked, nexusRuleZone, soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
@@ -76,6 +77,7 @@ import { matchesPick } from "./revealAction"
 import { needsPaidSpirit, paidValuesOf, bindPaidValues, paidSpiritCandidates, needsPaidSource, bindPaidSourceCost, paidSourceInstance, needsPaidDestination, bindPaidDestination, paidDestinationCandidates } from "./payPaidValues"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { deckDiscardKyokaCount } from "./mill"
+import { flipOwnFrontSpiritCandidates } from "./tenseiActions"
 import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
@@ -83,6 +85,7 @@ import { kaihouCoreTreatedAsPaid } from "../../../../shared/rules/kaihou"
 import { resolveKaihouPayAsPlaced } from "./payKaihou"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
+import { magicFreeUseFromTrashCandidates } from "./magicFreeUseTrash"
 import { useMagicFromHandCandidates } from "./useMagicFromHand"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
 import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
@@ -118,8 +121,8 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "useMagicFromHand", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "destroyGrandwalker", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel", "negateOneSymbol", "pay",
+    "magicFreeUseFromHandOrTegamoto", "magicFreeUseFromTrash", "useMagicFromHand", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "destroyGrandwalker", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel", "negateOneSymbol", "flipOwnFrontSpirit", "pay",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -312,6 +315,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // fireEffect：発揮できる効果を持つ候補がいなければ発動できない（BSC28-031。Q12058 の逆側も同じ）
     fireEffect: (state, owner, _self, action) =>
         action.type === "fireEffect" && fireEffectHasCandidate(state, owner, action),
+    flipBackToFront: (_state, _owner, self, action) =>
+        action.type === "flipBackToFront" && self !== null && getCard(self.cardId).face === "back",
+    flipOwnFrontSpirit: (state, owner, self, action) =>
+        action.type === "flipOwnFrontSpirit" && flipOwnFrontSpiritCandidates(state, owner, action.filter, self?.instanceId).length > 0,
     // keywordRepeatWrap/After/Fire：内部専用（キーワード解決の包みと、もう1度の判定）
     keywordRepeatWrap: () => true,
     keywordRepeatAfter: () => true,
@@ -802,6 +809,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // magicFreeUseFromHandOrTegamoto：手札/手元にコストを支払わずに使用できるマジックカードが1枚以上（F14。tegamoto.ts の候補抽出と共用）
     magicFreeUseFromHandOrTegamoto: (state, owner, _self, action) =>
         action.type === "magicFreeUseFromHandOrTegamoto" && magicFreeUseCandidates(state, owner, action).all.length > 0,
+    // magicFreeUseFromTrash：トラッシュにコストを支払わずに使用できるマジックカードが1枚以上（F55B-4・BS55-050）
+    magicFreeUseFromTrash: (state, owner, self, action) =>
+        action.type === "magicFreeUseFromTrash" && magicFreeUseFromTrashCandidates(state, owner, action, self?.cardId ?? null).length > 0,
     // useMagicFromHand：手札にコストを支払って使用できるマジックカードが1枚以上（F5253-21）
     useMagicFromHand: (state, owner, _self, action) =>
         action.type === "useMagicFromHand" && useMagicFromHandCandidates(state, owner, action).length > 0,
@@ -1013,6 +1023,9 @@ function judgePay(
     state: GameState, owner: PlayerId, self: CardInstance | null, action: Extract<EffectAction, { type: "pay" }>,
     srcColors: Color[] | undefined, srcType: CardType | undefined, eventTargetId?: string, skipThen = false, activated = false,
 ): { cost: EffectAction; reason: string | null } {
+    if (burstStopEffectsBlocked(state) && actionIsOnlyBurstStop(action.then)) {
+        return { cost: action.cost, reason: "バーストを止める効果は使えない" }
+    }
     // 共有範囲（起動 pay の type・形）は共有判定が唯一の実装。強襲・ソウルドライブの代替支払いと範囲外だけ従来判定
     if (
         !isKyoshuNexusPay(action) &&

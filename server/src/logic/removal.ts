@@ -22,6 +22,7 @@ import { getAllFamilies, resolveAction } from "./EffectModules"
 import { destroyDenial, hasIndestructibleConstraint, matchesDestroyedCoresRedirect } from "./destroyGate"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import { resolveOwnSpiritLeftByOpponentHandMagic } from "./summonOnOpponentAction"
+import { ownSpiritDestroyedOrVanishedByOpponentHadouItems } from "./hadou"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived, mergeCollectedByKey } from "./derivedSettle"
 import { fireLeaveField, fireTrigger, hasGrantedTrigger } from "./triggers"
@@ -194,18 +195,20 @@ function waitingEventOf(state: GameState, inst: CardInstance): string {
     return state.destroyGroup?.memberIds.includes(inst.instanceId) ? state.destroyGroup.id : inst.instanceId
 }
 
-// WS-6（BS48-075-3）：destroyedByOwnEffectSuppressed で破壊/消滅された対象自身の効果を抑止するか判定する
+// WS-6（BS48-075-3）：destroyedByOwnEffectSuppressed で破壊/消滅/離脱された対象自身の効果を抑止するか判定する
 export function isOwnEffectsSuppressedByRemoval(
     state: GameState,
     ownerPid: PlayerId,
     inst: CardInstance,
-    cause: "destroy" | "deplete",
+    cause: "destroy" | "deplete" | "return",
     context: DestroyContext | undefined,
 ): boolean {
     const isBattleDestroy = cause === "destroy" && (context?.battle !== undefined || context?.bpCompare === true)
     const isEffectVanish = cause === "deplete" && context?.ownerAction !== true && (context?.sourcePid !== undefined || state.currentEffectSource !== undefined)
+    const isEffectReturn = cause === "return" && state.currentEffectSource !== undefined
     if (cause === "destroy" && !isBattleDestroy && context?.sourceType === undefined) return false
     if (cause === "deplete" && !isEffectVanish) return false
+    if (cause === "return" && !isEffectReturn) return false
     const cur = state.currentEffectSource
     const destroyerPid = isBattleDestroy ? (context?.battleOpponent?.pid ?? context?.sourcePid) : (context?.sourcePid ?? cur?.pid)
     const destroyerInstId = isBattleDestroy ? context?.battleOpponent?.instanceId : (context?.sourceInstanceId ?? cur?.instanceId)
@@ -238,6 +241,7 @@ export function isOwnEffectsSuppressedByRemoval(
         if (effect.constraint.type !== "destroyedByOwnEffectSuppressed") return false
         if (sourcePid !== destroyerPid || !globalConstraintWindowOpen(state, effect, sourcePid)) return false
         if (cause === "deplete" && effect.constraint.includeVanish !== true) return false
+        if (cause === "return" && effect.constraint.includeReturn !== true) return false
         const targetKind: "spirit" | "ultimate" | "nexus" = getCard(inst.cardId).type === "nexus" ? "nexus" : instKind(inst) === "ultimate" ? "ultimate" : "spirit"
         if (!effect.constraint.targetKinds.includes(targetKind)) return false
         if (isBattleDestroy && effect.constraint.by === "effect") return false
@@ -395,9 +399,12 @@ function enterDestroyWaiting(
     const isBattleDestroy = context?.battle !== undefined || context?.bpCompare === true
     const destroyerPid = isBattleDestroy ? (context?.battleOpponent?.pid ?? context?.sourcePid) : context?.sourcePid
     const destroyerInstId = isBattleDestroy ? context?.battleOpponent?.instanceId : context?.sourceInstanceId
-    const suppressByColor =
-        typeof context?.suppressOwnEffects === "object" && instColors(inst).includes(context.suppressOwnEffects.color)
-    if (isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, cause, context) || suppressByColor) {
+    const suppressByCond =
+        typeof context?.suppressOwnEffects === "object" &&
+        ("color" in context.suppressOwnEffects
+            ? instColors(inst).includes(context.suppressOwnEffects.color)
+            : getCard(inst.cardId).cost <= context.suppressOwnEffects.maxCost)
+    if (isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, cause, context) || suppressByCond) {
         context = { ...context, suppressOnDestroy: true as const, suppressOwnEffects: true as const }
     } else if (typeof context?.suppressOwnEffects === "object") {
         const { suppressOwnEffects: _drop, ...restCtx } = context
@@ -1540,6 +1547,18 @@ export function commitPendingDestruction(
     }
     if (!state.winner && spiritFamiliesBeforeLeave !== undefined && (vanishedByOpponent || leftByOpponent(ownerPid, commitContext))) {
         resolveOwnSpiritLeftByOpponentHandMagic(state, ownerPid, spiritFamiliesBeforeLeave)
+        const hadouItems = ownSpiritDestroyedOrVanishedByOpponentHadouItems(state, ownerPid)
+        if (hadouItems.length > 0) {
+            if (state.pendingChoice) {
+                pushResumeFrames(state, hadouItems.map((x) => x.frame))
+            } else {
+                resolveInOrder(state, hadouItems, {
+                    resolve: (item) => item.run(),
+                    frame: (item) => item.frame,
+                    askOrder: { pid: ownerPid, label: (item) => item.label, key: (item) => item.key },
+                })
+            }
+        }
     }
     // deferKeeps の間は上限超過の分離も見送る（handleAction の出口の settleAfterResolution が呼ぶ）。
     // ここで分離すると detachBraveByOwnerChoice が確認の中断を立て、同じ違反になるため

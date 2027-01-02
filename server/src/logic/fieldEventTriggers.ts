@@ -10,10 +10,11 @@ import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems } from "./handFreeSummon"
-import { nexusDeployedHandItems } from "./handSummonOnNexusDeploy"
+import { nexusDeployedHandItems, opponentDeployTriggerNexusBeforeItems } from "./handSummonOnNexusDeploy"
 import { countIncreasedHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems, ownLifeLostByOpponentHandMagicItems } from "./summonOnOpponentAction"
+import { opponentSummonEffectResolvedHadouItems, ownLifeLostByOpponentHadouItems } from "./hadou"
 import { anyChangeResolvedHandItems } from "./changeFreeSummon"
 import { handDiscardedOpponentEffectItems } from "./handDiscardedAction"
 import { handDiscardedOrToTegamotoItems, type HandDiscardSourceMeta } from "./handDiscardSelf"
@@ -137,6 +138,22 @@ function firesOnVanish(effect: Extract<EffectDef, { kind: "fieldEvent" }>): bool
         effect.removedByEffectSourceTypes !== undefined ||
         effect.byKagemushaEffect === true
     )
+}
+
+// F55B-10（BS55-068・Q25732）：破壊した自分のスピリットが解決時点でも場にいて条件を満たすか再確認する
+export function killerMatchesOnField(
+    state: GameState,
+    pid: PlayerId,
+    killerInstanceId: string,
+    filter: ResolvedTargetFilter,
+    sourceInstanceId?: string,
+): boolean {
+    const rawKiller = findInstanceAnywhere(state, killerInstanceId)
+    if (rawKiller === undefined) return false
+    const killer = selfHostOf(state.players[pid], rawKiller)
+    if (!isStillOnField(state, pid, killer.instanceId)) return false
+    if (killer.waiting !== undefined) return false
+    return matchesTarget(state, pid, killer, filter, sourceInstanceId)
 }
 
 export function fireFieldEventTriggers(
@@ -1134,10 +1151,12 @@ export function fireFieldEventTriggers(
     // S3（opponentSummonEffectResolved の fromKourin:true）と同じ時点の列に並ぶ
     const extras =
         event === "ownLifeLost"
-            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHandMagicItems(state, pid, eventInfo?.lifeLossCause), ...(eventInfo?.soulCoreToReserve === true ? ownSoulCoreToReserveHandItems(state, pid) : [])]
+            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHandMagicItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHadouItems(state, pid, eventInfo?.lifeLossCause), ...(eventInfo?.soulCoreToReserve === true ? ownSoulCoreToReserveHandItems(state, pid) : [])]
             : event === "opponentSummonEffectResolved" && eventInfo?.fromKourin === true && eventInfo?.summonSourceType === "spirit"
               ? [...(extraItems ?? []), ...opponentKourinEffectResolvedHandItems(state, pid)]
-              : event === "anyChangeResolved"
+              : event === "opponentSummonEffectResolved"
+                ? [...(extraItems ?? []), ...opponentSummonEffectResolvedHadouItems(state, pid, eventInfo)]
+                : event === "anyChangeResolved"
                 ? [...(extraItems ?? []), ...anyChangeResolvedHandItems(state, pid)]
                 : event === "ownBurstDiscardedByOpponent"
                   ? [...(extraItems ?? []), ...ownBurstDiscardedHandItems(state, pid, eventInfo?.discardedCardIds ?? [])]
@@ -1226,7 +1245,8 @@ export function fireFieldEventTriggers(
             (e.extra === undefined && restGuard !== undefined && !restStateHolds(state, restGuard)) ||
             (e.extra === undefined && returnGuard !== undefined && !isReturnWaiting(findInstanceAnywhere(state, returnGuard))) ||
             (e.extra === undefined && (event === "opponentSpiritVanished" || event === "anySpiritVanished" || eventInfo?.vanishEvent !== undefined) && !vanishWaitingHolds(state, eventInfo)) ||
-            (e.extra === undefined && !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id })),
+            (e.extra === undefined && !levelStillMet(state, { instanceId: e.inst.instanceId, effectId: e.effect.id })) ||
+            (e.extra === undefined && e.effect.recheckKillerAtResolve === true && e.effect.killerFilter !== undefined && (eventInfo?.killerInstanceId === undefined || !killerMatchesOnField(state, pid, eventInfo.killerInstanceId, e.effect.killerFilter, e.inst.instanceId))),
         resolve: (e) => withWaitingEvent(state, waitingEventFor(related || e.extra !== undefined, subjectOf(e), state.waitingEvent), () => {
             claimGroupOnce(state, groupOnceOf(e))
             if (e.extra !== undefined) {
@@ -1299,6 +1319,7 @@ export function fireFieldEventTriggers(
                 action: claimsAtResolve(e) ? markPays(bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount), { onceRevert: { instanceId: e.inst.instanceId, effectId: onceKey } }) : bindEventAction(e.effect, bindInfo, event === "anyHandAdded" ? eventInfo?.gainerPid : undefined, state, c.actionPid, eventCount),
                 actorPid: c.actionPid,
                 levelRecheck: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(e.lateLevel === true ? { lateLevel: true as const } : {}) },
+                ...(e.effect.recheckKillerAtResolve === true && e.effect.killerFilter !== undefined && eventInfo?.killerInstanceId !== undefined ? { killerRecheck: { pid, killerInstanceId: eventInfo.killerInstanceId, filter: e.effect.killerFilter, sourceInstanceId: e.inst.instanceId } } : {}),
                 ...(claimsAtResolve(e) ? { onceClaim: { instanceId: e.inst.instanceId, effectId: e.effect.id, ...(onceKey !== e.effect.id ? { key: onceKey } : {}) } } : {}),
                 ...(destroyGuard !== undefined && !(event === "ownNexusDestroyed" && e.effect.alsoOnVanishByOpponent === true) ? { requiresPendingDestructionOf: destroyGuard } : {}),
                 ...(e.groupOnce !== undefined ? { groupOnce: e.groupOnce } : {}),
@@ -1682,7 +1703,7 @@ export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId, inst?:
 // **破壊されたネクサスの復活（destroy.ts）とスピリット化の解除（PhaseManager）は「配置」ではない**ので、
 // ここは通さず notifyNexusDeployed だけを呼ぶ（2026-08-28 ユーザー判断）
 // placedTogether＝この配置と同時に配置したネクサスの instanceId（inst 自身を含めてもよい。1枚だけの配置なら空）
-export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, placedTogether: string[], fromHand?: boolean, paidWithSoulCore?: boolean, skipLifeToll = false): void {
+export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: CardInstance, placedTogether: string[], fromHand?: boolean, paidWithSoulCore?: boolean, skipLifeToll = false, skipBeforeDeploy = false): void {
     // ネクサスの『このネクサスの配置時』は `onDeploy`。スピリットの『召喚時』（onSummon）とは
     // **別のカテゴリ**なので分けている（SEMANTICS_AUDIT.md §3.17）。
     // `fireSummonTrigger` を通さないのは、そこで見ている noSummonTriggerByCost（コストの低い
@@ -1704,6 +1725,40 @@ export function fireNexusDeployed(state: GameState, ownerPid: PlayerId, inst: Ca
                 effectActiveOnBoard(state, ownerPid, inst, e, level) &&
                 (!e.fromHandOnly || fromHand === true),
         )
+    // F55B-6（BS55-052・Q8671）：相手が『このネクサスの配置時』効果を持つネクサスを配置したとき、配置時効果より先に手札召喚を解決する
+    if (!skipBeforeDeploy && hasActiveDeploy) {
+        const beforeItems = opponentDeployTriggerNexusBeforeItems(state, ownerPid, inst)
+        if (beforeItems.length > 0) {
+            const resumeAction: EffectAction = {
+                type: "nexusDeployBeforeResumeInternal",
+                instanceId: inst.instanceId,
+                ownerPid,
+                placedTogether,
+                ...(fromHand === true ? { fromHand: true as const } : {}),
+                ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}),
+                ...(skipLifeToll ? { skipLifeToll: true as const } : {}),
+            }
+            const resumeFrame = { kind: "action" as const, selfInstanceId: inst.instanceId, actorPid: ownerPid, action: resumeAction }
+            const beforeCollected: CollectedTrigger[] = beforeItems.map((it) => ({
+                key: it.key,
+                label: it.label,
+                frame: { kind: "action" as const, selfInstanceId: it.selfInstanceId, actorPid: it.actorPid, action: it.action },
+                run: () => resolveAction(state, it.actorPid, null, it.action),
+            }))
+            resolveInOrder(state, beforeCollected, {
+                skip: (i) => i.skip?.() === true,
+                resolve: (i) => i.run(),
+                frame: (i) => i.frame,
+                askOrder: { pid: state.turnPlayer, label: (i) => i.label, key: (i) => i.key },
+            })
+            if (state.pendingChoice) {
+                pushResumeFrames(state, [resumeFrame])
+            } else if (!state.winner) {
+                fireNexusDeployed(state, ownerPid, inst, placedTogether, fromHand, paidWithSoulCore, skipLifeToll, true)
+            }
+            return
+        }
+    }
     if (!skipLifeToll && hasActiveDeploy) {
         const resumeAction: EffectAction = {
             type: "nexusDeployLifeTollResume",

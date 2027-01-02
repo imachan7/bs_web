@@ -1,5 +1,5 @@
 // ステップの開始・終了、バトルに勝ったとき、BP が達したときの誘発
-import { nexusInstances } from "../../../shared/rules/grandwalker"
+import { matchingGrandwalkers, nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CollectedTrigger } from "./blockDeclared"
 import { emitReservedNotice } from "./effectNotice"
 import { levelStillMet } from "./levelRecheck"
@@ -452,6 +452,7 @@ function trashReturnConditionMet(
         return fieldCandidates(state.players[pid], cond.ownSpiritMatches).some((s) => matchesTarget(state, pid, s, cond.ownSpiritMatches))
     }
     if ("count" in cond) return countTrashCards(state, pid, cond.count.ownTrashCards) >= cond.atLeast
+    if ("grandwalkers" in cond) return matchingGrandwalkers(state, pid, cond.grandwalkers).length > 0
     const _exhaustive: never = cond
     return unknownCondition("trashReturnAtStep", _exhaustive)
 }

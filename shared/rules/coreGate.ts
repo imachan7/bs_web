@@ -220,10 +220,29 @@ function protectionFloors(board: Board, a: CoreRemovalAttempt, numericOnly: bool
     for (const r of timedRecordsFor(board, ownerPid)) {
         if (pierces(effPierce, null, r.sourceType)) continue
         for (const c of r.content) {
-            if (c.type !== "coresProtected" || !("scope" in c) || c.scope !== "allField") continue
-            if (targetIsGrandwalker || targetIsCreationStone) continue
-            if (targetIsNexus && !c.includeNexuses) continue
-            see(c)
+            if (c.type !== "coresProtected" || !("scope" in c)) continue
+            if (c.scope === "allField") {
+                if (targetIsGrandwalker || targetIsCreationStone) continue
+                if (targetIsNexus && !c.includeNexuses) continue
+                see(c)
+                continue
+            }
+            if (c.scope === "opponentFieldAndGrandwalkers") {
+                if (targetIsCreationStone) continue
+                if (c.onlyOpponentOfSource === true && a.actorPid === r.ownerPid) continue
+                if (
+                    c.armorChecked === true &&
+                    !continuousEffectReaches(board, ownerPid, target, {
+                        pid: r.ownerPid,
+                        type: r.sourceType ?? "spirit",
+                        colors: r.sourceColors ?? [],
+                        ...(r.sourceInstanceId !== undefined ? { instanceId: r.sourceInstanceId } : {}),
+                        ...(r.sourceCardId !== undefined ? { cardId: r.sourceCardId } : {}),
+                    })
+                )
+                    continue
+                see(c)
+            }
         }
     }
     for (const sourcePid of ["p1", "p2"] as PlayerId[]) {

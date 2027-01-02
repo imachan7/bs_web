@@ -11,6 +11,7 @@ import { kaihouCoreTreatedAsPaid } from "./kaihou"
 import { nonGrandwalkerCombinedBraves } from "./sagaBrave"
 import { containsTenshinAction, isTenshin } from "./tenshin"
 import { symbolUnitsWithOrigin } from "./symbols"
+import { actionIsOnlyBurstStop, burstStopEffectsBlocked } from "./burstStop"
 import type {
     CardData,
     CardInstance,
@@ -1199,7 +1200,7 @@ export function canPayResolveShared(
             if (action.target === "self" || action.target === "braveHost") return self !== null
             if (action.target === "lastBuffed" || action.target === "lastTargets" || action.target === "nextAttack") return false
             if (action.target === "event") return ctx?.eventTarget !== undefined ? findBattlerOnBoard(board, ctx.eventTarget) !== null : true
-            if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus" || c.type === "lifeDamageCoresTo" || c.type === "sourceEffectCoresToTrash" || c.type === "magicRepeat" || (c.type === "coresProtected" && "scope" in c && c.scope === "allField"))) return true
+            if (action.content.every((c) => c.type === "playerRule" || c.type === "battleLock" || c.type === "braveBpBonusZero" || c.type === "braveCostAs" || c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus" || c.type === "lifeDamageCoresTo" || c.type === "sourceEffectCoresToTrash" || c.type === "magicRepeat" || (c.type === "coresProtected" && "scope" in c && (c.scope === "allField" || c.scope === "opponentFieldAndGrandwalkers")))) return true
             const filter = { ...(action.filter ?? {}) } as unknown as ResolvedTargetFilter
             if (filter.kinds === undefined) {
                 const alsoKinds = grantedTargetKinds(board, owner, self)
@@ -1849,6 +1850,9 @@ export function judgePayShared(
     ctx?: PayJudgeContext,
     skipThen = false,
 ): { cost: EffectAction; reason: string | null } {
+    if (burstStopEffectsBlocked(board) && actionIsOnlyBurstStop(action.then)) {
+        return { cost: action.cost, reason: "バーストを止める効果は使えない" }
+    }
     let c: EffectAction = action.cost.type === "destroy" && action.cost.nexus === "only" ? { ...action.cost, asCost: true } : action.cost
     if (c.type === "grandwalkerCores" && containsTenshinAction(action.then)) c = { ...c, forTenshin: true }
     const narrowed = narrowCostByLastRecordShared(board, owner, self, action, c)

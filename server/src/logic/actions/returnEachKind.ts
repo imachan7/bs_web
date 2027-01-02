@@ -11,6 +11,7 @@ import { findNexus, getCard, log, suspend } from "../GameState"
 import { burstCardIgnoresEffects } from "../keywords/burst"
 import { recordMoved } from "../record"
 import { markNexusBounce } from "../returnMoveOrder"
+import { setBurstLeaveBlocked } from "../../../../shared/rules/burstStop"
 import { targetableNexuses } from "../targeting"
 import { attemptOf } from "./filter"
 import type { ActionCtx } from "./types"
@@ -63,7 +64,7 @@ function candidatesForKind(ctx: ActionCtx, kind: EachKindSlot, to: "deckTop" | "
     }
     const ids = nexusCandidates(ctx, to, pierce)
     const burstCardId = state.players[opp].burst
-    if (burstCardId !== null && (pierces(pierce, null) || !burstCardIgnoresEffects(state, opp, burstCardId, owner))) {
+    if (burstCardId !== null && !setBurstLeaveBlocked(state, opp, "deck") && (pierces(pierce, null) || !burstCardIgnoresEffects(state, opp, burstCardId, owner))) {
         ids.push(burstZoneChoiceId(opp))
     }
     return ids

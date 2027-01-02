@@ -27,6 +27,7 @@ import { choiceEffectDefId, resolvingEffectDefId } from "./effectNotice"
 import { finishAttackOwnSideBattle } from "./attackOwnSide"
 import { countOf } from "./count"
 import type {
+    BattleState,
     CardData,
     CardInstance,
     CardPickView,
@@ -1766,6 +1767,13 @@ function cardPickOf(state: GameState, viewer: Viewer): { cardPick?: CardPickView
     return cardPick ? { cardPick } : {}
 }
 
+// このバトルで使ったマジック（usedMagics）はサーバーが候補を作るときだけ読む記録なので送らない
+// （確認待ちの間は手札のカードがまだ公開されておらず、相手と観戦者に中身が漏れる。part190 の非公開カードの点検）
+function battleView(battle: BattleState): BattleState {
+    const { usedMagics: _usedMagics, ...rest } = battle
+    return rest
+}
+
 export function viewFor(state: GameState, viewer: Viewer): GameView {
     const ownPid = viewer.kind === "player" ? viewer.pid : null
     return {
@@ -1777,7 +1785,7 @@ export function viewFor(state: GameState, viewer: Viewer): GameView {
         ...(state.attackStepSeq !== undefined ? { attackStepSeq: state.attackStepSeq } : {}),
         priorityPlayer: state.priorityPlayer,
         isFlashTiming: state.isFlashTiming,
-        battle: state.battle ? { ...state.battle } : null,
+        battle: state.battle ? battleView(state.battle) : null,
         players: {
             p1: playerViewFor(state, "p1", viewer),
             p2: playerViewFor(state, "p2", viewer),

@@ -146,6 +146,8 @@ export function levelAsConditionMet(
         const color = cond.anyFieldHasColorSpirit
         const anySpirits = [...state.players.p1.field.spirits, ...state.players.p2.field.spirits]
         return anySpirits.some((s) => instHasColor(s, color))
+    } else if ("count" in cond) {
+        return checkAuraCondition(state, pid, cond, source)
     }
     const _exhaustive: never = cond
     return unknownCondition("levelAs", _exhaustive)

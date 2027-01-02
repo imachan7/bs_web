@@ -1,6 +1,6 @@
 // 選択待ち（PendingChoice）と、中断した処理の再開情報（ResumeFrame）。2026-09-28 に type.ts から切り出した（type.ts が re-export）。
 
-import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, Keyword, MagicEntryDef, PaySource, PlayerId, SymbolMark } from "../type"
+import type { CardInstance, CardType, Color, DestroyContext, FamilyFilter, GameState, Keyword, MagicEntryDef, PaySource, PlayerId, ResolvedTargetFilter, SymbolMark } from "../type"
 import type { EffectAction } from "./effectAction"
 import type { EffectPay } from "./effectPay"
 import type { GameAction } from "./gameAction"
@@ -89,7 +89,7 @@ export type EventBurstCheck = {
     subject?: { pid: PlayerId; cardId?: string }
     colors?: Color[]
     targetInstanceId?: string
-    info?: { summonSourceType?: CardType; fromKourin?: true; trashCountAtDeclare?: number; count?: number; countAfter?: number; lifeReduced?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; burstEffectDeniedFor?: PlayerId | "both"; destroyedCardIds?: string[]; summonedInstanceId?: string; summonedByEffectId?: string; byEffect?: true | undefined; sourceInstanceId?: string; destroyedOwnerPid?: PlayerId; destroyer?: { pid: PlayerId; sourceType: CardType; families: string[] } } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
+    info?: { gainerPid?: PlayerId; summonSourceType?: CardType; fromKourin?: true; trashCountAtDeclare?: number; count?: number; countAfter?: number; lifeReduced?: number; byOpponentEffect?: boolean; vanishedByOpponentEffect?: boolean; destroyedBp?: number; costs?: number[]; members?: BurstDestroyedMember[]; lifeLossByNoOwnBurst?: boolean; destroyBurstForbiddenBy?: PlayerId; burstForbiddenFor?: PlayerId; burstEffectDeniedFor?: PlayerId | "both"; destroyedCardIds?: string[]; summonedInstanceId?: string; summonedByEffectId?: string; byEffect?: true | undefined; sourceInstanceId?: string; destroyedOwnerPid?: PlayerId; destroyer?: { pid: PlayerId; sourceType: CardType; families: string[] }; attacker?: { kind: CardType; families: string[] } } // vanishedByOpponentEffect＝この出来事に相手による消滅が含まれる（alsoOnVanishByOpponent のバーストだけが読む。BSC15-005）
     // 確認を後回しにしたとき、条件を満たした時点でセットされていたカード（null＝セットなし）。確認の時点で違えば発動しない
     // （条件の後にセットしたバーストは、その条件では発動できない。BURST.md §1.4）
     setCardId?: string | null
@@ -353,6 +353,7 @@ export interface PendingChoice {
         trashIndex: number
         pay: EffectPay
         then?: EffectAction
+        oncePerTurnByName?: true // 召喚すると答えたときに、同名のターン1回を使ったことにする（BS55-059）
     }
     reviveNexusConfirm?: {
         // ネクサス版 reviveOnDestroy（scope:"ownNexus"）の確認待ち。action は解決しない。
@@ -1004,6 +1005,8 @@ export type ResumeFrame =
           grantId?: string
           // 同時発揮の列で後回しにした誘発：消化時の Lv でも levels を満たすか見直す（logic/levelRecheck.ts。Q2717）
           levelRecheck?: { instanceId: string; effectId: string; lateLevel?: true }
+          // F55B-10（BS55-068・Q25732）：解決直前に破壊した自分のスピリットが場にいて条件を満たすか再確認する
+          killerRecheck?: { pid: PlayerId; killerInstanceId: string; filter: ResolvedTargetFilter; sourceInstanceId?: string }
           notice?: true // 解決の直前に、levelRecheck の発生源・効果の通知（effect イベント）を出す。決めた時点で集めた誘発が、通知なしになるのを防ぐ
           targetInstanceId?: string // 効果の対象（イベント対象を引き継ぐ）
           sourceColors?: Color[] // 発生源の色（self とずれるとき）
