@@ -1,7 +1,7 @@
 // プレイヤー1人の状態 PlayerState（ライフ・リザーブ・手札・デッキ・フィールド）
 import { CardInstance } from "./cardInstance"
 import { Keyword } from "./keyword"
-import { PlayerId, SoulCoreLocation, SymbolMark } from "../type"
+import { Color, FamilyFilter, PlayerId, SoulCoreLocation, SymbolMark } from "../type"
 
 // 《神託》の設定
 export type OracleMode = "auto" | "ask"
@@ -39,6 +39,7 @@ export interface PlayerState {
         nexuses: CardInstance[]
         grandwalkers: CardInstance[] // 創界神ネクサス。「ネクサス」を対象にする効果やコアの支払いに混ぜないための別置き場。
         // 数える所・発生源を見る所は shared/rules/grandwalker.ts の関数で足す（どこで足すかは docs/design/GRANDWALKER_SITES.md）
+        creationStones: CardInstance[] // 創界石ネクサス（TENSEI_LATTER.md §1）。通常ネクサス・創界神ネクサスのどちらにも混ぜない別置き場（docs/design/CREATION_STONE_SITES.md）
         combinedBraves: CardInstance[] // 合体中のブレイヴの実体置き場（docs/design/BRAVE.md §2.3・§2.4）。
         // **フィールド走査の対象に入れない**（spirits に置くと合体スピリットが2体に数えられ、
         // シンボルの二重計上・destroy{all} の二重ヒット・コア0での維持コア割れ消滅が起きる）
@@ -74,6 +75,7 @@ export interface PlayerState {
     // 効果エントリ側（lentOnly / levels:null）の書き方は同じ。違いは寿命だけで、こちらは clearBattle でリセットされる（同じターンの2回目のバトルには効かない）
     onceByNameUsed?: Record<string, number> // 「同名で1回」。キー=名前+効果ID末尾
     uHandUsedThisTurn?: number // 【Uハンド】を発動したターン（state.turn）。全個体・全色で1枠を共有する（Q896〜Q898）
+    hadouUsedThisTurn?: number // 【覇導】を使用したターン（state.turn）。プレイヤーごとにあわせてターンに1回（TENSEI_LATTER.md §3・Q25750）
     onceByNameUsedCount?: Record<string, { turn: number; count: number }> // 「同名でターンにN回まで」（activated の maxPerTurn＋onceScope:"name"）。キーは onceByNameUsed と同じ
     extraTurnOnceUsedTurn?: number // extraTurnAfterThis（sameTurn:"once"）で追加ターンを積んだターン番号（state.turn）。同じターンに2回目以降は増やさない（Q6626・Q6627）
     usedOncePerGameNames?: string[] // 〔ゲームに1回：同名〕で発揮済みのカード名（プレイヤーごと）
@@ -98,4 +100,14 @@ export interface PlayerState {
     borrowedSymbolsContinuous?: SymbolMark[][]
     // cantUseTegamotoCardsForPid（G45-32・BS45-X03・Q7426）により手元の効果が発揮されないカードID一覧
     tegamotoSymbolBannedIdsContinuous?: string[]
+    // F54A-15（BS54-X03・Q8551・Q8554）：このターンの間、条件に合う自分のスピリットの効果ドローを1効果1回だけ+amount枚できる権利のキュー（ターン終了でリセット）
+    turnEffectDrawBonuses?: {
+        amount: number
+        sourceFilter: { family: FamilyFilter; onlyColor: Color }
+        sourceType: "spirit"
+        oncePerEffect: true
+        optional: boolean
+        sourceName: string
+    }[]
+    turnEffectDrawBonusUsedEffectIds?: string[] // このターンに1度適用した effectId（1効果1回の制限：Q8554）
 }

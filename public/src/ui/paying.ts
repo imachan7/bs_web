@@ -2,6 +2,7 @@
 import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summonPayOff"
 import { summonCostWithPrelude, summonPreludeDestroyIds, summonPreludeReturnedCores, summonPreludeSpecs, validateSummonPreludeTargets, type SummonOrigin, type SummonPreludeSpec, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import type { SummonMode } from "../../../shared/rules/summonModes"
+import { activeMainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
 import type { CardData, Color, GameView, PaySource } from "../../../server/src/type"
 import { canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, cantSummonByCostDenial, currentSummonCost, effectiveCost, exSymbolsOfTrashCard, selfMillDeckSpec, soulCorePaymentError, summonSoulCoreDiscount, summonSurcharge } from "../../../shared/cost"
 import { activeFlashSummonFromTrash, activeSummonTrashCoreToFieldGrant, battlers, flashHandSummonKind, flashSummonPayableInstanceIds, grandwalkerPayCandidates, grandwalkerPayCoresAvailable, isSokuHandSummon, isSoulSokuSummon, hasKeyword, minLevelCores, placedCoresForSummon, reserveOrGrandwalkerEffect, sokuPayableInstanceIds, summonLevelCostBonus, summonLv1Lock, summonMinCores, trashCoreToFieldCandidates, handSizeOf, payAssistCandidates, type GrandwalkerPayEntry, type ReserveOrGrandwalkerEffect, type SummonTrashCoreToFieldGrant, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
@@ -80,9 +81,11 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
     const fromTrash = paying.fromTrash === true || paying.choiceZone === "trash"
     const isMagicUse = paying.asMagic === true || card.type === "magic"
     const fromHand = paying.fromTrash !== true && !(isMagicUse && (paying.fromTegamoto === true || paying.fromTegamotoFaceDown === true))
+    const isSoku = !isMagicUse && !fromTrash && paying.mode?.kind === "soku"
     const isSoulSoku = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && isSoulSokuSummon(view, view.you, cardId)
     const isSoulCoreToTrash = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "soulCoreToTrash"
     const isFlashGwPay = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "flashSummon" && paying.mode.grandwalkerPaySourceId !== undefined
+    const excludeSymbolIds = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && paying.forChoiceCardIndex === undefined && paying.mode?.kind === "flashSummon" && paying.mode.returnSpiritInstanceId !== undefined ? new Set([paying.mode.returnSpiritInstanceId]) : undefined
     const millDeckCount = !isMagicUse && !fromTrash && paying.fromTegamotoFaceDown !== true && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && paying.forChoiceCardIndex === undefined ? (paying.millDeckCount ?? 0) : 0
     const costOrigin = fromTrash ? "trash" : paying.fromTegamotoFaceDown === true ? "tegamotoFaceDown" : paying.fromTegamoto === true ? "tegamoto" : undefined
     const canPrelude = !isMagicUse && !fromTrash && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && paying.forChoiceCardIndex === undefined && !paying.altSummonNexusInstanceIds && paying.substituteInstanceId === undefined && payOff === undefined
@@ -91,7 +94,9 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
         view.isFlashTiming &&
         card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "free")
     const flashTrashPermit = fromTrash && view.isFlashTiming ? activeFlashSummonFromTrash(view, view.you, cardId) : null
-    const fixedFlashTrashCost = flashTrashPermit?.payRequirement === "fixed" ? flashTrashPermit.fixedCost : undefined
+    const mainSelfHand = !isMagicUse && !fromTrash && paying.mode?.kind === "mainStepSelfSummon" ? activeMainStepSelfSummon(view, view.you, cardId, "hand") : null
+    const mainSelfTrash = fromTrash ? activeMainStepSelfSummon(view, view.you, cardId, "trash") : null
+    const fixedFlashTrashCost = mainSelfHand?.fixedCost ?? mainSelfTrash?.fixedCost ?? (flashTrashPermit?.payRequirement === "fixed" ? flashTrashPermit.fixedCost : undefined)
     const cost = paying.payAllCost !== undefined
         ? paying.payAllCost
         : paying.altSummonNexusInstanceIds || isFreeFlashTrash
@@ -112,8 +117,11 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
                       summonOrigin: payingSummonOrigin(paying),
                       ...(paying.useOptionalCost !== undefined ? { costOverride: paying.useOptionalCost } : {}),
                       ...(millDeckCount > 0 ? { millDeckCount } : {}),
+                      ...(paying.flashTrashExcludeIndices && paying.flashTrashExcludeIndices.length > 0 ? { flashTrashExcludeCount: paying.flashTrashExcludeIndices.length } : {}),
+                      ...(isSoku ? { viaShinsoku: true } : {}),
+                      ...(excludeSymbolIds !== undefined ? { excludeSymbolIds } : {}),
                   })
-                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount)
+                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount, undefined, undefined, paying.flashTrashExcludeIndices?.length ?? 0, isSoku, excludeSymbolIds)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =
@@ -275,6 +283,7 @@ export interface PayingState {
     // 《継召》(kind:"exTrashReduction")：除外して軽減するトラッシュのインデックス（trashCards内）。
     // summon アクションと一緒に送る（省略/空配列＝使わない）
     exReductionTrashIndices?: number[]
+    flashTrashExcludeIndices?: number[] // F54C-10（BS54-X06・Q8556）：フラッシュ召喚でトラッシュからゲームから除外してコストを下げるカード
     millDeckCount?: number // F12（BS33-019-1）：召喚時にデッキ上から破棄する枚数（0〜maxCount）
     useOptionalCost?: number // N1（BS36 五賢龍帝）：任意コスト変更（コスト5として召喚等）で選んだコスト値
     payAllCost?: number // F47-33：「payAllCostコストで召喚コストすべてを支払う」を選んだときの額

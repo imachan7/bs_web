@@ -2,7 +2,7 @@
 import { COLOR_LABELS } from "../../../../data/constants"
 import { activatedConditionsDenial } from "../../../../shared/rules/activatedCondition"
 import { normalCoresOn } from "../../../../shared/rules/coreGate"
-import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
+import { activeGrandwalkerSkillCoreRedirects, canPayGrandwalkerSkill, grandwalkerAbilities, grandwalkerDomainBlockedFor, grandwalkerSkillBlockedFor, grandwalkerSkillCost, grandwalkerSkillCostSetOnceMatches, grandwalkerSkillExtraCoreCount, grandwalkerTakeableCores, printedSkillCount } from "../../../../shared/rules/grandwalker"
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { currentLevel, effectActiveAtLevel, instColors } from "../../../../shared/rules/level"
 import { sagaOnceHost } from "../../../../shared/rules/sagaBrave"
@@ -62,6 +62,7 @@ function usableGrandwalkerDomainEntries(
     const lv = currentLevel(afterGw).level
     const gwCard = getCard(gw.cardId)
     if (effectStoppedFor(state, pid, gwCard, afterGw) || afterGw.effectsDisabledContinuous) return []
+    if (grandwalkerDomainBlockedFor(state, pid, afterGw)) return []
     const gwColors = instColors(gw)
     const out: { source: CardInstance; effect: FieldEventDomain }[] = []
     for (const { source, effect: e } of grandwalkerAbilities(state.players[pid], gw, "domain")) {
@@ -113,7 +114,20 @@ function hasExactPrintedGrandwalkerCores(action: EffectAction): boolean {
 // 印刷個数がちょうどNの支払いを含むモードだけを残す（【神技：3/5】は3個側だけ。LM18-01・Q19005）。
 // 個数指定なし（null）は従来どおり exactPrintedCount を含む【神技】を丸ごと外す（Q22913）
 export function pruneSkillActionForTreatedCount(action: EffectAction, treatedCount: number | null): EffectAction | null {
-    if (treatedCount === null) return hasExactPrintedGrandwalkerCores(action) ? null : action
+    if (treatedCount === null) {
+        // 一部のモードだけ exactPrintedCount:true の【神技】（BS55-TCP01_B【神技：3/5】Q8768）は、
+        // コア数を参照しないモードだけ残して発揮できる
+        if (action.type === "chooseActionMode") {
+            const modes = action.modes.filter((m) => !m.actions.some(hasExactPrintedGrandwalkerCores))
+            if (modes.length === 0) return null
+            if (modes.length === 1) {
+                const acts = modes[0]!.actions
+                return acts.length === 1 ? acts[0]! : { type: "sequence", actions: acts }
+            }
+            return { ...action, modes }
+        }
+        return hasExactPrintedGrandwalkerCores(action) ? null : action
+    }
     if (action.type === "chooseActionMode") {
         const modes = action.modes.filter((m) => m.actions.some((a) => printedSkillCount(a) === treatedCount))
         if (modes.length === 0) return null
@@ -297,6 +311,20 @@ const grandwalkerCoresHandler: ActionHandler<"grandwalkerCores"> = (ctx, action)
     }
     if (cost === 0) {
         log(state, `${player.name}は${gwName}の${kindLabel}で、コア0個をボイドに置いた。`)
+    }
+    // F55A-12（BS55-014）：条件に合う創界神ネクサスの【神技】発揮時の追加コア支払い（フィールド/リザーブ→トラッシュ）
+    if (!forTenshin) {
+        const extra = grandwalkerSkillExtraCoreCount(state, owner, self)
+        if (extra > 0) {
+            ctx.resolve({
+                type: "removeCores",
+                side: "own",
+                from: ["field", "reserve"],
+                target: "spread",
+                to: "trash",
+                count: extra,
+            })
+        }
     }
 }
 

@@ -1,4 +1,5 @@
 // 「〜することで〜する」の汎用の器（COST_MODEL.md §1）。cost・thenとも書いてある数どおりに
+import { releaseGameKeyword } from "../oncePerGameKeyword"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
 // 解決できるときだけ発揮する。判定を通すのはこのファイルだけの責務で、実際の解決は
 // 各typeの既存ハンドラへ resolveInOrder 経由でそのまま委譲する（sequenceと同じ frame の作り方）。
@@ -8,9 +9,11 @@ import { hasNegatableSymbolTarget } from "./negateOneSymbol"
 import { resolveChoshinkaPresent } from "./keywordPresent"
 import { resolveChooseOneCost } from "./chooseOneCost"
 import { containsTenshinAction } from "../grandwalker/tenshin"
+import { grandwalkerDestroyCandidates } from "../grandwalker/cores"
 import { heavyExhaustableGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
+import { actionIsOnlyBurstStop, burstStopEffectsBlocked } from "../../../../shared/rules/burstStop"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked, nexusRuleZone, soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
 import { bounceDenial } from "../bounceGate"
@@ -20,7 +23,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { millAllowed } from "../zones/mill"
 import { coreGainAllowed } from "../coreGainCap"
-import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, PlaceCoresGatherAction, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../../type"
+import type { CardData, CardInstance, CardType, Color, EffectAction, GameState, Keyword, PlaceCoresGatherAction, PlayerId, ResolvedTargetFilter, ResumeFrame } from "../../type"
 import { findBattler, findInstanceAnywhere, getCard, log, summonMinCores, opponentOf, pushSameEffectContinuation, resolveInOrder } from "../GameState"
 import type { CollectedTrigger } from "../blockDeclared"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
@@ -74,6 +77,7 @@ import { matchesPick } from "./revealAction"
 import { needsPaidSpirit, paidValuesOf, bindPaidValues, paidSpiritCandidates, needsPaidSource, bindPaidSourceCost, paidSourceInstance, needsPaidDestination, bindPaidDestination, paidDestinationCandidates } from "./payPaidValues"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { deckDiscardKyokaCount } from "./mill"
+import { flipOwnFrontSpiritCandidates } from "./tenseiActions"
 import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { lastBurstAction } from "./repeatBurst"
 import { grantedTargetKinds } from "../targetKindsGrant"
@@ -81,6 +85,7 @@ import { kaihouCoreTreatedAsPaid } from "../../../../shared/rules/kaihou"
 import { resolveKaihouPayAsPlaced } from "./payKaihou"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { magicFreeUseCandidates } from "./tegamoto"
+import { magicFreeUseFromTrashCandidates } from "./magicFreeUseTrash"
 import { useMagicFromHandCandidates } from "./useMagicFromHand"
 import { kourinByEffectViable } from "../keywords/kourinByEffect"
 import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
@@ -106,7 +111,7 @@ import type { Board } from "../../../../shared/board"
 
 // 判定表に載っている type だけが pay の cost/then に書ける（scripts/validate-cards.ts が突き合わせる）
 export const PAYABLE_TYPES = [
-    "draw", "discard", "setBurstFromHand", "timedEffect",
+    "draw", "discard", "setBurstFromHand", "timedEffect", "registerTurnDrawBonus",
     "bpMinus", "destroy", "return", "returnToBurst", "removeCores", "refresh", "refreshGrandwalkers",
     "exhaust",
     "placeCores", "summon",
@@ -116,8 +121,8 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "useMagicFromHand", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
-    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "destroyGrandwalker", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel", "negateOneSymbol", "pay",
+    "magicFreeUseFromHandOrTegamoto", "magicFreeUseFromTrash", "useMagicFromHand", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
+    "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "destroyGrandwalker", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel", "negateOneSymbol", "flipOwnFrontSpirit", "pay",
 ] as const
 
 type Checker = (state: GameState, owner: PlayerId, self: CardInstance | null, action: EffectAction, srcColors: Color[] | undefined, srcType: CardType | undefined, eventTarget?: string) => boolean
@@ -289,6 +294,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     offerTrashToHand: () => true,
     // offerDeckBottomToTegamoto：デッキ下戻し時の任意手元置きの内部専用（zones/deckBottomToTegamoto.ts）
     offerDeckBottomToTegamoto: () => true,
+    // offerTrashToHandSummon：トラッシュから手札に戻るときの任意無償召喚の内部専用（zones/trashToHandSummon.ts）
+    offerTrashToHandSummon: () => true,
     onHandDiscardedOrToTegamotoInternal: () => true,
     offerDeployInsteadOnTrashed: () => true,
     offerHandDiscardSelfToTegamoto: () => true,
@@ -308,6 +315,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // fireEffect：発揮できる効果を持つ候補がいなければ発動できない（BSC28-031。Q12058 の逆側も同じ）
     fireEffect: (state, owner, _self, action) =>
         action.type === "fireEffect" && fireEffectHasCandidate(state, owner, action),
+    flipBackToFront: (_state, _owner, self, action) =>
+        action.type === "flipBackToFront" && self !== null && getCard(self.cardId).face === "back",
+    flipOwnFrontSpirit: (state, owner, self, action) =>
+        action.type === "flipOwnFrontSpirit" && flipOwnFrontSpiritCandidates(state, owner, action.filter, self?.instanceId).length > 0,
     // keywordRepeatWrap/After/Fire：内部専用（キーワード解決の包みと、もう1度の判定）
     keywordRepeatWrap: () => true,
     keywordRepeatAfter: () => true,
@@ -443,6 +454,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             matchesPick(cardId, action.pick, undefined, self?.cardId, state, owner),
         )
     },
+    // このターンのドロー追加の登録（BS54-X03）は、対象を要らないので常にできる
+    registerTurnDrawBonus: (_state, _owner, _self, action) => action.type === "registerTurnDrawBonus",
     // 自分自身に置くものは自分が場にいること。プレイヤーに掛ける制約（playerRule／battleLock）は対象を要らないので常に成立
     // target 未指定（相手のスピリットを指定する書き方）は、filter に合う相手のスピリットが count 体（数でなければ1体）以上いること
     timedEffect: (state, owner, self, action, srcColors, srcType, eventTarget) => {
@@ -512,6 +525,10 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
         if (action.target === "self") return self !== null && [...battlers(state.players[owner]), ...nexusInstances(state.players[owner])].some((s) => s.instanceId === self.instanceId)
         if (action.nexus === "only") return action.count === "any" || destroyNexusCandidateCountForPay(state, owner, action, srcType) >= (action.count ?? 1)
         return action.count === "any" || destroyCandidateCountForPay(state, owner, self?.instanceId, action, srcColors, srcType) >= (action.count ?? 1)
+    },
+    destroyGrandwalker: (state, owner, self, action, srcColors, srcType) => {
+        if (action.type !== "destroyGrandwalker" || action.count === undefined) return false
+        return grandwalkerDestroyCandidates(state, owner, action, { type: srcType, colors: srcColors, cardId: self?.cardId, instanceId: self?.instanceId }).length >= action.count
     },
     return: (state, owner, self, action, srcColors, srcType) => {
         if (action.type !== "return") return false
@@ -792,6 +809,9 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     // magicFreeUseFromHandOrTegamoto：手札/手元にコストを支払わずに使用できるマジックカードが1枚以上（F14。tegamoto.ts の候補抽出と共用）
     magicFreeUseFromHandOrTegamoto: (state, owner, _self, action) =>
         action.type === "magicFreeUseFromHandOrTegamoto" && magicFreeUseCandidates(state, owner, action).all.length > 0,
+    // magicFreeUseFromTrash：トラッシュにコストを支払わずに使用できるマジックカードが1枚以上（F55B-4・BS55-050）
+    magicFreeUseFromTrash: (state, owner, self, action) =>
+        action.type === "magicFreeUseFromTrash" && magicFreeUseFromTrashCandidates(state, owner, action, self?.cardId ?? null).length > 0,
     // useMagicFromHand：手札にコストを支払って使用できるマジックカードが1枚以上（F5253-21）
     useMagicFromHand: (state, owner, _self, action) =>
         action.type === "useMagicFromHand" && useMagicFromHandCandidates(state, owner, action).length > 0,
@@ -1003,6 +1023,9 @@ function judgePay(
     state: GameState, owner: PlayerId, self: CardInstance | null, action: Extract<EffectAction, { type: "pay" }>,
     srcColors: Color[] | undefined, srcType: CardType | undefined, eventTargetId?: string, skipThen = false, activated = false,
 ): { cost: EffectAction; reason: string | null } {
+    if (burstStopEffectsBlocked(state) && actionIsOnlyBurstStop(action.then)) {
+        return { cost: action.cost, reason: "バーストを止める効果は使えない" }
+    }
     // 共有範囲（起動 pay の type・形）は共有判定が唯一の実装。強襲・ソウルドライブの代替支払いと範囲外だけ従来判定
     if (
         !isKyoshuNexusPay(action) &&
@@ -1223,13 +1246,16 @@ export function viableModeIndexes(
 // 任意（optional）の誘発が出す「発動しますか？」の前に呼ぶ。最上位が pay で成立しないなら、確認を出さずに理由つきで不発にして true を返す
 // （2026-10-02 ユーザー確認）。イベント対象を then に使う書き方は対象がここでは分からないので、cost だけを見る
 // onceRevert の巻き戻し一式：「ターンに1回」と「ゲームに1回：同名」の両方を戻す
-function revertOnceRevert(state: GameState, once: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } }): void {
+function revertOnceRevert(state: GameState, once: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string }; oncePerGameKeyword?: { pid: PlayerId; keyword: Keyword } }): void {
     const src = findInstanceAnywhere(state, once.instanceId)
     if (src) revertOncePerTurn(state, src, once.effectId)
     revertDestroyGroupUsage(state, once.instanceId, once.effectId)
     if (once.oncePerGameName) {
         const p = state.players[once.oncePerGameName.pid]
         if (p.usedOncePerGameNames) p.usedOncePerGameNames = p.usedOncePerGameNames.filter((n) => n !== once.oncePerGameName!.name)
+    }
+    if (once.oncePerGameKeyword) {
+        releaseGameKeyword(state, once.oncePerGameKeyword.pid, once.oncePerGameKeyword.keyword)
     }
 }
 
@@ -1249,7 +1275,7 @@ export function skipUnpayablePay(state: GameState, owner: PlayerId, self: CardIn
         if (reason === null) return false
         log(state, unpayableLine(sourceName, reason))
         state.effectFizzled = true
-        const once = (action as { onceRevert?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string } } }).onceRevert
+        const once = (action as { onceRevert?: { instanceId: string; effectId: string; oncePerGameName?: { pid: PlayerId; name: string }; oncePerGameKeyword?: { pid: PlayerId; keyword: Keyword } } }).onceRevert
         if (once) revertOnceRevert(state, once)
         return true
     }

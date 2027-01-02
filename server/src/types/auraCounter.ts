@@ -8,6 +8,7 @@ import { Color, FamilyFilter } from "../type";
 // 常時BP修正（オーラ）のカウンタ。発生源の持ち主基準で数える。
 export type AuraCounter =
     | "ownLife" // 自分のライフのコア数
+    | "opponentLife" // 相手のライフのコア数（BS54-016 転醒条件等）
     | "ownCount" // 自分のカウントエリアのコア数（F52A-1・BS52-026/037/048/RV004）
     | { ownCountPer: number } // 自分のカウントを N で割った切り捨て（BS53-008「自分のカウント2につき」）
     | "ownReserve" // 自分のリザーブのコア数
@@ -33,9 +34,11 @@ export type AuraCounter =
     | "opponentHandPlusTegamoto" // 相手の手札と手元のカードの合計枚数（同上）
     | "opponentTegamoto" // 相手の手元にあるカードの枚数（EffectCounter と共用。F49-17・BS49-075）
     | { minus: [AuraCounter, AuraCounter] } // 2つのカウンタの差（a - b。負になりうる。EffectCounter と同形。F49-17）
+    | { div: [AuraCounter, number] } // カウンタの値を整数で割った切り捨て（EffectCounter と同形。F54B-12・BS54-041）
     | "ownTegamotoFaceDown" // 自分の手元にある裏向きのカードの枚数（BS48-026）
     | "opponentSpirits" // 相手フィールドのスピリット数（BS14-080神代の森Lv1：「相手のスピリット1体につき」）
     | { ownColor: Color } // 自分フィールドの指定色スピリット数（発生源自身も含む。AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定。BS14-041バスター・フェンリルキャノン：「自分の白のスピリット1体につき」）
+    | { ownColorPairs: [Color, Color] } // 自分の指定2色のスピリットを重複なく1体ずつ組にした最大組数（多色1体は片方にのみ使用：Q8647。F55A-20・BS55-037）
     | "opponentFieldColors" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（shared/rules.opponentFieldColorCount。BS15共通器）
     | "opponentFieldSpiritColors" // opponentFieldColorsのスピリット限定版（BS15共通器）
     | "exhaustedEnemies" // AuraCounter版＝継続オーラ用。EffectCounterの同名軸と同じ判定（相手フィールドの疲労状態スピリット数）
@@ -69,3 +72,4 @@ export type AuraCounter =
     | { enemyCost: { max?: number; min?: number } }
     | { grandwalkerCores: GrandwalkerPick } // 条件に合う創界神ネクサス上のコアの合計数（EffectCounter の同名軸と同じ判定 grandwalkerCoreTotal。BS46-010）
     | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスの数（EffectCounter の同名軸と同じ判定 matchingGrandwalkers。B35-3・BSC35-013「お互いの創界神ネクサスの「アルテミス」1つにつき」）
+    | { opponentNexuses: TargetFilter } // 絞り込みに合う相手のネクサス（通常・創界神・創界石含む）の数（EffectCounter の同名軸と同じ判定 countOpponentNexuses。BS55-065）

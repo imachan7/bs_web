@@ -6,6 +6,7 @@ import type { CardData, CardInstance, EffectAction, EventBurstCheck, FlipCause, 
 import type { CollectedTrigger } from "./blockDeclared"
 import type { ActionHandler } from "./actions/types"
 import { effectiveBp, instColors, instKind, instLevels } from "../../../shared/rules"
+import { isNexusFlipBlocked } from "../../../shared/rules/rebirthBan"
 import { currentLevel, getCard, log, pushResumeFrames } from "./GameState"
 import { emitEvent } from "./EffectModules"
 import { addCount, countOf } from "./count"
@@ -18,20 +19,22 @@ import { wouldDeplete } from "./soulCore"
 import { fireTrigger } from "./triggers"
 import { fireFieldEventTriggers, resolveCollected } from "./fieldEventTriggers"
 import { collectOracle, oracleSelfDeployItems } from "./grandwalker/oracle"
+import { collectUnseal, unsealFlipItems } from "./creationStone/unseal"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
 import { pickTargets } from "./pickTargets"
 import { flippedHandItems } from "./tenseiHandSummon"
+import { beginFlipToBrave, previewFlipToBrave } from "./flipBrave"
 
-function findFieldZone(state: GameState, pid: PlayerId, inst: CardInstance): CardInstance[] | null {
+export function findFieldZone(state: GameState, pid: PlayerId, inst: CardInstance): CardInstance[] | null {
     const f = state.players[pid].field
-    for (const zone of [f.spirits, f.ultimates, f.nexuses, f.grandwalkers]) {
+    for (const zone of [f.spirits, f.ultimates, f.nexuses, f.grandwalkers, f.creationStones, f.combinedBraves]) {
         if (zone.includes(inst)) return zone
     }
     return null
 }
 
 // §3 手順3 の残り（分離の選択待ちが立ったら、手順4〜6 を再開フレームへ積んで止める）
-function runSeparateAndFinish(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance, cause: FlipCause): boolean {
+export function runSeparateAndFinish(state: GameState, pid: PlayerId, inst: CardInstance, flippedFrom: CardInstance, cause: FlipCause): boolean {
     refreshLevelAsOverrides(state)
     separateBravesOfFlippedNexus(state, pid, inst)
     if (!state.pendingChoice && !state.winner) separateBravesLostCondition(state)
@@ -74,7 +77,7 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
 
     // 4. 最低 Lv に足りなければ自分の効果で消滅。カウントは増えず、転醒時も出ない（Q1285・Q1315）
     const kind = instKind(inst)
-    if (kind === "spirit" || kind === "ultimate") {
+    if (kind === "spirit" || kind === "ultimate" || (kind === "brave" && state.players[pid].field.spirits.includes(inst))) {
         const minCores = Math.min(...instLevels(inst).map((lv) => lv.cores))
         if (inst.cores < minCores) {
             emitFlip("vanished")
@@ -93,7 +96,7 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
     }
 
     // 5. countOnFlip のぶんカウントを増やす（効果ではないので効果無効で止まらない。Q1287）
-    // 6. 『転醒時��・（創界神ネクサス自身のデッキ3枚《神託》）・「転醒したとき」・「カウントが増えたとき」を同じ誘発の列に並べる（Q8266・Q8272・Q8279）
+    // 6. 『転醒時』・（創界神ネクサス自身のデッキ3枚《神託》）・「転醒したとき」・「カウントが増えたとき」を同じ誘発の列に並べる（Q8266・Q8272・Q8279）
     emitFlip("stayed")
     const items: CollectedTrigger[] = []
     const addedCount = addCount(state, pid, backCard.countOnFlip, undefined, { collect: items, skipBurst: true, sourceInstanceId: inst.instanceId })
@@ -101,6 +104,8 @@ function finishFlipAfterSeparate(state: GameState, pid: PlayerId, inst: CardInst
     if (backCard.type === "nexus" && backCard.nexusKind === "grandwalker") {
         items.push(...collectOracle(state, oracleSelfDeployItems(state, pid, inst)))
     }
+    // 「転醒前カードを裏返す」効果で裏返ったときも転醒として扱うので、原因は見ない（Q1278）
+    items.push(...collectUnseal(state, unsealFlipItems(state, pid, flippedFrom)))
     fireFieldEventTriggers(
         state,
         pid,
@@ -142,7 +147,7 @@ function turnToBack(state: GameState, pid: PlayerId, inst: CardInstance, backCar
     } else if (backCard.type === "ultimate") {
         toZone = f.ultimates
     } else if (backCard.type === "nexus") {
-        toZone = backCard.nexusKind === "grandwalker" ? f.grandwalkers : f.nexuses
+        toZone = backCard.nexusKind === "grandwalker" ? f.grandwalkers : backCard.nexusKind === "creationStone" ? f.creationStones : f.nexuses
     } else if (backCard.type === "brave") {
         // ブレイヴへ裏返る形は転醒編後半で実装する（黙って素通りさせない）
         throw new Error(`転醒でブレイヴ（${backCard.cardId}）に裏返る処理は未実装です`)
@@ -165,10 +170,11 @@ export function previewFlip(state: GameState, pid: PlayerId, instanceId: string,
     sim.pendingChoice = null
     const player = sim.players[pid]
     const f = player.field
-    const inst = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.grandwalkers].find((i) => i.instanceId === instanceId)
+    const inst = [...f.spirits, ...f.ultimates, ...f.nexuses, ...f.grandwalkers, ...f.creationStones].find((i) => i.instanceId === instanceId)
     if (inst === undefined) throw new Error(`転醒の候補が場にいない: ${instanceId}`)
     delete inst.waiting
     inst.cores = afterCores
+    if (backCard.type === "brave") return previewFlipToBrave(sim, pid, inst, backCard)
     turnToBack(sim, pid, inst, backCard)
     refreshLevelAsOverrides(sim)
     // 分離したブレイヴを残すコアは持ち主が選ぶので、予告では裏返したカードのコアを減らさない
@@ -189,10 +195,14 @@ export function flipCard(state: GameState, pid: PlayerId, inst: CardInstance, ca
     if (state.winner) return false
     const frontCard = getCard(inst.cardId)
     if (frontCard.face !== "front") return false
+    if (isNexusFlipBlocked(state, pid, inst)) return false
     const backCardId = frontCard.backFace
     const backCard = getCard(backCardId)
     if (backCard.face !== "back") {
         throw new Error(`転醒先のカード ${backCardId} が裏面データ（face: "back"）ではない`)
+    }
+    if (backCard.type === "brave") {
+        return beginFlipToBrave(state, pid, inst, frontCard, backCard, cause)
     }
 
     // 2. 「〜が転醒したとき」（ownFlipped）の絞り込みは裏返る前の面で見るため、切替前の写しを残す（Q8267・Q8417・Q8436）
@@ -223,6 +233,7 @@ function flipCandidates(state: GameState, owner: PlayerId, action: FlipAction): 
     const colors = action.color === undefined ? undefined : Array.isArray(action.color) ? action.color : [action.color]
     return (action.targetType === "nexus" ? nexuses : spirits).filter((inst) => {
         if (getCard(inst.cardId).face !== action.face) return false
+        if (isNexusFlipBlocked(state, owner, inst)) return false
         return colors === undefined || colors.some((c) => instColors(inst).includes(c))
     })
 }
@@ -230,7 +241,11 @@ function flipCandidates(state: GameState, owner: PlayerId, action: FlipAction): 
 // 裏返す効果はコアを動かせない（Q1283・Q24282）ので、乗っているコアが足りない候補は裏返すと消滅する。
 // 知らずに選ばないよう、選ぶ画面の文に名前を出す（2027-01-02 ユーザー要望）。該当が無ければ空
 export function flipVanishNote(state: GameState, owner: PlayerId, action: FlipAction): string {
-    const vanishing = flipCandidates(state, owner, action).filter((inst) => {
+    return vanishNoteOf(state, owner, flipCandidates(state, owner, action))
+}
+
+export function vanishNoteOf(state: GameState, owner: PlayerId, candidates: readonly CardInstance[]): string {
+    const vanishing = candidates.filter((inst) => {
         const front = getCard(inst.cardId)
         return front.face === "front" && previewFlip(state, owner, inst.instanceId, getCard(front.backFace), inst.cores).willDeplete
     })

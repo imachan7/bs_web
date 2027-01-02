@@ -4,6 +4,7 @@ import { zoneCardId } from "../../../shared/rules/cardFace"
 import { isReturnWaiting } from "../../../shared/rules/waiting"
 import { cardSelfCantReturnOrSwap, cardSelfImmuneInZone } from "../../../shared/rules/cardSelfImmunity"
 import { bounceDenial, bounceRedirectToDeckBottom, reviveOnReturnStay, reviveOnReturnRedirect } from "./bounceGate"
+import { isOwnEffectsSuppressedByRemoval } from "./removal"
 import type { Pierce } from "../../../shared/rules/pierce"
 import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { collectBounceStayItems, suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
@@ -33,7 +34,7 @@ import { resolveOwnSpiritLeftByOpponentHandMagic } from "./summonOnOpponentActio
 import { randomId } from "../../../shared/randomId"
 import { emitEvent, leavingCoresPartialCount, requestChoice, resolveAction } from "./EffectModules"
 import { soulCoreOnInstance } from "./soulCore"
-import { returnByOpponentHandItems } from "./handFreeSummon"
+import { returnByOpponentHandItems, selfReturnedToHandFreeSummonAction } from "./handFreeSummon"
 import { leftByOpponentHandItems } from "./tenseiHandSummon"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { grantedFamilies } from "./removal"
@@ -164,7 +165,8 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
     }
     const negatedDuringMark = inst.negatedDuringAction === true || battlers(player).some((s) => s.negatedDuringAction === true)
     const bySpirit = byOpponentSpiritOf(state, ownerPid, undefined)
-    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(bySpirit !== undefined ? { byOpponentSpirit: bySpirit } : {}), ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.burst === true && srcPid !== undefined && srcPid !== ownerPid ? { byOpponentBurst: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}), ...(state.currentEffectSource?.cardId !== undefined ? { sourceCardId: state.currentEffectSource.cardId } : {}), ...(state.currentEffectSource?.effectDefId !== undefined ? { sourceEffectDefId: state.currentEffectSource.effectDefId } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(bounceSuppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}), ...(negatedDuringMark ? { negatedDuringMark: true as const } : {}), ...(deferStay ? { stayDeferred: true as const, stayDeferredTo: to as "hand" | "deckTop" | "deckBottom" | "tegamoto" } : {}), ...(orderOpts?.coresToTrash !== undefined ? { coresToTrash: orderOpts.coresToTrash } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(redirectThen !== undefined ? { redirectThen } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
+    const suppressLeave = bounceSuppressLeaveEffects || isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, "return", undefined)
+    inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(bySpirit !== undefined ? { byOpponentSpirit: bySpirit } : {}), ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.burst === true && srcPid !== undefined && srcPid !== ownerPid ? { byOpponentBurst: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}), ...(state.currentEffectSource?.cardId !== undefined ? { sourceCardId: state.currentEffectSource.cardId } : {}), ...(state.currentEffectSource?.effectDefId !== undefined ? { sourceEffectDefId: state.currentEffectSource.effectDefId } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(suppressLeave ? { suppressLeaveEffects: true as const } : {}), ...(negatedDuringMark ? { negatedDuringMark: true as const } : {}), ...(deferStay ? { stayDeferred: true as const, stayDeferredTo: to as "hand" | "deckTop" | "deckBottom" | "tegamoto" } : {}), ...(orderOpts?.coresToTrash !== undefined ? { coresToTrash: orderOpts.coresToTrash } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(redirectThen !== undefined ? { redirectThen } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
@@ -630,6 +632,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                         inst,
                         to: pb.to,
                         ...(pb.byOpponent ? { byOpponent: true as const } : {}),
+                        ...(pb.suppressLeaveEffects ? { suppressLeaveEffects: true as const } : {}),
                         ...(pb.sourcePid !== undefined ? { sourcePid: pb.sourcePid } : {}),
                         ...(pb.sourceType !== undefined ? { sourceType: pb.sourceType } : {}),
                         ...(pb.extraSourceTypes !== undefined ? { extraSourceTypes: pb.extraSourceTypes } : {}),
@@ -892,6 +895,11 @@ export function fireBounceTriggers(
                 resolveAction(state, item.actorPid, null, item.action)
                 if (state.pendingChoice) break
             }
+        }
+        // Q8489（BS54-010）：相手の効果で手札に戻ったスピリット自身の「手札にあるこのカードは〜召喚できる」は移動後に確認する
+        if (!state.winner && !state.pendingChoice && m.byOpponent === true && m.to === "hand" && instKind(m.inst) === "spirit") {
+            const action = selfReturnedToHandFreeSummonAction(state, m.pid, m.inst, zoneCardId(m.inst))
+            if (action) resolveAction(state, m.pid, null, action)
         }
         if (state.pendingChoice) {
             if (i + 1 < moved.length) {

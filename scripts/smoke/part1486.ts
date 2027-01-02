@@ -12,7 +12,7 @@ import {
 import type { GameState, PlayerId } from "./helpers"
 import { timedMagicLocked } from "../../shared/rules"
 import { zoneCardCostAs } from "../../shared/cost"
-import { magicUseRestriction } from "../../server/src/logic/RuleValidator"
+import { magicUseRestriction } from "../../server/src/logic/magicUseRestriction"
 import { validateDeckCards } from "../../server/src/logic/GameState"
 
 const USHIO = "SJ15-17" // 戦国海皇ソウルドラゴン・潮（青・スピリット・コスト7）

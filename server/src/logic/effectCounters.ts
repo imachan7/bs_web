@@ -8,15 +8,15 @@ import { noteCoverage } from "../../../shared/coverage"
 import { chimeiBase, chimeiBonus } from "./keywords/chimei"
 import type { CardInstance, CardType, Color, EffectCounter, GameState, PlayerId, ResolvedTargetFilter } from "../type"
 import { imajinPartnerHost, battlers, combatants, countedSpirits, fieldCandidates, findCombatantAny, isAttacking, isMagicCard } from "../../../shared/rules"
-import { currentLevel, findInstanceAnywhere, getCard, findBattler } from "./GameState"
+import { currentLevel, findInstanceAnywhere, getCard, findBattler, opponentOf } from "./GameState"
 import { countOf } from "./count"
 import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
 import { countSymbols, handPlusTegamotoSizeOf, ownCardsWithColorCount, tegamotoSizeOf } from "../../../shared/rules/symbols"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
-import { countSelfBraves } from "../../../shared/rules/bp"
+import { countOpponentNexuses, countOwnColorPairs, countSelfBraves } from "../../../shared/rules/bp"
 import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
-import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
+import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresByInstanceOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
 
 // selfBuff / timedEffect の bp / voidCoreToSelf / draw / coreGain 共通のカウンタ集計。数える側の基準：
@@ -199,6 +199,18 @@ export function countEffectCounter(
     if (counter === "lastTargetCount") return lastTargetsOf(state).length
     if (counter === "lastCores") return lastCoresCount(state)
     if (counter === "lastPlacedCores") return lastPlacedCoresOf(state)
+    if (typeof counter === "object" && "lastPlacedCores" in counter) {
+        const byInst = lastPlacedCoresByInstanceOf(state)
+        let total = 0
+        for (const [id, n] of Object.entries(byInst)) {
+            if (n <= 0) continue
+            const found = findCombatantAny(state, id)
+            if (found && matchesTarget(state, found.pid, found.inst, counter.lastPlacedCores, self?.instanceId)) {
+                total += n
+            }
+        }
+        return total
+    }
     if (counter === "lastGrandwalkerCores") return lastGrandwalkerCoresOf(state)
     if (typeof counter === "object" && "grandwalkers" in counter) {
         const found = matchingGrandwalkers(state, owner, counter.grandwalkers)
@@ -245,6 +257,10 @@ export function countEffectCounter(
         const p = state.players[counter === "ownCoresTotal" ? owner : opp]
         const onField = [...combatants(p), ...p.field.nexuses, ...p.field.combinedBraves].reduce((n, i) => n + i.cores, 0)
         return onField + p.reserve + p.trashCores
+    }
+    if (counter === "ownFieldCores") {
+        const p = state.players[owner]
+        return [...combatants(p), ...p.field.nexuses, ...p.field.combinedBraves].reduce((n, i) => n + i.cores, 0)
     }
     if (counter === "selfCores") return self?.cores ?? 0
     // targetSymbols：対象を選んだ後に logic/counted.ts が数えるため、このカウンタが直接ここに来ることは無い（フォールスルー防止のプレースホルダ）
@@ -366,6 +382,9 @@ export function countEffectCounter(
         const filter = counter.ownNexuses as unknown as ResolvedTargetFilter
         return countNexusesWeighted(state, owner, (n) => matchesTarget(state, owner, n, filter, self?.instanceId), sourceType)
     }
+    if ("opponentNexuses" in counter) {
+        return countOpponentNexuses(state, owner, counter.opponentNexuses, self?.instanceId, sourceType)
+    }
     if ("distinctNameSpirits" in counter) {
         const filter = counter.distinctNameSpirits as unknown as ResolvedTargetFilter
         const names = new Set<string>()
@@ -404,6 +423,9 @@ export function countEffectCounter(
     }
     if ("ownColor" in counter) {
         return countSpiritsWeighted(state, owner, owner, (s) => instHasColor(s, counter.ownColor), sourceType)
+    }
+    if ("ownColorPairs" in counter) {
+        return countOwnColorPairs(state, owner, counter.ownColorPairs[0], counter.ownColorPairs[1], sourceType)
     }
     // { enemyCost: {max,min} }：道化師クランの付与コストも見る（instMatchesCostFilter）
     if ("enemyCost" in counter) {

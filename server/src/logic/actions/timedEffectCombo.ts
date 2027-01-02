@@ -106,6 +106,10 @@ export function timedEffectComboError(action: {
         const ok = ["nextOwnStart", "turn", "battle"].includes(action.duration) && !action.all && action.target === undefined && every("coresProtected")
         return ok ? null : bad(`content:coresProtected(scope:"allField") は duration:"nextOwnStart"/"turn"/"battle"・all/target 無しの単独だけ`)
     }
+    if (action.content.some((c) => c.type === "coresProtected" && c.scope === "opponentFieldAndGrandwalkers")) {
+        const ok = action.duration === "nextOpponentEndStep" && action.side === "opponent" && !action.all && action.target === undefined && every("coresProtected")
+        return ok ? null : bad(`content:coresProtected(scope:"opponentFieldAndGrandwalkers") は duration:"nextOpponentEndStep"・side:"opponent"・all/target 無しの単独だけ`)
+    }
     if (action.target !== "lastTargets" && !has("bp") && has("symbolAdd", "symbolSet", "cost", "symbolLoss")) {
         if (action.all && has("symbolLoss")) return ["step", "turn"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolLoss`)
         if (action.all && has("symbolSet")) return ["battle", "step", "turn", "nextOpponentStart"].includes(action.duration) ? null : bad(`duration:"${action.duration}"＋all＋content:symbolSet`)

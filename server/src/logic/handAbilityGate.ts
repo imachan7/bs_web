@@ -90,7 +90,8 @@ export function validateUseHandAbility(
             const accelFrom = zone === "trash" ? undefined : zone === "hand" ? FROM_HAND : tegamotoUseFrom(false, cardId)
             const fieldPaid = (paySources ?? []).reduce((sum, src) => sum + src.count, 0)
             const zoneTaxErr = accelFrom !== undefined && card.type === "spirit" ? handCardUseTaxDenial(state, pid, Math.max(0, cost - fieldPaid), accelFrom, "spiritEffect", cost, { paySources, usesSoulCore: paySoulCoreFromReserve === true }) : null
-            return accelUseTaxDenial(state, pid, accelFrom) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", accelFrom, cost, paySources, undefined, paySoulCoreFromReserve) ?? zoneTaxErr
+            const flashTimingUse = Boolean(state.battle && state.isFlashTiming)
+            return accelUseTaxDenial(state, pid, accelFrom, flashTimingUse) ?? payError ?? reserveTaxPayDenial(state, pid, "accel", accelFrom, cost, paySources, undefined, paySoulCoreFromReserve, flashTimingUse) ?? zoneTaxErr
         }
         // 【チェンジ】は【アクセル】ではないので、アクセル限定の代価は掛からない（CB04 Q13063）。手札全体の使用税は掛かる（FP18-12）
         const oppErr = validateChangeOppReserve(state, pid, card, cost, oppReserveCores)

@@ -75,6 +75,10 @@ export function matchesPick(
     const colorZone = zone === "trash" ? "other" : zone
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && c.name === card(selfCardId).name) return false
     if (pick.nameExcludes !== undefined && c.name === pick.nameExcludes) return false
+    if (pick.usedInCurrentBattle === true) {
+        if (!board?.battle?.usedMagics || pid === undefined) return false
+        if (!board.battle.usedMagics.some((m) => m.pid === pid && m.cardId === id)) return false
+    }
     if (pick.name !== undefined) {
         const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id) : []
         if (c.name !== pick.name && !granted.includes(pick.name)) return false
@@ -158,6 +162,7 @@ export function matchesPick(
         if (!hit) return false
     }
     if (pick.costIn !== undefined && !costs.some((cost) => pick.costIn!.includes(cost))) return false
+    if (pick.costNotIn !== undefined && costs.every((cost) => pick.costNotIn!.includes(cost))) return false
     if (pick.vanilla === true && !isVanillaCard(c)) return false
     if (pick.keisho === true && !c.effects.some((e) => e.kind === "exTrashReduction")) return false
     if (pick.hasBurst === true && !c.effects.some((e) => e.kind === "burst")) return false

@@ -63,7 +63,7 @@ const TEMP_CARDS: CardData[] = [
         rarity: "C",
         limited: false,
         effect: "",
-        effects: [{ id: `${H_ADD_COUNT_MAX3}-e1`, kind: "magic", timing: "main", action: { type: "addCount", count: 2, max: 3 } }],
+        effects: [{ id: `${H_ADD_COUNT_MAX3}-e1`, kind: "magic", timing: "main", action: { type: "addCount", side: "own", count: 2, max: 3 } }],
     },
     {
         // 表（コスト3以上）には合体できるが、裏（BS52-007_B は紫ではなく赤）には合体できないブレイヴ
@@ -107,7 +107,7 @@ const TEMP_CARDS: CardData[] = [
                 name: "転醒",
                 levels: [1],
                 countMax: 3,
-                when: [{ on: "selfAttacks", requireOwnBurstSet: false }],
+                when: [{ on: "selfAttacks", condition: null }],
                 cores: { type: "allToReserve" },
                 pay: null,
             },
@@ -170,7 +170,7 @@ const TEMP_CARDS: CardData[] = [
                 name: "六天転醒",
                 levels: [1],
                 countMax: 3,
-                when: [{ on: "selfAttacks", requireOwnBurstSet: false }],
+                when: [{ on: "selfAttacks", condition: null }],
                 cores: { type: "none" },
                 pay: null,
             },

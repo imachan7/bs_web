@@ -212,6 +212,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         if (!costs.some((cost) => cost <= maxCost)) return false
     }
     if (pick.costIn !== undefined && !costs.some((cost) => pick.costIn!.includes(cost))) return false
+    if (pick.costNotIn !== undefined && costs.every((cost) => pick.costNotIn!.includes(cost))) return false
     if (pick.vanilla === true && !isVanillaCard(card)) return false
     if (pick.keisho === true && !card.effects.some((e) => e.kind === "exTrashReduction")) return false
     if (pick.hasBurst === true && !card.effects.some((e) => e.kind === "burst")) return false

@@ -1,9 +1,10 @@
 // 効果1つ（エントリ）単位で「いま発揮されるか」を決める入口（docs/design/ENTRY_ACTIVE.md）。
-import { nexusInstances, nexusKindRules } from "./grandwalker"
+import { grandwalkerDomainBlockedFor, nexusInstances, nexusKindRules } from "./grandwalker"
 import type { BraveHostKind, CardInstance, Phase, PlayerId, ResolvedTargetFilter, TargetFilter, TimedRecord, WhileCombined } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
 import { battlers, combinedBraveEntryOk, currentLevel, effectActiveAtLevel, effectSources, hostsOf, instAllCosts, instColors, instEffectsSuppressed, instIsCombined, nexusEffectsDisabledFor, nexusEffectsStopped, lentSideMatches } from "./level"
+import { effectLevelMet } from "./ignoreEffectLevel"
 import { braveBothSlotsMet } from "./imajin"
 import { activeConstraints } from "./constraints"
 import { ultimateAttackAsSpiritAllowed } from "./braveIgnore"
@@ -34,14 +35,13 @@ export function effectStoppedFor(
     targetInst?: CardInstance,
 ): boolean {
     if (checkingEffectStop) return false
-    // 止められるのはスピリット／ネクサス／マジックだけ
-    if (targetCard.type !== "spirit" && targetCard.type !== "nexus" && targetCard.type !== "magic") return false
-    // 場のカードを止めるのは「ネクサス」を対象にした効果（Q6935）。手札・手元で見るときは個体が無く、普通のネクサスカードとして止まる（Q604）
-    if (targetInst !== undefined && !nexusKindRules(targetCard.cardId).takesNexusEffects) return false
+    // 止められるのはスピリット／アルティメット／ネクサス（創界神含む）／マジック
+    if (targetCard.type !== "spirit" && targetCard.type !== "ultimate" && targetCard.type !== "nexus" && targetCard.type !== "magic") return false
+    const nexusKind = targetCard.type === "nexus" ? targetCard.nexusKind : undefined
     checkingEffectStop = true
     try {
         // F5558-3（SD56-CP01・Q24290・Q24291）：バースト発動後までコスト上限以下の相手スピリット/ネクサスすべての効果発揮を止める
-        if (targetInst !== undefined && board.burstEffectSuppressions !== undefined && board.burstEffectSuppressions.length > 0 && (targetCard.type === "spirit" || targetCard.type === "nexus")) {
+        if (targetInst !== undefined && nexusKindRules(targetCard.cardId).takesNexusEffects && board.burstEffectSuppressions !== undefined && board.burstEffectSuppressions.length > 0 && (targetCard.type === "spirit" || targetCard.type === "nexus")) {
             for (const sup of board.burstEffectSuppressions) {
                 if (ownerPid === sup.stopperPid) continue
                 if (!sup.cardTypes.includes(targetCard.type)) continue
@@ -89,7 +89,28 @@ export function effectStoppedFor(
                     if (effect.kind !== "effectStop") continue
                     if (!effectActiveOnBoard(board, stopperPid, source, effect, level)) continue
                     const stop = effect.stop
-                    if (stop.side === "both") {
+                    if (stop.side === "both" && "kinds" in stop) {
+                        // F54A-13（BS54-TX02・Q23196〜Q23203）：場の本来のコスト上限以下・minColors色以上の指定種別すべての効果を発揮させない
+                        if (targetInst === undefined) continue
+                        const targetKind: "spirit" | "ultimate" | "nexus" | "grandwalker" | null =
+                            targetCard.type === "spirit"
+                                ? "spirit"
+                                : targetCard.type === "ultimate"
+                                  ? "ultimate"
+                                  : targetCard.type === "nexus"
+                                    ? nexusKind === "grandwalker"
+                                        ? "grandwalker"
+                                        : nexusKind === "normal"
+                                          ? "nexus"
+                                          : null
+                                    : null
+                        if (targetKind === null || !(stop.kinds as readonly string[]).includes(targetKind)) continue
+                        if (stop.maxPrintedCost !== undefined && targetCard.cost > stop.maxPrintedCost) continue
+                        if (new Set(instColors(targetInst)).size < stop.minColors) continue
+                        if (ownerPid !== stopperPid && !continuousEffectReaches(board, ownerPid, targetInst, { pid: stopperPid, type: card(source.cardId).type, colors: instColors(source), instanceId: source.instanceId, cardId: source.cardId })) continue
+                    } else if (stop.side === "both") {
+                        // 場のカードを止めるのは「ネクサス」を対象にした効果（Q6935）。手札・手元で見るときは個体が無く、普通のネクサスカードとして止まる（Q604）
+                        if (targetInst !== undefined && !nexusKindRules(targetCard.cardId).takesNexusEffects) continue
                         if (board.phase !== stop.phase) continue
                         if (!(stop.cardTypes as readonly string[]).includes(targetCard.type)) continue
                         if (targetCard.cost !== stop.cost) continue
@@ -175,6 +196,7 @@ export function entryActive(
         condition?: unknown
         keyword?: string
         immuneToOpponentEffect?: true
+        ability?: string
     },
     level: number,
     host?: CardInstance,
@@ -186,7 +208,7 @@ export function entryActive(
         : undefined
     if (source.lentSpiritHostId !== undefined && lentHost === undefined) return false
     const selfInst = lentHost ?? source
-    if (!effectActiveAtLevel(effect.levels, level)) return false
+    if (!effectLevelMet(selfInst, effect.levels, level)) return false
     if (!combinedBraveEntryOk(source, effect)) return false
     if (!combinedGateOk(board, pid, source, effect, host ?? lentHost)) return false
     if (effect.whileKourin === true && !instIsKourin(selfInst)) return false
@@ -202,6 +224,7 @@ export function entryActive(
         }
         const resolvedHost = host ?? (source.braveCombined === true ? hostsOf(board.players[pid], source)[0] : undefined)
         if (resolvedHost !== undefined && resolvedHost.instanceId !== source.instanceId && board.players[pid].field.grandwalkers.some((g) => g.instanceId === resolvedHost.instanceId) && instEffectsSuppressed(resolvedHost)) return false
+        if (effect.ability === "domain" && grandwalkerDomainBlockedFor(board, pid, resolvedHost ?? selfInst)) return false
         if (effectStoppedFor(board, pid, card(source.cardId), source)) return false
         if (source.timedAttackStepEffectsDisabled?.some((t) => isAttackStepEntry(effect, t))) return false
         // 期間つきの「誘発・起動・Uトリガーだけを発揮しない」（BS28-082：TimedContent effectsDisabled の exceptContinuous）。
@@ -213,7 +236,7 @@ export function entryActive(
     if (effect.kind === "globalConstraint" && effect.condition !== undefined && !(effect.keyword === "rensa" && rensaIgnoresCondition(board, pid, selfInst)) && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst, undefined, { keyword: effect.keyword })) return false
     if (effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst)) return false
     if (!entryConditionMet(board, pid, selfInst, effect.condition)) return false
-    if (!board.players[pid].field.nexuses.includes(source)) return true
+    if (!board.players[pid].field.nexuses.includes(source) && !board.players[pid].field.grandwalkers.includes(source)) return true
     return !nexusEffectsStopped(board, pid, source) && !nexusEffectsDisabledFor(board, pid, source, effect)
 }
 
@@ -322,7 +345,7 @@ export function effectActiveOnBoard(
         : undefined
     if (inst.lentSpiritHostId !== undefined && lentHost === undefined) return false
     const selfInst = lentHost ?? inst
-    return effectActiveAtLevel(effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host ?? lentHost) && (effect.whileKourin !== true || instIsKourin(selfInst)) && entryConditionMet(board, pid, selfInst, effect.condition) && !(effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst))
+    return effectLevelMet(selfInst, effect.levels, level) && combinedBraveEntryOk(inst, effect) && combinedGateOk(board, pid, inst, effect, host ?? lentHost) && (effect.whileKourin !== true || instIsKourin(selfInst)) && entryConditionMet(board, pid, selfInst, effect.condition) && !(effect.kind === "keyword" && effect.condition !== undefined && typeof effect.condition === "object" && effect.condition !== null && "count" in effect.condition && !checkAuraCondition(board, pid, effect.condition as AuraCondition, selfInst))
 }
 
 const combinedUsableInFlight = new Set<string>()
@@ -384,6 +407,7 @@ const NON_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
     "trashSummonAtStep",
     "trashSummonOnNameSummoned",
     "handDrawStepBonus",
+    "handStartStepDiscard",
     "freeSummonFromHand",
     "freeSummonFromHandOnDiscarded",
     "freeSummonFromHandOnOwnDeckMill",

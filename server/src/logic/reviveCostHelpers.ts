@@ -235,6 +235,7 @@ export function payVoidOneToLife(
     if (coreGainBlocked(state, "void", "life", instColors(src), ownerPid)) return "failed"
     if (coreGainAllowance(state, ownerPid, srcType, "void", "life") < 1) return "failed"
     const rep = tryReplaceOwnLifeGain(state, ownerPid, {
+        source: { actorPid: ownerPid, inst: src, srcType },
         ...(lifeGainReplaceDeclinedIds !== undefined ? { declinedIds: lifeGainReplaceDeclinedIds } : {}),
         makeDeclineAction: (nextDeclinedIds) => ({
             type: "completeLifeGainInternal",
@@ -279,6 +280,7 @@ export function payTrashNonSoulOneToLife(
     const player = state.players[ownerPid]
     if (normalTrashOf(player) < 1) return "failed"
     const rep = tryReplaceOwnLifeGain(state, ownerPid, {
+        source: { actorPid: ownerPid, inst, srcType: getCard(inst.cardId).type },
         ...(lifeGainReplaceDeclinedIds !== undefined ? { declinedIds: lifeGainReplaceDeclinedIds } : {}),
         makeDeclineAction: (nextDeclinedIds) => ({
             type: "completeLifeGainInternal",

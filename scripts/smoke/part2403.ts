@@ -58,7 +58,7 @@ console.log("=== 1. SD56-RV007-e1: 色とシンボルは赤としても扱う ==
     const nx = putOnField(s, "p1", RV007, 0) // Lv1
     refreshLevelAsOverrides(s)
     const cols = instColors(nx)
-    assert(cols.includes("white") && cols.includes("red"), "Lv1でも白と赤の2色と���て扱う")
+    assert(cols.includes("white") && cols.includes("red"), "Lv1でも白と赤の2色として扱う")
     const symColors = instanceSymbolUnits(nx).flat()
     assert(symColors.includes("white") && symColors.includes("red"), "シンボルも赤として扱う")
 }

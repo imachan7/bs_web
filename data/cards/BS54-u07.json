@@ -1,0 +1,463 @@
+[
+  {
+    "cardId": "BS54-075",
+    "name": "トゥインクルベール",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持つ。\nフラッシュ：\n次の自分のスタートステップまで、相手は、相手の効果でボイドからコアを増やせず、《神託》を発揮できない。",
+    "effects": [
+      {
+        "id": "BS54-075-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS54-075-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "timedEffect",
+          "side": "opponent",
+          "duration": "nextOwnStart",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "noVoidCoreGainByEffectForPid"
+              }
+            },
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "noOracleForPid"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-076",
+    "name": "リセットスフィア",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 12,
+    "reduction": [
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow",
+      "yellow"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは系統：「起幻」を持ち、1コスト以上支払わなければ使用できない。\nフラッシュ：\n系統：「起幻」を持たない赤/紫/緑/白/青のスピリット/アルティメット/ネクサス/創界神ネクサスすべてを破壊する。\nこの効果でブレイヴはフィールドに残せない。\n自分のカウント2以上のとき、この効果で破壊したスピリット/アルティメット/ネクサスの効果は発揮されない。\n自分のカウント4以上のとき、これらの効果はお互いの効果では防げない。",
+    "effects": [
+      {
+        "id": "BS54-076-e1",
+        "kind": "familyGrant",
+        "levels": null,
+        "target": "self",
+        "alsoOutsideField": true,
+        "family": "起幻"
+      },
+      {
+        "id": "BS54-076-e2",
+        "kind": "castRestriction",
+        "levels": null,
+        "minPayCost": 1
+      },
+      {
+        "id": "BS54-076-e3",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": "ownCount",
+            "atLeast": 4
+          },
+          "then": {
+            "type": "destroy",
+            "all": true,
+            "anySide": true,
+            "alsoNexus": true,
+            "alsoGrandwalker": true,
+            "braveCantRemain": true,
+            "suppressOwnEffects": true,
+            "pierce": {
+              "stoppedOnlyBy": []
+            },
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ],
+              "color": [
+                "red",
+                "purple",
+                "green",
+                "white",
+                "blue"
+              ],
+              "familyExclude": "起幻"
+            }
+          },
+          "else": {
+            "type": "if",
+            "cond": {
+              "count": "ownCount",
+              "atLeast": 2
+            },
+            "then": {
+              "type": "destroy",
+              "all": true,
+              "anySide": true,
+              "alsoNexus": true,
+              "alsoGrandwalker": true,
+              "braveCantRemain": true,
+              "suppressOwnEffects": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "color": [
+                  "red",
+                  "purple",
+                  "green",
+                  "white",
+                  "blue"
+                ],
+                "familyExclude": "起幻"
+              }
+            },
+            "else": {
+              "type": "destroy",
+              "all": true,
+              "anySide": true,
+              "alsoNexus": true,
+              "alsoGrandwalker": true,
+              "braveCantRemain": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "color": [
+                  "red",
+                  "purple",
+                  "green",
+                  "white",
+                  "blue"
+                ],
+                "familyExclude": "起幻"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-RV004",
+    "name": "六花の司書長サーガ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "氷姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『相手のアタックステップ』\n相手によって自分のライフが減るとき、自分のデッキを上から5枚オープンできる。\nその中にマジックカードがあれば、自分のライフは減らない。\nオープンしたカードは ゲームから除外する。\nLv2･Lv3『相手のアタックステップ』\nこのスピリットの効果でデッキからオープンされた系統：「起幻」を持つ白1色のカード1枚を手札に加えられる。",
+    "effects": [
+      {
+        "id": "BS54-RV004-e1",
+        "kind": "lifeLossReveal",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "noStack": false,
+        "count": 5,
+        "optional": true,
+        "dest": "excluded",
+        "pick": {
+          "cardType": "magic"
+        }
+      },
+      {
+        "id": "BS54-RV004-e2",
+        "kind": "openedExtraToHand",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "opener": "self",
+        "pick": {
+          "family": "起幻",
+          "onlyColor": [
+            "white"
+          ]
+        },
+        "count": 1
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-X07",
+    "name": "WBS初代王者ザ・ビースト",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 8,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "手札にあるこのカードは、カード名に「WBS」を含む自分のスピリット/自分のカード名：「創界神ラクシュミー」の効果で破棄されるとき、トラッシュに置くかわりに、手元に置ける。\nそうしたとき、最もコストの高い相手のスピリット/アルティメット1体を破壊できる。\n手元にあるこのカードを召喚するとき、このカードをコスト4にする。\nLv2･Lv3『自分のアタックステップ』\n相手は、フラッシュタイミングで手札/手元のカードを使用するとき、相手のリザーブのコア3個をトラッシュに置かなければ使用できない。",
+    "effects": [
+      {
+        "id": "BS54-X07-e1",
+        "kind": "handDiscardSelfToTegamoto",
+        "levels": null,
+        "bySources": [
+          {
+            "ownSpiritNameContains": "WBS"
+          },
+          {
+            "ownCardName": "創界神ラクシュミー"
+          }
+        ],
+        "optional": true,
+        "then": {
+          "optional": true,
+          "action": {
+            "type": "destroy",
+            "count": 1,
+            "highestCost": true,
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": "BS54-X07-e2",
+        "kind": "costMod",
+        "levels": null,
+        "mode": "set",
+        "setTo": 4,
+        "scope": "self",
+        "zones": [
+          "tegamoto"
+        ]
+      },
+      {
+        "id": "BS54-X07-e3",
+        "kind": "effectTax",
+        "levels": [
+          2,
+          3
+        ],
+        "on": "handCard",
+        "blocksUse": true,
+        "alsoTegamoto": true,
+        "flashTimingOnly": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "cost": {
+          "type": "removeCores",
+          "side": "own",
+          "from": [
+            "reserve"
+          ],
+          "to": "trash",
+          "target": "spread",
+          "count": 3
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-X09",
+    "name": "零ノ障壁",
+    "type": "magic",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "X",
+    "limited": false,
+    "effect": "【ゼロカウンター】\n手札にあるこのカードは、相手がバースト効果以外でコストを支払わずにスピリット/アルティメット/ブレイヴを召喚したとき、コストを支払わずに次の効果をただちに使用できる。\n■相手のスピリット/アルティメット1体を破壊する。\nこの効果発揮後、1コスト支払うことで、このカードは手札に戻る。\nフラッシュ：\nこのバトルが終了したとき、アタックステップを終了する。",
+    "effects": [
+      {
+        "id": "BS54-X09-e1",
+        "kind": "magic",
+        "keyword": "zeroCounter",
+        "timing": "zeroCounter",
+        "zeroCounterCardTypes": [
+          "spirit",
+          "ultimate",
+          "brave"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "pay",
+              "confirmAtResolve": true,
+              "cost": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "field",
+                  "reserve"
+                ],
+                "to": "trash",
+                "target": "spread",
+                "count": 1
+              },
+              "then": {
+                "type": "redirectUsedMagic",
+                "to": "hand"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-X09-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "endAttackStepAfterBattle"
+        }
+      }
+    ]
+  }
+]

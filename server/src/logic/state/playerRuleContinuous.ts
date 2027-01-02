@@ -44,7 +44,8 @@ export function applyTimedSymbolsZero(state: GameState): void {
             if (wantNexus || wantGw) {
                 for (const nx of referencedNexuses(player)) {
                     const zone = nexusKindRules(nx.cardId).zone
-                    if ((zone === "nexuses" && !wantNexus) || (zone === "grandwalkers" && !wantGw)) continue
+                    // 創界石ネクサス（zone:"creationStones"）は「ネクサス/創界神ネクサス」の対象外（Q25740）
+                    if (zone === "nexuses" ? !wantNexus : zone === "grandwalkers" ? !wantGw : true) continue
                     if (continuousEffectReaches(state, targetPid, nx, src)) nx.symbolsZeroContinuous = true
                 }
                 if (wantNexus) {

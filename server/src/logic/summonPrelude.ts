@@ -62,12 +62,15 @@ export function validateSummonPreludeAndCost(
         fromTegamotoFaceDown?: boolean | undefined
         useOptionalCost?: number | undefined
         millDeckCount?: number | undefined
+        flashTrashExcludeCount?: number | undefined
+        viaShinsoku?: boolean | undefined
         sokuFree: boolean
         useSurchargeOnly: boolean
         payOffInstanceId: string | undefined
         payOffBlocked: boolean
         summonOrigin?: SummonOrigin
         payAllCost?: number // F47-33：この額で召喚コストすべてを支払う（余分コストも上乗せしない）
+        excludeSymbolIds?: ReadonlySet<string>
     },
 ): { error: string } | { destroyIds: Set<string>; returned: { normal: number; soul: boolean }; costBeforeAssist: number } {
     const payOffCheck = validateSummonPayOff(state, pid, cardId, opts.payOffInstanceId, opts.payOffBlocked)
@@ -78,6 +81,9 @@ export function validateSummonPreludeAndCost(
         ...(opts.fromTegamotoFaceDown === true ? { origin: "tegamotoFaceDown" as const } : opts.fromTegamoto === true ? { origin: "tegamoto" as const } : {}),
         ...(opts.useOptionalCost !== undefined ? { costOverride: opts.useOptionalCost } : {}),
         ...(opts.millDeckCount !== undefined && opts.millDeckCount > 0 ? { millDeckCount: opts.millDeckCount } : {}),
+        ...(opts.flashTrashExcludeCount !== undefined && opts.flashTrashExcludeCount > 0 ? { flashTrashExcludeCount: opts.flashTrashExcludeCount } : {}),
+        ...(opts.viaShinsoku === true ? { viaShinsoku: true } : {}),
+        ...(opts.excludeSymbolIds !== undefined ? { excludeSymbolIds: opts.excludeSymbolIds } : {}),
     }, opts.summonOrigin)
     if ("error" in check) return check
     const card = getCard(cardId)

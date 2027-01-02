@@ -116,7 +116,7 @@ export function tryLifeLossRevealGuard(state: GameState, targetPid: PlayerId, ac
     for (const source of effectSources(state, targetPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "lifeLossReveal") continue
+            if (effect.kind !== "lifeLossReveal" || effect.noStack !== true) continue
             if (!entryActive(state, targetPid, source, effect, level)) continue
             noteCoverage(effect, "lifeLossReveal")
             if (player.deck.length === 0) return false

@@ -268,14 +268,16 @@
                 "type": "placeCores",
                 "from": "void",
                 "to": "spirit",
-                "target": "self",
-                "count": 1
-              },
-              {
-                "type": "placeCores",
-                "from": "void",
-                "to": "nexus",
-                "count": 1
+                "count": 1,
+                "slots": [
+                  {
+                    "to": "self"
+                  },
+                  {
+                    "to": "nexus",
+                    "filter": {}
+                  }
+                ]
               }
             ]
           }
@@ -313,14 +315,16 @@
                 "type": "placeCores",
                 "from": "void",
                 "to": "spirit",
-                "target": "self",
-                "count": 1
-              },
-              {
-                "type": "placeCores",
-                "from": "void",
-                "to": "nexus",
-                "count": 1
+                "count": 1,
+                "slots": [
+                  {
+                    "to": "self"
+                  },
+                  {
+                    "to": "nexus",
+                    "filter": {}
+                  }
+                ]
               }
             ]
           }
@@ -929,7 +933,7 @@
         "when": [
           {
             "on": "selfAttacks",
-            "requireOwnBurstSet": false
+            "condition": null
           }
         ],
         "cores": {
@@ -1736,7 +1740,7 @@
         "when": [
           {
             "on": "selfAttacks",
-            "requireOwnBurstSet": false
+            "condition": null
           }
         ],
         "cores": {

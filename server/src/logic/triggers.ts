@@ -1,4 +1,5 @@
 // 誘発の発火とマジックの解決（EffectModules.ts から分割。2026-08-10）
+import { claimGameKeyword, releaseGameKeyword } from "./oncePerGameKeyword"
 import { bindEntry } from "./entryBinding"
 import { gainedTrashTriggers } from "./gainedTriggers"
 import { checkSummonEffectLifeToll } from "./lifeToll"
@@ -15,6 +16,9 @@ import { levelStillMet } from "./levelRecheck"
 // CommonJS の循環require（関数宣言はホイストされ、呼び出しは対戦処理中＝読み込み完了後）で安全に動く。
 // 呼び出し側の互換のため、EffectModules.ts がここの export を再エクスポートしている
 import { noteCoverage } from "../../../shared/coverage"
+import { fixedCountFor } from "../../../shared/rules/count"
+import { burstStopEffectsBlocked } from "../../../shared/rules/burstStop"
+import { countOf } from "./count"
 import { unknownCondition } from "../../../shared/unknownCondition"
 import { markPays } from "./actions/pay"
 import { wrapWithRepeat } from "./actions/combinedAttackRepeat"
@@ -246,6 +250,7 @@ export function fireSummonTrigger(
 
 // F49-11（BS49-024-3）：召喚元スピリットが suppressOpponentBurstOnSummonedBySelf を有効に持っているか
 function summonEffectSuppressesOpponentBurst(state: GameState, owner: PlayerId, summoned: CardInstance): boolean {
+    if (burstStopEffectsBlocked(state)) return false
     const srcId = summoned.summonedByEffectSourceId
     if (srcId === undefined || instKind(summoned) !== "spirit") return false
     for (const source of effectSources(state, owner)) {
@@ -421,6 +426,10 @@ export function fireTrigger(
         if (effect.oncePerAttackStep === true && onceTarget.triggeredUsedAttackStep?.[effect.id] === (state.attackStepSeq ?? 0)) return false
         // 〔ゲームに1回：同名〕（BS24-X01）。プレイヤーごとに、同じカード名で2回目以降は発揮しない
         if (effect.oncePerGameByName === true && (state.players[owner].usedOncePerGameNames ?? []).includes(getCard(src.cardId).name)) return false
+        // ゲームに1回（キーワード単位。例: 【Cブレイク】TENSEI_LATTER.md §4）
+        if (effect.oncePerGameByKeyword !== undefined && (state.players[owner].usedOncePerGameKeywords ?? []).includes(effect.oncePerGameByKeyword)) return false
+        // 【Cブレイク】：カウントを規定数減らせないとき（不足・固定中 Q8550）は発揮できない
+        if (effect.keyword === "cBreak" && effect.action.type === "spendCount" && (fixedCountFor(state, owner) !== null || countOf(state, owner) < effect.action.count)) return false
         // 「BPを比べ相手のスピリットだけを破壊したとき／に破壊されたとき」の既定（ULTIMATE_PLAN B1）：
         // バトルの相手が渡っているとき、種別の明示（condition.battleOpponentMatches）が無いエントリは、
         // 相手がスピリットのときだけ発揮する。battleOpponentMatches があるエントリは下の条件判定に任せる。
@@ -578,11 +587,19 @@ export function fireTrigger(
             if (!names.includes(name)) state.players[owner].usedOncePerGameNames = [...names, name]
             delete state.effectFizzled
         }
+        if (effect.oncePerGameByKeyword !== undefined) {
+            claimGameKeyword(state, owner, effect.oncePerGameByKeyword)
+            delete state.effectFizzled
+        }
             const actOf = (a: EffectAction): EffectAction => {
                 const stamped = event === "onAttack" ? stampOnAttackMill(a) : a
                 const wrapped = withSpiritTriggerNegate(withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry), entry)
                 return suppressOpponentBurst === true ? { type: "suppressOpponentBurst", action: wrapped } : wrapped
             }
+            const promptText =
+                effect.keyword === "cBreak" && effect.action.type === "spendCount"
+                    ? `${getCard(entry.src.cardId).name}の【Cブレイク：${effect.action.count}】を発動しますか？（カウント ${countOf(state, owner)} → ${countOf(state, owner) - effect.action.count}）`
+                    : `${getCard(entry.src.cardId).name}の効果を発動しますか？`
             state.resumeEffectDefId = effect.id
             // 「〜できる」（optional）は実対戦では発動可否をプレイヤーに確認する。
             // interactiveTargets=false（テスト）では従来どおり常に発動する
@@ -590,14 +607,15 @@ export function fireTrigger(
                 requestActivationConfirm(
                     state,
                     owner,
-                    `${getCard(entry.src.cardId).name}の効果を発動しますか？`,
+                    promptText,
                     actOf(effect.action),
                     selfInstance,
-                    effect.oncePerTurn === true || effect.oncePerGameByName === true
+                    effect.oncePerTurn === true || effect.oncePerGameByName === true || effect.oncePerGameByKeyword !== undefined
                         ? {
                               instanceId: onceTarget.instanceId,
                               effectId: effect.id,
                               ...(effect.oncePerGameByName === true ? { oncePerGameName: { pid: owner, name: getCard(entry.src.cardId).name } } : {}),
+                              ...(effect.oncePerGameByKeyword !== undefined ? { oncePerGameKeyword: { pid: owner, keyword: effect.oncePerGameByKeyword } } : {}),
                           }
                         : undefined,
                     // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホストのまま。#1099）
@@ -622,6 +640,10 @@ export function fireTrigger(
         if (effect.oncePerGameByName === true && state.effectFizzled) {
             const name = getCard(entry.src.cardId).name
             state.players[owner].usedOncePerGameNames = (state.players[owner].usedOncePerGameNames ?? []).filter((n) => n !== name)
+            delete state.effectFizzled
+        }
+        if (effect.oncePerGameByKeyword !== undefined && state.effectFizzled) {
+            releaseGameKeyword(state, owner, effect.oncePerGameByKeyword)
             delete state.effectFizzled
         }
     })
@@ -652,10 +674,26 @@ export function fireTrigger(
             const names = state.players[owner].usedOncePerGameNames ?? []
             if (!names.includes(name)) state.players[owner].usedOncePerGameNames = [...names, name]
         }
+        if (effect.oncePerGameByKeyword !== undefined) {
+            claimGameKeyword(state, owner, effect.oncePerGameByKeyword)
+        }
         const target = effect.eventTarget === "ignore" ? undefined : targetInstanceId
         const stamped = event === "onAttack" ? stampOnAttackMill(effect.action) : effect.action
         const innerRaw = withSpiritTriggerNegate(withSummonEffect(wrapKeywordResolution(state, owner, withStackedOnto(stamped, stackedOnto), effect.keyword, selfInstance), entry), entry)
         const raw = suppressOpponentBurst === true ? { type: "suppressOpponentBurst" as const, action: innerRaw } : innerRaw
+        const framePrompt =
+            effect.keyword === "cBreak" && effect.action.type === "spendCount"
+                ? `${getCard(entry.src.cardId).name}の【Cブレイク：${effect.action.count}】を発動しますか？（カウント ${countOf(state, owner)} → ${countOf(state, owner) - effect.action.count}）`
+                : `${getCard(entry.src.cardId).name}の効果を発動しますか？`
+        const frameOnceRevert =
+            effect.optional && (effect.oncePerTurn === true || effect.oncePerGameByName === true || effect.oncePerGameByKeyword !== undefined)
+                ? {
+                      instanceId: onceTarget.instanceId,
+                      effectId: effect.id,
+                      ...(effect.oncePerGameByName === true ? { oncePerGameName: { pid: owner, name: getCard(entry.src.cardId).name } } : {}),
+                      ...(effect.oncePerGameByKeyword !== undefined ? { oncePerGameKeyword: { pid: owner, keyword: effect.oncePerGameByKeyword } } : {}),
+                  }
+                : undefined
         return {
             kind: "action",
             selfInstanceId: selfInstance.instanceId,
@@ -670,8 +708,8 @@ export function fireTrigger(
             sourceCardId: entry.src.cardId,
             sourceInstanceId: entry.src.instanceId,
             ...(target !== undefined ? { targetInstanceId: target } : {}),
-            ...(effect.oncePerTurn === true && effect.optional ? { onceRevert: { instanceId: onceTarget.instanceId, effectId: effect.id } } : {}),
-            ...(effect.optional && state.interactiveTargets ? { confirmPrompt: `${getCard(entry.src.cardId).name}の効果を発動しますか？` } : {}),
+            ...(frameOnceRevert !== undefined ? { onceRevert: frameOnceRevert } : {}),
+            ...(effect.optional && state.interactiveTargets ? { confirmPrompt: framePrompt } : {}),
             ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}),
         }
     }
@@ -684,6 +722,9 @@ export function fireTrigger(
         if (effect.oncePerGameByName === true) {
             const name = getCard(entry.src.cardId).name
             state.players[owner].usedOncePerGameNames = (state.players[owner].usedOncePerGameNames ?? []).filter((n) => n !== name)
+        }
+        if (effect.oncePerGameByKeyword !== undefined) {
+            releaseGameKeyword(state, owner, effect.oncePerGameByKeyword)
         }
     }
     // 付与された誘発の解決。oncePerTurn の付与（grantId 付き）は、エントリ側の resolveEntry と同じ作法で、
@@ -737,6 +778,9 @@ export function fireTrigger(
         }
     }
     // 効果の中の回復は、出来事の時点で誘発を集め、効果の出口でまとめて解決する（derivedSettle.ts）
+    const pushDeploySource = (): void => {
+        ;(state.summonEffectSources ??= []).push({ pid: owner, instanceId: selfInstance.instanceId, cardId: selfInstance.cardId, level, cost: card.cost, colors: instColors(selfInstance) })
+    }
     const holdFor = collect === undefined ? derivedHoldId(state, event) : undefined
     const sink = collect ?? (holdFor !== undefined ? [] : undefined)
     if (sink !== undefined) {
@@ -752,7 +796,11 @@ export function fireTrigger(
                 firedKey: `${entry.src.instanceId}:${entry.effect.id}`,
                 sourceInstanceId: entry.src.instanceId,
                 label: brave ? `${state.players[owner].name}の${getCard(entry.src.cardId).name}` : isChoshinka ? `${label}【超進化】` : label,
-                run: () => resolveEntry(entry),
+                run: () => {
+                    if (event === "onDeploy") pushDeploySource()
+                    resolveEntry(entry)
+                    if (event === "onDeploy" && !state.pendingChoice) finishSummonEffect(state)
+                },
                 skip: () => !levelStillMet(state, { instanceId: entry.src.instanceId, effectId: entry.gainId ?? entry.effect.id }) || stoppedByChoshinka(entry),
                 frame: entryFrame(entry),
                 unclaim: () => unclaimEntry(entry),
@@ -767,7 +815,11 @@ export function fireTrigger(
                     : `${selfInstance.instanceId}:granted:${g.grantId ?? JSON.stringify(g.action)}`,
                 sourceInstanceId: selfInstance.instanceId,
                 label,
-                run: () => resolveGranted(g),
+                run: () => {
+                    if (event === "onDeploy") pushDeploySource()
+                    resolveGranted(g)
+                    if (event === "onDeploy" && !state.pendingChoice) finishSummonEffect(state)
+                },
                 skip: () => stoppedByChoshinka(),
                 frame: grantedFrame(g),
                 ...(g.grantId !== undefined ? { unclaim: () => revertOncePerTurn(state, selfInstance, g.grantId!) } : {}),
@@ -776,6 +828,7 @@ export function fireTrigger(
         if (holdFor !== undefined) holdDerived(state, holdFor, sink)
         return
     }
+    if (event === "onDeploy") pushDeploySource()
     for (let i = 0; i < entries.length; i++) {
         const entry = entries[i]
         const effect = entry?.effect
@@ -802,6 +855,7 @@ export function fireTrigger(
             return
         }
     }
+    if (event === "onDeploy" && !state.pendingChoice) finishSummonEffect(state)
 }
 
 // アタッカー側の『このスピリットのバトル時』(trigger:"onBattleStart")効果のうち、バトル相手を

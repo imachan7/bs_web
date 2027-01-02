@@ -1,0 +1,402 @@
+[
+  {
+    "cardId": "BS54-055",
+    "name": "異海人シーホース",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\nボイドからコア1個ずつをこのスピリットと自分のネクサス1つに置く。\nLv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、自分か相手のネクサスがあれば、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "BS54-055-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "slots": [
+            {
+              "to": "self"
+            },
+            {
+              "to": "nexus",
+              "filter": {}
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-055_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          2
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "selfAttacks",
+            "condition": {
+              "count": "allNexuses",
+              "atLeast": 1
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-055_B",
+    "name": "異海超人シードラゴン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 7,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "異合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このスピリットの転醒時』\n相手の手札すべてを見て、その中の、マジックカード1枚か、コスト3/5/7のスピリットカード/アルティメットカード1枚を破棄する。\nLv2\nフラッシュ『このスピリットのアタック時』\nターンに1回、1コスト支払うことで、ブレイヴのコストを無視して、コスト6以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS54-055_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "peekOpponentHand",
+              "count": "all"
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "opponent",
+              "count": 1,
+              "chooserIsSource": true,
+              "pick": {
+                "anyOf": [
+                  {
+                    "cardType": "magic"
+                  },
+                  {
+                    "cardType": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "costIn": [
+                      3,
+                      5,
+                      7
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-055_B-e2",
+        "kind": "activated",
+        "timing": "flashBattle",
+        "levels": [
+          2
+        ],
+        "condition": "selfAttacking",
+        "oncePerTurn": true,
+        "cost": {
+          "reserveToTrash": 1
+        },
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "costIgnoringBraves": {
+              "max": 6
+            }
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-055",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-056",
+    "name": "WBSレジェンドレスラー オーガン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nカード名に「WBS」を含む自分のスピリットが相手の効果でフィールドを離れるとき、自分の手元にあるカード名に「WBS」を含むスピリットカード1枚を、1コスト支払って召喚できる。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローした後、手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "BS54-056-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "selfMode": "source",
+        "byOpponentEffectOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "optional": true,
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "nameContains": "WBS"
+        },
+        "action": {
+          "type": "moveCards",
+          "from": "tegamoto",
+          "dest": "summon",
+          "pay": {
+            "fixed": 1
+          },
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "nameIncludes": "WBS"
+          }
+        }
+      },
+      {
+        "id": "BS54-056-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-057",
+    "name": "大空の剣士ジャスティ・イーグル",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "獣頭"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、自分の青1色の転醒後スピリット1体を手札に戻すことで、召喚する。\nLv1･Lv2『このスピリットのアタック時』\n自分の手札にある青1色の転醒ネクサスカード1枚を、コストを支払わずに配置できる。\nLv2『このスピリットのアタック時』\nこのスピリットに青シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS54-057-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "returnOwnSpiritToHand",
+        "returnOwnSpiritFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "onlyColor": "blue",
+          "face": "back"
+        }
+      },
+      {
+        "id": "BS54-057-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summonOrPlace",
+          "count": 1,
+          "pay": "free",
+          "pick": {
+            "cardType": "nexus",
+            "onlyColor": [
+              "blue"
+            ],
+            "doubleFaced": true
+          }
+        }
+      },
+      {
+        "id": "BS54-057-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "target": "self",
+          "duration": "battle",
+          "content": [
+            {
+              "type": "symbolAdd",
+              "color": "blue",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

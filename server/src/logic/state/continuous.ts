@@ -4,7 +4,7 @@ import { levelAsConditionMet, symbolAddGrantConditionMet, symbolFixConditionMet 
 import { checkFieldZones } from "./fieldZoneCheck"
 import { matchingGrandwalkers, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { isAttacking } from "../../../../shared/rules/battleSides"
-import { countAuraCounter } from "../../../../shared/rules/bp"
+import { checkAuraCondition, countAuraCounter } from "../../../../shared/rules/bp"
 import { selfHasSoulCore } from "../../../../shared/rules/soulCore"
 import { noteCoverage, noteGrantSource } from "../../../../shared/coverage"
 import { countEffectCounter, fireFieldEventTriggers } from "../EffectModules"
@@ -16,6 +16,8 @@ import { ownFieldSymbolColors } from "../../../../shared/cost"
 import { combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, whileEntryHolds } from "../../../../shared/rules/effectStop"
 import { boardResistanceAgainst, continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { applyTimedSymbolsZero } from "./playerRuleContinuous"
+import { applyIgnoreEffectLevel } from "./ignoreEffectLevel"
+import { applyStealOpponentSymbols } from "./stealOpponentSymbols"
 import { applyColorOverrides } from "./colorOverride"
 import { levelAsSnapshot, levelAsSnapshotEqual, type LevelAsSnapshot } from "./continuousSnapshot"
 import { applyProfileAsGrant } from "./profileAs"
@@ -27,7 +29,7 @@ import { fieldLevelCostKey, recordLevelCostKey } from "../../../../shared/rules/
 import { keywordGrantTargetMatches } from "../../../../shared/rules/keywordState"
 import {
     countSymbols,
-    effectActiveOn,
+        effectActiveOn,
     effectiveBp,
     effectSources,
     tegamotoEffectsBanned,
@@ -416,6 +418,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             ...state.players[pid].field.combinedBraves,
         ]) {
             delete inst.levelAsContinuous
+            delete inst.ignoreEffectLevelContinuous
             delete inst.bpAsContinuous
             delete inst.bpEqualizeContinuous
             delete inst.bpFixedContinuous
@@ -431,6 +434,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             delete inst.nameReplacedContinuous
             delete inst.colorsAsContinuous
             delete inst.symbolColorsAsContinuous
+            delete inst.symbolPairAsContinuous
             delete inst.colorOnlyAsContinuous
             delete inst.colorOverrideContinuous
             delete inst.teamsAsContinuous
@@ -477,6 +481,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
     const levelAsWritten = new Set<string>()
     const colorsWritten = new Map<string, Color[]>()
     const symbolColorsWritten = new Map<string, Color[]>()
+    const symbolPairAsWritten = new Map<string, [Color, Color]>()
     const ultimateSymbolAsWritten = new Map<string, Color[]>()
     const setLevelAs = (inst: CardInstance, level: number): void => {
         inst.levelAsContinuous = level
@@ -492,6 +497,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             if (seed.effectsOnly) inst.levelAsEffectsOnly = true
             if (seed.colors !== undefined) inst.colorsAsContinuous = [...seed.colors]
             if (seed.symbolColors !== undefined) inst.symbolColorsAsContinuous = [...seed.symbolColors]
+            if (seed.symbolPairAs !== undefined) inst.symbolPairAsContinuous = [...seed.symbolPairAs]
             if (seed.ultimateSymbolAs !== undefined) inst.ultimateSymbolAsContinuous = [...seed.ultimateSymbolAs]
         }
     }
@@ -603,6 +609,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         }
         return treatAs
     }
+    applyIgnoreEffectLevel(state) // 他の継続効果より先に積む（F55A-15・BS55-021 裏）
     // grantTeams は同周回の symbolAddGrant 等（ownDistinctTeamSpirits）が instTeams で参照するため、
     // 合体ブレイヴがホストより後に回っても漏れないよう本ループより前に先に積む
     for (const pid of ["p1", "p2"] as PlayerId[]) {
@@ -961,11 +968,16 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         ...(kinds.includes("ultimate") ? state.players[targetPid].field.ultimates : []),
                     ]
                     for (const spirit of targets) {
+                        if (effect.excludeSelf && spirit.instanceId === source.instanceId) continue
                         if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue // N10
                         // familyFilter（F7）：系統を持つスピリットだけ。field.spirits だけを走査するので
                         // アルティメットには効かない（「スピリット」と書かれている。ULTIMATE_PLAN B1）
                         if (effect.familyFilter && !matchesFamilyFilter(state, targetPid, spirit, effect.familyFilter)) continue
                         if (effect.color !== undefined && !instHasColor(spirit, effect.color)) continue
+                        if (effect.onlyColor !== undefined) {
+                            const cols = instColors(spirit)
+                            if (cols.length !== 1 || cols[0] !== effect.onlyColor) continue
+                        }
                         if (effect.name !== undefined && !cardNameIs(spirit, effect.name)) continue
                         if (effect.nameContains !== undefined && !cardNameContains(spirit, effect.nameContains)) continue
                         if (effect.nameExcludes !== undefined && effect.nameExcludes.some((n) => cardNameIs(spirit, n))) continue
@@ -1111,6 +1123,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // （継続。百面相のフラットフェイス／妖精ティングリー）
                     if (effect.lentOnly && !isVirtualSource(source)) continue
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    if (effect.condition !== undefined && !checkAuraCondition(state, pid, effect.condition, source)) continue
                     noteCoverage(effect, "colorAs")
                     // 仮想発生源は場に実在しないため、target:"self" の対象にはできない（TURN_EFFECT_SOURCES.md §4.1）
                     const targets =
@@ -1134,6 +1147,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         if (effect.name !== undefined && !cardNameIs(target, effect.name)) continue
                         if (effect.nameIncludes !== undefined && !cardNameContains(target, effect.nameIncludes)) continue
                         if (effect.familyFilter !== undefined && !matchesFamilyFilter(state, pid, target, effect.familyFilter)) continue
+                        if ("symbolPairAs" in effect && effect.symbolPairAs !== undefined) { target.symbolPairAsContinuous = [...effect.symbolPairAs]; symbolPairAsWritten.set(target.instanceId, [...effect.symbolPairAs]); continue }
                         if (effect.colorOnly === true) {
                             target.colorOnlyAsContinuous = [...new Set([...(target.colorOnlyAsContinuous ?? []), ...effect.colors])]
                             continue
@@ -1193,7 +1207,9 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                         uniqueSymbolAddSeen.add(key)
                     }
                     const baseTargets =
-                        effect.target === "ownAll"
+                        effect.target === "ownCreationStones"
+                            ? player.field.creationStones.filter((cs) => effect.creationStoneFilter.color === "any" || instHasColor(cs, effect.creationStoneFilter.color))
+                            : effect.target === "ownAll"
                             ? fieldCandidates(player, effect.filter).filter((sp) => matchesTarget(state, pid, sp, effect.filter as ResolvedTargetFilter | undefined, source.instanceId))
                             : effect.whileCombined !== undefined && player.field.combinedBraves.includes(source)
                               ? hostsForWhileCombined(player, source, effect.whileCombined).filter((h) => matchesTarget(state, pid, h, effect.filter as ResolvedTargetFilter | undefined)) // 合体中のブレイヴの「このスピリットに」はホスト（BS23-066）。filter は「合体元が〜のとき」（BSC18-036-2）
@@ -1596,6 +1612,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
             const writtenSymbolColors = symbolColorsWritten.get(inst.instanceId)
             if (writtenSymbolColors === undefined) delete inst.symbolColorsAsContinuous
             else inst.symbolColorsAsContinuous = writtenSymbolColors
+            const writtenSymbolPair = symbolPairAsWritten.get(inst.instanceId); if (writtenSymbolPair === undefined) delete inst.symbolPairAsContinuous; else inst.symbolPairAsContinuous = writtenSymbolPair
             const writtenUltimate = ultimateSymbolAsWritten.get(inst.instanceId)
             if (writtenUltimate === undefined) delete inst.ultimateSymbolAsContinuous
             else inst.ultimateSymbolAsContinuous = writtenUltimate
@@ -1861,6 +1878,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         const borrowed = state.players[toPid].borrowedSymbolsContinuous ?? (state.players[toPid].borrowedSymbolsContinuous = [])
         for (let i = 0; i < symCount; i++) borrowed.push([color])
     }
+    applyStealOpponentSymbols(state)
     // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）
     // は継続効果のループで costAsContinuous / costDeltaContinuous へ書かれるため、ループより前
     // （上の組み直し）の時点ではまだ読めない。ループの後に全ホストで組み直す。

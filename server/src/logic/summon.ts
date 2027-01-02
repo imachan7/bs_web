@@ -26,6 +26,7 @@ import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "./lifeToll"
 import { askFreeSummonPrelude, executeSummonPreludes } from "./summonPrelude"
 import { freeSummonPreludeSetCost, summonPreludeSetCost, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { fireSummonTrigger, hasGrantedSummonTrigger, summonedByBurst } from "./triggers"
+import { claimOnce, isOnceNameUsed } from "./oncePerTurn"
 import type { SummonEffectRef } from "../types/summonEffectRef"
 import { heldEffectId, holdBeforeDerived, holdDerived, takeCostItems } from "./derivedSettle"
 import { eventBurstsFrame, fireEventBursts } from "./EffectModules"
@@ -35,6 +36,8 @@ import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers, allBraveHosts, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
 import { fireFieldEventTriggers, fireNexusDeployed, queueHandReduced, resolveCollected } from "./fieldEventTriggers"
 import { collectOracle, oracleArrivalItems } from "./grandwalker/oracle"
+import { collectUnseal, unsealSummonItems } from "./creationStone/unseal"
+import { collectSelfSummonedSpiritRebirths } from "./rebirth"
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import { ownBraveSummonedHandKourinItems, ownSummonedHandItems } from "./handFreeSummon"
 import { opponentBattlerSummonedOrKourinedHandItems, opponentBraveSummonedHandItems, opponentSpiritFreeSummonedHandItems, opponentEffectSpiritSummonedHandMagicItems, opponentSummonedWithoutPayingHandItems, presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
@@ -84,7 +87,7 @@ export function startSummonBatch(state: GameState): void {
 
 // まとめて召喚している途中に、効果で同時に配置した創界神ネクサス。配置の誘発を全員が出そろうまで待たせ、同時に召喚したカードでは《神託》で置けないようにする（Q626）
 export function deployWithSummonBatch(state: GameState, inst: CardInstance): boolean {
-    if (state.summonBatch === undefined || nexusKindRules(inst.cardId).zone !== "grandwalkers") return false
+    if (state.summonBatch === undefined || nexusKindRules(inst.cardId).zone === "nexuses") return false
     state.summonBatch.push({ instanceId: inst.instanceId, only: "deploy" })
     return true
 }
@@ -114,7 +117,7 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
         const summoned = entries
             .filter((e) => e.only !== "deploy" && isOnFieldAnyZone(player, e.instanceId))
             .flatMap((e) => findInstanceAnywhere(state, e.instanceId) ?? [])
-        return collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed))
+        return [...collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed)), ...collectUnseal(state, unsealSummonItems(state, pid, summoned, deployed))]
     }
     const fireOne = (entry: (typeof entries)[number], oppFreeSummonChecked = false): void => {
         const inst = findInstanceAnywhere(state, entry.instanceId)
@@ -130,7 +133,7 @@ export function flushSummonBatch(state: GameState, pid: PlayerId): void {
             ...(entry.groupId !== undefined ? { groupId: entry.groupId } : {}),
         }, entry.forbidOpponentBurst)
     }
-    const present = (entry: (typeof entries)[number]): boolean => isOnFieldAnyZone(state.players[entry.ownerPid ?? pid], entry.instanceId) || (entry.only === "deploy" && player.field.grandwalkers.some((gw) => gw.instanceId === entry.instanceId))
+    const present = (entry: (typeof entries)[number]): boolean => isOnFieldAnyZone(state.players[entry.ownerPid ?? pid], entry.instanceId) || (entry.only === "deploy" && (player.field.grandwalkers.some((gw) => gw.instanceId === entry.instanceId) || player.field.creationStones.some((cs) => cs.instanceId === entry.instanceId)))
     // 効果の中では順番を聞かず、各体の誘発をそのまま効果の出口の1本の列へ積む
     const holdId = heldEffectId(state)
     if (holdId !== undefined) {
@@ -193,7 +196,7 @@ export function resolveSummonBatchSequences(state: GameState, pid: PlayerId, ent
     const oracleItems = (): CollectedTrigger[] => {
         if (!together) return []
         const summoned = entries.filter((e) => e.only !== "deploy" && isOnFieldAnyZone(state.players[e.ownerPid ?? pid], e.instanceId)).flatMap((e) => findInstanceAnywhere(state, e.instanceId) ?? [])
-        return collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed))
+        return [...collectOracle(state, oracleArrivalItems(state, pid, summoned, "summonOrKourin", deployed)), ...collectUnseal(state, unsealSummonItems(state, pid, summoned, deployed))]
     }
     const sequences = entries.filter((entry) => entry.only !== "oracle").map((entry): CollectedTrigger => {
         const inst = findInstanceAnywhere(state, entry.instanceId)
@@ -358,14 +361,14 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
             }
         }
     }
-    // 相手がバースト効果以外でコストを支払わずに（または1コストも支払わずに）スピリット／ブレイヴを召喚したときに割り込む効果。
-    // 召喚した効果の解決中は割り込まず、効果の出口で派生より先に解決する（Q1156・#2147・Q26752）。
+    // 相手がバースト効果以外でコストを支払わずに（または1コストも支払わずに）スピリット／アルティメット／ブレイヴを召喚したときに割り込む効果。
+    // 召喚した効果の解決中は割り込まず、効果の出口で派生より先に解決する（Q1156・#2147・Q26752・F54C-13）。
     let derivedFreeItems: CollectedTrigger[] = []
     if (
         oppFreeSummonChecked !== true &&
         !state.winner &&
         isOnFieldAnyZone(state.players[pid], inst.instanceId) &&
-        (instKind(inst) === "spirit" || getCard(inst.cardId).type === "brave")
+        (instKind(inst) === "spirit" || instKind(inst) === "ultimate" || getCard(inst.cardId).type === "brave")
     ) {
         const subjects = freeSummonSubjects(state, [{ instanceId: inst.instanceId, ownerPid: pid }])
         const oppFreeCollected = collectFreeSummonWindowItems(state, subjects, {
@@ -430,7 +433,7 @@ export function fireSummonSequence(state: GameState, pid: PlayerId, inst: CardIn
         ...(forbidOpponentBurst === true ? { forbidOpponentBurst: true as const } : {}),
     })
     if (collected === null) return
-    items.push(...derivedFreeItems)
+    items.push(...derivedFreeItems, ...collectSelfSummonedSpiritRebirths(state, pid, inst))
     const { checks, summoningPaid } = collected
     const presentedOppSoulCoreHand = holdId === undefined && soulCoreTrashed === true ? presentSoulCoreTrashedHandCards(state, pid) : undefined
     if (holdId !== undefined) holdDerived(state, holdId, items)
@@ -509,6 +512,41 @@ export function collectSummonTriggerItems(
             run: () => fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore, paidOriginalCost, false, undefined, summoningPaid),
         })
     } else if (inst.noOnSummon !== true) fireSummonTrigger(state, pid, inst, byFushi, undefined, byBurst, paidWithSoulCore, paidOriginalCost, false, undefined, summoningPaid)
+    // F54B-8（BS54-018）：手札/トラッシュから自分の指定色の効果で召喚されたときの自己誘発。
+    // 『このスピリットの召喚時』効果ではないため inst.noOnSummon（召喚時効果封じ）では止まらない
+    if (summonedByEffect(inst) && (opts?.actorPid ?? inst.summonedByEffectActor ?? pid) === pid) {
+        const effColors = inst.summonedByEffectColors ?? []
+        for (const eff of getCard(inst.cardId).effects) {
+            if (eff.kind !== "onSelfSummonedByEffect") continue
+            if (inst.summonedFrom === undefined || !(eff.from as readonly string[]).includes(inst.summonedFrom)) continue
+            if (!effColors.includes(eff.sourceColor)) continue
+            if (state.phase !== eff.phaseTurn.phase) continue
+            if (eff.phaseTurn.turn !== "both" && (eff.phaseTurn.turn === "own") !== (state.turnPlayer === pid)) continue
+            if (isOnceNameUsed(state, pid, inst.cardId, eff.id)) continue
+            items.push({
+                key: `${pid}:${inst.cardId}:${eff.id}`,
+                label: `${player.name}の${getCard(inst.cardId).name}（効果による召喚時）`,
+                skip: () => !isOnFieldAnyZone(player, inst.instanceId) || inst.waiting !== undefined || isOnceNameUsed(state, pid, inst.cardId, eff.id),
+                frame: {
+                    kind: "action",
+                    selfInstanceId: inst.instanceId,
+                    actorPid: pid,
+                    action: eff.action,
+                    sourceCardId: inst.cardId,
+                    sourceColors: instColors(inst),
+                    sourceType: getCard(inst.cardId).type,
+                    sourceInstanceId: inst.instanceId,
+                    effectDefId: eff.id,
+                    onceClaim: { instanceId: inst.instanceId, effectId: eff.id },
+                },
+                run: () => {
+                    if (!claimOnce(state, pid, inst, eff, "triggeredUsedTurn")) return
+                    noteCoverage(eff, "onSelfSummonedByEffect")
+                    resolveAction(state, pid, inst, eff.action, undefined, instColors(inst), getCard(inst.cardId).type, undefined, undefined, inst.cardId, undefined, undefined, inst.instanceId, eff.id)
+                },
+            })
+        }
+    }
     const takeover = opts?.takeover
     if (takeover !== undefined) {
         items.push({
@@ -547,6 +585,8 @@ export function collectSummonTriggerItems(
             firstSummonOfTurn,
             // 召喚の由来（【招雷】は "shorai"。051-1 の「かわりに」・082-1 のトラッシュ誘発が読む）
             summonedBy: inst.summonedBy,
+            // 効果による召喚か（F55A-6：BS55-023 のバースト条件無視発動が読む）
+            ...(summonedByEffect(inst) ? { byEffect: true as const } : {}),
             // 【神速】による召喚か（doSummon が立てる。BS11-065 満天の牧草地Lv2）
             bySoku: summoningBySoku,
             // 《継召》での召喚か。keishoExcludedCardIds は手札からの通常召喚のたびに上書きされるので、手札からの召喚に限って読む
@@ -634,6 +674,7 @@ export function collectSummonTriggerItems(
     }
     if (!state.winner && opts?.oracleHandled !== true && isOnFieldAnyZone(player, inst.instanceId)) {
         items.push(...collectOracle(state, oracleArrivalItems(state, pid, [inst], "summonOrKourin", [])))
+        items.push(...collectUnseal(state, unsealSummonItems(state, pid, [inst], [])))
     }
     return { checks, summoningPaid }
 }
@@ -1059,6 +1100,8 @@ export function summonFreeFromHandIndex(
     payUltimateToll()
     const summonScope = currentRecordScope(state)
     const inst = createSummoned(state, owner, cardId, maintain, summonZone, opts?.summonedBy, opts?.exhausted, opts?.byEffectActorPid ?? owner)
+    const summonedEffColors = srcColors.length > 0 ? srcColors : state.currentEffectSource?.cardId !== undefined ? getCard(state.currentEffectSource.cardId).colors : []
+    if (summonedEffColors.length > 0) inst.summonedByEffectColors = [...summonedEffColors]
     recordSummoned(state, [inst.instanceId], summonScope)
     if (opts?.keywordResolvedRecord !== undefined) {
         opts.keywordResolvedRecord.summonedInstanceIds.push(inst.instanceId)
@@ -1470,7 +1513,11 @@ export function summonFreeFromTrashIndex(
     if (!paySummonLifeToll(state, owner, cardId, { from: "trash", cause: "effect" })) return
     payConditionExhaust()
     payUltimateToll()
+    const summonScope = currentRecordScope(state)
     const inst = createSummoned(state, owner, cardId, maintain, "trash", opts?.summonedBy, opts?.exhausted, opts?.byEffectActorPid ?? owner)
+    recordSummoned(state, [inst.instanceId], summonScope) // 手札からの召喚と同じく、直前に召喚した個体を残す（BS54-069）
+    const summonedEffColors = srcColors.length > 0 ? srcColors : state.currentEffectSource?.cardId !== undefined ? getCard(state.currentEffectSource.cardId).colors : []
+    if (summonedEffColors.length > 0) inst.summonedByEffectColors = [...summonedEffColors]
     if (soulMaintain) placeSoulCoreOnSummoned(player, inst)
     if (opts?.skipOnSummon) inst.noOnSummon = true
     if (opts?.skipOracle) inst.noOracle = true

@@ -1,5 +1,6 @@
 // 常時BP修正（オーラ）と実効BP、数を数えるときの重み（shared/rules.ts から分割。判定の規約は shared/rules.ts 冒頭）
 import { grandwalkerCoreTotal, matchingGrandwalkers, referencedNexuses } from "./grandwalker"
+import { boardCountOf } from "./count"
 import { countOwnFieldByName } from "./fieldNameCount"
 import { hasArmorNamedEffect } from "./armor"
 import { continuousEffectReaches } from "./resistance"
@@ -22,6 +23,7 @@ import type {
     FamilyFilter,
     PlayerId,
     ResolvedTargetFilter,
+    TargetFilter,
     WhileCombined,
 } from "../../server/src/type"
 import { battleBlockerIds } from "../../server/src/type"
@@ -105,6 +107,20 @@ export function countSelfBraves(
     return braves.filter((b) => cardNameContains(b, nameContains)).length
 }
 
+// F55A-20（BS55-037・Q8647）：指定2色の自スピリットの重複なし最大ペア数（多色1体は片方にのみ使用）
+export function countOwnColorPairs(board: Board, ownerPid: PlayerId, colorA: Color, colorB: Color, countingSourceType?: CardType): number {
+    // 「2体分として数える」スピリットも数に入るよう、ほかの体数と同じ入口で数える
+    const count = (pred: (s: CardInstance) => boolean) => countSpiritsWeighted(board, ownerPid, ownerPid, pred, countingSourceType)
+    const both = count((s) => instHasColor(s, colorA) && instHasColor(s, colorB))
+    const aOnly = count((s) => instHasColor(s, colorA)) - both
+    const bOnly = count((s) => instHasColor(s, colorB)) - both
+    const base = Math.min(aOnly, bOnly)
+    const rem = Math.abs(aOnly - bOnly)
+    const fill = Math.min(both, rem)
+    const extra = Math.floor((both - fill) / 2)
+    return base + fill + extra
+}
+
 export function countAuraCounter(
     board: Board,
     sourcePid: PlayerId,
@@ -112,11 +128,12 @@ export function countAuraCounter(
     targetInst?: CardInstance,
     countingSourceType?: CardType, // 数えている効果の発生源の種別（spiritCountWeight の限定に使う）
 ): number {
-    if (counter === "ownCount") return board.players[sourcePid].count ?? 0
+    if (counter === "ownCount") return boardCountOf(board, sourcePid)
     if (counter === "ownReserve") return board.players[sourcePid].reserve
     if (counter === "bothReserve") return board.players.p1.reserve + board.players.p2.reserve
     if (counter === "ownLife") return board.players[sourcePid].life
-    if (typeof counter === "object" && "ownCountPer" in counter) return Math.floor((board.players[sourcePid].count ?? 0) / counter.ownCountPer)
+    if (counter === "opponentLife") return board.players[sourcePid === "p1" ? "p2" : "p1"].life
+    if (typeof counter === "object" && "ownCountPer" in counter) return Math.floor(boardCountOf(board, sourcePid) / counter.ownCountPer)
     if (counter === "ownHand") return handSizeOf(board.players[sourcePid])
     if (counter === "opponentHand") return handSizeOf(board.players[sourcePid === "p1" ? "p2" : "p1"])
     if (counter === "ownHandPlusTegamoto") return handPlusTegamotoSizeOf(board.players[sourcePid])
@@ -131,6 +148,10 @@ export function countAuraCounter(
     if (typeof counter === "object" && "minus" in counter) {
         const [a, b] = counter.minus
         return countAuraCounter(board, sourcePid, a, targetInst, countingSourceType) - countAuraCounter(board, sourcePid, b, targetInst, countingSourceType)
+    }
+    if (typeof counter === "object" && "div" in counter) {
+        const [a, d] = counter.div
+        return Math.floor(countAuraCounter(board, sourcePid, a, targetInst, countingSourceType) / d)
     }
     if (typeof counter === "object" && "ownBraves" in counter) {
         return countOwnBraves(board, sourcePid, counter.ownBraves)
@@ -266,6 +287,10 @@ export function countAuraCounter(
             countingSourceType,
         )
     }
+    // { ownColorPairs: [Color, Color] }：指定2色の自スピリットの重複なし最大ペア数（多色1体は片方にのみ使用：Q8647。F55A-20・BS55-037）
+    if ("ownColorPairs" in counter) {
+        return countOwnColorPairs(board, sourcePid, counter.ownColorPairs[0], counter.ownColorPairs[1], countingSourceType)
+    }
     // { anyNameIncludes: string }：両陣営のフィールドで、カード名に指定文字列を含むスピリット数
     if ("anyNameIncludes" in counter) {
         return (
@@ -335,6 +360,9 @@ export function countAuraCounter(
         return matchingGrandwalkers(board, sourcePid, counter.grandwalkers).length
     }
     if ("grandwalkerCores" in counter) return grandwalkerCoreTotal(board, sourcePid, counter.grandwalkerCores)
+    if ("opponentNexuses" in counter) {
+        return countOpponentNexuses(board, sourcePid, counter.opponentNexuses, targetInst?.instanceId, countingSourceType)
+    }
     // { ownTeam: string }：発生源自身を含む自分フィールドの指定チーム（CardData.team）所属スピリット数。
     // 数え方は level.ts の ownTeamAtLeast と同じ（grantTeams で付与されたチームも数える。instTeams）
     if ("ownTeam" in counter) {
@@ -355,6 +383,19 @@ export function countAuraCounter(
         countingSourceType,
     )
 }
+// 絞り込みに合う相手のネクサス（通常・創界神・創界石すべて）の数（AuraCounter・EffectCounter で共用。BS55-065）
+export function countOpponentNexuses(
+    board: Board,
+    sourcePid: PlayerId,
+    filter: TargetFilter,
+    selfInstanceId?: string,
+    countingSourceType?: CardType,
+): number {
+    const opp: PlayerId = sourcePid === "p1" ? "p2" : "p1"
+    const resolved = filter as unknown as ResolvedTargetFilter
+    return countNexusesWeighted(board, opp, (n) => matchesTarget(board, opp, n, resolved, selfInstanceId), countingSourceType)
+}
+
 // 自分フィールドに残っているマジック（field.magics）で pick に合う枚数（AuraCounter・EffectCounter で共用。F48-11）
 export function countFieldMagics(board: Board, pid: PlayerId, pick: CardPick): number {
     return board.players[pid].field.magics.filter((m) => matchesPick(m.cardId, pick, undefined, undefined, board, pid)).length
@@ -407,6 +448,9 @@ export function checkAuraCondition(
 ): boolean {
     const srcType = countingSourceType ?? (sourceInst ? card(sourceInst.cardId).type : undefined)
     const player = board.players[sourcePid]
+    if (typeof condition === "object" && "ownCreationStone" in condition) {
+        return player.field.creationStones.some((cs) => condition.ownCreationStone.color === "any" || instHasColor(cs, condition.ownCreationStone.color))
+    }
     if (typeof condition === "object" && "anyOf" in condition) return condition.anyOf.some((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType, opts))
     if (typeof condition === "object" && "allOf" in condition) return condition.allOf.every((c) => checkAuraCondition(board, sourcePid, c, sourceInst, countingSourceType, opts))
     if (typeof condition === "object" && "duringIkkidachi" in condition) return opts?.duringIkkidachi === true
@@ -444,7 +488,7 @@ export function checkAuraCondition(
         if (!board.battle) return false
         const filter = condition.ownAttackerMatches as unknown as ResolvedTargetFilter
         const pool = countedCandidates(player, filter)
-        return pool.some((s) => isAttacking(board, s.instanceId) && matchesTarget(board, sourcePid, s, filter))
+        return pool.some((s) => isAttacking(board, s.instanceId) && matchesTarget(board, sourcePid, s, filter, sourceInst?.instanceId))
     }
     if (typeof condition === "object" && "ownInBattleMatches" in condition) {
         const battle = board.battle
@@ -453,7 +497,7 @@ export function checkAuraCondition(
         const ids = [...attackingIds(board), ...(battle.blockerInstanceId !== null ? [battle.blockerInstanceId] : [])]
         if (ids.length === 0) return false
         const pool = countedCandidates(player, filter)
-        return pool.some((s) => ids.includes(s.instanceId) && matchesTarget(board, sourcePid, s, filter))
+        return pool.some((s) => ids.includes(s.instanceId) && matchesTarget(board, sourcePid, s, filter, sourceInst?.instanceId))
     }
     // "hasOwnBurstSet"：自分がバーストエリアにカードをセットしている間（docs/design/BURST.md）。
     // 文字列リテラル判定は "in" 演算子より前に置く（プリミティブに in を使うと例外になる）
@@ -657,7 +701,9 @@ export function checkAuraCondition(
         return combatants(board.players[oppPid]).some((s) => hasArmorNamedEffect(board, s))
     }
     if ("selfAttacking" in condition) {
-        return sourceInst !== undefined && isAttacking(board, sourceInst.instanceId)
+        if (sourceInst === undefined) return false
+        const hosts = hostsOf(player, sourceInst)
+        return hosts.length > 0 ? hosts.some((h) => isAttacking(board, h.instanceId)) : isAttacking(board, sourceInst.instanceId)
     }
     if ("count" in condition) {
         const n = countAuraCounter(board, sourcePid, condition.count, sourceInst, srcType)
@@ -927,6 +973,30 @@ export function receivesBpPlus(board: Board, ownerPid: PlayerId, inst: CardInsta
         for (const x of r.content) {
             if (x.type !== "bp") continue
             if (x.amountCounter === undefined ? x.amount > 0 : x.amount * countAuraCounter(board, r.ownerPid, x.amountCounter as AuraCounter, inst) > 0) return true
+        }
+    }
+    return false
+}
+
+// 「BP-効果」を受けているか（F54B-13・BS54-041・Q8520）。期間つき・常時（オーラ）のどちらでもよく、
+// BP+効果と併用されて実効BPが元々のBP以上になっていても、負のBP修正が1つでも掛かっていれば真
+export function receivesBpMinus(board: Board, ownerPid: PlayerId, inst: CardInstance): boolean {
+    let minus = false
+    eachBpAura(board, ownerPid, inst, (amount) => {
+        if (amount < 0) minus = true
+    })
+    if (minus) return true
+    for (const r of board.timedEffects) {
+        if (r.negatedFor?.some((n) => n.instanceId === inst.instanceId && n.untilTurn === board.turn)) continue
+        const t = r.target
+        const hit =
+            (t.kind === "instance" && t.instanceId === inst.instanceId) ||
+            (t.kind === "rule" && !board.players[ownerPid].field.grandwalkers.includes(inst) && (t.pid === undefined || t.pid === ownerPid) && matchesTarget(board, ownerPid, inst, t.filter, t.selfInstanceId))
+        if (!hit) continue
+        if (!whileEntryHolds(board, r)) continue
+        for (const x of r.content) {
+            if (x.type !== "bp") continue
+            if (x.amountCounter === undefined ? x.amount < 0 : x.amount * countAuraCounter(board, r.ownerPid, x.amountCounter as AuraCounter, inst, r.sourceType) < 0) return true
         }
     }
     return false

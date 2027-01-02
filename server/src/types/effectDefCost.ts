@@ -7,9 +7,31 @@ export type EffectDefCost =
     | {
           id: string
           kind: "reductionFill" // F52B-20（BS52-X08 Lv2【神域】）：指定条件のカードを召喚/配置/使用するとき、色・種別を問わず軽減シンボルを count 個満たす
+          scope?: never
           levels: number[] | null
           on: ("summon" | "deploy" | "magic")[]
           pick: CardPick
+          count: number
+          uniqueByName: boolean // true＝〔重複不可〕（同名カードが複数あっても1枚分だけ）
+      }
+    | {
+          id: string
+          kind: "reductionFill" // F54B-10（BS54-021・BS55-011）：手札にあるこのカード自身の召喚時に、条件とタイミングを満たせば軽減シンボルを count 個満たす
+          scope: "self"
+          levels: null
+          from: "hand"
+          via: "soku" | "any" // "soku"＝【神速】での召喚時のみ（BS54-021）、"any"＝召喚方法不問（BS55-011）
+          phaseTurn: { phase: Phase | "any"; turn: "own" | "opponent" | "both" }
+          condition: AuraCondition
+          count: number
+      }
+    | {
+          id: string
+          kind: "reductionFill" // F54A-12（BS54-TX01(A)）：指定条件（OR配列）のカードを召喚/配置/使用するとき、指定色の軽減シンボルだけを count 個満たす
+          scope: "colored"
+          levels: number[] | null
+          targets: { on: ("summon" | "deploy" | "magic")[]; pick: CardPick }[]
+          colors: Color[] // 満たせる軽減シンボルの色（他色や究極軽減は満たさない）
           count: number
           uniqueByName: boolean // true＝〔重複不可〕（同名カードが複数あっても1枚分だけ）
       }
@@ -345,10 +367,8 @@ export type EffectDefCost =
           kind: "levelCostMod" // 発生源が場にありレベル有効の間、対象スピリット／ネクサスすべての「Lvコスト」（各レベルに必要なコア数）を変更する。
           // Lv1のコストも上がるので、コアが足りなくなった個体は維持コア割れで消滅する（2026-08-14確認。BS09-017蛇凰神バァラル）
           levels: number[] | null
-          target: "opponentAll" | "ownAll" | "opponentNexusesAll" | "ownGrandwalkers" | "opponentGrandwalkers" | "self" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて。ownGrandwalkers=自分の創界神ネクサスすべて（BS44-073・Q636）。opponentGrandwalkers=相手の創界神ネクサスすべて（BS46-X08・Q19529）。self=F44-7（BS44-020）発生源自身のみ（召喚時コア計算には効かない Q7182）
           kinds?: ("spirit" | "ultimate")[] // 対象の種類（省くと ["spirit"]。target が opponentNexusesAll のときは無視。BS41-RV004-4 は ["spirit", "ultimate"]）
           familyFilter?: FamilyFilter // 指定時はこの系統（配列＝OR）を持つスピリットのみ（F7。BSC17-X02-3）
-          color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
           name?: string // 指定時はこのカード名と完全一致する対象のみ（BS44-073「カード名：「創界神アポローン」」。Q636）
           nameContains?: string // 指定時はこの文字列をカード名に含む（nameAsGrant 込み）スピリットのみ（CB01 FC1-5e・CB01-054-2）
           nameExcludes?: string[] // 指定時はこれらとカード名が一致する（nameAsGrant 込み）対象を除く（CB06-039「『アークオルフェノク』以外の」）
@@ -356,6 +376,24 @@ export type EffectDefCost =
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップ・ターン中のみ有効（BS45-089 Lv2）
           condition?: { soulCoreIn: SoulCoreZoneCond } | { selfHasSoulCore: true } // [ソウルコア]が指定の場所にある間だけ（F5。BS31-017-2）／発生源に[ソウルコア]が置かれている間だけ（BS32-X02-2）。読みはどちらも entryActive 1か所
       } & (
+          | {
+                target: "ownAll" | "opponentAll" | "opponentNexusesAll" | "ownGrandwalkers" | "opponentGrandwalkers" | "self" // opponentNexusesAll=対象がスピリットでなく相手のネクサスすべて。ownGrandwalkers=自分の創界神ネクサスすべて（BS44-073・Q636）。opponentGrandwalkers=相手の創界神ネクサスすべて（BS46-X08・Q19529）。self=F44-7（BS44-020）発生源自身のみ（召喚時コア計算には効かない Q7182）
+                excludeSelf?: never
+            }
+          | {
+                target: "ownAll"
+                excludeSelf: true // 発生源自身を除く（同名の別個体は対象に含む。F54B-7・BS54-017・Q8495）
+            }
+      ) & (
+          | {
+                color?: Color // 指定時はこの色を持つスピリットのみ（P16-06-2・BS40-068-2）
+                onlyColor?: never
+            }
+          | {
+                color?: never
+                onlyColor: Color // 指定時はこの1色だけのスピリットのみ（多色不可。F54B-7・BS54-017）
+            }
+      ) & (
           | {
                 amount: number // 各Lv（または targetLevels のLv）のコストへの増減値（負は軽減）
                 targetLevels: "all" | number[] // どのLvのコストに効くか（"all"＝全Lv、配列＝指定したLvのみ。省略不可。F21・BS40-068-2）
@@ -509,8 +547,25 @@ export type EffectDefCost =
       }
     | {
           id: string
+          kind: "selfSummonCost" // F54B-9（BS54-020）：自分の条件に合うネクサス（創界石含む）1つにつき手札のこのカードのコストを per ずつ増減（maxTotal 上限付き）
+          levels: null
+          mode: "perOwnNexus"
+          from: "hand"
+          nexusFilter: ResolvedTargetFilter
+          per: number
+          maxTotal: number
+      }
+    | {
+          id: string
           kind: "optionalSummonCost" // 手札にあるこのカードはコスト setTo としても召喚できる（任意。本来のコストでの召喚と選べる。BS36 五賢龍帝 007/008/009/010/X01。Q5861〜Q5864）
           levels: null
+          setTo: number
+      }
+    | {
+          id: string
+          kind: "optionalEffectSummonCost" // 自分が「手札/トラッシュにあるカードを召喚する」効果を発揮するとき、任意でこのカードをコスト setTo として扱える（候補のコスト条件判定・有償召喚コスト支払いの双方。通常のメインステップ召喚やオープン召喚では使えない。F55A-22・BS55-039）
+          levels: null
+          zones: ("hand" | "trash")[]
           setTo: number
       }
     | {
@@ -699,6 +754,9 @@ export type EffectDefCost =
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           ownBattler?: ResolvedTargetFilter // 指定時は、自分のバトルしているスピリット（アタック/ブロック両方）がこの絞り込みに合う間だけ有効（F1012-20）
           payRequirement: "soulCore" // 召喚コストの支払いに[ソウルコア]を含めることが条件（判定は shared/cost.ts の soulCorePaymentError）
+          condition?: never
+          oncePerTurn?: never
+          onceScope?: never
       }
     | {
           id: string
@@ -708,6 +766,9 @@ export type EffectDefCost =
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           ownBattler?: ResolvedTargetFilter
           payRequirement: "reserveOnly"
+          condition?: never
+          oncePerTurn?: never
+          onceScope?: never
       }
     | {
           id: string
@@ -717,6 +778,22 @@ export type EffectDefCost =
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           ownBattler?: ResolvedTargetFilter
           payRequirement: "normal"
+          condition?: never
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          // F55A-13（BS55-016-1・Q8608）：場の条件を満たすとき、同名でターンに1回、通常の召喚コスト支払いでトラッシュから召喚できる
+          id: string
+          kind: "flashSummonFromTrash"
+          flashEffect: boolean
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          ownBattler?: never
+          payRequirement: "normal"
+          condition: AuraCondition
+          oncePerTurn: true
+          onceScope: "name"
       }
     | {
           // F5253-3（BS52-011-1・Q8182）：トラッシュにあるこのカード自身を、相手の場に条件に合うスピリットがいるとき、
@@ -730,6 +807,9 @@ export type EffectDefCost =
           ownBattler?: never
           payRequirement: "fixed"
           fixedCost: number
+          condition?: never
+          oncePerTurn?: never
+          onceScope?: never
       }
     | {
           id: string
@@ -768,4 +848,16 @@ export type EffectDefCost =
           // 通常の召喚にも働かない。すでに発揮している効果は止めず、召喚完了後は相手効果が働く）
           scope: { byKeywords: Keyword[] } | { byOwnSpiritFamilyFree: string } | { byOwnSpiritFamilyEffectSummon: string }
           banOpponentHandUntilEffectEnd?: true // Q23760：その効果発揮後まで、相手は手札のカードを使用できない（CB05-056-e2）
+      }
+    | {
+          // 自分のメインステップに、手札/トラッシュにあるこのカード自身を固定コスト（軽減なし）で召喚できる（F55A-7・BS55-010・Q8603）。
+          // 同名でターン1回（手札からでもトラッシュからでも共有）
+          id: string
+          kind: "mainStepSelfSummon"
+          levels: null
+          zones: ("hand" | "trash")[]
+          fixedCost: number
+          condition: AuraCondition
+          oncePerTurn: true
+          onceScope: "name"
       }

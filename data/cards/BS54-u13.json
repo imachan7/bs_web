@@ -1,0 +1,1011 @@
+[
+  {
+    "cardId": "BS54-007",
+    "name": "風龍フェブラーニカ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個を自分の赤の創界石ネクサスに置ける。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nBP7000以下の相手のスピリット3体を破壊でき、破壊したスピリット1体につき、自分はデッキから1枚ドローできる。\nLv2･Lv3《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、自分の手札が5枚以上なら、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "BS54-007-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "creationStone",
+          "creationStoneFilter": {
+            "color": "red"
+          },
+          "count": 1
+        }
+      },
+      {
+        "id": "BS54-007-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 3,
+          "upTo": true,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 7000
+          },
+          "drawPerDestroyed": 1
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-007_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          2,
+          3
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "selfAttacks",
+            "condition": {
+              "count": "ownHand",
+              "atLeast": 5
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-007_B",
+    "name": "颶風龍フェブラーニカ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "翼竜"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2･Lv3『このスピリットの転醒時』\n相手のネクサス3つを破壊する。\nLv2･Lv3『このスピリットのアタック時』\nBP15000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "BS54-007_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 3
+        }
+      },
+      {
+        "id": "BS54-007_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 15000
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-007",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-009",
+    "name": "雷の四天王サカターノ・ベア",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "覇皇",
+      "皇獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/ネクサスの召喚/配置時』発揮後】\n相手のネクサス2つを破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nボイドからコア1個を自分の赤の創界石ネクサスに置く。\nその後、BP10000以下の相手のスピリット1体を破壊する。\nこの効果で破壊したスピリットの効果は発揮されない。\nLv2･Lv3『このスピリットのアタック時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "BS54-009-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit",
+          "nexus"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 2
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-009-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "creationStone",
+              "creationStoneFilter": {
+                "color": "red"
+              },
+              "count": 1
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 10000
+              },
+              "suppressOwnEffects": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-009-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-010",
+    "name": "雷の覇王ライコウ・ドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "起幻",
+      "覇皇",
+      "竜人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードは、系統：「竜人」を持つ自分のスピリットが相手の効果でフィールドを離れたとき、1コスト支払って召喚できる。\nこの効果はターンに1回しか使えない。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nシンボル1つの相手のスピリット/アルティメット1体を破壊する。\nその後、ボイドからコア1個を自分の赤の創界石ネクサスに置く。\nLv2･Lv3\n系統：「竜人」を持つ自分のスピリットが破壊した相手のスピリット/アルティメット/ネクサスの効果は発揮されない。",
+    "effects": [
+      {
+        "id": "BS54-010-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritDestroyed",
+        "zones": [
+          "hand"
+        ],
+        "cause": {
+          "destroyed": "opponentEffect",
+          "vanished": "opponentEffect"
+        },
+        "alsoOnReturnByOpponent": "leave",
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "竜人"
+        },
+        "pay": {
+          "fixed": 1
+        },
+        "oncePerTurnByName": true
+      },
+      {
+        "id": "BS54-010-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "symbolCount": 1
+              }
+            },
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "creationStone",
+              "creationStoneFilter": {
+                "color": "red"
+              },
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-010-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "destroyedByOwnEffectSuppressed",
+          "by": "effectOrBattle",
+          "source": {
+            "kinds": [
+              "spirit"
+            ],
+            "family": "竜人"
+          },
+          "targetKinds": [
+            "spirit",
+            "ultimate",
+            "nexus"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-024",
+    "name": "ラフレシアン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 3,
+    "reduction": [
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置く。\nその後、自分の緑の創界石ネクサスがあるとき、ボイドからコア1個をこのスピリットに置く。\nLv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのスピリット以外の系統：「起幻」を持つ自分の緑1色のスピリット/ブレイヴがボイドからコアを増やしたとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "BS54-024-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "ownCreationStone": {
+                  "color": "green"
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-024_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          2
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownVoidCoreGained",
+            "excludeSelf": true,
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "family": "起幻",
+              "onlyColor": "green"
+            },
+            "includeBrave": true
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-024_B",
+    "name": "ラフレオン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このスピリットの転醒時』\n自分の手札にある系統：「樹魔」を持つコスト5/6/7のスピリットカード1枚を、1コスト支払って召喚できる。\nLv2『このスピリットのアタック時』\nボイドからコア1個を系統：「樹魔」を持つ自分のスピリットに置く。",
+    "effects": [
+      {
+        "id": "BS54-024_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "count": 1,
+          "pay": {
+            "fixed": 1
+          },
+          "pick": {
+            "cardType": "spirit",
+            "family": "樹魔",
+            "cost": {
+              "min": 5,
+              "max": 7
+            }
+          }
+        }
+      },
+      {
+        "id": "BS54-024_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "family": "樹魔"
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-024",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-032",
+    "name": "零華の姫君ミロスラーヴァ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "氷姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚/ブロック時』\n自分のデッキを上から4枚オープンできる。\nその中のカード名：「零騎女王クイン・フローレス」1枚を手札に加え、白の転醒ネクサスカード1枚を、コストを支払わずに配置できる。\n残ったカードはデッキの下に戻す。\nLv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\n自分の白1色のスピリットがブロック/効果で回復したとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "BS54-032-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "name": "零騎女王クイン・フローレス"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "placeNexus",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "nexus",
+                "color": "white",
+                "doubleFaced": true
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-032-e1b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "name": "零騎女王クイン・フローレス"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "placeNexus",
+              "count": 1,
+              "optional": true,
+              "pick": {
+                "cardType": "nexus",
+                "color": "white",
+                "doubleFaced": true
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        },
+        "eventTarget": "ignore"
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-032_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          2
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownBlocksOrRefreshed",
+            "filter": {
+              "kinds": [
+                "spirit"
+              ],
+              "onlyColor": "white"
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-032_B",
+    "name": "氷翼零装ミロスラーヴァ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "氷姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このスピリットの転醒/アタック時』\nボイドからコア1個を自分の創界石ネクサスに置ける。\nその後、相手のスピリット/アルティメット1体を手札に戻す。\nLv2『自分のアタックステップ』\n系統：「氷姫」を持つ自分の白1色のスピリット/ブレイヴの「手札/デッキに戻す」効果は相手の効果では防げない。",
+    "effects": [
+      {
+        "id": "BS54-032_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "creationStone",
+              "creationStoneFilter": {
+                "color": "any"
+              },
+              "count": 1,
+              "upTo": true
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-032_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "creationStone",
+              "creationStoneFilter": {
+                "color": "any"
+              },
+              "count": 1,
+              "upTo": true
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-032_B-e2",
+        "kind": "pierceGrant",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "sourceFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "氷姫",
+          "onlyColor": "white"
+        },
+        "includeBraveSource": true,
+        "categories": [
+          "bounceToHand",
+          "bounceToDeck"
+        ],
+        "pierce": {
+          "stoppedOnlyBy": []
+        },
+        "includeBurst": false
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-032",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-051",
+    "name": "時計職人クロロクロロ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "起幻",
+      "創手"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分がカード名に「大創界石」を含むネクサスカードを配置するとき、このスピリットに赤シンボル1つを追加する。\nLv1･Lv2『自分のターン』\n系統：「時冠」を持つ相手のスピリットすべてのシンボルを自分のシンボルとして扱う。\nLv2\n自分の青の創界石ネクサスすべてに青シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "BS54-051-e1",
+        "kind": "symbolWhenSummoning",
+        "levels": [
+          1,
+          2
+        ],
+        "on": [
+          "deploy"
+        ],
+        "pick": {
+          "cardType": "nexus",
+          "nameIncludes": "大創界石"
+        },
+        "color": "red",
+        "count": 1
+      },
+      {
+        "id": "BS54-051-e2",
+        "kind": "stealOpponentSymbols",
+        "levels": [
+          1,
+          2
+        ],
+        "phaseTurn": {
+          "turn": "own"
+        },
+        "filter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": "時冠"
+        }
+      },
+      {
+        "id": "BS54-051-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownCreationStones",
+        "creationStoneFilter": {
+          "color": "blue"
+        },
+        "color": "blue",
+        "count": 1
+      }
+    ]
+  }
+]

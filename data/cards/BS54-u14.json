@@ -1,0 +1,768 @@
+[
+  {
+    "cardId": "BS54-062",
+    "name": "竜騎士の創界石",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "創界石",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "このネクサスは創界石ネクサス対象の効果しか受けない。\nこのネクサスには解封と創界石ネクサス対象の効果でしかコアを置けず、そのコアは創界石ネクサス対象の効果しか受けず移動できない。\n《解封》〔カード名に「竜騎士」を含むコスト3以上の自分のスピリットの召喚/転醒〕\n◆解封条件を満たしたとき、ボイドからコア1個をこのネクサスに置ける。\nLv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのネクサスのコアが4個以上になったとき、このネクサスを裏返せる(置かれているコアすべてはボイドに置かれる)。\nこのとき、この転醒後ブレイヴは自分のスピリットに合体するか、スピリット状態にする。\n【神秘】\nLv1『お互いのアタックステップ』\nカード名に「竜騎士」を含む自分のスピリットが相手のスピリットのコアを取り除くとき、その自分のスピリットの色を無色として扱う。",
+    "nexusKind": "creationStone",
+    "unseal": {
+      "on": "summonOrFlip",
+      "filter": {
+        "nameIncludes": "竜騎士"
+      },
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "BS54-062-e1",
+        "kind": "colorlessOnCoreRemove",
+        "levels": [
+          1
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "sourceFilter": {
+          "nameContains": "竜騎士"
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-062_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownCoresReached",
+            "count": 4
+          }
+        ],
+        "cores": {
+          "type": "allToVoid"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-062_B",
+    "name": "竜騎士魔神",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "異魔神",
+      "起幻",
+      "魔影"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの転醒時』\n自分はデッキから2枚ドローする。\n左右合体条件：カード名に「竜騎士」/「龍騎皇」を含む\n【左合体中/右合体中】『このスピリットのアタック時』\nこのスピリットの色を無色として扱う。\nさらに、相手のフィールドのコア1個をリザーブに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": [
+        {
+          "cardName": "竜騎士"
+        },
+        {
+          "cardName": "龍騎皇"
+        }
+      ],
+      "right": [
+        {
+          "cardName": "竜騎士"
+        },
+        {
+          "cardName": "龍騎皇"
+        }
+      ]
+    },
+    "effects": [
+      {
+        "id": "BS54-062_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 2
+        }
+      },
+      {
+        "id": "BS54-062_B-e2",
+        "kind": "colorlessGrant",
+        "levels": null,
+        "whileCombined": true,
+        "whileAttacking": true,
+        "keepSymbolColor": true,
+        "target": "self"
+      },
+      {
+        "id": "BS54-062_B-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": [
+            "field"
+          ],
+          "to": "reserve",
+          "count": 1
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-062",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-065",
+    "name": "導魔の創界石",
+    "type": "nexus",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 3,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "創界石",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "このネクサスは創界石ネクサス対象の効果しか受けない。\nこのネクサスには解封と創界石ネクサス対象の効果でしかコアを置けず、そのコアは創界石ネクサス対象の効果しか受けず移動できない。\n《解封》〔系統：「導魔」を持つコスト3以上の自分のスピリットの召喚/転醒〕\n◆解封条件を満たしたとき、ボイドからコア1個をこのネクサスに置ける。\nLv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのネクサスのコアが3個以上になったとき、このネクサスを裏返せる(置かれているコアすべてはボイドに置かれる)。\nこのとき、この転醒後ブレイヴは自分のスピリットに合体するか、スピリット状態にする。\n【神秘】\nLv1『自分のアタックステップ開始時』\n自分の手札にある系統：「導魔」を持つカード1枚を破棄することで、自分のトラッシュにある系統：「起幻」を持つ黄1色のスピリットカード/ネクサスカード1枚を手札に戻す。",
+    "nexusKind": "creationStone",
+    "unseal": {
+      "on": "summonOrFlip",
+      "filter": {
+        "family": "導魔"
+      },
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "BS54-065-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [
+          1
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "hand",
+            "side": "own",
+            "count": 1,
+            "pick": {
+              "family": "導魔"
+            }
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "hand",
+            "count": 1,
+            "pick": {
+              "cardType": [
+                "spirit",
+                "nexus"
+              ],
+              "family": "起幻",
+              "onlyColor": [
+                "yellow"
+              ]
+            }
+          }
+        },
+        "optional": true
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-065_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownCoresReached",
+            "count": 3
+          }
+        ],
+        "cores": {
+          "type": "allToVoid"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-065_B",
+    "name": "導魔神",
+    "type": "brave",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "異魔神",
+      "起幻",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの転醒時』\n自分のトラッシュにある系統：「導魔」を持つコスト6以下のスピリットカード1枚を、1コスト支払って召喚できる。\n左右合体条件：導魔\n【左合体中/右合体中】『このスピリットのアタック時』\nこのブレイヴをコスト0として扱う。\nさらに、ターンに1回、自分のライフのコア1個をボイドに置くことで、このスピリットは回復する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": {
+        "family": "導魔"
+      },
+      "right": {
+        "family": "導魔"
+      }
+    },
+    "effects": [
+      {
+        "id": "BS54-065_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "summon",
+          "count": 1,
+          "pay": {
+            "fixed": 1
+          },
+          "pick": {
+            "cardType": "spirit",
+            "family": "導魔",
+            "cost": {
+              "max": 6
+            }
+          }
+        }
+      },
+      {
+        "id": "BS54-065_B-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "condition": {
+          "selfAttacking": true
+        },
+        "constraint": {
+          "type": "braveCostAs",
+          "value": 0,
+          "selfOnly": true
+        }
+      },
+      {
+        "id": "BS54-065_B-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": [
+              "life"
+            ],
+            "to": "void",
+            "count": 1
+          },
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-065",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-066",
+    "name": "闘神の創界石",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "創界石",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "このネクサスは創界石ネクサス対象の効果しか受けない。\nこのネクサスには解封と創界石ネクサス対象の効果でしかコアを置けず、そのコアは創界石ネクサス対象の効果しか受けず移動できない。\n《解封》〔系統：「闘神」を持つコスト3以上の自分のスピリットの召喚/転醒〕\n◆解封条件を満たしたとき、ボイドからコア1個をこのネクサスに置ける。\nLv1《転醒：自分のカウント3以下》(転醒は同時に使えない)\nこのネクサスのコアが3個以上になったとき、このネクサスを裏返せる(置かれているコアすべてはボイドに置かれる)。\nこのとき、この転醒後ブレイヴは自分のスピリットに合体するか、スピリット状態にする。\n【神秘】\nLv1\n自分の青のスピリットの効果でドローしたとき、相手は「ドローしたとき/手札が増えたとき」効果を発揮できない。",
+    "nexusKind": "creationStone",
+    "unseal": {
+      "on": "summonOrFlip",
+      "filter": {
+        "family": "闘神"
+      },
+      "minCost": 3
+    },
+    "effects": [
+      {
+        "id": "BS54-066-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1
+        ],
+        "constraint": {
+          "type": "suppressOpponentDrawHandTriggers",
+          "color": "blue",
+          "sourceType": "spirit"
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-066_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownCoresReached",
+            "count": 3
+          }
+        ],
+        "cores": {
+          "type": "allToVoid"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-066_B",
+    "name": "闘魔神",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "異魔神",
+      "起幻",
+      "闘神"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nこのブレイヴは、疲労せず、スピリット状態のとき、アタックとブロックができない。\nLv1『このブレイヴの転醒時』\n最もコストの高い相手のスピリット1体と最もコストの高い相手のアルティメット1体を破壊する。\n左右合体条件：闘神/カード名に「WBS」を含む\n【左合体中/右合体中】『このスピリットのアタック時』\n自分はデッキから1枚ドローした後、手札1枚を破棄する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveKind": "imajin",
+    "braveSlots": {
+      "left": [
+        {
+          "family": "闘神"
+        },
+        {
+          "cardName": "WBS"
+        }
+      ],
+      "right": [
+        {
+          "family": "闘神"
+        },
+        {
+          "cardName": "WBS"
+        }
+      ]
+    },
+    "effects": [
+      {
+        "id": "BS54-066_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "eachFilter": [
+            {
+              "kinds": [
+                "spirit"
+              ],
+              "highestCost": true
+            },
+            {
+              "kinds": [
+                "ultimate"
+              ],
+              "highestCost": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-066_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-066",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS54-TX04",
+    "name": "シーズグローリー",
+    "type": "magic",
+    "colors": [
+      "yellow"
+    ],
+    "cost": 4,
+    "reduction": [
+      "yellow",
+      "yellow"
+    ],
+    "family": [
+      "起幻"
+    ],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "このカードの軽減シンボルは赤/紫/緑/白/青としても扱う。\nフラッシュ：\nこのターンの間、相手のスピリット/アルティメット1体をBP-7000し、BP0になったとき破壊する。\n《転醒：自分のカウント5以下》(転醒は同時に使えない)\nこのマジックの効果で相手のスピリット/アルティメットを破壊したとき、このカードを裏返せる。\nこのとき、この転醒後ブレイヴは自分のスピリットに合体するか、自分のスピリット/リザーブのコア1個を置いてスピリット状態にする。",
+    "effects": [
+      {
+        "id": "BS54-TX04-e1",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "red",
+          "purple",
+          "green",
+          "white",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS54-TX04-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "bpMinus",
+              "amount": 7000,
+              "count": 1,
+              "onlyRecordNewlyZero": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            },
+            {
+              "type": "destroy",
+              "bpZeroDestroy": true,
+              "count": 1,
+              "all": true,
+              "filter": {
+                "lastTarget": true,
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS54-TX04_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": null,
+        "countMax": 5,
+        "when": [
+          {
+            "on": "selfMagicDestroysOpponent",
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        ],
+        "cores": {
+          "type": "ownSpiritOrReserveOnSpiritState"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS54-TX04_B",
+    "name": "天醒槍ロンゴ・ミニアス",
+    "type": "brave",
+    "colors": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [],
+    "family": [
+      "剣刃",
+      "起幻"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "god"
+    ],
+    "flash": false,
+    "rarity": "転醒X",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1『このブレイヴの転醒時』\nこのターンの間、自分のライフは相手のスピリット/アルティメットのアタックでは1しか減らない。\n合体条件：コスト5以上\n【合体中】\nこのスピリットのLvを1つ上のものとして扱う。\nさらに、自分のカウント3以上の間、このスピリットに神シンボル1つを追加する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "コスト5以上",
+    "braveKind": "normal",
+    "braveCondition": {
+      "minCost": 5
+    },
+    "effects": [
+      {
+        "id": "BS54-TX04_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "lifeGuard",
+                "from": "attack",
+                "byOpponentOnly": true,
+                "source": {
+                  "kinds": [
+                    "spirit",
+                    "ultimate"
+                  ]
+                },
+                "max": 1,
+                "total": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS54-TX04_B-e2",
+        "kind": "levelAs",
+        "levels": null,
+        "whileCombined": true,
+        "target": "self",
+        "treatAs": {
+          "plus": 1
+        }
+      },
+      {
+        "id": "BS54-TX04_B-e3",
+        "kind": "symbolAddGrant",
+        "levels": null,
+        "whileCombined": true,
+        "target": "self",
+        "color": "god",
+        "count": 1,
+        "condition": {
+          "count": "ownCount",
+          "atLeast": 3
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS54-TX04",
+    "countOnFlip": 1
+  }
+]

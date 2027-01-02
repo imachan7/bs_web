@@ -41,7 +41,7 @@ export function separateBravesLostCondition(state: GameState): void {
 export function separateBravesOfFlippedNexus(state: GameState, pid: PlayerId, host: CardInstance): void {
     const player = state.players[pid]
     const isGrandwalker = player.field.grandwalkers.includes(host)
-    if (!isGrandwalker && !player.field.nexuses.includes(host)) return
+    if (!isGrandwalker && !player.field.nexuses.includes(host) && !player.field.creationStones.includes(host)) return
     for (const brave of [...bravesOf(player, host)]) {
         const keeps = isGrandwalker && !isExistingCombineBanned(state, pid, host, brave) && matchesNexusBraveCondition(state, pid, host, brave.cardId, true)
         if (keeps) continue

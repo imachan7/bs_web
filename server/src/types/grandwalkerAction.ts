@@ -1,7 +1,7 @@
 // 創界神ネクサスのアクション：【神技】の支払い、《神託》の誘発の種類、コアを置く／取る部品（GRANDWALKER_PARTS.md §2.1・§2.2）
 import type { Color, EffectCounter, FamilyFilter, Oracle, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
-import type { Runtime } from "./effectAction"
+import type { Runtime, EffectAction } from "./effectAction"
 
 export type GrandwalkerPick = {
     side: "own" | "opponent" | "any" // 必須
@@ -38,6 +38,12 @@ export type GrandwalkerSkillDiscount = {
 }
 
 // 「このネクサスのコアN個をボイドに置く」。count は印刷された N で、実際に払う数は grandwalkerSkillCost（shared/rules/grandwalker.ts）で求める
+export type GrandwalkerDestroyFilter =
+    | null // 条件なしの創界神ネクサス破壊（BS54-X02「相手の創界神ネクサス1つを破壊する」）
+    | { tenshinOnly: true; familyExclude?: never; piercesTenshinOnly?: never } // 【転神】している創界神ネクサスだけ
+    | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly?: never } // 指定系統を持たない創界神ネクサスだけ
+    | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly: true } // F5253-24（BS52-X09-3）：指定系統を持たない創界神ネクサスを、【転神】だけ貫通して破壊する（効果を受けない・【転神】以外の破壊されない効果では防げる。Q25706）
+
 export type GrandwalkerAction =
     | { type: "grandwalkerCores"; count: number; discount?: GrandwalkerSkillDiscount; exactPrintedCount?: true; forTenshin?: Runtime<true> }
     | {
@@ -113,8 +119,12 @@ export type GrandwalkerAction =
                 side: "opponent" | "own" | "any" // 対象にする陣営（BS46-023: "opponent"）
                 keepPerName: number // 同名の創界神ネクサスごとに残す個数（BS46-023: 1）
                 optional: boolean // 「破壊できる」の任意実行（BS46-023: true）
+                all?: never
+                pick?: never
+                keepTotal?: never
                 count?: never
                 filter?: never
+                thenOnDestroyed?: never
                 // 再入用（内部専用）
                 confirmed?: Runtime<true>
                 keptIds?: Runtime<string[]>
@@ -124,15 +134,51 @@ export type GrandwalkerAction =
                 type: "destroyGrandwalker"
                 side: "opponent" | "own" | "any"
                 count: number
-                filter:
-                    | { tenshinOnly: true; familyExclude?: never; piercesTenshinOnly?: never } // 【転神】している創界神ネクサスだけ
-                    | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly?: never } // 指定系統を持たない創界神ネクサスだけ
-                    | { familyExclude: FamilyFilter; tenshinOnly?: never; piercesTenshinOnly: true } // F5253-24（BS52-X09-3）：指定系統を持たない創界神ネクサスを、【転神】だけ貫通して破壊する（効果を受けない・【転神】以外の破壊されない効果では防げる。Q25706）
+                filter: GrandwalkerDestroyFilter
+                all?: never
+                pick?: never
                 keepPerName?: never
+                keepTotal?: never
                 optional?: never
                 keptIds?: never
+                thenOnDestroyed?: never
                 // 再入用（内部専用）：複数選ぶときの選択済み個体 id
                 pickedIds?: Runtime<string[]>
+                suppressOwnEffects?: true // F55A-3（BS55-004）：破壊した創界神ネクサス自身の効果を発揮させない
+            }
+          | {
+                // 形③：対象陣営の創界神ネクサス全体で keepTotal 個だけ残して残りを破壊する（F55A-19・BS55-033・BS55-TCP06裏）。残す個体は効果を使った側が選ぶ
+                type: "destroyGrandwalker"
+                side: "opponent" | "own" | "any"
+                keepTotal: number
+                optional: boolean
+                thenOnDestroyed?: EffectAction // 1つ以上実際に破壊したときに実行する後続（BS55-033）
+                all?: never
+                pick?: never
+                keepPerName?: never
+                count?: never
+                filter?: never
+                pickedIds?: never
+                suppressOwnEffects?: true
+                // 再入用（内部専用）
+                confirmed?: Runtime<true>
+                keptIds?: Runtime<string[]>
+            }
+          | {
+                // 形④：pick に合う創界神ネクサスすべてを破壊する（F55C-3・BS55-X01「6色の創界神ネクサスすべてを破壊でき、破壊したスピリット/ネクサスの効果を発揮させない」）
+                type: "destroyGrandwalker"
+                all: true
+                pick: GrandwalkerPick
+                suppressOwnEffects: boolean
+                side?: never
+                keepPerName?: never
+                keepTotal?: never
+                count?: never
+                filter?: never
+                optional?: never
+                keptIds?: never
+                pickedIds?: never
+                thenOnDestroyed?: never
             }
       )
     | {

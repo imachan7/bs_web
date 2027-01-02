@@ -21,6 +21,7 @@ import { isTokenCard } from "../../../../shared/cardDb"
 import { canBunshinFromVoid } from "../../../../shared/rules/activation"
 import { needsLifeSoulChoice } from "../lifeCores"
 import { availableReplacedLifeCores, finishReplacedLifeLoss, hasVoidCoreFromLife, takeReplacedVoidCores } from "../voidCoreReplace"
+import { matchesPick } from "../actions/revealAction"
 
 export const BUNSHIN_CARD_ID = "BS22-T001"
 
@@ -260,10 +261,10 @@ const flipBunshinHandler: ActionHandler<"flipBunshin"> = (ctx, action) => {
     let soulToReserve = false
     leaveField(state, owner, picked, () => { soulToReserve = true })
     log(state, `${sourceName}：${player.name}は分身スピリットを表にした（${card.name}）。`)
-    if (card.type !== "spirit") {
+    if (card.type !== "spirit" || !matchesPick(original, action.pick, undefined, ctx.sourceCardId ?? self?.cardId, state, owner, self)) {
         player.trashCards.push(original)
         notifyTrashGained(state, owner, [original])
-        log(state, `${sourceName}：${card.name}はスピリットカードではないため破棄された。`)
+        log(state, `${sourceName}：${card.name}は条件に合わないため破棄された。`)
         if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
         return
     }

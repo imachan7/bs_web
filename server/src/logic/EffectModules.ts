@@ -32,6 +32,8 @@ import type { CardInstance, CardType, Color, DestroyContext, EffectAction, Effec
 import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, instFamilies, isOnFieldAnyZone, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
 import { CARD_DB, currentLevel, drawActionDenied, findInstanceAnywhere, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
 import { collectOwnLifeIncreasedRebirths, notifyTrashGained, resolveWithRebirths } from "./rebirth"
+import { notifyUnsealVoidCore } from "./creationStone/unseal"
+import { notifyOwnVoidCoreGainedRebirths } from "./rebirth"
 import type { CollectedTrigger } from "./blockDeclared"
 // shared/ の純粋述語。外部が EffectModules 経由で import しているため、再エクスポートで名前を残す
 // triggers.ts とは相互 import になる（CommonJS の循環 require で安全）
@@ -42,7 +44,7 @@ import { effectSourceKeywordMatches } from "../../../shared/rules/coreGate"
 import { interruptOtherEffectDrawStreaks } from "./effectDrawStreak"
 import { holdDerived, hasDerivedForEffect, settleDerived, hasPendingFramesOfEffect, pushSettleDerivedAfterSeparation } from "./derivedSettle"
 import { wouldDeplete } from "./soulCore"
-import { fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
+import { declareEventBurst, fireFieldEventTriggers, notifyHandGained } from "./fieldEventTriggers"
 import ACTION_HANDLERS from "./actions"
 
 import { magicSlotFor } from "./magic/slot"
@@ -979,7 +981,8 @@ function hasCorePlacedWatcher(state: GameState): boolean {
         const player = state.players[pid]
         for (const inst of [...battlers(player), ...nexusInstances(player)]) {
             const card = getCard(inst.cardId)
-            if (card.rebirth?.some((r) => r.when.some((w) => w.on === "ownLifeIncreased"))) return true
+            if (card.rebirth?.some((r) => r.when.some((w) => w.on === "ownLifeIncreased" || w.on === "ownVoidCoreGained"))) return true
+            if (card.unseal?.on === "voidCoreBySpirit") return true
             for (const effect of card.effects) {
                 if (effect.kind === "fieldEvent" && (effect.event === "opponentCorePlaced" || effect.event === "coresGainedFromVoid" || effect.event === "lifeCorePlaced")) return true
             }
@@ -989,6 +992,7 @@ function hasCorePlacedWatcher(state: GameState): boolean {
                 if (effect.kind === "freeSummonFromHand" && effect.event === "coresGainedFromVoid") return true
             }
         }
+        if (player.burst !== null && getCard(player.burst).effects.some((e) => e.kind === "burst" && e.alsoOn?.kind === "ownLifeIncreased")) return true
     }
     return hasVoidCoreEffectRepeatCard(state)
 }
@@ -1054,6 +1058,10 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
         entries.push({ pid, gained, lifeUp, places, info })
     }
     const totalGained = entries.reduce((sum, e) => sum + Math.max(0, e.gained), 0)
+    if (totalGained > 0) {
+        notifyUnsealVoidCore(state)
+        notifyOwnVoidCoreGainedRebirths(state)
+    }
     const oppHandTargetPid = src !== undefined && totalGained > 0 ? opponentOf(src.pid) : undefined
     const ownHandTargetPid = src !== undefined && totalGained > 0 ? src.pid : undefined
     const handDelivered = new Set<PlayerId>()
@@ -1087,8 +1095,12 @@ function fireCoreGainEvents(state: GameState, before: CorePlaces): void {
             for (const w of ["p1", "p2"] as PlayerId[]) {
                 const rebirths: CollectedTrigger[] = []
                 if (w === pid) collectOwnLifeIncreasedRebirths(state, pid, sourceFamilies, rebirths, `lifeInc:${pid}:${randomId()}`)
-                resolveWithRebirths(state, "lifeCorePlaced", rebirths, (collect) =>
-                    fireFieldEventTriggers(state, w, "lifeCorePlaced", undefined, undefined, undefined, lifeUp, info, undefined, undefined, undefined, undefined, collect))
+                let collected = false
+                resolveWithRebirths(state, "lifeCorePlaced", rebirths, (collect) => {
+                    collected = collect !== undefined
+                    fireFieldEventTriggers(state, w, "lifeCorePlaced", undefined, undefined, undefined, lifeUp, info, undefined, undefined, undefined, undefined, collect)
+                })
+                if (collected && w === pid) declareEventBurst(state, { pid, event: "lifeCorePlaced", info })
             }
         }
     }

@@ -79,6 +79,8 @@ export interface CardInstance {
     summonedByEffectActor?: PlayerId
     // 効果で召喚されたとき、その効果の発生源の個体ID（fieldEvent ownSpiritSummoned の bySelfEffectOnly が読む。BS45-008-3）
     summonedByEffectSourceId?: string
+    // 効果で召喚されたとき、その効果の発生源の色（onSelfSummonedByEffect が読む。F54B-8・BS54-018）
+    summonedByEffectColors?: Color[]
     // 召喚時効果を発揮しない召喚で出た。『〜で【転召】したとき』（ownTensho）は効果文で召喚時の一部なので、これも起こさない（2026-10-15）
     noOnSummon?: true
     // この召喚では《神託》でコアを置けない（G46-4・BS46-021/024/025/076）
@@ -153,6 +155,7 @@ export interface CardInstance {
     levelCostBonusByLevelContinuous?: Record<number, number> // 特定Lvだけの継続的なLvコスト増減の合計（F21。BS40-068-2）。refreshLevelAsOverrides が毎回再計算し、instLevels が反映する
     levelCostMinByLevelContinuous?: Record<number, number> // 特定LvだけのLvコスト下限（F21。BS40-068-2「ただし、Lvコストは0にならない」＝下限1。Q22795）。複数重なったときは大きい方を採る
     levelAsContinuous?: number // 継続的な「Lv◯として扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（ナイフ投げのジャグリーン／トパーズの流星）
+    ignoreEffectLevelContinuous?: true // 継続的な「すべての効果のLvの条件を無視する」（F55A-15・BS55-021 裏・Q8621〜Q8624）。refreshLevelAsOverridesOnce が毎回再構築する
     bpZeroTurn?: number // 最後に BP が 0超→0 になったターン（firstZeroOfSpiritThisTurn 用。recordBp と fireBpReachedTriggers が書く）
     corePlacedByNonOwnEffectTurn?: number // 自分の効果以外（手動移動・合体・相手の効果）でコアが置かれた最新ターン（召喚時の維持コアは含まない Q11719。BSC22-006）
     timedLevel?: number // 期間つき効果の「Lv◯として扱う」の写し（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す。直接書かない）
@@ -170,6 +173,7 @@ export interface CardInstance {
     alsoGodSymbolContinuous?: true // この個体のシンボルを神シンボルとしても扱う（colorAs.alsoGodSymbol。FCB08-10・CB08-044）
     colorsAsContinuous?: Color[] // 継続的な「〜の色としても扱う」上書き。EffectModules.refreshLevelAsOverridesが毎回再計算する（百面相のフラットフェイス／妖精ティングリー）
     symbolColorsAsContinuous?: Color[] // 継続的な「シンボルを◯色としても扱う」上書き（カード/スピリット自身の色は増やさない。colorAs.symbolOnly。F3435-27・P19-20・Q18137）
+    symbolPairAsContinuous?: [Color, Color] // F55C-14（BS55-X09）：本来のシンボル2つをそれぞれ別々の色（1つ目=pair[0]、2つ目=pair[1]）としても扱う上書き（カード自身の色は増やさない）
     colorOnlyAsContinuous?: Color[] // 継続的な「色のみ得る」上書き（シンボル色は変えない。colorFromTegamotoBraves・BS39-X04 Q6294）
     colorOverrideContinuous?: Color[] // 継続的な「色とシンボルは◯として扱う」置き換え（colorAs replace:true）。元の色・シンボルを置き換える（BS34-036）
     lentImajinSide?: "left" | "right" // バトル中だけ手元の異魔神ブレイヴの左/右合体時効果を借りる仮想発生源（gainTegamotoImajinSide・BS39-X04）
@@ -319,6 +323,7 @@ export type DerivedDestroy = {
 
 // ネクサスの破壊が、効果の出口で列を集めるために持つ控え（after＝破壊した側の「破壊したとき〜」）
 // suppressOwnEffects＝DestroyContext の印の引き継ぎ（F13③。立っているときは破壊されたネクサス自身を発生源とする項目と「フィールドに残す」項目を出さない）
-export type DerivedNexusDestroy = { byOpponentEffect: boolean; effectActorPid?: PlayerId; after?: { actorPid: PlayerId; action: EffectAction }; suppressOwnEffects?: true }
+export type NexusDestroyerInfo = { pid: PlayerId; sourceType: CardType; families: string[] }
+export type DerivedNexusDestroy = { byOpponentEffect: boolean; effectActorPid?: PlayerId; after?: { actorPid: PlayerId; action: EffectAction }; suppressOwnEffects?: true; destroyer?: NexusDestroyerInfo }
 
 export type DestroyBurstInfo = { byOpponentEffect: boolean; bp: number; sourceType?: CardType; extraSourceTypes?: CardType[]; forbiddenBy?: PlayerId }

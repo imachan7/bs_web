@@ -14,7 +14,7 @@ import type {
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { effectiveBp } from "./bp"
+import { effectiveBp, receivesBpMinus } from "./bp"
 import { instanceHasSoulCore } from "./soulCore"
 import { instIsKourin } from "./kourin"
 import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, heavyArmorColorsOf, trashCardEffectsDisabled } from "./constraints"
@@ -162,8 +162,25 @@ export function matchesTarget(
     if (filter.originallyNexus && card(inst.cardId).type !== "nexus") return false
     if (filter.face !== undefined) {
         const f = card(inst.cardId).face
-        if (filter.face === "any" ? f !== "front" && f !== "back" : f !== filter.face) return false
+        switch (filter.face) {
+            case "any":
+                if (f !== "front" && f !== "back") return false
+                break
+            case "notBack":
+                if (f === "back") return false
+                break
+            case "front":
+            case "back":
+                if (f !== filter.face) return false
+                break
+            default: {
+                const _exhaustive: never = filter.face
+                void _exhaustive
+                return false
+            }
+        }
     }
+    if (filter.hasBpMinus && !receivesBpMinus(board, ownerPid, inst)) return false
     if (filter.tenshinOnly === true && !isTenshin(inst)) return false
     if (filter.colorNotIn !== undefined && !instColors(inst).some((c) => !filter.colorNotIn!.includes(c))) return false
     if (filter.colorAny !== undefined && !filter.colorAny.some((c) => instColors(inst).includes(c))) return false

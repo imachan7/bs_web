@@ -28,9 +28,9 @@ import { continueAttackDeclared, resolveAttackDeclared, resolveAttackTriggers } 
 import { declareBurstSetSummon } from "./burstSetSummon"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
-import { claimGroupOnce, groupOnceUsed, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
+import { claimGroupOnce, groupOnceUsed, killerMatchesOnField, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
 import { hasPendingFramesOfEffect } from "./derivedSettle"
-import { TRASH_SUMMON_OPTION } from "./handFreeSummon"
+import { markFreeSummonByNameUsed, TRASH_SUMMON_OPTION } from "./handFreeSummon"
 import { attackStepSkippedFor, instColors, instEffectsSuppressed } from "../../../shared/rules"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { claimOnce, ownerPidOfInstance, markUsedOnceThisTurn, usedCountThisTurn } from "./oncePerTurn"
@@ -94,7 +94,10 @@ import { answerFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { finishActivateSetBurst } from "./flashBurstAction"
 import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
+import { claimGameKeyword, releaseGameKeyword } from "./oncePerGameKeyword"
+import { burstSummonedEffectsStopped } from "./burstSummonedStop"
 import { newRecordScope, recordTargets } from "./record"
+import { effectStoppedFor } from "../../../shared/rules/effectStop"
 import { levelStillMet, sourceAtLevels } from "./levelRecheck"
 import { noteCoverage } from "../../../shared/coverage"
 import { resolveKagemushaChoice, runKagemushaStep } from "./kagemusha"
@@ -128,6 +131,9 @@ function revertActivatedIfSkipped(state: GameState, pending: PendingChoice): voi
                 p.usedOncePerGameNames = p.usedOncePerGameNames.filter((n) => n !== t.oncePerGameName!.name)
             }
         }
+        if (t.oncePerGameKeyword) {
+            releaseGameKeyword(state, t.oncePerGameKeyword.pid, t.oncePerGameKeyword.keyword)
+        }
     }
 }
 
@@ -145,6 +151,9 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
         if (decline.revertOnce.oncePerGameName) {
             const gp = state.players[decline.revertOnce.oncePerGameName.pid]
             if (gp.usedOncePerGameNames) gp.usedOncePerGameNames = gp.usedOncePerGameNames.filter((n) => n !== decline.revertOnce!.oncePerGameName!.name)
+        }
+        if (decline.revertOnce.oncePerGameKeyword) {
+            releaseGameKeyword(state, decline.revertOnce.oncePerGameKeyword.pid, decline.revertOnce.oncePerGameKeyword.keyword)
         }
     }
     if (decline.kyoshu) {
@@ -696,6 +705,7 @@ function resolveChoiceInner(
                               ...(info.then !== undefined ? { then: info.then } : {}),
                           }
                         : undefined
+                if (info.oncePerTurnByName === true) markFreeSummonByNameUsed(state, info.pid, info.cardId)
                 summonFreeFromTrashIndex(state, info.pid, getCard(info.cardId).name, index, summonOpts)
             }
         } else {
@@ -1665,8 +1675,9 @@ export function runActionFrame(
     }
     if (frame.requiresUnsuppressedSelf !== undefined) {
         const selfInst = findInstanceAnywhere(state, frame.requiresUnsuppressedSelf)
-        if (selfInst !== undefined && instEffectsSuppressed(selfInst)) return
+        if (selfInst !== undefined && (instEffectsSuppressed(selfInst) || effectStoppedFor(state, frame.actorPid ?? pid, getCard(selfInst.cardId), selfInst))) return
     }
+    if (frame.requiresUnsuppressedBurstSummoned === true && burstSummonedEffectsStopped(state, frame.actorPid ?? pid)) return
     // 消滅待機ガードは、付いていれば無条件に見る。バッチの最中は、消滅待機中の
     // スピリットが先に解決した効果で手札・デッキへ戻れば、その消滅は無かったことになるので発揮しない
     // （CONFIRMED_RULES 2026-11-26）。コスト支払いの消滅で遅らせた誘発（COST_PAYMENT hold。
@@ -1674,6 +1685,7 @@ export function runActionFrame(
     // 解決の時点で「今バッチの中か」を state から読んで切り替えてはいけない（設計の3原則の3）
     if (frame.requiresVanishWaitingOf !== undefined && !vanishWaitingHolds(state, { vanishEvent: frame.requiresVanishWaitingOf })) return
     if (frame.levelRecheck !== undefined && !levelStillMet(state, frame.levelRecheck)) return
+    if (frame.killerRecheck !== undefined && !killerMatchesOnField(state, frame.killerRecheck.pid, frame.killerRecheck.killerInstanceId, frame.killerRecheck.filter, frame.killerRecheck.sourceInstanceId)) return
     // 集めた時点で Lv が足りなかった項目は、解決に入る時点で coverage を記録する（集めた時点では記録しない。#2415 レビュー）
     if (frame.levelRecheck?.lateLevel === true) {
         const lateSrc = findInstanceAnywhere(state, frame.levelRecheck.instanceId)
@@ -1711,6 +1723,9 @@ export function runActionFrame(
         if (names.includes(gameName)) return
         state.players[gamePid].usedOncePerGameNames = [...names, gameName]
     }
+    if (frame.onceRevert?.oncePerGameKeyword !== undefined) {
+        claimGameKeyword(state, frame.onceRevert.oncePerGameKeyword.pid, frame.onceRevert.oncePerGameKeyword.keyword)
+    }
     // logText：ステップ誘発の「〜の効果が発動した」を、再開経路でも同じ位置に残す
     if (frame.logText !== undefined) log(state, frame.logText)
     claimGroupOnce(state, frame.groupOnce)
@@ -1737,7 +1752,12 @@ export function runActionFrame(
             frame.action,
             frameSelf,
             frame.onceClaim !== undefined
-                ? { instanceId: frame.onceClaim.instanceId, effectId: frame.onceClaim.key ?? frame.onceClaim.effectId, ...(frame.onceRevert?.oncePerGameName !== undefined ? { oncePerGameName: frame.onceRevert.oncePerGameName } : {}) }
+                ? {
+                      instanceId: frame.onceClaim.instanceId,
+                      effectId: frame.onceClaim.key ?? frame.onceClaim.effectId,
+                      ...(frame.onceRevert?.oncePerGameName !== undefined ? { oncePerGameName: frame.onceRevert.oncePerGameName } : {}),
+                      ...(frame.onceRevert?.oncePerGameKeyword !== undefined ? { oncePerGameKeyword: frame.onceRevert.oncePerGameKeyword } : {}),
+                  }
                 : frame.onceRevert !== undefined
                   ? frame.onceRevert
                 : frame.grantId !== undefined && frame.selfInstanceId !== null

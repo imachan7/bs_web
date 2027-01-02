@@ -168,7 +168,7 @@ function withUTriggerHits(a: EffectAction, hits: number, hitCostSum: number, for
     // 複数枚ヒットしたときは、先にヒット札1枚を選んでその系統で対象を選ぶ（#968 の確定した読み。和集合にはしない）。
     // 札の選択は既存の chooseActionMode で表し、ヒット札が1枚なら選ばせない。
     // 系統を持たない札は family:[] になり、matchesTarget が誰にも一致しない（不発）
-    if ("filter" in a && a.filter !== undefined && "sameFamilyAsHitCard" in a.filter && a.filter.sameFamilyAsHitCard === true) {
+    if ("filter" in a && a.filter !== undefined && a.filter !== null && "sameFamilyAsHitCard" in a.filter && a.filter.sameFamilyAsHitCard === true) {
         const { sameFamilyAsHitCard: _sf, ...restFilter } = a.filter
         const withFamily = (families: string[]): EffectAction =>
             ({ ...a, filter: { ...restFilter, family: families } }) as EffectAction

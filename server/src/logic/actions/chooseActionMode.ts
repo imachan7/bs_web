@@ -1,6 +1,7 @@
 // chooseActionMode のモード判定（control.ts のハンドラが読む）
 import { matchesTarget } from "../../../../shared/rules"
 import type { EffectAction } from "../../type"
+import { grandwalkerDestroyCandidates } from "../grandwalker/cores"
 import { returnToHandCandidateCountForPay } from "./bounce"
 import { normalizeFilter, SELF_REQUIRED } from "./filter"
 import type { ActionCtx } from "./types"
@@ -13,6 +14,14 @@ export function modeHasDestroyTarget(ctx: ActionCtx, first: EffectAction | undef
         if (filter === SELF_REQUIRED) return false
         const field = ctx.state.players[ctx.opp].field
         return (first.nexus === "only" ? field.nexuses : field.spirits).some((i) => matchesTarget(ctx.state, ctx.opp, i, filter, ctx.self?.instanceId))
+    }
+    if (first.type === "destroyGrandwalker" && first.count !== undefined) {
+        return grandwalkerDestroyCandidates(ctx.state, ctx.owner, first, {
+            type: ctx.srcType,
+            colors: ctx.srcColors,
+            cardId: ctx.sourceCardId,
+            instanceId: ctx.self?.instanceId,
+        }).length > 0
     }
     // 先頭が return（相手へのバウンス）・discard（バースト破棄）のモードも同じ寄せ方（SD11-016）。
     // return の budget は見ない（予算に収まるかではなく、戻せる候補がいるかだけ）

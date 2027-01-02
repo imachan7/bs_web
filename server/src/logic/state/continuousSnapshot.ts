@@ -16,6 +16,7 @@ export type LevelAsSnapshot = Map<string, {
     effectsOnly: boolean
     colors: Color[] | undefined
     symbolColors: Color[] | undefined
+    symbolPairAs: [Color, Color] | undefined
     ultimateSymbolAs: Color[] | undefined
 }>
 
@@ -28,6 +29,7 @@ export function levelAsSnapshot(state: GameState): LevelAsSnapshot {
                 inst.levelAsContinuous === undefined &&
                 inst.colorsAsContinuous === undefined &&
                 inst.symbolColorsAsContinuous === undefined &&
+                inst.symbolPairAsContinuous === undefined &&
                 inst.ultimateSymbolAsContinuous === undefined
             ) {
                 continue
@@ -37,6 +39,7 @@ export function levelAsSnapshot(state: GameState): LevelAsSnapshot {
                 effectsOnly: inst.levelAsEffectsOnly === true,
                 colors: inst.colorsAsContinuous === undefined ? undefined : [...inst.colorsAsContinuous],
                 symbolColors: inst.symbolColorsAsContinuous === undefined ? undefined : [...inst.symbolColorsAsContinuous],
+                symbolPairAs: inst.symbolPairAsContinuous === undefined ? undefined : [...inst.symbolPairAsContinuous],
                 ultimateSymbolAs: inst.ultimateSymbolAsContinuous === undefined ? undefined : [...inst.ultimateSymbolAsContinuous],
             })
         }
@@ -51,6 +54,7 @@ export function levelAsSnapshotEqual(a: LevelAsSnapshot, b: LevelAsSnapshot): bo
         if (w === undefined || w.level !== v.level || w.effectsOnly !== v.effectsOnly) return false
         if (JSON.stringify(w.colors) !== JSON.stringify(v.colors)) return false
         if (JSON.stringify(w.symbolColors) !== JSON.stringify(v.symbolColors)) return false
+        if (JSON.stringify(w.symbolPairAs) !== JSON.stringify(v.symbolPairAs)) return false
         if (JSON.stringify(w.ultimateSymbolAs) !== JSON.stringify(v.ultimateSymbolAs)) return false
     }
     return true

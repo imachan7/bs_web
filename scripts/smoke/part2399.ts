@@ -63,7 +63,7 @@ const _frontCannotHaveKongen: CardDataSource = {
     effect: "",
     face: "front",
     backFace: "TEST-P2399-NG-FRONT_B",
-    rebirth: [{ name: "転醒", levels: [1], countMax: 3, when: [{ on: "selfAttacks", requireOwnBurstSet: false }], cores: { type: "none" }, pay: null }],
+    rebirth: [{ name: "転醒", levels: [1], countMax: 3, when: [{ on: "selfAttacks", condition: null }], cores: { type: "none" }, pay: null }],
     // @ts-expect-error 表カード（face: "front"）には kind: "kongenKaiki" を書けない
     effects: [{ id: "ng2", kind: "kongenKaiki", levels: [1] }],
 }

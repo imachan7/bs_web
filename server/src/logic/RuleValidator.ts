@@ -1,5 +1,6 @@
 // 行動可否判定（召喚条件、コスト支払い可否など）
 // 各関数はエラー理由の文字列を返し、問題なければ null を返す
+import { magicUseRestriction } from "./magicUseRestriction"
 import { FROM_HAND, tegamotoUseFrom, type UseFrom } from "../../../shared/rules/handCardTax"
 import { nexusCostZone, nexusSourceCard, nexusUseFrom, type SetNexusSource } from "./nexusSource"
 import { reservePayableToTrash } from "../../../shared/rules/soulCoreTrashBlock"
@@ -14,7 +15,7 @@ import { } from "../../../shared/rules/endStepLock"
 import { attackStepUnavailable } from "../../../shared/rules/attackStepGate"
 import { nextStep } from "../../../shared/rules/stepOrder"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
-import { magicUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
+import { reserveTaxPayDenial } from "./effectTax"
 import { handCardUseTaxDenial } from "../../../shared/rules/handCardTax"
 import { nexusMillPayAmount } from "./nexusPay"
 import { normalLifeOf } from "./lifeCores"
@@ -23,7 +24,8 @@ import { validateSummonPreludeAndCost } from "./summonPrelude"
 import { coreGainAllowed } from "./coreGainCap"
 import { coreRemovalAllowed, coreRemovalCapacity } from "./coreGate"
 import { validateAttackSelfCoreToll } from "./attackToll"
-import { combinedGateOk, effectStoppedFor, entryActive } from "../../../shared/rules/effectStop"
+import { validateBlockCostTolls } from "./blockDiscardToll"
+import { combinedGateOk, entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { moveCardCandidates } from "./actions/moveCardsCandidates"
@@ -37,28 +39,27 @@ import { activatedConditionsDenial } from "../../../shared/rules/activatedCondit
 import { setBurstDenial } from "../../../shared/rules/setBurst"
 import { committedSummonReserve, coresForLevel, currentLevel, findNexus, findSpirit, getCard, instMinLevelCores, summonMinCores, opponentOf, placedCoresForSummon, findBattler } from "./GameState"
 import { instKind, mustAttackOnceBlocksEnd, mustBeAttackTargetIds, mandatoryAttackTargets, activatedActionResolvable, braveCombineOntoSelfCandidates, cardHasColor, altSummonFromHandCheck, attackOncePerTurnLimitApplies, attackOncePerTurnByCostLimitApplies, attackTotalOncePerTurnLimitApplies, attackTotalBySymbolLimitApplies, canAttackInCurrentPosture, instCantAttack, cantActByTimed, directAttackFilter, instCostCantAct, instSingleCoreCantAct, instCantAttackByOpponentCost, instCantAttackByCost, timedCantAttackByCost, attackTollTotal, attackPayTollCount, attackHandDiscardRequirement, instCantAttackByFewOwnSpirits, isImajinBrave, mustAttackThisTurn, summonLevelCostBonus, summonLv1Lock, hostsForWhileCombined, hostAvailableImajinSlots, matchingImajinSlots, payAssistCandidates, magicPayAssistCandidates, mustAttackFirst, battlers, allBraveHosts, isSagaBrave, matchesAnyBraveCondition } from "../../../shared/rules"
-import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import type { AltSummonFromHandOption } from "../../../shared/rules"
 import { attackInsteadDenial } from "../../../shared/rules/onstage"
 import { isCombineBanned } from "../../../shared/rules/combineBan"
-import { cardHasFamily, onlyUsableDenial, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, activeSummonTrashCoreToFieldGrant, flashSummonEntryIsFlashEffect, flashSummonPayableInstanceIds, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, normalWithSoulCoreEffect, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, trashCoreToFieldPayTotal, trashCoreToFieldPrecheck, validateTrashCoreToFieldPay, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
+import { cardHasFamily, canDiscardHand, costExhaustLocked, cardCoreIntakeSelfOnly, deckMillBlockedByRule, activeFlashSummonFromHand, activeSummonTrashCoreToFieldGrant, flashSummonEntryIsFlashEffect, flashSummonPayableInstanceIds, validateFlashTrashExcludeIndices, handCardBanned, tegamotoCardsBanned, isFlashHandSummon, isMagicCard, magicEffectsOf, magicUseWindowDenial, mainStepReservePayableIds, normalWithSoulCoreEffect, ownHandKeyword, soulSokuNonAliasFieldPay, soulSokuPayError, zoneSpiritEffectsDisabled, isFlashFreeSummon, reserveOrGrandwalkerEffect, grandwalkerPayTotal, onsokuFieldCoreCap, validateGrandwalkerPay, trashCoreToFieldPayTotal, trashCoreToFieldPrecheck, validateTrashCoreToFieldPay, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry } from "../../../shared/rules"
 import { tegamotoUsageOptions } from "../../../shared/rules/handUsage"
 import { trashMagicConditionDenial } from "../../../shared/rules/trashMagic"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
+import { activeMainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
 import { battleSwapSummonCheck, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSelfCoreTollReason, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreMovePayable, blockSpiritCoreMoveRequired, blockMinLevelSum, blockPayCost, blockReserveTollReason, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
 // effectiveCost は多数の箇所から RuleValidator 経由で import されているため再エクスポートで名前を残す
-import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, effectiveCost, exTrashReductionCandidateIndices, exSymbolsOfTrashCard, findSokuFreeSummonSource, hasMagicCostLock, hasMagicColorBan, hasMagicBanAll, hasMagicRestriction, oncePerTurnMagicLimitReached, magicSurcharge, optionalSummonCosts, ownFieldSymbolColors, cantSummonByCostDenial, currentSummonCost, selfMillDeckSpec, summonSoulCoreDiscount, soulCorePaymentError, summonSurcharge } from "../../../shared/cost"
+import { canCastMagicBySoulCoreOnly, canPayNexusCostByMill, canPayNexusCostByReserveOneCore, canPaySummonCostByHandDiscard, effectiveCost, validateExReductionTrash, findSokuFreeSummonSource, hasMagicRestriction, magicSurcharge, optionalSummonCosts, cantSummonByCostDenial, currentSummonCost, selfMillDeckSpec, summonSoulCoreDiscount, soulCorePaymentError, summonSurcharge } from "../../../shared/cost"
 import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonToll"
 import { summonCostAllPayment } from "../../../shared/rules/summonCostAll"
 export { effectiveCost }
-import { boardResistanceAgainst, flashUseDenial, timedContentsOn, magicUseBanKind, cantSpiritStateBrave, instColors, lentSpiritsOf, matchesBraveCondition, timedMagicLocked, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
+import { boardResistanceAgainst, flashUseDenial, timedContentsOn, cantSpiritStateBrave, instColors, lentSpiritsOf, matchesBraveCondition, spiritHasKeyword, noteHeldKeyword, mustBlockGrantMatches } from "../../../shared/rules"
 import { activeConstraints, effectiveBp, effectSources, hasGlobalConstraint, hasKeyword, isResisted, matchesFamilyFilter, tenshoCandidates, tenshoSpecOf, costPayPlan, refreshLevelAsOverrides } from "./EffectModules"
-import { cantCombineWithBrave, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
+import { cantCombineWithBrave, magicMinPayCost, soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 
-import { magicConditionFailure } from "../../../shared/magicCondition"
 import { isOnceUsed, isOncePerBattleUsed, onceNameKey, usedCountThisTurn, usedNameCountThisTurn } from "./oncePerTurn"
 import { effectCostDiscountNexus, unpayablePayReason } from "./actions/pay"
 import { kourinOriginResolvableMagicCandidates, magicTargetMissing } from "./magic/targetRequirement"
@@ -218,6 +219,7 @@ export function validateSummon(
     grandwalkerPay?: GrandwalkerPayEntry[], // 【音速】（#2525）：召喚コストのうち創界神ネクサスのコアをボイドに置いて支払う分
     tegamotoIndex?: number, // 手元／裏向き手元での元の位置（handIndex は手札末尾の写しの位置。#2559）
     trashCoreToFieldPay?: TrashCoreToFieldPayEntry[], // F5253-29（BS53-029）：召喚コストを自分のトラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置いて支払う分
+    flashTrashExcludeIndices?: number[], // F54C-10（BS54-X06・Q8556）：フラッシュ召喚時にトラッシュからゲームから除外してコストを下げるカード
 ): string | null {
     const player = state.players[pid]
     const cardId = player.hand[handIndex]
@@ -282,6 +284,7 @@ export function validateSummon(
         case "soulSoku":
         case "flashSummon":
         case "soulCoreToTrash":
+        case "mainStepSelfSummon":
             break
         case "resshinsoku":
             return validateResshinsokuSummon(state, pid, handIndex)
@@ -311,7 +314,8 @@ export function validateSummon(
         return "この召喚では創界神ネクサスのコアで召喚コストを支払えません"
     }
     const isNormalWithSoulCore = mode.kind === "flashSummon" && !isTrashCoreToField && normalWithSoulCoreEffect(state, pid, cardId, flashZone)?.id === mode.effectId
-    const flashSummon = mode.kind !== "normal" && !isSoulCoreToTrash
+    const mainSelfEntry = mode.kind === "mainStepSelfSummon" ? activeMainStepSelfSummon(state, pid, cardId, "hand") : null
+    const flashSummon = mode.kind !== "normal" && !isSoulCoreToTrash && mode.kind !== "mainStepSelfSummon"
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
     const isFlashFree = isFlashFreeSummon(state, pid, cardId, flashZone)
@@ -387,7 +391,7 @@ export function validateSummon(
 
     // 【神速】／flashSummonFromHand(reserveOnly) 召喚の支払い制限：基礎ルールではリザーブからのみ。
     // 【神速】は kind:"sokuPaySourceGrant" が許可した個体だけ例外可。flashSummonFromHand(reserveOnly) は【神速】扱いしないため完全リザーブ限定（Q16829）
-    const payableFieldIds = mode.kind === "normal" || isSoulCoreToTrash ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
+    const payableFieldIds = mode.kind === "normal" || isSoulCoreToTrash || mode.kind === "mainStepSelfSummon" ? null : flashSummonPayableInstanceIds(state, pid, cardId, flashZone)
     if (payableFieldIds !== null && paySources && paySources.length > 0) {
         for (const src of paySources) {
             if (!payableFieldIds.has(src.instanceId)) {
@@ -450,18 +454,19 @@ export function validateSummon(
         }
         altSummon = result
     }
-    // 《継召》のEXシンボル除外軽減：候補はトラッシュのEXシンボル持ちカードに限る。無効な指定（候補外・重複）はエラー。
-    // 軽減シンボルと同じ色だけが軽減に使われる（赤軽減なら赤のEXシンボルのみ）
+    // 《継召》のEXシンボル除外軽減（候補・重複を検証）
     let exReductionSymbols: Color[] = []
     if (exReductionTrashIndices && exReductionTrashIndices.length > 0) {
-        const candidates = exTrashReductionCandidateIndices(state, pid, card)
-        const seen = new Set<number>()
-        for (const idx of exReductionTrashIndices) {
-            if (!candidates.includes(idx)) return "指定したトラッシュのカードは《継召》の軽減に使えません"
-            if (seen.has(idx)) return "同じカードを重複して指定しています"
-            seen.add(idx)
-        }
-        exReductionSymbols = exReductionTrashIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
+        const res = validateExReductionTrash(state, pid, card, exReductionTrashIndices)
+        if ("error" in res) return res.error
+        exReductionSymbols = res.symbols
+    }
+    // F54C-10（BS54-X06・Q8556）：フラッシュ召喚でトラッシュのカードをゲームから除外してコストを下げる
+    if (flashTrashExcludeIndices !== undefined && flashTrashExcludeIndices.length > 0) {
+        const res = validateFlashTrashExcludeIndices(state, pid, cardId, mode.kind === "flashSummon", flashTrashExcludeIndices, exReductionTrashIndices, flashZone)
+        if ("error" in res) return res.error
+        const flashDenial = cantSummonByCostDenial(state, pid, card, "hand", Math.max(0, currentSummonCost(state, pid, card, "hand") + res.costDelta))
+        if (flashDenial) return flashDenial
     }
     // kind:"sokuFreeSummon"（BS19-087）：フラッシュでの【神速】召喚が無償になるときは、支払い検証もコスト0で行う（【ソウル神速】Q16766・flashSummonFromHand Q6291/Q16829 は対象外）
     const sokuFree = isSoku &&
@@ -506,9 +511,11 @@ export function validateSummon(
     }
     const preludeCheck = validateSummonPreludeAndCost(state, pid, cardId, {
         preludeTargets, paySources, exReductionSymbols, fromTegamoto, fromTegamotoFaceDown, useOptionalCost, millDeckCount,
+        flashTrashExcludeCount: flashTrashExcludeIndices?.length,
+        viaShinsoku: isSoku,
         sokuFree, useSurchargeOnly: altSummon !== null || isSoulSoku || isSoulCoreToTrash || isFlashGwPay,
-        payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay,
-        ...(payAllCost !== undefined ? { payAllCost } : {}),
+        payOffInstanceId, payOffBlocked: altSummon !== null || sokuFree || isSoulSoku || isSoulCoreToTrash || isFlashFree || isFlashGwPay || mainSelfEntry !== null,
+        ...(payAllCost !== undefined ? { payAllCost } : mainSelfEntry !== null ? { payAllCost: mainSelfEntry.fixedCost } : {}), ...(mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined ? { excludeSymbolIds: new Set([mode.returnSpiritInstanceId]) } : {}),
         summonOrigin: (fromTegamotoFaceDown === true
             ? { zone: "tegamotoFaceDown", index: tegamotoIndex ?? handIndex, handCopyIndex: handIndex }
             : fromTegamoto === true
@@ -578,7 +585,7 @@ export function validateSummon(
                   ? 0
                   : Math.max(
                         0,
-                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0) - surcharge,
+                        effectiveCost(state, pid, card, false, exReductionSymbols, false, true, false, fromTegamotoFaceDown === true ? "tegamotoFaceDown" : fromTegamoto === true ? "tegamoto" : undefined, useOptionalCost, undefined, false, millDeckCount ?? 0, undefined, undefined, flashTrashExcludeIndices?.length ?? 0, isSoku) - surcharge,
                     )
         if (sokuFree || isFlashFree || printedPaid < needsCost.minCost) {
             noteCoverage(needsCost, "summonNeedsCost")
@@ -589,7 +596,8 @@ export function validateSummon(
     const flashDiscardCount = flashEntryForDiscard?.payment === "free" ? flashEntryForDiscard.discardHandCost : undefined
     const extraPlan = summonExtraDiscardPlan(state, pid, handIndex, card, extraDiscardHandIndices, discardHandIndices, flashDiscardCount)
     if ("error" in extraPlan) return extraPlan.error
-    const excludePlan = summonExtraExcludePlan(state, pid, card, extraExcludeTrashIndices, exReductionTrashIndices)
+    const reservedTrashIndices = [...(exReductionTrashIndices ?? []), ...(flashTrashExcludeIndices ?? [])]
+    const excludePlan = summonExtraExcludePlan(state, pid, card, extraExcludeTrashIndices, reservedTrashIndices.length > 0 ? reservedTrashIndices : undefined)
     if ("error" in excludePlan) return excludePlan.error
     // レベル指定時はそのレベルのコア数を置く（省略時はLv1）。
     // ダイレクトブレイヴは合体状態のLv1が0コアなので、置くコアの検証も要らない（§5.3）
@@ -897,108 +905,11 @@ export function validateHandFlash(state: GameState, pid: PlayerId, cardType?: Ca
     return checkHandFlashTimingError(state, pid, cardType, fromHand, undefined, notFlashEffect)
 }
 
-// マジックの「使用」の制限（タイミング以外）。手札・手元からの使用と、効果による使用（magic/effectUse.ts）が共有する。
-// 場の効果の制限・カード自身の「自分のターンでは使えない」「ターンに1回」・使用条件（RULES_BATSPI_WIKI §6。#510）
-// taxFrom：使用税を見るときの使うカードの場所（省略時は fromHand が true なら手札）
-export function magicUseRestriction(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash" | "zeroCounter" | "paidZeroCounter", paySources?: PaySource[], fromHand = false, taxFrom?: UseFrom): string | null {
-    const onlyBy = onlyUsableDenial(state, pid, card.cardId)
-    if (onlyBy) return onlyBy
-    // kind:"effectStop"（BS43-036-3）：手札耐性では防げない（Q6933）ので fromHand の免除を付けない
-    if (effectStoppedFor(state, pid, card)) return "効果により、このマジックの効果は発揮されません"
-    const player = state.players[pid]
-    // battleLock "magic"（BS16-X06）：手札・手元どちらの経路でも「使用」自体を止める。バースト発動は別経路なので掛からない
-    if (timedMagicLocked(state, pid, fromHand, card.cardId, taxFrom?.zone)) return "効果により、このバトルの間マジックを使用できません"
-    // 色で止まったときは元の文言、コストで止まったときだけ色に触れない文言（#1207 差し戻し3）
-    const banKind = magicUseBanKind(state, pid, card.colors, card.cost, fromHand)
-    if (banKind === "color") return "効果により、この色のマジックは使用できません"
-    if (banKind === "cost") return "効果により、このマジックは使用できません"
-    // フィールドに発生源があれば、お互いターンに1回しかマジック（alsoAccel:true なら【アクセル】も合わせて）を使えない（プレイヤー制限：Q12118）
-    if (oncePerTurnMagicLimitReached(state, pid, "magic")) {
-        return "このターンはすでにマジックの効果を使用しているため使用できません"
-    }
-    if (hasMagicBanAll(state, pid, "magic", fromHand)) {
-        return "効果により、手札のマジックカードを使用できません"
-    }
-    // 相手フィールドに発生源があれば、相手はターンに1回しかマジックカードを使用できない（バーストの発動は含まない Q19924）
-    if (hasMagicRestriction(state, pid, "oncePerTurnOpponent", fromHand) && (state.magicUsedThisTurn[pid] ?? 0) >= 1) {
-        return "このターンはすでにマジックカードを使用しているため使用できません"
-    }
-    // どちらかのフィールドに発生源があれば、お互い（opponentOnly指定時は相手のみ）指定コスト以下のマジックを使用できない
-    if (hasMagicCostLock(state, card, fromHand ? pid : undefined, pid)) {
-        return "このコストのマジックは、場の効果によって使用できません"
-    }
-    // どちらかのフィールドに発生源があれば、お互い（opponentOnly指定時は相手のみ）指定色のマジックを使用できない（BS19-066・BS35-065）
-    if (hasMagicColorBan(state, card, fromHand ? pid : undefined, pid)) {
-        return "この色のマジックは、場の効果によって使用できません"
-    }
-    // 相手フィールドに発生源があれば、マジックのコストはすべてリザーブから支払う（フィールドのコアを支払い元にできない）
-    if (hasMagicRestriction(state, pid, "reserveOnlyOpponent") && (paySources ?? []).length > 0) {
-        return "このマジックのコストはすべてリザーブから支払わなくてはなりません"
-    }
-    // 相手フィールドに発生源があれば、マジックのコストをスピリット上のコアでは支払えない
-    // （reserveOnlyOpponentと違いネクサス上のコアは支払える。paySourcesはどちらのinstanceIdも受け付けるためfindSpiritで判定）
-    if (
-        hasMagicRestriction(state, pid, "noSpiritCoresOpponent") &&
-        (paySources ?? []).some((src) => findSpirit(player, src.instanceId) !== undefined)
-    ) {
-        return "このマジックのコストは、相手のスピリット上のコアでは支払えません"
-    }
-    // 相手フィールドに発生源があれば、自分のフィールドのシンボル色と一致しない色のマジックは使用できない
-    const fieldSymbolColors = ownFieldSymbolColors(state, pid)
-    if (
-        hasMagicRestriction(state, pid, "colorLockOpponent", fromHand) &&
-        !card.colors.some((c) => fieldSymbolColors.has(c))
-    ) {
-        return "このマジックの色と一致するシンボルが自分のフィールドにないため使用できません"
-    }
-
-    // 相手フィールドに発生源があれば、**使用者のトラッシュにあるマジックカード**と同じ色を含むマジックは使用できない
-    // （colorLockOpponent の裏返し）
-    if (hasMagicRestriction(state, pid, "trashColorLockOpponent", fromHand)) {
-        const lockedColors = new Set<Color>()
-        for (const trashed of state.players[pid].trashCards) {
-            const t = getCard(trashed)
-            if (!isMagicCard(t, "trash", state, pid)) continue
-            for (const c of t.colors) lockedColors.add(c)
-        }
-        if (card.colors.some((c) => lockedColors.has(c))) {
-            return "自分のトラッシュにある同じ色のマジックがあるため、このマジックは使用できません"
-        }
-    }
-
-    // ownTurnForbidden：発生源の持ち主のターン中はこのマジックを使用できない（battle/main どちらの経路でも宣言自体を拒否）
-    if (
-        state.turnPlayer === pid &&
-        card.effects.some((e) => e.kind === "magic" && e.timing === useTiming && e.ownTurnForbidden)
-    ) {
-        return "このマジックは自分のターンでは使用できません"
-    }
-    // 「この効果は〜ないと使えない」（useCondition）：使う前に見る（2026-09-26 ユーザー確認）。使うことになる timing のエントリで判定する
-    for (const e of card.effects) {
-        if (e.kind !== "magic" || e.timing !== useTiming || !e.useCondition) continue
-        const failure = magicConditionFailure(state, pid, e.useCondition)
-        if (failure) return `${failure}ため、このマジックは使用できません`
-    }
-    // 「〜とき、〜する」（condition）も、そのタイミングの効果がすべて条件を満たさず不発になるなら使用できない
-    // （2026-10-29 ユーザー指摘。対象がいないマジックと同じ考え方＝targetRequirement.ts）
-    const useEntries = card.effects.filter((e) => e.kind === "magic" && e.timing === useTiming)
-    const condFailures = useEntries.map((e) => (e.kind === "magic" && e.condition ? magicConditionFailure(state, pid, e.condition) : null))
-    if (condFailures.length > 0 && condFailures.every((f) => f !== null)) return `${condFailures[0]}ため、このマジックは使用できません`
-    if (card.effects.some((e) => e.kind === "magic" && e.timing === useTiming && e.oncePerTurnByName)) {
-        const onceErr = oncePerTurnByNameDenial(state, pid, card.name, useTiming)
-        if (onceErr) return onceErr
-    }
-    // blocksUse なマジック使用税（BS35-X02-1）：支払えなければマジックカード自体を使用できない（Q5825 の手札耐性は magicUseTaxDenial 内で判定）
-    const taxDenial = magicUseTaxDenial(state, pid, taxFrom ?? (fromHand ? FROM_HAND : undefined))
-    if (taxDenial) return taxDenial
-    return null
-}
-
 // マジック使用の「コア支払い以外」の可否判定（validateCastMagic と viewFor の handUseDenials が共用）
 export function castMagicNonPaymentDenial(state: GameState, pid: PlayerId, card: CardData, useTiming: "main" | "flash", taxFrom: UseFrom = FROM_HAND, paySources?: PaySource[], paidWithSoulCore?: boolean): string | null {
     if (taxFrom.zone === "trash" && useTiming !== "flash") return "トラッシュからはフラッシュ効果のみ使用できます"
     const fromTegamoto = taxFrom.zone !== "hand"
-    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, taxFrom.zone === "hand", taxFrom)
+    const restricted = magicUseRestriction(state, pid, card, useTiming, paySources, taxFrom.zone === "hand", taxFrom, Boolean(state.battle && state.isFlashTiming))
     if (restricted) return restricted
     const allMagicEffects = magicEffectsOf(card, state, pid)
     const useEntries = allMagicEffects.filter((e) => e.timing === useTiming)
@@ -1103,18 +1014,12 @@ export function validateCastMagic(
     const nonPayErr = castMagicNonPaymentDenial(state, pid, card, useTiming, taxFrom, paySources, paidWithSoulCore)
     if (nonPayErr) return nonPayErr
 
-    // 《継召》のEXシンボル除外軽減（validateSummon と同じ検証）：候補はトラッシュのEXシンボル持ちカードに限り、
+    // 《継召》のEXシンボル除外軽減（validateSummon と同じ検証）
     let exReductionSymbols: Color[] = []
     if (exReductionTrashIndices && exReductionTrashIndices.length > 0) {
-        const candidates = exTrashReductionCandidateIndices(state, pid, card)
-        const seen = new Set<number>()
-        for (const idx of exReductionTrashIndices) {
-            if (fromTrash && idx === handIndex) return "使用するカード自身は《継召》の軽減に使えません"
-            if (!candidates.includes(idx)) return "指定したトラッシュのカードは《継召》の軽減に使えません"
-            if (seen.has(idx)) return "同じカードを重複して指定しています"
-            seen.add(idx)
-        }
-        exReductionSymbols = exReductionTrashIndices.flatMap((idx) => exSymbolsOfTrashCard(state, pid, idx))
+        const res = validateExReductionTrash(state, pid, card, exReductionTrashIndices, fromTrash ? handIndex : undefined)
+        if ("error" in res) return res.error
+        exReductionSymbols = res.symbols
     }
     if (useSoulCoreOnly) {
         if (soulCoreToTrashBlocked(state, pid)) return "[ソウルコア]をトラッシュに置けません"
@@ -1146,6 +1051,8 @@ export function validateCastMagic(
     const magicAssist = magicPayAssistCandidates(state, pid)[0]
     const magicAssistDiscount = magicAssist ? magicAssist.discount : 0
     const magicCost = Math.max(0, effectiveCost(state, pid, card, false, exReductionSymbols, false, !anyTegamoto && !fromTrash, false, fromTrash ? "trash" : fromTegamotoFaceDown ? "tegamotoFaceDown" : undefined, undefined, true) - magicAssistDiscount)
+    const minPay = magicMinPayCost(card)
+    if (minPay > 0 && (!useSoulCoreOnly ? magicCost < minPay : minPay > 1)) return `このマジックは${minPay}コスト以上支払わなければ使用できません`
     // requiresSoulCorePayment（BS31-101-2）：使う timing のエントリにあれば、支払いに[ソウルコア]が必須
     if (!useSoulCoreOnly && useEntries.some((e) => e.kind === "magic" && e.requiresSoulCorePayment === true)) {
         const soulError = soulCorePaymentError({ cost: magicCost, paySoulCoreFromReserve, paySources, soulCore: player.soulCore })
@@ -1155,7 +1062,7 @@ export function validateCastMagic(
         ? null // [ソウルコア]だけで使用するとき通常コアの支払い検証は不要（コスト0として扱う）
         : validatePaySources(state, pid, magicCost, paySources, paySoulCoreFromReserve, undefined, undefined, paySoulCoreFromReserve === true)
     if (payError) return payError
-    return reserveTaxPayDenial(state, pid, "magic", taxFrom, magicCost, paySources, useSoulCoreOnly, paySoulCoreFromReserve)
+    return reserveTaxPayDenial(state, pid, "magic", taxFrom, magicCost, paySources, useSoulCoreOnly, paySoulCoreFromReserve, Boolean(state.battle && state.isFlashTiming))
 }
 
 export function validateActivateAbility(
@@ -1565,21 +1472,8 @@ export function validateBlock(
     }
     const targetAtkId = targetAttackerInstanceId ?? state.battle.attackerInstanceId
     const costAttacker = findCombatant(state.players[attackerPid], targetAtkId)
-    let fieldCoreToll = 0
-    for (const c of costAttacker ? timedContentsOn(state, costAttacker) : []) {
-        if (c.type !== "blockCost") continue
-        if (c.cost === "destroyOwnSpirit" || c.cost === "heavyExhaustOwnSpirit" || c.cost === "spiritCoreToVoid" || c.cost === "spiritCoreToTrash" || c.cost === "reserveCoreToTrash") continue
-        if ((c.cost === "lifeCoreToReserve" || c.cost === "lifeCoreToVoid") && (!c.ultimateOnly || instKind(inst) === "ultimate")) {
-            const availLife = c.cost === "lifeCoreToVoid" ? normalLifeOf(state, pid) : state.players[pid].life
-            if (availLife < c.count || !canPayLife(state, lifeCostQuery(pid, c.count, null, attackerPid))) return "ライフのコアが足りないためブロックできません"
-        }
-        if (c.cost === "fieldCoreToTrash") fieldCoreToll += c.count
-        if (c.cost === "discardHand" && (state.players[pid].hand.length < c.count || !canDiscardHand(state, pid))) return "手札を破棄できないためブロックできません"
-        if (c.cost === "discardMagic" && !canDiscardHand(state, pid)) return "手札を破棄できないためブロックできません"
-        if (c.cost === "discardMagic" && state.players[pid].hand.filter((id) => isMagicCard(getCard(id), "hand", state, pid)).length < c.count) {
-            return "手札にマジックカードがないためブロックできません"
-        }
-    }
+    const { error: blockCostErr, fieldCoreToll } = validateBlockCostTolls(state, pid, attackerPid, inst, costAttacker)
+    if (blockCostErr !== null) return blockCostErr
     // 発生源ごとに1体ずつ別のスピリットを破壊するので、候補の合計が破壊の数に足りなければブロックできない（#700）。
     // ponytail: 発生源ごとに耐性が違う場合の割り当て（二部マッチング）はせず、どの破壊にも候補がいて、候補の和集合が数に足りるかだけ見る
     const destroyTolls = blockDestroyTolls(state, costAttacker)

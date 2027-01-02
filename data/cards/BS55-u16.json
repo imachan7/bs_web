@@ -1,0 +1,1213 @@
+[
+  {
+    "cardId": "BS55-034",
+    "name": "ゴマバラ・イーグル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "起幻",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個をこのスピリットに置ける。\nLv1･Lv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\n相手のスピリット/アルティメットか、自分の緑1色のスピリットが疲労したとき、このスピリットを裏返せる。\nLv2【旋風：1】『このスピリットのアタック時』\n相手のスピリット/アルティメット1体を重疲労させる。\n(重疲労状態のカードは逆向きにし、1回の回復で疲労状態になる)",
+    "effects": [
+      {
+        "id": "BS55-034-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "self",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS55-034-e2",
+        "kind": "triggered",
+        "keyword": "senpu",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "heavyExhaust",
+          "pierce": null,
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS55-034_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1,
+          2
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "exhausted",
+            "side": "opponent",
+            "filter": {
+              "kinds": [
+                "spirit",
+                "ultimate"
+              ]
+            }
+          },
+          {
+            "on": "exhausted",
+            "side": "own",
+            "filter": {
+              "onlyColor": "green"
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-034_B",
+    "name": "突風狩人ゴマバラ・イーグル",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 7,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する(ボイドからコア1個を自分のカウントエリアに置く)\nLv1･Lv2『このスピリットの転醒時』\nボイドからコア1個ずつをこのスピリットと系統：「醒皇」を持つ自分の緑のスピリット1体に置く。\nLv2『自分のアタックステップ』\nこのスピリットと系統：「醒皇」/「凶王」を持つ自分の緑のスピリットすべては、アタックしたとき、ターンに1回ずつ、回復できる。\nこの効果は重複しない。",
+    "effects": [
+      {
+        "id": "BS55-034_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "count": 1,
+          "slots": [
+            {
+              "to": "self"
+            },
+            {
+              "to": "spirit",
+              "filter": {
+                "color": "green",
+                "family": "醒皇"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS55-034_B-e2a",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "selfOnly": true,
+        "oncePerTurnPerSubject": true,
+        "onceScope": "name",
+        "uniqueByName": true,
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS55-034_B-e2b",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "ownOnly": true,
+        "subjectFilter": {
+          "color": "green",
+          "family": [
+            "醒皇",
+            "凶王"
+          ],
+          "excludeSelf": true
+        },
+        "oncePerTurnPerSubject": true,
+        "onceScope": "name",
+        "uniqueByName": true,
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS55-034",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS55-035",
+    "name": "神産ノ風神シナツヒコ",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "green",
+      "green"
+    ],
+    "family": [
+      "昔渡",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア2個を系統：「霊獣」/「樹魔」を持つ自分のスピリットに置ける。\nその後、自分の手札にある系統：「霊獣」/「樹魔」を持つコスト4/6のスピリットカード1枚を召喚できる。\nLv2『自分のアタックステップ』\n系統：「霊獣」/「樹魔」を持つ自分のスピリットがアタックしている間、相手は効果でアタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "BS55-035-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "count": 2,
+                "spread": true,
+                "filter": {
+                  "family": [
+                    "霊獣",
+                    "樹魔"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "if",
+              "optional": true,
+              "then": {
+                "type": "moveCards",
+                "from": "hand",
+                "dest": "summon",
+                "count": 1,
+                "pay": "cost",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": [
+                    "霊獣",
+                    "樹魔"
+                  ],
+                  "costIn": [
+                    4,
+                    6
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS55-035-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "kinds": [
+              "spirit"
+            ],
+            "family": [
+              "霊獣",
+              "樹魔"
+            ]
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-036",
+    "name": "神産ノ獣ジュモクノリョウケン",
+    "type": "spirit",
+    "colors": [
+      "green"
+    ],
+    "cost": 6,
+    "reduction": [
+      "purple",
+      "green",
+      "green",
+      "green"
+    ],
+    "family": [
+      "昔渡",
+      "樹魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "green"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札にあるこのカードは、系統：「霊獣」/「樹魔」を持つコスト5以上の自分のスピリットが召喚されたとき、コストを支払わずに召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット/アルティメット1体を疲労させる。",
+    "effects": [
+      {
+        "id": "BS55-036-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritSummoned",
+        "zones": [
+          "hand"
+        ],
+        "pay": "free",
+        "summonedBy": "any",
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": [
+            "霊獣",
+            "樹魔"
+          ],
+          "cost": {
+            "min": 5
+          }
+        }
+      },
+      {
+        "id": "BS55-036-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "exhaust",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit",
+              "ultimate"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-041",
+    "name": "ロクテン・ブショウ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white"
+    ],
+    "family": [
+      "機巧"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nボイドからコア1個を自分のトラッシュに置く。\nLv1･Lv2\nこのスピリットの色とシンボルは赤としても扱い、このスピリットは相手のスピリットの効果を受けない。\nLv2\nカード名に「ロクテン」を含む自分のスピリットすべてと、自分のカード名：「オワリノ世界」すべては、相手のネクサスの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS55-041-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "trash",
+          "count": 1
+        }
+      },
+      {
+        "id": "BS55-041-e2",
+        "kind": "colorAs",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "BS55-041-e3",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "spirit"
+          ]
+        }
+      },
+      {
+        "id": "BS55-041-e4a",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAll",
+        "filter": {
+          "nameContains": "ロクテン"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "nexus"
+          ]
+        }
+      },
+      {
+        "id": "BS55-041-e4b",
+        "kind": "constraintGrant",
+        "levels": [
+          2
+        ],
+        "target": "ownAllNexuses",
+        "filter": {
+          "nameIs": "オワリノ世界"
+        },
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "nexus"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-042",
+    "name": "神機賢者クヴァシル",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\n自分の手札が5枚以下の間、自分の手札は相手の効果を受けない。\nLv1･Lv2『相手のアタックステップ』\n相手のスピリットがアタックしたとき、このスピリットは回復する。\nLv2『相手によるこのスピリットの破壊時』\n自分の手札にある系統：「起幻」を持つ白1色のスピリットカード1枚を、1コスト支払って召喚できる。",
+    "effects": [
+      {
+        "id": "BS55-042-e1",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "condition": {
+          "ownHandAtMost": 5
+        },
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      },
+      {
+        "id": "BS55-042-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "BS55-042-e3",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          2
+        ],
+        "condition": {
+          "selfDestroyedByOpponent": true
+        },
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "count": 1,
+          "pay": {
+            "fixed": 1
+          },
+          "pick": {
+            "cardType": "spirit",
+            "family": "起幻",
+            "onlyColor": [
+              "white"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-043",
+    "name": "妖星機兵グラジストン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\n自分のスピリットすべてに“【重装甲：赤】このスピリットは、相手の赤のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。\nLv2･Lv3\nこのスピリットは相手のアルティメットの効果を受けない。",
+    "effects": [
+      {
+        "id": "BS55-043-e1",
+        "kind": "keywordGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "keyword": "heavyArmor",
+        "colors": [
+          "red"
+        ]
+      },
+      {
+        "id": "BS55-043-e2",
+        "kind": "constraint",
+        "levels": [
+          2,
+          3
+        ],
+        "constraint": {
+          "type": "immuneToEffects",
+          "from": "opponent",
+          "against": [
+            "ultimate"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-044",
+    "name": "氷刃姫プリヘーリア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "氷姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2《転醒：自分のカウント3以下》(転醒は同時に使えない)\n系統：「氷姫」を持つコスト5以上の自分のスピリットがアタックしたとき、このスピリットを裏返せる。\nLv1･Lv2【重装甲：赤/紫】\nこのスピリットは、相手の赤/紫のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2『このスピリットのアタック/ブロック時』\nターンに1回、ボイドからコア1個をこのスピリットに置き、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "BS55-044-e1",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1,
+          2
+        ],
+        "colors": [
+          "red",
+          "purple"
+        ]
+      },
+      {
+        "id": "BS55-044-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS55-044-e2",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              },
+              {
+                "type": "if",
+                "optional": true,
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS55-044-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS55-044-e2",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              },
+              {
+                "type": "if",
+                "optional": true,
+                "then": {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "BS55-044_B",
+    "rebirth": [
+      {
+        "name": "転醒",
+        "levels": [
+          1,
+          2
+        ],
+        "countMax": 3,
+        "when": [
+          {
+            "on": "ownAttacks",
+            "kind": "spirit",
+            "filter": {
+              "family": "氷姫",
+              "cost": {
+                "min": 5
+              }
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-044_B",
+    "name": "大氷斧の姫君プリヘーリア",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [],
+    "family": [
+      "起幻",
+      "氷姫"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウント+1する。\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\nターンに1回、相手のバースト1つを破棄し、破棄できなかったとき、相手のスピリット/アルティメット1体をデッキの下に戻す。\nLv2･Lv3\n系統：「氷姫」を持つ自分のスピリットすべてに“【重装甲：赤/紫】このスピリットは、相手の赤/紫のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。",
+    "effects": [
+      {
+        "id": "BS55-044_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS55-044_B-e1",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "burst",
+                "side": "opponent",
+                "count": 1
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastMoved",
+                  "atMost": 0
+                },
+                "then": {
+                  "type": "return",
+                  "to": "deckBottom",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS55-044_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "BS55-044_B-e1",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "discard",
+                "from": "burst",
+                "side": "opponent",
+                "count": 1
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "count": "lastMoved",
+                  "atMost": 0
+                },
+                "then": {
+                  "type": "return",
+                  "to": "deckBottom",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "BS55-044_B-e2",
+        "kind": "keywordGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": "氷姫"
+        },
+        "keyword": "heavyArmor",
+        "colors": [
+          "red",
+          "purple"
+        ]
+      }
+    ],
+    "face": "back",
+    "frontFace": "BS55-044",
+    "countOnFlip": 1
+  },
+  {
+    "cardId": "BS55-046",
+    "name": "猟神機アルテミックハウンド",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "界渡",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【重装甲：紫/白/青】\nこのスピリットは、相手の紫/白/青のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない。\nLv2･Lv3『相手のアタックステップ』\n相手のスピリット/アルティメットがアタックしたとき、ボイドからコア1個をこのスピリットに置き、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "BS55-046-e1",
+        "kind": "keyword",
+        "keyword": "heavyArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "colors": [
+          "purple",
+          "white",
+          "blue"
+        ]
+      },
+      {
+        "id": "BS55-046-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "opponent",
+        "subjectSide": "opponent",
+        "subjectFilter": {
+          "kinds": [
+            "spirit",
+            "ultimate"
+          ]
+        },
+        "selfMode": "source",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeCores",
+              "from": "void",
+              "to": "spirit",
+              "target": "self",
+              "count": 1
+            },
+            {
+              "type": "refresh",
+              "target": "self"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "BS55-048",
+    "name": "永遠の覇王ミブロック・ガムシン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "起幻",
+      "覇皇",
+      "機人"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/アルティメットの召喚時』発揮後】\nコスト6以下の相手のスピリット/アルティメットすべてをデッキの下に戻す。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3\n系統：「覇皇」/「雄将」を持つ自分のスピリットすべてに“【重装甲：紫/白】このスピリットは、相手の紫/白のスピリット/ブレイヴ/ネクサス/マジックの効果を受けない”を与える。",
+    "effects": [
+      {
+        "id": "BS55-048-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit",
+          "ultimate"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "all": true,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "cost": {
+                  "max": 6
+                }
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst",
+              "pay": "free"
+            }
+          ]
+        }
+      },
+      {
+        "id": "BS55-048-e2",
+        "kind": "keywordGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "ownAll",
+        "filter": {
+          "family": [
+            "覇皇",
+            "雄将"
+          ]
+        },
+        "keyword": "heavyArmor",
+        "colors": [
+          "purple",
+          "white"
+        ]
+      }
+    ]
+  }
+]

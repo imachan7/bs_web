@@ -196,6 +196,7 @@ export interface GameState {
     // 「破壊できた数」に算入するかの判定に使う（断って破壊された＝算入する。RESUME_STACK.md §7 ①）。
     // 承認して場に残った／手札へ戻った場合は false。読み取ったら消す
     lastReviveDestroyed?: boolean
+    lifeGuardUsedRevealIds?: string[] // F54C-8（BS54-RV004・Q8544）：同じライフ減少で既にオープンして失敗した lifeLossReveal の個体ID（やり直し禁止、2体目は使用可）
     // 直前の「どの誘発から解決するか」（PendingChoice.triggerOrder）でターンプレイヤーが選んだ番号。
     // 誘発バッチ（ResumeFrame の triggerBatch）が再開時に読み取り、読んだら消す
     triggerOrderPick?: number
@@ -218,7 +219,7 @@ export interface GameState {
     // mayTegamoto＝行き先のかわりに手元に置ける（braveLeaveReplace）。
     // dest＝残さないときの行き先（合体していたスピリットと同じ領域。省略はトラッシュ。BRAVE.md §6.3.2）。picked＝持ち主が「これから決める」と選んだ項目
     // 使用中のマジック（効果と派生効果を解決し終えるまで、手札にもトラッシュにも無い。logic/magic/inUse.ts）。dest＝トラッシュ以外の行き先。id＝各使用の一意ID（同名2連発や割り込み使用を取り違えないため）。fieldInstanceId＝場に置かれたマジックの個体ID
-    magicsInUse?: { id: string; pid: PlayerId; cardId: string; fromTrash?: true; dest?: "hand" | "field" | "tegamoto" | "summoned" | "deckBottom" | "burstSet" | "excluded"; fieldInstanceId?: string; isChange?: true }[]
+    magicsInUse?: { id: string; pid: PlayerId; cardId: string; fromTrash?: true; dest?: "hand" | "field" | "tegamoto" | "summoned" | "deckBottom" | "burstSet" | "excluded"; fieldInstanceId?: string; isChange?: true; finishAfterEffectId?: string }[] // finishAfterEffectId＝この効果の派生（自分が起こした破壊）が解決し終わってから片付ける（magic/inUse.ts）
     pendingBraveKeeps?: { pid: PlayerId; brave: CardInstance; wasAttacker: boolean; wasCoAttacker?: boolean; wasBlocker: boolean; wasCoBlocker?: boolean; forced?: true; noKeep?: true; mayTegamoto?: true; dest?: BraveLeaveDest; picked?: true; remainedAction?: NonNullable<DestroyContext["braveRemainedAction"]>; hostInstanceId?: string; keptIds?: string[] }[]
     // 破壊されたスピリットのコアの行き先待ち（destroyedCoresToSelf。BS20-X01）。ブレイヴを残す確認より先に決着させる。
     // options＝行き先の instanceId か "trash"/"void"/"reserve"。chooser＝選ぶプレイヤー（候補のみなら持ち主、トラッシュ/ボイド行きとの衝突ならターンプレイヤー）
@@ -290,6 +291,7 @@ export interface GameState {
     lastLeftCombined?: Record<string, boolean> // 枠ごとの、直前の破壊で合体スピリットが含まれていたか（logic/record.ts）
     lastCores?: Record<string, number>
     lastPlacedCores?: Record<string, number> // 枠ごとの、直前の placeCores（複数取り元を扱う placeCoresGather の経路だけ）が実際に置いたコアの数（logic/record.ts。EffectCounter "lastPlacedCores" が読む）
+    lastPlacedCoresByInstance?: Record<string, Record<string, number>> // 枠ごとの、直前の placeCores で各個体（instanceId）に置いたコアの数（F54B-1。EffectCounter { lastPlacedCores: TargetFilter } が読む）
     lastGrandwalkerCores?: Record<string, number> // 枠ごとの、直前の placeGrandwalkerCores／takeGrandwalkerCores が実際に動かしたコアの数（logic/record.ts。EffectCounter "lastGrandwalkerCores" が読む）
     lastVanished?: Record<string, string[]> // 枠ごとの、直前の removeCores の解決で維持コア割れ（消滅待機）になった個体の instanceId（logic/record.ts。filter.lastVanished と EffectCounter {lastVanished} が読む）
     lastEmptiedSpirits?: Record<string, number> // 枠ごとの、直前の removeCores の解決でコアが0個になった体数（logic/record.ts。EffectCounter "lastEmptiedSpirits" が読む）

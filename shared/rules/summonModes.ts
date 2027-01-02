@@ -9,7 +9,8 @@ import { checkMainTimingError } from "../magicTiming"
 import { ownHandKeyword, zoneSpiritEffectsDisabled } from "./constraints"
 import { activeSummonTrashCoreToFieldGrant, flashHandSummonKind, flashSummonGrandwalkerPaySources } from "./flashSummon"
 import { summonExhaustChoice } from "./summonExhaustChoice"
-import { activeFlashSummonFromHand, derivedKeywordLabel, flashSummonFromHandConditionMet } from "./keywordState"
+import { activeFlashSummonFromHand, derivedKeywordLabel, flashSummonFromHandConditionMet, flashSummonReturnSpiritCandidates } from "./keywordState"
+import { activeMainStepSelfSummon } from "./mainStepSelfSummon"
 import type { SummonMode, SummonModeDef } from "./summonMode"
 
 export type { SummonMode, SummonModeDef, SummonModePayment } from "./summonMode"
@@ -49,6 +50,14 @@ export function summonModesFor(
                         defs.push({
                             mode: { kind: "flashSummon", effectId: entry.id, grandwalkerPaySourceId: gw.instanceId },
                             label: `${card(gw.cardId).name}のコア${entry.orGrandwalkerCost.count}個をボイドに置いて召喚する`,
+                            payment: "normal",
+                        })
+                    }
+                } else if (entry.payment === "returnOwnSpiritToHand") {
+                    for (const sp of flashSummonReturnSpiritCandidates(board, pid, entry.returnOwnSpiritFilter)) {
+                        defs.push({
+                            mode: { kind: "flashSummon", effectId: entry.id, returnSpiritInstanceId: sp.instanceId },
+                            label: `${card(sp.cardId).name}を手札に戻して召喚する`,
                             payment: "normal",
                         })
                     }
@@ -93,6 +102,14 @@ export function summonModesFor(
         defs.push({ mode: { kind: "soulCoreToTrash" }, label: "[ソウルコア]をトラッシュに置いて召喚する", payment: "soulCoreToTrash" })
     }
     if (zone !== "hand" || zoneSpiritEffectsDisabled(board, cardId)) return defs
+    const mainSelf = activeMainStepSelfSummon(board, pid, cardId, "hand")
+    if (mainSelf !== null) {
+        defs.push({
+            mode: { kind: "mainStepSelfSummon", effectId: mainSelf.id },
+            label: `${mainSelf.fixedCost}コスト支払って召喚する`,
+            payment: "normal",
+        })
+    }
     if (ownHandKeyword(board, cardId, "soku")) {
         defs.push({ mode: { kind: "soku" }, label: "神速で召喚する（リザーブから払う）", payment: "reserveOnly" })
     }
@@ -127,7 +144,9 @@ export function summonModeAvailable(
                 (mode.kind === "flashSummon" &&
                     d.mode.effectId === mode.effectId &&
                     d.mode.grandwalkerPaySourceId === mode.grandwalkerPaySourceId &&
-                    d.mode.trashCoreToFieldPay === mode.trashCoreToFieldPay)) &&
-            (d.mode.kind !== "normal" || (mode.kind === "normal" && d.mode.exhausted === mode.exhausted)),
+                    d.mode.trashCoreToFieldPay === mode.trashCoreToFieldPay &&
+                    d.mode.returnSpiritInstanceId === mode.returnSpiritInstanceId)) &&
+            (d.mode.kind !== "normal" || (mode.kind === "normal" && d.mode.exhausted === mode.exhausted)) &&
+            (d.mode.kind !== "mainStepSelfSummon" || (mode.kind === "mainStepSelfSummon" && d.mode.effectId === mode.effectId)),
     )
 }

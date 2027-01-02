@@ -12,7 +12,7 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
-import { grandwalkerAbilities, grandwalkerTakeableCores, nexusKindRules } from "../../../../shared/rules/grandwalker"
+import { grandwalkerAbilities, grandwalkerDomainBlockedFor, grandwalkerTakeableCores, nexusKindRules } from "../../../../shared/rules/grandwalker"
 import { accelEffectiveColors, effectiveCost, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isAttacking, isMagicCard, isVirtualSource, selfHostOf, battlers, matchesTarget, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
@@ -129,6 +129,7 @@ function grandwalkerDomainNegateCandidates(
         if (grandwalkerTakeableCores(state, defenderPid, gw, "ownTrash", defenderPid) < count) continue
         const afterGw: CardInstance = { ...gw, cores: Math.max(0, gw.cores - count) }
         const afterLv = currentLevel(afterGw).level
+        if (grandwalkerDomainBlockedFor(state, defenderPid, afterGw)) continue
         for (const { source, effect: e } of grandwalkerAbilities(player, gw, "domain")) {
             if (e.kind !== "magicNegate") continue
             if (e.handUseNegate !== undefined) {
@@ -902,6 +903,9 @@ function resumeHandUseAfterDecline(state: GameState, casterPid: PlayerId, cardId
                 true,
                 undefined,
                 handUse.extraExcludeTrashIndices,
+                undefined,
+                undefined,
+                handUse.flashTrashExcludeIndices,
             )
             return
         }

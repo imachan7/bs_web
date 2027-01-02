@@ -14,7 +14,7 @@ export type EffectDefSymbol =
           color: Color
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 指定時はそのステップの間だけ（BS28-063）
       }
-    | {
+    | ({
           id: string
           kind: "symbolAddGrant" // 盤面シンボル数に反映（2026-09-04確認）
           // 軽減計算にもライフダメージにも効く。symbolFixがある個体では固定値に追加分を加算する（固定値が勝つ既存規則は変えない）
@@ -22,9 +22,6 @@ export type EffectDefSymbol =
           whileCombined?: WhileCombined
           whileSpirit?: true // ブレイヴがスピリット状態（単独）のときだけ。whileCombinedの逆
           levels: number[] | null
-          target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
-          filter?: TargetFilter // ownAll・self（合体中ブレイヴのホスト含む）の絞り込み
-          alsoGrandwalkers?: GrandwalkerPick // target に加えてこの条件に合う創界神ネクサスすべてにもシンボルを追加する（G47-7・BS47-039）
           color: SymbolMark | { anyOf: Color[] } // anyOf は1つのシンボルが持つ色の候補（P17-06。省略時の既定は作らない）。"god"（神シンボル）対応は FCB06-25（CB06-XX01）
           count?: number // 省略時1
           counter?: EffectCounter // 指定時はcountを無視（0なら追加しない）
@@ -34,7 +31,20 @@ export type EffectDefSymbol =
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" } // phase省略＝そのターンの間ずっと
           condition?: { ownFieldHasBraveInSpiritState: true } | { ownBurstSet: true } | { ownMagicUsedThisTurn: CardPick } | { count: EffectCounter; atLeast?: number; atMost?: number } | { combinedWithSymbollessBrave: true } | { selfHasSoulCore: true } | { soulCoreIn: SoulCoreZoneCond } | { ownHandAtMost: number } | { keywordSpirit: { side: "own" | "opponent" | "both"; keyword: Keyword } } | { grandwalkers: GrandwalkerPick } // ownFieldHasBraveInSpiritState＝スピリット状態のブレイヴがいる間。ownMagicUsedThisTurn＝このターンに自分が pick に合うマジックを使用している間。combinedWithSymbollessBrave＝発生源自身がシンボルを持たないブレイヴと合体している間（BS19-040合体時Lv3）。selfHasSoulCore＝発生源自身に[ソウルコア]が置かれている間（SD30-X01-3。symbolAddGrant は entryActive を通らないため continuous.ts の塊で読む）。ownHandAtMost＝自分の手札枚数がこれ以下（BS36-053）。keywordSpirit＝指定陣営のフィールドに指定キーワードを持つスピリットがいる間（BS44-008）。grandwalkers＝条件に合う創界神ネクサスがある間（合体中ブレイヴはホストを参照。BS49-X07）
           uniqueByName?: true // 「この効果は重複しない」：同名の発生源は1回分だけ適用する（BSC28-024-1）
-      }
+      } & (
+          | {
+                target: "self" | "ownAll" // self=発生源自身／ownAll=持ち主のスピリットすべて
+                filter?: TargetFilter // ownAll・self（合体中ブレイヴのホスト含む）の絞り込み
+                alsoGrandwalkers?: GrandwalkerPick // target に加えてこの条件に合う創界神ネクサスすべてにもシンボルを追加する（G47-7・BS47-039）
+                creationStoneFilter?: never
+            }
+          | {
+                target: "ownCreationStones" // F54A-1（BS54-001/011/022/031/043 等）：持ち主の条件一致する創界石ネクサスすべてにシンボルを追加する
+                creationStoneFilter: { color: Color | "any" } // 必須（既定色を作らない）
+                filter?: never
+                alsoGrandwalkers?: never
+            }
+      ))
     | ({
           id: string
           kind: "symbolFix" // 元々持つシンボルの1色目でcount個に固定する（symbols時は複数色配列に固定、copyFromSource時は発生源のシンボルを写す）
@@ -136,4 +146,11 @@ export type EffectDefSymbol =
           kind: "summonTegamotoSymbolAsField" // G46-21（BS46-X04）：このカードを召喚するとき、自分の手元にある指定系統のカードのシンボルをフィールドにあるものとして扱う（Q27216：自身の手元召喚でも軽減可／Q27217：手元のカードを使えない効果中は軽減不可）
           levels: null
           family: string | string[]
+      }
+    | {
+          id: string
+          kind: "stealOpponentSymbols" // F54A-9（BS54-051 Q8530・Q8531）：相手の条件一致スピリットすべてのシンボルを自分のシンボルとして扱う（相手は使えず自分が軽減・参照に使える）
+          levels: number[] | null
+          phaseTurn: { phase?: Phase; turn: "own" | "opponent" | "both" }
+          filter: ResolvedTargetFilter
       }

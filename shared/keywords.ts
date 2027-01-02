@@ -66,6 +66,8 @@ export const KEYWORD_REGISTRY = {
     cardSlash: { label: "カードスラッシュ", grant: "labelOnly", labeled: true, vfx: { caption: "手札を破棄しLv1BP以下を破壊", color: "#E05232", style: "crush" } },
     // CB09〜。挙動は triggered（onAttack）の pay（自身手札戻し）→ sequence（手札から指定名を無償召喚＋BP5000以下の相手すべて破壊。Q1194〜Q1198）
     castOff: { label: "キャストオフ", grant: "labelOnly", labeled: true, vfx: { caption: "手札に戻しライダーフォームを無償召喚", color: "#E05232", style: "speed" } },
+    // BS54-X03・BS55-X05（TENSEI_LATTER.md §4・Q8552）。挙動は triggered（oncePerGameByKeyword:"cBreak"＋spendCount）
+    cBreak: { label: "Cブレイク", grant: "labelOnly", labeled: true, vfx: { caption: "カウントを減らしてゲーム中1回の効果を発揮", color: "#8C4CC2", style: "soul" } },
     // 挙動は handActivated（action.type:"change"）＋keywords/change.ts。SD42（Q1137〜Q1144）。【アクセル】とは別枠
     change: { label: "チェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "効果発揮後に入れ替え", color: "#E05232", style: "speed" } },
     // 26系。triggered（onBattleEnd）の keyword ラベル
@@ -88,6 +90,8 @@ export const KEYWORD_REGISTRY = {
     daikoukai: { label: "大煌海", grant: "labelOnly", labeled: true, vfx: { caption: "ネクサスを煌臨元に追加し破壊", color: "#2F80C7", style: "awaken" } },
     // BS41-CP09。【強襲】とは別枠（KEYWORD_INCLUDES に入れない）。回数上限・使用回数も【強襲】と別に数える
     daikyoshu: { label: "大強襲", grant: "paired", vfx: { caption: "ネクサス疲労で回復・5枚破棄", color: "#D9662F", style: "assault" } },
+    // BS54-X01（Q8546）。疲労状態（重疲労含む）の間は相手の効果を受けず、疲労状態から重疲労させてアタックできる
+    daitsuigeki: { label: "大追撃", grant: "engine", vfx: { caption: "疲労中は無敵・重疲労で再アタック", color: "#D94A32", style: "assault" } },
     // SD52・SD54（Q1232〜Q1234）。指定コスト以下の相手の効果すべて（全種別・バースト含む）を受けない
     danmaku: { label: "弾幕", grant: "engine", vfx: { caption: "指定コスト以下の全効果無効", color: "#F2F7FB", style: "shield" } },
     // BS27。triggered（onBattleStart）の placeUnder＋keywordCountBonus（keywords/dokuba.ts）
@@ -115,6 +119,8 @@ export const KEYWORD_REGISTRY = {
     godatsu: { label: "強奪", grant: "labelOnly", labeled: true, vfx: { caption: "相手の手札のマジックを奪って発揮", color: "#2F80C7", style: "ambush" } },
     // BSC33。挙動は triggered（onAttack）の pay（自身を手札に戻す）→ moveCards（系統「神衣装」指定名を1コスト召喚。Q12277・Q12278）
     grandstage: { label: "グランステージ", grant: "labelOnly", labeled: true, vfx: { caption: "神衣装と入れ替えて召喚", color: "#E6A635", style: "speed" } },
+    // BS55（Q25749〜Q25778）。手札のマジックを、条件を満たしたときにコストを支払わずに使用する（ターンに1回はプレイヤーごと）。挙動は logic/hadou.ts
+    hadou: { label: "覇導", grant: "labelOnly", labeled: true, vfx: { caption: "条件達成で手札から無償使用", color: "#D9662F", style: "awaken" } },
     // BS12。【装甲】とは別枠（KEYWORD_INCLUDES に入れない。2026-09-03 ユーザー確認）。ブレイヴ効果も防ぐ
     heavyArmor: { label: "重装甲", grant: "engine", vfx: { caption: "指定色の効果完全無効", color: "#DCE6EF", style: "shield" } },
     // 封印中のアタック時に blockableWhileRested 付与＋バトル終了時に1コスト支払いで回復（Q5829・Q5830）

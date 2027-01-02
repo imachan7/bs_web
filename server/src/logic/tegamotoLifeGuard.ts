@@ -4,13 +4,15 @@
 // - kind:"lifeDamageDeckMillGuard"（BS35-X04）：相手によるライフ減少時（アタック・効果の両方）、デッキ上 N 枚破棄（Q5832）
 // - TimedContent "lifeLossDeckExcludeGuard"（BSC33-056）：このターンの間、相手によるライフ減少時にデッキ上を除外して色判定（Q26214）
 import type { CardInstance, EffectAction, EffectDef, EffectPay, GameState, OptionCard, PlayerId, TimedContent } from "../type"
-import type { ActionHandler } from "./actions/types"
+import type { ActionCtx, ActionHandler } from "./actions/types"
 import { COLOR_LABELS } from "../../../data/constants"
 import { zoneCardId } from "../../../shared/rules/cardFace"
+import { matchesPick } from "../../../shared/rules/cardPick"
 import { noteCoverage } from "../../../shared/coverage"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
+import { onDeckRemoveTop } from "./zones/deckFaceUp"
 import { notifyTrashGained } from "./rebirth"
-import { effectiveCost } from "../../../shared/cost"
+import { effectiveCost, zoneCardCostAs } from "../../../shared/cost"
 import { battlers, effectSources, handCardBanned, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, flashUseDenial, timedContentsFor, timedFlashLocked } from "../../../shared/rules"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { grandwalkerCoresProtected } from "../../../shared/rules/coreGate"
@@ -23,7 +25,8 @@ import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonTol
 import { returnSpiritToDeckBottom } from "./bounce"
 import { bounceDenial } from "./bounceGate"
 import { costSpendableField } from "./coreGate"
-import { currentLevel, getCard, log, pushResumeFrames } from "./GameState"
+import { currentLevel, getCard, log, opponentOf, pushResumeFrames } from "./GameState"
+import { collectOpenedExtraToHand, runOpenedExtraToHand } from "./keywords/openedExtraToHand"
 import { applyMoveKourinOrigin } from "./keywords/kourin"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { inUseOf } from "./magic/inUse"
@@ -48,7 +51,7 @@ const isDeclineOption = (opt: string | undefined): boolean => opt === undefined 
 const declineOptionFor = (candidates: GuardCandidate[]): string =>
     candidates.every((c) => c.kind === "handSummon")
         ? DECLINE_SUMMON
-        : candidates.every((c) => c.kind === "freeMagic" || c.kind === "deckExclude" || c.kind === "handSummon" || c.kind === "setBurst" || c.kind === "trashExcludeReduce")
+        : candidates.every((c) => c.kind === "freeMagic" || c.kind === "deckExclude" || c.kind === "revealGuard" || c.kind === "handSummon" || c.kind === "setBurst" || c.kind === "trashExcludeReduce")
           ? DECLINE_USE
           : DECLINE_DISCARD
 
@@ -87,6 +90,13 @@ type GuardCandidate =
     | {
           kind: "deckExclude"
           content: Extract<TimedContent, { type: "lifeLossDeckExcludeGuard" }> & { recordId: number }
+          name: string
+          label: string
+      }
+    | {
+          kind: "revealGuard"
+          source: CardInstance
+          effect: Extract<EffectDef, { kind: "lifeLossReveal"; noStack: false }>
           name: string
           label: string
       }
@@ -174,6 +184,41 @@ function guardCandidates(
         if (effectMagicUseDenial(state, targetPid, data, "flash", undefined, true) !== null) continue
         if (!data.effects.some((e) => e.kind === "magic" && e.timing === "flash")) continue
         list.push({ kind: "freeMagic", index: i, cardId, effect, name: data.name, label: `手札の${data.name}をコストを支払わずに使用する` })
+    }
+    const addRevealGuards = (): void => {
+        if (player.deck.length === 0) return
+        const usedIds = state.lifeGuardUsedRevealIds ?? []
+        const matched: { source: CardInstance; effect: Extract<EffectDef, { kind: "lifeLossReveal"; noStack: false }>; name: string }[] = []
+        for (const source of effectSources(state, targetPid)) {
+            if (usedIds.includes(source.instanceId)) continue
+            const level = currentLevel(source).level
+            const data = getCard(source.cardId)
+            for (const effect of data.effects) {
+                if (effect.kind !== "lifeLossReveal" || effect.noStack !== false) continue
+                if (!entryActive(state, targetPid, source, effect, level)) continue
+                if (effect.phaseTurn) {
+                    if (state.phase !== effect.phaseTurn.phase) continue
+                    if (effect.phaseTurn.turn === "own" && targetPid !== state.turnPlayer) continue
+                    if (effect.phaseTurn.turn === "opponent" && targetPid === state.turnPlayer) continue
+                }
+                matched.push({ source, effect, name: data.name })
+            }
+        }
+        const nameCounts = new Map<string, number>()
+        for (const m of matched) nameCounts.set(m.name, (nameCounts.get(m.name) ?? 0) + 1)
+        const nameSeen = new Map<string, number>()
+        for (const m of matched) {
+            const seen = (nameSeen.get(m.name) ?? 0) + 1
+            nameSeen.set(m.name, seen)
+            const suffix = (nameCounts.get(m.name) ?? 0) > 1 ? `（${seen}体目）` : ""
+            list.push({
+                kind: "revealGuard",
+                source: m.source,
+                effect: m.effect,
+                name: m.name,
+                label: `${m.name}${suffix}：デッキ上${m.effect.count}枚をオープンしてライフを守る`,
+            })
+        }
     }
     if (!byOpponent) return list
     if (cause === "effect") {
@@ -274,6 +319,7 @@ function guardCandidates(
         for (const effect of data.effects) {
             if (effect.kind !== "lifeDamageDeckMillGuard") continue
             if (effect.byAttackOnly && cause !== "attack") continue
+            if ("byEffectOnly" in effect && effect.byEffectOnly && cause !== "effect") continue
             if (!entryActive(state, targetPid, source, effect, level)) continue
             if (effect.phaseTurn) {
                 if (state.phase !== effect.phaseTurn.phase) continue
@@ -281,7 +327,7 @@ function guardCandidates(
                 if (effect.phaseTurn.turn === "opponent" && targetPid === state.turnPlayer) continue
             }
             if (effect.cost === "grandwalkerCores") {
-                if (isOnceUsed(state, targetPid, source, effect, "triggeredUsedTurn")) continue
+                if (effect.oncePerTurn === true && isOnceUsed(state, targetPid, source, effect, "triggeredUsedTurn")) continue
                 if (!canPayDomainCores(state, targetPid, source, effect.count)) continue
                 list.push({ kind: "grandwalkerCores", source, effect, name: data.name, label: `${data.name}：このネクサスのコア${effect.count}個をボイドに置いてライフを守る` })
                 continue
@@ -344,6 +390,7 @@ function guardCandidates(
             })
         }
     }
+    addRevealGuards()
     return list
 }
 
@@ -482,6 +529,67 @@ function applyGuardCandidate(
         queueLifeGuardPlaceSelfOnField(state, targetPid, c.content.sourceCardId)
         return allMono ? { kind: "guarded" } : { kind: "proceed" }
     }
+    if (c.kind === "revealGuard") {
+        // F54C-8（BS54-RV004・Q8544）：デッキ上 count 枚をオープンし、pick に合うカードがあればライフは減らない。
+        // オープンしたカードは openedExtraToHand の追加回収を挟んだ後、残りをゲームから除外する。
+        // 外れてもオープンしたカードは戻らず、同じ個体はやり直せないが2体目以降は順に使える
+        const n = Math.min(c.effect.count, player.deck.length)
+        if (n <= 0) return { kind: "none" }
+        noteCoverage(c.effect, "lifeLossReveal")
+        const opened = player.deck.splice(0, n)
+        onDeckRemoveTop(player, n)
+        const srcCard = getCard(c.source.cardId)
+        const matched = opened.some((id) =>
+            matchesPick(id, c.effect.pick, zoneCardCostAs(state, targetPid, getCard(id), "deck"), c.source.cardId, state, targetPid),
+        )
+        const extraCtx: ActionCtx = {
+            state,
+            owner: targetPid,
+            opp: opponentOf(targetPid),
+            self: c.source,
+            sourceName: c.name,
+            srcColors: srcCard.colors,
+            srcType: srcCard.type,
+            srcExtraTypes: undefined,
+            sourceCardId: c.source.cardId,
+            srcInstanceId: c.source.instanceId,
+            destroyContext: {},
+            targetInstanceId: undefined,
+            chosenOption: undefined,
+            chosenCardIndex: undefined,
+            paySources: undefined,
+            usedVia: undefined,
+            paidWithSoulCore: undefined,
+            soulCoreAtLeave: undefined,
+            resolve: (subAction, opts) => {
+                resolveAction(state, targetPid, opts?.self !== undefined ? opts.self : c.source, subAction, opts?.targetInstanceId, opts?.sourceColors, opts?.sourceType, opts?.chosenOption, opts?.chosenCardIndex, opts?.sourceCardId)
+            },
+        }
+        const extraToHand = collectOpenedExtraToHand(extraCtx, "ownDeck", targetPid)
+        state.revealedCards = { pid: targetPid, cardIds: [...opened], ...(extraToHand.length > 0 ? { extraToHand } : {}) }
+        log(
+            state,
+            `${c.name}：デッキの上から${n}枚をオープンした（${opened.map((id) => getCard(id).name).join("・")}）。` +
+                (matched ? `${player.name}のライフは減らない。` : "該当カードがなかったためライフは減る。"),
+        )
+        const finishAction: EffectAction = { type: "finishLifeLossRevealExcludeInternal", pid: targetPid }
+        const suspended = runOpenedExtraToHand(state, finishAction, extraCtx)
+        if (suspended) {
+            if (matched) {
+                delete state.lifeGuardUsedRevealIds
+                return { kind: "guarded" }
+            }
+            state.lifeGuardUsedRevealIds = [...(state.lifeGuardUsedRevealIds ?? []), c.source.instanceId]
+            return { kind: "usedMagic" }
+        }
+        excludeRemainingRevealed(state, targetPid)
+        if (matched) {
+            delete state.lifeGuardUsedRevealIds
+            return { kind: "guarded" }
+        }
+        state.lifeGuardUsedRevealIds = [...(state.lifeGuardUsedRevealIds ?? []), c.source.instanceId]
+        return { kind: "proceed" }
+    }
     if (c.kind === "handDiscard") {
         const cardId = player.hand[c.index]
         if (cardId === undefined) return { kind: "none" }
@@ -551,9 +659,9 @@ function applyGuardCandidate(
         return { kind: "guarded" }
     }
     if (c.kind === "grandwalkerCores") {
-        if (isOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn") || !canPayDomainCores(state, targetPid, c.source, c.effect.count)) return { kind: "none" }
+        if ((c.effect.oncePerTurn === true && isOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn")) || !canPayDomainCores(state, targetPid, c.source, c.effect.count)) return { kind: "none" }
         noteCoverage(c.effect, "lifeDamageDeckMillGuard")
-        markOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn")
+        if (c.effect.oncePerTurn === true) markOnceUsed(state, targetPid, c.source, c.effect, "triggeredUsedTurn")
         takeCoresFromGrandwalker(state, targetPid, c.source, c.effect.count, "void", targetPid, null, `${c.name}の【神域】`)
         log(state, `${player.name}は${c.name}のコア${c.effect.count}個をボイドに置き、ライフの減少を防いだ。`)
         return { kind: "guarded" }
@@ -622,6 +730,8 @@ function guardCardOf(state: GameState, pid: PlayerId, c: GuardCandidate): Option
             return { cardId: c.source.cardId, zone: "field", note: `デッキ${c.effect.millCount}枚を破棄` }
         case "grandwalkerCores":
             return { cardId: c.source.cardId, zone: "field", note: `コア${c.effect.count}個をボイドに置く` }
+        case "revealGuard":
+            return { cardId: c.source.cardId, zone: "field", note: `デッキ${c.effect.count}枚をオープン` }
         case "selfToDeckBottom":
             return { cardId: c.source.cardId, zone: "field", note: "デッキの下に戻す" }
         case "discardSelfKourinOrigin":
@@ -683,6 +793,7 @@ function applyFirstGuard(
     for (;;) {
         const candidates = usableGuards(state, targetPid, cause, remainingLoss, byOpponent, used)
         if (candidates.length === 0) {
+            delete state.lifeGuardUsedRevealIds
             return {
                 res: remainingLoss < plannedLoss ? { kind: "capped", maxDamage: remainingLoss } : { kind: "proceed" },
                 usedExcludeRecordIds: used,
@@ -707,7 +818,7 @@ function applyFirstGuard(
         if (res.kind === "capped" && remainingLoss < plannedLoss) {
             return { res: { ...res, maxDamage: Math.min(res.maxDamage, remainingLoss) }, usedExcludeRecordIds: used }
         }
-        if (res.kind !== "proceed" || (hit.kind !== "deckExclude" && hit.kind !== "handDiscard" && hit.kind !== "handSummon")) return { res, usedExcludeRecordIds: used }
+        if (res.kind !== "proceed" || (hit.kind !== "deckExclude" && hit.kind !== "revealGuard" && hit.kind !== "handDiscard" && hit.kind !== "handSummon")) return { res, usedExcludeRecordIds: used }
         used = usedAfterFailure(used, hit)
     }
 }
@@ -780,8 +891,10 @@ export function tegamotoLifeDamageGuardDecision(
     }
     const used = action.lifeGuardUsedExcludeRecordIds ?? []
     const effectiveLoss = action.lifeGuardCap !== undefined ? Math.min(plannedLoss, action.lifeGuardCap) : plannedLoss
-    const proceedOrCapped = (): EffectLifeGuardResult =>
-        action.lifeGuardCap !== undefined ? { kind: "capped", maxDamage: action.lifeGuardCap } : { kind: "proceed" }
+    const proceedOrCapped = (): EffectLifeGuardResult => {
+        delete state.lifeGuardUsedRevealIds
+        return action.lifeGuardCap !== undefined ? { kind: "capped", maxDamage: action.lifeGuardCap } : { kind: "proceed" }
+    }
     const candidates = usableGuards(state, targetPid, "effect", effectiveLoss, actorPid !== targetPid, used)
     if (candidates.length === 0) return proceedOrCapped()
     // G47-26（BS47-X09）：手札ガードへの無効化確認を断られた直後は、同じガード候補を聞き直さずにそのまま適用する
@@ -941,9 +1054,15 @@ export function resolveAttackLifeDamageGuardChoice(
         }
         return { kind: "proceed", usedExcludeRecordIds: used }
     }
-    if (isDeclineOption(chosenOption)) return { kind: "proceed", usedExcludeRecordIds: used }
+    if (isDeclineOption(chosenOption)) {
+        delete state.lifeGuardUsedRevealIds
+        return { kind: "proceed", usedExcludeRecordIds: used }
+    }
     const hit = candidates.find((c) => chosenOption === c.label)
-    if (!hit) return { kind: "proceed", usedExcludeRecordIds: used }
+    if (!hit) {
+        delete state.lifeGuardUsedRevealIds
+        return { kind: "proceed", usedExcludeRecordIds: used }
+    }
     const res = applyGuardCandidate(state, defenderPid, hit, {
         kind: "tegamotoLifeGuard",
         cause: "attack",
@@ -957,7 +1076,10 @@ export function resolveAttackLifeDamageGuardChoice(
     if (res.kind === "proceed") {
         const usedAfter = usedAfterFailure(used, hit)
         const remaining = usableGuards(state, defenderPid, "attack", plannedLoss, true, usedAfter)
-        if (remaining.length === 0) return { kind: "proceed", usedExcludeRecordIds: usedAfter }
+        if (remaining.length === 0) {
+            delete state.lifeGuardUsedRevealIds
+            return { kind: "proceed", usedExcludeRecordIds: usedAfter }
+        }
         askAttackGuard(state, attackerPid, defenderPid, attacker, remaining, usedAfter)
         return { kind: "asked", usedExcludeRecordIds: usedAfter }
     }
@@ -1145,4 +1267,17 @@ export const lifeGuardPlaceSelfOnFieldHandler: ActionHandler<"lifeGuardPlaceSelf
     }
     // confirm の確認は選んだラベルを渡さず、断ると action 自体が解決されない（choice.ts）。ここに来たら置く
     placeMagicCardOnField(state, pid, cardId)
+}
+
+function excludeRemainingRevealed(state: GameState, pid: PlayerId): void {
+    const zone = state.revealedCards
+    if (!zone) return
+    if (zone.cardIds.length > 0) {
+        state.players[pid].excludedCards.push(...zone.cardIds)
+    }
+    delete state.revealedCards
+}
+
+export const finishLifeLossRevealExcludeHandler: ActionHandler<"finishLifeLossRevealExcludeInternal"> = (ctx, action) => {
+    excludeRemainingRevealed(ctx.state, action.pid)
 }

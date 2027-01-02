@@ -19,6 +19,7 @@ import { burstCardIgnoresEffects, fireDiscardedBurstCheck, tryBurstReturnOnSelfD
 import { tryFreeSummonOnHandDiscard, bothSidesPids, countEffectCounter, drawDoubleCostSource, drawDoubleMultiplier, drawEffectBonusFor, findSpiritAny, requestActivationConfirm, requestCardChoice, requestChoice, resolveAction, spiritHasFamily, tryInteractiveCardChoice } from "../EffectModules"
 import { exhaustNexus } from "../state/exhaust"
 import { cardIsType, effectSourceTypeMatches, KEYWORDS, canDiscardHand, instanceSymbolCount, ownBurstDiscardBlocked, hasKeyword, isMagicCard } from "../../../../shared/rules"
+import { setBurstLeaveBlocked } from "../../../../shared/rules/burstStop"
 import { countedAmount } from "../counted"
 import { handGainCapRemaining, handGainDenial } from "../handGate"
 import { lastMovedOf, recordAllTargetedDiscarded, recordDrawn, recordMoved } from "../record"
@@ -27,6 +28,7 @@ import { commitTegamotoDiscardOrExclude, type TegamotoLeaveEntry } from "../zone
 import { resolveOwnHandDiscardToTegamoto } from "../ownHandDiscardToTegamoto"
 import { commitDiscardedHandCards } from "../handDiscardSelf"
 import { resolveWeightedHandDiscard } from "./weightedHandDiscard"
+import { consumeTurnDrawBonus, findMatchingTurnDrawBonus } from "../turnDrawBonus"
 import { vacateBurst } from "../burstSlot"
 
 // ownHandDiscardMod（BS28-071-2 海帝国の秘宝）：持ち主の手札を破棄する枚数の増減。
@@ -153,6 +155,26 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
                 }
             }
         }
+        // F54A-15（BS54-X03・Q8551・Q8554）：このターンの間、条件に合う自分のスピリットの効果ドローを1効果1回だけ+N枚できる権利
+        let extraTurnBonus = 0
+        if (action.side !== "both" && action.side !== "opponent" && action.nth === undefined && count > 0) {
+            const turnBonus = findMatchingTurnDrawBonus(state, drawer, { srcType, self, sourceCardId: ctx.sourceCardId })
+            if (turnBonus !== null) {
+                const useLabel = `+${turnBonus.amount}枚する`
+                if (action.turnDrawBonusDecided === "asking") {
+                    if (ctx.chosenOption === useLabel) extraTurnBonus = consumeTurnDrawBonus(state, drawer, turnBonus)
+                } else if (action.turnDrawBonusDecided === "use") {
+                    extraTurnBonus = consumeTurnDrawBonus(state, drawer, turnBonus)
+                } else if (action.turnDrawBonusDecided !== "skip") {
+                    if (!turnBonus.optional || !state.interactiveTargets) {
+                        extraTurnBonus = consumeTurnDrawBonus(state, drawer, turnBonus)
+                    } else {
+                        requestChoice(state, owner, `${turnBonus.sourceName}：ドロー枚数を+${turnBonus.amount}枚しますか？`, [], false, { ...action, turnDrawBonusDecided: "asking" }, self, "option", [useLabel, "しない"])
+                        return
+                    }
+                }
+            }
+        }
         // side:"both"指定時は自分→相手の順で両者が引く（BS03巨猫ブリンクス：お互いドロー）。
         // 封印された魔導書Lv1が働くと片側だけになる（ドローは受ける側の利得なので相手が外れる）
         const burstForbiddenFor: PlayerId | (() => PlayerId | undefined) | undefined =
@@ -179,7 +201,7 @@ const drawHandler: ActionHandler<"draw"> = (ctx, action) => {
                 draw(state, pid, count * drawDoubleMultiplier(state, pid, srcType !== undefined ? { srcType } : {}) + drawBonusFor(pid), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
             }
         } else {
-            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }) + drawBonusFor(drawer), undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
+            draw(state, drawer, count * drawDoubleMultiplier(state, drawer, { ...(srcType !== undefined ? { srcType } : {}), ...(paidInstanceId !== undefined ? { paidInstanceId } : {}) }) + drawBonusFor(drawer) + extraTurnBonus, undefined, action.nth, burstForbiddenFor, srcType, extraTypes, fromBottom)
         }
         // 「ドローしたカード1枚につき」が読む（自分が引いたカードだけ。相手が引いた分は0）
         recordDrawn(state, drawer === owner ? state.players[owner].hand.length - handBefore : 0)
@@ -463,6 +485,11 @@ export function discardBurstOf(state: GameState, pid: PlayerId, sourceName: stri
     // 内容は公開される（ログに名前を出す）。破棄の誘発（ownBurstDiscardedByOpponent 等）は出さない。
     // 相手の効果を受けないバーストは戻せない（Q11483）
     if (toHand !== undefined) {
+        if (setBurstLeaveBlocked(state, pid, "hand")) {
+            recordMoved(state, [])
+            log(state, `${sourceName}：${player.name}のバーストは手札に戻らなかった。`)
+            return
+        }
         if (!pierces(toHand.pierce, null) && burstCardIgnoresEffects(state, pid, cardId, discarderPid)) {
             recordMoved(state, [])
             log(state, `${sourceName}：${player.name}のバースト「${getCard(cardId).name}」は効果を受けないため、表にして確認させた後、再び裏向きでセットした。`)

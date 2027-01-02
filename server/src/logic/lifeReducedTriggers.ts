@@ -11,6 +11,7 @@ import { log, opponentOf } from "./GameState"
 import { fireOwnSpiritReducedLife } from "./handFreeSummon"
 import { fireTrigger } from "./triggers"
 import { collectLifeReducedRebirths, resolveWithRebirths } from "./rebirth"
+import { collectUnseal, unsealLifeReducedItems } from "./creationStone/unseal"
 import { randomId } from "../../../shared/randomId"
 import type { CardInstance, CardType, GameState, PlayerId } from "../type"
 
@@ -58,16 +59,17 @@ function declareOwnLifeLostBurst(state: GameState, loserPid: PlayerId, info: Lif
     })
 }
 
-function lifeRebirths(state: GameState, loserPid: PlayerId, sides: PlayerId[]): CollectedTrigger[] {
+function lifeRebirths(state: GameState, loserPid: PlayerId, sides: PlayerId[], cause?: LifeLossCause): CollectedTrigger[] {
     const items: CollectedTrigger[] = []
     const key = `lifeLost:${loserPid}:${randomId()}`
-    for (const pid of sides) collectLifeReducedRebirths(state, loserPid, pid, items, key)
+    items.push(...collectUnseal(state, unsealLifeReducedItems(state, sides)))
+    for (const pid of sides) collectLifeReducedRebirths(state, loserPid, pid, items, key, cause)
     return items
 }
 
 // ライフが減った本人側だけ（バトルの step 0）。skipBurst＝同時アタックのまとめで、バーストは後で聞く
 export function fireOwnLifeLost(state: GameState, loserPid: PlayerId, info: LifeLostInfo, opts: { skipBurst: boolean }): void {
-    const rebirths = lifeRebirths(state, loserPid, [loserPid])
+    const rebirths = lifeRebirths(state, loserPid, [loserPid], info.lifeLossCause)
     let collected = false
     resolveWithRebirths(state, "ownLifeLost", rebirths, (collect) => {
         collected = collect !== undefined
@@ -78,7 +80,7 @@ export function fireOwnLifeLost(state: GameState, loserPid: PlayerId, info: Life
 
 // 相手側だけ（バトルのライフダメージは段が分かれていて、ownLifeLost の段のあとにここを呼ぶ）
 export function fireOpponentLifeLost(state: GameState, loserPid: PlayerId, info: LifeLostInfo): void {
-    resolveWithRebirths(state, "opponentLifeLost", lifeRebirths(state, loserPid, [opponentOf(loserPid)]), (collect) => fireOpponentSide(state, loserPid, info, collect))
+    resolveWithRebirths(state, "opponentLifeLost", lifeRebirths(state, loserPid, [opponentOf(loserPid)], info.lifeLossCause), (collect) => fireOpponentSide(state, loserPid, info, collect))
 }
 
 // 両側を1回ずつ。並びは経路の従来どおりに呼び出し側が選ぶ（必須の引数。既定は作らない）：
@@ -99,7 +101,7 @@ export function fireLifeLostTriggers(
         throw new Error(msg)
     }
     let collected = false
-    resolveWithRebirths(state, "ownLifeLost", lifeRebirths(state, loserPid, [loserPid, opponentOf(loserPid)]), (collect) => {
+    resolveWithRebirths(state, "ownLifeLost", lifeRebirths(state, loserPid, [loserPid, opponentOf(loserPid)], info.lifeLossCause), (collect) => {
         collected = collect !== undefined
         if (order === "opponentFirst") fireOpponentSide(state, loserPid, info, collect)
         fireOwnSide(state, loserPid, info, undefined, collect)
