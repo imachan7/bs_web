@@ -60,7 +60,7 @@ const T_STAR = "TEST-CB14B-STAR" // 【スターアピール】
 const T_ZODIAC = "TEST-CB14B-ZODIAC" // 【星座アピール】
 const T_FEVER = "TEST-CB14B-FEVER" // 【フィーバーアピール】
 const T_APPEAL = "TEST-CB14B-APPEAL" // 【アピール】
-const T_REFLECT = "TEST-CB14B-REFLECT" // 【リフレクト���ーン】
+const T_REFLECT = "TEST-CB14B-REFLECT" // 【リフレクトムーン】
 const T_REF_ONLY = "TEST-CB14B-REFONLY" // 6キーワードを参照するだけのカード（デッキ絞り込み用）
 
 const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・BP1000）
