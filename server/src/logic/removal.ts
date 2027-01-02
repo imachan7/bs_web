@@ -42,7 +42,7 @@ import { commitFaceDownSpiritDestroy } from "./actions/faceDownSpirit"
 import { handGainDenial } from "./handGate"
 import { trashUnderCards } from "./zones/underCards"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
-import { kourinCheckCard } from "../../../shared/rules/kourin"
+import { offerKourinFromTrashOnDestroyed } from "./kourinFromTrashOnDestroyed"
 import { runKourinLeaveSummon, type KourinLeaveItem } from "./keywords/kourinLeaveSummon"
 import { byOpponentSpiritOf, leaveCauseOf, leftByOpponent } from "./leaveCause"
 import { removeFromField } from "./leaveField"
@@ -1557,48 +1557,8 @@ export function commitPendingDestruction(
             fireLeaveField(state, ownerPid, inst, { byOpponentEffect: leftByOpponentEffect, byOpponent: leftByOpponent(ownerPid, commitContext), asCard })
         }
     }
-    // C15A-13（CB15-022・Q14416〜Q14418）：破壊されてトラッシュに置かれたこのカードを、トラッシュから《煌臨》できる
     if (trashed && isDestroyedToTrash && !state.winner && !token && inst.bunshinOf === undefined && inst.faceDownCardId === undefined) {
-        const cardIdForZone = zoneCardId(inst)
-        if (!trashCardEffectsDisabled(state, cardIdForZone, ownerPid)) {
-            for (const eff of getCard(cardIdForZone).effects) {
-                if (eff.kind !== "kourinFromTrashOnDestroyed") continue
-                if (eff.turn === "own" && state.turnPlayer !== ownerPid) continue
-                if (eff.turn === "opponent" && state.turnPlayer === ownerPid) continue
-                const checked = kourinCheckCard(state, ownerPid, cardIdForZone, { from: "trash", soul: eff.soul, condition: "asPrinted", timing: "byEffect" })
-                if (typeof checked === "string" || checked.candidates.length === 0) continue
-                noteCoverage(eff, "kourinFromTrashOnDestroyed")
-                const cardName = getCard(cardIdForZone).name
-                const action = {
-                    type: "kourinByEffect" as const,
-                    card: { from: ["trash" as const], pick: { name: cardName } },
-                    soul: eff.soul,
-                    condition: "asPrinted" as const,
-                    target: { choose: { kinds: ["spirit" as const, "ultimate" as const] } },
-                    optional: true as const,
-                }
-                const item: CollectedTrigger = {
-                    key: `kourinFromTrashOnDestroyed:${ownerPid}:${cardIdForZone}:${inst.instanceId}`,
-                    label: `${cardName}をトラッシュから《煌臨》する`,
-                    run: () => resolveAction(state, ownerPid, null, action, undefined, undefined, undefined, undefined, undefined, cardIdForZone),
-                    frame: {
-                        kind: "action",
-                        actorPid: ownerPid,
-                        selfInstanceId: null,
-                        sourceCardId: cardIdForZone,
-                        action,
-                    },
-                }
-                const held = heldEffectId(state)
-                if (held !== undefined) {
-                    holdDerived(state, held, [item])
-                } else if (state.pendingChoice) {
-                    pushResumeFrames(state, [item.frame])
-                } else {
-                    resolveCollected(state, [item])
-                }
-            }
-        }
+        offerKourinFromTrashOnDestroyed(state, ownerPid, zoneCardId(inst), inst.instanceId)
     }
     if (!state.winner && spiritFamiliesBeforeLeave !== undefined && (vanishedByOpponent || leftByOpponent(ownerPid, commitContext))) {
         resolveOwnSpiritLeftByOpponentHandMagic(state, ownerPid, spiritFamiliesBeforeLeave)
