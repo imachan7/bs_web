@@ -1274,6 +1274,8 @@
   "{0}：相手の手札をすべて破棄しますか？": "{0}: Discard all cards in opponent's Hand?",
   "{0}：ソウルコアをトラッシュに置いたものとして効果を発揮しますか？": "{0}: Resolve the effect as if [Soul Core] was placed in Trash?",
   "{0}：コストを支払って効果を発揮しますか？": "{0}: Pay the cost to resolve the effect?",
+  "{0}：{1}のコア{2}個を{3}に置きますか？": "{0}: Move {2} core(s) from {1} to {3}?",
+  "{0}：{1}のコア{2}個を{3}に置きますか？（置かないときは、コアを置かない場合の効果を発揮します）": "{0}: Move {2} core(s) from {1} to {3}? (If not, the effect without moving cores resolves)",
   "{0}：ソウルコアをトラッシュに置いたものとして効果を発揮した。": "{0}: Resolved the effect as if [Soul Core] was placed in Trash.",
   "ネクサスを疲労させる": "Exhaust a Nexus",
   "{0}：【{1}】のコストの支払い方を選んでください": "{0}: Choose how to pay for [{1}]",
