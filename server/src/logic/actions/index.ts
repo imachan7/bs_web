@@ -95,6 +95,7 @@ import revealAction from "./revealAction"
 import openBothSummon from "./openBothSummon"
 import destroyOwnBrave from "./destroyOwnBrave"
 import payUpToCostTiers from "./payUpToCostTiers"
+import keepPendingDestroyed from "./keepPendingDestroyed"
 import tegamoto from "./tegamoto"
 import tensho from "./tensho"
 import timedEffect from "./timedEffect"
@@ -218,6 +219,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...openBothSummon,
     ...destroyOwnBrave,
     ...payUpToCostTiers,
+    ...keepPendingDestroyed,
     ...tegamoto,
     ...tensho,
     ...timedEffect,

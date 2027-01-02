@@ -988,7 +988,7 @@ export function doSummon(
         if (flashEntry?.onceScope === "name") markOnceNameUsed(state, pid, cardId, flashEntry.id)
     } else if (mode.kind === "mainStepSelfSummon" && mainSelfEntry !== null) {
         noteCoverage(mainSelfEntry, "mainStepSelfSummon")
-        markOnceNameUsed(state, pid, cardId, mainSelfEntry.id)
+        if (mainSelfEntry.oncePerTurn) markOnceNameUsed(state, pid, cardId, mainSelfEntry.id)
     }
     state.summoningFromHand = true // 通常召喚は手札から（fieldEvent.fromHandOnly）
     state.summoningPaid = true

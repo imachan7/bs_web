@@ -1,6 +1,6 @@
 // 相手の行動で誘発する、手札・トラッシュにあるカード自身の召喚・使用・《煌臨》（event が opponent… のもの）。
 // 提示・確認・支払い・召喚の共通処理は handFreeSummon.ts に残し、ここは収集だけを持つ（#2309 で分割）
-import { instKind, isOnlyColor, handCardBanned, matchesTarget, timedFlashLocked, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { instKind, isOnlyColor, handCardBanned, matchesTarget, tegamotoCardsBanned, timedFlashLocked, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { matchesPick } from "../../../shared/rules/cardPick"
 import { trashCardEffectsDisabled } from "../../../shared/rules/constraints"
 import { kourinCheckCard } from "../../../shared/rules/kourin"
@@ -403,18 +403,21 @@ function collectOpponentBattlerSummonedOrKourined(
     state: GameState,
     oppPid: PlayerId,
     subjectKind: "spirit" | "ultimate",
-): { cardId: string; zone: "hand" | "trash"; pay: EffectPay; label: string }[] {
-    const hits: { cardId: string; zone: "hand" | "trash"; pay: EffectPay; label: string }[] = []
-    const scanZone = (zone: "hand" | "trash", cards: readonly string[]) => {
+    isKourin = false,
+): { cardId: string; zone: "hand" | "trash" | "tegamoto"; pay: EffectPay; label: string }[] {
+    const hits: { cardId: string; zone: "hand" | "trash" | "tegamoto"; pay: EffectPay; label: string }[] = []
+    const scanZone = (zone: "hand" | "trash" | "tegamoto", cards: readonly string[]) => {
         for (const cardId of cards) {
             if (zoneSpiritEffectsDisabled(state, cardId)) continue
             if (zone === "hand" && handCardBanned(state, oppPid, cardId) !== null) continue
             if (zone === "trash" && trashCardEffectsDisabled(state, cardId, oppPid)) continue
+            if (zone === "tegamoto" && tegamotoCardsBanned(state, oppPid, cardId) !== null) continue
             const effect = getCard(cardId).effects.find(
                 (e): e is Extract<EffectDef, { kind: "freeSummonFromHand"; event: "opponentBattlerSummonedOrKourined" }> =>
                     e.kind === "freeSummonFromHand" && e.event === "opponentBattlerSummonedOrKourined",
             )
             if (!effect) continue
+            if (isKourin && effect.excludeKourin === true) continue
             if (!effect.zones.includes(zone)) continue
             if (!effect.kinds.includes(subjectKind)) continue
             if (effect.phaseTurn) {
@@ -434,6 +437,7 @@ function collectOpponentBattlerSummonedOrKourined(
     }
     scanZone("hand", state.players[oppPid].hand)
     scanZone("trash", state.players[oppPid].trashCards)
+    scanZone("tegamoto", state.players[oppPid].tegamoto)
     return hits
 }
 
@@ -442,7 +446,7 @@ export function opponentBattlerSummonedOrKourinedHandItems(
     oppPid: PlayerId,
     subjectKind: "spirit" | "ultimate",
 ): CollectedTrigger[] {
-    const hits = collectOpponentBattlerSummonedOrKourined(state, oppPid, subjectKind)
+    const hits = collectOpponentBattlerSummonedOrKourined(state, oppPid, subjectKind, false)
     return hits.map((h, idx) => ({
         key: `handFreeSummonOnOppBattler:${h.zone}:${oppPid}:${h.cardId}:${idx}`,
         label: h.label,
@@ -461,7 +465,7 @@ export function opponentBattlerSummonedOrKourinedHandExtraItems(
     oppPid: PlayerId,
     subjectKind: "spirit" | "ultimate",
 ): FieldEventExtraItem[] {
-    const hits = collectOpponentBattlerSummonedOrKourined(state, oppPid, subjectKind)
+    const hits = collectOpponentBattlerSummonedOrKourined(state, oppPid, subjectKind, true)
     return hits.map((h, idx) => ({
         key: `handFreeSummonOnOppBattlerKourin:${h.zone}:${oppPid}:${h.cardId}:${idx}`,
         label: h.label,

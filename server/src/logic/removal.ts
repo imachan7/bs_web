@@ -974,6 +974,7 @@ function collectDestroyTriggers(
     fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritDestroyed", { pid: ownerPid, inst }, colors, undefined, undefined, {
         byBattle,
         byBpCompare: dctx?.bpCompare === true,
+        ...(dctx?.byKeyword !== undefined ? { byKeyword: dctx.byKeyword } : {}),
         bySpiritEffect,
         byOpponentEffect,
         ...(ownEffect !== undefined ? { byOwnEffect: true as const } : {}),

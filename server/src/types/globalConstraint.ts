@@ -76,7 +76,7 @@ export type GlobalConstraintDef =
     | { type: "allNexusesImmuneToEffects"; against: ImmuneSource[] } // お互いのネクサスすべては、発生源の持ち主から見た相手の against 種別の効果（バースト除く）を受けない（BSC22-X04-2・Q11778・Q11779）
     | { type: "combinedBraveIndestructible" } // 発生源自身（このスピリット）に合体中のブレイヴは破壊されない（BS19-040【合体時】「このスピリットのブレイヴは破壊されない」）。ブレイヴだけを破壊する効果は不発。合体元が破壊されてもブレイヴは「残す」の確認なしで場に残る（コアの支払いは通常の残す手順と同じ）
     | LifeGuardDef
-    | { type: "braveCostAs"; value: number; selfOnly?: true; unlessHostHasXU?: true } // 合体スピリット／アルティメットのコストに足すブレイヴ分を value として扱う（BS22-050 は両陣営で value:0、BS30-X08-3 は value:2）。selfOnly は発生源のブレイヴ1枚ぶんだけ（SD26-X02）。unlessHostHasXU は合体先の今のLvで有効な効果に XU を持つものがあれば適用しない（SD28-X02。Lv が変わるたびに組み直される）
+    | { type: "braveCostAs"; value: number; selfOnly?: true; unlessHostHasXU?: true; side?: "opponent"; includeSpiritState?: true } // 合体スピリット／アルティメットのコストに足すブレイヴ分を value として扱う（BS22-050 は両陣営で value:0、BS30-X08-3 は value:2）。selfOnly は発生源のブレイヴ1枚ぶんだけ（SD26-X02）。unlessHostHasXU は合体先の今のLvで有効な効果に XU を持つものがあれば適用しない（SD28-X02。Lv が変わるたびに組み直される）。side:"opponent" は相手のブレイヴのみ、includeSpiritState:true はスピリット状態のブレイヴも含む（C16B-4・CB16-044）
     | { type: "braveBpBonusZero"; side?: "opponent" } // side:"opponent" は発生源の持ち主から見た相手の合体スピリットだけ（省略時は両陣営）。両陣営の合体スピリットの「合体時BP+」（braveBpBonus）を0にする。ブレイヴ自体のLv判定は変えない＝加算値だけ無視する。主語が無いので両陣営が対象
     | { type: "ownLifeFloor"; floor: number; costSelfToTrash: true; then?: EffectAction } // 発生源の持ち主のライフが実際に0になる瞬間だけ、発生源自身を持ち主のトラッシュへ置いて floor に留める任意コスト版（下限1の無条件版は lifeGuard）。tryOwnLifeFloorByCost が life<=0 判定の直後で処理する
     | { type: "attackOncePerTurnBySymbolCount"; symbolCount: number; compare: "exact" | "atLeast"; kinds: ("spirit" | "ultimate")[] } // 両陣営とも、シンボル数が symbolCount と一致／以上（compare）の kinds のスピリット/アルティメットはターンに1回しかアタックできない（CardInstance.attackedThisTurn で判定。RuleValidator.validateAttack。F16・BS39-RV013）
@@ -128,7 +128,7 @@ export type GlobalConstraintDef =
     | { type: "opponentSummonCostIncrease"; amount: number; maxCost?: number; keywordExclude?: Keyword } // 発生源の持ち主の相手は、
     // 条件を満たすスピリットカードを召喚するときコストを amount だけ余分に支払う
     // （maxCost＝カード記載コストがこれ以下のもの限定／keywordExclude＝そのキーワードを持たないもの限定）
-    | ({ type: "noSummonTriggerByCost"; maxCost?: number; maxCostAsSelf?: never; side?: "opponent"; excludeUltimate?: true; excludeBrave?: true; hasFamilyOtherThan?: string; colors?: Color[] } & (
+    | ({ type: "noSummonTriggerByCost"; maxCost?: number; maxCostAsSelf?: never; side?: "opponent"; excludeUltimate?: true; excludeBrave?: true; braveOnly?: true; hasFamilyOtherThan?: string; colors?: Color[] } & (
           | { includeNexusDeploy?: true; nexusMaxCost?: never }
           | { nexusMaxCost: number; includeNexusDeploy?: never }
       )) // お互い、コストが maxCost 以下のスピリットの『このスピリットの召喚時』効果は発揮されない（召喚時トリガーの発火直前に判定して落とす）。maxCost 省略時はコストを問わずすべて。エントリの phase / turn を書けばその区間だけ有効。side:"opponent" 指定時は発生源の持ち主から見た相手のスピリット/ブレイヴだけが対象（既定は両陣営）。includeNexusDeploy＝『このネクサスの配置時』効果もコストを問わず止める（BS27-075）。nexusMaxCost＝コストが nexusMaxCost 以下のネクサスの『このネクサスの配置時』効果を止める（BS39-RV019。includeNexusDeploy とは排他）。excludeUltimate＝アルティメットの『召喚時』は止めない。excludeBrave＝ブレイヴの『召喚時』は止めない。hasFamilyOtherThan＝その系統以外の系統を1つでも持つスピリットだけを止める（併有も止まる Q24218。付与・書き換え・系統なし扱い込み。ブレイヴ・アルティメット・ネクサス配置時は止めない。maxCost とは AND。SD39-012）。colors＝いずれかの色を持つカードだけを止める（多色は1色でも該当。BS42-078。直接合体ブレイヴは合体先スピリットの耐性を見る Q22815）
@@ -292,3 +292,6 @@ export type GlobalConstraintDef =
     | { type: "noBurstStopEffects"; side: "both" } // F55C-16（BS55-XX03・Q8759〜Q8762）：お互い、「バーストは発動できない/バースト効果を発揮できない」効果は使えない（プレイヤー対象のため耐性貫通・既に適用済みの時限効果は消さない・複合効果はバーストを止める部分だけ止める。判定は shared/rules/burstStop.ts）
     | { type: "blockExhaustOwnSpirit"; count: number; attackerFilter: ResolvedTargetFilter } // C15B-5（CB15-049・Q14491〜Q14494）：attackerFilter に合う自分のスピリットがアタックしたとき、相手はブロックするスピリット以外の疲労可能な自分のスピリット count 体を同時に疲労させなければブロックできない（プレイヤー対象のため超装甲貫通、「ブロックされない」効果ではない）
     | { type: "blockDestroyOwnSpirit"; count: number } // C15A-15（CB15-028・Q14429〜Q14432）：発生源の持ち主のアタックに対し、相手はブロッカー以外の相手のスピリット count 体を破壊しなければブロックできない（区間はエントリ直下の phase / turn。shared/block.ts の blockDestroyTolls に統合）
+    | { type: "allSpiritCoreFloor"; side: "both" | "own" | "opponent"; floor: number } // C16B-1（CB16-041 Lv2）：指定側のスピリットすべてのコアは、効果・コスト支払い・コア移動すべてで floor 個より少なくならない（shared/rules/coreGate.ts と server/src/logic/coreRemoval.ts の coreFloorFor）
+    | { type: "opponentCantPayCostByEffect"; sourceTypes: ("spirit" | "nexus")[] } // C16B-7（CB16-047 Lv1）：相手プレイヤーは指定種別の効果でコストを支払うことができない（プレイヤー対象のため耐性貫通・Q14643〜Q14651・Q29457）
+    | { type: "opponentHandCardUseExtraCost"; amount: number } // C16B-8（CB16-048 Lv2）：相手は手札のカードを使用するとき（召喚・配置・マジック・《煌臨》・【アクセル】・【チェンジ】）amount コスト余分に支払わなければ使用できない（手札耐性で防げる・Q14654・Q14655）

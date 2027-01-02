@@ -448,6 +448,7 @@ export type EffectAction =
  | UseChangeFreeAction
  | BorrowedEffectAction
  | DeckSideCoreAction
+ | { type: "keepPendingDestroyedOpponentSpirit"; rested: true; then?: EffectAction } // C16B-5（CB16-045 Lv2・Q14641）：破壊待機中の相手スピリット1体を疲労状態で残す
 
 // 【天魔・影武者】の②：効果の「相手」を「自分」に変更する実行時の印（docs/design/TENMA_KAGEMUSHA.md）。
 // resolveAction の入口で opp = owner にして解決する。カードデータには書けない

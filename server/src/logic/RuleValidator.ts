@@ -49,6 +49,7 @@ import { trashMagicConditionDenial } from "../../../shared/rules/trashMagic"
 import { swapWithHandCheck } from "../../../shared/rules/handSwap"
 import { summonModeAvailable, type SummonMode } from "../../../shared/rules/summonModes"
 import { activeMainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
+import { opponentCantPayCostByEffect } from "../../../shared/rules/cb16Constraints"
 import { battleSwapSummonCheck, canCombineBraveCount, isSummonableCardType } from "../../../shared/summon"
 import { blockDestroyCandidates, blockDestroyTolls, blockExhaustSpiritCandidates, blockExhaustSpiritRequired, blockFieldCoreTollCount, blockHeavyExhaustCandidates, blockHeavyExhaustRequired, blockHeavyExhaustTolls, blockSelfCoreTollReason, blockSpiritCoreCandidates, blockSpiritCoreRequired, blockSpiritCoreTolls, blockSpiritCoreMovePayable, blockSpiritCoreMoveRequired, blockMinLevelSum, blockPayCost, blockReserveTollReason, blockReserveToTrashCount, blockRequiredCount, canBlock, designatedBlockerIds, matchesDirectedAttackFilter, mandatoryDirectAttackTargetIds, mustBlockDuty } from "../../../shared/block"
 // コスト計算は shared/cost.ts に一本化（クライアントの表示計算と同一実装）。
@@ -320,6 +321,10 @@ export function validateSummon(
     const isSoku = mode.kind === "soku"
     const isSoulSoku = mode.kind === "soulSoku"
     const isFlashFree = isFlashFreeSummon(state, pid, cardId, flashZone)
+    // C16B-7（CB16-047 Lv1・Q14643〜Q14651）：相手プレイヤーはスピリット/ネクサスの効果でコストを支払えない（無償召喚は止めない）
+    if ((flashSummon || mainSelfEntry !== null) && !isFlashFree && opponentCantPayCostByEffect(state, pid, card.type)) {
+        return "スピリット/ネクサスの効果でコストを支払うことができません"
+    }
     // メインで神速・神速封印（reserveOnly）を選んだら、支払いはリザーブだけに固定する（Q5396・Q16828。sokuPaySourceGrant 例外可）。
     // 【トップガン】（payment:"normal"）はメインステップでも通常どおりフィールド/リザーブから支払える（Q1409・Q1415）
     if (!state.isFlashTiming && (mode.kind === "soku" || (mode.kind === "flashSummon" && flashSummonEntryIsReserveOnly(cardId, mode.effectId)))) {

@@ -877,8 +877,7 @@ export type EffectDefCost =
           banOpponentHandUntilEffectEnd?: true // Q23760：その効果発揮後まで、相手は手札のカードを使用できない（CB05-056-e2）
       }
     | {
-          // 自分のメインステップに、手札/トラッシュにあるこのカード自身を固定コスト（軽減なし）で召喚できる（F55A-7・BS55-010・Q8603）。
-          // 同名でターン1回（手札からでもトラッシュからでも共有）
+          // 自分のメインステップに、手札/トラッシュにあるこのカード自身を固定コスト（軽減なし）で召喚できる（F55A-7・BS55-010・Q8603）
           id: string
           kind: "mainStepSelfSummon"
           levels: null
@@ -887,6 +886,17 @@ export type EffectDefCost =
           condition: AuraCondition
           oncePerTurn: true
           onceScope: "name"
+      }
+    | {
+          // C16B-3・CB16-044：ターン1回制限なしの自分のメインステップ自己召喚
+          id: string
+          kind: "mainStepSelfSummon"
+          levels: null
+          zones: ("hand" | "trash")[]
+          fixedCost: number
+          condition: AuraCondition
+          oncePerTurn: false
+          onceScope?: never
       }
     | {
           // C15A-9（CB15-029）：自分のメインステップに、トラッシュにあるこのカード以外の指定カード count 枚をゲームから除外することで、コストを支払わずに召喚できる

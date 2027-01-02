@@ -395,6 +395,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cardSelfImmuneInZone`（fn）
 - `cardSelfCantReturnOrSwap`（fn）：F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない。
 
+## shared/rules/cb16Constraints.ts
+
+- `opponentCantPayCostByEffect`（fn）：C16B-7（CB16-047 Lv1・Q14643〜Q14651・Q29457）：
+- `opponentHandCardUseExtraCost`（fn）：C16B-8（CB16-048 Lv2・Q14654・Q14655）：
+- `applySpiritStateBraveCostAs`（fn）：C16B-4（CB16-044 Lv1-2）：braveCostAs（includeSpiritState: true）をスピリット状態のブレイヴへ反映する
+
 ## shared/rules/coAttack.ts
 
 - `CoAttackRule`（型）
@@ -5348,7 +5354,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/payUpToCostTiersAction.ts
 
 - `PayUpToCostTier`（型）
-- `PayUpToCostTiersAction`（型）：C13B-16（CB13-X05 アルケーガンダム・Q14240〜Q14248）：1〜maxCost までを支払うことで、支払ったコスト以上の段を上から順に同時発揮
+- `PayUpToCostTiersAction`（型）：C13B-16（CB13-X05 アルケーガンダム・Q14240〜Q14248）・C16B-9（CB16-049・Q14656〜Q14660）：1〜maxCost までを支払うこと…
 
 ## server/src/types/placeCoresAction.ts
 

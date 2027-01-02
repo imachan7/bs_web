@@ -3,6 +3,7 @@ import { countAllFieldCards } from "./rules/allFieldCards"
 import { boardCountOf } from "./rules/count"
 import { matchingGrandwalkers, nexusInstances, referencedNexuses } from "./rules/grandwalker"
 import { handIgnoresBan } from "./rules/handImmunity"
+import { opponentHandCardUseExtraCost } from "./rules/cb16Constraints"
 import { cardSelfImmuneInZone } from "./rules/cardSelfImmunity"
 import { isOnlyColor, cardColorsInZone, hostOnlyColorIgnoringBraves, hostsOf, instKind, instColors, selfHostOf } from "./rules/level"
 import { isAttacking } from "./rules/battleSides"
@@ -1667,7 +1668,8 @@ export function effectiveCost(
         base +
             (flashOwnCost !== undefined ? 0 : costModTotal(board, pid, cardData, false, zone, isMagicUse, effectSummon, suppCtx)) +
             (isMagicUse ? costModSurcharge(board, pid, cardData, true, effectSummon, suppCtx) : summonSurcharge(board, pid, cardData, effectSummon, effectSourceColors ?? [], suppCtx)) +
-            opponentMagicCostIncrease(board, pid, cardData, isMagicUse),
+            opponentMagicCostIncrease(board, pid, cardData, isMagicUse) +
+            opponentHandCardUseExtraCost(board, pid, cardData, fromHand),
         0,
     )
 }
@@ -1676,7 +1678,7 @@ export function effectiveCost(
 export function fixedMagicCost(board: Board, pid: PlayerId, cardData: CardData, fixed: number): number {
     return Math.max(
         0,
-        Math.max(0, fixed) + costModSurcharge(board, pid, cardData, true, true, undefined) + opponentMagicCostIncrease(board, pid, cardData, true),
+        Math.max(0, fixed) + costModSurcharge(board, pid, cardData, true, true, undefined) + opponentMagicCostIncrease(board, pid, cardData, true) + opponentHandCardUseExtraCost(board, pid, cardData, true),
     )
 }
 
@@ -1728,7 +1730,7 @@ export function handAbilityEffectiveCost(
     zone: AccelZone = "hand",
     keyword: HandAbilityKeyword = "accel",
 ): number {
-    const surcharge = keyword === "accel" ? accelSurcharge(board, pid, cardData, zone) : 0
+    const surcharge = (keyword === "accel" ? accelSurcharge(board, pid, cardData, zone) : 0) + opponentHandCardUseExtraCost(board, pid, cardData, zone === "hand")
     if (keyword === "accel" && findAccelFreeGrant(board, pid, cardData, zone) !== null) return surcharge
     const replaced = accelCostReplace(board, pid, cardData, zone, keyword)
     if (replaced !== null) {
@@ -1832,7 +1834,7 @@ function opponentMagicCostIncrease(board: Board, usingPid: PlayerId, cardData: C
 // 条件は**カード静的な**コストとキーワードで見る（場に出る前の判定のため）
 // 「コストを支払わずに」マジックを使っても払う余分（Q20060：ペリュトーンでも螺旋の塔の余分が掛かる。COST_MODEL §11 の召喚と同じ）
 export function magicFreeUseSurcharge(board: Board, usingPid: PlayerId, cardData: CardData): number {
-    return costModSurcharge(board, usingPid, cardData, true, false, undefined) + opponentMagicCostIncrease(board, usingPid, cardData, true)
+    return costModSurcharge(board, usingPid, cardData, true, false, undefined) + opponentMagicCostIncrease(board, usingPid, cardData, true) + opponentHandCardUseExtraCost(board, usingPid, cardData, true)
 }
 
 export function summonSurcharge(board: Board, usingPid: PlayerId, cardData: CardData, effectSummon: boolean, effectSourceColors: readonly Color[], suppCtx: SummonSuppressionContext | undefined): number {

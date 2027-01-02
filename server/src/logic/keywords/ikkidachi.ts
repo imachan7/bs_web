@@ -97,6 +97,7 @@ const ikkidachiHandler: ActionHandler<"ikkidachi"> = (ctx, action) => {
         const context: DestroyContext = {
             ...(effectId !== undefined ? { effectId } : {}),
             bpCompare: true,
+            ...(isBushido ? { byKeyword: "bushido" as const } : {}),
             sourcePid: l.otherPid,
             sourceInstanceId: l.other.instanceId,
             sourceCardId: l.other.cardId,

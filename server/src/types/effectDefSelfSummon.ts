@@ -447,7 +447,8 @@ export type EffectDefSelfSummon =
           event: "opponentBattlerSummonedOrKourined"
           pay: EffectPay
           kinds: ("spirit" | "ultimate")[]
-          zones: ("hand" | "trash")[]
+          zones: ("hand" | "trash" | "tegamoto")[]
+          excludeKourin?: true // C16B-6（CB16-047）：《煌臨》を除外し通常召喚のみに限定
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           keywordActivatedFilter?: never
           attackerFilter?: never

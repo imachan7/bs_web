@@ -444,6 +444,22 @@ export function resumeBraveDestroy(state: GameState, frame: BraveDestroyFrame): 
             placeCardsExcludedByDestroyedVanished(state, ownerPid, [zoneCardId(b)], excludedSources)
         } else {
             const zid = zoneCardId(b)
+            const bCard = getCard(b.cardId)
+            const byOpponentEffect = leftByOpponent(ownerPid, context)
+            ;(state.pendingBurstDestroyQueue ??= []).push({
+                pid: ownerPid,
+                groupKey: event,
+                cardId: b.cardId,
+                name: b.nameReplacedContinuous ?? bCard.name,
+                colors: instColors(b),
+                families: [...bCard.family],
+                hostCost: bCard.cost,
+                braves: [],
+                byOpponentEffect,
+                destroyedBp: 0,
+                setCardId: player.burst,
+                trashCountBefore: player.trashCards.length,
+            })
             player.trashCards.push(zid)
             notifyTrashGained(state, ownerPid, [zid])
         }

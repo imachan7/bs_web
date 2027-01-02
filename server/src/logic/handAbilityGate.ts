@@ -5,7 +5,7 @@ import { presentHandAbilityDenial } from "../../../shared/rules/presentHandAbili
 import { accelUseTaxDenial, reserveTaxPayDenial } from "./effectTax"
 import type { GameState, PaySource, PlayerId } from "../type"
 import { getCard } from "./GameState"
-import { accelNeedsCostDenial, accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
+import { accelNeedsCostDenial, accelOf, canDiscardHand, handAccelUseDenial, handCardBanned, opponentCantPayCostByEffect, tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { tegamotoGrantedAllows } from "../../../shared/rules/tegamotoUseGrant"
 import { oncePerTurnByNameDenial } from "../../../shared/rules/magicUse"
 import { handAbilityEffectiveCost } from "../../../shared/cost"
@@ -81,6 +81,7 @@ export function validateUseHandAbility(
         return presentHandAbilityDenial(state, pid, cardId, effect) ?? (zone !== "hand" ? null : handCardUseTaxDenial(state, pid, 0, FROM_HAND, abilityTaxUsage, 0))
     }
     if ("pay" in effect.cost) {
+        if (opponentCantPayCostByEffect(state, pid, card.type)) return "スピリット/ネクサスの効果でコストを支払うことができません"
         const cost = handAbilityEffectiveCost(state, pid, effect.cost.pay, effect.cost.reduction, card, zone, isChangeEntry(effect) ? "change" : "accel")
         if (!isChangeEntry(effect)) {
             if (oppReserveCores !== undefined && oppReserveCores !== 0) return "相手のリザーブのコアでコストを支払える効果がありません"

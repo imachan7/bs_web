@@ -36,6 +36,7 @@ export interface TargetFilter {
     cost?: { max?: number; min?: number; in?: number[]; notIn?: number[] } // in＝いずれかのコストと一致。notIn＝付与コスト込みでどのコストも一致しない
     minPrintedCost?: number // 本来のコスト（印刷コスト。合体ブレイヴ・コスト増減・付与コストを無視）がこれ以上（BS50-RV010「本来のコストが6以下」。costIgnoringBraves とは別）
     maxPrintedCost?: number // 本来のコストがこれ以下（同上）
+    printedCostIn?: number[] // 本来のコストがいずれかと一致（C16B-9・CB16-049）
     costIgnoringBraves?: number | { max?: number; min?: number } // 合体ブレイヴのコストを0として数えたコスト（instCostWithoutBraves）への絞り込み。数値＝完全一致、{max/min}＝範囲。通常の cost 軸とは独立に AND で効く（BS29-053・BS31-114。コスト0扱いはこの絞り込みの中だけで、破壊時点のコスト記録は元のまま＝Q19343・Q19344・Q25425。解決中の他の効果にも及ばない＝Q25426）
     colorNotInRevealed?: true // **データ専用の印**：revealOpponentBurst の then の中だけで書く。オープンしたカードの色が解決時に colorNotIn へ置き換わる（色は action で運ぶ。設計の原則3）。置き換え前の形を matchesTarget は読まない
     level?: number[] // currentLevel がこれに含まれる
@@ -131,6 +132,7 @@ export interface TargetFilter {
     keywordExclude?: Keyword // 指定キーワードを**持たない**もの（一時付与・継続付与も考慮。keyword の否定。BS07剣王獣ビャク・ガロウLv2＝【転召】を持たない相手）
     anyOf?: TargetFilter[] // どれか1つに合えばよい（OR）。子は normalizeFilter を通らないので self 相対・記録参照の軸は書けない（BSC05-028「合体していない、または【転召】を持たない」）
     attackingOnly?: true // 現在のバトルのアタッカー（board.battle.attackerInstanceId）だけ。バトルが無ければ対象なし（「アタックしている自分のスピリット」。BS07桜の妖精オウカ）
+    unblockedOnly?: true // 現在のバトルのアタッカーかつまだブロックされていない状態だけ（CB16-051・CB16-053「ブロックされていないこのスピリットは」）
     bunshin?: true // 分身スピリット（bunshinOf を持つ個体）だけ。BS22
     hasTrigger?: TriggerEvent | TriggerEvent[] // 指定トリガーの誘発効果を現在のレベルで静的に持つものだけ（配列はOR。instHasTriggerEffectで判定。継続付与は見ない。BS08プテラディア捕獲部隊＝『召喚時』効果持ち、BS44-X06＝『召喚/煌臨時』効果持ち）
     hasSpiritSoul?: true // 効果文に【スピリットソウル：を含む個体だけ（CardPick.hasSpiritSoul の場の個体版。BS27-036）。ソウルコア・煌臨は範囲外なので印刷の有無だけ見る

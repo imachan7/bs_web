@@ -538,6 +538,8 @@ export function braveCostAsFor(board: Board, hostPid: PlayerId, brave?: { instan
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "braveCostAs") continue
+                // side:"opponent" は持ち主から見た相手のブレイヴだけ（C16B-4・CB16-044）
+                if (effect.constraint.side === "opponent" && pid === hostPid) continue
                 // selfOnly は braveCompositeOf に渡されたブレイヴ1枚ぶんだけ（SD26-X02）
                 if (effect.constraint.selfOnly && inst.instanceId !== brave?.instanceId) continue
                 // 全体版は合体スピリットのブレイヴだけ（ホストがアルティメットなら当てない）
@@ -1101,6 +1103,7 @@ export function noSummonTriggerByCost(board: Board, inst: CardInstance, instOwne
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "noSummonTriggerByCost") continue
                 const c = effect.constraint
                 if (nexusDeploy && c.includeNexusDeploy !== true && c.nexusMaxCost === undefined) continue
+                if (!nexusDeploy && "braveOnly" in c && c.braveOnly === true && !isBrave) continue
                 if (!nexusDeploy && ((c.excludeUltimate === true && isUltimate) || (c.excludeBrave === true && isBrave))) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 if (c.side === "opponent" && (instOwnerPid === undefined || instOwnerPid === pid)) continue

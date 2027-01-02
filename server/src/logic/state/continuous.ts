@@ -60,6 +60,7 @@ import {
     bravesOf,
     lentSpiritsOf,
     braveCostAsFor,
+    applySpiritStateBraveCostAs,
     hostsOf,
     selfHostsOf,
     instIsCombined,
@@ -1883,6 +1884,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
         for (let i = 0; i < symCount; i++) borrowed.push([color])
     }
     applyStealOpponentSymbols(state)
+    applySpiritStateBraveCostAs(state)
     // 合体コストの組み直し（2回目）。ブレイヴ自身への costDelta（BS30-058-2「このブレイヴをコスト2として扱う」）
     // は継続効果のループで costAsContinuous / costDeltaContinuous へ書かれるため、ループより前
     // （上の組み直し）の時点ではまだ読めない。ループの後に全ホストで組み直す。
