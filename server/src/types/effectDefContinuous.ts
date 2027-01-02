@@ -19,6 +19,7 @@ export type EffectDefContinuous =
           aura: AuraDef
           lentOnly?: boolean // 仮想発生源（lendSelfThisTurnで貸した効果）からだけ有効（2026-08-24）
           whileInTegamoto?: true // 手元にある間だけ働き、場では効かない（entryActive が inTegamoto と排他に判定。BS50-055）
+          whileInTrash?: true // C15A-5（CB15-007 等）：トラッシュにある間だけ働き、場では効かない（entryActive が inTrash と排他に判定）
           whileOwnBurstSet?: true
           uniqueByName?: true // 〔重複不可〕：同じカード名の発生源は対象1体につき1回分だけ効く
       }
@@ -405,6 +406,7 @@ export type EffectDefContinuous =
           kind: "globalConstraint"
           levels: number[] | null
           whileInTegamoto?: true // 手元にある間だけ働く（effectSources が player.tegamoto から合成し、entryActive が場と手元を排他に判定）
+          whileInTrash?: true // C15A-5（CB15-005・009 等）：トラッシュにある間だけ働く（effectSourcesWithTrash が player.trashCards から合成し、entryActive が場とトラッシュを排他に判定）
           whileCombined?: WhileCombined
           whileKourin?: true // 【煌臨中】：煌臨元カードが1枚以上ある間だけ有効（Q1041・KOURIN.md §2）
           whileOwnBurstSet?: true
@@ -1309,6 +1311,7 @@ export type EffectDefContinuous =
           keyword?: Keyword // 効果の見出しに付くキーワードのラベル（triggered と同型。【連鎖】を含む継続効果＝Q774）
           whileCombined?: WhileCombined
           whileKourin?: true
+          whileInTrash?: true // C15A-5（CB15-010 等）：トラッシュにある間だけ働く（effectSourcesWithTrash が player.trashCards から合成し、entryActive が場とトラッシュを排他に判定）
           target: "ownAll" | "opponentAll" | "ownAllNexuses" | "ownAllGrandwalkers" // opponentAll＝発生源の持ち主から見て相手のスピリットすべて（BS21_PLAN §3 の N9）。ownAllNexuses＝自分の通常ネクサスすべて（BS36-XX02）。ownAllGrandwalkers＝自分の創界神ネクサスすべて（F5558-6・SD56-RV005）
           condition?: AuraCondition
           filter?: ResolvedTargetFilter // 付与先の絞り込み。発生源は selfInstanceId として渡す
@@ -1565,6 +1568,7 @@ export type EffectDefContinuous =
           kind: "coreCap" // 対象スピリット上のコア個数上限（【虚空域】BS43-X02。Q7025〜Q7026・Q7032・Q30234）。settleRuleProcessing で超過分を持ち主のリザーブへ戻す
           keyword?: Keyword
           levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // C15A-14（CB15-024）：指定ステップ・ターン中のみ有効
           side: "opponent"
           filter: ResolvedTargetFilter
           max: number
@@ -1638,4 +1642,13 @@ export type EffectDefContinuous =
           levels: number[] | null
           phaseTurn?: { phase?: Phase; turn: "own" | "opponent" | "both" }
           filter: ResolvedTargetFilter
+      }
+    | {
+          // C15B-9（CB15-058・Q14509・Q14510）：指定ターン中、このスピリットの効果で自分の手札が増えるとき、かわりにボイドからコアを自分のライフに置く（強制置換）
+          id: string
+          kind: "replaceSelfHandGainWithLife"
+          levels: number[]
+          turn: "own" | "opponent" | "both"
+          cores: number
+          oncePerTurnByName: boolean
       }

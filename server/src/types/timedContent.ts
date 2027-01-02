@@ -3,6 +3,7 @@ import type { EffectAction, Runtime } from "./effectAction"
 import type { FamilyFilter } from "../type"
 import { TargetFilter } from "./targetFilter"
 import { EffectCounter } from "./effectCounter"
+import type { AuraCondition } from "./auraCondition"
 import type { AuraCounter } from "./auraCounter"
 import type { CantRefreshDef } from "./cantRefresh"
 import type { CoresProtectedRule } from "./coresProtected"
@@ -56,7 +57,7 @@ export type TimedContent =
     | { type: "braveCostAs"; value: number } // 合体スピリットのコストに足すブレイヴ分を value として扱う。期間 effect は効果の解決が終わるまで（Q4418・Q4419）
     | { type: "bp"; amount: number; amountCounter?: EffectCounter; countOnce?: true }
     | { type: "keyword"; keyword: Keyword; colors?: Color[]; sourceMaxCost?: number; sourceLevels?: number[]; count?: number } // colors＝【装甲】の色。sourceMaxCost＝【PS装甲】【VPS装甲】【弾幕】の上限コスト。sourceLevels＝【TP装甲】のLv。count＝【強襲：N】の N（省略は1）
-    | { type: "playerRule"; rule: PlayerRuleDef; activeWhile?: { handAtLeast: number } } // プレイヤーに掛かる「このターンの間」の制約。効くプレイヤーは timedEffect の side。activeWhile＝制限を受ける側の手札がその枚数以上の間だけ効く（毎回判定）
+    | { type: "playerRule"; rule: PlayerRuleDef; activeWhile?: { handAtLeast: number } | { condition: AuraCondition } } // プレイヤーに掛かる「このターンの間」の制約。効くプレイヤーは timedEffect の side。activeWhile＝制限を受ける側の手札がその枚数以上の間だけ効く（毎回判定）。{ condition } は発生源側基準の AuraCondition（C15B-2・CB15-047 Q14483）
     | { type: "unblockable"; from?: ResolvedTargetFilter; fromMaxBpSelf?: true; fromLowerLevelSelf?: true; fromMaxCostSelf?: true; fromMaxCoresSelf?: true; fromMaxCostCounter?: "uTriggerHitCardCost"; opponentOnly?: true; whileOpponentSpiritsNone?: true; activeWhile?: { count: AuraCounter; atLeast: number } } // 相手のスピリットにブロックされない。from に合う相手からだけ（省くとどの相手からも）。opponentOnly＝効果文が「相手のスピリットに」と陣営を指定している（強制ブロックでアタッカーと同じ陣営の個体には効かない。2026-10-23 ユーザー裁定）。条件つきでも「ブロックされない効果を持つ」に数える（2026-09-25 ユーザー決定）。fromMaxBpSelf＝置く時点の self の実効BP以下の相手からだけ（値は置く時点で固定。26RBS02-X11「そのBP以下の相手のスピリットから」）。fromLowerLevelSelf＝ブロック宣言時点でこの個体より低いLvの相手からだけ。fromMaxCostSelf＝ブロック宣言時点でこの個体のコスト以下の相手からだけ（BSC21-X03-2）。fromMaxCoresSelf＝ブロック宣言時点でこの個体のコア数以下の相手からだけ（コア数増減に追従。BS39-X03 Q6289）。fromMaxCostCounter＝Uトリガーでヒットした札の印刷コスト以下の相手からだけ（uTrigger.ts の withUTriggerHits が置く時点で cost.max へ解決する。BS24-072・073）。whileOpponentSpiritsNone＝アタッカーの持ち主から見た相手のスピリットが1体もいない間だけ（ブロック宣言のたびに見直す「間」。アルティメットは数に入らない。BS25-059）
     | { type: "battleLock"; lock: "flash" | "allFlash" | "flashMagic" | "burst" | "magic"; colors?: Color[] } // colors＝lock:"burst"限定：その色のバーストカードだけ発動できない（BS19-060「相手は白のバーストを発動できない」）。flashMagic＝フラッシュタイミングでのマジックの使用だけを止める（手札のスピリットや【覚醒】は止めない）。allFlash＝プレイヤー対象の「フラッシュ効果を使えない」（手札耐性貫通・場のフラッシュ起動能力・バースト後のフラッシュ効果も止める。BSC22-X03-2・Q11775〜Q11777）
     | { type: "compareBy"; by: "level" | "cores" | "cost" } // このバトルの解決で BP の代わりに比べるもの（期間は battle のみ。複数重なったら level→cores→cost の順で優先）
@@ -70,9 +71,9 @@ export type TimedContent =
     | { type: "effectUnbounceable"; by: "opponent" | "any"; to: ("hand" | "deck")[] } // 効果でフィールドから手札/デッキに戻らない（期間つき。判定は bounceDenial。FCB07-11・CB07-050 グラニ）
     | { type: "swapBattleBp" } // このバトルのBP比較で、バトルしている2体のBPを入れ替える（期間は battle のみ。使用者がバトルに参加していないと不発。compareBy があればそちらが優先）
     | { type: "invertBattleWinner" } // このバトルの解決で値が高い方が破壊される（期間は battle のみ。装甲では防げない）
-    | { type: "symbolAdd"; color?: SymbolMark | { anyOf: Color[] }; count?: number; countCounter?: never; liveCounter?: never; declared?: "match" } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極・{ anyOf } の複数色1シンボル）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）
-    | { type: "symbolAdd"; color: SymbolMark; count?: number; countCounter: EffectCounter; countMax?: number; liveCounter?: never; declared?: "match" } // countCounter＝置く時点で countedAmount で数えて count に固定する一般の EffectCounter（"uTriggerHits" は uTrigger の withUTriggerHits が先に解決する。BS28-X03／"lastDestroyedSymbols"＝BS34-06-2／{ownSpirits:{family}}＝BS39-RVX01）。countMax＝追加する個数の上限（W49-17・BS49-10thX01・BS49-X04）
-    | { type: "symbolAdd"; color: SymbolMark; count?: never; countCounter?: never; liveCounter: EffectCounter; declared?: "match" } // liveCounter＝盤面が変わるたびに数え直す動的なシンボル追加（F30-13。BSC30-X01 Q12149・Q12150。continuous.ts の applyLiveTimedSymbolAdds が BP 再計算後に数える）
+    | { type: "symbolAdd"; color?: SymbolMark | { anyOf: Color[] }; count?: number; countCounter?: never; liveCounter?: never; declared?: "match"; activeWhile?: AuraCondition } // 持っているシンボルと同じ色のシンボルを1つ追加する。color 指定時は、その色（または究極・{ anyOf } の複数色1シンボル）を count 個（既定1）追加する（自分のスピリット1体を filter で選ぶ。26RBS03-X08）。activeWhile＝発生源側基準の動的有効条件（C15B-3・CB15-047 Q14485）
+    | { type: "symbolAdd"; color: SymbolMark; count?: number; countCounter: EffectCounter; countMax?: number; liveCounter?: never; declared?: "match"; activeWhile?: AuraCondition } // countCounter＝置く時点で countedAmount で数えて count に固定する一般の EffectCounter（"uTriggerHits" は uTrigger の withUTriggerHits が先に解決する。BS28-X03／"lastDestroyedSymbols"＝BS34-06-2／{ownSpirits:{family}}＝BS39-RVX01）。countMax＝追加する個数の上限（W49-17・BS49-10thX01・BS49-X04）
+    | { type: "symbolAdd"; color: SymbolMark; count?: never; countCounter?: never; liveCounter: EffectCounter; declared?: "match"; activeWhile?: AuraCondition } // liveCounter＝盤面が変わるたびに数え直す動的なシンボル追加（F30-13。BSC30-X01 Q12149・Q12150。continuous.ts の applyLiveTimedSymbolAdds が BP 再計算後に数える）
     | { type: "symbolAddFromOwn"; filter: TargetFilter } // 自分の場の filter に合うスピリットすべてが持つシンボルをすべて追加する（PB16-DD01 光魔神。解決時に色別へ展開して symbolAdd として記録）
     | { type: "symbolSet"; scope: "all"; color?: Color; count: number } // シンボル全体を◯色◯つとして扱う。color 省略時は対象が元々持つシンボルの1色目（kind:"symbolFix" と同じ読み）
     | { type: "symbolSet"; scope: "ultimate"; count: number } // 究極シンボルだけを count 個に固定し、他の色のシンボルは残す（SJ16-13。Q19942：後から究極シンボルを追加しても増えない）
@@ -108,5 +109,6 @@ export type TimedContent =
     | { type: "grandwalkerDomainTargetCount"; count: number } // このターンの間、この創界神ネクサスの【神域】の対象体数を count 体までにする（BS45-088 アルテミスの泉）
     | { type: "lifeLossDeckExcludeGuard"; count: number; color: Color; sourceCardId: string; recordId?: Runtime<number> } // このターンの間、相手によって自分のライフが減るとき、デッキ上 count 枚をゲームから除外でき、すべて color 1色ならその1回の減少は無効。その後 sourceCardId をフィールドに置ける（BSC33-056。Q26214・Q26215。sourceCardId は置く時点に発生源へ束縛する。recordId は置く時点で採番する記録の番号で、カードデータには書かない。1回の減少で同じ記録をやり直さない判定に使う。判定は tegamotoLifeGuard.ts）
     | { type: "borrowedFlashAttack"; cardId: string; effectId: string } // FCB08-14（CB08-051・CB08-X06：Q13587・Q13655）：借りたカードのフラッシュ『このスピリットのアタック時』起動効果。until:"battle" でそのバトル中のフラッシュタイミングに何回でも起動できる（Lv無視・selfはこのスピリット自身）
+    | { type: "noFlashTiming" } // C15A-17（CB15-042(A)）：このバトルの間、お互い、フラッシュタイミングを行えない（target:"battle"・duration:"battle"、耐性持ちも不可：Q14467）
     | { type: "zoneSpiritEffectTax"; cost: number } // G50-22（BS50-072：Q7971・Q7972）：期間中、このプレイヤーが手札/手元/バーストのスピリットカードの効果を発揮するとき、cost コスト支払わなければ発揮できない（重複しない・プレイヤー対象・フィールドのコアからも払える）
     | { type: "nameContainsAs"; zones: ("field" | "trash")[]; family: FamilyFilter; nameContains: string } // C13B-14（CB13-079）：ターン中、指定系統の自分のスピリットと自分のトラッシュのカードすべてをカード名に nameContains を含むものとして扱う

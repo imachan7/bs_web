@@ -20,11 +20,11 @@ import { card } from "../cardDb"
 import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasCostArmorAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, hasTpArmorAgainst, sourceCardTypeOf, timedPlayerRules, timedRecordsOn } from "./constraints"
 import { resolveSourceCosts, resolveSourceOriginalCosts, resolveSourceSpiritLevel } from "./immunity"
 import { noteHeldKeyword, spiritHasFamily, spiritHasKeyword } from "./keywordState"
-import { KEYWORDS, cardHasColor, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
+import { KEYWORDS, cardHasColor, cardHasKourin, cardMatchesSummonPick, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
 import { effectLevelMet } from "./ignoreEffectLevel"
 import type { ArmorName, Pierce } from "./pierce"
 import { hasSourceTypePierce, pierces } from "./pierce"
-import { cardNameContains, matchesTarget } from "./targetFilter"
+import { canonicalCardName, cardNameContains, instPrimaryName, matchesTarget } from "./targetFilter"
 import { combatants, tenshinExtraSourceTypes } from "./tenshin"
 
 // ---- 効果耐性の一本化（2026-08-10） ----
@@ -343,6 +343,40 @@ function boardResistanceAgainstOne(
     }
     if (!pierceUnnamed && hasFullEffectImmunity(board, targetOwnerPid, target, attempt.sourceType, "opponent", attempt.sourceInstanceId, attempt.sourceCardId, attempt.burst, attempt.sourceColors, attempt.pierce)) {
         return { category: "fullImmune", label: "相手の効果を受けない" }
+    }
+    // C15A-11（CB15-018・Q14407）：相手のトラッシュにある pick 一致カードと同じカード名（正規化名・転醒前A面名含む）の相手の効果を受けない
+    if (!pierceUnnamed) {
+        const oppTrash = board.players[attempt.actorPid].trashCards
+        if (oppTrash.length > 0) {
+            const srcNames: string[] = []
+            if (attempt.sourceInstanceId !== undefined) {
+                const actorPlayer = board.players[attempt.actorPid]
+                const allSrc = [...combatants(actorPlayer), ...nexusInstances(actorPlayer), ...actorPlayer.field.combinedBraves]
+                const srcInst = allSrc.find((s) => s.instanceId === attempt.sourceInstanceId)
+                if (srcInst !== undefined) {
+                    srcNames.push(canonicalCardName(instPrimaryName(srcInst)))
+                    for (const n of srcInst.namesAsContinuous ?? []) srcNames.push(canonicalCardName(n))
+                }
+            }
+            if (srcNames.length === 0 && attempt.sourceCardId !== undefined) {
+                const c = card(attempt.sourceCardId)
+                srcNames.push(canonicalCardName(c.name))
+            }
+            if (
+                srcNames.length > 0 &&
+                activeConstraintsWithSource(board, targetOwnerPid, target, false).some(({ constraint: c, sourceInstanceId: grantSourceId }) => {
+                    if (c.type !== "immuneToOpponentTrashSameName") return false
+                    if (pierces(attempt.pierce, null, sourceCardTypeOf(board, targetOwnerPid, grantSourceId))) return false
+                    return oppTrash.some(
+                        (id) =>
+                            cardMatchesSummonPick(card(id), c.pick, board, attempt.actorPid) &&
+                            srcNames.includes(canonicalCardName(card(id).name)),
+                    )
+                })
+            ) {
+                return { category: "fullImmune", label: "相手のトラッシュと同名の効果を受けない" }
+            }
+        }
     }
     if (!pierceUnnamed && attempt.sourceType === "magic" && hasMagicImmunity(board, targetOwnerPid, target, attempt.pierce)) {
         return { category: "magicImmune", label: "相手のマジックの効果を受けない" }

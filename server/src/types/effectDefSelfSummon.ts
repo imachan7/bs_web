@@ -883,6 +883,18 @@ export type EffectDefSelfSummon =
           uniqueByName: boolean
       }
     | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownNexusDestroyed" // C15B-4（CB15-048）：自分のネクサスが破壊されたとき、手札から pay で召喚できる
+          zones: ("hand" | "trash")[]
+          pay: EffectPay
+          colorFilter: Color | null // 破壊されたネクサスの色（null＝色指定なし）
+          byOpponentEffectOnly: boolean // true＝相手の効果で破壊されたときのみ
+          then: EffectAction | null
+          uniqueByName: boolean
+      }
+    | {
           // 「セットしているこのカードは、自分の◯◯がアタックしたとき、Nコスト支払って召喚できる。そうしたとき、〜」（SD46-005-1。Q17014〜Q17016）。
           // 宣言はアタック時効果の解決順を決める前に持ち主だけへ聞き、使うと宣言して初めてオープンする。
           // 断ればカード名・番号は相手に見せない。解決中に新しくセットした同名は同じアタックでは宣言できない。

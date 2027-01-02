@@ -47,6 +47,7 @@ export interface TargetFilter {
     minSymbols?: number // シンボル数がこれ以上
     symbolCount?: number // シンボル数が**これと完全一致**（minSymbols＝以上とは別軸。「シンボル1つを持つ相手のスピリット」「シンボル2つを持つ相手の合体スピリット」。instanceSymbolCountで判定＝合体しているブレイヴのシンボルも数える。BS12初出）
     excludeSelf?: boolean // 発生源自身を対象から外す
+    selfOnly?: boolean // 発生源自身だけに絞る（anyOf と組み合わせて「このスピリットか〜」を表す。CB15-037）
     kinds?: ("spirit" | "ultimate")[] // 対象にする場の個体の種別。省略時は ["spirit"]（「スピリット」と書いた効果はアルティメットに当たらない。ULTIMATE_PLAN B1）。印刷が「スピリット/アルティメット」「アルティメット」のときだけ書く
     hasSoulCore?: boolean // [ソウルコア]が置かれている(true)/置かれていない(false)（部品 B。対象選択・fieldEvent の主語・数の条件は同じ filter を通るので1か所で効く）
     receivingKeywordImmunity?: Keyword[] // 指定キーワード（【ソロパート】/【デュエットパート】等）の immunityGrant が今この個体に掛かっているものだけ（B35-5・BSC35-035）。判定は与え側の掛かり具合で見る（shared/rules/immunity.ts の receivingKeywordImmunity。個体に印は書かないので、与え側の[ソウルコア]が無くなれば外れる）。配列＝いずれかでOR

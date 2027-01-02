@@ -306,6 +306,11 @@ export function matchesTarget(
         const excludeId = resolveSelfOnBoard(board, selfInstanceId)?.inst.instanceId ?? selfInstanceId
         if (inst.instanceId === excludeId) return false
     }
+    if (filter.selfOnly) {
+        if (selfInstanceId === undefined) return false
+        const selfId = resolveSelfOnBoard(board, selfInstanceId)?.inst.instanceId ?? selfInstanceId
+        if (inst.instanceId !== selfId) return false
+    }
     if (filter.excludeInstanceId !== undefined && inst.instanceId === filter.excludeInstanceId) return false
     if (filter.onlyInstanceId !== undefined && inst.instanceId !== filter.onlyInstanceId) return false
     if (filter.cores !== undefined && inst.cores !== filter.cores) return false
@@ -463,6 +468,11 @@ export function resolveSelfRelative(filter: ResolvedTargetFilter, self: CardInst
     if (maxLevelAsSelf) out.level = Array.from({ length: currentLevel(self).level }, (_, i) => i + 1)
     if (sameHeavyArmorColorAs) out.colorAny = heavyArmorColorsOf(self, board)
     return out
+}
+
+// 末尾の［2］/[2] 等を除いたゲーム中の同名正規化カード名（Q14407・Q14420）
+export function canonicalCardName(name: string): string {
+    return name.replace(/\s*[［\[]\d+[］\]]$/, "")
 }
 
 // 場の個体の基本カード名（nameAsGrant の replace:true による置換が掛かっていればそちらを返す。F45-7・BS45-014 Lv2）

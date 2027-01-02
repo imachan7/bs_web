@@ -65,6 +65,19 @@ export function matchesDeckEffectSource(
         }
     }
 
+    if (filter.familyAll !== undefined) {
+        // AND 版（CB15-065・066）。family の OR と同じ判定関数を系統ごとに通す
+        for (const fam of filter.familyAll) {
+            if (inst !== null) {
+                if (!matchesFamilyFilter(state, source.actorPid, inst, fam)) return false
+            } else if (cid !== undefined) {
+                if (!cardHasFamily(state, source.actorPid, getCard(cid), fam)) return false
+            } else {
+                return false
+            }
+        }
+    }
+
     if (filter.cardName !== undefined) {
         if (inst !== null) {
             if (!cardNameIs(inst, filter.cardName)) return false

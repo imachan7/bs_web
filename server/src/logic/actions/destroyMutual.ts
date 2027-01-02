@@ -181,9 +181,57 @@ const mutualKeepChoiceHandler: ActionHandler<"mutualKeepChoice"> = (ctx, action)
     return
 }
 
+// C15A-12（CB15-019(B) 仮面ライダーナイトサバイブ 転醒時）：
+// 「相手のスピリット1体を相手が指定する。そのスピリットとこのスピリット以外のスピリットすべてを破壊する。」
+// 相手のスピリットが1体もいなくても可能な限り発揮する（Q14411）。
+const destroyAllExceptOpponentChosenAndSelfHandler: ActionHandler<"destroyAllExceptOpponentChosenAndSelf"> = (ctx, action) => {
+    const { state, owner, opp, self, sourceName, targetInstanceId, destroyContext } = ctx
+    const oppCandidates = targetableSpirits(state, opp, () => true).map((s) => s.instanceId)
+
+    let chosenOpp = action.chosenOpp
+    if (oppCandidates.length > 0) {
+        if (state.interactiveTargets) {
+            if (action.awaiting === "opponent" && targetInstanceId !== undefined) chosenOpp = targetInstanceId
+            if (chosenOpp === undefined) {
+                requestChoice(
+                    state,
+                    owner,
+                    `${sourceName}：残す自分のスピリットを指定してください`,
+                    oppCandidates,
+                    false,
+                    { ...action, awaiting: "opponent" },
+                    self,
+                    "target",
+                    undefined,
+                    opp,
+                )
+                return
+            }
+        } else if (chosenOpp === undefined) {
+            const spirits = targetableSpirits(state, opp, () => true)
+            if (spirits.length > 0) {
+                chosenOpp = spirits.reduce((best, s) => (effectiveBp(state, opp, s) > effectiveBp(state, opp, best) ? s : best)).instanceId
+            }
+        }
+    }
+
+    const batch: { pid: PlayerId; instanceId: string }[] = []
+    for (const pid of ["p1", "p2"] as PlayerId[]) {
+        for (const sp of state.players[pid].field.spirits) {
+            if (self && sp.instanceId === self.instanceId) continue
+            if (chosenOpp !== undefined && sp.instanceId === chosenOpp) continue
+            batch.push({ pid, instanceId: sp.instanceId })
+        }
+    }
+    if (batch.length > 0) destroyTargetsBatch(state, owner, batch, destroyContext)
+    else log(state, `${sourceName}：破壊されるスピリットがいなかった。`)
+    return
+}
+
 const handlers = {
     mutualDestroyChoice: mutualDestroyChoiceHandler,
     mutualKeepChoice: mutualKeepChoiceHandler,
+    destroyAllExceptOpponentChosenAndSelf: destroyAllExceptOpponentChosenAndSelfHandler,
 } satisfies Partial<ActionRegistry>
 
 export default handlers

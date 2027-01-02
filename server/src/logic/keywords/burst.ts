@@ -928,10 +928,13 @@ function matchesBurstAlsoOn(
             return fams.some((f) => d.families.includes(f))
         }
         case "ownSpiritAttacked": {
-            // Q8661・Q8662（BS55-047）：アタック宣言時点の自分のスピリット（系統・コスト）で判定し、場の全効果解決後に発揮する
+            // Q8661・Q8662（BS55-047）／Q14428（CB15-027）：アタック宣言時点の自分のスピリット（系統・コスト、または名称）で判定し、場の全効果解決後に発揮する
             if (event !== "anySpiritAttacked" || selfOverride?.pid !== holderPid) return false
             const a = eventInfo?.attacker
             if (a === undefined || a.kind !== "spirit") return false
+            if ("nameIncludes" in trigger) {
+                return trigger.nameIncludes.some((sub) => (a.names ?? []).some((n) => n.includes(sub)))
+            }
             const fams = Array.isArray(trigger.family) ? trigger.family : [trigger.family]
             if (!fams.some((f) => a.families.includes(f))) return false
             return (eventInfo?.costs ?? []).some((c) => c >= trigger.minCost)

@@ -5,7 +5,8 @@ import { noteCoverage } from "../../../shared/coverage"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { matchesTarget } from "../../../shared/rules/targetFilter"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
-import { instColors } from "../../../shared/rules"
+import { effectSources, instColors } from "../../../shared/rules"
+import { checkAuraCondition } from "../../../shared/rules/bp"
 import type { CardInstance, EffectDef, GameState, PendingChoice, PlayerId, ResolvedTargetFilter } from "../type"
 import { canExhaustNexus, exhaustNexus } from "./EffectModules"
 import { unpayableReason } from "./actions/pay"
@@ -157,4 +158,24 @@ function applyNexusRevive(state: GameState, ownerPid: PlayerId, inst: CardInstan
             ? `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、効果で破壊される代わりに疲労状態でフィールドに残った。`
             : `${state.players[ownerPid].name}の${getCard(inst.cardId).name}は、${getCard(source.cardId).name}の効果で破壊される代わりに疲労状態でフィールドに残った。`,
     )
+}
+
+// C15B-13（CB15-071 衛星ゼア）：reviveOnDestroy（scope:"ownAll", includeGrandwalker:true）による創界神ネクサス破壊の残置判定
+export function findGrandwalkerReviveSource(
+    state: GameState,
+    ownerPid: PlayerId,
+    gw: CardInstance,
+    byOpponentEffect: boolean,
+): { source: CardInstance; effect: ReviveEffect } | undefined {
+    for (const source of effectSources(state, ownerPid)) {
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "reviveOnDestroy" || effect.scope !== "ownAll" || effect.includeGrandwalker !== true) continue
+            if (!entryActive(state, ownerPid, source, effect, currentLevel(source).level)) continue
+            if ((effect.when.byOpponentEffect || effect.when.byOpponent) && !byOpponentEffect) continue
+            if (effect.filter && !matchesTarget(state, ownerPid, gw, effect.filter, source.instanceId)) continue
+            if (effect.condition !== undefined && !checkAuraCondition(state, ownerPid, effect.condition as Parameters<typeof checkAuraCondition>[2], source)) continue
+            return { source, effect }
+        }
+    }
+    return undefined
 }

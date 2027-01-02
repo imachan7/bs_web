@@ -42,6 +42,7 @@ import { commitFaceDownSpiritDestroy } from "./actions/faceDownSpirit"
 import { handGainDenial } from "./handGate"
 import { trashUnderCards } from "./zones/underCards"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
+import { offerKourinFromTrashOnDestroyed } from "./kourinFromTrashOnDestroyed"
 import { runKourinLeaveSummon, type KourinLeaveItem } from "./keywords/kourinLeaveSummon"
 import { byOpponentSpiritOf, leaveCauseOf, leftByOpponent } from "./leaveCause"
 import { removeFromField } from "./leaveField"
@@ -1555,6 +1556,9 @@ export function commitPendingDestruction(
         } else {
             fireLeaveField(state, ownerPid, inst, { byOpponentEffect: leftByOpponentEffect, byOpponent: leftByOpponent(ownerPid, commitContext), asCard })
         }
+    }
+    if (trashed && isDestroyedToTrash && !state.winner && !token && inst.bunshinOf === undefined && inst.faceDownCardId === undefined) {
+        offerKourinFromTrashOnDestroyed(state, ownerPid, zoneCardId(inst), inst.instanceId)
     }
     if (!state.winner && spiritFamiliesBeforeLeave !== undefined && (vanishedByOpponent || leftByOpponent(ownerPid, commitContext))) {
         resolveOwnSpiritLeftByOpponentHandMagic(state, ownerPid, spiritFamiliesBeforeLeave)

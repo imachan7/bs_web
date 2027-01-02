@@ -530,6 +530,8 @@ export type EffectDefCost =
           scope: "self" | "ownHand" // self=手札にあるこのカード自身にだけ効く／ownHand=持ち主の手札のカードに効く（092＝ネクサス）
           cardType?: CardType // scope:"ownHand"用の絞り込み（092＝spirit）
           cardColor?: Color // scope:"ownHand"用の絞り込み（092＝yellow）
+          zones?: ("hand" | "tegamoto")[] // scope:"ownHand"用：対象のカードの置き場。書いたときは召喚・配置・マジックの使用のどれでも軽減する（CB15-CP04 Q23874）
+          pick?: CardPick // zones と一緒に書く、対象のカードの絞り込み（CB15-CP04＝「仮面」と「導魔」を持つカード）
           trashCardTypes?: CardType[] // トラッシュのシンボルを数えるカード種別の絞り込み（BS45-063＝["nexus"]）
       }
     | {
@@ -561,6 +563,7 @@ export type EffectDefCost =
               | { ownEffectDestroyedOwnSpirit: true }
               | { ownFieldNameAtLeast: { nameContains?: string; nameIs?: string; count: number } }
               | { ownInBattleMatches: TargetFilter }
+              | { ownTrashCountAtLeast: { pick: CardPick; count: number } }
           setTo?: number
           oncePerTurnName?: true
           family?: FamilyFilter
@@ -884,4 +887,11 @@ export type EffectDefCost =
           condition: AuraCondition
           oncePerTurn: true
           onceScope: "name"
+      }
+    | {
+          // C15A-9（CB15-029）：自分のメインステップに、トラッシュにあるこのカード以外の指定カード count 枚をゲームから除外することで、コストを支払わずに召喚できる
+          id: string
+          kind: "mainSummonFromTrash"
+          levels: null
+          excludeTrash: { pick: CardPick; count: number }
       }

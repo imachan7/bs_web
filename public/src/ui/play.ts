@@ -6,7 +6,7 @@ import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, co
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
 import type { SummonMode } from "../../../shared/rules/summonModes"
-import { activeMainStepSelfSummon } from "../../../shared/rules/mainStepSelfSummon"
+import { activeMainStepSelfSummon, activeMainSummonFromTrash } from "../../../shared/rules/mainStepSelfSummon"
 import { magicUseTiming } from "../../../shared/magicTiming"
 import { canBlockAttacker, canDirectAttack, effectiveCost, master, matchesDirectedAttackFilter, showToast } from "../renderer"
 import { summonPayOffOptions } from "../../../shared/summonPayOff"
@@ -260,6 +260,7 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
     const reserveOnlyTrash = flashTrash?.payRequirement === "reserveOnly"
     const normalPayTrash =
         mainSelfTrash !== null ||
+        activeMainSummonFromTrash(view, view.you, cardId) !== null || // コストは支払わず、除外する札だけを選ぶ（CB15-029）
         flashTrash?.payRequirement === "normal" ||
         flashTrash?.payRequirement === "fixed" ||
         (view.isFlashTiming && card.effects.some((e) => e.kind === "flashSummonFromHand" && e.from === "handOrTrash" && e.payment === "normal"))
@@ -278,7 +279,7 @@ export function startTrashSummon(trashIndex: number, extraDiscard?: number[], ex
         return
     }
     // kind:"summonExtraExclude"（CB06-041）：トラッシュからゲームから除外するカードを選ぶ（選ぶ余地が無ければ選ばずに進む）
-    const excludePlan = summonExtraExcludePlan(view, card, [trashIndex])
+    const excludePlan = summonExtraExcludePlan(view, card, [trashIndex], true)
     if (excludePlan !== null && extraExclude === undefined && extraExcludeHasChoice(view, view.you, card, excludePlan.eligible, excludePlan.count)) {
         ui.exReductionSelect = {
             kind: "extraExclude",

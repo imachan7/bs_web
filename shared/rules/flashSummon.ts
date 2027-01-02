@@ -159,6 +159,18 @@ export function flashSummonOwnCost(
     return entry !== undefined && "ownCost" in entry ? entry.ownCost : undefined
 }
 
+// C15A-8（CB15-025）：フラッシュ召喚（flashSummonFromHand）による軽減シンボル全充足。フラッシュ中のみ有効
+export function flashSummonFullReduction(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
+): boolean {
+    if (!board.isFlashTiming) return false
+    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
+    return entry !== undefined && "fullReduction" in entry && entry.fullReduction === true
+}
+
 // F54C-10（BS54-X06・Q8556）：flashSummonFromHand の召喚時トラッシュ除外コスト軽減の仕様（フラッシュ中のみ有効）
 export function flashSummonTrashExcludeCostMod(
     board: Board,

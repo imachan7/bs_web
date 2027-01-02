@@ -475,24 +475,45 @@ export function effectSources(board: Board, pid: PlayerId): CardInstance[] {
     ]
 }
 
-const whileInTrashCache = new Map<string, boolean>()
+// カードごとの、トラッシュで働く継続効果の種類（"constraintGrant"・"aura:bp"・"globalConstraint:noBurstEffect" など）
+const whileInTrashCache = new Map<string, ReadonlySet<string>>()
+// トラッシュで働かせてよい種類。常時効果の判定は1手に何千回も通るので、ここに無い種類を調べるときはトラッシュを見ない。
+// 新しい種類に whileInTrash を付けたら足す（足し忘れは、下の whileInTrashKinds が投げて分かる。part2500 が全カードで確かめる）
+const WHILE_IN_TRASH_KINDS: ReadonlySet<string> = new Set([
+    "constraintGrant",
+    "aura:bp",
+    "destroyBpThresholdBonus",
+    "kaihouVoidCount",
+    "globalConstraint:coresToOpponentReserveGoToTrash",
+    "globalConstraint:noBurstEffect",
+])
 
-function hasWhileInTrashEffect(cardId: string): boolean {
+export function whileInTrashKinds(cardId: string): ReadonlySet<string> {
     const cached = whileInTrashCache.get(cardId)
     if (cached !== undefined) return cached
-    const hit = card(cardId).effects.some((e) => "whileInTrash" in e && e.whileInTrash === true)
-    whileInTrashCache.set(cardId, hit)
-    return hit
+    const kinds = new Set<string>()
+    for (const e of card(cardId).effects) {
+        if (!("whileInTrash" in e) || e.whileInTrash !== true) continue
+        if (e.kind === "globalConstraint") kinds.add(`globalConstraint:${e.constraint.type}`)
+        else if (e.kind === "aura") kinds.add(`aura:${e.aura.type}`)
+        else kinds.add(e.kind)
+    }
+    for (const k of kinds) if (!WHILE_IN_TRASH_KINDS.has(k)) throw new Error(`${cardId}：トラッシュで働く効果の種類「${k}」が WHILE_IN_TRASH_KINDS に無い`)
+    whileInTrashCache.set(cardId, kinds)
+    return kinds
 }
 
 // effectSources に、トラッシュにある間だけ働く継続効果（whileInTrash:true。G50-1・BS50-001等）の仮想発生源を足す。
 // effectSources 自体は重くしないため変えず、whileInTrash を読む箇所（destroyBpThresholdBonus の読み口）だけがここを通る
-export function effectSourcesWithTrash(board: Board, pid: PlayerId): CardInstance[] {
+// want＝呼び出し元が見る効果の種類（必須）。その種類をトラッシュで働かせるカードだけを調べる。
+// 止められているかの判定（trashCardEffectsDisabled）は盤面全体を見るので重く、種類を問わず調べると常時効果の判定すべてが何十倍も遅くなる（2027-01-02）
+export function effectSourcesWithTrash(board: Board, pid: PlayerId, want: string): CardInstance[] {
+    if (!WHILE_IN_TRASH_KINDS.has(want)) return effectSources(board, pid)
     const player = board.players[pid]
     const trashSources: CardInstance[] = []
     for (let idx = 0; idx < player.trashCards.length; idx++) {
         const cardId = player.trashCards[idx]!
-        if (!hasWhileInTrashEffect(cardId)) continue
+        if (!whileInTrashKinds(cardId).has(want)) continue
         if (trashCardEffectsDisabled(board, cardId, pid)) continue
         trashSources.push({
             instanceId: `trash:${pid}:${idx}:${cardId}`,

@@ -1448,16 +1448,18 @@ const resolveSpread = (ctx: ActionCtx, action: RemoveCoresAction): void => {
         pickedRec = { ...pickedRec, [id]: (pickedRec[id] ?? 0) + taken }
     }
 
+    const finishSpread = (): void => recordCores(state, Object.values(pickedRec).reduce((a, b) => a + b, 0))
+
     // targets（【分散】が立てる）＝選べるスピリットの体数の上限。無いときは上限なし（従来どおり）。
     // 実際にコアを取れたスピリットの個体 id を spreadBodiesUsed で持ち回り、上限に達したら新しいスピリットは候補に出さない
     const bodyCap = action.targets
     const step = (left: number, excludeIds: string[], usedBodies: string[]): void => {
-        if (state.winner || left <= 0) return
+        if (state.winner || left <= 0) return finishSpread()
         const capReached = bodyCap !== undefined && usedBodies.length >= bodyCap
         const candidates = candidatesOf().filter(
             (c) => !excludeIds.includes(sourceIdOf(c)) && (!capReached || c.kind !== "spirit" || usedBodies.includes(c.inst!.instanceId)),
         )
-        if (candidates.length === 0) return
+        if (candidates.length === 0) return finishSpread()
         // 候補が1つなら選ぶ余地が無いので聞かない（「リザーブのコアすべて」で個数ぶん確認が出ないように）
         if (state.interactiveTargets && candidates.length > 1) {
             // 提示する残り個数は、候補から実際に取り除ける総数までに抑える（#1222）。

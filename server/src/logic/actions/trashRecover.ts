@@ -4,6 +4,7 @@ import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { handGainDenial } from "../handGate"
 import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, requestTrashReturn, returnTrashCardToHand, suspend } from "../GameState"
+import { noteCoverage } from "../../../../shared/coverage"
 import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
 import { summonFreeFromTrashIndex, payCost, notifyHandGained, requestCardChoice, resolveMagic } from "../EffectModules"
 import { resolveTrashSummonNameTrigger } from "../trashOnNameSummoned"
@@ -26,6 +27,10 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
     const { state, owner } = ctx
     // 使用済みなら確認も出さない（同名2枚が同じステップに集まったときの2枚目。Q13885・Q25560）
     if (action.onceEffectId !== undefined && isOnceNameUsed(state, owner, action.cardId, action.onceEffectId)) return
+    const covEff = action.onceEffectId !== undefined
+        ? getCard(action.cardId).effects.find((e) => e.kind === "trashReturnOnEvent" && e.id === action.onceEffectId)
+        : undefined
+    if (covEff) noteCoverage(covEff, "trashReturnOnEvent")
     // 「手札に戻せる」（optional）の確認。matchByName / includeFieldMagics の分岐でも聞く（BS50-071）。
     // 承諾後の解決は ask を外した同じ action で行うので、同名の選択はそのまま続く
     if (action.ask && state.interactiveTargets && ctx.chosenCardIndex === undefined) {
