@@ -31,7 +31,7 @@ for (const [id, name] of [
     ["CB09-047", "仮面ライダーフォーゼ ベースステイツ ［2］"], ["CB09-049", "仮面ライダーフォーゼ エレキステイツ"], ["CB09-066", "ランチャーモジュール"],
     ["CB09-CP02", "変身!! 仮面ライダーフォーゼ"], ["BS44-X09", "創界神アルテミス"], ["BS17-007", "ヴァジュランガ"], ["BS01-043", "ドラキュリウス"],
     ["SD06-001", "オードラン"], ["BS10-028", "マタンゴル"], ["BS36-019", "フローライト・ドラゴン"], ["BS01-116", "オフェンシブオーラ"], ["BS51-066", "古代想機ヌム"], ["X13-12", "裁きの神剣リ・ジェネシス"], ["CB06-041", "ゲムデウスバグスター"], ["P15-19", "スピリットサンタ"], ["BS43-071", "選ばれし探索者アレックス"],
-] as const) assert(getCard(id).name === name, `${id}は${name}`)
+] as const) assert((getCard(id).deckName ?? getCard(id).name) === name, `${id}は${name}`)
 
 function game(seed: string, interactive = false): GameState {
     const s = createGame(seed, { p1: "アキラ", p2: "ユウキ" }, { p1: "red", p2: "purple" })

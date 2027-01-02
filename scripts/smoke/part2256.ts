@@ -38,8 +38,8 @@ const RED_NEXUS = "BS01-097" // 燃えさかる戦場（赤・ネクサス）
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    assert(getCard(KUUGA_G).name === "仮面ライダークウガ グローイングフォーム ［2］", "CB09-003確認")
-    assert(getCard(KUUGA_M).name === "仮面ライダークウガ マイティフォーム ［2］", "CB09-011確認")
+    assert(getCard(KUUGA_G).deckName === "仮面ライダークウガ グローイングフォーム ［2］", "CB09-003確認")
+    assert(getCard(KUUGA_M).deckName === "仮面ライダークウガ マイティフォーム ［2］", "CB09-011確認")
     assert(getCard(FOURZE_F).name === "仮面ライダーフォーゼ ファイヤーステイツ", "CB09-051確認")
     assert(getCard(FOURZE_MAG).cost === 6 && getCard(FOURZE_MAG).family.includes("仮面"), "CB09-053はコスト6仮面")
     assert(getCard(LAUNCHER).name === "ランチャーモジュール", "CB09-066確認")

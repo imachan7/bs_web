@@ -132,7 +132,7 @@ console.log("=== CB09-u01 前提: カードの機械確認 ===")
     assert(getCard(U01_021).name.includes("クウガ ライジングマイティ") && getCard(U01_021).cost === 6, "021確認")
     assert(getCard(U01_022).name === "仮面ライダーゲイツリバイブ剛烈" && getCard(U01_023).name === "仮面ライダーゲイツリバイブ疾風", "022/023確認")
     assert(getCard(U01_024).name.includes("ガタック") && getCard(U01_024).cost === 6, "024確認")
-    assert(getCard(U01_026).name === "仮面ライダージオウII ［2］" && getCard(U01_026).cost === 6, "026確認")
+    assert(getCard(U01_026).deckName === "仮面ライダージオウII ［2］" && getCard(U01_026).cost === 6, "026確認")
     assert(getCard(U01_027).name.includes("クウガ アメイジングマイティ") && getCard(U01_027).cost === 7, "027確認")
     assert(getCard(U01_028).name.includes("ディエンド") && getCard(U01_028).cost === 7, "028確認")
     assert(getCard(U01_031).name === "ディケイドビルド" && getCard(U01_031).cost === 5 && getCard(U01_031).colors.length === 2, "031確認")
@@ -866,7 +866,7 @@ console.log("=== u02 前提: 対象12枚と補助カードの機械確認 ===")
     ]
     assert(targets.length === 12, "u02対象は12枚")
     for (const [id, name, cost] of targets) {
-        assert(getCard(id).name === name && getCard(id).type === "spirit" && getCard(id).cost === cost, `${id}は${name}（スピリット・コスト${cost}）`)
+        assert((getCard(id).deckName ?? getCard(id).name) === name && getCard(id).type === "spirit" && getCard(id).cost === cost, `${id}は${name}（スピリット・コスト${cost}）`)
     }
     assert(getCard(U02_035).family.includes("光導") && getCard(U02_035).levels[1]!.bp === 6000, "035は光導・Lv2 BP6000")
     assert(getCard(U02_036).family.includes("冥主") && getCard(U02_036).levels[1]!.cores === 2, "036は冥主・Lv2はコア2個")
@@ -2295,12 +2295,20 @@ console.log("=== CB09-078-e1a オレンジアームズの効果でオープン�
     assert(s.players.p1.hand.includes(U03_078), "オレンジアームズのオープンで手札に加わる")
 }
 {
-    // ［2］付きの同名カード（完全一致でない）では手札に加わらない
-    const s = game("u03-078-e1a-none")
+    // 「オレンジアームズ ［2］」は、ゲーム中は「オレンジアームズ」と同じ名前として扱う（CB09-056 の公式Q&A）
+    const s = game("u03-078-e1a-numbered")
     const src = put(s, "p1", U03_ORANGE, 1)
     s.players.p1.deck[0] = U03_078
     u03Open(s, src)
-    assert(!s.players.p1.hand.includes(U03_078) && s.players.p1.trashCards.includes(U03_078), "カード名が完全一致しない発生源では手札に加わらない")
+    assert(s.players.p1.hand.includes(U03_078), "オレンジアームズ ［2］のオープンでも手札に加わる")
+}
+{
+    // カード名が違う発生源では手札に加わらない
+    const s = game("u03-078-e1a-none")
+    const src = put(s, "p1", U03_059, 1)
+    s.players.p1.deck[0] = U03_078
+    u03Open(s, src)
+    assert(!s.players.p1.hand.includes(U03_078) && s.players.p1.trashCards.includes(U03_078), "カード名が違う発生源では手札に加わらない")
 }
 console.log("=== CB09-078-e1b 変身!! 仮面ライダー鎧武の効果でトラッシュに置かれたとき手札に加えられる ===")
 {
@@ -2591,11 +2599,11 @@ const U04_PAIL = "CB05-X04" // パイルドラモン（青/緑・コスト7・�
 console.log("=== CB11 u04 前提: カードの機械確認 ===")
 {
     assert(getCard(U04_001).name === "太一のアグモン" && getCard(U04_001).cost === 3 && getCard(U04_001).colors.includes("red") && getCard(U04_001).family.includes("成長期"), "U04_001は太一のアグモン")
-    assert(getCard(U04_004).name === "メタルグレイモン ［3］" && getCard(U04_004).cost === 6 && getCard(U04_004).family.includes("完全体") && getCard(U04_004).family.includes("地竜"), "U04_004はメタルグレイモン")
+    assert(getCard(U04_004).deckName === "メタルグレイモン ［3］" && getCard(U04_004).cost === 6 && getCard(U04_004).family.includes("完全体") && getCard(U04_004).family.includes("地竜"), "U04_004はメタルグレイモン")
     assert(getCard(U04_005).name === "ヤマトのガブモン" && getCard(U04_005).cost === 3 && getCard(U04_005).colors.includes("purple") && getCard(U04_005).family.includes("成長期"), "U04_005はヤマトのガブモン")
-    assert(getCard(U04_007).name === "ワーガルルモン ［3］" && getCard(U04_007).cost === 7 && getCard(U04_007).family.includes("完全体"), "U04_007はワーガルルモン")
+    assert(getCard(U04_007).deckName === "ワーガルルモン ［3］" && getCard(U04_007).cost === 7 && getCard(U04_007).family.includes("完全体"), "U04_007はワーガルルモン")
     assert(getCard(U04_008).name === "賢のワームモン" && getCard(U04_008).cost === 3 && getCard(U04_008).colors.includes("green") && getCard(U04_008).family.includes("成長期"), "U04_008は賢のワームモン")
-    assert(getCard(U04_011).name === "プロットモン ［2］" && getCard(U04_011).cost === 3 && getCard(U04_011).colors.includes("yellow") && getCard(U04_011).family.includes("成長期"), "U04_011はプロットモン")
+    assert(getCard(U04_011).deckName === "プロットモン ［2］" && getCard(U04_011).cost === 3 && getCard(U04_011).colors.includes("yellow") && getCard(U04_011).family.includes("成長期"), "U04_011はプロットモン")
     assert(getCard(U04_012).name === "大輔のブイモン" && getCard(U04_012).cost === 3 && getCard(U04_012).colors.includes("blue") && getCard(U04_012).family.includes("成長期"), "U04_012は大輔のブイモン")
     assert(getCard(U04_014).name.startsWith("フレイドラモン") && getCard(U04_014).cost === 7 && getCard(U04_014).family.includes("アーマー体"), "U04_014はフレイドラモン")
     assert(getCard(U04_015).name.startsWith("インペリアルドラモン ドラゴンモード") && getCard(U04_015).cost === 8 && getCard(U04_015).family.includes("究極体") && getCard(U04_015).levels.length === 2, "U04_015はドラゴンモード")

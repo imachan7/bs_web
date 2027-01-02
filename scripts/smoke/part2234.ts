@@ -35,7 +35,7 @@ const ULT = "BS24-058" // アルティメット・ドラグサウルス（赤・
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    assert(getCard(CB027).name === "仮面ライダーナイト ［2］" && getCard(CB027).cost === 5, "CB027確認")
+    assert(getCard(CB027).deckName === "仮面ライダーナイト ［2］" && getCard(CB027).cost === 5, "CB027確認")
     assert(getCard(CB033).name === "仮面ライダー滅 スティングスコーピオン" && getCard(CB033).cost === 6, "CB033確認")
     assert(getCard(CB034).name === "仮面ライダー王蛇" && getCard(CB034).cost === 7, "CB034確認")
     assert(getCard(CB035).name === "仮面ライダーゴースト グレイトフル魂" && getCard(CB035).cost === 7, "CB035確認")

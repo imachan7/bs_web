@@ -23,7 +23,7 @@ const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニ�
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    assert(getCard(DENO).name === "仮面ライダー電王 ライナーフォーム ［2］" && getCard(DENO).cost === 8, "DENOはライナーフォーム［2］")
+    assert(getCard(DENO).deckName === "仮面ライダー電王 ライナーフォーム ［2］" && getCard(DENO).cost === 8, "DENOはライナーフォーム［2］")
     assert(getCard(BRAVE_URA).type === "brave" && getCard(BRAVE_URA).family.includes("道化"), "BRAVE_URAは道化ブレイヴ")
     assert(getCard(BRAVE_KIN).type === "brave" && getCard(BRAVE_KIN).family.includes("道化"), "BRAVE_KINは道化ブレイヴ")
     assert(getCard(BRAVE_NOFIT).type === "brave", "BRAVE_NOFITはコスト9以上合体条件ブレイヴ")

@@ -32,7 +32,7 @@ export function tr(strings: TemplateStringsArray, ...values: (string | number)[]
 // 表に入っている文字（色の名前など）を引く。検査は集められないので、表の側を MESSAGE_TABLES（scripts/i18n-check.ts）に載せる
 export const trText = (text: string): string => data?.ui[text] ?? text
 
-export const cardName = (card: { cardId: string; name: string }): string => data?.cards[card.cardId]?.name ?? card.name
+export const cardName = (card: { cardId: string; name: string; deckName?: string }): string => data?.cards[card.cardId]?.name ?? card.deckName ?? card.name
 
 export function cardText(card: { cardId: string; effect: string }): string {
     return data?.cards[card.cardId]?.effect || card.effect

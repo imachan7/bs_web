@@ -13,11 +13,10 @@ import { suppressionContextFromEffect } from "../../../../shared/rules/summonSup
 import { grantedZoneNames } from "./revealAction"
 import { moveCardCandidates } from "./moveCardsCandidates"
 
-// 「カード名：『X』」の完全一致（「含む」ではない）。［2］・［3］等の同名表記（CB11-004 Q13976）も同一扱い
+// 「カード名：『X』」の完全一致（「含む」ではない）。［2］・［3］等は読み込み時に番号を外してある（splitDeckName。CB11-004 Q13976）
 export function presentedCardNameMatches(state: GameState, pid: PlayerId, cardId: string, wantedName: string): boolean {
     const name = getCard(cardId).name
     if (name === wantedName) return true
-    if (name.replace(/ ［\d+］$/, "") === wantedName) return true
     return grantedZoneNames(state, pid, cardId).includes(wantedName)
 }
 

@@ -18,7 +18,7 @@ const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1・バニ�
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    assert(getCard(BLADE_KING).name === "仮面ライダーブレイド キングフォーム ［2］" && getCard(BLADE_KING).type === "spirit", "BLADE_KINGはCB09-061")
+    assert(getCard(BLADE_KING).deckName === "仮面ライダーブレイド キングフォーム ［2］" && getCard(BLADE_KING).type === "spirit", "BLADE_KINGはCB09-061")
     assert(getCard(BLADE_2).family.includes("仮面") && getCard(BLADE_2).family.includes("四道"), "BLADE_2は仮面＆四道")
     assert(getCard(OTHER_CHANGE).effects.some((e) => e.kind === "handActivated" && e.keyword === "change"), "OTHER_CHANGEは別チェンジ持ち")
     assert(getCard(VANILLA).name === "ロクケラトプス" && getCard(VANILLA).cost === 1, "VANILLAはコスト1のバニラ")

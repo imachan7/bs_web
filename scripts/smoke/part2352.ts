@@ -23,7 +23,7 @@ console.log("=== 前提: カードの機械確認 ===")
 {
     assert(getCard(SUPER_TATOBA).name === "仮面ライダーオーズ スーパータトバ コンボ" && getCard(SUPER_TATOBA).type === "spirit", "CB09-064確認")
     assert(getCard(BURAKAWANI).name === "仮面ライダーオーズ ブラカワニ コンボ" && getCard(BURAKAWANI).cost === 6, "CB09-062確認")
-    assert(getCard(TATOBA_COST3).name === "仮面ライダーオーズ タトバ コンボ ［2］" && getCard(TATOBA_COST3).cost === 3, "CB08-057確認")
+    assert(getCard(TATOBA_COST3).deckName === "仮面ライダーオーズ タトバ コンボ ［2］" && getCard(TATOBA_COST3).cost === 3, "CB08-057確認")
     assert(getCard(NON_OOO_COST5).name === "月甲モノケイロス" && getCard(NON_OOO_COST5).cost === 5, "BS01-070確認")
     assert(getCard(RYUKIOS).name === "龍星の射手リュキオース" && getCard(RYUKIOS).type === "spirit", "BS45-X01確認")
 }
