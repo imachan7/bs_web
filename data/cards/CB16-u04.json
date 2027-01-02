@@ -626,50 +626,10 @@
         ]
       },
       {
-        "id": "CB16-035-e3a",
+        "id": "CB16-035-e3",
         "kind": "triggered",
-        "trigger": "onAttack",
-        "levels": [
-          2,
-          3
-        ],
-        "optional": false,
-        "action": {
-          "type": "atBattleEnd",
-          "withSelf": true,
-          "requireSelfEntryActive": true,
-          "action": {
-            "type": "sequence",
-            "actions": [
-              {
-                "type": "return",
-                "to": "deckBottom",
-                "count": 1
-              },
-              {
-                "type": "if",
-                "cond": {
-                  "last": {}
-                },
-                "then": {
-                  "type": "removeCores",
-                  "side": "own",
-                  "from": [
-                    "spirit"
-                  ],
-                  "to": "trash",
-                  "target": "self",
-                  "count": 2
-                }
-              }
-            ]
-          }
-        }
-      },
-      {
-        "id": "CB16-035-e3b",
-        "kind": "triggered",
-        "trigger": "onBlock",
+        "trigger": "onBattleEnd",
+        "heading": "attackOrBlock",
         "eventTarget": "ignore",
         "levels": [
           2,
@@ -677,35 +637,30 @@
         ],
         "optional": false,
         "action": {
-          "type": "atBattleEnd",
-          "withSelf": true,
-          "requireSelfEntryActive": true,
-          "action": {
-            "type": "sequence",
-            "actions": [
-              {
-                "type": "return",
-                "to": "deckBottom",
-                "count": 1
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
               },
-              {
-                "type": "if",
-                "cond": {
-                  "last": {}
-                },
-                "then": {
-                  "type": "removeCores",
-                  "side": "own",
-                  "from": [
-                    "spirit"
-                  ],
-                  "to": "trash",
-                  "target": "self",
-                  "count": 2
-                }
+              "then": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "spirit"
+                ],
+                "to": "trash",
+                "target": "self",
+                "count": 2
               }
-            ]
-          }
+            }
+          ]
         }
       }
     ]
@@ -909,38 +864,10 @@
         "noOwnNonBraveSpirits": true
       },
       {
-        "id": "CB16-038-e2a",
+        "id": "CB16-038-e2",
         "kind": "triggered",
-        "trigger": "onAttack",
-        "levels": [
-          1,
-          2
-        ],
-        "optional": false,
-        "action": {
-          "type": "atBattleEnd",
-          "requireSelfEntryActive": true,
-          "action": {
-            "type": "sequence",
-            "actions": [
-              {
-                "type": "draw",
-                "count": 2
-              },
-              {
-                "type": "discard",
-                "side": "own",
-                "from": "hand",
-                "count": 1
-              }
-            ]
-          }
-        }
-      },
-      {
-        "id": "CB16-038-e2b",
-        "kind": "triggered",
-        "trigger": "onBlock",
+        "trigger": "onBattleEnd",
+        "heading": "attackOrBlock",
         "eventTarget": "ignore",
         "levels": [
           1,
@@ -948,23 +875,19 @@
         ],
         "optional": false,
         "action": {
-          "type": "atBattleEnd",
-          "requireSelfEntryActive": true,
-          "action": {
-            "type": "sequence",
-            "actions": [
-              {
-                "type": "draw",
-                "count": 2
-              },
-              {
-                "type": "discard",
-                "side": "own",
-                "from": "hand",
-                "count": 1
-              }
-            ]
-          }
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "side": "own",
+              "from": "hand",
+              "count": 1
+            }
+          ]
         }
       }
     ]
@@ -1073,7 +996,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "viableOnly": true
               }
             }
           ]

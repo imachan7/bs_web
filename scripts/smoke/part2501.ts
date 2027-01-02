@@ -1073,6 +1073,26 @@ function run(): void {
         assert(s.players.p2.life === 2, `アタックダメージ1＋トラッシュ4枚÷2=2で計3点減（5→2）: ${s.players.p2.life}`)
     }
 
+    // CB16-039：手札に「フラッグ」が無ければ、召喚を選んで破棄を逃れることはできない
+    {
+        const s = makeState()
+        s.turnPlayer = "p1"
+        s.phase = "main"
+        s.isFlashTiming = false
+        s.interactiveTargets = true
+        s.players.p1.reserve = 10
+        s.players.p1.hand = [CB16_039]
+        s.players.p1.deck = Array.from({ length: 20 }, () => "BS01-002")
+        act(s, "p1", { type: "summon", handIndex: 0 })
+        let offered = false
+        for (let i = 0; i < 10 && s.pendingChoice; i++) {
+            const pc = s.pendingChoice
+            if (pc.options?.some((o) => o.includes("無償召喚"))) offered = true
+            act(s, pc.pid, pc.options?.length ? { type: "resolveChoice", option: pc.options[0]! } : { type: "resolveChoice", cardIndex: pc.cardIndices?.[0] ?? 0 })
+        }
+        assert(!offered && s.players.p1.hand.length === 0 && s.players.p1.trashCards.includes("BS01-002"), "039: 「フラッグ」が無ければ、ドローした後に手札1枚を破棄する")
+    }
+
     console.log("part2501 PASS ✅")
 }
 
