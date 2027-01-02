@@ -9,8 +9,8 @@ import { coreGainAllowed, takeCoreGainAllowance } from "../coreGainCap"
 import { normalTrashOf } from "../../../../shared/rules/coreGate"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { takeKourinOrigins } from "../keywords/kourin"
-import { notifyTrashGained } from "../rebirth"
 import { placeCardsExcludedByDestroyedVanished } from "../destroyedExcluded"
+import { putToTrash } from "../zones/trash"
 
 // 破壊・消滅確定時の裏向きスピリット本体と煌臨元カードの行き先解決（Q8466）。トラッシュへ置いたとき true
 export function commitFaceDownSpiritDestroy(
@@ -27,8 +27,7 @@ export function commitFaceDownSpiritDestroy(
         return false
     }
     const trashed = [...kourinOrigins, faceDownCardId]
-    state.players[ownerPid].trashCards.push(...trashed)
-    notifyTrashGained(state, ownerPid, trashed)
+    putToTrash(state, ownerPid, trashed)
     return true
 }
 

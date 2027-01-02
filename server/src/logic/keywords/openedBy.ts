@@ -14,10 +14,10 @@ import { battlers, cardHasTeam, effectSources, instTeams } from "../../../../sha
 import type { CardInstance, EffectAction, EffectDef, GameState, Keyword, MoveCardsSummonAction, PlayerId } from "../../type"
 import type { ActionCtx } from "../actions/types"
 import { currentLevel, getCard, log, pushSameEffectContinuation, resolveInOrder, summonMinCores, suspend } from "../GameState"
-import { costPayPlan, notifyHandGained, payAutoPlan, requestChoice, resolveAction } from "../EffectModules"
+import { costPayPlan, payAutoPlan, requestChoice, resolveAction } from "../EffectModules"
 import { canPayRewrittenSoulCoreCost, selfSoulCoreToTrashRewriteOption, type SelfSoulCoreToTrashRewriteOption } from "../../../../shared/rules/soulCorePayRewrite"
 import { placeDenial, summonDenial } from "../summonGate"
-import { handGainDenial, recordEffectHandGain } from "../handGate"
+import { handGainDenial } from "../handGate"
 import { checkNexusDeplete } from "../nexusVanish"
 import { moveSoulCoreAllowed, soulCoreOnInstance } from "../soulCore"
 import { resolveEffectPay } from "../../../../shared/rules/effectPay"
@@ -30,6 +30,7 @@ import { checkExhaustOnCoreChange } from "../state/exhaust"
 import { matchesDeckEffectSource, type DeckEffectSourceInfo } from "../deckSourceMatch"
 import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
 import { recordRevealedAddedToHand } from "../record"
+import { addToHand } from "../zones/hand"
 
 // オープン召喚の選択（moveCards from:"revealed"）に、オープンされたカード自身の
 // option 節を同じ場面の選択肢として足すキーワード。どのキーワードかは summonedBy で運ぶ。
@@ -642,11 +643,7 @@ export function stepAnyDeckOpenToHand(
         }
         const zonePlayer = state.players[item.pid]
         const card = getCard(item.cardId)
-        zonePlayer.hand.push(item.cardId)
-        recordEffectHandGain(state, item.pid, 1)
-        if (isFromRevealed) recordRevealedAddedToHand(state, "other") // オープンされたカード自身の効果（B35-1）
-        notifyHandGained(state, item.pid, 1, owner)
-        log(state, `${zonePlayer.name}はオープンされた${card.name}を手札に加えた。`)
+        addToHand(state, item.pid, [item.cardId], { gate: "checked", recordEffectGain: true, effectPid: owner, beforeNotify: () => { if (isFromRevealed) recordRevealedAddedToHand(state, "other"); log(state, `${zonePlayer.name}はオープンされた${card.name}を手札に加えた。`) } })
         added.push({ pid: item.pid, cardId: item.cardId })
         if (thenAction !== undefined) {
             resolveAction(state, item.pid, null, thenAction, undefined, card.colors, card.type, undefined, undefined, item.cardId)

@@ -16,7 +16,7 @@ import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { uniquePids } from "./types"
 import type { CardInstance, CardType, Color, EffectAction, GameState, PlayerId, ResolvedTargetFilter, TargetFilter } from "../../type"
 import { findNexus, getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "../GameState"
-import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, notifyHandGained, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand } from "../EffectModules"
+import { applyBothSidesRedirectToCandidates, returnNexusToDeckBottom, returnNexusToDeckTop, bothSidesPids, askPayToNegateIfNeeded, gateTargetedApply, resistanceAgainst, detachBravesOnLeave, findSpiritAny, isResisted, pickAnySideByBp, pickAnySideCandidates, pickEnemyByBp, pickEnemyCandidates, requestChoice, requestUpToChoice, returnNexusToHand, returnSpiritToDeckBottom, markBounce, flushBounces, returnSpiritToDeckTop, returnSpiritToHand } from "../EffectModules"
 import { boardResistanceAgainst, bravesOf, burstZoneChoiceId, countNexusesWeighted, effectiveBp, fieldCandidates, hasBounceImmunity, heavyArmorColorsOf, hasNexusEffectImmunity, instMatchesCostFilter, matchesTarget, battlers, pierces } from "../../../../shared/rules"
 import { markNexusBounce } from "../returnMoveOrder"
 import { burstCardIgnoresEffects } from "../keywords/burst"
@@ -39,6 +39,7 @@ import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/t
 import { returnFromTegamotoOrField } from "./returnTegamotoOrField"
 import { returnSelfFieldToExcluded, returnSelfToExcluded, returnSelfToTegamoto, returnSelfToTrash, returnToTegamotoHandler } from "./returnToTegamoto"
 import { returnDeckBottomWithArea } from "./returnWithArea"
+import { addToHand } from "../zones/hand"
 
 type HandReturn = Extract<EffectAction, { type: "return"; to: "hand" }>
 
@@ -1647,12 +1648,11 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
                     returnCardsToDeckWithOrder(state, owner, owner, [zoneCardId(card), ...kourinOrigins], false)
                     log(state, `${getCard(card.cardId).name}はデッキの一番下に戻った。`)
                 } else {
-                    player.hand.push(zoneCardId(card), ...kourinOrigins)
+                    addToHand(state, owner, [zoneCardId(card), ...kourinOrigins], { gate: "checked", beforeNotify: () => log(state, `${getCard(card.cardId).name}は手札に戻った。`) })
                     handGained += 1
-                    log(state, `${getCard(card.cardId).name}は手札に戻った。`)
                 }
             }
-            if (handGained > 0) notifyHandGained(state, owner, handGained)
+            void handGained
             if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [owner])
             return
         }
@@ -1661,9 +1661,7 @@ function returnDestroyedSelfToHand(ctx: ActionCtx): void {
         if (idx >= 0) {
             if (blocked("trash")) return
             if (takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self.cardId }) === null) return
-            player.hand.push(zoneCardId(self))
-            log(state, `${getCard(self.cardId).name}は手札に戻った。`)
-            notifyHandGained(state, owner, 1)
+            addToHand(state, owner, [zoneCardId(self)], { gate: "checked", beforeNotify: () => log(state, `${getCard(self.cardId).name}は手札に戻った。`) })
         }
         return
 }

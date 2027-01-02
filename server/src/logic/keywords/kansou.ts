@@ -16,6 +16,7 @@ import { payHandCardUseTax } from "../effectTax"
 import { resolveAction } from "../EffectModules"
 import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { swapCardWithFieldSpirit } from "../handSwap"
+import { takeFromHand } from "../zones/hand"
 
 export type HandSwapOnEventEffect = Extract<EffectDef, { kind: "handSwapOnEvent" }>
 export type HandSwapOnEventType = HandSwapOnEventEffect["event"]
@@ -159,7 +160,7 @@ function performHandSwapOnEvent(
     payHandCardUseTax(state, pid, FROM_HAND, "spiritEffect")
     noteCoverage(effect, "handSwapOnEvent")
 
-    player.hand.splice(handIndex, 1)
+    takeFromHand(state, pid, handIndex)
     const { oldCardId } = swapCardWithFieldSpirit(state, pid, cardId, target, effect.posture, "hand", "hand")
     recordTurnLimitUse(state, pid, effect.turnLimit)
 

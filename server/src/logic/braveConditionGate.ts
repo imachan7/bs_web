@@ -12,8 +12,8 @@ import { isExistingCombineBanned } from "../../../shared/rules/combineBan"
 import { cantSpiritStateBrave } from "../../../shared/rules/constraints"
 import { leaveField } from "./leaveField"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
-import { notifyTrashGained } from "./rebirth"
 import { getCard, log, suspend } from "./GameState"
+import { putToTrash } from "./zones/trash"
 
 // 一番外側の効果の出口（EffectModules・magic/resolve）と handleAction の後始末（安全網）で呼ぶ（#885）。
 // 合体条件（系統・コスト・シンボル・キーワードなど）を、**そのブレイヴ自身の寄与を除いたホスト**で確かめ直し、
@@ -161,8 +161,7 @@ export function trashSpiritStateBravesWhenForbidden(state: GameState): boolean {
             if (getCard(brave.cardId).type !== "brave" || isWaiting(brave)) continue
             leaveField(state, pid, brave, () => { soulToReservePids.push(pid) }, false)
             const braveZoneId = zoneCardId(brave)
-            player.trashCards.push(braveZoneId)
-            notifyTrashGained(state, pid, [braveZoneId])
+            putToTrash(state, pid, braveZoneId)
             log(state, `${player.name}の${getCard(brave.cardId).name}は、ブレイヴをスピリット状態にできないためトラッシュに置かれた。`)
             trashed = true
         }

@@ -9,6 +9,7 @@ import { redirectedTargetId, settleTargets } from "../designation"
 import { handCardSelfImmune, handImmuneFor } from "../../../../shared/rules/handImmunity"
 import { isWaiting } from "../../../../shared/rules/waiting"
 import { battlers } from "../../../../shared/rules"
+import { takeManyFromHand } from "../zones/hand"
 
 const returnFieldAndHandToDeckBottomHandler: ActionHandler<"returnFieldAndHandToDeckBottom"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcType, chosenOrder } = ctx
@@ -66,7 +67,7 @@ const returnFieldAndHandToDeckBottomHandler: ActionHandler<"returnFieldAndHandTo
         const finalIndices = [...picked, ...remaining]
         if (finalIndices.length > 0) {
             const movedIds = finalIndices.map((i) => player.hand[i]!)
-            for (const i of [...finalIndices].sort((a, b) => b - a)) player.hand.splice(i, 1)
+            takeManyFromHand(state, targetPid, finalIndices)
             for (const id of movedIds) player.deck.push(id)
             log(state, `${player.name}は手札${movedIds.length}枚をデッキの下に戻した。`)
         }

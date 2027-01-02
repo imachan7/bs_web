@@ -13,8 +13,8 @@ import { heldEffectId, holdDerived } from "../derivedSettle"
 import { getCard, log, suspend } from "../GameState"
 import { askCostPay } from "../summonSurcharge"
 import { chargeEffectFlashUse } from "../flashUseTax"
-import { notifyTrashGained } from "../rebirth"
 import { findUsableAccelEntry, openAccelEntries, usableAccelEntries, runAccelUse, type HandActivatedDef } from "./accelUse"
+import { putToTrash } from "../zones/trash"
 
 export type DeclareRevealedAccelAction = Extract<EffectAction, { type: "declareRevealedAccel" }>
 type AccelUseWhenRevealedEntry = Extract<EffectDef, { kind: "accelUseWhenRevealed" }>
@@ -208,8 +208,7 @@ function resolveRevealedAccel(
     const entry = revealedAccelEntry(cardId)
     const accel = openAccelEntries(cardId).find((e) => e.id === accelEffectId)
     const trash = (reason: string): void => {
-        state.players[pid].trashCards.push(cardId)
-        notifyTrashGained(state, pid, [cardId])
+        putToTrash(state, pid, cardId)
         log(state, `${card.name}：${reason}ため、【アクセル】は発揮されず、このカードは破棄された。`)
     }
     if (flashTaxDeclined) {

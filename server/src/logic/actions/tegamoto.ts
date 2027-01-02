@@ -6,7 +6,6 @@ import type { CardInstance, EffectAction, EffectDef, GameState, OptionCard, Play
 import { getCard, log, opponentOf } from "../GameState"
 import { emitEvent, requestCardChoice, requestChoice, resolveMagic } from "../EffectModules"
 import { cardHasFamily, handCardBanned, handCardSelfImmune, handImmuneFor, instColors, isMagicCard, magicEffectsOf, tegamotoCardsBanned } from "../../../../shared/rules"
-import { queueHandReduced } from "../fieldEventTriggers"
 import { notifyHandPlacedToTegamotoByEffect } from "../handDiscardSelf"
 import { effectMagicUseDenial, runAfterMagicUse, useMagicByEffect } from "../magic/effectUse"
 import { resolveMagicBurstEffect } from "../handBurstEffect"
@@ -15,6 +14,7 @@ import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/
 import { currentRecordScope, recordMagicUse, recordMoved } from "../record"
 import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
+import { takeFromHand, takeManyFromHand } from "../zones/hand"
 
 // 使うタイミングは効果が決める（バトル中はフラッシュ、それ以外はメインがあればメイン）
 function magicFreeUseTimingOf(state: GameState, owner: PlayerId, cardId: string): "main" | "flash" {
@@ -109,7 +109,7 @@ const magicFreeUseFromHandOrTegamotoHandler: ActionHandler<"magicFreeUseFromHand
             if (tax !== "go") return
         }
         if (zone === "hand") {
-            player.hand.splice(idx, 1)
+            takeFromHand(state, owner, idx)
         } else if (zone === "tegamoto") {
             player.tegamoto.splice(idx, 1)
         } else {
@@ -358,7 +358,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
                 revealedImmune.push(cardId)
                 continue
             }
-            oppPlayer.hand.splice(idx, 1)
+            takeFromHand(state, opp, idx)
             oppPlayer.tegamoto.push(cardId)
             movedIds.push(cardId)
         }
@@ -373,7 +373,6 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
         }
         if (isAll) emitEvent(state, { type: "reveal", pid: opp, cardIds: [...movedIds] })
         log(state, `${sourceName}：${oppPlayer.name}の手札「${movedIds.map((id) => getCard(id).name).join("、")}」を${isAll ? "オープンして" : ""}${oppPlayer.name}の手元に置いた。`)
-        queueHandReduced(state, opp, movedIds.length)
         notifyHandPlacedToTegamotoByEffect(state, opp, movedIds, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
         return
     }
@@ -399,7 +398,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
             finish(placed)
             return
         }
-        player.hand.splice(chosenCardIndex, 1)
+        takeFromHand(state, owner, chosenCardIndex)
         player.tegamoto.push(cardId)
         if (action.open) emitEvent(state, { type: "reveal", pid: owner, cardIds: [cardId] })
         log(state, action.open ? `${player.name}は${getCard(cardId).name}をオープンして手元に置いた。` : `${player.name}は${getCard(cardId).name}を手元に置いた。`)
@@ -440,8 +439,7 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
     }
     // 非対話：条件に合う手札を末尾から上限まで（決定的簡略化）
     const take = indices.slice(-Math.min(indices.length, limit - placed.length))
-    const ids = take.map((i) => player.hand[i]!)
-    player.hand = player.hand.filter((_, i) => !take.includes(i))
+    const ids = takeManyFromHand(state, owner, take)
     player.tegamoto.push(...ids)
     if (action.open) emitEvent(state, { type: "reveal", pid: owner, cardIds: [...ids] })
     log(state, action.open ? `${player.name}は「${ids.map((id) => getCard(id).name).join("、")}」をオープンして手元に置いた。` : `${player.name}は手元に「${ids.map((id) => getCard(id).name).join("、")}」を置いた。`)

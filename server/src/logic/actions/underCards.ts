@@ -11,6 +11,7 @@ import { lastTargetsOf } from "../record"
 import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { isTrashCardProtected, matchesTarget } from "../../../../shared/rules"
 import { matchesPick } from "../../../../shared/rules/cardPick"
+import { takeManyFromHand } from "../zones/hand"
 
 // カードがスピリット/アルティメットの下に置かれた出来事（BS29-067。F9①）。
 // 「相手のスピリット/アルティメットの下に置かれたとき」なので、発火先は置かれた先の持ち主から見た相手のフィールド
@@ -83,7 +84,8 @@ const handlers = {
         }
         const n = Math.min(action.upTo, player.hand.length)
         if (n <= 0) return
-        const ids = player.hand.splice(player.hand.length - n, n)
+        const start = player.hand.length - n
+        const ids = takeManyFromHand(state, owner, Array.from({ length: n }, (_, k) => start + k))
         ;(self.underCards ??= []).push(...ids)
         log(state, `${sourceName}：手札${n}枚をこのスピリットの下に裏向きで置いた。`)
         fireCardPlacedUnder(state, owner, self)

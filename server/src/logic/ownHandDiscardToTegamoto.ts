@@ -2,10 +2,11 @@
 import { cardHasFamily, effectSources, matchesFamilyFilter } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../shared/coverage"
-import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId, PlayerState } from "../type"
+import type { CardInstance, CardType, EffectAction, EffectDef, GameState, PlayerId } from "../type"
 import { currentLevel, findBattler, getCard, log } from "./GameState"
 import { requestActivationConfirm } from "./EffectModules"
 import type { ActionCtx } from "./actions/types"
+import { putToTrash } from "./zones/trash"
 
 type OwnHandDiscardToTegamotoEffect = Extract<EffectDef, { kind: "ownHandDiscardToTegamoto" }>
 type HandDiscardActionWithDecision = Exclude<
@@ -119,7 +120,7 @@ export function resolveOwnHandDiscardToTegamoto(
     return "tegamoto"
 }
 
-export function pushDiscardedHandCards(player: PlayerState, cardIds: readonly string[], toTegamoto: boolean): void {
-    if (toTegamoto) player.tegamoto.push(...cardIds)
-    else player.trashCards.push(...cardIds)
+export function pushDiscardedHandCards(state: GameState, targetPid: PlayerId, cardIds: readonly string[], toTegamoto: boolean): void {
+    if (toTegamoto) state.players[targetPid].tegamoto.push(...cardIds)
+    else putToTrash(state, targetPid, cardIds)
 }

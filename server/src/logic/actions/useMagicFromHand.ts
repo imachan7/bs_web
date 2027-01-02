@@ -10,6 +10,7 @@ import { effectMagicUseDenial } from "../magic/effectUse"
 import { beginMagicUse } from "../magic/inUse"
 import { canPayMagicCost, payMagicCostThenResolve } from "../magic/payThenResolve"
 import { currentRecordScope, recordMoved } from "../record"
+import { takeFromHand } from "../zones/hand"
 
 export interface UseMagicFromHandCandidate {
     id: string
@@ -67,7 +68,7 @@ export const useMagicFromHandHandler: ActionHandler<"useMagicFromHand"> = (ctx, 
                 return
             }
         }
-        player.hand.splice(idx, 1)
+        takeFromHand(state, owner, idx)
         recordMoved(state, [cardId], scope)
         beginMagicUse(state, owner, cardId)
         const cardData = getCard(cardId)

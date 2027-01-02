@@ -5,8 +5,8 @@ import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
 import type { CardInstance, GameState, Keyword, PlayerId } from "../../type"
 import { currentLevel, getCard, log } from "../GameState"
-import { notifyHandGained } from "../fieldEventTriggers"
 import { bravesOf, combinedBraveEntryOk, effectActiveAtLevel, effectSources, hasContinuousKeywordGrant, noteHeldKeyword, timedKeywords } from "../../../../shared/rules"
+import { addToHand } from "../zones/hand"
 
 // 静的キーワード（レベル判定つき）‖ 一時付与 ‖ 継続付与のいずれかで keyword を持つか。
 // spiritHasKeyword（shared/rules.ts）と違い静的判定に**レベルを課す**（kobo/makoboの実装から移設。
@@ -70,9 +70,8 @@ export function resolveKoboOnBattleEnd(
         const idx = player.trashCards.lastIndexOf(cardId)
         if (idx === -1) continue
         if (takeFromTrash(state, attackerPid, idx, { effectOf: attackerPid, sourceCardId: attacker.cardId }) === null) continue
-        player.hand.push(cardId)
+        addToHand(state, attackerPid, [cardId], { gate: "checked", beforeNotify: () => log(state, `【${keywordLabel}】${player.name}は${getCard(cardId).name}をトラッシュから手札に戻した。`) })
         recovered++
-        log(state, `【${keywordLabel}】${player.name}は${getCard(cardId).name}をトラッシュから手札に戻した。`)
     }
-    notifyHandGained(state, attackerPid, recovered)
+    void recovered
 }

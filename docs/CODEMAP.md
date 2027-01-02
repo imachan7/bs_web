@@ -3027,9 +3027,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `notifyHandDiscardedByEffect`（fn）：お互いの効果によって自分の手札が破棄されたとき（BS38-065）。
 - `notifyHandPlacedToTegamotoOrTrash`（fn）：F5253-32（BS53-056 Q8397/Q8398/Q8400）：自分のカードが手札から破棄されたか手元/トラッシュに置かれたときの共通通知入口
 - `notifyOwnTrashCardPlaced`（fn）：自分のトラッシュにカードが置かれた出来事（C15A-10・CB15-017）。notifyTrashGained から呼ぶ
-- `queueHandReduced`（fn）：手札からカードが離れた出来事（BS39-X06 Lv3）を列へ積む。
 - `fireQueuedHandReduced`（fn）：積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
-- `queueHandGained`（fn）：破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
 - `fireQueuedHandGained`（fn）：積まれた「手札が増えた」出来事を出す。ガードは破壊後バーストと同じ（選択待ち・ブレイヴの残す/残さない・
 - `notifyNexusDeployed`（fn）：フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
 - `fireNexusDeployed`（fn）：ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
@@ -3234,7 +3232,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordEffectHandGain`（fn）
 - `handGainDenial`（fn）：手札にカードを加えてよいか。止めるなら理由、よいなら null。
 - `moveCardsHandGainBlocked`（fn）：moveCards のコスト支払い可否用：手札増加禁止・デッキ上限の判定を1か所へ寄せる
-- `pushHandAndRecord`（fn）
 
 ## server/src/logic/handSummonOnNexusDeploy.ts
 
@@ -4846,6 +4843,15 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `ZoneCardCounter`（型）
 - `countZoneCards`（fn）
 
+## server/src/logic/zoneLedger.ts
+
+- `LedgerKind`（型）
+- `noteLedger`（fn）：知らせを出す関数から呼ぶ
+- `openLedger`（fn）：handleAction の入口から呼ぶ。解決待ちの途中でなければ、ここを新しい基準にする（テストが盤面を直接書き換えた分は数えない）
+- `closeLedger`（fn）：handleAction の出口から呼ぶ。解決しきったところで突き合わせる
+- `resetLedger`（fn）：ゲーム全体の再開（BS10-X06 ロロ等）は手札増減の出来事ではないので基準を消す
+- `takeLedger`（fn）
+
 ## server/src/logic/zones/deckBottomToTegamoto.ts
 
 - `OfferDeckBottomToTegamotoAction`（型）
@@ -4876,6 +4882,24 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveFromFieldMagic`（fn）：moveCards from:"fieldMagic"：フィールドのマジックを1枚ずつ選んで dest（"trash"＝破棄／"hand"）へ送る。
 - `placeMagicCardOnField`（fn）：このカード（マジック）を自分のフィールドに置く。使用中・バーストエリア・トラッシュのどこにあるかで抜き方が違う。
 - `placeDetachedMagicOnField`（fn）：デッキから破棄/除外される前に抜き取ったマジック1枚をそのままフィールドに置く（F49-7・onMilledFromDeck の toFieldMagic 用）
+
+## server/src/logic/zones/hand.ts
+
+- `HandGainNotifier`（型）
+- `registerHandGainNotifier`（fn）
+- `queueHandReduced`（fn）：破棄・使用・召喚・配置・デッキ戻し・手元置き・カードの下置き等、手札が減る経路すべてから無条件に呼ぶ。
+- `queueHandGained`（fn）：破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
+- `HandNoReduceReason`（型）
+- `HandNoGainReason`（型）
+- `HandTakeOpts`（型）
+- `AddToHandOpts`（型）
+- `takeFromHand`（fn）：手札の index のカード1枚を取り出して返す。範囲外なら null。
+- `takeManyFromHand`（fn）：手札から複数位置（重複無視）のカードを取り出し、渡された順で返す。
+- `takeAllFromHand`（fn）：手札のカードすべてを取り出して返す。
+- `takeCardFromHand`（fn）：手札から最初に見つかった cardId 1枚を取り出す。見つかれば true。
+- `addToHand`（fn）：手札にカードを加える。
+- `restoreHandCardAt`（fn）：使用不発などで抜いた直後のカード1枚を元の位置へ戻す（増減なし）
+- `setHandForSetup`（fn）：初期配布・やり直し・デバッグ盤面構築で手札を丸ごと置き換える（通知・帳簿なし）
 
 ## server/src/logic/zones/handExclude.ts
 
@@ -4923,8 +4947,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/zones/trash.ts
 
 - `TrashTakeBy`（型）：{ effectOf, sourceCardId }＝誰のどのカードの効果で動かすか（保護を見る）。rule＝効果の対象にしない動き（《継召》のコストとして除外する・使ったマジック…
+- `TrashNoNotifyReason`（型）：トラッシュに置いても「トラッシュが増えた」通知を出さない理由：
+- `registerTrashGainNotifier`（fn）
 - `trashTakeableByEffect`（fn）：効果がトラッシュから動かせるカードか（候補を作るときに使う。選ばせてから取り出せない、を避けるため）
 - `takeFromTrash`（fn）：index のカードを取り出して返す。無い・保護されていて取り出せないときは null（トラッシュはそのまま。保護のときはログを出す）
+- `putToTrash`（fn）：トラッシュにカードを入れる唯一の口。原則として毎回 notifyTrashGained を呼ぶ。
+- `setTrashForSetup`（fn）：盤面セットアップ・再起動専用のトラッシュ丸ごと設定
 
 ## server/src/logic/zones/trashToHandSummon.ts
 

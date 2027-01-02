@@ -28,7 +28,7 @@ import { continueAttackDeclared, resolveAttackDeclared, resolveAttackTriggers } 
 import { declareBurstSetSummon } from "./burstSetSummon"
 import type { GameAction, GameState, PaySource, PendingChoice, PlayerId, ResumeFrame } from "../type"
 import { findInstanceAnywhere, findSpirit, findBattler, getCard, log, opponentOf, pushResumeFrames, resumeTriggerBatch, setWaitingEvent } from "./GameState"
-import { claimGroupOnce, groupOnceUsed, killerMatchesOnField, notifyHandGained, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
+import { claimGroupOnce, groupOnceUsed, killerMatchesOnField, restStateHolds, vanishWaitingHolds } from "./fieldEventTriggers"
 import { hasPendingFramesOfEffect } from "./derivedSettle"
 import { markFreeSummonByNameUsed, TRASH_SUMMON_OPTION } from "./handFreeSummon"
 import { attackStepSkippedFor, instColors, instEffectsSuppressed } from "../../../shared/rules"
@@ -106,6 +106,8 @@ import { resolveZeroCounterChoice } from "./zeroCounter"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
 import { applySummonEffectTakeover } from "./summonEffectTakeover"
 import { isBattleFrame, resumeBattleFrame } from "./battleFinish"
+import { addToHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 // 選択を「やめた」ときに、「ターンに1回」を巻き戻す
 // （起動能力＝PendingChoice.revertActivated／誘発＝revertTriggered。2026-09-16）
@@ -198,22 +200,19 @@ function applyCostPayDecline(state: GameState, pending: PendingChoice): void {
                 player.deck.push(ret.cardId)
                 log(state, `${getCard(ret.cardId).name}はデッキに残った。`)
             } else if (ret.orHand && !handGainDenial(state, { pid, from: "revealed", cause: "effect" })) {
-                player.hand.push(ret.cardId)
-                notifyHandGained(state, pid, 1)
-                log(state, `${getCard(ret.cardId).name}を手札に加えた。`)
+                addToHand(state, ret.srcPid ?? pid, [ret.cardId], { gate: "checked", beforeNotify: () => log(state, `${getCard(ret.cardId).name}を手札に加えた。`) })
             } else {
-                player.trashCards.push(ret.cardId)
+                putToTrash(state, ret.srcPid ?? pid, ret.cardId)
                 notifyCardsPutToTrashByEffect(state, ret.srcPid ?? pid, [{ cardId: ret.cardId, from: "revealed" }])
             }
         } else if (ret.to === "hand") {
-            player.hand.push(ret.cardId)
-            notifyHandGained(state, ret.srcPid ?? pid, 1)
+            addToHand(state, ret.srcPid ?? pid, [ret.cardId], { gate: "checked" })
         } else if (ret.to === "tegamoto") {
             player.tegamoto.push(ret.cardId)
         } else if (ret.to === "deck") {
             player.deck.push(ret.cardId)
         } else {
-            player.trashCards.push(ret.cardId)
+            putToTrash(state, ret.srcPid ?? pid, ret.cardId, { noNotifyReason: "returnFromTrash" })
         }
     }
     if (decline.magicNegateDecline) {
@@ -761,8 +760,7 @@ function resolveChoiceInner(
             player.deck.push(info.cardId)
             log(state, `${player.name}の${getCard(info.cardId).name}はデッキの一番下に戻った。`)
         } else {
-            player.hand.push(info.cardId)
-            notifyHandGained(state, info.pid, 1)
+            addToHand(state, info.pid, [info.cardId], { gate: "checked" })
         }
         if (state.winner) return null
         return finishChoiceResolution(state, pending.pid)

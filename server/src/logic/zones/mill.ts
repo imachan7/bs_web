@@ -5,7 +5,7 @@ import { summonPayPlan } from "../summonCores"
 import { resolveEffectPay } from "../../../../shared/rules/effectPay"
 import { summonMinCores } from "../../../../shared/rules/summonLevelCost"
 import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
-import { takeFromTrash } from "./trash"
+import { putToTrash, takeFromTrash } from "./trash"
 import { notifyCardsPutToTrashByEffect } from "./putToTrash"
 import { onDeckRemoveTop } from "./deckFaceUp"
 import { entryActive } from "../../../../shared/rules/effectStop"
@@ -20,7 +20,7 @@ import { deckMillHandItems } from "../removal"
 import { returnSpiritToDeckBottom } from "../bounce"
 import { spiritMillFreeSummonOrConfirm } from "../millFreeSummon"
 import { resolveMagicEffects } from "../triggers"
-import { fireFieldEventTriggers, fireNexusDeployed, notifyHandGained, resolveCollected } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, fireNexusDeployed, resolveCollected } from "../fieldEventTriggers"
 import type { CollectedTrigger } from "../blockDeclared"
 import { collectOpponentDeckDiscardedRebirths, resolveWithRebirths } from "../rebirth"
 import { randomId } from "../../../../shared/randomId"
@@ -33,6 +33,7 @@ import { exhaustSpirit } from "../state/exhaust"
 import { emitEvent, recordPlayerRule, requestChoice, resolveAction, summonFreeFromTrashIndex } from "../EffectModules"
 import { isDeckMillConvertedToExclude } from "../deckMillBonus"
 import { placeDetachedMagicOnField } from "./fieldMagic"
+import { addToHand } from "./hand"
 
 // デッキから抜いたカードをゲームから除外する共通入口。
 // 相手の効果による除外なら onMilledFromDeck（interceptBeforeTrash＋alsoOnExclude＋toFieldMagic）を判定して
@@ -71,7 +72,7 @@ export function placeDeckTopToTrash(state: GameState, targetPid: PlayerId, count
     if (n <= 0) return []
     const placed = player.deck.splice(0, n)
     onDeckRemoveTop(player, n)
-    player.trashCards.push(...placed)
+    putToTrash(state, targetPid, placed)
     notifyCardsPutToTrashByEffect(state, targetPid, placed.map((cardId) => ({ cardId, from: "deck" as const })))
     return placed
 }
@@ -345,13 +346,11 @@ export function millDeck(
                 }
                 if (intercept.toHand && handGainDenial(state, { pid, from: "deck", cause: "effect" })) {
                     // 手札を増やせない間は加えられず、破棄される（C-18）
-                    player.trashCards.push(cardId)
+                    putToTrash(state, pid, cardId)
                     milled.push(cardId)
                     log(state, `${player.name}は手札を増やせないため、${getCard(cardId).name}を手札に加えられなかった。`)
                 } else if (intercept.toHand) {
-                    player.hand.push(cardId)
-                    notifyHandGained(state, pid, 1, pid)
-                    log(state, `${player.name}は${getCard(cardId).name}の効果で、破棄されずに手札に加えた。`)
+                    addToHand(state, pid, [cardId], { gate: "checked", effectPid: pid, beforeNotify: () => log(state, `${player.name}は${getCard(cardId).name}の効果で、破棄されずに手札に加えた。`) })
                 }
                 if (intercept.preventFurtherMillThisTurn) {
                     recordPlayerRule(state, pid, { type: "noDeckMill", by: "opponent" })
@@ -360,7 +359,7 @@ export function millDeck(
                 break
             }
         }
-        player.trashCards.push(cardId)
+        putToTrash(state, pid, cardId)
         milled.push(cardId)
         if (options?.until?.(cardId)) break
         // 器BS16：then:"destroyMillSource"（BS16-002パイルドラコ）は**破棄された瞬間**に発揮し、
@@ -705,7 +704,7 @@ export function applyMilledMagicFreeCast(state: GameState, info: NonNullable<Pen
     if (idx === -1) return
     if (takeFromTrash(state, info.pid, idx, { effectOf: info.pid, sourceCardId: info.cardId, ...(info.beforeTrash ? { beforeTrash: true as const } : {}) }) === null) return
     log(state, `${player.name}の${getCard(info.cardId).name}は、デッキから破棄されたためコストを支払わずに発揮された。`)
-    player.trashCards.push(info.cardId)
+    putToTrash(state, info.pid, info.cardId, { noNotifyReason: "returnFromTrash" })
     resolveMagicEffects(state, info.pid, info.cardId, "flash", undefined)
 }
 
@@ -831,8 +830,7 @@ export function resolveMilledFromDeck(
                     log(state, `${player.name}は手札を増やせないため、${getCard(cardId).name}はトラッシュに残った。`)
                 } else if (takeFromTrash(state, pid, idx, { effectOf: pid, sourceCardId: cardId }) !== null) {
                     const name = getCard(cardId).name
-                    player.hand.push(cardId)
-                    log(state, `${player.name}の${name}は、デッキからトラッシュに置かれたため手札に戻った。`)
+                    addToHand(state, pid, [cardId], { gate: "checked", beforeNotify: () => log(state, `${player.name}の${name}は、デッキからトラッシュに置かれたため手札に戻った。`) })
                 }
                 break
             }
@@ -1093,9 +1091,7 @@ export function stepOfferTrashToHand(
         }
         if (takeFromTrash(state, item.pid, idx, { effectOf: item.pid, sourceCardId: item.cardId }) === null) return
         if (entry !== undefined) noteCoverage(entry, "onMilledFromDeck")
-        player.hand.push(item.cardId)
-        notifyHandGained(state, item.pid, 1, item.pid)
-        log(state, `${player.name}は${card.name}の効果で、トラッシュから手札に加えた。`)
+        addToHand(state, item.pid, [item.cardId], { gate: "checked", effectPid: item.pid, beforeNotify: () => log(state, `${player.name}は${card.name}の効果で、トラッシュから手札に加えた。`) })
         if (item.thenAction !== undefined) {
             resolveAction(state, item.pid, null, item.thenAction, undefined, card.colors, card.type, undefined, undefined, item.cardId)
         }

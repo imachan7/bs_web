@@ -5,6 +5,9 @@ import { log, shuffle } from "./GameState"
 import { clearDeckFaceUp } from "./zones/deckFaceUp"
 import { leavesNothingBehind } from "./keywords/bunshin"
 import { runTurnStart } from "./PhaseManager"
+import { setHandForSetup } from "./zones/hand"
+import { setTrashForSetup } from "./zones/trash"
+import { resetLedger } from "./zoneLedger"
 
 const RESTART_RESERVE = 6
 const RESTART_HAND = 2
@@ -19,6 +22,7 @@ function cardsOfInstance(inst: CardInstance): string[] {
 // 期間つきの効果・貸与（ゲームの間のものも）・ターンの記録は、再開後に最初からやり直すためすべて消す。
 // 呼び出し元が解決の続きを走らせないよう、再開スタックも捨てる（エンドステップの残りを行わない）
 export function restartGame(state: GameState): void {
+    resetLedger()
     state.gameRestartCount = (state.gameRestartCount ?? 0) + 1
     log(state, "ゲームを最初から再開する。")
 
@@ -37,8 +41,8 @@ export function restartGame(state: GameState): void {
         ]
         p.deck = shuffle(all)
         clearDeckFaceUp(p)
-        p.hand = p.deck.splice(0, RESTART_HAND)
-        p.trashCards = []
+        setHandForSetup(state, pid, p.deck.splice(0, RESTART_HAND))
+        setTrashForSetup(state, pid, [])
         p.tegamoto = []
         p.tegamotoFaceDown = []
         p.kimeraCards = []

@@ -15,6 +15,7 @@ import { dumpAllCoresTensho, tenshoCandidates, tenshoSelfCostBonus, tenshoSpecOf
 import { effectiveCost, summonSurcharge } from "../../../../shared/cost"
 import { fireSummonSequence } from "../summon"
 import { summonCoreLabel, summonCoreOptions, summonPayPlan } from "../summonCores"
+import { takeManyFromHand } from "../zones/hand"
 
 type Repeat = Extract<EffectAction, { type: "summonBatchPaidInternal" }>
 
@@ -78,7 +79,7 @@ export function resolveSummonRepeatPaid(ctx: ActionCtx, action: Repeat, matches:
             }
             ;({ placedFromField: placed, soulMaintain } = payAutoPlan(state, owner, t.cost, t.keep, plan))
         }
-        for (const i of [...idx].sort((a, b) => b - a)) player.hand.splice(i, 1)
+        takeManyFromHand(state, owner, idx)
         player.reserve -= t.keep - placed - (soulMaintain ? 1 : 0)
         const insts = cards.map((id, k) => ({ ...createSummoned(state, owner, id, lv[k] ?? summonMinCores(state, owner, getCard(id)), "hand", undefined, undefined, owner), noOnSummon: true as const }))
         // 維持コアに回した[ソウルコア]は先頭の個体へ置く

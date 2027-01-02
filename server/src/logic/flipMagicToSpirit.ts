@@ -14,7 +14,7 @@ import { vanishNexus } from "./nexusVanish"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "./state/exhaust"
 import { normalReserveOf, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
 import { moveSoulCoreWithTrigger } from "./soulCorePlaced"
-import { notifyTrashGained } from "./rebirth"
+import { putToTrash } from "./zones/trash"
 
 const DONE_PICKING_CORES = "置き終える（転醒する）"
 
@@ -90,8 +90,7 @@ function abortMagicFlipToSpirit(
     const player = state.players[pid]
     magicEntry.dest = "field"
     const trashCardId = frontCard.cardId
-    player.trashCards.push(trashCardId)
-    if (magicEntry.fromTrash !== true) notifyTrashGained(state, pid, [trashCardId])
+    putToTrash(state, pid, trashCardId, magicEntry.fromTrash === true ? { noNotifyReason: "returnFromTrash" } : undefined)
     emitEvent(state, {
         type: "flip",
         pid,

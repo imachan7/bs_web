@@ -13,7 +13,6 @@ import { isWaiting } from "../../../../shared/rules/waiting"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { clearAttacker, clearBlockers } from "../battler"
 import { detachBravesOnLeave } from "../brave"
-import { notifyTrashGained } from "../rebirth"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { findInstanceAnywhere, getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { recordMoved, recordTargets } from "../record"
@@ -22,7 +21,8 @@ import { soulCoreLeavesField } from "../soulCore"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { targetableNexuses, targetableSpirits } from "../targeting"
 import { takeKourinOrigins } from "./kourin"
-import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
+import { putToTrash, takeFromTrash, trashTakeableByEffect } from "../zones/trash"
+import { takeFromHand } from "../zones/hand"
 
 type FieldCand = { inst: CardInstance; cardKind: "spirit" | "nexus" }
 type ZoneCand = { zone: "hand" | "trash"; index: number; cardId: string }
@@ -83,8 +83,7 @@ export function addFieldCardAsKourinOrigin(
     // 裏向きのカードは煌臨元カードではない（Q1042）ので持ち主のトラッシュへ送る
     if (card.underCards && card.underCards.length > 0) {
         const trashedUnder = [...card.underCards]
-        player.trashCards.push(...trashedUnder)
-        notifyTrashGained(state, ownerPid, trashedUnder)
+        putToTrash(state, ownerPid, trashedUnder)
         delete card.underCards
     }
     // 下にあった煌臨元カードも一緒に一番下へ移る（Q1040）。分身は表にして足す（Q7034）
@@ -727,7 +726,7 @@ function stepAdd(step: AddStepState): void {
         log(state, `${sourceName}：${player.name}は破棄した${getCard(addedCardId).name}を${getCard(destHost.cardId).name}の下に煌臨元カードとして追加した。`)
     } else {
         const player = state.players[owner]
-        const removed = picked.zone === "trash" ? takeFromTrash(state, owner, picked.index, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self?.cardId ?? null }) : (player.hand.splice(picked.index, 1)[0] ?? null)
+        const removed = picked.zone === "trash" ? takeFromTrash(state, owner, picked.index, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self?.cardId ?? null }) : takeFromHand(state, owner, picked.index)
         if (removed === null) {
             finishAdd(state, movedCardIds, destHostIds, doneCount === 0)
             return

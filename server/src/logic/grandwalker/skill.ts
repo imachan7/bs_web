@@ -13,13 +13,15 @@ import { canPayResolve } from "../actions/pay"
 import { matchesPick } from "../actions/revealAction"
 import { resolveAction } from "../EffectModules"
 import { findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames } from "../GameState"
-import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, notifyHandDiscardedByEffect } from "../fieldEventTriggers"
 import { tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { claimOnce, isOncePerBattleUsed, isOnceUsed, markOnceUsed } from "../oncePerTurn"
 import { takeCoresFromGrandwalker } from "./cores"
 import { containsTenshinAction } from "./tenshin"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { requestActivationConfirm, requestCardChoice, requestChoice } from "../targeting"
+import { takeFromHand } from "../zones/hand"
+import { putToTrash } from "../zones/trash"
 
 type ActivatedSkill = Extract<CardData["effects"][number], { kind: "activated" }>
 type StepSkill = Extract<CardData["effects"][number], { kind: "step" }>
@@ -534,8 +536,8 @@ const discardAndFireSummonAsSkillHandler: ActionHandler<"discardAndFireSummonAsS
         } else {
             pickIdx = indices[0]!
         }
-        discardedCardId = player.hand.splice(pickIdx, 1)[0]!
-        player.trashCards.push(discardedCardId)
+        discardedCardId = takeFromHand(state, owner, pickIdx)!
+        putToTrash(state, owner, discardedCardId)
         log(state, `${player.name}は${sourceName}の効果で手札の${getCard(discardedCardId).name}を破棄した。`)
     }
 
@@ -634,7 +636,6 @@ const discardAndFireSummonAsSkillHandler: ActionHandler<"discardAndFireSummonAsS
 
 // 普通の手札破棄と同じ入口（手札が減った・効果で破棄された・トラッシュに置かれた）を、召喚時効果を解決した後に通す（Q22920）
 function notifySkillDiscard(state: GameState, owner: PlayerId, cardId: string, sourceInstanceId: string | undefined): void {
-    queueHandReduced(state, owner, 1)
     notifyHandDiscardedByEffect(state, owner, [cardId], null, sourceInstanceId)
     const source = { actorPid: owner, instance: sourceInstanceId !== undefined ? (findInstanceAnywhere(state, sourceInstanceId) ?? null) : null }
     tryFreeSummonOnHandDiscard(state, owner, cardId, "nexus", owner, source)

@@ -12,7 +12,6 @@ import { untargetableAgainst } from "../../../../shared/rules/resistance"
 import { normalReserveOf, soulCoreInReserve, stampSoulCorePlaced } from "../soulCore"
 import { fireSoulCorePlaced } from "../soulCorePlaced"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
-import { notifyTrashGained } from "../rebirth"
 import { notifyKaihouCoresPlaced } from "../kaihouCoreSummon"
 import { notifyOwnGrandwalkerDestroyed } from "../grandwalkerDestroyedSummon"
 import { effectSources, hostsOf, instKind } from "../../../../shared/rules/level"
@@ -38,6 +37,7 @@ import { addGrandwalkerCores } from "./oracle"
 import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTION_CORE, voidCoreDrawOptionLabel, type VoidCoreGainToDrawMatch } from "../voidCoreGainToDraw"
 import { coreGainAllowance, coreGainBlocked, takeCoreGainAllowance } from "../coreGainCap"
 import { detachBravesOnLeave, flushBraveKeeps } from "../brave"
+import { putToTrash } from "../zones/trash"
 
 function destLabelOf(to: GrandwalkerCoreTo, destInst: CardInstance | null): string {
     switch (to) {
@@ -1028,8 +1028,7 @@ export function leaveGrandwalkerToTrash(
     }
     gw.cores = 0
     const gwZoneId = zoneCardId(gw)
-    gwPlayer.trashCards.push(gwZoneId)
-    notifyTrashGained(state, gwOwner, [gwZoneId])
+    putToTrash(state, gwOwner, gwZoneId)
     log(
         state,
         `${sourceName}：${gwPlayer.name}の${getCard(gw.cardId).name}を破壊した。` +

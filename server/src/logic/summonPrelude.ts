@@ -34,13 +34,13 @@ import { takeLifeCores } from "./lifeCores"
 import { payAutoPlan } from "./payCost"
 import { destroyTargetsBatch } from "./removal"
 import { exhaustSpirit } from "./state/exhaust"
-import { notifyHandGained, queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
-import { takeFromTrash } from "./zones/trash"
+import { putToTrash, takeFromTrash } from "./zones/trash"
 import { findExhaustPrevention, payExhaustPreventCost, preventExhaustByPay } from "./state/exhaustPrevent"
 import { askSummonCores, summonCoreOptions, summonPayPlan } from "./summonCores"
 import { summonConditionIgnoreNeedsSoulCore } from "./summonGate"
 import { askTargetNegateIfNeeded, tryPayableTargetNegate } from "./targetNegate"
+import { takeFromHand, addToHand } from "./zones/hand"
 
 // 召喚前の疲労に対する「コストを払って防ぐ」確認の途中経過（state に置かず action / 引数で運ぶ）
 export type SummonPreludeResolution = {
@@ -387,8 +387,7 @@ export function executeSummonPreludes(
                 const taken = takeFromTrash(state, pid, i, { effectOf: pid, sourceCardId: spec.sourceCardId })
                 if (taken !== null) {
                     if (toHand) {
-                        state.players[pid].hand.push(taken)
-                        log(state, `トラッシュの${getCard(taken).name}を手札に戻した。`)
+                        addToHand(state, pid, [taken], { gate: "checked", effectPid: pid, beforeNotify: () => log(state, `トラッシュの${getCard(taken).name}を手札に戻した。`) })
                     } else {
                         state.players[pid].excludedCards.push(taken)
                         log(state, `トラッシュの${getCard(taken).name}をゲームから除外した。`)
@@ -396,7 +395,6 @@ export function executeSummonPreludes(
                     moved++
                 }
             }
-            if (toHand && moved > 0) notifyHandGained(state, pid, moved, pid)
         } else if (spec.op === "exhaust") {
             const cause = preludeExhaustCause(state, pid, spec)
             for (const id of ids) {
@@ -438,13 +436,12 @@ export function executeSummonPreludes(
             for (const cid of cardIds) {
                 const at = player.hand.indexOf(cid)
                 if (at === -1) continue
-                player.hand.splice(at, 1)
-                player.trashCards.push(cid)
+                takeFromHand(state, pid, at)
+                putToTrash(state, pid, cid)
                 discarded.push(cid)
             }
             if (discarded.length > 0) {
                 log(state, `${player.name}は${spec.sourceName}の効果で手札の${discarded.map((id) => getCard(id).name).join("、")}を破棄した。`)
-                queueHandReduced(state, pid, discarded.length)
                 notifyCardsPutToTrashByEffect(state, pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
             }
         } else if (spec.op === "takeGrandwalkerCores") {

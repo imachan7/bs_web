@@ -3,12 +3,14 @@
 import type { GameState, PlayerId } from "../../type"
 import type { ActionHandler } from "../actions/types"
 import { getCard, log, opponentOf, pushResumeFrames } from "../GameState"
-import { fireFieldEventTriggers, notifyHandGained } from "../fieldEventTriggers"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { claimCostForMagic, settleMagicCost } from "../derivedSettle"
-import { collectOwnChangeResolvedRebirths, notifyTrashGained, resolveWithRebirths } from "../rebirth"
+import { collectOwnChangeResolvedRebirths, resolveWithRebirths } from "../rebirth"
 import type { CollectedTrigger } from "../blockDeclared"
 import { randomId } from "../../../../shared/randomId"
 import { battlers, nexusInstances } from "../../../../shared/rules"
+import { addToHand } from "../zones/hand"
+import { putToTrash } from "../zones/trash"
 
 export type MagicInUseEntry = NonNullable<GameState["magicsInUse"]>[number]
 
@@ -93,15 +95,12 @@ function finishMagicUse(state: GameState, magicUseId?: string): void {
     if (entry.dest === "field" || entry.dest === "tegamoto" || entry.dest === "summoned" || entry.dest === "burstSet" || entry.dest === "excluded") {
         // すでに移動済み
     } else if (entry.dest === "hand") {
-        player.hand.push(entry.cardId)
-        log(state, `${getCard(entry.cardId).name}は手札に戻った。`)
-        notifyHandGained(state, entry.pid, 1)
+        addToHand(state, entry.pid, [entry.cardId], { gate: "checked", beforeNotify: () => log(state, `${getCard(entry.cardId).name}は手札に戻った。`) })
     } else if (entry.dest === "deckBottom") {
         player.deck.push(entry.cardId)
         log(state, `${getCard(entry.cardId).name}はデッキの下に戻った。`)
     } else {
-        player.trashCards.push(entry.cardId)
-        if (entry.fromTrash !== true) notifyTrashGained(state, entry.pid, [entry.cardId])
+        putToTrash(state, entry.pid, entry.cardId, entry.fromTrash === true ? { noNotifyReason: "returnFromTrash" } : undefined)
     }
     if (entry.isChange === true && !state.winner) {
         const rebirths: CollectedTrigger[] = []

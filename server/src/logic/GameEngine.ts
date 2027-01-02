@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { closeLedger, openLedger } from "./zoneLedger"
 import { checkBattleLeftovers, noteBattleAtEntry } from "./battleLeftovers"
 import { finishAttackDeclaration } from "./attackDeclaration"
 import { doCombineBrave, doDetachBrave, doExchangeBrave, doSwapImajinSlot } from "./braveOperations"
@@ -26,7 +27,7 @@ import { clearEffectRecords } from "./record"
 import { tryOfferHandUseNegate, type HandUseResume } from "./magic/negate"
 import { paySelfCoreToVoidToll } from "./selfCoreVoidToll"
 import { activeBlockCosts, applyBlockDiscardTolls, askBlockDiscardIfNeeded } from "./blockDiscardToll"
-import { takeFromTrash } from "./zones/trash"
+import { putToTrash, takeFromTrash } from "./zones/trash"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { recordLifeLoss, settleAllLifeZero, settleLifeZero } from "./lifeGate"
 import { fireLifeLostTriggers } from "./lifeReducedTriggers"
@@ -50,7 +51,6 @@ import { exSymbolsOfTrashCard, findSokuFreeSummonSource, isOriginalSummonCost, s
 import type { CardInstance, Color, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { settleAllDerived } from "./derivedSettle"
 import { flushBounces, markBounce } from "./bounce"
-import { queueHandReduced } from "./fieldEventTriggers"
 import { payHandCardUseTax } from "./effectTax"
 import {
     clearBattle, createInstance,
@@ -114,6 +114,7 @@ import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 import { addGrandwalkerCores } from "./grandwalker/oracle"
 import { exhaustNexus } from "./state/exhaust"
 import { finishInterruptedBattle } from "./battleFinish"
+import { takeFromHand, takeCardFromHand } from "./zones/hand"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
 // アタック時効果と【バースト】の解決がすべて終わった時点で、指定先が有効ならフラッシュ①を行わずブロック宣言へ移る。
@@ -210,6 +211,7 @@ export function handleAction(
     if (!state.pendingChoice) delete state.flashTaxSettled
     noteHandleActionEntry(state)
     noteBattleAtEntry(state)
+    openLedger(state)
     const result = dispatchAction(state, pid, action)
     settleAfterResolution(state)
     // 宣言したバーストは、以降に解決する効果が無くなったここで適用する（BURST.md §1.4）。
@@ -241,6 +243,7 @@ export function handleAction(
     settleAllLifeZero(state)
     checkNoMutationAfterSuspend(state)
     checkBattleLeftovers(state, action.type)
+    closeLedger(state, action.type)
     clampNegativeCores(state, action.type)
     return result
 }
@@ -531,8 +534,7 @@ function doBattleSwapSummon(
     payHandCardUseTax(state, pid, FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal", Math.max(0, cost + maintain - (paySources ?? []).reduce((s, x) => s + x.count, 0)), paySources)
     const placedFromField = payCost(state, pid, cost, paySources, maintain)
     player.reserve -= maintain - placedFromField
-    player.hand.splice(handIndex, 1)
-    queueHandReduced(state, pid, 1)
+    takeFromHand(state, pid, handIndex)
     const inst = createInstance(cardId, state.turn, maintain, "freeEffect", "hand")
     inst.isRested = true // 疲労状態で召喚。効果による疲労ではないので入口を通さない（#1641 棚卸し）
     checkBraveHostAsk(state, pid, inst)
@@ -869,24 +871,20 @@ export function doSummon(
     // summonPrelude の手札破棄対象は handIndex で抜く前に cardId へ解決しておく
     const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, summonOrigin)
     // **召喚するカードを先に手札から抜く**：破棄の対象に自分自身が混ざらないようにする
-    player.hand.splice(handIndex, 1)
+    takeFromHand(state, pid, handIndex, tegamotoSource !== undefined ? { noReduceReason: "tempProxy" } : undefined)
     if (tegamotoSource !== undefined) {
         if (tegamotoSource.faceDown) player.tegamotoFaceDown.splice(tegamotoSource.index, 1)
         else player.tegamoto.splice(tegamotoSource.index, 1)
         tegamotoSource.taken = true
     }
-    for (const id of extraIds) {
-        const at = player.hand.indexOf(id)
-        if (at !== -1) player.hand.splice(at, 1)
-    }
+    for (const id of extraIds) takeCardFromHand(state, pid, id)
     putSummonExtraCost(state, pid, card, extraIds)
     applySummonExtraExclude(state, pid, card, excludeIndices)
     if (discardPaid > 0) {
         for (const id of discardIds) {
-            const at = player.hand.indexOf(id)
-            if (at !== -1) player.hand.splice(at, 1)
-            player.trashCards.push(id)
+            takeCardFromHand(state, pid, id)
         }
+        putToTrash(state, pid, discardIds)
         const names = discardIds.map((id) => getCard(id).name).join("、")
         log(state, `${player.name}は召喚コストのうち${discardPaid}を、手札${discardPaid}枚（${names}）の破棄で支払った。`)
         // 破棄でコストを支払えるのは効果によるものなので、追加コストと同じく通知する（#2196）
@@ -894,7 +892,6 @@ export function doSummon(
         // 「スピリットカード**1枚**の召喚に」＝実際に使った時点で貸与を使い切る
         consumeSummonHandDiscardPay(state, pid)
     }
-    queueHandReduced(state, pid, 1 + extraIds.length + discardIds.length)
     const bySokuAction = mode.kind === "soku"
     const flashSummonEffectId =
         mode.kind === "flashSummon" &&

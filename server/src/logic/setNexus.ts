@@ -3,7 +3,6 @@ import { noteCoverage } from "../../../shared/coverage"
 import { placeNexusOnField } from "./nexusZone"
 import { presentSoulCoreTrashedHandCards, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
 import type { GameState, PaySource, PlayerId } from "../type"
-import { queueHandReduced } from "./fieldEventTriggers"
 import { createInstance, getCard, log, placedCoresForSummon, pushResumeFrames, summonLevelCostBonus, summonLv1Lock } from "./GameState"
 import { placeSoulCoreOnSummoned, reserveSoulCoreMustBePlaced, soulCoreInReserve } from "./soulCore"
 import { autoPayPlan, fieldSoulToPlacedWhenFree, fireNexusDeployed, millDeck, payCostWithSoul } from "./EffectModules"
@@ -12,6 +11,7 @@ import { nexusMillPayAmount } from "./nexusPay"
 import { nexusCostZone, nexusUseFrom, nexusZoneCards, type SetNexusSource } from "./nexusSource"
 import { takeFromTrash } from "./zones/trash"
 import { payHandCardUseTax } from "./effectTax"
+import { takeFromHand } from "./zones/hand"
 
 export function doSetNexus(
     state: GameState,
@@ -60,8 +60,8 @@ export function doSetNexus(
         if (deployEff) noteCoverage(deployEff, "deployFromTrash")
         takeFromTrash(state, pid, source.index, "rule")
     } else {
-        nexusZoneCards(player, source.from).splice(source.index, 1)
-        if (source.from === "hand") queueHandReduced(state, pid, 1)
+        if (source.from === "hand") takeFromHand(state, pid, source.index)
+        else nexusZoneCards(player, source.from).splice(source.index, 1)
     }
 
     const nexusInst = createInstance(cardId, state.turn, maintain)

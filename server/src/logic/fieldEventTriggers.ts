@@ -1,4 +1,7 @@
 // 盤面の出来事（fieldEvent）で起きる誘発の収集と解決。手札を得た・ネクサスを配置したときの通知もここ
+import { noteLedger } from "./zoneLedger"
+import { queueHandGained, queueHandReduced, registerHandGainNotifier } from "./zones/hand"
+export { queueHandGained, queueHandReduced }
 import { bindEventTargetCostPick, bindEventSubjectTeamPick, bindEventSubjectFamilyPick, bindEventSubjectColorFilter } from "./bindEventPick"
 import { emitEffectNoticeFor } from "./effectNotice"
 import { canFireWhileWaiting, isDestroyWaiting, isLeaveRelatedTrigger, isReturnWaiting, isTrashWaiting, isVanishWaiting, waitingEventFor, frameWaitingEvent } from "../../../shared/rules/waiting"
@@ -1506,6 +1509,7 @@ export function notifyHandGained(
     suppressFieldTriggersFor?: PlayerId,
 ): void {
     if (count < 1 || state.winner) return
+    noteLedger("handGained", gainerPid, count)
     const resolvedCausePid = cause?.causePid ?? effectPid ?? state.currentEffectSource?.pid
     const resolvedCauseType = cause?.causeType ?? (cause === undefined && effectPid === undefined ? state.currentEffectSource?.type : undefined)
     const resolvedCauseExtraTypes = cause?.causeExtraTypes ?? (cause === undefined && effectPid === undefined ? state.currentEffectSource?.extraSourceTypes : undefined)
@@ -1641,12 +1645,7 @@ function notifyHandReduced(state: GameState, pid: PlayerId, count = 1): void {
 }
 
 // 手札からカードが離れた出来事（BS39-X06 Lv3）を列へ積む。
-// 破棄・使用・召喚・配置・デッキ戻し・手元置き・カードの下置き等、手札が減る経路すべてから無条件に呼ぶ。
-// 同じ効果の中でドロー後に破棄して結果的に枚数が減っていなくても、手札から離れた時点で積む（Q6301・Q6302）
-export function queueHandReduced(state: GameState, pid: PlayerId, count = 1): void {
-    if (count < 1 || state.winner) return
-    ;(state.pendingHandReducedQueue ??= []).push({ pid, count })
-}
+
 
 // 積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
 // （選択待ち・ブレイヴの残す/残さない・コアの行き先選びが決着するまで待つ）。
@@ -1672,12 +1671,7 @@ export function fireQueuedHandReduced(state: GameState): void {
     }
 }
 
-// 破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
-// 確定の途中で割り込ませず、破壊の列を確定し終えた地点（fireQueuedDestroyBursts の入口）で
-// fireQueuedHandGained が notifyHandGained へ渡す。cause* は手札を増やした効果の発生源
-export function queueHandGained(state: GameState, pid: PlayerId, cause: { causePid: PlayerId; causeType: CardType; causeColors: Color[] }): void {
-    ;(state.pendingHandGainedQueue ??= []).push({ pid, count: 1, ...cause })
-}
+
 
 // 積まれた「手札が増えた」出来事を出す。ガードは破壊後バーストと同じ（選択待ち・ブレイヴの残す/残さない・
 // コアの行き先選びが決着するまで待つ）。同じ持ち主・同じ原因の分は枚数をまとめて1回の出来事にする
@@ -1985,3 +1979,5 @@ export function bindEventTargets(action: EffectAction, ids: string[] | undefined
     }
     return bind(action) as EffectAction
 }
+
+registerHandGainNotifier(notifyHandGained)

@@ -9,8 +9,8 @@ import { cardColorsInZone } from "../../../../shared/rules/level"
 import { requestCardChoice } from "../targeting"
 import { onDeckInsertAt, onDeckRemoveTop } from "../zones/deckFaceUp"
 import { burstCardIgnoresEffects } from "../keywords/burst"
-import { notifyHandGained } from "../fieldEventTriggers"
-import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "../handGate"
+import { handGainCapRemaining, handGainDenial } from "../handGate"
+import { addToHand } from "../zones/hand"
 
 // revealOpponentBurst / peekOpponentBurst の then の中にある colorNotInRevealed・sameColorAsRevealed の印を、
 // オープン／確認したカードの色で置き換える／外す。
@@ -215,9 +215,7 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
         // ログにはカード名を出さない（両者が読むため）
         log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見て、${taken.length > 0 ? `${taken.length}枚を手札に加え、` : ""}${bottomOrder.length}枚をデッキの下に置いた。`)
         if (taken.length === 0) return
-        player.hand.push(...taken.map((i) => top[i]!))
-        recordEffectHandGain(state, owner, taken.length)
-        notifyHandGained(state, owner, taken.length)
+        addToHand(state, owner, taken.map((i) => top[i]!), { gate: "checked", recordEffectGain: true })
     }
     if (!state.interactiveTargets) {
         finish(remaining)

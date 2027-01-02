@@ -13,6 +13,7 @@ import { magicUseRestriction } from "./magicUseRestriction"
 import { magicTargetMissing } from "./magic/targetRequirement"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "./magic/freeUseSurcharge"
 import { useMagicByEffect } from "./magic/effectUse"
+import { takeFromHand, addToHand, queueHandReduced } from "./zones/hand"
 
 export interface ZeroCounterSubject {
     instanceId: string
@@ -190,7 +191,7 @@ export function runZeroCounterWindow(state: GameState, action: PresentAction): v
         const presented = [...candidates]
         for (const cardId of presented) {
             const idx = state.players[action.responderPid].hand.indexOf(cardId)
-            if (idx >= 0) state.players[action.responderPid].hand.splice(idx, 1)
+            if (idx >= 0) takeFromHand(state, action.responderPid, idx, { noReduceReason: "revealToInspect" })
         }
         resolvePresented(state, { type: "zeroCounterWindow", stage: "resolve", responderPid: action.responderPid, actorPid: action.actorPid, subjects: action.subjects, presented, phase: state.phase, turn: state.turn })
         return
@@ -233,7 +234,7 @@ export function resolveZeroCounterChoice(state: GameState, pending: PendingChoic
     const hand = state.players[info.responderPid].hand
     const idx = hand.indexOf(pick)
     if (idx < 0) return "選択できない候補です"
-    hand.splice(idx, 1)
+    takeFromHand(state, info.responderPid, idx, { noReduceReason: "revealToInspect" })
     const presented = [...info.presented, pick]
     const more = zeroCounterCandidates(state, info.responderPid, info.subjects)
     if (more.length > 0) askPresent(state, action, presented, more, "addMore")
@@ -242,8 +243,8 @@ export function resolveZeroCounterChoice(state: GameState, pending: PendingChoic
 }
 
 function returnPresentedToHand(state: GameState, pid: PlayerId, cardIds: string[], reason: string): void {
+    addToHand(state, pid, cardIds, { noGainReason: "restoreRevealed" })
     for (const cardId of cardIds) {
-        state.players[pid].hand.push(cardId)
         log(state, `${getCard(cardId).name}は${reason}ため手札に戻った。`)
     }
 }
@@ -270,6 +271,8 @@ function resolvePresented(state: GameState, action: ResolveAction): void {
             returnPresentedToHand(state, action.responderPid, [cardId], "条件を満たせなくなった")
             continue
         }
+        // 提示しただけでは手札は減っていない。使うと決まったこのときに数える（Q6301「破棄したとき・使用したとき」。使えずに手札へ戻った分は数えない）
+        queueHandReduced(state, action.responderPid, 1)
         noteCoverage(entry, "magic")
         const prefix = entry.timing === "zeroCounter" ? "【ゼロカウンター】" : ""
         log(state, `${state.players[action.responderPid].name}は${prefix}${card.name}を使用した。（コスト0）`)

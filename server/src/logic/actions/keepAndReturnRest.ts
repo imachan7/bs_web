@@ -22,6 +22,7 @@ import { faceDownSummonOnLeave, takeTegamotoFaceDownForDeckBottom } from "../zon
 import type { CardInstance } from "../../type"
 import type { InternalAction } from "../../types/internalAction"
 import type { EffectAttempt } from "../../../../shared/rules"
+import { takeManyFromHand } from "../zones/hand"
 
 type ReturnItem =
     | { kind: "hand"; key: string; index: number; cardId: string }
@@ -439,7 +440,7 @@ const keepAndReturnRestHandler: ActionHandler<"keepAndReturnRest"> = (ctx, actio
         const kimeraToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "kimera" }> => x.kind === "kimera").map((x) => x.index)
         const bravesToRemove = nonFieldItems.filter((x): x is Extract<ReturnItem, { kind: "combinedBrave" }> => x.kind === "combinedBrave").map((x) => x.brave)
 
-        for (const idx of [...handToRemove].sort((a, b) => b - a)) player.hand.splice(idx, 1)
+        takeManyFromHand(state, targetPid, handToRemove)
         for (const idx of [...tegamotoToRemove].sort((a, b) => b - a)) player.tegamoto.splice(idx, 1)
         takeTegamotoFaceDownForDeckBottom(state, targetPid, tegamotoFaceDownToRemove)
         for (const idx of [...kimeraToRemove].sort((a, b) => b - a)) player.kimeraCards.splice(idx, 1)

@@ -13,9 +13,9 @@ import type { EffectAction, GameState, PlayerId } from "../../type"
 import type { RevealedExtraToHandSlot } from "../../types/effectDefOpenedBy"
 import type { ActionCtx, ActionHandler } from "../actions/types"
 import { currentLevel, getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
-import { notifyHandGained } from "../EffectModules"
-import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "../handGate"
+import { handGainCapRemaining, handGainDenial } from "../handGate"
 import { recordRevealedAddedToHand } from "../record"
+import { addToHand } from "../zones/hand"
 
 // 自分のスピリットの効果で自分のデッキをオープンした時点で、有効な openedExtraToHand を集める
 export function collectOpenedExtraToHand(
@@ -98,11 +98,7 @@ function takeOneToHand(state: GameState, zone: NonNullable<GameState["revealedCa
     zone.cardIds.splice(index, 1)
     if (!zone.taken) zone.taken = []
     zone.taken.push({ cardId, to: "hand" })
-    state.players[slot.ownerPid].hand.push(cardId)
-    recordSlotCoverage(slot)
-    recordRevealedAddedToHand(state, "other") // 場の継続効果の追加回収（B35-1）
-    recordEffectHandGain(state, slot.ownerPid, 1)
-    notifyHandGained(state, slot.ownerPid, 1)
+    addToHand(state, slot.ownerPid, [cardId], { gate: "checked", recordEffectGain: true, beforeNotify: () => { recordSlotCoverage(slot); recordRevealedAddedToHand(state, "other") } })
     log(state, `${slot.sourceName}：${state.players[slot.ownerPid].name}は${getCard(cardId).name}を手札に加えた。`)
 }
 

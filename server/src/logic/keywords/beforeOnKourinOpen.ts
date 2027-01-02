@@ -21,13 +21,15 @@ import {
     maxMatchingCardsForGroups,
 } from "../../../../shared/rules/revealGroups"
 import { triggerStopped } from "../../../../shared/rules/triggerSuppression"
-import { emitEvent, notifyHandGained, resolveAction } from "../EffectModules"
+import { emitEvent, resolveAction } from "../EffectModules"
 import { findInstanceAnywhere, getCard, log, resolveInOrder, suspend } from "../GameState"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { handGainDenial } from "../handGate"
 import { recordMoved } from "../record"
 import { hasGrantedTrigger } from "../triggers"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
+import { addToHand } from "../zones/hand"
+import { putToTrash } from "../zones/trash"
 
 // target が実際に発揮する『このスピリットの煌臨時』効果があるか確認し、
 // あればその中に含まれる revealHandGroups.groups（無ければ空配列）を返す。
@@ -138,20 +140,19 @@ const beforeOnKourinOpenInternalHandler: ActionHandler<"beforeOnKourinOpenIntern
             const cardId = revealed[i]!
             if (chosenSet.has(i)) {
                 if (handGainDenial(state, { pid: owner, from: "revealed", cause: "effect", srcColors })) {
-                    player.trashCards.push(cardId)
+                    putToTrash(state, owner, cardId)
                     trashed.push(cardId)
                     log(state, `${sourceName}：効果によって手札が増やせないため、${getCard(cardId).name}は手札に加えられず破棄された。`)
                 } else {
-                    player.hand.push(cardId)
                     added.push(cardId)
                 }
             } else {
-                player.trashCards.push(cardId)
+                putToTrash(state, owner, cardId)
                 trashed.push(cardId)
             }
         }
         if (added.length > 0) {
-            notifyHandGained(state, owner, added.length)
+            addToHand(state, owner, added, { gate: "checked" })
             log(state, `${player.name}は${sourceName}の効果で、${added.map((id) => getCard(id).name).join("、")}を手札に加えた。`)
         }
         if (trashed.length > 0) {

@@ -12,7 +12,7 @@ import { ownHandDiscardModFor } from "./actions/drawDiscard"
 import { unpayableReason } from "./actions/pay"
 import { coreGainAllowance, coreGainBlocked, lifeNonSoulCoreBlockedByEffect, takeCoreGainAllowance } from "./coreGainCap"
 import { coreRemovalAllowed } from "./coreGate"
-import { fireFieldEventTriggers, queueHandReduced } from "./fieldEventTriggers"
+import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { handGainDenial } from "./handGate"
 import { checkNexusDeplete } from "./nexusVanish"
 import { destroySpirit } from "./removal"
@@ -34,6 +34,8 @@ import { matchesPick } from "./actions/revealAction"
 import { doKourinByMode } from "./keywords/kourin"
 import { canPayEffectFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import type { ActionHandler } from "./actions/types"
+import { takeManyFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 type ReviveDef = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
@@ -348,12 +350,9 @@ export function applyHandDiscardMany(
             return { status: "pick", remaining, nextPicked, need }
         }
     }
-    const discardSet = new Set(toDiscard)
-    const discarded = toDiscard.map((i) => player.hand[i]!)
-    player.hand = player.hand.filter((_, i) => !discardSet.has(i))
-    player.trashCards.push(...discarded)
+    const discarded = takeManyFromHand(state, ownerPid, toDiscard)
+    putToTrash(state, ownerPid, discarded)
     log(state, `${player.name}は手札の${discarded.map((id) => getCard(id).name).join("・")}を破棄した。`)
-    queueHandReduced(state, ownerPid, discarded.length)
     notifyCardsPutToTrashByEffect(state, ownerPid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
     return { status: "done" }
 }

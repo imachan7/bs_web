@@ -10,7 +10,8 @@ import { wouldDeplete } from "./soulCore"
 import { takeNexusOffField } from "./nexusZone"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { fireFieldEventTriggers, resolveCollected } from "./fieldEventTriggers"
-import { collectNexusLeaveRebirths, notifyTrashGained } from "./rebirth"
+import { collectNexusLeaveRebirths } from "./rebirth"
+import { putToTrash } from "./zones/trash"
 
 function commitNexusVanish(state: GameState, ownerPid: PlayerId, instanceId: string, actorPid?: PlayerId, deferTrigger = false): void {
     const player = state.players[ownerPid]
@@ -19,9 +20,7 @@ function commitNexusVanish(state: GameState, ownerPid: PlayerId, instanceId: str
     if (!inst) return
     const colors = instColors(inst)
     const cardId = zoneCardId(inst)
-    player.trashCards.push(cardId)
-    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はLv1のコストを満たさなくなり消滅した。`)
-    notifyTrashGained(state, ownerPid, [cardId])
+    putToTrash(state, ownerPid, cardId, { beforeNotify: () => log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）はLv1のコストを満たさなくなり消滅した。`) })
     if (!deferTrigger && actorPid !== undefined && actorPid !== ownerPid && !state.winner) {
         fireFieldEventTriggers(
             state,

@@ -14,12 +14,13 @@ import { validateUseHandAbility } from "./handAbilityGate"
 import { payHandCardUseTax } from "./effectTax"
 import { markPayConfirmed } from "./actions/pay"
 import { resolveAction } from "./EffectModules"
-import { queueHandReduced } from "./fieldEventTriggers"
 import { runAccelUse } from "./keywords/accelUse"
 import { runChangeUse } from "./keywords/change"
 import { tryOfferHandUseNegate } from "./magic/negate"
 import { tryArmorShinkaSubstitute } from "./keywords/onstage"
 import { recordOncePerTurnByName } from "./record"
+import { takeFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 function bindSelfCard(action: EffectAction, cardId: string): EffectAction {
     if (action.type === "moveCards" && action.onlySelfCard) return { ...action, onlyCardIds: [cardId] }
@@ -148,9 +149,8 @@ export function executeHandDiscardSelf(
     if (idx < 0) return
     payHandCardUseTax(state, pid, FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal")
     if (effect.oncePerTurnByName) recordOncePerTurnByName(state, pid, card.name, effect.timing)
-    player.hand.splice(idx, 1)
-    player.trashCards.push(cardId)
-    queueHandReduced(state, pid, 1)
+    takeFromHand(state, pid, idx)
+    putToTrash(state, pid, cardId)
     notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "hand" }])
     log(state, `${player.name}は手札の${card.name}を破棄して効果を発動した。`)
     resolveAction(state, pid, null, markPayConfirmed(withEffectId(state, effect)), undefined, card.colors, "spirit", undefined, undefined, cardId)

@@ -7,8 +7,6 @@ import { coreRemovalAllowed } from "./coreGate"
 import type { CardInstance, DestroyContext, EffectAction, GameState, PaySource, PlayerId, ResumeFrame } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { BraveLeaveDest } from "../types/gameState"
-import { notifyHandGained } from "./fieldEventTriggers"
-import { notifyTrashGained } from "./rebirth"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { committedSummonReserve, consumeBraveHostChoice, findInstanceAnywhere, getCard, log, instMinLevelCores, noteMissedBraveHostAsk, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
@@ -61,6 +59,8 @@ import {
 import { randomId } from "../../../shared/randomId"
 import { removeFromField } from "./leaveField"
 import { normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreLeavesField, transferSoulCorePointer } from "./soulCore"
+import { addToHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 // **合体処理の唯一の入口。** ブレイヴの実体を field.combinedBraves へ入れ、
 // ホストが braveRefs で参照する（参照方式。§2.3）。かつては GameEngine.ts の
@@ -428,8 +428,7 @@ export function resumeBraveDestroy(state: GameState, frame: BraveDestroyFrame): 
             placeCardsExcludedByDestroyedVanished(state, ownerPid, [zoneCardId(b)], excludedSources)
         } else {
             const zid = zoneCardId(b)
-            player.trashCards.push(zid)
-            notifyTrashGained(state, ownerPid, [zid])
+            putToTrash(state, ownerPid, zid)
         }
     }
     refreshLevelAsOverrides(state)
@@ -467,9 +466,7 @@ function takeCombinedBraveOut(state: GameState, ownerPid: PlayerId, host: CardIn
 export function returnCombinedBraveToHand(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, byOpponent: boolean): void {
     const player = state.players[ownerPid]
     if (takeCombinedBraveOut(state, ownerPid, host, brave, "hand", byOpponent)) return
-    player.hand.push(zoneCardId(brave))
-    refreshLevelAsOverrides(state)
-    log(state, `${player.name}の${getCard(host.cardId).name}のブレイヴ「${getCard(brave.cardId).name}」は手札に戻った。`)
+    addToHand(state, ownerPid, [zoneCardId(brave)], { gate: "checked", beforeNotify: () => { refreshLevelAsOverrides(state); log(state, `${player.name}の${getCard(host.cardId).name}のブレイヴ「${getCard(brave.cardId).name}」は手札に戻った。`) } })
 }
 
 // 合体中のブレイヴ**だけ**をデッキの一番下へ戻す（returnCombinedBraveToHand のデッキ下版。
@@ -645,8 +642,8 @@ export function flushBraveKeeps(state: GameState): void {
             if (typeof dest === "object" && dest.kind === "kourinOrigin") {
                 const destHost = battlers(p).find((s) => s.instanceId === dest.hostInstanceId)
                 if (destHost) destHost.kourinOrigins = [...(destHost.kourinOrigins ?? []), zoneId]
-                else p.trashCards.push(zoneId)
-            } else if (dest === "hand") p.hand.push(zoneId)
+                else putToTrash(state, entry.pid, zoneId, { noNotifyReason: "afterWinner" })
+            } else if (dest === "hand") addToHand(state, entry.pid, [zoneId], { noGainReason: "setup" })
             else if (dest === "tegamoto") p.tegamoto.push(zoneId)
             else if (dest === "deckTop") {
                 const at = entry.hostInstanceId === undefined ? 0 : Math.min(1, p.deck.length)
@@ -654,7 +651,7 @@ export function flushBraveKeeps(state: GameState): void {
                 onDeckInsertAt(p, at, 1)
             } else if (dest === "deckBottom") p.deck.push(zoneId)
             else if (dest === "excluded") p.excludedCards.push(zoneId)
-            else p.trashCards.push(zoneId)
+            else putToTrash(state, entry.pid, zoneId, { noNotifyReason: "afterWinner" })
         }
         return
     }
@@ -879,14 +876,11 @@ function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardIn
             refreshLevelAsOverrides(state)
             log(state, `${player.name}の${name}は、${how}${getCard(destHost.cardId).name}の煌臨元カードになった。`)
         } else {
-            player.trashCards.push(zoneId)
-            notifyTrashGained(state, entry.pid, [zoneId])
+            putToTrash(state, entry.pid, zoneId)
             log(state, `${player.name}の${name}は、${how}トラッシュに置かれた。`)
         }
     } else if (dest === "hand") {
-        player.hand.push(zoneId)
-        log(state, `${player.name}の${name}は、${how}${DEST_LABEL[dest]}に置かれた。`)
-        notifyHandGained(state, entry.pid, 1)
+        addToHand(state, entry.pid, [zoneId], { gate: "checked", beforeNotify: () => log(state, `${player.name}の${name}は、${how}${DEST_LABEL[dest]}に置かれた。`) })
     } else if (dest === "tegamoto") {
         player.tegamoto.push(zoneId)
         log(state, `${player.name}の${name}は、${how}オープンして${DEST_LABEL[dest]}に置かれた。`)
@@ -902,8 +896,7 @@ function sendUnkeptBrave(state: GameState, entry: { pid: PlayerId; brave: CardIn
         // 行き先は「残す」確認の前に決まっている。誘発の発生源は置く時点で数え直す
         placeCardsExcludedByDestroyedVanished(state, entry.pid, [zoneId], destroyedVanishedExcludedSources(state, entry.pid, "brave"))
     } else {
-        player.trashCards.push(zoneId)
-        notifyTrashGained(state, entry.pid, [zoneId])
+        putToTrash(state, entry.pid, zoneId)
         log(state, `${player.name}の${name}は、${how}トラッシュに置かれた。`)
     }
     // 残したブレイヴが2つ以上なら、どれでバトルを継続するかを持ち主に聞く（#869）

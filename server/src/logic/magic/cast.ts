@@ -7,7 +7,7 @@ import { getCard, opponentOf, suspend, findInstanceAnywhere, log, findBattler, p
 import { findMagicFreeGrant, hasMagicRestriction, effectiveCost, exSymbolsOfTrashCard, magicEffectiveColors, magicSurcharge } from "../../../../shared/cost"
 import { moveSoulCore, normalReserveOf, wouldDepleteOf } from "../soulCore"
 import { recordMagicUse } from "../record"
-import { emitEvent, queueHandReduced, payCostWithSoul, resolveAction } from "../EffectModules"
+import { emitEvent, payCostWithSoul, resolveAction } from "../EffectModules"
 import { destroySpirit } from "../removal"
 import { canPayMagicCost, payMagicCostThenResolve } from "./payThenResolve"
 import { canPayEffectFlashTax, chargeEffectFlashUse } from "../flashUseTax"
@@ -26,6 +26,7 @@ import { magicTargetMissing } from "./targetRequirement"
 import { consumeHandCostDelta } from "../summonCostRules"
 import { magicUseTiming } from "../../../../shared/magicTiming"
 import { passFlashPriority, MAGIC_FREE_OPTIONS, COUNT_IS_BODIES } from "../GameEngine"
+import { takeFromHand } from "../zones/hand"
 
 // 無効化の途中で選択待ちになったとき、「マジックを使用したとき」の誘発を後へ積む
 function pushResumeFramesAfterNegate(
@@ -514,8 +515,7 @@ export function doCastMagic(
     } else if (fromTegamoto) {
         player.tegamoto.splice(handIndex, 1)
     } else {
-        player.hand.splice(handIndex, 1)
-        queueHandReduced(state, pid, 1)
+        takeFromHand(state, pid, handIndex)
         consumeHandCostDelta(state, pid, cardId)
     }
     // 解決し終えるまでは使用中（トラッシュへは最後に置く。magic/inUse.ts）
@@ -633,7 +633,7 @@ export function applyProvocationUse(state: GameState, entry: NonNullable<Pending
         needAfterCores: cost,
     })
     if (res !== "go") return
-    player.hand.splice(handIndex, 1)
+    takeFromHand(state, entry.pid, handIndex)
     log(state, `${player.name}は${card.name}を使用した。（コスト${cost}）`)
     // 支払い（対話ではどのコアから払うかを聞く）の後、通常の使用と同じ手続き（使用回数の記録・無効化・使用時の誘発・使用中の扱い）で解決する（#525）
     payMagicCostThenResolve(state, entry.pid, card.cardId, cost, { type: "useMagicCard", cardId: card.cardId, timing: "flash", paidCost: true, fromHand: true }, { decline: { magicReturn: { cardId: card.cardId, to: "hand" } } })

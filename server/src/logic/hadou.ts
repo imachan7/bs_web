@@ -14,12 +14,12 @@ import { handCardBanned, timedFlashLocked, zoneSpiritEffectsDisabled } from "../
 import { noteCoverage } from "../../../shared/coverage"
 import { getCard, log, suspend } from "./GameState"
 import { resolveAction } from "./EffectModules"
-import { queueHandReduced } from "./fieldEventTriggers"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { beginMagicUse } from "./magic/inUse"
 import { currentRecordScope, lastMovedOf, lastPlacedCoresOf, lastTargetsOf, lastVanishedOf } from "./record"
 import { chargeEffectFlashUse } from "./flashUseTax"
 import { countOf } from "./count"
+import { takeFromHand } from "./zones/hand"
 
 type HadouEffect = Extract<EffectDef, { kind: "hadou" }>
 
@@ -183,8 +183,7 @@ export function useHadouMagic(state: GameState, pid: PlayerId, cardId: string, e
     if (tax !== "go") return
     noteCoverage(effect, "hadou")
     player.hadouUsedThisTurn = state.turn
-    player.hand.splice(handIndex, 1)
-    queueHandReduced(state, pid, 1)
+    takeFromHand(state, pid, handIndex)
     log(state, `${player.name}は手札の${card.name}の【覇導】をコストを支払わずに使用した。`)
 
     // 【覇導】は「手札にあるこのカードをコストを支払わずに使用する」効果（Q25748）。ほかの使用と同じ道を通し、

@@ -1,4 +1,5 @@
 // smoke パート1069（#743：任意の召喚・配置は、置くコアの選択待ちでやめられる。強制の召喚はやめられない）
+import { resetLedger } from "../../server/src/logic/zoneLedger"
 import { act, assert, createGame, createInstance, getCard, refreshLevelAsOverrides, resolveAction, runTurnStart } from "./helpers"
 import type { GameState } from "./helpers"
 
@@ -90,6 +91,7 @@ console.log("=== 4. 手札からの召喚（summon）に declinable があれば
         const s = setup(declinable ? "hand-declinable" : "hand-forced")
         s.pendingChoice = null
         s.players.p1.hand = [BEETLE]
+        resetLedger() // 解決の途中で、テストが直接手札を書き換えたため
         resolveAction(s, "p1", null, { type: "summon", from: "hand", ...(declinable ? { declinable: true as const } : {}) })
         const pc = s.pendingChoice as GameState["pendingChoice"]
         assert(pc?.effectCostPay !== undefined, `置くコアの待ちが立つ（declinable=${String(declinable)}）`)

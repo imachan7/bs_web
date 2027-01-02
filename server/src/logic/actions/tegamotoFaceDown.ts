@@ -2,14 +2,14 @@
 import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 import type { CardInstance, GameState, PlayerId } from "../../type"
 import type { MoveCardsOtherAction } from "../../types/moveCardsAction"
-import { notifyHandGained } from "../fieldEventTriggers"
 import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
-import { pushHandAndRecord } from "../handGate"
 import { onDeckRemoveAt } from "../zones/deckFaceUp"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
 import { excludeCardsFromHand } from "../zones/handExclude"
+import { takeFromHand } from "../zones/hand"
 import { takeFromTrash } from "../zones/trash"
 import { zoneLabel, zoneOf } from "./moveCardsCandidates"
+import { addToHand } from "../zones/hand"
 
 export function moveDeckToTegamotoFaceDown(
     state: GameState,
@@ -121,7 +121,7 @@ export function resolveExcludeWithFaceDown(
     let committed: string[] = []
     if (at >= 0 && at < faceUpEntries.length) {
         const picked = faceUpEntries[at]!
-        const cardId = picked.zone === "trash" ? takeFromTrash(state, zonePid, picked.index, { effectOf: owner, sourceCardId: self?.cardId ?? null }) : zoneOf(player, picked.zone).splice(picked.index, 1)[0]
+        const cardId = picked.zone === "trash" ? takeFromTrash(state, zonePid, picked.index, { effectOf: owner, sourceCardId: self?.cardId ?? null }) : picked.zone === "hand" ? takeFromHand(state, zonePid, picked.index) : zoneOf(player, picked.zone).splice(picked.index, 1)[0]
         if (cardId != null) {
             if (picked.zone === "tegamoto") {
                 const res = commitTegamotoDiscardOrExclude(state, zonePid, owner, "excluded", [{ cardId, faceDown: false }], sourceName, srcMeta)
@@ -267,9 +267,7 @@ export function resolveReturnTegamotoFaceDown(
     const at = chosenOption !== undefined ? options.indexOf(chosenOption) : options.length - 1
     const cardId = at >= 0 ? player.tegamotoFaceDown.splice(at, 1)[0] : undefined
     if (cardId === undefined) return finish(done)
-    pushHandAndRecord(state, owner, [cardId])
-    log(state, `${sourceName}：${player.name}は裏向きの手元の${getCard(cardId).name}を手札に戻した。`)
-    notifyHandGained(state, owner, 1)
+    addToHand(state, owner, [cardId], { gate: "checked", recordEffectGain: true, beforeNotify: () => log(state, `${sourceName}：${player.name}は裏向きの手元の${getCard(cardId).name}を手札に戻した。`) })
     const { asked: _asked, ...rest } = action
     if (remaining > 1) {
         resolveReturnTegamotoFaceDown(state, owner, self, { ...rest, count: remaining - 1, done: [...done, cardId] }, undefined, sourceName, recordMoved)

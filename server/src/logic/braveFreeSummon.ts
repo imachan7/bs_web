@@ -9,6 +9,7 @@ import { getCard, log, noteBraveHostChoice, summonMinCores, suspend } from "./Ga
 import { summonFreeFromHandIndex } from "./EffectModules"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { summonDenial } from "./summonGate"
+import { addToHand } from "./zones/hand"
 
 type SummonAction = Extract<GameAction, { type: "summon" }>
 
@@ -76,7 +77,7 @@ export function tryBraveFreeSummon(state: GameState, pid: PlayerId, action: Summ
     if (origin.zone !== "hand") {
         if (origin.zone === "tegamotoFaceDown") player.tegamotoFaceDown.splice(origin.index, 1)
         else player.tegamoto.splice(origin.index, 1)
-        player.hand.push(cardId)
+        addToHand(state, pid, [cardId], { noGainReason: "tempProxy" })
         handIndex = player.hand.length - 1
     }
     // プレイヤー自身の召喚操作（合体先は画面で決めて braveTargetInstanceId に入ってくる）

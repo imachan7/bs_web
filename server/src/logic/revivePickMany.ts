@@ -13,6 +13,8 @@ import { canPaySourceCoresToTrash, maxPayableReviveAction, paySourceCoresToTrash
 import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
 import { soulCoreToTrashBlocked } from "../../../shared/rules/constraints"
 import { normalCoresOn, normalReserveOf, payCoresToTrash } from "./soulCore"
+import { takeFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 type Target = { pid: PlayerId; instanceId: string; context?: DestroyContext }
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
@@ -162,8 +164,8 @@ function discardHand(state: GameState, pid: PlayerId, indices: number[]): void {
     const player = state.players[pid]
     const discarded: string[] = []
     for (const i of [...indices].sort((a, b) => b - a)) {
-        const cardId = player.hand.splice(i, 1)[0]!
-        player.trashCards.push(cardId)
+        const cardId = takeFromHand(state, pid, i)!
+        putToTrash(state, pid, cardId)
         discarded.push(cardId)
     }
     if (discarded.length > 0) notifyHandDiscardedByEffect(state, pid, discarded, null)

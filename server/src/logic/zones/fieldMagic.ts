@@ -1,6 +1,6 @@
 // 場に残るマジック（BS19-099 等）の配置と破棄。置き場所は PlayerState.field.magics、
 // 中身の継続効果・fieldEvent は effectSources() がこの配列を返すことで効く（shared/rules/level.ts）
-import { takeFromTrash } from "./trash"
+import { putToTrash, takeFromTrash } from "./trash"
 import { inUseOf, redirectMagicInUse } from "../magic/inUse"
 import type { ActionCtx, ActionRegistry, ResolveOpts } from "../actions/types"
 import type { CardInstance, EffectAction, GameState, PlayerId, PlayerState } from "../../type"
@@ -8,13 +8,12 @@ import { createInstance, getCard, log, opponentOf, suspend } from "../GameState"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { matchesPick } from "../actions/revealAction"
 import { handGainDenial } from "../handGate"
-import { notifyHandGained } from "../fieldEventTriggers"
 import { recordMoved } from "../record"
 import { notifyOwnFieldMagicPlaced } from "../handFreeSummon"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { zoneCardId } from "../../../../shared/rules/cardFace"
-import { notifyTrashGained } from "../rebirth"
 import { vacateBurst } from "../burstSlot"
+import { addToHand } from "./hand"
 
 type MoveCards = Extract<EffectAction, { type: "moveCards" }>
 
@@ -68,8 +67,7 @@ export function trashFieldMagic(state: GameState, ownerPid: PlayerId, inst: Card
     if (index === -1) return
     player.field.magics.splice(index, 1)
     const zid = zoneCardId(inst)
-    player.trashCards.push(zid)
-    notifyTrashGained(state, ownerPid, [zid])
+    putToTrash(state, ownerPid, zid)
     log(state, `${getCard(inst.cardId).name}は破棄され、${player.name}のトラッシュへ置かれた。`)
 }
 
@@ -120,9 +118,7 @@ export function returnFieldMagicToHand(state: GameState, zonePid: PlayerId, inst
     const before = player.field.magics.length
     player.field.magics = player.field.magics.filter((m) => m.instanceId !== inst.instanceId)
     if (player.field.magics.length === before) return false
-    player.hand.push(zoneCardId(inst))
-    log(state, `${getCard(inst.cardId).name}は${player.name}の手札に戻った。`)
-    notifyHandGained(state, zonePid, 1)
+    addToHand(state, zonePid, [zoneCardId(inst)], { gate: "checked", beforeNotify: () => log(state, `${getCard(inst.cardId).name}は${player.name}の手札に戻った。`) })
     return true
 }
 

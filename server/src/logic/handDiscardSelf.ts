@@ -261,7 +261,7 @@ export function commitDiscardedHandCards(
         ...(effSrc !== undefined && effSrc.pid === targetPid && effSrc.extraSourceTypes !== undefined ? { sourceExtraTypes: effSrc.extraSourceTypes } : {}),
     }
     if (opts.toTegamotoByField) {
-        if (opts.alreadyInTrash !== true) pushDiscardedHandCards(player, cardIds, true)
+        if (opts.alreadyInTrash !== true) pushDiscardedHandCards(state, targetPid, cardIds, true)
         finishHandDiscardCommit(state, targetPid, cardIds, [], opts.effectOwnerPid, opts.tryFreeSummon, opts.srcInstanceId, meta)
         return
     }
@@ -279,17 +279,17 @@ export function commitDiscardedHandCards(
         }
     }
     if (offerIds.length === 0) {
-        if (opts.alreadyInTrash !== true) pushDiscardedHandCards(player, cardIds, false)
+        if (opts.alreadyInTrash !== true) pushDiscardedHandCards(state, targetPid, cardIds, false)
         finishHandDiscardCommit(state, targetPid, cardIds, cardIds, opts.effectOwnerPid, opts.tryFreeSummon, opts.srcInstanceId, meta)
         return
     }
     if (!state.interactiveTargets) {
-        if (opts.alreadyInTrash !== true && plainIds.length > 0) pushDiscardedHandCards(player, plainIds, false)
+        if (opts.alreadyInTrash !== true && plainIds.length > 0) pushDiscardedHandCards(state, targetPid, plainIds, false)
         const pendingThen: { cardId: string; action: EffectAction }[] = []
         for (const cardId of offerIds) {
             const deployEff = findDeployInsteadOnTrashed(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta.sourceCardId, true)
             if (deployEff !== undefined) {
-                if (opts.alreadyInTrash !== true) pushDiscardedHandCards(player, [cardId], false)
+                if (opts.alreadyInTrash !== true) pushDiscardedHandCards(state, targetPid, [cardId], false)
                 if (!deployReplacedNexusFromTrash(state, targetPid, cardId, deployEff)) plainIds.push(cardId)
                 continue
             }
@@ -306,7 +306,7 @@ export function commitDiscardedHandCards(
             const effect = findHandDiscardSelfToTegamoto(state, targetPid, cardId, opts.effectOwnerPid, opts.srcInstanceId, meta)
             if (effect !== undefined) noteCoverage(effect, "handDiscardSelfToTegamoto")
             if (opts.alreadyInTrash === true) moveFromTrashToTegamoto(state, targetPid, cardId)
-            else pushDiscardedHandCards(player, [cardId], true)
+            else pushDiscardedHandCards(state, targetPid, [cardId], true)
             log(state, `${player.name}は${getCard(cardId).name}の効果で、トラッシュに置くかわりに手元に置いた。`)
             if (effect?.then !== undefined) pendingThen.push({ cardId, action: effect.then.action })
         }
@@ -318,7 +318,7 @@ export function commitDiscardedHandCards(
         return
     }
     // 対話モード：保存則を保つため一度トラッシュへ置き、選択結果で手元へ移す
-    if (opts.alreadyInTrash !== true) pushDiscardedHandCards(player, cardIds, false)
+    if (opts.alreadyInTrash !== true) pushDiscardedHandCards(state, targetPid, cardIds, false)
     const offerAction: OfferHandDiscardSelfToTegamotoAction = {
         type: "offerHandDiscardSelfToTegamoto",
         pid: targetPid,

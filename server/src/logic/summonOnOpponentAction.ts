@@ -11,11 +11,12 @@ import type { ActionHandler } from "./actions/types"
 import { findBattler, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
 import { hasDerivedForEffect, settleDerived } from "./derivedSettle"
 import type { CollectedTrigger } from "./blockDeclared"
-import { queueHandReduced, type FieldEventExtraItem, type LifeLossCause } from "./fieldEventTriggers"
+import { type FieldEventExtraItem, type LifeLossCause } from "./fieldEventTriggers"
 import { effectMagicUseDenial, useMagicByEffect } from "./magic/effectUse"
 import { chargeEffectFlashUse } from "./flashUseTax"
 import { bounceableOppSpiritsForHandCard, canPayHandSummon, effectPayLabel, handSummonMinMaintain, resolveHandFreeSummon } from "./handFreeSummon"
 import { isOnceNameUsed, markOnceNameUsed, onceNameKey } from "./oncePerTurn"
+import { takeFromHand } from "./zones/hand"
 
 // 自分のスピリットの効果で相手のスピリット/アルティメットが消滅したとき、
 // 手札の「コストを支払わずに召喚できる」すべて（BS38-016）
@@ -354,8 +355,7 @@ export function useHandFreeMagic(state: GameState, pid: PlayerId, cardId: string
     if (effect?.kind === "freeMagicFromHandOnEvent" && effect.oncePerTurnByName === true) {
         markOnceNameUsed(state, pid, cardId, effectId)
     }
-    player.hand.splice(handIndex, 1)
-    queueHandReduced(state, pid, 1)
+    takeFromHand(state, pid, handIndex)
     log(state, `${player.name}は手札の${card.name}をコストを支払わずに使用した。`)
     useMagicByEffect(state, pid, cardId, "flash", false, undefined, false, undefined, undefined, true)
 }

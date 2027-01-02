@@ -11,10 +11,11 @@ import { recordLifeLost } from "./record"
 import { currentLevel, getCard, log, opponentOf } from "./GameState"
 import { tryOwnLifeFloorByCost } from "./EffectModules"
 import { refreshLevelAsOverrides } from "./state/continuous"
-import { notifyHandGained } from "./fieldEventTriggers"
 import { onDeckRemoveTop } from "./zones/deckFaceUp"
 import { handGainDenial } from "./handGate"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
+import { addToHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 export { lifeLossAllowed }
 export type { LifeLossQuery }
@@ -127,7 +128,7 @@ export function tryLifeLossRevealGuard(state: GameState, targetPid: PlayerId, ac
             const srcCard = getCard(source.cardId)
             // 手札を増やせない間はオープンしても加えられず、残ったカードとして破棄する（C-18・Q12304 の読み）
             if (handGainDenial(state, { pid: targetPid, from: "revealed", cause: "effect", srcColors: srcCard.colors })) {
-                player.trashCards.push(revealedId)
+                putToTrash(state, targetPid, revealedId)
                 notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId: revealedId, from: "revealed" }])
                 log(
                     state,
@@ -135,12 +136,16 @@ export function tryLifeLossRevealGuard(state: GameState, targetPid: PlayerId, ac
                 )
                 return matched
             }
-            player.hand.push(revealedId)
-            log(
-                state,
-                `${srcCard.name}：デッキの上から「${revealedCard.name}」をオープンし手札に加えた。${matched ? `${player.name}のライフは減らない。` : ""}`,
-            )
-            notifyHandGained(state, targetPid, 1, targetPid, undefined, { causePid: targetPid, causeType: srcCard.type, causeColors: srcCard.colors })
+            addToHand(state, targetPid, [revealedId], {
+                gate: "checked",
+                effectPid: targetPid,
+                cause: { causePid: targetPid, causeType: srcCard.type, causeColors: srcCard.colors },
+                beforeNotify: () =>
+                    log(
+                        state,
+                        `${srcCard.name}：デッキの上から「${revealedCard.name}」をオープンし手札に加えた。${matched ? `${player.name}のライフは減らない。` : ""}`,
+                    ),
+            })
             return matched
         }
     }

@@ -34,7 +34,7 @@ import type { CollectedTrigger } from "./blockDeclared"
 import type { EventBurstCheck, ResumeFrame, SummonTail } from "../type"
 import { entryActive } from "../../../shared/rules/effectStop"
 import { bravesOf, currentLevel, battlers, allBraveHosts, headingRewritesOn, matchesFamilyFilter } from "../../../shared/rules"
-import { fireFieldEventTriggers, fireNexusDeployed, queueHandReduced, resolveCollected } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, fireNexusDeployed, resolveCollected } from "./fieldEventTriggers"
 import { collectOracle, oracleArrivalItems } from "./grandwalker/oracle"
 import { collectUnseal, unsealSummonItems } from "./creationStone/unseal"
 import { collectSelfSummonedSpiritRebirths } from "./rebirth"
@@ -61,6 +61,7 @@ import { settleSummonExhaust } from "./summonExhaust"
 import type { SummonExhaustAnswer } from "../../../shared/rules/summonMode"
 import { collectFreeSummonWindowItems, freeSummonSubjects, resolveFreeSummonWindowItems, type FreeSummonContext } from "./summonFreeWindow"
 import { randomId } from "../../../shared/randomId"
+import { takeFromHand } from "./zones/hand"
 
 // F9：summon{from:"hand"} の候補の置き場。既定は手札だけ。
 // alsoFrom:"tegamoto"＝手札/手元、onlyFrom:"tegamoto"＝手元だけ、
@@ -1068,8 +1069,8 @@ export function summonFreeFromHandIndex(
     }
     if (!isPaid && askSurchargePay(state, owner, card, opts?.surchargeBatch === true, maintain, resume, { declinable: opts?.declinable === true, reserveOnly: opts?.reserveOnly === true, sourceKeep: opts?.sourceKeep, effectSourceColors: srcColors, summonSuppression: suppCtx })) return
     const paidOriginalCost = opts?.asPaidOriginalCost === true || (effectPay === "cost" && isOriginalSummonCost(state, owner, card, { fromHand: zone === "hand", ...(zone === "tegamoto" || zone === "tegamotoFaceDown" ? { origin: zone } : {}), forceFullReduction: opts?.fullReduction === true, ...(mergedCostOverride !== undefined ? { costOverride: mergedCostOverride } : {}), effectSummon: true, millDeckCount }))
-    zoneCards.splice(handIndex, 1)
-    if (zone === "hand") queueHandReduced(state, owner, 1)
+    if (zone === "hand") takeFromHand(state, owner, handIndex)
+    else zoneCards.splice(handIndex, 1)
     paySummonExtraCosts(state, owner, card, extraCost, zone === "hand" ? { hand: handIndex } : {})
     if (zone === "hand" && freePreludeTargets !== undefined && freePreludeTargets.length > 0) {
         executeSummonPreludes(state, owner, cardId, freePreludeTargets, 0, undefined, undefined, { zone: "hand", index: -1 })

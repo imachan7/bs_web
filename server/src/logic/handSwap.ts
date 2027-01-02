@@ -28,8 +28,8 @@ import { moveKourinOriginsTo } from "./keywords/kourin"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { clearCardSwapTimedEffects } from "./state/timedCardSwap"
 import { requestChoice } from "./targeting"
-import { notifyTrashGained } from "./rebirth"
-import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
+import { putToTrash, takeFromTrash, trashTakeableByEffect } from "./zones/trash"
+import { takeFromHand, addToHand } from "./zones/hand"
 
 // 入れ替えで場に出たカードの取り元（手札・トラッシュ・手元・オープン・煌臨元）。
 // F1012-10（alsoOnSwapFrom）は手札/トラッシュからの入れ替えだけで発揮し、手元・デッキ等からは発揮しない
@@ -56,11 +56,11 @@ export function swapCardWithFieldSpirit(
         player.field.spirits.push(target)
     }
     if (oldDest === "hand") {
-        player.hand.push(oldZoneCardId)
-        moveKourinOriginsTo(state, pid, target, "hand")
+        // 入れ替えでは手札は増えたことにならないので、知らせない（公式 Q1230・Q12302。煌臨元カードも同じ）
+        addToHand(state, pid, [oldZoneCardId], { noGainReason: "swap" })
+        moveKourinOriginsTo(state, pid, target, "hand", "swap")
     } else if (oldDest === "trash") {
-        player.trashCards.push(oldZoneCardId)
-        notifyTrashGained(state, pid, [oldZoneCardId])
+        putToTrash(state, pid, oldZoneCardId)
         moveKourinOriginsTo(state, pid, target, "trash")
     } else if (oldDest !== "stayForCombine") {
         unknownCondition("swapCardWithFieldSpirit.oldDest", oldDest)
@@ -180,7 +180,7 @@ function applyHandSwap(
     if (handCardId === undefined) return
     noteCoverage(effect, "handSwapWithField")
 
-    player.hand.splice(handIndex, 1)
+    takeFromHand(state, pid, handIndex)
     const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, target, "keep", "hand", "hand")
 
     log(
@@ -267,7 +267,7 @@ function applySwapWithHand(
     if (handCardId === undefined) return null
     const sourceCardId = inst.cardId
     noteCoverage(effect, "swapWithHand")
-    player.hand.splice(handIndex, 1)
+    takeFromHand(state, pid, handIndex)
     const posture = effect.refreshed === true ? "refreshed" : "keep"
     const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, inst, posture, "hand", "hand")
     const postureText = posture === "refreshed" ? "回復状態で" : ""
@@ -387,7 +387,7 @@ function applySwapSelfWithZone(
     if (zone === "hand") {
         const idx = player.hand.indexOf(cardId)
         if (idx === -1) return
-        player.hand.splice(idx, 1)
+        takeFromHand(state, pid, idx)
     } else if (zone === "trash") {
         const idx = player.trashCards.indexOf(cardId)
         if (idx === -1) return

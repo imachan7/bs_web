@@ -30,15 +30,15 @@ import type { BurstAlsoOnTrigger } from "../../types/effectDefTrigger"
 import type { PresentedHandCard } from "../../types/choice"
 import { currentLevel, fieldInstanceIdsOf, findBattler, getCard, log, opponentOf, pushResumeFrames, requestTrashReturn, resolveInOrder, suspend } from "../GameState"
 import { effectStoppedFor, entryActive } from "../../../../shared/rules/effectStop"
-import { bindEventTargets, fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
+import { bindEventTargets, fireFieldEventTriggers } from "../fieldEventTriggers"
 import type { CollectedTrigger } from "../blockDeclared"
-import { collectOwnBurstActivatedRebirths, notifyTrashGained, resolveWithRebirths } from "../rebirth"
+import { collectOwnBurstActivatedRebirths, resolveWithRebirths } from "../rebirth"
 import { hasPendingFramesOfEffect } from "../derivedSettle"
 import { ownBurstActivatedHandItems, presentBurstActivatedHandCards } from "../handFreeSummon"
 import { opponentBurstActivatedHandItems } from "../summonOnOpponentAction"
 import { cardIsType, onlyUsableDenial, burstActivationForbidden, effectSources, hasGlobalConstraint, isMagicCard, matchesTarget, flashUseDenial, timedContentsFor, timedPlayerRules, timedRecordsFor, handCardBanned, trashCardEffectsDisabled } from "../../../../shared/rules"
 import { globalConstraintsOf } from "../../../../shared/rules/summonGate"
-import { takeFromTrash } from "../zones/trash"
+import { putToTrash, takeFromTrash } from "../zones/trash"
 import { effectiveCost, magicEffectiveColors, oncePerTurnMagicLimitReached, ownFieldSymbolColors } from "../../../../shared/cost"
 import { recordMagicBurstUsed } from "../record"
 import { randomId } from "../../../../shared/randomId"
@@ -48,6 +48,7 @@ import { tegamotoImmuneFor } from "../../../../shared/rules/tegamotoImmunity"
 
 import { countNexusesWeighted, countSpiritsWeighted, instHasColor, matchesFamilyFilter, spiritHasKeyword } from "../../../../shared/rules"
 import { vacateBurst, occupyBurstForActivation } from "../burstSlot"
+import { takeFromHand, addToHand } from "../zones/hand"
 
 // burstMagicFreeEffect（BS16-070）の選択肢ラベル。actions/control.tsのburstMagicFreeOrThenPayHandlerと
 // 一致させること（circular import回避のためここでは定数を共有せず複製）
@@ -73,17 +74,15 @@ export function placeBurst(state: GameState, pid: PlayerId, cardId: string): voi
     const replaced = player.burst
     if (replaced !== null) {
         const oldName = getCard(replaced).name
-        player.trashCards.push(replaced)
-        notifyTrashGained(state, pid, [replaced])
+        putToTrash(state, pid, replaced)
         // トラッシュは公開ゾーンなので、この時点でカード名を出しても非公開情報は漏れない
         log(state, `${player.name}は既にセットしていたバースト（${oldName}）をトラッシュに置いた。`)
     }
     // 手札・オープンから発動中のバーストの効果で新しくセットしたとき：よけていた札も、上書きされてトラッシュへ置かれる
     const aside = (player.burstAside ?? []).map((b) => b.cardId)
     delete player.burstAside
+    putToTrash(state, pid, aside)
     for (const id of aside) {
-        player.trashCards.push(id)
-        notifyTrashGained(state, pid, [id])
         log(state, `${player.name}は既にセットしていたバースト（${getCard(id).name}）をトラッシュに置いた。`)
     }
     player.burst = cardId
@@ -261,12 +260,9 @@ export function finishBurstActivation(
         const inTrash = opts.trashBefore !== undefined ? player.trashCards.filter((id) => id === cardId).length > opts.trashBefore.filter((id) => id === cardId).length : player.trashCards.includes(cardId)
         if (onField || inTrash || (opts.origin.origin !== "trash" && player.hand.includes(cardId)) || player.burst === cardId || (opts.origin.origin === "tegamotoFaceDown" && player.tegamotoFaceDown.includes(cardId))) return
         if ((opts.toHand || opts.conditionFailed) && !handGainDenial(state, { pid: pid, from: "other", cause: "effect" })) {
-            player.hand.push(cardId)
-            log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、手札に戻った。`)
-            notifyHandGained(state, pid, 1)
+            addToHand(state, pid, [cardId], { gate: "checked", beforeNotify: () => log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、手札に戻った。`) })
         } else {
-            player.trashCards.push(cardId)
-            if (opts.origin.origin !== "trash") notifyTrashGained(state, pid, [cardId])
+            putToTrash(state, pid, cardId, opts.origin.origin === "trash" ? { noNotifyReason: "returnFromTrash" } : undefined)
             log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、トラッシュに置かれた。`)
         }
         return
@@ -278,12 +274,9 @@ export function finishBurstActivation(
     if (player.burst === cardId && player.burstRevealedCardId === cardId) {
         vacateBurst(player)
         if (opts.toHand && !handGainDenial(state, { pid: pid, from: "other", cause: "effect" })) {
-            player.hand.push(cardId)
-            log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、手札に戻った。`)
-            notifyHandGained(state, pid, 1)
+            addToHand(state, pid, [cardId], { gate: "checked", beforeNotify: () => log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、手札に戻った。`) })
         } else {
-            player.trashCards.push(cardId)
-            notifyTrashGained(state, pid, [cardId])
+            putToTrash(state, pid, cardId)
             log(state, `${player.name}の${getCard(cardId).name}はバーストとして発動し、トラッシュに置かれた。`)
         }
     }
@@ -586,8 +579,7 @@ function returnTrashOnOwnBurstActivated(state: GameState, pid: PlayerId, trashBe
         if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) continue
         noteCoverage(hit, "trashReturnOnOwnBurstActivated")
         if (takeFromTrash(state, pid, i, { effectOf: pid, sourceCardId: cardId }) === null) continue
-        player.hand.push(cardId)
-        log(state, `トラッシュの${card.name}は手札に戻った。`)
+        addToHand(state, pid, [cardId], { gate: "checked", beforeNotify: () => log(state, `トラッシュの${card.name}は手札に戻った。`) })
     }
 }
 
@@ -1538,8 +1530,7 @@ export function declareBurst(state: GameState, record: DeclaredBurst): void {
         }
         const index = player.hand.indexOf(record.cardId)
         if (index !== -1) {
-            player.hand.splice(index, 1)
-            queueHandReduced(state, record.pid, 1)
+            takeFromHand(state, record.pid, index)
         }
         player.uHandUsedThisTurn = state.turn
     } else if (record.origin === "hand") {
@@ -1547,8 +1538,7 @@ export function declareBurst(state: GameState, record: DeclaredBurst): void {
         const player = state.players[record.pid]
         const index = player.hand.indexOf(record.cardId)
         if (index !== -1) {
-            player.hand.splice(index, 1)
-            queueHandReduced(state, record.pid, 1)
+            takeFromHand(state, record.pid, index)
         }
         const burstEntry = getCard(record.cardId).effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst" && e.allowFromHand?.oncePerTurnByName === true)
         if (burstEntry) {
@@ -1738,7 +1728,7 @@ export function activateBurstCard(state: GameState, owner: PlayerId, cardId: str
     const card = getCard(cardId)
     const effect = card.effects.find((e): e is Extract<EffectDef, { kind: "burst" }> => e.kind === "burst")
     if (!effect) {
-        player.trashCards.push(cardId)
+        putToTrash(state, owner, cardId, { noNotifyReason: "defensive" })
         removeBurstEffectSuppression(state, suppressionId)
         return true
     }

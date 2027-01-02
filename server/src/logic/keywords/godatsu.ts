@@ -15,6 +15,8 @@ import { resolveAction } from "../EffectModules"
 import { notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
 import { recordMoved } from "../record"
 import { requestCardChoice, requestChoice } from "../targeting"
+import { takeFromHand, takeAllFromHand, addToHand } from "../zones/hand"
+import { putToTrash } from "../zones/trash"
 
 type HandActivatedDef = Extract<EffectDef, { kind: "handActivated" }>
 
@@ -188,8 +190,7 @@ const godatsuHandler: ActionHandler<"godatsu"> = (ctx) => {
 
     if (state.interactiveTargets) {
         // 手札から公開ゾーンへ移して全公開（コピーではなく移動して保存則を保つ）
-        state.revealedCards = { pid: opp, cardIds: [...oppPlayer.hand], fromHand: true }
-        oppPlayer.hand = []
+        state.revealedCards = { pid: opp, cardIds: takeAllFromHand(state, opp, { noReduceReason: "revealToInspect" }), fromHand: true }
         const targetLabel = allowAccel ? "マジックまたは【アクセル】を持つスピリットカード" : "マジックカード"
         requestCardChoice(
             state,
@@ -206,12 +207,11 @@ const godatsuHandler: ActionHandler<"godatsu"> = (ctx) => {
     }
 
     const pickIdx = eligible[0]!
-    const [cardId] = oppPlayer.hand.splice(pickIdx, 1)
+    const cardId = takeFromHand(state, opp, pickIdx) ?? undefined
     if (cardId === undefined) return
-    oppPlayer.trashCards.push(cardId)
+    putToTrash(state, opp, cardId)
     recordMoved(state, [cardId])
     log(state, `${sourceName}の【強奪】：${oppPlayer.name}の手札「${getCard(cardId).name}」を破棄した。`)
-    queueHandReduced(state, opp, 1)
     notifyHandDiscardedByEffect(state, opp, [cardId], owner, self?.instanceId)
     proceedToCast(state, owner, self, cardId, allowAccel)
 }
@@ -228,9 +228,9 @@ const godatsuResumeHandler: ActionHandler<"godatsuResume"> = (ctx, action) => {
         const cardId = idx !== undefined ? revealed.cardIds[idx] : undefined
         const rest = idx !== undefined ? revealed.cardIds.filter((_, i) => i !== idx) : [...revealed.cardIds]
         delete state.revealedCards
-        oppPlayer.hand.push(...rest)
+        addToHand(state, opp, rest, { noGainReason: "restoreRevealed" })
         if (cardId === undefined) return
-        oppPlayer.trashCards.push(cardId)
+        putToTrash(state, opp, cardId)
         recordMoved(state, [cardId])
         log(state, `${sourceName}の【強奪】：${oppPlayer.name}の手札「${getCard(cardId).name}」を破棄した。`)
         queueHandReduced(state, opp, 1)

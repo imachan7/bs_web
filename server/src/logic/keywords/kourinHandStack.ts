@@ -6,8 +6,9 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { findInstanceAnywhere, getCard, log } from "../GameState"
 import { refreshLevelAsOverrides } from "../state/continuous"
 import { requestChoice } from "../EffectModules"
-import { queueHandReduced, type FieldEventExtraItem } from "../fieldEventTriggers"
+import { type FieldEventExtraItem } from "../fieldEventTriggers"
 import type { ActionHandler } from "../actions/types"
+import { takeFromHand } from "../zones/hand"
 
 export function ownKourinStackedHandStackItems(
     state: GameState,
@@ -73,8 +74,7 @@ export const stackFromHandOnOwnKourinInternalHandler: ActionHandler<"stackFromHa
     if (chosenOption === "追加しない") return
     const effect = card.effects.find((e) => e.id === action.effectId)
     if (effect) noteCoverage(effect, "stackFromHandOnOwnKourin")
-    player.hand.splice(handIdx, 1)
-    queueHandReduced(state, owner, 1)
+    takeFromHand(state, owner, handIdx)
     target.kourinOrigins = [...(target.kourinOrigins ?? []), action.cardId]
     refreshLevelAsOverrides(state)
     log(state, `${player.name}は手札の${card.name}を${targetCard.name}の煌臨元カードとして追加した。`)

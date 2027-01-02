@@ -31,7 +31,7 @@ import { clearVoidCoreGainToDrawDecision } from "./voidCoreGainToDraw"
 import type { CardInstance, CardType, Color, DestroyContext, EffectAction, EffectDef, GameEvent, GameState, Keyword, PaySource, PlayerId } from "../type"
 import { cardIsType, combinePierce, effectSourceTypeMatches, battlers, instFamilies, isOnFieldAnyZone, ownFieldOnlySymbolColor, pierces, type Pierce } from "../../../shared/rules"
 import { CARD_DB, currentLevel, drawActionDenied, findInstanceAnywhere, getCard, log, instMinLevelCores, opponentOf, pushResumeFrames, suspend } from "./GameState"
-import { collectOwnLifeIncreasedRebirths, notifyTrashGained, resolveWithRebirths } from "./rebirth"
+import { collectOwnLifeIncreasedRebirths, resolveWithRebirths } from "./rebirth"
 import { notifyUnsealVoidCore } from "./creationStone/unseal"
 import { notifyOwnVoidCoreGainedRebirths } from "./rebirth"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -435,11 +435,9 @@ export function tryLifeDamageMillGuard(
                 (effect.keepToHandIfType !== undefined && cardIsType(state, defenderPid, milled, effect.keepToHandIfType, "deck")) ||
                 (effect.keepToHandIfKeyword !== undefined && hasKeyword(cardId, effect.keepToHandIfKeyword))
             if (toHand && !handGainDenial(state, { pid: defenderPid, from: "deck", cause: "effect", srcColors: instColors(source) })) {
-                player.hand.push(cardId)
-                log(state, `${player.name}はデッキを上から1枚（${milled.name}）破棄し、手札に加えた。`)
-                notifyHandGained(state, defenderPid, 1)
+                addToHand(state, defenderPid, [cardId], { gate: "checked", beforeNotify: () => log(state, `${player.name}はデッキを上から1枚（${milled.name}）破棄し、手札に加えた。`) })
             } else {
-                player.trashCards.push(cardId)
+                putToTrash(state, defenderPid, cardId)
                 log(state, `${player.name}はデッキを上から1枚（${milled.name}）破棄した。`)
             }
             return guarded
@@ -463,8 +461,7 @@ export function tryOwnLifeFloorByCost(state: GameState, pid: PlayerId): boolean 
             let soulToReserve = false
             takeNexusOffField(state, pid, source.instanceId, () => { soulToReserve = true })
             const sourceZoneId = zoneCardId(source)
-            player.trashCards.push(sourceZoneId)
-            notifyTrashGained(state, pid, [sourceZoneId])
+            putToTrash(state, pid, sourceZoneId)
             player.life = effect.constraint.floor
             log(
                 state,
@@ -1685,5 +1682,7 @@ export { placeBurst, finishBurstActivation, fireOwnBurstActivated, continueBurst
 import { markSummonEffectResolved } from "./keywords/burst"
 import { emitEffectNotice, emitSourceEffectNotice, resolvingEffectDefId } from "./effectNotice"
 import { countEffectCounter } from "./effectCounters"
+import { addToHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 export { countEffectCounter } from "./effectCounters"
 export { fireSummonSequence, countSummonThisTurn, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "./summon"

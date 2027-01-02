@@ -1,6 +1,5 @@
 // セットしているバーストのカードを召喚する（summon の from:"burst"。control.ts から切り出し）
 import { placeNexusOnField } from "../nexusZone"
-import { notifyTrashGained } from "../rebirth"
 import { askSummonExtraCosts, paySummonExtraCosts, settleSummonExtraCostAnswer } from "../summonCostRules"
 import { createSummoned } from "../summonInstance"
 import { requestActivationConfirm } from "../targeting"
@@ -25,6 +24,7 @@ import { askEffectUltimateSummonTollChoice, payEffectUltimateSummonToll, resolve
 import { askEffectSummonLifeTollChoice, paySummonLifeToll } from "../lifeToll"
 import { currentRecordScope, recordBurstSummoned, recordMoved, recordSummoned, recordTargets } from "../record"
 import { vacateBurst } from "../burstSlot"
+import { putToTrash } from "../zones/trash"
 
 // バースト専用（docs/design/BURST.md）：発動中のバーストのカード自身をコストを支払わずに召喚する。
 // スピリット/ネクサスのみ（マジックには書かない。validate:cardsが検査する）。
@@ -87,8 +87,7 @@ export function summonBurstCardFreeHandler(ctx: ActionCtx, action0: Extract<Effe
         if (player.burst === cardId) {
             vacateBurst(player)
         }
-        player.trashCards.push(cardId)
-        notifyTrashGained(state, owner, [cardId])
+        putToTrash(state, owner, cardId)
         action.keywordResolvedRecord?.trashedCardIds.push(cardId)
         log(state, `${sourceName}：${denial}：${card.name}をトラッシュへ置いた。`)
         return

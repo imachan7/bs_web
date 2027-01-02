@@ -4,13 +4,13 @@ import { noteCoverage } from "../../../../shared/coverage"
 import { summonMinCores, trashCardEffectsDisabled } from "../../../../shared/rules"
 import type { Color, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import type { ActionHandler } from "../actions/types"
-import { notifyHandGained } from "../fieldEventTriggers"
 import { getCard, log, pushSameEffectContinuation } from "../GameState"
-import { pushHandAndRecord } from "../handGate"
 import { summonFreeFromTrashIndex } from "../summon"
 import { summonDenial } from "../summonGate"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { requestChoice } from "../targeting"
+import { addToHand } from "./hand"
+import { putToTrash } from "./trash"
 
 export type OfferTrashToHandSummonAction = Extract<EffectAction, { type: "offerTrashToHandSummon" }>
 
@@ -48,7 +48,8 @@ function summonReplacedCard(
     const card = getCard(cardId)
     const entry = card.effects.find((e) => e.kind === "summonInsteadOfTrashToHand")
     if (entry !== undefined) noteCoverage(entry, "summonInsteadOfTrashToHand")
-    const trashIndex = destPlayer.trashCards.push(cardId) - 1
+    putToTrash(state, pid, cardId, { noNotifyReason: "returnFromTrash" })
+    const trashIndex = destPlayer.trashCards.length - 1
     log(state, `${destPlayer.name}は${card.name}の効果で、手札に戻すかわりにコストを支払わずに召喚する。`)
     summonFreeFromTrashIndex(state, pid, card.name, trashIndex, {
         ...(srcColors !== undefined ? { effectSourceColors: srcColors } : {}),
@@ -59,10 +60,8 @@ function summonReplacedCard(
 function returnToHandNormally(state: GameState, pid: PlayerId, cardIds: string[]): void {
     if (cardIds.length === 0) return
     const destPlayer = state.players[pid]
-    pushHandAndRecord(state, pid, cardIds)
     const names = `「${cardIds.map((id) => getCard(id).name).join("、")}」`
-    log(state, `${destPlayer.name}は${names}をトラッシュから手札に戻した。`)
-    notifyHandGained(state, pid, cardIds.length)
+    addToHand(state, pid, cardIds, { gate: "checked", recordEffectGain: true, beforeNotify: () => log(state, `${destPlayer.name}は${names}をトラッシュから手札に戻した。`) })
 }
 
 // トラッシュから手札に戻すカードのうち summonInsteadOfTrashToHand に合うものは、かわりに無償召喚する（対話時は1枚ずつ確認）。

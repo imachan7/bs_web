@@ -8,13 +8,14 @@ import { getCard, log, pushSameEffectContinuation, resolveInOrder, suspend } fro
 import { flushSummonBatch, startSummonBatch } from "../summon"
 import { canPayFreeSummonSurcharge } from "../summonSurcharge"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
-import { notifyHandGained, summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
+import { summonFreeFromHandIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { recordMoved } from "../record"
 import { summonExhaustedAfterMods } from "../keywords/keywordReveal"
 import { handGainDenial } from "../handGate"
 import { pushHandFromTrashWithSummonOffer } from "../zones/trashToHandSummon"
 import { destVerb } from "../destVerb"
 import { isEffectPayPaid } from "../../../../shared/rules/effectPay"
+import { addToHand } from "../zones/hand"
 
 // picks は召喚の枝と dest:"hand" の picks 枝の欄（#1466・BS36 F2）
 type MoveCards = MoveCardsSummonAction | Extract<MoveCardsOtherAction, { dest: "hand"; picks: CardPick[] }>
@@ -379,9 +380,7 @@ export function moveWithPicks(ctx: ActionCtx, action: MoveCards, candsForPick: P
             pushHandFromTrashWithSummonOffer(state, owner, ids, owner, ctx.srcColors)
             return
         }
-        state.players[owner].hand.push(...ids)
-        notifyHandGained(state, owner, ids.length)
-        log(state, `${state.players[owner].name}は${sourceName}の効果で、${ids.map((id) => getCard(id).name).join("・")}を手札に加えた。`)
+        addToHand(state, owner, ids, { gate: "checked", beforeNotify: () => log(state, `${state.players[owner].name}は${sourceName}の効果で、${ids.map((id) => getCard(id).name).join("・")}を手札に加えた。`) })
         return
     }
     const msg = `moveWithPicks: 未対応の dest "${action.dest}"`

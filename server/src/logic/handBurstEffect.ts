@@ -11,8 +11,9 @@ import { burstConditionMet, burstEffectBlocked, continueBurstActivation } from "
 import { fieldInstanceIdsOf } from "./GameState"
 import { payCost, resolveAction } from "./EffectModules"
 import { validatePaySources } from "./RuleValidator"
-import { notifyTrashGained } from "./rebirth"
 import { randomId } from "../../../shared/randomId"
+import { takeFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 type BurstEntry = Extract<EffectDef, { kind: "burst" }>
 
@@ -20,8 +21,7 @@ type BurstEntry = Extract<EffectDef, { kind: "burst" }>
 // 発動でもマジック使用でもないので、効果税・usedMagicCardIds・ownBurstActivated は通らず、thenPay（Q5915）だけ通る
 export function resolveMagicBurstEffect(state: GameState, pid: PlayerId, cardId: string): void {
     if (!getCard(cardId).effects.some((e) => e.kind === "burst")) return
-    state.players[pid].trashCards.push(cardId)
-    notifyTrashGained(state, pid, [cardId])
+    putToTrash(state, pid, cardId)
     fireMagicBurstEffect(state, pid, cardId)
 }
 
@@ -81,7 +81,7 @@ export function doUseHandBurstEffect(
 
     payCost(state, pid, cost, paySources, 0, paySoulCoreFromReserve)
     payHandCardUseTax(state, pid, FROM_HAND, card.type === "spirit" ? "spiritEffect" : "normal")
-    player.hand.splice(handIndex, 1)
+    takeFromHand(state, pid, handIndex)
     log(state, `${player.name}は手札の${card.name}のバースト効果を発揮した。（コスト${cost}）`)
     resolveMagicBurstEffect(state, pid, cardId)
     return null
