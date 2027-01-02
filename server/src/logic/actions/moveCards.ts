@@ -457,7 +457,8 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
     }
     // 支払いがあるときと「N枚まで」「〜できる」(optional)は候補1枚でも聞く（やめる・支払い元を選ぶ機会がここにしか無い）
     // costBudget（「合計コスト○まで好きなだけ」）も対話では1枚ずつ選ばせ、スキップで終える（#437 SP-2）
-    const optional = isPaidMove(action) || action.upTo === true || action.optional === true || action.costBudget !== undefined
+    const minCount = !isSummonMove(action) && action.minCount !== undefined ? action.minCount : 0
+    const optional = isPaidMove(action) || (action.upTo === true && done.length >= minCount) || action.optional === true || action.costBudget !== undefined
     if (state.interactiveTargets && (choosable.length >= 2 || optional)) {
         const chooser = action.chooserIsTarget ? pid : owner
         suspend(state, {
