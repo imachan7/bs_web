@@ -3087,8 +3087,8 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
                 if (e.event === "ownFlipped" && (typeof raw.subject?.family !== "string" || typeof raw.subject?.onlyColor !== "string" || !Array.isArray(raw.subject?.types) || raw.subject.types.length === 0 || typeof raw.phaseTurn !== "object" || raw.phaseTurn === null)) add(id, `freeSummonFromHand event:"ownFlipped" の subject{family,onlyColor,types} / phaseTurn が未指定: ${String(e.id)}`)
                 if (e.event === "anyFlipped" && (!Array.isArray(raw.kinds) || raw.kinds.length === 0)) add(id, `freeSummonFromHand event:"anyFlipped" の kinds が未指定: ${String(e.id)}`)
             }
-            if (e.kind === "freeSummonFromHand" && e.event !== "opponentKourined" && e.event !== "ownFamilySpiritFlippedOrLeftByOpponent" && e.event !== "ownCountIncreased" && e.event !== "ownFlipped" && e.event !== "anyFlipped" && (e as { beforeSummon?: unknown }).beforeSummon !== undefined) {
-                add(id, `freeSummonFromHand の beforeSummon は転醒編の5 event 限定: ${String(e.id)}`)
+            if (e.kind === "freeSummonFromHand" && e.event !== "opponentKourined" && e.event !== "ownFamilySpiritFlippedOrLeftByOpponent" && e.event !== "ownCountIncreased" && e.event !== "ownFlipped" && e.event !== "anyFlipped" && e.event !== "ownBraveDestroyedByOpponent" && (e as { beforeSummon?: unknown }).beforeSummon !== undefined) {
+                add(id, `freeSummonFromHand の beforeSummon は転醒編の6 event 限定: ${String(e.id)}`)
             }
             if (e.kind === "freeSummonFromHand" && e.event === "ownSpiritDestroyed" && (e.phaseTurn !== undefined || e.condition !== undefined)) {
                 add(id, `freeSummonFromHand の phaseTurn / condition は event:"ownLifeLost" 限定: ${String(e.id)}`)

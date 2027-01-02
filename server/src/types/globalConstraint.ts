@@ -182,7 +182,8 @@ export type GlobalConstraintDef =
     | { type: "voidCoreBlockedOutsideCoreStep" } // お互い、コアステップ以外でボイドからフィールド/リザーブにコアを置けない（ライフ・トラッシュへは対象外）。
     // ボイドから直接置く各アクションが冒頭で coreGainCap.ts の coreGainBlocked を呼ぶ（コアステップ自身の `player.reserve += 1` はガード不要）
     | { type: "noFreeSummonByEffect"; kinds: ("spirit" | "brave")[]; burst: "banned" | "allowed"; sourceTypes?: CardType[]; maxCost?: number; opponentOnly?: true } // お互い（opponentOnly:true なら発生源の持ち主から見た相手のみ＝FC2-8a・CB02-044-2）、効果による無償の召喚ができない（kinds で対象種別を指定。burst:"banned"＝バースト効果も止める（P040・PX13-04）、burst:"allowed"＝バースト効果以外を止める（BS41-069）。sourceTypes＝発生源の種別で絞る（BS42-047・057）。maxCost＝召喚するカードのコスト上限）。コストを払う召喚（軽減で0になった場合も「0を払った」）は止めない（公式 Q17764）。summonDenial が cause:"effect" かつ !paid の対象種別を弾く
-    | { type: "noSummonByEffect"; spiritOnly?: true } // お互い、スピリット/ブレイヴ/ネクサス/マジックの効果でスピリット/ブレイヴを召喚できない（通常の doSummon 経由は対象外。主語なし）。
+    | { type: "noSummonByEffect"; spiritOnly?: true; opponentOnly?: never; cardTypes?: never } // お互い、スピリット/ブレイヴ/ネクサス/マジックの効果でスピリット/ブレイヴを召喚できない（通常の doSummon 経由は対象外。主語なし）。
+    | { type: "noSummonByEffect"; opponentOnly: true; cardTypes: ("spirit" | "brave")[] } // C13B-18（CB13-XX01・Q14250〜Q14252）：相手は相手の効果/バースト効果で指定種別のカードを召喚できない（手札耐性があるカードは召喚可、セット中耐性バーストは解決時セット中でないため不可）
     // エントリの phase を書けばその区間だけ有効。summonByEffectBlocked が判定し、
     // summonFreeFromHandIndex/summonFreeFromTrashIndex/summonRevealedFree（効果による召喚の共通経路）の冒頭で弾く
     // spiritOnly指定時はスピリットの召喚だけ止め、ブレイヴの召喚は止めない（SD03-014オリンスピア競技場。効果文が「スピリットを召喚できない」でブレイヴに言及しない。BS12-072は「スピリット/ブレイヴ」と明記）

@@ -2255,6 +2255,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `moveCardsUnpayableReason`（fn）：旧 type ごとの理由の文言を、どこから・どこへで引き継ぐ
 - `unpayableLine`（const）
 
+## server/src/logic/actions/payUpToCostTiers.ts
+
+- `maxPayableCostForTiers`（fn）
+
 ## server/src/logic/actions/peekHand.ts
 
 - `bindRevealedColors`（fn）：オープンしたカードの色を then の絞り込みへ入れてから解決する形にする
@@ -4643,6 +4647,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `opponentLifeLostHandItems`（fn）：C13A-10（CB13-035 レイダーガンダム）：相手のライフが減ったとき opponentLifeAtMost 以下なら手札から召喚できる
 - `opponentHandAddedHandItems`（fn）：C13A-10（CB13-037 カラミティガンダム）：相手のブレイヴ/ネクサスの効果で相手の手札が増えたとき手札から召喚できる
 - `ownDestroyedByOpponentHandItems`（fn）：C13A-10（CB13-038(A) ジャスティスガンダム）：指定系統の自分のスピリット/ネクサスが相手によって破壊されたとき手札から召喚できる
+- `attackLifeLostHandItems`（fn）：C13B-16（CB13-X05 アルケーガンダム）：スピリットのアタックによって自分か相手のライフが減ったとき手札から召喚できる
+- `anySpiritDestroyedHandItems`（fn）：C13B-16（CB13-X05 アルケーガンダム）：スピリットが破壊されたとき手札から召喚できる
+- `hasDestroyedWaitingBraves`（fn）
+- `returnAllDestroyedBravesToHand`（fn）
+- `ownBraveDestroyedByOpponentHandItems`（fn）：C13B-18（CB13-XX01 ユニコーンガンダム［覚醒］）：指定系統の自分のブレイヴが相手によって破壊されたとき、すべて手札に戻して召喚できる
 
 ## server/src/logic/trashFieldMagicReturn.ts
 
@@ -5304,6 +5313,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/myUnitAction.ts
 
 - `LineUpAction`（型）：【マイユニット：N】のコスト（pay の cost にだけ書く。logic/keywords/myUnit.ts）。filter に合う自分のスピリット（アルティメットは除く・発生…
+
+## server/src/types/payUpToCostTiersAction.ts
+
+- `PayUpToCostTier`（型）
+- `PayUpToCostTiersAction`（型）：C13B-16（CB13-X05 アルケーガンダム・Q14240〜Q14248）：1〜maxCost までを支払うことで、支払ったコスト以上の段を上から順に同時発揮
 
 ## server/src/types/placeCoresAction.ts
 

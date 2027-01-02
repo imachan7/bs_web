@@ -11,7 +11,7 @@ import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems } from "./handFreeSummon"
 import { nexusDeployedHandItems, opponentDeployTriggerNexusBeforeItems } from "./handSummonOnNexusDeploy"
-import { countIncreasedHandItems, opponentHandAddedHandItems, opponentLifeLostHandItems } from "./tenseiHandSummon"
+import { attackLifeLostHandItems, countIncreasedHandItems, opponentHandAddedHandItems, opponentLifeLostHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems, ownLifeLostByOpponentHandMagicItems } from "./summonOnOpponentAction"
 import { opponentSummonEffectResolvedHadouItems, ownLifeLostByOpponentHadouItems } from "./hadou"
@@ -1156,7 +1156,7 @@ export function fireFieldEventTriggers(
     // S3（opponentSummonEffectResolved の fromKourin:true）と同じ時点の列に並ぶ
     const extras =
         event === "ownLifeLost"
-            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHandMagicItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHadouItems(state, pid, eventInfo?.lifeLossCause), ...(eventInfo?.soulCoreToReserve === true ? ownSoulCoreToReserveHandItems(state, pid) : [])]
+            ? [...(extraItems ?? []), ...lifeReducedHandItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHandMagicItems(state, pid, eventInfo?.lifeLossCause), ...ownLifeLostByOpponentHadouItems(state, pid, eventInfo?.lifeLossCause), ...(eventInfo?.soulCoreToReserve === true ? ownSoulCoreToReserveHandItems(state, pid) : []), ...attackLifeLostHandItems(state, pid, eventInfo?.lifeLossCause)]
             : event === "opponentSummonEffectResolved" && eventInfo?.fromKourin === true && eventInfo?.summonSourceType === "spirit"
               ? [...(extraItems ?? []), ...opponentKourinEffectResolvedHandItems(state, pid)]
               : event === "opponentSummonEffectResolved"
@@ -1166,7 +1166,7 @@ export function fireFieldEventTriggers(
                 : event === "ownBurstDiscardedByOpponent"
                   ? [...(extraItems ?? []), ...ownBurstDiscardedHandItems(state, pid, eventInfo?.discardedCardIds ?? [])]
                   : event === "ownCountIncreased" ? [...(extraItems ?? []), ...countIncreasedHandItems(state, pid, eventInfo?.countAfter ?? 0)]
-                  : event === "opponentLifeLost" ? [...(extraItems ?? []), ...opponentLifeLostHandItems(state, pid)]
+                  : event === "opponentLifeLost" ? [...(extraItems ?? []), ...opponentLifeLostHandItems(state, pid), ...attackLifeLostHandItems(state, pid, eventInfo?.lifeLossCause)]
                   : event === "opponentHandAdded" ? [...(extraItems ?? []), ...opponentHandAddedHandItems(state, pid, eventInfo)] : (extraItems ?? [])
     // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
     // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。

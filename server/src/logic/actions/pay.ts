@@ -174,7 +174,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     },
     toTegamoto: (state, owner, _self, action) => {
         if (action.type !== "toTegamoto") return false
-        if ("side" in action) return state.players[opponentOf(owner)].hand.length >= action.count
+        if ("side" in action) return action.count === "all" ? state.players[opponentOf(owner)].hand.length >= 1 : state.players[opponentOf(owner)].hand.length >= action.count
         return action.count === "any" || state.players[owner].hand.filter((id) => matchesPick(id, action.pick, zoneCardCostAs(state, owner, getCard(id), "hand"), undefined, state, owner, undefined, "hand")).length >= action.count
     },
     // バースト条件を無視して発動：セット中のバーストが、filter の盤面に依らない軸（種類・名前など）に合うこと。

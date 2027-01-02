@@ -861,6 +861,28 @@ export type EffectDefSelfSummon =
           uniqueByName: boolean
       }
     | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "anyAttackLifeLostOrSpiritDestroyed" // C13B-16（CB13-X05 アルケーガンダム・Q14245）：スピリットのアタックによって自分か相手のライフが減ったか、スピリットが破壊されたとき pay で召喚できる
+          zones: ("hand")[]
+          pay: EffectPay
+          then: EffectAction | null
+          uniqueByName: boolean
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownBraveDestroyedByOpponent" // C13B-18（CB13-XX01 ユニコーンガンダム［覚醒］）：指定系統の自分のブレイヴが相手によって破壊されたとき、そのブレイヴすべてを手札に戻すことで pay で召喚できる
+          zones: ("hand")[]
+          pay: EffectPay
+          family: string
+          beforeSummon: Extract<HandSummonBefore, { kind: "returnAllDestroyedBravesToHand" }>
+          then: EffectAction | null
+          uniqueByName: boolean
+      }
+    | {
           // 「セットしているこのカードは、自分の◯◯がアタックしたとき、Nコスト支払って召喚できる。そうしたとき、〜」（SD46-005-1。Q17014〜Q17016）。
           // 宣言はアタック時効果の解決順を決める前に持ち主だけへ聞き、使うと宣言して初めてオープンする。
           // 断ればカード名・番号は相手に見せない。解決中に新しくセットした同名は同じアタックでは宣言できない。
